@@ -698,3 +698,16 @@
      - *How should the server call Claude?* With `fetch` to the Messages API, not the `@anthropic-ai/sdk` package. Why: a new dependency needs an ADR that Adam approves, and `api/partner.ts` already calls Gemini and Groq with `fetch`. **Provisional.** To undo: an ADR for the SDK, then swap the one `fetch` call.
      - *Should Claude's refusal fallback be on?* Yes, `fallbacks: "default"`, as the API reference recommends for `claude-opus-5-5`. A refused line still falls back to Gemini and then Groq. To undo: drop the field.
      - *One PR or two for #525?* Two (15.3a database, 15.3b server), so each can be undone alone. #525 stays open until the eval passes, which needs Adam's keys.
+     - *Does a song refused by a daily limit still go in the player's songbook?* No. Only an opened song is recorded. To undo: one line in `claim_song`.
+     - *Which day counts for the 7-hour site cap?* The UTC day. The per-player limits use the player's own day. To undo: change the site day's zone in `claim_song`.
+     - *When does a song heard by ear get its second listen and Claude's settling?* Later, in a `settle` call that runs once per song (`begin_settle()`), after the song already plays. That keeps one Gemini attempt per call. To undo: fold settle into listen.
+     - *Should a song that keeps failing be retried for ever?* No. After 4 paid answers that couldn't be used, it fails as `unheard`, and RUNNING.md says how to reopen it. Timeouts and 503s aren't counted. **Provisional** (the number 4).
+     - *How much should Claude spend on songs in a month?* The game's own budget, `SONGS_CLAUDE_MONTHLY_USD`, defaults to $10, and at 80% explaining moves to Gemini and then Groq. **Provisional**: Adam sets the real hard limit in the Claude Console.
+     - *What happens to a line whose Latin still fails the check?* It's shown without Latin and asked again the next time that line is explained. Requirement 20 is updated to match. To undo: re-ask inside explain.
+     - *Where do known words take the deck's spelling?* In 15.4, on the player's side, because the deck is private and the server never sees it. This only moves the work, nothing is dropped.
+   - **Done:** 15.3a merged (#556). On the way, the CI found that the e2e fake Supabase must serve every table "Take your data" reads. 15.3b's PR follows.
+   - **Known gaps in 15.3b** (in the code as comments):
+     - `settle` takes no listen lease (`begin_settle` stops a second run);
+     - a Gemini timeout isn't counted toward the 4;
+     - the explain chain's worst case (30 + 30 s, then Groq) can pass the 60 s `maxDuration`, and the client retries;
+     - nothing has been run against the live APIs: the request shapes follow the docs and the 2026-11-23 tests.

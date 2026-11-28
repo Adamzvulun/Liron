@@ -85,6 +85,14 @@ Waymark is invite-only: sign-ups are switched off in Supabase.
 
 When a friend says something crashed: in the Supabase dashboard, **Table Editor → `error_log`**, newest first. Each row has the message, the first 10 stack lines, the route, the app version, the browser and the time. No form or page content is read, and quoted text in an error is blanked out. A player writes at most 20 rows a day, the same message once a day, and the newest 2,000 rows are kept; no player can read the table ([ADR 0058](../decisions/0058-our-own-error-log.md)). *Untested on a live project.*
 
+## Songs (Phase 15)
+
+*Not switched on until Adam adds the keys (HANDOFF 209).* What the server allows, and where to look:
+- **Limits.** 5 new songs a day per player (opening a song someone already opened is free), 7 hours of video a day game-wide (each song counted at no more than 10 minutes), 20 word fixes a day per player. Claude's spend is counted in `songs_budget` (millionths of a dollar a month); at 80% of `SONGS_CLAUDE_MONTHLY_USD` explaining falls back to Gemini, then Groq. Adam's Claude Console limit is the hard stop; Google's budget only warns.
+- **Songs stuck in *listening*.** Table Editor → `songs`, filtered on `state = listening`. One is normal while Gemini is busy; the corner retries on its own. `lease_until` in the future means a listen is running (at most one game-wide). After 4 paid answers that couldn't be used, a song fails as `unheard` so no one pays for it again; to give one another chance, set `state` back to `listening` and `paid_tries` to 0.
+- **A bad word fix.** Any player can undo it in the corner. The history is in `song_fixes`.
+- **The real cost per song** goes here after the eval (`scripts/song-eval.ts`, #525).
+
 ## Releasing
 
 [DEPLOY](DEPLOY.md#releasing):
