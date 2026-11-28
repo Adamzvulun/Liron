@@ -214,10 +214,10 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('song-fix:' || p_user::text, 0));
   -- Letters and marks only: no digits, no punctuation, no tatweel.
   if p_after is null or p_after !~
-     '^[\u0621-\u063F\u0641-\u064A\u064B-\u0652\u0670\u0671-\u06D3\u0750-\u077F]{1,30}$' then
+     '^[\u0621-\u063F\u0641-\u064A\u064B-\u0655\u0670\u0671-\u06D3\u0750-\u077F]{1,30}$' then
     raise exception 'the word must be 1 to 30 Arabic letters' using errcode = '22023';
   end if;
-  if (select count(*) from public.song_fixes where user_id = p_user
+  if (select count(*) from public.song_fixes where user_id = p_user and at > now() - interval '2 days'
         and public.song_day(p_user, at) = today) >= 20 then
     raise exception 'too many fixes today' using errcode = 'P0429';
   end if;
@@ -291,7 +291,7 @@ begin
     raise exception 'not signed in' using errcode = '42501';
   end if;
   return coalesce((select jsonb_agg(to_jsonb(f) - 'user_id' - 'undone_by' order by f.at, f.id)
-    from public.song_fixes f where f.user_id = uid), '[]'::jsonb);
+    from public.song_fixes f where f.user_id = uid or f.undone_by = uid), '[]'::jsonb);
 end;
 $$;
 revoke execute on function public.my_song_fixes() from public, anon;
