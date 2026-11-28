@@ -62,6 +62,10 @@ const PLAYER_TABLES: Record<string, string> = {
   home_notes: 'visitor_id',
   // The error log (task 10.1): written through report_error() only, read by nobody here.
   error_log: 'player_id',
+  // The songbook (task 15.3a): a player’s own rows; the songs themselves are shared below.
+  songbook: 'user_id',
+  songbook_lines: 'user_id',
+  song_claims: 'user_id',
 };
 
 /**
@@ -86,6 +90,10 @@ const SHARED_TABLES = [
   'site_usage',
   'subject_event_kinds',
   'subjects',
+  'song_fixes',
+  'song_site_days',
+  'songs',
+  'songs_budget',
   'world_events',
 ];
 
@@ -258,6 +266,10 @@ async function seed(id: string) {
     `insert into gifts (from_id, to_id, item_id, price) values ($1, '${T}', 'cloak', 180)`,
     `insert into homes (user_id, layout) values ($1, home_starter())`,
     `insert into home_notes (visitor_id, host_id, note) values ($1, '${T}', 'tea')`,
+    `insert into songs (video_id, title) select 'AAAAAAAAAAA', 'x' where $1::uuid is not null on conflict do nothing`,
+    `insert into songbook (user_id, video_id) values ($1, 'AAAAAAAAAAA')`,
+    `insert into songbook_lines (user_id, video_id, line) values ($1, 'AAAAAAAAAAA', 0)`,
+    `insert into song_claims (user_id, day, video_id) values ($1, '2026-11-02', 'AAAAAAAAAAA')`,
     `insert into error_log (player_id, message, stack, route, version, user_agent)
        values ($1, 'boom', '', '/', '1', '')`,
   ];

@@ -99,6 +99,29 @@ describe('delete_my_account (#500)', () => {
     expect(await count('select 1 from friendships where $1 in (low, high)', [A])).toBe(1);
   });
 
+  it('removes a player’s songbook and claims; their fixes and songs stay, anonymized', async () => {
+    const v = 'AAAAAAAAAAA';
+    await db.query(`insert into songs (video_id, title, created_by) values ($1, 'x', $2)`, [v, B]);
+    await db.query(`insert into songbook (user_id, video_id) values ($1, $2)`, [B, v]);
+    await db.query(`insert into songbook_lines (user_id, video_id, line) values ($1, $2, 0)`, [
+      B,
+      v,
+    ]);
+    await db.query(`insert into song_claims (user_id, day, video_id) values ($1, now(), $2)`, [
+      B,
+      v,
+    ]);
+    await db.query(
+      `insert into song_fixes (video_id, line, word, before, after, user_id) values ($1, 0, 0, 'a', 'b', $2)`,
+      [v, B],
+    );
+    await as(B, 'select delete_my_account()');
+    for (const t of ['songbook', 'songbook_lines', 'song_claims'])
+      expect(await count(`select 1 from ${t}`), t).toBe(0);
+    expect(await count('select 1 from songs where created_by is null')).toBe(1);
+    expect(await count('select 1 from song_fixes where user_id is null')).toBe(1);
+  });
+
   it('is only for a signed-in player: no one else’s account, no anonymous call', async () => {
     await expect(as(null, 'select delete_my_account()')).rejects.toThrow(/not signed in/);
     await db.exec('savepoint anon');
@@ -119,7 +142,13 @@ describe('delete_my_account (#500)', () => {
     const notCascading = refs.rows
       .filter((r) => r.how !== 'c')
       .map((r) => `${r.t}.${r.col}:${r.how}`);
-    expect(notCascading).toEqual(['invites.used_by:n']);
+    // A player's fixes and the songs they started stay, anonymized.
+    expect(notCascading).toEqual([
+      'invites.used_by:n',
+      'song_fixes.undone_by:n',
+      'song_fixes.user_id:n',
+      'songs.created_by:n',
+    ]);
   });
 
   it('a friend’s shelf, feed, visits, challenges, notes and gifts still work', async () => {

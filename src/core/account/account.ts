@@ -27,6 +27,8 @@ export const MY_TABLES: readonly (readonly [table: string, ...order: string[]])[
   ['player_achievements', 'user_id', 'achievement_id'],
   ['friend_codes', 'user_id'],
   ['homes', 'user_id', 'room'],
+  ['songbook', 'user_id', 'video_id'],
+  ['songbook_lines', 'user_id', 'video_id', 'line'],
 ];
 /**
  * What friends sent or are, read through the functions that show only the player's own side (the
@@ -51,6 +53,7 @@ export const NOT_INCLUDED: Record<string, string> = {
   gifts: 'in the file as my_gifts',
   home_notes: 'in the file as my_notes',
   friendships: 'in the file as fellowship',
+  song_claims: 'a daily counter',
   error_log: 'our own crash log: no one can read it, and it holds nothing you typed',
 };
 const PAGE = 1000;
