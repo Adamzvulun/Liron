@@ -1,88 +1,147 @@
-# Proposals: retro 1, 2026-11-28
+# Proposals: retro 2, 2026-11-28
 
-**Data is thin.** LOG.md has 2 rows. The other evidence is git (#531 to #549) and HANDOFF items 203 to 206, which predate the log and carry no token counts. So there are 3 proposals, not 5. Nothing had been applied by the loop, so nothing was measured.
+**Data:** 10 task rows since retro 1 (LOG rows from "Self-improvement loops" through "15.4"). Seven are tooling tasks on the agents and hooks. Three are feature tasks (15.3a, 15.3b, 15.4), and they carry 73% of the logged tokens (about 1,296k of 1,766k). All three needed two review rounds. So this retro is about the feature tasks. Two rows (Read-only Bash, and 15.4) leave out a re-review's cost, so the token figures are a lower bound.
 
-## #1 Say that the graph has no string literals, and merge scout's two Grep lines
+**Measured** (details in CHANGELOG.md): #1 neutral, kept (it simplifies); #2 better on prompt lines, and the privacy check has nothing to read yet; #3 neutral, no data (`tester` was called in none of the 10 tasks).
 
-**Class:** small (clarify a prompt).
+**Not proposed:** adding `tsc` or `eslint` to the reviewer's read-only Bash. That widens a permission, which is a hard limit, and both can write or run code (`tsc -b` writes build output; eslint runs its JS config). #5 handles the same problem by putting the results in the brief instead. Raising `maxTurns` isn't proposed either: a longer builder run re-reads a larger context on every turn, so #6 splits the work instead.
+
+## #4 Give builder the risk list for migrations, paid APIs and privacy text
+
+**Status:** applied 2026-11-28 (commit "improve: … (proposal #4)").
+
+**Class:** small (add project facts to a prompt).
 
 **Problem and evidence:**
-- LOG.md, row 1 (`460d32a`): "The graph indexes symbols, not string literals: grep for ids like `'spell-90'`." HANDOFF 206 says the same: `'spell-90'` "still needed a grep".
-- `scout.md:18` and `architect.md:16` say "Grep only for exact text in files the graph already named". For an event id, key or test name the graph names no file, so that rule sends the agent around in circles.
-- `scout.md:20` ("Then Grep and Glob for exact text…") repeats line 18 and contradicts its "only".
+- LOG, 15.3a: rework, 2 builder and 2 reviewer calls (273.8k). Lesson: "A migration brief must name the tests that enforce table lists (isolation, delete-account, account) and say 'column grants' when a shared table holds who-did-what." Fix commit `bf5c6d9` touches exactly `isolation.test.ts`, `delete-account.test.ts` and `account.test.ts`. `0d3b519`: the "Download my data" e2e failed because `tests/e2e/fake-supabase.ts` didn't serve the new tables.
+- LOG, 15.3b: rework (438.6k). Lesson: "brief a 'what the client controls' list (ids, durations, attempts, ops callable out of order) and a once-per-thing guard in the database; the first draft trusted the client's duration and left settle open." `0d3b519` adds `begin_settle()` and `add_listen_try()` to the 15.3a migration, two cost holes that the 15.3b review found after the 15.3a review had passed.
+- LOG, 15.4: rework (583.5k+). Lesson: "privacy lines must name every outside service." The privacy text changed in `e6ce8a6`, then 3 more times for length (#7), then again after the log row in `2e4ff55` ("Say Groq only gets the lyrics").
+- These lessons are only in LOG.md. `builder.md` has one generic migration line and nothing about `api/` or privacy, so the next builder starts without them.
 
 **Change:**
-
-```diff
---- a/.claude/agents/scout.md
-+++ b/.claude/agents/scout.md
-@@ -18,3 +18,2 @@
--- **Ask the code graph first** (`.claude/CLAUDE.md`, The code graph): `graphify query "<question>"`, `graphify affected "<X>"`, `graphify path "<A>" "<B>"` or `graphify explain "<X>"`, then read only the files and lines it names. Grep only for exact text in files the graph already named. If files changed since the last graph update, run `graphify update .` first.
-+- **Ask the code graph first** (`.claude/CLAUDE.md`, The code graph): `graphify query "<question>"`, `graphify affected "<X>"`, `graphify path "<A>" "<B>"` or `graphify explain "<X>"`, then read only the excerpts it names, never whole large files. The graph holds symbols, not string literals: Grep ids, keys and test names (`'spell-90'`) directly; otherwise Grep only for exact text in files the graph named. If files changed since the last graph update, run `graphify update .` first.
- - Use Bash only for `graphify` commands; never for anything that changes files.
--- Then Grep and Glob for exact text; read only the excerpts you need, never whole large files.
---- a/.claude/agents/architect.md
-+++ b/.claude/agents/architect.md
-@@ -16 +16 @@
--- **Ask the code graph first** (`.claude/CLAUDE.md`, The code graph): `graphify query "<question>"`, `graphify affected "<X>"`, `graphify path "<A>" "<B>"` or `graphify explain "<X>"`, then read only the files and lines it names. Grep only for exact text in files the graph already named. If files changed since the last graph update, run `graphify update .` first.
-+- **Ask the code graph first** (`.claude/CLAUDE.md`, The code graph): `graphify query "<question>"`, `graphify affected "<X>"`, `graphify path "<A>" "<B>"` or `graphify explain "<X>"`, then read only the files and lines it names. The graph holds symbols, not string literals: Grep ids, keys and test names directly; otherwise Grep only for exact text in files the graph named. If files changed since the last graph update, run `graphify update .` first.
-```
-
-**Expected effect:** fewer wasted graph queries on literal lookups. Net prompt lines -1.
-
-**Measure:** the scout and architect tool calls per lookup (LOG Cost column), and prompt lines.
-
-## #2 State the memory rule once, in CLAUDE.md, instead of in seven agents
-
-**Class:** needs-Adam (it changes `.claude/CLAUDE.md`, the orchestrator rules).
-
-**Problem and evidence:**
-- The same 1-line memory rule, word for word, is in 7 agents: `architect.md:21`, `builder.md:28`, `cleanup.md:24`, `researcher.md:16`, `reviewer.md:23`, `scout.md:23`, `tester.md:24`. ROSTER.md (Deliberate choices, Memory) says it an eighth time.
-- Subagents load `.claude/CLAUDE.md`: this retro run received it as project instructions. So one copy reaches every agent.
-- CLAUDE.md "Keep it lean": "Each retro looks for text to merge or delete." This is the largest exact duplicate in the prompts.
-- `.claude/agent-memory/` doesn't exist yet: no agent has written memory, so nothing depends on the agents' own wording.
-
-**Change:** delete that line from the 7 agent files (each the same hunk), and extend the existing CLAUDE.md sentence:
 
 ```diff
 --- a/.claude/agents/builder.md
 +++ b/.claude/agents/builder.md
-@@ -28 +27,0 @@
--- **Memory:** save only stable, reusable facts (project quirks, where things live, recurring failures and their fixes, commands that work). Never task-specific state, secrets, guesses or personal data (the repo is public). Correct or delete a note as soon as it's proven wrong.
+@@ -23 +23,3 @@
+-- Migrations are forward-only, each with its own version prefix, with RLS and functions per the existing pattern.
++- Migrations are forward-only, each with its own version prefix, with RLS and functions per the existing pattern. A new table also goes in the tests that list tables (`supabase/tests/isolation.test.ts`, `supabase/tests/delete-account.test.ts`, `src/core/account/account.test.ts`), and in `tests/e2e/fake-supabase.ts` if "Download my data" reads it. A shared table that records who did what gets column grants.
++- Paid or outside APIs (`api/`): trust nothing the client sends (ids, durations, attempt counts, calls made out of order), and guard each paid step once per thing in the database, not only in the handler.
++- Privacy text names every outside service that gets data, and exactly what each one gets.
 ```
 
-(The same deletion in `architect.md:21`, `cleanup.md:24`, `researcher.md:16`, `reviewer.md:23`, `scout.md:23` and `tester.md:24`.)
+**Expected effect:** builder's first drafts of migration, `api/` and privacy work cover what the second review rounds found. Fewer review rounds on feature tasks. +2 prompt lines, offset by #8.
 
-```diff
---- a/.claude/CLAUDE.md
-+++ b/.claude/CLAUDE.md
-@@ -87 +87 @@
--- **Log every task:** after each one, add one row to `improve/LOG.md`: date, task, agents (model/effort), result (`first-pass`, `rework` or `failed`), the tokens and tool calls each agent call reported, and the lesson (from the agents' `Lessons:` lines). Memory agents keep stable facts in `.claude/agent-memory/<name>/`.
-+- **Log every task:** after each one, add one row to `improve/LOG.md`: date, task, agents (model/effort), result (`first-pass`, `rework` or `failed`), the tokens and tool calls each agent call reported, and the lesson (from the agents' `Lessons:` lines). Memory agents keep only stable, reusable facts in `.claude/agent-memory/<name>/` (quirks, where things live, recurring failures and their fixes, commands that work), never task state, secrets, guesses or personal data (the repo is public), and fix or delete a note once it's proven wrong.
-```
+**Measure:** first-time review pass rate on rows that touch `supabase/migrations/`, `api/` or privacy text, and tokens per feature task.
 
-**Expected effect:** net prompt lines -7, with the same rule in force. No safety rule is removed: the privacy part moves to the file every agent loads.
+## #5 Run the full local checks before the PR, and give the reviewer their results
 
-**Measure:** prompt lines (the scoreboard). At the next retro, read `.claude/agent-memory/*/MEMORY.md` for task state or personal data. If any shows up, revert.
-
-## #3 Stop rerunning intermittent tests: name them, and make a second sighting a root-cause task
-
-**Class:** small (add a project fact, clarify a prompt).
+**Class:** needs-Adam (it changes the orchestrator rules in `.claude/CLAUDE.md`).
 
 **Problem and evidence:**
-- `tester.md:20`: "Never call a red result a flake."
-- HANDOFF 203 did exactly that twice during the /away run. It said `arabic-words.spec.ts:201` ("sentence-long choices stack on a phone…") was "flaky once… Watch it" (#538). It called the load-budget @timing test "noise" after a 3-of-3 rerun (#544). Neither got a task, and "Watch it" is in no agent's prompt or memory, so the next run starts blind.
+- `tester` (the full local checks) appears in none of the 10 LOG rows, including the three feature tasks. CLAUDE.md step 5 says "the tests pass" but not which tests or when.
+- HANDOFF 209: "On the way, the CI found that the e2e fake Supabase must serve every table 'Take your data' reads." That failure needed its own fix (`0d3b519`). The three guidebook commits (`635df2f`, `ee35a03`, `879a8b9`) also came after the reviewed fixes were committed.
+- The reviewer's read-only Bash allows only `npx vitest run <paths>` from the test tools (`.claude/hooks/write-only-under.sh`, the `npx)` case). `reviewer.md` never says that `tsc`, `eslint` and `prettier` are blocked or where their results come from. The orchestrator reports reviewers hitting that block. The LOG rows don't record it, so the size of this problem is a report, not a measured number. Reviewer tool calls were high on the feature tasks: 21, 28 and 36 against `maxTurns: 25`.
 
 **Change:**
 
 ```diff
---- a/.claude/agents/tester.md
-+++ b/.claude/agents/tester.md
-@@ -20 +20,2 @@
- - Never call a red result a flake. Reproduce it, find the cause, and fix the cause (with `--trace on` only for the failing test).
-+- Known intermittent, cause not found yet: `arabic-words.spec.ts:201` (phone choices stack, #538) and the load-budget `@timing` test (#544). If one fails again, report it as a root-cause task for the orchestrator, not a pass on rerun.
+--- a/.claude/CLAUDE.md
++++ b/.claude/CLAUDE.md
+@@ -73 +73 @@
+-5. Nothing is done until `reviewer` (with ponytail-review) passes and the tests pass.
++5. Nothing is done until `reviewer` (with ponytail-review) passes and the full local checks (tester's list) pass locally, before the PR, not first in CI. The reviewer's Bash can't run tsc, eslint or prettier, so its brief carries their results.
+--- a/.claude/agents/reviewer.md
++++ b/.claude/agents/reviewer.md
+@@ -13 +13 @@
+-You are the reviewer for Waymark (repo Liron). You review; you never edit files (except your memory folder), commit or push. Use Bash only for read-only commands (`git diff`, `git log`, `git show`, `npx vitest run <paths>`; a hook enforces this). Load `code-reviewer` or `secure-code-guardian` with the Skill tool when the change is large or touches auth, RLS, `api/` or user input.
++You are the reviewer for Waymark (repo Liron). You review; you never edit files (except your memory folder), commit or push. Use Bash only for read-only commands (`git diff`, `git log`, `git show`, `npx vitest run <paths>`; a hook enforces this). Don't try tsc, eslint or prettier: their results come from the brief, and if they're missing, say so in what you did not check. Load `code-reviewer` or `secure-code-guardian` with the Skill tool when the change is large or touches auth, RLS, `api/` or user input.
 ```
 
-**Expected effect:** the next failure of either test becomes a fix instead of a rerun. It raises the bar, so it stays inside the hard limits.
+**Expected effect:** no failures found first in CI, and no blocked reviewer calls. This raises the bar, so it stays inside the hard limits. 0 net lines.
 
-**Measure:** first-time review pass rate and rework, and whether a LOG row names either test. Once one is fixed, delete its name from the line.
+**Measure:** a LOG row that names who ran the full checks; review-fix commits that follow a CI failure (0 is the target); reviewer tool calls per review.
+
+## #6 Size builder tasks to fit their turns, instead of resuming builders
+
+**Class:** needs-Adam (orchestrator rules in `.claude/CLAUDE.md`).
+
+**Problem and evidence:**
+- LOG, 15.4: "builder sonnet/medium (resumed twice)", 149.0k/44, then 169.3k/59 on resume, then 194.4k/27 for the fixes. `builder.md` has `maxTurns: 40`. Two `wip(songs): … in progress` commits (`6404944`, `9529c41`) mark where the builder stopped.
+- Each later builder call costs more than the one before (15.3b: 105.4k, then 126.2k; 15.4: 149k, then 169k, then 194k), because a resumed agent carries its whole transcript. Feature-task cost rose 274k, then 439k, then 584k.
+- CLAUDE.md step 2 says to pick an agent per task, but not how big a task should be.
+
+**Change:**
+
+```diff
+--- a/.claude/CLAUDE.md
++++ b/.claude/CLAUDE.md
+@@ -70 +70 @@
+-2. Write a short plan: the tasks, the agent for each (model and effort), the order and dependencies, what runs in parallel.
++2. Write a short plan: the tasks, the agent for each (model and effort), the order and dependencies, what runs in parallel. Size each builder task to fit well inside its turns (about one module or component with its tests); split a big UI feature rather than resume a builder.
+```
+
+**Expected effect:** no resumed builders and no `wip` commits. Lower tokens per feature task, because each call starts with a small context. 0 net lines.
+
+**Measure:** tokens per task (feature rows), and the number of "resumed" notes in LOG rows and `wip` commits.
+
+## #7 Tell builder which tests check `content/`, and how the guidebook counts sentences
+
+**Status:** applied 2026-11-28 (commit "improve: … (proposal #7)").
+
+**Class:** small (add a project fact).
+
+**Problem and evidence:**
+- The 15.4 review fix (`e6ce8a6`) made the songs guidebook page longer. Then three commits, one a minute apart, tried to bring it back under 5 sentences: `635df2f` ("Keep the songs guide page to five sentences"), `ee35a03` ("take two") and `879a8b9` ("take three"). Take two only dropped "(lrclib.net)", which was never counted. The check is `src/core/guide/guidebook.test.ts:8`, which splits at `.`, `!` or `?` followed by a space. Take three joined two sentences with a semicolon.
+- LOG, 15.4 lesson: "Prose in `guide.json` must keep the five-sentence check: run the full vitest before the first commit."
+- `builder.md:27` says to run "`npx vitest run <tests>`" for what you changed. For `content/`, the checking tests are elsewhere (spelling, overlap, guidebook), so "your tests" misses them. Each take also hand-edited `docs/game/guide-words.md`, which `tests/guide-words.test.ts` generates.
+
+**Change:**
+
+```diff
+--- a/.claude/agents/builder.md
++++ b/.claude/agents/builder.md
+@@ -20 +20 @@
+-- Content (letters, words, tales, lessons, Morse) is data in `content/`, not code.
++- Content (letters, words, tales, lessons, Morse) is data in `content/`, not code. Tests elsewhere check it (spelling, the overlap test, `src/core/guide/guidebook.test.ts`: 2 to 5 sentences a guidebook page, counted at `.`, `!` or `?` plus a space), so after touching `content/` run the whole `npx vitest run`. Remake `docs/game/guide-words.md` with `GUIDE_WORDS=write npx vitest run tests/guide-words.test.ts`, not by hand.
+```
+
+**Expected effect:** a content change comes back from builder already passing the content tests, with no extra fix commits. The test stays as it is. 0 net lines.
+
+**Measure:** fix commits after a builder hand-back that touch only `content/` or `docs/game/guide-words.md` (0 is the target); first-time review pass rate.
+
+## #8 Delete the duplicated "context comes from the brief" bullets and agent-architect's stale graph line
+
+**Status:** applied 2026-11-28 (commit "improve: … (proposal #8)").
+
+**Class:** small (clarify a prompt by deleting duplicates).
+
+**Problem and evidence:**
+- The same bullet appears word for word in `builder.md:16`, `tester.md:16` and `scribe.md:13`. CLAUDE.md (The code graph, "Who queries") already says it, and every subagent loads CLAUDE.md: "`builder`, `tester` and `scribe` don't query; the orchestrator puts the files and callers that matter in their brief." ROSTER.md says it a third time.
+- `agent-architect.md:14` still says "Grep only for exact text in files the graph already named". Proposal #1 (`677d369`) changed that sentence in scout and architect but missed this copy, so the three prompts now disagree. CLAUDE.md already lists agent-architect among the agents that query the graph, with the commands.
+- CLAUDE.md "Keep it lean": "Each retro looks for text to merge or delete."
+
+**Change:**
+
+```diff
+--- a/.claude/agents/builder.md
++++ b/.claude/agents/builder.md
+@@ -16 +15,0 @@
+-- **Context comes from the brief.** The orchestrator's task brief names the files, callers and tests that matter (from the code graph). Start there; don't run `graphify query` yourself. If the brief misses something, a targeted Grep is fine.
+--- a/.claude/agents/tester.md
++++ b/.claude/agents/tester.md
+@@ -16 +15,0 @@
+-- **Context comes from the brief.** The orchestrator's task brief names the files, callers and tests that matter (from the code graph). Start there; don't run `graphify query` yourself. If the brief misses something, a targeted Grep is fine.
+--- a/.claude/agents/scribe.md
++++ b/.claude/agents/scribe.md
+@@ -13 +12,0 @@
+-- **Context comes from the brief.** The orchestrator's task brief names the files, callers and tests that matter (from the code graph). Start there; don't run `graphify query` yourself. If the brief misses something, a targeted Grep is fine.
+--- a/.claude/agents/agent-architect.md
++++ b/.claude/agents/agent-architect.md
+@@ -14 +13,0 @@
+-- **Ask the code graph first** (`.claude/CLAUDE.md`, The code graph): `graphify query "<question>"`, `graphify affected "<X>"`, `graphify path "<A>" "<B>"` or `graphify explain "<X>"`, then read only the files and lines it names. Grep only for exact text in files the graph already named. If files changed since the last graph update, run `graphify update .` first.
+```
+
+**Expected effect:** -4 prompt lines, and one place for each rule, so the copies can't drift apart again. Nothing is lost: CLAUDE.md keeps both rules.
+
+**Measure:** prompt lines (scoreboard). At the next retro, check that builder, tester and scribe still don't run `graphify query`, which would show up in their tool calls and Lessons.
