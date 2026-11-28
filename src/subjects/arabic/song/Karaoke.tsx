@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { SubjectApi } from '../../../core/subject.ts';
 import { latinToHebrew } from '../phrases/hebrew.ts';
 import { normalizeArabic } from '../phrases/understood.ts';
 import {
@@ -13,6 +14,7 @@ import {
 } from './api.ts';
 import { markWords } from './mark.ts';
 import { RETRY_SECONDS, stepNudge } from './plan.ts';
+import { KEEP_MAX } from './review.ts';
 import { currentLine, currentWord } from './timing.ts';
 import { loadYouTube, YT_HOST, type YtPlayer } from './youtube.ts';
 import './song.css';
@@ -56,6 +58,7 @@ const Cant = ({ video }: { video: string }) => (
 
 export function Karaoke({
   video,
+  api,
   db,
   sing,
   known,
@@ -63,6 +66,7 @@ export function Karaoke({
   hebrew,
 }: {
   video: string;
+  api: SubjectApi;
   db: SupabaseClient;
   sing: SongSource;
   known: ReadonlySet<string>;
@@ -80,6 +84,8 @@ export function Karaoke({
   const [playerError, setPlayerError] = useState<number | null>(null);
   const [playerUp, setPlayerUp] = useState(false);
   const [nudge, setNudge] = useState(0);
+  const [kept, setKept] = useState<ReadonlySet<number>>(new Set());
+  const [keepError, setKeepError] = useState(false);
   const [lit, setLit] = useState({ line: -1, word: -1 });
   const [hideEnglish, setHideEnglish] = useState(false);
   const [announce, setAnnounce] = useState(true);
@@ -146,6 +152,8 @@ export function Karaoke({
     setApprox([]);
     setFixes([]);
     setPicked(null);
+    setKept(new Set());
+    setKeepError(false);
     setPlayerError(null);
     setPlayerUp(false);
     setExplainFailed(false);
@@ -156,6 +164,12 @@ export function Karaoke({
         ...(problem === 'cant-embed' && { cant: true as const }),
       });
 
+    // A song opened sends `song-open` once; a failed save isn't worth stopping the song for.
+    let sent = false;
+    const sendOpen = () => {
+      sent = true;
+      api.saveSession({ events: [{ kind: 'song-open' }] }).catch(() => undefined);
+    };
     const go = async () => {
       const yt = await loadYouTube();
       if (!alive()) return;
@@ -188,8 +202,12 @@ export function Karaoke({
       const book = await db.from('songbook').select('nudge').eq('video_id', video);
       const saved = Number((book.data as { nudge: unknown }[] | null)?.[0]?.nudge);
       if (alive() && Number.isFinite(saved)) setNudge(saved);
+      const mine = await db.from('songbook_lines').select('line').eq('video_id', video);
+      if (alive() && mine.data)
+        setKept(new Set((mine.data as { line: number }[]).map((r) => r.line)));
       if (answer.approx?.length) setApprox(answer.approx);
       setPhase(answer.state === 'ready' ? 'ready' : 'listening');
+      if (answer.state === 'ready') sendOpen();
       // The first listen is now; the retries follow at 30 s, 1, 2, 4 and 8 minutes.
       for (let attempt = 0; answer.state === 'listening' && alive(); attempt++) {
         const wait = attempt > 0 ? RETRY_SECONDS[attempt - 1] : 0;
@@ -206,6 +224,7 @@ export function Karaoke({
         return setPhase({ say: FAILURES[answer.failure ?? ''] ?? PROBLEM_TEXT.failed });
       setSong(answer);
       setPhase('ready');
+      if (!sent) sendOpen();
       // A song heard by ear is settled once, then every line is explained.
       if (answer.source === 'heard') {
         await sing.call({ op: 'settle', video, attempt: 0 }).catch(() => undefined);
@@ -248,6 +267,14 @@ export function Karaoke({
       () => undefined,
       () => undefined,
     );
+  };
+
+  const keep = async (line: number) => {
+    setKeepError(false);
+    const { error } = await db.rpc('keep_song_line', { p_video: video, p_line: line });
+    if (error) return setKeepError(true);
+    setKept((k) => new Set([...k, line]));
+    api.saveSession({ events: [{ kind: 'song-line-kept' }] }).catch(() => undefined);
   };
 
   const fix = async (line: number, word: number) => {
@@ -359,6 +386,14 @@ export function Karaoke({
               The meanings couldn’t be written yet. They’ll fill in later.
             </p>
           )}
+          {kept.size >= KEEP_MAX && (
+            <p className="song__small">You’ve kept {KEEP_MAX} lines from this song, the most.</p>
+          )}
+          {keepError && (
+            <p className="lesson__warning" role="alert">
+              That line couldn’t be kept. Check your connection and try again.
+            </p>
+          )}
           <ol className="song__list">
             {lines.map((l, i) => {
               const e: Explained | null | undefined = explained[i];
@@ -397,6 +432,16 @@ export function Karaoke({
                     </p>
                   )}
                   {e && !hideEnglish && <p className="song__en">{e.en}</p>}
+                  {song && (
+                    <button
+                      type="button"
+                      className="song__link"
+                      disabled={kept.has(i) || kept.size >= KEEP_MAX}
+                      onClick={() => void keep(i)}
+                    >
+                      {kept.has(i) ? 'Kept' : 'Keep this line'}
+                    </button>
+                  )}
                   {here >= 0 && words[here] && (
                     <div
                       className="song__panel"

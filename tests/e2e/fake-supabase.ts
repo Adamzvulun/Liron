@@ -153,7 +153,7 @@ export interface Extras {
     left?: Record<string, string>;
   };
   /** The singer's corner's tables (15.4); a test's /api/song mock changes them. */
-  song?: Record<'songbook' | 'songs' | 'song_fixes', Record<string, unknown>[]>;
+  song?: Record<'songbook' | 'songbook_lines' | 'songs' | 'song_fixes', Record<string, unknown>[]>;
   /** What the player's room has ever held (task 8.2), as `my_home_held` returns it. */
   held?: string[];
   /** The player's saved room (task 7.3), as `my_home` returns it; `save_home` replaces it. */
@@ -296,8 +296,8 @@ export async function fakeSupabase(
     // The songbook (15.3a): nothing opened yet.
     // The singer's corner (15.4): the test's own rows, filtered by `video_id=eq.` or `in.(…)`.
     const song = extras.song;
-    if (song && /^\/rest\/v1\/(songbook|songs|song_fixes)$/.test(url.pathname)) {
-      const table = url.pathname.split('/')[3] as 'songbook' | 'songs' | 'song_fixes';
+    if (song && /^\/rest\/v1\/(songbook|songbook_lines|songs|song_fixes)$/.test(url.pathname)) {
+      const table = url.pathname.split('/')[3] as keyof typeof song;
       const want = url.searchParams.get('video_id') ?? '';
       const ids = want.startsWith('eq.')
         ? [want.slice(3)]
@@ -307,6 +307,11 @@ export async function fakeSupabase(
       let rows = song[table].filter((r) => !ids || ids.includes(String(r.video_id)));
       if (table === 'song_fixes') rows = rows.filter((r) => !r.undone_at);
       return route.fulfill({ json: rows });
+    }
+    if (url.pathname === '/rest/v1/rpc/keep_song_line') {
+      const a = route.request().postDataJSON() as { p_video: string; p_line: number };
+      extras.song?.songbook_lines.push({ video_id: a.p_video, line: a.p_line });
+      return route.fulfill({ json: null });
     }
     if (url.pathname === '/rest/v1/rpc/set_song_nudge') {
       const a = route.request().postDataJSON() as { p_video: string; p_nudge: number };

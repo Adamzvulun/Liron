@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import type { ReviewStatus } from '../../../core/subject.ts';
+import { makeBlanks, parseSongItem, pickDue, songGrade, songItemId, songScore } from './review.ts';
+
+// Made-up lines: no real lyrics live in git.
+const SONG = ['بيت كبير جدا', 'قمر وشمس', 'نجمة بعيدة'];
+const rand = () => 0.3;
+const at = (days: number): ReviewStatus => ({
+  due: new Date(Date.UTC(2027, 0, 10 + days)),
+  phase: 'review',
+  reps: 4,
+  lapses: 0,
+});
+
+describe('song card ids', () => {
+  it('round-trips, and refuses anything else', () => {
+    expect(parseSongItem(songItemId('abcdefghijk', 12))).toEqual({
+      video: 'abcdefghijk',
+      line: 12,
+    });
+    for (const bad of [
+      'song:short:1',
+      'spell:abcdefghijk:1',
+      'song:abcdefghijk:x',
+      'song:abcdefghijk:1:2',
+    ])
+      expect(parseSongItem(bad)).toBeNull();
+  });
+});
+
+describe('makeBlanks', () => {
+  it('hides one word with 4 choices, the answer among them and no word twice', () => {
+    const [b, ...rest] = makeBlanks(SONG[0] as string, SONG, 0, rand) ?? [];
+    expect(rest).toEqual([]);
+    expect(b?.choices).toHaveLength(4);
+    expect(new Set(b?.choices).size).toBe(4);
+    expect(b?.choices).toContain(b?.answer);
+    expect(SONG[0]?.split(' ')[b?.at ?? -1]).toBe(b?.answer);
+  });
+
+  it('hides two words once the card is known', () => {
+    const blanks = makeBlanks(SONG[0] as string, SONG, 3, rand) ?? [];
+    expect(blanks).toHaveLength(2);
+    expect(blanks[0]?.at).toBeLessThan(blanks[1]?.at ?? 0);
+  });
+
+  it('skips a song with too few different words', () => {
+    expect(makeBlanks('بيت كبير', ['بيت كبير'], 0, rand)).toBeNull();
+    expect(makeBlanks('و', SONG, 0, rand)).toBeNull(); // no word of 2 letters
+  });
+});
+
+describe('grading', () => {
+  it('takes the worst blank: first try Good, second Hard, otherwise Again', () => {
+    expect(songGrade([1])).toBe('good');
+    expect(songGrade([1, 2])).toBe('hard');
+    expect(songGrade([2, null])).toBe('again');
+    expect(songScore([1, null])).toBe(0.5);
+  });
+});
+
+describe('pickDue', () => {
+  it('takes new and due cards, most overdue first, new last, and leaves the rest', () => {
+    const status = new Map([
+      ['a', at(-1)],
+      ['b', at(-5)],
+      ['c', at(5)],
+    ]);
+    expect(pickDue(['a', 'b', 'c', 'd', 'e'], status, new Date(Date.UTC(2027, 0, 10)))).toEqual([
+      'b',
+      'a',
+      'd',
+      'e',
+    ]);
+  });
+});

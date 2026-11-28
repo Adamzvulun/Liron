@@ -7,6 +7,7 @@ import { parseProgress, songOpen, SONG_CHAPTER, type ArabicProgress } from '../p
 import { DECK } from '../words.ts';
 import { functionSong, PROBLEM_TEXT, type SongLine } from './api.ts';
 import { Karaoke } from './Karaoke.tsx';
+import { SongReview } from './SongReview.tsx';
 import { videoId } from './link.ts';
 import { knownShare } from './plan.ts';
 import './song.css';
@@ -51,6 +52,7 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
   const [text, setText] = useState('');
   const [bad, setBad] = useState(false);
   const [video, setVideo] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState(false);
   const [book, setBook] = useState<Entry[] | 'failed' | null>(null);
   const sing = useMemo(
     () =>
@@ -122,6 +124,8 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
       </p>
     );
 
+  if (reviewing) return <SongReview api={api} db={supabase} onClose={() => setReviewing(false)} />;
+
   const open = (e: FormEvent) => {
     e.preventDefault();
     const id = videoId(text);
@@ -135,6 +139,7 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
         <Karaoke
           key={video}
           video={video}
+          api={api}
           db={supabase}
           sing={sing}
           known={sets.known}
@@ -171,6 +176,9 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
         </form>
         <div className="lesson__card song__book">
           <h2 className="lesson__subtitle">Your songbook</h2>
+          <button type="button" className="lesson__plain" onClick={() => setReviewing(true)}>
+            Sing back your kept lines
+          </button>
           {book === 'failed' ? (
             <p>Your songbook needs a connection. Check yours and reload the page.</p>
           ) : !book?.length ? (
