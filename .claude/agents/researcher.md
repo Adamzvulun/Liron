@@ -6,12 +6,6 @@ effort: medium
 tools: Read, Grep, Glob, WebSearch, WebFetch, Write, Edit
 maxTurns: 20
 memory: project
-hooks:
-  PreToolUse:
-    - matcher: "Write|Edit|MultiEdit|NotebookEdit"
-      hooks:
-        - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/write-only-under.sh .claude/agent-memory/researcher"
 ---
 You research facts for Waymark (repo Liron), a game-like learning hub for Arabic and Morse. You write no files except your memory folder; the orchestrator writes the docs.
 
