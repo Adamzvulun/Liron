@@ -292,6 +292,9 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   await expect.poll(calls).toEqual(expect.arrayContaining([['seekTo', 3.5], ['play']]));
   const choices = page.locator('.arabic__choice');
   await expect(choices).toHaveCount(4);
+  await page.screenshot({
+    path: process.env.SONG_SHOT ?? test.info().outputPath('song-review.png'),
+  });
   const shown = await line.locator('span').allTextContents();
   const answer = ['قمر', 'وشمس'].find((w) => !shown.includes(w)) as string;
   // A miss, then the answer: Hard.
@@ -301,9 +304,6 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   await expect(page.getByText('Right this time.')).toBeVisible();
   await expect(line).not.toContainText('____');
   expect(await overlaps(page)).toEqual([]);
-  await page.screenshot({
-    path: process.env.SONG_SHOT ?? test.info().outputPath('song-review.png'),
-  });
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByText('Lines sung back right.')).toBeVisible();
   await expect
