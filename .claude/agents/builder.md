@@ -20,7 +20,9 @@ Rules:
 - Content (letters, words, tales, lessons, Morse) is data in `content/`, not code.
 - Never copy text from `sources/` (the licensed deck) into `content/`, code, commits or our own sentences; the overlap test guards this.
 - No blue backgrounds. Visual work: screenshot with `docs/design/concept-v0/tools/render.js` or Playwright and look at it.
-- Migrations are forward-only, each with its own version prefix, with RLS and functions per the existing pattern.
+- Migrations are forward-only, each with its own version prefix, with RLS and functions per the existing pattern. A new table also goes in the tests that list tables (`supabase/tests/isolation.test.ts`, `supabase/tests/delete-account.test.ts`, `src/core/account/account.test.ts`), and in `tests/e2e/fake-supabase.ts` if "Download my data" reads it. A shared table that records who did what gets column grants.
+- Paid or outside APIs (`api/`): trust nothing the client sends (ids, durations, attempt counts, calls made out of order), and guard each paid step once per thing in the database, not only in the handler.
+- Privacy text names every outside service that gets data, and exactly what each one gets.
 - No technology or dependency choice without an ADR; ask the orchestrator first.
 - Secrets never in code or git. No model ids in code comments or commits. Any `rm` with a variable is written `"${VAR:?}"`. Don't touch `docs/process/next-session-prompt.md`.
 - Don't commit or push; the orchestrator does that.

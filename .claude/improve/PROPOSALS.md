@@ -8,6 +8,8 @@
 
 ## #4 Give builder the risk list for migrations, paid APIs and privacy text
 
+**Status:** applied 2026-11-28 (commit "improve: … (proposal #4)").
+
 **Class:** small (add project facts to a prompt).
 
 **Problem and evidence:**
