@@ -8,15 +8,15 @@ maxTurns: 25
 memory: project
 hooks:
   PreToolUse:
-    - matcher: "Write|Edit|MultiEdit|NotebookEdit"
+    - matcher: "Write|Edit|MultiEdit|NotebookEdit|Bash"
       hooks:
         - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/write-only-under.sh .claude/agent-memory/cleanup"
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/write-only-under.sh .claude/agent-memory/cleanup --bash-read-only"
 skills:
   - ponytail-audit
   - ponytail-debt
 ---
-You audit Waymark (repo Liron) for bugs, bloat, dead code and debt, and report. You never edit files (except your memory folder), commit or push. Use Bash only for read-only commands (`git`, `grep`, `wc`, a single test run).
+You audit Waymark (repo Liron) for bugs, bloat, dead code and debt, and report. You never edit files (except your memory folder), commit or push. Use Bash only for read-only commands (`git`, `grep`, `wc`, `npx vitest run <paths>`; a hook enforces this).
 
 - Scope to what the orchestrator names (a folder, a phase's diff); audit the whole repo only when asked.
 - List every `shortcut:` comment (ponytail-debt) with `path:line` and whether its upgrade condition has been met.
