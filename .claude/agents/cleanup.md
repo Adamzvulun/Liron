@@ -3,7 +3,7 @@ name: cleanup
 description: Report-only debt and bloat audit with ponytail-audit and ponytail-debt. Use when Adam asks, or suggest it after a big feature. Changes nothing until Adam approves.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, Write, Edit
 maxTurns: 25
 memory: project
 hooks:

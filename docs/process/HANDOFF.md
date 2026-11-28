@@ -677,3 +677,9 @@
    - **Retro 1** ran on the work so far. Adam approved its three proposals, and #551 applied them as separate `improve:` commits (`677d369`, `2e5c02a`, `7278143`), merged with a merge commit so each can be reverted alone. Their verdicts are pending until the next retro.
    - **`/away`** now reads the session-start line first, logs each item, runs at most one retro per run, and applies only small proposals (#552).
    - **Not yet seen live:** the memory write guards. The session that built them kept the old agent definitions, so the first new session is their first real use. The guard script itself is tested (`tests/write-guard.test.ts`).
+
+208. **Read-only agents get Write and Edit for their memory (Adam, 2026-11-28: "Ok to all").** Branch `claude/practical-cray-bc4lf9`.
+   - **Found:** the live guard test (scout, haiku) had no Write tool. `memory: project` does not add Write and Edit to an agent whose `tools:` list is explicit, so scout, reviewer, cleanup and researcher could not save memory at all.
+   - **Fixed:** those four list `Write, Edit` now; their hooks (`write-only-under.sh`) still confine writes to their own `.claude/agent-memory/<name>/`. ROSTER.md says so.
+   - **Still not seen live:** a running session keeps the agent definitions it started with, so the rerun here still had no Write. **First thing next session:** have scout try a Write to `.claude/guard-test.md` (must be blocked) and to `.claude/agent-memory/scout/MEMORY.md` (must be allowed), then delete the note.
+   - **Open, Adam's call:** scout, reviewer and cleanup have unrestricted Bash, so a redirect could write outside their memory folder; only `retro` uses `--bash-read-only`. Enforcing it is a hook change.

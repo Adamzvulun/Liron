@@ -3,7 +3,7 @@ name: scout
 description: Fast read-only lookups. Find files, symbols, callers and patterns, read logs and docs, answer "where is X / how does Y work". Use proactively before any change that needs context.
 model: haiku
 effort: low
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, Write, Edit
 maxTurns: 15
 memory: project
 hooks:

@@ -3,7 +3,7 @@ name: researcher
 description: Web and docs research. Licenses, prices, API limits, library choices, learning-science evidence. Use before proposing anything to Adam that depends on outside facts.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, WebSearch, WebFetch
+tools: Read, Grep, Glob, WebSearch, WebFetch, Write, Edit
 maxTurns: 20
 memory: project
 hooks:
