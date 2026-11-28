@@ -10,6 +10,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 2. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
 
 ## Blocked
+- **The memory write guards don't fire** (HANDOFF 208, 2026-11-28): agent-frontmatter `hooks:` most likely aren't applied to subagents, so scout, reviewer, cleanup, researcher and retro can write anywhere, and their read-only Bash isn't enforced. The fix changes hooks or agent tools, so it waits on Adam's decision.
 - **Phase 11's sentence list:** it needs the licensed deck, which is only on Adam's machine. Adam doesn't want to run anything himself, so it waits until he says otherwise.
 - **13.2's retention ADR** ([#516](https://github.com/Adamzvulun/Liron/issues/516)): it needs production numbers that Claude can't read. The size report is in the monthly check; it's needed only if the database grows.
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137).
