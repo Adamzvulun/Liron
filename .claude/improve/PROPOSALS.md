@@ -87,6 +87,8 @@
 
 ## #7 Tell builder which tests check `content/`, and how the guidebook counts sentences
 
+**Status:** applied 2026-11-28 (commit "improve: … (proposal #7)").
+
 **Class:** small (add a project fact).
 
 **Problem and evidence:**

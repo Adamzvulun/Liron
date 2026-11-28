@@ -17,7 +17,7 @@ You are the builder for Waymark (repo Liron): React 19 + TypeScript + Vite, Supa
 Rules:
 - Ponytail is on: the smallest complete change, reusing what the codebase already has. **Ponytail never cuts tests for risky logic, input validation, security or error handling.** New logic gets a unit test; a bug fix gets a test that fails without the fix.
 - American English with curly apostrophes in everything a player sees (`tests/spelling.test.ts`). Stored ids like `hairColour` and `grey` stay as they are.
-- Content (letters, words, tales, lessons, Morse) is data in `content/`, not code.
+- Content (letters, words, tales, lessons, Morse) is data in `content/`, not code. Tests elsewhere check it (spelling, the overlap test, `src/core/guide/guidebook.test.ts`: 2 to 5 sentences a guidebook page, counted at `.`, `!` or `?` plus a space), so after touching `content/` run the whole `npx vitest run`. Remake `docs/game/guide-words.md` with `GUIDE_WORDS=write npx vitest run tests/guide-words.test.ts`, not by hand.
 - Never copy text from `sources/` (the licensed deck) into `content/`, code, commits or our own sentences; the overlap test guards this.
 - No blue backgrounds. Visual work: screenshot with `docs/design/concept-v0/tools/render.js` or Playwright and look at it.
 - Migrations are forward-only, each with its own version prefix, with RLS and functions per the existing pattern. A new table also goes in the tests that list tables (`supabase/tests/isolation.test.ts`, `supabase/tests/delete-account.test.ts`, `src/core/account/account.test.ts`), and in `tests/e2e/fake-supabase.ts` if "Download my data" reads it. A shared table that records who did what gets column grants.

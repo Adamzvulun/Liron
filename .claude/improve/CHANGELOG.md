@@ -19,6 +19,7 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-11-28 | #7 | builder told which tests check `content/` and how the guidebook counts sentences | this commit | fix commits after a builder hand-back touching only `content/` or `docs/game/guide-words.md` (target 0); first-time review pass rate | pending (retro 3) |
 | 2026-11-28 | #4 | builder gets the risk list for migrations (tests that list tables, column grants), paid APIs and privacy text | this commit | first-time review pass rate on rows touching `supabase/migrations/`, `api/` or privacy text; tokens per feature task | pending (retro 3) |
 | 2026-11-28 | #3 | tester names the two known intermittent tests; a repeat failure becomes a root-cause task | 7278143 | first-time review pass rate and rework; a LOG row naming either test | retro 2: **neutral, no data, kept.** `tester` ran in none of the 10 tasks, and no row names either test. It raises the bar and costs 1 line. Measure again at retro 3 (see proposal #5) |
 | 2026-11-28 | #2 | memory rule stated once in CLAUDE.md, removed from 7 agents | 2e5c02a | prompt lines (-7); no task state or personal data in agent memory | retro 2: **better** on prompt lines (-7, the same rule in force). The privacy check had nothing to read: `.claude/agent-memory/` still doesn't exist, so no agent has saved memory yet |
