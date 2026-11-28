@@ -95,6 +95,13 @@ function CardView({ card, onDone }: { card: Card; onDone: (tries: Tries[]) => vo
   const [done, setDone] = useState<Tries[]>([]);
   const [wrong, setWrong] = useState<string[]>([]);
   const blank = card.blanks[done.length];
+  const choicesEl = useRef<HTMLDivElement>(null);
+
+  // A disabled wrong choice would drop focus: it moves to the first one left.
+  useEffect(() => {
+    if (wrong.length)
+      choicesEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  }, [wrong]);
 
   const play = () => {
     const p = player.current;
@@ -181,14 +188,14 @@ function CardView({ card, onDone }: { card: Card; onDone: (tries: Tries[]) => vo
           return b === undefined || b < done.length ? (
             <span key={i}>{w}</span>
           ) : (
-            <span key={i} aria-label="missing word">
+            <span key={i} role="img" aria-label="missing word">
               ____
             </span>
           );
         })}
       </p>
       {blank && !finished && (
-        <div className="arabic__choices is-words" lang="ar" dir="rtl">
+        <div className="arabic__choices is-words" lang="ar" dir="rtl" ref={choicesEl}>
           {blank.choices.map((c) => (
             <button
               key={c}
@@ -237,8 +244,13 @@ export function SongReview({
 }) {
   const [cards, setCards] = useState<Card[] | 'failed' | null>(null);
   const [all, setAll] = useState<Tries[][]>([]);
-  const [saved, setSaved] = useState<'no' | 'yes' | 'failed'>('no');
+  const [saveFailed, setSaveFailed] = useState(false);
   const [started] = useState(() => Date.now());
+  const heading = useRef<HTMLParagraphElement>(null);
+  // Each new card starts at its heading, for a screen reader and the keyboard.
+  useEffect(() => {
+    if (all.length) heading.current?.focus();
+  }, [all.length]);
 
   useEffect(() => {
     let live = true;
@@ -269,8 +281,8 @@ export function SongReview({
         at: new Date(),
       })
       .then(
-        () => setSaved('yes'),
-        () => setSaved('failed'),
+        () => undefined,
+        () => setSaveFailed(true),
       );
   };
 
@@ -279,7 +291,7 @@ export function SongReview({
   return (
     <section className="lesson arabic song" aria-label="Sing it back">
       <div className="lesson__card">
-        <p className="lesson__kicker">
+        <p className="lesson__kicker" ref={heading} tabIndex={-1}>
           Sing it back
           {Array.isArray(cards) && card && ` · line ${all.length + 1} of ${cards.length}`}
         </p>
@@ -293,16 +305,16 @@ export function SongReview({
         {card && <CardView key={card.item} card={card} onDone={next} />}
         {Array.isArray(cards) && cards.length > 0 && !card && (
           <>
-            {saved === 'failed' && (
+            {saveFailed && (
               <p className="lesson__warning" role="alert">
-                Your review couldn’t be saved. Check your connection and try again.
+                Your review couldn’t be saved yet. It will be saved when you’re back online.
               </p>
             )}
             <p className="arabic__pct">
               {right} / {cards.length}
             </p>
             <p>Lines sung back right.</p>
-            <p className="arabic__xp">+{right * XP_PER_CARD} XP</p>
+            {!saveFailed && <p className="arabic__xp">+{right * XP_PER_CARD} XP</p>}
           </>
         )}
         <button type="button" className="lesson__plain" onClick={onClose}>

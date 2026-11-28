@@ -340,8 +340,8 @@ describe('keeping a line', () => {
 
   it('keeps a line of a ready song the player opened, once, and no one else’s', async () => {
     await ready();
-    await as(A, 'select keep_song_line($1, 1)', [V(1)]);
-    await as(A, 'select keep_song_line($1, 1)', [V(1)]);
+    expect(await as(A, 'select keep_song_line($1, 1)', [V(1)])).toBe(true);
+    expect(await as(A, 'select keep_song_line($1, 1)', [V(1)])).toBe(false); // a double tap
     expect(await kept(A)).toEqual([1]);
     expect(await kept(B)).toEqual([]);
     await expect(as(B, 'select keep_song_line($1, 0)', [V(1)])).rejects.toThrow(/open the song/);

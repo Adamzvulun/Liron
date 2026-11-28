@@ -310,8 +310,10 @@ export async function fakeSupabase(
     }
     if (url.pathname === '/rest/v1/rpc/keep_song_line') {
       const a = route.request().postDataJSON() as { p_video: string; p_line: number };
-      extras.song?.songbook_lines.push({ video_id: a.p_video, line: a.p_line });
-      return route.fulfill({ json: null });
+      const mine = extras.song?.songbook_lines ?? [];
+      const had = mine.some((r) => r.video_id === a.p_video && r.line === a.p_line);
+      if (!had) mine.push({ video_id: a.p_video, line: a.p_line });
+      return route.fulfill({ json: !had });
     }
     if (url.pathname === '/rest/v1/rpc/set_song_nudge') {
       const a = route.request().postDataJSON() as { p_video: string; p_nudge: number };

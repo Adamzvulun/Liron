@@ -276,12 +276,10 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   await page.getByRole('button', { name: 'Keep this line' }).nth(1).click();
   await expect(page.getByRole('button', { name: 'Kept', exact: true })).toBeVisible();
   expect(song.songbook_lines).toEqual([{ video_id: ID, line: 1 }]);
+  // Opening a song alone is no session: `song-open` goes in the save of the first kept line.
   await expect
-    .poll(() => sent.flatMap((s) => s.p_events.map((e) => e.kind)))
-    .toContain('song-open');
-  await expect
-    .poll(() => sent.flatMap((s) => s.p_events.map((e) => e.kind)))
-    .toContain('song-line-kept');
+    .poll(() => sent.map((s) => s.p_events.map((e) => e.kind)))
+    .toEqual([['song-open', 'song-line-kept']]);
 
   // Its card: the player seeks to the line (less the nudge) and plays; one word is missing.
   await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
