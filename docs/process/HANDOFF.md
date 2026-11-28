@@ -705,7 +705,8 @@
      - *How much should Claude spend on songs in a month?* The game's own budget, `SONGS_CLAUDE_MONTHLY_USD`, defaults to $10, and at 80% explaining moves to Gemini and then Groq. **Provisional**: Adam sets the real hard limit in the Claude Console.
      - *What happens to a line whose Latin still fails the check?* It's shown without Latin and asked again the next time that line is explained. Requirement 20 is updated to match. To undo: re-ask inside explain.
      - *Where do known words take the deck's spelling?* In 15.4, on the player's side, because the deck is private and the server never sees it. This only moves the work, nothing is dropped.
-   - **Done:** 15.3a merged (#556). On the way, the CI found that the e2e fake Supabase must serve every table "Take your data" reads. 15.3b's PR follows.
+   - **Done:** 15.3a merged (#556). On the way, the CI found that the e2e fake Supabase must serve every table "Take your data" reads. 15.3b merged (#557).
+   - **Now:** 15.4, the singer's corner (#526).
    - **Known gaps in 15.3b** (in the code as comments):
      - `settle` takes no listen lease (`begin_settle` stops a second run);
      - a Gemini timeout isn't counted toward the 4;
