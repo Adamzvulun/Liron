@@ -53,6 +53,19 @@
       }
     },
     {
+      "id": "arabic-song",
+      "subject": "arabic",
+      "type": "contract",
+      "data": {
+        "metric": "event",
+        "kind": "song-line-kept",
+        "target": 2,
+        "gold": 15,
+        "text": "Sing along: keep 2 lines",
+        "requires": "song-open"
+      }
+    },
+    {
       "id": "arabic-coffee",
       "subject": "arabic",
       "type": "contract",
