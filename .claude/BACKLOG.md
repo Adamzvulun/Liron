@@ -3,11 +3,14 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- Nothing. Waiting for Adam's next instruction.
+- **15.3a, the songs' database** (#525, `/away`, HANDOFF 209): the songbook tables, the limits, the lease, the budget.
 
 ## Next
 1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522), v1.13.0): 15.1 and 15.2 merged. Next is 15.3, which needs keys; Adam deals with those when we get there. 15.4 and 15.5 follow it.
 2. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
+
+## Waiting for Adam
+- **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
 
 ## Blocked
 - **Phase 11's sentence list:** it needs the licensed deck, which is only on Adam's machine. Adam doesn't want to run anything himself, so it waits until he says otherwise.
