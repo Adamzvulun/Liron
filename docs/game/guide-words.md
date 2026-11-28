@@ -98,7 +98,7 @@ Choose how many minutes to practice each day, from 5 to 60: tap the goal in the 
 
 ### Songs
 
-In the singer’s corner at the caravanserai, paste a YouTube link and the song is written down, timed and explained for you. What leaves Waymark: the song’s title and length go to LRCLIB to look for its lyrics. The video’s link, its title and its lyrics go to Google’s Gemini and Anthropic’s Claude, and to Groq, which explains lines as a backup. Never anything you typed goes, except a word you fix, which becomes part of the shared song. YouTube sees the video play, as it would on YouTube itself. Songs are shared with every signed-in player: a song anyone has opened opens at once for everyone, and you can start 5 new songs a day.
+In the singer’s corner at the caravanserai, paste a YouTube link and the song is written down, timed and explained for you. What leaves Waymark: the song’s title and length go to LRCLIB to look for its lyrics. The video’s link, its title and its lyrics go to Google’s Gemini and Anthropic’s Claude, and to Groq, which explains lines as a backup. Never anything you typed goes, except a word you fix, which becomes part of the shared song. YouTube sees the video play, as it would on YouTube itself; songs are shared with every signed-in player: a song anyone has opened opens at once for everyone, and you can start 5 new songs a day.
 
 ### Ranks and achievements
 
