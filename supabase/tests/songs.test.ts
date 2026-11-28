@@ -305,3 +305,26 @@ describe('saving lines and spend', () => {
     await expect(server('select add_song_spend(-1)')).rejects.toThrow(/negative/);
   });
 });
+
+describe('the nudge', () => {
+  const nudgeOf = async (who: string) =>
+    (await db.query<{ nudge: string }>('select nudge from songbook where user_id = $1', [who]))
+      .rows[0]?.nudge;
+
+  it('is set by the player on their own row only, in half-second steps from -5 to 5', async () => {
+    await claim(A, 40);
+    await claim(B, 40);
+    await as(A, 'select set_song_nudge($1, -1.5)', [V(40)]);
+    expect(await nudgeOf(A)).toBe('-1.5');
+    expect(await nudgeOf(B)).toBe('0.0'); // someone else's row is untouched
+    for (const bad of [5.5, -5.5, 0.3])
+      await expect(as(A, 'select set_song_nudge($1, $2)', [V(40), bad])).rejects.toThrow(/-5 to 5/);
+    expect(await nudgeOf(A)).toBe('-1.5');
+  });
+
+  it('is closed to visitors', async () => {
+    await expect(one('anon', null, 'select set_song_nudge($1, 1)', [V(40)])).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+});

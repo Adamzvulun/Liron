@@ -1,0 +1,491 @@
+import { useEffect, useRef, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { latinToHebrew } from '../phrases/hebrew.ts';
+import { normalizeArabic } from '../phrases/understood.ts';
+import {
+  PROBLEM_TEXT,
+  SongError,
+  type Explained,
+  type SongAnswer,
+  type SongLine,
+  type SongProblem,
+  type SongSource,
+} from './api.ts';
+import { markWords } from './mark.ts';
+import { RETRY_SECONDS, stepNudge } from './plan.ts';
+import { currentLine, currentWord } from './timing.ts';
+import { loadYouTube, YT_HOST, type YtPlayer } from './youtube.ts';
+import './song.css';
+
+/** The shared songbook's row, by explicit columns (`select *` is denied on songs). */
+const SONG_COLUMNS = 'state,title,failure,source,lines,explained,dialect';
+const FIX_COLUMNS = 'id,line,word,before,after,at,undone_at';
+/** The time is read this often: at least 4 times a second. */
+const TICK_MS = 200;
+/** Every batch of explanations is one call: 400 lines at 20 a batch, with room. */
+const EXPLAIN_CALLS = 25;
+
+interface Fix {
+  id: string;
+  line: number;
+  word: number;
+  at: string;
+}
+
+const FAILURES: Record<string, string> = {
+  'no-singing': 'No singing in this one.',
+  'not-arabic': 'This song isn’t in Arabic.',
+  unheard: 'The singer couldn’t make this one out.',
+};
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const wordsOf = (ar: string) => ar.trim().split(/\s+/);
+
+type Phase = 'asking' | 'listening' | 'ready' | { say: string; cant?: true };
+
+/** The video won’t play outside YouTube: say so, with the way there. */
+const Cant = ({ video }: { video: string }) => (
+  <>
+    {PROBLEM_TEXT['cant-embed']}{' '}
+    <a href={`https://www.youtube.com/watch?v=${video}`} target="_blank" rel="noreferrer">
+      watch it on YouTube
+    </a>
+    .
+  </>
+);
+
+export function Karaoke({
+  video,
+  db,
+  sing,
+  known,
+  met,
+  hebrew,
+}: {
+  video: string;
+  db: SupabaseClient;
+  sing: SongSource;
+  known: ReadonlySet<string>;
+  met: ReadonlySet<string>;
+  hebrew: boolean;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const player = useRef<YtPlayer | null>(null);
+  const [run, setRun] = useState(0);
+  const [phase, setPhase] = useState<Phase>('asking');
+  const [title, setTitle] = useState('');
+  const [song, setSong] = useState<SongAnswer | null>(null);
+  const [approx, setApprox] = useState<SongLine[]>([]);
+  const [fixes, setFixes] = useState<Fix[]>([]);
+  const [playerError, setPlayerError] = useState<number | null>(null);
+  const [playerUp, setPlayerUp] = useState(false);
+  const [nudge, setNudge] = useState(0);
+  const [lit, setLit] = useState({ line: -1, word: -1 });
+  const [hideEnglish, setHideEnglish] = useState(false);
+  const [announce, setAnnounce] = useState(true);
+  const [picked, setPicked] = useState<{ line: number; word: number } | null>(null);
+  const [fixing, setFixing] = useState<string | null>(null);
+  const [fixError, setFixError] = useState<SongProblem | null>(null);
+  const [explainFailed, setExplainFailed] = useState(false);
+  /** Counts the effect's runs: a loop from an older run (StrictMode, Try again) sees it has changed and stops. */
+  const runId = useRef(0);
+  const wordButtons = useRef(new Map<string, HTMLButtonElement>());
+  /** Puts focus back on a word after its panel's form is used or closed. */
+  const focusWord = (line: number, word: number) =>
+    setTimeout(() => wordButtons.current.get(`${line}:${word}`)?.focus(), 0);
+  const stopRun = () => {
+    runId.current++;
+  };
+  const startRun = () => {
+    const id = ++runId.current;
+    return () => runId.current === id;
+  };
+  const mine = () => {
+    const id = runId.current;
+    return () => runId.current === id;
+  };
+
+  const lines: SongLine[] = song?.lines ?? approx;
+  const explained = song?.explained ?? [];
+
+  /** Reads the shared song and its live fixes again. */
+  const refresh = async (alive: () => boolean) => {
+    const [s, f] = await Promise.all([
+      db.from('songs').select(SONG_COLUMNS).eq('video_id', video),
+      db.from('song_fixes').select(FIX_COLUMNS).eq('video_id', video).is('undone_at', null),
+    ]);
+    if (!alive()) return;
+    const row = (s.data as SongAnswer[] | null)?.[0];
+    if (row) setSong(row);
+    if (f.data) setFixes(f.data as Fix[]);
+  };
+
+  /** Asks for explanations until none is left; a failure leaves the Arabic playing. */
+  const explainAll = async (alive: () => boolean) => {
+    try {
+      for (let i = 0; i < EXPLAIN_CALLS && alive(); i++) {
+        const { left } = await sing.call({ op: 'explain', video });
+        await refresh(alive);
+        if (!left) return;
+      }
+      setExplainFailed(false);
+    } catch {
+      if (alive()) setExplainFailed(true);
+    }
+  };
+
+  // The player first (its length goes to the function), then the song, by itself.
+  useEffect(() => {
+    const alive = startRun();
+    const mount = host.current;
+    if (!mount) return;
+    const el = document.createElement('div');
+    mount.replaceChildren(el);
+    setPhase('asking');
+    setSong(null);
+    setApprox([]);
+    setFixes([]);
+    setPicked(null);
+    setPlayerError(null);
+    setPlayerUp(false);
+    setExplainFailed(false);
+    const say = (problem: SongProblem) =>
+      alive() &&
+      setPhase({
+        say: PROBLEM_TEXT[problem],
+        ...(problem === 'cant-embed' && { cant: true as const }),
+      });
+
+    const go = async () => {
+      const yt = await loadYouTube();
+      if (!alive()) return;
+      let ready!: () => void;
+      const opened = new Promise<void>((r) => (ready = r));
+      const p = new yt.Player(el, {
+        videoId: video,
+        host: YT_HOST,
+        width: '100%',
+        height: '100%',
+        playerVars: { playsinline: 1, rel: 0 },
+        events: { onReady: ready, onError: (e) => alive() && setPlayerError(e.data) },
+      });
+      player.current = p;
+      await opened;
+      if (!alive()) return;
+      setPlayerUp(true);
+      // The length is 0 until YouTube knows it.
+      let seconds = p.getDuration();
+      for (let i = 0; i < 75 && alive() && !(seconds > 0); i++) {
+        await sleep(200);
+        seconds = p.getDuration();
+      }
+      if (!alive()) return;
+      if (!(seconds > 0)) return say('failed');
+
+      let answer = await sing.call({ op: 'lookup', video, duration: Math.ceil(seconds) });
+      if (!alive()) return;
+      setTitle(answer.title ?? '');
+      const book = await db.from('songbook').select('nudge').eq('video_id', video);
+      const saved = Number((book.data as { nudge: unknown }[] | null)?.[0]?.nudge);
+      if (alive() && Number.isFinite(saved)) setNudge(saved);
+      if (answer.approx?.length) setApprox(answer.approx);
+      setPhase(answer.state === 'ready' ? 'ready' : 'listening');
+      // The first listen is now; the retries follow at 30 s, 1, 2, 4 and 8 minutes.
+      for (let attempt = 0; answer.state === 'listening' && alive(); attempt++) {
+        const wait = attempt > 0 ? RETRY_SECONDS[attempt - 1] : 0;
+        if (wait === undefined)
+          return (
+            alive() && setPhase({ say: 'The singer is still busy. Open this song again later.' })
+          );
+        await sleep(wait * 1000);
+        if (!alive()) return;
+        answer = await sing.call({ op: 'listen', video, attempt });
+      }
+      if (!alive()) return;
+      if (answer.state === 'failed')
+        return setPhase({ say: FAILURES[answer.failure ?? ''] ?? PROBLEM_TEXT.failed });
+      setSong(answer);
+      setPhase('ready');
+      // A song heard by ear is settled once, then every line is explained.
+      if (answer.source === 'heard') {
+        await sing.call({ op: 'settle', video, attempt: 0 }).catch(() => undefined);
+        await refresh(alive);
+      }
+      await explainAll(alive);
+    };
+    go().catch((e: unknown) => say(e instanceof SongError ? e.problem : 'failed'));
+
+    return () => {
+      stopRun();
+      player.current?.destroy();
+      player.current = null;
+      mount.replaceChildren();
+    };
+    // `run` restarts the whole thing after a failure.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [video, run]);
+
+  // The player's time, read four-plus times a second, lights the line and the word.
+  useEffect(() => {
+    if (!playerUp || !lines.length) return;
+    const starts = lines.map((l) => l.start);
+    const id = setInterval(() => {
+      const t = player.current?.getCurrentTime() ?? 0;
+      const line = currentLine(starts, t, nudge);
+      const l = lines[line];
+      const word = l ? currentWord(wordsOf(l.ar), l.start, l.end, t, nudge) : -1;
+      setLit((was) => (was.line === line && was.word === word ? was : { line, word }));
+    }, TICK_MS);
+    return () => clearInterval(id);
+  }, [playerUp, lines, nudge]);
+
+  const changeNudge = (by: 0.5 | -0.5) => {
+    const next = stepNudge(nudge, by);
+    setNudge(next);
+    // shortcut: a failed save is dropped, the nudge still works for this visit; show it if it matters.
+    // The query builder only runs when awaited or .then is called.
+    db.rpc('set_song_nudge', { p_video: video, p_nudge: next }).then(
+      () => undefined,
+      () => undefined,
+    );
+  };
+
+  const fix = async (line: number, word: number) => {
+    const alive = mine();
+    setFixError(null);
+    try {
+      await sing.call({ op: 'fix', video, line, word, after: (fixing ?? '').trim() });
+      setFixing(null);
+      await refresh(alive);
+      focusWord(line, word);
+      void explainAll(alive);
+    } catch (e) {
+      setFixError(e instanceof SongError ? e.problem : 'failed');
+    }
+  };
+
+  const undo = async (id: string, line: number, word: number) => {
+    const alive = mine();
+    setFixError(null);
+    try {
+      await sing.call({ op: 'undo', video, fix: id });
+      await refresh(alive);
+      focusWord(line, word);
+      void explainAll(alive);
+    } catch (e) {
+      setFixError(e instanceof SongError ? e.problem : 'failed');
+    }
+  };
+
+  const latinOf = (e: { latin: string | null } | null | undefined) =>
+    e?.latin ? (hebrew ? latinToHebrew(e.latin) : e.latin) : null;
+  const latinLang = hebrew ? { lang: 'he', dir: 'rtl' as const } : {};
+  const cant = playerError === 101 || playerError === 150;
+
+  return (
+    <section className="lesson arabic song" aria-label="The singer’s corner">
+      <div className="lesson__card song__top">
+        <h2 className="lesson__title">{title || 'The singer’s corner'}</h2>
+        {phase === 'asking' && <p className="arabic__note">The singer is finding this one…</p>}
+        {phase === 'listening' && (
+          <p className="arabic__note song__listening" role="status">
+            <span className="song__dots" aria-hidden="true" />
+            The singer is learning this one…
+          </p>
+        )}
+        {typeof phase === 'object' && (
+          <>
+            <p className="lesson__warning" role="alert">
+              {phase.cant ? <Cant video={video} /> : phase.say}
+            </p>
+            <button type="button" className="lesson__plain" onClick={() => setRun((n) => n + 1)}>
+              Try again
+            </button>
+          </>
+        )}
+        {song?.dialect && <p className="song__small">Dialect: {song.dialect}</p>}
+        {song?.source === 'heard' && <p className="song__small">heard by ear</p>}
+        {!song && approx.length > 0 && <p className="song__small">timing approximate</p>}
+      </div>
+
+      <div className="song__video" ref={host} />
+      {playerError !== null && (
+        <p className="lesson__warning" role="alert">
+          {cant ? <Cant video={video} /> : 'The player couldn’t play this video.'}
+        </p>
+      )}
+
+      {lines.length > 0 && (
+        <div className="lesson__card song__lines">
+          <div className="song__bar">
+            <button
+              type="button"
+              className="lesson__plain"
+              onClick={() => setHideEnglish((h) => !h)}
+            >
+              {hideEnglish ? 'Show English' : 'Hide English'}
+            </button>
+            <label className="song__small">
+              <input
+                type="checkbox"
+                checked={announce}
+                onChange={(e) => setAnnounce(e.target.checked)}
+              />{' '}
+              Read the lit line aloud
+            </label>
+            <span className="song__nudge" role="group" aria-label="Timing nudge">
+              <button
+                type="button"
+                aria-label="Earlier by half a second"
+                onClick={() => changeNudge(-0.5)}
+              >
+                −
+              </button>
+              <output aria-label="Nudge in seconds">{`${nudge > 0 ? '+' : ''}${nudge} s`}</output>
+              <button
+                type="button"
+                aria-label="Later by half a second"
+                onClick={() => changeNudge(0.5)}
+              >
+                +
+              </button>
+            </span>
+          </div>
+          <p className="arabic__sr-only" aria-live="polite" lang="ar" dir="rtl">
+            {announce ? (lines[lit.line]?.ar ?? '') : ''}
+          </p>
+          {explainFailed && (
+            <p className="song__small">
+              The meanings couldn’t be written yet. They’ll fill in later.
+            </p>
+          )}
+          <ol className="song__list">
+            {lines.map((l, i) => {
+              const e: Explained | null | undefined = explained[i];
+              const here = picked?.line === i ? picked.word : -1;
+              const words = wordsOf(l.ar);
+              const status = (w: string) => markWords(w, known, met)[0]?.status ?? 'new';
+              const gloss = (w: string) =>
+                e?.words.find((x) => normalizeArabic(x.ar) === normalizeArabic(w));
+              const fixed = fixes.filter((f) => f.line === i && f.word === here).pop();
+              return (
+                <li key={i} className={`song__line${lit.line === i ? ' is-lit' : ''}`}>
+                  <p className="song__ar" lang="ar" dir="rtl">
+                    {words.map((w, j) => (
+                      <button
+                        key={j}
+                        type="button"
+                        ref={(el) => {
+                          if (el) wordButtons.current.set(`${i}:${j}`, el);
+                          else wordButtons.current.delete(`${i}:${j}`);
+                        }}
+                        className={`song__word${lit.line === i && lit.word === j ? ' is-lit' : ''}${l.doubt?.includes(j) ? ' is-doubt' : ''}`}
+                        aria-pressed={here === j}
+                        onClick={() => {
+                          setPicked(here === j ? null : { line: i, word: j });
+                          setFixing(null);
+                          setFixError(null);
+                        }}
+                      >
+                        {w}
+                      </button>
+                    ))}
+                  </p>
+                  {latinOf(e) && (
+                    <p className="song__latin" {...latinLang}>
+                      {latinOf(e)}
+                    </p>
+                  )}
+                  {e && !hideEnglish && <p className="song__en">{e.en}</p>}
+                  {here >= 0 && words[here] && (
+                    <div
+                      className="song__panel"
+                      role="group"
+                      aria-label="This word"
+                      onKeyDown={(ev) => {
+                        if (ev.key !== 'Escape') return;
+                        setPicked(null);
+                        setFixing(null);
+                        focusWord(i, here);
+                      }}
+                    >
+                      <p>
+                        <span lang="ar" dir="rtl" className="song__panel-ar">
+                          {words[here]}
+                        </span>{' '}
+                        <span className={`song__status song__status--${status(words[here])}`}>
+                          {status(words[here])}
+                        </span>
+                      </p>
+                      {latinOf(gloss(words[here])) && (
+                        <p {...latinLang}>{latinOf(gloss(words[here]))}</p>
+                      )}
+                      <p>{gloss(words[here])?.en ?? 'No meaning written yet.'}</p>
+                      {fixed && (
+                        <p>
+                          Fixed by a player.{' '}
+                          <button
+                            type="button"
+                            className="song__link"
+                            onClick={() => void undo(fixed.id, i, here)}
+                          >
+                            Undo
+                          </button>
+                        </p>
+                      )}
+                      {song && fixing === null && (
+                        <button type="button" className="song__link" onClick={() => setFixing('')}>
+                          Fix this word
+                        </button>
+                      )}
+                      {fixing !== null && (
+                        <form
+                          className="song__fix"
+                          onSubmit={(ev) => {
+                            ev.preventDefault();
+                            void fix(i, here);
+                          }}
+                        >
+                          <label>
+                            The word as you hear it
+                            <input
+                              lang="ar"
+                              dir="rtl"
+                              value={fixing}
+                              maxLength={30}
+                              autoFocus
+                              autoComplete="off"
+                              onChange={(ev) => setFixing(ev.target.value)}
+                            />
+                          </label>
+                          <button type="submit" className="lesson__plain" disabled={!fixing.trim()}>
+                            Save fix
+                          </button>
+                          <button
+                            type="button"
+                            className="song__link"
+                            onClick={() => {
+                              setFixing(null);
+                              focusWord(i, here);
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </form>
+                      )}
+                      {fixError && (
+                        <p className="lesson__warning" role="alert">
+                          {PROBLEM_TEXT[fixError]}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      )}
+    </section>
+  );
+}

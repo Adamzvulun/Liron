@@ -1,3 +1,4 @@
+import { NEW_PROGRESS, songOpen } from '../progress.ts';
 import { describe, expect, it } from 'vitest';
 import { videoId } from './link';
 import { parseLrc, parseSung, parseTime } from './lrc';
@@ -92,5 +93,17 @@ describe('markWords', () => {
     const got = markWords('كتاب، مدرسة امل جديد !', known, met);
     expect(got.map((g) => g.status)).toEqual(['known', 'met', 'met', 'new']);
     expect(got[0]?.word).toBe('كتاب،');
+  });
+});
+
+describe('the singer’s corner opens after chapter 5', () => {
+  it('once its trial is passed', () => {
+    const trials = (t: number[]) => ({
+      ...NEW_PROGRESS,
+      words: { ...NEW_PROGRESS.words, trials: t },
+    });
+    expect(songOpen(trials([2, 3, 4, 5]))).toBe(true);
+    expect(songOpen(trials([2, 3, 4]))).toBe(false);
+    expect(songOpen(NEW_PROGRESS)).toBe(false);
   });
 });

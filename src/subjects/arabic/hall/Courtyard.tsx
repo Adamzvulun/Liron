@@ -6,6 +6,7 @@ import {
   localDay,
   parseProgress,
   PASSES_NEEDED,
+  songOpen,
   wordsOpen,
   type ArabicProgress,
 } from '../progress.ts';
@@ -54,6 +55,7 @@ export type CourtyardDoor =
   | 'regular'
   | 'echo'
   | 'chat'
+  | 'song'
   | 'gate';
 
 // The room never changes, so it's painted once per page load (paintedKhan).
@@ -342,6 +344,11 @@ function Scene({
         onOpen={(door) => onOpen(door as CourtyardDoor)}
         text={(words) => <ArabicText text={words} />}
       />
+      {songOpen(progress) && (
+        <button type="button" className="khan__sing" onClick={() => onOpen('song')}>
+          The singer’s corner
+        </button>
+      )}
     </>
   );
 

@@ -1,0 +1,238 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from './fixtures.ts';
+import { signedIn, type Extras } from './fake-supabase.ts';
+
+// The singer's corner (task 15.4). YouTube's script, /api/song and Supabase are all mocked, and
+// the lyrics are made up. The fake player's clock is window.__yt.time, driven by the test.
+const ID = 'abcdefghijk';
+const LINK = `https://youtu.be/${ID}`;
+const ROAD = {
+  lesson: 8,
+  done: true,
+  guest: true,
+  ranks: ['guest'],
+  words: { chapter: 6, trials: [2, 3, 4, 5] },
+};
+const LINES = [
+  { start: 0, end: 4, ar: 'بيت كبير جدا' },
+  { start: 4, end: 8, ar: 'قمر وشمس' },
+];
+const EXPLAINED = [
+  {
+    en: 'A very big house',
+    latin: 'bēt kbīr jiddan',
+    words: [{ ar: 'بيت', latin: 'bēt', en: 'house' }],
+  },
+  {
+    en: 'Moon and sun',
+    latin: 'qamar w šams',
+    words: [
+      { ar: 'قمر', latin: 'qamar', en: 'moon' },
+      { ar: 'وشمس', latin: 'w šams', en: 'and sun' },
+    ],
+  },
+];
+
+const FAKE_YT = `
+window.__yt = { time: 0, duration: 200 };
+window.YT = { Player: class {
+  constructor(el, o) {
+    const f = document.createElement('iframe');
+    f.src = 'about:blank';
+    f.title = 'YouTube video player';
+    el.replaceWith(f);
+    this.host = o.host;
+    window.__yt.host = o.host;
+    setTimeout(o.events.onReady, 0);
+  }
+  getCurrentTime() { return window.__yt.time; }
+  getDuration() { return window.__yt.duration; }
+  destroy() {}
+} };
+window.onYouTubeIframeAPIReady();
+`;
+
+async function setup(page: import('@playwright/test').Page, alwaysBusy = false) {
+  const song: NonNullable<Extras['song']> = { songbook: [], songs: [], song_fixes: [] };
+  const asked: Record<string, unknown>[] = [];
+  let listens = 0;
+  await page.route('**/iframe_api', (r) =>
+    r.fulfill({ contentType: 'text/javascript', body: FAKE_YT }),
+  );
+  await page.route('**/api/song', async (route) => {
+    const ask = route.request().postDataJSON() as Record<string, string | number>;
+    asked.push(ask);
+    const row = () => song.songs[0] as Record<string, unknown>;
+    switch (ask.op) {
+      case 'lookup':
+        song.songbook.push({ video_id: ID, opened_at: '2026-11-28T10:00:00Z', nudge: 0 });
+        return route.fulfill({
+          json: { state: 'listening', title: 'Made-up song', approx: LINES.slice(0, 1) },
+        });
+      case 'listen':
+        if (alwaysBusy || ++listens < 2)
+          return route.fulfill({ json: { state: 'listening', busy: true } });
+        song.songs.push({
+          video_id: ID,
+          title: 'Made-up song',
+          state: 'ready',
+          source: 'heard',
+          lines: structuredClone(LINES),
+          explained: [],
+          dialect: 'Palestinian',
+        });
+        return route.fulfill({ json: row() });
+      case 'explain':
+        row().explained = EXPLAINED;
+        return route.fulfill({ json: { state: 'ready', left: 0 } });
+      case 'fix': {
+        if (ask.after === 'x') return route.fulfill({ status: 422, json: { error: 'bad-word' } });
+        const lines = row().lines as typeof LINES;
+        song.song_fixes.push({
+          id: '11111111-1111-1111-1111-111111111111',
+          video_id: ID,
+          line: 1,
+          word: 0,
+          before: 'قمر',
+          after: ask.after,
+          at: '2026-11-28T10:05:00Z',
+          undone_at: null,
+        });
+        lines[1] = { start: 4, end: 8, ar: `${ask.after} وشمس` };
+        return route.fulfill({ json: { fix: '11111111-1111-1111-1111-111111111111' } });
+      }
+      case 'undo':
+        song.song_fixes.length = 0;
+        (row().lines as typeof LINES)[1] = { ...LINES[1], start: 4, end: 8 };
+        return route.fulfill({ json: { ok: true } });
+      default:
+        return route.fulfill({ json: { state: 'ready', settled: true } });
+    }
+  });
+  await page.clock.install();
+  await signedIn(page, [], [], ROAD, [], { song });
+  return { asked, song, listens: () => listens };
+}
+
+/** Every visible element that overlaps the player's box, other than its own family. */
+const overlaps = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => {
+    const box = document.querySelector('.song__video');
+    if (!box) return ['no player'];
+    const r = box.getBoundingClientRect();
+    return [...document.querySelectorAll('body *')]
+      .filter((e) => !e.contains(box) && !box.contains(e) && !e.closest('.hall-backdrop')) // the painted room is behind the page
+      .filter((e) => {
+        const b = e.getBoundingClientRect();
+        const s = getComputedStyle(e);
+        return (
+          b.width > 2 &&
+          b.height > 2 &&
+          s.visibility !== 'hidden' &&
+          b.left < r.right &&
+          b.right > r.left &&
+          b.top < r.bottom &&
+          b.bottom > r.top
+        );
+      })
+      .map((e) => e.className || e.tagName);
+  });
+
+test('the singer’s corner, from a link to a lit line', async ({ page }) => {
+  const { asked, song } = await setup(page);
+  await page.goto('/caravanserai?open=song');
+
+  await page.getByLabel('A YouTube link to a song in Arabic').fill('not a link');
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await expect(page.getByText('That isn’t a YouTube video link.')).toBeVisible();
+
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await expect(page.getByText('The singer is learning this one…')).toBeVisible();
+  await expect(page.getByText('timing approximate')).toBeVisible();
+  await expect(page.getByText('بيت كبير جدا')).toBeVisible();
+  expect(await page.evaluate(() => (window as never as { __yt: { host: string } }).__yt.host)).toBe(
+    'https://www.youtube-nocookie.com',
+  );
+  // The length is read from the player before the lookup.
+  expect(asked[0]).toMatchObject({ op: 'lookup', video: ID, duration: 200 });
+
+  // The first listen was busy; the retry at 30 s hears the song, with no tap.
+  await expect.poll(() => asked.filter((a) => a.op === 'listen').length).toBe(1);
+  await page.clock.fastForward(30_000);
+  await expect(page.getByText('heard by ear')).toBeVisible();
+  await expect(page.getByText('The singer is learning this one…')).toBeHidden();
+  expect(asked.find((a) => a.op === 'listen' && a.attempt === 1)).toBeTruthy();
+  expect(asked.some((a) => a.op === 'settle')).toBe(true);
+  await expect(page.getByText('Moon and sun')).toBeVisible();
+
+  // The lines light as the player's clock moves.
+  const second = page.locator('.song__line').nth(1);
+  await expect(second).not.toHaveClass(/is-lit/);
+  await page.evaluate(() => ((window as never as { __yt: { time: number } }).__yt.time = 5));
+  await expect(second).toHaveClass(/is-lit/);
+  await expect(second.locator('.song__word.is-lit')).toHaveText('قمر');
+
+  // A word tap: its meaning, and that it's new.
+  await second.getByRole('button', { name: 'قمر' }).click();
+  const panel = page.getByRole('group', { name: 'This word' });
+  await expect(panel).toContainText('moon');
+  await expect(panel).toContainText('new');
+
+  // A bad fix shows the server's words; a good one is kept and can be undone.
+  await panel.getByRole('button', { name: 'Fix this word' }).click();
+  await panel.getByLabel('The word as you hear it').fill('x');
+  await panel.getByRole('button', { name: 'Save fix' }).click();
+  await expect(panel.getByRole('alert')).toHaveText(
+    'A fix is one Arabic word of at most 30 letters.',
+  );
+  await panel.getByLabel('The word as you hear it').fill('نجم');
+  await panel.getByRole('button', { name: 'Save fix' }).click();
+  await expect(second.getByRole('button', { name: 'نجم' })).toBeVisible();
+  await expect(panel).toContainText('Fixed by a player.');
+  await panel.getByRole('button', { name: 'Undo' }).click();
+  await expect(second.getByRole('button', { name: 'قمر' })).toBeVisible();
+  await expect(second.getByRole('button', { name: 'قمر' })).toBeFocused();
+  expect(song.song_fixes).toEqual([]);
+
+  // The nudge is kept per song.
+  await page.getByRole('button', { name: 'Later by half a second' }).click();
+  await expect(page.getByLabel('Nudge in seconds')).toHaveText('+0.5 s');
+  await expect.poll(() => song.songbook[0]?.nudge).toBe(0.5);
+
+  // Nothing is drawn over the player, which is at least 200 x 200.
+  const box = await page.locator('.song__video').boundingBox();
+  expect(box?.width).toBeGreaterThanOrEqual(200);
+  expect(box?.height).toBeGreaterThanOrEqual(200);
+  expect(await overlaps(page)).toEqual([]);
+
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
+});
+
+test('a singer who stays busy is asked six times, then the corner says so', async ({ page }) => {
+  const { asked } = await setup(page, true);
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  const listens = () => asked.filter((a) => a.op === 'listen').length;
+  // The first listen is at once; then 30 s, 1, 2, 4 and 8 minutes. A wait only starts once
+  // its listen has answered, so each jump is repeated until the next listen is made.
+  await expect.poll(listens).toBe(1);
+  for (const [n, seconds] of [30, 60, 120, 240, 480].entries()) {
+    await expect
+      .poll(async () => {
+        await page.clock.fastForward(seconds * 1000);
+        return listens();
+      })
+      .toBeGreaterThanOrEqual(n + 2);
+  }
+  await expect.poll(listens).toBe(6);
+  await expect(
+    page.getByText('The singer is still busy. Open this song again later.'),
+  ).toBeVisible();
+  expect(listens()).toBe(6);
+  expect(asked.filter((a) => a.op === 'listen').map((a) => a.attempt)).toEqual([0, 1, 2, 3, 4, 5]);
+});

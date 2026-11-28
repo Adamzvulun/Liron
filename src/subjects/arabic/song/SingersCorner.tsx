@@ -1,0 +1,195 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import type { SubjectApi } from '../../../core/subject.ts';
+import { supabase } from '../../../core/auth/supabase.ts';
+import { itemIdOf } from '../core/coreWords.ts';
+import { typesHebrew } from '../chat/innChat.ts';
+import { parseProgress, songOpen, SONG_CHAPTER, type ArabicProgress } from '../progress.ts';
+import { DECK } from '../words.ts';
+import { functionSong, PROBLEM_TEXT, type SongLine } from './api.ts';
+import { Karaoke } from './Karaoke.tsx';
+import { videoId } from './link.ts';
+import { knownShare } from './plan.ts';
+import './song.css';
+
+interface Entry {
+  video: string;
+  title: string;
+  state: string;
+  lines: SongLine[];
+}
+
+/** The deck's words a player has met, as Arabic: known once they have a review card, else met. */
+async function wordSets(api: SubjectApi, p: ArabicProgress) {
+  const known = new Set<string>();
+  const met = new Set<string>();
+  try {
+    const { items } = await api.privateContent(DECK);
+    const arabic = new Map(
+      items.flatMap((i) => {
+        const a = (i.data as { arabic?: unknown }).arabic;
+        return i.type === 'vocab' && typeof a === 'string' ? [[i.id, a] as const] : [];
+      }),
+    );
+    const ids = p.words.met.filter((id) => arabic.has(id));
+    const cards = new Map<string, unknown>();
+    for (let i = 0; i < ids.length; i += 200)
+      (await api.reviewStatus(ids.slice(i, i + 200).map(itemIdOf))).forEach((v, k) =>
+        cards.set(k, v),
+      );
+    for (const id of ids) (cards.has(itemIdOf(id)) ? known : met).add(arabic.get(id) ?? '');
+  } catch {
+    // Without the deck every word is new: the corner still plays.
+  }
+  return { known, met };
+}
+
+/** The singer’s corner (task 15.4, docs/game/song-karaoke.md): paste a link, and the song plays as karaoke. */
+export function SingersCorner({ api }: { api: SubjectApi }) {
+  const [progress, setProgress] = useState<ArabicProgress | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [sets, setSets] = useState({ known: new Set<string>(), met: new Set<string>() });
+  const [text, setText] = useState('');
+  const [bad, setBad] = useState(false);
+  const [video, setVideo] = useState<string | null>(null);
+  const [book, setBook] = useState<Entry[] | 'failed' | null>(null);
+  const sing = useMemo(
+    () =>
+      functionSong(
+        async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null,
+      ),
+    [],
+  );
+
+  useEffect(() => {
+    let live = true;
+    api.loadState().then(
+      async (s) => {
+        const p = parseProgress(s);
+        const w = await wordSets(api, p);
+        if (live) {
+          setProgress(p);
+          setSets(w);
+        }
+      },
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api]);
+
+  // The songbook: the songs this player opened (the song's own row has no foreign key from it).
+  useEffect(() => {
+    if (!supabase) return;
+    let live = true;
+    (async () => {
+      const mine = await supabase
+        .from('songbook')
+        .select('video_id,opened_at')
+        .order('opened_at', { ascending: false })
+        .limit(20);
+      if (mine.error) throw mine.error;
+      const ids = (mine.data as { video_id: string }[]).map((r) => r.video_id);
+      const songs = ids.length
+        ? await supabase.from('songs').select('video_id,title,state,lines').in('video_id', ids)
+        : { data: [], error: null };
+      if (songs.error) throw songs.error;
+      const by = new Map((songs.data as { video_id: string }[]).map((s) => [s.video_id, s]));
+      return ids.flatMap((id) => {
+        const s = by.get(id) as (Entry & { video_id: string }) | undefined;
+        return s ? [{ video: id, title: s.title, state: s.state, lines: s.lines }] : [];
+      });
+    })().then(
+      (b) => live && setBook(b),
+      () => live && setBook('failed'),
+    );
+    return () => {
+      live = false;
+    };
+  }, [video]);
+
+  if (failed || !supabase)
+    return (
+      <p className="lesson__card">
+        The singer’s corner needs a connection. Check yours and reload the page.
+      </p>
+    );
+  if (!progress) return <p className="arabic__loading">Tuning the oud…</p>;
+  if (!songOpen(progress))
+    return (
+      <p className="lesson__card">
+        The singer’s corner opens after chapter {SONG_CHAPTER} of the Long Road In.
+      </p>
+    );
+
+  const open = (e: FormEvent) => {
+    e.preventDefault();
+    const id = videoId(text);
+    setBad(!id);
+    if (id) setVideo(id);
+  };
+
+  return (
+    <>
+      {video && (
+        <Karaoke
+          key={video}
+          video={video}
+          db={supabase}
+          sing={sing}
+          known={sets.known}
+          met={sets.met}
+          hebrew={typesHebrew(progress)}
+        />
+      )}
+      <section className="lesson arabic song" aria-label="Paste a song">
+        <form className="lesson__card song__paste" onSubmit={open}>
+          <p className="lesson__kicker">The singer’s corner</p>
+          <label>
+            A YouTube link to a song in Arabic
+            <input
+              value={text}
+              inputMode="url"
+              autoComplete="off"
+              onChange={(e) => setText(e.target.value)}
+            />
+          </label>
+          {bad && (
+            <p className="lesson__warning" role="alert">
+              {PROBLEM_TEXT['bad-link']}
+            </p>
+          )}
+          <button type="submit" className="lesson__go" disabled={!text.trim()}>
+            Sing it
+          </button>
+          <p className="song__small">
+            Said openly: the video plays in YouTube’s own player. The song’s title and length go to
+            LRCLIB to look up its lyrics. The video’s link, title and lyrics go to Google’s Gemini
+            and Anthropic’s Claude, which write the lines down and explain them, and the lyrics to
+            Groq, which explains them as a backup. Nothing you type does, except a word you fix.
+          </p>
+        </form>
+        <div className="lesson__card song__book">
+          <h2 className="lesson__subtitle">Your songbook</h2>
+          {book === 'failed' ? (
+            <p>Your songbook needs a connection. Check yours and reload the page.</p>
+          ) : !book?.length ? (
+            <p>{book ? 'No songs yet. Paste a link above.' : 'Opening the songbook…'}</p>
+          ) : (
+            <ul>
+              {book.map((s) => (
+                <li key={s.video}>
+                  <button type="button" className="lesson__plain" onClick={() => setVideo(s.video)}>
+                    {s.state === 'ready'
+                      ? `You know ${knownShare(s.lines, sets.known)}% of ${s.title}`
+                      : s.title}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    </>
+  );
+}
