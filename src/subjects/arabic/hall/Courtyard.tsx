@@ -6,11 +6,11 @@ import {
   localDay,
   parseProgress,
   PASSES_NEEDED,
+  songOpen,
   wordsOpen,
   type ArabicProgress,
 } from '../progress.ts';
 import { questStatus, regularStatus } from '../questline.ts';
-import { songOpen } from '../progress.ts';
 import { RankUp } from '../../../core/ranks/RankUp.tsx';
 import { heldRanks, needLine } from '../../../core/ranks/ranks.ts';
 import { ARABIC_RANKS, arabicStanding } from '../ranks.ts';

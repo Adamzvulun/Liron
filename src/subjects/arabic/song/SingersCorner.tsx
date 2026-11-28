@@ -91,10 +91,7 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
       if (mine.error) throw mine.error;
       const ids = (mine.data as { video_id: string }[]).map((r) => r.video_id);
       const songs = ids.length
-        ? await supabase
-            .from('songs')
-            .select('video_id,title,state,lines')
-            .in('video_id', ids)
+        ? await supabase.from('songs').select('video_id,title,state,lines').in('video_id', ids)
         : { data: [], error: null };
       if (songs.error) throw songs.error;
       const by = new Map((songs.data as { video_id: string }[]).map((s) => [s.video_id, s]));

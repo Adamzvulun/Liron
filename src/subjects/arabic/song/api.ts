@@ -120,7 +120,8 @@ export function functionSong(
       } catch {
         throw new SongError('failed');
       }
-      const json = (await res.json().catch(() => null)) as (SongAnswer & { error?: unknown }) | null;
+      const json = (await res.json().catch(() => null)) as
+        (SongAnswer & { error?: unknown }) | null;
       if (!res.ok || !json || typeof json !== 'object') {
         throw new SongError(KNOWN.find((p) => p === json?.error) ?? 'failed');
       }

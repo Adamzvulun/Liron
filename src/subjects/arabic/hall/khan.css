@@ -480,3 +480,17 @@ button.khan__door:active {
   border: 4px solid var(--lamplight);
   pointer-events: none;
 }
+
+/* The singer's corner, once chapter 5 is passed (task 15.4): next to the inn's questline. */
+.khan__sing {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 18px;
+  border: var(--outline-ui);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ffe39a, var(--brass));
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}

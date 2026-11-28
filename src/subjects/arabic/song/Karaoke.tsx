@@ -135,7 +135,10 @@ export function Karaoke({
     setExplainFailed(false);
     const say = (problem: SongProblem) =>
       live.current &&
-      setPhase({ say: PROBLEM_TEXT[problem], ...(problem === 'cant-embed' && { cant: true as const }) });
+      setPhase({
+        say: PROBLEM_TEXT[problem],
+        ...(problem === 'cant-embed' && { cant: true as const }),
+      });
 
     const go = async () => {
       const yt = await loadYouTube();
@@ -174,7 +177,10 @@ export function Karaoke({
       for (let attempt = 0; answer.state === 'listening' && live.current; attempt++) {
         const wait = attempt > 0 ? RETRY_SECONDS[attempt - 1] : 0;
         if (wait === undefined)
-          return live.current && setPhase({ say: 'The singer is still busy. Open this song again later.' });
+          return (
+            live.current &&
+            setPhase({ say: 'The singer is still busy. Open this song again later.' })
+          );
         await sleep(wait * 1000);
         if (!live.current) return;
         answer = await sing.call({ op: 'listen', video, attempt });
@@ -288,7 +294,11 @@ export function Karaoke({
       {lines.length > 0 && (
         <div className="lesson__card song__lines">
           <div className="song__bar">
-            <button type="button" className="lesson__plain" onClick={() => setHideEnglish((h) => !h)}>
+            <button
+              type="button"
+              className="lesson__plain"
+              onClick={() => setHideEnglish((h) => !h)}
+            >
               {hideEnglish ? 'Show English' : 'Hide English'}
             </button>
             <label className="song__small">
@@ -300,11 +310,19 @@ export function Karaoke({
               Read the lit line aloud
             </label>
             <span className="song__nudge" role="group" aria-label="Timing nudge">
-              <button type="button" aria-label="Earlier by half a second" onClick={() => changeNudge(-0.5)}>
+              <button
+                type="button"
+                aria-label="Earlier by half a second"
+                onClick={() => changeNudge(-0.5)}
+              >
                 −
               </button>
               <output aria-label="Nudge in seconds">{`${nudge > 0 ? '+' : ''}${nudge} s`}</output>
-              <button type="button" aria-label="Later by half a second" onClick={() => changeNudge(0.5)}>
+              <button
+                type="button"
+                aria-label="Later by half a second"
+                onClick={() => changeNudge(0.5)}
+              >
                 +
               </button>
             </span>
@@ -313,7 +331,9 @@ export function Karaoke({
             {announce ? (lines[lit.line]?.ar ?? '') : ''}
           </p>
           {explainFailed && (
-            <p className="song__small">The meanings couldn’t be written yet. They’ll fill in later.</p>
+            <p className="song__small">
+              The meanings couldn’t be written yet. They’ll fill in later.
+            </p>
           )}
           <ol className="song__list">
             {lines.map((l, i) => {
@@ -366,7 +386,11 @@ export function Karaoke({
                       {fixed && (
                         <p>
                           Fixed by a player.{' '}
-                          <button type="button" className="song__link" onClick={() => void undo(fixed.id)}>
+                          <button
+                            type="button"
+                            className="song__link"
+                            onClick={() => void undo(fixed.id)}
+                          >
                             Undo
                           </button>
                         </p>
