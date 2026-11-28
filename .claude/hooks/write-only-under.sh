@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PreToolUse guard for an agent's own frontmatter hooks: blocks Write/Edit/NotebookEdit outside
+# PreToolUse write guard, run by agent-guard.sh for the read-only agents: blocks Write/Edit/NotebookEdit outside
 # one folder, and (with --bash-read-only) any Bash command that isn't a read-only allowlisted one.
 # Usage: write-only-under.sh <dir relative to the project> [--bash-read-only]
 # Exit 2 blocks the tool call; the reason on stderr goes back to the agent.
@@ -25,13 +25,13 @@ Bash)
   [ "$2" = --bash-read-only ] || exit 0
   cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
   [ -n "$cmd" ] || { echo "blocked: empty command" >&2; exit 2; }
-  # One line, no redirects, chains, substitutions, variables or backgrounding.
-  if [[ "$cmd" == *$'\n'* || "$cmd" == *$'\r'* ]] || grep -qE '[<>;&`$\\]' <<<"$cmd"; then
-    echo "blocked: read-only Bash here (one line; no < > ; & \` \$ or backslashes)" >&2
+  # One line, no redirects, chains, substitutions, variables, brace expansion or backgrounding.
+  if [[ "$cmd" == *$'\n'* || "$cmd" == *$'\r'* ]] || grep -qE '[<>;&`$\\{]' <<<"$cmd"; then
+    echo "blocked: read-only Bash here (one line; no < > ; & \` \$ { or backslashes)" >&2
     exit 2
   fi
-  # git's flags that write a file or run a configured program.
-  if grep -qE -- '--output|--ext-diff|--textconv|--exec|--upload-pack' <<<"$cmd"; then
+  # git's flags that write a file or run a configured program, and their abbreviations.
+  if grep -qE -- '--(out|ext|text|exe|upl)' <<<"$cmd"; then
     echo "blocked: that git flag can write or run programs" >&2
     exit 2
   fi

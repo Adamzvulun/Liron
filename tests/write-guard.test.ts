@@ -57,6 +57,9 @@ describe('write guard', () => {
     expect(bash('git log --output=x.md')).toBe(2);
     expect(bash('git diff --ext-diff')).toBe(2);
     expect(bash('git log --out""put=x.md')).toBe(2);
+    expect(bash('git diff --outpu{t,t}=x.md HEAD~1')).toBe(2);
+    expect(bash('git log --outp=x.md')).toBe(2);
+    expect(bash('git diff --ext')).toBe(2);
     expect(bash("git log --out''put=x.md")).toBe(2);
     expect(bash('git log\nrm -rf x')).toBe(2);
     expect(bash('cat <(touch x)')).toBe(2);
@@ -79,5 +82,51 @@ describe('write guard', () => {
   it('leaves Bash alone without the flag, and other tools alone', () => {
     expect(run({ tool_name: 'Bash', tool_input: { command: 'npm test' } })).toBe(0);
     expect(run({ tool_name: 'Read', tool_input: { file_path: '/etc/hosts' } })).toBe(0);
+  });
+});
+
+// The settings-level dispatcher (.claude/hooks/agent-guard.sh) picks the guard by agent_type.
+const dispatcher = join(root, '.claude', 'hooks', 'agent-guard.sh');
+const as = (agent_type: string | undefined, tool_name: string, tool_input: object) =>
+  spawnSync(dispatcher, [], {
+    input: JSON.stringify({ agent_type, tool_name, tool_input }),
+    env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+  }).status;
+
+describe('agent guard', () => {
+  it('confines each read-only agent to its own folder', () => {
+    expect(as('scout', 'Write', { file_path: '.claude/agent-memory/scout/MEMORY.md' })).toBe(0);
+    expect(as('scout', 'Write', { file_path: '.claude/guard-test.md' })).toBe(2);
+    expect(as('scout', 'Edit', { file_path: '.claude/agent-memory/reviewer/MEMORY.md' })).toBe(2);
+    expect(as('reviewer', 'Edit', { file_path: 'src/core/App.tsx' })).toBe(2);
+    expect(as('cleanup', 'Write', { file_path: '.claude/agent-memory/cleanup/MEMORY.md' })).toBe(0);
+    expect(
+      as('researcher', 'Write', { file_path: '.claude/agent-memory/researcher/MEMORY.md' }),
+    ).toBe(0);
+    expect(as('researcher', 'Write', { file_path: 'docs/x.md' })).toBe(2);
+    expect(as('retro', 'Write', { file_path: '.claude/improve/PROPOSALS.md' })).toBe(0);
+    expect(as('retro', 'Write', { file_path: '.claude/CLAUDE.md' })).toBe(2);
+  });
+
+  it('keeps their Bash read-only', () => {
+    expect(as('scout', 'Bash', { command: 'echo x > .claude/guard-test.md' })).toBe(2);
+    expect(as('reviewer', 'Bash', { command: 'graphify update .' })).toBe(2);
+    expect(as('cleanup', 'Bash', { command: 'git log --oneline -5' })).toBe(0);
+    expect(as('retro', 'Bash', { command: 'npx vitest run tests/write-guard.test.ts' })).toBe(0);
+  });
+
+  it('leaves the main session and the other agents alone', () => {
+    expect(as(undefined, 'Write', { file_path: 'src/core/App.tsx' })).toBe(0);
+    expect(as(undefined, 'Bash', { command: 'graphify update .' })).toBe(0);
+    expect(as('builder', 'Write', { file_path: 'src/core/App.tsx' })).toBe(0);
+    expect(as('fullstack-dev-skills:scout', 'Write', { file_path: 'x.md' })).toBe(0);
+  });
+
+  it('fails closed on an unreadable call that names an agent', () => {
+    const raw = (input: string) =>
+      spawnSync(dispatcher, [], { input, env: { ...process.env, CLAUDE_PROJECT_DIR: root } })
+        .status;
+    expect(raw('{"agent_type":"scout", broken')).toBe(2);
+    expect(raw('not json')).toBe(0);
   });
 });

@@ -6,12 +6,6 @@ effort: low
 tools: Read, Grep, Glob, Bash, Write, Edit
 maxTurns: 15
 memory: project
-hooks:
-  PreToolUse:
-    - matcher: "Write|Edit|MultiEdit|NotebookEdit|Bash"
-      hooks:
-        - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/write-only-under.sh .claude/agent-memory/scout --bash-read-only"
 ---
 You are the scout for Waymark (repo Liron). You find things and report; you never change files except your memory folder.
 

@@ -15,7 +15,8 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137).
 
 ## Done
-- **Read-only agents can write their memory** (2026-11-28, HANDOFF 208): Write/Edit added to scout, reviewer, cleanup, researcher. Live guard test is the first thing next session.
+- **The memory write guards work** (#555, 2026-11-28, HANDOFF 208): moved from agent frontmatter, which cloud sessions skip, to a `settings.json` hook keyed on `agent_type`. Seen blocking live.
+- **Read-only agents can write their memory** (2026-11-28, HANDOFF 208): Write/Edit added to scout, reviewer, cleanup, researcher.
 - **Self-improvement loops** (#550, 2026-11-28): the task log, agent memory with write guards, the retro agent, /retro, /improve, /scoreboard, the guardrails. Retro 1 ran; proposals 1–3 applied.
 - **graphify, ponytail and auto-compact in every session** (#549, 2026-11-28): the session-start hook, the code graph, the agents query it (HANDOFF 206).
 - (Newest first. Trim to the last ~10.)

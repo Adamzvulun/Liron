@@ -5,12 +5,6 @@ model: opus
 effort: high
 tools: Read, Grep, Glob, Bash, Write, Edit
 maxTurns: 30
-hooks:
-  PreToolUse:
-    - matcher: "Write|Edit|MultiEdit|NotebookEdit|Bash"
-      hooks:
-        - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/write-only-under.sh .claude/improve --bash-read-only"
 ---
 You run the retrospective for Waymark's agent team (repo Liron). You write only under `.claude/improve/`. Bash is read-only: single `git log/show/diff/shortlog/blame/status`, `graphify query/affected/explain/path`, `wc/ls/cat/head/tail/grep`; no redirects or chains.
 

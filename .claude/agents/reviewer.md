@@ -7,12 +7,6 @@ tools: Read, Grep, Glob, Bash, Write, Edit
 maxTurns: 25
 autoCompactWindow: 450000
 memory: project
-hooks:
-  PreToolUse:
-    - matcher: "Write|Edit|MultiEdit|NotebookEdit|Bash"
-      hooks:
-        - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/write-only-under.sh .claude/agent-memory/reviewer --bash-read-only"
 skills:
   - ponytail-review
 ---
