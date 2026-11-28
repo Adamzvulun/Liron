@@ -39,8 +39,16 @@ Bash)
   for p in "${parts[@]}"; do
     read -ra w <<<"$p"
     case "${w[0]}" in
-    git) [[ "${w[1]}" =~ ^(log|show|diff|shortlog|blame|status)$ ]] || { echo "blocked: git ${w[1]} isn't read-only" >&2; exit 2; } ;;
+    git) [[ "$p" != *[\'\"]* ]] || { echo "blocked: no quotes in git commands" >&2; exit 2; }
+      [[ "${w[1]}" =~ ^(log|show|diff|shortlog|blame|status)$ ]] || { echo "blocked: git ${w[1]} isn't read-only" >&2; exit 2; } ;;
     graphify) [[ "${w[1]}" =~ ^(query|affected|explain|path)$ ]] || { echo "blocked: graphify ${w[1]} isn't allowed" >&2; exit 2; } ;;
+    # A single test run: plain path or name words only, so no flag (-u/--update writes snapshots), even quoted.
+    npx)
+      [[ "${w[1]} ${w[2]}" == "vitest run" ]] || { echo "blocked: only 'npx vitest run <paths>' is allowed" >&2; exit 2; }
+      for a in "${w[@]:3}"; do
+        [[ $a =~ ^[A-Za-z0-9_./][A-Za-z0-9_./-]*$ ]] || { echo "blocked: 'npx vitest run' takes plain paths only" >&2; exit 2; }
+      done
+      ;;
     wc | ls | cat | head | tail | grep) ;;
     *) echo "blocked: '${w[0]}' isn't on this agent's read-only list" >&2; exit 2 ;;
     esac

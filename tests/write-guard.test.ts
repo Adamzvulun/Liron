@@ -40,9 +40,24 @@ describe('write guard', () => {
     expect(bash('graphify update .')).toBe(2);
   });
 
+  it('allows a single test run, but no flags or other npx commands', () => {
+    expect(bash('npx vitest run tests/write-guard.test.ts')).toBe(0);
+    expect(bash('npx vitest run tests/a.test.ts -u')).toBe(2);
+    expect(bash('npx vitest run --update')).toBe(2);
+    expect(bash('npx vitest')).toBe(2);
+    expect(bash('npx cowsay hi')).toBe(2);
+    expect(bash('npx vitest run "-u"')).toBe(2);
+    expect(bash("npx vitest run '--update'")).toBe(2);
+    expect(bash('npx vitest run ""-u')).toBe(2);
+    expect(bash('npx vitest run {-u,a}')).toBe(2);
+    expect(bash('npx vitest run x --config=y')).toBe(2);
+  });
+
   it('closes the known bypasses of read-only Bash', () => {
     expect(bash('git log --output=x.md')).toBe(2);
     expect(bash('git diff --ext-diff')).toBe(2);
+    expect(bash('git log --out""put=x.md')).toBe(2);
+    expect(bash("git log --out''put=x.md")).toBe(2);
     expect(bash('git log\nrm -rf x')).toBe(2);
     expect(bash('cat <(touch x)')).toBe(2);
     expect(bash('cat $HOME/.ssh/id_rsa')).toBe(2);
