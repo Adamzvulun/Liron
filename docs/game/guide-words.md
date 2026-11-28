@@ -96,6 +96,10 @@ The streak counts the days in a row you’ve met your daily goal. A streak shiel
 
 Choose how many minutes to practice each day, from 5 to 60: tap the goal in the top bar to change it. Reaching it pays the daily chest, 20 gold, with a gem on every 7th day of a streak.
 
+### Songs
+
+In the singer’s corner at the caravanserai, paste a YouTube link and the song is written down, timed and explained for you. What leaves Waymark: only the video’s link, its title and its lyrics go to Google’s Gemini, Anthropic’s Claude and, as a backup, Groq, never anything you typed, except a word you fix, which becomes part of the shared song. YouTube sees the video play, as it would on YouTube itself. Songs are shared between friends: a song anyone has opened opens at once for everyone. You can start 5 new songs a day.
+
 ### Ranks and achievements
 
 Each guild has ranks, earned as you walk its road and pass its trials. Achievements are milestones across Waymark: they pay gems, and some give a title to wear under your name.

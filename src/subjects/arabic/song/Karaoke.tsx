@@ -227,7 +227,11 @@ export function Karaoke({
     const next = stepNudge(nudge, by);
     setNudge(next);
     // shortcut: a failed save is dropped, the nudge still works for this visit; show it if it matters.
-    void db.rpc('set_song_nudge', { p_video: video, p_nudge: next });
+    // The query builder only runs when awaited or .then is called.
+    db.rpc('set_song_nudge', { p_video: video, p_nudge: next }).then(
+      () => undefined,
+      () => undefined,
+    );
   };
 
   const fix = async (line: number, word: number) => {
