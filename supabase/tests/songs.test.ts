@@ -126,10 +126,11 @@ describe('songs: who may read and write', () => {
         `select p.oid::regprocedure::text as f from pg_proc p
          where p.pronamespace = 'public'::regnamespace
            and p.proname in ('song_day', 'claim_song', 'save_song_lines', 'release_song', 'fail_song',
-             'save_song_explained', 'fix_song_word', 'undo_song_fix', 'add_song_spend')`,
+             'save_song_explained', 'fix_song_word', 'undo_song_fix', 'add_song_spend',
+             'add_listen_try', 'begin_settle')`,
       )
     ).rows.map((r) => r.f);
-    expect(new Set(fns).size).toBe(9);
+    expect(new Set(fns).size).toBe(11);
     for (const f of new Set(fns))
       for (const [role, ok] of [
         ['anon', false],
@@ -280,6 +281,22 @@ describe('saving lines and spend', () => {
     expect(await db.query('select state, lease_until from songs')).toMatchObject({
       rows: [{ state: 'ready', lease_until: null }],
     });
+  });
+
+  it('counts paid listens and settles a heard song once only', async () => {
+    await claim(A, 30);
+    expect(await server('select add_listen_try($1)', [V(30)])).toBe(1);
+    expect(await server('select add_listen_try($1)', [V(30)])).toBe(2);
+    expect(await server('select begin_settle($1)', [V(30)])).toBe(false); // still listening
+    await server('select save_song_lines($1, $2::jsonb, $3)', [
+      V(30),
+      JSON.stringify(LINES),
+      'heard',
+    ]);
+    expect(await server('select begin_settle($1)', [V(30)])).toBe(true);
+    expect(await server('select begin_settle($1)', [V(30)])).toBe(false);
+    await ready(31); // LRCLIB's words: nothing to settle
+    expect(await server('select begin_settle($1)', [V(31)])).toBe(false);
   });
 
   it('adds up spend within the month', async () => {

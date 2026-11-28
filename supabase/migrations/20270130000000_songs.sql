@@ -12,7 +12,7 @@ create table public.songs (
   title text not null check (char_length(title) <= 200),
   duration_s integer check (duration_s between 1 and 36000),
   state text not null default 'listening' check (state in ('listening', 'ready', 'failed')),
-  failure text check (failure in ('no-singing', 'not-arabic', 'not-public', 'cant-embed')),
+  failure text check (failure in ('no-singing', 'not-arabic', 'not-public', 'cant-embed', 'unheard')),
   source text check (source in ('lrclib', 'heard')),
   -- Each item: {start, end, ar, doubt?}.
   lines jsonb not null default '[]'
@@ -20,6 +20,10 @@ create table public.songs (
   explained jsonb not null default '[]' check (jsonb_typeof(explained) = 'array'),
   dialect text,
   lease_until timestamptz,
+  -- Paid listens that answered but couldn't be used; at 4 the song fails ('unheard').
+  paid_tries smallint not null default 0,
+  -- The second listen and Claude's settling run once per song, ever.
+  settled_at timestamptz,
   created_by uuid references auth.users (id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -188,6 +192,24 @@ language sql volatile security definer set search_path = '' as $$
   update public.songs set lease_until = null, updated_at = now() where video_id = p_video
 $$;
 
+-- Counts one paid listen that came back unusable and returns the new count.
+create function public.add_listen_try(p_video text) returns integer
+language sql volatile security definer set search_path = '' as $$
+  update public.songs set paid_tries = paid_tries + 1, updated_at = now() where video_id = p_video
+  returning paid_tries
+$$;
+
+-- True once per song: a ready song heard by ear may be settled, and only the first caller does it.
+create function public.begin_settle(p_video text) returns boolean
+language sql volatile security definer set search_path = '' as $$
+  with s as (
+    update public.songs set settled_at = now(), updated_at = now()
+    where video_id = p_video and source = 'heard' and state = 'ready' and settled_at is null
+    returning true
+  )
+  select coalesce((select true from s), false)
+$$;
+
 create function public.fail_song(p_video text, p_failure text) returns void
 language sql volatile security definer set search_path = '' as $$
   update public.songs set state = 'failed', failure = p_failure, lease_until = null,
@@ -302,6 +324,8 @@ revoke execute on function public.claim_song(uuid, text, text, integer)
   from public, anon, authenticated;
 revoke execute on function public.save_song_lines(text, jsonb, text) from public, anon, authenticated;
 revoke execute on function public.release_song(text) from public, anon, authenticated;
+revoke execute on function public.add_listen_try(text) from public, anon, authenticated;
+revoke execute on function public.begin_settle(text) from public, anon, authenticated;
 revoke execute on function public.fail_song(text, text) from public, anon, authenticated;
 revoke execute on function public.save_song_explained(text, jsonb, text)
   from public, anon, authenticated;
@@ -312,6 +336,7 @@ revoke execute on function public.add_song_spend(bigint) from public, anon, auth
 grant execute on function public.song_day(uuid, timestamptz),
   public.claim_song(uuid, text, text, integer),
   public.save_song_lines(text, jsonb, text), public.release_song(text),
+  public.add_listen_try(text), public.begin_settle(text),
   public.fail_song(text, text), public.save_song_explained(text, jsonb, text),
   public.fix_song_word(uuid, text, integer, integer, text), public.undo_song_fix(uuid, uuid),
   public.add_song_spend(bigint) to service_role;
