@@ -720,7 +720,26 @@
        - the songbook lists the 20 most recent;
        - not yet in `ARABIC_DOORS` or `accessibility.spec`;
        - the spec's Docs item (ARCHITECTURE, RUNNING) stays open for 15.5.
-   - **Now:** 15.5 (#527).
+   - **Merged:** 15.4 (#558) and retro 2 (#559). Retro 2 applied proposals #4, #7 and #8 (builder facts, −4 duplicated lines). **#5 and #6 wait for Adam**, because they change CLAUDE.md's orchestrator steps:
+     - #5: the full checks before the PR, with the results passed to the reviewer;
+     - #6: builder tasks sized to fit their turns.
+   - **15.5, *Keep this line* (#527).**
+     - **What it adds:**
+       - a "Keep this line" button in the karaoke, at most 10 lines per song, through `keep_song_line` (migration `20270201000000`), which returns true only for a new line;
+       - "Sing back your kept lines" in the corner: each card plays the line in YouTube's player and blanks one word (two after 3 reviews), with 4 choices, graded as a `listen` result;
+       - the events `song-open`, `song-line-kept` and `song-review` (caps 20, 20 and 5);
+       - the contract "Sing along: keep 2 lines" (15 gold).
+     - **Decisions while Adam was away:**
+       - *Where do song cards get reviewed?* On their own screen in the corner, like Spell it. The game has no shared review session.
+       - *Does opening a song count as a session?* No. `song-open` is held and saved with the first kept line, so opening songs alone can't pay "Finish 3 sessions" or keep a streak. **Provisional.** To undo: send it on open in `Karaoke.tsx`.
+       - *When do two words go missing?* From a card's 4th review (3 or more reviews). Distractors come from the song's other lines. **Provisional.**
+       - *How are two blanks graded?* By the worse one.
+     - **Known gaps:**
+       - a kept line can't be removed;
+       - the review loads at most 200 kept lines;
+       - the 10-line cap isn't tested under concurrency (the lock covers it);
+       - `ARCHITECTURE.md` doesn't exist, so the spec's Docs line stays open.
+   - **Now:** 15.6 is the v1.13.0 release, which is Adam's. Nothing else in Next can be done without him.
    - **Known gaps in 15.3b** (in the code as comments):
      - `settle` takes no listen lease (`begin_settle` stops a second run);
      - a Gemini timeout isn't counted toward the 4;
