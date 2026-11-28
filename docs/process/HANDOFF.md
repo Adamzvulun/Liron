@@ -667,3 +667,13 @@
      - **Searches:** the orchestrator made 3 graph queries and 0 Grep/Glob calls, plus two greps in Bash for exact lines.
      - **Agents:** builder took 10 tool calls (21.6k tokens) and reviewer 4 (16.9k), with `graphify affected` after `graphify update .`.
      - **Where the graph fell short:** it holds symbols, not string literals, so `'spell-90'` still needed a grep. The default 2,000-token query was noisy (SQL migrations matched "events"). After edits it needs `graphify update .`.
+
+207. **Self-improvement loops for the agent team (Adam, 2026-11-28).** #550, #551, #552, all on `dev`. The rules are in `.claude/CLAUDE.md` (Self-improvement), the files in `.claude/improve/`.
+   - **What runs:**
+     - every task gets a row in `improve/LOG.md`, and every agent's report ends with `Lessons:`;
+     - seven agents keep `memory: project`; the read-only ones (scout, cleanup, reviewer, researcher) write only to their own memory folder, through `.claude/hooks/write-only-under.sh`;
+     - the `retro` agent (opus/high) writes only to `improve/` and proposes at most 5 changes. Commands: `/retro`, `/improve <n>` and `/scoreboard`;
+     - the session-start line shows "tasks since retro N" and asks for `/retro` at 10.
+   - **Retro 1** ran on the work so far. Adam approved its three proposals, and #551 applied them as separate `improve:` commits (`677d369`, `2e5c02a`, `7278143`), merged with a merge commit so each can be reverted alone. Their verdicts are pending until the next retro.
+   - **`/away`** now reads the session-start line first, logs each item, runs at most one retro per run, and applies only small proposals (#552).
+   - **Not yet seen live:** the memory write guards. The session that built them kept the old agent definitions, so the first new session is their first real use. The guard script itself is tested (`tests/write-guard.test.ts`).

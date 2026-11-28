@@ -3,6 +3,7 @@
 **Read this first in every new session**, then the latest [handoff](HANDOFF.md). It says where we are and what comes next. Update it before a session ends.
 
 - **Last updated:** 2026-11-28: v1.8.0 is live (#547). It carries Phases 10 and 12–14 (HANDOFF 205). Earlier that day v1.7.0 was released (#485, merged by Adam); the site serves 1.7.0 and migration `20270123000000_visiting_live.sql` ran on production (HANDOFF 204). Before that 2026-11-27, end of Adam's first `/away` run. On `dev`, not yet released: Phase 10's error log and account (#533, #534), 11.1 dark (#535), Phase 12 (#536, #537), Phase 13 (#538–#540), Phase 14 (#541, #542), and 15.1–15.2 (#543 and the engine). Every release, 13.2's production numbers, Phase 11's sentence list and 15.3's keys wait on Adam; see BACKLOG and HANDOFF 203. Before that 2026-11-26 (the agent team merged in #531: `.claude/agents/`, [ROSTER](../../.claude/agents/ROSTER.md), [BACKLOG](../../.claude/BACKLOG.md); the two tale fixes are done; v1.7.0 still waits on Adam's go; HANDOFF 201–202). Before that 2026-11-23, end of session (v1.6.0 live; v1.7.0 in #485 waits on Adam's go; Phases 10–15 planned and waiting on his go; the plans are in #512).
+- **The team's tools** (2026-11-28): the code graph (graphify), ponytail and auto-compact load in every session (#549, HANDOFF 206); the team logs its work and improves through retros (#550–#552, HANDOFF 207).
 - **The work order is [PLAN.md](PLAN.md)**, in the order of [VERSIONS.md](VERSIONS.md). How we got here is in [HISTORY.md](HISTORY.md).
 
 ## Where we are
