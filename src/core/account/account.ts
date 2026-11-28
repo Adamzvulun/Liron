@@ -34,7 +34,7 @@ export const MY_TABLES: readonly (readonly [table: string, ...order: string[]])[
  * What friends sent or are, read through the functions that show only the player's own side (the
  * tables behind them can't be read directly).
  */
-const MY_CALLS = ['my_notes', 'my_gifts', 'my_challenges', 'fellowship'] as const;
+const MY_CALLS = ['my_notes', 'my_gifts', 'my_challenges', 'my_song_fixes', 'fellowship'] as const;
 /**
  * Player tables left out of the file, and why. supabase/tests/isolation.test.ts checks that every
  * player table is in MY_TABLES or here.
@@ -51,6 +51,7 @@ export const NOT_INCLUDED: Record<string, string> = {
   challenges: 'in the file as my_challenges',
   fellowship_quest_rewards: 'no one can read it',
   gifts: 'in the file as my_gifts',
+  song_fixes: 'in the file as my_song_fixes',
   home_notes: 'in the file as my_notes',
   friendships: 'in the file as fellowship',
   song_claims: 'a daily counter',

@@ -28,7 +28,10 @@ alter table public.songs enable row level security;
 create policy "songs: read" on public.songs for select to authenticated
   using ((select auth.uid()) is not null);
 revoke all on public.songs from anon, authenticated;
-grant select on public.songs to authenticated;
+-- Every column but who started it and the lease.
+grant select (video_id, title, duration_s, state, failure, source, lines, explained, dialect,
+  created_at, updated_at) on public.songs to authenticated;
+create index songs_lease on public.songs (lease_until) where lease_until is not null;
 
 create table public.song_fixes (
   id uuid primary key default gen_random_uuid(),
@@ -47,9 +50,11 @@ alter table public.song_fixes enable row level security;
 create policy "song fixes: read" on public.song_fixes for select to authenticated
   using ((select auth.uid()) is not null);
 revoke all on public.song_fixes from anon, authenticated;
-grant select on public.song_fixes to authenticated;
+-- Every column but who fixed and who undid: a player reads their own through my_song_fixes().
+grant select (id, video_id, line, word, before, after, at, undone_at)
+  on public.song_fixes to authenticated;
 
--- A player's songbook. No foreign key to songs: a song refused for the day's limit still opens.
+-- A player's songbook. No foreign key to songs (its row may go; theirs stays).
 create table public.songbook (
   user_id uuid not null references auth.users (id) on delete cascade,
   video_id text not null check (video_id ~ '^[A-Za-z0-9_-]{11}$'),
@@ -106,33 +111,35 @@ revoke all on public.songs_budget from anon, authenticated;
 -- Functions: the server only (service_role).
 ---------------------------------------------------------------------------------------------
 -- The player's own day (player_today() reads auth.uid(), which the server doesn't have).
-create function public.song_day(p_user uuid) returns date
+create function public.song_day(p_user uuid, p_at timestamptz default now()) returns date
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  return (now() at time zone coalesce(
+  return (p_at at time zone coalesce(
     (select time_zone from public.profiles where id = p_user), 'UTC'))::date;
 exception when invalid_parameter_value then
-  return (now() at time zone 'UTC')::date;
+  return (p_at at time zone 'UTC')::date;
 end;
 $$;
 
 -- Opens a song for a player and answers what to do: 'ready', 'failed', 'daily-limit',
 -- 'site-limit', 'busy' (another listen is running, or this one) or 'go' (listen now, lease taken).
+-- The songbook row is made only when the song opens: never for the two limits.
 create function public.claim_song(p_user uuid, p_video text, p_title text, p_duration integer)
 returns text
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   st text;
   today date := public.song_day(p_user);
+  -- The site's seconds use the UTC day on purpose: the cost is bounded either way.
   site date := (now() at time zone 'UTC')::date;
   secs integer := least(p_duration, 600);
 begin
   -- One claim at a time, so the lease and the limits can't be raced past.
   perform pg_advisory_xact_lock(15301);
-  insert into public.songbook (user_id, video_id) values (p_user, p_video)
-    on conflict (user_id, video_id) do update set opened_at = now();
   select state into st from public.songs where video_id = p_video;
   if st in ('ready', 'failed') then
+    insert into public.songbook (user_id, video_id) values (p_user, p_video)
+      on conflict (user_id, video_id) do update set opened_at = now();
     return st;
   end if;
   if st is null then
@@ -149,6 +156,8 @@ begin
     insert into public.song_site_days (day, video_seconds) values (site, secs)
       on conflict (day) do update set video_seconds = public.song_site_days.video_seconds + secs;
   end if;
+  insert into public.songbook (user_id, video_id) values (p_user, p_video)
+    on conflict (user_id, video_id) do update set opened_at = now();
   if exists (select 1 from public.songs where lease_until > now()) then
     return 'busy';
   end if;
@@ -202,12 +211,14 @@ declare
   words text[];
   fix uuid;
 begin
-  if p_after is null or p_after !~ '^[؀-ۿݐ-ݿ]{1,30}$' then
+  perform pg_advisory_xact_lock(hashtextextended('song-fix:' || p_user::text, 0));
+  -- Letters and marks only: no digits, no punctuation, no tatweel.
+  if p_after is null or p_after !~
+     '^[\u0621-\u063F\u0641-\u064A\u064B-\u0652\u0670\u0671-\u06D3\u0750-\u077F]{1,30}$' then
     raise exception 'the word must be 1 to 30 Arabic letters' using errcode = '22023';
   end if;
   if (select count(*) from public.song_fixes where user_id = p_user
-        and (at at time zone coalesce((select time_zone from public.profiles
-          where id = p_user), 'UTC'))::date = today) >= 20 then
+        and public.song_day(p_user, at) = today) >= 20 then
     raise exception 'too many fixes today' using errcode = 'P0429';
   end if;
   select regexp_split_to_array(btrim(l.value ->> 'ar'), '\s+') into words
@@ -270,7 +281,23 @@ begin
 end;
 $$;
 
-revoke execute on function public.song_day(uuid) from public, anon, authenticated;
+-- The caller's own fixes, for "take your data" (the table's user columns are hidden).
+create function public.my_song_fixes() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null then
+    raise exception 'not signed in' using errcode = '42501';
+  end if;
+  return coalesce((select jsonb_agg(to_jsonb(f) - 'user_id' - 'undone_by' order by f.at, f.id)
+    from public.song_fixes f where f.user_id = uid), '[]'::jsonb);
+end;
+$$;
+revoke execute on function public.my_song_fixes() from public, anon;
+grant execute on function public.my_song_fixes() to authenticated;
+
+revoke execute on function public.song_day(uuid, timestamptz) from public, anon, authenticated;
 revoke execute on function public.claim_song(uuid, text, text, integer)
   from public, anon, authenticated;
 revoke execute on function public.save_song_lines(text, jsonb, text) from public, anon, authenticated;
@@ -282,7 +309,8 @@ revoke execute on function public.fix_song_word(uuid, text, integer, integer, te
   from public, anon, authenticated;
 revoke execute on function public.undo_song_fix(uuid, uuid) from public, anon, authenticated;
 revoke execute on function public.add_song_spend(bigint) from public, anon, authenticated;
-grant execute on function public.claim_song(uuid, text, text, integer),
+grant execute on function public.song_day(uuid, timestamptz),
+  public.claim_song(uuid, text, text, integer),
   public.save_song_lines(text, jsonb, text), public.release_song(text),
   public.fail_song(text, text), public.save_song_explained(text, jsonb, text),
   public.fix_song_word(uuid, text, integer, integer, text), public.undo_song_fix(uuid, uuid),

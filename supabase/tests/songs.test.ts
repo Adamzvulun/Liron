@@ -95,6 +95,58 @@ describe('songs: who may read and write', () => {
       await expect(as(B, sql), sql).rejects.toThrow(/permission denied/);
   });
 
+  it('hides who started a song and who fixed a word', async () => {
+    await ready();
+    await fix(A, 0, 'دار');
+    for (const sql of [
+      'select created_by from songs',
+      'select lease_until from songs',
+      'select * from songs',
+      'select user_id from song_fixes',
+      'select undone_by from song_fixes',
+      'select * from song_fixes',
+    ])
+      await expect(as(B, sql), sql).rejects.toThrow(/permission denied/);
+    expect(await as(B, 'select title from songs')).toBe('Song 1');
+  });
+
+  it('my_song_fixes holds the caller’s own fixes only', async () => {
+    await ready();
+    await fix(A, 0, 'دار');
+    await fix(B, 1, 'صغير');
+    const mine = (await as(A, 'select my_song_fixes()')) as { after: string }[];
+    expect(mine.map((f) => f.after)).toEqual(['دار']);
+    expect(Object.keys(mine[0])).not.toContain('user_id');
+    expect(await as(B, 'select jsonb_array_length(my_song_fixes())')).toBe(1);
+  });
+
+  it('every function of the migration is the server’s alone', async () => {
+    const fns = (
+      await db.query<{ f: string }>(
+        `select p.oid::regprocedure::text as f from pg_proc p
+         where p.pronamespace = 'public'::regnamespace
+           and p.proname in ('song_day', 'claim_song', 'save_song_lines', 'release_song', 'fail_song',
+             'save_song_explained', 'fix_song_word', 'undo_song_fix', 'add_song_spend')`,
+      )
+    ).rows.map((r) => r.f);
+    expect(new Set(fns).size).toBe(9);
+    for (const f of new Set(fns))
+      for (const [role, ok] of [
+        ['anon', false],
+        ['authenticated', false],
+        ['service_role', true],
+      ] as const)
+        expect(
+          (
+            await db.query<{ ok: boolean }>(
+              `select has_function_privilege($1, $2, 'execute') as ok`,
+              [role, f],
+            )
+          ).rows[0].ok,
+          `${role} ${f}`,
+        ).toBe(ok);
+  });
+
   it('a player can’t run the server’s functions, and the counters are closed', async () => {
     await expect(as(A, `select claim_song($1, '${V(1)}', 'x', 100)`, [A])).rejects.toThrow(
       /permission denied/,
@@ -166,6 +218,9 @@ describe('claim_song', () => {
       await free();
     }
     expect(await claim(A, 6)).toBe('daily-limit');
+    expect(await db.query('select 1 from songbook where video_id = $1', [V(6)])).toMatchObject({
+      rows: [],
+    });
     expect(await claim(B, 6)).toBe('go');
   });
 
@@ -173,6 +228,7 @@ describe('claim_song', () => {
     await db.query(`insert into song_site_days (day, video_seconds) values (now()::date, 24700)`);
     expect(await claim(A, 1, 36000)).toBe('site-limit');
     expect(await db.query('select 1 from songs')).toMatchObject({ rows: [] });
+    expect(await db.query('select 1 from songbook')).toMatchObject({ rows: [] });
     expect(await claim(A, 2, 500)).toBe('go');
   });
 });
@@ -203,7 +259,7 @@ describe('fixing a word', () => {
 
   it('refuses a word that isn’t one Arabic word, or isn’t there', async () => {
     await ready();
-    for (const bad of ['house', 'دار house', 'دار دار', '', 'ب'.repeat(31)])
+    for (const bad of ['house', 'دار house', 'دار دار', '', 'ب'.repeat(31), '123', '١٢٣', '،', 'ـ'])
       await expect(fix(A, 0, bad), bad).rejects.toThrow(/Arabic/);
     await expect(fix(A, 9, 'دار')).rejects.toThrow(/no such word/);
     await expect(fix(A, 0, 'دار', 5)).rejects.toThrow(/no such word/);

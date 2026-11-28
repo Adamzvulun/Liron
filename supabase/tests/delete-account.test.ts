@@ -112,14 +112,17 @@ describe('delete_my_account (#500)', () => {
       v,
     ]);
     await db.query(
-      `insert into song_fixes (video_id, line, word, before, after, user_id) values ($1, 0, 0, 'a', 'b', $2)`,
+      `insert into song_fixes (video_id, line, word, before, after, user_id, undone_at, undone_by)
+       values ($1, 0, 0, 'a', 'b', $2, now(), $2)`,
       [v, B],
     );
     await as(B, 'select delete_my_account()');
     for (const t of ['songbook', 'songbook_lines', 'song_claims'])
       expect(await count(`select 1 from ${t}`), t).toBe(0);
     expect(await count('select 1 from songs where created_by is null')).toBe(1);
-    expect(await count('select 1 from song_fixes where user_id is null')).toBe(1);
+    expect(
+      await count('select 1 from song_fixes where user_id is null and undone_by is null'),
+    ).toBe(1);
   });
 
   it('is only for a signed-in player: no one else’s account, no anonymous call', async () => {
