@@ -34,7 +34,7 @@ const EXPLAINED = [
 ];
 
 const FAKE_YT = `
-window.__yt = { time: 0, duration: 200 };
+window.__yt = { time: 0, duration: 200, calls: [] };
 window.YT = { Player: class {
   constructor(el, o) {
     const f = document.createElement('iframe');
@@ -47,13 +47,21 @@ window.YT = { Player: class {
   }
   getCurrentTime() { return window.__yt.time; }
   getDuration() { return window.__yt.duration; }
+  seekTo(s) { window.__yt.calls.push(['seekTo', s]); }
+  playVideo() { window.__yt.calls.push(['play']); }
+  pauseVideo() { window.__yt.calls.push(['pause']); }
   destroy() {}
 } };
 window.onYouTubeIframeAPIReady();
 `;
 
 async function setup(page: import('@playwright/test').Page, alwaysBusy = false) {
-  const song: NonNullable<Extras['song']> = { songbook: [], songs: [], song_fixes: [] };
+  const song: NonNullable<Extras['song']> = {
+    songbook: [],
+    songbook_lines: [],
+    songs: [],
+    song_fixes: [],
+  };
   const asked: Record<string, unknown>[] = [];
   let listens = 0;
   await page.route('**/iframe_api', (r) =>
@@ -235,4 +243,70 @@ test('a singer who stays busy is asked six times, then the corner says so', asyn
   ).toBeVisible();
   expect(listens()).toBe(6);
   expect(asked.filter((a) => a.op === 'listen').map((a) => a.attempt)).toEqual([0, 1, 2, 3, 4, 5]);
+});
+
+test('a kept line comes back as a card: the line plays from the video, one word is missing', async ({
+  page,
+}) => {
+  const { song } = await setup(page);
+  const sent: { p_events: { kind: string }[]; p_reviews: { item: string; rating: number }[] }[] =
+    [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON());
+  });
+  // A ready song of made-up lines, opened before.
+  song.songs.push({
+    video_id: ID,
+    title: 'Made-up song',
+    state: 'ready',
+    source: 'lrclib',
+    lines: [...LINES, { start: 8, end: 12, ar: 'نجمة بعيدة' }],
+    explained: EXPLAINED,
+    dialect: null,
+  });
+  song.songbook.push({ video_id: ID, opened_at: '2026-11-28T10:00:00Z', nudge: 0.5 });
+  await page.route('**/api/song', (r) =>
+    r.fulfill({ json: { state: 'ready', title: 'Made-up song' } }),
+  );
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+
+  // Keep the second line.
+  await page.getByRole('button', { name: 'Keep this line' }).nth(1).click();
+  await expect(page.getByRole('button', { name: 'Kept', exact: true })).toBeVisible();
+  expect(song.songbook_lines).toEqual([{ video_id: ID, line: 1 }]);
+  // Opening a song alone is no session: `song-open` goes in the save of the first kept line.
+  await expect
+    .poll(() => sent.map((s) => s.p_events.map((e) => e.kind)))
+    .toEqual([['song-open', 'song-line-kept']]);
+
+  // Its card: the player seeks to the line (less the nudge) and plays; one word is missing.
+  await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
+  const line = page.locator('.song__ar');
+  await expect(line).toContainText('____');
+  const calls = () =>
+    page.evaluate(() => (window as never as { __yt: { calls: unknown[][] } }).__yt.calls);
+  await expect.poll(calls).toEqual(expect.arrayContaining([['seekTo', 3.5], ['play']]));
+  const choices = page.locator('.arabic__choice');
+  await expect(choices).toHaveCount(4);
+  await page.screenshot({
+    path: process.env.SONG_SHOT ?? test.info().outputPath('song-review.png'),
+  });
+  const shown = await line.locator('span').allTextContents();
+  const answer = ['قمر', 'وشمس'].find((w) => !shown.includes(w)) as string;
+  // A miss, then the answer: Hard.
+  await choices.filter({ hasNotText: answer }).first().click();
+  await expect(page.getByText('Not quite. Listen again and try once more.')).toBeVisible();
+  await choices.filter({ hasText: answer }).click();
+  await expect(page.getByText('Right this time.')).toBeVisible();
+  await expect(line).not.toContainText('____');
+  expect(await overlaps(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByText('Lines sung back right.')).toBeVisible();
+  await expect
+    .poll(() => sent.some((s) => s.p_events.some((e) => e.kind === 'song-review')))
+    .toBe(true);
+  const saved = sent.find((s) => s.p_events.some((e) => e.kind === 'song-review'));
+  expect(saved?.p_reviews).toMatchObject([{ item: `song:${ID}:1`, rating: 2 }]);
 });

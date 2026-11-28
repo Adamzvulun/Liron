@@ -328,3 +328,54 @@ describe('the nudge', () => {
     );
   });
 });
+
+describe('keeping a line', () => {
+  const kept = async (who: string, n = 1) =>
+    (
+      await db.query<{ line: number }>(
+        'select line from songbook_lines where user_id = $1 and video_id = $2 order by line',
+        [who, V(n)],
+      )
+    ).rows.map((r) => r.line);
+
+  it('keeps a line of a ready song the player opened, once, and no one else’s', async () => {
+    await ready();
+    expect(await as(A, 'select keep_song_line($1, 1)', [V(1)])).toBe(true);
+    expect(await as(A, 'select keep_song_line($1, 1)', [V(1)])).toBe(false); // a double tap
+    expect(await kept(A)).toEqual([1]);
+    expect(await kept(B)).toEqual([]);
+    await expect(as(B, 'select keep_song_line($1, 0)', [V(1)])).rejects.toThrow(/open the song/);
+    await expect(
+      as(A, `insert into songbook_lines (user_id, video_id, line) values ($1, '${V(1)}', 0)`, [A]),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it('refuses a line the song doesn’t have, and a song that isn’t ready', async () => {
+    await ready();
+    for (const bad of [2, -1])
+      await expect(as(A, 'select keep_song_line($1, $2)', [V(1), bad])).rejects.toThrow(
+        /not in a ready song/,
+      );
+    await claim(A, 2); // listening
+    await expect(as(A, 'select keep_song_line($1, 0)', [V(2)])).rejects.toThrow(/ready song/);
+  });
+
+  it('keeps at most 10 lines a song', async () => {
+    await claim(A, 3);
+    await server('select save_song_lines($1, $2::jsonb, $3)', [
+      V(3),
+      JSON.stringify(Array.from({ length: 12 }, (_, i) => ({ start: i, end: i + 1, ar: 'بيت' }))),
+      'lrclib',
+    ]);
+    for (let i = 0; i < 10; i++) await as(A, 'select keep_song_line($1, $2)', [V(3), i]);
+    await expect(as(A, 'select keep_song_line($1, 10)', [V(3)])).rejects.toThrow(/at most 10/);
+    await as(A, 'select keep_song_line($1, 4)', [V(3)]); // already kept: no new row
+    expect(await kept(A, 3)).toHaveLength(10);
+  });
+
+  it('is closed to visitors', async () => {
+    await expect(one('anon', null, 'select keep_song_line($1, 0)', [V(1)])).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+});

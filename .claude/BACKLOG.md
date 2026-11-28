@@ -3,13 +3,16 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- **15.4, the singer's corner** (#526, `/away`, HANDOFF 209): built and reviewed; its PR into `dev` is next.
+- (none)
 
 ## Next
-1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522), v1.13.0): 15.1 and 15.2 merged. Next is 15.3, which needs keys; Adam deals with those when we get there. 15.4 and 15.5 follow it.
+1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522), v1.13.0): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
 2. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
 
 ## Waiting for Adam
+- **15.6, release v1.13.0** (#528): after the keys and the eval; a release is Adam's.
+- **Retro 2's proposals #5 and #6** (`.claude/improve/PROPOSALS.md`): they change CLAUDE.md's orchestrator steps. `/improve 5` or `/improve 6` is his OK.
+- **Provisional decisions to confirm** (HANDOFF 209): raw `fetch` for Claude; 4 unusable listens before `unheard`; the $10 Claude budget; the corner's button under the road line; the retry ladder; song opens not counting as sessions; two blanks from a card's 4th review.
 - **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
 
 ## Blocked
@@ -18,6 +21,9 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137).
 
 ## Done
+- **15.5, *Keep this line*** (#560, 2026-11-28, `/away`).
+- **Retro 2** (#559, 2026-11-28, `/away`): proposals #4, #7 and #8 applied; #5 and #6 wait for Adam.
+- **15.4, the singer's corner** (#558, 2026-11-28, `/away`).
 - **15.3b, `api/song.ts`** (#557, 2026-11-28, `/away`). #525 stays open for the eval (Adam's keys).
 - **15.3a, the songs' database** (#556, 2026-11-28, `/away`).
 - **The memory write guards work** (#555, 2026-11-28, HANDOFF 208): moved from agent frontmatter, which cloud sessions skip, to a `settings.json` hook keyed on `agent_type`. Seen blocking live.
