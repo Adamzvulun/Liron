@@ -163,9 +163,10 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
             Sing it
           </button>
           <p className="song__small">
-            Said openly: the video plays in YouTube’s own player, and its link and lyrics go to
-            Google’s Gemini and Anthropic’s Claude, which write the lines down. Nothing you type
-            does, except a word you fix.
+            Said openly: the video plays in YouTube’s own player. The song’s title and length go to
+            LRCLIB to look up its lyrics, and the video’s link, title and lyrics go to Google’s
+            Gemini, Anthropic’s Claude and Groq, which write the lines down and explain them.
+            Nothing you type does, except a word you fix.
           </p>
         </form>
         <div className="lesson__card song__book">

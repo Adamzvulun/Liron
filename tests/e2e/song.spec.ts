@@ -52,7 +52,7 @@ window.YT = { Player: class {
 window.onYouTubeIframeAPIReady();
 `;
 
-async function setup(page: import('@playwright/test').Page) {
+async function setup(page: import('@playwright/test').Page, alwaysBusy = false) {
   const song: NonNullable<Extras['song']> = { songbook: [], songs: [], song_fixes: [] };
   const asked: Record<string, unknown>[] = [];
   let listens = 0;
@@ -70,7 +70,8 @@ async function setup(page: import('@playwright/test').Page) {
           json: { state: 'listening', title: 'Made-up song', approx: LINES.slice(0, 1) },
         });
       case 'listen':
-        if (++listens < 2) return route.fulfill({ json: { state: 'listening', busy: true } });
+        if (alwaysBusy || ++listens < 2)
+          return route.fulfill({ json: { state: 'listening', busy: true } });
         song.songs.push({
           video_id: ID,
           title: 'Made-up song',
@@ -191,6 +192,7 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   await expect(panel).toContainText('Fixed by a player.');
   await panel.getByRole('button', { name: 'Undo' }).click();
   await expect(second.getByRole('button', { name: 'قمر' })).toBeVisible();
+  await expect(second.getByRole('button', { name: 'قمر' })).toBeFocused();
   expect(song.song_fixes).toEqual([]);
 
   // The nudge is kept per song.
@@ -208,4 +210,29 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
+});
+
+test('a singer who stays busy is asked six times, then the corner says so', async ({ page }) => {
+  const { asked } = await setup(page, true);
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  const listens = () => asked.filter((a) => a.op === 'listen').length;
+  // The first listen is at once; then 30 s, 1, 2, 4 and 8 minutes. A wait only starts once
+  // its listen has answered, so each jump is repeated until the next listen is made.
+  await expect.poll(listens).toBe(1);
+  for (const [n, seconds] of [30, 60, 120, 240, 480].entries()) {
+    await expect
+      .poll(async () => {
+        await page.clock.fastForward(seconds * 1000);
+        return listens();
+      })
+      .toBeGreaterThanOrEqual(n + 2);
+  }
+  await expect.poll(listens).toBe(6);
+  await expect(
+    page.getByText('The singer is still busy. Open this song again later.'),
+  ).toBeVisible();
+  expect(listens()).toBe(6);
+  expect(asked.filter((a) => a.op === 'listen').map((a) => a.attempt)).toEqual([0, 1, 2, 3, 4, 5]);
 });

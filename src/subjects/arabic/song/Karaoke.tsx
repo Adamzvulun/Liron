@@ -87,40 +87,56 @@ export function Karaoke({
   const [fixing, setFixing] = useState<string | null>(null);
   const [fixError, setFixError] = useState<SongProblem | null>(null);
   const [explainFailed, setExplainFailed] = useState(false);
-  const live = useRef(true);
+  /** Counts the effect's runs: a loop from an older run (StrictMode, Try again) sees it has changed and stops. */
+  const runId = useRef(0);
+  const wordButtons = useRef(new Map<string, HTMLButtonElement>());
+  /** Puts focus back on a word after its panel's form is used or closed. */
+  const focusWord = (line: number, word: number) =>
+    setTimeout(() => wordButtons.current.get(`${line}:${word}`)?.focus(), 0);
+  const stopRun = () => {
+    runId.current++;
+  };
+  const startRun = () => {
+    const id = ++runId.current;
+    return () => runId.current === id;
+  };
+  const mine = () => {
+    const id = runId.current;
+    return () => runId.current === id;
+  };
 
   const lines: SongLine[] = song?.lines ?? approx;
   const explained = song?.explained ?? [];
 
   /** Reads the shared song and its live fixes again. */
-  const refresh = async () => {
+  const refresh = async (alive: () => boolean) => {
     const [s, f] = await Promise.all([
       db.from('songs').select(SONG_COLUMNS).eq('video_id', video),
       db.from('song_fixes').select(FIX_COLUMNS).eq('video_id', video).is('undone_at', null),
     ]);
-    if (!live.current) return;
+    if (!alive()) return;
     const row = (s.data as SongAnswer[] | null)?.[0];
     if (row) setSong(row);
     if (f.data) setFixes(f.data as Fix[]);
   };
 
   /** Asks for explanations until none is left; a failure leaves the Arabic playing. */
-  const explainAll = async () => {
+  const explainAll = async (alive: () => boolean) => {
     try {
-      for (let i = 0; i < EXPLAIN_CALLS && live.current; i++) {
+      for (let i = 0; i < EXPLAIN_CALLS && alive(); i++) {
         const { left } = await sing.call({ op: 'explain', video });
-        await refresh();
+        await refresh(alive);
         if (!left) return;
       }
       setExplainFailed(false);
     } catch {
-      if (live.current) setExplainFailed(true);
+      if (alive()) setExplainFailed(true);
     }
   };
 
   // The player first (its length goes to the function), then the song, by itself.
   useEffect(() => {
-    live.current = true;
+    const alive = startRun();
     const mount = host.current;
     if (!mount) return;
     const el = document.createElement('div');
@@ -134,7 +150,7 @@ export function Karaoke({
     setPlayerUp(false);
     setExplainFailed(false);
     const say = (problem: SongProblem) =>
-      live.current &&
+      alive() &&
       setPhase({
         say: PROBLEM_TEXT[problem],
         ...(problem === 'cant-embed' && { cant: true as const }),
@@ -142,6 +158,7 @@ export function Karaoke({
 
     const go = async () => {
       const yt = await loadYouTube();
+      if (!alive()) return;
       let ready!: () => void;
       const opened = new Promise<void>((r) => (ready = r));
       const p = new yt.Player(el, {
@@ -150,42 +167,41 @@ export function Karaoke({
         width: '100%',
         height: '100%',
         playerVars: { playsinline: 1, rel: 0 },
-        events: { onReady: ready, onError: (e) => setPlayerError(e.data) },
+        events: { onReady: ready, onError: (e) => alive() && setPlayerError(e.data) },
       });
       player.current = p;
       await opened;
-      if (!live.current) return;
+      if (!alive()) return;
       setPlayerUp(true);
       // The length is 0 until YouTube knows it.
       let seconds = p.getDuration();
-      for (let i = 0; i < 75 && live.current && !(seconds > 0); i++) {
+      for (let i = 0; i < 75 && alive() && !(seconds > 0); i++) {
         await sleep(200);
         seconds = p.getDuration();
       }
-      if (!live.current) return;
+      if (!alive()) return;
       if (!(seconds > 0)) return say('failed');
 
       let answer = await sing.call({ op: 'lookup', video, duration: Math.ceil(seconds) });
-      if (!live.current) return;
+      if (!alive()) return;
       setTitle(answer.title ?? '');
       const book = await db.from('songbook').select('nudge').eq('video_id', video);
       const saved = Number((book.data as { nudge: unknown }[] | null)?.[0]?.nudge);
-      if (live.current && Number.isFinite(saved)) setNudge(saved);
+      if (alive() && Number.isFinite(saved)) setNudge(saved);
       if (answer.approx?.length) setApprox(answer.approx);
       setPhase(answer.state === 'ready' ? 'ready' : 'listening');
       // The first listen is now; the retries follow at 30 s, 1, 2, 4 and 8 minutes.
-      for (let attempt = 0; answer.state === 'listening' && live.current; attempt++) {
+      for (let attempt = 0; answer.state === 'listening' && alive(); attempt++) {
         const wait = attempt > 0 ? RETRY_SECONDS[attempt - 1] : 0;
         if (wait === undefined)
           return (
-            live.current &&
-            setPhase({ say: 'The singer is still busy. Open this song again later.' })
+            alive() && setPhase({ say: 'The singer is still busy. Open this song again later.' })
           );
         await sleep(wait * 1000);
-        if (!live.current) return;
+        if (!alive()) return;
         answer = await sing.call({ op: 'listen', video, attempt });
       }
-      if (!live.current) return;
+      if (!alive()) return;
       if (answer.state === 'failed')
         return setPhase({ say: FAILURES[answer.failure ?? ''] ?? PROBLEM_TEXT.failed });
       setSong(answer);
@@ -193,14 +209,14 @@ export function Karaoke({
       // A song heard by ear is settled once, then every line is explained.
       if (answer.source === 'heard') {
         await sing.call({ op: 'settle', video, attempt: 0 }).catch(() => undefined);
-        await refresh();
+        await refresh(alive);
       }
-      await explainAll();
+      await explainAll(alive);
     };
     go().catch((e: unknown) => say(e instanceof SongError ? e.problem : 'failed'));
 
     return () => {
-      live.current = false;
+      stopRun();
       player.current?.destroy();
       player.current = null;
       mount.replaceChildren();
@@ -235,23 +251,27 @@ export function Karaoke({
   };
 
   const fix = async (line: number, word: number) => {
+    const alive = mine();
     setFixError(null);
     try {
       await sing.call({ op: 'fix', video, line, word, after: (fixing ?? '').trim() });
       setFixing(null);
-      await refresh();
-      void explainAll();
+      await refresh(alive);
+      focusWord(line, word);
+      void explainAll(alive);
     } catch (e) {
       setFixError(e instanceof SongError ? e.problem : 'failed');
     }
   };
 
-  const undo = async (id: string) => {
+  const undo = async (id: string, line: number, word: number) => {
+    const alive = mine();
     setFixError(null);
     try {
       await sing.call({ op: 'undo', video, fix: id });
-      await refresh();
-      void explainAll();
+      await refresh(alive);
+      focusWord(line, word);
+      void explainAll(alive);
     } catch (e) {
       setFixError(e instanceof SongError ? e.problem : 'failed');
     }
@@ -331,7 +351,7 @@ export function Karaoke({
               </button>
             </span>
           </div>
-          <p className="arabic__sr-only" aria-live="polite">
+          <p className="arabic__sr-only" aria-live="polite" lang="ar" dir="rtl">
             {announce ? (lines[lit.line]?.ar ?? '') : ''}
           </p>
           {explainFailed && (
@@ -355,6 +375,10 @@ export function Karaoke({
                       <button
                         key={j}
                         type="button"
+                        ref={(el) => {
+                          if (el) wordButtons.current.set(`${i}:${j}`, el);
+                          else wordButtons.current.delete(`${i}:${j}`);
+                        }}
                         className={`song__word${lit.line === i && lit.word === j ? ' is-lit' : ''}${l.doubt?.includes(j) ? ' is-doubt' : ''}`}
                         aria-pressed={here === j}
                         onClick={() => {
@@ -374,7 +398,17 @@ export function Karaoke({
                   )}
                   {e && !hideEnglish && <p className="song__en">{e.en}</p>}
                   {here >= 0 && words[here] && (
-                    <div className="song__panel" role="group" aria-label="This word">
+                    <div
+                      className="song__panel"
+                      role="group"
+                      aria-label="This word"
+                      onKeyDown={(ev) => {
+                        if (ev.key !== 'Escape') return;
+                        setPicked(null);
+                        setFixing(null);
+                        focusWord(i, here);
+                      }}
+                    >
                       <p>
                         <span lang="ar" dir="rtl" className="song__panel-ar">
                           {words[here]}
@@ -393,7 +427,7 @@ export function Karaoke({
                           <button
                             type="button"
                             className="song__link"
-                            onClick={() => void undo(fixed.id)}
+                            onClick={() => void undo(fixed.id, i, here)}
                           >
                             Undo
                           </button>
@@ -419,12 +453,23 @@ export function Karaoke({
                               dir="rtl"
                               value={fixing}
                               maxLength={30}
+                              autoFocus
                               autoComplete="off"
                               onChange={(ev) => setFixing(ev.target.value)}
                             />
                           </label>
                           <button type="submit" className="lesson__plain" disabled={!fixing.trim()}>
                             Save fix
+                          </button>
+                          <button
+                            type="button"
+                            className="song__link"
+                            onClick={() => {
+                              setFixing(null);
+                              focusWord(i, here);
+                            }}
+                          >
+                            Cancel
                           </button>
                         </form>
                       )}

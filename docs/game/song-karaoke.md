@@ -107,7 +107,8 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
   - The video id is checked against `^[A-Za-z0-9_-]{11}$` before it's used anywhere.
   - Every AI answer is checked against a schema and shown as text, never as HTML.
 - **Privacy.**
-  - Only the video's link, its lyrics and its title go to Gemini, Claude (and Groq as backup), never anything the player typed, except a word a player fixes, which is part of the song.
+  - The song's title and length go to LRCLIB, to look up its lyrics.
+  - The video's link, its lyrics and its title go to Gemini and Claude, and to Groq, which explains lines as a backup. Never anything the player typed goes, except a word a player fixes, which is part of the song.
   - YouTube sees the video play, as on YouTube itself.
   - Both facts go on the guidebook’s songs page (with 15.4; there is no separate privacy page).
 - **Speed.**
@@ -171,7 +172,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
   - a Claude API key in Vercel as `ANTHROPIC_API_KEY`, with a monthly spend limit in the Claude Console.
 
 - [x] CSP updated; a test reads `vercel.json` and checks the CSP carries exactly the new hosts (15.1).
-- [ ] The privacy lines, as the guidebook’s songs page (15.4).
+- [x] The privacy lines, as the guidebook’s songs page (15.4).
 - [x] `src/subjects/arabic/song/`: link parser, LRC parser, `MM:SS.s` parser and order check, timing, word marking. All pure and unit-tested.
 - [x] `api/song.ts` (15.3b; the eval still waits on Adam's keys):
   - `lookup`: LRCLIB;
@@ -184,7 +185,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
   - `songs`: shared, read by signed-in players, written only through `security definer` functions the server calls;
   - `songbook` and `songbook_lines`: own rows, RLS;
   - `claim_song()`: 5 a day per player, and 7 hours of video a day game-wide.
-- [ ] The corner:
+- [x] The corner:
   - paste;
   - the *listening* state, with automatic retry;
   - the player (IFrame API, no overlay);
