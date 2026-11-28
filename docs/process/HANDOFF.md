@@ -706,7 +706,21 @@
      - *What happens to a line whose Latin still fails the check?* It's shown without Latin and asked again the next time that line is explained. Requirement 20 is updated to match. To undo: re-ask inside explain.
      - *Where do known words take the deck's spelling?* In 15.4, on the player's side, because the deck is private and the server never sees it. This only moves the work, nothing is dropped.
    - **Done:** 15.3a merged (#556). On the way, the CI found that the e2e fake Supabase must serve every table "Take your data" reads. 15.3b merged (#557).
-   - **Now:** 15.4, the singer's corner (#526).
+   - **15.4, the singer's corner (#526):** the corner in the Caravanserai's courtyard (`?open=song`), opened after chapter 5. Paste a YouTube link, and the song plays in YouTube's own player (nocookie, nothing over it) with lines and words lit in time. Each word has a popover (gloss, "new" or "known", Fix this word, undo). A per-song timing nudge is saved by `set_song_nudge` (migration `20270131000000`). The guidebook has a songs page with the privacy lines. Tests: `plan.test.ts`, `api.test.ts`, the nudge tests, and `tests/e2e/song.spec.ts` (including exactly 6 busy listens, then "still busy").
+     - **Decisions while Adam was away:**
+       - *What does "after chapter 5" mean?* `words.trials` includes 5. To undo: `SONG_CHAPTER` in `progress.ts`.
+       - *Where is the way in?* A button under the courtyard's road line. **Provisional** (a look Adam may want to change).
+       - *Which words count as known?* `words.met` plus the review cards. Lesson-only words (REVIEWS) aren't counted yet.
+       - *Which script are the transliterations in?* Hebrew letters if the player types Hebrew (`typesHebrew`), otherwise Latin.
+       - *How often does the corner retry a busy song?* At 30 s, then 1, 2, 4 and 8 min, so 6 listens at most. Then it says "The singer is still busy…". **Provisional.**
+       - *What does the privacy line say?* It names every outside service: YouTube's player; Gemini and Claude, which write the lines; Groq, the fallback explainer; and LRCLIB, which gets the title and length. And it says the songbook is shared with every signed-in player.
+     - **Known gaps:**
+       - no per-word dialect notes;
+       - a failed nudge save is silent, and each click is one call;
+       - the songbook lists the 20 most recent;
+       - not yet in `ARABIC_DOORS` or `accessibility.spec`;
+       - the spec's Docs item (ARCHITECTURE, RUNNING) stays open for 15.5.
+   - **Now:** 15.5 (#527).
    - **Known gaps in 15.3b** (in the code as comments):
      - `settle` takes no listen lease (`begin_settle` stops a second run);
      - a Gemini timeout isn't counted toward the 4;

@@ -3,7 +3,7 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- **15.4, the singer's corner** (#526, `/away`, HANDOFF 209): the player's side of songs. The builder is working on it.
+- **15.4, the singer's corner** (#526, `/away`, HANDOFF 209): built and reviewed; its PR into `dev` is next.
 
 ## Next
 1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522), v1.13.0): 15.1 and 15.2 merged. Next is 15.3, which needs keys; Adam deals with those when we get there. 15.4 and 15.5 follow it.
