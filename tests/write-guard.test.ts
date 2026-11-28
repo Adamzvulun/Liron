@@ -100,7 +100,9 @@ describe('agent guard', () => {
     expect(as('scout', 'Edit', { file_path: '.claude/agent-memory/reviewer/MEMORY.md' })).toBe(2);
     expect(as('reviewer', 'Edit', { file_path: 'src/core/App.tsx' })).toBe(2);
     expect(as('cleanup', 'Write', { file_path: '.claude/agent-memory/cleanup/MEMORY.md' })).toBe(0);
-    expect(as('researcher', 'Write', { file_path: '.claude/agent-memory/researcher/MEMORY.md' })).toBe(0);
+    expect(
+      as('researcher', 'Write', { file_path: '.claude/agent-memory/researcher/MEMORY.md' }),
+    ).toBe(0);
     expect(as('researcher', 'Write', { file_path: 'docs/x.md' })).toBe(2);
     expect(as('retro', 'Write', { file_path: '.claude/improve/PROPOSALS.md' })).toBe(0);
     expect(as('retro', 'Write', { file_path: '.claude/CLAUDE.md' })).toBe(2);
@@ -122,7 +124,8 @@ describe('agent guard', () => {
 
   it('fails closed on an unreadable call that names an agent', () => {
     const raw = (input: string) =>
-      spawnSync(dispatcher, [], { input, env: { ...process.env, CLAUDE_PROJECT_DIR: root } }).status;
+      spawnSync(dispatcher, [], { input, env: { ...process.env, CLAUDE_PROJECT_DIR: root } })
+        .status;
     expect(raw('{"agent_type":"scout", broken')).toBe(2);
     expect(raw('not json')).toBe(0);
   });
