@@ -291,6 +291,10 @@ export async function fakeSupabase(
     if (url.pathname === '/rest/v1/chests') {
       return route.fulfill({ json: (extras.chests ?? []).filter((c) => !opened.has(c.id)) });
     }
+    // The songbook (15.3a): nothing opened yet.
+    if (url.pathname === '/rest/v1/songbook' || url.pathname === '/rest/v1/songbook_lines') {
+      return route.fulfill({ json: [] });
+    }
     if (url.pathname === '/rest/v1/milestone_checks') {
       return route.fulfill({ json: extras.milestone?.checks ?? [] });
     }
@@ -356,7 +360,7 @@ export async function fakeSupabase(
     }
     // The Fellowship's functions (task 3.1): a list that changes as the player acts.
     const fellowshipFn =
-      /^\/rest\/v1\/rpc\/(my_friend_code|new_friend_code|ask_friend|answer_friend|remove_friend|fellowship|fellowship_requests|fellowship_feed|record_round_score|send_challenge|answer_challenge|decline_challenge|my_challenges|fellowship_quest|collect_fellowship_quest|give_item|my_gifts|home_of|leave_note|my_note_for|my_notes)$/.exec(
+      /^\/rest\/v1\/rpc\/(my_friend_code|new_friend_code|ask_friend|answer_friend|remove_friend|fellowship|fellowship_requests|fellowship_feed|record_round_score|send_challenge|answer_challenge|decline_challenge|my_challenges|fellowship_quest|collect_fellowship_quest|give_item|my_gifts|home_of|leave_note|my_note_for|my_notes|my_song_fixes)$/.exec(
         url.pathname,
       )?.[1];
     if (fellowshipFn) {
@@ -429,6 +433,8 @@ export async function fakeSupabase(
           if (ware) spent += ware.price;
           return route.fulfill({ json: board().gold });
         }
+        case 'my_song_fixes':
+          return route.fulfill({ json: [] });
         case 'my_gifts':
           return route.fulfill({ json: f.gifts ?? [] });
         case 'my_challenges':
