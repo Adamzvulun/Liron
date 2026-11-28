@@ -112,6 +112,8 @@
 
 ## #8 Delete the duplicated "context comes from the brief" bullets and agent-architect's stale graph line
 
+**Status:** applied 2026-11-28 (commit "improve: … (proposal #8)").
+
 **Class:** small (clarify a prompt by deleting duplicates).
 
 **Problem and evidence:**
