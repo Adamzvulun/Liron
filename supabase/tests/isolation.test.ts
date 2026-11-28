@@ -182,6 +182,8 @@ const CALLABLE: Record<string, string> = {
   'my_gifts()': 'gifts to the caller from current friends: who, what, the day',
   'gifts_per_day()': 'a constant',
   'my_song_fixes()': 'the caller’s own song fixes (task 15.3a)',
+  'set_song_nudge(p_video text, p_nudge numeric)':
+    'the caller’s own timing nudge for a song (task 15.4)',
   // The wire (task 3.6, ADR 0046): Realtime's policies call it as the player.
   'may_use_wire(p_topic text)': 'true only for one of the two friends a wire: topic names',
   'friend_asks_per_day()': 'a constant',

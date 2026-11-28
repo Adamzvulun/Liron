@@ -10,6 +10,7 @@ import {
   type ArabicProgress,
 } from '../progress.ts';
 import { questStatus, regularStatus } from '../questline.ts';
+import { songOpen } from '../progress.ts';
 import { RankUp } from '../../../core/ranks/RankUp.tsx';
 import { heldRanks, needLine } from '../../../core/ranks/ranks.ts';
 import { ARABIC_RANKS, arabicStanding } from '../ranks.ts';
@@ -54,6 +55,7 @@ export type CourtyardDoor =
   | 'regular'
   | 'echo'
   | 'chat'
+  | 'song'
   | 'gate';
 
 // The room never changes, so it's painted once per page load (paintedKhan).
@@ -342,6 +344,11 @@ function Scene({
         onOpen={(door) => onOpen(door as CourtyardDoor)}
         text={(words) => <ArabicText text={words} />}
       />
+      {songOpen(progress) && (
+        <button type="button" className="khan__sing" onClick={() => onOpen('song')}>
+          The singer’s corner
+        </button>
+      )}
     </>
   );
 
