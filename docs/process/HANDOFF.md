@@ -851,4 +851,16 @@
      - whether the app's navy icons should turn wood too;
      - whether to add an early redirect script to save the 1.8 s on `/`;
      - and, as before, the songs' keys and eval (#525), and Phase 11's sentence list.
+212. **Landing page round 2: planning only (2026-11-29).** Adam saw the first build. He said the background is "just plain", the page is "just one long scroll", the FAQ should be a real one, and the page shows "hints of ai slop". He asked for the text to go through a "humanizer", for research into what a landing page needs, and for a plan with issues.
+   - **Research:**
+     - [landing-page-ux-2026-11-29.md](../research/landing-page-ux-2026-11-29.md): NN/g, WCAG, web.dev, MDN and Google sources. The direction is "the street": one fixed inline-SVG scene that goes from dusk to night as sections enter, with the sections as places on it (doorways, an empty lot, a notice board, Nour's window). That makes about three screens, with native scroll and no scrolljacking.
+     - [humanizing-the-words-2026-11-29.md](../research/humanizing-the-words-2026-11-29.md): no humanizer tool, since they're paid, send the text out, can change facts and are still spotted. Instead, a nine-rule editing method and a marker checklist.
+   - **The words:** `docs/design/landing/copy.md` is now draft 2. It has the rewritten text, laid out as the street, and a nine-question FAQ, checked against the code after a review caught overclaims: data download, who sees what, the daily goal, the Morse chart. The live page still shows draft 1.
+   - **Issues:** #591–#597 (16.9–16.15) under #573, in PLAN.md's order. Nothing is built; it waits on Adam's go.
+   - **For Adam:**
+     - edit draft 2;
+     - write the note (#595);
+     - confirm the free answer and "a personal project" in the FAQ;
+     - choose Nour's window or a separate FAQ page (#597);
+     - ask two friends to try it (#596).
 
