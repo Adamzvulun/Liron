@@ -520,12 +520,12 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 
 ## Phase 16 — The front door: a landing page (#573)
 
-**Planned 2026-11-29, not built; waits on Adam's answers and his go.** Adam: so players don't "just drop into the city when entering". Research: [landing-page-2026-11-29.md](../research/landing-page-2026-11-29.md) (12 proposals, 12 questions with defaults). Recommended: a static page at `/welcome/` as a second Vite entry, linked from the gate and the Guidebook; `noindex`, no analytics, no waitlist.
+**Planned 2026-11-29, not built; waits on Adam's answers and his go.** Adam: so players don't "just drop into the city when entering". Research: [landing-page-2026-11-29.md](../research/landing-page-2026-11-29.md) (12 proposals, 12 questions with defaults). Recommended: a static page at `/welcome/` as a second Vite entry, linked from the gate, the Guidebook and Settings; `noindex`, no analytics, no waitlist.
 
 ### ☐ 16.1 (#574) · Adam's answers, and an ADR for where and how it's built
 ### ☐ 16.2 (#575) · The words: sections, copy and the "why I built this" note
 ### ☐ 16.3 (#576) · The look: a mockup on the grounds, and the hero still
-### ☐ 16.4 (#577) · Build it at `/welcome/`, linked from the gate and the Guidebook
+### ☐ 16.4 (#577) · Build it at `/welcome/`, linked from the gate, the Guidebook and Settings
 ### ☐ 16.5 (#578) · Checks: axe, phone width, first paint, link previews, preview deploy
 ### ☐ 16.6 (#580) · Release, with whichever version is next
 

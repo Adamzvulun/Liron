@@ -64,7 +64,7 @@ Two findings, cited from memory. **Check them before quoting numbers.**
 - Spaced practice beats massed practice: Cepeda, Pashler, Vul, Wixted and Rohrer, "Distributed practice in verbal recall tasks", *Psychological Bulletin*, 2006.
 - Retrieval practice beats re-reading: Karpicke and Roediger, "The critical importance of retrieval for learning", *Science*, 2008.
 
-**Say what Waymark does:** "it brings a word back just before you'd forget it". Link the papers under "Why this works", and don't claim fluency.
+**Say what Waymark does:** "it brings a word back just before you’d forget it". Link the papers under "Why this works", and don't claim fluency.
 
 **Also say:**
 - sentences and songs give context;
@@ -118,8 +118,8 @@ Two findings, cited from memory. **Check them before quoting numbers.**
 - **First paint:** the best: plain HTML, one small CSS file and an `<img>`. No React, no Supabase.
 - **Meta:** its own `<title>`, description and OG tags, and `%SITE%` works in any HTML that Vite processes.
 - **CSP:** fits unchanged. A same-origin `.css` and `<img>` meet `style-src 'self'` and `img-src 'self'`.
-- **Rewrites:** confirmed safe. Vercel's `vercel.json` reference says "precedence is given to the filesystem prior to rewrites being applied" (https://vercel.com/docs/project-configuration/vercel-json, rewrites section). So `dist/welcome/index.html` is served despite the catch-all. Check `/welcome` without the slash on a preview deploy.
-- **Signed-in players** aren't pushed through it: `/` stays the app. They reach it from a link in the Guidebook or Settings, and the gate gets "What is Waymark?".
+- **Rewrites:** safe per Vercel’s docs, not yet tested on a preview deploy. Vercel’s `vercel.json` reference says "precedence is given to the filesystem prior to rewrites being applied" (https://vercel.com/docs/project-configuration/vercel-json, rewrites section). So `dist/welcome/index.html` is served despite the catch-all. Check `/welcome` without the slash on a preview deploy.
+- **Signed-in players** aren't pushed through it: `/` stays the app. They reach it from a link in the Guidebook and Settings, and the gate gets "What is Waymark?".
 - **Cost:** one config entry and one folder. No dependency, but a short ADR records the choice.
 
 **(c) A prerender or SSG plugin** (vike, vite-react-ssg or similar).
@@ -144,7 +144,8 @@ If Adam wants counts anyway:
 
 **Flags for Adam:**
 - Any analytics sends visit data out.
-- A custom domain costs about $10–20 a year.
+- A custom domain costs money every year (price not checked).
+- A mailto link would put Adam’s email address in public HTML.
 - A waitlist would hold friends' email addresses.
 - The analytics package is a dependency.
 
@@ -154,7 +155,7 @@ If Adam wants counts anyway:
 - **Should the landing page be indexed?** Indexing brings strangers who can't join. The gain is that a friend could search for "Waymark". **Default:** stay unindexed and share the link directly. If Adam wants it findable, the header rule in `vercel.json` must exempt `/welcome/`, and the meta tag goes from that page only.
 - **Link previews:** chat apps read Open Graph tags, and `noindex` is for search engines. Not verified: test by pasting the link into WhatsApp.
 - **The tags:**
-  - a title of 50–60 characters, for example "Waymark: learn Arabic and Morse in a painted city";
+  - a title of 50–60 characters, for example "Waymark: learn Arabic and Morse code in a painted city" (54);
   - a description of 150–160 characters;
   - the OG tags with an absolute image (1200×630, with alt) and `twitter:card=summary_large_image`;
   - a canonical link.
@@ -165,13 +166,13 @@ If Adam wants counts anyway:
 1. **Hero: the square at dusk.** A painted still, the lanterns lit, Nour at the side. "A city where you learn Arabic and Morse." A **Sign in** button, and a quiet line: "Have an invite? Open your link."
 2. **Three lines of promise:**
    - Learn a little each day.
-   - The city remembers what you're about to forget.
+   - The city remembers what you’re about to forget.
    - Friends walk it with you.
 3. **The two halls,** a card each on its own ground:
    - **The Caravanserai (earth):** the script, 3,390 words in 113 chapters, regulars to sit and talk with, songs.
    - **The Signal Tower (stone):** Koch lessons for 41 characters, sending with a key, the ranks.
 4. **One real Arabic sample:** a word, large, with its transliteration, its gloss and a sentence.
-5. **How a day goes,** in four panels: walk to a hall, learn a few things, review what's due, collect XP and gold and keep the streak.
+5. **How a day goes,** in four panels: walk to a hall, learn a few things, review what’s due, collect XP and gold and keep the streak.
 6. **How the learning works:**
    - spaced repetition in two sentences;
    - testing beats re-reading;
@@ -183,7 +184,7 @@ If Adam wants counts anyway:
 8. **The city under the hood:** XP, gold, streaks, friends, the Fellowship, houses to decorate and visit, the songs.
 9. **A privacy promise:**
    - invite-only;
-   - what's stored;
+   - what’s stored;
    - no ads and no trackers;
    - take your data and leave;
    - the regulars are AI, and what goes to Gemini, Claude and Groq.
@@ -225,7 +226,7 @@ If Adam wants counts anyway:
    Default: (a).
 5. **A way to ask for an invite?**
    - (a) none: "ask whoever told you"
-   - (b) a mailto link to Adam
+   - (b) a mailto link to Adam (puts his email address in public HTML)
    - (c) a form (collects addresses)
 
    Default: (a).
@@ -256,7 +257,7 @@ If Adam wants counts anyway:
     They go stale. Default: (b).
 12. **A custom domain?**
     - (a) not now
-    - (b) yes, with the page (about $10–20 a year)
+    - (b) yes, with the page (a yearly cost; price not checked)
 
     Default: (a).
 

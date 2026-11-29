@@ -764,7 +764,7 @@
 
      Nothing is built.
    - **What was verified:**
-     - Vercel serves a real file ahead of the catch-all rewrite (`vercel.json` reference, rewrites section);
+     - per Vercel's docs (the `vercel.json` reference, rewrites section), a real file is served ahead of the catch-all rewrite; not yet tested on a preview deploy;
      - Vite is 8.3.8 (`build.rolldownOptions`);
      - `@axe-core/playwright` is installed.
    - **Not verified:** Duolingo, Clozemaster, LingQ and Memrise (recalled), the two learning papers (from memory), and whether chat apps ignore `noindex`.
