@@ -843,7 +843,7 @@
      - *16.1 and 16.2 in one PR?* Yes. Both are docs, and each is still one file to revert.
      - *The reviewer's ask to credit Haiku in the commit trailer:* declined; the session's attribution rule names the trailer.
      - *No emails on sign-up?* None. Sending them would need an email service, which costs money and shares data, so that's Adam's call.
-   - **Retro 3** (the improve PR): proposals #9–#13 were all small, and all were applied (CHANGELOG). The #579 LOG row was corrected, since it had a reviewer.
+   - **Retro 3** (the improve PR): proposals #9–#13 were all small and were applied (CHANGELOG); #13 only as its legend change. The #579 LOG row was corrected, since it had a reviewer. `docs/process/next-session-prompt.md` still lists `npx vitest run supabase/tests`, which the plain run now covers (#11). That file is Adam's, so it was left alone.
    - **Waiting for Adam:**
      - 16.5's live checks on the dev site (listed above);
      - rewriting "Why I built this" in `docs/design/landing/copy.md` and on the page, plus confirming "Who can join?" and the 50-a-day cap;
