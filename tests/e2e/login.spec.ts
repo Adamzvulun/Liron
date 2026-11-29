@@ -152,7 +152,10 @@ test('signing out returns to the landing page and stays there after a reload', a
   await expect(page).toHaveURL(/\/welcome\/$/);
   await page.reload();
   await expect(page).toHaveURL(/\/welcome\/$/);
-  await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click();
+  await page
+    .getByRole('navigation', { name: 'Top' })
+    .getByRole('link', { name: 'Sign in' })
+    .click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
