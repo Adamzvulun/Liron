@@ -66,6 +66,8 @@
 
 ## #6 Size builder tasks to fit their turns, instead of resuming builders
 
+**Status:** applied 2026-11-29, Adam's OK.
+
 **Class:** needs-Adam (orchestrator rules in `.claude/CLAUDE.md`).
 
 **Problem and evidence:**

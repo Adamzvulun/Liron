@@ -67,7 +67,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 
 **When Adam gives a request:**
 1. Restate it in one or two lines. Ask only questions that truly block the work.
-2. Write a short plan: the tasks, the agent for each (model and effort), the order and dependencies, what runs in parallel.
+2. Write a short plan: the tasks, the agent for each (model and effort), the order and dependencies, what runs in parallel. Size each builder task to fit well inside its turns (about one module or component with its tests); split a big UI feature rather than resume a builder.
 3. Small or clear requests: go ahead. Big, risky or ambiguous ones (new features, deletions, architecture or dependency changes): show the plan and wait for his OK.
 4. Carry it out, with independent tasks in parallel (at most about 4 at once). If no agent fits, have `agent-architect` make or change one first.
 5. Nothing is done until `reviewer` (with ponytail-review) passes and the full local checks (tester's list) pass locally, before the PR, not first in CI. The reviewer's Bash can't run tsc, eslint or prettier, so its brief carries their results.
