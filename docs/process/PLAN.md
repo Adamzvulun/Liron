@@ -526,10 +526,10 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☐ 16.2 (#575) · The words, drafted by Claude in the hub framing (Adam edits)
 ### ☐ 16.3 (#576) · The look: a mockup on the grounds, Nour as host
 ### ☐ 16.4 (#577) · Build it; signed-out `/` shows it, login moves to `/login`
-### ☐ 16.7 (#582) · The "Join the private testing" form
-### ☐ 16.8 (#583) · Vercel Web Analytics on the landing page
 ### ☐ 16.5 (#578) · Checks: axe, phone width, first paint, link previews, preview deploy
 ### ☐ 16.6 (#580) · Release, with whichever version is next
+### ☐ 16.7 (#582) · The "Join the private testing" form
+### ☐ 16.8 (#583) · Vercel Web Analytics on the landing page
 
 ## Parked: ordered after everything above, each waiting on Adam
 

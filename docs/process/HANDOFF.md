@@ -772,7 +772,7 @@
      - *Ask the questions or decide?* Ask. The 12 questions, each with a default, are at the end of the research and in #574. Building waits on his answers, because the look, the voice, privacy and any money or data are his to decide.
      - *Which build shape to recommend?* A static second Vite entry at `/welcome/`: the fastest first paint, its own link card, no dependency and no CSP change. **Provisional until the ADR in #574.**
      - *The `plan:16` label?* Not created: there's no label tool here. The 16.x titles and the epic carry the phase. To undo: add the label in GitHub.
-   - **Waiting for Adam:** the 12 answers in #574, then his go for 16.2–16.5.
+   - **Waiting for Adam:** answered later the same day (below); his go is needed for 16.1–16.8.
    - **Adam's answers (2026-11-29, later):**
      - **Waymark is a learning hub that currently has Arabic and Morse**, not an Arabic-and-Morse site. He has had to say this more than once, so frame everything this way.
      - It's a real landing page, not a picture of the square, with no technicalities on it.

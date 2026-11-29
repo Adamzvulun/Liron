@@ -3,7 +3,7 @@
 - **Date:** 2026-11-29. Research only, no code. Epic: #573. **Adam answered the questions the same day; his answers (below) replace the defaults and the proposals at the end.**
 - **What was checked.**
   - **In the repo:** `vercel.json`, `vite.config.ts`, `index.html`, ADRs 0005, 0016, 0025 and 0052, `grounds.md`, the vision.
-  - **Fetched:** the Anki home page, Vite's multi-page docs, Vercel's Web Analytics pricing and privacy pages, and Vercel's `vercel.json` rewrites reference.
+  - **Fetched:** the Anki home page, Vite's multi-page docs, Vercel's Web Analytics quickstart, package, pricing and privacy pages, and Vercel's `vercel.json` rewrites reference.
   - **Confirmed in the repo:**
     - Vite is 8.3.8, so the build input goes under `build.rolldownOptions`.
     - `@axe-core/playwright` is installed.
@@ -24,7 +24,7 @@
 
 ## 1. Audience and purpose
 
-Waymark is invite-only (ADRs 0016 and 0052), personal and free. The page isn't a funnel: nobody can sign up from it, because an account comes only from a one-use link.
+Waymark is invite-only (ADRs 0016 and 0052), personal and free. An account still comes only from a one-use link, but since Adam’s answer 5 the page has a “Join the private testing” form (section 7), which collects names and email addresses.
 
 | Visitor | Wants to know | Best action |
 |---|---|---|
@@ -38,7 +38,7 @@ Waymark is invite-only (ADRs 0016 and 0052), personal and free. The page isn't a
 **Calls to action,** one primary:
 1. **Sign in**, which goes to `/`.
 2. "Have an invite? Open your link." This is text, not a button, because the link itself is the door.
-3. "Want one? Ask the person who told you about Waymark." No form and no waitlist, because a waitlist collects addresses (section 5).
+3. *Superseded:* the page has a “Join the private testing” form (Adam’s answer 5, section 7) instead of “ask the person who told you”.
 
 ## 2. Content and sections
 
@@ -113,13 +113,15 @@ Two findings, cited from memory. **Check them before quoting numbers.**
 - **Meta:** every URL serves the same `index.html`, so there's one title and one card for everything.
 - **Cost:** zero dependencies and the least work, but the page carries the app's weight.
 
+> **Superseded in part by Adam’s answers (see “Adam’s answers” and sections 7–9):** signed-out `/` shows the page, and login moves to `/login` (answer 2). The file can stay at `welcome/index.html`; the app sends a signed-out visitor on `/` there with `location.replace`, so `vercel.json`’s rewrites and headers don’t change. Untested on a preview deploy.
+
 **(b) A second Vite entry (multi-page), `welcome/index.html`.**
 - **How:** Vite lists each HTML file as an entry in the build input map, and the dev server just serves `/welcome/` (https://vite.dev/guide/build.html#multi-page-app). On this repo's Vite 8.3.8 the map goes under `build.rolldownOptions.input`.
 - **First paint:** the best: plain HTML, one small CSS file and an `<img>`. No React, no Supabase.
 - **Meta:** its own `<title>`, description and OG tags, and `%SITE%` works in any HTML that Vite processes.
 - **CSP:** fits unchanged. A same-origin `.css` and `<img>` meet `style-src 'self'` and `img-src 'self'`.
 - **Rewrites:** safe per Vercel’s docs, not yet tested on a preview deploy. Vercel’s `vercel.json` reference says "precedence is given to the filesystem prior to rewrites being applied" (https://vercel.com/docs/project-configuration/vercel-json, rewrites section). So `dist/welcome/index.html` is served despite the catch-all. Check `/welcome` without the slash on a preview deploy.
-- **Signed-in players** aren't pushed through it: `/` stays the app. They reach it from a link in the Guidebook and Settings, and the gate gets "What is Waymark?".
+- **Signed-in players** aren't pushed through it: `/` stays the app. They reach it from a link in the Guidebook and Settings. (The gate itself moves to `/login`.)
 - **Cost:** one config entry and one folder. No dependency, but a short ADR records the choice.
 
 **(c) A prerender or SSG plugin** (vike, vite-react-ssg or similar).
@@ -130,6 +132,8 @@ Two findings, cited from memory. **Check them before quoting numbers.**
 **Recommendation: (b).** It gives the fastest first paint for the least code, its own meta and OG tags, no dependency and no CSP change, and the app stays untouched.
 
 ## 5. Measurement and privacy
+
+> **Superseded in part by Adam’s answers (see “Adam’s answers” and sections 7–9):** Adam chose Vercel’s free analytics (section 8) and a custom domain later.
 
 **Does it need analytics?** For a circle of friends, no. The privacy stance is part of the pitch. **Default: none.**
 
@@ -152,10 +156,10 @@ If Adam wants counts anyway:
 ## 6. SEO basics
 
 - **Today:** the whole site is `noindex, nofollow`.
-- **Should the landing page be indexed?** Indexing brings strangers who can't join. The gain is that a friend could search for "Waymark". **Default:** stay unindexed and share the link directly. If Adam wants it findable, the header rule in `vercel.json` must exempt `/welcome/`, and the meta tag goes from that page only.
+- **Should the landing page be indexed?** Indexing brings strangers who can't join. The gain is that a friend could search for "Waymark". **Adam: not yet.** Stay unindexed and share the link directly. If Adam wants it findable, the header rule in `vercel.json` must exempt `/welcome/`, and the meta tag goes from that page only.
 - **Link previews:** chat apps read Open Graph tags, and `noindex` is for search engines. Not verified: test by pasting the link into WhatsApp.
 - **The tags:**
-  - a title of 50–60 characters, for example "Waymark: a learning hub you walk through like a city" (51);
+  - a title of 50–60 characters, for example "Waymark: a learning hub you walk through like a city" (52);
   - a description of 150–160 characters;
   - the OG tags with an absolute image (1200×630, with alt) and `twitter:card=summary_large_image`;
   - a canonical link.
@@ -175,7 +179,7 @@ If Adam wants counts anyway:
 | 4 | Indexed? | Not yet | It stays `noindex` for now, and is easy to lift later. |
 | 5 | Asking to join | A form: “Join the private testing” | A sign-up form that keeps a name and email address (section 7). |
 | 6 | Analytics | Vercel’s free analytics | Vercel Web Analytics, with no npm package (section 8). |
-| 7 | Hero art | A separate page (no single picture) | The page is designed as a whole (section 9). Painted art supports it but isn’t the page. |
+| 7 | Hero art | “already said that it should be a separate page”, and earlier: “the landing page shouldn’t be just a picture of the square” | The page is designed as a whole (section 9), not around one still of the square. |
 | 8 | The story | Claude drafts it | Claude drafts the “why” in Adam’s voice, and Adam edits it. |
 | 9 | Look and voice | Claude’s call | The app’s own fonts and colors, Nour as host, the city’s grounds (section 9). |
 | 10 | Privacy | A short section | A short, plain section, with no provider names or jargon. |
@@ -195,10 +199,10 @@ It keeps people’s data, so it’s built carefully:
 
 ## 8. Vercel Web Analytics (Adam’s answer 6), checked 2026-11-29
 
-- **No package:** the quickstart says, “When using the HTML implementation, there is no need to install the `@vercel/analytics` package” (https://vercel.com/docs/analytics/quickstart).
+- **No package** (checked against Vercel’s docs, not yet on a preview deploy): the quickstart says, “When using the HTML implementation, there is no need to install the `@vercel/analytics` package” (https://vercel.com/docs/analytics/quickstart).
 - **The snippet:**
   - It’s an inline `window.va` stub plus `<script defer src="/<unique-path>/script.js">`.
-  - The inline stub would break `script-src 'self'`, so it moves into our own small `.js` file, and the CSP stays unchanged.
+  - The inline stub would break `script-src 'self'`, so it moves into our own small `.js` file, and the CSP stays unchanged. Untested: test on a preview deploy that the script at `/<unique-path>/script.js` is served ahead of the catch-all rewrite.
   - The script and its endpoints are served from the site’s own origin.
   - The exact `src` comes from the project’s Analytics settings.
 - **Free on Hobby:** 50,000 events a month. Collection pauses after a three-day grace period once the limit is reached, and there’s no charge.
@@ -234,8 +238,9 @@ The page’s job: in under a minute, a newcomer understands what Waymark is, fee
 6. **Together.** Friends, visiting each other’s homes, challenges, and gifts, in two lines and one picture.
 7. **Your privacy, plainly.** Three or four lines:
    - It’s private and invite-only.
-   - We keep your progress and your email address, and nothing is sold or shown to anyone.
-   - Some practice talks to an AI.
+   - We keep your progress and your email address. Nothing is sold. Friends you add see your progress.
+   - Some practice, such as talking with the regulars and songs, is sent to AI services to answer you.
+   - This page counts visits anonymously, with no cookies.
    - You can take your data and leave at any time.
 
    It links a fuller privacy note.
@@ -288,7 +293,7 @@ The page’s job: in under a minute, a newcomer understands what Waymark is, fee
     - Can I read the code? (Yes.)
 12. **A footer on cobblestones:** the repo, credits and licenses, the version, Sign in.
 
-## Open questions for Adam (options, then the default)
+## Open questions for Adam (answered 2026-11-29; see “Adam’s answers”)
 
 1. **Who is it for first?**
    - (a) friends with a link
@@ -355,6 +360,8 @@ The page’s job: in under a minute, a newcomer understands what Waymark is, fee
 - https://apps.ankiweb.net/ (fetched)
 - https://vite.dev/guide/build.html#multi-page-app (fetched)
 - https://vercel.com/docs/project-configuration/vercel-json, the rewrites section (fetched)
+- https://vercel.com/docs/analytics/quickstart (fetched)
+- https://vercel.com/docs/analytics/package (fetched)
 - https://vercel.com/docs/analytics/limits-and-pricing (fetched)
 - https://vercel.com/docs/analytics/privacy-policy (fetched)
 - https://www.w3.org/TR/WCAG22/ (from knowledge)
