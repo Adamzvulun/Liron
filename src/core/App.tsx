@@ -265,8 +265,21 @@ const goodbye = (() => {
 })();
 // Signed in already, the link leads to the square.
 const leaveJoin = () => {
-  if (/^\/join\/?$/.test(window.location.pathname)) window.history.replaceState(null, '', '/');
+  if (/^\/(join|login)\/?$/.test(window.location.pathname))
+    window.history.replaceState(null, '', '/');
 };
+
+/** Signed out and arriving at the bare address: the landing page is the front door (ADR 0060). */
+const toLanding = () => !invite && !goodbye && window.location.pathname === '/';
+
+function LoadingScene() {
+  return (
+    <div className="app__loading">
+      <GateScene open />
+      <p role="status">Opening the gates…</p>
+    </div>
+  );
+}
 
 function AuthGate() {
   const [auth, passwordChosen] = useAuth();
@@ -283,18 +296,17 @@ function AuthGate() {
     const wiped = browserPackStore.clear().catch(() => {});
     if (before === 'signedIn' || before === 'setPassword') {
       void wiped.then(() => window.location.assign('/'));
+    } else if (toLanding()) {
+      // After the wipe: leaving the page would cut the clearing short.
+      void wiped.then(() => window.location.replace('/welcome/'));
     }
   }, [auth.status]);
   switch (auth.status) {
     case 'loading':
       // Usually gone before it shows; on a slow line, a word instead of an empty screen.
-      return (
-        <div className="app__loading">
-          <GateScene open />
-          <p role="status">Opening the gates…</p>
-        </div>
-      );
+      return <LoadingScene />;
     case 'signedOut':
+      if (toLanding()) return <LoadingScene />;
       if (invite && window.location.pathname !== '/') return <JoinScreen code={invite} />;
       return goodbye ? (
         <GoodbyeScreen onDone={() => window.location.assign('/')} />

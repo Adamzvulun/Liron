@@ -61,7 +61,7 @@ test.describe('accessibility (ADR 0051)', () => {
 
   test('the sign-in screens', async ({ page }) => {
     await fakeSupabase(page);
-    await page.goto('/');
+    await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
     await page.getByRole('button', { name: 'Forgot your password?' }).click();

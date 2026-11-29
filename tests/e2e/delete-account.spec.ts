@@ -58,7 +58,7 @@ test('deleting needs the password and the word, says it is final, then says good
   await expect(page.getByRole('heading', { name: 'Goodbye' })).toBeVisible();
   expect(deleteCalls).toEqual(['delete_my_account']);
   await page.getByRole('button', { name: 'Back to the gates' }).click();
-  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect(page).toHaveURL(/\/welcome\/$/);
 });
 
 test('Keep my account closes the dialog and deletes nothing', async ({ page }) => {
