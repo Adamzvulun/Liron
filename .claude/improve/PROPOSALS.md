@@ -36,6 +36,8 @@
 
 ## #5 Run the full local checks before the PR, and give the reviewer their results
 
+**Status:** applied 2026-11-29, Adam's OK.
+
 **Class:** needs-Adam (it changes the orchestrator rules in `.claude/CLAUDE.md`).
 
 **Problem and evidence:**
@@ -63,6 +65,8 @@
 **Measure:** a LOG row that names who ran the full checks; review-fix commits that follow a CI failure (0 is the target); reviewer tool calls per review.
 
 ## #6 Size builder tasks to fit their turns, instead of resuming builders
+
+**Status:** applied 2026-11-29, Adam's OK.
 
 **Class:** needs-Adam (orchestrator rules in `.claude/CLAUDE.md`).
 

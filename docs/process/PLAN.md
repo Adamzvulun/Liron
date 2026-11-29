@@ -459,8 +459,8 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 10.3 (#501) · v1.8 · Dependency refresh (minor versions)
 - Vite, Vitest, Playwright, supabase-js and the lint tools. Not TypeScript 7 or `@types/node` 26.
 
-### ☐ 10.4 (#498) · Tidy the backlog (Adam closes)
-- #9, #38, #39, #447, #304–#308 and #320 are open, but their work is built.
+### ☑ 10.4 (#498) · Tidy the backlog (Adam closes)
+- Done 2026-11-29 at Adam's request: #9, #38, #39, #304–#306 and #320 closed as done (#447 was already closed). #307 and #308 closed with the other parked issues, whose work stays tracked here and in LATER.md (HANDOFF 209).
 
 ### ☐ 10.5 (#502) · v1.8 · Release v1.8.0
 

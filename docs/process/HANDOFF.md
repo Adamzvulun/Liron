@@ -695,24 +695,24 @@
      6. **Already in Vercel and reused:** `SUPABASE_SECRET_KEY` (only the server writes the shared songbook) and `GROQ_API_KEY` (the last fallback for explaining).
      7. **Then:** tell Claude, who runs `scripts/song-eval.ts` on the paid project. That eval gates #525 (its pass marks are in the issue), and the real cost per song goes into RUNNING.md.
    - **Decisions while Adam was away:**
-     - *How should the server call Claude?* With `fetch` to the Messages API, not the `@anthropic-ai/sdk` package. Why: a new dependency needs an ADR that Adam approves, and `api/partner.ts` already calls Gemini and Groq with `fetch`. **Provisional.** To undo: an ADR for the SDK, then swap the one `fetch` call.
+     - *How should the server call Claude?* With `fetch` to the Messages API, not the `@anthropic-ai/sdk` package. Why: a new dependency needs an ADR that Adam approves, and `api/partner.ts` already calls Gemini and Groq with `fetch`. **Confirmed by Adam (2026-11-29).** To undo: an ADR for the SDK, then swap the one `fetch` call.
      - *Should Claude's refusal fallback be on?* Yes, `fallbacks: "default"`, as the API reference recommends for `claude-opus-5-5`. A refused line still falls back to Gemini and then Groq. To undo: drop the field.
      - *One PR or two for #525?* Two (15.3a database, 15.3b server), so each can be undone alone. #525 stays open until the eval passes, which needs Adam's keys.
      - *Does a song refused by a daily limit still go in the player's songbook?* No. Only an opened song is recorded. To undo: one line in `claim_song`.
      - *Which day counts for the 7-hour site cap?* The UTC day. The per-player limits use the player's own day. To undo: change the site day's zone in `claim_song`.
      - *When does a song heard by ear get its second listen and Claude's settling?* Later, in a `settle` call that runs once per song (`begin_settle()`), after the song already plays. That keeps one Gemini attempt per call. To undo: fold settle into listen.
-     - *Should a song that keeps failing be retried for ever?* No. After 4 paid answers that couldn't be used, it fails as `unheard`, and RUNNING.md says how to reopen it. Timeouts and 503s aren't counted. **Provisional** (the number 4).
-     - *How much should Claude spend on songs in a month?* The game's own budget, `SONGS_CLAUDE_MONTHLY_USD`, defaults to $10, and at 80% explaining moves to Gemini and then Groq. **Provisional**: Adam sets the real hard limit in the Claude Console.
+     - *Should a song that keeps failing be retried for ever?* No. After 4 paid answers that couldn't be used, it fails as `unheard`, and RUNNING.md says how to reopen it. Timeouts and 503s aren't counted. **Confirmed by Adam (2026-11-29)** (the number 4).
+     - *How much should Claude spend on songs in a month?* The game's own budget, `SONGS_CLAUDE_MONTHLY_USD`, defaults to $10, and at 80% explaining moves to Gemini and then Groq. **Confirmed by Adam (2026-11-29)**; Adam sets the real hard limit in the Claude Console.
      - *What happens to a line whose Latin still fails the check?* It's shown without Latin and asked again the next time that line is explained. Requirement 20 is updated to match. To undo: re-ask inside explain.
      - *Where do known words take the deck's spelling?* In 15.4, on the player's side, because the deck is private and the server never sees it. This only moves the work, nothing is dropped.
    - **Done:** 15.3a merged (#556). On the way, the CI found that the e2e fake Supabase must serve every table "Take your data" reads. 15.3b merged (#557).
    - **15.4, the singer's corner (#526):** the corner in the Caravanserai's courtyard (`?open=song`), opened after chapter 5. Paste a YouTube link, and the song plays in YouTube's own player (nocookie, nothing over it) with lines and words lit in time. Each word has a popover (gloss, "new" or "known", Fix this word, undo). A per-song timing nudge is saved by `set_song_nudge` (migration `20270131000000`). The guidebook has a songs page with the privacy lines. Tests: `plan.test.ts`, `api.test.ts`, the nudge tests, and `tests/e2e/song.spec.ts` (including exactly 6 busy listens, then "still busy").
      - **Decisions while Adam was away:**
        - *What does "after chapter 5" mean?* `words.trials` includes 5. To undo: `SONG_CHAPTER` in `progress.ts`.
-       - *Where is the way in?* A button under the courtyard's road line. **Provisional** (a look Adam may want to change).
+       - *Where is the way in?* A button under the courtyard's road line. **Confirmed by Adam (2026-11-29).**
        - *Which words count as known?* `words.met` plus the review cards. Lesson-only words (REVIEWS) aren't counted yet.
        - *Which script are the transliterations in?* Hebrew letters if the player types Hebrew (`typesHebrew`), otherwise Latin.
-       - *How often does the corner retry a busy song?* At 30 s, then 1, 2, 4 and 8 min, so 6 listens at most. Then it says "The singer is still busy…". **Provisional.**
+       - *How often does the corner retry a busy song?* At 30 s, then 1, 2, 4 and 8 min, so 6 listens at most. Then it says "The singer is still busy…". **Confirmed by Adam (2026-11-29).**
        - *What does the privacy line say?* It names every outside service: YouTube's player; Gemini and Claude, which write the lines; Groq, the fallback explainer; and LRCLIB, which gets the title and length. And it says the songbook is shared with every signed-in player.
      - **Known gaps:**
        - no per-word dialect notes;
@@ -731,8 +731,8 @@
        - the contract "Sing along: keep 2 lines" (15 gold).
      - **Decisions while Adam was away:**
        - *Where do song cards get reviewed?* On their own screen in the corner, like Spell it. The game has no shared review session.
-       - *Does opening a song count as a session?* No. `song-open` is held and saved with the first kept line, so opening songs alone can't pay "Finish 3 sessions" or keep a streak. **Provisional.** To undo: send it on open in `Karaoke.tsx`.
-       - *When do two words go missing?* From a card's 4th review (3 or more reviews). Distractors come from the song's other lines. **Provisional.**
+       - *Does opening a song count as a session?* No. `song-open` is held and saved with the first kept line, so opening songs alone can't pay "Finish 3 sessions" or keep a streak. **Confirmed by Adam (2026-11-29).** To undo: send it on open in `Karaoke.tsx`.
+       - *When do two words go missing?* From a card's 4th review (3 or more reviews). Distractors come from the song's other lines. **Confirmed by Adam (2026-11-29).**
        - *How are two blanks graded?* By the worse one.
      - **Known gaps:**
        - a kept line can't be removed;
@@ -745,3 +745,6 @@
      - a Gemini timeout isn't counted toward the 4;
      - the explain chain's worst case (30 + 30 s, then Groq) can pass the 60 s `maxDuration`, and the client retries;
      - nothing has been run against the live APIs: the request shapes follow the docs and the 2026-11-23 tests.
+   - **2026-11-29, Adam back:** he confirmed every provisional decision in this item and approved retro 2's proposals #5 and #6 (applied, `.claude/improve/CHANGELOG.md`). The keys come later. At his request, every open issue was closed except the songs' #522, #525 and #528:
+     - closed as **done**: #9, #38, #39, #304, #305, #306, #320;
+     - closed as **not planned for now**, still tracked in PLAN.md, LATER.md or the backlog: #137, #307, #308, #332, #337, #342, #496, #504, #505, #506, #516. Each issue's closing comment says where its work lives, so it can be reopened when un-parked.
