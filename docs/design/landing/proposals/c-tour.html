@@ -86,6 +86,13 @@
         padding: 10px;
         box-shadow: 0 20px 50px #0006;
       }
+      .viewer img,
+      .caption {
+        transition: opacity 0.35s ease;
+      }
+      .fading {
+        opacity: 0;
+      }
       .viewer img {
         border-radius: 9px;
         aspect-ratio: 16 / 9;
@@ -1092,12 +1099,27 @@
           t.setAttribute('aria-selected', t === tab);
           t.tabIndex = t === tab ? 0 : -1;
         });
-        pic.src = tab.dataset.src;
-        pic.alt = tab.dataset.alt;
-        cap.replaceChildren(
-          Object.assign(document.createElement('b'), { textContent: tab.textContent.trim() + '.' }),
-          ' ' + tab.dataset.cap,
-        );
+        // crossfade: fade out, swap once faded, fade back in when the new picture is ready
+        pic.classList.add('fading');
+        cap.classList.add('fading');
+        clearTimeout(show.t);
+        show.t = setTimeout(() => {
+          pic.src = tab.dataset.src;
+          pic.alt = tab.dataset.alt;
+          cap.replaceChildren(
+            Object.assign(document.createElement('b'), {
+              textContent: tab.textContent.trim() + '.',
+            }),
+            ' ' + tab.dataset.cap,
+          );
+          pic
+            .decode()
+            .catch(() => {})
+            .then(() => {
+              pic.classList.remove('fading');
+              cap.classList.remove('fading');
+            });
+        }, 350);
       }
       tabs.forEach((t, i) => {
         t.addEventListener('click', () => show(t));
