@@ -42,6 +42,8 @@
 
 ## #10 Reviewer: leave the attribution trailer alone, and one plain command per Bash call
 
+**Status:** applied 2026-11-29 (commit "improve: … (proposal #10)").
+
 **Class:** small (clarify a prompt).
 
 **Problem and evidence:**
