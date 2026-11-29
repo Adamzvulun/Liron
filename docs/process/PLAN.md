@@ -526,8 +526,8 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 16.2 (#575) · The words, drafted by Claude in the hub framing (Adam edits)
 ### ☑ 16.3 (#576) · The look: a mockup on the grounds, Nour as host
 ### ☑ 16.4 (#577) · Build it; signed-out `/` shows it, login moves to `/login`
-### ☐ 16.5 (#578) · Checks: axe, phone width, first paint, link previews, preview deploy (the local checks are done, HANDOFF 211; the live ones are Adam’s)
-### ☐ 16.6 (#580) · Release, with whichever version is next
+### ☑ 16.5 (#578) · Checks: axe, phone width, first paint, link previews, preview deploy (the local checks HANDOFF 211; the live ones Adam's, done 2026-11-29)
+### ☐ 16.6 (#580) · Release, as v1.14.0 (Adam approved 2026-11-29; HANDOFF 218)
 ### ☑ 16.7 (#582) · The "Join the private testing" form
 ### ☑ 16.8 (#583) · Vercel Web Analytics on the landing page
 
@@ -542,7 +542,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 16.15 (#573) · The trail: the viewer with tabs, Nour walking the trail, signboards, medallions, the notice board and the questions window; round 2's scene retired
 
 ### ☑ 16.13 (#595) · Adam writes "Why I built this" (his own text, grammar fixes only; HANDOFF 216)
-### ☐ 16.14 (#596) · Two real people try it on a phone
+### ☑ 16.14 (#596) · Two real people try it on a phone (Adam, 2026-11-29)
 ### ☐ 16.15 (#597) · Optional extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap
 
 ## Parked: ordered after everything above, each waiting on Adam

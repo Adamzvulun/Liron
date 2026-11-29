@@ -910,3 +910,9 @@
      - *Is 16.13 (#595) done?* Yes, ticked: the letter is his own text, as he asked. Undo: untick in PLAN and reopen #595.
      - *The domain in the parked table (#567):* the row now says the domain is bought; email invites stay parked. Undo: revert the PLAN line.
    - **Nothing else in Next can move without Adam:** the songs' keys and eval, Phase 11's sentence list, the friends' read, 16.5's live checks and every release.
+
+218. **Release v1.14.0, the front door (2026-11-29).** Adam: "Two friends read the landing page cold (#596), then the live checks (16.5), then the release (16.6). - done approved".
+   - **Prepared:** the notes ([releases/v1.14.0.md](releases/v1.14.0.md)), `package.json` 1.14.0, the version map, and 16.5 and 16.14 ticked. Then `release/v1.14.0` is cut from `dev` and its PR goes into `main`.
+   - **Decision:** *which number?* v1.14.0. v1.9.0 and v1.13.0 stay with Phase 11 and the songs, whose work isn't finished; 1.14.0 is the next free number, as v1.8.0 carried other phases' builds. Undo: rename before the tag.
+   - **Adam's, as in every release (DEPLOY, Releasing):** merge the release PR with a merge commit, watch DB migrate apply the five migrations to `waymark-prod`, then tag `v1.14.0` in GitHub Releases (the session's proxy refuses tags).
+   - **The deck:** Adam attached the Lingualism **book** (the PDF). Phase 11's sentence list needs the **Anki deck** (`lingualism-pcav.apkg`): the script reads its note ids (`pcav:<n>`) and Arabic, which the book doesn't number. The PDF stays out of the repo (licensed to Adam, ADR 0011, 0054).
