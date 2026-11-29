@@ -190,13 +190,9 @@
         margin-top: 26px;
       }
 
-      /* why: a sealed letter, with Nour beside it */
+      /* why: a sealed letter */
       .why .leg__body {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 140px;
-        gap: 28px;
-        align-items: end;
-        max-width: 880px;
+        max-width: 780px;
       }
       .letter {
         position: relative;
@@ -239,8 +235,183 @@
         padding: 2px 10px;
         rotate: -2deg;
       }
-      .nour {
-        filter: drop-shadow(0 0 24px #ffd36b55);
+      .seal,
+      .sheet,
+      .medal {
+        transition:
+          rotate 0.3s,
+          scale 0.3s,
+          translate 0.3s;
+      }
+      .letter:hover .seal {
+        rotate: 0deg;
+        scale: 1.08;
+      }
+
+      /* ---------- Nour walks the trail ---------- */
+      .trail::after {
+        content: '';
+        position: absolute;
+        left: 46px;
+        top: 0;
+        height: var(--walked, 0px);
+        border-left: 4px solid var(--brass);
+        box-shadow: 0 0 12px #ffd36b88;
+      }
+      .guide {
+        position: absolute;
+        z-index: 2;
+        left: 14px;
+        top: 0;
+        width: 72px;
+        pointer-events: none;
+      }
+      .guide button {
+        pointer-events: auto;
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: radial-gradient(closest-side at 18% 18%, #ffd36b55, #0000) no-repeat;
+        cursor: pointer;
+        border-radius: 12px;
+      }
+      .guide img {
+        width: 100%;
+        filter: drop-shadow(0 6px 6px #0008);
+        transform-origin: 50% 100%;
+      }
+      .guide.walking img {
+        animation: step 0.35s ease-in-out infinite alternate;
+      }
+      @keyframes step {
+        from {
+          translate: 0 0;
+          rotate: -3deg;
+        }
+        to {
+          translate: 0 -4px;
+          rotate: 3deg;
+        }
+      }
+      .bubble {
+        position: absolute;
+        left: calc(100% + 14px);
+        top: 6px;
+        width: max-content;
+        max-width: 250px;
+        padding: 10px 14px;
+        background: var(--vellum);
+        color: var(--ink);
+        border: 2px solid var(--ink);
+        border-radius: 12px;
+        font-size: 1rem;
+        line-height: 1.35;
+        box-shadow: 0 6px 0 #0006;
+        opacity: 0;
+        translate: -6px 0;
+        transition:
+          opacity 0.25s,
+          translate 0.25s;
+      }
+      .bubble::before {
+        content: '';
+        position: absolute;
+        left: -9px;
+        top: 16px;
+        width: 14px;
+        height: 14px;
+        background: var(--vellum);
+        border-left: 2px solid var(--ink);
+        border-bottom: 2px solid var(--ink);
+        rotate: 45deg;
+      }
+      .bubble.on {
+        opacity: 1;
+        translate: 0 0;
+      }
+      /* the stop Nour is at: its stone glows, its sign swings once */
+      .stone {
+        transition: filter 0.4s;
+      }
+      .leg.here .stone {
+        filter: drop-shadow(0 0 10px #ffd36b) brightness(1.15);
+      }
+      .sign {
+        transform-origin: 50% -30px;
+      }
+      .leg.seen .sign,
+      .sign:hover {
+        animation: swing 1.6s ease-out;
+      }
+      @keyframes swing {
+        20% {
+          rotate: 4deg;
+        }
+        45% {
+          rotate: -3deg;
+        }
+        70% {
+          rotate: 1.5deg;
+        }
+        to {
+          rotate: 0deg;
+        }
+      }
+
+      /* medallions: each does one small thing on hover */
+      .diff dl > div:hover .medal {
+        translate: 0 -4px;
+      }
+      .m-glass:hover .medal,
+      .m-glass:focus-within .medal {
+        rotate: 180deg;
+        transition-duration: 0.8s;
+      }
+      .m-coin:hover .medal {
+        animation: spin 0.8s ease-in-out;
+      }
+      @keyframes spin {
+        to {
+          transform: rotateY(360deg);
+        }
+      }
+      .medal .steam,
+      .medal .waves,
+      .medal .win {
+        transition: opacity 0.3s;
+      }
+      div:hover > .medal .steam {
+        animation: rise 1.2s ease-in-out infinite;
+      }
+      div:hover > .medal .waves {
+        animation: blink 0.5s steps(2) infinite;
+      }
+      div:hover > .medal .win {
+        fill: #fff2a8;
+        filter: drop-shadow(0 0 3px #ffd36b);
+      }
+      .m-talk:hover .medal {
+        animation: nod 0.6s ease-in-out;
+      }
+      @keyframes rise {
+        50% {
+          translate: 0 -3px;
+          opacity: 0.4;
+        }
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+      @keyframes nod {
+        30% {
+          rotate: -8deg;
+        }
+        60% {
+          rotate: 6deg;
+        }
       }
 
       /* different: six medallions */
@@ -375,7 +546,6 @@
       @media (max-width: 860px) {
         .hero,
         .board,
-        .why .leg__body,
         .diff dl {
           grid-template-columns: 1fr;
         }
@@ -383,14 +553,20 @@
           columns: 1;
           border-radius: 80px 80px 12px 12px / 36px 36px 12px 12px;
         }
-        .nour {
-          display: none;
-        }
         .trail {
           padding-left: 40px;
         }
-        .trail::before {
+        .trail::before,
+        .trail::after {
           left: 14px;
+        }
+        .guide {
+          left: -2px;
+          width: 38px;
+        }
+        .bubble {
+          max-width: 210px;
+          font-size: 0.95rem;
         }
         .stone {
           left: -40px;
@@ -399,6 +575,24 @@
         .tab {
           font-size: 0.95rem;
           padding: 8px;
+        }
+      }
+      .sheet:hover,
+      .sheet:focus-within {
+        rotate: 0deg;
+        translate: 0 -4px;
+      }
+      details:hover summary::before,
+      details[open] summary::before {
+        color: #ffd36b;
+        text-shadow: 0 0 8px #ffd36b;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
         }
       }
     </style>
@@ -458,6 +652,12 @@
 
     <main class="band">
       <div class="wrap trail">
+        <div class="guide">
+          <button type="button" aria-label="Talk to Nour">
+            <img src="img/nour.svg" alt="Nour, the lamplighter, holding a lantern" />
+          </button>
+          <p class="bubble" aria-live="polite"></p>
+        </div>
         <section class="leg why">
           <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
           <h2 class="sign">Why I built this</h2>
@@ -482,7 +682,6 @@
                 <path d="M27 18l7 9-7 9-7-9z" fill="#c9533f" />
               </svg>
             </div>
-            <img class="nour" src="img/nour.svg" alt="Nour, the lamplighter, holding a lantern" />
           </div>
         </section>
 
@@ -490,7 +689,7 @@
           <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
           <h2 class="sign">What’s different here</h2>
           <dl class="leg__body">
-            <div>
+            <div class="m-talk">
               <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
                 <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
                 <path
@@ -503,7 +702,7 @@
                   x="32"
                   y="35"
                   text-anchor="middle"
-                  font-size="18"
+                  font-size="24"
                   font-weight="700"
                   fill="#24160e"
                   font-family="serif"
@@ -517,7 +716,7 @@
                 one. Hebrew helps as a bridge.
               </dd>
             </div>
-            <div>
+            <div class="m-cup">
               <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
                 <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
                 <path
@@ -533,6 +732,7 @@
                   stroke-width="2.5"
                 />
                 <path
+                  class="steam"
                   d="M24 23q-3-4 0-8M31 23q-3-4 0-8M38 23q-3-4 0-8"
                   fill="none"
                   stroke="#24160e"
@@ -545,7 +745,7 @@
                 The regulars at the coffee corner and the radio room answer the way a person would.
               </dd>
             </div>
-            <div>
+            <div class="m-key">
               <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
                 <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
                 <rect
@@ -561,6 +761,7 @@
                 <path d="M18 36l18-6" stroke="#24160e" stroke-width="3" stroke-linecap="round" />
                 <circle cx="37" cy="29" r="4" fill="#fbf1d8" stroke="#24160e" stroke-width="2.5" />
                 <path
+                  class="waves"
                   d="M45 21q4 4 0 8M49 17q7 8 0 16"
                   fill="none"
                   stroke="#24160e"
@@ -571,7 +772,7 @@
               <dt>Morse by ear</dt>
               <dd>Letters arrive one at a time, by sound. No chart of dots. You send on a key.</dd>
             </div>
-            <div>
+            <div class="m-glass">
               <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
                 <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
                 <path
@@ -592,7 +793,7 @@
               <dt>Reviews at the right moment</dt>
               <dd>Words come back just before you’d forget them, so they stick.</dd>
             </div>
-            <div>
+            <div class="m-home">
               <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
                 <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
                 <path
@@ -620,6 +821,7 @@
                   stroke-width="2"
                 />
                 <rect
+                  class="win"
                   x="21"
                   y="33"
                   width="5"
@@ -635,7 +837,7 @@
                 gift.
               </dd>
             </div>
-            <div>
+            <div class="m-coin">
               <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
                 <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
                 <circle cx="32" cy="32" r="14" fill="#fbf1d8" stroke="#24160e" stroke-width="2.5" />
@@ -701,5 +903,71 @@
     <footer class="wrap">
       <a href="#">Sign in</a><a href="#">The code, for the curious</a><a href="#">Contact</a>
     </footer>
+    <script>
+      // Preview only: Nour walks the trail with you and says one line at each stop.
+      const trail = document.querySelector('.trail');
+      const guide = document.querySelector('.guide');
+      const bubble = guide.querySelector('.bubble');
+      const legs = [...trail.querySelectorAll('.leg')];
+      const lines = {
+        why: [
+          'I’m Nour. I light the lamps along this trail. Walk with me.',
+          'Adam built this city one hall at a time.',
+        ],
+        diff: [
+          'Try the medallions. Each one does a little something.',
+          'No energy bar here. Walk as long as you like.',
+        ],
+        join: [
+          'Pin your name on the board, and I’ll carry your invite.',
+          'Tell us what to build on the empty lot!',
+        ],
+        questions: [
+          'Ask away. I keep the lamp lit all night.',
+          'That’s the end of the trail. Thanks for walking it.',
+        ],
+      };
+      const keyOf = (leg) => leg.id || [...leg.classList].find((c) => c in lines);
+      let here = null,
+        said = 0,
+        hideTimer,
+        walkTimer;
+      function say(text) {
+        bubble.textContent = text;
+        bubble.classList.add('on');
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => bubble.classList.remove('on'), 4500);
+      }
+      function update() {
+        const box = trail.getBoundingClientRect();
+        const h = guide.offsetHeight;
+        const y = Math.min(Math.max(innerHeight * 0.45 - box.top - h / 2, 0), box.height - h);
+        guide.style.top = y + 'px';
+        trail.style.setProperty('--walked', y + h / 2 + 'px');
+        const now = legs.filter((l) => l.getBoundingClientRect().top < innerHeight * 0.6).pop();
+        if (now && now !== here) {
+          here?.classList.remove('here');
+          now.classList.add('here', 'seen');
+          here = now;
+          said = 0;
+          say(lines[keyOf(now)][0]);
+        }
+        guide.classList.add('walking');
+        clearTimeout(walkTimer);
+        walkTimer = setTimeout(() => guide.classList.remove('walking'), 150);
+      }
+      addEventListener('scroll', () => requestAnimationFrame(update), { passive: true });
+      addEventListener('resize', update);
+      update();
+      guide.querySelector('button').addEventListener('click', () => {
+        const l = lines[here ? keyOf(here) : 'why'];
+        said = (said + 1) % l.length;
+        say(l[said]);
+      });
+      document.querySelector('#join input').addEventListener('input', (e) => {
+        const name = e.target.value.trim().split(/\s+/)[0];
+        if (name) say(`Nice to meet you, ${name}!`);
+      });
+    </script>
   </body>
 </html>
