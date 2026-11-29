@@ -57,7 +57,7 @@ Nour walks down the trail as you scroll and says a line beside each signboard. C
 
 *(Adam's own words, 2026-11-29, with grammar fixes only. #595.)*
 
-I wanted to learn in an efficient and practical way that would teach me the most with the least amount of effort and get me to fluency the fastest. I wanted a place to learn that actually rewards progress and knowledge expansion rather than mindless XP loop farming. I wanted a way to practice not only remembering the lessons but implementing them, to simulate interactions with real people and not do the same futile minigames.
+I wanted to learn in an efficient and practical way that would teach me the most with the least amount of effort and get me to fluency the fastest. I also wanted a place that actually rewards progress and knowledge expansion rather than mindless XP loop farming, and a way to practice not only remembering the lessons but implementing them, by simulating interactions with real people instead of doing the same futile minigames.
 
 — Adam
 
