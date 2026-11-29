@@ -1,151 +1,147 @@
-# Proposals: retro 2, 2026-11-28
+# Proposals: retro 3, 2026-11-29
 
-**Data:** 10 task rows since retro 1 (LOG rows from "Self-improvement loops" through "15.4"). Seven are tooling tasks on the agents and hooks. Three are feature tasks (15.3a, 15.3b, 15.4), and they carry 73% of the logged tokens (about 1,296k of 1,766k). All three needed two review rounds. So this retro is about the feature tasks. Two rows (Read-only Bash, and 15.4) leave out a re-review's cost, so the token figures are a lower bound.
+**Data:** 10 task rows since retro 2 (LOG rows from "15.5" through "15.7"). 7 had rework, and 2 of the 8 reviewed tasks passed review the first time. The rework is no longer the big second build round of retro 2. Each was one round for a missed edge case (a double tap, a hash URL, a finished course), stale docs, or claims with nothing behind them. 4 of the 7 rework rows were the orchestrator's own inline work (the landing answers, 16.1, 16.2, 16.3), which no agent prompt reaches. Tokens are a lower bound: two re-reviews, the landing research's review and 16.3's inline work carry no count.
 
-**Measured** (details in CHANGELOG.md): #1 neutral, kept (it simplifies); #2 better on prompt lines, and the privacy check has nothing to read yet; #3 neutral, no data (`tester` was called in none of the 10 tasks).
+**Measured** (details in CHANGELOG.md): #6 better (feature tasks 472k–584k down to 196k and 174k, no resumes, no `wip` commits); #5 better, thin data (no CI-first failures, reviewer calls 27–30; nobody logged who ran the full checks); #4 better on its target (no missed table list or privacy line), but its rows still went 0 of 3 first time; #7 better, one data point; #8 better (-4 lines); #3 still no data.
 
-**Not proposed:** adding `tsc` or `eslint` to the reviewer's read-only Bash. That widens a permission, which is a hard limit, and both can write or run code (`tsc -b` writes build output; eslint runs its JS config). #5 handles the same problem by putting the results in the brief instead. Raising `maxTurns` isn't proposed either: a longer builder run re-reads a larger context on every turn, so #6 splits the work instead.
+**Not proposed:**
+- Letting the reviewer's hook accept `--maxWorkers` or `&&`. That widens a permission, which is a hard limit. #10 tells the reviewer what the hook already allows.
+- A `maxWorkers` cap in `vite.config.ts`. It would change CI and every run, there's no measured CI failure, and it's a code change, not a team one. #11 does it in tester's list only.
+- A checklist for the orchestrator's inline work (4 of the 7 reworks). It would be a change to the orchestrator rules in CLAUDE.md, and the evidence is lessons with no shared cause: an ADR route, landing words, the art. Watch it at retro 4.
+- Anything about the haiku reviews (16.1, 16.2, 16.3, the landing research). Their token counts (53.6k to 67.6k) are about the same as the sonnet reviews, and none was followed by a missed bug. There's no case for a change either way.
 
-## #4 Give builder the risk list for migrations, paid APIs and privacy text
+## #9 Builder tests each new branch at its edges and fixes the docs it makes false
 
-**Status:** applied 2026-11-28 (commit "improve: … (proposal #4)").
+**Status:** applied 2026-11-29 (commit "improve: … (proposal #9)").
 
-**Class:** small (add project facts to a prompt).
+**Class:** small (clarify a prompt).
 
 **Problem and evidence:**
-- LOG, 15.3a: rework, 2 builder and 2 reviewer calls (273.8k). Lesson: "A migration brief must name the tests that enforce table lists (isolation, delete-account, account) and say 'column grants' when a shared table holds who-did-what." Fix commit `bf5c6d9` touches exactly `isolation.test.ts`, `delete-account.test.ts` and `account.test.ts`. `0d3b519`: the "Download my data" e2e failed because `tests/e2e/fake-supabase.ts` didn't serve the new tables.
-- LOG, 15.3b: rework (438.6k). Lesson: "brief a 'what the client controls' list (ids, durations, attempts, ops callable out of order) and a once-per-thing guard in the database; the first draft trusted the client's duration and left settle open." `0d3b519` adds `begin_settle()` and `add_listen_try()` to the 15.3a migration, two cost holes that the 15.3b review found after the 15.3a review had passed.
-- LOG, 15.4: rework (583.5k+). Lesson: "privacy lines must name every outside service." The privacy text changed in `e6ce8a6`, then 3 more times for length (#7), then again after the log row in `2e4ff55` ("Say Groq only gets the lyrics").
-- These lessons are only in LOG.md. `builder.md` has one generic migration line and nothing about `api/` or privacy, so the next builder starts without them.
+- 15.5 (LOG row "15.5"): "the first draft let a double tap and plain song opens pay contracts." The fix is `2e510b5` ("count a kept line once, hold song-open, caps").
+- 16.4/16.7/16.8: "Test a redirect against hash and error URLs (an expired reset link was sent to marketing)." The fix is `e6b3398` ("reset links reach the gate").
+- 15.7: the review fix `eeed9fe` starts with "the finished course's words". HANDOFF 211 says "words from finished lessons count as known".
+- Docs: the 16.4 review fix `e6b3398` changed `docs/decisions/0060-a-landing-page.md`, `docs/design/landing/copy.md` and `docs/process/PLAN.md`, and then `aa9e4d8` had to change ADR 0060 again. `builder.md` says nothing about docs, though CLAUDE.md asks every PR to update them.
+- All three builder rows needed one review round, and each round found one of these.
 
 **Change:**
 
 ```diff
 --- a/.claude/agents/builder.md
 +++ b/.claude/agents/builder.md
-@@ -23 +23,3 @@
--- Migrations are forward-only, each with its own version prefix, with RLS and functions per the existing pattern.
-+- Migrations are forward-only, each with its own version prefix, with RLS and functions per the existing pattern. A new table also goes in the tests that list tables (`supabase/tests/isolation.test.ts`, `supabase/tests/delete-account.test.ts`, `src/core/account/account.test.ts`), and in `tests/e2e/fake-supabase.ts` if "Download my data" reads it. A shared table that records who did what gets column grants.
-+- Paid or outside APIs (`api/`): trust nothing the client sends (ids, durations, attempt counts, calls made out of order), and guard each paid step once per thing in the database, not only in the handler.
-+- Privacy text names every outside service that gets data, and exactly what each one gets.
+@@ -17 +17 @@
+-- Ponytail is on: the smallest complete change, reusing what the codebase already has. **Ponytail never cuts tests for risky logic, input validation, security or error handling.** New logic gets a unit test; a bug fix gets a test that fails without the fix.
++- Ponytail is on: the smallest complete change, reusing what the codebase already has. **Ponytail never cuts tests for risky logic, input validation, security or error handling.** New logic gets a unit test; a bug fix gets a test that fails without the fix. Test each new branch at its edges: a repeat (a double tap, a retry), the empty and the finished case (a done course), and for a route, hash and error URLs.
+@@ -27 +27 @@
+-- Don't commit or push; the orchestrator does that.
++- Don't commit or push; the orchestrator does that. Fix the docs your change makes false (ADRs, specs, PLAN.md) and name them in your report.
 ```
 
-**Expected effect:** builder's first drafts of migration, `api/` and privacy work cover what the second review rounds found. Fewer review rounds on feature tasks. +2 prompt lines, offset by #8.
+**Expected effect:** builder's first draft covers the edge cases and the docs that the last three review rounds found. 0 net lines.
 
-**Measure:** first-time review pass rate on rows that touch `supabase/migrations/`, `api/` or privacy text, and tokens per feature task.
+**Measure:** first-time review pass rate on builder rows (0 of 3 this retro); review-fix commits that touch `docs/` after a builder task.
 
-## #5 Run the full local checks before the PR, and give the reviewer their results
+## #10 Reviewer: leave the attribution trailer alone, and one plain command per Bash call
 
-**Status:** applied 2026-11-29, Adam's OK.
+**Status:** applied 2026-11-29 (commit "improve: … (proposal #10)").
 
-**Class:** needs-Adam (it changes the orchestrator rules in `.claude/CLAUDE.md`).
+**Class:** small (clarify a prompt).
 
 **Problem and evidence:**
-- `tester` (the full local checks) appears in none of the 10 LOG rows, including the three feature tasks. CLAUDE.md step 5 says "the tests pass" but not which tests or when.
-- HANDOFF 209: "On the way, the CI found that the e2e fake Supabase must serve every table 'Take your data' reads." That failure needed its own fix (`0d3b519`). The three guidebook commits (`635df2f`, `ee35a03`, `879a8b9`) also came after the reviewed fixes were committed.
-- The reviewer's read-only Bash allows only `npx vitest run <paths>` from the test tools (`.claude/hooks/write-only-under.sh`, the `npx)` case). `reviewer.md` never says that `tsc`, `eslint` and `prettier` are blocked or where their results come from. The orchestrator reports reviewers hitting that block. The LOG rows don't record it, so the size of this problem is a report, not a measured number. Reviewer tool calls were high on the feature tasks: 21, 28 and 36 against `maxTurns: 25`.
+- HANDOFF 211, decisions: "The reviewer's ask to credit Haiku in the commit trailer: declined; the session's attribution rule names the trailer." The orchestrator reports that reviewers raise the trailer at every review. Every commit carries the session's `Co-Authored-By:` and `Claude-Session:` lines (for example `eeed9fe`, `d638fb0`), and `reviewer.md:21` lists "no model ids" with no word about the trailer, so the finding comes back each time and is declined each time.
+- The hook (`.claude/hooks/write-only-under.sh`, the `Bash` case) blocks `<`, `>`, `;`, `&`, `` ` ``, `$`, `{` and backslashes. It also blocks `git -C`, quotes in git commands, and any flag after `npx vitest run`, and it splits on every `|`, even inside quotes. `reviewer.md:13` says only "a hook enforces this", so a reviewer learns each rule from a blocked call. The orchestrator reports briefs that waste turns this way, and this retro lost 4 calls to the same rules. Reviewer tool calls were 27–30 on each code review against `maxTurns: 25`.
+- The 15.7 lesson says PGlite suites time out at 4 workers, and the reviewer can't pass `--maxWorkers`.
 
 **Change:**
 
 ```diff
---- a/.claude/CLAUDE.md
-+++ b/.claude/CLAUDE.md
-@@ -73 +73 @@
--5. Nothing is done until `reviewer` (with ponytail-review) passes and the tests pass.
-+5. Nothing is done until `reviewer` (with ponytail-review) passes and the full local checks (tester's list) pass locally, before the PR, not first in CI. The reviewer's Bash can't run tsc, eslint or prettier, so its brief carries their results.
 --- a/.claude/agents/reviewer.md
 +++ b/.claude/agents/reviewer.md
 @@ -13 +13 @@
--You are the reviewer for Waymark (repo Liron). You review; you never edit files (except your memory folder), commit or push. Use Bash only for read-only commands (`git diff`, `git log`, `git show`, `npx vitest run <paths>`; a hook enforces this). Load `code-reviewer` or `secure-code-guardian` with the Skill tool when the change is large or touches auth, RLS, `api/` or user input.
-+You are the reviewer for Waymark (repo Liron). You review; you never edit files (except your memory folder), commit or push. Use Bash only for read-only commands (`git diff`, `git log`, `git show`, `npx vitest run <paths>`; a hook enforces this). Don't try tsc, eslint or prettier: their results come from the brief, and if they're missing, say so in what you did not check. Load `code-reviewer` or `secure-code-guardian` with the Skill tool when the change is large or touches auth, RLS, `api/` or user input.
+-You are the reviewer for Waymark (repo Liron). You review; you never edit files (except your memory folder), commit or push. Use Bash only for read-only commands (`git diff`, `git log`, `git show`, `npx vitest run <paths>`; a hook enforces this). Don't try tsc, eslint or prettier: their results come from the brief, and if they're missing, say so in what you did not check. Load `code-reviewer` or `secure-code-guardian` with the Skill tool when the change is large or touches auth, RLS, `api/` or user input.
++You are the reviewer for Waymark (repo Liron). You review; you never edit files (except your memory folder), commit or push. Use Bash only for read-only commands (`git diff`, `git log`, `git show`, `npx vitest run <paths>`; a hook enforces this). One plain command per call, with absolute paths: no `&&`, `;`, `$`, `{`, `git -C`, quotes in git, or flags after `npx vitest run`, and a `|` splits the command even inside quotes, so use the Grep tool for searches. Run PGlite suites (`supabase/tests/`) one or two files at a time. Don't try tsc, eslint or prettier: their results come from the brief, and if they're missing, say so in what you did not check. Load `code-reviewer` or `secure-code-guardian` with the Skill tool when the change is large or touches auth, RLS, `api/` or user input.
+@@ -21 +21 @@
+-- **House rules:** American English with curly apostrophes for players; content as data in `content/`; no text from `sources/`; no blue backgrounds; no model ids; docs updated where code and docs disagree.
++- **House rules:** American English with curly apostrophes for players; content as data in `content/`; no text from `sources/`; no blue backgrounds; no model ids (the session's attribution trailer on commits is set by its own rule, so don't flag it); docs updated where code and docs disagree.
 ```
 
-**Expected effect:** no failures found first in CI, and no blocked reviewer calls. This raises the bar, so it stays inside the hard limits. 0 net lines.
+**Expected effect:** no trailer findings to decline, and no reviewer calls spent learning the hook's rules. It describes the existing guard and doesn't change it. 0 net lines.
 
-**Measure:** a LOG row that names who ran the full checks; review-fix commits that follow a CI failure (0 is the target); reviewer tool calls per review.
+**Measure:** reviewer tool calls per review (27–30 now); no "declined: trailer" decision in HANDOFF; the reviewers' Lessons lines stop naming blocked commands.
 
-## #6 Size builder tasks to fit their turns, instead of resuming builders
+## #11 Tester's list: drop the duplicate PGlite run and cap vitest at 2 workers
 
-**Status:** applied 2026-11-29, Adam's OK.
+**Status:** applied 2026-11-29 (commit "improve: … (proposal #11)").
 
-**Class:** needs-Adam (orchestrator rules in `.claude/CLAUDE.md`).
+**Class:** small (add a project fact; delete a duplicate).
 
 **Problem and evidence:**
-- LOG, 15.4: "builder sonnet/medium (resumed twice)", 149.0k/44, then 169.3k/59 on resume, then 194.4k/27 for the fixes. `builder.md` has `maxTurns: 40`. Two `wip(songs): … in progress` commits (`6404944`, `9529c41`) mark where the builder stopped.
-- Each later builder call costs more than the one before (15.3b: 105.4k, then 126.2k; 15.4: 149k, then 169k, then 194k), because a resumed agent carries its whole transcript. Feature-task cost rose 274k, then 439k, then 584k.
-- CLAUDE.md step 2 says to pick an agent per task, but not how big a task should be.
+- `tester.md:17` runs `npx vitest run`, then `TZ=UTC npx vitest run`, then `npx vitest run supabase/tests`. `vite.config.ts:31` has included `supabase/tests/**/*.test.ts` since the file was created (`56900f7`), so the first two runs already run every PGlite suite. The third runs the same files a third time and adds no coverage.
+- LOG 15.7: "Run vitest with `--maxWorkers=2`: PGlite suites time out at 4." LOG 16.4/16.7/16.8: "Run PGlite suites with few workers." This machine has 4 cores (`/proc/cpuinfo`). The list says nothing about workers, so a tester following it would hit those timeouts, and its own rule ("never call a red result a flake") would turn each one into a root-cause hunt.
 
 **Change:**
 
 ```diff
---- a/.claude/CLAUDE.md
-+++ b/.claude/CLAUDE.md
-@@ -70 +70 @@
--2. Write a short plan: the tasks, the agent for each (model and effort), the order and dependencies, what runs in parallel.
-+2. Write a short plan: the tasks, the agent for each (model and effort), the order and dependencies, what runs in parallel. Size each builder task to fit well inside its turns (about one module or component with its tests); split a big UI feature rather than resume a builder.
-```
-
-**Expected effect:** no resumed builders and no `wip` commits. Lower tokens per feature task, because each call starts with a small context. 0 net lines.
-
-**Measure:** tokens per task (feature rows), and the number of "resumed" notes in LOG rows and `wip` commits.
-
-## #7 Tell builder which tests check `content/`, and how the guidebook counts sentences
-
-**Status:** applied 2026-11-28 (commit "improve: … (proposal #7)").
-
-**Class:** small (add a project fact).
-
-**Problem and evidence:**
-- The 15.4 review fix (`e6ce8a6`) made the songs guidebook page longer. Then three commits, one a minute apart, tried to bring it back under 5 sentences: `635df2f` ("Keep the songs guide page to five sentences"), `ee35a03` ("take two") and `879a8b9` ("take three"). Take two only dropped "(lrclib.net)", which was never counted. The check is `src/core/guide/guidebook.test.ts:8`, which splits at `.`, `!` or `?` followed by a space. Take three joined two sentences with a semicolon.
-- LOG, 15.4 lesson: "Prose in `guide.json` must keep the five-sentence check: run the full vitest before the first commit."
-- `builder.md:27` says to run "`npx vitest run <tests>`" for what you changed. For `content/`, the checking tests are elsewhere (spelling, overlap, guidebook), so "your tests" misses them. Each take also hand-edited `docs/game/guide-words.md`, which `tests/guide-words.test.ts` generates.
-
-**Change:**
-
-```diff
---- a/.claude/agents/builder.md
-+++ b/.claude/agents/builder.md
-@@ -20 +20 @@
--- Content (letters, words, tales, lessons, Morse) is data in `content/`, not code.
-+- Content (letters, words, tales, lessons, Morse) is data in `content/`, not code. Tests elsewhere check it (spelling, the overlap test, `src/core/guide/guidebook.test.ts`: 2 to 5 sentences a guidebook page, counted at `.`, `!` or `?` plus a space), so after touching `content/` run the whole `npx vitest run`. Remake `docs/game/guide-words.md` with `GUIDE_WORDS=write npx vitest run tests/guide-words.test.ts`, not by hand.
-```
-
-**Expected effect:** a content change comes back from builder already passing the content tests, with no extra fix commits. The test stays as it is. 0 net lines.
-
-**Measure:** fix commits after a builder hand-back that touch only `content/` or `docs/game/guide-words.md` (0 is the target); first-time review pass rate.
-
-## #8 Delete the duplicated "context comes from the brief" bullets and agent-architect's stale graph line
-
-**Status:** applied 2026-11-28 (commit "improve: … (proposal #8)").
-
-**Class:** small (clarify a prompt by deleting duplicates).
-
-**Problem and evidence:**
-- The same bullet appears word for word in `builder.md:16`, `tester.md:16` and `scribe.md:13`. CLAUDE.md (The code graph, "Who queries") already says it, and every subagent loads CLAUDE.md: "`builder`, `tester` and `scribe` don't query; the orchestrator puts the files and callers that matter in their brief." ROSTER.md says it a third time.
-- `agent-architect.md:14` still says "Grep only for exact text in files the graph already named". Proposal #1 (`677d369`) changed that sentence in scout and architect but missed this copy, so the three prompts now disagree. CLAUDE.md already lists agent-architect among the agents that query the graph, with the commands.
-- CLAUDE.md "Keep it lean": "Each retro looks for text to merge or delete."
-
-**Change:**
-
-```diff
---- a/.claude/agents/builder.md
-+++ b/.claude/agents/builder.md
-@@ -16 +15,0 @@
--- **Context comes from the brief.** The orchestrator's task brief names the files, callers and tests that matter (from the code graph). Start there; don't run `graphify query` yourself. If the brief misses something, a targeted Grep is fine.
 --- a/.claude/agents/tester.md
 +++ b/.claude/agents/tester.md
-@@ -16 +15,0 @@
--- **Context comes from the brief.** The orchestrator's task brief names the files, callers and tests that matter (from the code graph). Start there; don't run `graphify query` yourself. If the brief misses something, a targeted Grep is fine.
---- a/.claude/agents/scribe.md
-+++ b/.claude/agents/scribe.md
-@@ -13 +12,0 @@
--- **Context comes from the brief.** The orchestrator's task brief names the files, callers and tests that matter (from the code graph). Start there; don't run `graphify query` yourself. If the brief misses something, a targeted Grep is fine.
---- a/.claude/agents/agent-architect.md
-+++ b/.claude/agents/agent-architect.md
-@@ -14 +13,0 @@
--- **Ask the code graph first** (`.claude/CLAUDE.md`, The code graph): `graphify query "<question>"`, `graphify affected "<X>"`, `graphify path "<A>" "<B>"` or `graphify explain "<X>"`, then read only the files and lines it names. Grep only for exact text in files the graph already named. If files changed since the last graph update, run `graphify update .` first.
+@@ -16,2 +16,2 @@
+-The full local checks, in order (read the full output; never hide failures with `tail`):
+-`pkill -f "vite preview"; npx tsc -b; npx eslint .; npx prettier --check .; npx vitest run; TZ=UTC npx vitest run; npx vitest run supabase/tests; npm run e2e -- --trace off`
++The full local checks, in order (read the full output; never hide failures with `tail`; `npx vitest run` includes `supabase/tests`, and its PGlite suites time out at 4 workers here):
++`pkill -f "vite preview"; npx tsc -b; npx eslint .; npx prettier --check .; npx vitest run --maxWorkers=2; TZ=UTC npx vitest run --maxWorkers=2; npm run e2e -- --trace off`
 ```
 
-**Expected effect:** -4 prompt lines, and one place for each rule, so the copies can't drift apart again. Nothing is lost: CLAUDE.md keeps both rules.
+**Expected effect:** the full checks run each test file twice (local time and UTC), not three times, without timeouts. Every test still runs. No test is removed or loosened. 0 net lines.
 
-**Measure:** prompt lines (scoreboard). At the next retro, check that builder, tester and scribe still don't run `graphify query`, which would show up in their tool calls and Lessons.
+**Measure:** a LOG row where `tester` ran the full checks, with no PGlite timeout (none yet: `tester` ran in none of the last 20 tasks); tester tokens per run.
+
+## #12 Builder: two project facts from 16.4 and 15.7
+
+**Status:** applied 2026-11-29 (commit "improve: … (proposal #12)").
+
+**Class:** small (add project facts).
+
+**Problem and evidence:**
+- LOG 16.4/16.7/16.8: "Tests for `api/` go in `tests/`, since vitest doesn't include `api/*.test.ts`." `vite.config.ts:31` includes only `src/`, `supabase/tests/` and `tests/`, so a test put beside its handler never runs, and nothing fails. That's a silent miss. The tests ended up in `tests/testing-api.test.ts`.
+- LOG 15.7: "A new SQL function also goes in isolation.test.ts's reviewed list." `supabase/tests/isolation.test.ts:103-105` lists every function a player may call, and fails until a new one is added (`keep_song_line` and `unkeep_song_line` at lines 188–190). `builder.md:22` names isolation.test.ts for new tables only.
+
+**Change:**
+
+```diff
+--- a/.claude/agents/builder.md
++++ b/.claude/agents/builder.md
+@@ -22,2 +22,2 @@
+-- Migrations are forward-only, each with its own version prefix, with RLS and functions per the existing pattern. A new table also goes in the tests that list tables (`supabase/tests/isolation.test.ts`, `supabase/tests/delete-account.test.ts`, `src/core/account/account.test.ts`), and in `tests/e2e/fake-supabase.ts` if "Download my data" reads it. A shared table that records who did what gets column grants.
+-- Paid or outside APIs (`api/`): trust nothing the client sends (ids, durations, attempt counts, calls made out of order), and guard each paid step once per thing in the database, not only in the handler.
++- Migrations are forward-only, each with its own version prefix, with RLS and functions per the existing pattern. A new table also goes in the tests that list tables (`supabase/tests/isolation.test.ts`, `supabase/tests/delete-account.test.ts`, `src/core/account/account.test.ts`), and in `tests/e2e/fake-supabase.ts` if "Download my data" reads it; a function a player may call goes in isolation.test.ts's reviewed list. A shared table that records who did what gets column grants.
++- Paid or outside APIs (`api/`): trust nothing the client sends (ids, durations, attempt counts, calls made out of order), and guard each paid step once per thing in the database, not only in the handler. Their tests go in `tests/`: vitest doesn't include `api/`.
+```
+
+**Expected effect:** no `api/` test that never runs, and one less red run per new function. 0 net lines.
+
+**Measure:** fix commits that move a test file into `tests/` or add a line to isolation.test.ts after a builder hand-back (0 is the target).
+
+## #13 Log an unreviewed task as `unreviewed`, not `first-pass`
+
+**Status:** applied 2026-11-29 (commit "improve: … (proposal #13)").
+
+**Class:** small (adjust a description: LOG.md's legend).
+
+**Problem and evidence:**
+- LOG row "#579, the navy theme-color": agents "inline", result `first-pass`, and no reviewer. `3407ef8` changed `index.html`, and its test came in a second commit (`d4c8990`). LOG.md:5 defines `first-pass` as "reviewer passed first time", so the row breaks its own legend. CLAUDE.md step 5 says nothing is done until `reviewer` passes, and here the step was skipped without a mark.
+- Counted as written, the scoreboard would show 3 of 9 (33%) instead of 2 of 8 (25%). Skipping review would make the metric look better, which the hard limits forbid.
+
+**Change:**
+
+```diff
+--- a/.claude/improve/LOG.md
++++ b/.claude/improve/LOG.md
+@@ -5 +5 @@
+-**Result:** `first-pass` (reviewer passed first time) · `rework` (needed fixes after review or verification) · `failed` (abandoned or escalated). **Cost:** subagent tokens / tool calls, as the Agent tool reports them; `inline` when the orchestrator did it alone.
++**Result:** `first-pass` (reviewer passed first time) · `rework` (needed fixes after review or verification) · `failed` (abandoned or escalated) · `unreviewed` (no reviewer ran: CLAUDE.md step 5 was skipped, and the retro lists each one). **Cost:** subagent tokens / tool calls, as the Agent tool reports them; `inline` when the orchestrator did it alone.
+```
+
+Not applied: the #579 relabel. The row was in fact reviewed (a haiku reviewer returned CHANGES NEEDED and asked for the test that came in `d4c8990`), and its LOG row now reads `inline; reviewer haiku | rework`. Only the legend change was applied.
+
+**Expected effect:** a skipped review shows up in the log and the scoreboard, and can't count as a pass. 0 net lines.
+
+**Measure:** `unreviewed` rows per retro (0 is the target); the first-time review pass rate is computed only over reviewed rows.
