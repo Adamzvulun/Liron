@@ -85,6 +85,10 @@ Waymark is invite-only: sign-ups are switched off in Supabase.
 
 When a friend says something crashed: in the Supabase dashboard, **Table Editor → `error_log`**, newest first. Each row has the message, the first 10 stack lines, the route, the app version, the browser and the time. No form or page content is read, and quoted text in an error is blanked out. A player writes at most 20 rows a day, the same message once a day, and the newest 2,000 rows are kept; no player can read the table ([ADR 0058](../decisions/0058-our-own-error-log.md)). *Untested on a live project.*
 
+## Testing sign-ups (Phase 16.7)
+
+People who ask to join on the landing page ([ADR 0060](../decisions/0060-a-landing-page.md)) are in the Supabase dashboard, **Table Editor → `testing_requests`** (name, email, what they'd like to learn, when they agreed). Nothing is emailed: invite them by hand. **Delete their row** once they're invited or turned down, or when they ask: the page promises this. At most 50 new requests a day get in. No player can read the table.
+
 ## Songs (Phase 15)
 
 *Not switched on until Adam adds the keys (HANDOFF 209).* What the server allows, and where to look:

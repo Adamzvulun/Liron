@@ -797,7 +797,16 @@
 211. **`/away` run, 2026-11-29: building the landing page (Phase 16).** Adam: "start working /away, switched on analytics". The session-start line was complete: graphify 0.9.108, ponytail on, 4 tasks since the retro.
    - **16.1:** [ADR 0060](../decisions/0060-a-landing-page.md).
    - **16.2:** the page's words, [docs/design/landing/copy.md](../design/landing/copy.md), a draft for Adam to edit (the "Why I built this" note above all).
+   - **16.4, 16.7, 16.8:** the page at `/welcome/` (`welcome/index.html`, `welcome.css`), the sign-ups (`api/testing.ts`, migration `20270202000000_testing_requests.sql`, `welcome/form.js`) and analytics (one script tag on the landing page). Login is at `/login`. Screenshots are in `docs/design/landing/`.
+   - **Not done yet:**
+     - Nour on the page (16.3): the painted Nour needs canvas and React, so the page has a lit CSS doorway for now.
+     - Credits in the footer: the repo has no credits page.
+     - 16.5 checks on a preview deploy that Vercel serves `/welcome/` and the analytics script ahead of the catch-all rewrite.
+   - **Adam's step:** run migration `20270202000000_testing_requests.sql` on production at release, as with every migration. Sign-ups are in Supabase's Table Editor (RUNNING.md).
    - **Decisions while Adam was away:**
+     - *The analytics queue stub?* Left out: the page never calls `va()`, and page views are counted without it. One script tag, `/_vercel/insights/script.js`. If 16.5 finds another path in the project's settings, change that tag.
+     - *The honeypot's name?* `hp_url`, so a browser's autofill doesn't fill it and silently drop a real person.
+     - *A hash on `/` (a reset link's answer)?* It goes to the gate, not the landing page (review).
      - *How does the page sit in front of the app?* At `/welcome/`. A signed-out `/` is sent there, and login moves to `/login`, so existing links keep working. The other way, putting the page at `/` and the app at `/app`, would break saved links. To undo: drop the redirect.
      - *Where do sign-ups go?* A `testing_requests` table that only a server function writes, with a honeypot, a 2 kB body cap and 50 new rows a day. No IP is stored and no CAPTCHA service is used. **Provisional:** the 50-a-day cap. To undo: change the number in the migration.
      - *Tell a repeat email it's already on the list?* No: it gets the same thank-you as a new one, so nobody can check who has signed up (review). To undo: show a different message in `welcome/form.js`.

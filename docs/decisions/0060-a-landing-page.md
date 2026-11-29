@@ -36,7 +36,7 @@ Four things need deciding: how the page is built, how it sits in front of the ap
 **A second Vite entry, `welcome/index.html`**, listed under `build.rolldownOptions.input` (Vite 8). It's plain HTML and CSS with no React and no Supabase. It uses the app's fonts and colors, and has its own title, description and Open Graph tags (`%SITE%` as in `index.html`).
 
 **In front of the app: option (1).**
-- Signed out on `/`: the app replaces the address with `/welcome/`. Vercel serves real files before rewrites, so `dist/welcome/index.html` is served despite the catch-all. 16.5 checks this on a preview deploy, with and without the trailing slash.
+- Signed out on `/`: the app replaces the address with `/welcome/`, unless the address has a hash (a reset link's answer), which needs the gate. Vercel serves real files before rewrites, so `dist/welcome/index.html` is served despite the catch-all. 16.5 checks this on a preview deploy, with and without the trailing slash.
 - `/login` shows today's gate (`LoginScreen` over `GateScene`). The page's **Sign in** button goes there. Signed in on `/login`, the app goes to `/`.
 - `/join#code` is unchanged. Signed in, `/` stays the city. Signed-in players can still reach the page from a link in the Guidebook.
 - *Claude's choice:* the cost is that the app's JS loads before the redirect on a signed-out `/`. 16.5 measures it. If it's slow, a tiny inline check is not allowed (CSP), so the fix would be a small first script of our own.
@@ -48,14 +48,14 @@ Four things need deciding: how the page is built, how it sits in front of the ap
 - Kept only to invite people. A row is deleted on request, or once the person is invited or turned down (Adam does this in the Table Editor). The page says so in one line beside the button.
 - No emails are sent, to Adam or to the person. That would need an email service: a separate question.
 
-**Analytics: Vercel Web Analytics, on the landing page only**, with no npm package. The snippet's inline `window.va` stub moves into our own `welcome/analytics.js`, and the script loads from the path the project's Analytics settings give (`/<unique-path>/script.js`), on our own origin, so the CSP doesn't change. The app gets no analytics unless Adam asks. 16.5 checks on a preview deploy that the script is served ahead of the rewrite.
+**Analytics: Vercel Web Analytics, on the landing page only**, with no npm package. It's one deferred script tag, `/_vercel/insights/script.js`, served from our own origin, so the CSP doesn't change. The snippet's inline `window.va` queue stub is left out, since the page never calls `va()` and page views are counted without it. The app gets no analytics unless Adam asks. 16.5 checks on a preview deploy that the script is served ahead of the rewrite.
 
 **Still `noindex`** (Adam: not yet). Lifting it later means exempting `/welcome/` in `vercel.json`'s header rule.
 
 ## Consequences
 
 - No new dependency and no CSP change. One Vite entry, one folder, one function, one migration and one table.
-- New personal data: names and emails of people who aren't players. The privacy note and the database tests that list tables include `testing_requests`.
+- New personal data: names and emails of people who aren't players. The page's privacy section and the form say what is kept and when it's deleted, and the database tests that list tables include `testing_requests`.
 - `RUNNING.md` says where the sign-ups are, and how to delete them.
 - Signing out, and the goodbye page after deleting an account, send the browser to `/`, so they now end on the landing page instead of the gate. That's intended: a signed-out visitor sees the page and its **Sign in** button.
 - The daily cap is table-wide, so a bot that gets past the honeypot could use up a day's 50 places and turn real people away until the next day. The page then says to try again tomorrow. If that happens, the fix is a per-address limit, which would mean storing IP addresses: a new decision.

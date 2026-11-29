@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
 
@@ -20,6 +21,12 @@ export default defineConfig({
     react(),
     { name: 'site-url', transformIndexHtml: (html) => html.replaceAll('%SITE%', siteUrl()) },
   ],
+  build: {
+    // The landing page (welcome/) is a second page beside the app: plain HTML, no React.
+    rolldownOptions: {
+      input: { main: resolve('index.html'), welcome: resolve('welcome/index.html') },
+    },
+  },
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'supabase/tests/**/*.test.ts', 'tests/**/*.test.ts'],
     // `npm run coverage` (ADR 0030): a report to read, not a gate.

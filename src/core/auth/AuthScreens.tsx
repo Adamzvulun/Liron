@@ -239,7 +239,7 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
 }
 
 /** Leaves the join page for the sign-in screen. */
-const toSignIn = () => window.location.assign('/');
+const toSignIn = () => window.location.assign('/login');
 
 /**
  * The page an invite link opens (ADR 0052): the friend chooses their own email and password,

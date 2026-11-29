@@ -106,7 +106,7 @@ test('signing out wipes the deck kept in the browser (ADR 0011)', async ({ page 
       page.evaluate(() => (window as unknown as { mark?: number }).mark ?? 0).catch(() => -1),
     )
     .toBe(0);
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page).toHaveURL(/\/welcome\/$/);
   await expect.poll(keptPacks).toBe(0);
 });
 

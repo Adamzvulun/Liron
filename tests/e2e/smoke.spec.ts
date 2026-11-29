@@ -43,7 +43,7 @@ test('fonts load from our own site, not a third party', async ({ page }) => {
   page.on('request', (req) => {
     if (!req.url().startsWith('http://localhost')) external.push(req.url());
   });
-  await page.goto('/');
+  await page.goto('/login');
   // Wait for real text first: while the login state loads, nothing is rendered, so no font
   // is requested yet and document.fonts.ready would resolve too early.
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
