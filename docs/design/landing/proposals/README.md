@@ -1,0 +1,39 @@
+# Landing page: four proposals (2026-11-29)
+
+Adam on round 2: "too cluttered … things are unrelated and chaos is the theme". He asked for several designs, previewed and not built, so he can choose one. These are static mockups. Nothing here is wired into the site.
+
+## Why round 2 felt like chaos
+
+- **New art that isn't the game's.** The street scene was drawn for the page, so it looked unrelated to Waymark's real city, and cruder.
+- **Every section had its own shape:** arch, tower, fence, door, board and window. Nothing repeated, so nothing felt designed.
+- **Text sat on boxes over a busy picture,** all the way down the page.
+
+## What professional pages do
+
+Looked at as screenshots, 2026-11-29: Duolingo, Brilliant, Kinnu, Speak, Things, Tiny Glade, Townscaper, mymind and Clozemaster. They share three habits:
+- one strong idea per page;
+- a lot of quiet space, with one surface style and one accent color repeated;
+- **the real product shown**, either as screenshots (Things, Speak, Brilliant) or as one big piece of its own art (Tiny Glade, Townscaper).
+
+Waymark's strongest asset is its painted city, so **all four proposals use real screens from the game** (taken from the app, in `img/`) and only the app's own fonts, Cinzel and Alegreya Sans. All four keep:
+- copy.md draft 2's words;
+- one primary button, with Sign in as a quiet link;
+- the form, the nine questions, and the footer with Contact.
+
+## The four
+
+See `overview.jpg` for the four first screens side by side. Each `*-board.jpg` shows the whole page at 1280 px and at 375 px.
+
+| | Idea | Looks like | Length at 1280 px | Good at | Weak at |
+|---|---|---|---|---|---|
+| **A · The square** | The city square fills the first screen, with the words on one parchment panel, as the game's quest panel does. Below it is a calm parchment page with the halls as large framed screenshots, in alternating rows. | Things, Duolingo | about 4.4 screens | The clearest "this is a game you walk around in". A familiar, professional structure. | The longest page. |
+| **B · One lantern** | One painting, the Caravanserai at night, then a short, quiet page in one centered column, read by lamplight. No boxes, and lamplight yellow used only for the buttons. | Tiny Glade, Alba | about 4.5 screens, mostly air | The calmest and most atmospheric. | Shows less of the game. The halls are small round pictures. |
+| **C · The tour** | Built from the app's own panels (dark wood, brass edge). The first screen has the words beside a viewer with tabs (the square, the Caravanserai, the Signal Tower, your house), so visitors click through the real places. Everything else fits on one more screen. | Product tours (Things, Speak) | about 2.3 screens | The shortest. Shows the most of the game in the least space. | The tabs need a little JS. It feels a bit more "app" than "story". |
+| **D · A letter** | The page is one letter on a desk, from Adam: Nour in the corner, postcards from the city, "— Adam" at the end. | personal sites, zines | about 3.6 screens | The most personal. It fits "a personal project for a few friends". | It depends on Adam's own note (#595). The first screen shows less of the city. |
+
+## Whichever is chosen
+
+- **The build:** rebuilt from the chosen mockup into `welcome/` with no inline styles, to keep the CSP. The round 2 street scene and its section shapes are retired.
+- **The pictures:** real screenshots of the city, so they need an update whenever the city's art changes. At about 0.2 MB each, they would be served as WebP.
+- **Unchanged:** the round 2 tests that still apply (the form, the FAQ, axe, no sideways scroll) are kept.
+- **No new dependency or font.**
