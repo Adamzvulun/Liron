@@ -94,4 +94,6 @@ Button: **Ask to join**
 
 ## 10. Footer
 
-Sign in · Join the private testing · The code, for the curious · Credits
+Sign in · Join the private testing · The code, for the curious
+
+(Credits join the footer once the repo has a credits page.)

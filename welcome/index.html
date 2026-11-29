@@ -26,7 +26,6 @@
     <meta property="og:image:alt" content="Waymark: a city gate at dusk, lit by two lanterns" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="stylesheet" href="/welcome/welcome.css" />
-    <!-- Anonymous visit counts, no cookies (Vercel Web Analytics). Only on this page. -->
     <!-- Vercel Web Analytics, on this page only (ADR 0060): page views need no queue stub. -->
     <script defer src="/_vercel/insights/script.js"></script>
     <script type="module" src="/welcome/form.js"></script>
@@ -213,7 +212,7 @@
             </p>
             <div class="hp" aria-hidden="true">
               <label for="join-website">Website</label>
-              <input id="join-website" name="website" tabindex="-1" autocomplete="off" />
+              <input id="join-website" name="hp_url" tabindex="-1" autocomplete="off" />
             </div>
             <p class="check">
               <input id="join-consent" name="consent" type="checkbox" required />

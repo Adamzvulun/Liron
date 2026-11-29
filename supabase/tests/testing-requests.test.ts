@@ -67,6 +67,7 @@ describe('testing_requests', () => {
     await expect(ask('d@x.com', 'D', 'x'.repeat(301))).rejects.toThrow();
   });
 
+  // shortcut: PGlite has one connection, so the advisory lock against two racing requests isn't tested here.
   it('takes 50 new requests in 24 hours, then says "full" to everyone', async () => {
     for (let i = 0; i < 50; i++) expect(await ask(`p${i}@x.com`)).toBe('ok');
     expect(await ask('late@x.com')).toBe('full');

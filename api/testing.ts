@@ -2,7 +2,7 @@
  * "Join the private testing" (Phase 16.7, ADR 0060): the landing page's sign-up form. It writes a
  * name and an email to `testing_requests` so Adam can invite the person; no email is sent.
  *
- * POST /api/testing, JSON `{ name, email, learn?, consent: true, website }`. `website` is a hidden
+ * POST /api/testing, JSON `{ name, email, learn?, consent: true, hp_url }`. `hp_url` is a hidden
  * honeypot: a bot fills it, and gets `{ ok: true }` with nothing written. Answers `{ ok: true }`
  * (a repeat email too, so the list can't be probed) or `{ error }`.
  *
@@ -57,7 +57,7 @@ export async function handle(
     return fail('bad-request');
   }
   // A bot filled the hidden field: look pleased, write nothing.
-  if (body.website !== undefined && body.website !== '') return json({ ok: true });
+  if (body.hp_url !== undefined && body.hp_url !== '') return json({ ok: true });
 
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';

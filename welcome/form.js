@@ -12,7 +12,7 @@ form?.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!form.reportValidity()) return;
   const data = new FormData(form);
-  const button = form.querySelector('button[type="submit"], button:not([type])');
+  const button = form.querySelector('button');
   if (button) button.disabled = true;
   let message = MESSAGES.error;
   try {
@@ -23,8 +23,8 @@ form?.addEventListener('submit', async (event) => {
         name: data.get('name'),
         email: data.get('email'),
         learn: data.get('learn') || undefined,
-        consent: form.elements.consent?.checked === true,
-        website: data.get('website') ?? '',
+        consent: data.has('consent'),
+        hp_url: data.get('hp_url') ?? '',
       }),
     });
     if (res.ok) {

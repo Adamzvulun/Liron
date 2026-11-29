@@ -20,7 +20,7 @@ const form = (over: Record<string, unknown> = {}) =>
     email: ' Sam@Example.com ',
     learn: ' Arabic ',
     consent: true,
-    website: '',
+    hp_url: '',
     ...over,
   });
 
@@ -87,7 +87,7 @@ describe('POST /api/testing (ADR 0060)', () => {
 
   it('a filled honeypot looks like success and writes nothing', async () => {
     const fetchFn = answering('ok');
-    const res = await handle(form({ website: 'http://spam.example' }), ENV, fetchFn);
+    const res = await handle(form({ hp_url: 'http://spam.example' }), ENV, fetchFn);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
     expect(fetchFn).not.toHaveBeenCalled();
@@ -129,5 +129,26 @@ describe('POST /api/testing (ADR 0060)', () => {
       fetchFn,
     );
     expect(res.status).toBe(200);
+  });
+
+  it('accepts Arabic at the limits: the byte cap leaves room for two-byte letters', async () => {
+    const fetchFn = answering('ok');
+    const email = `${'a'.repeat(249)}@b.co`;
+    const res = await handle(
+      form({ name: 'م'.repeat(80), learn: 'ع'.repeat(300), email }),
+      ENV,
+      fetchFn,
+    );
+    expect(res.status).toBe(200);
+    expect(fetchFn).toHaveBeenCalledOnce();
+  });
+
+  it('a honeypot filled with a non-string also looks like success and writes nothing', async () => {
+    for (const hp_url of [true, 1]) {
+      const fetchFn = answering('ok');
+      const res = await handle(form({ hp_url }), ENV, fetchFn);
+      expect(await res.json()).toEqual({ ok: true });
+      expect(fetchFn).not.toHaveBeenCalled();
+    }
   });
 });

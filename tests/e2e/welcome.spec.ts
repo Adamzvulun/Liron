@@ -13,6 +13,15 @@ test('signed out, the bare address lands on the landing page', async ({ page }) 
   );
 });
 
+test('a hash on the bare address, such as an expired reset link, reaches the gate', async ({
+  page,
+}) => {
+  await fakeSupabase(page);
+  await page.goto('/#error=access_denied&error_code=otp_expired');
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page).not.toHaveURL(/\/welcome\//);
+});
+
 test('Sign in leads to the login form', async ({ page }) => {
   await fakeSupabase(page);
   await page.goto('/welcome/');
@@ -39,7 +48,7 @@ test('the page has its buttons and the sign-up form, and asks Supabase for nothi
   await expect(form.getByLabel(/I agree that Waymark keeps/)).toBeVisible();
   await expect(form.getByRole('button', { name: 'Ask to join' })).toBeVisible();
   // The honeypot sits off screen, out of reach.
-  const trap = await form.locator('input[name="website"]').boundingBox();
+  const trap = await form.locator('input[name="hp_url"]').boundingBox();
   expect(trap?.x).toBeLessThan(0);
   await page.waitForLoadState('networkidle');
   expect(asked).toEqual([]);
@@ -87,7 +96,7 @@ test('the sign-up form sends what was typed and says how it went', async ({ page
   await fill();
   await form.getByRole('button', { name: 'Ask to join' }).click();
   await expect(page.locator('#join-status')).toHaveText('Thank you! You’re on the list.');
-  expect(sent).toEqual([{ name: 'Dana', email: 'dana@example.com', consent: true, website: '' }]);
+  expect(sent).toEqual([{ name: 'Dana', email: 'dana@example.com', consent: true, hp_url: '' }]);
   await expect(form.getByLabel('Name', { exact: true })).toHaveValue('');
 
   status = 429;
