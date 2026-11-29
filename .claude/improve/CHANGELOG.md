@@ -19,6 +19,7 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-11-29 | #5 | full local checks (tester's list) pass before the PR, not first in CI; reviewer told tsc, eslint and prettier are blocked and their results come in the brief | SHA5 | no failures found first in CI; reviewer tool calls per review; a LOG row naming who ran the full checks | pending (retro 3) |
 | 2026-11-28 | #8 | deleted the "context comes from the brief" bullet from builder, tester and scribe, and agent-architect's stale graph line (CLAUDE.md keeps both rules) | fbb9671 | prompt lines (-4); builder, tester and scribe still do not run `graphify query` | pending (retro 3) |
 | 2026-11-28 | #7 | builder told which tests check `content/` and how the guidebook counts sentences | 1741061 | fix commits after a builder hand-back touching only `content/` or `docs/game/guide-words.md` (target 0); first-time review pass rate | pending (retro 3) |
 | 2026-11-28 | #4 | builder gets the risk list for migrations (tests that list tables, column grants), paid APIs and privacy text | 4908c22 | first-time review pass rate on rows touching `supabase/migrations/`, `api/` or privacy text; tokens per feature task | pending (retro 3) |

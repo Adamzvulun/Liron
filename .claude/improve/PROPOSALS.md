@@ -36,6 +36,8 @@
 
 ## #5 Run the full local checks before the PR, and give the reviewer their results
 
+**Status:** applied 2026-11-29, Adam's OK.
+
 **Class:** needs-Adam (it changes the orchestrator rules in `.claude/CLAUDE.md`).
 
 **Problem and evidence:**
