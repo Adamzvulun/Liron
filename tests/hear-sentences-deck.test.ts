@@ -31,7 +31,7 @@ describe('the Hear it sentence list', () => {
     const deck = [
       { id: 'w1', arabic: 'كتب' },
       { id: 'w2', arabic: 'بيت' },
-      { id: 's1', arabic: 'كتب بيت كتاب' },
+      { id: 's1', arabic: 'كتب بيت كتاب.' },
     ];
     expect(hearList(deck, chapters)).toEqual([]);
   });
@@ -45,16 +45,23 @@ describe('the Hear it sentence list', () => {
       { id: 'w1', arabic: 'بيت' },
       { id: 'w2', arabic: 'كبير' },
       { id: 'w3', arabic: 'جميل' },
-      { id: 's1', arabic: 'بيت كبير بيت' },
-      { id: 's2', arabic: 'بيت كبير جميل' },
-      { id: 's3', arabic: 'بيت كبير غريب' },
-      { id: 's4', arabic: 'بيت كبير' },
-      { id: 's5', arabic: 'بيت كبير ___ بيت' },
+      { id: 's1', arabic: 'بيت كبير بيت.' },
+      { id: 's2', arabic: 'بيت كبير جميل؟' },
+      { id: 's3', arabic: 'بيت كبير غريب.' },
+      { id: 's4', arabic: 'بيت كبير.' },
+      { id: 's5', arabic: 'بيت كبير ___ بيت.' },
+      { id: 's7', arabic: 'بيت كبير ـــــ بيت.' },
+      { id: 's8', arabic: 'بيت/بيت كبير، بيت.' },
+      { id: 's9', arabic: 'بيت كبير؟ – بيت كبير.' },
+      { id: 's12', arabic: 'بيت كبير؟ - بيت كبير.' },
+      { id: 's10', arabic: 'بيت كبير جميل' },
+      { id: 's11', arabic: 'بيت كبير (جميل).' },
       {
         id: 's6',
-        arabic: Array(MAX_WORDS + 1)
-          .fill('بيت')
-          .join(' '),
+        arabic:
+          Array(MAX_WORDS + 1)
+            .fill('بيت')
+            .join(' ') + '.',
       },
     ];
     expect(MIN_WORDS).toBe(3);
@@ -62,6 +69,18 @@ describe('the Hear it sentence list', () => {
       { deck: 's1', chapter: 1 },
       { deck: 's2', chapter: 2 },
     ]);
+  });
+
+  it('never reaches a short word by cutting a verb prefix (يلا is not لا)', () => {
+    const chapters = [{ chapter: 1, words: [{ deck: 'w1' }, { deck: 'w2' }, { deck: 'w3' }] }];
+    const deck = [
+      { id: 'w1', arabic: 'لا' },
+      { id: 'w2', arabic: 'كبير' },
+      { id: 'w3', arabic: 'بيت' },
+      { id: 's1', arabic: 'يلا كبير بيت.' },
+      { id: 's2', arabic: 'ولا كبير بيت.' },
+    ];
+    expect(hearList(deck, chapters)).toEqual([{ deck: 's2', chapter: 1 }]);
   });
 
   it.skipIf(!existsSync(LINGUALISM_APKG))(
