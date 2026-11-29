@@ -10,7 +10,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 2. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
 
 ## Waiting for Adam
-- **Phase 16, the landing page** ([#573](https://github.com/Adamzvulun/Liron/issues/573)): round 1 and round 2 (16.9–16.12) built on `dev`. Adam's: the note "Why I built this" (#595), two friends read it cold (#596), 16.5's live checks, then the release (16.6).
+- **Phase 16, the landing page** ([#573](https://github.com/Adamzvulun/Liron/issues/573)): round 3, the trail (16.15), built on `dev` (HANDOFF 214). Adam's: the note "Why I built this" (#595), two friends read it cold (#596), 16.5's live checks, then the release (16.6).
 - **15.6, release v1.13.0** (#528): after the keys and the eval; a release is Adam's.
 - **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
 
@@ -20,6 +20,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **Landing page round 3, the trail** (2026-11-29, `/away`, HANDOFF 214): Adam's chosen design built into `welcome/`; round 2's scene retired.
 - **Landing page round 2** (2026-11-29, HANDOFF 213): the street scene, places, a real FAQ and draft 2's words (#591–#594).
 - **`/away` run 2026-11-29** (HANDOFF 211): Phase 16 built (#585, #586, #587), #579 (#588), 15.7 (#589), and retro 3 with proposals #9–#13 applied.
 - **Landing page research** (2026-11-29, `/away`, HANDOFF 210): the research doc, epic #573 with #574–#578 and #580, and the side find #579.

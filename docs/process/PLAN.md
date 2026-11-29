@@ -537,6 +537,10 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 16.9 (#591) · The street scene: one painted background, dusk to night as you scroll; reduced motion respected, no loop over 5 s, no scroll snap
 ### ☑ 16.10 (#592) · Sections as places on the street, about three screens, one main button, a scroll cue, Nour visible with alt text; then 16.5's checks again (axe, phone width, first paint, link previews)
 ### ☑ 16.11 (#593) · A real FAQ: nine questions, `<details>`, Open all, every answer opened when printed
+**Round 3 (2026-11-29).** Adam rejected round 2's street and chose proposal C, reshaped into the trail ([proposals/README.md](../design/landing/proposals/README.md)).
+
+### ☑ 16.15 (#573) · The trail: the viewer with tabs, Nour walking the trail, signboards, medallions, the notice board and the questions window; round 2's scene retired
+
 ### ☐ 16.13 (#595) · Adam writes "Why I built this"
 ### ☐ 16.14 (#596) · Two real people try it on a phone
 ### ☐ 16.15 (#597) · Optional extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap

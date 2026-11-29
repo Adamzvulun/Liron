@@ -22,18 +22,58 @@ test('a hash on the bare address, such as an expired reset link, reaches the gat
   await expect(page).not.toHaveURL(/\/welcome\//);
 });
 
-test('Nour stands on the street: the picture loads, with its alt text', async ({ page }) => {
+test('Nour walks the trail: the picture loads, and a line shows at each stop', async ({ page }) => {
   await page.goto('/welcome/');
-  const nour = page.getByRole('img', { name: 'Nour, the lamplighter, holding a lantern' });
+  const nour = page.getByRole('button', { name: 'Talk to Nour, the lamplighter' });
   await expect
-    .poll(() => nour.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+    .poll(() =>
+      nour.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth),
+    )
     .toBeGreaterThan(0);
+  // On the first screen Nour hasn't reached a stop, so no line shows yet.
+  await expect(page.locator('.say.is-on')).toHaveCount(0);
+
+  await page.locator('#diff-title').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  const line = page.locator('[data-stop="diff"] .say');
+  await expect(line).toHaveClass(/is-on/);
+  await expect(line).toContainText('Try the medallions');
+  await expect(page.locator('.say.is-on')).toHaveCount(1);
+  // Clicking Nour gives the next line at this stop.
+  await nour.click();
+  await expect(line).toContainText('No energy bar here');
+
+  // Typing a name in the form gets a greeting at the board.
+  await page.getByLabel('Name', { exact: true }).fill('Dana Levi');
+  await expect(page.locator('[data-stop="join"] .say')).toContainText('Nice to meet you, Dana!');
+});
+
+test('the viewer: the tabs show each place, by click and by arrow key', async ({ page }) => {
+  await page.goto('/welcome/');
+  const tabs = page.getByRole('tablist', { name: 'Places in the city' });
+  await expect(tabs.getByRole('tab')).toHaveCount(4);
+  await expect(tabs.getByRole('tab', { name: 'The square' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByRole('tabpanel')).toHaveCount(1);
+  await expect(page.getByRole('tabpanel')).toContainText('Two halls are open');
+
+  await tabs.getByRole('tab', { name: 'Signal Tower' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('The Morse hall');
+  await expect(page.getByRole('img', { name: 'Inside the Signal Tower' })).toBeVisible();
+
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.getByRole('tab', { name: 'Your house' })).toBeFocused();
+  await expect(page.getByRole('tabpanel')).toContainText('It starts bare');
 });
 
 test('Sign in leads to the login form', async ({ page }) => {
   await fakeSupabase(page);
   await page.goto('/welcome/');
-  await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click();
+  await page
+    .getByRole('navigation', { name: 'Top' })
+    .getByRole('link', { name: 'Sign in' })
+    .click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
@@ -46,16 +86,17 @@ test('the page has its buttons and the sign-up form, and asks Supabase for nothi
     if (r.url().startsWith(FAKE_SUPABASE_URL)) asked.push(r.url());
   });
   await page.goto('/welcome/');
-  // One main button on the street; the footer's link is the only other way to the form.
-  const main = page.getByRole('main');
-  await expect(main.locator('.btn--primary').first()).toHaveText('Join the private testing');
-  await expect(main.getByRole('link', { name: 'Join the private testing' })).toHaveAttribute(
+  // One main button on the first screen, to the form; Sign in is a quiet link beside the name.
+  await expect(page.getByRole('link', { name: 'Join the private testing' })).toHaveAttribute(
     'href',
     '#join',
   );
-  await expect(main.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
-  await expect(page.getByRole('link', { name: /See the halls/ })).toHaveAttribute('href', '#halls');
-  await expect(page.getByRole('link', { name: 'Contact' })).toHaveAttribute(
+  const top = page.getByRole('navigation', { name: 'Top' });
+  await expect(top.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+  // The footer: Sign in and Contact, and no link to the code (Adam, 2026-11-29).
+  const foot = page.getByRole('navigation', { name: 'Footer' });
+  await expect(foot.getByRole('link')).toHaveCount(2);
+  await expect(foot.getByRole('link', { name: 'Contact' })).toHaveAttribute(
     'href',
     'mailto:adam.zvulun@gmail.com',
   );
@@ -87,12 +128,33 @@ for (const [name, width] of [
   });
 }
 
-test('each place of the street is on the page once', async ({ page }) => {
+test('the trail has its four stops, each with a signboard and a waymark', async ({ page }) => {
   await page.goto('/welcome/');
-  for (let n = 0; n <= 6; n++)
-    await expect(page.locator(`main [data-scene="${n}"], footer[data-scene="${n}"]`)).toHaveCount(
-      1,
-    );
+  const stops = page.locator('main .leg');
+  await expect(stops).toHaveCount(4);
+  await expect(page.locator('main .leg .sign')).toHaveText([
+    'Why I built this',
+    'What’s different here',
+    'Join the private testing',
+    'Questions',
+  ]);
+  await expect(page.locator('main .leg .stone')).toHaveCount(4);
+  await expect(page.locator('.diff dt')).toHaveCount(6);
+});
+
+test('under reduced motion nothing animates, and Nour still walks', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/welcome/');
+  await page.locator('#diff-title').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await expect(page.locator('[data-stop="diff"] .say')).toHaveClass(/is-on/);
+  const moving = await page.evaluate(
+    () =>
+      [...document.querySelectorAll('.pane, .say, .sign, .medal, .sheet')].filter((el) => {
+        const s = getComputedStyle(el);
+        return s.animationName !== 'none' || parseFloat(s.transitionDuration) > 0;
+      }).length,
+  );
+  expect(moving).toBe(0);
 });
 
 test('the FAQ: nine questions, Open all, and a question opens from the keyboard', async ({
@@ -126,6 +188,10 @@ test.describe('without JavaScript', () => {
   test('the FAQ still opens, and no dead Open all button shows', async ({ page }) => {
     await page.goto('/welcome/');
     await expect(page.locator('#faq-toggle')).toBeHidden();
+    // No dead tabs or Nour either: the square stays on show.
+    await expect(page.getByRole('tablist')).toBeHidden();
+    await expect(page.locator('.guide')).toBeHidden();
+    await expect(page.getByRole('img', { name: /The city square/ })).toBeVisible();
     await page.getByText('Is it free?').click();
     await expect(page.getByText('There’s nothing to pay for')).toBeVisible();
   });
