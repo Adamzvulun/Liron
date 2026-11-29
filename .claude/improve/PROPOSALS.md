@@ -12,6 +12,8 @@
 
 ## #9 Builder tests each new branch at its edges and fixes the docs it makes false
 
+**Status:** applied 2026-11-29 (commit "improve: … (proposal #9)").
+
 **Class:** small (clarify a prompt).
 
 **Problem and evidence:**
