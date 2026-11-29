@@ -929,3 +929,4 @@
      - *The compass line:* every echo-well evening names Hear it once it's open, rather than alternating with the pairs. Undo: `road.ts`.
      - *EARS 3's wording* matched to the flow: no Arabic before the meaning is picked (the word bank is Arabic), the full sentence only after both parts.
      - *About 13% of sentences may hold one untaught word* (loose matching; HANDOFF 218). Accepted: the bank shows every word.
+   - **Retro 4** (11 tasks since retro 3): proposals #14–#18. Applied as small: #15 (the reviewer diffs against a base sha, 4a674cd) and #18 (ROSTER points to CLAUDE.md, ae62fb2). Waiting for Adam: #14, #16, #17.

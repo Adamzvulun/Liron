@@ -10,6 +10,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 2. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): built on `dev` (HANDOFF 219). Left: 11.4, the release, after Adam tries it on the dev site.
 
 ## Waiting for Adam
+- **Retro 4's proposals #14, #16 and #17** (`.claude/improve/PROPOSALS.md`): #14 stops e2e reusing a stale preview server (a test-config change); #16 and #17 edit CLAUDE.md. Type `/improve <n>` to apply one.
 - **v1.14.0 is live** (#606, HANDOFF 218): Adam tags `v1.14.0` in GitHub Releases.
 - **11.4, release v1.9.0** (#506): Adam tries Hear it on dev.waymarrk.com first (open the echo well at chapter 3 or later).
 - **15.6, release v1.13.0** (#528): after the keys and the eval; a release is Adam's.

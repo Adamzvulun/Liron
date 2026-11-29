@@ -41,6 +41,8 @@ In the same PR, the two HANDOFF notes (lines 233 and 387) say that a leftover se
 
 ## #15 The reviewer diffs against a fixed base sha, so a mid-review commit can't empty its diff
 
+**Status:** applied 2026-11-29 (4a674cd; see CHANGELOG.md).
+
 **Class:** small (clarify a prompt: `reviewer.md` and the `/review` command).
 
 **Problem and evidence:**
@@ -116,6 +118,8 @@ In the same PR, the two HANDOFF notes (lines 233 and 387) say that a leftover se
 **Measure:** task rows whose result is outside the legend (2 this retro; target 0); `unreviewed` rows listed in each retro.
 
 ## #18 ROSTER: drop what CLAUDE.md already says, and fix the stale worktree line
+
+**Status:** applied 2026-11-29 (ae62fb2; see CHANGELOG.md).
 
 **Class:** small (adjust a description; delete duplicates).
 
