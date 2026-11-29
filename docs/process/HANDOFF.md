@@ -748,3 +748,9 @@
    - **2026-11-29, Adam back:** he confirmed every provisional decision in this item and approved retro 2's proposals #5 and #6 (applied, `.claude/improve/CHANGELOG.md`). The keys come later. At his request, every open issue was closed except the songs' #522, #525 and #528:
      - closed as **done**: #9, #38, #39, #304, #305, #306, #320;
      - closed as **not planned for now**, still tracked in PLAN.md, LATER.md or the backlog: #137, #307, #308, #332, #337, #342, #496, #504, #505, #506, #516. Each issue's closing comment says where its work lives, so it can be reopened when un-parked.
+   - **2026-11-29, later: every piece of unfinished work now has an issue** (Adam: "organize all the work we planned and is yet to be done in issues"). There are 23 open:
+     - **Reopened** because they still track planned work: #496, #504, #505, #506 (Phase 11), #516 (13.2), and #332, #337, #342 and #137 (parked). #308 is reopened and renamed "Epic: Parked, each waiting on Adam", with a body listing every parked issue.
+     - **New:** #562 (15.7, the songs' follow-ups, under #522) and the parked #563–#571 (word timing and singing back, pronunciation scoring, more word chapters, phrase recordings, a domain and invites, backups, a root explorer, a combo bonus, a weekly league).
+     - **PLAN.md:** the stale boxes of built or released items are ticked, so its open boxes match the open issues. The Parked table and LATER.md carry the issue numbers.
+     - **The phase epics #306, #307 and #513 stay closed.** Their open children moved: #332 and #337 now sit under the parked epic #308, and #516 (13.2) stands on its own, waiting on production numbers.
+     - **15.7 (#562) needs no keys, but it needs Adam's go before it's built.** Adam asked for planning.
