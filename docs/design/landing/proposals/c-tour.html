@@ -1,0 +1,1137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Proposal C: The tour</title>
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      /* C — the tour. The first screen is a viewer you click through. Below it, a trail of waymarks
+         runs down the page: each stop has a hanging signboard, and each part is a thing from the city
+         (a sealed letter, a row of medallions, the notice board, the lamplit window of questions). */
+      :root {
+        --wood: #3b2416;
+        --wood-dark: #24150c;
+        --wood-2: #4a2e1b;
+        --brass: #e8a93a;
+        --vellum: #fbf1d8;
+        --parch: #f3e2bc;
+        --soft: #e3cfa8;
+        --ink: #24160e;
+        --muted: #5c4433;
+      }
+      body {
+        background: var(--wood);
+        color: var(--vellum);
+      }
+      .bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-block: 20px;
+      }
+      .mark {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font:
+          700 1.25rem 'Cinzel',
+          serif;
+        text-decoration: none;
+        color: var(--brass);
+      }
+      .mark svg {
+        width: 20px;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: 0.8fr 1.4fr;
+        gap: clamp(28px, 4vw, 56px);
+        align-items: center;
+        padding-block: clamp(16px, 4vh, 40px) 48px;
+      }
+      h1 {
+        font-size: clamp(2rem, 3.8vw, 3rem);
+      }
+      .lead {
+        margin-top: 16px;
+        color: var(--soft);
+        font-size: 1.2rem;
+      }
+      .btn {
+        display: inline-block;
+        border: 0;
+        font-family: inherit;
+        cursor: pointer;
+        margin-top: 24px;
+        padding: 14px 26px;
+        border-radius: 10px;
+        background: var(--brass);
+        color: var(--ink);
+        font-weight: 700;
+        font-size: 1.15rem;
+        text-decoration: none;
+        box-shadow: 0 3px 0 #9b6a1c;
+      }
+      .note {
+        margin-top: 12px;
+        font-size: 1rem;
+        color: var(--soft);
+      }
+      .viewer {
+        margin: 0;
+        border: 3px solid var(--brass);
+        border-radius: 16px;
+        background: var(--wood-2);
+        padding: 10px;
+        box-shadow: 0 20px 50px #0006;
+      }
+      .viewer img,
+      .caption {
+        transition: opacity 0.35s ease;
+      }
+      .fading {
+        opacity: 0;
+      }
+      .viewer img {
+        border-radius: 9px;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        width: 100%;
+      }
+      .tabs {
+        display: flex;
+        gap: 6px;
+        margin-top: 10px;
+        flex-wrap: wrap;
+      }
+      .tab {
+        flex: 1 1 auto;
+        padding: 10px 12px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 1rem;
+        color: var(--soft);
+        background: #0000;
+        border: 0;
+        font-family: inherit;
+      }
+      .tab[aria-selected='true'] {
+        background: var(--vellum);
+        color: var(--ink);
+      }
+      .caption {
+        padding: 12px 6px 4px;
+        color: var(--soft);
+        font-size: 1.05rem;
+      }
+      .caption b {
+        color: var(--vellum);
+      }
+
+      /* ---------- below the first screen: dark, with a trail ---------- */
+      .band {
+        background:
+          radial-gradient(40% 25% at 85% 18%, #e8a93a18, #0000),
+          radial-gradient(40% 25% at 12% 62%, #e8a93a12, #0000),
+          repeating-linear-gradient(
+            90deg,
+            #ffffff04 0 2px,
+            #0000 2px 9px,
+            #00000018 9px 10px,
+            #0000 10px 23px
+          ),
+          var(--wood-dark);
+        padding-block: 16px 40px;
+      }
+      .trail {
+        position: relative;
+        padding-left: 76px;
+      }
+      .trail::before {
+        content: '';
+        position: absolute;
+        left: 46px;
+        top: 0;
+        bottom: 0;
+        border-left: 4px dashed #e8a93a50;
+      }
+      .leg {
+        position: relative;
+        padding-block: 36px;
+      }
+      .stone {
+        position: absolute;
+        left: -52px;
+        top: 34px;
+        width: 44px;
+      }
+      /* a wooden signboard hanging on two chains */
+      .sign {
+        position: relative;
+        display: inline-block;
+        margin-top: 28px;
+        padding: 8px 22px 10px;
+        background: linear-gradient(#7a4a26, #5a3418);
+        border: 3px solid #2a170b;
+        border-radius: 8px;
+        box-shadow:
+          inset 0 0 0 2px var(--brass),
+          0 6px 0 #1a0d05;
+        font-size: clamp(1.3rem, 2.4vw, 1.7rem);
+        text-shadow: 0 2px 0 #2a170b;
+      }
+      .sign::before,
+      .sign::after {
+        content: '';
+        position: absolute;
+        top: -30px;
+        width: 4px;
+        height: 28px;
+        background: repeating-linear-gradient(#c9a35a 0 5px, #6b5430 5px 7px);
+      }
+      .sign::before {
+        left: 24px;
+      }
+      .sign::after {
+        right: 24px;
+      }
+      .leg__body {
+        margin-top: 26px;
+      }
+
+      /* why: a sealed letter */
+      .why .leg__body {
+        max-width: 780px;
+      }
+      .letter {
+        position: relative;
+        background:
+          linear-gradient(#0000 95%, #d9c08f 95%) 0 18px / 100% 2.1em,
+          var(--parch);
+        color: var(--ink);
+        padding: 30px 32px 34px;
+        border-radius: 4px;
+        rotate: -0.8deg;
+        box-shadow: 0 14px 30px #0009;
+      }
+      .letter p {
+        font-size: clamp(1.15rem, 2vw, 1.4rem);
+        line-height: 1.5;
+      }
+      .letter .by {
+        margin-top: 10px;
+        font-style: italic;
+        color: var(--muted);
+      }
+      .letter .by::before {
+        content: '— ';
+      }
+      .seal {
+        position: absolute;
+        right: 26px;
+        bottom: -20px;
+        width: 58px;
+        rotate: 12deg;
+      }
+      .draft {
+        position: absolute;
+        top: -12px;
+        left: 24px;
+        background: #ffd36b;
+        color: var(--ink);
+        font-size: 0.85rem;
+        font-weight: 700;
+        padding: 2px 10px;
+        rotate: -2deg;
+      }
+      .seal,
+      .sheet,
+      .medal {
+        transition:
+          rotate 0.3s,
+          scale 0.3s,
+          translate 0.3s;
+      }
+      .letter:hover .seal {
+        rotate: 0deg;
+        scale: 1.08;
+      }
+
+      /* ---------- Nour walks the trail ---------- */
+      .trail::after {
+        content: '';
+        position: absolute;
+        left: 46px;
+        top: 0;
+        height: var(--walked, 0px);
+        border-left: 4px solid var(--brass);
+        box-shadow: 0 0 12px #ffd36b88;
+      }
+      .guide {
+        position: absolute;
+        z-index: 2;
+        left: 14px;
+        top: 0;
+        width: 72px;
+        pointer-events: none;
+      }
+      .guide button {
+        pointer-events: auto;
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: radial-gradient(closest-side at 18% 18%, #ffd36b55, #0000) no-repeat;
+        cursor: pointer;
+        border-radius: 12px;
+      }
+      .guide img {
+        width: 100%;
+        filter: drop-shadow(0 6px 6px #0008);
+        transform-origin: 50% 100%;
+      }
+      .guide.walking img {
+        animation: step 0.35s ease-in-out infinite alternate;
+      }
+      @keyframes step {
+        from {
+          translate: 0 0;
+          rotate: -3deg;
+        }
+        to {
+          translate: 0 -4px;
+          rotate: 3deg;
+        }
+      }
+      .leg__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px 26px;
+        margin-top: 28px;
+      }
+      .leg__head .sign {
+        margin-top: 0;
+      }
+      .say {
+        position: relative;
+        max-width: 340px;
+        padding: 8px 14px;
+        background: var(--vellum);
+        color: var(--ink);
+        border: 2px solid var(--ink);
+        border-radius: 12px;
+        font-size: 1rem;
+        line-height: 1.35;
+        box-shadow: 0 5px 0 #0006;
+        opacity: 0;
+        translate: -8px 0;
+        transition:
+          opacity 0.3s,
+          translate 0.3s;
+      }
+      .say b {
+        color: #9a2f1f;
+        margin-right: 6px;
+      }
+      .say::before {
+        content: '';
+        position: absolute;
+        left: -9px;
+        top: calc(50% - 7px);
+        width: 14px;
+        height: 14px;
+        background: var(--vellum);
+        border-left: 2px solid var(--ink);
+        border-bottom: 2px solid var(--ink);
+        rotate: 45deg;
+      }
+      .say.on {
+        opacity: 1;
+        translate: 0 0;
+      }
+      /* the scroll settles on each waymark */
+      html {
+        scroll-snap-type: y proximity;
+      }
+      .bar,
+      .leg {
+        scroll-snap-align: start;
+      }
+      footer {
+        scroll-snap-align: end;
+      }
+      /* the stop Nour is at: its stone glows, its sign swings once */
+      .stone {
+        transition: filter 0.4s;
+      }
+      .leg.here .stone {
+        filter: drop-shadow(0 0 10px #ffd36b) brightness(1.15);
+      }
+      .sign {
+        transform-origin: 50% -30px;
+      }
+      .leg.seen .sign,
+      .sign:hover {
+        animation: swing 1.6s ease-out;
+      }
+      @keyframes swing {
+        20% {
+          rotate: 4deg;
+        }
+        45% {
+          rotate: -3deg;
+        }
+        70% {
+          rotate: 1.5deg;
+        }
+        to {
+          rotate: 0deg;
+        }
+      }
+
+      /* medallions: each does one small thing on hover */
+      .diff dl > div:hover .medal {
+        translate: 0 -4px;
+      }
+      .m-glass:hover .medal,
+      .m-glass:focus-within .medal {
+        rotate: 180deg;
+        transition-duration: 0.8s;
+      }
+      .m-rank:hover .medal {
+        animation: spin 0.8s ease-in-out;
+      }
+      @keyframes spin {
+        to {
+          transform: rotateY(360deg);
+        }
+      }
+      .medal .steam,
+      .medal .waves,
+      .medal .win {
+        transition: opacity 0.3s;
+      }
+      div:hover > .medal .steam {
+        animation: rise 1.2s ease-in-out infinite;
+      }
+      div:hover > .medal .waves {
+        animation: blink 0.5s steps(2) infinite;
+      }
+      div:hover > .medal .win {
+        fill: #fff2a8;
+        filter: drop-shadow(0 0 3px #ffd36b);
+      }
+      .m-talk:hover .medal {
+        animation: nod 0.6s ease-in-out;
+      }
+      @keyframes rise {
+        50% {
+          translate: 0 -3px;
+          opacity: 0.4;
+        }
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+      @keyframes nod {
+        30% {
+          rotate: -8deg;
+        }
+        60% {
+          rotate: 6deg;
+        }
+      }
+
+      /* different: six medallions */
+      .diff dl {
+        margin-bottom: 0;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 30px 32px;
+      }
+      .diff dl > div {
+        display: grid;
+        grid-template-columns: 64px minmax(0, 1fr);
+        gap: 4px 14px;
+        align-content: start;
+      }
+      .medal {
+        grid-row: span 2;
+        width: 64px;
+        height: 64px;
+        filter: drop-shadow(0 4px 0 #0006);
+      }
+      .diff dt {
+        font-weight: 700;
+        font-size: 1.12rem;
+        color: var(--brass);
+      }
+      .diff dd {
+        margin: 0;
+        color: var(--soft);
+        font-size: 1.02rem;
+      }
+
+      /* join: the notice board */
+      .board {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+        gap: 28px;
+        padding: 30px 26px 26px;
+        background:
+          radial-gradient(#00000026 1px, #0000 1.6px) 0 0 / 7px 7px,
+          #8a5a32;
+        border: 12px solid #4a2a12;
+        border-radius: 6px;
+        box-shadow:
+          0 0 0 3px #2a170b,
+          0 20px 40px #0008;
+        max-width: 900px;
+      }
+      .sheet {
+        position: relative;
+        background: var(--vellum);
+        color: var(--ink);
+        padding: 24px 24px 22px;
+        rotate: 0.5deg;
+        box-shadow: 0 8px 16px #0006;
+      }
+      .sheet + .sheet {
+        align-self: start;
+        rotate: -2.5deg;
+        background: #fff3c4;
+      }
+      .pin {
+        position: absolute;
+        top: -9px;
+        left: 50%;
+        translate: -50% 0;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 35%, #ff8a70, #9a2f1f);
+        box-shadow: 0 3px 3px #0006;
+      }
+      .sheet h3 {
+        font-family: 'Cinzel', serif;
+        font-size: 1.3rem;
+      }
+      .sheet p {
+        color: var(--muted);
+        margin-top: 6px;
+      }
+      form {
+        display: grid;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      input {
+        border: 2px solid #b79d72;
+        background: #fff;
+      }
+      .form-btn {
+        justify-self: start;
+        margin-top: 6px;
+      }
+      .small {
+        font-size: 0.92rem;
+      }
+
+      /* questions: a lamplit, arched window */
+      .window {
+        max-width: 900px;
+        padding: 44px 30px 18px;
+        background: radial-gradient(70% 60% at 50% 0%, #e8a93a1f, #0000), #2f1c10;
+        border: 3px solid var(--brass);
+        border-radius: 140px 140px 12px 12px / 56px 56px 12px 12px;
+        box-shadow: 0 0 60px #e8a93a22;
+        columns: 2;
+        column-gap: 40px;
+      }
+      details {
+        break-inside: avoid;
+        border-bottom: 1px solid #5a3d27;
+        padding-block: 11px;
+      }
+      details p {
+        margin-top: 6px;
+        color: var(--soft);
+      }
+      summary::before {
+        content: '◆';
+        margin-right: 10px;
+        color: var(--brass);
+        font-size: 0.8em;
+      }
+      footer {
+        padding-block: 26px;
+        display: flex;
+        gap: 24px;
+        flex-wrap: wrap;
+        font-size: 1rem;
+        color: var(--soft);
+      }
+      @media (max-width: 860px) {
+        .hero,
+        .board,
+        .diff dl {
+          grid-template-columns: 1fr;
+        }
+        .window {
+          columns: 1;
+          border-radius: 80px 80px 12px 12px / 36px 36px 12px 12px;
+        }
+        .trail {
+          padding-left: 40px;
+        }
+        .trail::before,
+        .trail::after {
+          left: 14px;
+        }
+        .guide {
+          left: -2px;
+          width: 38px;
+        }
+        .say {
+          max-width: none;
+          width: 100%;
+          font-size: 0.95rem;
+          translate: 0 -6px;
+        }
+        .say::before {
+          left: 24px;
+          top: -9px;
+          rotate: 135deg;
+        }
+        .stone {
+          left: -40px;
+          width: 32px;
+        }
+        .tab {
+          font-size: 0.95rem;
+          padding: 8px;
+        }
+      }
+      .sheet:hover,
+      .sheet:focus-within {
+        rotate: 0deg;
+        translate: 0 -4px;
+      }
+      details:hover summary::before,
+      details[open] summary::before {
+        color: #ffd36b;
+        text-shadow: 0 0 8px #ffd36b;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- the waymark stone, drawn once and reused at every stop -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="waymark" viewBox="0 0 44 60">
+        <ellipse cx="22" cy="56" rx="18" ry="4" fill="#0006" />
+        <path
+          d="M8 56 L10 14 Q22 2 34 14 L36 56 Z"
+          fill="#a6957f"
+          stroke="#24160e"
+          stroke-width="3"
+          stroke-linejoin="round"
+        />
+        <path d="M15 22h14M15 29h10" stroke="#24160e" stroke-width="2.5" stroke-linecap="round" />
+        <path d="M22 35l6 6-6 6-6-6z" fill="#e8a93a" stroke="#24160e" stroke-width="2" />
+      </symbol>
+    </svg>
+
+    <div class="wrap">
+      <nav class="bar">
+        <a class="mark" href="#"
+          ><svg viewBox="0 0 44 60"><use href="#waymark" /></svg>Waymark</a
+        >
+        <a href="#">Sign in</a>
+      </nav>
+      <header class="hero">
+        <div>
+          <h1>Learn things by walking around a city.</h1>
+          <p class="lead">
+            Waymark is a small, private learning hub. Every subject has its own hall. You walk in,
+            learn something, and your corner of the city gets a little bigger.
+          </p>
+          <a class="btn" href="#join">Join the private testing</a>
+          <p class="note">Have an invite? Open the link you were sent.</p>
+        </div>
+        <figure class="viewer">
+          <img
+            src="img/city.jpg"
+            alt="The city square, with the Signal Tower and the Caravanserai"
+          />
+          <div class="tabs" role="tablist">
+            <button
+              class="tab"
+              role="tab"
+              aria-selected="true"
+              data-src="img/city.jpg"
+              data-alt="The square, with the Signal Tower and the Caravanserai"
+              data-cap="Two halls are open. More are being built. The empty lot is where the next one goes."
+            >
+              The square
+            </button>
+            <button
+              class="tab"
+              role="tab"
+              aria-selected="false"
+              data-src="img/caravanserai.jpg"
+              data-alt="The Caravanserai’s courtyard at night"
+              data-cap="The Arabic hall. Start with the first letter, then chat with the regulars over coffee."
+            >
+              Caravanserai
+            </button>
+            <button
+              class="tab"
+              role="tab"
+              aria-selected="false"
+              data-src="img/signal-tower.jpg"
+              data-alt="Inside the Signal Tower"
+              data-cap="The Morse hall. Learn each letter by ear, then send messages on a key."
+            >
+              Signal Tower
+            </button>
+            <button
+              class="tab"
+              role="tab"
+              aria-selected="false"
+              data-src="img/house.jpg"
+              data-alt="Your house in the city"
+              data-cap="It starts bare and fills up as you learn. Friends can visit and leave a gift."
+            >
+              Your house
+            </button>
+          </div>
+          <figcaption class="caption">
+            <b>The square.</b> Two halls are open. More are being built. The empty lot is where the
+            next one goes.
+          </figcaption>
+        </figure>
+      </header>
+    </div>
+
+    <main class="band">
+      <div class="wrap trail">
+        <div class="guide">
+          <button type="button" aria-label="Talk to Nour">
+            <img src="img/nour.svg" alt="Nour, the lamplighter, holding a lantern" />
+          </button>
+        </div>
+        <section class="leg why">
+          <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
+          <div class="leg__head">
+            <h2 class="sign">Why I built this</h2>
+            <p class="say" aria-live="polite"></p>
+          </div>
+          <div class="leg__body">
+            <div class="letter">
+              <p>
+                I wanted to learn the Arabic people speak around me in Israel, and Morse code by
+                ear. I wanted both in one place, so I built one: a small city where each subject
+                gets its own hall. It’s made for me and a few friends, and it gets a new hall when
+                one is ready.
+              </p>
+              <p class="by">Adam</p>
+              <svg class="seal" viewBox="0 0 54 54" aria-hidden="true">
+                <path
+                  d="M27 3c5 3 9 1 13 5s2 8 5 12 3 9 0 13-1 9-5 12-9 2-13 5-9 1-13-2-9-2-12-6-1-9-4-13-2-9 1-13 2-8 6-11 8-1 12-2z"
+                  fill="#9a2f1f"
+                  stroke="#5a170d"
+                  stroke-width="2"
+                />
+                <circle cx="27" cy="27" r="13" fill="none" stroke="#5a170d" stroke-width="2" />
+                <path d="M27 18l7 9-7 9-7-9z" fill="#c9533f" />
+              </svg>
+            </div>
+          </div>
+        </section>
+
+        <section class="leg diff">
+          <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
+          <div class="leg__head">
+            <h2 class="sign">What’s different here</h2>
+            <p class="say" aria-live="polite"></p>
+          </div>
+          <dl class="leg__body">
+            <div class="m-talk">
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <path
+                  d="M16 18h32a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H30l-8 7v-7h-6a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4z"
+                  fill="#fbf1d8"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                />
+                <text
+                  x="32"
+                  y="35"
+                  text-anchor="middle"
+                  font-size="24"
+                  font-weight="700"
+                  fill="#24160e"
+                  font-family="serif"
+                >
+                  ب
+                </text>
+              </svg>
+              <dt>The Arabic people actually speak</dt>
+              <dd>
+                Spoken Palestinian Arabic, recorded by native speakers, in Arabic script from day
+                one. Hebrew helps as a bridge.
+              </dd>
+            </div>
+            <div class="m-cup">
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <path
+                  d="M18 28h24v8a12 12 0 0 1-24 0z"
+                  fill="#fbf1d8"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                />
+                <path
+                  d="M42 30h4a4 4 0 0 1 0 8h-4"
+                  fill="none"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                />
+                <path
+                  class="steam"
+                  d="M24 23q-3-4 0-8M31 23q-3-4 0-8M38 23q-3-4 0-8"
+                  fill="none"
+                  stroke="#24160e"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <dt>You talk with people, not a quiz</dt>
+              <dd>
+                The regulars at the coffee corner and the radio room answer the way a person would.
+              </dd>
+            </div>
+            <div class="m-key">
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <rect
+                  x="13"
+                  y="38"
+                  width="30"
+                  height="8"
+                  rx="2"
+                  fill="#6b3f20"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                />
+                <path d="M18 36l18-6" stroke="#24160e" stroke-width="3" stroke-linecap="round" />
+                <circle cx="37" cy="29" r="4" fill="#fbf1d8" stroke="#24160e" stroke-width="2.5" />
+                <path
+                  class="waves"
+                  d="M45 21q4 4 0 8M49 17q7 8 0 16"
+                  fill="none"
+                  stroke="#24160e"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <dt>Morse that really sticks</dt>
+              <dd>
+                The proven Koch way: one letter at a time, at real speed, by sound. Then you key
+                replies yourself, and the key reads your timing. You end up chatting with operators
+                on the radio.
+              </dd>
+            </div>
+            <div class="m-glass">
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <path
+                  d="M22 16h20M22 48h20"
+                  stroke="#24160e"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M24 16q0 12 8 16q-8 4-8 16h16q0-12-8-16q8-4 8-16z"
+                  fill="#fbf1d8"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                  stroke-linejoin="round"
+                />
+                <path d="M27 45h10l-5-6z" fill="#9b6a1c" />
+              </svg>
+              <dt>Reviews at the right moment</dt>
+              <dd>Words come back just before you’d forget them, so they stick.</dd>
+            </div>
+            <div class="m-home">
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <path
+                  d="M18 30l14-12 14 12v16H18z"
+                  fill="#fbf1d8"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M15 32l17-15 17 15"
+                  fill="none"
+                  stroke="#9a2f1f"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <rect
+                  x="28"
+                  y="36"
+                  width="8"
+                  height="10"
+                  fill="#6b3f20"
+                  stroke="#24160e"
+                  stroke-width="2"
+                />
+                <rect
+                  class="win"
+                  x="21"
+                  y="33"
+                  width="5"
+                  height="5"
+                  fill="#ffd36b"
+                  stroke="#24160e"
+                  stroke-width="1.5"
+                />
+              </svg>
+              <dt>Your progress is a place</dt>
+              <dd>
+                Your room fills up and your rank grows. Friends visit, challenge you and leave a
+                gift.
+              </dd>
+            </div>
+            <div class="m-rank">
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <path
+                  d="M24 12l8 12 8-12"
+                  fill="#9a2f1f"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                  stroke-linejoin="round"
+                />
+                <circle cx="32" cy="37" r="13" fill="#fbf1d8" stroke="#24160e" stroke-width="2.5" />
+                <path
+                  d="M32 29l2.4 5 5.4.6-4 3.7 1.1 5.3-4.9-2.7-4.9 2.7 1.1-5.3-4-3.7 5.4-.6z"
+                  fill="#e8a93a"
+                  stroke="#24160e"
+                  stroke-width="1.5"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <dt>Rewarded for real skill</dt>
+              <dd>
+                A new rank opens only when you can really do something, like key Morse at 15 words a
+                minute. No XP races, no leagues, no ads, and no energy bar that runs out.
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="leg" id="join">
+          <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
+          <div class="leg__head">
+            <h2 class="sign">Join the private testing</h2>
+            <p class="say" aria-live="polite"></p>
+          </div>
+          <div class="leg__body board">
+            <div class="sheet">
+              <span class="pin"></span>
+              <h3>Leave your name</h3>
+              <p>Waymark is early and small. We’ll send you an invite when there’s room.</p>
+              <form>
+                <label>Name <input name="name" autocomplete="name" required /></label>
+                <label
+                  >Email <input name="email" type="email" autocomplete="email" required
+                /></label>
+                <label>What would you like to learn? (optional) <input name="wish" /></label>
+                <button class="btn form-btn" type="submit">Ask to join</button>
+              </form>
+            </div>
+            <div class="sheet">
+              <span class="pin"></span>
+              <h3>Wanted: a new hall</h3>
+              <p>
+                The next hall goes on the empty lot. Tell us what you’d like to learn, and it may be
+                the next one.
+              </p>
+              <p class="small">
+                We use your name and email only to invite you, and delete them once you’re invited
+                or turned down, or when you ask.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="leg" id="questions">
+          <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
+          <div class="leg__head">
+            <h2 class="sign">Questions</h2>
+            <p class="say" aria-live="polite"></p>
+          </div>
+          <div class="leg__body window">
+            <details open>
+              <summary>Is it free?</summary>
+              <p>Yes. There’s nothing to pay for, and no ads.</p>
+            </details>
+            <details><summary>Who can join?</summary></details>
+            <details><summary>What does “private testing” mean?</summary></details>
+            <details><summary>Do I need to know any Arabic or Morse first?</summary></details>
+            <details><summary>How much time does it take?</summary></details>
+            <details><summary>What do I need?</summary></details>
+            <details><summary>Who can see what I do?</summary></details>
+            <details><summary>Can I take my data and leave?</summary></details>
+            <details><summary>Who makes this?</summary></details>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer class="wrap"><a href="#">Sign in</a><a href="#">Contact</a></footer>
+    <script>
+      // Preview only: Nour walks the trail with you and says one line at each stop.
+      const trail = document.querySelector('.trail');
+      const guide = document.querySelector('.guide');
+      const legs = [...trail.querySelectorAll('.leg')];
+      const lines = {
+        why: [
+          'I’m Nour. I light the lamps along this trail. Walk with me.',
+          'Adam built this city one hall at a time.',
+        ],
+        diff: [
+          'Try the medallions. Each one does a little something.',
+          'No energy bar here. Walk as long as you like.',
+        ],
+        join: [
+          'Pin your name on the board, and I’ll carry your invite.',
+          'Tell us what to build on the empty lot!',
+        ],
+        questions: [
+          'Ask away. I keep the lamp lit all night.',
+          'That’s the end of the trail. Thanks for walking it.',
+        ],
+      };
+      const keyOf = (leg) => leg.id || [...leg.classList].find((c) => c in lines);
+      let here = null,
+        said = 0,
+        walkTimer;
+      // each stop's line sits beside its signboard; it stays while Nour is there
+      function write(leg, text) {
+        leg
+          .querySelector('.say')
+          .replaceChildren(
+            Object.assign(document.createElement('b'), { textContent: 'Nour' }),
+            text,
+          );
+      }
+      legs.forEach((leg) => write(leg, lines[keyOf(leg)][0]));
+      function say(text, leg = here ?? legs[0]) {
+        write(leg, text);
+        legs.forEach((l) => l.querySelector('.say').classList.toggle('on', l === leg));
+      }
+      function update() {
+        const box = trail.getBoundingClientRect();
+        const h = guide.offsetHeight;
+        const y = Math.min(Math.max(innerHeight * 0.45 - box.top - h / 2, 0), box.height - h);
+        guide.style.top = y + 'px';
+        trail.style.setProperty('--walked', y + h / 2 + 'px');
+        const now = legs.filter((l) => l.getBoundingClientRect().top < innerHeight * 0.6).pop();
+        if (now && now !== here) {
+          here?.classList.remove('here');
+          now.classList.add('here', 'seen');
+          here = now;
+          said = 0;
+          say(lines[keyOf(now)][0]);
+        }
+        guide.classList.add('walking');
+        clearTimeout(walkTimer);
+        walkTimer = setTimeout(() => guide.classList.remove('walking'), 150);
+      }
+      addEventListener('scroll', () => requestAnimationFrame(update), { passive: true });
+      addEventListener('resize', update);
+      update();
+      guide.querySelector('button').addEventListener('click', () => {
+        const l = lines[here ? keyOf(here) : 'why'];
+        said = (said + 1) % l.length;
+        say(l[said]);
+      });
+      const form = document.querySelector('#join form');
+      form.name.addEventListener('input', (e) => {
+        const name = e.target.value.trim().split(/\s+/)[0];
+        if (name) say(`Nice to meet you, ${name}!`);
+      });
+      form.addEventListener('submit', (e) => {
+        e.preventDefault(); // preview: nothing is sent
+        const name = form.name.value.trim().split(/\s+/)[0];
+        const sheet = form.closest('.sheet');
+        sheet.querySelector('h3').textContent = 'You’re on the board';
+        sheet.querySelector('p').textContent =
+          'We’ll send an invite when there’s room. (Preview: nothing was sent.)';
+        form.remove();
+        say(`Pinned! See you in the city, ${name}.`);
+      });
+
+      // the viewer's tabs swap the picture and the caption
+      const tabs = [...document.querySelectorAll('.tab')];
+      const pic = document.querySelector('.viewer img');
+      const cap = document.querySelector('.caption');
+      function show(tab) {
+        tabs.forEach((t) => {
+          t.setAttribute('aria-selected', t === tab);
+          t.tabIndex = t === tab ? 0 : -1;
+        });
+        // crossfade: fade out, swap once faded, fade back in when the new picture is ready
+        pic.classList.add('fading');
+        cap.classList.add('fading');
+        clearTimeout(show.t);
+        show.t = setTimeout(() => {
+          pic.src = tab.dataset.src;
+          pic.alt = tab.dataset.alt;
+          cap.replaceChildren(
+            Object.assign(document.createElement('b'), {
+              textContent: tab.textContent.trim() + '.',
+            }),
+            ' ' + tab.dataset.cap,
+          );
+          pic
+            .decode()
+            .catch(() => {})
+            .then(() => {
+              pic.classList.remove('fading');
+              cap.classList.remove('fading');
+            });
+        }, 350);
+      }
+      tabs.forEach((t, i) => {
+        t.addEventListener('click', () => show(t));
+        t.addEventListener('keydown', (e) => {
+          const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+          if (step) {
+            const next = tabs[(i + step + tabs.length) % tabs.length];
+            show(next);
+            next.focus();
+          }
+        });
+      });
+    </script>
+  </body>
+</html>

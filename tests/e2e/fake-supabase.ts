@@ -152,6 +152,8 @@ export interface Extras {
     /** The note the player left each friend today, by id; `leave_note` sets it. */
     left?: Record<string, string>;
   };
+  /** The singer's corner's tables (15.4); a test's /api/song mock changes them. */
+  song?: Record<'songbook' | 'songbook_lines' | 'songs' | 'song_fixes', Record<string, unknown>[]>;
   /** What the player's room has ever held (task 8.2), as `my_home_held` returns it. */
   held?: string[];
   /** The player's saved room (task 7.3), as `my_home` returns it; `save_home` replaces it. */
@@ -291,6 +293,44 @@ export async function fakeSupabase(
     if (url.pathname === '/rest/v1/chests') {
       return route.fulfill({ json: (extras.chests ?? []).filter((c) => !opened.has(c.id)) });
     }
+    // The songbook (15.3a): nothing opened yet.
+    // The singer's corner (15.4): the test's own rows, filtered by `video_id=eq.` or `in.(…)`.
+    const song = extras.song;
+    if (song && /^\/rest\/v1\/(songbook|songbook_lines|songs|song_fixes)$/.test(url.pathname)) {
+      const table = url.pathname.split('/')[3] as keyof typeof song;
+      const want = url.searchParams.get('video_id') ?? '';
+      const ids = want.startsWith('eq.')
+        ? [want.slice(3)]
+        : want.startsWith('in.')
+          ? want.slice(4, -1).split(',')
+          : null;
+      let rows = song[table].filter((r) => !ids || ids.includes(String(r.video_id)));
+      if (table === 'song_fixes') rows = rows.filter((r) => !r.undone_at);
+      return route.fulfill({ json: rows });
+    }
+    if (url.pathname === '/rest/v1/rpc/keep_song_line') {
+      const a = route.request().postDataJSON() as { p_video: string; p_line: number };
+      const mine = extras.song?.songbook_lines ?? [];
+      const had = mine.some((r) => r.video_id === a.p_video && r.line === a.p_line);
+      if (!had) mine.push({ video_id: a.p_video, line: a.p_line });
+      return route.fulfill({ json: !had });
+    }
+    if (url.pathname === '/rest/v1/rpc/unkeep_song_line') {
+      const a = route.request().postDataJSON() as { p_video: string; p_line: number };
+      const mine = extras.song?.songbook_lines ?? [];
+      const at = mine.findIndex((r) => r.video_id === a.p_video && r.line === a.p_line);
+      if (at >= 0) mine.splice(at, 1);
+      return route.fulfill({ json: at >= 0 });
+    }
+    if (url.pathname === '/rest/v1/rpc/set_song_nudge') {
+      const a = route.request().postDataJSON() as { p_video: string; p_nudge: number };
+      for (const r of extras.song?.songbook ?? [])
+        if (r.video_id === a.p_video) r.nudge = a.p_nudge;
+      return route.fulfill({ json: null });
+    }
+    if (url.pathname === '/rest/v1/songbook' || url.pathname === '/rest/v1/songbook_lines') {
+      return route.fulfill({ json: [] });
+    }
     if (url.pathname === '/rest/v1/milestone_checks') {
       return route.fulfill({ json: extras.milestone?.checks ?? [] });
     }
@@ -356,7 +396,7 @@ export async function fakeSupabase(
     }
     // The Fellowship's functions (task 3.1): a list that changes as the player acts.
     const fellowshipFn =
-      /^\/rest\/v1\/rpc\/(my_friend_code|new_friend_code|ask_friend|answer_friend|remove_friend|fellowship|fellowship_requests|fellowship_feed|record_round_score|send_challenge|answer_challenge|decline_challenge|my_challenges|fellowship_quest|collect_fellowship_quest|give_item|my_gifts|home_of|leave_note|my_note_for|my_notes)$/.exec(
+      /^\/rest\/v1\/rpc\/(my_friend_code|new_friend_code|ask_friend|answer_friend|remove_friend|fellowship|fellowship_requests|fellowship_feed|record_round_score|send_challenge|answer_challenge|decline_challenge|my_challenges|fellowship_quest|collect_fellowship_quest|give_item|my_gifts|home_of|leave_note|my_note_for|my_notes|my_song_fixes)$/.exec(
         url.pathname,
       )?.[1];
     if (fellowshipFn) {
@@ -429,6 +469,8 @@ export async function fakeSupabase(
           if (ware) spent += ware.price;
           return route.fulfill({ json: board().gold });
         }
+        case 'my_song_fixes':
+          return route.fulfill({ json: [] });
         case 'my_gifts':
           return route.fulfill({ json: f.gifts ?? [] });
         case 'my_challenges':

@@ -1251,6 +1251,25 @@ describe('daily contracts (ADR 0032)', () => {
     );
   });
 
+  it('counts a song’s three events, capped, and offers its contract after a song was opened (#527)', async () => {
+    expect(
+      await rows(
+        `select t.gold, t.target, t.requires_kind, k.kind from contract_templates t
+           join subject_event_kinds k on k.subject_id = t.subject_id and k.kind = t.kind
+          where t.id = 'arabic-song'`,
+      ),
+    ).toEqual([{ gold: 15, target: 2, requires_kind: 'song-open', kind: 'song-line-kept' }]);
+    expect(
+      await rows(
+        `select kind, daily_cap from subject_event_kinds where kind like 'song-%' order by kind`,
+      ),
+    ).toEqual([
+      { kind: 'song-line-kept', daily_cap: 20 },
+      { kind: 'song-open', daily_cap: 20 },
+      { kind: 'song-review', daily_cap: 5 },
+    ]);
+  });
+
   it('counts a Long Copy only once the Gatekeeper is passed (#509)', async () => {
     const own = () =>
       rows(

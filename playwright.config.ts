@@ -28,6 +28,7 @@ export const PHONE_SPECS = [
   'places',
   'smoke',
   'sound',
+  'welcome',
   'wire',
 ];
 const phoneAll = !process.env.CI || process.env.PHONE_ALL === '1';

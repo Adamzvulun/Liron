@@ -10,14 +10,14 @@ import {
 
 test('logged out, you see the login screen and not the lobby', async ({ page }) => {
   await fakeSupabase(page);
-  await page.goto('/');
+  await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Signal Tower' })).toHaveCount(0);
 });
 
 test('a wrong password shows an error', async ({ page }) => {
   await fakeSupabase(page);
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email').fill('adam@example.com');
   await page.getByLabel('Password', { exact: true }).fill('wrong');
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -29,7 +29,7 @@ test("a sign-in that can't reach the server doesn't blame the password (review, 
 }) => {
   await fakeSupabase(page);
   await page.route('**/auth/v1/token**', (route) => route.abort());
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email').fill('adam@example.com');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -38,7 +38,7 @@ test("a sign-in that can't reach the server doesn't blame the password (review, 
 
 test('the right password opens the lobby, and the session survives a reload', async ({ page }) => {
   await fakeSupabase(page);
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email').fill('adam@example.com');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -51,7 +51,7 @@ test('"forgot your password?" opens its own step, which confirms without saying 
   page,
 }) => {
   await fakeSupabase(page);
-  await page.goto('/');
+  await page.goto('/login');
   // Invite-only (ADR 0016, 0052): no sign-up, and the hint says how a friend gets in.
   await expect(
     page.getByText(
@@ -80,7 +80,7 @@ test('the reset step asks for an email before sending (2026-11-19)', async ({ pa
   page.on('request', (r) => {
     if (r.url().includes('/auth/v1/recover')) asked.push(r.url());
   });
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByRole('button', { name: 'Forgot your password?' }).click();
   await page.getByRole('button', { name: 'Send reset email' }).click();
   await expect(page.getByLabel('Email')).toBeFocused();
@@ -91,7 +91,7 @@ test('a password can be shown while typed, and Caps Lock is pointed out (2026-11
   page,
 }) => {
   await fakeSupabase(page);
-  await page.goto('/');
+  await page.goto('/login');
   const password = page.getByLabel('Password', { exact: true });
   await password.fill('secret words');
   await expect(password).toHaveAttribute('type', 'password');
@@ -115,7 +115,7 @@ test('a player changes their password in Settings (#324)', async ({ page }) => {
   const updates: unknown[] = [];
   await fakeSupabase(page, updates);
   await page.addInitScript(() => localStorage.setItem('waymark:first-page-closed', '1'));
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email').fill('friend@example.com');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -139,17 +139,23 @@ test('a player changes their password in Settings (#324)', async ({ page }) => {
   await expect(page.getByLabel('New password', { exact: true })).toHaveCount(0);
 });
 
-test('signing out returns to the login screen and stays there after a reload', async ({ page }) => {
+test('signing out returns to the landing page and stays there after a reload', async ({ page }) => {
   await signedIn(page);
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByRole('button', { name: 'Settings' }).click();
   // Signing out starts the page afresh (App.tsx, report §4ay): wait for that load, or the
   // reload below can race it.
   const fresh = page.waitForEvent('load');
   await page.getByRole('button', { name: 'Sign out' }).click();
   await fresh;
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  // Signed out, the bare address is the landing page.
+  await expect(page).toHaveURL(/\/welcome\/$/);
   await page.reload();
+  await expect(page).toHaveURL(/\/welcome\/$/);
+  await page
+    .getByRole('navigation', { name: 'Top' })
+    .getByRole('link', { name: 'Sign in' })
+    .click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
@@ -199,7 +205,7 @@ test('a slow sign-in check says so instead of showing an empty screen', async ({
     await renewed;
     await route.fulfill({ json: fakeSession() });
   });
-  await page.goto('/');
+  await page.goto('/login');
   await expect(page.getByRole('status').filter({ hasText: 'Opening the gates…' })).toBeVisible();
   renew();
   await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();

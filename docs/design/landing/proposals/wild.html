@@ -1,0 +1,1193 @@
+<title>Waymark Wild Concepts</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@500;700&display=swap"
+/>
+<style>
+  /* Four wild landing concepts, all built on the game's own painted square.
+     1 Walk in: the page is a tiny playable square. 2 Dusk: scrolling pans the square from day to night.
+     3 Doors: scrolling walks you through each door. 4 Lamplight: a dark square you light with Nour's lantern. */
+  :root {
+    --wood: #2a190f;
+    --wood-2: #3b2416;
+    --brass: #e8a93a;
+    --vellum: #fbf1d8;
+    --parch: #f3e2bc;
+    --soft: #e0cba3;
+    --lamp: #ffd36b;
+    --ink: #24160e;
+    --muted: #5c4433;
+    --display: 'Cinzel', Georgia, serif;
+    --body: 'Alegreya Sans', 'Gill Sans', system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: var(--wood);
+    color: var(--vellum);
+    font: 400 1.1rem/1.5 var(--body);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--display);
+    font-weight: 700;
+    line-height: 1.12;
+    margin: 0;
+    text-wrap: balance;
+  }
+  p {
+    margin: 0;
+  }
+  button,
+  input {
+    font: inherit;
+  }
+  :focus-visible {
+    outline: 3px solid var(--lamp);
+    outline-offset: 3px;
+  }
+  .btn {
+    display: inline-block;
+    padding: 12px 22px;
+    border-radius: 10px;
+    border: 0;
+    background: var(--brass);
+    color: var(--ink);
+    font: 700 1.05rem var(--body);
+    text-decoration: none;
+    box-shadow: 0 3px 0 #9b6a1c;
+    cursor: pointer;
+  }
+  .ghost {
+    background: none;
+    border: 2px solid currentColor;
+    color: inherit;
+    box-shadow: none;
+  }
+
+  /* concept switcher */
+  .switch {
+    position: fixed;
+    z-index: 100;
+    left: 50%;
+    translate: -50% 0;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+    display: flex;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 999px;
+    background: #140b06e6;
+    border: 1px solid #6b4a30;
+    max-width: calc(100vw - 24px);
+    overflow-x: auto;
+  }
+  .switch a {
+    padding: 8px 14px;
+    border-radius: 999px;
+    color: var(--soft);
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+  .switch a[aria-current='true'] {
+    background: var(--vellum);
+    color: var(--ink);
+  }
+
+  /* a parchment panel, the game's own dialog look */
+  .panel {
+    background: var(--vellum);
+    color: var(--ink);
+    border: 5px solid #6b3f20;
+    border-radius: 14px;
+    box-shadow: 0 0 0 2px var(--brass) inset, 0 16px 40px #0007;
+    padding: 20px 22px;
+  }
+  .panel p {
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .panel h2 {
+    font-size: 1.5rem;
+  }
+  .panel input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 11px;
+    border-radius: 8px;
+    border: 2px solid #6b3f20;
+    background: #fff;
+    color: var(--ink);
+    margin-top: 4px;
+  }
+  .panel label {
+    display: block;
+    font-weight: 700;
+    font-size: 0.95rem;
+    margin-top: 10px;
+  }
+
+  /* the painted square: a 16:9 board placed with percentages, so hotspots stay on their doors */
+  .board {
+    position: absolute;
+    aspect-ratio: 16 / 9;
+    max-width: none;
+  }
+  .board > img.paint {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .at {
+    position: absolute;
+    translate: -50% -50%;
+  }
+
+  /* ========== 1 · Walk in ========== */
+  #walk {
+    position: relative;
+    height: 100svh;
+    overflow: hidden;
+  }
+  #walk .scroller {
+    position: absolute;
+    inset: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  #walk .board {
+    height: 100%;
+    min-width: 100%;
+    left: 0;
+    top: 0;
+  }
+  .spot {
+    width: 9%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 0;
+    background: radial-gradient(#ffd36b55, #ffd36b00 70%);
+    cursor: pointer;
+    animation: breathe 2.4s ease-in-out infinite;
+  }
+  .spot span {
+    position: absolute;
+    left: 50%;
+    top: -8px;
+    translate: -50% -100%;
+    background: var(--wood);
+    color: var(--vellum);
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .spot:hover span,
+  .spot:focus-visible span {
+    opacity: 1;
+  }
+  @keyframes breathe {
+    50% {
+      scale: 1.25;
+    }
+  }
+  .walker {
+    position: absolute;
+    width: 5.2%;
+    translate: -50% -100%;
+    transition: left var(--t, 1s) linear, top var(--t, 1s) linear;
+    pointer-events: none;
+    filter: drop-shadow(0 6px 4px #0005);
+  }
+  .walker img {
+    width: 100%;
+    display: block;
+    transition: scale 0.15s;
+  }
+  .walker.left img {
+    scale: -1 1;
+  }
+  .walker.moving img {
+    animation: bob 0.32s ease-in-out infinite;
+  }
+  @keyframes bob {
+    50% {
+      translate: 0 -4%;
+    }
+  }
+  .plaque {
+    font: 700 1rem var(--display);
+    color: var(--vellum);
+    background: #4a2e1b;
+    border: 2px solid var(--brass);
+    padding: 3px 10px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  .walk__title {
+    position: absolute;
+    z-index: 5;
+    top: calc(env(safe-area-inset-top, 0px) + 16px);
+    left: max(16px, env(safe-area-inset-left, 0px));
+    max-width: min(440px, calc(100vw - 32px));
+  }
+  .walk__title h1 {
+    font-size: clamp(1.4rem, 2.6vw, 2rem);
+  }
+  .walk__title .row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 14px;
+  }
+  .hint {
+    font-size: 0.95rem;
+    color: var(--muted);
+  }
+  .signin {
+    position: absolute;
+    z-index: 5;
+    top: calc(env(safe-area-inset-top, 0px) + 16px);
+    right: max(16px, env(safe-area-inset-right, 0px));
+    background: var(--vellum);
+    color: var(--ink);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .dialog {
+    position: absolute;
+    z-index: 6;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
+    width: min(560px, calc(100vw - 32px));
+    translate: -50% 0;
+    transition: translate 0.35s ease, opacity 0.35s;
+  }
+  .dialog[hidden] {
+    display: block !important;
+    opacity: 0;
+    translate: -50% 40px;
+    pointer-events: none;
+  }
+  .dialog .close {
+    float: right;
+    border: 0;
+    background: none;
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+    color: var(--ink);
+  }
+
+  /* try-its, shared */
+  .try {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    margin-top: 14px;
+  }
+  .glyph {
+    width: 72px;
+    height: 72px;
+    border-radius: 10px;
+    border: 3px solid var(--brass);
+    background: #fff;
+    color: var(--ink);
+    font: 700 2.6rem/1 'Noto Naskh Arabic', 'Geeza Pro', serif;
+    cursor: pointer;
+    flex: none;
+  }
+  .key {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    border: 4px solid var(--brass);
+    background: radial-gradient(circle at 40% 35%, #6b4a30, #2a190f);
+    color: var(--vellum);
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    flex: none;
+  }
+  .key.down {
+    background: var(--lamp);
+    color: var(--ink);
+    box-shadow: 0 0 24px var(--lamp);
+  }
+  .sent {
+    font: 700 1.6rem/1 var(--display);
+    letter-spacing: 0.2em;
+    color: #9a3f1f;
+  }
+
+  /* ========== 2 · Dusk ========== */
+  #dusk .track {
+    height: 600svh;
+    position: relative;
+  }
+  #dusk .pin {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+  }
+  #dusk .board {
+    height: 100svh;
+    left: 0;
+    top: 0;
+    will-change: transform;
+  }
+  #dusk .night {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#0c0a26 0%, #2a1840 40%, #1a0f08 100%);
+    mix-blend-mode: multiply;
+    opacity: 0;
+  }
+  #dusk .dusklight {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#ff9a5a00 30%, #ff8a4a66 70%, #ff6a3a00);
+    mix-blend-mode: soft-light;
+    opacity: 0;
+  }
+  .glow {
+    position: absolute;
+    width: 7%;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: radial-gradient(#ffe7a0 0%, #ffd36b88 25%, #ffd36b00 70%);
+    mix-blend-mode: screen;
+    opacity: 0;
+    transition: opacity 0.6s;
+  }
+  .glow.lit {
+    opacity: 1;
+  }
+  .stars {
+    position: absolute;
+    inset: 0 0 60% 0;
+    background-image: radial-gradient(1.5px 1.5px at 10% 20%, #fff, #0000),
+      radial-gradient(1.5px 1.5px at 30% 8%, #fff, #0000),
+      radial-gradient(2px 2px at 52% 15%, #fff, #0000),
+      radial-gradient(1.5px 1.5px at 70% 30%, #fff, #0000),
+      radial-gradient(1.5px 1.5px at 85% 12%, #fff, #0000),
+      radial-gradient(2px 2px at 93% 35%, #fff, #0000),
+      radial-gradient(1.5px 1.5px at 20% 40%, #fff, #0000),
+      radial-gradient(1.5px 1.5px at 62% 42%, #fff, #0000);
+    opacity: 0;
+  }
+  .clock {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 18px);
+    right: max(16px, env(safe-area-inset-right, 0px));
+    font: 700 1rem var(--display);
+    background: #140b06cc;
+    padding: 6px 12px;
+    border-radius: 999px;
+    color: var(--lamp);
+  }
+  .cards {
+    position: absolute;
+    left: max(16px, env(safe-area-inset-left, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+    width: min(460px, calc(100vw - 32px));
+  }
+  .cards .panel {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    opacity: 0;
+    translate: 0 16px;
+    transition: opacity 0.4s, translate 0.4s;
+    pointer-events: none;
+  }
+  .cards .panel.on {
+    opacity: 1;
+    translate: 0 0;
+    pointer-events: auto;
+  }
+  .cards h1 {
+    font-size: clamp(1.5rem, 3vw, 2.1rem);
+  }
+  .after {
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    padding: 64px max(16px, env(safe-area-inset-right, 0px)) 120px
+      max(16px, env(safe-area-inset-left, 0px));
+    background: radial-gradient(50% 40% at 50% 20%, #3b2416, #120a05);
+  }
+  .after .col {
+    width: min(620px, 100%);
+    display: grid;
+    gap: 12px;
+  }
+  .after details {
+    border-top: 1px solid #5a3d27;
+    padding-block: 12px;
+  }
+  .after summary {
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .after details p {
+    color: var(--soft);
+    margin-top: 6px;
+  }
+
+  /* ========== 3 · Doors ========== */
+  #doors .track {
+    height: 900svh;
+    position: relative;
+  }
+  #doors .pin {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+    background: #000;
+  }
+  #doors .layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    will-change: transform, opacity;
+  }
+  #doors .door-text {
+    position: absolute;
+    right: max(16px, env(safe-area-inset-right, 0px));
+    top: 50%;
+    translate: 0 -50%;
+    width: min(400px, calc(100vw - 32px));
+    opacity: 0;
+    transition: opacity 0.35s;
+  }
+  #doors .door-text.on {
+    opacity: 1;
+  }
+  #doors .door-text h1 {
+    font-size: clamp(1.5rem, 3vw, 2.2rem);
+  }
+  .progress {
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+    top: calc(env(safe-area-inset-top, 0px) + 18px);
+    display: flex;
+    gap: 8px;
+    background: #140b06cc;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    color: var(--soft);
+  }
+  .progress b {
+    color: var(--lamp);
+  }
+
+  /* ========== 4 · Lamplight ========== */
+  #lamp {
+    position: relative;
+    height: 100svh;
+    overflow: hidden;
+    --x: 55%;
+    --y: 60%;
+    cursor: none;
+    touch-action: none;
+  }
+  #lamp .dark,
+  #lamp .lit {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  #lamp .dark {
+    filter: brightness(0.1) saturate(0.5);
+  }
+  #lamp .lit {
+    -webkit-mask: radial-gradient(circle 240px at var(--x) var(--y), #000 35%, #0000 100%);
+    mask: radial-gradient(circle 240px at var(--x) var(--y), #000 35%, #0000 100%);
+    filter: sepia(0.35) saturate(1.2) brightness(1.05);
+  }
+  #lamp .cursor {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: 26px;
+    translate: -50% -60%;
+    pointer-events: none;
+    filter: drop-shadow(0 0 12px var(--lamp));
+  }
+  .found {
+    position: absolute;
+    translate: -50% -50%;
+    font: 700 1rem var(--display);
+    color: var(--lamp);
+    text-shadow: 0 0 12px #000;
+    opacity: 0;
+    transition: opacity 0.5s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .found.seen {
+    opacity: 1;
+  }
+  .talk {
+    position: absolute;
+    left: max(16px, env(safe-area-inset-left, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 76px);
+    width: min(620px, calc(100vw - 32px));
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 14px;
+    align-items: end;
+    cursor: auto;
+  }
+  .talk img {
+    width: 96px;
+  }
+  .talk .panel h1 {
+    font-size: 1.35rem;
+  }
+  .said {
+    min-height: 3em;
+  }
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .choices button {
+    border: 2px solid #6b3f20;
+    background: #fff;
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+  .lamp-count {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 18px);
+    left: max(16px, env(safe-area-inset-left, 0px));
+    color: var(--lamp);
+    font: 700 1rem var(--display);
+  }
+  .morse-lamp {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #6b4a30;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+  .morse-lamp.on {
+    background: var(--lamp);
+    box-shadow: 0 0 10px var(--lamp);
+  }
+
+  @media (max-width: 700px) {
+    .walk__title .hint {
+      display: none;
+    }
+    .walk__title {
+      top: calc(env(safe-area-inset-top, 0px) + 60px);
+    }
+    .talk {
+      grid-template-columns: 64px minmax(0, 1fr);
+    }
+    .talk img {
+      width: 64px;
+    }
+    #doors .door-text {
+      top: auto;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 80px);
+      translate: 0 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spot,
+    .walker.moving img {
+      animation: none;
+    }
+    .walker {
+      transition: none;
+    }
+  }
+</style>
+
+<!-- one copy of each picture; the concepts borrow them -->
+<div hidden>
+  <img id="pic-square" src="img/square-empty.jpg" alt="" />
+  <img id="pic-court" src="img/courtyard.jpg" alt="" />
+  <img id="pic-tower" src="img/signal-tower.jpg" alt="" />
+  <img id="pic-bare" src="img/room-bare.jpg" alt="" />
+  <img id="pic-full" src="img/room-full.jpg" alt="" />
+  <img id="pic-nour" src="img/nour.svg" alt="" />
+</div>
+
+<nav class="switch" aria-label="Concepts">
+  <a href="#walk">1 · Walk in</a>
+  <a href="#dusk">2 · Dusk</a>
+  <a href="#doors">3 · Doors</a>
+  <a href="#lamp">4 · Lamplight</a>
+</nav>
+
+<!-- ================= 1 · WALK IN ================= -->
+<section id="walk" class="concept" aria-label="Concept 1, walk in">
+  <div class="scroller">
+    <div class="board" id="walk-board">
+      <img class="paint" data-pic="pic-square" alt="The city square of Waymark" />
+      <span class="at plaque" id="house-plaque" style="left: 16.9%; top: 89%">Your house</span>
+      <button class="at spot" style="left: 36.7%; top: 58%" data-go="tower">
+        <span>Signal Tower</span>
+      </button>
+      <button class="at spot" style="left: 64.5%; top: 54%" data-go="court">
+        <span>Caravanserai</span>
+      </button>
+      <button class="at spot" style="left: 16.9%; top: 78%" data-go="house">
+        <span>Your house</span>
+      </button>
+      <button class="at spot" style="left: 46.1%; top: 64%" data-go="board">
+        <span>Notice Board: join</span>
+      </button>
+      <button class="at spot" style="left: 67.6%; top: 87%" data-go="lot">
+        <span>An empty lot</span>
+      </button>
+      <button class="at spot" style="left: 17%; top: 27%" data-go="arena">
+        <span>The Arena</span>
+      </button>
+      <div class="walker" id="walker" style="left: 52.5%; top: 88%">
+        <img data-pic="pic-nour" alt="Nour, the lamplighter" />
+      </div>
+    </div>
+  </div>
+  <div class="walk__title panel">
+    <h1>Learn things by walking around a city.</h1>
+    <p>Waymark is a small, private learning hub. Every subject has its own hall. Click a door.</p>
+    <div class="row">
+      <button class="btn" data-go="board">Join the private testing</button>
+      <span class="hint">or use the arrow keys</span>
+    </div>
+  </div>
+  <a class="signin" href="#">Sign in</a>
+  <div class="dialog panel" id="walk-dialog" hidden aria-live="polite">
+    <button class="close" aria-label="Close" id="walk-close">×</button>
+    <div id="walk-body"></div>
+  </div>
+</section>
+
+<!-- ================= 2 · DUSK ================= -->
+<section id="dusk" class="concept" aria-label="Concept 2, dusk" hidden>
+  <div class="track">
+    <div class="pin">
+      <div class="board" id="dusk-board">
+        <img class="paint" data-pic="pic-square" alt="The city square, from day to night" />
+        <div class="dusklight"></div>
+        <div class="night"></div>
+        <div class="stars"></div>
+      </div>
+      <span class="clock" id="clock">Morning</span>
+      <div class="cards" id="dusk-cards">
+        <div class="panel on" data-from="0">
+          <h1>Learn things by walking around a city.</h1>
+          <p>
+            Waymark is a small, private learning hub. Every subject has its own hall. You walk in,
+            learn something, and your corner of the city gets a little bigger.
+          </p>
+          <p><button class="btn" data-jump="join">Join the private testing</button></p>
+          <p class="hint">Scroll, and the day goes by.</p>
+        </div>
+        <div class="panel" data-from="0.16">
+          <h2>Your house</h2>
+          <p>You start with a bare room. Rooms and ranks come as you go.</p>
+        </div>
+        <div class="panel" data-from="0.34">
+          <h2>The Signal Tower: Morse code</h2>
+          <p>Start with the first beeps. You end up sending messages with a key. You learn it by ear.</p>
+        </div>
+        <div class="panel" data-from="0.52">
+          <h2>The Caravanserai: Arabic</h2>
+          <p>
+            Start with the first letter. Later you chat with the regulars over coffee, and soon
+            you’ll sing along to songs.
+          </p>
+        </div>
+        <div class="panel" data-from="0.7">
+          <h2>The empty lot</h2>
+          <p>The next hall goes here. What would you like to learn?</p>
+        </div>
+        <div class="panel" data-from="0.86">
+          <h2>Night falls. The lanterns are lit.</h2>
+          <p>Friends can drop in, too. Add one and you can walk into their home.</p>
+          <p><button class="btn" data-jump="join">Join the private testing</button></p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="after" id="dusk-join">
+    <div class="col">
+      <h2>Join the private testing</h2>
+      <p style="color: var(--soft)">
+        Leave your name and we’ll send you an invite when there’s room.
+      </p>
+      <div class="panel">
+        <label>Name <input id="dusk-name" /></label>
+        <label>Email <input id="dusk-email" type="email" /></label>
+        <p><button class="btn">Ask to join</button></p>
+      </div>
+      <details>
+        <summary>Is it free?</summary>
+        <p>Yes. There’s nothing to pay for, and no ads.</p>
+      </details>
+      <details>
+        <summary>Do I need to know any Arabic or Morse first?</summary>
+        <p>No. Arabic starts with the first letter, and Morse with the first two sounds.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 3 · DOORS ================= -->
+<section id="doors" class="concept" aria-label="Concept 3, doors" hidden>
+  <div class="track">
+    <div class="pin">
+      <img class="layer" id="d-square" data-pic="pic-square" alt="The square" />
+      <img class="layer" id="d-court" data-pic="pic-court" alt="The Caravanserai" />
+      <img class="layer" id="d-tower" data-pic="pic-tower" alt="The Signal Tower" />
+      <img class="layer" id="d-bare" data-pic="pic-bare" alt="Your room" />
+      <img class="layer" id="d-full" data-pic="pic-full" alt="Your room, furnished" />
+      <div class="progress" id="d-progress">
+        <span data-i="0">Square</span><span data-i="1">Caravanserai</span
+        ><span data-i="2">Tower</span><span data-i="3">House</span>
+      </div>
+      <div class="door-text panel" data-i="0">
+        <h1>Learn things by walking around a city.</h1>
+        <p>Every subject has its own hall. Scroll to walk through the doors.</p>
+      </div>
+      <div class="door-text panel" data-i="1">
+        <h2>The Caravanserai: Arabic</h2>
+        <p>Start with the first letter.</p>
+        <div class="try">
+          <button class="glyph" data-glyph>ب</button>
+          <p data-glyph-says>Tap the letter.</p>
+        </div>
+      </div>
+      <div class="door-text panel" data-i="2">
+        <h2>The Signal Tower: Morse code</h2>
+        <p>Send your first letter. K is long, short, long.</p>
+        <div class="try">
+          <button class="key" data-key>Hold</button>
+          <div><span class="sent" data-sent></span><p data-key-says>Hold for long.</p></div>
+        </div>
+      </div>
+      <div class="door-text panel" data-i="3">
+        <h2>Your corner of the city</h2>
+        <p>Keep scrolling. It fills up as you learn.</p>
+        <p><button class="btn">Join the private testing</button></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 4 · LAMPLIGHT ================= -->
+<section id="lamp" class="concept" aria-label="Concept 4, lamplight" hidden>
+  <img class="dark" data-pic="pic-square" alt="" />
+  <img class="lit" data-pic="pic-square" alt="The square by lamplight" />
+  <span class="found" style="left: 36.7%; top: 45%" data-find>Signal Tower</span>
+  <span class="found" style="left: 64.5%; top: 40%" data-find>Caravanserai</span>
+  <span class="found" style="left: 16.9%; top: 68%" data-find>Your house</span>
+  <span class="found" style="left: 67.6%; top: 82%" data-find>An empty lot</span>
+  <span class="found" style="left: 17%; top: 20%" data-find>The Arena</span>
+  <span class="lamp-count" id="lamp-count">Light up the square: 0 of 5 found</span>
+  <svg class="cursor" viewBox="0 0 20 30" aria-hidden="true">
+    <rect x="6" y="0" width="8" height="4" rx="1" fill="#6b3f20" />
+    <rect x="3" y="4" width="14" height="20" rx="3" fill="#ffd36b" stroke="#6b3f20" stroke-width="2" />
+    <rect x="5" y="24" width="10" height="4" rx="1" fill="#6b3f20" />
+  </svg>
+  <div class="talk">
+    <img data-pic="pic-nour" alt="Nour, the lamplighter" />
+    <div class="panel">
+      <h1>“Lost? I light the lamps here.”</h1>
+      <p class="said" id="said">
+        Move your lamp around the square. Or ask me something.
+      </p>
+      <div class="choices" id="choices"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+  // ---------- shared ----------
+  document.querySelectorAll('[data-pic]').forEach((el) => {
+    el.src = document.getElementById(el.dataset.pic).src;
+  });
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const concepts = [...document.querySelectorAll('.concept')];
+  const links = [...document.querySelectorAll('.switch a')];
+  function route() {
+    const id = (location.hash || '#walk').slice(1);
+    const known = concepts.some((c) => c.id === id);
+    concepts.forEach((c) => (c.hidden = c.id !== (known ? id : 'walk')));
+    links.forEach((a) => a.setAttribute('aria-current', String(a.hash === '#' + (known ? id : 'walk'))));
+    scrollTo(0, 0);
+    layout();
+  }
+  addEventListener('hashchange', route);
+
+  // Fit a 16:9 board to cover its box.
+  function cover(board, box, focusX = 0.5) {
+    const w = box.clientWidth,
+      h = box.clientHeight;
+    let bw = w,
+      bh = (w * 9) / 16;
+    if (bh < h) {
+      bh = h;
+      bw = (h * 16) / 9;
+    }
+    board.style.width = bw + 'px';
+    board.style.height = bh + 'px';
+    return { bw, bh, w, h };
+  }
+
+  // Morse key, used in concepts 1 and 3.
+  let actx, osc, gain;
+  function tone(on) {
+    try {
+      actx ??= new AudioContext();
+      if (!osc) {
+        osc = actx.createOscillator();
+        gain = actx.createGain();
+        osc.frequency.value = 600;
+        gain.gain.value = 0;
+        osc.connect(gain).connect(actx.destination);
+        osc.start();
+      }
+      gain.gain.setTargetAtTime(on ? 0.15 : 0, actx.currentTime, 0.008);
+    } catch {}
+  }
+  function wireKey(root) {
+    const key = root.querySelector('[data-key]');
+    if (!key || key.wired) return;
+    key.wired = true;
+    const sent = root.querySelector('[data-sent]');
+    const says = root.querySelector('[data-key-says]');
+    let down = 0,
+      idle,
+      code = '';
+    const press = () => {
+      if (down) return;
+      clearTimeout(idle);
+      down = performance.now();
+      key.classList.add('down');
+      tone(true);
+    };
+    const release = () => {
+      if (!down) return;
+      code += performance.now() - down < 200 ? '·' : '–';
+      down = 0;
+      key.classList.remove('down');
+      tone(false);
+      sent.textContent = code;
+      idle = setTimeout(() => {
+        says.textContent = code === '–·–' ? 'That’s K. Your first letter.' : 'Try long, short, long.';
+        code = '';
+      }, 900);
+    };
+    key.addEventListener('pointerdown', (e) => {
+      key.setPointerCapture(e.pointerId);
+      press();
+    });
+    key.addEventListener('pointerup', release);
+    key.addEventListener('pointercancel', release);
+    key.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        press();
+      }
+    });
+    key.addEventListener('keyup', (e) => {
+      if (e.code === 'Space' || e.code === 'Enter') release();
+    });
+  }
+  function wireGlyph(root) {
+    const g = root.querySelector('[data-glyph]');
+    if (!g || g.wired) return;
+    g.wired = true;
+    g.addEventListener('click', () => {
+      root.querySelector('[data-glyph-says]').textContent =
+        'This is bā’. It sounds like the b in “bed”.';
+    });
+  }
+
+  // ---------- 1 · Walk in ----------
+  const walk = document.getElementById('walk');
+  const wBoard = document.getElementById('walk-board');
+  const walker = document.getElementById('walker');
+  const dialog = document.getElementById('walk-dialog');
+  const body = document.getElementById('walk-body');
+  const PLACES = {
+    tower: { x: 36.7, y: 64, html: `<h2>The Signal Tower: Morse code</h2><p>Start with the first beeps. You end up sending messages with a key. You learn it by ear.</p><div class="try"><button class="key" data-key>Hold</button><div><span class="sent" data-sent></span><p data-key-says>Send K: long, short, long.</p></div></div>` },
+    court: { x: 64.5, y: 62, html: `<h2>The Caravanserai: Arabic</h2><p>Start with the first letter. Later you chat with the regulars over coffee, and soon you’ll sing along to songs.</p><div class="try"><button class="glyph" data-glyph>ب</button><p data-glyph-says>Tap the letter.</p></div>` },
+    house: { x: 22, y: 86, html: `<h2>Your house</h2><p>You start with a bare room. Rooms and ranks come as you go, and there’s a streak to keep. Friends can drop in, too.</p>` },
+    board: { x: 46.1, y: 74, html: `<h2>Join the private testing</h2><p>Pin your name to the board, and we’ll send you an invite when there’s room.</p><label>Name <input id="w-name" autocomplete="name"></label><label>Email <input type="email" autocomplete="email"></label><p><button class="btn">Ask to join</button></p>` },
+    lot: { x: 67.6, y: 90, html: `<h2>An empty lot</h2><p>The next hall goes here. What would you like to learn? Tell us when you sign up.</p>` },
+    arena: { x: 24, y: 58, html: `<h2>The Arena</h2><p>Challenge a friend once you’ve learned a little. It’s locked until then.</p>` },
+  };
+  let pos = { x: 52.5, y: 88 };
+  function walkTo(x, y, then) {
+    const r = wBoard.getBoundingClientRect();
+    const dist = Math.hypot(((x - pos.x) * r.width) / 100, ((y - pos.y) * r.height) / 100);
+    walker.classList.toggle('left', x < pos.x);
+    walker.style.setProperty('--t', reduce ? '0s' : Math.max(0.25, dist / 260) + 's');
+    walker.classList.add('moving');
+    walker.style.left = x + '%';
+    walker.style.top = y + '%';
+    pos = { x, y };
+    clearTimeout(walkTo.t);
+    walkTo.t = setTimeout(
+      () => {
+        walker.classList.remove('moving');
+        then?.();
+      },
+      reduce ? 0 : Math.max(250, (dist / 260) * 1000),
+    );
+  }
+  function openPlace(id) {
+    const p = PLACES[id];
+    dialog.hidden = true;
+    walkTo(p.x, p.y, () => {
+      body.innerHTML = p.html;
+      dialog.hidden = false;
+      wireKey(body);
+      wireGlyph(body);
+      const n = body.querySelector('#w-name');
+      n?.addEventListener('input', () => {
+        document.getElementById('house-plaque').textContent = n.value.trim()
+          ? `${n.value.trim()}’s house`
+          : 'Your house';
+      });
+    });
+  }
+  walk.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-go]');
+    if (go) return openPlace(go.dataset.go);
+    if (e.target.closest('.panel, .signin')) return;
+    const r = wBoard.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * 100;
+    const y = ((e.clientY - r.top) / r.height) * 100;
+    if (y > 62) walkTo(x, Math.min(y, 95));
+  });
+  document.getElementById('walk-close').addEventListener('click', () => (dialog.hidden = true));
+  addEventListener('keydown', (e) => {
+    if (walk.hidden || e.target.closest?.('input, [data-key]')) return;
+    const d = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -3], ArrowDown: [0, 3] }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    walkTo(Math.min(97, Math.max(3, pos.x + d[0])), Math.min(95, Math.max(64, pos.y + d[1])));
+  });
+
+  // ---------- 2 · Dusk ----------
+  const dusk = document.getElementById('dusk');
+  const dBoard = document.getElementById('dusk-board');
+  const LAMPS = [
+    [20.7, 70.2], [13.3, 63.9], [20.8, 63.9], [11, 78], [22.7, 78], [3.9, 49.5],
+    [36.6, 22.2], [36.6, 38.9], [36.6, 50],
+    [59.9, 45.2], [69.2, 45.2], [64.5, 51.9],
+    [91.4, 48.6], [96, 48.6],
+  ];
+  LAMPS.forEach(([x, y], i) => {
+    const g = document.createElement('span');
+    g.className = 'glow';
+    g.style.left = x + '%';
+    g.style.top = y + '%';
+    g.dataset.at = String(0.5 + (i / LAMPS.length) * 0.4);
+    dBoard.append(g);
+  });
+  const glows = [...dBoard.querySelectorAll('.glow')];
+  const dCards = [...document.querySelectorAll('#dusk-cards .panel')];
+  const clock = document.getElementById('clock');
+  function duskFrame() {
+    if (dusk.hidden) return;
+    const track = dusk.querySelector('.track');
+    const pin = dusk.querySelector('.pin');
+    const { bw, w } = cover(dBoard, pin);
+    // Pan across a board zoomed wider than the screen.
+    dBoard.style.width = Math.max(bw, w * 1.5) + 'px';
+    dBoard.style.height = (Math.max(bw, w * 1.5) * 9) / 16 + 'px';
+    const p = Math.min(1, Math.max(0, -track.getBoundingClientRect().top / (track.offsetHeight - innerHeight)));
+    const extra = dBoard.offsetWidth - w;
+    const yshift = Math.max(0, dBoard.offsetHeight - innerHeight);
+    dBoard.style.transform = `translate(${-extra * Math.min(1, p * 1.15)}px, ${-yshift * 0.6}px)`;
+    dusk.querySelector('.dusklight').style.opacity = String(Math.max(0, 1 - Math.abs(p - 0.5) / 0.25));
+    dusk.querySelector('.night').style.opacity = String(Math.max(0, Math.min(0.85, (p - 0.45) / 0.4)));
+    dusk.querySelector('.stars').style.opacity = String(Math.max(0, (p - 0.7) / 0.2));
+    glows.forEach((g) => g.classList.toggle('lit', p >= Number(g.dataset.at)));
+    clock.textContent = p < 0.3 ? 'Morning' : p < 0.5 ? 'Afternoon' : p < 0.72 ? 'Dusk' : 'Night';
+    let cur = dCards[0];
+    dCards.forEach((c) => {
+      if (p >= Number(c.dataset.from)) cur = c;
+    });
+    dCards.forEach((c) => c.classList.toggle('on', c === cur));
+  }
+  dusk.addEventListener('click', (e) => {
+    if (e.target.closest('[data-jump]')) document.getElementById('dusk-join').scrollIntoView({ behavior: 'smooth' });
+  });
+
+  // ---------- 3 · Doors ----------
+  const doors = document.getElementById('doors');
+  const dl = (id) => document.getElementById(id);
+  const TEXTS = [...doors.querySelectorAll('.door-text')];
+  const STEPS = [...doors.querySelectorAll('#d-progress span')];
+  // Door positions on the square, as fractions of the picture.
+  const DOOR = { court: [0.645, 0.52], tower: [0.367, 0.6], house: [0.169, 0.8] };
+  const ease = (t) => t * t * (3 - 2 * t);
+  const seg = (p, a, b) => Math.min(1, Math.max(0, (p - a) / (b - a)));
+  function zoomInto(img, [fx, fy], t) {
+    const s = 1 + ease(t) * 7;
+    img.style.transformOrigin = `${fx * 100}% ${fy * 100}%`;
+    img.style.transform = `scale(${s})`;
+  }
+  function doorsFrame() {
+    if (doors.hidden) return;
+    wireKey(doors);
+    wireGlyph(doors);
+    const track = doors.querySelector('.track');
+    const p = Math.min(1, Math.max(0, -track.getBoundingClientRect().top / (track.offsetHeight - innerHeight)));
+    // Timeline: into the Caravanserai, back out, into the tower, back out, into your house.
+    const legs = [
+      ['court', 0.08, 0.2, 0.2, 0.32, 0.38],
+      ['tower', 0.38, 0.5, 0.5, 0.62, 0.68],
+      ['house', 0.68, 0.8, 0.8, 1.1, 1.1],
+    ];
+    let sq = 0,
+      shown = 0;
+    const layers = { court: dl('d-court'), tower: dl('d-tower'), house: dl('d-bare') };
+    Object.values(layers).forEach((l) => (l.style.opacity = '0'));
+    dl('d-full').style.opacity = '0';
+    let inside = null;
+    for (const [name, a, b, c, d, e] of legs) {
+      if (p >= a && p < e) {
+        const zin = seg(p, a, b),
+          zout = seg(p, d, e);
+        const t = p < d ? zin : 1 - zout;
+        zoomInto(dl('d-square'), DOOR[name], t);
+        const l = layers[name];
+        l.style.opacity = String(seg(t, 0.55, 0.95));
+        l.style.transform = `scale(${1.25 - 0.25 * seg(t, 0.55, 1)})`;
+        if (t > 0.9) inside = name;
+        sq = 1;
+      }
+    }
+    if (!sq) zoomInto(dl('d-square'), [0.5, 0.5], 0);
+    if (inside === 'house') dl('d-full').style.opacity = String(seg(p, 0.86, 0.98));
+    shown = inside === 'court' ? 1 : inside === 'tower' ? 2 : inside === 'house' ? 3 : 0;
+    TEXTS.forEach((t) => t.classList.toggle('on', Number(t.dataset.i) === shown && (shown > 0 || p < 0.08)));
+    STEPS.forEach((s) => (s.innerHTML = Number(s.dataset.i) === shown ? `<b>${s.textContent}</b>` : s.textContent));
+  }
+
+  // ---------- 4 · Lamplight ----------
+  const lamp = document.getElementById('lamp');
+  const finds = [...lamp.querySelectorAll('[data-find]')];
+  const count = document.getElementById('lamp-count');
+  const said = document.getElementById('said');
+  const choices = document.getElementById('choices');
+  function moveLamp(x, y) {
+    const r = lamp.getBoundingClientRect();
+    lamp.style.setProperty('--x', x + 'px');
+    lamp.style.setProperty('--y', y + 'px');
+    finds.forEach((f) => {
+      const fr = f.getBoundingClientRect();
+      if (Math.hypot(fr.left + fr.width / 2 - x - r.left, fr.top + fr.height / 2 - y - r.top) < 150) f.classList.add('seen');
+    });
+    const n = finds.filter((f) => f.classList.contains('seen')).length;
+    count.textContent = n === finds.length ? 'The whole square is lit.' : `Light up the square: ${n} of ${finds.length} found`;
+  }
+  lamp.addEventListener('pointermove', (e) => {
+    const r = lamp.getBoundingClientRect();
+    moveLamp(e.clientX - r.left, e.clientY - r.top);
+  });
+  const TALK = {
+    start: ['Move your lamp around the square. Or ask me something.', ['What is this place?', 'What can I learn?', 'Is it free?', 'I want in']],
+    'What is this place?': ['Waymark. A small, private learning hub. Every subject has its own hall, and your corner of the city grows as you learn.', ['What can I learn?', 'Who makes this?', 'I want in']],
+    'What can I learn?': ['Two halls are open. Arabic in the Caravanserai, Morse code in the Signal Tower. More are being built.', ['Arabic', 'Morse code', 'I want in']],
+    Arabic: ['Start with the first letter. Later you chat with the regulars over coffee, and soon you’ll sing along to songs.', ['Morse code', 'I want in']],
+    'Morse code': ['Start with the first beeps. You learn it by ear. Watch my lantern: that’s K. Long, short, long.', ['Arabic', 'I want in'], 'K'],
+    'Is it free?': ['Yes. There’s nothing to pay for, and no ads.', ['Who makes this?', 'I want in']],
+    'Who makes this?': ['Adam, as a personal project.', ['What can I learn?', 'I want in']],
+  };
+  const MORSE = { K: '-.-' };
+  function blink(letter) {
+    const l = document.createElement('span');
+    l.className = 'morse-lamp';
+    said.append(l);
+    let t = 0;
+    for (const s of MORSE[letter]) {
+      setTimeout(() => l.classList.add('on'), t);
+      t += s === '-' ? 600 : 200;
+      setTimeout(() => l.classList.remove('on'), t);
+      t += 200;
+    }
+  }
+  function say(k) {
+    if (k === 'I want in') {
+      said.textContent = 'Leave your name with me, and I’ll make sure you get an invite when there’s room.';
+      choices.innerHTML = '<label style="width:100%">Name <input autocomplete="name"></label><label style="width:100%">Email <input type="email" autocomplete="email"></label><button class="btn" type="button">Ask to join</button>';
+      return;
+    }
+    const [line, opts, morse] = TALK[k];
+    said.textContent = line;
+    if (morse) blink(morse);
+    choices.innerHTML = '';
+    for (const o of opts) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = o;
+      b.onclick = () => say(o);
+      choices.append(b);
+    }
+  }
+  say('start');
+
+  // ---------- frame loop ----------
+  function layout() {
+    if (!walk.hidden) {
+      const { bw, w } = cover(wBoard, walk);
+      walk.querySelector('.scroller').scrollLeft = (bw - w) * 0.55;
+    }
+    if (!lamp.hidden) moveLamp(lamp.clientWidth * 0.55, lamp.clientHeight * 0.55);
+    duskFrame();
+    doorsFrame();
+  }
+  addEventListener('scroll', () => requestAnimationFrame(() => (duskFrame(), doorsFrame())), { passive: true });
+  addEventListener('resize', layout);
+  route();
+</script>

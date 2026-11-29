@@ -1,0 +1,758 @@
+<title>Waymark Tour Preview</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@500;700&display=swap"
+/>
+<style>
+  /* C2 — the tour, by lamplight. One screen at a time. The viewer stays put and walks you through
+     the real city as you scroll: the square, the Caravanserai, the Signal Tower, your house.
+     Single dark look on purpose: the app's own wood, brass and vellum. */
+  :root {
+    --wood: #2a190f;
+    --wood-2: #3b2416;
+    --panel: #4a2e1b;
+    --brass: #e8a93a;
+    --vellum: #fbf1d8;
+    --soft: #e0cba3;
+    --lamp: #ffd36b;
+    --ink: #24160e;
+    --display: 'Cinzel', 'Trajan Pro', Georgia, serif;
+    --body: 'Alegreya Sans', 'Gill Sans', system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  html {
+    scroll-snap-type: y proximity;
+    scroll-behavior: smooth;
+  }
+  body {
+    margin: 0;
+    background: var(--wood);
+    color: var(--vellum);
+    font: 400 1.125rem/1.55 var(--body);
+  }
+  h1,
+  h2 {
+    font-family: var(--display);
+    font-weight: 700;
+    line-height: 1.12;
+    margin: 0;
+    text-wrap: balance;
+  }
+  p {
+    margin: 0;
+  }
+  a {
+    color: inherit;
+  }
+  :focus-visible {
+    outline: 3px solid var(--lamp);
+    outline-offset: 3px;
+  }
+  .gutter {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .inner {
+    max-width: 1180px;
+    margin-inline: auto;
+  }
+
+  /* top bar */
+  .bar {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 20;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
+    padding-bottom: 16px;
+    background: linear-gradient(var(--wood) 40%, #2a190f00);
+  }
+  .bar .inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .mark {
+    font: 700 1.25rem var(--display);
+    color: var(--brass);
+    text-decoration: none;
+  }
+  .signin {
+    font-weight: 700;
+  }
+
+  /* the trail of waymarks: where you are on the page */
+  .trail {
+    position: fixed;
+    z-index: 15;
+    right: max(18px, env(safe-area-inset-right, 0px));
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+    gap: 18px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .trail a {
+    display: block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--brass);
+    position: relative;
+  }
+  .trail a::after {
+    content: attr(data-name);
+    position: absolute;
+    right: 22px;
+    top: 50%;
+    translate: 0 -50%;
+    white-space: nowrap;
+    font-size: 0.9rem;
+    color: var(--soft);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .trail a:hover::after,
+  .trail a:focus-visible::after {
+    opacity: 1;
+  }
+  .trail a[aria-current='true'] {
+    background: var(--lamp);
+    border-color: var(--lamp);
+    box-shadow: 0 0 14px var(--lamp);
+  }
+
+  /* the story: text steps on the left, one sticky viewer on the right */
+  .story .inner {
+    display: grid;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.3fr);
+    gap: clamp(28px, 4vw, 64px);
+  }
+  .step {
+    min-height: 100svh;
+    display: grid;
+    align-content: center;
+    gap: 18px;
+    padding-block: 96px 64px;
+    scroll-snap-align: start;
+  }
+  h1 {
+    font-size: clamp(2.1rem, 4vw, 3.2rem);
+  }
+  h2 {
+    font-size: clamp(1.7rem, 3vw, 2.4rem);
+  }
+  .lead {
+    font-size: 1.2rem;
+    color: var(--soft);
+    max-width: 30em;
+  }
+  .step p {
+    color: var(--soft);
+    max-width: 30em;
+  }
+  .btn {
+    justify-self: start;
+    display: inline-block;
+    padding: 14px 26px;
+    border-radius: 10px;
+    border: 0;
+    background: var(--brass);
+    color: var(--ink);
+    font: 700 1.15rem var(--body);
+    text-decoration: none;
+    box-shadow: 0 3px 0 #9b6a1c;
+    cursor: pointer;
+  }
+  .note {
+    font-size: 1rem;
+  }
+  .cue {
+    margin-top: 28px;
+    font-size: 1rem;
+    color: var(--brass);
+    text-decoration: none;
+  }
+
+  .stage {
+    position: relative;
+  }
+  .viewer {
+    position: sticky;
+    top: calc(50svh - min(24vw, 300px));
+    margin: 0;
+    margin-top: calc(50svh - min(24vw, 300px));
+    border: 3px solid var(--brass);
+    border-radius: 16px;
+    background: var(--panel);
+    padding: 10px;
+    box-shadow: 0 24px 60px #0008;
+  }
+  .frame {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    max-width: 100%;
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--wood-2);
+  }
+  .frame img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 0.7s ease, scale 6s ease-out;
+    scale: 1;
+  }
+  .frame img.on {
+    opacity: 1;
+    scale: 1.06;
+  }
+  .frame img.grown {
+    transition: none;
+  }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+    overflow-x: auto;
+  }
+  .tab {
+    flex: 1 0 auto;
+    padding: 9px 12px;
+    border-radius: 8px;
+    text-align: center;
+    font: 700 1rem var(--body);
+    color: var(--soft);
+    text-decoration: none;
+  }
+  .tab[aria-current='true'] {
+    background: var(--vellum);
+    color: var(--ink);
+  }
+  .caption {
+    padding: 10px 6px 2px;
+    color: var(--soft);
+    font-size: 1rem;
+    min-height: 3.2em;
+  }
+
+  /* try it: the Morse key and the letter card */
+  .try {
+    display: grid;
+    gap: 12px;
+    justify-items: start;
+    margin-top: 6px;
+    padding: 18px 20px;
+    border-radius: 12px;
+    background: var(--wood-2);
+    border: 1px solid #6b4a30;
+    max-width: 30em;
+  }
+  .try__label {
+    font-size: 0.95rem;
+    color: var(--brass);
+    font-weight: 700;
+  }
+  .key {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    border: 4px solid var(--brass);
+    background: radial-gradient(circle at 40% 35%, #6b4a30, #2a190f);
+    color: var(--vellum);
+    font: 700 1rem var(--body);
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+  }
+  .key.down {
+    background: var(--lamp);
+    color: var(--ink);
+    box-shadow: 0 0 30px var(--lamp);
+  }
+  .sent {
+    font: 700 2rem/1 var(--display);
+    letter-spacing: 0.25em;
+    min-height: 1em;
+    color: var(--lamp);
+  }
+  .letter {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 18px;
+    align-items: center;
+  }
+  .glyph {
+    width: 96px;
+    height: 96px;
+    border-radius: 12px;
+    border: 3px solid var(--brass);
+    background: var(--vellum);
+    color: var(--ink);
+    font: 700 3.4rem/1 'Noto Naskh Arabic', 'Geeza Pro', 'Arial', serif;
+    cursor: pointer;
+  }
+  .glyph[aria-pressed='true'] {
+    background: var(--lamp);
+  }
+
+  /* the last two screens: one thing at a time, centered like a page of its own */
+  .solo {
+    min-height: 100svh;
+    display: grid;
+    align-content: center;
+    padding-block: 96px 48px;
+    scroll-snap-align: start;
+    background: radial-gradient(60% 50% at 50% 30%, #4a2e1b, var(--wood));
+  }
+  .col {
+    width: 100%;
+    max-width: 620px;
+    margin-inline: auto;
+    display: grid;
+    gap: 18px;
+  }
+  .col > p {
+    color: var(--soft);
+  }
+  form {
+    display: grid;
+    gap: 14px;
+    margin-top: 8px;
+  }
+  label {
+    display: grid;
+    gap: 6px;
+    font-weight: 700;
+    font-size: 1rem;
+  }
+  input {
+    font: inherit;
+    padding: 11px 12px;
+    border-radius: 10px;
+    border: 1px solid #7a5638;
+    background: var(--wood-2);
+    color: var(--vellum);
+  }
+  .check {
+    display: flex;
+    gap: 10px;
+    align-items: start;
+    font-weight: 400;
+  }
+  .check input {
+    margin-top: 4px;
+  }
+  .small {
+    font-size: 0.95rem;
+    color: var(--soft);
+  }
+  .done {
+    color: var(--lamp);
+    font-weight: 700;
+  }
+  .faqtools {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 16px;
+  }
+  .ghost {
+    background: none;
+    border: 2px solid var(--brass);
+    color: var(--vellum);
+    border-radius: 10px;
+    padding: 8px 14px;
+    font: 700 1rem var(--body);
+    cursor: pointer;
+  }
+  details {
+    border-top: 1px solid #5a3d27;
+    padding-block: 13px;
+  }
+  details:last-of-type {
+    border-bottom: 1px solid #5a3d27;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 700;
+  }
+  details p {
+    margin-top: 6px;
+    color: var(--soft);
+  }
+  footer {
+    margin-top: 40px;
+    display: flex;
+    gap: 22px;
+    flex-wrap: wrap;
+    font-size: 0.95rem;
+    color: var(--soft);
+  }
+
+  @media (max-width: 860px) {
+    .trail {
+      display: none;
+    }
+    .story .inner {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .stage {
+      order: -1;
+      position: sticky;
+      top: calc(env(safe-area-inset-top, 0px) + 58px);
+      z-index: 5;
+      background: var(--wood);
+      padding-bottom: 8px;
+    }
+    .viewer {
+      position: static;
+      margin-top: 0;
+      padding: 6px;
+    }
+    .caption {
+      display: none;
+    }
+    .story {
+      padding-top: 60px;
+    }
+    .step {
+      min-height: 72svh;
+      padding-block: 24px 48px;
+      align-content: start;
+      scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 300px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    .frame img {
+      transition: none;
+      scale: 1 !important;
+    }
+  }
+</style>
+
+<header class="bar gutter">
+  <div class="inner">
+    <a class="mark" href="#square">Waymark</a>
+    <a class="signin" href="#">Sign in</a>
+  </div>
+</header>
+
+<ol class="trail" aria-label="On this page">
+  <li><a href="#square" data-name="The square" aria-current="true"></a></li>
+  <li><a href="#caravanserai" data-name="The Caravanserai"></a></li>
+  <li><a href="#tower" data-name="The Signal Tower"></a></li>
+  <li><a href="#house" data-name="Your house"></a></li>
+  <li><a href="#join" data-name="Join"></a></li>
+  <li><a href="#questions" data-name="Questions"></a></li>
+</ol>
+
+<main>
+  <div class="story gutter">
+    <div class="inner">
+      <div class="steps">
+        <section class="step" id="square" data-step="0">
+          <h1>Learn things by walking around a city.</h1>
+          <p class="lead">
+            Waymark is a small, private learning hub. Every subject has its own hall. You walk in,
+            learn something, and your corner of the city gets a little bigger.
+          </p>
+          <a class="btn" href="#join">Join the private testing</a>
+          <p class="note">Have an invite? Open the link you were sent.</p>
+          <a class="cue" href="#caravanserai">Scroll to walk in ↓</a>
+        </section>
+
+        <section class="step" id="caravanserai" data-step="1">
+          <h2>The Caravanserai: Arabic</h2>
+          <p>
+            Start with the first letter. Later you chat with the regulars over coffee, and soon
+            you’ll sing along to songs. Thousands of words live in this courtyard.
+          </p>
+          <div class="try">
+            <span class="try__label">Try your first letter</span>
+            <div class="letter">
+              <button class="glyph" id="glyph" type="button" aria-pressed="false" lang="ar">
+                ب
+              </button>
+              <p id="glyph-says">Tap the letter.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="step" id="tower" data-step="2">
+          <h2>The Signal Tower: Morse code</h2>
+          <p>Start with the first beeps. You end up sending messages with a key. You learn it by ear.</p>
+          <div class="try">
+            <span class="try__label">Send your first letter: K is long, short, long</span>
+            <button class="key" id="key" type="button">Hold</button>
+            <span class="sent" id="sent" aria-live="polite"></span>
+            <p class="small" id="key-says">Press and hold the key. A short press is a dot.</p>
+          </div>
+        </section>
+
+        <section class="step" id="house" data-step="3">
+          <h2>Your corner of the city</h2>
+          <p>
+            You start with a bare room. Rooms and ranks come as you go, and there’s a streak to keep.
+          </p>
+          <p>
+            Friends can drop in, too. Add one and you can walk into their home. Challenge them in the
+            arena. Send a gift either way.
+          </p>
+        </section>
+      </div>
+
+      <div class="stage">
+        <figure class="viewer">
+          <div class="frame">
+            <img class="on" data-layer="0" src="img/city.jpg" alt="The city square" />
+            <img data-layer="1" src="img/caravanserai.jpg" alt="The Caravanserai's courtyard" />
+            <img data-layer="2" src="img/signal-tower.jpg" alt="Inside the Signal Tower" />
+            <img data-layer="3" src="img/room-bare.jpg" alt="A bare room" />
+            <img data-layer="4" src="img/room-full.jpg" alt="The same room, furnished" />
+          </div>
+          <nav class="tabs" aria-label="Places">
+            <a class="tab" href="#square" aria-current="true">The square</a>
+            <a class="tab" href="#caravanserai">Caravanserai</a>
+            <a class="tab" href="#tower">Signal Tower</a>
+            <a class="tab" href="#house">Your house</a>
+          </nav>
+          <figcaption class="caption" id="caption">
+            Two halls are open. More are being built.
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+
+  <section class="solo gutter" id="join">
+    <div class="col">
+      <h2>Join the private testing</h2>
+      <p>
+        The next hall goes on the empty lot. What would you like to learn? Leave your name and we’ll
+        send you an invite when there’s room.
+      </p>
+      <form id="join-form">
+        <label>Name <input id="name" autocomplete="name" required /></label>
+        <label>Email <input id="email" type="email" autocomplete="email" required /></label>
+        <label>What would you like to learn? (optional) <input id="learn" /></label>
+        <label class="check"
+          ><input id="consent" type="checkbox" required /> I agree that Waymark keeps my name and
+          email to invite me.</label
+        >
+        <button class="btn" type="submit">Ask to join</button>
+        <p class="small" id="join-status" aria-live="polite">
+          We use this only to invite you. We delete it once you’re invited or turned down, or when you
+          ask.
+        </p>
+      </form>
+    </div>
+  </section>
+
+  <section class="solo gutter" id="questions">
+    <div class="col">
+      <div class="faqtools">
+        <h2>Questions</h2>
+        <button class="ghost" id="openall" type="button">Open all</button>
+      </div>
+      <div id="faq">
+        <details>
+          <summary>Is it free?</summary>
+          <p>Yes. There’s nothing to pay for, and no ads.</p>
+        </details>
+        <details>
+          <summary>Who can join?</summary>
+          <p>
+            Friends of players can join with an invite link. Anyone else can leave a name, and we’ll
+            invite them when there’s room.
+          </p>
+        </details>
+        <details>
+          <summary>Do I need to know any Arabic or Morse first?</summary>
+          <p>No. Arabic starts with the first letter, and Morse with the first two sounds.</p>
+        </details>
+        <details>
+          <summary>How much time does it take?</summary>
+          <p>Your daily goal starts at 15 minutes, and you can set it anywhere from 5 to 60.</p>
+        </details>
+        <details>
+          <summary>What do I need?</summary>
+          <p>A phone or a computer with a browser. Headphones help for Morse.</p>
+        </details>
+        <details>
+          <summary>Who can see what I do?</summary>
+          <p>
+            Friends you add can see your progress and your room. What you say to the regulars, the
+            radio room and the coach goes to AI services so they can reply. Nothing is sold.
+          </p>
+        </details>
+        <details>
+          <summary>Can I take my data and leave?</summary>
+          <p>
+            Yes. In Settings you can download a file of your progress, reviews, room and notes, or
+            delete your account.
+          </p>
+        </details>
+        <details>
+          <summary>Who makes this?</summary>
+          <p>Adam, as a personal project. Ask for a new hall in the form above.</p>
+        </details>
+      </div>
+      <footer>
+        <a href="#">Sign in</a><a href="#join">Join the private testing</a
+        ><a href="#">The code, for the curious</a><span>Contact: adam.zvulun@gmail.com</span>
+      </footer>
+    </div>
+  </section>
+</main>
+
+<script>
+  const CAPTIONS = [
+    'Two halls are open. More are being built.',
+    'The Caravanserai. Sit at the scribe’s table for your first letters.',
+    'The Signal Tower. Your first two sounds are K and M.',
+    'Your house. It fills up as you learn.',
+  ];
+  const layers = [...document.querySelectorAll('.frame img')];
+  const tabs = [...document.querySelectorAll('.tab')];
+  const trail = [...document.querySelectorAll('.trail a')];
+  const caption = document.getElementById('caption');
+  const house = document.getElementById('house');
+  let at = 0;
+
+  function show(n) {
+    at = n;
+    layers.forEach((img) => {
+      const l = Number(img.dataset.layer);
+      img.classList.toggle('on', l === n || (n === 3 && l === 4 && img.classList.contains('grown')));
+    });
+    tabs.forEach((t, i) => t.setAttribute('aria-current', String(i === n)));
+    caption.textContent = CAPTIONS[n];
+  }
+  function mark(id) {
+    trail.forEach((a) => a.setAttribute('aria-current', String(a.getAttribute('href') === '#' + id)));
+  }
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        mark(e.target.id);
+        if (e.target.dataset.step) show(Number(e.target.dataset.step));
+      }
+    },
+    // On a phone the viewer sits at the top, so the band that counts is lower down.
+    { rootMargin: matchMedia('(max-width: 860px)').matches ? '-62% 0px -33% 0px' : '-45% 0px -50% 0px' },
+  );
+  document.querySelectorAll('.step, .solo').forEach((s) => io.observe(s));
+
+  // In your house, the room furnishes itself as you scroll through that screen.
+  const full = layers[4];
+  addEventListener(
+    'scroll',
+    () => {
+      if (at !== 3) return;
+      const r = house.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, (innerHeight * 0.6 - r.top) / (r.height * 0.6)));
+      full.classList.add('grown');
+      full.style.opacity = String(p);
+    },
+    { passive: true },
+  );
+
+  // The letter card.
+  const glyph = document.getElementById('glyph');
+  const says = document.getElementById('glyph-says');
+  glyph.addEventListener('click', () => {
+    const on = glyph.getAttribute('aria-pressed') !== 'true';
+    glyph.setAttribute('aria-pressed', String(on));
+    says.textContent = on
+      ? 'This is bā’. It sounds like the b in “bed”. One dot under a bowl.'
+      : 'Tap the letter.';
+  });
+
+  // The Morse key: hold for a dash, tap for a dot. K is dash, dot, dash.
+  const key = document.getElementById('key');
+  const sent = document.getElementById('sent');
+  const keySays = document.getElementById('key-says');
+  let audio, osc, gain, downAt, idle, code = '';
+  function tone(on) {
+    try {
+      audio ??= new AudioContext();
+      if (!osc) {
+        osc = audio.createOscillator();
+        gain = audio.createGain();
+        osc.frequency.value = 600;
+        gain.gain.value = 0;
+        osc.connect(gain).connect(audio.destination);
+        osc.start();
+      }
+      gain.gain.setTargetAtTime(on ? 0.15 : 0, audio.currentTime, 0.008);
+    } catch {
+      /* no sound: the light still shows */
+    }
+  }
+  function press() {
+    if (downAt) return;
+    clearTimeout(idle);
+    downAt = performance.now();
+    key.classList.add('down');
+    tone(true);
+  }
+  function release() {
+    if (!downAt) return;
+    const held = performance.now() - downAt;
+    downAt = 0;
+    key.classList.remove('down');
+    tone(false);
+    code += held < 200 ? '·' : '–';
+    sent.textContent = code;
+    idle = setTimeout(() => {
+      keySays.textContent =
+        code === '–·–'
+          ? 'That’s K. You just sent your first letter.'
+          : `That was ${code}. Try long, short, long.`;
+      code = '';
+    }, 900);
+  }
+  key.addEventListener('pointerdown', (e) => {
+    key.setPointerCapture(e.pointerId);
+    press();
+  });
+  key.addEventListener('pointerup', release);
+  key.addEventListener('pointercancel', release);
+  key.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      press();
+    }
+  });
+  key.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' || e.code === 'Enter') release();
+  });
+
+  // The form only says thank you here: this is a preview.
+  document.getElementById('join-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const s = document.getElementById('join-status');
+    s.textContent = 'Thank you! You’re on the list.';
+    s.className = 'done';
+  });
+
+  const openall = document.getElementById('openall');
+  const items = [...document.querySelectorAll('#faq details')];
+  openall.addEventListener('click', () => {
+    const open = openall.textContent === 'Open all';
+    items.forEach((d) => (d.open = open));
+    openall.textContent = open ? 'Close all' : 'Open all';
+  });
+</script>

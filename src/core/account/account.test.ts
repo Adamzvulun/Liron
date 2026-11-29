@@ -45,6 +45,7 @@ describe('readMyData', () => {
       'my_notes',
       'my_gifts',
       'my_challenges',
+      'my_song_fixes',
       'fellowship',
     ]);
     expect((data.review_log as unknown[]).length).toBe(1003);

@@ -636,3 +636,283 @@
    - **The /away run stops here.** Everything left needs Adam: the releases (v1.7.0 to v1.13.0), 13.2's production numbers, Phase 11's sentence list, and 15.3's keys. 15.4 and 15.5 need 15.3.
 204. **v1.7.0 released (2026-11-28).** Adam merged release PR #485 into `main` (`fe988c56`). The DB migrate run on `main` passed and applied `20270123000000_visiting_live.sql` to production. The live site answers 200 and its bundle carries 1.7.0; `/api/partner` answers 405 to a GET, as it should (POST only). `main` is now at v1.7.0, so the next release PR from `dev` starts from there.
 
+205. **Releases (Adam, 2026-11-28: "release, close the built issues. I don't want to run anything myself. When we get to 15.3 we'll deal with the API keys").**
+   - **v1.7.0 is live** (#485, merge commit). DB migrate applied `20270123000000_visiting_live.sql` to `waymark-prod`.
+   - **v1.8.0 is live** (#547). Following ADR 0049, it carries everything on `dev`: Phase 10, the builds of v1.10–v1.12 (Phases 12–14), and 11.1 and 15.1–15.2, which players can't see yet. Its six migrations (`20270124…`–`20270129…`) were applied by DB migrate on `main`. VERSIONS.md marks v1.10–v1.12 as shipped in v1.8.0. v1.9.0 (Phase 11) and v1.13.0 (Phase 15) stay planned.
+   - **Tags:** none. The git proxy refuses tag pushes and there is no tool for GitHub Releases, so none were made. Adam has not asked for them.
+   - **Issues closed:** #502, #511, #518, #521 (the releases); #498 (tidy the backlog); #495, #497, #513, #514 (the epics); #447 (its last item shipped in v1.7.0). The task issues had closed already. #516 stays open: its retention ADR needs production numbers.
+   - **Adam runs nothing.** The deck tests and the sentence list wait on the deck (his machine). The `delete_my_account` try on `waymark-dev` is covered by `supabase/tests/delete-account.test.ts`. 13.2's numbers come only if the database grows.
+   - **Next:** wait for Adam. Then 15.3, whose keys he'll handle when we get there.
+206. **graphify becomes a permanent part of the setup (Adam, 2026-11-28).** Branch `claude/graphify-setup`. How it works, and how to remove it, is in [RUNNING.md](RUNNING.md#claudes-session-tools-graphify).
+   - **Version:** `graphifyy[sql]==0.9.108` (Apache 2.0). It is the newest release that's two weeks old. The `sql` extra adds the 94 migrations to the graph.
+   - **Build:** code-only, about 15 s from nothing, about 4,400 nodes. `graphify-out/` is gitignored and rebuilt each session. Committing it would add a 4 MB file that changes on every commit.
+   - **The docs and semantic pass** costs tokens, so it waits for Adam's OK.
+   - **Auto-compact:**
+     - `"autoCompactWindow": 450000` is in `.claude/settings.json`.
+     - The old `CLAUDE_CODE_AUTO_COMPACT_WINDOW` env entry is removed: the env var would win over the setting.
+     - The cloud environment sets no such variable, and there are no `modelSettings`.
+     - Opus, Sonnet and Haiku 5.5 all have a native 1M window, so 450K applies everywhere. The default trigger is about 967K.
+     - The long runners also carry the setting in their frontmatter: architect, agent-architect, reviewer, builder and tester.
+   - **Ponytail** reaches cloud sessions because it's synced from Adam's claude.ai account. The docs say a cloud session ignores the marketplaces a repo lists. The hook checks for it and says how to fix it if it's missing.
+   - **uv's own installer** downloads from GitHub releases, which this environment refuses (403). The hook falls back to `pip install uv`, from PyPI.
+   - graphify's install wrote a root `CLAUDE.md`. Its rules were merged into the Orchestrator section of `.claude/CLAUDE.md` and the root file was dropped. `scout` and `agent-architect` got Bash, for `graphify` only.
+   - **Proof in a fresh session** (a cloud session this one started, on the branch). These passed:
+     - the hook ran, and its status line printed;
+     - graphify 0.9.108 with all git hooks;
+     - the graph built at session start (4,402 nodes);
+     - `autoCompactWindow` 450000 from settings, with no env override. The session's own record shows `autocompact_state.source: settings`, an effective window of 430,000 (450,000 less the output reserve) and `max_tokens` 450,000.
+
+     Ponytail was **off** there: a session started by another session doesn't get Adam's synced plugins. So the six ponytail skills are now vendored in `.claude/skills/ponytail*` (MIT, v5.3.3). The agents preload those, and without the plugin the hook prints ponytail's rules into the session.
+   - **The real task** (`spell-90` had no test; commit `460d32a` on this branch):
+     - **Searches:** the orchestrator made 3 graph queries and 0 Grep/Glob calls, plus two greps in Bash for exact lines.
+     - **Agents:** builder took 10 tool calls (21.6k tokens) and reviewer 4 (16.9k), with `graphify affected` after `graphify update .`.
+     - **Where the graph fell short:** it holds symbols, not string literals, so `'spell-90'` still needed a grep. The default 2,000-token query was noisy (SQL migrations matched "events"). After edits it needs `graphify update .`.
+
+207. **Self-improvement loops for the agent team (Adam, 2026-11-28).** #550, #551, #552, all on `dev`. The rules are in `.claude/CLAUDE.md` (Self-improvement), the files in `.claude/improve/`.
+   - **What runs:**
+     - every task gets a row in `improve/LOG.md`, and every agent's report ends with `Lessons:`;
+     - seven agents keep `memory: project`; the read-only ones (scout, cleanup, reviewer, researcher) write only to their own memory folder, through `.claude/hooks/write-only-under.sh`;
+     - the `retro` agent (opus/high) writes only to `improve/` and proposes at most 5 changes. Commands: `/retro`, `/improve <n>` and `/scoreboard`;
+     - the session-start line shows "tasks since retro N" and asks for `/retro` at 10.
+   - **Retro 1** ran on the work so far. Adam approved its three proposals, and #551 applied them as separate `improve:` commits (`677d369`, `2e5c02a`, `7278143`), merged with a merge commit so each can be reverted alone. Their verdicts are pending until the next retro.
+   - **`/away`** now reads the session-start line first, logs each item, runs at most one retro per run, and applies only small proposals (#552).
+   - **Not yet seen live:** the memory write guards. The session that built them kept the old agent definitions, so the first new session is their first real use. The guard script itself is tested (`tests/write-guard.test.ts`).
+
+208. **Read-only agents get Write and Edit for their memory (Adam, 2026-11-28: "Ok to all").** Branch `claude/practical-cray-bc4lf9`.
+   - **Found:** the live guard test (scout, haiku) had no Write tool. `memory: project` does not add Write and Edit to an agent whose `tools:` list is explicit, so scout, reviewer, cleanup and researcher could not save memory at all.
+   - **Fixed:** those four list `Write, Edit` now; their hooks (`write-only-under.sh`) still confine writes to their own `.claude/agent-memory/<name>/`. ROSTER.md says so.
+   - **Seen live (2026-11-28, the next session): the guard does not fire.** scout (haiku) had Write and Edit, and no hook message came back. The Write to `.claude/guard-test.md` succeeded, the Write to its memory succeeded, `echo x > .claude/guard-test.md` succeeded and `graphify update .` ran. `npx vitest run tests/write-guard.test.ts` couldn't run because `node_modules` wasn't installed. Given the same input by hand, `write-only-under.sh` blocks both calls with exit 2 and the expected `blocked: …` message. The cause, from the hooks docs: hooks in a project subagent's frontmatter run only once the workspace trust dialog has been accepted, and a cloud or `-p` session never shows it. Settings-file hooks run inside subagents, and their input names the agent in `agent_type`.
+   - **Fixed and seen live (Adam: "Do whatever you think is best"):** `.claude/settings.json` runs `.claude/hooks/agent-guard.sh` on Write, Edit, MultiEdit, NotebookEdit and Bash. It reads `agent_type` and runs `write-only-under.sh` with each agent's folder: scout, reviewer and cleanup get their memory folder plus read-only Bash, researcher gets its memory folder, and retro gets `.claude/improve`. The main session and other agents pass through. An unreadable call that names an agent is blocked. The five agents lost their frontmatter `hooks:`, so the rule lives in one place. Tested in `tests/write-guard.test.ts`. Rerun live, without restarting the session, since settings hooks reload: the Write to `.claude/guard-test.md` was blocked, the memory Write allowed, `echo x >` blocked (`blocked: read-only Bash here …`), `graphify update .` blocked (`blocked: graphify update isn't allowed`) and `npx vitest run` allowed (11 tests passed). The reviewer then found that brace expansion (`--outpu{t,t}=x`) and abbreviated git flags (`--outp=`) got past the flag check, so `{` is now refused and the flags are matched by prefix (tested). The test files were deleted.
+   - **Read-only Bash (Adam: "Ok to all"):** scout, reviewer and cleanup now run their hook with `--bash-read-only`, like retro. The allowlist gained `npx vitest run <paths>` (plain path words only, so no flag, quoted or not, can write snapshots), and git commands may not contain quotes (`--out""put` hid a flag). Both tested. `graphify update` stays blocked, so the orchestrator refreshes the graph before briefing them.
+
+209. **`/away` run, 2026-11-28 (evening): Phase 15.3, the songs' server.** The session-start line was complete (graphify 0.9.108, graph updated, ponytail on, 7 tasks since retro). #525 is split in two, each with its own PR: **15.3a**, the database, and **15.3b**, `api/song.ts`, the eval script and the docs.
+   - **Adam's setup for songs (nothing is set up yet; the code ships switched off until the keys exist).** Keys go only in Vercel (Settings → Environment Variables, ticked for Production and Preview), never in chat.
+     1. **Google Cloud, a new project just for songs.** Go to console.cloud.google.com, then New project, named for example `waymark-songs`. Its own project keeps a busy evening of songs from using the Radio Room's quota, because Gemini's limits are per project.
+     2. **Billing on that project:** Billing, then Link a billing account.
+     3. **A budget alert:** Billing, then Budgets & alerts, then Create budget, scoped to that project (for example $10 a month, with emails at 50%, 90% and 100%). **A Google budget only warns; it doesn't stop spending.** The hard stops are the game's own: 7 hours of video a day game-wide and 5 new songs a player a day. If you want a hard cap at Google too, lower the Generative Language API's requests-per-day quota (APIs & Services, then Quotas).
+     4. **The key:** in aistudio.google.com, open API keys, then Create API key, and pick the `waymark-songs` project. In Vercel it's **`GEMINI_SONGS_API_KEY`**.
+     5. **Claude:** in console.anthropic.com, open API keys and create one. In Vercel it's **`ANTHROPIC_API_KEY`**. Under Settings, then Limits, set a **monthly spend limit**. Unlike Google's budget, this one is a hard stop. The game also counts Claude's spend in `songs_budget` and falls back to Gemini and then Groq at 80%.
+     6. **Already in Vercel and reused:** `SUPABASE_SECRET_KEY` (only the server writes the shared songbook) and `GROQ_API_KEY` (the last fallback for explaining).
+     7. **Then:** tell Claude, who runs `scripts/song-eval.ts` on the paid project. That eval gates #525 (its pass marks are in the issue), and the real cost per song goes into RUNNING.md.
+   - **Decisions while Adam was away:**
+     - *How should the server call Claude?* With `fetch` to the Messages API, not the `@anthropic-ai/sdk` package. Why: a new dependency needs an ADR that Adam approves, and `api/partner.ts` already calls Gemini and Groq with `fetch`. **Confirmed by Adam (2026-11-29).** To undo: an ADR for the SDK, then swap the one `fetch` call.
+     - *Should Claude's refusal fallback be on?* Yes, `fallbacks: "default"`, as the API reference recommends for `claude-opus-5-5`. A refused line still falls back to Gemini and then Groq. To undo: drop the field.
+     - *One PR or two for #525?* Two (15.3a database, 15.3b server), so each can be undone alone. #525 stays open until the eval passes, which needs Adam's keys.
+     - *Does a song refused by a daily limit still go in the player's songbook?* No. Only an opened song is recorded. To undo: one line in `claim_song`.
+     - *Which day counts for the 7-hour site cap?* The UTC day. The per-player limits use the player's own day. To undo: change the site day's zone in `claim_song`.
+     - *When does a song heard by ear get its second listen and Claude's settling?* Later, in a `settle` call that runs once per song (`begin_settle()`), after the song already plays. That keeps one Gemini attempt per call. To undo: fold settle into listen.
+     - *Should a song that keeps failing be retried for ever?* No. After 4 paid answers that couldn't be used, it fails as `unheard`, and RUNNING.md says how to reopen it. Timeouts and 503s aren't counted. **Confirmed by Adam (2026-11-29)** (the number 4).
+     - *How much should Claude spend on songs in a month?* The game's own budget, `SONGS_CLAUDE_MONTHLY_USD`, defaults to $10, and at 80% explaining moves to Gemini and then Groq. **Confirmed by Adam (2026-11-29)**; Adam sets the real hard limit in the Claude Console.
+     - *What happens to a line whose Latin still fails the check?* It's shown without Latin and asked again the next time that line is explained. Requirement 20 is updated to match. To undo: re-ask inside explain.
+     - *Where do known words take the deck's spelling?* In 15.4, on the player's side, because the deck is private and the server never sees it. This only moves the work, nothing is dropped.
+   - **Done:** 15.3a merged (#556). On the way, the CI found that the e2e fake Supabase must serve every table "Take your data" reads. 15.3b merged (#557).
+   - **15.4, the singer's corner (#526):** the corner in the Caravanserai's courtyard (`?open=song`), opened after chapter 5. Paste a YouTube link, and the song plays in YouTube's own player (nocookie, nothing over it) with lines and words lit in time. Each word has a popover (gloss, "new" or "known", Fix this word, undo). A per-song timing nudge is saved by `set_song_nudge` (migration `20270131000000`). The guidebook has a songs page with the privacy lines. Tests: `plan.test.ts`, `api.test.ts`, the nudge tests, and `tests/e2e/song.spec.ts` (including exactly 6 busy listens, then "still busy").
+     - **Decisions while Adam was away:**
+       - *What does "after chapter 5" mean?* `words.trials` includes 5. To undo: `SONG_CHAPTER` in `progress.ts`.
+       - *Where is the way in?* A button under the courtyard's road line. **Confirmed by Adam (2026-11-29).**
+       - *Which words count as known?* `words.met` plus the review cards. Lesson-only words (REVIEWS) aren't counted yet.
+       - *Which script are the transliterations in?* Hebrew letters if the player types Hebrew (`typesHebrew`), otherwise Latin.
+       - *How often does the corner retry a busy song?* At 30 s, then 1, 2, 4 and 8 min, so 6 listens at most. Then it says "The singer is still busy…". **Confirmed by Adam (2026-11-29).**
+       - *What does the privacy line say?* It names every outside service: YouTube's player; Gemini and Claude, which write the lines; Groq, the fallback explainer; and LRCLIB, which gets the title and length. And it says the songbook is shared with every signed-in player.
+     - **Known gaps:**
+       - no per-word dialect notes;
+       - a failed nudge save is silent, and each click is one call;
+       - the songbook lists the 20 most recent;
+       - not yet in `ARABIC_DOORS` or `accessibility.spec`;
+       - the spec's Docs item (ARCHITECTURE, RUNNING) stays open for 15.5.
+   - **Merged:** 15.4 (#558) and retro 2 (#559). Retro 2 applied proposals #4, #7 and #8 (builder facts, −4 duplicated lines). **#5 and #6 wait for Adam**, because they change CLAUDE.md's orchestrator steps:
+     - #5: the full checks before the PR, with the results passed to the reviewer;
+     - #6: builder tasks sized to fit their turns.
+   - **15.5, *Keep this line* (#527).**
+     - **What it adds:**
+       - a "Keep this line" button in the karaoke, at most 10 lines per song, through `keep_song_line` (migration `20270201000000`), which returns true only for a new line;
+       - "Sing back your kept lines" in the corner: each card plays the line in YouTube's player and blanks one word (two after 3 reviews), with 4 choices, graded as a `listen` result;
+       - the events `song-open`, `song-line-kept` and `song-review` (caps 20, 20 and 5);
+       - the contract "Sing along: keep 2 lines" (15 gold).
+     - **Decisions while Adam was away:**
+       - *Where do song cards get reviewed?* On their own screen in the corner, like Spell it. The game has no shared review session.
+       - *Does opening a song count as a session?* No. `song-open` is held and saved with the first kept line, so opening songs alone can't pay "Finish 3 sessions" or keep a streak. **Confirmed by Adam (2026-11-29).** To undo: send it on open in `Karaoke.tsx`.
+       - *When do two words go missing?* From a card's 4th review (3 or more reviews). Distractors come from the song's other lines. **Confirmed by Adam (2026-11-29).**
+       - *How are two blanks graded?* By the worse one.
+     - **Known gaps:**
+       - a kept line can't be removed;
+       - the review loads at most 200 kept lines;
+       - the 10-line cap isn't tested under concurrency (the lock covers it);
+       - `ARCHITECTURE.md` doesn't exist, so the spec's Docs line stays open.
+   - **Now:** 15.6 is the v1.13.0 release, which is Adam's. Nothing else in Next can be done without him.
+   - **Known gaps in 15.3b** (in the code as comments):
+     - `settle` takes no listen lease (`begin_settle` stops a second run);
+     - a Gemini timeout isn't counted toward the 4;
+     - the explain chain's worst case (30 + 30 s, then Groq) can pass the 60 s `maxDuration`, and the client retries;
+     - nothing has been run against the live APIs: the request shapes follow the docs and the 2026-11-23 tests.
+   - **2026-11-29, Adam back:** he confirmed every provisional decision in this item and approved retro 2's proposals #5 and #6 (applied, `.claude/improve/CHANGELOG.md`). The keys come later. At his request, every open issue was closed except the songs' #522, #525 and #528:
+     - closed as **done**: #9, #38, #39, #304, #305, #306, #320;
+     - closed as **not planned for now**, still tracked in PLAN.md, LATER.md or the backlog: #137, #307, #308, #332, #337, #342, #496, #504, #505, #506, #516. Each issue's closing comment says where its work lives, so it can be reopened when un-parked.
+   - **2026-11-29, later: every piece of unfinished work now has an issue** (Adam: "organize all the work we planned and is yet to be done in issues"). There are 23 open:
+     - **Reopened** because they still track planned work: #496, #504, #505, #506 (Phase 11), #516 (13.2), and #332, #337, #342 and #137 (parked). #308 is reopened and renamed "Epic: Parked, each waiting on Adam", with a body listing every parked issue.
+     - **New:** #562 (15.7, the songs' follow-ups, under #522) and the parked #563–#571 (word timing and singing back, pronunciation scoring, more word chapters, phrase recordings, a domain and invites, backups, a root explorer, a combo bonus, a weekly league).
+     - **PLAN.md:** the stale boxes of built or released items are ticked, so its open boxes match the open issues. The Parked table and LATER.md carry the issue numbers.
+     - **The phase epics #306, #307 and #513 stay closed.** Their open children moved: #332 and #337 now sit under the parked epic #308, and #516 (13.2) stands on its own, waiting on production numbers.
+     - **15.7 (#562) needs no keys, but it needs Adam's go before it's built.** Adam asked for planning.
+
+210. **`/away` run, 2026-11-29: research for a landing page (Phase 16).** Adam: "create a landing page for the project so you won't just drop into the city when entering … just research for now, don't start building … ask me guiding questions and propose things". The session-start line was complete: graphify 0.9.108, ponytail on, 2 tasks since the retro.
+   - **Done:**
+     - the research doc [landing-page-2026-11-29.md](../research/landing-page-2026-11-29.md);
+     - epic #573 with 16.1–16.6 (#574–#578, #580);
+     - a side find, #579: the app's `theme-color` is navy;
+     - PLAN.md now has Phase 16.
+
+     Nothing is built.
+   - **What was verified:**
+     - per Vercel's docs (the `vercel.json` reference, rewrites section), a real file is served ahead of the catch-all rewrite; not yet tested on a preview deploy;
+     - Vite is 8.3.8 (`build.rolldownOptions`);
+     - `@axe-core/playwright` is installed.
+   - **Not verified:** Duolingo, Clozemaster, LingQ and Memrise (recalled), the two learning papers (from memory), and whether chat apps ignore `noindex`.
+   - **Decisions while Adam was away:**
+     - *Ask the questions or decide?* Ask. The 12 questions, each with a default, are at the end of the research and in #574. Building waits on his answers, because the look, the voice, privacy and any money or data are his to decide.
+     - *Which build shape to recommend?* A static second Vite entry at `/welcome/`: the fastest first paint, its own link card, no dependency and no CSP change. **Provisional until the ADR in #574.**
+     - *The `plan:16` label?* Not created: there's no label tool here. The 16.x titles and the epic carry the phase. To undo: add the label in GitHub.
+   - **Waiting for Adam:** answered later the same day (below); his go is needed for 16.1–16.8.
+   - **Adam's answers (2026-11-29, later):**
+     - **Waymark is a learning hub that currently has Arabic and Morse**, not an Arabic-and-Morse site. He has had to say this more than once, so frame everything this way.
+     - It's a real landing page, not a picture of the square, with no technicalities on it.
+     - Answers 1–12:
+       1. both audiences;
+       2. it replaces the signed-out login screen, with a button to `/login`;
+       3. a separate page;
+       4. not indexed yet;
+       5. a "Join the private testing" form;
+       6. Vercel's free analytics;
+       7. a separate page;
+       8. Claude drafts the story;
+       9. the look is Claude's call;
+       10. a short privacy section;
+       11. rounded numbers;
+       12. a custom domain later, which he adds in Vercel.
+     - The research now has "Adam's answers" and sections 7–9 (the form, analytics, the page rethought). The issues are updated, plus two new ones: #582 (the form) and #583 (analytics).
+     - Checked: Vercel analytics on plain HTML needs no npm package. Its inline stub moves into our own `.js` file, so the CSP holds, and it's free on Hobby (50,000 events a month).
+   - **Waiting for Adam:**
+     - his go to build Phase 16;
+     - enabling Analytics in the Vercel dashboard (for #583).
+211. **`/away` run, 2026-11-29: building the landing page (Phase 16).** Adam: "start working /away, switched on analytics". The session-start line was complete: graphify 0.9.108, ponytail on, 4 tasks since the retro.
+   - **16.1:** [ADR 0060](../decisions/0060-a-landing-page.md).
+   - **16.2:** the page's words, [docs/design/landing/copy.md](../design/landing/copy.md), a draft for Adam to edit (the "Why I built this" note above all).
+   - **16.4, 16.7, 16.8:** the page at `/welcome/` (`welcome/index.html`, `welcome.css`), the sign-ups (`api/testing.ts`, migration `20270202000000_testing_requests.sql`, `welcome/form.js`) and analytics (one script tag on the landing page). Login is at `/login`. Screenshots are in `docs/design/landing/`.
+   - **16.3:** Nour stands in the lit doorway at the top, as `welcome/nour.svg`, written out by the app's own avatar painter (`node scripts/nour-svg.ts`). A test fails if the picture drifts from the painter.
+   - **16.5, the local checks** (2026-11-29):
+     - axe passes, and there's no sideways scroll at 375 px (e2e);
+     - the link card's tags are in the built page;
+     - the built page is about 36 kB (HTML, CSS, scripts and Nour), plus fonts.
+     - **First paint**, on a throttled phone (4× CPU, 1.6 Mbps, 150 ms), local preview, 5 runs:
+       - `/welcome/` paints in about 0.6 s and loads in about 1.4 s;
+       - arriving at `/` signed out shows the app's loading scene first, and the page is up after about 3.2 s;
+       - so the redirect costs about 1.8 s. A tiny early redirect script would save it, but it would skip the kept-deck wipe when a session expires, so it's left for Adam to weigh. **Provisional:** keep the app's redirect.
+     - **The live checks need Adam,** because Claude can't reach the dev site:
+       - on the dev site, `/welcome/` and `/welcome` show the page, not the app;
+       - `/_vercel/insights/script.js` answers with JavaScript (if not, use the path the project's Analytics settings give);
+       - a visit shows up in Analytics;
+       - pasting the link in WhatsApp shows the card;
+       - a test sign-up lands in `testing_requests` after the migration runs.
+   - **Not done yet:**
+     - Credits in the footer: the repo has no credits page.
+     - 16.5 checks on a preview deploy that Vercel serves `/welcome/` and the analytics script ahead of the catch-all rewrite.
+   - **Adam's step:** run migration `20270202000000_testing_requests.sql` on production at release, as with every migration. Sign-ups are in Supabase's Table Editor (RUNNING.md).
+   - **#579:** the app's `theme-color` (the phone's address bar) is now the wood ground's `#2a1a10`, not navy. The tab icon and the home-screen icon (`public/favicon.svg`, `apple-touch-icon.png`) still have a navy background; that's a brand call, so it's left for Adam.
+   - **15.7 (#562), the songs' follow-ups:**
+     - **Built:**
+       - the corner is in `ARABIC_DOORS`, with an axe test;
+       - words from finished lessons count as known in the popover and the songbook's "You know N%";
+       - the nudge waits 600 ms after the last tap, and shows a failed save;
+       - a kept line can be removed (`unkeep_song_line`, migration `20270203000000_song_unkeep.sql`, with an inline confirm);
+       - the spec's dead `ARCHITECTURE.md` link is fixed.
+     - **Struck:**
+       - per-word dialect notes: the explainer has one dialect per song, so this needs a prompt change and an eval with Adam's keys;
+       - songbook paging: kept lines and review already reach every song, so it's needed only past 20 songs;
+       - a real race test of the 10-line cap: PGlite has one connection. The row lock serializes two keeps, which was checked by reading.
+   - **Decisions while Adam was away:**
+     - *Removing a kept line takes back nothing earned?* Yes: events, gold and contract credit stay. A re-keep still counts against the daily caps (20 kept lines, one contract a day). To undo: subtract in `unkeep_song_line`.
+     - *The analytics queue stub?* Left out: the page never calls `va()`, and page views are counted without it. One script tag, `/_vercel/insights/script.js`. If 16.5 finds another path in the project's settings, change that tag.
+     - *The honeypot's name?* `hp_url`, so a browser's autofill doesn't fill it and silently drop a real person.
+     - *A hash on `/` (a reset link's answer)?* It goes to the gate, not the landing page (review).
+     - *How does the page sit in front of the app?* At `/welcome/`. A signed-out `/` is sent there, and login moves to `/login`, so existing links keep working. The other way, putting the page at `/` and the app at `/app`, would break saved links. To undo: drop the redirect.
+     - *Where do sign-ups go?* A `testing_requests` table that only a server function writes, with a honeypot, a 2 kB body cap and 50 new rows a day. No IP is stored and no CAPTCHA service is used. **Provisional:** the 50-a-day cap. To undo: change the number in the migration.
+     - *Tell a repeat email it's already on the list?* No: it gets the same thank-you as a new one, so nobody can check who has signed up (review). To undo: show a different message in `welcome/form.js`.
+     - *Who can join, per the page?* Friends by invite link; everyone else leaves their name and is invited when there's room. **Provisional:** Adam never set a policy. To undo: edit copy.md's "Who can join?".
+     - *The songs on the page?* "Soon", until 15.6 ships them.
+     - *"Why I built this"?* A placeholder in Adam's voice. Its personal claims are guesses he must rewrite before the release (16.6).
+     - *16.1 and 16.2 in one PR?* Yes. Both are docs, and each is still one file to revert.
+     - *The reviewer's ask to credit Haiku in the commit trailer:* declined; the session's attribution rule names the trailer.
+     - *No emails on sign-up?* None. Sending them would need an email service, which costs money and shares data, so that's Adam's call.
+   - **Retro 3** (the improve PR): proposals #9–#13 were all small and were applied (CHANGELOG); #13 only as its legend change. The #579 LOG row was corrected, since it had a reviewer. `docs/process/next-session-prompt.md` still lists `npx vitest run supabase/tests`, which the plain run now covers (#11). That file is Adam's, so it was left alone.
+   - **Waiting for Adam:**
+     - 16.5's live checks on the dev site (listed above);
+     - rewriting "Why I built this" in `docs/design/landing/copy.md` and on the page, plus confirming "Who can join?" and the 50-a-day cap;
+     - the release (16.6), which runs migrations `20270202000000_testing_requests.sql` and `20270203000000_song_unkeep.sql` on production;
+     - whether the app's navy icons should turn wood too;
+     - whether to add an early redirect script to save the 1.8 s on `/`;
+     - and, as before, the songs' keys and eval (#525), and Phase 11's sentence list.
+212. **Landing page round 2: planning only (2026-11-29).** Adam saw the first build. He said the background is "just plain", the page is "just one long scroll", the FAQ should be a real one, and the page shows "hints of ai slop". He asked for the text to go through a "humanizer", for research into what a landing page needs, and for a plan with issues.
+   - **Research:**
+     - [landing-page-ux-2026-11-29.md](../research/landing-page-ux-2026-11-29.md): NN/g, WCAG, web.dev, MDN and Google sources. The direction is "the street": one fixed inline-SVG scene that goes from dusk to night as sections enter, with the sections as places on it (doorways, an empty lot, a notice board, Nour's window). That makes about three screens, with native scroll and no scrolljacking.
+     - [humanizing-the-words-2026-11-29.md](../research/humanizing-the-words-2026-11-29.md): no humanizer tool, since they're paid, send the text out, can change facts and are still spotted. Instead, a nine-rule editing method and a marker checklist.
+   - **The words:** `docs/design/landing/copy.md` is now draft 2. It has the rewritten text, laid out as the street, and a nine-question FAQ, checked against the code after a review caught overclaims: data download, who sees what, the daily goal, the Morse chart. The live page still shows draft 1.
+   - **Issues:** #591–#597 (16.9–16.15) under #573, in PLAN.md's order. Nothing is built; it waits on Adam's go.
+   - **For Adam:**
+     - edit draft 2;
+     - write the note (#595);
+     - confirm the free answer and "a personal project" in the FAQ;
+     - choose Nour's window or a separate FAQ page (#597);
+     - ask two friends to try it (#596).
+
+213. **Landing page round 2: built (2026-11-29).** Adam: "yes to all / adam.zvulun@gmail.com / go". He accepted copy.md draft 2 and its FAQ answers. He chose his email as the public contact for deleting a sign-up; it is on the page and in copy.md.
+   - **What's built:**
+     - **The scene (16.9):** `welcome/scene.css`, `scene.js` and `scene/*.svg`, about 35 kB. One painted street goes from dusk to night as `body[data-scene]` rises, and the lanterns light. Without JS the dusk still shows. Reduced motion makes the changes instant. One lantern breathes for 4.8 s once the first place is passed.
+     - **The page (16.10–16.12):** places, each with its own surface: the street with Nour, doorways in three shapes, the day strip, the door with the note, the notice board, the FAQ window and the footer, about 3.4 screens at 1280 px. The FAQ is nine `<details>` plus `faq.js` (Open all, hidden without JS), and printing opens every answer. form.js's "full" message is now "Please try again later."
+   - **Tests:** `tests/scene.test.ts`, `tests/landing-copy.test.ts`, `tests/e2e/scene.spec.ts`, and `welcome.spec.ts` extended (no JS, print, 320 px and 200% zoom, axe).
+   - **Left for later:**
+     - The footer's `data-scene="6"` never becomes the place in view, so the page ends at scene 5 (0.9 night). It's harmless.
+     - The copy test checks only the questions.
+     - The page is about 6,000 px tall on a phone.
+   - **Adam's, before the release (16.6):** write the note (#595, still a marked placeholder), have two friends read the page (#596), 16.5's live checks, and the two migrations.
+214. **Landing page round 3: the trail, built (2026-11-29, `/away`).** Adam rejected round 2 ("chaos is the theme"), compared four proposals, then shaped proposal C over several rounds (`docs/design/landing/proposals/`, README). He said "ok the design is set", then `/away` with the build as the focus.
+   - **What's built:** `welcome/` is rebuilt from `proposals/c-tour.html`:
+     - the first screen's viewer with four tabs that crossfade (`welcome/img/*.webp`, about 240 kB);
+     - a trail of waymarks down a dark page, with a hanging signboard at each stop;
+     - Nour walks the trail as you scroll (`welcome/tour.js`) and says a line beside each signboard; clicking Nour gives the next line, and typing a name gets a greeting;
+     - scroll snap (proximity) to each stop, the sealed letter, six medallions, the notice board with the real form, the arched window of questions, a footer with Sign in and Contact.
+   - **Retired:** round 2's street scene (`welcome/scene*`, `tests/scene.test.ts`, `tests/e2e/scene.spec.ts`), with Adam's OK.
+   - **Decisions while Adam was away:**
+     - *Where does "Your privacy, plainly" go, since the design shows only one privacy line?* Kept all its bullets as a third pinned note under "Wanted: a new hall". Why: dropping privacy text is a cut, not an order. Undo: delete `.sheet--privacy` from `welcome/index.html`. **Provisional.**
+     - *Keep "Open all" in the questions?* Yes, centered at the top of the window. Why: it's tested and costs nothing. Undo: remove `.faq__tools`.
+     - *Keep the consent checkbox and textarea the design left out?* Yes: the API needs consent. Why: the form's behavior must not change.
+     - *Nour's lines and the viewer's captions* are the preview's words, now in copy.md draft 3.
+   - **Adam's, before the release (16.6):** the note (#595; the draft shows without a mark at his word), two friends read it (#596), 16.5's live checks.
+
+215. **Landing page: fixes from Adam's phone test (2026-11-29).** Adam: "Remove page snapping / Scrolling looks goofy and laggy on phone / 'Join the private testing' button does nothing / Sign in button is not visible enough / In sign in page - background is zooming in and out on movement".
+   - **Snap removed.** Likely also the dead button: Safari is known to snap back after a jump to an anchor. Only Chromium is installed here, so this is not confirmed on iOS; the new e2e test checks the jump in Chromium.
+   - **Smoother scroll:** at first `tour.js` moved Nour and the lit trail with transforms; superseded by item 216 (Nour is sticky).
+   - **Sign in** is an outlined brass button in the top bar.
+   - **The gate's background** (`src/core/auth/scenes.css`) is pinned to `100lvh`, so it no longer rescales as a phone's address bar slides.
+
+216. **Landing page: Adam's second phone pass (2026-11-29).**
+   - **Nour is sticky now.** Nour rides a rail the trail's height (`.rail`, `.guide { position: sticky }`), and the lit line trails up from Nour, clipped at the trail's top. The browser moves Nour itself, so it's as smooth as the scroll. `tour.js` only finds the stop.
+   - **Shorter:** the privacy note (three lines; the rest is in the questions), and the Morse, rank and Arabic medallions.
+   - **The letter** is Adam's own words, with grammar fixes only (he preferred them to a rewrite).
+   - **Phone board:** a thinner frame and padding, and the notes sit straight.
+   - **The motto** is now "One city, every skill you’re after." (Adam: "lets keep 8 for now").
+
+217. **Landing page wording, the new domain, and a short `/away` (2026-11-29).**
+   - **Wording (#604):** Adam: the consent line "sound like a five year old wrote it". The form, the privacy note and the FAQ now read in plain, professional language ("Request an invitation"; "I agree that Waymark may store the details above to send me an invitation."). Adam had the four medallion rewrites reverted, so those keep his words.
+   - **The domain:** Adam bought **waymarrk.com** through Vercel and connected it. `www.waymarrk.com` is production (the apex redirects to it), and `dev.waymarrk.com` is on the `dev` branch. Supabase has the new Site URL and Redirect URLs. The README, DEPLOY, SUPABASE, the release checklist and STATUS point at the new addresses; the old `vercel.app` ones still work. Link previews switch at the next production build (Adam's Redeploy kept spinning; the release rebuilds anyway). Auto-renewal is off (Adam's call, $12.03 a year; it expires 2027-11-29).
+   - **For Adam to check:** `dev.waymarrk.com` in a private window should ask for a Vercel login, and each Supabase project should have its own address (prod: www, dev: dev).
+   - **Decisions while Adam was away:**
+     - *Build 16.15's optional extras (#597)?* No. Why: the issue orders them after 16.14 (his friends' read), each one hinges on his taste, and he said "the design is set". Undo: say "build #597".
+     - *Is 16.13 (#595) done?* Yes, ticked: the letter is his own text, as he asked. Undo: untick in PLAN and reopen #595.
+     - *The domain in the parked table (#567):* the row now says the domain is bought; email invites stay parked. Undo: revert the PLAN line.
+   - **Nothing else in Next can move without Adam:** the songs' keys and eval, Phase 11's sentence list, the friends' read, 16.5's live checks and every release.
+
+218. **Release v1.14.0, the front door (2026-11-29).** Adam: "Two friends read the landing page cold (#596), then the live checks (16.5), then the release (16.6). - done approved".
+   - **Prepared:** the notes ([releases/v1.14.0.md](releases/v1.14.0.md)), `package.json` 1.14.0, the version map, and 16.5 and 16.14 ticked. Then `release/v1.14.0` is cut from `dev` and its PR goes into `main`.
+   - **Decision:** *which number?* v1.14.0. v1.9.0 and v1.13.0 stay with Phase 11 and the songs, whose work isn't finished; 1.14.0 is the next free number, as v1.8.0 carried other phases' builds. Undo: rename before the tag.
+   - **Adam's, as in every release (DEPLOY, Releasing):** merge the release PR with a merge commit, watch DB migrate apply the five migrations to `waymark-prod`, then tag `v1.14.0` in GitHub Releases (the session's proxy refuses tags).
+   - **The deck:** Adam attached the Lingualism **book** (the PDF). Phase 11's sentence list needs the **Anki deck** (`lingualism-pcav.apkg`): the script reads its note ids (`pcav:<n>`) and Arabic, which the book doesn't number. The PDF stays out of the repo (licensed to Adam, ADR 0011, 0054).

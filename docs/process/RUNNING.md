@@ -85,6 +85,18 @@ Waymark is invite-only: sign-ups are switched off in Supabase.
 
 When a friend says something crashed: in the Supabase dashboard, **Table Editor → `error_log`**, newest first. Each row has the message, the first 10 stack lines, the route, the app version, the browser and the time. No form or page content is read, and quoted text in an error is blanked out. A player writes at most 20 rows a day, the same message once a day, and the newest 2,000 rows are kept; no player can read the table ([ADR 0058](../decisions/0058-our-own-error-log.md)). *Untested on a live project.*
 
+## Testing sign-ups (Phase 16.7)
+
+People who ask to join on the landing page ([ADR 0060](../decisions/0060-a-landing-page.md)) are in the Supabase dashboard, **Table Editor → `testing_requests`** (name, email, what they'd like to learn, when they agreed). Nothing is emailed: invite them by hand. **Delete their row** once they're invited or turned down, or when they ask: the page promises this. At most 50 new requests a day get in. No player can read the table.
+
+## Songs (Phase 15)
+
+*Not switched on until Adam adds the keys (HANDOFF 209).* What the server allows, and where to look:
+- **Limits.** 5 new songs a day per player (opening a song someone already opened is free), 7 hours of video a day game-wide (each song counted at no more than 10 minutes), 20 word fixes a day per player. Claude's spend is counted in `songs_budget` (millionths of a dollar a month); at 80% of `SONGS_CLAUDE_MONTHLY_USD` explaining falls back to Gemini, then Groq. Adam's Claude Console limit is the hard stop; Google's budget only warns.
+- **Songs stuck in *listening*.** Table Editor → `songs`, filtered on `state = listening`. One is normal while Gemini is busy; the corner retries on its own. `lease_until` in the future means a listen is running (at most one game-wide). After 4 paid answers that couldn't be used, a song fails as `unheard` so no one pays for it again; to give one another chance, set `state` back to `listening` and `paid_tries` to 0.
+- **A bad word fix.** Any player can undo it in the corner. The history is in `song_fixes`.
+- **The real cost per song** goes here after the eval (`scripts/song-eval.ts`, #525).
+
 ## Releasing
 
 [DEPLOY](DEPLOY.md#releasing):
@@ -95,3 +107,25 @@ When a friend says something crashed: in the Supabase dashboard, **Table Editor 
 4. Tag it in GitHub Releases.
 
 The first release has its own steps and a checklist ([release-checklist.md](release-checklist.md)). *Untested until v1.0.0.*
+
+## Claude's session tools (graphify)
+
+Every Claude session, local or cloud, sets itself up from files in the repo. Nothing is kept from one session to the next.
+- **What runs:** `.claude/hooks/session-start.sh`, registered under `hooks.SessionStart` in `.claude/settings.json`. In order, it:
+  - installs `uv` if it's missing;
+  - installs graphify (the PyPI package `graphifyy[sql]`, pinned in the script) with `uv tool install`;
+  - installs graphify's git hooks;
+  - updates or builds the code graph in `graphify-out/` (about 15 s from nothing; gitignored);
+  - prints one line: graphify's version, the graph's age, whether ponytail is on, and `autoCompactWindow`.
+
+  A failed step is logged to `graphify-out/session-start.log` and the session goes on.
+- **Also from graphify:**
+  - its skill in `.claude/skills/graphify/`;
+  - two PreToolUse hooks and a compact-time SessionStart hook (`graphify hook-guard`) in `.claude/settings.json`, which nudge Claude to ask the graph before grepping;
+  - `.gitattributes` (a merge rule for the graph file).
+- **Compaction:** `"autoCompactWindow": 450000` in `.claude/settings.json`, and in the long-running agents' frontmatter.
+- **Upgrading graphify:** change the version in the script. It must be at least two weeks old (ADR 0030).
+- **Removing it:**
+  1. Delete the `.claude/hooks/session-start.sh` entry and the three `hook-guard` entries from `.claude/settings.json`.
+  2. Delete the script, `.claude/skills/graphify/`, the `.gitattributes` line, the graph section in `.claude/CLAUDE.md` and the graph lines in the agents and ROSTER.
+  3. Run `graphify hook uninstall` and `uv tool uninstall graphifyy` in any session that had it.

@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Proposal A: The square</title>
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      /* A — the square. The game's own painted city opens the page; below it, one calm parchment page
+         where every picture is a real screen from Waymark, framed the same way. */
+      :root {
+        --ink: #24160e;
+        --parchment: #f3e2bc;
+        --wood: #6b3f20;
+        --brass: #e8a93a;
+        --muted: #5c4433;
+      }
+      body {
+        background: var(--parchment);
+        color: var(--ink);
+      }
+      .hero {
+        position: relative;
+        min-height: min(100svh, 860px);
+        background: url(img/city.jpg) center 62% / cover;
+        display: grid;
+        align-content: start;
+      }
+      .bar {
+        background: #fbf1d8;
+        border-radius: 0 0 14px 14px;
+        padding-inline: 20px;
+      }
+      .bar {
+        position: relative;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-block: 20px;
+      }
+      .mark {
+        font: 700 1.25rem 'Cinzel', serif;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .signin {
+        font-weight: 700;
+        color: var(--ink);
+      }
+      .hero__text {
+        position: relative;
+        margin-top: clamp(24px, 5vh, 56px);
+        max-width: 560px;
+        padding: 32px 36px;
+        background: #fbf1d8;
+        border: 6px solid var(--wood);
+        border-radius: 14px;
+        box-shadow: 0 0 0 2px var(--brass) inset, 0 12px 30px #24160e55;
+      }
+      h1 {
+        font-size: clamp(2.2rem, 5vw, 3.6rem);
+        color: var(--ink);
+      }
+      .lead {
+        margin-top: 16px;
+        font-size: 1.25rem;
+        max-width: 34em;
+      }
+      .btn {
+        display: inline-block;
+        margin-top: 24px;
+        padding: 14px 26px;
+        border-radius: 12px;
+        background: var(--wood);
+        color: #fbf1d8;
+        font-weight: 700;
+        font-size: 1.15rem;
+        text-decoration: none;
+        box-shadow: 0 3px 0 #3d2412;
+      }
+      .note {
+        margin-top: 12px;
+        font-size: 1rem;
+      }
+      section {
+        padding-block: clamp(56px, 9vw, 112px);
+      }
+      h2 {
+        font-size: clamp(1.7rem, 3.2vw, 2.4rem);
+        max-width: 22ch;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1.45fr 1fr;
+        gap: clamp(24px, 5vw, 64px);
+        align-items: center;
+        margin-top: 56px;
+      }
+      .row--flip {
+        grid-template-columns: 1fr 1.45fr;
+      }
+      .row--flip .shot {
+        order: 2;
+      }
+      .shot {
+        border: 6px solid var(--wood);
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 0 0 2px var(--brass) inset;
+      }
+      .row h3 {
+        font-size: 1.5rem;
+      }
+      .row p {
+        margin-top: 10px;
+        color: var(--muted);
+      }
+      .soon {
+        margin-top: 40px;
+        color: var(--muted);
+      }
+      .day {
+        background: var(--wood);
+        color: #fbf1d8;
+      }
+      .day ol {
+        list-style: none;
+        padding: 0;
+        margin: 40px 0 0;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 32px;
+        counter-reset: s;
+      }
+      .day li {
+        counter-increment: s;
+      }
+      .day li::before {
+        content: counter(s);
+        display: block;
+        font: 700 2.4rem 'Cinzel', serif;
+        color: var(--brass);
+      }
+      .day b {
+        display: block;
+        font-size: 1.15rem;
+      }
+      .friends {
+        margin-top: 40px;
+        max-width: 40em;
+      }
+      .join {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: clamp(32px, 6vw, 80px);
+      }
+      form {
+        display: grid;
+        gap: 16px;
+        margin-top: 24px;
+      }
+      input,
+      textarea {
+        border: 2px solid var(--wood);
+        background: #fbf1d8;
+      }
+      .privacy {
+        margin-top: 28px;
+        padding-left: 1.1em;
+        color: var(--muted);
+        font-size: 1rem;
+      }
+      details {
+        border-bottom: 2px solid #d6c095;
+        padding-block: 14px;
+      }
+      details p {
+        margin-top: 8px;
+        color: var(--muted);
+      }
+      summary::after {
+        content: '+';
+        float: right;
+        font-size: 1.3rem;
+        line-height: 1;
+      }
+      details[open] summary::after {
+        content: '–';
+      }
+      footer {
+        padding-block: 40px;
+        border-top: 2px solid #d6c095;
+        display: flex;
+        gap: 24px;
+        flex-wrap: wrap;
+        font-size: 1rem;
+      }
+      @media (max-width: 760px) {
+        .hero {
+          min-height: auto;
+          padding-bottom: 280px;
+          background-position: 30% 100%;
+          background-size: auto 340px;
+          background-repeat: no-repeat;
+          background-color: #4d78b0;
+        }
+        .hero__text {
+          padding: 24px 20px;
+        }
+        .row,
+        .row--flip,
+        .join {
+          grid-template-columns: 1fr;
+        }
+        .row--flip .shot {
+          order: 0;
+        }
+        .day ol {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="wrap">
+        <nav class="bar">
+          <a class="mark" href="#">Waymark</a>
+          <a class="signin" href="#">Sign in</a>
+        </nav>
+        <div class="hero__text">
+          <h1>Learn things by walking around a city.</h1>
+          <p class="lead">
+            Waymark is a small, private learning hub. Every subject has its own hall. You walk in,
+            learn something, and your corner of the city gets a little bigger.
+          </p>
+          <a class="btn" href="#join">Join the private testing</a>
+          <p class="note">Have an invite? Open the link you were sent.</p>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="wrap">
+        <h2>Two halls are open. More are being built.</h2>
+        <div class="row">
+          <img class="shot" src="img/caravanserai.jpg" alt="The Caravanserai's courtyard at night" />
+          <div>
+            <h3>The Caravanserai: Arabic</h3>
+            <p>
+              Start with the first letter. Later you chat with the regulars over coffee, and soon
+              you’ll sing along to songs. Thousands of words live in this courtyard.
+            </p>
+          </div>
+        </div>
+        <div class="row row--flip">
+          <img class="shot" src="img/signal-tower.jpg" alt="Inside the Signal Tower" />
+          <div>
+            <h3>The Signal Tower: Morse code</h3>
+            <p>
+              Start with the first beeps. You end up sending messages with a key. You learn it by
+              ear.
+            </p>
+          </div>
+        </div>
+        <p class="soon">
+          The next hall goes here. What would you like to learn? Tell us when you sign up.
+        </p>
+      </section>
+
+      <section class="day">
+        <div class="wrap">
+          <h2>How a day goes</h2>
+          <ol>
+            <li><b>Walk in.</b> The city is where you left it, with the lanterns lit.</li>
+            <li><b>Learn a few new things.</b> Just a handful.</li>
+            <li><b>Meet the old ones again.</b> They show up as you’re about to lose them.</li>
+            <li>
+              <b>Watch your place grow.</b> Rooms and ranks come as you go, and there’s a streak to
+              keep.
+            </li>
+          </ol>
+          <p class="friends">
+            Friends can drop in, too. Add one and you can walk into their home. Challenge them in the
+            arena. Send a gift either way.
+          </p>
+        </div>
+      </section>
+
+      <section class="wrap join" id="join">
+        <div>
+          <h2>Join the private testing</h2>
+          <p style="margin-top: 12px">
+            Waymark is early and small, and the people who use it shape it. Leave your name and
+            we’ll send you an invite when there’s room.
+          </p>
+          <form>
+            <label>Name <input /></label>
+            <label>Email <input /></label>
+            <label>What would you like to learn? (optional) <textarea rows="2"></textarea></label>
+            <p><a class="btn" href="#">Ask to join</a></p>
+          </form>
+          <ul class="privacy">
+            <li>Waymark is private and invite-only.</li>
+            <li>We keep your progress and your email address. We sell nothing and run no ads.</li>
+            <li>This page counts visits without cookies and without knowing who you are.</li>
+          </ul>
+        </div>
+        <div>
+          <h2>Questions</h2>
+          <div style="margin-top: 20px">
+            <details open>
+              <summary>Is it free?</summary>
+              <p>Yes. There’s nothing to pay for, and no ads.</p>
+            </details>
+            <details><summary>Who can join?</summary></details>
+            <details><summary>What does “private testing” mean?</summary></details>
+            <details><summary>Do I need to know any Arabic or Morse first?</summary></details>
+            <details><summary>How much time does it take?</summary></details>
+            <details><summary>What do I need?</summary></details>
+            <details><summary>Who can see what I do?</summary></details>
+            <details><summary>Can I take my data and leave?</summary></details>
+            <details><summary>Who makes this?</summary></details>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a href="#">Sign in</a><a href="#join">Join the private testing</a
+      ><a href="#">The code, for the curious</a><a href="#">Contact</a>
+    </footer>
+  </body>
+</html>

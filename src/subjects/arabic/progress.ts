@@ -224,6 +224,10 @@ export function applyWordTrial(
 /** The word path opens once you're a guest: every letter is yours (#160). */
 export const wordsOpen = (p: ArabicProgress) => p.guest;
 
+/** The singer's corner (15.4) opens once chapter 5 of the Long Road In is passed: its trial. */
+export const SONG_CHAPTER = 5;
+export const songOpen = (p: ArabicProgress) => p.words.trials.includes(SONG_CHAPTER);
+
 /**
  * After a word session: the same gate as the letters, 90% in two sessions in a row, the second
  * on a later day, and every word of the chapter met (`allMet`). Passing moves you to the next

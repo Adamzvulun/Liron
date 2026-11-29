@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { functionSong, SongError } from './api.ts';
+
+const ask = { op: 'explain', video: 'abcdefghijk' } as const;
+const reply =
+  (body: unknown, status = 200) =>
+  async () =>
+    new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
+const song = (fetchFn: typeof fetch, token = async (): Promise<string | null> => 'tok') =>
+  functionSong(token, fetchFn);
+const problem = (p: Promise<unknown>) =>
+  p.then(
+    () => null,
+    (e: unknown) => (e instanceof SongError ? e.problem : 'other'),
+  );
+
+describe('functionSong', () => {
+  it('sends the ask with the player’s token and returns the answer', async () => {
+    let seen: RequestInit | undefined;
+    const got = await song(async (_url, init) => {
+      seen = init;
+      return new Response(JSON.stringify({ state: 'ready', left: 0 }));
+    }).call(ask);
+    expect(got).toEqual({ state: 'ready', left: 0 });
+    expect(seen?.headers).toMatchObject({ Authorization: 'Bearer tok' });
+    expect(JSON.parse(String(seen?.body))).toEqual(ask);
+  });
+
+  it('turns a known error code into its problem', async () => {
+    expect(await problem(song(reply({ error: 'daily-limit' }, 429)).call(ask))).toBe('daily-limit');
+  });
+
+  it('calls an unknown code, or a body that isn’t JSON, a failure', async () => {
+    expect(await problem(song(reply({ error: 'odd' }, 500)).call(ask))).toBe('failed');
+    expect(await problem(song(reply('<html>', 502)).call(ask))).toBe('failed');
+  });
+
+  it('calls a dropped connection a failure, and no token signed out', async () => {
+    const drop = async () => {
+      throw new TypeError('offline');
+    };
+    expect(await problem(song(drop).call(ask))).toBe('failed');
+    expect(await problem(song(reply({}), async () => null).call(ask))).toBe('signed-out');
+  });
+});

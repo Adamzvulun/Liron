@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#3b2416" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Waymark: a learning hub you walk through like a city</title>
+    <meta
+      name="description"
+      content="Waymark is a small, private learning hub laid out as a city. Arabic and Morse code are open so far, and it’s in private testing."
+    />
+    <!-- The link preview card (scripts/og-image.ts). %SITE% is the live site's address, from vite.config.ts. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Waymark" />
+    <meta property="og:title" content="Waymark: a learning hub you walk through like a city" />
+    <meta
+      property="og:description"
+      content="Waymark is a small, private learning hub laid out as a city. Arabic and Morse code are open so far, and it’s in private testing."
+    />
+    <meta property="og:image" content="%SITE%/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Waymark: a city gate at dusk, lit by two lanterns" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="/welcome/welcome.css" />
+    <!-- Vercel Web Analytics, on this page only (ADR 0060): page views need no queue stub. -->
+    <script defer src="/_vercel/insights/script.js"></script>
+    <script type="module" src="/welcome/tour.js"></script>
+    <script type="module" src="/welcome/form.js"></script>
+    <script type="module" src="/welcome/faq.js"></script>
+  </head>
+  <body>
+    <!-- The waymark stone, drawn once and reused at every stop of the trail. -->
+    <svg class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="waymark" viewBox="0 0 44 60">
+        <ellipse cx="22" cy="56" rx="18" ry="4" fill="#0006" />
+        <path
+          d="M8 56 L10 14 Q22 2 34 14 L36 56 Z"
+          fill="#a6957f"
+          stroke="#24160e"
+          stroke-width="3"
+          stroke-linejoin="round"
+        />
+        <path d="M15 22h14M15 29h10" stroke="#24160e" stroke-width="2.5" stroke-linecap="round" />
+        <path d="M22 35l6 6-6 6-6-6z" fill="#e8a93a" stroke="#24160e" stroke-width="2" />
+      </symbol>
+    </svg>
+    <a class="skip" href="#main">Skip to the content</a>
+
+    <div class="wrap">
+      <nav class="bar" aria-label="Top">
+        <a class="mark" href="/welcome/"
+          ><svg viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>Waymark</a
+        >
+        <a class="signin" href="/login">Sign in</a>
+      </nav>
+      <header class="hero">
+        <div>
+          <h1>One city, every skill you’re after.</h1>
+          <p class="lead">
+            Waymark is a small, private learning hub. Every subject has its own hall. You walk in,
+            learn something, and your corner of the city gets a little bigger.
+          </p>
+          <a class="btn" href="#join">Join the private testing</a>
+          <p class="note">Already invited? Open the link you were sent.</p>
+        </div>
+        <div class="viewer">
+          <div class="panes">
+            <figure
+              class="pane is-on"
+              id="pane-square"
+              role="tabpanel"
+              aria-labelledby="tab-square"
+            >
+              <img
+                src="/welcome/img/city.webp"
+                width="1280"
+                height="720"
+                fetchpriority="high"
+                alt="The city square, with the Signal Tower and the Caravanserai"
+              />
+              <figcaption>
+                <b>The square.</b> Two halls are open. More are being built. The empty lot is where
+                the next one goes.
+              </figcaption>
+            </figure>
+            <figure class="pane" id="pane-arabic" role="tabpanel" aria-labelledby="tab-arabic">
+              <img
+                src="/welcome/img/caravanserai.webp"
+                width="1280"
+                height="688"
+                loading="lazy"
+                alt="The Caravanserai’s courtyard at night"
+              />
+              <figcaption>
+                <b>The Caravanserai.</b> The Arabic hall. Start with the first letter, then chat
+                with the regulars over coffee.
+              </figcaption>
+            </figure>
+            <figure class="pane" id="pane-morse" role="tabpanel" aria-labelledby="tab-morse">
+              <img
+                src="/welcome/img/signal-tower.webp"
+                width="1280"
+                height="688"
+                loading="lazy"
+                alt="Inside the Signal Tower"
+              />
+              <figcaption>
+                <b>The Signal Tower.</b> The Morse hall. Learn each letter by ear, then send
+                messages on a key.
+              </figcaption>
+            </figure>
+            <figure class="pane" id="pane-house" role="tabpanel" aria-labelledby="tab-house">
+              <img
+                src="/welcome/img/house.webp"
+                width="1100"
+                height="618"
+                loading="lazy"
+                alt="Your house in the city"
+              />
+              <figcaption>
+                <b>Your house.</b> It starts bare and fills up as you learn. Friends can visit and
+                leave a gift.
+              </figcaption>
+            </figure>
+          </div>
+          <!-- The tabs need tour.js; without it the square stays on show. -->
+          <div class="tabs" role="tablist" aria-label="Places in the city" hidden>
+            <button
+              class="tab"
+              id="tab-square"
+              role="tab"
+              aria-controls="pane-square"
+              type="button"
+            >
+              The square
+            </button>
+            <button
+              class="tab"
+              id="tab-arabic"
+              role="tab"
+              aria-controls="pane-arabic"
+              type="button"
+            >
+              Caravanserai
+            </button>
+            <button class="tab" id="tab-morse" role="tab" aria-controls="pane-morse" type="button">
+              Signal Tower
+            </button>
+            <button class="tab" id="tab-house" role="tab" aria-controls="pane-house" type="button">
+              Your house
+            </button>
+          </div>
+        </div>
+      </header>
+    </div>
+
+    <main id="main" class="band">
+      <div class="wrap trail">
+        <!-- Nour walks the trail as you scroll: sticky, so the browser keeps Nour in place, with no
+             script per frame. Without tour.js Nour stays out of the way. -->
+        <div class="rail">
+          <div class="guide" hidden>
+            <button type="button" aria-label="Talk to Nour, the lamplighter">
+              <img src="/welcome/nour.svg" width="200" height="330" alt="" />
+            </button>
+          </div>
+        </div>
+
+        <section class="leg" data-stop="why" aria-labelledby="why-title">
+          <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
+          <div class="leg__head">
+            <h2 class="sign" id="why-title">Why I built this</h2>
+            <p class="say" aria-live="polite"></p>
+          </div>
+          <div class="leg__body letter">
+            <p>
+              I wanted to learn in an efficient and practical way that would teach me the most with
+              the least amount of effort and get me to fluency the fastest. I also wanted a place
+              that actually rewards progress and knowledge expansion rather than mindless XP loop
+              farming, and a way to practice not only remembering the lessons but implementing them,
+              by simulating interactions with real people instead of doing the same futile
+              minigames.
+            </p>
+            <p class="by">Adam</p>
+            <svg class="seal" viewBox="0 0 54 54" aria-hidden="true">
+              <path
+                d="M27 3c5 3 9 1 13 5s2 8 5 12 3 9 0 13-1 9-5 12-9 2-13 5-9 1-13-2-9-2-12-6-1-9-4-13-2-9 1-13 2-8 6-11 8-1 12-2z"
+                fill="#9a2f1f"
+                stroke="#5a170d"
+                stroke-width="2"
+              />
+              <circle cx="27" cy="27" r="13" fill="none" stroke="#5a170d" stroke-width="2" />
+              <path d="M27 18l7 9-7 9-7-9z" fill="#c9533f" />
+            </svg>
+          </div>
+        </section>
+
+        <section class="leg diff" data-stop="diff" aria-labelledby="diff-title">
+          <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
+          <div class="leg__head">
+            <h2 class="sign" id="diff-title">What’s different here</h2>
+            <p class="say" aria-live="polite"></p>
+          </div>
+          <dl class="leg__body">
+            <div class="m-talk">
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <path
+                  d="M16 18h32a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H30l-8 7v-7h-6a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4z"
+                  fill="#fbf1d8"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                />
+                <text
+                  x="32"
+                  y="36"
+                  text-anchor="middle"
+                  font-size="24"
+                  font-weight="700"
+                  fill="#24160e"
+                  font-family="serif"
+                >
+                  ب
+                </text>
+              </svg>
+              <dt>The Arabic people actually speak</dt>
+              <dd>
+                Spoken Palestinian Arabic by native speakers, in Arabic script, with Hebrew as a
+                bridge.
+              </dd>
+            </div>
+            <div class="m-cup">
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <path
+                  d="M18 28h24v8a12 12 0 0 1-24 0z"
+                  fill="#fbf1d8"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                />
+                <path
+                  d="M42 30h4a4 4 0 0 1 0 8h-4"
+                  fill="none"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                />
+                <path
+                  class="steam"
+                  d="M24 23q-3-4 0-8M31 23q-3-4 0-8M38 23q-3-4 0-8"
+                  fill="none"
+                  stroke="#24160e"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <dt>You talk with people, not a quiz</dt>
+              <dd>
+                The regulars at the coffee corner and the radio room reply the way real people
+                would.
+              </dd>
+            </div>
+            <div class="m-key">
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <rect
+                  x="13"
+                  y="38"
+                  width="30"
+                  height="8"
+                  rx="2"
+                  fill="#6b3f20"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                />
+                <path d="M18 36l18-6" stroke="#24160e" stroke-width="3" stroke-linecap="round" />
+                <circle cx="37" cy="29" r="4" fill="#fbf1d8" stroke="#24160e" stroke-width="2.5" />
+                <path
+                  class="waves"
+                  d="M45 21q4 4 0 8M49 17q7 8 0 16"
+                  fill="none"
+                  stroke="#24160e"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <dt>Morse that really sticks</dt>
+              <dd>
+                Learned the proven Koch way, by sound and at real speed. Then you key replies and
+                chat on the radio.
+              </dd>
+            </div>
+            <div class="m-glass">
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <path
+                  d="M22 16h20M22 48h20"
+                  stroke="#24160e"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M24 16q0 12 8 16q-8 4-8 16h16q0-12-8-16q8-4 8-16z"
+                  fill="#fbf1d8"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                  stroke-linejoin="round"
+                />
+                <path d="M27 45h10l-5-6z" fill="#9b6a1c" />
+              </svg>
+              <dt>Reviews at the right moment</dt>
+              <dd>Each word comes back just before you’d forget it, so it stays with you.</dd>
+            </div>
+            <div class="m-home">
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <path
+                  d="M18 30l14-12 14 12v16H18z"
+                  fill="#fbf1d8"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M15 32l17-15 17 15"
+                  fill="none"
+                  stroke="#9a2f1f"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <rect
+                  x="28"
+                  y="36"
+                  width="8"
+                  height="10"
+                  fill="#6b3f20"
+                  stroke="#24160e"
+                  stroke-width="2"
+                />
+                <rect
+                  class="win"
+                  x="21"
+                  y="33"
+                  width="5"
+                  height="5"
+                  fill="#ffd36b"
+                  stroke="#24160e"
+                  stroke-width="1.5"
+                />
+              </svg>
+              <dt>Your progress is a place</dt>
+              <dd>
+                Your room fills up and your rank grows. Friends can visit, challenge you and leave
+                gifts.
+              </dd>
+            </div>
+            <div class="m-rank">
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <path
+                  d="M24 12l8 12 8-12"
+                  fill="#9a2f1f"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                  stroke-linejoin="round"
+                />
+                <circle cx="32" cy="37" r="13" fill="#fbf1d8" stroke="#24160e" stroke-width="2.5" />
+                <path
+                  d="M32 29l2.4 5 5.4.6-4 3.7 1.1 5.3-4.9-2.7-4.9 2.7 1.1-5.3-4-3.7 5.4-.6z"
+                  fill="#e8a93a"
+                  stroke="#24160e"
+                  stroke-width="1.5"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <dt>Rewarded for real skill</dt>
+              <dd>
+                Ranks open only for real skill, like keying Morse at 15 words a minute. No XP races,
+                leagues or energy bars.
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="leg" id="join" data-stop="join" aria-labelledby="join-title">
+          <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
+          <div class="leg__head">
+            <h2 class="sign" id="join-title">Join the private testing</h2>
+            <p class="say" aria-live="polite"></p>
+          </div>
+          <div class="leg__body board">
+            <div class="sheet sheet--form">
+              <span class="pin" aria-hidden="true"></span>
+              <h3>Request an invitation</h3>
+              <p>
+                Waymark is in early, private testing. We’ll send you an invitation when a place
+                opens up.
+              </p>
+              <form id="join-form" class="form" action="/api/testing" method="post" novalidate>
+                <p class="field">
+                  <label for="join-name">Name</label>
+                  <input
+                    id="join-name"
+                    name="name"
+                    type="text"
+                    required
+                    maxlength="80"
+                    autocomplete="name"
+                  />
+                </p>
+                <p class="field">
+                  <label for="join-email">Email</label>
+                  <input
+                    id="join-email"
+                    name="email"
+                    type="email"
+                    required
+                    maxlength="254"
+                    autocomplete="email"
+                  />
+                </p>
+                <p class="field">
+                  <label for="join-learn">What would you like to learn? (optional)</label>
+                  <textarea id="join-learn" name="learn" maxlength="300" rows="2"></textarea>
+                </p>
+                <div class="hp" aria-hidden="true">
+                  <label for="join-website">Website</label>
+                  <input id="join-website" name="hp_url" tabindex="-1" autocomplete="off" />
+                </div>
+                <p class="check">
+                  <input id="join-consent" name="consent" type="checkbox" required />
+                  <label for="join-consent"
+                    >I agree that Waymark may store the details above to send me an
+                    invitation.</label
+                  >
+                </p>
+                <p class="actions">
+                  <button class="btn" type="submit">Request an invitation</button>
+                </p>
+                <p id="join-status" role="status" aria-live="polite"></p>
+              </form>
+            </div>
+            <div class="notes">
+              <div class="sheet sheet--wanted">
+                <span class="pin" aria-hidden="true"></span>
+                <h3>Wanted: a new hall</h3>
+                <p>
+                  The next hall goes on the empty lot. Tell us what you’d like to learn, and it may
+                  be the next one.
+                </p>
+              </div>
+              <div class="sheet sheet--privacy">
+                <span class="pin" aria-hidden="true"></span>
+                <h3>Your privacy</h3>
+                <ul>
+                  <li>
+                    We use your name and email address only to send your invitation, and we delete
+                    them once you’ve been invited or your request is declined. To have them deleted
+                    sooner, reply to the invitation or email
+                    <a href="mailto:adam.zvulun@gmail.com">adam.zvulun@gmail.com</a>.
+                  </li>
+                  <li>
+                    There are no ads, your data is never sold, and visits to this page are counted
+                    without cookies.
+                  </li>
+                  <li>
+                    Who can see your activity, and how to export your data, is covered in the
+                    questions below.
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="leg" data-stop="questions" aria-labelledby="faq-title">
+          <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
+          <div class="leg__head">
+            <h2 class="sign" id="faq-title">Questions</h2>
+            <p class="say" aria-live="polite"></p>
+          </div>
+          <div class="leg__body window">
+            <p class="faq__tools">
+              <button id="faq-toggle" class="btn btn--small" type="button" hidden>Open all</button>
+            </p>
+            <div class="faq">
+              <details>
+                <summary>Is it free?</summary>
+                <p>Yes. There’s nothing to pay for, and no ads.</p>
+              </details>
+              <details>
+                <summary>Who can join?</summary>
+                <p>
+                  Players can invite friends with a link. Anyone else can request an invitation, and
+                  we’ll send one when a place opens up.
+                </p>
+              </details>
+              <details>
+                <summary>What does “private testing” mean?</summary>
+                <p>
+                  A small group uses Waymark while it’s still being built. Things will change, and
+                  your feedback shapes what comes next.
+                </p>
+              </details>
+              <details>
+                <summary>Do I need to know any Arabic or Morse first?</summary>
+                <p>No. Arabic starts with the first letter, and Morse with the first two sounds.</p>
+              </details>
+              <details>
+                <summary>How much time does it take?</summary>
+                <p>
+                  Your daily goal starts at 15 minutes, and you can set it anywhere from 5 to 60.
+                </p>
+              </details>
+              <details>
+                <summary>What do I need?</summary>
+                <p>A phone or a computer with a browser. Headphones help for Morse.</p>
+              </details>
+              <details>
+                <summary>Who can see what I do?</summary>
+                <p>
+                  Friends you add can see your progress and your room, and when you visit together
+                  they see where you walk. A word you correct in a song is shared with all players.
+                  Your messages to the regulars, the radio room and the coach are sent to AI
+                  services so they can reply. Nothing is sold.
+                </p>
+              </details>
+              <details>
+                <summary>Can I take my data and leave?</summary>
+                <p>
+                  Yes. In Settings you can download a file of your progress, reviews, room and
+                  notes, or delete your account.
+                </p>
+              </details>
+              <details>
+                <summary>Who makes Waymark?</summary>
+                <p>Adam, as a personal project. To suggest a new hall, use the form above.</p>
+              </details>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="wrap foot">
+      <nav aria-label="Footer">
+        <a href="/login">Sign in</a>
+        <a href="mailto:adam.zvulun@gmail.com">Contact</a>
+      </nav>
+    </footer>
+  </body>
+</html>

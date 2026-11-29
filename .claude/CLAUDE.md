@@ -67,21 +67,38 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 
 **When Adam gives a request:**
 1. Restate it in one or two lines. Ask only questions that truly block the work.
-2. Write a short plan: the tasks, the agent for each (model and effort), the order and dependencies, what runs in parallel.
+2. Write a short plan: the tasks, the agent for each (model and effort), the order and dependencies, what runs in parallel. Size each builder task to fit well inside its turns (about one module or component with its tests); split a big UI feature rather than resume a builder.
 3. Small or clear requests: go ahead. Big, risky or ambiguous ones (new features, deletions, architecture or dependency changes): show the plan and wait for his OK.
 4. Carry it out, with independent tasks in parallel (at most about 4 at once). If no agent fits, have `agent-architect` make or change one first.
-5. Nothing is done until `reviewer` (with ponytail-review) passes and the tests pass.
+5. Nothing is done until `reviewer` (with ponytail-review) passes and the full local checks (tester's list) pass locally, before the PR, not first in CI. The reviewer's Bash can't run tsc, eslint or prettier, so its brief carries their results.
 6. Report briefly: what was done, what changed, the test results, what was skipped or simplified, open issues, and the suggested next step.
 
-**Backlog.** [`BACKLOG.md`](BACKLOG.md) has In progress, Next, Blocked (with the reason) and Done. Add every request and move it as work moves; keep it short. PLAN.md and the GitHub issues stay the source of truth for the phases; the backlog points to them. `/status` summarizes it, and "next" takes the top item of Next. Commands: `/task`, `/status`, `/plan`, `/review`, `/cleanup`, and `/away` when Adam is away: it is his go to work down the backlog in order, deciding as he would, logging every decision, and never crossing its hard limits (no `main`, no money, nothing irreversible).
+**Backlog.** [`BACKLOG.md`](BACKLOG.md) has In progress, Next, Blocked (with the reason) and Done. Add every request and move it as work moves; keep it short. PLAN.md and the GitHub issues stay the source of truth for the phases; the backlog points to them. `/status` summarizes it, and "next" takes the top item of Next. Commands: `/task`, `/status`, `/plan`, `/review`, `/cleanup`, `/retro`, `/improve <n>`, `/scoreboard`, and `/away` when Adam is away: it is his go to work down the backlog in order, deciding as he would, logging every decision, and never crossing its hard limits (no `main`, no money, nothing irreversible).
 
 **Escalate to Adam, don't decide alone:** scope changes, conflicting requirements, anything irreversible, new paid services or dependencies, and an agent failing twice on the same task.
 
-**Ponytail** runs at its default level, `full`. Every coding agent preloads `ponytail:ponytail`, and ponytail never cuts tests for risky logic, input validation, security or error handling. Suggest `/cleanup` after a big feature.
+**The code graph (graphify).** `graphify-out/graph.json` maps every code file, symbol and import, rebuilt at each session start by `.claude/hooks/session-start.sh` and after each commit by graphify's git hooks (code only, no LLM cost). Skill: `.claude/skills/graphify/SKILL.md`, `/graphify`.
+- **Ask the graph first** for "where is X", "what depends on Y" and "what breaks if I change Z": `graphify query "<question>"`, `graphify affected "<X>"`, `graphify path "<A>" "<B>"`, `graphify explain "<X>"`. Then read only the lines it points to. `GRAPH_REPORT.md` is for broad architecture reviews only.
+- **Fresh before trusted:** if files changed since the last update (uncommitted edits, another worktree), run `graphify update .` first.
+- **Who queries:** the orchestrator, `scout`, `architect`, `agent-architect` and `reviewer` (`graphify affected` on what a change touches). `builder`, `tester` and `scribe` don't query; the orchestrator puts the files and callers that matter in their brief.
+- The docs and semantic pass (`/graphify` without `--code-only`) costs tokens: only with Adam's OK.
+
+**Self-improvement (`.claude/improve/`; Adam, 2026-11-28).** The team learns from its own work, under Adam's control.
+- **Log every task:** after each one, add one row to `improve/LOG.md`: date, task, agents (model/effort), result (`first-pass`, `rework` or `failed`), the tokens and tool calls each agent call reported, and the lesson (from the agents' `Lessons:` lines). Memory agents keep only stable, reusable facts in `.claude/agent-memory/<name>/` (quirks, where things live, recurring failures and their fixes, commands that work), never task state, secrets, guesses or personal data (the repo is public), and fix or delete a note once it's proven wrong.
+- **Retro:** the session-start line counts tasks since the last retro. At 10 or more, or after a task that failed twice, suggest `/retro`. The `retro` agent only proposes (`improve/PROPOSALS.md`, at most 5) and writes nothing outside `improve/`.
+- **Applying a proposal** (`/improve <n>`):
+  - **Small** (clarify a prompt, add a project fact, adjust a description): apply via `agent-architect`, then tell Adam in one line. Allowed under `/away`.
+  - **Everything else needs Adam's OK first:** model or effort, adding or removing agents, tools or permissions, these orchestrator rules, hooks, settings, the ponytail or graphify setup. Adam typing `/improve <n>` for that proposal is his OK.
+  - Each applied change is its own commit, `improve: <what> (proposal #N)`, with a row in `improve/CHANGELOG.md` (date, proposal, the metric it should move). The next retro measures it: better, neutral (kept only if it simplifies) or worse (propose `git revert`).
+- **Hard limits, never changed by the loop, whatever the reason:** weakening tests or the review step; removing a safety or escalation rule; widening permissions; lowering the quality bar to make the metrics look better; changing these limits. `reviewer` fails any `improve:` commit that crosses one.
+- **Keep it lean:** prompts and this file must not just grow. Each retro looks for text to merge or delete. The team stays at 6 to 10 agents.
+
+**Ponytail** runs at its default level, `full`. Every coding agent preloads `ponytail` (the repo's copy in `.claude/skills/`), and ponytail never cuts tests for risky logic, input validation, security or error handling. Suggest `/cleanup` after a big feature.
 
 ## Skills
 
-The repo vendors a curated set of skills from [jeffallan/claude-skills](https://github.com/jeffallan/claude-skills) (MIT) in `.claude/skills/`. `.claude/settings.json` also enables the full `fullstack-dev-skills` plugin from that marketplace, and the [`ponytail`](https://github.com/DietrichGebert/ponytail) plugin (MIT; skills `ponytail`, `ponytail-review`, `ponytail-audit`, `ponytail-debt`, `ponytail-gain`, `ponytail-help`). Ponytail's webhook settings stay empty. `frontend-design` comes from [anthropics/skills](https://github.com/anthropics/skills) (Apache 2.0, see `.claude/skills/LICENSE-anthropic-skills`).
+The repo vendors a curated set of skills from [jeffallan/claude-skills](https://github.com/jeffallan/claude-skills) (MIT) in `.claude/skills/`. `.claude/settings.json` also enables the full `fullstack-dev-skills` plugin from that marketplace, and the [`ponytail`](https://github.com/DietrichGebert/ponytail) plugin (MIT; skills `ponytail`, `ponytail-review`, `ponytail-audit`, `ponytail-debt`, `ponytail-gain`, `ponytail-help`). Ponytail's webhook settings stay empty. `frontend-design` comes from [anthropics/skills](https://github.com/anthropics/skills) (Apache 2.0, see `.claude/skills/LICENSE-anthropic-skills`). `graphify` (Apache 2.0, the PyPI package `graphifyy`, pinned in the session-start hook) is installed by `graphify install --project`. Ponytail reaches cloud sessions through Adam's claude.ai account. Its six skills are also vendored in `.claude/skills/ponytail*` (MIT, v5.3.3, `LICENSE-ponytail`): where the plugin isn't loaded, the agents still preload them and the session-start hook puts ponytail's rules into the session.
 
 **Visual work:** always screenshot what you draw (`docs/design/concept-v0/tools/render.js`) and look at it before showing Adam.
 The upstream Jira and Confluence workflow commands are **not** used. Our workflow maps those phases onto GitHub Issues and Markdown docs (see WORKFLOW.md).
+

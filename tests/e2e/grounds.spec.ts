@@ -109,7 +109,7 @@ test('the gate stands behind sign-in, and no blue', async ({ page, context }) =>
   const reader = await context.newPage();
   await reader.goto('about:blank');
   await fakeSupabase(page);
-  await page.goto('/');
+  await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.locator('.scene--gate')).toBeVisible();
   await check(page, reader, `${test.info().project.name}-signin`);

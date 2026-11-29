@@ -62,6 +62,12 @@ const PLAYER_TABLES: Record<string, string> = {
   home_notes: 'visitor_id',
   // The error log (task 10.1): written through report_error() only, read by nobody here.
   error_log: 'player_id',
+  // The songbook (task 15.3a): a player’s own rows; the songs themselves are shared below.
+  songbook: 'user_id',
+  songbook_lines: 'user_id',
+  song_claims: 'user_id',
+  // A fix is read by its maker through my_song_fixes() only (the user columns are hidden).
+  song_fixes: 'user_id',
 };
 
 /**
@@ -86,6 +92,10 @@ const SHARED_TABLES = [
   'site_usage',
   'subject_event_kinds',
   'subjects',
+  'testing_requests',
+  'song_site_days',
+  'songs',
+  'songs_budget',
   'world_events',
 ];
 
@@ -172,6 +182,13 @@ const CALLABLE: Record<string, string> = {
     'a friend only, one of today’s gear or colors, in the giver’s gold; 3 a day',
   'my_gifts()': 'gifts to the caller from current friends: who, what, the day',
   'gifts_per_day()': 'a constant',
+  'my_song_fixes()': 'the caller’s own song fixes (task 15.3a)',
+  'set_song_nudge(p_video text, p_nudge numeric)':
+    'the caller’s own timing nudge for a song (task 15.4)',
+  'keep_song_line(p_video text, p_line integer)':
+    'adds to the caller’s own songbook: an opened, ready song, at most 10 lines (task 15.5)',
+  'unkeep_song_line(p_video text, p_line integer)':
+    'removes from the caller’s own songbook only; no event, gold or review is given back (#562)',
   // The wire (task 3.6, ADR 0046): Realtime's policies call it as the player.
   'may_use_wire(p_topic text)': 'true only for one of the two friends a wire: topic names',
   'friend_asks_per_day()': 'a constant',
@@ -258,6 +275,12 @@ async function seed(id: string) {
     `insert into gifts (from_id, to_id, item_id, price) values ($1, '${T}', 'cloak', 180)`,
     `insert into homes (user_id, layout) values ($1, home_starter())`,
     `insert into home_notes (visitor_id, host_id, note) values ($1, '${T}', 'tea')`,
+    `insert into songs (video_id, title) select 'AAAAAAAAAAA', 'x' where $1::uuid is not null on conflict do nothing`,
+    `insert into song_fixes (video_id, line, word, before, after, user_id)
+       values ('AAAAAAAAAAA', 0, 0, 'a', 'b', $1)`,
+    `insert into songbook (user_id, video_id) values ($1, 'AAAAAAAAAAA')`,
+    `insert into songbook_lines (user_id, video_id, line) values ($1, 'AAAAAAAAAAA', 0)`,
+    `insert into song_claims (user_id, day, video_id) values ($1, '2026-11-02', 'AAAAAAAAAAA')`,
     `insert into error_log (player_id, message, stack, route, version, user_agent)
        values ($1, 'boom', '', '/', '1', '')`,
   ];

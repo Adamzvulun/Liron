@@ -5,7 +5,7 @@
 **Learn Morse code and spoken Palestinian Arabic by walking a painted city.**<br>
 One road per subject, and the next step is always on screen.
 
-[Live site](https://waymark-phi.vercel.app) · [What's in 1.0.0](../docs/process/releases/v1.0.0.md) · [Where things stand](../docs/process/STATUS.md)
+[Live site](https://www.waymarrk.com) · [What's in 1.0.0](../docs/process/releases/v1.0.0.md) · [Where things stand](../docs/process/STATUS.md)
 
 </div>
 

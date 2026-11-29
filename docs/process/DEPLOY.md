@@ -4,8 +4,8 @@ Waymark is hosted on **Vercel's free Hobby plan**, connected to this GitHub repo
 
 | Branch | Vercel environment | Who sees it |
 |---|---|---|
-| `main` | **Production**: the live site, **https://waymark-phi.vercel.app** | Anyone with the link; the app requires login (#16) |
-| `dev` | **Preview**, at the stable branch URL **https://waymark-git-dev-adamzvuluns-projects.vercel.app**: the live dev site | Only people logged into the Vercel account (Deployment Protection) |
+| `main` | **Production**: the live site, **https://www.waymarrk.com** (`waymarrk.com` redirects to it; the old https://waymark-phi.vercel.app still works) | Anyone with the link; the app requires login (#16) |
+| `dev` | **Preview**, at **https://dev.waymarrk.com** (the domain is assigned to the `dev` branch; the old branch URL https://waymark-git-dev-adamzvuluns-projects.vercel.app still works): the live dev site | Only people logged into the Vercel account (Deployment Protection) |
 | other branches | **Preview**, one URL per push, plus a stable per-branch URL. **None** for Claude's `claude/…` branches and `release/…` branches ([ADR 0057](../decisions/0057-fewer-deploys.md)) | Same as `dev` |
 
 `vercel.json` pins the build: framework Vite, `npm ci`, `npm run build`, and **only `dist/` is published**, plus the functions in `api/` (Vercel builds each on its own, so they import nothing from `src/`). Every path except `/api/` falls back to `index.html`. That matters because the repo also holds `docs/` (with its spikes) and the copyrighted `sources/` (ADR 0011). Without a build, Vercel would serve the repo's files as they are. `package.json` pins Node `22.x`, the same as CI. Without that, Vercel would pick its newest Node.
@@ -31,6 +31,9 @@ Set them in **Settings → Environment Variables**, never in git (`.env*` is git
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | `waymark-prod` project | `waymark-dev` project | #16, steps in [SUPABASE](SUPABASE.md). `VITE_` variables end up in the browser bundle. That's fine for the publishable key, which is designed to be public; Row Level Security guards the data. **Set them before merging the code that uses them**, or that deploy shows "Not set up yet". |
 | `GROQ_API_KEY` | ✓ | ✓ | The "understood" check (ADR 0014), in `api/understood.ts`. **No `VITE_` prefix**: server-only, never sent to the browser. Use separate keys for Production and Preview if you can. The function also reads the two Supabase variables above, at run time. |
 | `SUPABASE_SECRET_KEY` | `waymark-prod`'s | `waymark-dev`'s | Invite links ([ADR 0052](../decisions/0052-invite-links.md)), in `api/join.ts`: makes a friend's account. **Server-only, never `VITE_`.** It can do anything in its project, so it goes nowhere else. Supabase → Project Settings → API Keys. Without it, the join page says invites aren't set up. |
+| `GEMINI_SONGS_API_KEY` | ✓ | ✓ | Songs (Phase 15, [ADR 0059](../decisions/0059-songs-from-youtube.md)), in `api/song.ts`: Gemini listens to the YouTube link. **Paid**, from its own Google Cloud project with billing and a budget alert, so the songs never use the Radio Room's quota (HANDOFF 209 has the steps). Server-only. Without it, new songs can't be heard; songs already in the songbook still open. |
+| `ANTHROPIC_API_KEY` | ✓ | ✓ | Songs, in `api/song.ts`: Claude explains each line and settles songs heard by ear. **Paid**; set a monthly spend limit in the Claude Console. Server-only. Without it, Gemini and then Groq explain. |
+| `SONGS_CLAUDE_MONTHLY_USD`, `SONGS_GEMINI_MODELS` | optional | optional | Songs: the game's own Claude budget in dollars (default 10; at 80% explaining falls back to Gemini, then Groq), and Gemini's model order, comma-separated (default `gemini-3.6-flash,gemini-3.5-flash-lite`; Google renames models often). |
 | `GEMINI_API_KEY` | ✓ | ✓ | The AI partner (E15, ADR 0036), in `api/partner.ts`: the Radio Room operators' news. Server-only, like the Groq key. A free AI Studio key; **don't attach a billing account** to its Cloud project (ADR 0036 keeps it on the free tier). The partner also uses `GROQ_API_KEY` as its backup and works with either key alone. Without both, operators keep their scripted lines. |
 
 **The functions in `api/`** (each needs the two Supabase variables at run time, to check who is asking):
@@ -39,6 +42,7 @@ Set them in **Settings → Environment Variables**, never in git (`.env*` is git
 |---|---|---|---|
 | `api/understood.ts` | "Say it": writes down what it hears in a recording | `GROQ_API_KEY` | One of the player's 100 checks a day |
 | `api/partner.ts` | The Radio Room operators' lines, Sit and talk, the Coach | `GEMINI_API_KEY` and `GROQ_API_KEY` (operators work with either; the inn needs Groq) | One of the player's lines for the day |
+| `api/song.ts` | Songs: looks up the lyrics (LRCLIB), has Gemini listen to the link, explains and settles lines with Claude, saves word fixes, all into the shared songbook | `GEMINI_SONGS_API_KEY`, `ANTHROPIC_API_KEY`, `SUPABASE_SECRET_KEY`, and `GROQ_API_KEY` as the last fallback | One of the player's 5 new songs a day (opening a ready song is free); the game stops at 7 hours of video a day |
 | `api/join.ts` | Makes a friend's account from an invite link, and makes them the inviter's friend | `SUPABASE_SECRET_KEY` | Nothing: one link, one account |
 | `api/services.ts` | Tells a signed-in player which of the above are switched on (#316): three true-or-false answers, never a key or anything about one | Reads whether the two keys exist | Nothing: no AI call. It asks Supabase whose token it was sent, and the browser keeps the answer for five minutes |
 

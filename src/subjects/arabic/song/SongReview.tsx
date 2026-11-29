@@ -1,0 +1,401 @@
+import { useEffect, useRef, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { ReviewStatus, SubjectApi } from '../../../core/subject.ts';
+import { seeded } from '../lesson/questions.ts';
+import type { SongLine } from './api.ts';
+import {
+  makeBlanks,
+  parseSongItem,
+  pickDue,
+  songGrade,
+  songItemId,
+  songScore,
+  XP_PER_CARD,
+  type Blank,
+  type Tries,
+} from './review.ts';
+import { loadYouTube, YT_HOST, type YtPlayer } from './youtube.ts';
+import './song.css';
+
+interface Card {
+  item: string;
+  video: string;
+  title: string;
+  /** Seconds on the player's clock where the line starts and where the next one begins. */
+  from: number;
+  to: number;
+  words: string[];
+  blanks: Blank[];
+}
+
+type Row = Record<string, unknown>;
+
+/** The kept lines that are due, with their songs read now: a song that's gone is skipped. */
+async function loadCards(db: SupabaseClient, api: SubjectApi): Promise<Card[]> {
+  const kept = await db.from('songbook_lines').select('video_id,line').limit(200);
+  if (kept.error) throw kept.error;
+  const ids = (kept.data as { video_id: string; line: number }[]).map((k) =>
+    songItemId(k.video_id, k.line),
+  );
+  const status = new Map<string, ReviewStatus>();
+  for (let i = 0; i < ids.length; i += 200)
+    (await api.reviewStatus(ids.slice(i, i + 200))).forEach((v, k) => status.set(k, v));
+  const due = pickDue(ids, status, new Date());
+  const videos = [...new Set(due.map((d) => parseSongItem(d)?.video ?? ''))];
+  if (!videos.length) return [];
+  const [songs, book] = await Promise.all([
+    db.from('songs').select('video_id,title,state,lines').in('video_id', videos),
+    db.from('songbook').select('video_id,nudge').in('video_id', videos),
+  ]);
+  if (songs.error) throw songs.error;
+  const by = new Map((songs.data as Row[]).map((s) => [s.video_id, s]));
+  const nudges = new Map(
+    ((book.data ?? []) as Row[]).map((b) => [b.video_id, Number(b.nudge) || 0]),
+  );
+  const rand = seeded(Date.now());
+  return due.flatMap((item) => {
+    const p = parseSongItem(item);
+    const s = p && by.get(p.video);
+    const lines = (s?.lines ?? []) as SongLine[];
+    const line = p && lines[p.line];
+    if (!p || !s || s.state !== 'ready' || !line) return [];
+    const blanks = makeBlanks(
+      line.ar,
+      lines.map((l) => l.ar),
+      status.get(item)?.reps ?? 0,
+      rand,
+    );
+    if (!blanks) return [];
+    const nudge = nudges.get(p.video) ?? 0;
+    const end = lines[p.line + 1]?.start ?? line.end;
+    return [
+      {
+        item,
+        video: p.video,
+        title: String(s.title),
+        from: Math.max(0, line.start - nudge),
+        to: end - nudge,
+        words: line.ar.trim().split(/\s+/),
+        blanks,
+      },
+    ];
+  });
+}
+
+/**
+ * One card: YouTube's player plays the line (from its start to the next line's, then pauses) with
+ * nothing drawn over it, and the line is written below with its missing word or words to choose.
+ */
+function CardView({
+  card,
+  onDone,
+  onRemove,
+}: {
+  card: Card;
+  onDone: (tries: Tries[]) => void;
+  onRemove: () => Promise<boolean>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [removeFailed, setRemoveFailed] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const openConfirm = (open: boolean) => {
+    setConfirming(open);
+    setRemoveFailed(false);
+    // Closing unmounts the focused button: focus goes back to the one that opened it.
+    if (!open) queueMicrotask(() => removeButton.current?.focus());
+  };
+  const host = useRef<HTMLDivElement>(null);
+  const player = useRef<YtPlayer | null>(null);
+  const timer = useRef<ReturnType<typeof setInterval>>(undefined);
+  const [playerFailed, setPlayerFailed] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [done, setDone] = useState<Tries[]>([]);
+  const [wrong, setWrong] = useState<string[]>([]);
+  const blank = card.blanks[done.length];
+  const choicesEl = useRef<HTMLDivElement>(null);
+
+  // A disabled wrong choice would drop focus: it moves to the first one left.
+  useEffect(() => {
+    if (wrong.length)
+      choicesEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  }, [wrong]);
+
+  const play = () => {
+    const p = player.current;
+    if (!p) return;
+    clearInterval(timer.current);
+    p.seekTo(card.from, true);
+    p.playVideo();
+    timer.current = setInterval(() => {
+      if (p.getCurrentTime() >= card.to) {
+        p.pauseVideo();
+        clearInterval(timer.current);
+      }
+    }, 200);
+  };
+
+  useEffect(() => {
+    let live = true;
+    const mount = host.current;
+    if (!mount) return;
+    const el = document.createElement('div');
+    mount.replaceChildren(el);
+    loadYouTube().then(
+      (yt) => {
+        if (!live) return;
+        const p = new yt.Player(el, {
+          videoId: card.video,
+          host: YT_HOST,
+          width: '100%',
+          height: '100%',
+          playerVars: { playsinline: 1, rel: 0 },
+          events: {
+            onReady: () => {
+              if (!live) return;
+              player.current = p;
+              setReady(true);
+              play();
+            },
+            onError: () => live && setPlayerFailed(true),
+          },
+        });
+      },
+      () => live && setPlayerFailed(true),
+    );
+    return () => {
+      live = false;
+      clearInterval(timer.current);
+      player.current?.destroy();
+      player.current = null;
+      mount.replaceChildren();
+    };
+    // The card is keyed by its item: a new card is a new player.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const answer = (choice: string) => {
+    if (!blank) return;
+    if (choice === blank.answer) {
+      const tries: Tries = wrong.length === 0 ? 1 : 2;
+      setWrong([]);
+      return setDone([...done, tries]);
+    }
+    if (wrong.length === 0) return setWrong([choice]);
+    setWrong([]);
+    setDone([...done, null]); // the second miss: shown, graded Again
+  };
+  const finished = done.length === card.blanks.length;
+  const hidden = new Map(card.blanks.map((b, i) => [b.at, i]));
+
+  return (
+    <>
+      <p className="song__small">{card.title}</p>
+      <div className="song__video" ref={host} />
+      {playerFailed && (
+        <p className="lesson__warning" role="alert">
+          The player couldn’t play this video. You can still pick the missing word.
+        </p>
+      )}
+      <button type="button" className="lesson__plain" onClick={play} disabled={!ready}>
+        ▶ Hear the line
+      </button>
+      <p className="song__ar" lang="ar" dir="rtl">
+        {card.words.map((w, i) => {
+          const b = hidden.get(i);
+          return b === undefined || b < done.length ? (
+            <span key={i}>{w}</span>
+          ) : (
+            <span key={i} role="img" aria-label="missing word">
+              ____
+            </span>
+          );
+        })}
+      </p>
+      {blank && !finished && (
+        <div className="arabic__choices is-words" lang="ar" dir="rtl" ref={choicesEl}>
+          {blank.choices.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={`arabic__choice${wrong.includes(c) ? ' is-wrong' : ''}`}
+              disabled={wrong.includes(c)}
+              onClick={() => answer(c)}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      )}
+      <div aria-live="polite">
+        {wrong.length > 0 && (
+          <p className="arabic__bad">Not quite. Listen again and try once more.</p>
+        )}
+        {finished && (
+          <>
+            <p className={done.every(Boolean) ? 'arabic__good' : 'arabic__bad'}>
+              {done.every((t) => t === 1)
+                ? 'Right!'
+                : done.every(Boolean)
+                  ? 'Right this time.'
+                  : 'Not this time. Here is the line.'}
+            </p>
+            <button type="button" className="lesson__go" onClick={() => onDone(done)} autoFocus>
+              Next
+            </button>
+          </>
+        )}
+      </div>
+      {confirming ? (
+        <div
+          role="group"
+          aria-label="Remove this line"
+          onKeyDown={(e) => e.key === 'Escape' && openConfirm(false)}
+        >
+          <p>Remove this line from your kept lines?</p>
+          <button
+            type="button"
+            className="lesson__plain"
+            disabled={removing}
+            onClick={() => {
+              setRemoving(true);
+              void onRemove().then((ok) => {
+                setRemoving(false);
+                if (!ok) setRemoveFailed(true);
+              });
+            }}
+            autoFocus
+          >
+            Yes, remove it
+          </button>
+          <button type="button" className="lesson__plain" onClick={() => openConfirm(false)}>
+            Keep it
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="lesson__plain"
+          ref={removeButton}
+          onClick={() => openConfirm(true)}
+        >
+          Remove this line
+        </button>
+      )}
+      {removeFailed && (
+        <p className="lesson__warning" role="alert">
+          The line couldn’t be removed. Check your connection and try again.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Review of the kept lines that are due (#527): each plays from its video, one word missing. */
+export function SongReview({
+  api,
+  db,
+  onClose,
+}: {
+  api: SubjectApi;
+  db: SupabaseClient;
+  onClose: () => void;
+}) {
+  const [cards, setCards] = useState<Card[] | 'failed' | null>(null);
+  const [all, setAll] = useState<Tries[][]>([]);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [started] = useState(() => Date.now());
+  const heading = useRef<HTMLParagraphElement>(null);
+  // Each new card starts at its heading, for a screen reader and the keyboard.
+  const count = Array.isArray(cards) ? cards.length : 0;
+  useEffect(() => {
+    if (all.length || count) heading.current?.focus();
+  }, [all.length, count]);
+
+  useEffect(() => {
+    let live = true;
+    loadCards(db, api).then(
+      (c) => live && setCards(c),
+      () => live && setCards('failed'),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, db]);
+
+  const save = (got: Tries[][], cards: Card[]) =>
+    api
+      .saveSession({
+        reviews: cards.map((c, i) => ({ itemId: c.item, grade: songGrade(got[i] ?? [null]) })),
+        results: cards.map((c, i) => ({
+          skill: 'listen',
+          itemId: c.item,
+          score: songScore(got[i] ?? [null]),
+        })),
+        xp: got.filter((t) => t.every((x) => x !== null)).length * XP_PER_CARD,
+        minutes: (Date.now() - started) / 60000,
+        events: [{ kind: 'song-review' }],
+        at: new Date(),
+      })
+      .then(
+        () => undefined,
+        () => setSaveFailed(true),
+      );
+
+  const next = (tries: Tries[]) => {
+    const got = [...all, tries];
+    setAll(got);
+    if (Array.isArray(cards) && got.length >= cards.length) save(got, cards);
+  };
+
+  /** Drops the card's line from the songbook; what it earned stays. The review ends if it was the last. */
+  const remove = async (c: Card) => {
+    const p = parseSongItem(c.item);
+    const { error } = await db.rpc('unkeep_song_line', { p_video: p?.video, p_line: p?.line });
+    if (error || !Array.isArray(cards)) return false;
+    const rest = cards.filter((x) => x !== c);
+    setCards(rest);
+    if (all.length && all.length >= rest.length) save(all, rest);
+    return true;
+  };
+
+  const card = Array.isArray(cards) ? cards[all.length] : undefined;
+  const right = all.filter((t) => t.every((x) => x !== null)).length;
+  return (
+    <section className="lesson arabic song" aria-label="Sing it back">
+      <div className="lesson__card">
+        <p className="lesson__kicker" ref={heading} tabIndex={-1}>
+          Sing it back
+          {Array.isArray(cards) && card && ` · line ${all.length + 1} of ${cards.length}`}
+        </p>
+        {cards === null && <p className="arabic__loading">Tuning the oud…</p>}
+        {cards === 'failed' && (
+          <p className="lesson__warning" role="alert">
+            Your kept lines couldn’t be loaded. Check your connection and try again.
+          </p>
+        )}
+        {Array.isArray(cards) && !cards.length && <p>No kept lines are due. Come back later.</p>}
+        {card && (
+          <CardView key={card.item} card={card} onDone={next} onRemove={() => remove(card)} />
+        )}
+        {Array.isArray(cards) && cards.length > 0 && !card && (
+          <>
+            {saveFailed && (
+              <p className="lesson__warning" role="alert">
+                Your review couldn’t be saved yet. It will be saved when you’re back online.
+              </p>
+            )}
+            <p className="arabic__pct">
+              {right} / {cards.length}
+            </p>
+            <p>Lines sung back right.</p>
+            {!saveFailed && <p className="arabic__xp">+{right * XP_PER_CARD} XP</p>}
+          </>
+        )}
+        <button type="button" className="lesson__plain" onClick={onClose}>
+          Back to the songbook
+        </button>
+      </div>
+    </section>
+  );
+}

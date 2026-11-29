@@ -95,7 +95,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 17. Where LRCLIB had no lyrics, the system shall listen with two different Gemini models and shall send both transcripts to Claude to settle each differing word. Words Claude marks as doubtful shall be shown with a dotted underline.
 18. When a player fixes a word (one word, at most 30 Arabic letters, 20 fixes a day per player), the system shall save the fix to the shared song, with the player and the time, keep the earlier text in the song's history, let any player undo it, and explain that line again.
 19. The system shall explain each distinct line once; repeated lines (75% of one test song, 28% of another) reuse the first explanation.
-20. Every Latin string shall pass through the scheme converter (ħ→ɧ, ʕ→3, ṣ→ʂ, ḍ→ɖ, ṭ→ʈ, ẓ→ʐ, ġ→ɣ, θ→ŧ, ð→đ, ʃ→š, ə→e and the like), and then the checker (the scheme's letters, spaces, hyphens and punctuation only). A line that still fails shall be asked again on its own, once, and then shown without Latin. Lines in another language (English, French) get no Latin.
+20. Every Latin string shall pass through the scheme converter (ħ→ɧ, ʕ→3, ṣ→ʂ, ḍ→ɖ, ṭ→ʈ, ẓ→ʐ, ġ→ɣ, θ→ŧ, ð→đ, ʃ→š, ə→e and the like), and then the checker (the scheme's letters, spaces, hyphens and punctuation only). A line that still fails shall be shown without Latin, and asked again the next time that line is explained (after a fix or undo). Lines in another language (English, French) get no Latin.
 21. A line that holds a player's fix shall be explained by Claude or Groq only, never Gemini (ADR 0038).
 22. Claude's spend shall be counted in `songs_budget` each month. At 80% of the month's budget, explaining shall fall back to Gemini text, then Groq.
 
@@ -107,7 +107,8 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
   - The video id is checked against `^[A-Za-z0-9_-]{11}$` before it's used anywhere.
   - Every AI answer is checked against a schema and shown as text, never as HTML.
 - **Privacy.**
-  - Only the video's link, its lyrics and its title go to Gemini, Claude (and Groq as backup), never anything the player typed, except a word a player fixes, which is part of the song.
+  - The song's title and length go to LRCLIB, to look up its lyrics.
+  - The video's link, its lyrics and its title go to Gemini and Claude, and to Groq, which explains lines as a backup. Never anything the player typed goes, except a word a player fixes, which is part of the song.
   - YouTube sees the video play, as on YouTube itself.
   - Both facts go on the guidebook’s songs page (with 15.4; there is no separate privacy page).
 - **Speed.**
@@ -171,27 +172,27 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
   - a Claude API key in Vercel as `ANTHROPIC_API_KEY`, with a monthly spend limit in the Claude Console.
 
 - [x] CSP updated; a test reads `vercel.json` and checks the CSP carries exactly the new hosts (15.1).
-- [ ] The privacy lines, as the guidebook’s songs page (15.4).
+- [x] The privacy lines, as the guidebook’s songs page (15.4).
 - [x] `src/subjects/arabic/song/`: link parser, LRC parser, `MM:SS.s` parser and order check, timing, word marking. All pure and unit-tested.
-- [ ] `api/song.ts`:
+- [x] `api/song.ts` (15.3b; the eval still waits on Adam's keys):
   - `lookup`: LRCLIB;
   - `listen`: Gemini with the YouTube link and LRCLIB's hint, with model fallback;
   - `settle`: Claude compares two listens (songs without lyrics);
   - `explain`: Claude, with Gemini text and Groq as backups;
   - `fix`: a player's word fix, saved with history;
   - the limits claimed in Supabase.
-- [ ] Migration:
+- [x] Migration (15.3a, `20270130000000_songs.sql`; also `begin_settle()`, once per song, and `add_listen_try()`, which fails a song as *unheard* after 4 unusable paid listens):
   - `songs`: shared, read by signed-in players, written only through `security definer` functions the server calls;
   - `songbook` and `songbook_lines`: own rows, RLS;
   - `claim_song()`: 5 a day per player, and 7 hours of video a day game-wide.
-- [ ] The corner:
+- [x] The corner:
   - paste;
   - the *listening* state, with automatic retry;
   - the player (IFrame API, no overlay);
   - the lines and word taps;
   - the nudge and the songbook.
-- [ ] *Keep this line*, the review card (`song:` items), the events and the contract.
-- [ ] Docs: `ARCHITECTURE.md`, `RUNNING.md` (the limits, and how to see songs stuck in *listening*), and the guidebook’s songs page (which holds the privacy lines).
+- [x] *Keep this line*, the review card (`song:` items), the events and the contract.
+- [ ] Docs: the songs’ architecture in `docs/process/HANDOFF.md` (there is no `ARCHITECTURE.md`; the subject contract is ADR 0019), `docs/process/RUNNING.md` (the limits, and how to see songs stuck in *listening*), and the guidebook’s songs page (which holds the privacy lines).
 
 ## Out of scope (kept, not dropped)
 

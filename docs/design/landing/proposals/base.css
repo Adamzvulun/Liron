@@ -1,0 +1,89 @@
+/* Shared by the four landing-page proposals (previews only, not the site). Fonts are the app's own. */
+@font-face {
+  font-family: 'Cinzel';
+  src: url('../../../../node_modules/@fontsource/cinzel/files/cinzel-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+}
+@font-face {
+  font-family: 'Cinzel';
+  src: url('../../../../node_modules/@fontsource/cinzel/files/cinzel-latin-500-normal.woff2') format('woff2');
+  font-weight: 500;
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  src: url('../../../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-400-normal.woff2')
+    format('woff2');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  src: url('../../../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2')
+    format('woff2');
+  font-weight: 700;
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  src: url('../../../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-400-italic.woff2')
+    format('woff2');
+  font-style: italic;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  font: 400 1.125rem/1.55 'Alegreya Sans', system-ui, sans-serif;
+}
+img {
+  max-width: 100%;
+  display: block;
+}
+h1,
+h2,
+h3 {
+  font-family: 'Cinzel', serif;
+  font-weight: 700;
+  line-height: 1.12;
+  margin: 0;
+  text-wrap: balance;
+}
+p {
+  margin: 0;
+}
+a {
+  color: inherit;
+}
+.wrap {
+  width: min(1120px, 100% - 32px);
+  margin-inline: auto;
+}
+details summary {
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+details summary::-webkit-details-marker {
+  display: none;
+}
+label {
+  display: block;
+  font-weight: 700;
+  font-size: 1rem;
+}
+input,
+textarea {
+  font: inherit;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+:focus-visible {
+  outline: 3px solid #ffd36b;
+  outline-offset: 2px;
+}

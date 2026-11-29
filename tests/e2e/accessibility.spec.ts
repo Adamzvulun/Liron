@@ -61,7 +61,7 @@ test.describe('accessibility (ADR 0051)', () => {
 
   test('the sign-in screens', async ({ page }) => {
     await fakeSupabase(page);
-    await page.goto('/');
+    await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
     await page.getByRole('button', { name: 'Forgot your password?' }).click();
@@ -176,6 +176,21 @@ test.describe('accessibility (ADR 0051)', () => {
     await page.goto(`/house/visit/${BASMA}`);
     await page.getByRole('button', { name: 'Up to their roof' }).click();
     await expect(page.getByRole('group', { name: /^Basma’s roof/ })).toBeVisible();
+    expect(await problems(page)).toEqual([]);
+  });
+
+  test('the singer’s corner (15.7)', async ({ page }) => {
+    const road = {
+      lesson: 8,
+      done: true,
+      guest: true,
+      ranks: ['guest'],
+      words: { chapter: 6, trials: [2, 3, 4, 5] },
+    };
+    const song = { songbook: [], songbook_lines: [], songs: [], song_fixes: [] };
+    await signedIn(page, [], [], road, [], { song });
+    await page.goto('/caravanserai?open=song');
+    await expect(page.getByRole('heading', { name: 'Your songbook' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
   });
 
