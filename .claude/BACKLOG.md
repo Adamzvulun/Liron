@@ -11,6 +11,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 3. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
 
 ## Waiting for Adam
+- **Phase 16, the landing page** ([#573](https://github.com/Adamzvulun/Liron/issues/573)): researched (HANDOFF 210). It waits on his answers to the 12 questions (#574), then his go.
 - **15.6, release v1.13.0** (#528): after the keys and the eval; a release is Adam's.
 - **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
 
@@ -20,6 +21,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **Landing page research** (2026-11-29, `/away`, HANDOFF 210): the research doc, epic #573 with #574–#578 and #580, and the side find #579.
 - **Adam's answers** (2026-11-29): provisional decisions confirmed; retro 2's #5 and #6 applied; the open issues closed except the songs' (HANDOFF 209). Later that day every unfinished item got an issue again, and #308 became the parked epic.
 - **15.5, *Keep this line*** (#560, 2026-11-28, `/away`).
 - **Retro 2** (#559, 2026-11-28, `/away`): proposals #4, #7 and #8 applied; #5 and #6 applied 2026-11-29 with Adam's OK.
