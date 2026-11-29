@@ -65,12 +65,12 @@ I wanted to learn in an efficient and practical way that would teach me the most
 
 Each point is true of the app; the sources are in [proposals/README.md](proposals/README.md).
 
-- **Arabic as it’s really spoken.** Spoken Palestinian Arabic by native speakers, in Arabic script, with Hebrew as a bridge.
-- **Conversations, not quizzes.** The regulars at the coffee corner and the radio room reply the way real people would.
-- **Morse that sticks.** Taught with the proven Koch method, by ear and at full speed. Then you send replies and chat on the radio.
+- **The Arabic people actually speak.** Spoken Palestinian Arabic by native speakers, in Arabic script, with Hebrew as a bridge.
+- **You talk with people, not a quiz.** The regulars at the coffee corner and the radio room reply the way real people would.
+- **Morse that really sticks.** Learned the proven Koch way, by sound and at real speed. Then you key replies and chat on the radio.
 - **Reviews at the right moment.** Each word comes back just before you’d forget it, so it stays with you.
 - **Your progress is a place.** Your room fills up and your rank grows. Friends can visit, challenge you and leave gifts.
-- **Rewarded for real skill.** Ranks are earned by real skill, such as sending Morse at 15 words per minute. No XP races, leagues or energy bars.
+- **Rewarded for real skill.** Ranks open only for real skill, like keying Morse at 15 words a minute. No XP races, leagues or energy bars.
 
 ## The notice board: join the private testing
 
