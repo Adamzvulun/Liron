@@ -37,3 +37,32 @@ See `overview.jpg` for the four first screens side by side. Each `*-board.jpg` s
 - **The pictures:** real screenshots of the city, so they need an update whenever the city's art changes. At about 0.2 MB each, they would be served as WebP.
 - **Unchanged:** the round 2 tests that still apply (the form, the FAQ, axe, no sideways scroll) are kept.
 - **No new dependency or font.**
+
+## C2: C revised (2026-11-29)
+
+Adam: "c is the best". What he wants changed:
+- **too bright** after the first screen;
+- **drop** the "how a day goes" content;
+- **one section per screen,** like B, never two at once like C's form and FAQ;
+- **more interactive,** with the page changing as you scroll;
+- **outside-the-box ideas** to add.
+
+The preview is `c2-tour.html`, with a scrollable copy published as a private artifact for Adam.
+
+**Built into the preview:**
+1. **Dark all the way down,** in the app's wood, brass and vellum.
+2. **The viewer walks the city as you scroll.** It stays put while the words change beside it, and crossfades from the square to the Caravanserai, the Signal Tower and your house, zooming in slowly at each place. The tabs follow along, and clicking one jumps there. On a phone, the viewer sits at the top.
+3. **A trail of waymarks** on the right shows where you are on the page and jumps to any part of it.
+4. **Try a letter:** tap ب to learn its name and sound.
+5. **Send K:** a Morse key you hold to beep, with sound. Send long, short, long and it says "That’s K." K is really one of the first two sounds in the Signal Tower.
+6. **Your room furnishes itself** as you scroll through "Your corner of the city", from the bare starter room to a full one.
+7. **The form and the questions** each get a screen of their own. The empty lot became the form's opening line.
+
+**More ideas, not built yet (Adam picks):**
+- **Day to night:** the square goes from day to dusk to lamplit night as you scroll down, with the lanterns lighting one by one.
+- **Nour walks with you:** Nour moves along the bottom edge a step per screen, with one short line each.
+- **Your name on the door:** as you type your name in the form, it appears on the door plaque in the viewer.
+- **Your name in Morse:** the key taps out the name you type, as light and an optional beep.
+- **Choose a door:** sign-up asks "What would you like to learn?" by letting you click a hall's door, or the empty lot to suggest a new one.
+- **Walk the square:** on the first screen, the arrow keys or a tap move your character across the square, and stepping onto a door opens that hall's screen.
+- **Hear the city:** an off-by-default sound toggle for the fountain and the tower's wind. It needs licensed sound files, so it's a question for Adam before anything else.
