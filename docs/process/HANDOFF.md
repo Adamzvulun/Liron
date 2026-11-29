@@ -773,3 +773,24 @@
      - *Which build shape to recommend?* A static second Vite entry at `/welcome/`: the fastest first paint, its own link card, no dependency and no CSP change. **Provisional until the ADR in #574.**
      - *The `plan:16` label?* Not created: there's no label tool here. The 16.x titles and the epic carry the phase. To undo: add the label in GitHub.
    - **Waiting for Adam:** the 12 answers in #574, then his go for 16.2–16.5.
+   - **Adam's answers (2026-11-29, later):**
+     - **Waymark is a learning hub that currently has Arabic and Morse**, not an Arabic-and-Morse site. He has had to say this more than once, so frame everything this way.
+     - It's a real landing page, not a picture of the square, with no technicalities on it.
+     - Answers 1–12:
+       1. both audiences;
+       2. it replaces the signed-out login screen, with a button to `/login`;
+       3. a separate page;
+       4. not indexed yet;
+       5. a "Join the private testing" form;
+       6. Vercel's free analytics;
+       7. a separate page;
+       8. Claude drafts the story;
+       9. the look is Claude's call;
+       10. a short privacy section;
+       11. rounded numbers;
+       12. a custom domain later, which he adds in Vercel.
+     - The research now has "Adam's answers" and sections 7–9 (the form, analytics, the page rethought). The issues are updated, plus two new ones: #582 (the form) and #583 (analytics).
+     - Checked: Vercel analytics on plain HTML needs no npm package. Its inline stub moves into our own `.js` file, so the CSP holds, and it's free on Hobby (50,000 events a month).
+   - **Waiting for Adam:**
+     - his go to build Phase 16;
+     - enabling Analytics in the Vercel dashboard (for #583).

@@ -1,6 +1,6 @@
 # A landing page for Waymark: research
 
-- **Date:** 2026-11-29. Research only, no code. Nothing is decided; Adam decides (the questions at the end). Epic: #573.
+- **Date:** 2026-11-29. Research only, no code. Epic: #573. **Adam answered the questions the same day; his answers (below) replace the defaults and the proposals at the end.**
 - **What was checked.**
   - **In the repo:** `vercel.json`, `vite.config.ts`, `index.html`, ADRs 0005, 0016, 0025 and 0052, `grounds.md`, the vision.
   - **Fetched:** the Anki home page, Vite's multi-page docs, Vercel's Web Analytics pricing and privacy pages, and Vercel's `vercel.json` rewrites reference.
@@ -155,13 +155,102 @@ If Adam wants counts anyway:
 - **Should the landing page be indexed?** Indexing brings strangers who can't join. The gain is that a friend could search for "Waymark". **Default:** stay unindexed and share the link directly. If Adam wants it findable, the header rule in `vercel.json` must exempt `/welcome/`, and the meta tag goes from that page only.
 - **Link previews:** chat apps read Open Graph tags, and `noindex` is for search engines. Not verified: test by pasting the link into WhatsApp.
 - **The tags:**
-  - a title of 50–60 characters, for example "Waymark: learn Arabic and Morse code in a painted city" (54);
+  - a title of 50–60 characters, for example "Waymark: a learning hub you walk through like a city" (51);
   - a description of 150–160 characters;
   - the OG tags with an absolute image (1200×630, with alt) and `twitter:card=summary_large_image`;
   - a canonical link.
   - No `robots.txt` Disallow while the page uses `noindex`: a Disallow would stop crawlers reading the tag.
 
-## Proposals: what the page could contain
+## Adam’s answers (2026-11-29)
+
+**Two rules from Adam that shape everything:**
+- **Waymark is a learning hub that currently has Arabic and Morse.** It isn’t an Arabic-and-Morse site. The page sells the hub: a place you walk through, where subjects live as halls. The two halls are today’s examples, and more come.
+- **It’s a real landing page,** not a picture of the square, and it has **no technicalities.** It’s written for someone who has just heard of Waymark. Hosting, frameworks, the AI providers’ names, spaced-repetition jargon and build details stay off the page. The privacy section says what happens to your data in plain words.
+
+| # | Question | Adam’s answer | What it means for the build |
+|---|---|---|---|
+| 1 | Who is it for? | Both | Written for a newcomer first. The public-repo visitor gets a footer link. |
+| 2 | Where does it live? | Instead of the login screen, with a button to the login page | A signed-out visitor sees the landing page, not the gate. Login moves to its own page (`/login`), which the button opens. Signed in, `/` stays the city. |
+| 3 | How is it built? | A separate page | A static page, not part of the app (a second Vite entry). |
+| 4 | Indexed? | Not yet | It stays `noindex` for now, and is easy to lift later. |
+| 5 | Asking to join | A form: “Join the private testing” | A sign-up form that keeps a name and email address (section 7). |
+| 6 | Analytics | Vercel’s free analytics | Vercel Web Analytics, with no npm package (section 8). |
+| 7 | Hero art | A separate page (no single picture) | The page is designed as a whole (section 9). Painted art supports it but isn’t the page. |
+| 8 | The story | Claude drafts it | Claude drafts the “why” in Adam’s voice, and Adam edits it. |
+| 9 | Look and voice | Claude’s call | The app’s own fonts and colors, Nour as host, the city’s grounds (section 9). |
+| 10 | Privacy | A short section | A short, plain section, with no provider names or jargon. |
+| 11 | Numbers | Rounded | “Thousands of words”, not 3,390. |
+| 12 | A domain | Adam adds one in Vercel later | Nothing to build. `%SITE%` follows the domain once it’s set. |
+
+## 7. The “Join the private testing” form (Adam’s answer 5)
+
+It keeps people’s data, so it’s built carefully:
+- **Fields:** a name, an email address, an optional “what would you like to learn?” (this also tells Adam which halls to build next), and a consent checkbox linked to the privacy section.
+- **Where it goes:** a new Supabase table that only the server can write. The page posts to a small `api/` function, in the pattern of the existing ones.
+  - The function validates the input, caps how often it’s used, and has a hidden honeypot field against bots. There’s no third-party CAPTCHA, since that would be another service and a CSP change.
+  - Adam reads the sign-ups in Supabase’s Table Editor.
+- **Privacy:** used only to invite people; deleted on request, or once someone is invited or turned down. Said in one line beside the button.
+- **Not included:** emails to Adam or to the person who signed up. That would need an email service (cost and data); a separate question if Adam wants it later.
+- It needs an ADR (new personal data) and the database tests that list tables.
+
+## 8. Vercel Web Analytics (Adam’s answer 6), checked 2026-11-29
+
+- **No package:** the quickstart says, “When using the HTML implementation, there is no need to install the `@vercel/analytics` package” (https://vercel.com/docs/analytics/quickstart).
+- **The snippet:**
+  - It’s an inline `window.va` stub plus `<script defer src="/<unique-path>/script.js">`.
+  - The inline stub would break `script-src 'self'`, so it moves into our own small `.js` file, and the CSP stays unchanged.
+  - The script and its endpoints are served from the site’s own origin.
+  - The exact `src` comes from the project’s Analytics settings.
+- **Free on Hobby:** 50,000 events a month. Collection pauses after a three-day grace period once the limit is reached, and there’s no charge.
+- **Adam’s step:** in the Vercel dashboard, open Analytics, choose the project, then Enable.
+- **What it collects:** a hash discarded after 24 hours, the URL, the referrer, the country, the OS, the browser and the device type. It sets no cookies. The privacy section says so in plain words.
+- Analytics runs on the landing page only. The app stays free of it unless Adam asks.
+
+## 9. The page, rethought: a landing page for a learning hub
+
+The page’s job: in under a minute, a newcomer understands what Waymark is, feels the warmth of it, and either signs in or asks to join. It doesn’t explain how it’s built.
+
+**The voice:** warm, short sentences, “you”. It sounds like the city, not like a brochure.
+
+**The look:**
+- the app’s own fonts and colors;
+- painted art in a few places, not one big screenshot;
+- each section on one of the city’s grounds (wood, stone, earth, cobble), so scrolling feels like walking in.
+- Nour, the guide, is the page’s host.
+
+**The sections:**
+
+1. **Top.** A headline about the idea, not the subjects. For example: “Learning, built like a city you want to come back to.” A line under it: “Waymark is a small, private learning hub. Each subject is a hall you walk into, and your progress is a place that grows.” Two buttons: **Join the private testing** (to the form) and **Sign in** (to the login page). Art: the city at dusk, lanterns lit, as the setting, not the whole message.
+2. **What Waymark is.** Three short cards:
+   - *A city, not a list of lessons.*
+   - *A little every day, and it sticks.*
+   - *Better with friends.*
+3. **The halls.** “Every subject is a hall in the city. Two are open today, and more are being built.”
+   - **The Caravanserai:** Arabic, from the first letter to talking with the regulars and singing along to songs.
+   - **The Signal Tower:** Morse code, from the first sounds to sending with a key.
+   - **An empty plot:** “The next hall: what would you like to learn?” This links to the form’s question.
+4. **How a day feels.** Four small painted panels, in plain words: walk in, learn a few new things, see the old ones come back just before you’d forget them, and watch your place grow (rooms, ranks, a streak).
+5. **Why I built this.** Adam’s note, 6–10 lines, drafted by Claude for him to edit.
+6. **Together.** Friends, visiting each other’s homes, challenges, and gifts, in two lines and one picture.
+7. **Your privacy, plainly.** Three or four lines:
+   - It’s private and invite-only.
+   - We keep your progress and your email address, and nothing is sold or shown to anyone.
+   - Some practice talks to an AI.
+   - You can take your data and leave at any time.
+
+   It links a fuller privacy note.
+8. **Join the private testing.** The form, with one sentence on what testing means: early, small, your feedback shapes it.
+9. **FAQ,** 4–6 plain questions:
+   - Is it free?
+   - Who can join?
+   - What do I need? (A phone or a computer.)
+   - What will I learn?
+   - Is my data safe?
+10. **Footer.** Sign in, the private testing, the code (for the curious), credits.
+
+**Left off on purpose:** the stack, AI provider names, spaced repetition by name, exact counts, versions and the CSP.
+
+## Earlier proposals (before Adam’s answers; kept for reference)
 
 1. **Hero: the square at dusk.** A painted still, the lanterns lit, Nour at the side. "A city where you learn Arabic and Morse." A **Sign in** button, and a quiet line: "Have an invite? Open your link."
 2. **Three lines of promise:**
