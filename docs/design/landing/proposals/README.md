@@ -66,3 +66,16 @@ The preview is `c2-tour.html`, with a scrollable copy published as a private art
 - **Choose a door:** sign-up asks "What would you like to learn?" by letting you click a hall's door, or the empty lot to suggest a new one.
 - **Walk the square:** on the first screen, the arrow keys or a tap move your character across the square, and stepping onto a door opens that hall's screen.
 - **Hear the city:** an off-by-default sound toggle for the fountain and the tower's wind. It needs licensed sound files, so it's a question for Adam before anything else.
+
+## Wild concepts (2026-11-29)
+
+Adam didn't like C2: "give me some more designes with the ideas you had, go wild". `wild.html` holds four interactive concepts, switched from a bar at the bottom. A copy with the pictures embedded is published as a private artifact. All four are built on the real square, with its characters removed (`img/square-empty.jpg`).
+
+1. **Walk in.** The page is a tiny playable square. Click the ground or use the arrow keys, and Nour walks there. Click a door and she walks to it, then a game-style dialog opens:
+   - the Signal Tower has a Morse key to send K;
+   - the Caravanserai has the letter ب;
+   - the Notice Board holds the sign-up form, and the name you type appears on your house's plaque;
+   - the empty lot and the Arena have a line each.
+2. **Dusk.** Scrolling pans across the square and runs the day from morning to night. Lanterns light one by one, stars come out, and one card at a time follows the pan. Then a night screen with the form and the questions.
+3. **Doors.** Scrolling zooms through each door: into the Caravanserai (try ب), back out, into the Signal Tower (send K), back out, then into your house, where the bare room fills with furniture.
+4. **Lamplight.** The square is dark. Your pointer is a lantern that lights it, and finding the five places is a small game. Nour's dialog answers the questions as a conversation. Her lantern blinks K in Morse, and "I want in" opens the form inside the dialog.
