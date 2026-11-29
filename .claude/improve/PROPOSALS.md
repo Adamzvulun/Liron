@@ -96,6 +96,8 @@
 
 ## #12 Builder: two project facts from 16.4 and 15.7
 
+**Status:** applied 2026-11-29 (commit "improve: … (proposal #12)").
+
 **Class:** small (add project facts).
 
 **Problem and evidence:**
