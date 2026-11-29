@@ -122,6 +122,8 @@
 
 ## #13 Log an unreviewed task as `unreviewed`, not `first-pass`
 
+**Status:** applied 2026-11-29 (commit "improve: … (proposal #13)").
+
 **Class:** small (adjust a description: LOG.md's legend).
 
 **Problem and evidence:**
@@ -138,7 +140,7 @@
 +**Result:** `first-pass` (reviewer passed first time) · `rework` (needed fixes after review or verification) · `failed` (abandoned or escalated) · `unreviewed` (no reviewer ran: CLAUDE.md step 5 was skipped, and the retro lists each one). **Cost:** subagent tokens / tool calls, as the Agent tool reports them; `inline` when the orchestrator did it alone.
 ```
 
-Also relabel the #579 row `unreviewed`. If it's worth a few tokens, a reviewer pass on `3407ef8..d4c8990` (2 lines of code) closes the gap.
+Not applied: the #579 relabel. The row was in fact reviewed (a haiku reviewer returned CHANGES NEEDED and asked for the test that came in `d4c8990`), and its LOG row now reads `inline; reviewer haiku | rework`. Only the legend change was applied.
 
 **Expected effect:** a skipped review shows up in the log and the scoreboard, and can't count as a pass. 0 net lines.
 
