@@ -1,7 +1,7 @@
 // "Join the private testing": sends #join-form to /api/testing and says how it went in #join-status.
 const MESSAGES = {
   ok: 'Thank you! You’re on the list.',
-  full: 'We’ve had a lot of requests today. Please try again tomorrow.',
+  full: 'We’ve had a lot of requests. Please try again later.',
   error: 'Something went wrong. Please try again in a moment.',
 };
 
