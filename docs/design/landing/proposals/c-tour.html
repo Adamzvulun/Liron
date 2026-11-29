@@ -33,6 +33,7 @@
         color: var(--brass);
       }
       .hero {
+        min-height: calc(100svh - 72px);
         display: grid;
         grid-template-columns: 0.8fr 1.4fr;
         gap: clamp(28px, 4vw, 56px);
@@ -108,23 +109,32 @@
         color: var(--vellum);
       }
       .band {
-        background: var(--vellum);
-        color: var(--ink);
-        padding-block: clamp(48px, 7vw, 88px);
+        background: #24150c;
+        color: var(--vellum);
+      }
+      /* One section per screen: each place gets the whole window to itself. */
+      .screen {
+        min-height: 100svh;
+        display: grid;
+        align-content: center;
+        padding-block: 72px;
+        border-top: 1px solid #4a2e1b;
+      }
+      .solo {
+        width: min(620px, 100%);
+        margin-inline: auto;
       }
       h2 {
         font-size: clamp(1.5rem, 2.6vw, 2rem);
       }
       .why {
-        display: grid;
-        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
-        gap: 12px clamp(28px, 5vw, 64px);
-        align-items: start;
+        gap: 28px;
+        max-width: 860px;
       }
       .draft {
         margin-top: 10px;
         font-size: 0.9rem;
-        color: #9a3f1f;
+        color: #f0a070;
       }
       .why blockquote {
         margin: 0;
@@ -132,20 +142,19 @@
         border-left: 4px solid var(--brass);
       }
       .why blockquote p {
-        font-size: 1.35rem;
+        font-size: clamp(1.4rem, 2.6vw, 2rem);
         line-height: 1.55;
       }
       .why blockquote .by {
         margin-top: 12px;
         font-size: 1.1rem;
         font-style: italic;
-        color: #5c4433;
+        color: var(--soft);
       }
       .why blockquote .by::before {
         content: '— ';
       }
       .diff {
-        margin-top: clamp(48px, 7vw, 88px);
       }
       .diff dl {
         margin: 24px 0 0;
@@ -154,7 +163,7 @@
         gap: 28px clamp(28px, 5vw, 64px);
       }
       .diff dl > div {
-        border-top: 3px solid var(--ink);
+        border-top: 2px solid var(--brass);
         padding-top: 12px;
       }
       .diff dt {
@@ -163,13 +172,12 @@
       }
       .diff dd {
         margin: 6px 0 0;
-        color: #5c4433;
+        color: var(--soft);
       }
       .two {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: clamp(32px, 6vw, 80px);
-        margin-top: clamp(48px, 7vw, 88px);
       }
       form {
         display: grid;
@@ -178,8 +186,9 @@
       }
       input,
       textarea {
-        border: 2px solid #b79d72;
-        background: #fff;
+        border: 1px solid #7a5638;
+        background: var(--wood-2);
+        color: var(--vellum);
       }
       .form-btn {
         justify-self: start;
@@ -189,16 +198,16 @@
       }
       .small {
         font-size: 1rem;
-        color: #5c4433;
+        color: var(--soft);
         margin-top: 12px;
       }
       details {
-        border-bottom: 1px solid #d6c095;
+        border-bottom: 1px solid #5a3d27;
         padding-block: 13px;
       }
       details p {
         margin-top: 6px;
-        color: #5c4433;
+        color: var(--soft);
       }
       summary::after {
         content: '+';
@@ -263,7 +272,7 @@
 
     <main class="band">
       <div class="wrap">
-        <section class="why">
+        <section class="screen why">
           <div>
             <h2>Why I built this</h2>
             <p class="draft">Draft for Adam to rewrite in his own words</p>
@@ -278,7 +287,7 @@
           </blockquote>
         </section>
 
-        <section class="diff">
+        <section class="screen diff">
           <h2>What’s different here</h2>
           <dl>
             <div>
@@ -323,8 +332,8 @@
           </dl>
         </section>
 
-        <div class="two" id="join">
-          <div>
+        <section class="screen" id="join">
+          <div class="solo">
             <h2>Join the private testing</h2>
             <p style="margin-top: 10px">
               Waymark is early and small, and the people who use it shape it. Leave your name and
@@ -341,7 +350,9 @@
               when you ask.
             </p>
           </div>
-          <div>
+        </section>
+        <section class="screen" id="questions">
+          <div class="solo">
             <h2>Questions</h2>
             <div style="margin-top: 12px">
               <details open>
@@ -358,7 +369,7 @@
               <details><summary>Who makes this?</summary></details>
             </div>
           </div>
-        </div>
+        </section>
       </div>
     </main>
     <footer class="wrap">

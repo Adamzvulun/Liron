@@ -100,3 +100,5 @@ Adam: "lets go back to option c … add why it was built and what is better and 
 - Duolingo's Arabic course teaches Modern Standard Arabic. Its own blog says MSA is what you learn there, in a less formal spoken style ([Duolingo blog](https://blog.duolingo.com/arabic-dialects)).
 - Duolingo replaced hearts with energy in 2025. In the free tier, energy runs out, and ads, gems or a subscription refill it ([Duolingo blog](https://blog.duolingo.com/duolingo-energy/); [Duolingo Wiki](https://duolingo.fandom.com/wiki/Energy)).
 - Duolingo's leagues move the bottom of each weekly board down a tier. That comes from a third-party write-up only ([Deconstructor of Fun](https://duolingo.deconstructoroffun.com/mechanics/leagues)), so the page says only that Waymark has no leagues.
+
+**Then (Adam: "yes" to both):** below the first screen the page is now dark, and every section has a screen of its own: why I built this, what's different, join, and questions. The build waits until Adam says the design is right ("wait until we perfect the design").
