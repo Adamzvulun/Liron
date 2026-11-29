@@ -890,6 +890,13 @@
 
 215. **Landing page: fixes from Adam's phone test (2026-11-29).** Adam: "Remove page snapping / Scrolling looks goofy and laggy on phone / 'Join the private testing' button does nothing / Sign in button is not visible enough / In sign in page - background is zooming in and out on movement".
    - **Snap removed.** Likely also the dead button: Safari is known to snap back after a jump to an anchor. Only Chromium is installed here, so this is not confirmed on iOS; the new e2e test checks the jump in Chromium.
-   - **Smoother scroll:** `tour.js` now moves Nour and the lit trail with transforms (no layout per frame), measures the trail once per frame, and caches each stop's position.
+   - **Smoother scroll:** at first `tour.js` moved Nour and the lit trail with transforms; superseded by item 216 (Nour is sticky).
    - **Sign in** is an outlined brass button in the top bar.
    - **The gate's background** (`src/core/auth/scenes.css`) is pinned to `100lvh`, so it no longer rescales as a phone's address bar slides.
+
+216. **Landing page: Adam's second phone pass (2026-11-29).**
+   - **Nour is sticky now.** Nour rides a rail the trail's height (`.rail`, `.guide { position: sticky }`), and the lit line trails up from Nour, clipped at the trail's top. The browser moves Nour itself, so it's as smooth as the scroll. `tour.js` only finds the stop.
+   - **Shorter:** the privacy note (three lines; the rest is in the questions), and the Morse, rank and Arabic medallions.
+   - **The letter** is Adam's own words, with grammar fixes only (he preferred them to a rewrite).
+   - **Phone board:** a thinner frame and padding, and the notes sit straight.
+   - **The motto** is now "One city, every skill you’re after." (Adam: "lets keep 8 for now").

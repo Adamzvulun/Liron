@@ -10,7 +10,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 2. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
 
 ## Waiting for Adam
-- **Phase 16, the landing page** ([#573](https://github.com/Adamzvulun/Liron/issues/573)): round 3, the trail (16.15), built on `dev` (HANDOFF 214). Adam's: the note "Why I built this" (#595), two friends read it cold (#596), 16.5's live checks, then the release (16.6).
+- **Phase 16, the landing page** ([#573](https://github.com/Adamzvulun/Liron/issues/573)): round 3, the trail (16.15), built on `dev` (HANDOFF 214), with both phone passes (215, 216: sticky Nour, Adam's letter, the motto "One city, every skill you’re after."). Adam's: two friends read it cold (#596), 16.5's live checks, then the release (16.6).
 - **15.6, release v1.13.0** (#528): after the keys and the eval; a release is Adam's.
 - **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
 

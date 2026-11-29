@@ -59,9 +59,6 @@ let here = null;
 let said = 0;
 let walkTimer;
 let stops = []; // each stop's top, measured from the trail's top (set by measure()).
-const lit = document.createElement('div');
-lit.className = 'trail__lit';
-lit.setAttribute('aria-hidden', 'true');
 
 /** Where each stop starts on the trail; only changes when the layout does. */
 function measure() {
@@ -89,17 +86,9 @@ function say(text, leg = here ?? legs[0]) {
   }
 }
 
-function walk() {
-  if (!trail || !guide) return;
-  // One measurement per frame; everything written below is a transform, so the page never
-  // has to lay itself out again while you scroll.
+/** Nour moves by CSS (sticky); this only finds the stop Nour has reached, from one reading. */
+function findStop() {
   const box = trail.getBoundingClientRect();
-  const h = guide.offsetHeight;
-  // Nour keeps to just under the middle of the screen, but never leaves the trail.
-  const y = Math.min(Math.max(innerHeight * 0.45 - box.top - h / 2, 0), box.height - h);
-  guide.style.transform = `translateY(${y}px)`;
-  lit.style.transform = `scaleY(${(y + h / 2) / box.height})`;
-
   const now = legs.filter((_, i) => box.top + stops[i] < innerHeight * 0.6).pop();
   if (now && now !== here) {
     here?.classList.remove('is-here');
@@ -108,6 +97,11 @@ function walk() {
     said = 0;
     say(LINES[now.dataset.stop][0]);
   }
+}
+
+/** On scroll: find the stop, and let Nour take steps while you move. */
+function walk() {
+  findStop();
   if (!guide.classList.contains('is-walking')) guide.classList.add('is-walking');
   clearTimeout(walkTimer);
   walkTimer = setTimeout(() => guide.classList.remove('is-walking'), 150);
@@ -115,7 +109,6 @@ function walk() {
 
 if (trail && guide && legs.length) {
   guide.hidden = false;
-  trail.prepend(lit);
   // Fill every bubble now, so each one has its size before it shows and nothing jumps.
   for (const leg of legs) {
     write(leg, LINES[leg.dataset.stop][0]);
@@ -126,7 +119,7 @@ if (trail && guide && legs.length) {
   measure();
   new ResizeObserver(() => {
     measure();
-    walk();
+    findStop(); // no steps: the page grew (a question opened), nobody walked.
   }).observe(trail);
   let queued = false;
   addEventListener(
@@ -141,8 +134,8 @@ if (trail && guide && legs.length) {
     },
     { passive: true },
   );
-  addEventListener('resize', walk);
-  walk();
+  addEventListener('resize', findStop);
+  findStop();
 
   // Click Nour for the next line at this stop.
   guide.querySelector('button')?.addEventListener('click', () => {

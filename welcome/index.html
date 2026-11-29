@@ -59,7 +59,7 @@
       </nav>
       <header class="hero">
         <div>
-          <h1>Learn things by walking around a city.</h1>
+          <h1>One city, every skill you’re after.</h1>
           <p class="lead">
             Waymark is a small, private learning hub. Every subject has its own hall. You walk in,
             learn something, and your corner of the city gets a little bigger.
@@ -160,11 +160,14 @@
 
     <main id="main" class="band">
       <div class="wrap trail">
-        <!-- Nour walks the trail as you scroll (tour.js); without it Nour stays out of the way. -->
-        <div class="guide" hidden>
-          <button type="button" aria-label="Talk to Nour, the lamplighter">
-            <img src="/welcome/nour.svg" width="200" height="330" alt="" />
-          </button>
+        <!-- Nour walks the trail as you scroll: sticky, so the browser keeps Nour in place, with no
+             script per frame. Without tour.js Nour stays out of the way. -->
+        <div class="rail">
+          <div class="guide" hidden>
+            <button type="button" aria-label="Talk to Nour, the lamplighter">
+              <img src="/welcome/nour.svg" width="200" height="330" alt="" />
+            </button>
+          </div>
         </div>
 
         <section class="leg" data-stop="why" aria-labelledby="why-title">
@@ -175,10 +178,12 @@
           </div>
           <div class="leg__body letter">
             <p>
-              I wanted to learn the Arabic people speak around me in Israel, and Morse code by ear.
-              I wanted both in one place, so I built one: a small city where each subject gets its
-              own hall. It’s made for me and a few friends, and it gets a new hall when one is
-              ready.
+              I wanted to learn in an efficient and practical way that would teach me the most with
+              the least amount of effort and get me to fluency the fastest. I also wanted a place
+              that actually rewards progress and knowledge expansion rather than mindless XP loop
+              farming, and a way to practice not only remembering the lessons but implementing them,
+              by simulating interactions with real people instead of doing the same futile
+              minigames.
             </p>
             <p class="by">Adam</p>
             <svg class="seal" viewBox="0 0 54 54" aria-hidden="true">
@@ -224,8 +229,8 @@
               </svg>
               <dt>The Arabic people actually speak</dt>
               <dd>
-                Spoken Palestinian Arabic, recorded by native speakers, in Arabic script from day
-                one. Hebrew helps as a bridge.
+                Spoken Palestinian Arabic by native speakers, in Arabic script, with Hebrew as a
+                bridge.
               </dd>
             </div>
             <div class="m-cup">
@@ -283,9 +288,8 @@
               </svg>
               <dt>Morse that really sticks</dt>
               <dd>
-                The proven Koch way: one letter at a time, at real speed, by sound. Then you key
-                replies yourself, and the key reads your timing. You end up chatting with operators
-                on the radio.
+                Learned the proven Koch way, by sound and at real speed. Then you key replies and
+                chat on the radio.
               </dd>
             </div>
             <div class="m-glass">
@@ -374,8 +378,8 @@
               </svg>
               <dt>Rewarded for real skill</dt>
               <dd>
-                A new rank opens only when you can really do something, like key Morse at 15 words a
-                minute. No XP races, no leagues, no ads, and no energy bar that runs out.
+                Ranks open only for real skill, like keying Morse at 15 words a minute. No XP races,
+                leagues or energy bars.
               </dd>
             </div>
           </dl>
@@ -449,21 +453,14 @@
                 <h3>Your privacy, plainly</h3>
                 <ul>
                   <li>
-                    We use your name and email only to invite you. We delete them once you’re
-                    invited or turned down, or when you ask by replying to the invite or writing to
+                    We use your name and email only to invite you, and delete them once you’re
+                    invited or turned down. To delete them sooner, reply to the invite or write to
                     <a href="mailto:adam.zvulun@gmail.com">adam.zvulun@gmail.com</a>.
                   </li>
-                  <li>Waymark is private and invite-only.</li>
+                  <li>No ads, nothing sold, and this page counts visits without cookies.</li>
                   <li>
-                    We keep your progress and your email address. We sell nothing and run no ads.
-                    Friends you add can see your progress.
+                    Who sees what, and how to take your data with you: see the questions below.
                   </li>
-                  <li>
-                    What you say to the regulars, the radio room and the coach goes to AI services
-                    so they can reply.
-                  </li>
-                  <li>This page counts visits without cookies and without knowing who you are.</li>
-                  <li>You can download your data or delete your account whenever you like.</li>
                 </ul>
               </div>
             </div>
