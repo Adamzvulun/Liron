@@ -899,4 +899,4 @@
    - **Shorter:** the privacy note (three lines; the rest is in the questions), and the Morse, rank and Arabic medallions.
    - **The letter** is Adam's own words, with grammar fixes only (he preferred them to a rewrite).
    - **Phone board:** a thinner frame and padding, and the notes sit straight.
-   - **Waiting on Adam:** a new motto for the first screen (Claude proposed options in chat).
+   - **The motto** is now "One city, every skill you’re after." (Adam: "lets keep 8 for now").

@@ -9,7 +9,7 @@ test('signed out, the bare address lands on the landing page', async ({ page }) 
   await page.goto('/');
   await expect(page).toHaveURL(/\/welcome\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Learn things by walking around a city.',
+    'One city, every skill you’re after.',
   );
 });
 

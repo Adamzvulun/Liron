@@ -25,7 +25,7 @@
 
 ## The first screen
 
-**Learn things by walking around a city.**
+**One city, every skill you’re after.**
 
 Waymark is a small, private learning hub. Every subject has its own hall. You walk in, learn something, and your corner of the city gets a little bigger.
 
