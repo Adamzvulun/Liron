@@ -269,8 +269,10 @@ const leaveJoin = () => {
     window.history.replaceState(null, '', '/');
 };
 
-/** Signed out and arriving at the bare address: the landing page is the front door (ADR 0060). */
-// A hash on `/` is Supabase's answer to a reset link (an expired one says `#error=…`): it needs the gate.
+/**
+ * Signed out and arriving at the bare address: the landing page is the front door (ADR 0060).
+ * A hash on `/` is Supabase's answer to a reset link (an expired one says `#error=…`): it needs the gate.
+ */
 const toLanding = () =>
   !invite && !goodbye && window.location.pathname === '/' && !window.location.hash;
 

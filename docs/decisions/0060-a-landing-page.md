@@ -36,7 +36,7 @@ Four things need deciding: how the page is built, how it sits in front of the ap
 **A second Vite entry, `welcome/index.html`**, listed under `build.rolldownOptions.input` (Vite 8). It's plain HTML and CSS with no React and no Supabase. It uses the app's fonts and colors, and has its own title, description and Open Graph tags (`%SITE%` as in `index.html`).
 
 **In front of the app: option (1).**
-- Signed out on `/`: the app replaces the address with `/welcome/`. Vercel serves real files before rewrites, so `dist/welcome/index.html` is served despite the catch-all. 16.5 checks this on a preview deploy, with and without the trailing slash.
+- Signed out on `/`: the app replaces the address with `/welcome/`, unless the address has a hash (a reset link's answer), which needs the gate. Vercel serves real files before rewrites, so `dist/welcome/index.html` is served despite the catch-all. 16.5 checks this on a preview deploy, with and without the trailing slash.
 - `/login` shows today's gate (`LoginScreen` over `GateScene`). The page's **Sign in** button goes there. Signed in on `/login`, the app goes to `/`.
 - `/join#code` is unchanged. Signed in, `/` stays the city. Signed-in players can still reach the page from a link in the Guidebook.
 - *Claude's choice:* the cost is that the app's JS loads before the redirect on a signed-out `/`. 16.5 measures it. If it's slow, a tiny inline check is not allowed (CSP), so the fix would be a small first script of our own.
