@@ -253,3 +253,18 @@ test('the sign-up form sends what was typed and says how it went', async ({ page
     'We’ve had a lot of requests. Please try again later.',
   );
 });
+
+test('Join the private testing takes you to the form, with no scroll snap to pull you back', async ({
+  page,
+}) => {
+  await page.goto('/welcome/');
+  // Adam's phone test (2026-11-29): snapping felt goofy, and the button seemed to do nothing.
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollSnapType)).toBe(
+    'none',
+  );
+  await page.getByRole('link', { name: 'Join the private testing' }).click();
+  await expect(page).toHaveURL(/#join$/);
+  await expect
+    .poll(() => page.locator('#join').evaluate((el) => Math.round(el.getBoundingClientRect().top)))
+    .toBeLessThan(40);
+});

@@ -58,6 +58,15 @@ const legs = trail ? [...trail.querySelectorAll('.leg')] : [];
 let here = null;
 let said = 0;
 let walkTimer;
+let stops = []; // each stop's top, measured from the trail's top (set by measure()).
+const lit = document.createElement('div');
+lit.className = 'trail__lit';
+lit.setAttribute('aria-hidden', 'true');
+
+/** Where each stop starts on the trail; only changes when the layout does. */
+function measure() {
+  stops = legs.map((l) => l.offsetTop);
+}
 
 /** Puts a line in a stop's bubble: "Nour" in bold, then the words. */
 function write(leg, text) {
@@ -82,14 +91,16 @@ function say(text, leg = here ?? legs[0]) {
 
 function walk() {
   if (!trail || !guide) return;
+  // One measurement per frame; everything written below is a transform, so the page never
+  // has to lay itself out again while you scroll.
   const box = trail.getBoundingClientRect();
   const h = guide.offsetHeight;
   // Nour keeps to just under the middle of the screen, but never leaves the trail.
   const y = Math.min(Math.max(innerHeight * 0.45 - box.top - h / 2, 0), box.height - h);
-  guide.style.top = `${y}px`;
-  trail.style.setProperty('--walked', `${y + h / 2}px`);
+  guide.style.transform = `translateY(${y}px)`;
+  lit.style.transform = `scaleY(${(y + h / 2) / box.height})`;
 
-  const now = legs.filter((l) => l.getBoundingClientRect().top < innerHeight * 0.6).pop();
+  const now = legs.filter((_, i) => box.top + stops[i] < innerHeight * 0.6).pop();
   if (now && now !== here) {
     here?.classList.remove('is-here');
     now.classList.add('is-here', 'is-seen');
@@ -97,13 +108,15 @@ function walk() {
     said = 0;
     say(LINES[now.dataset.stop][0]);
   }
-  guide.classList.add('is-walking');
+  if (!guide.classList.contains('is-walking')) guide.classList.add('is-walking');
   clearTimeout(walkTimer);
   walkTimer = setTimeout(() => guide.classList.remove('is-walking'), 150);
 }
 
 if (trail && guide && legs.length) {
   guide.hidden = false;
+  trail.prepend(lit);
+  measure();
   // Fill every bubble now, so each one has its size before it shows and nothing jumps.
   for (const leg of legs) {
     write(leg, LINES[leg.dataset.stop][0]);
@@ -122,7 +135,10 @@ if (trail && guide && legs.length) {
     },
     { passive: true },
   );
-  addEventListener('resize', walk);
+  addEventListener('resize', () => {
+    measure();
+    walk();
+  });
   walk();
 
   // Click Nour for the next line at this stop.

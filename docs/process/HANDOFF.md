@@ -887,3 +887,9 @@
      - *Keep the consent checkbox and textarea the design left out?* Yes: the API needs consent. Why: the form's behavior must not change.
      - *Nour's lines and the viewer's captions* are the preview's words, now in copy.md draft 3.
    - **Adam's, before the release (16.6):** the note (#595; the draft shows without a mark at his word), two friends read it (#596), 16.5's live checks.
+
+215. **Landing page: fixes from Adam's phone test (2026-11-29).** Adam: "Remove page snapping / Scrolling looks goofy and laggy on phone / 'Join the private testing' button does nothing / Sign in button is not visible enough / In sign in page - background is zooming in and out on movement".
+   - **Snap removed.** Likely also the dead button: Safari is known to snap back after a jump to an anchor. Only Chromium is installed here, so this is not confirmed on iOS; the new e2e test checks the jump in Chromium.
+   - **Smoother scroll:** `tour.js` now moves Nour and the lit trail with transforms (no layout per frame), measures the trail once per frame, and caches each stop's position.
+   - **Sign in** is an outlined brass button in the top bar.
+   - **The gate's background** (`src/core/auth/scenes.css`) is pinned to `100lvh`, so it no longer rescales as a phone's address bar slides.
