@@ -21,7 +21,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 ## Done
 - **Adam's answers** (2026-11-29): provisional decisions confirmed; retro 2's #5 and #6 applied; the open issues closed except the songs' (HANDOFF 209).
 - **15.5, *Keep this line*** (#560, 2026-11-28, `/away`).
-- **Retro 2** (#559, 2026-11-28, `/away`): proposals #4, #7 and #8 applied; #5 and #6 wait for Adam.
+- **Retro 2** (#559, 2026-11-28, `/away`): proposals #4, #7 and #8 applied; #5 and #6 applied 2026-11-29 with Adam's OK.
 - **15.4, the singer's corner** (#558, 2026-11-28, `/away`).
 - **15.3b, `api/song.ts`** (#557, 2026-11-28, `/away`). #525 stays open for the eval (Adam's keys).
 - **15.3a, the songs' database** (#556, 2026-11-28, `/away`).
