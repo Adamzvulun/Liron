@@ -900,3 +900,13 @@
    - **The letter** is Adam's own words, with grammar fixes only (he preferred them to a rewrite).
    - **Phone board:** a thinner frame and padding, and the notes sit straight.
    - **The motto** is now "One city, every skill you’re after." (Adam: "lets keep 8 for now").
+
+217. **Landing page wording, the new domain, and a short `/away` (2026-11-29).**
+   - **Wording (#604):** Adam: the consent line "sound like a five year old wrote it". The form, the privacy note and the FAQ now read in plain, professional language ("Request an invitation"; "I agree that Waymark may store the details above to send me an invitation."). Adam had the four medallion rewrites reverted, so those keep his words.
+   - **The domain:** Adam bought **waymarrk.com** through Vercel and connected it. `www.waymarrk.com` is production (the apex redirects to it), and `dev.waymarrk.com` is on the `dev` branch. Supabase has the new Site URL and Redirect URLs. The README, DEPLOY, SUPABASE, the release checklist and STATUS point at the new addresses; the old `vercel.app` ones still work. Link previews switch at the next production build (Adam's Redeploy kept spinning; the release rebuilds anyway). Auto-renewal is off (Adam's call, $12.03 a year; it expires 2027-11-29).
+   - **For Adam to check:** `dev.waymarrk.com` in a private window should ask for a Vercel login, and each Supabase project should have its own address (prod: www, dev: dev).
+   - **Decisions while Adam was away:**
+     - *Build 16.15's optional extras (#597)?* No. Why: the issue orders them after 16.14 (his friends' read), each one hinges on his taste, and he said "the design is set". Undo: say "build #597".
+     - *Is 16.13 (#595) done?* Yes, ticked: the letter is his own text, as he asked. Undo: untick in PLAN and reopen #595.
+     - *The domain in the parked table (#567):* the row now says the domain is bought; email invites stay parked. Undo: revert the PLAN line.
+   - **Nothing else in Next can move without Adam:** the songs' keys and eval, Phase 11's sentence list, the friends' read, 16.5's live checks and every release.

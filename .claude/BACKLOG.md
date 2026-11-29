@@ -20,6 +20,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **Landing page wording and the waymarrk.com docs** (#604, 2026-11-29, HANDOFF 217).
 - **Landing page round 3, the trail** (2026-11-29, `/away`, HANDOFF 214): Adam's chosen design built into `welcome/`; round 2's scene retired.
 - **Landing page round 2** (2026-11-29, HANDOFF 213): the street scene, places, a real FAQ and draft 2's words (#591–#594).
 - **`/away` run 2026-11-29** (HANDOFF 211): Phase 16 built (#585, #586, #587), #579 (#588), 15.7 (#589), and retro 3 with proposals #9–#13 applied.
