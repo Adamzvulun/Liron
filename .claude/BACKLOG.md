@@ -6,8 +6,9 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - (none)
 
 ## Next
-1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522), v1.13.0): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
-2. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
+1. **15.7, the songs' follow-ups** ([#562](https://github.com/Adamzvulun/Liron/issues/562)): can start now, without the keys.
+2. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522), v1.13.0): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
+3. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
 
 ## Waiting for Adam
 - **15.6, release v1.13.0** (#528): after the keys and the eval; a release is Adam's.
@@ -16,7 +17,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 ## Blocked
 - **Phase 11's sentence list:** it needs the licensed deck, which is only on Adam's machine. Adam doesn't want to run anything himself, so it waits until he says otherwise.
 - **13.2's retention ADR** ([#516](https://github.com/Adamzvulun/Liron/issues/516)): it needs production numbers that Claude can't read. The size report is in the monthly check; it's needed only if the database grows.
-- **Parked by Adam** ([LATER.md](../docs/process/LATER.md)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137).
+- **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
 - **Adam's answers** (2026-11-29): provisional decisions confirmed; retro 2's #5 and #6 applied; the open issues closed except the songs' (HANDOFF 209).

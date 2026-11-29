@@ -161,13 +161,13 @@ A pre-mortem, written before the work starts. Each line is a way the run fails a
 - **Done when:** the review file exists in `docs/process/reviews/`; no open finding of medium or higher; no moment of doubt left unanswered.
 - **Done (2026-11-17):** [reviews/2026-11-17-v1-review.md](reviews/2026-11-17-v1-review.md). Two mediums found and fixed (the phone's compass cut mid-word; a speed test that failed at random); two lows left for task 2.1, where they belong.
 
-### ☐ 1.12 (#320) · v1.0 · Adam's release checklist 🚧
+### ☑ 1.12 (#320) · v1.0 · Adam's release checklist 🚧
 - **Do:** write `docs/process/release-checklist.md`, a walk of about 45 minutes, each line a checkbox with what to do and what "good" looks like. It must cover: starting as a new player and following the compass for ten minutes without help; iPhone Safari and desktop; sound with the silent switch on and off; the microphone prompt and "Say it"; keying with the tap pad (does the tone lag?); one Koch lesson; one script lesson (#38, #39); one word session; the coffee corner; Sit and talk and a Radio Room contact (after reading 1.8's line); buying something; opening a chest; changing the avatar; sign out and in. End with "anything that annoyed you, and any moment you didn't know what to do".
 - **Then:** tell Adam it's ready. Fix what he reports, with tests. Close #9, #38 and #39 when he has ticked their lines.
 - **Done when:** Adam has walked it; every problem he found is fixed or filed with his agreement.
 - **Written (2026-11-17):** [release-checklist.md](release-checklist.md). Waiting for Adam's walk. **Grown the same day** to cover what 1.0.0 now carries (ADR 0049): the ledger, sound, one ending, and an optional friend.
 
-### ☐ 1.13 (#321) · v1.0 · The release PR 🚧
+### ☑ 1.13 (#321) · v1.0 · The release PR 🚧
 - **Do:** follow DEPLOY's "The first real release, v1.0.0" and the release steps in VERSIONS.md (cut `release/v1.0.0` from `dev`'s head: since ADR 0049, 1.0.0 carries everything up to 3.0). Open the PR from that branch into `main` titled `Release v1.0.0` with the release notes. Tell Adam the steps that are his: the Production keys, merging, his account on the live database (a fresh start, as he chose), the tag.
 - **Done when:** Adam has merged it, the DB migrate run on `main` is green, and he has signed in on the live site. **Don't wait for this to start Phase 2.**
 
@@ -308,7 +308,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 - **Done when:** every sound can be switched off and stays off across reloads; nothing plays before the player's first tap; reduced motion shows none of the new movement; the speed budget holds.
 - **Built (2026-11-17):** [sound.md](../design/sound.md). Two switches in Settings: clicks and chimes (on by default) and each place's bed of sound (off by default). The halls are quiet, because their sound is the lessons. The avatar walks toward a door, and a building lights up when its road moved on.
 
-### ☐ 4.7 (#339) · v1.1 · The keeper's handbook
+### ☑ 4.7 (#339) · v1.1 · The keeper's handbook
 - **Do:** `docs/process/RUNNING.md` for Adam: what to do each month and each year (dependency updates and how to run the checks, rotating keys, what the keep-alive's failure means, the free tiers' limits and where to read your usage, adding and removing friends, restoring a paused project, releasing). A monthly reminder issue template.
 - **Done when:** the handbook exists and each procedure in it has been followed once, or is marked "untested" with the reason.
 - **Written (2026-11-17):** [RUNNING.md](RUNNING.md) and the **Monthly check** issue template. Every procedure is marked untested so far: each needs Adam's dashboards or the release. The ticks come as he follows them.
@@ -435,7 +435,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 9.1 (#482) · v1.7 · Visiting together, live
 - A guest sees their host walk when the host is home. A host sees whoever comes by. Spec: [the-home.md](../game/the-home.md) §17. Merged ([#483](https://github.com/Adamzvulun/Liron/pull/483)).
 
-### ☐ 9.2 · v1.7 · Release v1.7.0
+### ☑ 9.2 · v1.7 · Release v1.7.0
 
 ### ☑ 9.3 (#487) · v1.7 · The last fade in reading Arabic: read it aloud
 - From LATER ("no decision needed"). Long-known words have no choices: read it aloud, hear the speaker, say how it went. Spec: [arabic-script-lessons.md](../game/arabic-script-lessons.md) §5.
@@ -462,7 +462,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 10.4 (#498) · Tidy the backlog (Adam closes)
 - Done 2026-11-29 at Adam's request: #9, #38, #39, #304–#306 and #320 closed as done (#447 was already closed). #307 and #308 closed with the other parked issues, whose work stays tracked here and in LATER.md (HANDOFF 209).
 
-### ☐ 10.5 (#502) · v1.8 · Release v1.8.0
+### ☑ 10.5 (#502) · v1.8 · Release v1.8.0
 
 **Order:** 10.3, then 10.1 and 10.2 in one PR (ADR 0057), then 10.4 and 10.5. The two tale errors the Part 2 check found (tales 33 and 41; see 13.1) were fixed on 2026-11-26, as the agent team’s test run.
 
@@ -470,7 +470,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 
 **Goal:** understand spoken Arabic, the vision's first goal. **Hear it** in the echo well: a native deck sentence with no text, then its meaning, then its words in order from a word bank. Spec: [arabic-listening.md](../game/arabic-listening.md). The deck has 536 recorded sentences of four words or more.
 
-### ☐ 11.1 (#503) · v1.9 · The sentence pool and its reviews
+### ☑ 11.1 (#503) · v1.9 · The sentence pool and its reviews
 ### ☐ 11.2 (#504) · v1.9 · *Hear it* in the echo well
 ### ☐ 11.3 (#505) · v1.9 · Contract, events, the road and the Guidebook
 ### ☐ 11.4 (#506) · v1.9 · Release v1.9.0
@@ -485,7 +485,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 12.2 (#508) · v1.10 · The speed ladder (22 → 35 wpm)
 ### ☑ 12.3 (#509) · v1.10 · The Long Copy: head copy, then copy behind
 ### ☑ 12.4 (#510) · v1.10 · The operators follow your speed
-### ☐ 12.5 (#511) · v1.10 · Release v1.10.0
+### ☑ 12.5 (#511) · v1.10 · Release v1.10.0
 
 **Order:** 12.1 first, then 12.2–12.4 in one PR, then 12.5. Ordered last on purpose: the faster speeds open only after 90% at 20 wpm with standard spacing (pre-mortem, research note).
 
@@ -496,7 +496,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 13.1 (#515) · v1.11 · Our Arabic agrees with its Latin (a CI check)
 ### ☐ 13.2 (#516) · v1.11 · The data budget: measure, then a retention ADR (the size report is built; the numbers, forecast and ADR wait for Adam)
 ### ☑ 13.3 (#517) · v1.11 · The milestone check ([milestone-check.md](../game/milestone-check.md))
-### ☐ 13.4 (#518) · v1.11 · Release v1.11.0
+### ☑ 13.4 (#518) · v1.11 · Release v1.11.0
 
 ## Phase 14 — Writing words (#514)
 
@@ -504,7 +504,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 
 ### ☑ 14.1 (#519) · v1.12 · *Spell it* at the slate
 ### ☑ 14.2 (#520) · v1.12 · The inn opens on the Arabic keyboard once you can spell
-### ☐ 14.3 (#521) · v1.12 · Release v1.12.0
+### ☑ 14.3 (#521) · v1.12 · Release v1.12.0
 
 ## Phase 15 — Songs: learn the words through music (#522)
 
@@ -513,20 +513,23 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 15.1 (#523) · v1.13 · CSP and privacy for YouTube's player, Gemini and LRCLIB (the CSP; the privacy lines move to 15.4)
 ### ☑ 15.2 (#524) · v1.13 · The song engine: link, LRC, `MM:SS` times, timing, word marking
 ### ☐ 15.3 (#525) · v1.13 · `api/song.ts`: lookup, Gemini listens, explain, shared songbook, limits
-### ☐ 15.4 (#526) · v1.13 · The singer's corner (and 15.1's privacy lines, as a guidebook page)
-### ☐ 15.5 (#527) · v1.13 · *Keep this line*: song review cards, events, contract
+### ☑ 15.4 (#526) · v1.13 · The singer's corner (and 15.1's privacy lines, as a guidebook page)
+### ☑ 15.5 (#527) · v1.13 · *Keep this line*: song review cards, events, contract
 ### ☐ 15.6 (#528) · v1.13 · Release v1.13.0
+### ☐ 15.7 (#562) · v1.13+ · The follow-ups from 15.4 and 15.5 (doors, axe, known words, removing a kept line)
 
 ## Parked: ordered after everything above, each waiting on Adam
+
+All parked work is grouped in the epic [#308](https://github.com/Adamzvulun/Liron/issues/308).
 
 | Item | Why it waits | What un-parks it |
 |---|---|---|
 | **The regulars speak aloud** 🚧 (#342) | There is no free Arabic voice that meets the rules so far. Adam will look at Azure himself (2026-11-16); he ruled it out on 2026-11-02, so the choice is his to reopen. | Adam's answer on Azure. Then: a research note comparing Azure with whatever else qualifies that day (free tier, card needed or not, dialect, what happens to the text), sample lines from our own sentences, an ADR, and the build: a play button on each regular's line, fetched on press, with a daily allowance, in the pattern of `api/partner.ts`. |
-| More Arabic word chapters | The deck is used up. Maknuune is CC BY-SA, so anything built from it must be shared alike. | Adam's call on Maknuune or another source. |
-| Recordings for the phrases the deck lacks | No free, licensed source could be verified ([research](../research/phrase-audio-sources.md)). | A verified source, or the voice above. |
-| Pronunciation scoring | No free service does it (ADR 0013). Azure's does. | The Azure answer above. |
-| A domain and email invites | A yearly cost. | Adam, if handing out passwords proves annoying (ADR 0039). |
-| Backups | Adam chose the keep-alive only. | Adam. |
+| More Arabic word chapters (#565) | The deck is used up. Maknuune is CC BY-SA, so anything built from it must be shared alike. | Adam's call on Maknuune or another source. |
+| Recordings for the phrases the deck lacks (#566) | No free, licensed source could be verified ([research](../research/phrase-audio-sources.md)). | A verified source, or the voice above. |
+| Pronunciation scoring (#564) | No free service does it (ADR 0013). Azure's does. | The Azure answer above. |
+| A domain and email invites (#567) | A yearly cost. | Adam, if handing out passwords proves annoying (ADR 0039). |
+| Backups (#568) | Adam chose the keep-alive only. | Adam. |
 
 ## The gates, in one place (for Adam)
 
