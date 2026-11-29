@@ -6,8 +6,9 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - (none)
 
 ## Next
-1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522), v1.13.0): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
-2. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
+1. **Phase 16, round 2** ([#573](https://github.com/Adamzvulun/Liron/issues/573)): the street scene, places instead of cards, a real FAQ, and the rewritten words (16.9–16.12, #591–#594). Planned 2026-11-29; it waits on Adam's go. 16.13 and 16.14 are Adam's.
+2. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522), v1.13.0): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
+3. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
 
 ## Waiting for Adam
 - **Phase 16, the landing page** ([#573](https://github.com/Adamzvulun/Liron/issues/573)): built on `dev` (#585–#587). 16.5's local checks are done; its live checks and the release (16.6) are Adam's.
