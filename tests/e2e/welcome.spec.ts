@@ -111,7 +111,7 @@ test('the page has its buttons and the sign-up form, and asks Supabase for nothi
   await expect(form.getByLabel('Name', { exact: true })).toBeVisible();
   await expect(form.getByLabel('Email', { exact: true })).toBeVisible();
   await expect(form.getByLabel('What would you like to learn?')).toBeVisible();
-  await expect(form.getByLabel(/I agree that Waymark keeps/)).toBeVisible();
+  await expect(form.getByLabel(/I agree that Waymark may store the details/)).toBeVisible();
   await expect(form.getByRole('button', { name: 'Request an invitation' })).toBeVisible();
   // The honeypot sits off screen, out of reach.
   const trap = await form.locator('input[name="hp_url"]').boundingBox();
@@ -233,7 +233,7 @@ test('the sign-up form sends what was typed and says how it went', async ({ page
   const fill = async () => {
     await form.getByLabel('Name', { exact: true }).fill('Dana');
     await form.getByLabel('Email', { exact: true }).fill('dana@example.com');
-    await form.getByLabel(/I agree that Waymark keeps/).check();
+    await form.getByLabel(/I agree that Waymark may store the details/).check();
   };
   // Without consent, nothing is sent.
   await form.getByLabel('Name', { exact: true }).fill('Dana');

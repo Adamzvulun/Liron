@@ -31,7 +31,7 @@ Waymark is a small, private learning hub. Every subject has its own hall. You wa
 
 - Button: **Join the private testing**
 - Quiet link, top corner: Sign in
-- Under the button: *Already invited? Open the link in your invitation email.*
+- Under the button: *Already invited? Open the link you were sent.*
 
 **The viewer's tabs and captions:**
 - **The square.** Two halls are open. More are being built. The empty lot is where the next one goes.
@@ -74,12 +74,12 @@ Each point is true of the app; the sources are in [proposals/README.md](proposal
 
 ## The notice board: join the private testing
 
-**Request an invitation** (the pinned form): Waymark is in early, private testing. We’ll email you an invitation when a place opens up.
+**Request an invitation** (the pinned form): Waymark is in early, private testing. We’ll send you an invitation when a place opens up.
 
 - **Name**
 - **Email**
 - **What would you like to learn?** (optional)
-- ☐ I agree that Waymark may store my name and email address to send me an invitation.
+- ☐ I agree that Waymark may store the details above to send me an invitation.
 
 Button: **Request an invitation**
 
@@ -99,7 +99,7 @@ Button: **Request an invitation**
 - **Do I need to know any Arabic or Morse first?** No. Arabic starts with the first letter, and Morse with the first two sounds.
 - **How much time does it take?** Your daily goal starts at 15 minutes, and you can set it anywhere from 5 to 60.
 - **What do I need?** A phone or a computer with a browser. Headphones help for Morse.
-- **Who can see what I do?** Friends you add can see your progress and your room, and when you visit together they see where you walk. A correction you make to a song’s lyrics is shared with all players. Your messages to the regulars, the radio room and the coach are sent to AI services so they can reply. Nothing is sold.
+- **Who can see what I do?** Friends you add can see your progress and your room, and when you visit together they see where you walk. A word you correct in a song is shared with all players. Your messages to the regulars, the radio room and the coach are sent to AI services so they can reply. Nothing is sold.
 - **Can I take my data and leave?** Yes. In Settings you can download a file of your progress, reviews, room and notes, or delete your account.
 - **Who makes Waymark?** Adam, as a personal project. To suggest a new hall, use the form above.
 
