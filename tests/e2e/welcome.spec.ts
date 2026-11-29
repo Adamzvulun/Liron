@@ -111,8 +111,8 @@ test('the page has its buttons and the sign-up form, and asks Supabase for nothi
   await expect(form.getByLabel('Name', { exact: true })).toBeVisible();
   await expect(form.getByLabel('Email', { exact: true })).toBeVisible();
   await expect(form.getByLabel('What would you like to learn?')).toBeVisible();
-  await expect(form.getByLabel(/I agree that Waymark keeps/)).toBeVisible();
-  await expect(form.getByRole('button', { name: 'Ask to join' })).toBeVisible();
+  await expect(form.getByLabel(/I agree that Waymark may store the details/)).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Request an invitation' })).toBeVisible();
   // The honeypot sits off screen, out of reach.
   const trap = await form.locator('input[name="hp_url"]').boundingBox();
   expect(trap?.x).toBeLessThan(0);
@@ -233,22 +233,22 @@ test('the sign-up form sends what was typed and says how it went', async ({ page
   const fill = async () => {
     await form.getByLabel('Name', { exact: true }).fill('Dana');
     await form.getByLabel('Email', { exact: true }).fill('dana@example.com');
-    await form.getByLabel(/I agree that Waymark keeps/).check();
+    await form.getByLabel(/I agree that Waymark may store the details/).check();
   };
   // Without consent, nothing is sent.
   await form.getByLabel('Name', { exact: true }).fill('Dana');
-  await form.getByRole('button', { name: 'Ask to join' }).click();
+  await form.getByRole('button', { name: 'Request an invitation' }).click();
   expect(sent).toEqual([]);
 
   await fill();
-  await form.getByRole('button', { name: 'Ask to join' }).click();
+  await form.getByRole('button', { name: 'Request an invitation' }).click();
   await expect(page.locator('#join-status')).toHaveText('Thank you! You’re on the list.');
   expect(sent).toEqual([{ name: 'Dana', email: 'dana@example.com', consent: true, hp_url: '' }]);
   await expect(form.getByLabel('Name', { exact: true })).toHaveValue('');
 
   status = 429;
   await fill();
-  await form.getByRole('button', { name: 'Ask to join' }).click();
+  await form.getByRole('button', { name: 'Request an invitation' }).click();
   await expect(page.locator('#join-status')).toHaveText(
     'We’ve had a lot of requests. Please try again later.',
   );

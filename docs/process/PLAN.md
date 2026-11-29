@@ -541,7 +541,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 
 ### ☑ 16.15 (#573) · The trail: the viewer with tabs, Nour walking the trail, signboards, medallions, the notice board and the questions window; round 2's scene retired
 
-### ☐ 16.13 (#595) · Adam writes "Why I built this"
+### ☑ 16.13 (#595) · Adam writes "Why I built this" (his own text, grammar fixes only; HANDOFF 216)
 ### ☐ 16.14 (#596) · Two real people try it on a phone
 ### ☐ 16.15 (#597) · Optional extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap
 
@@ -555,7 +555,7 @@ All parked work is grouped in the epic [#308](https://github.com/Adamzvulun/Liro
 | More Arabic word chapters (#565) | The deck is used up. Maknuune is CC BY-SA, so anything built from it must be shared alike. | Adam's call on Maknuune or another source. |
 | Recordings for the phrases the deck lacks (#566) | No free, licensed source could be verified ([research](../research/phrase-audio-sources.md)). | A verified source, or the voice above. |
 | Pronunciation scoring (#564) | No free service does it (ADR 0013). Azure's does. | The Azure answer above. |
-| A domain and email invites (#567) | A yearly cost. | Adam, if handing out passwords proves annoying (ADR 0039). |
+| Email invites (#567) | A yearly cost. The domain itself is bought: Adam connected **waymarrk.com** on 2026-11-29 (HANDOFF 217). | Adam, if handing out passwords proves annoying (ADR 0039). |
 | Backups (#568) | Adam chose the keep-alive only. | Adam. |
 
 ## The gates, in one place (for Adam)

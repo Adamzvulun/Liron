@@ -1,6 +1,6 @@
 # Release checklist, v1.0.0 (task 1.12, #320)
 
-A walk of about an hour on the **dev site** (https://waymark-git-dev-adamzvuluns-projects.vercel.app), before the release PR goes into `main`. Tick each line, or write what went wrong under it. Claude fixes what you find, with tests, before the release.
+A walk of about an hour on the **dev site** (https://dev.waymarrk.com), before the release PR goes into `main`. Tick each line, or write what went wrong under it. Claude fixes what you find, with tests, before the release.
 
 Do the walk on your **iPhone in Safari** first. Then repeat the lines marked 🖥 on a **desktop** browser.
 

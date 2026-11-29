@@ -31,7 +31,7 @@ Waymark is a small, private learning hub. Every subject has its own hall. You wa
 
 - Button: **Join the private testing**
 - Quiet link, top corner: Sign in
-- Under the button: *Have an invite? Open the link you were sent.*
+- Under the button: *Already invited? Open the link you were sent.*
 
 **The viewer's tabs and captions:**
 - **The square.** Two halls are open. More are being built. The empty lot is where the next one goes.
@@ -66,22 +66,22 @@ I wanted to learn in an efficient and practical way that would teach me the most
 Each point is true of the app; the sources are in [proposals/README.md](proposals/README.md).
 
 - **The Arabic people actually speak.** Spoken Palestinian Arabic by native speakers, in Arabic script, with Hebrew as a bridge.
-- **You talk with people, not a quiz.** The regulars at the coffee corner and the radio room answer the way a person would.
+- **You talk with people, not a quiz.** The regulars at the coffee corner and the radio room reply the way real people would.
 - **Morse that really sticks.** Learned the proven Koch way, by sound and at real speed. Then you key replies and chat on the radio.
-- **Reviews at the right moment.** Words come back just before you’d forget them, so they stick.
-- **Your progress is a place.** Your room fills up and your rank grows. Friends visit, challenge you and leave a gift.
+- **Reviews at the right moment.** Each word comes back just before you’d forget it, so it stays with you.
+- **Your progress is a place.** Your room fills up and your rank grows. Friends can visit, challenge you and leave gifts.
 - **Rewarded for real skill.** Ranks open only for real skill, like keying Morse at 15 words a minute. No XP races, leagues or energy bars.
 
 ## The notice board: join the private testing
 
-**Leave your name** (the pinned form): Waymark is early and small. We’ll send you an invite when there’s room.
+**Request an invitation** (the pinned form): Waymark is in early, private testing. We’ll send you an invitation when a place opens up.
 
 - **Name**
 - **Email**
 - **What would you like to learn?** (optional)
-- ☐ I agree that Waymark keeps my name and email to invite me.
+- ☐ I agree that Waymark may store the details above to send me an invitation.
 
-Button: **Ask to join**
+Button: **Request an invitation**
 
 - **On success, and for an email already on the list:** *Thank you! You’re on the list.*
 - **Full for now:** *We’ve had a lot of requests. Please try again later.*
@@ -94,24 +94,24 @@ Button: **Ask to join**
 *(Build note: each question is a `<details>`, closed until opened, with an “Open all” button above them. Printing opens every answer.)*
 
 - **Is it free?** Yes. There’s nothing to pay for, and no ads.
-- **Who can join?** Friends of players can join with an invite link. Anyone else can leave a name, and we’ll invite them when there’s room.
-- **What does “private testing” mean?** A small group uses Waymark while it’s still being built. Things change, and what you tell Adam about it shapes what comes next.
+- **Who can join?** Players can invite friends with a link. Anyone else can request an invitation, and we’ll send one when a place opens up.
+- **What does “private testing” mean?** A small group uses Waymark while it’s still being built. Things will change, and your feedback shapes what comes next.
 - **Do I need to know any Arabic or Morse first?** No. Arabic starts with the first letter, and Morse with the first two sounds.
 - **How much time does it take?** Your daily goal starts at 15 minutes, and you can set it anywhere from 5 to 60.
 - **What do I need?** A phone or a computer with a browser. Headphones help for Morse.
-- **Who can see what I do?** Friends you add can see your progress and your room, and when you visit together they see where you walk. A word you fix in a song is shared with every player. What you say to the regulars, the radio room and the coach goes to AI services so they can reply. Nothing is sold.
+- **Who can see what I do?** Friends you add can see your progress and your room, and when you visit together they see where you walk. A word you correct in a song is shared with all players. Your messages to the regulars, the radio room and the coach are sent to AI services so they can reply. Nothing is sold.
 - **Can I take my data and leave?** Yes. In Settings you can download a file of your progress, reviews, room and notes, or delete your account.
-- **Who makes this?** Adam, as a personal project. Ask for a new hall in the form above.
+- **Who makes Waymark?** Adam, as a personal project. To suggest a new hall, use the form above.
 
 *(Check before shipping: whether the free answer should say more about later, and whether "a personal project" is how Adam wants to put it. Both are Adam's call.)*
 
-## Your privacy, plainly (a pinned note on the board)
+## Your privacy (a pinned note on the board)
 
 Kept short at Adam's word (2026-11-29); the rest is in the questions (who sees what, taking your data).
 
-- We use your name and email only to invite you, and delete them once you’re invited or turned down. To delete them sooner, reply to the invite or write to adam.zvulun@gmail.com. (Adam chose this address on 2026-11-29. It’s a mailto link.)
-- No ads, nothing sold, and this page counts visits without cookies.
-- Who sees what, and how to take your data with you: see the questions below.
+- We use your name and email address only to send your invitation, and we delete them once you’ve been invited or your request is declined. To have them deleted sooner, reply to the invitation or email adam.zvulun@gmail.com. (Adam chose this address on 2026-11-29. It’s a mailto link.)
+- There are no ads, your data is never sold, and visits to this page are counted without cookies.
+- Who can see your activity, and how to export your data, is covered in the questions below.
 
 ## Footer
 
