@@ -798,11 +798,11 @@
    - **16.1:** [ADR 0060](../decisions/0060-a-landing-page.md).
    - **16.2:** the page's words, [docs/design/landing/copy.md](../design/landing/copy.md), a draft for Adam to edit (the "Why I built this" note above all).
    - **16.4, 16.7, 16.8:** the page at `/welcome/` (`welcome/index.html`, `welcome.css`), the sign-ups (`api/testing.ts`, migration `20270202000000_testing_requests.sql`, `welcome/form.js`) and analytics (one script tag on the landing page). Login is at `/login`. Screenshots are in `docs/design/landing/`.
-   - **16.3:** Nour stands in the lit doorway at the top, as `welcome/nour.svg`, written out by the players' own painter (`node scripts/nour-svg.ts`). A test fails if the picture drifts from the painter.
+   - **16.3:** Nour stands in the lit doorway at the top, as `welcome/nour.svg`, written out by the app's own avatar painter (`node scripts/nour-svg.ts`). A test fails if the picture drifts from the painter.
    - **16.5, the local checks** (2026-11-29):
      - axe passes, and there's no sideways scroll at 375 px (e2e);
      - the link card's tags are in the built page;
-     - the page weighs about 28 kB plus fonts.
+     - the built page is about 36 kB (HTML, CSS, scripts and Nour), plus fonts.
      - **First paint**, on a throttled phone (4× CPU, 1.6 Mbps, 150 ms), local preview, 5 runs:
        - `/welcome/` paints in about 0.6 s and loads in about 1.4 s;
        - arriving at `/` signed out shows the app's loading scene first, and the page is up after about 3.2 s;
