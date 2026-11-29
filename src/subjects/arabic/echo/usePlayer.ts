@@ -92,8 +92,8 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
       try {
         return await start([await speaker(path, rate)], mine);
       } catch {
-        // No link (offline): nothing to play.
-        return false;
+        // No link (offline): nothing to play, unless a newer play took over.
+        return mine !== turn.current;
       }
     },
     [speaker, start, stop],

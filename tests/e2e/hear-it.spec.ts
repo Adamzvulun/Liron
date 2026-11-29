@@ -29,7 +29,7 @@ test('hear four sentences, pick meanings, put words in order, and the round is s
 
   for (let i = 0; i < 4; i++) {
     await expect(page.getByText(`Hear it · ${i + 1} of 4`)).toBeVisible();
-    // No Arabic until both parts are answered.
+    // No Arabic until the meaning is picked.
     await expect(well.getByText(ARABIC)).toHaveCount(0);
     await expect(page.getByRole('button', { name: '▶ Again' })).toBeVisible();
     await expect(page.getByRole('button', { name: '▶ Slower' })).toBeVisible();
@@ -45,6 +45,8 @@ test('hear four sentences, pick meanings, put words in order, and the round is s
     const words = (TEXT[ENGLISH.indexOf(said ?? '')] ?? '').split(' ');
     expect(words.length).toBeGreaterThan(2);
     await expect(well.getByText(ARABIC).first()).toBeVisible();
+    // Focus moves to the words (WCAG 2.4.3).
+    await expect(page.getByRole('group', { name: 'Words' })).toBeFocused();
     // Put it back and place it again.
     const bank = page.getByRole('group', { name: 'Words' });
     await bank.getByRole('button', { name: words[0] ?? '', exact: true }).click();
@@ -69,6 +71,43 @@ test('hear four sentences, pick meanings, put words in order, and the round is s
   const rated = calls.filter((c) => c.rpc === 'record_result');
   expect(rated).toHaveLength(8);
   expect(rated.every((c) => (c.args as { p_skill: string }).p_skill === 'listen')).toBe(true);
+});
+
+test('a sentence whose audio fails is skipped, not graded or saved', async ({ page }) => {
+  const calls: SubjectCall[] = [];
+  let broken = '';
+  await signedIn(page, [], calls, { words: { chapter: 3 } }, ROWS);
+  // The first recording asked for fails; the rest play.
+  await page.route('**/object/sign/private-media/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    broken ||= path;
+    return path === broken ? route.abort() : route.fallback();
+  });
+  await page.goto('/caravanserai?open=echo');
+  await page
+    .getByRole('region', { name: 'The echo well' })
+    .getByRole('button', { name: 'Hear sentences' })
+    .click();
+  await expect(page.getByText('This one won’t play.')).toBeVisible();
+  await page.getByRole('button', { name: 'Next' }).click();
+  for (let i = 1; i < 4; i++) {
+    await expect(page.getByText(`Hear it · ${i + 1} of 4`)).toBeVisible();
+    await page.getByRole('group', { name: 'Meanings' }).getByRole('button').first().click();
+    const said = await page
+      .getByRole('group', { name: 'Meanings' })
+      .locator('.is-right')
+      .textContent();
+    const bank = page.getByRole('group', { name: 'Words' });
+    for (const w of (TEXT[ENGLISH.indexOf(said ?? '')] ?? '').split(' '))
+      await bank.getByRole('button', { name: w, exact: true }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+  }
+  await expect(page.getByText('Hear it · done')).toBeVisible();
+  await expect.poll(() => calls.filter((c) => c.rpc === 'record_review').length).toBe(3);
+  const items = calls
+    .filter((c) => c.rpc === 'record_review')
+    .map((c) => (c.args as { p_item: string }).p_item);
+  expect(new Set(items).size).toBe(3);
 });
 
 test('Hear it is locked in chapter 1, with the line that says when it opens', async ({ page }) => {

@@ -31,7 +31,7 @@ A round is **8 sentences**. Each one goes like this:
 
 1. The echo well shall offer *Hear it* once the player has passed the word path's first chapter.
 2. When a round starts, the system shall choose 8 deck sentences whose words are all taught by the player's chapter: due ones first, then new, then known.
-3. While a sentence is being asked, the system shall show no Arabic text until the player has answered both parts.
+3. While a sentence is being asked, the system shall show no Arabic text before the player has picked the meaning, and the full sentence only after both parts.
 4. When the player taps *Slower*, the system shall replay the recording at 0.75× without changing its pitch.
 5. When the player picks a meaning, the system shall mark it right or wrong at once, then show the word bank.
 6. When the player has placed every word, the system shall mark each word in or out of place and show the sentence in full.

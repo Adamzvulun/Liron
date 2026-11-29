@@ -8,9 +8,9 @@ import { seeded } from '../lesson/questions.ts';
 import { latinToHebrew } from '../phrases/hebrew.ts';
 import type { ArabicProgress } from '../progress.ts';
 import { shuffle } from '../core/coreWords.ts';
-import { hearCard, hearPool, pickSentences, type HearCard } from './hear.ts';
+import { hearCard, hearPool, markPlaced, pickSentences, type HearCard } from './hear.ts';
 import { reportHear } from './report.ts';
-import { SLOW_RATE } from './shadow.ts';
+import { SLOW_RATE, XP_PER_SENTENCE } from './shadow.ts';
 import { usePlayer } from './usePlayer.ts';
 
 type Answered = { card: HearCard; meaning: boolean; order: boolean };
@@ -95,10 +95,17 @@ export function HearIt({
             Your round couldn’t be saved. Check your connection and try again.
           </p>
         )}
-        <p className="arabic__pct">
-          {good} / {answered.length}
-        </p>
-        <p>sentences heard whole: the meaning and every word in its place.</p>
+        {answered.length === 0 ? (
+          <p>None of these played. Try again later.</p>
+        ) : (
+          <>
+            <p className="arabic__pct">
+              {good} / {answered.length}
+            </p>
+            <p>sentences heard whole: the meaning and every word in its place.</p>
+            <p className="arabic__xp">+{answered.length * XP_PER_SENTENCE} XP</p>
+          </>
+        )}
         <div className="lesson__actions">
           <NextStep />
           <button type="button" className="lesson__plain" onClick={onLeave}>
@@ -157,8 +164,11 @@ function HearQuestion({
   const [placed, setPlaced] = useState<number[]>([]);
   const [broken, setBroken] = useState(false);
   const played = useRef(false);
+  const bank$ = useRef<HTMLDivElement>(null);
+  const refocus = useRef(false);
+  // A failed replay after answering keeps the answer; only an unanswered sentence is skipped.
   const hear = (rate: number) =>
-    void player.play(line.audio, rate).then((ok) => ok || setBroken(true));
+    void player.play(line.audio, rate).then((ok) => ok || picked !== null || setBroken(true));
   useEffect(() => {
     if (played.current) return;
     played.current = true;
@@ -170,10 +180,20 @@ function HearQuestion({
   const text = (id: number) => bank[id]?.text ?? '';
   const meaningRight = picked === line.english;
   const full = placed.length === words.length;
-  const marks = full ? placed.map((id, i) => text(id) === words[i]) : [];
+  const marks = full ? markPlaced(placed.map(text), words) : [];
   const orderRight = full && marks.every(Boolean);
-  const place = (id: number) =>
+  const place = (id: number) => {
+    refocus.current = true;
     setPlaced((p) => (p.includes(id) || p.length >= words.length ? p : [...p, id]));
+  };
+  // Focus follows the player: the words after a pick, then the next tile left (WCAG 2.4.3).
+  useEffect(() => {
+    if (picked !== null) bank$.current?.focus();
+  }, [picked]);
+  useEffect(() => {
+    if (!refocus.current || full) return;
+    (bank$.current?.querySelector('button') ?? bank$.current)?.focus();
+  }, [placed, full]);
 
   if (broken)
     return (
@@ -245,13 +265,24 @@ function HearQuestion({
                 className={`echo__tile${full ? (marks[i] ? ' is-right' : ' is-wrong') : ''}`}
                 disabled={full}
                 aria-label={`${text(id)}, put back`}
-                onClick={() => setPlaced((p) => p.filter((x) => x !== id))}
+                onClick={() => {
+                  refocus.current = true;
+                  setPlaced((p) => p.filter((x) => x !== id));
+                }}
               >
                 <Ar>{text(id)}</Ar>
               </button>
             ))}
           </div>
-          <div className="echo__row" role="group" aria-label="Words" dir="rtl" lang="ar">
+          <div
+            ref={bank$}
+            tabIndex={-1}
+            className="echo__row"
+            role="group"
+            aria-label="Words"
+            dir="rtl"
+            lang="ar"
+          >
             {bank
               .filter((w) => !placed.includes(w.id))
               .map((w) => (
