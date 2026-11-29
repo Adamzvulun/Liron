@@ -754,3 +754,22 @@
      - **PLAN.md:** the stale boxes of built or released items are ticked, so its open boxes match the open issues. The Parked table and LATER.md carry the issue numbers.
      - **The phase epics #306, #307 and #513 stay closed.** Their open children moved: #332 and #337 now sit under the parked epic #308, and #516 (13.2) stands on its own, waiting on production numbers.
      - **15.7 (#562) needs no keys, but it needs Adam's go before it's built.** Adam asked for planning.
+
+210. **`/away` run, 2026-11-29: research for a landing page (Phase 16).** Adam: "create a landing page for the project so you won't just drop into the city when entering … just research for now, don't start building … ask me guiding questions and propose things". The session-start line was complete: graphify 0.9.108, ponytail on, 2 tasks since the retro.
+   - **Done:**
+     - the research doc [landing-page-2026-11-29.md](../research/landing-page-2026-11-29.md);
+     - epic #573 with 16.1–16.6 (#574–#578, #580);
+     - a side find, #579: the app's `theme-color` is navy;
+     - PLAN.md now has Phase 16.
+
+     Nothing is built.
+   - **What was verified:**
+     - per Vercel's docs (the `vercel.json` reference, rewrites section), a real file is served ahead of the catch-all rewrite; not yet tested on a preview deploy;
+     - Vite is 8.3.8 (`build.rolldownOptions`);
+     - `@axe-core/playwright` is installed.
+   - **Not verified:** Duolingo, Clozemaster, LingQ and Memrise (recalled), the two learning papers (from memory), and whether chat apps ignore `noindex`.
+   - **Decisions while Adam was away:**
+     - *Ask the questions or decide?* Ask. The 12 questions, each with a default, are at the end of the research and in #574. Building waits on his answers, because the look, the voice, privacy and any money or data are his to decide.
+     - *Which build shape to recommend?* A static second Vite entry at `/welcome/`: the fastest first paint, its own link card, no dependency and no CSP change. **Provisional until the ADR in #574.**
+     - *The `plan:16` label?* Not created: there's no label tool here. The 16.x titles and the epic carry the phase. To undo: add the label in GitHub.
+   - **Waiting for Adam:** the 12 answers in #574, then his go for 16.2–16.5.
