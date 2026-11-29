@@ -58,15 +58,20 @@ test('the viewer: the tabs show each place, by click and by arrow key', async ({
     'true',
   );
   await expect(page.getByRole('tabpanel')).toHaveCount(1);
-  await expect(page.getByRole('tabpanel')).toContainText('Two halls are open');
+  // During the crossfade two panels show for a moment, so name the one to check.
+  await expect(page.getByRole('tabpanel', { name: 'The square' })).toContainText(
+    'Two halls are open',
+  );
 
   await tabs.getByRole('tab', { name: 'Signal Tower' }).click();
-  await expect(page.getByRole('tabpanel')).toContainText('The Morse hall');
+  await expect(page.getByRole('tabpanel', { name: 'Signal Tower' })).toContainText(
+    'The Morse hall',
+  );
   await expect(page.getByRole('img', { name: 'Inside the Signal Tower' })).toBeVisible();
 
   await page.keyboard.press('ArrowRight');
   await expect(tabs.getByRole('tab', { name: 'Your house' })).toBeFocused();
-  await expect(page.getByRole('tabpanel')).toContainText('It starts bare');
+  await expect(page.getByRole('tabpanel', { name: 'Your house' })).toContainText('It starts bare');
 });
 
 test('Sign in leads to the login form', async ({ page }) => {
