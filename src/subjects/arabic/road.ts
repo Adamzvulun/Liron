@@ -49,6 +49,7 @@ export const ARABIC_DOORS = [
   'regular',
   'echo',
   'chat',
+  'song',
   'gate',
   HALL_DOOR,
 ] as const;

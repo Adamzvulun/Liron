@@ -315,6 +315,13 @@ export async function fakeSupabase(
       if (!had) mine.push({ video_id: a.p_video, line: a.p_line });
       return route.fulfill({ json: !had });
     }
+    if (url.pathname === '/rest/v1/rpc/unkeep_song_line') {
+      const a = route.request().postDataJSON() as { p_video: string; p_line: number };
+      const mine = extras.song?.songbook_lines ?? [];
+      const at = mine.findIndex((r) => r.video_id === a.p_video && r.line === a.p_line);
+      if (at >= 0) mine.splice(at, 1);
+      return route.fulfill({ json: at >= 0 });
+    }
     if (url.pathname === '/rest/v1/rpc/set_song_nudge') {
       const a = route.request().postDataJSON() as { p_video: string; p_nudge: number };
       for (const r of extras.song?.songbook ?? [])

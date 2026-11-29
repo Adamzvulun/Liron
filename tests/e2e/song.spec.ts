@@ -208,6 +208,17 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   await expect(page.getByLabel('Nudge in seconds')).toHaveText('+0.5 s');
   await expect.poll(() => song.songbook[0]?.nudge).toBe(0.5);
 
+  // A burst of taps is one save, and a save that fails is said aloud.
+  const saves: number[] = [];
+  await page.route('**/rest/v1/rpc/set_song_nudge', (r) => {
+    saves.push(r.request().postDataJSON().p_nudge);
+    return r.fulfill({ status: 500, json: { message: 'down' } });
+  });
+  for (let i = 0; i < 3; i++)
+    await page.getByRole('button', { name: 'Later by half a second' }).click();
+  await expect(page.getByText('The timing couldn’t be saved.')).toBeVisible();
+  expect(saves).toEqual([2]);
+
   // Nothing is drawn over the player, which is at least 200 x 200.
   const box = await page.locator('.song__video').boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(200);
@@ -309,4 +320,50 @@ test('a kept line comes back as a card: the line plays from the video, one word 
     .toBe(true);
   const saved = sent.find((s) => s.p_events.some((e) => e.kind === 'song-review'));
   expect(saved?.p_reviews).toMatchObject([{ item: `song:${ID}:1`, rating: 2 }]);
+});
+
+test('a kept line can be removed from its card, after a confirm', async ({ page }) => {
+  const { song } = await setup(page);
+  song.songs.push({
+    video_id: ID,
+    title: 'Made-up song',
+    state: 'ready',
+    source: 'lrclib',
+    lines: [...LINES, { start: 8, end: 12, ar: 'نجمة بعيدة' }],
+    explained: EXPLAINED,
+    dialect: null,
+  });
+  song.songbook.push({ video_id: ID, opened_at: '2026-11-28T10:00:00Z', nudge: 0 });
+  song.songbook_lines.push({ video_id: ID, line: 1 });
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
+
+  await page.getByRole('button', { name: 'Remove this line' }).click();
+  await page.getByRole('button', { name: 'Keep it' }).click(); // changed my mind
+  // Focus goes back to the button that opened the question.
+  await expect(page.getByRole('button', { name: 'Remove this line' })).toBeFocused();
+  await page.getByRole('button', { name: 'Remove this line' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Remove this line' })).toBeFocused();
+  expect(song.songbook_lines).toHaveLength(1);
+  await page.getByRole('button', { name: 'Remove this line' }).click();
+  await page.getByRole('button', { name: 'Yes, remove it' }).click();
+  await expect(page.getByText('No kept lines are due. Come back later.')).toBeVisible();
+  expect(song.songbook_lines).toEqual([]);
+});
+
+test('leaving a song at once still saves the last nudge', async ({ page }) => {
+  const { song } = await setup(page);
+  await page.clock.install();
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await expect(page.getByText('بيت كبير جدا')).toBeVisible();
+  // The clock stands still from here, so the save's 600 ms wait never ends on its own.
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await page.getByRole('button', { name: 'Later by half a second' }).click();
+  await page.getByRole('button', { name: '← Courtyard' }).click();
+  await expect.poll(() => song.songbook[0]?.nudge).toBe(0.5);
 });

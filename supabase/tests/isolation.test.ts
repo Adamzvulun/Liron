@@ -187,6 +187,8 @@ const CALLABLE: Record<string, string> = {
     'the caller’s own timing nudge for a song (task 15.4)',
   'keep_song_line(p_video text, p_line integer)':
     'adds to the caller’s own songbook: an opened, ready song, at most 10 lines (task 15.5)',
+  'unkeep_song_line(p_video text, p_line integer)':
+    'removes from the caller’s own songbook only; no event, gold or review is given back (#562)',
   // The wire (task 3.6, ADR 0046): Realtime's policies call it as the player.
   'may_use_wire(p_topic text)': 'true only for one of the two friends a wire: topic names',
   'friend_asks_per_day()': 'a constant',

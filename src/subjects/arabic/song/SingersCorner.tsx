@@ -4,12 +4,12 @@ import { supabase } from '../../../core/auth/supabase.ts';
 import { itemIdOf } from '../core/coreWords.ts';
 import { typesHebrew } from '../chat/innChat.ts';
 import { parseProgress, songOpen, SONG_CHAPTER, type ArabicProgress } from '../progress.ts';
-import { DECK } from '../words.ts';
+import { DECK, REVIEWS } from '../words.ts';
 import { functionSong, PROBLEM_TEXT, type SongLine } from './api.ts';
 import { Karaoke } from './Karaoke.tsx';
 import { SongReview } from './SongReview.tsx';
 import { videoId } from './link.ts';
-import { knownShare } from './plan.ts';
+import { knownShare, lessonKnown } from './plan.ts';
 import './song.css';
 
 interface Entry {
@@ -37,6 +37,7 @@ async function wordSets(api: SubjectApi, p: ArabicProgress) {
       (await api.reviewStatus(ids.slice(i, i + 200).map(itemIdOf))).forEach((v, k) =>
         cards.set(k, v),
       );
+    lessonKnown(p.done ? p.lesson + 1 : p.lesson, REVIEWS, arabic).forEach((a) => known.add(a));
     for (const id of ids) (cards.has(itemIdOf(id)) ? known : met).add(arabic.get(id) ?? '');
   } catch {
     // Without the deck every word is new: the corner still plays.

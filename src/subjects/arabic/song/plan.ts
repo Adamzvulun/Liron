@@ -18,3 +18,17 @@ export function knownShare(lines: readonly SongLine[], known: ReadonlySet<string
 /** A nudge in half seconds, kept within the database's -5 to 5. */
 export const stepNudge = (nudge: number, by: 0.5 | -0.5) =>
   Math.min(5, Math.max(-5, Math.round((nudge + by) * 2) / 2));
+
+/**
+ * The Arabic of the words in lessons before `lesson`: taught, so known, with or without a card.
+ * A player who finished the course passes the last lesson + 1.
+ */
+export function lessonKnown(
+  lesson: number,
+  reviews: readonly { lesson: number; words: readonly { deck: string }[] }[],
+  arabic: ReadonlyMap<string, string>,
+): string[] {
+  return reviews
+    .filter((r) => r.lesson < lesson)
+    .flatMap((r) => r.words.flatMap((w) => arabic.get(w.deck) ?? []));
+}

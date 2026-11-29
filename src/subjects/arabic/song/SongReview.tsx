@@ -86,7 +86,25 @@ async function loadCards(db: SupabaseClient, api: SubjectApi): Promise<Card[]> {
  * One card: YouTube's player plays the line (from its start to the next line's, then pauses) with
  * nothing drawn over it, and the line is written below with its missing word or words to choose.
  */
-function CardView({ card, onDone }: { card: Card; onDone: (tries: Tries[]) => void }) {
+function CardView({
+  card,
+  onDone,
+  onRemove,
+}: {
+  card: Card;
+  onDone: (tries: Tries[]) => void;
+  onRemove: () => Promise<boolean>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [removeFailed, setRemoveFailed] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const openConfirm = (open: boolean) => {
+    setConfirming(open);
+    setRemoveFailed(false);
+    // Closing unmounts the focused button: focus goes back to the one that opened it.
+    if (!open) queueMicrotask(() => removeButton.current?.focus());
+  };
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<YtPlayer | null>(null);
   const timer = useRef<ReturnType<typeof setInterval>>(undefined);
@@ -228,6 +246,47 @@ function CardView({ card, onDone }: { card: Card; onDone: (tries: Tries[]) => vo
           </>
         )}
       </div>
+      {confirming ? (
+        <div
+          role="group"
+          aria-label="Remove this line"
+          onKeyDown={(e) => e.key === 'Escape' && openConfirm(false)}
+        >
+          <p>Remove this line from your kept lines?</p>
+          <button
+            type="button"
+            className="lesson__plain"
+            disabled={removing}
+            onClick={() => {
+              setRemoving(true);
+              void onRemove().then((ok) => {
+                setRemoving(false);
+                if (!ok) setRemoveFailed(true);
+              });
+            }}
+            autoFocus
+          >
+            Yes, remove it
+          </button>
+          <button type="button" className="lesson__plain" onClick={() => openConfirm(false)}>
+            Keep it
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="lesson__plain"
+          ref={removeButton}
+          onClick={() => openConfirm(true)}
+        >
+          Remove this line
+        </button>
+      )}
+      {removeFailed && (
+        <p className="lesson__warning" role="alert">
+          The line couldn’t be removed. Check your connection and try again.
+        </p>
+      )}
     </>
   );
 }
@@ -248,9 +307,10 @@ export function SongReview({
   const [started] = useState(() => Date.now());
   const heading = useRef<HTMLParagraphElement>(null);
   // Each new card starts at its heading, for a screen reader and the keyboard.
+  const count = Array.isArray(cards) ? cards.length : 0;
   useEffect(() => {
-    if (all.length) heading.current?.focus();
-  }, [all.length]);
+    if (all.length || count) heading.current?.focus();
+  }, [all.length, count]);
 
   useEffect(() => {
     let live = true;
@@ -263,10 +323,7 @@ export function SongReview({
     };
   }, [api, db]);
 
-  const next = (tries: Tries[]) => {
-    const got = [...all, tries];
-    setAll(got);
-    if (!Array.isArray(cards) || got.length < cards.length) return;
+  const save = (got: Tries[][], cards: Card[]) =>
     api
       .saveSession({
         reviews: cards.map((c, i) => ({ itemId: c.item, grade: songGrade(got[i] ?? [null]) })),
@@ -284,6 +341,22 @@ export function SongReview({
         () => undefined,
         () => setSaveFailed(true),
       );
+
+  const next = (tries: Tries[]) => {
+    const got = [...all, tries];
+    setAll(got);
+    if (Array.isArray(cards) && got.length >= cards.length) save(got, cards);
+  };
+
+  /** Drops the card's line from the songbook; what it earned stays. The review ends if it was the last. */
+  const remove = async (c: Card) => {
+    const p = parseSongItem(c.item);
+    const { error } = await db.rpc('unkeep_song_line', { p_video: p?.video, p_line: p?.line });
+    if (error || !Array.isArray(cards)) return false;
+    const rest = cards.filter((x) => x !== c);
+    setCards(rest);
+    if (all.length && all.length >= rest.length) save(all, rest);
+    return true;
   };
 
   const card = Array.isArray(cards) ? cards[all.length] : undefined;
@@ -302,7 +375,9 @@ export function SongReview({
           </p>
         )}
         {Array.isArray(cards) && !cards.length && <p>No kept lines are due. Come back later.</p>}
-        {card && <CardView key={card.item} card={card} onDone={next} />}
+        {card && (
+          <CardView key={card.item} card={card} onDone={next} onRemove={() => remove(card)} />
+        )}
         {Array.isArray(cards) && cards.length > 0 && !card && (
           <>
             {saveFailed && (
