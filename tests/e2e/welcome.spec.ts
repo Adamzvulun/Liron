@@ -120,6 +120,17 @@ test('the FAQ: nine questions, Open all, and a question opens from the keyboard'
   await expect(page.getByRole('button', { name: 'Close all' })).toBeVisible();
 });
 
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the FAQ still opens, and no dead Open all button shows', async ({ page }) => {
+    await page.goto('/welcome/');
+    await expect(page.locator('#faq-toggle')).toBeHidden();
+    await page.getByText('Is it free?').click();
+    await expect(page.getByText('There’s nothing to pay for')).toBeVisible();
+  });
+});
+
 test('printing opens every answer', async ({ page }) => {
   await page.goto('/welcome/');
   await page.emulateMedia({ media: 'print' });

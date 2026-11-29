@@ -8,7 +8,6 @@ test('scrolling down the landing page turns dusk into night', async ({ page }) =
   await expect.poll(() => page.locator('.scene__night').count()).toBe(1);
   await expect.poll(() => page.evaluate(() => document.body.dataset.scene)).toBe('0');
   const before = await night(page);
-  await page.locator('[data-scene="4"]').scrollIntoViewIfNeeded();
   await page.locator('[data-scene="4"]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await expect
     .poll(() => page.evaluate(() => Number(document.body.dataset.scene)))

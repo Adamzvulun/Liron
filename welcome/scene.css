@@ -118,8 +118,8 @@ body:is([data-scene='4'], [data-scene='5'], [data-scene='6']) .scene__glow--4 {
   .scene__stars {
     transition: opacity 900ms ease;
   }
-  /* One lantern breathes: 4 x 1.2 s = 4.8 s, then rests (WCAG 2.2.2). */
-  .scene__glow--1 {
+  /* One lantern breathes: 4 x 1.2 s = 4.8 s, then rests (WCAG 2.2.2). It starts once its lantern is lit. */
+  body[data-scene]:not([data-scene='0']) .scene__glow--1 {
     animation: scene-flicker 1.2s ease-in-out 4;
   }
   @keyframes scene-flicker {

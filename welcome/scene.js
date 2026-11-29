@@ -2,18 +2,15 @@
 const scene = document.querySelector('.scene');
 if (scene) {
   for (const cls of [
-    'night',
-    'stars',
-    'glow glow--1',
-    'glow glow--2',
-    'glow glow--3',
-    'glow glow--4',
+    'scene__night',
+    'scene__stars',
+    'scene__glow scene__glow--1',
+    'scene__glow scene__glow--2',
+    'scene__glow scene__glow--3',
+    'scene__glow scene__glow--4',
   ]) {
     const el = document.createElement('div');
-    el.className = cls
-      .split(' ')
-      .map((c) => `scene__${c}`)
-      .join(' ');
+    el.className = cls;
     scene.append(el);
   }
   const places = document.querySelectorAll('[data-scene]');

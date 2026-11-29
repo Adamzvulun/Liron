@@ -445,6 +445,10 @@ textarea {
   cursor: pointer;
 }
 
+.btn[hidden] {
+  display: none;
+}
+
 .btn--primary {
   background: var(--brass);
   color: var(--ink);
@@ -518,6 +522,21 @@ textarea {
   .scene,
   .faq__tools {
     display: none;
+  }
+
+  /* Printers drop backgrounds, so light-on-dark text turns black. */
+  .sign,
+  .hall--morse,
+  .hall--plot {
+    background: none;
+    color: #000;
+  }
+
+  h1,
+  h2,
+  h3,
+  .foot a {
+    color: #000;
   }
 }
 

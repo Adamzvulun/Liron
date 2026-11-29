@@ -68,9 +68,7 @@ Waymark is early and small, and the people who use it shape it. Leave your name 
 - **What would you like to learn?** (optional)
 - ☐ I agree that Waymark keeps my name and email to invite me.
 
-Beside the button: *We use this only to invite you. We delete it once you’re invited or turned down, or when you ask by replying to the invite or writing to the address in the footer.*
-
-*(Adam to decide: which address goes in the footer for this. Until then, the note ends at “turned down”.)*
+Beside the button: *We use this only to invite you. We delete it once you’re invited or turned down, or when you ask by replying to the invite or writing to adam.zvulun@gmail.com.* (Adam chose this address on 2026-11-29. It’s a mailto link.)
 
 Button: **Ask to join**
 
@@ -104,6 +102,6 @@ Button: **Ask to join**
 
 ## Footer
 
-Sign in · Join the private testing · The code, for the curious
+Sign in · Join the private testing · The code, for the curious · Contact (a mailto to the same address)
 
 (Credits join the footer once the repo has a credits page.)
