@@ -10,7 +10,7 @@
     <title>Waymark: a learning hub you walk through like a city</title>
     <meta
       name="description"
-      content="A small, private learning hub where every subject is a hall in a city, and your progress is a place that grows. Now in private testing, with more halls on the way."
+      content="Waymark is a small, private learning hub laid out as a city. Arabic and Morse code are open so far, and it’s in private testing."
     />
     <!-- The link preview card (scripts/og-image.ts). %SITE% is the live site's address, from vite.config.ts. -->
     <meta property="og:type" content="website" />
@@ -18,252 +18,268 @@
     <meta property="og:title" content="Waymark: a learning hub you walk through like a city" />
     <meta
       property="og:description"
-      content="A small, private learning hub where every subject is a hall in a city, and your progress is a place that grows. Now in private testing, with more halls on the way."
+      content="Waymark is a small, private learning hub laid out as a city. Arabic and Morse code are open so far, and it’s in private testing."
     />
     <meta property="og:image" content="%SITE%/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Waymark: a city gate at dusk, lit by two lanterns" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="/welcome/scene.css" />
     <link rel="stylesheet" href="/welcome/welcome.css" />
     <!-- Vercel Web Analytics, on this page only (ADR 0060): page views need no queue stub. -->
     <script defer src="/_vercel/insights/script.js"></script>
+    <script type="module" src="/welcome/scene.js"></script>
     <script type="module" src="/welcome/form.js"></script>
+    <script type="module" src="/welcome/faq.js"></script>
   </head>
   <body>
+    <div class="scene" aria-hidden="true"></div>
     <a class="skip" href="#main">Skip to the content</a>
     <main id="main">
-      <section class="ground--wood top" aria-labelledby="top-title">
-        <div class="wrap top__inner">
-          <div class="doorway" aria-hidden="true">
-            <img class="doorway__nour" src="/welcome/nour.svg" alt="" width="120" height="198" />
-          </div>
-          <div>
-            <p class="brand">Waymark</p>
-            <h1 id="top-title">Learning, built like a city you want to come back to.</h1>
+      <section class="street" data-scene="0" aria-labelledby="top-title">
+        <a class="signin" href="/login">Sign in</a>
+        <div class="wrap street__inner">
+          <div class="sign">
+            <h1 id="top-title">Learn things by walking around a city.</h1>
             <p class="lead">
-              Waymark is a small, private learning hub. Each subject is a hall you walk into, and
-              everything you learn makes your place in the city grow.
+              Waymark is a small, private learning hub. Every subject has its own hall. You walk in,
+              learn something, and your corner of the city gets a little bigger.
             </p>
-            <p class="actions">
-              <a class="btn btn--primary" href="#join">Join the private testing</a>
-              <a class="btn btn--quiet" href="/login">Sign in</a>
-            </p>
+            <p><a class="btn btn--primary" href="#join">Join the private testing</a></p>
+            <p class="invite">Have an invite? Open the link you were sent.</p>
+          </div>
+          <div class="nour">
+            <p class="nour__line paper">“Lost? I light the lamps here. Follow them.”</p>
+            <img
+              src="/welcome/nour.svg"
+              alt="Nour, the lamplighter, holding a lantern"
+              width="120"
+              height="198"
+            />
           </div>
         </div>
+        <a class="cue" href="#halls"><span aria-hidden="true">↓</span> See the halls</a>
       </section>
 
-      <section class="ground--stone" aria-labelledby="what-title">
+      <section id="halls" data-scene="1" aria-labelledby="halls-title">
         <div class="wrap">
-          <h2 id="what-title">What Waymark is</h2>
-          <ul class="cards">
-            <li class="card">
-              <h3>A city, not a list of lessons.</h3>
-              <p>
-                You walk the streets, step into a hall, and pick up where you left off. Your home
-                and your rank remember you.
-              </p>
-            </li>
-            <li class="card">
-              <h3>A little every day, and it sticks.</h3>
-              <p>
-                A few minutes is enough. What you learned comes back just before you’d forget it, so
-                it stays.
-              </p>
-            </li>
-            <li class="card">
-              <h3>Better with friends.</h3>
-              <p>Visit each other’s homes, take on a challenge, leave a gift at the door.</p>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <section class="ground--earth" aria-labelledby="halls-title">
-        <div class="wrap">
-          <h2 id="halls-title">The halls</h2>
-          <p class="lead">
-            Every subject is a hall in the city. Two are open today, and more are being built.
-          </p>
-          <ul class="cards">
-            <li class="card card--arabic">
+          <h2 id="halls-title" class="sign sign--title">
+            Two halls are open. More are being built.
+          </h2>
+          <div class="halls">
+            <article class="hall hall--arabic paper">
               <h3>The Caravanserai: Arabic</h3>
               <p>
-                From the first letter to chatting with the regulars over coffee, and soon singing
-                along to songs. Thousands of words, one courtyard.
+                Start with the first letter. Later you chat with the regulars over coffee, and soon
+                you’ll sing along to songs. Thousands of words live in this courtyard.
               </p>
-            </li>
-            <li class="card card--morse">
+            </article>
+            <article class="hall hall--morse">
               <h3>The Signal Tower: Morse code</h3>
               <p>
-                From the first beeps to sending your own messages with a key, by ear and not by
-                chart.
+                Start with the first beeps. You end up sending messages with a key. You learn it by
+                ear.
               </p>
-            </li>
-            <li class="card card--plot">
-              <h3>An empty plot</h3>
-              <p><em>The next hall.</em> What would you like to learn? Tell us when you join.</p>
-            </li>
-          </ul>
+            </article>
+            <article class="hall hall--plot">
+              <h3>The empty lot</h3>
+              <p>
+                <em>The next hall goes here.</em> What would you like to learn? Tell us when you
+                sign up.
+              </p>
+            </article>
+          </div>
         </div>
       </section>
 
-      <section class="ground--cobble" aria-labelledby="day-title">
+      <section data-scene="2" aria-labelledby="day-title">
         <div class="wrap">
-          <h2 id="day-title">How a day feels</h2>
-          <ol class="cards steps">
-            <li class="card">
-              <h3>Walk in.</h3>
-              <p>The city is where you left it, lanterns lit.</p>
-            </li>
-            <li class="card">
-              <h3>Learn a few new things.</h3>
-              <p>A handful, never a wall.</p>
-            </li>
-            <li class="card">
-              <h3>Meet the old ones again.</h3>
-              <p>They come back right when you’re about to lose them.</p>
-            </li>
-            <li class="card">
-              <h3>Watch your place grow.</h3>
-              <p>New rooms, new ranks, a streak to keep.</p>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      <section class="ground--wood" aria-labelledby="why-title">
-        <div class="wrap wrap--narrow">
-          <h2 id="why-title">Why I built this</h2>
-          <p>
-            I kept starting things I wanted to learn and quietly stopping. The apps were fine, but
-            they felt like homework: a list, a score, a reminder I learned to ignore.
-          </p>
-          <p>
-            So I built a place instead. A city I’d want to walk back into, where every subject is a
-            hall and the things I learn build something I can see. It’s small, it’s made for a few
-            people, and it grows one hall at a time.
-          </p>
-          <p>If that sounds like how you’d like to learn, come and try it with me.</p>
-          <p class="sign">— Adam</p>
-        </div>
-      </section>
-
-      <section class="ground--stone" aria-labelledby="together-title">
-        <div class="wrap wrap--narrow">
-          <h2 id="together-title">Together</h2>
-          <p>
-            Learning is better in company. Add friends, visit their homes, challenge them in the
-            arena, and send each other gifts.
-          </p>
-        </div>
-      </section>
-
-      <section class="ground--earth" aria-labelledby="privacy-title">
-        <div class="wrap wrap--narrow">
-          <h2 id="privacy-title">Your privacy, plainly</h2>
-          <ul class="plain">
-            <li>Waymark is private and invite-only.</li>
-            <li>
-              We keep your progress and your email address. Nothing is sold, and there are no ads.
-              Friends you add can see your progress.
-            </li>
-            <li>
-              Some practice, like chatting with the regulars, is sent to AI services so they can
-              answer you.
-            </li>
-            <li>This page counts visits anonymously, with no cookies.</li>
-            <li>You can download your data or delete your account at any time.</li>
-          </ul>
-        </div>
-      </section>
-
-      <section id="join" class="ground--cobble" aria-labelledby="join-title">
-        <div class="wrap wrap--narrow">
-          <h2 id="join-title">Join the private testing</h2>
-          <p>
-            Waymark is early, small, and shaped by the people who use it. Leave your name and we’ll
-            send you an invite when there’s room.
-          </p>
-          <form id="join-form" class="form" action="/api/testing" method="post" novalidate>
-            <p class="field">
-              <label for="join-name">Name</label>
-              <input
-                id="join-name"
-                name="name"
-                type="text"
-                required
-                maxlength="80"
-                autocomplete="name"
-              />
+          <div class="strip paper">
+            <h2 id="day-title">How a day goes</h2>
+            <ol>
+              <li>
+                <strong>Walk in.</strong> The city is where you left it, with the lanterns lit.
+              </li>
+              <li><strong>Learn a few new things.</strong> Just a handful.</li>
+              <li>
+                <strong>Meet the old ones again.</strong> They show up as you’re about to lose them.
+              </li>
+              <li>
+                <strong>Watch your place grow.</strong> Rooms and ranks come as you go, and there’s
+                a streak to keep.
+              </li>
+            </ol>
+            <p class="friends">
+              Friends can drop in, too. Add one and you can walk into their home. Challenge them in
+              the arena. Send a gift either way.
             </p>
-            <p class="field">
-              <label for="join-email">Email</label>
-              <input
-                id="join-email"
-                name="email"
-                type="email"
-                required
-                maxlength="254"
-                autocomplete="email"
-              />
-            </p>
-            <p class="field">
-              <label for="join-learn">What would you like to learn? (optional)</label>
-              <textarea id="join-learn" name="learn" maxlength="300" rows="3"></textarea>
-            </p>
-            <div class="hp" aria-hidden="true">
-              <label for="join-website">Website</label>
-              <input id="join-website" name="hp_url" tabindex="-1" autocomplete="off" />
+          </div>
+        </div>
+      </section>
+
+      <section data-scene="3" aria-labelledby="why-title">
+        <div class="wrap">
+          <div class="door">
+            <div class="letter paper">
+              <h2 id="why-title">Why I built this</h2>
+              <p>
+                I kept starting things I wanted to learn, and I kept quietly stopping. The apps I
+                tried felt like homework, and I ignored their reminders. So I built a city I’d want
+                to walk back into. Each subject is a hall, and what I learn turns into something I
+                can see. It’s made for a few people, and it gets a new hall when one is ready.
+              </p>
+              <p class="signature">— Adam</p>
             </div>
-            <p class="check">
-              <input id="join-consent" name="consent" type="checkbox" required />
-              <label for="join-consent"
-                >I agree that Waymark keeps my name and email to invite me.</label
-              >
-            </p>
-            <p class="actions">
-              <button class="btn btn--primary" type="submit">Ask to join</button>
-              <span class="note"
-                >We use this only to invite you, and delete it once you’re invited, turned down, or
-                ask us to.</span
-              >
-            </p>
-            <p id="join-status" role="status" aria-live="polite"></p>
-          </form>
+          </div>
         </div>
       </section>
 
-      <section class="ground--wood" aria-labelledby="faq-title">
+      <section id="join" data-scene="4" aria-labelledby="join-title">
+        <div class="wrap">
+          <div class="board paper">
+            <div class="board__form">
+              <h2 id="join-title">Join the private testing</h2>
+              <p>
+                Waymark is early and small, and the people who use it shape it. Leave your name and
+                we’ll send you an invite when there’s room.
+              </p>
+              <form id="join-form" class="form" action="/api/testing" method="post" novalidate>
+                <p class="field">
+                  <label for="join-name">Name</label>
+                  <input
+                    id="join-name"
+                    name="name"
+                    type="text"
+                    required
+                    maxlength="80"
+                    autocomplete="name"
+                  />
+                </p>
+                <p class="field">
+                  <label for="join-email">Email</label>
+                  <input
+                    id="join-email"
+                    name="email"
+                    type="email"
+                    required
+                    maxlength="254"
+                    autocomplete="email"
+                  />
+                </p>
+                <p class="field">
+                  <label for="join-learn">What would you like to learn? (optional)</label>
+                  <textarea id="join-learn" name="learn" maxlength="300" rows="3"></textarea>
+                </p>
+                <div class="hp" aria-hidden="true">
+                  <label for="join-website">Website</label>
+                  <input id="join-website" name="hp_url" tabindex="-1" autocomplete="off" />
+                </div>
+                <p class="check">
+                  <input id="join-consent" name="consent" type="checkbox" required />
+                  <label for="join-consent"
+                    >I agree that Waymark keeps my name and email to invite me.</label
+                  >
+                </p>
+                <p class="actions">
+                  <button class="btn btn--primary" type="submit">Ask to join</button>
+                  <span class="note"
+                    >We use this only to invite you. We delete it once you’re invited or turned
+                    down, or when you ask by replying to the invite or writing to
+                    <a href="mailto:adam.zvulun@gmail.com">adam.zvulun@gmail.com</a>.</span
+                  >
+                </p>
+                <p id="join-status" role="status" aria-live="polite"></p>
+              </form>
+            </div>
+            <aside class="board__privacy" aria-labelledby="privacy-title">
+              <h2 id="privacy-title">Your privacy, plainly</h2>
+              <ul>
+                <li>Waymark is private and invite-only.</li>
+                <li>
+                  We keep your progress and your email address. We sell nothing and run no ads.
+                  Friends you add can see your progress.
+                </li>
+                <li>
+                  What you say to the regulars, the radio room and the coach goes to AI services so
+                  they can reply.
+                </li>
+                <li>This page counts visits without cookies and without knowing who you are.</li>
+                <li>You can download your data or delete your account whenever you like.</li>
+              </ul>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <section data-scene="5" aria-labelledby="faq-title">
         <div class="wrap wrap--narrow">
-          <h2 id="faq-title">Questions</h2>
-          <dl class="faq">
-            <dt>Is it free?</dt>
-            <dd>Yes.</dd>
-            <dt>Who can join?</dt>
-            <dd>
-              Friends of players can join with an invite link. Everyone else can leave their name,
-              and we’ll invite them when there’s room.
-            </dd>
-            <dt>What do I need?</dt>
-            <dd>A phone or a computer with a browser. Headphones help for Morse and the songs.</dd>
-            <dt>What will I learn?</dt>
-            <dd>
-              For now, Arabic and Morse code. More halls are coming, and you can tell us what you’d
-              like next.
-            </dd>
-            <dt>Is my data safe?</dt>
-            <dd>It’s kept private, never sold, and yours to download or delete.</dd>
-          </dl>
+          <div class="window paper">
+            <h2 id="faq-title">Questions</h2>
+            <p class="faq__tools">
+              <button id="faq-toggle" class="btn btn--small" type="button" hidden>Open all</button>
+            </p>
+            <details>
+              <summary>Is it free?</summary>
+              <p>Yes. There’s nothing to pay for, and no ads.</p>
+            </details>
+            <details>
+              <summary>Who can join?</summary>
+              <p>
+                Friends of players can join with an invite link. Anyone else can leave a name, and
+                we’ll invite them when there’s room.
+              </p>
+            </details>
+            <details>
+              <summary>What does “private testing” mean?</summary>
+              <p>
+                A small group uses Waymark while it’s still being built. Things change, and what you
+                tell Adam about it shapes what comes next.
+              </p>
+            </details>
+            <details>
+              <summary>Do I need to know any Arabic or Morse first?</summary>
+              <p>No. Arabic starts with the first letter, and Morse with the first two sounds.</p>
+            </details>
+            <details>
+              <summary>How much time does it take?</summary>
+              <p>Your daily goal starts at 15 minutes, and you can set it anywhere from 5 to 60.</p>
+            </details>
+            <details>
+              <summary>What do I need?</summary>
+              <p>A phone or a computer with a browser. Headphones help for Morse.</p>
+            </details>
+            <details>
+              <summary>Who can see what I do?</summary>
+              <p>
+                Friends you add can see your progress and your room, and when you visit together
+                they see where you walk. A word you fix in a song is shared with every player. What
+                you say to the regulars, the radio room and the coach goes to AI services so they
+                can reply. Nothing is sold.
+              </p>
+            </details>
+            <details>
+              <summary>Can I take my data and leave?</summary>
+              <p>
+                Yes. In Settings you can download a file of your progress, reviews, room and notes,
+                or delete your account.
+              </p>
+            </details>
+            <details>
+              <summary>Who makes this?</summary>
+              <p>Adam, as a personal project. Ask for a new hall in the form above.</p>
+            </details>
+          </div>
         </div>
       </section>
     </main>
 
-    <footer class="ground--stone">
-      <nav class="wrap foot" aria-label="Footer">
+    <footer data-scene="6">
+      <nav class="foot sign" aria-label="Footer">
         <a href="/login">Sign in</a>
         <a href="#join">Join the private testing</a>
         <a href="https://github.com/Adamzvulun/Liron">The code, for the curious</a>
+        <a href="mailto:adam.zvulun@gmail.com">Contact</a>
       </nav>
     </footer>
   </body>

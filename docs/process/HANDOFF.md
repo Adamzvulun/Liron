@@ -864,3 +864,13 @@
      - choose Nour's window or a separate FAQ page (#597);
      - ask two friends to try it (#596).
 
+213. **Landing page round 2: built (2026-11-29).** Adam: "yes to all / adam.zvulun@gmail.com / go". He accepted copy.md draft 2 and its FAQ answers. He chose his email as the public contact for deleting a sign-up; it is on the page and in copy.md.
+   - **What's built:**
+     - **The scene (16.9):** `welcome/scene.css`, `scene.js` and `scene/*.svg`, about 35 kB. One painted street goes from dusk to night as `body[data-scene]` rises, and the lanterns light. Without JS the dusk still shows. Reduced motion makes the changes instant. One lantern breathes for 4.8 s once the first place is passed.
+     - **The page (16.10–16.12):** places, each with its own surface: the street with Nour, doorways in three shapes, the day strip, the door with the note, the notice board, the FAQ window and the footer, about 3.4 screens at 1280 px. The FAQ is nine `<details>` plus `faq.js` (Open all, hidden without JS), and printing opens every answer. form.js's "full" message is now "Please try again later."
+   - **Tests:** `tests/scene.test.ts`, `tests/landing-copy.test.ts`, `tests/e2e/scene.spec.ts`, and `welcome.spec.ts` extended (no JS, print, 320 px and 200% zoom, axe).
+   - **Left for later:**
+     - The footer's `data-scene="6"` never becomes the place in view, so the page ends at scene 5 (0.9 night). It's harmless.
+     - The copy test checks only the questions.
+     - The page is about 6,000 px tall on a phone.
+   - **Adam's, before the release (16.6):** write the note (#595, still a marked placeholder), have two friends read the page (#596), 16.5's live checks, and the two migrations.

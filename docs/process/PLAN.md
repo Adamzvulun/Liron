@@ -533,10 +533,10 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 
 **Round 2 (planned 2026-11-29, after Adam saw the first build).** Adam: the background is "just plain", the page is "just one long scroll", the FAQ isn't a real one, and there are "hints of ai slop". The research is in [landing-page-ux-2026-11-29.md](../research/landing-page-ux-2026-11-29.md) and [humanizing-the-words-2026-11-29.md](../research/humanizing-the-words-2026-11-29.md), and the words are in copy.md's draft 2. The direction is "the street": one painted scene behind the page, with the sections as places on it. The build order runs 16.12 → 16.9 → 16.10 → 16.11, and the release (16.6) waits for round 2 and 16.13.
 
-### ☐ 16.12 (#594) · The words: draft 2 onto the page, with no AI tells (Adam edits first)
-### ☐ 16.9 (#591) · The street scene: one painted background, dusk to night as you scroll; reduced motion respected, no loop over 5 s, no scroll snap
-### ☐ 16.10 (#592) · Sections as places on the street, about three screens, one main button, a scroll cue, Nour visible with alt text; then 16.5's checks again (axe, phone width, first paint, link previews)
-### ☐ 16.11 (#593) · A real FAQ: nine questions, `<details>`, Open all, every answer opened when printed
+### ☑ 16.12 (#594) · The words: draft 2 onto the page, with no AI tells (Adam edits first)
+### ☑ 16.9 (#591) · The street scene: one painted background, dusk to night as you scroll; reduced motion respected, no loop over 5 s, no scroll snap
+### ☑ 16.10 (#592) · Sections as places on the street, about three screens, one main button, a scroll cue, Nour visible with alt text; then 16.5's checks again (axe, phone width, first paint, link previews)
+### ☑ 16.11 (#593) · A real FAQ: nine questions, `<details>`, Open all, every answer opened when printed
 ### ☐ 16.13 (#595) · Adam writes "Why I built this"
 ### ☐ 16.14 (#596) · Two real people try it on a phone
 ### ☐ 16.15 (#597) · Optional extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap
