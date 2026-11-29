@@ -161,7 +161,7 @@ A pre-mortem, written before the work starts. Each line is a way the run fails a
 - **Done when:** the review file exists in `docs/process/reviews/`; no open finding of medium or higher; no moment of doubt left unanswered.
 - **Done (2026-11-17):** [reviews/2026-11-17-v1-review.md](reviews/2026-11-17-v1-review.md). Two mediums found and fixed (the phone's compass cut mid-word; a speed test that failed at random); two lows left for task 2.1, where they belong.
 
-### ☑ 1.12 (#320) · v1.0 · Adam's release checklist 🚧
+### ☑ 1.12 (#320) · v1.0 · Adam's release checklist (closed by Adam on 2026-11-29: v1.0.0 and later releases shipped)
 - **Do:** write `docs/process/release-checklist.md`, a walk of about 45 minutes, each line a checkbox with what to do and what "good" looks like. It must cover: starting as a new player and following the compass for ten minutes without help; iPhone Safari and desktop; sound with the silent switch on and off; the microphone prompt and "Say it"; keying with the tap pad (does the tone lag?); one Koch lesson; one script lesson (#38, #39); one word session; the coffee corner; Sit and talk and a Radio Room contact (after reading 1.8's line); buying something; opening a chest; changing the avatar; sign out and in. End with "anything that annoyed you, and any moment you didn't know what to do".
 - **Then:** tell Adam it's ready. Fix what he reports, with tests. Close #9, #38 and #39 when he has ticked their lines.
 - **Done when:** Adam has walked it; every problem he found is fixed or filed with his agreement.
@@ -315,7 +315,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 
 ---
 
-## Phase 5 — Closing (epic #308)
+## Phase 5 — Closing
 
 ### ☑ 5.1 (#340) · v4.0 · The last sweep
 - **Do:** repeat the phone-and-desktop sweep over everything built in Phases 2–4 (the method is in HANDOFF items 54–82), and the "moment of doubt" walk from 1.11 over the whole road, endings included. Bring every doc in line with what exists. Empty the "open questions" list or mark each as Adam's standing choice. Write the final retro.
@@ -460,7 +460,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 - Vite, Vitest, Playwright, supabase-js and the lint tools. Not TypeScript 7 or `@types/node` 26.
 
 ### ☑ 10.4 (#498) · Tidy the backlog (Adam closes)
-- Done 2026-11-29 at Adam's request: #9, #38, #39, #304–#306 and #320 closed as done (#447 was already closed). #307 and #308 closed with the other parked issues, whose work stays tracked here and in LATER.md (HANDOFF 209).
+- Done 2026-11-29 at Adam's request: #9, #38, #39, #304–#306 and #320 closed as done (#447 was already closed). #307 closed with the other parked issues. #308 was reopened later that day as the parked epic (HANDOFF 209).
 
 ### ☑ 10.5 (#502) · v1.8 · Release v1.8.0
 
@@ -485,7 +485,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 12.2 (#508) · v1.10 · The speed ladder (22 → 35 wpm)
 ### ☑ 12.3 (#509) · v1.10 · The Long Copy: head copy, then copy behind
 ### ☑ 12.4 (#510) · v1.10 · The operators follow your speed
-### ☑ 12.5 (#511) · v1.10 · Release v1.10.0
+### ☑ 12.5 (#511) · v1.10 · Release v1.10.0 (carried by v1.8.0, ADR 0049)
 
 **Order:** 12.1 first, then 12.2–12.4 in one PR, then 12.5. Ordered last on purpose: the faster speeds open only after 90% at 20 wpm with standard spacing (pre-mortem, research note).
 
@@ -496,7 +496,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 13.1 (#515) · v1.11 · Our Arabic agrees with its Latin (a CI check)
 ### ☐ 13.2 (#516) · v1.11 · The data budget: measure, then a retention ADR (the size report is built; the numbers, forecast and ADR wait for Adam)
 ### ☑ 13.3 (#517) · v1.11 · The milestone check ([milestone-check.md](../game/milestone-check.md))
-### ☑ 13.4 (#518) · v1.11 · Release v1.11.0
+### ☑ 13.4 (#518) · v1.11 · Release v1.11.0 (carried by v1.8.0, ADR 0049)
 
 ## Phase 14 — Writing words (#514)
 
@@ -504,7 +504,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 
 ### ☑ 14.1 (#519) · v1.12 · *Spell it* at the slate
 ### ☑ 14.2 (#520) · v1.12 · The inn opens on the Arabic keyboard once you can spell
-### ☑ 14.3 (#521) · v1.12 · Release v1.12.0
+### ☑ 14.3 (#521) · v1.12 · Release v1.12.0 (carried by v1.8.0, ADR 0049)
 
 ## Phase 15 — Songs: learn the words through music (#522)
 
@@ -516,7 +516,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 15.4 (#526) · v1.13 · The singer's corner (and 15.1's privacy lines, as a guidebook page)
 ### ☑ 15.5 (#527) · v1.13 · *Keep this line*: song review cards, events, contract
 ### ☐ 15.6 (#528) · v1.13 · Release v1.13.0
-### ☐ 15.7 (#562) · v1.13+ · The follow-ups from 15.4 and 15.5 (doors, axe, known words, removing a kept line)
+### ☐ 15.7 (#562) · v1.13+ · The follow-ups from 15.4 and 15.5 (the corner in `ARABIC_DOORS` and the axe accessibility check, lesson words counted as known, removing a kept line); needs Adam's go
 
 ## Parked: ordered after everything above, each waiting on Adam
 
@@ -535,8 +535,8 @@ All parked work is grouped in the epic [#308](https://github.com/Adamzvulun/Liro
 
 | Gate | What you do | Blocks |
 |---|---|---|
-| 1.12 | Walk the release checklist on your phone and desktop | The v1.0.0 release |
-| 1.13 | Set the Production keys, merge `Release v1.0.0`, sign in, tag | Being live |
+| 1.12 ☑ | Walk the release checklist on your phone and desktop | The v1.0.0 release (done) |
+| 1.13 ☑ | Set the Production keys, merge `Release v1.0.0`, sign in, tag | Being live (done) |
 | 2.1 | Decide what friends without the deck may learn | Friends learning Arabic |
 | 2.2 | Once: read the free numbers on console.groq.com/settings/limits and aistudio.google.com/rate-limit; if the inn's model allows under 200,000 tokens a day, tell Claude ([ADR 0041](../decisions/0041-fair-shares-of-the-free-ai.md)) | Nothing; the ceilings are set low to be safe |
 | 2.3 | Try [FRIENDS.md](FRIENDS.md) once on `waymark-dev`: make an account, reset its password by SQL, delete it | Trusting the steps before the first real friend |

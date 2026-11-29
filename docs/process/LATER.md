@@ -2,7 +2,7 @@
 
 Everything Waymark's docs promise but haven't built yet, in one place (task 5.2, #341). Per [CLAUDE.md](../../.claude/CLAUDE.md), this is **ordering, not cutting**: nothing here is dropped. Each item says why it waits and what would un-park it. When one un-parks, it becomes the next free version of the current chapter ([VERSIONS.md](VERSIONS.md)).
 
-Checked against the code on 2026-11-17.
+Checked against the code on 2026-11-17; issue numbers added 2026-11-29 (all parked work is under the epic #308).
 
 ## Waiting on a decision of Adam's
 
@@ -15,6 +15,7 @@ Checked against the code on 2026-11-17.
 | **The third guild hall** (task 4.5, #337) | Parked by Adam on 2026-11-18: "third subject won't come soon". The subject is his choice. The guide is written: [ADDING-A-SUBJECT.md](ADDING-A-SUBJECT.md). | His pick. The build starts with that guide's "Known gaps". Don't start it before then. |
 | **A domain and email invites** (#567) | A yearly cost. | Adam, if handing out passwords proves annoying ([ADR 0039](../decisions/0039-fellowship-answers.md)). |
 | **Backups** (#568) | Adam chose the keep-alive only. | Adam. |
+| **Songs: word-level timing, and singing back** (#563) | Out of scope for Phase 15 ([song-karaoke.md](../game/song-karaoke.md)): lines are timed, and words are estimated within a line. Singing back needs a voice service. | Azure's answer (#342) for singing back; a source of word times for the timing. |
 | **Pre-rendered scenery** (#137) | Prototyped on 2026-11-09. It made the slowed phone slower, and Adam's yes depended on it helping (HANDOFF, item 4). | Adam's report from his phone on how the square feels now. |
 
 ## Ordered after the roadmap, no decision needed

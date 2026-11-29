@@ -6,7 +6,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - (none)
 
 ## Next
-1. **15.7, the songs' follow-ups** ([#562](https://github.com/Adamzvulun/Liron/issues/562)): can start now, without the keys.
+1. **15.7, the songs' follow-ups** ([#562](https://github.com/Adamzvulun/Liron/issues/562)): needs no keys, but needs Adam's go before it's built.
 2. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522), v1.13.0): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
 3. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
 
@@ -20,7 +20,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
-- **Adam's answers** (2026-11-29): provisional decisions confirmed; retro 2's #5 and #6 applied; the open issues closed except the songs' (HANDOFF 209).
+- **Adam's answers** (2026-11-29): provisional decisions confirmed; retro 2's #5 and #6 applied; the open issues closed except the songs' (HANDOFF 209). Later that day every unfinished item got an issue again, and #308 became the parked epic.
 - **15.5, *Keep this line*** (#560, 2026-11-28, `/away`).
 - **Retro 2** (#559, 2026-11-28, `/away`): proposals #4, #7 and #8 applied; #5 and #6 applied 2026-11-29 with Adam's OK.
 - **15.4, the singer's corner** (#558, 2026-11-28, `/away`).
