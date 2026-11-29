@@ -283,4 +283,12 @@ test('Nour rides the trail (sticky, no script per frame) and reaches each stop w
   const height = page.viewportSize()?.height ?? 0;
   expect(top).toBeGreaterThan(height * 0.2);
   expect(top).toBeLessThan(height * 0.6);
+  // The lit line trailing up from Nour is long enough to reach the trail's top from anywhere.
+  const reach = await page.evaluate(() => ({
+    line: parseFloat(
+      getComputedStyle(document.querySelector('.guide') as Element, '::before').height,
+    ),
+    trail: (document.querySelector('.trail') as HTMLElement).offsetHeight,
+  }));
+  expect(reach.line).toBeGreaterThan(reach.trail);
 });

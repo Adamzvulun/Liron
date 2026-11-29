@@ -724,7 +724,7 @@ details p {
   position: absolute;
   left: 32px;
   bottom: 50%;
-  height: 400vh;
+  height: 20000px; /* longer than any trail; the rail clips it */
   border-left: 4px solid var(--brass);
   box-shadow: 0 0 12px #ffd36b88;
 }
