@@ -55,9 +55,9 @@ Nour walks down the trail as you scroll and says a line beside each signboard. C
 
 ## The sealed letter: why I built this
 
-*(Adam's own idea, 2026-11-29, written up by Claude and kept close to his words. #595.)*
+*(Adam's own words, 2026-11-29, with grammar fixes only. #595.)*
 
-I wanted to learn in a way that’s efficient and practical: as much as I can for the effort I put in, and the fastest road to fluency. I wanted a place that rewards real progress and new knowledge, not mindless XP farming. And I wanted to practice using what I learn, not just remembering it, by talking with people instead of playing the same pointless minigames.
+I wanted to learn in an efficient and practical way that would teach me the most with the least amount of effort and get me to fluency the fastest. I wanted a place to learn that actually rewards progress and knowledge expansion rather than mindless XP loop farming. I wanted a way to practice not only remembering the lessons but implementing them, to simulate interactions with real people and not do the same futile minigames.
 
 — Adam
 

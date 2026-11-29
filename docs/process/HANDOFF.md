@@ -897,6 +897,6 @@
 216. **Landing page: Adam's second phone pass (2026-11-29).**
    - **Nour is sticky now.** Nour rides a rail the trail's height (`.rail`, `.guide { position: sticky }`), and the lit line trails up from Nour, clipped at the trail's top. The browser moves Nour itself, so it's as smooth as the scroll. `tour.js` only finds the stop.
    - **Shorter:** the privacy note (three lines; the rest is in the questions), and the Morse, rank and Arabic medallions.
-   - **The letter** is Adam's own idea, written up close to his words.
+   - **The letter** is Adam's own words, with grammar fixes only (he preferred them to a rewrite).
    - **Phone board:** a thinner frame and padding, and the notes sit straight.
    - **Waiting on Adam:** a new motto for the first screen (Claude proposed options in chat).
