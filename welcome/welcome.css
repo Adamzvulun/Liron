@@ -344,6 +344,7 @@ h1 {
   border-radius: 12px;
   font-size: 1rem;
   line-height: 1.35;
+  overflow-wrap: anywhere;
   box-shadow: 0 5px 0 #0006;
   opacity: 0;
 }
@@ -812,6 +813,7 @@ details p {
   }
 }
 
+/* The same swing under a second name, so hovering restarts it after the first. */
 @keyframes swing-again {
   20% {
     rotate: 4deg;

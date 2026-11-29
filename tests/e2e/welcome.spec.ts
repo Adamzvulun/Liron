@@ -42,7 +42,9 @@ test('Nour walks the trail: the picture loads, and a line shows at each stop', a
   await nour.click();
   await expect(line).toContainText('No energy bar here');
 
-  // Typing a name in the form gets a greeting at the board.
+  // At the board, typing a name in the form gets a greeting.
+  await page.locator('#join-title').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await expect(page.locator('[data-stop="join"] .say')).toHaveClass(/is-on/);
   await page.getByLabel('Name', { exact: true }).fill('Dana Levi');
   await expect(page.locator('[data-stop="join"] .say')).toContainText('Nice to meet you, Dana!');
 });

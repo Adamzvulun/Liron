@@ -12,7 +12,6 @@ function choose(tab) {
     t.tabIndex = on ? 0 : -1;
     const pane = document.getElementById(t.getAttribute('aria-controls') ?? '');
     pane?.classList.toggle('is-on', on);
-    pane?.setAttribute('aria-hidden', String(!on));
   }
 }
 
@@ -73,7 +72,12 @@ function write(leg, text) {
 function say(text, leg = here ?? legs[0]) {
   if (!leg) return;
   write(leg, text);
-  for (const l of legs) l.querySelector('.say')?.classList.toggle('is-on', l === leg);
+  for (const l of legs) {
+    const bubble = l.querySelector('.say');
+    // Only the line at Nour's stop is shown, and only it is read out (aria-live in the HTML).
+    bubble?.classList.toggle('is-on', l === leg);
+    bubble?.setAttribute('aria-hidden', String(l !== leg));
+  }
 }
 
 function walk() {
@@ -101,7 +105,10 @@ function walk() {
 if (trail && guide && legs.length) {
   guide.hidden = false;
   // Fill every bubble now, so each one has its size before it shows and nothing jumps.
-  for (const leg of legs) write(leg, LINES[leg.dataset.stop][0]);
+  for (const leg of legs) {
+    write(leg, LINES[leg.dataset.stop][0]);
+    leg.querySelector('.say')?.setAttribute('aria-hidden', 'true');
+  }
   let queued = false;
   addEventListener(
     'scroll',
@@ -129,7 +136,7 @@ if (trail && guide && legs.length) {
   const join = document.getElementById('join');
   document.getElementById('join-name')?.addEventListener('input', (e) => {
     const name = firstName(e.target.value);
-    if (name) say(`Nice to meet you, ${name}!`, join);
+    if (name && here === join) say(`Nice to meet you, ${name}!`, join);
   });
   // form.js tells us when the request went through.
   document.getElementById('join-form')?.addEventListener('joined', (e) => {
