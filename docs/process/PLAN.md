@@ -520,10 +520,10 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 
 ## Phase 16 — The front door: a landing page (#573)
 
-**Planned 2026-11-29, not built; waits on Adam's go.** Adam: so people don't "just drop into the city when entering". **Waymark is a learning hub that currently has Arabic and Morse**: the page sells the hub, for a newcomer, with no technicalities. Adam's answers and the plan: [landing-page-2026-11-29.md](../research/landing-page-2026-11-29.md) ("Adam's answers", sections 7–9). Signed out, `/` shows the page instead of the gate, and login moves to `/login`; a "Join the private testing" form; Vercel's free analytics (no package); not indexed yet.
+**Planned 2026-11-29; the build started the same day under `/away` (HANDOFF 211).** Adam: so people don't "just drop into the city when entering". **Waymark is a learning hub that currently has Arabic and Morse**: the page sells the hub, for a newcomer, with no technicalities. Adam's answers and the plan: [landing-page-2026-11-29.md](../research/landing-page-2026-11-29.md) ("Adam's answers", sections 7–9). Signed out, `/` shows the page instead of the gate, and login moves to `/login`; a "Join the private testing" form; Vercel's free analytics (no package); not indexed yet.
 
-### ☐ 16.1 (#574) · The ADR: a separate page, `/login`, the form's data, analytics
-### ☐ 16.2 (#575) · The words, drafted by Claude in the hub framing (Adam edits)
+### ☑ 16.1 (#574) · The ADR: a separate page, `/login`, the form's data, analytics
+### ☑ 16.2 (#575) · The words, drafted by Claude in the hub framing (Adam edits)
 ### ☐ 16.3 (#576) · The look: a mockup on the grounds, Nour as host
 ### ☐ 16.4 (#577) · Build it; signed-out `/` shows it, login moves to `/login`
 ### ☐ 16.5 (#578) · Checks: axe, phone width, first paint, link previews, preview deploy
