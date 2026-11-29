@@ -92,6 +92,7 @@ const SHARED_TABLES = [
   'site_usage',
   'subject_event_kinds',
   'subjects',
+  'testing_requests',
   'song_site_days',
   'songs',
   'songs_budget',
