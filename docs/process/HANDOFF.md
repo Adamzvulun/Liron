@@ -817,7 +817,7 @@
      - Credits in the footer: the repo has no credits page.
      - 16.5 checks on a preview deploy that Vercel serves `/welcome/` and the analytics script ahead of the catch-all rewrite.
    - **Adam's step:** run migration `20270202000000_testing_requests.sql` on production at release, as with every migration. Sign-ups are in Supabase's Table Editor (RUNNING.md).
-   - **#579:** the app's `theme-color` (the phone's address bar) is now the wood ground's `#2a1a10`, not navy.
+   - **#579:** the app's `theme-color` (the phone's address bar) is now the wood ground's `#2a1a10`, not navy. The tab icon and the home-screen icon (`public/favicon.svg`, `apple-touch-icon.png`) still have a navy background; that's a brand call, so it's left for Adam.
    - **Decisions while Adam was away:**
      - *The analytics queue stub?* Left out: the page never calls `va()`, and page views are counted without it. One script tag, `/_vercel/insights/script.js`. If 16.5 finds another path in the project's settings, change that tag.
      - *The honeypot's name?* `hp_url`, so a browser's autofill doesn't fill it and silently drop a real person.

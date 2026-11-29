@@ -15,6 +15,10 @@ describe('link preview', () => {
     expect(meta('twitter:card')).toBe('summary_large_image');
   });
 
+  it('the phone’s address bar is the wood ground, not navy (#579)', () => {
+    expect(meta('theme-color')).toBe('#2a1a10');
+  });
+
   it('the card is a 1200 × 630 PNG, small enough for WhatsApp', () => {
     const png = readFileSync(new URL('../public/og-image.png', import.meta.url));
     expect(png.subarray(1, 4).toString()).toBe('PNG');
