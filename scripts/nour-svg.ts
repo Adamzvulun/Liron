@@ -1,5 +1,5 @@
 // Nour on the landing page (welcome/nour.svg): the guide (ADR 0053) as the city paints them. The
-// page is plain HTML with no React, so the figure is written out once by the players' own painter.
+// page is plain HTML with no React, so the figure is written out once by the app's own avatar painter.
 //
 //   node scripts/nour-svg.ts
 //
