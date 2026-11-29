@@ -7,15 +7,15 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 
 ## Next
 1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522), v1.13.0): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
-2. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
+2. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): built on `dev` (HANDOFF 219). Left: 11.4, the release, after Adam tries it on the dev site.
 
 ## Waiting for Adam
-- **v1.14.0, the front door** (16.6, HANDOFF 218): the release PR into `main` is open. Adam merges it with a merge commit, watches DB migrate, and tags it.
+- **v1.14.0 is live** (#606, HANDOFF 218): Adam tags `v1.14.0` in GitHub Releases.
+- **11.4, release v1.9.0** (#506): Adam tries Hear it on dev.waymarrk.com first (open the echo well at chapter 3 or later).
 - **15.6, release v1.13.0** (#528): after the keys and the eval; a release is Adam's.
 - **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
 
 ## Blocked
-- **Phase 11's sentence list:** it needs the Anki deck (`lingualism-pcav.apkg`), not the book. Adam can attach the `.apkg` in a session (HANDOFF 218).
 - **13.2's retention ADR** ([#516](https://github.com/Adamzvulun/Liron/issues/516)): it needs production numbers that Claude can't read. The size report is in the monthly check; it's needed only if the database grows.
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
