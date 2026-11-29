@@ -55,9 +55,9 @@ Nour walks down the trail as you scroll and says a line beside each signboard. C
 
 ## The sealed letter: why I built this
 
-*(Claude's draft from `docs/vision.md`, shown without a draft mark at Adam's word, 2026-11-29, until he rewrites it, #595.)*
+*(Adam's own idea, 2026-11-29, written up by Claude and kept close to his words. #595.)*
 
-I wanted to learn the Arabic people speak around me in Israel, and Morse code by ear. I wanted both in one place, so I built one: a small city where each subject gets its own hall. It’s made for me and a few friends, and it gets a new hall when one is ready.
+I wanted to learn in a way that’s efficient and practical: as much as I can for the effort I put in, and the fastest road to fluency. I wanted a place that rewards real progress and new knowledge, not mindless XP farming. And I wanted to practice using what I learn, not just remembering it, by talking with people instead of playing the same pointless minigames.
 
 — Adam
 
@@ -65,12 +65,12 @@ I wanted to learn the Arabic people speak around me in Israel, and Morse code by
 
 Each point is true of the app; the sources are in [proposals/README.md](proposals/README.md).
 
-- **The Arabic people actually speak.** Spoken Palestinian Arabic, recorded by native speakers, in Arabic script from day one. Hebrew helps as a bridge.
+- **The Arabic people actually speak.** Spoken Palestinian Arabic by native speakers, in Arabic script, with Hebrew as a bridge.
 - **You talk with people, not a quiz.** The regulars at the coffee corner and the radio room answer the way a person would.
-- **Morse that really sticks.** The proven Koch way: one letter at a time, at real speed, by sound. Then you key replies yourself, and the key reads your timing. You end up chatting with operators on the radio.
+- **Morse that really sticks.** Learned the proven Koch way, by sound and at real speed. Then you key replies and chat on the radio.
 - **Reviews at the right moment.** Words come back just before you’d forget them, so they stick.
 - **Your progress is a place.** Your room fills up and your rank grows. Friends visit, challenge you and leave a gift.
-- **Rewarded for real skill.** A new rank opens only when you can really do something, like key Morse at 15 words a minute. No XP races, no leagues, no ads, and no energy bar that runs out.
+- **Rewarded for real skill.** Ranks open only for real skill, like keying Morse at 15 words a minute. No XP races, leagues or energy bars.
 
 ## The notice board: join the private testing
 
@@ -107,12 +107,11 @@ Button: **Ask to join**
 
 ## Your privacy, plainly (a pinned note on the board)
 
-- We use your name and email only to invite you. We delete them once you’re invited or turned down, or when you ask by replying to the invite or writing to adam.zvulun@gmail.com. (Adam chose this address on 2026-11-29. It’s a mailto link.)
-- Waymark is private and invite-only.
-- We keep your progress and your email address. We sell nothing and run no ads. Friends you add can see your progress.
-- What you say to the regulars, the radio room and the coach goes to AI services so they can reply.
-- This page counts visits without cookies and without knowing who you are.
-- You can download your data or delete your account whenever you like.
+Kept short at Adam's word (2026-11-29); the rest is in the questions (who sees what, taking your data).
+
+- We use your name and email only to invite you, and delete them once you’re invited or turned down. To delete them sooner, reply to the invite or write to adam.zvulun@gmail.com. (Adam chose this address on 2026-11-29. It’s a mailto link.)
+- No ads, nothing sold, and this page counts visits without cookies.
+- Who sees what, and how to take your data with you: see the questions below.
 
 ## Footer
 

@@ -893,3 +893,10 @@
    - **Smoother scroll:** `tour.js` now moves Nour and the lit trail with transforms (no layout per frame), measures the trail once per frame, and caches each stop's position.
    - **Sign in** is an outlined brass button in the top bar.
    - **The gate's background** (`src/core/auth/scenes.css`) is pinned to `100lvh`, so it no longer rescales as a phone's address bar slides.
+
+216. **Landing page: Adam's second phone pass (2026-11-29).**
+   - **Nour is sticky now.** Nour rides a rail the trail's height (`.rail`, `.guide { position: sticky }`), and the lit line trails up from Nour, clipped at the trail's top. The browser moves Nour itself, so it's as smooth as the scroll. `tour.js` only finds the stop.
+   - **Shorter:** the privacy note (three lines; the rest is in the questions), and the Morse, rank and Arabic medallions.
+   - **The letter** is Adam's own idea, written up close to his words.
+   - **Phone board:** a thinner frame and padding, and the notes sit straight.
+   - **Waiting on Adam:** a new motto for the first screen (Claude proposed options in chat).

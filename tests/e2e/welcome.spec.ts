@@ -269,17 +269,18 @@ test('Join the private testing takes you to the form, with no scroll snap to pul
     .toBeLessThan(40);
 });
 
-test('Nour walks with transforms, and reaches each stop where it really is', async ({ page }) => {
+test('Nour rides the trail (sticky, no script per frame) and reaches each stop where it is', async ({
+  page,
+}) => {
   await page.goto('/welcome/');
+  await expect(page.locator('.guide')).toHaveCSS('position', 'sticky');
   await page.locator('#join-title').evaluate((el) => el.scrollIntoView({ block: 'start' }));
-  // The stop Nour is at is the board, not an earlier or later one (stops measured after the
-  // speech bubbles were filled).
+  // The stop Nour is at is the board: stops are measured after the speech bubbles fill.
   await expect(page.locator('.leg.is-here')).toHaveAttribute('id', 'join');
   await expect(page.locator('.leg.is-here')).toHaveCount(1);
-  const guide = await page.locator('.guide').evaluate((el) => getComputedStyle(el).transform);
-  const lit = await page
-    .locator('.trail__lit')
-    .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).d);
-  expect(guide).not.toBe('none');
-  expect(lit).toBeGreaterThan(0);
+  // Nour is down the trail with you, just under the middle of the screen.
+  const top = await page.locator('.guide').evaluate((el) => el.getBoundingClientRect().top);
+  const height = page.viewportSize()?.height ?? 0;
+  expect(top).toBeGreaterThan(height * 0.2);
+  expect(top).toBeLessThan(height * 0.6);
 });

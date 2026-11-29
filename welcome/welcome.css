@@ -276,8 +276,7 @@ h1 {
   content: '';
 }
 
-.trail::before,
-.trail__lit {
+.trail::before {
   position: absolute;
   left: 46px;
   top: 0;
@@ -286,16 +285,6 @@ h1 {
 .trail::before {
   bottom: 0;
   border-left: 4px dashed #e8a93a50;
-}
-
-/* The stretch Nour has walked, lit. tour.js scales it, a transform, so scrolling stays smooth. */
-.trail__lit {
-  bottom: 0;
-  border-left: 4px solid var(--brass);
-  box-shadow: 0 0 12px #ffd36b88;
-  transform: scaleY(0);
-  transform-origin: top;
-  will-change: transform;
 }
 
 .leg {
@@ -712,14 +701,32 @@ details p {
   gap: 24px;
 }
 
-/* ---------- Nour, who walks the trail (tour.js shows Nour and moves it with a transform) ---------- */
-.guide {
+/* ---------- Nour, who walks the trail ---------- */
+/* The rail runs the trail's full height. Nour is sticky on it, so the browser itself keeps Nour
+   just under the middle of the screen while you scroll, as smooth as the scroll. */
+.rail {
   position: absolute;
-  z-index: 2;
-  left: 14px;
   top: 0;
+  bottom: 0;
+  left: 14px;
   width: 72px;
-  will-change: transform;
+  overflow: clip;
+}
+
+.guide {
+  position: sticky;
+  top: calc(45vh - 60px);
+}
+
+/* The stretch Nour has walked, lit: a line trailing up behind Nour, cut off at the trail's top. */
+.guide::before {
+  content: '';
+  position: absolute;
+  left: 32px;
+  bottom: 50%;
+  height: 400vh;
+  border-left: 4px solid var(--brass);
+  box-shadow: 0 0 12px #ffd36b88;
 }
 
 .guide[hidden] {
@@ -727,6 +734,7 @@ details p {
 }
 
 .guide button {
+  position: relative;
   display: block;
   width: 100%;
   padding: 0;
@@ -738,7 +746,6 @@ details p {
 
 .guide img {
   width: 100%;
-  filter: drop-shadow(0 6px 6px #0008);
   transform-origin: 50% 100%;
   will-change: transform;
 }
@@ -908,8 +915,7 @@ details p {
     padding-left: 40px;
   }
 
-  .trail::before,
-  .trail__lit {
+  .trail::before {
     left: 14px;
   }
 
@@ -918,9 +924,17 @@ details p {
     width: 32px;
   }
 
-  .guide {
+  .rail {
     left: -2px;
     width: 38px;
+  }
+
+  .guide {
+    top: calc(45vh - 32px);
+  }
+
+  .guide::before {
+    left: 16px;
   }
 
   .say {
@@ -933,6 +947,22 @@ details p {
     left: 24px;
     top: -9px;
     rotate: 135deg;
+  }
+
+  /* On a phone the board's frame and the notes' padding give their width back to the words. */
+  .board {
+    gap: 22px;
+    padding: 18px 10px 12px;
+    border-width: 6px;
+  }
+
+  .sheet {
+    padding: 20px 16px 18px;
+    rotate: 0deg;
+  }
+
+  .sheet--wanted {
+    rotate: -1deg;
   }
 
   .tab {
@@ -952,7 +982,7 @@ details p {
   }
 
   .faq__tools,
-  .guide,
+  .rail,
   .tabs,
   .say,
   .stone {
@@ -969,8 +999,7 @@ details p {
     text-shadow: none;
   }
 
-  .trail::before,
-  .trail__lit {
+  .trail::before {
     display: none;
   }
 
