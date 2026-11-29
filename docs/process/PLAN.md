@@ -210,7 +210,7 @@ A pre-mortem, written before the work starts. Each line is a way the run fails a
 
 ---
 
-## Phase 3 — The Fellowship (M5) (epic #306)
+## Phase 3 — The Fellowship (M5) (epic #306, closed; 3.7 is under the parked epic #308)
 
 **Goal:** friends share the city, as written in [fellowship.md](../game/fellowship.md) and settled by ADR 0039. **Every slice ships on its own PR and is useful alone.**
 
@@ -255,7 +255,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 
 ---
 
-## Phase 4 — The whole vision (beyond the releases) (epic #307)
+## Phase 4 — The whole vision (beyond the releases) (epic #307, closed; 4.5 is under the parked epic #308)
 
 **Goal:** Waymark does everything the vision promises, and keeps being worth opening after the last chapter. This is what "100% done" adds once a solo player and their friends are served.
 

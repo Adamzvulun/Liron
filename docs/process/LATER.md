@@ -15,7 +15,7 @@ Checked against the code on 2026-11-17; issue numbers added 2026-11-29 (all park
 | **The third guild hall** (task 4.5, #337) | Parked by Adam on 2026-11-18: "third subject won't come soon". The subject is his choice. The guide is written: [ADDING-A-SUBJECT.md](ADDING-A-SUBJECT.md). | His pick. The build starts with that guide's "Known gaps". Don't start it before then. |
 | **A domain and email invites** (#567) | A yearly cost. | Adam, if handing out passwords proves annoying ([ADR 0039](../decisions/0039-fellowship-answers.md)). |
 | **Backups** (#568) | Adam chose the keep-alive only. | Adam. |
-| **Songs: word-level timing, and singing back** (#563) | Out of scope for Phase 15 ([song-karaoke.md](../game/song-karaoke.md)): lines are timed, and words are estimated within a line. Singing back needs a voice service. | Azure's answer (#342) for singing back; a source of word times for the timing. |
+| **Songs: word-level timing, and being scored on your singing** (#563) | Out of scope for Phase 15 ([song-karaoke.md](../game/song-karaoke.md), "Singing back and being scored on it"): lines are timed, and words are estimated within a line. Scoring a player's singing needs a voice service. (Not the built *Sing back your kept lines* review.) | Azure's answer (#342) for the scoring; a source of word times for the timing. |
 | **Pre-rendered scenery** (#137) | Prototyped on 2026-11-09. It made the slowed phone slower, and Adam's yes depended on it helping (HANDOFF, item 4). | Adam's report from his phone on how the square feels now. |
 
 ## Ordered after the roadmap, no decision needed
