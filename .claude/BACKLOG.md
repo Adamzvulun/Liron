@@ -3,7 +3,7 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- (none)
+- **Phase 16, the landing page** ([#573](https://github.com/Adamzvulun/Liron/issues/573)): Adam's go was given 2026-11-29 (`/away`), and Analytics is on. 16.1 is the ADR (0060).
 
 ## Next
 1. **15.7, the songs' follow-ups** ([#562](https://github.com/Adamzvulun/Liron/issues/562)): needs no keys, but needs Adam's go before it's built.
@@ -11,7 +11,6 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 3. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
 
 ## Waiting for Adam
-- **Phase 16, the landing page** ([#573](https://github.com/Adamzvulun/Liron/issues/573)): researched and answered (HANDOFF 210). It waits on his go; Analytics must be enabled in Vercel for 16.8.
 - **15.6, release v1.13.0** (#528): after the keys and the eval; a release is Adam's.
 - **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
 

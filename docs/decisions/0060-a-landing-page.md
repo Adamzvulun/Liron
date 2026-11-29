@@ -1,0 +1,61 @@
+# 0060 — A landing page in front of the city
+
+- **Status:** Accepted (2026-11-29). Adam answered the research's twelve questions (HANDOFF 210), and his `/away` was the go to build. The details below that he didn't spell out are marked as Claude's choices.
+- **Date:** 2026-11-29
+- **Research:** [landing-page-2026-11-29.md](../research/landing-page-2026-11-29.md) §4, §7–§9
+- **Epic:** [#573](https://github.com/Adamzvulun/Liron/issues/573)
+
+## Context
+
+A signed-out visitor lands on the login screen over a picture of the gate. Nothing tells a newcomer what Waymark is. Adam wants a real landing page that sells the hub (a learning hub that *currently* has Arabic and Morse), with no technicalities, a button to sign in, a "Join the private testing" form and Vercel's free analytics.
+
+Four things need deciding: how the page is built, how it sits in front of the app, where the form's data goes, and how analytics loads under our CSP.
+
+## Options
+
+**How the page is built** (research §4):
+
+| | A React route in the app | A second Vite entry, static HTML | A prerender plugin |
+|---|---|---|---|
+| **First paint** | Slowest: the app bundle and a session check first | Fastest: HTML, one CSS file, images | Fast, then React hydrates |
+| **Its own title and link card** | No, one `index.html` for all | Yes | Yes |
+| **CSP** | Unchanged | Unchanged | Hydration scripts can break `script-src 'self'` |
+| **Cost** | No dependency | No dependency, one config entry | A new dependency |
+
+**How it sits in front of the app.** Who is signed in is known only in the browser (Supabase keeps the session in local storage), so Vercel can't choose for us.
+- **(1)** The page lives at `/welcome/`; the app sends a signed-out visitor on `/` there with `location.replace`. Login gets its own route, `/login`. Existing links (`/`, `/join#…`) keep working.
+- **(2)** The page takes `/` and the app moves to `/app`. Every saved link and bookmark breaks.
+
+**Where the form's data goes:**
+- **(a)** A table in our Supabase, written only by a server function.
+- **(b)** A form service (Formspree and the like): another vendor holding people's emails, and a CSP change.
+- **(c)** A `mailto:` link: puts Adam's address in public HTML.
+
+## Decision
+
+**A second Vite entry, `welcome/index.html`**, listed under `build.rolldownOptions.input` (Vite 8). It's plain HTML and CSS with no React and no Supabase. It uses the app's fonts and colors, and has its own title, description and Open Graph tags (`%SITE%` as in `index.html`).
+
+**In front of the app: option (1).**
+- Signed out on `/`: the app replaces the address with `/welcome/`. Vercel serves real files before rewrites, so `dist/welcome/index.html` is served despite the catch-all. 16.5 checks this on a preview deploy, with and without the trailing slash.
+- `/login` shows today's gate (`LoginScreen` over `GateScene`). The page's **Sign in** button goes there. Signed in on `/login`, the app goes to `/`.
+- `/join#code` is unchanged. Signed in, `/` stays the city. Signed-in players can still reach the page from a link in the Guidebook.
+- *Claude's choice:* the cost is that the app's JS loads before the redirect on a signed-out `/`. 16.5 measures it. If it's slow, a tiny inline check is not allowed (CSP), so the fix would be a small first script of our own.
+
+**The form: option (a).**
+- A table `testing_requests`: a name (up to 80 characters), an email address (up to 254, unique, stored lowercase), an optional "what would you like to learn?" (up to 300), the consent time and the creation time. No IP address is stored.
+- Row-level security is on, with no policies, so no player can read or write it. Only `api/testing.ts` writes, with the server's secret key, in the pattern of `api/join.ts`. Adam reads the rows in Supabase's Table Editor.
+- Against abuse, with no CAPTCHA service: a hidden honeypot field, the body capped at 2 kB, input validated, the consent box required, and a table-wide cap of 50 new rows a day, checked in the database. A repeat email answers "you're already on the list", so nothing leaks beyond that.
+- Kept only to invite people. A row is deleted on request, or once the person is invited or turned down (Adam does this in the Table Editor). The page says so in one line beside the button.
+- No emails are sent, to Adam or to the person. That would need an email service: a separate question.
+
+**Analytics: Vercel Web Analytics, on the landing page only**, with no npm package. The snippet's inline `window.va` stub moves into our own `welcome/analytics.js`, and the script loads from the path the project's Analytics settings give (`/<unique-path>/script.js`), on our own origin, so the CSP doesn't change. The app gets no analytics unless Adam asks. 16.5 checks on a preview deploy that the script is served ahead of the rewrite.
+
+**Still `noindex`** (Adam: not yet). Lifting it later means exempting `/welcome/` in `vercel.json`'s header rule.
+
+## Consequences
+
+- No new dependency and no CSP change. One Vite entry, one folder, one function, one migration and one table.
+- New personal data: names and emails of people who aren't players. The privacy note and the database tests that list tables include `testing_requests`.
+- `RUNNING.md` says where the sign-ups are, and how to delete them.
+- The login screen moves to `/login`. The e2e tests that start signed out go through it.
+- Undo: remove the redirect and `/login` goes back to `/`. The page and the table can stay or go on their own.

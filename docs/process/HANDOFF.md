@@ -794,3 +794,9 @@
    - **Waiting for Adam:**
      - his go to build Phase 16;
      - enabling Analytics in the Vercel dashboard (for #583).
+211. **`/away` run, 2026-11-29: building the landing page (Phase 16).** Adam: "start working /away, switched on analytics". The session-start line was complete: graphify 0.9.108, ponytail on, 4 tasks since the retro.
+   - **16.1:** [ADR 0060](../decisions/0060-a-landing-page.md).
+   - **Decisions while Adam was away:**
+     - *How does the page sit in front of the app?* At `/welcome/`. A signed-out `/` is sent there, and login moves to `/login`, so existing links keep working. The other way, putting the page at `/` and the app at `/app`, would break saved links. To undo: drop the redirect.
+     - *Where do sign-ups go?* A `testing_requests` table that only a server function writes, with a honeypot, a 2 kB body cap and 50 new rows a day. No IP is stored and no CAPTCHA service is used. **Provisional:** the 50-a-day cap. To undo: change the number in the migration.
+     - *No emails on sign-up?* None. Sending them would need an email service, which costs money and shares data, so that's Adam's call.
