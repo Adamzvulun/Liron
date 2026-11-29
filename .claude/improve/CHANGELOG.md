@@ -22,6 +22,7 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-11-29 | #11 | tester's list: drop the duplicate PGlite run, cap vitest at 2 workers | `improve: … (proposal #11)` | a LOG row where tester ran the full checks with no PGlite timeout; tester tokens per run | pending, retro 4 |
 | 2026-11-29 | #10 | reviewer: leave the attribution trailer alone; one plain command per Bash call | `improve: … (proposal #10)` | reviewer tool calls per review (27-30 at retro 3); no "declined: trailer" decision in HANDOFF | pending, retro 4 |
 | 2026-11-29 | #9 | builder tests new branches at their edges and fixes the docs it makes false | `improve: … (proposal #9)` | first-time review pass rate on builder rows (0 of 3 at retro 3); review-fix commits touching `docs/` after a builder task | pending, retro 4 |
 | 2026-11-29 | #6 | orchestrator step 2: size each builder task to fit its turns (about one module or component with its tests); split a big UI feature rather than resume a builder | 1f00240 | tokens per feature task; "resumed" notes in LOG rows and `wip` commits (target 0) | retro 3: **better.** No resumed builder and no `wip` commit since `1f00240`. The four builder calls after it (78.6k/34, 54.0k/16, 68.2k/22, 49.4k/15) all ended inside `maxTurns: 40`. Feature tasks fell from 472k–584k to 196k and 174k |

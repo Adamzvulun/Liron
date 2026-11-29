@@ -70,6 +70,8 @@
 
 ## #11 Tester's list: drop the duplicate PGlite run and cap vitest at 2 workers
 
+**Status:** applied 2026-11-29 (commit "improve: … (proposal #11)").
+
 **Class:** small (add a project fact; delete a duplicate).
 
 **Problem and evidence:**
