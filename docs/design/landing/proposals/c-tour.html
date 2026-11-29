@@ -115,30 +115,55 @@
       h2 {
         font-size: clamp(1.5rem, 2.6vw, 2rem);
       }
-      .day {
-        list-style: none;
-        margin: 24px 0 0;
-        padding: 0;
+      .why {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 28px;
-        counter-reset: s;
+        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+        gap: 12px clamp(28px, 5vw, 64px);
+        align-items: start;
       }
-      .day li {
-        counter-increment: s;
+      .draft {
+        margin-top: 10px;
+        font-size: 0.9rem;
+        color: #9a3f1f;
+      }
+      .why blockquote {
+        margin: 0;
+        padding-left: 24px;
+        border-left: 4px solid var(--brass);
+      }
+      .why blockquote p {
+        font-size: 1.35rem;
+        line-height: 1.55;
+      }
+      .why blockquote .by {
+        margin-top: 12px;
+        font-size: 1.1rem;
+        font-style: italic;
+        color: #5c4433;
+      }
+      .why blockquote .by::before {
+        content: '— ';
+      }
+      .diff {
+        margin-top: clamp(48px, 7vw, 88px);
+      }
+      .diff dl {
+        margin: 24px 0 0;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 28px clamp(28px, 5vw, 64px);
+      }
+      .diff dl > div {
         border-top: 3px solid var(--ink);
         padding-top: 12px;
       }
-      .day li::before {
-        content: counter(s) '. ';
+      .diff dt {
         font-weight: 700;
+        font-size: 1.15rem;
       }
-      .day b {
-        font-weight: 700;
-      }
-      .friends {
-        margin-top: 24px;
-        max-width: 42em;
+      .diff dd {
+        margin: 6px 0 0;
+        color: #5c4433;
       }
       .two {
         display: grid;
@@ -189,7 +214,9 @@
       }
       @media (max-width: 860px) {
         .hero,
-        .two {
+        .two,
+        .why,
+        .diff dl {
           grid-template-columns: 1fr;
         }
         .day {
@@ -236,20 +263,65 @@
 
     <main class="band">
       <div class="wrap">
-        <h2>How a day goes</h2>
-        <ol class="day">
-          <li><b>Walk in.</b> The city is where you left it, with the lanterns lit.</li>
-          <li><b>Learn a few new things.</b> Just a handful.</li>
-          <li><b>Meet the old ones again.</b> They show up as you’re about to lose them.</li>
-          <li>
-            <b>Watch your place grow.</b> Rooms and ranks come as you go, and there’s a streak to
-            keep.
-          </li>
-        </ol>
-        <p class="friends">
-          Friends can drop in, too. Add one and you can walk into their home. Challenge them in the
-          arena. Send a gift either way.
-        </p>
+        <section class="why">
+          <div>
+            <h2>Why I built this</h2>
+            <p class="draft">Draft for Adam to rewrite in his own words</p>
+          </div>
+          <blockquote>
+            <p>
+              I wanted to learn the Arabic people speak around me in Israel, and Morse code by ear. I
+              wanted both in one place, so I built one: a small city where each subject gets its own
+              hall. It’s made for me and a few friends, and it gets a new hall when one is ready.
+            </p>
+            <p class="by">Adam</p>
+          </blockquote>
+        </section>
+
+        <section class="diff">
+          <h2>What’s different here</h2>
+          <dl>
+            <div>
+              <dt>The Arabic people actually speak</dt>
+              <dd>
+                Spoken Palestinian Arabic, with recordings of native speakers, written in Arabic
+                script from the first day. If you read Hebrew, the early lessons use it as a bridge.
+              </dd>
+            </div>
+            <div>
+              <dt>You talk with people, not a quiz</dt>
+              <dd>
+                The regulars at the coffee corner and the operators in the radio room answer the way a
+                person would.
+              </dd>
+            </div>
+            <div>
+              <dt>Morse by ear</dt>
+              <dd>
+                Letters arrive one at a time, by sound. You never learn a chart of dots, and you send
+                on a key.
+              </dd>
+            </div>
+            <div>
+              <dt>Reviews at the right moment</dt>
+              <dd>Words come back just before you’d forget them, so they stick.</dd>
+            </div>
+            <div>
+              <dt>Your progress is a place</dt>
+              <dd>
+                Your room fills up and your rank grows. Friends can walk into your home, challenge you
+                in the arena, and leave a gift.
+              </dd>
+            </div>
+            <div>
+              <dt>Nothing to buy</dt>
+              <dd>
+                No ads, no energy bar that runs out, no leagues that push you down. Practice as long
+                as you like.
+              </dd>
+            </div>
+          </dl>
+        </section>
 
         <div class="two" id="join">
           <div>

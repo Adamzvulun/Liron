@@ -79,3 +79,24 @@ Adam didn't like C2: "give me some more designes with the ideas you had, go wild
 2. **Dusk.** Scrolling pans across the square and runs the day from morning to night. Lanterns light one by one, stars come out, and one card at a time follows the pan. Then a night screen with the form and the questions.
 3. **Doors.** Scrolling zooms through each door: into the Caravanserai (try ب), back out, into the Signal Tower (send K), back out, then into your house, where the bare room fills with furniture.
 4. **Lamplight.** The square is dark. Your pointer is a lantern that lights it, and finding the five places is a small game. Nour's dialog answers the questions as a conversation. Her lantern blinks K in Morse, and "I want in" opens the form inside the dialog.
+
+## Back to C, with new words (2026-11-29)
+
+Adam: "lets go back to option c … add why it was built and what is better and different from our competitors and other learning apps". C's look is unchanged. "How a day goes" became two sections:
+
+- **Why I built this:** a **draft** in Adam's voice, marked as one on the preview. It is built only from his goals in `docs/vision.md` (the Arabic spoken around him in Israel, Morse by ear, one place, a few friends). Adam rewrites it (#595).
+- **What’s different here:** six points. Each is true of the app today:
+
+| Point | Where it's true |
+|---|---|
+| Spoken Palestinian Arabic, native recordings, script from day one, Hebrew as a bridge | ADR 0002; the private deck in `content/` (personal use); Hebrew in the Arabic hall's screens |
+| You talk with people, not a quiz | ADR 0007 (partners act as people). The FAQ says they are AI. |
+| Morse by ear, one letter at a time, sent on a key | the Koch order in `src/subjects/morse/code.ts`; the sending room |
+| Reviews just before you'd forget | FSRS in `src/core/progress/` |
+| Your progress is a place; friends visit, challenge, gift | home, ranks, Fellowship, Arena |
+| No ads, no energy bar, no leagues | no ads, energy or leagues in `src/`; vision: "No demotion leagues", "mastery can't be bought" |
+
+**Other apps, checked 2026-11-29.** The page names no app; these facts back the wording:
+- Duolingo's Arabic course teaches Modern Standard Arabic. Its own blog says MSA is what you learn there, in a less formal spoken style ([Duolingo blog](https://blog.duolingo.com/arabic-dialects)).
+- Duolingo replaced hearts with energy in 2025. In the free tier, energy runs out, and ads, gems or a subscription refill it ([Duolingo blog](https://blog.duolingo.com/duolingo-energy/); [Duolingo Wiki](https://duolingo.fandom.com/wiki/Energy)).
+- Duolingo's leagues move the bottom of each weekly board down a tier. That comes from a third-party write-up only ([Deconstructor of Fun](https://duolingo.deconstructoroffun.com/mechanics/leagues)), so the page says only that Waymark has no leagues.
