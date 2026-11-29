@@ -102,3 +102,13 @@ Adam: "lets go back to option c … add why it was built and what is better and 
 - Duolingo's leagues move the bottom of each weekly board down a tier. That comes from a third-party write-up only ([Deconstructor of Fun](https://duolingo.deconstructoroffun.com/mechanics/leagues)), so the page says only that Waymark has no leagues.
 
 **Then (Adam: "yes" to both):** below the first screen the page is now dark, and every section has a screen of its own: why I built this, what's different, join, and questions. The build waits until Adam says the design is right ("wait until we perfect the design").
+
+## Chosen: C with the waymark trail (2026-11-29)
+
+Adam: "ok the design is set". The design is `c-tour.html`, with a private, scrollable copy published as an artifact. It has:
+- the hero viewer with working tabs;
+- a waymark trail down the page, with a stone and a hanging signboard at each stop;
+- Nour, who walks the trail as you scroll and says one line beside each signboard;
+- scroll snapping to each waymark;
+- the sealed letter, six medallions, the notice board with the form, and the arched window of questions;
+- a footer with Sign in and Contact only.
