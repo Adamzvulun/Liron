@@ -268,3 +268,18 @@ test('Join the private testing takes you to the form, with no scroll snap to pul
     .poll(() => page.locator('#join').evaluate((el) => Math.round(el.getBoundingClientRect().top)))
     .toBeLessThan(40);
 });
+
+test('Nour walks with transforms, and reaches each stop where it really is', async ({ page }) => {
+  await page.goto('/welcome/');
+  await page.locator('#join-title').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  // The stop Nour is at is the board, not an earlier or later one (stops measured after the
+  // speech bubbles were filled).
+  await expect(page.locator('.leg.is-here')).toHaveAttribute('id', 'join');
+  await expect(page.locator('.leg.is-here')).toHaveCount(1);
+  const guide = await page.locator('.guide').evaluate((el) => getComputedStyle(el).transform);
+  const lit = await page
+    .locator('.trail__lit')
+    .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).d);
+  expect(guide).not.toBe('none');
+  expect(lit).toBeGreaterThan(0);
+});

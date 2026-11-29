@@ -272,9 +272,12 @@ h1 {
   padding-left: 76px;
 }
 
+.trail::before {
+  content: '';
+}
+
 .trail::before,
 .trail__lit {
-  content: '';
   position: absolute;
   left: 46px;
   top: 0;

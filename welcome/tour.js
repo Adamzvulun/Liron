@@ -116,12 +116,18 @@ function walk() {
 if (trail && guide && legs.length) {
   guide.hidden = false;
   trail.prepend(lit);
-  measure();
   // Fill every bubble now, so each one has its size before it shows and nothing jumps.
   for (const leg of legs) {
     write(leg, LINES[leg.dataset.stop][0]);
     leg.querySelector('.say')?.setAttribute('aria-hidden', 'true');
   }
+  // Measure once the bubbles are filled, and again whenever the trail's height changes
+  // (a resize, the fonts arriving, the form's message), so each stop is found where it is.
+  measure();
+  new ResizeObserver(() => {
+    measure();
+    walk();
+  }).observe(trail);
   let queued = false;
   addEventListener(
     'scroll',
@@ -135,10 +141,7 @@ if (trail && guide && legs.length) {
     },
     { passive: true },
   );
-  addEventListener('resize', () => {
-    measure();
-    walk();
-  });
+  addEventListener('resize', walk);
   walk();
 
   // Click Nour for the next line at this stop.
