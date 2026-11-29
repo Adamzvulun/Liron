@@ -4,8 +4,8 @@ Waymark is hosted on **Vercel's free Hobby plan**, connected to this GitHub repo
 
 | Branch | Vercel environment | Who sees it |
 |---|---|---|
-| `main` | **Production**: the live site, **https://waymark-phi.vercel.app** | Anyone with the link; the app requires login (#16) |
-| `dev` | **Preview**, at the stable branch URL **https://waymark-git-dev-adamzvuluns-projects.vercel.app**: the live dev site | Only people logged into the Vercel account (Deployment Protection) |
+| `main` | **Production**: the live site, **https://www.waymarrk.com** (`waymarrk.com` redirects to it; the old https://waymark-phi.vercel.app still works) | Anyone with the link; the app requires login (#16) |
+| `dev` | **Preview**, at **https://dev.waymarrk.com** (the domain is assigned to the `dev` branch; the old branch URL https://waymark-git-dev-adamzvuluns-projects.vercel.app still works): the live dev site | Only people logged into the Vercel account (Deployment Protection) |
 | other branches | **Preview**, one URL per push, plus a stable per-branch URL. **None** for Claude's `claude/…` branches and `release/…` branches ([ADR 0057](../decisions/0057-fewer-deploys.md)) | Same as `dev` |
 
 `vercel.json` pins the build: framework Vite, `npm ci`, `npm run build`, and **only `dist/` is published**, plus the functions in `api/` (Vercel builds each on its own, so they import nothing from `src/`). Every path except `/api/` falls back to `index.html`. That matters because the repo also holds `docs/` (with its spikes) and the copyrighted `sources/` (ADR 0011). Without a build, Vercel would serve the repo's files as they are. `package.json` pins Node `22.x`, the same as CI. Without that, Vercel would pick its newest Node.
