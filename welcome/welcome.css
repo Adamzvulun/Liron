@@ -22,9 +22,7 @@
   box-sizing: border-box;
 }
 
-/* The scroll settles on each waymark when you stop near one. */
 html {
-  scroll-snap-type: y proximity;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -98,7 +96,6 @@ a {
   justify-content: space-between;
   align-items: center;
   padding-block: 20px;
-  scroll-snap-align: start;
 }
 
 .mark {
@@ -114,6 +111,23 @@ a {
 
 .mark svg {
   width: 20px;
+}
+
+/* Sign in: a quiet button, but one you can find. */
+.signin {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 2px solid var(--brass);
+  border-radius: 10px;
+  color: var(--vellum);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.signin:hover {
+  background: #e8a93a22;
 }
 
 .hero {
@@ -258,9 +272,12 @@ h1 {
   padding-left: 76px;
 }
 
-.trail::before,
-.trail::after {
+.trail::before {
   content: '';
+}
+
+.trail::before,
+.trail__lit {
   position: absolute;
   left: 46px;
   top: 0;
@@ -271,17 +288,19 @@ h1 {
   border-left: 4px dashed #e8a93a50;
 }
 
-/* The stretch Nour has walked, lit (its height comes from tour.js). */
-.trail::after {
-  height: var(--walked, 0px);
+/* The stretch Nour has walked, lit. tour.js scales it, a transform, so scrolling stays smooth. */
+.trail__lit {
+  bottom: 0;
   border-left: 4px solid var(--brass);
   box-shadow: 0 0 12px #ffd36b88;
+  transform: scaleY(0);
+  transform-origin: top;
+  will-change: transform;
 }
 
 .leg {
   position: relative;
   padding-block: 36px;
-  scroll-snap-align: start;
 }
 
 .stone {
@@ -685,7 +704,6 @@ details p {
   padding-block: 26px;
   font-size: 1rem;
   color: var(--soft);
-  scroll-snap-align: end;
 }
 
 .foot nav {
@@ -694,13 +712,14 @@ details p {
   gap: 24px;
 }
 
-/* ---------- Nour, who walks the trail (tour.js shows Nour and sets the top) ---------- */
+/* ---------- Nour, who walks the trail (tour.js shows Nour and moves it with a transform) ---------- */
 .guide {
   position: absolute;
   z-index: 2;
   left: 14px;
   top: 0;
   width: 72px;
+  will-change: transform;
 }
 
 .guide[hidden] {
@@ -721,6 +740,7 @@ details p {
   width: 100%;
   filter: drop-shadow(0 6px 6px #0008);
   transform-origin: 50% 100%;
+  will-change: transform;
 }
 
 /* ---------- motion, only for those who haven't asked for less ---------- */
@@ -889,7 +909,7 @@ details p {
   }
 
   .trail::before,
-  .trail::after {
+  .trail__lit {
     left: 14px;
   }
 
@@ -950,7 +970,7 @@ details p {
   }
 
   .trail::before,
-  .trail::after {
+  .trail__lit {
     display: none;
   }
 

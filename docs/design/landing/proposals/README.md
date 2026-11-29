@@ -116,7 +116,7 @@ Adam: "ok the design is set". The design is `c-tour.html`, with a private, scrol
 - the hero viewer with working tabs;
 - a waymark trail down the page, with a stone and a hanging signboard at each stop;
 - Nour, who walks the trail as you scroll and says one line beside each signboard;
-- scroll snapping to each waymark;
+- scroll snapping to each waymark (removed after Adam's phone test, 2026-11-29: it felt goofy);
 - the sealed letter, six medallions, the notice board with the form, and the arched window of questions;
 - a footer with Sign in and Contact only.
 

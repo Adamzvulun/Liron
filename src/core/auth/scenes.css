@@ -4,13 +4,17 @@
   display: block;
 }
 
-/* The gate fills the window behind the notice, anchored to the ground it stands on. */
+/* The gate fills the window behind the notice, anchored to the ground it stands on. Its height
+   is the tallest the window gets (lvh), so it doesn't rescale, or seem to zoom, as a phone's
+   address bar slides in and out; pinned to the bottom, the ground stays in view and the sky
+   crops instead. */
 .scene--gate {
   position: fixed;
-  inset: 0;
+  inset: auto 0 0;
   z-index: -1;
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  height: 100lvh;
 }
 
 .scene--post {

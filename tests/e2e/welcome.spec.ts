@@ -253,3 +253,33 @@ test('the sign-up form sends what was typed and says how it went', async ({ page
     'We’ve had a lot of requests. Please try again later.',
   );
 });
+
+test('Join the private testing takes you to the form, with no scroll snap to pull you back', async ({
+  page,
+}) => {
+  await page.goto('/welcome/');
+  // Adam's phone test (2026-11-29): snapping felt goofy, and the button seemed to do nothing.
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollSnapType)).toBe(
+    'none',
+  );
+  await page.getByRole('link', { name: 'Join the private testing' }).click();
+  await expect(page).toHaveURL(/#join$/);
+  await expect
+    .poll(() => page.locator('#join').evaluate((el) => Math.round(el.getBoundingClientRect().top)))
+    .toBeLessThan(40);
+});
+
+test('Nour walks with transforms, and reaches each stop where it really is', async ({ page }) => {
+  await page.goto('/welcome/');
+  await page.locator('#join-title').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  // The stop Nour is at is the board, not an earlier or later one (stops measured after the
+  // speech bubbles were filled).
+  await expect(page.locator('.leg.is-here')).toHaveAttribute('id', 'join');
+  await expect(page.locator('.leg.is-here')).toHaveCount(1);
+  const guide = await page.locator('.guide').evaluate((el) => getComputedStyle(el).transform);
+  const lit = await page
+    .locator('.trail__lit')
+    .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).d);
+  expect(guide).not.toBe('none');
+  expect(lit).toBeGreaterThan(0);
+});
