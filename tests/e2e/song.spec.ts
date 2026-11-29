@@ -342,9 +342,28 @@ test('a kept line can be removed from its card, after a confirm', async ({ page 
 
   await page.getByRole('button', { name: 'Remove this line' }).click();
   await page.getByRole('button', { name: 'Keep it' }).click(); // changed my mind
+  // Focus goes back to the button that opened the question.
+  await expect(page.getByRole('button', { name: 'Remove this line' })).toBeFocused();
+  await page.getByRole('button', { name: 'Remove this line' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Remove this line' })).toBeFocused();
   expect(song.songbook_lines).toHaveLength(1);
   await page.getByRole('button', { name: 'Remove this line' }).click();
   await page.getByRole('button', { name: 'Yes, remove it' }).click();
   await expect(page.getByText('No kept lines are due. Come back later.')).toBeVisible();
   expect(song.songbook_lines).toEqual([]);
+});
+
+test('leaving a song at once still saves the last nudge', async ({ page }) => {
+  const { song } = await setup(page);
+  await page.clock.install();
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await expect(page.getByText('بيت كبير جدا')).toBeVisible();
+  // The clock stands still from here, so the save's 600 ms wait never ends on its own.
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await page.getByRole('button', { name: 'Later by half a second' }).click();
+  await page.getByRole('button', { name: '← Courtyard' }).click();
+  await expect.poll(() => song.songbook[0]?.nudge).toBe(0.5);
 });

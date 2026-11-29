@@ -37,5 +37,7 @@ describe('lessonKnown', () => {
     ]);
     expect(lessonKnown(2, reviews, arabic)).toEqual(['بيت']);
     expect(lessonKnown(1, reviews, arabic)).toEqual([]);
+    // The course done: the last lesson counts too.
+    expect(lessonKnown(3, reviews, arabic)).toEqual(['بيت', 'قمر']);
   });
 });

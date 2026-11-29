@@ -97,6 +97,14 @@ function CardView({
 }) {
   const [confirming, setConfirming] = useState(false);
   const [removeFailed, setRemoveFailed] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const openConfirm = (open: boolean) => {
+    setConfirming(open);
+    setRemoveFailed(false);
+    // Closing unmounts the focused button: focus goes back to the one that opened it.
+    if (!open) queueMicrotask(() => removeButton.current?.focus());
+  };
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<YtPlayer | null>(null);
   const timer = useRef<ReturnType<typeof setInterval>>(undefined);
@@ -239,22 +247,38 @@ function CardView({
         )}
       </div>
       {confirming ? (
-        <div role="group" aria-label="Remove this line">
+        <div
+          role="group"
+          aria-label="Remove this line"
+          onKeyDown={(e) => e.key === 'Escape' && openConfirm(false)}
+        >
           <p>Remove this line from your kept lines?</p>
           <button
             type="button"
             className="lesson__plain"
-            onClick={() => onRemove().then((ok) => !ok && setRemoveFailed(true))}
+            disabled={removing}
+            onClick={() => {
+              setRemoving(true);
+              void onRemove().then((ok) => {
+                setRemoving(false);
+                if (!ok) setRemoveFailed(true);
+              });
+            }}
             autoFocus
           >
             Yes, remove it
           </button>
-          <button type="button" className="lesson__plain" onClick={() => setConfirming(false)}>
+          <button type="button" className="lesson__plain" onClick={() => openConfirm(false)}>
             Keep it
           </button>
         </div>
       ) : (
-        <button type="button" className="lesson__plain" onClick={() => setConfirming(true)}>
+        <button
+          type="button"
+          className="lesson__plain"
+          ref={removeButton}
+          onClick={() => openConfirm(true)}
+        >
           Remove this line
         </button>
       )}

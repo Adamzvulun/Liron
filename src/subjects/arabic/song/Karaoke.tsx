@@ -259,14 +259,19 @@ export function Karaoke({
 
   /** One save for a burst of taps: the last value waits NUDGE_SAVE_MS, and leaving the song sends it. */
   const pendingNudge = useRef<{ video: string; value: number; timer: number } | null>(null);
+  const videoNow = useRef(video);
+  useEffect(() => {
+    videoNow.current = video;
+  }, [video]);
   const saveNudge = () => {
     const p = pendingNudge.current;
     if (!p) return;
     pendingNudge.current = null;
     clearTimeout(p.timer);
     db.rpc('set_song_nudge', { p_video: p.video, p_nudge: p.value }).then(
-      ({ error }) => setNudgeError(!!error),
-      () => setNudgeError(true),
+      // A late failure from the song just left isn't this song's.
+      ({ error }) => p.video === videoNow.current && setNudgeError(!!error),
+      () => p.video === videoNow.current && setNudgeError(true),
     );
   };
   useEffect(() => saveNudge, [video]); // eslint-disable-line react-hooks/exhaustive-deps

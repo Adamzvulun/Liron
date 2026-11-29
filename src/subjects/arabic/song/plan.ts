@@ -19,7 +19,10 @@ export function knownShare(lines: readonly SongLine[], known: ReadonlySet<string
 export const stepNudge = (nudge: number, by: 0.5 | -0.5) =>
   Math.min(5, Math.max(-5, Math.round((nudge + by) * 2) / 2));
 
-/** The Arabic of the words in lessons the player has finished: taught, so known, with or without a card. */
+/**
+ * The Arabic of the words in lessons before `lesson`: taught, so known, with or without a card.
+ * A player who finished the course passes the last lesson + 1.
+ */
 export function lessonKnown(
   lesson: number,
   reviews: readonly { lesson: number; words: readonly { deck: string }[] }[],

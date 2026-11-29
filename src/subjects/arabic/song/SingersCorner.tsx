@@ -37,7 +37,7 @@ async function wordSets(api: SubjectApi, p: ArabicProgress) {
       (await api.reviewStatus(ids.slice(i, i + 200).map(itemIdOf))).forEach((v, k) =>
         cards.set(k, v),
       );
-    lessonKnown(p.lesson, REVIEWS, arabic).forEach((a) => known.add(a));
+    lessonKnown(p.done ? p.lesson + 1 : p.lesson, REVIEWS, arabic).forEach((a) => known.add(a));
     for (const id of ids) (cards.has(itemIdOf(id)) ? known : met).add(arabic.get(id) ?? '');
   } catch {
     // Without the deck every word is new: the corner still plays.
