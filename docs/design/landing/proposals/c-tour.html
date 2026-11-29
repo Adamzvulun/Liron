@@ -6,16 +6,19 @@
     <title>Proposal C: The tour</title>
     <link rel="stylesheet" href="base.css" />
     <style>
-      /* C — the tour. Built from the app's own chrome (dark wood, brass edges, vellum text).
-         The first screen is a viewer you click through: the square, each hall, your house.
-         Everything else fits on one more screen. */
+      /* C — the tour. The first screen is a viewer you click through. Below it, a trail of waymarks
+         runs down the page: each stop has a hanging signboard, and each part is a thing from the city
+         (a sealed letter, a row of medallions, the notice board, the lamplit window of questions). */
       :root {
         --wood: #3b2416;
+        --wood-dark: #24150c;
         --wood-2: #4a2e1b;
         --brass: #e8a93a;
         --vellum: #fbf1d8;
+        --parch: #f3e2bc;
         --soft: #e3cfa8;
         --ink: #24160e;
+        --muted: #5c4433;
       }
       body {
         background: var(--wood);
@@ -28,17 +31,24 @@
         padding-block: 20px;
       }
       .mark {
-        font: 700 1.25rem 'Cinzel', serif;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font:
+          700 1.25rem 'Cinzel',
+          serif;
         text-decoration: none;
         color: var(--brass);
       }
+      .mark svg {
+        width: 20px;
+      }
       .hero {
-        min-height: calc(100svh - 72px);
         display: grid;
         grid-template-columns: 0.8fr 1.4fr;
         gap: clamp(28px, 4vw, 56px);
         align-items: center;
-        padding-block: clamp(16px, 4vh, 48px) 56px;
+        padding-block: clamp(16px, 4vh, 40px) 48px;
       }
       h1 {
         font-size: clamp(2rem, 3.8vw, 3rem);
@@ -66,6 +76,7 @@
         color: var(--soft);
       }
       .viewer {
+        margin: 0;
         border: 3px solid var(--brass);
         border-radius: 16px;
         background: var(--wood-2);
@@ -88,7 +99,6 @@
         flex: 1 1 auto;
         padding: 10px 12px;
         border-radius: 8px;
-        text-align: center;
         font-weight: 700;
         font-size: 1rem;
         color: var(--soft);
@@ -108,113 +118,254 @@
       .caption b {
         color: var(--vellum);
       }
+
+      /* ---------- below the first screen: dark, with a trail ---------- */
       .band {
-        background: #24150c;
-        color: var(--vellum);
+        background:
+          radial-gradient(40% 25% at 85% 18%, #e8a93a18, #0000),
+          radial-gradient(40% 25% at 12% 62%, #e8a93a12, #0000),
+          repeating-linear-gradient(
+            90deg,
+            #ffffff04 0 2px,
+            #0000 2px 9px,
+            #00000018 9px 10px,
+            #0000 10px 23px
+          ),
+          var(--wood-dark);
+        padding-block: 16px 40px;
       }
-      /* One section per screen: each place gets the whole window to itself. */
-      .screen {
-        min-height: 100svh;
+      .trail {
+        position: relative;
+        padding-left: 76px;
+      }
+      .trail::before {
+        content: '';
+        position: absolute;
+        left: 46px;
+        top: 0;
+        bottom: 0;
+        border-left: 4px dashed #e8a93a50;
+      }
+      .leg {
+        position: relative;
+        padding-block: 36px;
+      }
+      .stone {
+        position: absolute;
+        left: -52px;
+        top: 34px;
+        width: 44px;
+      }
+      /* a wooden signboard hanging on two chains */
+      .sign {
+        position: relative;
+        display: inline-block;
+        margin-top: 28px;
+        padding: 8px 22px 10px;
+        background: linear-gradient(#7a4a26, #5a3418);
+        border: 3px solid #2a170b;
+        border-radius: 8px;
+        box-shadow:
+          inset 0 0 0 2px var(--brass),
+          0 6px 0 #1a0d05;
+        font-size: clamp(1.3rem, 2.4vw, 1.7rem);
+        text-shadow: 0 2px 0 #2a170b;
+      }
+      .sign::before,
+      .sign::after {
+        content: '';
+        position: absolute;
+        top: -30px;
+        width: 4px;
+        height: 28px;
+        background: repeating-linear-gradient(#c9a35a 0 5px, #6b5430 5px 7px);
+      }
+      .sign::before {
+        left: 24px;
+      }
+      .sign::after {
+        right: 24px;
+      }
+      .leg__body {
+        margin-top: 26px;
+      }
+
+      /* why: a sealed letter, with Nour beside it */
+      .why .leg__body {
         display: grid;
-        align-content: center;
-        padding-block: 72px;
-        border-top: 1px solid #4a2e1b;
-      }
-      .solo {
-        width: min(620px, 100%);
-        margin-inline: auto;
-      }
-      h2 {
-        font-size: clamp(1.5rem, 2.6vw, 2rem);
-      }
-      .why {
+        grid-template-columns: minmax(0, 1fr) 140px;
         gap: 28px;
-        max-width: 860px;
+        align-items: end;
+        max-width: 880px;
       }
-      .draft {
+      .letter {
+        position: relative;
+        background:
+          linear-gradient(#0000 95%, #d9c08f 95%) 0 18px / 100% 2.1em,
+          var(--parch);
+        color: var(--ink);
+        padding: 30px 32px 34px;
+        border-radius: 4px;
+        rotate: -0.8deg;
+        box-shadow: 0 14px 30px #0009;
+      }
+      .letter p {
+        font-size: clamp(1.15rem, 2vw, 1.4rem);
+        line-height: 1.5;
+      }
+      .letter .by {
         margin-top: 10px;
-        font-size: 0.9rem;
-        color: #f0a070;
-      }
-      .why blockquote {
-        margin: 0;
-        padding-left: 24px;
-        border-left: 4px solid var(--brass);
-      }
-      .why blockquote p {
-        font-size: clamp(1.4rem, 2.6vw, 2rem);
-        line-height: 1.55;
-      }
-      .why blockquote .by {
-        margin-top: 12px;
-        font-size: 1.1rem;
         font-style: italic;
-        color: var(--soft);
+        color: var(--muted);
       }
-      .why blockquote .by::before {
+      .letter .by::before {
         content: '— ';
       }
-      .diff {
+      .seal {
+        position: absolute;
+        right: 26px;
+        bottom: -20px;
+        width: 58px;
+        rotate: 12deg;
       }
+      .draft {
+        position: absolute;
+        top: -12px;
+        left: 24px;
+        background: #ffd36b;
+        color: var(--ink);
+        font-size: 0.85rem;
+        font-weight: 700;
+        padding: 2px 10px;
+        rotate: -2deg;
+      }
+      .nour {
+        filter: drop-shadow(0 0 24px #ffd36b55);
+      }
+
+      /* different: six medallions */
       .diff dl {
-        margin: 24px 0 0;
+        margin-bottom: 0;
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 28px clamp(28px, 5vw, 64px);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 30px 32px;
       }
       .diff dl > div {
-        border-top: 2px solid var(--brass);
-        padding-top: 12px;
+        display: grid;
+        grid-template-columns: 64px minmax(0, 1fr);
+        gap: 4px 14px;
+        align-content: start;
+      }
+      .medal {
+        grid-row: span 2;
+        width: 64px;
+        height: 64px;
+        filter: drop-shadow(0 4px 0 #0006);
       }
       .diff dt {
         font-weight: 700;
-        font-size: 1.15rem;
+        font-size: 1.12rem;
+        color: var(--brass);
       }
       .diff dd {
-        margin: 6px 0 0;
+        margin: 0;
         color: var(--soft);
+        font-size: 1.02rem;
       }
-      .two {
+
+      /* join: the notice board */
+      .board {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: clamp(32px, 6vw, 80px);
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+        gap: 28px;
+        padding: 30px 26px 26px;
+        background:
+          radial-gradient(#00000026 1px, #0000 1.6px) 0 0 / 7px 7px,
+          #8a5a32;
+        border: 12px solid #4a2a12;
+        border-radius: 6px;
+        box-shadow:
+          0 0 0 3px #2a170b,
+          0 20px 40px #0008;
+        max-width: 900px;
+      }
+      .sheet {
+        position: relative;
+        background: var(--vellum);
+        color: var(--ink);
+        padding: 24px 24px 22px;
+        rotate: 0.5deg;
+        box-shadow: 0 8px 16px #0006;
+      }
+      .sheet + .sheet {
+        align-self: start;
+        rotate: -2.5deg;
+        background: #fff3c4;
+      }
+      .pin {
+        position: absolute;
+        top: -9px;
+        left: 50%;
+        translate: -50% 0;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 35%, #ff8a70, #9a2f1f);
+        box-shadow: 0 3px 3px #0006;
+      }
+      .sheet h3 {
+        font-family: 'Cinzel', serif;
+        font-size: 1.3rem;
+      }
+      .sheet p {
+        color: var(--muted);
+        margin-top: 6px;
       }
       form {
         display: grid;
-        gap: 14px;
-        margin-top: 20px;
+        gap: 10px;
+        margin-top: 14px;
       }
-      input,
-      textarea {
-        border: 1px solid #7a5638;
-        background: var(--wood-2);
-        color: var(--vellum);
+      input {
+        border: 2px solid #b79d72;
+        background: #fff;
       }
       .form-btn {
         justify-self: start;
-        margin-top: 4px;
-        border: 0;
-        font-family: inherit;
+        margin-top: 6px;
       }
       .small {
-        font-size: 1rem;
-        color: var(--soft);
-        margin-top: 12px;
+        font-size: 0.92rem;
+      }
+
+      /* questions: a lamplit, arched window */
+      .window {
+        max-width: 900px;
+        padding: 44px 30px 18px;
+        background: radial-gradient(70% 60% at 50% 0%, #e8a93a1f, #0000), #2f1c10;
+        border: 3px solid var(--brass);
+        border-radius: 140px 140px 12px 12px / 56px 56px 12px 12px;
+        box-shadow: 0 0 60px #e8a93a22;
+        columns: 2;
+        column-gap: 40px;
       }
       details {
+        break-inside: avoid;
         border-bottom: 1px solid #5a3d27;
-        padding-block: 13px;
+        padding-block: 11px;
       }
       details p {
         margin-top: 6px;
         color: var(--soft);
       }
-      summary::after {
-        content: '+';
-        float: right;
+      summary::before {
+        content: '◆';
+        margin-right: 10px;
+        color: var(--brass);
+        font-size: 0.8em;
       }
       footer {
-        padding-block: 32px;
+        padding-block: 26px;
         display: flex;
         gap: 24px;
         flex-wrap: wrap;
@@ -223,13 +374,27 @@
       }
       @media (max-width: 860px) {
         .hero,
-        .two,
-        .why,
+        .board,
+        .why .leg__body,
         .diff dl {
           grid-template-columns: 1fr;
         }
-        .day {
-          grid-template-columns: 1fr 1fr;
+        .window {
+          columns: 1;
+          border-radius: 80px 80px 12px 12px / 36px 36px 12px 12px;
+        }
+        .nour {
+          display: none;
+        }
+        .trail {
+          padding-left: 40px;
+        }
+        .trail::before {
+          left: 14px;
+        }
+        .stone {
+          left: -40px;
+          width: 32px;
         }
         .tab {
           font-size: 0.95rem;
@@ -239,9 +404,27 @@
     </style>
   </head>
   <body>
+    <!-- the waymark stone, drawn once and reused at every stop -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="waymark" viewBox="0 0 44 60">
+        <ellipse cx="22" cy="56" rx="18" ry="4" fill="#0006" />
+        <path
+          d="M8 56 L10 14 Q22 2 34 14 L36 56 Z"
+          fill="#a6957f"
+          stroke="#24160e"
+          stroke-width="3"
+          stroke-linejoin="round"
+        />
+        <path d="M15 22h14M15 29h10" stroke="#24160e" stroke-width="2.5" stroke-linecap="round" />
+        <path d="M22 35l6 6-6 6-6-6z" fill="#e8a93a" stroke="#24160e" stroke-width="2" />
+      </symbol>
+    </svg>
+
     <div class="wrap">
       <nav class="bar">
-        <a class="mark" href="#">Waymark</a>
+        <a class="mark" href="#"
+          ><svg viewBox="0 0 44 60"><use href="#waymark" /></svg>Waymark</a
+        >
         <a href="#">Sign in</a>
       </nav>
       <header class="hero">
@@ -254,8 +437,11 @@
           <a class="btn" href="#join">Join the private testing</a>
           <p class="note">Have an invite? Open the link you were sent.</p>
         </div>
-        <figure class="viewer" style="margin: 0">
-          <img src="img/city.jpg" alt="The city square, with the Signal Tower and the Caravanserai" />
+        <figure class="viewer">
+          <img
+            src="img/city.jpg"
+            alt="The city square, with the Signal Tower and the Caravanserai"
+          />
           <div class="tabs" role="tablist">
             <button class="tab" role="tab" aria-selected="true">The square</button>
             <button class="tab" role="tab" aria-selected="false">Caravanserai</button>
@@ -271,103 +457,243 @@
     </div>
 
     <main class="band">
-      <div class="wrap">
-        <section class="screen why">
-          <div>
-            <h2>Why I built this</h2>
-            <p class="draft">Draft for Adam to rewrite in his own words</p>
+      <div class="wrap trail">
+        <section class="leg why">
+          <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
+          <h2 class="sign">Why I built this</h2>
+          <div class="leg__body">
+            <div class="letter">
+              <span class="draft">Draft: Adam rewrites this</span>
+              <p>
+                I wanted to learn the Arabic people speak around me in Israel, and Morse code by
+                ear. I wanted both in one place, so I built one: a small city where each subject
+                gets its own hall. It’s made for me and a few friends, and it gets a new hall when
+                one is ready.
+              </p>
+              <p class="by">Adam</p>
+              <svg class="seal" viewBox="0 0 54 54" aria-hidden="true">
+                <path
+                  d="M27 3c5 3 9 1 13 5s2 8 5 12 3 9 0 13-1 9-5 12-9 2-13 5-9 1-13-2-9-2-12-6-1-9-4-13-2-9 1-13 2-8 6-11 8-1 12-2z"
+                  fill="#9a2f1f"
+                  stroke="#5a170d"
+                  stroke-width="2"
+                />
+                <circle cx="27" cy="27" r="13" fill="none" stroke="#5a170d" stroke-width="2" />
+                <path d="M27 18l7 9-7 9-7-9z" fill="#c9533f" />
+              </svg>
+            </div>
+            <img class="nour" src="img/nour.svg" alt="Nour, the lamplighter, holding a lantern" />
           </div>
-          <blockquote>
-            <p>
-              I wanted to learn the Arabic people speak around me in Israel, and Morse code by ear. I
-              wanted both in one place, so I built one: a small city where each subject gets its own
-              hall. It’s made for me and a few friends, and it gets a new hall when one is ready.
-            </p>
-            <p class="by">Adam</p>
-          </blockquote>
         </section>
 
-        <section class="screen diff">
-          <h2>What’s different here</h2>
-          <dl>
+        <section class="leg diff">
+          <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
+          <h2 class="sign">What’s different here</h2>
+          <dl class="leg__body">
             <div>
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <path
+                  d="M16 18h32a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H30l-8 7v-7h-6a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4z"
+                  fill="#fbf1d8"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                />
+                <text
+                  x="32"
+                  y="35"
+                  text-anchor="middle"
+                  font-size="18"
+                  font-weight="700"
+                  fill="#24160e"
+                  font-family="serif"
+                >
+                  ب
+                </text>
+              </svg>
               <dt>The Arabic people actually speak</dt>
               <dd>
-                Spoken Palestinian Arabic, with recordings of native speakers, written in Arabic
-                script from the first day. If you read Hebrew, the early lessons use it as a bridge.
+                Spoken Palestinian Arabic, recorded by native speakers, in Arabic script from day
+                one. Hebrew helps as a bridge.
               </dd>
             </div>
             <div>
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <path
+                  d="M18 28h24v8a12 12 0 0 1-24 0z"
+                  fill="#fbf1d8"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                />
+                <path
+                  d="M42 30h4a4 4 0 0 1 0 8h-4"
+                  fill="none"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                />
+                <path
+                  d="M24 23q-3-4 0-8M31 23q-3-4 0-8M38 23q-3-4 0-8"
+                  fill="none"
+                  stroke="#24160e"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
               <dt>You talk with people, not a quiz</dt>
               <dd>
-                The regulars at the coffee corner and the operators in the radio room answer the way a
-                person would.
+                The regulars at the coffee corner and the radio room answer the way a person would.
               </dd>
             </div>
             <div>
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <rect
+                  x="13"
+                  y="38"
+                  width="30"
+                  height="8"
+                  rx="2"
+                  fill="#6b3f20"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                />
+                <path d="M18 36l18-6" stroke="#24160e" stroke-width="3" stroke-linecap="round" />
+                <circle cx="37" cy="29" r="4" fill="#fbf1d8" stroke="#24160e" stroke-width="2.5" />
+                <path
+                  d="M45 21q4 4 0 8M49 17q7 8 0 16"
+                  fill="none"
+                  stroke="#24160e"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
               <dt>Morse by ear</dt>
-              <dd>
-                Letters arrive one at a time, by sound. You never learn a chart of dots, and you send
-                on a key.
-              </dd>
+              <dd>Letters arrive one at a time, by sound. No chart of dots. You send on a key.</dd>
             </div>
             <div>
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <path
+                  d="M22 16h20M22 48h20"
+                  stroke="#24160e"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M24 16q0 12 8 16q-8 4-8 16h16q0-12-8-16q8-4 8-16z"
+                  fill="#fbf1d8"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                  stroke-linejoin="round"
+                />
+                <path d="M27 45h10l-5-6z" fill="#9b6a1c" />
+              </svg>
               <dt>Reviews at the right moment</dt>
               <dd>Words come back just before you’d forget them, so they stick.</dd>
             </div>
             <div>
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <path
+                  d="M18 30l14-12 14 12v16H18z"
+                  fill="#fbf1d8"
+                  stroke="#24160e"
+                  stroke-width="2.5"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M15 32l17-15 17 15"
+                  fill="none"
+                  stroke="#9a2f1f"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <rect
+                  x="28"
+                  y="36"
+                  width="8"
+                  height="10"
+                  fill="#6b3f20"
+                  stroke="#24160e"
+                  stroke-width="2"
+                />
+                <rect
+                  x="21"
+                  y="33"
+                  width="5"
+                  height="5"
+                  fill="#ffd36b"
+                  stroke="#24160e"
+                  stroke-width="1.5"
+                />
+              </svg>
               <dt>Your progress is a place</dt>
               <dd>
-                Your room fills up and your rank grows. Friends can walk into your home, challenge you
-                in the arena, and leave a gift.
+                Your room fills up and your rank grows. Friends visit, challenge you and leave a
+                gift.
               </dd>
             </div>
             <div>
+              <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" fill="#e8a93a" stroke="#24160e" stroke-width="3" />
+                <circle cx="32" cy="32" r="14" fill="#fbf1d8" stroke="#24160e" stroke-width="2.5" />
+                <circle cx="32" cy="32" r="8" fill="none" stroke="#24160e" stroke-width="2" />
+                <path d="M20 44L44 20" stroke="#9a2f1f" stroke-width="5" stroke-linecap="round" />
+              </svg>
               <dt>Nothing to buy</dt>
-              <dd>
-                No ads, no energy bar that runs out, no leagues that push you down. Practice as long
-                as you like.
-              </dd>
+              <dd>No ads, no energy bar that runs out, no leagues that push you down.</dd>
             </div>
           </dl>
         </section>
 
-        <section class="screen" id="join">
-          <div class="solo">
-            <h2>Join the private testing</h2>
-            <p style="margin-top: 10px">
-              Waymark is early and small, and the people who use it shape it. Leave your name and
-              we’ll send you an invite when there’s room.
-            </p>
-            <form>
-              <label>Name <input /></label>
-              <label>Email <input /></label>
-              <label>What would you like to learn? (optional) <input /></label>
-              <a class="btn form-btn" href="#">Ask to join</a>
-            </form>
-            <p class="small">
-              We use this only to invite you. We delete it once you’re invited or turned down, or
-              when you ask.
-            </p>
+        <section class="leg" id="join">
+          <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
+          <h2 class="sign">Join the private testing</h2>
+          <div class="leg__body board">
+            <div class="sheet">
+              <span class="pin"></span>
+              <h3>Leave your name</h3>
+              <p>Waymark is early and small. We’ll send you an invite when there’s room.</p>
+              <form>
+                <label>Name <input /></label>
+                <label>Email <input /></label>
+                <label>What would you like to learn? (optional) <input /></label>
+                <a class="btn form-btn" href="#">Ask to join</a>
+              </form>
+            </div>
+            <div class="sheet">
+              <span class="pin"></span>
+              <h3>Wanted: a new hall</h3>
+              <p>
+                The next hall goes on the empty lot. Tell us what you’d like to learn, and it may be
+                the next one.
+              </p>
+              <p class="small">
+                We use your name and email only to invite you, and delete them once you’re invited
+                or turned down, or when you ask.
+              </p>
+            </div>
           </div>
         </section>
-        <section class="screen" id="questions">
-          <div class="solo">
-            <h2>Questions</h2>
-            <div style="margin-top: 12px">
-              <details open>
-                <summary>Is it free?</summary>
-                <p>Yes. There’s nothing to pay for, and no ads.</p>
-              </details>
-              <details><summary>Who can join?</summary></details>
-              <details><summary>What does “private testing” mean?</summary></details>
-              <details><summary>Do I need to know any Arabic or Morse first?</summary></details>
-              <details><summary>How much time does it take?</summary></details>
-              <details><summary>What do I need?</summary></details>
-              <details><summary>Who can see what I do?</summary></details>
-              <details><summary>Can I take my data and leave?</summary></details>
-              <details><summary>Who makes this?</summary></details>
-            </div>
+
+        <section class="leg" id="questions">
+          <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
+          <h2 class="sign">Questions</h2>
+          <div class="leg__body window">
+            <details open>
+              <summary>Is it free?</summary>
+              <p>Yes. There’s nothing to pay for, and no ads.</p>
+            </details>
+            <details><summary>Who can join?</summary></details>
+            <details><summary>What does “private testing” mean?</summary></details>
+            <details><summary>Do I need to know any Arabic or Morse first?</summary></details>
+            <details><summary>How much time does it take?</summary></details>
+            <details><summary>What do I need?</summary></details>
+            <details><summary>Who can see what I do?</summary></details>
+            <details><summary>Can I take my data and leave?</summary></details>
+            <details><summary>Who makes this?</summary></details>
           </div>
         </section>
       </div>
