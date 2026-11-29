@@ -1,6 +1,6 @@
 # Hearing the street: sentence listening in the echo well (Phase 11)
 
-- **Status:** Planned (2026-11-23), not built. Research: [next-work-2026-11-23.md](../research/next-work-2026-11-23.md) §2.
+- **Status:** Built (2026-11-29); the list has 325 sentences. Research: [next-work-2026-11-23.md](../research/next-work-2026-11-23.md) §2.
 - **Epic:** Phase 11 in [PLAN.md](../process/PLAN.md).
 
 ## Why
@@ -38,6 +38,7 @@ A round is **8 sentences**. Each one goes like this:
 7. Each sentence shall be an FSRS item `hear:pcav:<n>`. Both parts right is Good, one part right is Hard, neither is Again.
 8. Each answer shall count as a result in the `listen` skill, so it moves the listening rating.
 9. When a round ends, the system shall send the event `hear-round`, and `hear-90` at 90% or better. The daily contract "Hear 2 rounds at the echo well" (15 gold) shall be offered once the player has finished a round on an earlier day.
+    Each sentence answered pays 3 XP, as shadowing does. In the long evenings (ADR 0048), the compass can name *Hear it* when the echo well is the station of the day.
 10. Where the player has no deck (ADR 0050), the system shall show *Hear it* closed, with the same line as the other deck stations.
 11. The content shall hold deck ids only, never a deck sentence's text (ADR 0011).
 

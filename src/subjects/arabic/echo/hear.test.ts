@@ -5,6 +5,8 @@ import {
   gradeHear,
   HEAR_SENTENCES,
   hearCard,
+  hearEvents,
+  hearScore,
   hearIdOf,
   hearPool,
   hearOpen,
@@ -16,6 +18,7 @@ import {
 } from './hear.ts';
 import type { Item } from '../../../core/content/schema.ts';
 import { reportHear } from './report.ts';
+import { XP_PER_SENTENCE } from './shadow.ts';
 
 const s = (n: number, chapter: number): HearSentence => ({
   deck: `pcav:${n}`,
@@ -110,6 +113,34 @@ describe('Hear it (#503): grading and saving', () => {
         { skill: 'listen', itemId: 'hear:pcav:1', score: 1 },
         { skill: 'listen', itemId: 'hear:pcav:1', score: 0 },
       ],
+    });
+  });
+
+  it('scores both parts of each answered sentence, and sends hear-90 only at 90%', () => {
+    const right = { meaning: true, order: true };
+    const half = { meaning: true, order: false };
+    expect(hearScore([])).toBe(0);
+    expect(hearScore([right, half])).toBe(0.75);
+    expect(hearEvents(0.89)).toEqual([{ kind: 'hear-round' }]);
+    expect(hearEvents(0.9)).toEqual([{ kind: 'hear-round' }, { kind: 'hear-90' }]);
+    // 9 of 10 parts: 0.9 exactly; 8 of 10 is short.
+    expect(hearScore([right, right, right, right, half])).toBe(0.9);
+    expect(hearScore([right, right, right, half, half])).toBe(0.8);
+  });
+
+  it('sends 3 XP a sentence and the round’s events in the same save', async () => {
+    const saveSession = vi.fn(async (report: unknown) => void report);
+    const api = { saveSession } as unknown as SubjectApi;
+    const all = [1, 2].map((n) => ({ sentence: s(n, 1), meaning: true, order: true }));
+    await reportHear(api, all, 30);
+    expect(saveSession.mock.calls[0]?.[0]).toMatchObject({
+      xp: 2 * XP_PER_SENTENCE,
+      events: [{ kind: 'hear-round' }, { kind: 'hear-90' }],
+    });
+    await reportHear(api, [{ sentence: s(3, 1), meaning: false, order: true }], 30);
+    expect(saveSession.mock.calls[1]?.[0]).toMatchObject({
+      xp: XP_PER_SENTENCE,
+      events: [{ kind: 'hear-round' }],
     });
   });
 

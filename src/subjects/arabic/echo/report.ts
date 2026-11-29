@@ -4,7 +4,7 @@
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { ArabicProgress } from '../progress.ts';
 import { XP_PER_RIGHT, type PairQuestion, type SoundPair } from './pairs.ts';
-import { gradeHear, type HearSentence } from './hear.ts';
+import { gradeHear, hearEvents, hearScore, type HearSentence } from './hear.ts';
 import { GRADE, XP_PER_SENTENCE, type Judgement, type ShadowLine } from './shadow.ts';
 
 export interface PairAnswer {
@@ -60,8 +60,9 @@ export async function reportShadow(
 
 /**
  * A Hear it round (#503), in one save: a review per sentence (both parts right is Good, one is
- * Hard, neither Again) and a `listen` result per part, on the sentence's item. Only sentences
- * answered are sent; skipped ones aren't graded.
+ * Hard, neither Again) and a `listen` result per part, on the sentence's item, 3 XP a sentence
+ * and the events `hear-round` and `hear-90`. Only sentences answered are sent; skipped ones aren't
+ * graded.
  */
 export async function reportHear(
   api: SubjectApi,
@@ -81,7 +82,9 @@ export async function reportHear(
         score: right ? 1 : 0,
       })),
     ),
+    xp: answers.length * XP_PER_SENTENCE,
     minutes: seconds / 60,
+    events: hearEvents(hearScore(answers)),
     at,
   });
 }

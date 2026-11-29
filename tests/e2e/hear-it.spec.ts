@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts';
-import { deckWord, signedIn, type SubjectCall } from './fake-supabase.ts';
+import { deckWord, signedIn, type SaveSessionArgs, type SubjectCall } from './fake-supabase.ts';
 import pack from '../../content/arabic/hear-sentences.json' with { type: 'json' };
 
 // Hear it at the echo well (#504). Made-up deck-like sentences under the ids of the first four
@@ -18,6 +18,10 @@ test('hear four sentences, pick meanings, put words in order, and the round is s
 }) => {
   expect(IDS).toHaveLength(4);
   const calls: SubjectCall[] = [];
+  const sent: SaveSessionArgs[] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON() as SaveSessionArgs);
+  });
   await signedIn(page, [], calls, { words: { chapter: 3 } }, ROWS);
   await page.goto('/caravanserai?open=echo');
   const well = page.getByRole('region', { name: 'The echo well' });
@@ -57,6 +61,11 @@ test('hear four sentences, pick meanings, put words in order, and the round is s
     .map((c) => c.args as { p_item: string });
   expect(reviews.map((r) => r.p_item).sort()).toEqual(IDS.map((id) => `hear:${id}`).sort());
   // Two listen results a sentence: the meaning and the order.
+  // The saved session carries the round's events, and its XP.
+  expect(sent).toHaveLength(1);
+  // The first meaning tapped may be wrong, so `hear-90` isn't certain; `hear-round` is.
+  expect(sent[0]?.p_events?.[0]).toEqual({ kind: 'hear-round', count: 1 });
+  expect(sent[0]?.p_xp).toBe(12);
   const rated = calls.filter((c) => c.rpc === 'record_result');
   expect(rated).toHaveLength(8);
   expect(rated.every((c) => (c.args as { p_skill: string }).p_skill === 'listen')).toBe(true);

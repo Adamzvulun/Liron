@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import pack from '../../../../content/arabic/hear-sentences.json' with { type: 'json' };
 import type { Item } from '../../../core/content/schema.ts';
-import type { ReviewGrade } from '../../../core/subject.ts';
+import type { ReviewGrade, SessionEvent } from '../../../core/subject.ts';
 import { line, shuffle, type DeckLine } from '../core/coreWords.ts';
 import type { ArabicProgress } from '../progress.ts';
 import { wordsOf } from './shadow.ts';
@@ -101,6 +101,21 @@ export function wordBank(
 /** Each placed word in or out of its place; a repeated word fits either of its places. */
 export const markPlaced = (placed: readonly string[], sentence: readonly string[]) =>
   placed.map((w, i) => w === sentence[i]);
+
+/** The share of a round's parts (meaning and order) that must be right for `hear-90`. */
+export const HEAR_90 = 0.9;
+
+/** Right parts over all parts of the sentences answered; 0 when none were. */
+export const hearScore = (answers: readonly { meaning: boolean; order: boolean }[]) =>
+  answers.length
+    ? answers.reduce((n, a) => n + Number(a.meaning) + Number(a.order), 0) / (2 * answers.length)
+    : 0;
+
+/** The events a finished round sends: `hear-90` only at a share of 0.9 or more. */
+export const hearEvents = (share: number): SessionEvent[] => [
+  { kind: 'hear-round' },
+  ...(share >= HEAR_90 ? [{ kind: 'hear-90' }] : []),
+];
 
 /** Both parts right is Good, one is Hard, neither is Again. */
 export function gradeHear(meaningRight: boolean, orderRight: boolean): ReviewGrade {

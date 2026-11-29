@@ -67,6 +67,8 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
       // No sound (the browser refused): the sentence is still on screen. A paused element that
       // never played fires no 'pause', so this doesn't wait for one (review, 2026-11-19).
       for (const a of audios) a.pause();
+      // A newer play stopped this one mid-start (an AbortError): not a broken recording.
+      if (mine !== turn.current) return true;
       return e instanceof DOMException && e.name === 'NotAllowedError';
     }
     await done;
