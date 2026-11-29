@@ -56,19 +56,21 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
     [stop],
   );
 
+  /** False when a recording wouldn't play (not when the browser held back an autoplay). */
   const start = useCallback(async (audios: HTMLAudioElement[], mine: number) => {
-    if (mine !== turn.current) return;
+    if (mine !== turn.current) return true;
     playing.current = audios;
     const done = Promise.all(audios.map(whenDone));
     try {
       await Promise.all(audios.map((a) => a.play()));
-    } catch {
+    } catch (e) {
       // No sound (the browser refused): the sentence is still on screen. A paused element that
       // never played fires no 'pause', so this doesn't wait for one (review, 2026-11-19).
       for (const a of audios) a.pause();
-      return;
+      return e instanceof DOMException && e.name === 'NotAllowedError';
     }
     await done;
+    return true;
   }, []);
 
   const speaker = useCallback(
@@ -81,14 +83,15 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
     [links],
   );
 
-  /** The speaker at `rate`; resolves when it ends. */
+  /** The speaker at `rate`; resolves when it ends, with false if it couldn't play. */
   const play = useCallback(
     async (path: string, rate = 1) => {
       const mine = stop();
       try {
-        await start([await speaker(path, rate)], mine);
+        return await start([await speaker(path, rate)], mine);
       } catch {
         // No link (offline): nothing to play.
+        return false;
       }
     },
     [speaker, start, stop],

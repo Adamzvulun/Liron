@@ -3,9 +3,11 @@
 // the chapter each needs (content/arabic/hear-sentences.json, built locally from the deck).
 import { z } from 'zod';
 import pack from '../../../../content/arabic/hear-sentences.json' with { type: 'json' };
+import type { Item } from '../../../core/content/schema.ts';
 import type { ReviewGrade } from '../../../core/subject.ts';
-import { shuffle } from '../core/coreWords.ts';
+import { line, shuffle, type DeckLine } from '../core/coreWords.ts';
 import type { ArabicProgress } from '../progress.ts';
+import { wordsOf } from './shadow.ts';
 
 type Rand = () => number;
 
@@ -103,4 +105,44 @@ export const markPlaced = (placed: readonly string[], sentence: readonly string[
 /** Both parts right is Good, one is Hard, neither is Again. */
 export function gradeHear(meaningRight: boolean, orderRight: boolean): ReviewGrade {
   return meaningRight && orderRight ? 'good' : meaningRight || orderRight ? 'hard' : 'again';
+}
+
+/** The list's sentences the deck has (with a recording), and their lines; the rest can't play. */
+export function hearPool(items: readonly Item[]) {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const lines = new Map<string, DeckLine>();
+  for (const s of HEAR_SENTENCES) {
+    const l = line(byId.get(s.deck));
+    if (l && wordsOf(l.arabic).length > 0) lines.set(s.deck, l);
+  }
+  return { pool: HEAR_SENTENCES.filter((s) => lines.has(s.deck)), lines };
+}
+
+export interface HearCard {
+  sentence: HearSentence;
+  line: DeckLine;
+  words: string[];
+  choices: string[];
+  bank: BankWord[];
+}
+
+/** One sentence ready to ask; `others` are lines from the learner's chapters, for the wrong answers. */
+export function hearCard(
+  sentence: HearSentence,
+  l: DeckLine,
+  others: readonly DeckLine[],
+  rand: Rand,
+): HearCard {
+  const words = wordsOf(l.arabic);
+  return {
+    sentence,
+    line: l,
+    words,
+    choices: meaningChoices(l.english, others.map((o) => o.english).filter(Boolean), rand),
+    bank: wordBank(
+      words,
+      others.flatMap((o) => wordsOf(o.arabic)),
+      rand,
+    ),
+  };
 }

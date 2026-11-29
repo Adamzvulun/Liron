@@ -1,0 +1,295 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Item } from '../../../core/content/schema.ts';
+import type { SubjectApi } from '../../../core/subject.ts';
+import { NextStep } from '../../../core/road/NextStep.tsx';
+import { NoDeck } from '../NoDeck.tsx';
+import { Ar } from '../lesson/ScriptLesson.tsx';
+import { seeded } from '../lesson/questions.ts';
+import { latinToHebrew } from '../phrases/hebrew.ts';
+import type { ArabicProgress } from '../progress.ts';
+import { shuffle } from '../core/coreWords.ts';
+import { hearCard, hearPool, pickSentences, type HearCard } from './hear.ts';
+import { reportHear } from './report.ts';
+import { SLOW_RATE } from './shadow.ts';
+import { usePlayer } from './usePlayer.ts';
+
+type Answered = { card: HearCard; meaning: boolean; order: boolean };
+type Player = ReturnType<typeof usePlayer>;
+
+/** Others' lines to draw wrong meanings and spare words from. */
+const OTHERS = 30;
+
+/**
+ * Hear it (#504, docs/game/arabic-listening.md): a deck sentence plays with no text; pick its
+ * meaning, put its words in order, then see it. One save at the end (ADR 0031).
+ */
+export function HearIt({
+  api,
+  items,
+  progress,
+  onLeave,
+}: {
+  api: SubjectApi;
+  items: readonly Item[];
+  progress: ArabicProgress;
+  onLeave: () => void;
+}) {
+  const [cards, setCards] = useState<HearCard[] | null>(null);
+  const [index, setIndex] = useState(0);
+  const [answered, setAnswered] = useState<Answered[]>([]);
+  const [startedAt] = useState(() => performance.now());
+  const [saveFailed, setSaveFailed] = useState(false);
+  const saved = useRef(false);
+  const player = usePlayer(api, cards?.map((c) => c.line.audio) ?? []);
+
+  useEffect(() => {
+    let live = true;
+    const { pool, lines } = hearPool(items);
+    const build = (due: Set<string>, done: Set<string>) => {
+      const rand = seeded(Date.now());
+      const picked = pickSentences(progress, due, done, rand, pool);
+      const mine = shuffle(
+        pool.filter((s) => s.chapter <= progress.words.chapter),
+        rand,
+      ).slice(0, OTHERS + 1);
+      return picked.flatMap((s) => {
+        const l = lines.get(s.deck);
+        if (!l) return [];
+        const others = mine
+          .filter((o) => o.deck !== s.deck)
+          .flatMap((o) => lines.get(o.deck) ?? []);
+        return [hearCard(s, l, others, rand)];
+      });
+    };
+    api
+      .reviewStatus(pool.map((s) => s.itemId))
+      .then(
+        (status) => {
+          const now = Date.now();
+          const due = new Set(
+            [...status].filter(([, s]) => s.due.getTime() <= now).map(([id]) => id),
+          );
+          return build(due, new Set(status.keys()));
+        },
+        () => build(new Set(), new Set()),
+      )
+      .then((c) => live && setCards(c));
+    return () => {
+      live = false;
+    };
+    // A round's sentences are chosen once, when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, items]);
+
+  if (!cards) return <p className="arabic__loading">Drawing water…</p>;
+  if (cards.length === 0) return <NoDeck what="sentences" />;
+
+  const card = cards[index];
+  if (!card) {
+    const good = answered.filter((a) => a.meaning && a.order).length;
+    return (
+      <div className="lesson__card lesson__start">
+        <p className="lesson__kicker">Hear it · done</p>
+        {saveFailed && (
+          <p className="lesson__warning" role="alert">
+            Your round couldn’t be saved. Check your connection and try again.
+          </p>
+        )}
+        <p className="arabic__pct">
+          {good} / {answered.length}
+        </p>
+        <p>sentences heard whole: the meaning and every word in its place.</p>
+        <div className="lesson__actions">
+          <NextStep />
+          <button type="button" className="lesson__plain" onClick={onLeave}>
+            Back to the well
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // `done` is null when the recording wouldn't play: the sentence is skipped, not graded.
+  const next = (done: { meaning: boolean; order: boolean } | null) => {
+    player.stop();
+    const all = done ? [...answered, { card, ...done }] : answered;
+    setAnswered(all);
+    setIndex(index + 1);
+    if (index + 1 < cards.length || saved.current || all.length === 0) return;
+    saved.current = true;
+    reportHear(
+      api,
+      all.map((a) => ({ sentence: a.card.sentence, meaning: a.meaning, order: a.order })),
+      (performance.now() - startedAt) / 1000,
+    ).then(
+      () => setSaveFailed(false),
+      () => setSaveFailed(true),
+    );
+  };
+
+  return (
+    <HearQuestion
+      key={card.sentence.itemId}
+      card={card}
+      index={index}
+      count={cards.length}
+      player={player}
+      onDone={next}
+    />
+  );
+}
+
+function HearQuestion({
+  card,
+  index,
+  count,
+  player,
+  onDone,
+}: {
+  card: HearCard;
+  index: number;
+  count: number;
+  player: Player;
+  onDone: (done: { meaning: boolean; order: boolean } | null) => void;
+}) {
+  const { line, words, choices, bank } = card;
+  const [picked, setPicked] = useState<string | null>(null);
+  const [placed, setPlaced] = useState<number[]>([]);
+  const [broken, setBroken] = useState(false);
+  const played = useRef(false);
+  const hear = (rate: number) =>
+    void player.play(line.audio, rate).then((ok) => ok || setBroken(true));
+  useEffect(() => {
+    if (played.current) return;
+    played.current = true;
+    hear(1);
+    // Plays once, as the sentence opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const text = (id: number) => bank[id]?.text ?? '';
+  const meaningRight = picked === line.english;
+  const full = placed.length === words.length;
+  const marks = full ? placed.map((id, i) => text(id) === words[i]) : [];
+  const orderRight = full && marks.every(Boolean);
+  const place = (id: number) =>
+    setPlaced((p) => (p.includes(id) || p.length >= words.length ? p : [...p, id]));
+
+  if (broken)
+    return (
+      <div className="lesson__card arabic__question">
+        <p className="lesson__kicker">
+          Hear it · {index + 1} of {count}
+        </p>
+        <p role="alert">This one won’t play.</p>
+        <button type="button" className="lesson__go" onClick={() => onDone(null)} autoFocus>
+          Next
+        </button>
+      </div>
+    );
+
+  return (
+    <div className="lesson__card arabic__question echo__hearit">
+      <p className="lesson__kicker">
+        Hear it · {index + 1} of {count}
+      </p>
+      <div className="arabic__bar" aria-hidden="true">
+        <span style={{ width: `${(index / count) * 100}%` }} />
+      </div>
+      <div className="lesson__actions">
+        <button type="button" className="arabic__listen" onClick={() => hear(1)}>
+          ▶ Again
+        </button>
+        <button type="button" className="arabic__listen" onClick={() => hear(SLOW_RATE)}>
+          ▶ Slower
+        </button>
+      </div>
+      <h2 className="lesson__subtitle">What did it say?</h2>
+      <div className="echo__meanings" role="group" aria-label="Meanings">
+        {choices.map((c) => (
+          <button
+            key={c}
+            type="button"
+            lang="en"
+            className={`arabic__choice echo__meaning${
+              picked === null
+                ? ''
+                : c === line.english
+                  ? ' is-right'
+                  : c === picked
+                    ? ' is-wrong'
+                    : ''
+            }`}
+            disabled={picked !== null}
+            onClick={() => setPicked(c)}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
+      <div className="arabic__feedback" aria-live="polite">
+        {picked !== null && (
+          <p className={meaningRight ? 'arabic__good' : 'arabic__bad'}>
+            {meaningRight ? 'Right!' : `Not quite: it was “${line.english}”.`}
+          </p>
+        )}
+      </div>
+      {picked !== null && (
+        <>
+          <h2 className="lesson__subtitle">Put it together, in the order you heard it</h2>
+          <div className="echo__row" role="group" aria-label="Your sentence" dir="rtl" lang="ar">
+            {placed.map((id, i) => (
+              <button
+                key={id}
+                type="button"
+                className={`echo__tile${full ? (marks[i] ? ' is-right' : ' is-wrong') : ''}`}
+                disabled={full}
+                aria-label={`${text(id)}, put back`}
+                onClick={() => setPlaced((p) => p.filter((x) => x !== id))}
+              >
+                <Ar>{text(id)}</Ar>
+              </button>
+            ))}
+          </div>
+          <div className="echo__row" role="group" aria-label="Words" dir="rtl" lang="ar">
+            {bank
+              .filter((w) => !placed.includes(w.id))
+              .map((w) => (
+                <button key={w.id} type="button" className="echo__tile" onClick={() => place(w.id)}>
+                  <Ar>{w.text}</Ar>
+                </button>
+              ))}
+          </div>
+          <div className="arabic__feedback" aria-live="polite">
+            {full && (
+              <p className={orderRight ? 'arabic__good' : 'arabic__bad'}>
+                {orderRight ? 'Every word in its place!' : 'Some words are out of place.'}
+              </p>
+            )}
+          </div>
+        </>
+      )}
+      {full && (
+        <div className="echo__reveal">
+          <Ar className="echo__sentence">{line.arabic}</Ar>
+          <p className="echo__latin">
+            <bdi lang="he">{latinToHebrew(line.latin)}</bdi>
+          </p>
+          <p className="echo__latin">{line.latin}</p>
+          <p className="arabic__note">{line.english}</p>
+          <button type="button" className="lesson__plain" onClick={() => hear(1)}>
+            ▶ Hear it again
+          </button>
+          <button
+            type="button"
+            className="lesson__go"
+            onClick={() => onDone({ meaning: meaningRight, order: orderRight })}
+            autoFocus
+          >
+            Next
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

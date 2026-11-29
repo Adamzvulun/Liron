@@ -3,7 +3,10 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { NEW_PROGRESS, parseProgress } from '../progress.ts';
 import {
   gradeHear,
+  HEAR_SENTENCES,
+  hearCard,
   hearIdOf,
+  hearPool,
   hearOpen,
   markPlaced,
   meaningChoices,
@@ -11,6 +14,7 @@ import {
   wordBank,
   type HearSentence,
 } from './hear.ts';
+import type { Item } from '../../../core/content/schema.ts';
 import { reportHear } from './report.ts';
 
 const s = (n: number, chapter: number): HearSentence => ({
@@ -117,5 +121,42 @@ describe('Hear it (#503): grading and saving', () => {
       reviews: [{ itemId: 'hear:pcav:2', grade: 'again' }],
       results: [{ score: 0 }, { score: 0 }],
     });
+  });
+});
+
+const item = (id: string, arabic: string, audio = true): Item => ({
+  id,
+  subject: 'arabic',
+  type: 'vocab',
+  data: { arabic, pronunciation: 'x', english: `say ${id}` },
+  media: audio ? [{ kind: 'audio', store: 'private', path: `p/${id}.mp3` }] : [],
+  tags: [],
+});
+
+describe('Hear it (#504): the pool and a card', () => {
+  it('keeps only list sentences the deck has with a recording', () => {
+    const [a, b] = HEAR_SENTENCES;
+    const { pool, lines } = hearPool([
+      item(a?.deck ?? '', 'أنا هون'),
+      item(b?.deck ?? '', 'لا', false),
+    ]);
+    expect(pool.map((p) => p.deck)).toEqual([a?.deck]);
+    expect(lines.get(a?.deck ?? '')?.audio).toBe(`p/${a?.deck}.mp3`);
+    expect(hearPool([]).pool).toEqual([]);
+  });
+
+  it('builds a card: the right meaning among wrong ones, every word in the bank', () => {
+    const l = (n: string, arabic: string) => ({ arabic, latin: '', english: n, audio: n });
+    const card = hearCard(
+      s(1, 1),
+      l('mine', 'أنا جاهز اليوم'),
+      [l('x', 'لا مش هلأ'), l('y', 'كيف حالك')],
+      first,
+    );
+    expect(card.words).toEqual(['أنا', 'جاهز', 'اليوم']);
+    expect(card.choices).toContain('mine');
+    expect(card.choices).toHaveLength(3);
+    for (const w of card.words) expect(card.bank.map((b) => b.text)).toContain(w);
+    expect(card.bank).toHaveLength(5);
   });
 });

@@ -1,0 +1,70 @@
+import { expect, test } from './fixtures.ts';
+import { deckWord, signedIn, type SubjectCall } from './fake-supabase.ts';
+import pack from '../../content/arabic/hear-sentences.json' with { type: 'json' };
+
+// Hear it at the echo well (#504). Made-up deck-like sentences under the ids of the first four
+// sentences of the list (content/arabic/hear-sentences.json), not the deck's own.
+const IDS = (pack.items[0]?.data.sentences ?? []).filter((s) => s.chapter <= 3).map((s) => s.deck);
+const TEXT = ['أنا جاهز اليوم', 'لا مش هلأ والله', 'وين رايح هلق', 'شو بدك تاكل'];
+const ENGLISH = ['I am ready today', 'not now by God', 'where are you going', 'what do you eat'];
+const ROWS = IDS.map((id, i) => ({
+  ...deckWord(i + 1, TEXT[i] ?? '', ENGLISH[i] ?? ''),
+  item_id: id,
+}));
+const ARABIC = /[؀-ۿ]/;
+
+test('hear four sentences, pick meanings, put words in order, and the round is saved', async ({
+  page,
+}) => {
+  expect(IDS).toHaveLength(4);
+  const calls: SubjectCall[] = [];
+  await signedIn(page, [], calls, { words: { chapter: 3 } }, ROWS);
+  await page.goto('/caravanserai?open=echo');
+  const well = page.getByRole('region', { name: 'The echo well' });
+  await well.getByRole('button', { name: 'Hear sentences' }).click();
+
+  for (let i = 0; i < 4; i++) {
+    await expect(page.getByText(`Hear it · ${i + 1} of 4`)).toBeVisible();
+    // No Arabic until both parts are answered.
+    await expect(well.getByText(ARABIC)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '▶ Again' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '▶ Slower' })).toBeVisible();
+    await page.getByRole('button', { name: '▶ Slower' }).click();
+    await page.getByRole('group', { name: 'Meanings' }).getByRole('button').first().click();
+    const verdict = page.getByText(/^(Right!|Not quite: it was .+\.)$/);
+    await expect(verdict).toBeVisible();
+    // The right meaning shows green, and tells which sentence it was.
+    const said = await page
+      .getByRole('group', { name: 'Meanings' })
+      .locator('.is-right')
+      .textContent();
+    const words = (TEXT[ENGLISH.indexOf(said ?? '')] ?? '').split(' ');
+    expect(words.length).toBeGreaterThan(2);
+    await expect(well.getByText(ARABIC).first()).toBeVisible();
+    // Put it back and place it again.
+    const bank = page.getByRole('group', { name: 'Words' });
+    await bank.getByRole('button', { name: words[0] ?? '', exact: true }).click();
+    await page.getByRole('button', { name: `${words[0]}, put back` }).click();
+    for (const w of words) await bank.getByRole('button', { name: w, exact: true }).click();
+    await expect(page.getByText('Every word in its place!')).toBeVisible();
+    await page.getByRole('button', { name: 'Next' }).click();
+  }
+  await expect(page.getByText('Hear it · done')).toBeVisible();
+
+  await expect.poll(() => calls.filter((c) => c.rpc === 'record_review').length).toBe(4);
+  const reviews = calls
+    .filter((c) => c.rpc === 'record_review')
+    .map((c) => c.args as { p_item: string });
+  expect(reviews.map((r) => r.p_item).sort()).toEqual(IDS.map((id) => `hear:${id}`).sort());
+  // Two listen results a sentence: the meaning and the order.
+  const rated = calls.filter((c) => c.rpc === 'record_result');
+  expect(rated).toHaveLength(8);
+  expect(rated.every((c) => (c.args as { p_skill: string }).p_skill === 'listen')).toBe(true);
+});
+
+test('Hear it is locked in chapter 1, with the line that says when it opens', async ({ page }) => {
+  await signedIn(page, [], [], { words: { chapter: 1 } }, ROWS);
+  await page.goto('/caravanserai?open=echo');
+  await expect(page.getByText('Hear it opens when you pass the first chapter')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hear sentences' })).toHaveCount(0);
+});
