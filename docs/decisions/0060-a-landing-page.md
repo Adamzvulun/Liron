@@ -1,6 +1,6 @@
 # 0060 — A landing page in front of the city
 
-- **Status:** Accepted (2026-11-29). Adam answered the research's twelve questions (HANDOFF 210), and his `/away` was the go to build. The details below that he didn't spell out are marked as Claude's choices.
+- **Status:** Accepted (2026-11-29). Adam answered the research's twelve questions (HANDOFF 210), and his `/away` was the go to build. Details he didn't spell out are Claude's choices: `/welcome/` as the address, the redirect, the form's field limits, the daily cap and the abuse checks.
 - **Date:** 2026-11-29
 - **Research:** [landing-page-2026-11-29.md](../research/landing-page-2026-11-29.md) §4, §7–§9
 - **Epic:** [#573](https://github.com/Adamzvulun/Liron/issues/573)
@@ -44,7 +44,7 @@ Four things need deciding: how the page is built, how it sits in front of the ap
 **The form: option (a).**
 - A table `testing_requests`: a name (up to 80 characters), an email address (up to 254, unique, stored lowercase), an optional "what would you like to learn?" (up to 300), the consent time and the creation time. No IP address is stored.
 - Row-level security is on, with no policies, so no player can read or write it. Only `api/testing.ts` writes, with the server's secret key, in the pattern of `api/join.ts`. Adam reads the rows in Supabase's Table Editor.
-- Against abuse, with no CAPTCHA service: a hidden honeypot field, the body capped at 2 kB, input validated, the consent box required, and a table-wide cap of 50 new rows a day, checked in the database. A repeat email answers "you're already on the list", so nothing leaks beyond that.
+- Against abuse, with no CAPTCHA service: a hidden honeypot field, the body capped at 2 kB, input validated, the consent box required, and a table-wide cap of 50 new rows a day, checked in the database. A repeat email gets the same thank-you as a new one, so the form can't be used to check whether someone has signed up.
 - Kept only to invite people. A row is deleted on request, or once the person is invited or turned down (Adam does this in the Table Editor). The page says so in one line beside the button.
 - No emails are sent, to Adam or to the person. That would need an email service: a separate question.
 
@@ -57,5 +57,7 @@ Four things need deciding: how the page is built, how it sits in front of the ap
 - No new dependency and no CSP change. One Vite entry, one folder, one function, one migration and one table.
 - New personal data: names and emails of people who aren't players. The privacy note and the database tests that list tables include `testing_requests`.
 - `RUNNING.md` says where the sign-ups are, and how to delete them.
+- Signing out, and the goodbye page after deleting an account, send the browser to `/`, so they now end on the landing page instead of the gate. That's intended: a signed-out visitor sees the page and its **Sign in** button.
+- The daily cap is table-wide, so a bot that gets past the honeypot could use up a day's 50 places and turn real people away until the next day. The page then says to try again tomorrow. If that happens, the fix is a per-address limit, which would mean storing IP addresses: a new decision.
 - The login screen moves to `/login`. The e2e tests that start signed out go through it.
 - Undo: remove the redirect and `/login` goes back to `/`. The page and the table can stay or go on their own.

@@ -796,7 +796,11 @@
      - enabling Analytics in the Vercel dashboard (for #583).
 211. **`/away` run, 2026-11-29: building the landing page (Phase 16).** Adam: "start working /away, switched on analytics". The session-start line was complete: graphify 0.9.108, ponytail on, 4 tasks since the retro.
    - **16.1:** [ADR 0060](../decisions/0060-a-landing-page.md).
+   - **16.2:** the page's words, [docs/design/landing/copy.md](../design/landing/copy.md), a draft for Adam to edit (the "Why I built this" note above all).
    - **Decisions while Adam was away:**
      - *How does the page sit in front of the app?* At `/welcome/`. A signed-out `/` is sent there, and login moves to `/login`, so existing links keep working. The other way, putting the page at `/` and the app at `/app`, would break saved links. To undo: drop the redirect.
      - *Where do sign-ups go?* A `testing_requests` table that only a server function writes, with a honeypot, a 2 kB body cap and 50 new rows a day. No IP is stored and no CAPTCHA service is used. **Provisional:** the 50-a-day cap. To undo: change the number in the migration.
+     - *Tell a repeat email it's already on the list?* No: it gets the same thank-you as a new one, so nobody can check who has signed up (review). To undo: show a different message in `welcome/form.js`.
+     - *16.1 and 16.2 in one PR?* Yes. Both are docs, and each is still one file to revert.
+     - *The reviewer's ask to credit Haiku in the commit trailer:* declined; the session's attribution rule names the trailer.
      - *No emails on sign-up?* None. Sending them would need an email service, which costs money and shares data, so that's Adam's call.
