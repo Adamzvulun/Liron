@@ -890,7 +890,7 @@
 
 215. **Landing page: fixes from Adam's phone test (2026-11-29).** Adam: "Remove page snapping / Scrolling looks goofy and laggy on phone / 'Join the private testing' button does nothing / Sign in button is not visible enough / In sign in page - background is zooming in and out on movement".
    - **Snap removed.** Likely also the dead button: Safari is known to snap back after a jump to an anchor. Only Chromium is installed here, so this is not confirmed on iOS; the new e2e test checks the jump in Chromium.
-   - **Smoother scroll:** `tour.js` now moves Nour and the lit trail with transforms (no layout per frame), measures the trail once per frame, and caches each stop's position.
+   - **Smoother scroll:** at first `tour.js` moved Nour and the lit trail with transforms; superseded by item 216 (Nour is sticky).
    - **Sign in** is an outlined brass button in the top bar.
    - **The gate's background** (`src/core/auth/scenes.css`) is pinned to `100lvh`, so it no longer rescales as a phone's address bar slides.
 

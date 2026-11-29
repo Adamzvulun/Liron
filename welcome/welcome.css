@@ -274,15 +274,9 @@ h1 {
 
 .trail::before {
   content: '';
-}
-
-.trail::before {
   position: absolute;
   left: 46px;
   top: 0;
-}
-
-.trail::before {
   bottom: 0;
   border-left: 4px dashed #e8a93a50;
 }
@@ -710,7 +704,9 @@ details p {
   bottom: 0;
   left: 14px;
   width: 72px;
-  overflow: clip;
+  /* Clip only up and down, so the lit line stops at the trail's ends but Nour's focus ring shows. */
+  overflow-x: visible;
+  overflow-y: clip;
 }
 
 .guide {

@@ -87,8 +87,7 @@ function say(text, leg = here ?? legs[0]) {
 }
 
 /** Nour moves by CSS (sticky); this only finds the stop Nour has reached, from one reading. */
-function walk() {
-  if (!trail || !guide) return;
+function findStop() {
   const box = trail.getBoundingClientRect();
   const now = legs.filter((_, i) => box.top + stops[i] < innerHeight * 0.6).pop();
   if (now && now !== here) {
@@ -98,6 +97,11 @@ function walk() {
     said = 0;
     say(LINES[now.dataset.stop][0]);
   }
+}
+
+/** On scroll: find the stop, and let Nour take steps while you move. */
+function walk() {
+  findStop();
   if (!guide.classList.contains('is-walking')) guide.classList.add('is-walking');
   clearTimeout(walkTimer);
   walkTimer = setTimeout(() => guide.classList.remove('is-walking'), 150);
@@ -115,7 +119,7 @@ if (trail && guide && legs.length) {
   measure();
   new ResizeObserver(() => {
     measure();
-    walk();
+    findStop(); // no steps: the page grew (a question opened), nobody walked.
   }).observe(trail);
   let queued = false;
   addEventListener(
@@ -130,8 +134,8 @@ if (trail && guide && legs.length) {
     },
     { passive: true },
   );
-  addEventListener('resize', walk);
-  walk();
+  addEventListener('resize', findStop);
+  findStop();
 
   // Click Nour for the next line at this stop.
   guide.querySelector('button')?.addEventListener('click', () => {
