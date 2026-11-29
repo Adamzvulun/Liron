@@ -818,7 +818,19 @@
      - 16.5 checks on a preview deploy that Vercel serves `/welcome/` and the analytics script ahead of the catch-all rewrite.
    - **Adam's step:** run migration `20270202000000_testing_requests.sql` on production at release, as with every migration. Sign-ups are in Supabase's Table Editor (RUNNING.md).
    - **#579:** the app's `theme-color` (the phone's address bar) is now the wood ground's `#2a1a10`, not navy. The tab icon and the home-screen icon (`public/favicon.svg`, `apple-touch-icon.png`) still have a navy background; that's a brand call, so it's left for Adam.
+   - **15.7 (#562), the songs' follow-ups:**
+     - **Built:**
+       - the corner is in `ARABIC_DOORS`, with an axe test;
+       - words from finished lessons count as known in the popover and the songbook's "You know N%";
+       - the nudge waits 600 ms after the last tap, and shows a failed save;
+       - a kept line can be removed (`unkeep_song_line`, migration `20270203000000_song_unkeep.sql`, with an inline confirm);
+       - the spec's dead `ARCHITECTURE.md` link is fixed.
+     - **Struck:**
+       - per-word dialect notes: the explainer has one dialect per song, so this needs a prompt change and an eval with Adam's keys;
+       - songbook paging: kept lines and review already reach every song, so it's needed only past 20 songs;
+       - a real race test of the 10-line cap: PGlite has one connection. The row lock serializes two keeps, which was checked by reading.
    - **Decisions while Adam was away:**
+     - *Removing a kept line takes back nothing earned?* Yes: events, gold and contract credit stay. A re-keep still counts against the daily caps (20 kept lines, one contract a day). To undo: subtract in `unkeep_song_line`.
      - *The analytics queue stub?* Left out: the page never calls `va()`, and page views are counted without it. One script tag, `/_vercel/insights/script.js`. If 16.5 finds another path in the project's settings, change that tag.
      - *The honeypot's name?* `hp_url`, so a browser's autofill doesn't fill it and silently drop a real person.
      - *A hash on `/` (a reset link's answer)?* It goes to the gate, not the landing page (review).

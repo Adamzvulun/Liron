@@ -516,7 +516,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 15.4 (#526) · v1.13 · The singer's corner (and 15.1's privacy lines, as a guidebook page)
 ### ☑ 15.5 (#527) · v1.13 · *Keep this line*: song review cards, events, contract
 ### ☐ 15.6 (#528) · v1.13 · Release v1.13.0
-### ☐ 15.7 (#562) · v1.13+ · The follow-ups from 15.4 and 15.5 (the corner in `ARABIC_DOORS` and the axe accessibility check, lesson words counted as known, removing a kept line); needs Adam's go
+### ☑ 15.7 (#562) · v1.13+ · The follow-ups from 15.4 and 15.5 (the corner in `ARABIC_DOORS` and the axe accessibility check, lesson words counted as known, removing a kept line)
 
 ## Phase 16 — The front door: a landing page (#573)
 

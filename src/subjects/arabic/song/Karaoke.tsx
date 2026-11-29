@@ -24,6 +24,8 @@ const SONG_COLUMNS = 'state,title,failure,source,lines,explained,dialect';
 const FIX_COLUMNS = 'id,line,word,before,after,at,undone_at';
 /** The time is read this often: at least 4 times a second. */
 const TICK_MS = 200;
+/** A burst of nudge taps is saved once, this long after the last. */
+const NUDGE_SAVE_MS = 600;
 /** Every batch of explanations is one call: 400 lines at 20 a batch, with room. */
 const EXPLAIN_CALLS = 25;
 
@@ -85,6 +87,7 @@ export function Karaoke({
   const [playerUp, setPlayerUp] = useState(false);
   const [nudge, setNudge] = useState(0);
   const [kept, setKept] = useState<ReadonlySet<number>>(new Set());
+  const [nudgeError, setNudgeError] = useState(false);
   const [keepError, setKeepError] = useState(false);
   const [keeping, setKeeping] = useState(false);
   /** `song-open` waits for the first kept line: a save of its own would count as a session with no learning. */
@@ -254,15 +257,30 @@ export function Karaoke({
     return () => clearInterval(id);
   }, [playerUp, lines, nudge]);
 
+  /** One save for a burst of taps: the last value waits NUDGE_SAVE_MS, and leaving the song sends it. */
+  const pendingNudge = useRef<{ video: string; value: number; timer: number } | null>(null);
+  const saveNudge = () => {
+    const p = pendingNudge.current;
+    if (!p) return;
+    pendingNudge.current = null;
+    clearTimeout(p.timer);
+    db.rpc('set_song_nudge', { p_video: p.video, p_nudge: p.value }).then(
+      ({ error }) => setNudgeError(!!error),
+      () => setNudgeError(true),
+    );
+  };
+  useEffect(() => saveNudge, [video]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const changeNudge = (by: 0.5 | -0.5) => {
     const next = stepNudge(nudge, by);
     setNudge(next);
-    // shortcut: a failed save is dropped, the nudge still works for this visit; show it if it matters.
-    // The query builder only runs when awaited or .then is called.
-    db.rpc('set_song_nudge', { p_video: video, p_nudge: next }).then(
-      () => undefined,
-      () => undefined,
-    );
+    setNudgeError(false);
+    if (pendingNudge.current) clearTimeout(pendingNudge.current.timer);
+    pendingNudge.current = {
+      video,
+      value: next,
+      timer: window.setTimeout(saveNudge, NUDGE_SAVE_MS),
+    };
   };
 
   const keep = async (line: number) => {
@@ -390,6 +408,11 @@ export function Karaoke({
           {explainFailed && (
             <p className="song__small">
               The meanings couldn’t be written yet. They’ll fill in later.
+            </p>
+          )}
+          {nudgeError && (
+            <p className="lesson__warning" role="alert">
+              The timing couldn’t be saved. It still works until you leave this song.
             </p>
           )}
           {kept.size >= KEEP_MAX && (

@@ -192,7 +192,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
   - the lines and word taps;
   - the nudge and the songbook.
 - [x] *Keep this line*, the review card (`song:` items), the events and the contract.
-- [ ] Docs: `ARCHITECTURE.md`, `RUNNING.md` (the limits, and how to see songs stuck in *listening*), and the guidebook’s songs page (which holds the privacy lines).
+- [ ] Docs: the songs’ architecture in `docs/process/HANDOFF.md` (there is no `ARCHITECTURE.md`; the subject contract is ADR 0019), `docs/process/RUNNING.md` (the limits, and how to see songs stuck in *listening*), and the guidebook’s songs page (which holds the privacy lines).
 
 ## Out of scope (kept, not dropped)
 

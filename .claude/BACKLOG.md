@@ -6,9 +6,8 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Phase 16, the landing page** ([#573](https://github.com/Adamzvulun/Liron/issues/573)): Adam's go was given 2026-11-29 (`/away`), and Analytics is on. 16.1–16.2 merged (#585). 16.3, 16.4, 16.7 and 16.8 are built (#586, #587). 16.5's local checks are done; its live checks and the release (16.6) are Adam's.
 
 ## Next
-1. **15.7, the songs' follow-ups** ([#562](https://github.com/Adamzvulun/Liron/issues/562)): needs no keys, but needs Adam's go before it's built.
-2. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522), v1.13.0): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
-3. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
+1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522), v1.13.0): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
+2. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
 
 ## Waiting for Adam
 - **15.6, release v1.13.0** (#528): after the keys and the eval; a release is Adam's.

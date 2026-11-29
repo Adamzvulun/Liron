@@ -179,6 +179,21 @@ test.describe('accessibility (ADR 0051)', () => {
     expect(await problems(page)).toEqual([]);
   });
 
+  test('the singer’s corner (15.7)', async ({ page }) => {
+    const road = {
+      lesson: 8,
+      done: true,
+      guest: true,
+      ranks: ['guest'],
+      words: { chapter: 6, trials: [2, 3, 4, 5] },
+    };
+    const song = { songbook: [], songbook_lines: [], songs: [], song_fixes: [] };
+    await signedIn(page, [], [], road, [], { song });
+    await page.goto('/caravanserai?open=song');
+    await expect(page.getByRole('heading', { name: 'Your songbook' })).toBeVisible();
+    expect(await problems(page)).toEqual([]);
+  });
+
   for (const path of SCREENS) {
     test(`${path}`, async ({ page }) => {
       await signedIn(page, [], [], MORSE, [], {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { knownShare, stepNudge } from './plan.ts';
+import { knownShare, lessonKnown, stepNudge } from './plan.ts';
 
 // Made-up lines only: no real lyrics live in git.
 const LINES = [
@@ -22,5 +22,20 @@ describe('stepNudge', () => {
     expect(stepNudge(0, -0.5)).toBe(-0.5);
     expect(stepNudge(5, 0.5)).toBe(5);
     expect(stepNudge(-5, -0.5)).toBe(-5);
+  });
+});
+
+describe('lessonKnown', () => {
+  it('gives the Arabic of the words in finished lessons only, and skips ids not in the deck', () => {
+    const reviews = [
+      { lesson: 1, words: [{ deck: 'a' }, { deck: 'gone' }] },
+      { lesson: 2, words: [{ deck: 'b' }] },
+    ];
+    const arabic = new Map([
+      ['a', 'بيت'],
+      ['b', 'قمر'],
+    ]);
+    expect(lessonKnown(2, reviews, arabic)).toEqual(['بيت']);
+    expect(lessonKnown(1, reviews, arabic)).toEqual([]);
   });
 });

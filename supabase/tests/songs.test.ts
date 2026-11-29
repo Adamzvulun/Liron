@@ -360,6 +360,8 @@ describe('keeping a line', () => {
     await expect(as(A, 'select keep_song_line($1, 0)', [V(2)])).rejects.toThrow(/ready song/);
   });
 
+  // shortcut: PGlite has one connection, so two keeps racing at 9 lines can't be run here; the
+  // `for update` on the songbook row in keep_song_line makes the second wait and then count 10.
   it('keeps at most 10 lines a song', async () => {
     await claim(A, 3);
     await server('select save_song_lines($1, $2::jsonb, $3)', [
@@ -373,7 +375,29 @@ describe('keeping a line', () => {
     expect(await kept(A, 3)).toHaveLength(10);
   });
 
+  it('removes only the caller’s own line, and gives back no event', async () => {
+    await ready();
+    await claim(B, 1);
+    await as(A, 'select keep_song_line($1, 0)', [V(1)]);
+    await as(A, 'select keep_song_line($1, 1)', [V(1)]);
+    await as(B, 'select keep_song_line($1, 1)', [V(1)]);
+    const events = () =>
+      db.query('select count(*)::int as n from subject_events').then((r) => r.rows[0]);
+    const before = await events();
+    expect(await as(B, 'select unkeep_song_line($1, 0)', [V(1)])).toBe(false); // not B's line
+    expect(await as(A, 'select unkeep_song_line($1, 1)', [V(1)])).toBe(true);
+    expect(await as(A, 'select unkeep_song_line($1, 1)', [V(1)])).toBe(false); // a double tap
+    expect(await kept(A)).toEqual([0]);
+    expect(await kept(B)).toEqual([1]);
+    expect(await events()).toEqual(before);
+    // Keeping it again is new again: the daily cap on `song-line-kept` is what limits the credit.
+    expect(await as(A, 'select keep_song_line($1, 1)', [V(1)])).toBe(true);
+  });
+
   it('is closed to visitors', async () => {
+    await expect(one('anon', null, 'select unkeep_song_line($1, 0)', [V(1)])).rejects.toThrow(
+      /permission denied/,
+    );
     await expect(one('anon', null, 'select keep_song_line($1, 0)', [V(1)])).rejects.toThrow(
       /permission denied/,
     );
