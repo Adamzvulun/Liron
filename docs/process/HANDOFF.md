@@ -855,7 +855,7 @@
    - **Research:**
      - [landing-page-ux-2026-11-29.md](../research/landing-page-ux-2026-11-29.md): NN/g, WCAG, web.dev, MDN and Google sources. The direction is "the street": one fixed inline-SVG scene that goes from dusk to night as sections enter, with the sections as places on it (doorways, an empty lot, a notice board, Nour's window). That makes about three screens, with native scroll and no scrolljacking.
      - [humanizing-the-words-2026-11-29.md](../research/humanizing-the-words-2026-11-29.md): no humanizer tool, since they're paid, send the text out, can change facts and are still spotted. Instead, a nine-rule editing method and a marker checklist.
-   - **The words:** `docs/design/landing/copy.md` is now draft 2. It has the rewritten text, laid out as the street, and a nine-question FAQ checked against the code. The live page still shows draft 1.
+   - **The words:** `docs/design/landing/copy.md` is now draft 2. It has the rewritten text, laid out as the street, and a nine-question FAQ, checked against the code after a review caught overclaims: data download, who sees what, the daily goal, the Morse chart. The live page still shows draft 1.
    - **Issues:** #591–#597 (16.9–16.15) under #573, in PLAN.md's order. Nothing is built; it waits on Adam's go.
    - **For Adam:**
      - edit draft 2;

@@ -89,7 +89,7 @@ None of this is a flaw in the stack. It's a design problem, so no new dependency
 - **Pattern:** native `<details>`/`<summary>`, with several open at once (no `name` attribute), an "Expand all" button, and every answer open when printed.
   - NN/g says FAQs suit accordions, because people need only some of the answers ([accordions](https://www.nngroup.com/articles/accordions-on-desktop/), F).
   - `<details>` has worked in every major browser since 2020 and works from the keyboard ([MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/details), F).
-- **Size:** 6–8 specific questions [I]. Never answer with one word.
+- **Size:** 6–8 specific questions [I]; copy.md draft 2 has nine, one more, because Adam asked for a real FAQ and each answers a distinct worry. Never answer with one word.
 - **The questions** are inferred, not from user research [I]. Ask two real friends what they'd ask.
 - **Structured data:** skip. Google no longer shows FAQ rich results ([Google](https://developers.google.com/search/docs/appearance/structured-data/faqpage), F), and the page is `noindex` anyway.
 - **Not verified:** how find-in-page treats a closed `<details>`. Test it.

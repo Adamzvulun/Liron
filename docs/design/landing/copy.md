@@ -17,6 +17,12 @@
 - **Title:** Waymark: a learning hub you walk through like a city
 - **Description:** Waymark is a small, private learning hub laid out as a city. Arabic and Morse code are open so far, and it’s in private testing.
 
+**What draft 2 drops from draft 1, and where it went:**
+- The three "What Waymark is" cards: the street's promise and the day strip say the same.
+- "Together": folded into the day strip.
+- The FAQ's "What will I learn?": the doorways answer it.
+- "How long until I get an invite?" is answered inside "Who can join?".
+
 ## The street (first screen)
 
 **Learn things by walking around a city.**
@@ -33,7 +39,7 @@ Waymark is a small, private learning hub. Every subject has its own hall. You wa
 **Two halls are open. More are being built.**
 
 - **The Caravanserai: Arabic.** Start with the first letter. Later you chat with the regulars over coffee, and soon you’ll sing along to songs. Thousands of words live in this courtyard.
-- **The Signal Tower: Morse code.** Start with the first beeps. You end up sending messages with a key. You learn it by ear, with no chart to lean on.
+- **The Signal Tower: Morse code.** Start with the first beeps. You end up sending messages with a key. You learn it by ear.
 - **The empty lot.** *The next hall goes here.* What would you like to learn? Tell us when you sign up.
 
 ## The lamplit strip: how a day goes
@@ -43,7 +49,7 @@ Waymark is a small, private learning hub. Every subject has its own hall. You wa
 3. **Meet the old ones again.** They show up as you’re about to lose them.
 4. **Watch your place grow.** Rooms and ranks come as you go, and there’s a streak to keep.
 
-Friends can drop in, too. Add one and you can walk into their home, challenge them in the arena, or leave a gift at the door.
+Friends can drop in, too. Add one and you can walk into their home. Challenge them in the arena. Send a gift either way.
 
 ## The door with a note: why I built this
 
@@ -62,26 +68,28 @@ Waymark is early and small, and the people who use it shape it. Leave your name 
 - **What would you like to learn?** (optional)
 - ☐ I agree that Waymark keeps my name and email to invite me.
 
-Beside the button: *We use this only to invite you. We delete it once you’re invited or turned down, or when you ask.*
+Beside the button: *We use this only to invite you. We delete it once you’re invited or turned down, or when you ask by replying to the invite or writing to the address in the footer.*
+
+*(Adam to decide: which address goes in the footer for this. Until then, the note ends at “turned down”.)*
 
 Button: **Ask to join**
 
 - **On success, and for an email already on the list:** *Thank you! You’re on the list.*
-- **Full for today:** *We’ve had a lot of requests today. Please try again tomorrow.*
+- **Full for now:** *We’ve had a lot of requests. Please try again later.*
 - **Any other error:** *Something went wrong. Please try again in a moment.*
 
 ## Nour’s window: questions
 
-Each question is a `<details>`, closed until opened. An "Open all" button sits above them.
+*(Build note: each question is a `<details>`, closed until opened, with an “Open all” button above them. Printing opens every answer.)*
 
 - **Is it free?** Yes. There’s nothing to pay for, and no ads.
+- **Who can join?** Friends of players can join with an invite link. Anyone else can leave a name, and we’ll invite them when there’s room.
 - **What does “private testing” mean?** A small group uses Waymark while it’s still being built. Things change, and what you tell Adam about it shapes what comes next.
-- **How long until I get an invite?** We can’t promise a date. Invites go out a few at a time, when there’s room.
 - **Do I need to know any Arabic or Morse first?** No. Arabic starts with the first letter, and Morse with the first two sounds.
-- **How much time does it take?** A few minutes a day is enough. Longer days are fine, but you don’t need them to keep your streak.
+- **How much time does it take?** Your daily goal starts at 15 minutes, and you can set it anywhere from 5 to 60.
 - **What do I need?** A phone or a computer with a browser. Headphones help for Morse.
-- **Who can see what I do?** Friends you add can see your progress. Chats with the regulars go to AI services so they can reply. Nothing is sold.
-- **Can I take my data and leave?** Yes. In Settings you can download everything we keep, or delete your account.
+- **Who can see what I do?** Friends you add can see your progress and your room, and when you visit together they see where you walk. A word you fix in a song is shared with every player. What you say to the regulars, the radio room and the coach goes to AI services so they can reply. Nothing is sold.
+- **Can I take my data and leave?** Yes. In Settings you can download a file of your progress, reviews, room and notes, or delete your account.
 - **Who makes this?** Adam, as a personal project. Ask for a new hall in the form above.
 
 *(Check before shipping: whether the free answer should say more about later, and whether "a personal project" is how Adam wants to put it. Both are Adam's call.)*
@@ -90,7 +98,7 @@ Each question is a `<details>`, closed until opened. An "Open all" button sits a
 
 - Waymark is private and invite-only.
 - We keep your progress and your email address. We sell nothing and run no ads. Friends you add can see your progress.
-- Some practice, like chatting with the regulars, goes to AI services so they can reply.
+- What you say to the regulars, the radio room and the coach goes to AI services so they can reply.
 - This page counts visits without cookies and without knowing who you are.
 - You can download your data or delete your account whenever you like.
 
