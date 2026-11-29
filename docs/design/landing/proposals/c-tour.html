@@ -60,6 +60,9 @@
       }
       .btn {
         display: inline-block;
+        border: 0;
+        font-family: inherit;
+        cursor: pointer;
         margin-top: 24px;
         padding: 14px 26px;
         border-radius: 10px;
@@ -294,31 +297,42 @@
           rotate: 3deg;
         }
       }
-      .bubble {
-        position: absolute;
-        left: calc(100% + 14px);
-        top: 6px;
-        width: max-content;
-        max-width: 250px;
-        padding: 10px 14px;
+      .leg__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px 26px;
+        margin-top: 28px;
+      }
+      .leg__head .sign {
+        margin-top: 0;
+      }
+      .say {
+        position: relative;
+        max-width: 340px;
+        padding: 8px 14px;
         background: var(--vellum);
         color: var(--ink);
         border: 2px solid var(--ink);
         border-radius: 12px;
         font-size: 1rem;
         line-height: 1.35;
-        box-shadow: 0 6px 0 #0006;
+        box-shadow: 0 5px 0 #0006;
         opacity: 0;
-        translate: -6px 0;
+        translate: -8px 0;
         transition:
-          opacity 0.25s,
-          translate 0.25s;
+          opacity 0.3s,
+          translate 0.3s;
       }
-      .bubble::before {
+      .say b {
+        color: #9a2f1f;
+        margin-right: 6px;
+      }
+      .say::before {
         content: '';
         position: absolute;
         left: -9px;
-        top: 16px;
+        top: calc(50% - 7px);
         width: 14px;
         height: 14px;
         background: var(--vellum);
@@ -326,9 +340,20 @@
         border-bottom: 2px solid var(--ink);
         rotate: 45deg;
       }
-      .bubble.on {
+      .say.on {
         opacity: 1;
         translate: 0 0;
+      }
+      /* the scroll settles on each waymark */
+      html {
+        scroll-snap-type: y proximity;
+      }
+      .bar,
+      .leg {
+        scroll-snap-align: start;
+      }
+      footer {
+        scroll-snap-align: end;
       }
       /* the stop Nour is at: its stone glows, its sign swings once */
       .stone {
@@ -564,9 +589,16 @@
           left: -2px;
           width: 38px;
         }
-        .bubble {
-          max-width: 210px;
+        .say {
+          max-width: none;
+          width: 100%;
           font-size: 0.95rem;
+          translate: 0 -6px;
+        }
+        .say::before {
+          left: 24px;
+          top: -9px;
+          rotate: 135deg;
         }
         .stone {
           left: -40px;
@@ -637,10 +669,46 @@
             alt="The city square, with the Signal Tower and the Caravanserai"
           />
           <div class="tabs" role="tablist">
-            <button class="tab" role="tab" aria-selected="true">The square</button>
-            <button class="tab" role="tab" aria-selected="false">Caravanserai</button>
-            <button class="tab" role="tab" aria-selected="false">Signal Tower</button>
-            <button class="tab" role="tab" aria-selected="false">Your house</button>
+            <button
+              class="tab"
+              role="tab"
+              aria-selected="true"
+              data-src="img/city.jpg"
+              data-alt="The square, with the Signal Tower and the Caravanserai"
+              data-cap="Two halls are open. More are being built. The empty lot is where the next one goes."
+            >
+              The square
+            </button>
+            <button
+              class="tab"
+              role="tab"
+              aria-selected="false"
+              data-src="img/caravanserai.jpg"
+              data-alt="The Caravanserai’s courtyard at night"
+              data-cap="The Arabic hall. Start with the first letter, then chat with the regulars over coffee."
+            >
+              Caravanserai
+            </button>
+            <button
+              class="tab"
+              role="tab"
+              aria-selected="false"
+              data-src="img/signal-tower.jpg"
+              data-alt="Inside the Signal Tower"
+              data-cap="The Morse hall. Learn each letter by ear, then send messages on a key."
+            >
+              Signal Tower
+            </button>
+            <button
+              class="tab"
+              role="tab"
+              aria-selected="false"
+              data-src="img/house.jpg"
+              data-alt="Your house in the city"
+              data-cap="It starts bare and fills up as you learn. Friends can visit and leave a gift."
+            >
+              Your house
+            </button>
           </div>
           <figcaption class="caption">
             <b>The square.</b> Two halls are open. More are being built. The empty lot is where the
@@ -656,11 +724,13 @@
           <button type="button" aria-label="Talk to Nour">
             <img src="img/nour.svg" alt="Nour, the lamplighter, holding a lantern" />
           </button>
-          <p class="bubble" aria-live="polite"></p>
         </div>
         <section class="leg why">
           <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
-          <h2 class="sign">Why I built this</h2>
+          <div class="leg__head">
+            <h2 class="sign">Why I built this</h2>
+            <p class="say" aria-live="polite"></p>
+          </div>
           <div class="leg__body">
             <div class="letter">
               <span class="draft">Draft: Adam rewrites this</span>
@@ -687,7 +757,10 @@
 
         <section class="leg diff">
           <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
-          <h2 class="sign">What’s different here</h2>
+          <div class="leg__head">
+            <h2 class="sign">What’s different here</h2>
+            <p class="say" aria-live="polite"></p>
+          </div>
           <dl class="leg__body">
             <div class="m-talk">
               <svg class="medal" viewBox="0 0 64 64" aria-hidden="true">
@@ -852,17 +925,22 @@
 
         <section class="leg" id="join">
           <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
-          <h2 class="sign">Join the private testing</h2>
+          <div class="leg__head">
+            <h2 class="sign">Join the private testing</h2>
+            <p class="say" aria-live="polite"></p>
+          </div>
           <div class="leg__body board">
             <div class="sheet">
               <span class="pin"></span>
               <h3>Leave your name</h3>
               <p>Waymark is early and small. We’ll send you an invite when there’s room.</p>
               <form>
-                <label>Name <input /></label>
-                <label>Email <input /></label>
-                <label>What would you like to learn? (optional) <input /></label>
-                <a class="btn form-btn" href="#">Ask to join</a>
+                <label>Name <input name="name" autocomplete="name" required /></label>
+                <label
+                  >Email <input name="email" type="email" autocomplete="email" required
+                /></label>
+                <label>What would you like to learn? (optional) <input name="wish" /></label>
+                <button class="btn form-btn" type="submit">Ask to join</button>
               </form>
             </div>
             <div class="sheet">
@@ -882,7 +960,10 @@
 
         <section class="leg" id="questions">
           <svg class="stone" viewBox="0 0 44 60" aria-hidden="true"><use href="#waymark" /></svg>
-          <h2 class="sign">Questions</h2>
+          <div class="leg__head">
+            <h2 class="sign">Questions</h2>
+            <p class="say" aria-live="polite"></p>
+          </div>
           <div class="leg__body window">
             <details open>
               <summary>Is it free?</summary>
@@ -900,14 +981,11 @@
         </section>
       </div>
     </main>
-    <footer class="wrap">
-      <a href="#">Sign in</a><a href="#">The code, for the curious</a><a href="#">Contact</a>
-    </footer>
+    <footer class="wrap"><a href="#">Sign in</a><a href="#">Contact</a></footer>
     <script>
       // Preview only: Nour walks the trail with you and says one line at each stop.
       const trail = document.querySelector('.trail');
       const guide = document.querySelector('.guide');
-      const bubble = guide.querySelector('.bubble');
       const legs = [...trail.querySelectorAll('.leg')];
       const lines = {
         why: [
@@ -930,13 +1008,20 @@
       const keyOf = (leg) => leg.id || [...leg.classList].find((c) => c in lines);
       let here = null,
         said = 0,
-        hideTimer,
         walkTimer;
-      function say(text) {
-        bubble.textContent = text;
-        bubble.classList.add('on');
-        clearTimeout(hideTimer);
-        hideTimer = setTimeout(() => bubble.classList.remove('on'), 4500);
+      // each stop's line sits beside its signboard; it stays while Nour is there
+      function write(leg, text) {
+        leg
+          .querySelector('.say')
+          .replaceChildren(
+            Object.assign(document.createElement('b'), { textContent: 'Nour' }),
+            text,
+          );
+      }
+      legs.forEach((leg) => write(leg, lines[keyOf(leg)][0]));
+      function say(text, leg = here ?? legs[0]) {
+        write(leg, text);
+        legs.forEach((l) => l.querySelector('.say').classList.toggle('on', l === leg));
       }
       function update() {
         const box = trail.getBoundingClientRect();
@@ -964,9 +1049,48 @@
         said = (said + 1) % l.length;
         say(l[said]);
       });
-      document.querySelector('#join input').addEventListener('input', (e) => {
+      const form = document.querySelector('#join form');
+      form.name.addEventListener('input', (e) => {
         const name = e.target.value.trim().split(/\s+/)[0];
         if (name) say(`Nice to meet you, ${name}!`);
+      });
+      form.addEventListener('submit', (e) => {
+        e.preventDefault(); // preview: nothing is sent
+        const name = form.name.value.trim().split(/\s+/)[0];
+        const sheet = form.closest('.sheet');
+        sheet.querySelector('h3').textContent = 'You’re on the board';
+        sheet.querySelector('p').textContent =
+          'We’ll send an invite when there’s room. (Preview: nothing was sent.)';
+        form.remove();
+        say(`Pinned! See you in the city, ${name}.`);
+      });
+
+      // the viewer's tabs swap the picture and the caption
+      const tabs = [...document.querySelectorAll('.tab')];
+      const pic = document.querySelector('.viewer img');
+      const cap = document.querySelector('.caption');
+      function show(tab) {
+        tabs.forEach((t) => {
+          t.setAttribute('aria-selected', t === tab);
+          t.tabIndex = t === tab ? 0 : -1;
+        });
+        pic.src = tab.dataset.src;
+        pic.alt = tab.dataset.alt;
+        cap.replaceChildren(
+          Object.assign(document.createElement('b'), { textContent: tab.textContent.trim() + '.' }),
+          ' ' + tab.dataset.cap,
+        );
+      }
+      tabs.forEach((t, i) => {
+        t.addEventListener('click', () => show(t));
+        t.addEventListener('keydown', (e) => {
+          const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+          if (step) {
+            const next = tabs[(i + step + tabs.length) % tabs.length];
+            show(next);
+            next.focus();
+          }
+        });
       });
     </script>
   </body>
