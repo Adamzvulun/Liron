@@ -917,3 +917,15 @@
    - **Adam's, as in every release (DEPLOY, Releasing):** merge the release PR with a merge commit, watch DB migrate apply the five migrations to `waymark-prod`, then tag `v1.14.0` in GitHub Releases (the session's proxy refuses tags).
    - **The deck:** Adam attached the Lingualism **book** (the PDF). Phase 11's sentence list needs the **Anki deck** (`lingualism-pcav.apkg`): the script reads its note ids (`pcav:<n>`) and Arabic, which the book doesn't number. The PDF stays out of the repo (licensed to Adam, ADR 0011, 0054).
    - **The sentence list is built (2026-11-29):** Adam attached the deck (a two-part RAR, unpacked into `sources/`, gitignored). 325 sentences: only entries that end like a sentence, and a strict stemmer for this list (يلّا is not لا). A sample of 30 read against the script's matching: 26 clean, 4 with one likely untaught word (بصحى, هيك, نقّص, أكره), so about 13% may hold one. Accepted: the word bank shows every word as a tile. The release PR is #606.
+   - **Released (2026-11-29, `/away`, Adam: "continue working you have my ok for whatever you need", after "approved"):** #606 merged into `main` with a merge commit; DB migrate ran green (run 106), so the five migrations are on `waymark-prod`. **Left for Adam:** tag `v1.14.0` in GitHub Releases (the proxy refuses tags), and open www.waymarrk.com signed out and signed in.
+
+219. **Phase 11, Hear it, built (2026-11-29, `/away`).** With the deck's 325 sentences on `dev` (#607), 11.2 and 11.3 were built and go in one PR, as PLAN asks.
+   - **What a player gets:** the echo well's fifth practice. A deck sentence plays with no text (Again, and Slower at 0.75× with the pitch kept). You pick its meaning from 4, then put its words in order from a bank, right to left. Then you see it in Arabic, Hebrew letters, Latin and English. One save a round: reviews `hear:pcav:<n>`, two `listen` results a sentence, 3 XP a sentence, events `hear-round` and `hear-90`. A daily contract "Hear 2 rounds at the echo well" (15 gold), the Guidebook and Nour's card, and the long evenings' echo-well line.
+   - **Migration** `20270204000000_hear_it.sql` (insert-only, a copy of Spell it's): applies to `waymark-dev` on merge, and to prod with the next release.
+   - **Found on the way:** an interrupted `play()` counted as a broken recording, so tapping Slower right after the autoplay broke the sentence (fixed in `usePlayer.ts`).
+   - **Hear it opens at chapter 3:** the list's first real sentences need chapter 3's words (4 by then).
+   - **Decisions while Adam was away:**
+     - *XP for Hear it?* 3 a sentence, like shadowing; the spec gave none. **Provisional.** Undo: drop `xp` in `reportHear`.
+     - *The compass line:* every echo-well evening names Hear it once it's open, rather than alternating with the pairs. Undo: `road.ts`.
+     - *EARS 3's wording* matched to the flow: no Arabic before the meaning is picked (the word bank is Arabic), the full sentence only after both parts.
+     - *About 13% of sentences may hold one untaught word* (loose matching; HANDOFF 218). Accepted: the bank shows every word.

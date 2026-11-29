@@ -335,5 +335,8 @@ describe('The Long Road In as a road', () => {
     expect(lines.get('words')).toMatch(
       /^Tonight: the innkeeper’s table\. Keep your [\d,]+ words fresh\.$/,
     );
+    expect(lines.get('echo')).toBe(
+      'Tonight: the echo well. Hear a whole sentence, then say what it meant.',
+    );
   });
 });

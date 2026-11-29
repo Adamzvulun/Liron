@@ -60,6 +60,7 @@ Three a day on the Notice Board ([ADR 0032](../decisions/0032-subject-events-and
 | Morse, once you've run a callsign rush on an earlier day: a rush · 3 callsigns above your speed | 1 · 3 | 15 · 20 |
 | Arabic: a letters session at 90% · 2 letters sessions · a slate page · a coffee corner visit | 1 · 2 · 1 · 1 | 20 · 15 · 15 · 15 |
 | Arabic, once you've had a session at the innkeeper's table on an earlier day: 2 word sessions · a word session at 90% | 2 · 1 | 15 · 20 |
+| Arabic, once you've finished a Hear it round at the echo well on an earlier day: 2 rounds | 2 | 15 |
 | **Master contracts** (task 4.1, [ADR 0048](../decisions/0048-the-long-evenings.md)), from the day after a road's finale; they take that road's place on the board. Morse: 3 Koch runs at 90% · 5 recognition rounds · 2 whole Codebook rounds · a rush best · a clean, fast contact | 3 · 5 · 2 · 1 · 1 | 35 · 30 · 35 · 35 · 40 |
 | Master, Arabic: 2 word sessions at 90% · 2 chats at the inn · 10 shadowed sentences · 4 echo well rounds | 2 · 2 · 10 · 4 | 35 · 35 · 30 · 30 |
 
