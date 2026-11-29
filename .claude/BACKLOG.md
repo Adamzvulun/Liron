@@ -3,7 +3,7 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- **Phase 16, the landing page** ([#573](https://github.com/Adamzvulun/Liron/issues/573)): Adam's go was given 2026-11-29 (`/away`), and Analytics is on. 16.1–16.2 merged (#585). 16.4, 16.7 and 16.8 are built; next come 16.5's checks, Nour on the page (16.3), and the release (16.6, Adam's).
+- **Phase 16, the landing page** ([#573](https://github.com/Adamzvulun/Liron/issues/573)): Adam's go was given 2026-11-29 (`/away`), and Analytics is on. 16.1–16.2 merged (#585). 16.3, 16.4, 16.7 and 16.8 are built (#586, #587). 16.5's local checks are done; its live checks and the release (16.6) are Adam's.
 
 ## Next
 1. **15.7, the songs' follow-ups** ([#562](https://github.com/Adamzvulun/Liron/issues/562)): needs no keys, but needs Adam's go before it's built.

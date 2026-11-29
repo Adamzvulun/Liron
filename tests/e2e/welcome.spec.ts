@@ -22,6 +22,14 @@ test('a hash on the bare address, such as an expired reset link, reaches the gat
   await expect(page).not.toHaveURL(/\/welcome\//);
 });
 
+test('Nour stands in the doorway: the picture loads', async ({ page }) => {
+  await page.goto('/welcome/');
+  const nour = page.locator('.doorway__nour');
+  await expect
+    .poll(() => nour.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+    .toBeGreaterThan(0);
+});
+
 test('Sign in leads to the login form', async ({ page }) => {
   await fakeSupabase(page);
   await page.goto('/welcome/');

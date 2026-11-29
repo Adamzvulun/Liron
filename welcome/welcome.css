@@ -109,6 +109,16 @@ p {
     radial-gradient(ellipse at 50% 100%, var(--lamplight), var(--brass) 35%, transparent 75%),
     #1a0f08;
   box-shadow: 0 0 80px 10px rgb(255 211 107 / 30%);
+  /* Nour, the lamplighter, waits in the doorway: the page's host. */
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.doorway__nour {
+  width: 70%;
+  height: auto;
+  margin-bottom: -4px;
 }
 
 @media (min-width: 760px) {

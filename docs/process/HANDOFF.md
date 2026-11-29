@@ -798,8 +798,22 @@
    - **16.1:** [ADR 0060](../decisions/0060-a-landing-page.md).
    - **16.2:** the page's words, [docs/design/landing/copy.md](../design/landing/copy.md), a draft for Adam to edit (the "Why I built this" note above all).
    - **16.4, 16.7, 16.8:** the page at `/welcome/` (`welcome/index.html`, `welcome.css`), the sign-ups (`api/testing.ts`, migration `20270202000000_testing_requests.sql`, `welcome/form.js`) and analytics (one script tag on the landing page). Login is at `/login`. Screenshots are in `docs/design/landing/`.
+   - **16.3:** Nour stands in the lit doorway at the top, as `welcome/nour.svg`, written out by the app's own avatar painter (`node scripts/nour-svg.ts`). A test fails if the picture drifts from the painter.
+   - **16.5, the local checks** (2026-11-29):
+     - axe passes, and there's no sideways scroll at 375 px (e2e);
+     - the link card's tags are in the built page;
+     - the built page is about 36 kB (HTML, CSS, scripts and Nour), plus fonts.
+     - **First paint**, on a throttled phone (4× CPU, 1.6 Mbps, 150 ms), local preview, 5 runs:
+       - `/welcome/` paints in about 0.6 s and loads in about 1.4 s;
+       - arriving at `/` signed out shows the app's loading scene first, and the page is up after about 3.2 s;
+       - so the redirect costs about 1.8 s. A tiny early redirect script would save it, but it would skip the kept-deck wipe when a session expires, so it's left for Adam to weigh. **Provisional:** keep the app's redirect.
+     - **The live checks need Adam,** because Claude can't reach the dev site:
+       - on the dev site, `/welcome/` and `/welcome` show the page, not the app;
+       - `/_vercel/insights/script.js` answers with JavaScript (if not, use the path the project's Analytics settings give);
+       - a visit shows up in Analytics;
+       - pasting the link in WhatsApp shows the card;
+       - a test sign-up lands in `testing_requests` after the migration runs.
    - **Not done yet:**
-     - Nour on the page (16.3): the painted Nour needs canvas and React, so the page has a lit CSS doorway for now.
      - Credits in the footer: the repo has no credits page.
      - 16.5 checks on a preview deploy that Vercel serves `/welcome/` and the analytics script ahead of the catch-all rewrite.
    - **Adam's step:** run migration `20270202000000_testing_requests.sql` on production at release, as with every migration. Sign-ups are in Supabase's Table Editor (RUNNING.md).
