@@ -29,6 +29,8 @@ form?.addEventListener('submit', async (event) => {
     });
     if (res.ok) {
       message = MESSAGES.ok;
+      // tour.js listens, so Nour can say something.
+      form.dispatchEvent(new CustomEvent('joined', { detail: { name: data.get('name') } }));
       form.reset();
     } else if (res.status === 429) message = MESSAGES.full;
   } catch {

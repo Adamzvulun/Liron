@@ -1,6 +1,6 @@
 # The landing page's words
 
-**Status:** draft 2 (2026-11-29), for Adam to edit. Draft 1 is live on `dev`. Draft 2 replaces it when the street layout is built (#573, 16.9–16.12).
+**Status:** draft 3 (2026-11-29), live on `dev` with the trail design (proposal C, [proposals/README.md](proposals/README.md)). Draft 2's words stay where the sections stayed; the street's doorways and the day strip are gone.
 
 **Adam's rules:**
 - Waymark is a **learning hub that currently has** Arabic and Morse.
@@ -23,7 +23,7 @@
 - The FAQ's "What will I learn?": the doorways answer it.
 - "How long until I get an invite?" is answered inside "Who can join?".
 
-## The street (first screen)
+## The first screen
 
 **Learn things by walking around a city.**
 
@@ -32,49 +32,62 @@ Waymark is a small, private learning hub. Every subject has its own hall. You wa
 - Button: **Join the private testing**
 - Quiet link, top corner: Sign in
 - Under the button: *Have an invite? Open the link you were sent.*
-- Nour, by the lamp post: *“Lost? I light the lamps here. Follow them.”*
 
-## The doorways: the halls
+**The viewer's tabs and captions:**
+- **The square.** Two halls are open. More are being built. The empty lot is where the next one goes.
+- **The Caravanserai.** The Arabic hall. Start with the first letter, then chat with the regulars over coffee.
+- **The Signal Tower.** The Morse hall. Learn each letter by ear, then send messages on a key.
+- **Your house.** It starts bare and fills up as you learn. Friends can visit and leave a gift.
 
-**Two halls are open. More are being built.**
+## Nour on the trail
 
-- **The Caravanserai: Arabic.** Start with the first letter. Later you chat with the regulars over coffee, and soon you’ll sing along to songs. Thousands of words live in this courtyard.
-- **The Signal Tower: Morse code.** Start with the first beeps. You end up sending messages with a key. You learn it by ear.
-- **The empty lot.** *The next hall goes here.* What would you like to learn? Tell us when you sign up.
+Nour walks down the trail as you scroll and says a line beside each signboard. Clicking Nour gives the stop's second line.
 
-## The lamplit strip: how a day goes
+| Stop | First line | Second line |
+|---|---|---|
+| Why I built this | I’m Nour. I light the lamps along this trail. Walk with me. | Adam built this city one hall at a time. |
+| What’s different here | Try the medallions. Each one does a little something. | No energy bar here. Walk as long as you like. |
+| Join the private testing | Pin your name on the board, and I’ll carry your invite. | Tell us what to build on the empty lot! |
+| Questions | Ask away. I keep the lamp lit all night. | That’s the end of the trail. Thanks for walking it. |
 
-1. **Walk in.** The city is where you left it, with the lanterns lit.
-2. **Learn a few new things.** Just a handful.
-3. **Meet the old ones again.** They show up as you’re about to lose them.
-4. **Watch your place grow.** Rooms and ranks come as you go, and there’s a streak to keep.
+- Typing a name in the form: *Nice to meet you, Dana!* (the first name typed).
+- After the form goes through: *Pinned! See you in the city, Dana.*
 
-Friends can drop in, too. Add one and you can walk into their home. Challenge them in the arena. Send a gift either way.
+## The sealed letter: why I built this
 
-## The door with a note: why I built this
+*(Claude's draft from `docs/vision.md`, shown without a draft mark at Adam's word, 2026-11-29, until he rewrites it, #595.)*
 
-*(Placeholder. Adam writes this himself, even if it’s three lines. Every personal claim below is Claude’s guess.)*
-
-I kept starting things I wanted to learn, and I kept quietly stopping. The apps I tried felt like homework, and I ignored their reminders. So I built a city I’d want to walk back into. Each subject is a hall, and what I learn turns into something I can see. It’s made for a few people, and it gets a new hall when one is ready.
+I wanted to learn the Arabic people speak around me in Israel, and Morse code by ear. I wanted both in one place, so I built one: a small city where each subject gets its own hall. It’s made for me and a few friends, and it gets a new hall when one is ready.
 
 — Adam
 
+## The medallions: what’s different here
+
+Each point is true of the app; the sources are in [proposals/README.md](proposals/README.md).
+
+- **The Arabic people actually speak.** Spoken Palestinian Arabic, recorded by native speakers, in Arabic script from day one. Hebrew helps as a bridge.
+- **You talk with people, not a quiz.** The regulars at the coffee corner and the radio room answer the way a person would.
+- **Morse that really sticks.** The proven Koch way: one letter at a time, at real speed, by sound. Then you key replies yourself, and the key reads your timing. You end up chatting with operators on the radio.
+- **Reviews at the right moment.** Words come back just before you’d forget them, so they stick.
+- **Your progress is a place.** Your room fills up and your rank grows. Friends visit, challenge you and leave a gift.
+- **Rewarded for real skill.** A new rank opens only when you can really do something, like key Morse at 15 words a minute. No XP races, no leagues, no ads, and no energy bar that runs out.
+
 ## The notice board: join the private testing
 
-Waymark is early and small, and the people who use it shape it. Leave your name and we’ll send you an invite when there’s room.
+**Leave your name** (the pinned form): Waymark is early and small. We’ll send you an invite when there’s room.
 
 - **Name**
 - **Email**
 - **What would you like to learn?** (optional)
 - ☐ I agree that Waymark keeps my name and email to invite me.
 
-Beside the button: *We use this only to invite you. We delete it once you’re invited or turned down, or when you ask by replying to the invite or writing to adam.zvulun@gmail.com.* (Adam chose this address on 2026-11-29. It’s a mailto link.)
-
 Button: **Ask to join**
 
 - **On success, and for an email already on the list:** *Thank you! You’re on the list.*
 - **Full for now:** *We’ve had a lot of requests. Please try again later.*
 - **Any other error:** *Something went wrong. Please try again in a moment.*
+
+**Wanted: a new hall** (a pinned note): The next hall goes on the empty lot. Tell us what you’d like to learn, and it may be the next one.
 
 ## Nour’s window: questions
 
@@ -92,8 +105,9 @@ Button: **Ask to join**
 
 *(Check before shipping: whether the free answer should say more about later, and whether "a personal project" is how Adam wants to put it. Both are Adam's call.)*
 
-## Your privacy, plainly (on the notice board, beside the form)
+## Your privacy, plainly (a pinned note on the board)
 
+- We use your name and email only to invite you. We delete them once you’re invited or turned down, or when you ask by replying to the invite or writing to adam.zvulun@gmail.com. (Adam chose this address on 2026-11-29. It’s a mailto link.)
 - Waymark is private and invite-only.
 - We keep your progress and your email address. We sell nothing and run no ads. Friends you add can see your progress.
 - What you say to the regulars, the radio room and the coach goes to AI services so they can reply.
@@ -102,6 +116,6 @@ Button: **Ask to join**
 
 ## Footer
 
-Sign in · Join the private testing · The code, for the curious · Contact (a mailto to the same address)
+Sign in · Contact (a mailto to the same address). The link to the code was removed at Adam's word (2026-11-29).
 
 (Credits join the footer once the repo has a credits page.)

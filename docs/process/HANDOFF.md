@@ -874,3 +874,16 @@
      - The copy test checks only the questions.
      - The page is about 6,000 px tall on a phone.
    - **Adam's, before the release (16.6):** write the note (#595, still a marked placeholder), have two friends read the page (#596), 16.5's live checks, and the two migrations.
+214. **Landing page round 3: the trail, built (2026-11-29, `/away`).** Adam rejected round 2 ("chaos is the theme"), compared four proposals, then shaped proposal C over several rounds (`docs/design/landing/proposals/`, README). He said "ok the design is set", then `/away` with the build as the focus.
+   - **What's built:** `welcome/` is rebuilt from `proposals/c-tour.html`:
+     - the first screen's viewer with four tabs that crossfade (`welcome/img/*.webp`, about 240 kB);
+     - a trail of waymarks down a dark page, with a hanging signboard at each stop;
+     - Nour walks the trail as you scroll (`welcome/tour.js`) and says a line beside each signboard; clicking Nour gives the next line, and typing a name gets a greeting;
+     - scroll snap (proximity) to each stop, the sealed letter, six medallions, the notice board with the real form, the arched window of questions, a footer with Sign in and Contact.
+   - **Retired:** round 2's street scene (`welcome/scene*`, `tests/scene.test.ts`, `tests/e2e/scene.spec.ts`), with Adam's OK.
+   - **Decisions while Adam was away:**
+     - *Where does "Your privacy, plainly" go, since the design shows only one privacy line?* Kept all its bullets as a third pinned note under "Wanted: a new hall". Why: dropping privacy text is a cut, not an order. Undo: delete `.sheet--privacy` from `welcome/index.html`. **Provisional.**
+     - *Keep "Open all" in the questions?* Yes, centered at the top of the window. Why: it's tested and costs nothing. Undo: remove `.faq__tools`.
+     - *Keep the consent checkbox and textarea the design left out?* Yes: the API needs consent. Why: the form's behavior must not change.
+     - *Nour's lines and the viewer's captions* are the preview's words, now in copy.md draft 3.
+   - **Adam's, before the release (16.6):** the note (#595; the draft shows without a mark at his word), two friends read it (#596), 16.5's live checks.

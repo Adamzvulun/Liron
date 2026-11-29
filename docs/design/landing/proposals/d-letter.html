@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Proposal D: A letter</title>
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      /* D — a letter. Waymark is made by one person for a few friends, so the page reads like a
+         letter on a desk: one sheet, one column, postcards from the city pinned in the margin. */
+      :root {
+        --desk: #5a3a24;
+        --sheet: #fbf1d8;
+        --ink: #24160e;
+        --muted: #5c4433;
+        --rule: #e2cfa6;
+        --wax: #9a3f1f;
+      }
+      body {
+        background: var(--desk);
+        color: var(--ink);
+      }
+      .top {
+        display: flex;
+        justify-content: space-between;
+        padding-block: 18px;
+        color: var(--sheet);
+      }
+      .mark {
+        font: 700 1.2rem 'Cinzel', serif;
+        text-decoration: none;
+      }
+      .sheet {
+        position: relative;
+        width: min(760px, 100% - 24px);
+        margin: 8px auto 64px;
+        padding: clamp(28px, 6vw, 72px);
+        background: var(--sheet);
+        border-radius: 4px;
+        box-shadow: 0 30px 60px #0005;
+      }
+      .nour {
+        float: right;
+        width: clamp(110px, 18vw, 160px);
+        margin: -8px -8px 8px 20px;
+        shape-outside: margin-box;
+      }
+      h1 {
+        font-size: clamp(2rem, 4.4vw, 3rem);
+      }
+      .sheet p {
+        margin-top: 16px;
+        line-height: 1.65;
+      }
+      .lead {
+        font-size: 1.2rem;
+      }
+      .btn {
+        display: inline-block;
+        margin-top: 22px;
+        padding: 13px 24px;
+        border-radius: 10px;
+        background: var(--wax);
+        color: var(--sheet);
+        font-weight: 700;
+        font-size: 1.1rem;
+        text-decoration: none;
+      }
+      .note {
+        font-size: 1rem;
+        color: var(--muted);
+      }
+      h2 {
+        font-size: clamp(1.4rem, 2.6vw, 1.8rem);
+        margin-top: 56px;
+        padding-top: 32px;
+        border-top: 1px solid var(--rule);
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 28px;
+        margin-top: 24px;
+      }
+      .card {
+        margin: 0;
+        background: #fff;
+        padding: 10px 10px 14px;
+        box-shadow: 0 6px 18px #24160e33;
+        rotate: -1.5deg;
+      }
+      .card + .card {
+        rotate: 1.2deg;
+      }
+      .card img {
+        aspect-ratio: 4 / 3;
+        object-fit: cover;
+        width: 100%;
+      }
+      .card figcaption {
+        margin-top: 10px;
+        font-size: 1rem;
+        color: var(--muted);
+      }
+      .card b {
+        color: var(--ink);
+        display: block;
+      }
+      ol {
+        margin: 16px 0 0;
+        padding-left: 1.4em;
+        line-height: 1.65;
+      }
+      li {
+        margin-top: 6px;
+      }
+      form {
+        display: grid;
+        gap: 14px;
+        margin-top: 20px;
+      }
+      input,
+      textarea {
+        border: 0;
+        border-bottom: 2px solid var(--muted);
+        border-radius: 0;
+        background: transparent;
+        padding-inline: 0;
+      }
+      details {
+        border-bottom: 1px solid var(--rule);
+        padding-block: 12px;
+      }
+      details p {
+        margin-top: 6px !important;
+        color: var(--muted);
+      }
+      .sign {
+        margin-top: 40px;
+        font-style: italic;
+        font-size: 1.2rem;
+      }
+      footer {
+        text-align: center;
+        padding-bottom: 40px;
+        color: var(--sheet);
+        font-size: 1rem;
+      }
+      footer a {
+        margin: 0 10px;
+      }
+      @media (max-width: 640px) {
+        .cards {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="top wrap">
+      <a class="mark" href="#">Waymark</a>
+      <a href="#">Sign in</a>
+    </nav>
+    <article class="sheet">
+      <img class="nour" src="img/nour.svg" alt="Nour, the lamplighter, holding a lantern" />
+      <h1>Learn things by walking around a city.</h1>
+      <p class="lead">
+        Waymark is a small, private learning hub. Every subject has its own hall. You walk in, learn
+        something, and your corner of the city gets a little bigger.
+      </p>
+      <a class="btn" href="#join">Join the private testing</a>
+      <p class="note">Have an invite? Open the link you were sent.</p>
+
+      <h2>Two halls are open. More are being built.</h2>
+      <div class="cards">
+        <figure class="card">
+          <img src="img/caravanserai.jpg" alt="The Caravanserai's courtyard at night" />
+          <figcaption>
+            <b>The Caravanserai: Arabic</b>Start with the first letter. Later you chat with the
+            regulars over coffee, and soon you’ll sing along to songs.
+          </figcaption>
+        </figure>
+        <figure class="card">
+          <img src="img/signal-tower.jpg" alt="Inside the Signal Tower" />
+          <figcaption>
+            <b>The Signal Tower: Morse code</b>Start with the first beeps. You end up sending
+            messages with a key. You learn it by ear.
+          </figcaption>
+        </figure>
+      </div>
+
+      <h2>How a day goes</h2>
+      <ol>
+        <li><b>Walk in.</b> The city is where you left it, with the lanterns lit.</li>
+        <li><b>Learn a few new things.</b> Just a handful.</li>
+        <li><b>Meet the old ones again.</b> They show up as you’re about to lose them.</li>
+        <li>
+          <b>Watch your place grow.</b> Rooms and ranks come as you go, and there’s a streak to keep.
+        </li>
+      </ol>
+
+      <h2>Why I built this</h2>
+      <p>
+        (Adam’s own note goes here, a few lines in his words. This proposal leans on it most, so it
+        only works once he writes it.)
+      </p>
+
+      <h2 id="join">Join the private testing</h2>
+      <p>Leave your name and we’ll send you an invite when there’s room.</p>
+      <form>
+        <label>Name <input /></label>
+        <label>Email <input /></label>
+        <label>What would you like to learn? (optional) <input /></label>
+        <p><a class="btn" href="#">Ask to join</a></p>
+      </form>
+
+      <h2>Questions</h2>
+      <details open>
+        <summary>Is it free?</summary>
+        <p>Yes. There’s nothing to pay for, and no ads.</p>
+      </details>
+      <details><summary>Who can join?</summary></details>
+      <details><summary>What does “private testing” mean?</summary></details>
+      <details><summary>Do I need to know any Arabic or Morse first?</summary></details>
+      <details><summary>How much time does it take?</summary></details>
+      <details><summary>Who can see what I do?</summary></details>
+      <details><summary>Who makes this?</summary></details>
+      <p class="sign">— Adam</p>
+    </article>
+    <footer>
+      <a href="#">Sign in</a><a href="#">The code, for the curious</a><a href="#">Contact</a>
+    </footer>
+  </body>
+</html>
