@@ -11,7 +11,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 3. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): 11.1 merged, but players can't see it yet. 11.2 and 11.3 need the sentence list (Blocked).
 
 ## Waiting for Adam
-- **Phase 16, the landing page** ([#573](https://github.com/Adamzvulun/Liron/issues/573)): researched (HANDOFF 210). It waits on his answers to the 12 questions (#574), then his go.
+- **Phase 16, the landing page** ([#573](https://github.com/Adamzvulun/Liron/issues/573)): researched and answered (HANDOFF 210). It waits on his go; Analytics must be enabled in Vercel for 16.8.
 - **15.6, release v1.13.0** (#528): after the keys and the eval; a release is Adam's.
 - **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
 
