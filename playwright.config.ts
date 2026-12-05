@@ -58,7 +58,8 @@ export default defineConfig({
   webServer: {
     command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
+    // Never reuse: a preview left running serves an old build, so the run fails fast instead.
+    reuseExistingServer: false,
     timeout: 120_000,
     // A fake Supabase address: tests answer its requests themselves (tests/e2e/fake-supabase.ts).
     env: {

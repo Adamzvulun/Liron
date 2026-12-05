@@ -53,6 +53,19 @@
       }
     },
     {
+      "id": "arabic-hear",
+      "subject": "arabic",
+      "type": "contract",
+      "data": {
+        "metric": "event",
+        "kind": "hear-round",
+        "target": 2,
+        "gold": 15,
+        "text": "Hear 2 rounds at the echo well",
+        "requires": "hear-round"
+      }
+    },
+    {
       "id": "arabic-song",
       "subject": "arabic",
       "type": "contract",

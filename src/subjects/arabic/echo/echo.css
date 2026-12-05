@@ -88,3 +88,63 @@
   margin: 0;
   font-style: italic;
 }
+
+/* Hear it (#504) */
+.echo__meanings {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.arabic__choice.echo__meaning {
+  min-height: 52px;
+  padding: 8px 12px;
+  font-size: 17px;
+  box-shadow: 0 3px 0 var(--ink);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.echo__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  margin-bottom: 10px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(36, 22, 14, 0.08);
+}
+
+.echo__tile {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 14px;
+  border: var(--outline-ui);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fff6df, #ead3a3);
+  color: var(--ink);
+  font-size: 26px;
+  cursor: pointer;
+}
+
+.echo__tile:disabled {
+  cursor: default;
+}
+
+.echo__tile.is-right {
+  background: linear-gradient(180deg, #d9f2c4, #9fd27a);
+}
+
+.echo__tile.is-wrong {
+  background: linear-gradient(180deg, #fbd6cc, #e58b74);
+}
+
+.echo__reveal {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}

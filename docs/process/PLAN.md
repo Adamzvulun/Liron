@@ -471,9 +471,9 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 **Goal:** understand spoken Arabic, the vision's first goal. **Hear it** in the echo well: a native deck sentence with no text, then its meaning, then its words in order from a word bank. Spec: [arabic-listening.md](../game/arabic-listening.md). The deck has 536 recorded sentences of four words or more.
 
 ### ☑ 11.1 (#503) · v1.9 · The sentence pool and its reviews
-### ☐ 11.2 (#504) · v1.9 · *Hear it* in the echo well
-### ☐ 11.3 (#505) · v1.9 · Contract, events, the road and the Guidebook
-### ☐ 11.4 (#506) · v1.9 · Release v1.9.0
+### ☑ 11.2 (#504) · v1.9 · *Hear it* in the echo well
+### ☑ 11.3 (#505) · v1.9 · Contract, events, the road and the Guidebook
+### ☐ 11.4 (#506) · v1.9 · Release v1.9.0 (ships as v1.15.0: versions only go up)
 
 **Order:** 11.1–11.3 in one PR, then 11.4.
 
@@ -515,7 +515,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☐ 15.3 (#525) · v1.13 · `api/song.ts`: lookup, Gemini listens, explain, shared songbook, limits
 ### ☑ 15.4 (#526) · v1.13 · The singer's corner (and 15.1's privacy lines, as a guidebook page)
 ### ☑ 15.5 (#527) · v1.13 · *Keep this line*: song review cards, events, contract
-### ☐ 15.6 (#528) · v1.13 · Release v1.13.0
+### ☐ 15.6 (#528) · Release the songs (as the next free number; v1.13.0 is retired)
 ### ☑ 15.7 (#562) · v1.13+ · The follow-ups from 15.4 and 15.5 (the corner in `ARABIC_DOORS` and the axe accessibility check, lesson words counted as known, removing a kept line)
 
 ## Phase 16 — The front door: a landing page (#573)
@@ -527,7 +527,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 16.3 (#576) · The look: a mockup on the grounds, Nour as host
 ### ☑ 16.4 (#577) · Build it; signed-out `/` shows it, login moves to `/login`
 ### ☑ 16.5 (#578) · Checks: axe, phone width, first paint, link previews, preview deploy (the local checks HANDOFF 211; the live ones Adam's, done 2026-11-29)
-### ☐ 16.6 (#580) · Release, as v1.14.0 (Adam approved 2026-11-29; HANDOFF 218)
+### ☑ 16.6 (#580) · Release, as v1.14.0 (released 2026-11-29, #606; HANDOFF 218)
 ### ☑ 16.7 (#582) · The "Join the private testing" form
 ### ☑ 16.8 (#583) · Vercel Web Analytics on the landing page
 
