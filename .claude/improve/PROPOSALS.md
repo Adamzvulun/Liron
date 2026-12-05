@@ -11,6 +11,8 @@
 
 ## #14 E2e runs fail on a leftover preview server instead of testing its old build
 
+**Status:** applied 2026-12-05 (e1868a8; see CHANGELOG.md).
+
 **Class:** needs-Adam (a test-config change, outside the small list).
 
 **Problem and evidence:**
@@ -71,6 +73,8 @@ In the same PR, the two HANDOFF notes (lines 233 and 387) say that a leftover se
 
 ## #16 Briefs say what earlier tasks already built
 
+**Status:** applied 2026-12-05 (0c92fab; see CHANGELOG.md).
+
 **Class:** needs-Adam (an orchestrator rule in CLAUDE.md, Budget).
 
 **Problem and evidence:** 4 of the last 22 task rows record a brief that left out something already known:
@@ -96,6 +100,8 @@ In the same PR, the two HANDOFF notes (lines 233 and 387) say that a leftover se
 **Measure:** LOG lessons that say a brief missed something (4 in the last 22 rows; target 0 by retro 5); first-time pass rate on builder rows (0 of 2 this retro).
 
 ## #17 CLAUDE.md points to LOG.md's legend instead of listing three results
+
+**Status:** applied 2026-12-05 (b32e04c; see CHANGELOG.md).
 
 **Class:** needs-Adam (CLAUDE.md, Self-improvement). It merges text, so the rule is stated once.
 
