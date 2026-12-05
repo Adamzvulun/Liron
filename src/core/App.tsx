@@ -85,6 +85,7 @@ const HouseRoom = lazy(() => views().then((m) => ({ default: m.HouseRoom })));
 const MarketBackdrop = lazy(() => views().then((m) => ({ default: m.MarketBackdrop })));
 const BoardBackdrop = lazy(() => views().then((m) => ({ default: m.BoardBackdrop })));
 const TogetherQuest = lazy(() => views().then((m) => ({ default: m.TogetherQuest })));
+const WeeklyLeague = lazy(() => views().then((m) => ({ default: m.WeeklyLeague })));
 const Arena = lazy(() => views().then((m) => ({ default: m.Arena })));
 const ArenaBackdrop = lazy(() => views().then((m) => ({ default: m.ArenaBackdrop })));
 
@@ -696,6 +697,7 @@ function Lobby({ player }: { player: Player }) {
                       onOpen={openChest}
                     />
                     {together && <TogetherQuest source={together} onPurse={player.purse} />}
+                    {together && <WeeklyLeague source={together} />}
                     {fellowship && (
                       <PartyFeed source={fellowship} places={PLACES} today={state.today.day} />
                     )}

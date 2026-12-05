@@ -789,3 +789,75 @@ describe('the wire (task 3.6, ADR 0046): who may join a private Realtime channel
     }
   });
 });
+
+describe('the weekly league (#571)', () => {
+  type League = {
+    week: string;
+    rows: { id: string; name: string; xp: number; me: boolean }[];
+    last_week_mine: number;
+  };
+  const league = async (who: string) =>
+    (await as(who, 'select fellowship_league()')) as League | null;
+  /** Gives a player `xp` on the day `offset` days from this week's Monday. */
+  const earn = (who: string, offset: number, xp: number) =>
+    rows(
+      `insert into daily_activity (user_id, day, xp)
+       values ($1, date_trunc('week', now() at time zone 'UTC')::date + $2::int, $3)`,
+      [who, offset, xp],
+    );
+
+  it('is only for a player with an accepted friend', async () => {
+    expect(await league(A)).toBeNull();
+    await ask(A, await code(B));
+    expect(await league(A)).toBeNull();
+  });
+
+  it('lists you and accepted friends only, never a pending friend or a stranger', async () => {
+    await befriend(A, B);
+    await ask(A, await code(C));
+    const [stranger] = await others(1);
+    await earn(A, 0, 10);
+    await earn(B, 0, 30);
+    await earn(C, 0, 99);
+    await earn(stranger as string, 0, 99);
+    const l = (await league(A)) as League;
+    expect(l.rows).toEqual([
+      { id: B, name: 'Basma', xp: 30, me: false },
+      { id: A, name: 'Adam', xp: 10, me: true },
+    ]);
+    // The friend sees the same two, with their own row marked.
+    expect((await league(B))?.rows.map((r) => [r.id, r.me])).toEqual([
+      [B, true],
+      [A, false],
+    ]);
+    // A removed friend is gone at once, both ways.
+    await as(A, 'select remove_friend($1)', [B]);
+    expect(await league(A)).toBeNull();
+    expect(await league(B)).toBeNull();
+  });
+
+  it('counts Monday to today only, and gives your last week apart', async () => {
+    await befriend(A, B);
+    const today = ((await rows(`select now()::date as d`))[0] as { d: Date | string }).d;
+    const dow = (new Date(today).getUTCDay() + 6) % 7; // days since Monday
+    await earn(A, 0, 5); // Monday
+    if (dow > 0) await earn(A, dow, 7); // today
+    await earn(A, -1, 40); // last Sunday
+    await earn(A, -7, 11); // last Monday
+    await earn(A, -8, 100); // the week before last
+    await earn(A, 7, 1000); // next Monday
+    const l = (await league(A)) as League;
+    expect(l.rows.find((r) => r.me)?.xp).toBe(dow === 0 ? 5 : 12);
+    expect(l.last_week_mine).toBe(51);
+    // A friend with no XP this week still has a row, at 0.
+    expect(l.rows.find((r) => r.id === B)?.xp).toBe(0);
+    expect(new Date(`${l.week}T00:00:00Z`).getUTCDay()).toBe(1);
+  });
+
+  it('breaks ties by name', async () => {
+    await befriend(A, B);
+    await earn(A, 0, 4);
+    await earn(B, 0, 4);
+    expect((await league(B))?.rows.map((r) => r.name)).toEqual(['Adam', 'Basma']);
+  });
+});
