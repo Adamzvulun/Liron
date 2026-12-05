@@ -125,7 +125,7 @@ A version is **done** when everything in its list is true *and* the release step
 2. The full local checks pass on `dev` (HANDOFF lists them), and CI on `dev` is green with a job log that checks out.
 3. `package.json` carries the version. `docs/process/releases/vX.Y.0.md` says what a player gets, in plain words. `tests/version.test.ts` fails until the version matches the newest notes.
 4. **A release branch, `release/vX.Y.0`, is cut from `dev` at that commit**, and the release PR goes from it into `main`. This is new (ADR 0040). It lets work on the next version go on in `dev` while Adam takes his time, without that work slipping into the release.
-5. **Adam's part:** for an X.0, the release checklist (about 45 minutes; extended for what's new). For an X.Y, a short list of the new things only (about 10 minutes). Then he merges the release PR, watches the DB migrate run on `main` go green, signs in on the live site, and creates the tag and its GitHub Release.
+5. **Adam's part:** for an X.0, the release checklist (about 45 minutes; extended for what's new). For an X.Y, a short list of the new things only (about 10 minutes). Then he merges the release PR, watches the DB migrate run on `main` go green, signs in on the live site, and tags it (`scripts/tag-releases.sh`, run where pushing a tag works; then a GitHub Release if wanted).
 6. Problems he finds before merging are fixed on `dev` and brought to the release branch. Problems found after are X.Y.Z fixes: into `main` through a small PR, then merged back into `dev`.
 7. STATUS, ROADMAP and this file's map are updated: the version is marked released, with its date.
 
