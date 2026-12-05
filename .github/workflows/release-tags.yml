@@ -36,7 +36,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           bash scripts/tag-releases.sh
           tag="v$(jq -r .version package.json)"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
             echo "$tag already tagged"
           else
             git tag -a "$tag" "$GITHUB_SHA" -m "Waymark $tag (notes: docs/process/releases/)"
