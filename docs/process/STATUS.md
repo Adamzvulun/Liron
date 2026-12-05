@@ -8,7 +8,7 @@
 
 ## Where we are
 
-**Waymark is live at v1.8.0** (safe for friends, faster Morse, the milestone check, Spell it); v1.7.0 was visiting together (v1.6.0 was the roof; v1.4.0 made a home of your own) ([www.waymarrk.com](https://www.waymarrk.com), 2026-11-28). Phases 1–9 of [PLAN.md](PLAN.md) are built. Phases 10–15 are built on `dev` as far as they can go without Adam (2026-11-27); none is released yet. Adam's own items are the first friends and the parked items in [LATER.md](LATER.md). Since v1.0.0: friends read the deck (v1.1), invite links (v1.2), the square on an iPhone (v1.2.x), and Nour the lamplighter's guide for new players (v1.3). Each release's notes are in [releases/](releases/) and the map in [VERSIONS.md](VERSIONS.md). The repo is public since 2026-11-22, with the deck's text out of its tree and its history ([ADR 0054](../decisions/0054-the-repo-goes-public.md)), so CI costs nothing.
+**Waymark is live at v1.14.0**, the front door (2026-11-29); every feature and its status is on one page in [FEATURE-MAP.md](FEATURE-MAP.md). Before it, v1.8.0 (safe for friends, faster Morse, the milestone check, Spell it); v1.7.0 was visiting together (v1.6.0 was the roof; v1.4.0 made a home of your own). Phases 1–16 of [PLAN.md](PLAN.md) are built; what waits on Adam is Phase 11 (*Hear it*, on `dev`, released after his try) and Phase 15's keys (the songs are live but switched off). Adam's own items are the first friends and the parked items in [LATER.md](LATER.md). Since v1.0.0: friends read the deck (v1.1), invite links (v1.2), the square on an iPhone (v1.2.x), and Nour the lamplighter's guide for new players (v1.3). Each release's notes are in [releases/](releases/) and the map in [VERSIONS.md](VERSIONS.md). The repo is public since 2026-11-22, with the deck's text out of its tree and its history ([ADR 0054](../decisions/0054-the-repo-goes-public.md)), so CI costs nothing.
 
 | | State |
 |---|---|
@@ -18,7 +18,7 @@
 | **After the end** | The long evenings: master contracts, a station of the day, personal bests to beat ([ADR 0048](../decisions/0048-the-long-evenings.md)) |
 | **Never lost** | One compass line says the next step everywhere: the square, both halls, every result screen. A first page greets a new player ([the Road](../game/the-road.md)) |
 | **The look** | Painted in the browser; no screen stands on a blue background ([Grounds](../design/grounds.md)) |
-| **Under it** | Login, saved progress, XP, levels, gold, gems, streaks, spaced repetition, ranks, achievements, friends, challenges, quests and gifts, the wire, two finales. 59 ADRs; unit and browser tests on every PR |
+| **Under it** | Login, saved progress, XP, levels, gold, gems, streaks, spaced repetition, ranks, achievements, friends, challenges, quests and gifts, the wire, two finales. 60 ADRs; unit and browser tests on every PR |
 
 ### What lives where, and how to run it
 - **The code:** `src/core/` is the platform, `src/subjects/<id>/` one subject each; content is data in `content/`; the database is `supabase/migrations/`. The [README](../../.github/README.md) has the map and every script (`npm run dev`, `npm test`, `npm run e2e`).
