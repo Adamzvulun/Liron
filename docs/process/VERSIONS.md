@@ -232,7 +232,7 @@ Phase 14 (#514): *Spell it* at the slate, and the inn on the Arabic keyboard ([a
 
 Phase 16 (#573): a landing page at `/` for signed-out visitors, with login at `/login`, the "Join the private testing" form and Vercel Web Analytics ([ADR 0060](../decisions/0060-a-landing-page.md)). It carries everything `dev` held on 2026-11-29 (Adam: "approved"), as v1.8.0 did: Phase 15's songs (15.1–15.5, 15.7) ship too, switched off until their keys are set. Numbered after v1.13.0 so v1.9.0 and v1.13.0 keep their planned phases (both retired in v1.15.0). Notes: [releases/v1.14.0.md](releases/v1.14.0.md).
 
-### v1.15.0 — Hearing the street *(prepared 2026-12-05)*
+### v1.15.0 — Hearing the street *(released 2026-12-05, #613)*
 
 Phase 11 (#496), planned as v1.9.0. After v1.14.0, semantic versions can only go up, so the planned numbers below 1.14 are retired: each remaining phase ships as the next free number (Claude, 2026-12-05, with Adam's "you decide everything"). Notes: [releases/v1.15.0.md](releases/v1.15.0.md).
 
