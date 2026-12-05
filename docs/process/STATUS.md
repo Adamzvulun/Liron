@@ -8,7 +8,7 @@
 
 ## Where we are
 
-**Waymark is live at v1.14.0**, the front door (2026-11-29); every feature and its status is on one page in [FEATURE-MAP.md](FEATURE-MAP.md). Before it, v1.8.0 (safe for friends, faster Morse, the milestone check, Spell it); v1.7.0 was visiting together (v1.6.0 was the roof; v1.4.0 made a home of your own). Phases 1–16 of [PLAN.md](PLAN.md) are built; what waits on Adam is Phase 11 (*Hear it*, on `dev`, released after his try) and Phase 15's keys (the songs are live but switched off). Adam's own items are the first friends and the parked items in [LATER.md](LATER.md). Since v1.0.0: friends read the deck (v1.1), invite links (v1.2), the square on an iPhone (v1.2.x), and Nour the lamplighter's guide for new players (v1.3). Each release's notes are in [releases/](releases/) and the map in [VERSIONS.md](VERSIONS.md). The repo is public since 2026-11-22, with the deck's text out of its tree and its history ([ADR 0054](../decisions/0054-the-repo-goes-public.md)), so CI costs nothing.
+**Waymark is live at v1.14.0**, the front door (2026-11-29); every feature and its status is on one page in [FEATURE-MAP.md](FEATURE-MAP.md). Before it, v1.8.0 (safe for friends, faster Morse, the milestone check, Spell it); v1.7.0 was visiting together (v1.6.0 was the roof; v1.4.0 made a home of your own). Phases 1–16 of [PLAN.md](PLAN.md) are built; Phase 11 (*Hear it*) ships as v1.15.0 ([notes](releases/v1.15.0.md)); what waits on Adam is Phase 15's keys (the songs are live but switched off). Adam's own items are the first friends and the parked items in [LATER.md](LATER.md). Since v1.0.0: friends read the deck (v1.1), invite links (v1.2), the square on an iPhone (v1.2.x), and Nour the lamplighter's guide for new players (v1.3). Each release's notes are in [releases/](releases/) and the map in [VERSIONS.md](VERSIONS.md). The repo is public since 2026-11-22, with the deck's text out of its tree and its history ([ADR 0054](../decisions/0054-the-repo-goes-public.md)), so CI costs nothing.
 
 | | State |
 |---|---|
@@ -36,11 +36,11 @@
 
 **Planned next (2026-11-23, not started; waits on Adam's go):** six phases in [PLAN.md](PLAN.md). Phases 10–14 come from a gap audit ([next-work-2026-11-23.md](../research/next-work-2026-11-23.md)), and Phase 15 from Adam's songs idea ([song-karaoke-2026-11-23.md](../research/song-karaoke-2026-11-23.md)). The planning docs are on PR [#512](https://github.com/Adamzvulun/Liron/pull/512), into `dev`:
 - **Phase 10, safe for friends** (#495, v1.8.0): our own error log (ADR 0058), take your data and leave, a dependency refresh, a tidy backlog.
-- **Phase 11, hearing the street** (#496, v1.9.0): sentence listening in the echo well.
+- **Phase 11, hearing the street** (#496, planned v1.9.0, ships as v1.15.0): sentence listening in the echo well.
 - **Phase 12, faster than thought** (#497, v1.10.0): Morse past 20 wpm, as ADR 0009 promised.
 - **Phase 13, true and lasting** (#513, v1.11.0): our Arabic checked against its Latin, the data budget, the milestone check.
 - **Phase 14, writing words** (#514, v1.12.0): *Spell it* at the slate.
-- **Phase 15, songs** (#522, v1.13.0): paste a YouTube link and learn the song, karaoke style.
+- **Phase 15, songs** (#522, planned v1.13.0, ships as the next free number): paste a YouTube link and learn the song, karaoke style.
   - Gemini (paid, about $0.03 a listen) hears the public link and writes the timed lyrics, with LRCLIB's lyrics as a hint.
   - Claude (paid, about $0.10 a song) explains each line.
   - Songs are shared between friends, so each is paid for once.
