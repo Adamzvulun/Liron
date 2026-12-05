@@ -124,7 +124,7 @@ The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); 
   - **1.16.0, songs:** the keys in Vercel and the eval (#525), then the release (15.6);
   - **2.0.0, the Fellowship opens:** a first real friend (3.7), then email invites, a weekly league and backups.
 - **Later** (by chapter):
-  - **3.0.0, Voices** (Azure, paid): the regulars' voices, pronunciation scoring, scoring your singing;
+  - **3.0.0, Voices** (Azure, paid): the regulars' voices, pronunciation scoring, scoring your singing, recordings for the phrases the deck lacks;
   - **4.0.0, More road** (a word source): more word chapters and a root explorer;
   - **5.0.0, A third guild** (a subject);
   - any time in 1.x: a combo bonus, the landing extras, pre-rendered scenery.

@@ -10,6 +10,8 @@
 
 ## #19 One statement of who merges and tags a release
 
+**Status:** waiting for Adam (`/improve 19`).
+
 **Class:** needs-Adam (an orchestrator rule in CLAUDE.md, plus the release docs that contradict it).
 
 **Problem and evidence:**
@@ -85,6 +87,8 @@ Logged as written, the pass rate is 2 of 6. Corrected, it is 1 of 6.
 **Measure:** rows committed with a placeholder or changed after the review (2 this retro; target 0); rows logged `first-pass` with no reviewer or with a review-fix commit (2 this retro; target 0); first-time review pass rate.
 
 ## #21 Every prompt or rule edit goes through an `improve:` commit
+
+**Status:** waiting for Adam (`/improve 21`).
 
 **Class:** needs-Adam (the Self-improvement block in CLAUDE.md).
 
