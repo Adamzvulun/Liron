@@ -10,8 +10,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 2. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): built on `dev` (HANDOFF 219). Left: 11.4, the release, after Adam tries it on the dev site.
 
 ## Waiting for Adam
-- **Retro 4's proposals #14, #16 and #17** (`.claude/improve/PROPOSALS.md`): #14 stops e2e reusing a stale preview server (a test-config change); #16 and #17 edit CLAUDE.md. Type `/improve <n>` to apply one.
-- **v1.14.0 is live** (#606, HANDOFF 218): Adam tags `v1.14.0` in GitHub Releases.
+- **Tag the releases** (v1.0.0 to v1.14.0): none was ever tagged. Claude's attempt was blocked by the session's permission check (2026-12-05), so Adam creates them in GitHub Releases, or allows Claude to.
 - **11.4, release v1.9.0** (#506): Adam tries Hear it on dev.waymarrk.com first (open the echo well at chapter 3 or later).
 - **15.6, release v1.13.0** (#528): after the keys and the eval; a release is Adam's.
 - **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
@@ -21,6 +20,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **Retro 4's #14, #16 and #17 applied; 11 finished issues closed** (2026-12-05, Adam: "you decide everything").
 - **The factory kit** (Adamzvulun/setup #1, 2026-11-30): this setup as a reusable kit and plugin, merged into `main` there.
 - **Landing page wording and the waymarrk.com docs** (#604, 2026-11-29, HANDOFF 217).
 - **Landing page round 3, the trail** (2026-11-29, `/away`, HANDOFF 214): Adam's chosen design built into `welcome/`; round 2's scene retired.

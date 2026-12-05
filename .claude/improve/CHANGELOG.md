@@ -25,6 +25,9 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-12-05 | #17 | CLAUDE.md points to LOG.md's legend for the result, instead of listing three (Adam: "you decide everything") | b32e04c | task rows whose result is outside the legend (target 0); `unreviewed` rows listed in each retro | |
+| 2026-12-05 | #16 | briefs say each term and what earlier tasks already built (Adam: "you decide everything") | 0c92fab | LOG lessons about a brief missing known context (4 of 22 at retro 4; target 0); first-time review pass rate | |
+| 2026-12-05 | #14 | e2e never reuses a leftover preview server (`reuseExistingServer: false`) (Adam: "you decide everything") | e1868a8 | LOG lessons naming a stale preview (2 rows, 3 reruns at retro 4; target 0); rework | |
 | 2026-11-29 | #18 | ROSTER: Budget and graph paragraphs point to CLAUDE.md, stale worktree reason fixed | ae62fb2 | prompt lines (364 → 362) | pending: retro 5 |
 | 2026-11-29 | #15 | reviewer and `/review` diff against a base sha, so a mid-review commit can't empty the review; an empty diff is CHANGES NEEDED | 4a674cd | first-time review pass rate (a pass on an empty diff would inflate it); reviewer Lessons lines that mention an empty diff (target 0) | pending: retro 5 |
 | 2026-11-29 | #13 | LOG legend gets `unreviewed` (a skipped review cannot count as first-pass) | b4e6acd | `unreviewed` rows per retro (target 0); first-time pass rate computed over reviewed rows only | retro 4: **neutral, not followed, kept** (it's needed for an honest pass rate). 2 rows had no reviewer and used other results: the design previews (`done`) and the v1.14.0 notes (`first-pass`). The cause is that `CLAUDE.md:87` still lists only three results (proposal #17) |
