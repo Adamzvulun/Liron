@@ -9,6 +9,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522)): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
 
 ## Waiting for Adam
+- **Retro 5's #19 and #21** (`.claude/improve/PROPOSALS.md`): one statement of who merges and tags a release (CLAUDE.md, with DEPLOY, VERSIONS and WORKFLOW pointing to it); every prompt or rule edit through an `improve:` commit. Both change orchestrator rules, so `/improve 19` or `/improve 21` is his OK.
 - **15.6, release the songs** (#528, the next free version): after the keys and the eval; a release is Adam's.
 - **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
 
@@ -17,6 +18,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **Retro 5** (2026-12-05, `/away`): 4 proposals; small #20 and #22 applied; #19 and #21 wait for Adam.
 - **v1.15.0 released** (#612, #613, 2026-12-05): Hear it, renumbered from v1.9.0; DB migrate green; #506 and #496 closed.
 - **Retro 4's #14, #16 and #17 applied; 11 finished issues closed** (2026-12-05, Adam: "you decide everything").
 - **The factory kit** (Adamzvulun/setup #1, 2026-11-30): this setup as a reusable kit and plugin, merged into `main` there.

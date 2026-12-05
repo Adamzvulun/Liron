@@ -1,159 +1,142 @@
-# Proposals: retro 4, 2026-11-29
+# Proposals: retro 5, 2026-12-05
 
-**Data:** 11 task rows since retro 3 (LOG rows "Landing page round 2: UX and words research" through "Phase 11.2–11.3, Hear it"). 7 had rework, and 2 of the 9 reviewed tasks passed review the first time. 2 rows had no reviewer and weren't marked `unreviewed`: the four design previews (logged `done`) and the v1.14.0 notes (logged `first-pass`). 6 of the 11 were built inline by the orchestrator, so their tokens aren't counted. Only 2 rows used builders (16.9–16.12, 11.2–11.3), so the builder measurements are thin.
+**Data:** 10 task rows since retro 4 (LOG rows "The factory kit" through "ADR 0061"). As logged: 2 of the 6 reviewed rows passed first time, 4 had rework, 2 failed, and 1 was `unreviewed`. Corrected from git: the release-tags row had a review-fix commit (`96e101e`, "(reviewer)"), so it was rework, and the row that merged v1.15.0 and added `scripts/tag-releases.sh` had no reviewer, so it was unreviewed. The two factory-kit rows were work in another repo, and they account for 718k of the 921k tokens. No builder, scout or researcher ran in Waymark after the changes were applied, so the brief-related measurements are thin.
 
-**Measured** (details in CHANGELOG.md): #10 better (sonnet code reviews used 11–24 tool calls, down from 27–30, plus 39 on Hear it's 23-file diff; no trailer declines after HANDOFF 211). #9 neutral (0 of 2 builder rows passed first time, and both fix commits touched `docs/`). It's kept, because reverting it would drop a test rule. #13 neutral, not followed (2 rows broke the legend; the cause is CLAUDE.md, see #17). #11 and #12 have no data: `tester` ran in none of the 33 logged tasks, and no builder row added an `api/` test or a player-callable function.
+**Measured** (details in CHANGELOG.md): #18 better (-2 prompt lines, no rule lost). #15 neutral, no data, kept (no mid-review commit since, and it closes a hole). #14, #16 and the refusal rule are too early to judge: no stale-preview lesson in the 6 rows after `e1868a8`, no builder brief after `0c92fab`, and one route found after `a7a1f3b` (tags through CI, row "Release tags and GitHub Releases from CI"). #17 is partly better: every result is now from the legend and ADR 0061 was logged `unreviewed`, but one unreviewed row is still logged `first-pass` (see #20).
 
 **Not proposed:**
-- **Retiring `tester`.** It ran in 0 of 33 logged tasks, because the orchestrator runs the full checks inline, as Budget asks. But CLAUDE.md step 5 is defined as "tester's list", and the agent is the escalation ladder's first rung (ROSTER, Escalation). Removing it would change an escalation rule, which is a hard limit. Moving its list needs a design of its own. That's for Adam to raise if he wants it, not for this retro.
-- **More edge cases in builder's prompt** (a failure path, like Hear it's skip test in `3b4fb9f`; each rejection case breaking only its own rule, like `728b355`). #9 hasn't shown an effect yet, and `728b355` fixed inline work that builder's prompt doesn't reach. The reviewer caught both. Measure #9 again at retro 5 before the prompt grows.
-- **A rule against committing while a review runs.** That's an orchestrator rule. #15 makes such a commit harmless instead, at less cost.
+- **A cheaper reviewer for docs-only work, so it isn't skipped.** The evidence doesn't support it: retro 3's lighter-model doc reviews cost 40–68k, no less than this period's docs reviews (43.6k, 54.2k, 59.6k). The fix for skipped reviews is honest logging (#20), not a new rule.
+- **Trimming BACKLOG.md's Done list** (22 items under "trim to the last ~10", with the marker in mid-list). That's the orchestrator's housekeeping, not a prompt. It should do it at its next `/status`.
 
-## #14 E2e runs fail on a leftover preview server instead of testing its old build
+## #19 One statement of who merges and tags a release
 
-**Status:** applied 2026-12-05 (e1868a8; see CHANGELOG.md).
+**Status:** waiting for Adam (`/improve 19`).
 
-**Class:** needs-Adam (a test-config change, outside the small list).
+**Class:** needs-Adam (an orchestrator rule in CLAUDE.md, plus the release docs that contradict it).
 
 **Problem and evidence:**
-- LOG "Landing page: the motto": "Stop a stale `vite preview` before a test rerun, or it serves the old build." LOG "professional wording": "a reused server serves the old build and a stale selector still passes." The orchestrator reports three such reruns this session.
-- The trap isn't new. HANDOFF (the "Test trap" note at line 233 and item 145 at line 387) and `docs/process/reports/2026-11-09.md:1545` describe it, so it has come back for about three weeks despite the notes.
-- The cause is `playwright.config.ts:61`, `reuseExistingServer: !process.env.CI`. Locally, Playwright skips `npm run build` and tests whatever server already holds the port. Tester's list starts with `pkill -f "vite preview"`, but `tester` ran in 0 of 33 tasks, and single-spec reruns don't use the list. A prompt can't fix this, so it has to be fixed in config.
+- The period's two `failed` rows are both a release step parked for Adam: "Release v1.15.0 PR #613 green; Claude's merge into `main` blocked" and "Lesson from Adam: blocks were parked as 'Adam does it'". Commit `b7b0301` is titled "Hand the v1.15.0 merge to Adam: the session can't merge into main".
+- The docs gave that handover a written basis. Six places state who merges a release, and they disagree:
+  - Claude merges: `WORKFLOW.md:34` and `STATUS.md:96` (Adam, 2026-11-21: "merge yourself"), `STATUS.md:59` (2026-11-19), and `CLAUDE.md:83` (2026-12-05, when Adam has asked for a release).
+  - Adam merges: `DEPLOY.md:61` ("When CI is green, Adam merges it"), `VERSIONS.md:128` ("Adam's part: … Then he merges the release PR").
+  - HANDOFF 218 cites DEPLOY for "Adam's, as in every release: merge the release PR … then tag", so the same handover happened at v1.14.0.
+- Tags have the same split. CI now tags every push to `main` (`CI.md:5`, `VERSIONS.md:128`, `STATUS.md:114`), but `DEPLOY.md:62`, `DEPLOY.md:71` and `WORKFLOW.md:32` still say to tag by hand, and `CLAUDE.md:83` says "tags it where tagging works".
+
+**Change:** CLAUDE.md states the rule once. The release docs point to it, and the tag steps name the workflow. This doesn't widen anything: `/away`'s limit stays, and so does "when Adam has asked for a release".
+
+```diff
+--- a/.claude/CLAUDE.md
++++ b/.claude/CLAUDE.md
+@@ -83 +83 @@
+-- **Standing OK** (Adam, 2026-12-05, in a live session): when Adam has asked for a release, Claude merges its green, reviewed release PR into `main` and tags it where tagging works. Not under `/away`, which keeps its limits.
++- **Standing OK** (Adam, 2026-11-21, again 2026-12-05 in a live session): when Adam has asked for a release, Claude merges its green, reviewed release PR into `main` with a merge commit, and the `Release tags` workflow tags it (`docs/process/CI.md`). Not under `/away`, which keeps its limits. The release docs point here.
+--- a/docs/process/DEPLOY.md
++++ b/docs/process/DEPLOY.md
+@@ -61,2 +61,2 @@
+-3. When CI is green, Adam merges it with a **merge commit**.
+-4. Tag `main` with `vX.Y.Z`.
++3. When CI is green, it is merged with a **merge commit** (who merges: `.claude/CLAUDE.md`, Standing OK).
++4. The `Release tags` workflow tags `main` with `vX.Y.Z` and publishes its GitHub Release ([CI](CI.md)).
+@@ -64 +64 @@
+-### The first real release, v1.0.0
++### The first real release, v1.0.0 (done 2026-11-17; kept for its one-time steps)
+--- a/docs/process/VERSIONS.md
++++ b/docs/process/VERSIONS.md
+@@ -128 +128 @@
+-5. **Adam's part:** for an X.0, the release checklist (about 45 minutes; extended for what's new). For an X.Y, a short list of the new things only (about 10 minutes). Then he merges the release PR, watches the DB migrate run on `main` go green, signs in on the live site, and the `Release tags` workflow (`.github/workflows/release-tags.yml`) tags it and publishes its GitHub Release on that push to `main`.
++5. **Adam's part:** for an X.0, the release checklist (about 45 minutes; extended for what's new). For an X.Y, a short list of the new things only (about 10 minutes). Then the release PR is merged (who merges: `.claude/CLAUDE.md`, Standing OK), the DB migrate run on `main` goes green, he signs in on the live site, and the `Release tags` workflow (`.github/workflows/release-tags.yml`) tags it and publishes its GitHub Release on that push to `main`.
+--- a/docs/process/WORKFLOW.md
++++ b/docs/process/WORKFLOW.md
+@@ -32 +32 @@
+-  - **Release:** when Adam is happy with the dev site, a PR from `dev` into `main` (`Release vX.Y.Z`, merge commit, then tag `main`).
++  - **Release:** when Adam is happy with the dev site, a PR from `dev` into `main` (`Release vX.Y.Z`, merge commit; the `Release tags` workflow tags it).
+```
+
+`WORKFLOW.md:34` and `STATUS.md:59`/`:96` already say Claude merges, so they stay. Whoever applies this should grep `docs/` for "Adam merges" and "Tag `main`" once more before committing.
+
+**Expected effect:** no release doc tells the orchestrator to hand a covered merge or tag to Adam. A permission-check denial still goes to Adam at once under the refusal rule. 0 net lines.
+
+**Measure:** `failed` rows for a release step parked for Adam (2 this retro; target 0); average rework.
+
+## #20 Write the LOG row after the last verdict, and count review fixes as rework
+
+**Status:** applied 2026-12-05 (43d4c0c, `/away`).
+
+**Class:** small (clarify a description: LOG.md's legend).
+
+**Problem and evidence:** 4 of the 10 rows were written before the review ended, or don't match git:
+- "v1.15.0 prep" was committed as `first-pass` with cost "(filled below)" (`f77b051`). The reviewer caught the placeholder, and `abf1524` changed the row to `rework`.
+- "Release tags … from CI" was committed with "(reviewer below)" (`2efe0c2`). `96e101e` filled in the cost but left `first-pass`, though that same commit fixes the reviewer's findings ("document in CI.md, check the tag locally (reviewer)").
+- "v1.15.0 merged into `main` …; tags scripted" is logged `first-pass` with no reviewer. It added a 31-line script that pushes tags (`94dd9bf`), fixed a minute later with no review (`ae30c43`). Under the legend it is `unreviewed`, which is the case #13 and #17 were meant to stop.
+- The refusal rule's `improve:` commit had a review round with fixes (`8418833`, "(reviewer)"), but no row lists that reviewer or its cost.
+
+Logged as written, the pass rate is 2 of 6. Corrected, it is 1 of 6.
 
 **Change:**
 
 ```diff
---- a/playwright.config.ts
-+++ b/playwright.config.ts
-@@ -58,5 +58,6 @@
-   webServer: {
-     command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
-     url: `http://localhost:${PORT}`,
--    reuseExistingServer: !process.env.CI,
-+    // Never reuse: a preview left running serves an old build (HANDOFF 145), so fail instead.
-+    reuseExistingServer: false,
-     timeout: 120_000,
+--- a/.claude/improve/LOG.md
++++ b/.claude/improve/LOG.md
+@@ -5 +5 @@
+-**Result:** `first-pass` (reviewer passed first time) · `rework` (needed fixes after review or verification) · `failed` (abandoned or escalated) · `unreviewed` (no reviewer ran: CLAUDE.md step 5 was skipped, and the retro lists each one). **Cost:** subagent tokens / tool calls, as the Agent tool reports them; `inline` when the orchestrator did it alone.
++**Result:** `first-pass` (reviewer passed first time, and no commit fixed its findings) · `rework` (needed fixes after review or verification) · `failed` (abandoned or escalated) · `unreviewed` (no reviewer ran: CLAUDE.md step 5 was skipped, and the retro lists each one). **Cost:** subagent tokens / tool calls, as the Agent tool reports them, every review round included; `inline` when the orchestrator did it alone. Write the row once the last verdict is in, never with a placeholder.
 ```
 
-In the same PR, the two HANDOFF notes (lines 233 and 387) say that a leftover server now stops the run with Playwright's "is already used" error until `pkill -f "vite preview"`. Tester's `pkill` stays. CI is unchanged, since it already runs with `false`.
+**Expected effect:** the scoreboard's pass rate and rework count match git, so later retros measure real changes. 0 net lines.
 
-**Expected effect:** a stale build can't pass or fail a test silently. A leftover server stops the run in seconds with a clear message. Every local run builds fresh, which is what a run with no leftover server already does.
+**Measure:** rows committed with a placeholder or changed after the review (2 this retro; target 0); rows logged `first-pass` with no reviewer or with a review-fix commit (2 this retro; target 0); first-time review pass rate.
 
-**Measure:** LOG lessons that name a stale preview (2 rows and 3 reruns this retro; target 0); average rework. Check once by hand that `npm run e2e`'s second Playwright call (`@timing`) still starts after the first call stops its server.
+## #21 Every prompt or rule edit goes through an `improve:` commit
 
-## #15 The reviewer diffs against a fixed base sha, so a mid-review commit can't empty its diff
+**Status:** waiting for Adam (`/improve 21`).
 
-**Status:** applied 2026-11-29 (4a674cd; see CHANGELOG.md).
+**Class:** needs-Adam (the Self-improvement block in CLAUDE.md).
 
-**Class:** small (clarify a prompt: `reviewer.md` and the `/review` command).
-
-**Problem and evidence:**
-- The orchestrator reports that work was committed while a review was running, so the reviewer saw an empty diff. In git, the two Hear it `WIP` commits (`86ced2a` 21:20, `3fc9521` 21:32) landed minutes before the review fixes (`3b4fb9f` 21:38).
-- `.claude/commands/review.md:4` reviews `git diff HEAD`, so any commit empties it. `reviewer.md` doesn't say what an empty diff means.
-- The LOG has no line about this, so the evidence is the orchestrator's report and the commit times.
-
-**Change:**
-
-```diff
---- a/.claude/agents/reviewer.md
-+++ b/.claude/agents/reviewer.md
-@@ -13 +13 @@
--You are the reviewer for Waymark (repo Liron). You review; you never edit files (except your memory folder), commit or push. Use Bash only for read-only commands (`git diff`, `git log`, `git show`, `npx vitest run <paths>`; a hook enforces this). One plain command per call, with absolute paths: no `&&`, `;`, `$`, `{`, `git -C`, quotes in git, or flags after `npx vitest run`, and a `|` splits the command even inside quotes, so use the Grep tool for searches. Run PGlite suites (`supabase/tests/`) one or two files at a time. Don't try tsc, eslint or prettier: their results come from the brief, and if they're missing, say so in what you did not check. Load `code-reviewer` or `secure-code-guardian` with the Skill tool when the change is large or touches auth, RLS, `api/` or user input.
-+You are the reviewer for Waymark (repo Liron). You review; you never edit files (except your memory folder), commit or push. Use Bash only for read-only commands (`git diff`, `git log`, `git show`, `npx vitest run <paths>`; a hook enforces this). Review `git diff <sha>` from the base sha in your brief (`git diff HEAD` if it names none): it still holds the work if a commit lands mid-review, and an empty diff is CHANGES NEEDED, never a PASS. One plain command per call, with absolute paths: no `&&`, `;`, `$`, `{`, `git -C`, quotes in git, or flags after `npx vitest run`, and a `|` splits the command even inside quotes, so use the Grep tool for searches. Run PGlite suites (`supabase/tests/`) one or two files at a time. Don't try tsc, eslint or prettier: their results come from the brief, and if they're missing, say so in what you did not check. Load `code-reviewer` or `secure-code-guardian` with the Skill tool when the change is large or touches auth, RLS, `api/` or user input.
---- a/.claude/commands/review.md
-+++ b/.claude/commands/review.md
-@@ -4 +4 @@
--Run the `reviewer` agent on everything changed since the last commit (`git diff HEAD` and untracked files; if that's empty, the last commit). Pass it the list of changed files, not their contents. Relay its verdict and findings briefly. Fix nothing until Adam says so.
-+Run the `reviewer` agent on everything changed since a base sha: `HEAD` while the work is uncommitted, else the commit before the work. Pass it that sha (it reviews `git diff <sha>`, which a commit during the review doesn't empty) and the changed and untracked files, not their contents. Relay its verdict and findings briefly. Fix nothing until Adam says so.
-```
-
-**Expected effect:** a commit during a review no longer hides the work, and a review of nothing can't pass. The review is just as strict. 0 net lines.
-
-**Measure:** first-time review pass rate (a pass on an empty diff would inflate it); reviewer Lessons lines that mention an empty diff (target 0).
-
-## #16 Briefs say what earlier tasks already built
-
-**Status:** applied 2026-12-05 (0c92fab; see CHANGELOG.md).
-
-**Class:** needs-Adam (an orchestrator rule in CLAUDE.md, Budget).
-
-**Problem and evidence:** 4 of the last 22 task rows record a brief that left out something already known:
-- LOG "Phase 11.2–11.3": "Brief builders with what 11.1 already built (reportHear sends no XP or events) and the list's first chapter (3)."
-- LOG "15.7": "Define terms like 'lesson-only words' in the brief."
-- LOG "15.5": "Name the real files: there is no review session and no ARCHITECTURE.md."
-- LOG "Adam's answers": "Tell an agent when the branch is shared."
-
-`CLAUDE.md:66` asks only for "paths and the exact task". Each of these gaps cost a builder turn or a review round.
+**Problem and evidence (thin: one case):**
+- `396086a` ("Add the feature map and fix stale status lines") also changed `.claude/agents/scribe.md`, adding the FEATURE-MAP rule. It has no `improve:` commit and no CHANGELOG row, so the reviewer's hard-limit check for `improve:` commits never saw it, and no retro will measure it.
+- The one edit this period that did go through `improve:` (`a7a1f3b`, Adam's direct ask) went too far: it widened `/away`'s limits beyond Adam's words. The reviewer caught it, and `8418833` put the limit back. That check runs only because the commit was marked `improve:`.
+- Before this, the last prompt edits outside the loop were on 2026-11-28 (`e785b43`, `d2ffe98`, `0363653`, `95e492f`).
 
 **Change:**
 
 ```diff
 --- a/.claude/CLAUDE.md
 +++ b/.claude/CLAUDE.md
-@@ -66 +66 @@
--**Budget (Adam, 2026-11-26: a small plan, tokens are scarce).** A subagent starts cold and re-reads what it needs, so delegating costs more than doing a small task inline. Do small, clear work yourself. Delegate big, parallel or isolated work, and lookups whose file dumps would fill your context. Prefer haiku and sonnet; use opus agents sparingly. Give each agent paths and the exact task, not pasted file contents.
-+**Budget (Adam, 2026-11-26: a small plan, tokens are scarce).** A subagent starts cold and re-reads what it needs, so delegating costs more than doing a small task inline. Do small, clear work yourself. Delegate big, parallel or isolated work, and lookups whose file dumps would fill your context. Prefer haiku and sonnet; use opus agents sparingly. Give each agent paths, the exact task, its terms, and what earlier tasks already built that it relies on (which functions, and what they do now), not pasted file contents.
+@@ -97 +97 @@
+-  - Each applied change is its own commit, `improve: <what> (proposal #N)`, with a row in `improve/CHANGELOG.md` (date, proposal, the metric it should move). The next retro measures it: better, neutral (kept only if it simplifies) or worse (propose `git revert`).
++  - Each applied change, and any other edit to `.claude/agents/`, this file, commands, hooks or settings (Adam's direct asks too), is its own commit, `improve: <what> (proposal #N or the ask)`, with a row in `improve/CHANGELOG.md` (date, proposal, the metric it should move). The next retro measures it: better, neutral (kept only if it simplifies) or worse (propose `git revert`).
 ```
 
-**Expected effect:** builders start from the real state of the code, not from the spec, and spend fewer turns finding it. 0 net lines.
+**Expected effect:** the reviewer checks every rule edit against the hard limits, and every edit gets a verdict. It adds no new review round, since these edits go through `reviewer` anyway (step 5). 0 net lines.
 
-**Measure:** LOG lessons that say a brief missed something (4 in the last 22 rows; target 0 by retro 5); first-time pass rate on builder rows (0 of 2 this retro).
+**Measure:** commits that touch `.claude/agents/`, `.claude/CLAUDE.md`, `.claude/commands/`, `.claude/hooks/` or `.claude/settings.json` without `improve:` (1 this retro; target 0).
 
-## #17 CLAUDE.md points to LOG.md's legend instead of listing three results
+## #22 ROSTER: delete two lines CLAUDE.md already holds
 
-**Status:** applied 2026-12-05 (b32e04c; see CHANGELOG.md).
+**Status:** applied 2026-12-05 (9f50d13, `/away`).
 
-**Class:** needs-Adam (CLAUDE.md, Self-improvement). It merges text, so the rule is stated once.
-
-**Problem and evidence:**
-- #13 added `unreviewed` to LOG.md's legend, but `CLAUDE.md:87`, the rule the orchestrator follows, still says "result (`first-pass`, `rework` or `failed`)". The two contradict each other.
-- Since #13, two rows used results the legend doesn't define. "Landing page: four design proposals" is logged `done`, with no agents and no reviewer, though its previews were committed (`8faf8ba`). "Prepare release v1.14.0" is logged `first-pass` with only "orchestrator inline". Under the legend both are `unreviewed`. Counted as written, the release row would raise the pass rate from 2 of 9 to 3 of 10, which is the case #13 was meant to stop.
-
-**Change:**
-
-```diff
---- a/.claude/CLAUDE.md
-+++ b/.claude/CLAUDE.md
-@@ -87 +87 @@
--- **Log every task:** after each one, add one row to `improve/LOG.md`: date, task, agents (model/effort), result (`first-pass`, `rework` or `failed`), the tokens and tool calls each agent call reported, and the lesson (from the agents' `Lessons:` lines). Memory agents keep only stable, reusable facts in `.claude/agent-memory/<name>/` (quirks, where things live, recurring failures and their fixes, commands that work), never task state, secrets, guesses or personal data (the repo is public), and fix or delete a note once it's proven wrong.
-+- **Log every task:** after each one, add one row to `improve/LOG.md`: date, task, agents (model/effort), result (one of its legend's), the tokens and tool calls each agent call reported, and the lesson (from the agents' `Lessons:` lines). Memory agents keep only stable, reusable facts in `.claude/agent-memory/<name>/` (quirks, where things live, recurring failures and their fixes, commands that work), never task state, secrets, guesses or personal data (the repo is public), and fix or delete a note once it's proven wrong.
-```
-
-**Expected effect:** one list of results, in the file the orchestrator writes to, so an unreviewed task can't be logged as a pass. Shorter by a few words, 0 net lines.
-
-**Measure:** task rows whose result is outside the legend (2 this retro; target 0); `unreviewed` rows listed in each retro.
-
-## #18 ROSTER: drop what CLAUDE.md already says, and fix the stale worktree line
-
-**Status:** applied 2026-11-29 (ae62fb2; see CHANGELOG.md).
-
-**Class:** small (adjust a description; delete duplicates).
+**Class:** small (adjust a description; delete duplicates, as #2 and #18 did).
 
 **Problem and evidence:**
-- `ROSTER.md:5` repeats CLAUDE.md's Budget paragraph nearly word for word ("A subagent starts cold … Delegate big, parallel or isolated work").
-- `ROSTER.md:21-23` repeat CLAUDE.md's "Who queries" bullet: the same agents query, the reviewer runs `affected`, and builder, tester and scribe don't. #8 removed the same duplication from the agent files.
-- `ROSTER.md:31` says "Nothing here runs two writers at once … Add it to `builder` if parallel builders ever become normal." Parallel builders ran in 3 tasks (LOG "16.4/16.7/16.8", "15.7", "16.9–16.12"), and the 16.4 lesson says why they worked without a worktree. The choice still holds, but the reason it gives is now false.
+- `ROSTER.md:26` sits under "Escalation" but is about ponytail. Its level and its repo-copy preloads are already in CLAUDE.md ("Ponytail runs at its default level, `full`. Every coding agent preloads `ponytail` (the repo's copy …)", and in Skills: "where the plugin isn't loaded, the agents still preload them").
+- `ROSTER.md:31` restates the memory rule ("Stable, reusable facts only, never task state, secrets or personal data: the repo is public"). #2 removed the same sentence from 7 agents, since `CLAUDE.md:92` states it.
 
 **Change:**
 
 ```diff
 --- a/.claude/agents/ROSTER.md
 +++ b/.claude/agents/ROSTER.md
-@@ -5 +5 @@
--**Budget first.** Adam is on a small plan. A subagent starts cold and re-reads what it needs, so delegating costs more than doing a small task inline. Delegate big, parallel or isolated work only. Preloaded skills cost about 1–2k tokens each per spawn, so agents preload few and load the rest with the Skill tool.
-+**Budget first** (CLAUDE.md, Budget). Preloaded skills cost about 1–2k tokens each per spawn, so agents preload few and load the rest with the Skill tool.
-@@ -20,4 +20,2 @@
- ## The code graph (graphify)
--- **Ask the graph first:** the orchestrator, `scout`, `architect` and `agent-architect` run `graphify query`, `path`, `explain` or `affected` before searching, then read only what it names. The rules are in [`../CLAUDE.md`](../CLAUDE.md#orchestrator).
--- **`reviewer`** runs `graphify affected` on what a change touches, after `graphify update .`.
--- **`builder`, `tester` and `scribe`** don't query; the orchestrator's brief names their files, callers and tests.
-+- **Who queries the graph, and who doesn't:** [`../CLAUDE.md`](../CLAUDE.md#orchestrator) (The code graph).
- - **Long runners** (`architect`, `agent-architect`, `reviewer`, `builder`, `tester`) carry `autoCompactWindow: 450000`, as the main session does in `settings.json`. The short ones keep the default.
-@@ -31 +29 @@
--- **No `isolation: worktree`.** A worktree starts without `node_modules` and its branch has to be merged back. Nothing here runs two writers at once, so it costs more than it saves. Add it to `builder` if parallel builders ever become normal.
-+- **No `isolation: worktree`.** A worktree starts without `node_modules` and its branch has to be merged back. Parallel builders on one branch work without one when each owns its files and only the orchestrator commits (LOG: 16.4/16.7/16.8, 15.7, 16.9–16.12), so it still costs more than it saves.
+@@ -24,3 +24,2 @@
+ ## Escalation
+ - A failing task goes to the same agent once more with the error. Next it moves up: `tester` to `effort: high` (say so in the prompt), then `architect`. The second failure on the same task goes to Adam.
+-- Ponytail runs at its default level, `full`. With the plugin loaded, its `SubagentStart` hook adds its rules to every subagent. The `skills:` preloads name the repo's copies (`.claude/skills/ponytail*`), so they work with or without the plugin.
+@@ -31 +30 @@
+-- **Memory** (`memory: project`, in `.claude/agent-memory/<name>/MEMORY.md`): `architect`, `builder`, `researcher`, `reviewer`, `tester`, `scout`, `cleanup`. Stable, reusable facts only, never task state, secrets or personal data: the repo is public. Memory does not add Write and Edit to an explicit `tools:` list (seen 2026-11-28), …
++- **Memory** (`memory: project`, in `.claude/agent-memory/<name>/MEMORY.md`): `architect`, `builder`, `researcher`, `reviewer`, `tester`, `scout`, `cleanup`. The rule is in CLAUDE.md (Self-improvement). Memory does not add Write and Edit to an explicit `tools:` list (seen 2026-11-28), …
 ```
 
-**Expected effect:** each rule is stated once, in CLAUDE.md, and the roster's one stale reason is fixed. No rule changes. -2 lines.
+(The `…` stands for the rest of line 31, unchanged. Match the edit on the text, not the line number.)
 
-**Measure:** prompt lines (364 → 362).
+**Expected effect:** each rule is stated once, and the Escalation section holds only escalation. No rule changes. The escalation rule on line 25 stays.
+
+**Measure:** prompt lines (367 → 366).

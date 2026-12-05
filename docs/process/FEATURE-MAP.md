@@ -4,7 +4,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 
 - **Why this format:** a feature map is the product's features grouped by area, each with a status. Product tools such as Productboard call it the feature hierarchy. The order here follows the player's path through the game, as in Jeff Patton's user story mapping, and **Now / Next / Later** at the end slices it by release.
 - **Kept current by:** the scribe, whenever a feature changes status (with STATUS and PLAN). PLAN.md and the issues stay the source of truth for tasks.
-- **Last checked:** 2026-12-05, against PLAN, VERSIONS, LATER, STATUS and the open issues.
+- **Last checked:** 2026-12-05, against PLAN, VERSIONS (with ADR 0061), LATER, STATUS and the open issues.
 
 **Status:** ✅ live on www.waymarrk.com · 🧪 built, on `dev` only · 🌑 live but switched off · ⏳ waiting on Adam · 💤 parked (LATER.md) · ☐ not built
 
@@ -117,17 +117,16 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 
 ## Now / Next / Later
 
-- **Now:**
-  - tags and GitHub Releases for v1.0.0 to v1.15.0, made by the new `Release tags` workflow on the next push to `main`.
+The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); each opens on one decision of Adam's.
+
+- **Now:** Adam plays a round of *Hear it* (v1.15.0) on his phone.
 - **Next:**
-  - the songs' keys in Vercel and the eval (#525), then release the songs (15.6, the next free version);
-  - add a first real friend to the Fellowship (3.7).
-- **Later** (parked, each on one decision of Adam's):
-  - Azure: the regulars' voices and pronunciation scoring;
-  - a source for more Arabic words;
-  - the third subject;
-  - email invites;
-  - backups;
-  - a weekly league, a combo bonus and a root explorer.
+  - **1.16.0, songs:** the keys in Vercel and the eval (#525), then the release (15.6);
+  - **2.0.0, the Fellowship opens:** a first real friend (3.7), then email invites, a weekly league and backups.
+- **Later** (by chapter):
+  - **3.0.0, Voices** (Azure, paid): the regulars' voices, pronunciation scoring, scoring your singing, recordings for the phrases the deck lacks;
+  - **4.0.0, More road** (a word source): more word chapters and a root explorer;
+  - **5.0.0, A third guild** (a subject);
+  - any time in 1.x: a combo bonus, the landing extras, pre-rendered scenery.
 
 Sources for the format: [Productboard, the feature hierarchy](https://academy.productboard.com/hierarchy-deep-dive); [Jeff Patton, story mapping](https://jpattonassociates.com/wp-content/uploads/2015/03/story_mapping.pdf).

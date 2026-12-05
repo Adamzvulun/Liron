@@ -943,3 +943,11 @@
    - **The road past 1.x** ([ADR 0061](../decisions/0061-the-road-past-one-x.md), Adam: "ok but switch 4 and 5"): 1.16.0 songs, 2.0.0 the Fellowship opens, 3.0.0 Voices, 4.0.0 more road, 5.0.0 a third guild.
    - **Left for Adam:** play a round of Hear it on his phone.
    - **Parked items looked at, none started:** each has a written un-park condition in LATER.md that is Adam's. #570 (combo bonus) waits for him wanting it, #137 waits for his phone report, and #597 (landing extras) is an optional creative call. #569 (root explorer) needs a checked root for each of 3,390 words, a big content job with no ask behind it yet. Ordering, not cutting: all stay in LATER.
+
+221. **`/away` (2026-12-05, after ADR 0061).** Next held only the songs, which wait on Adam's keys, so the run did what needs no decision of his.
+   - **Feature map:** Now/Next/Later follows ADR 0061's chapters; the stale tags item is gone. VERSIONS' 1.x list names pre-rendered scenery (#137), so every LATER item has a chapter.
+   - **Retro 5** (10 tasks since retro 4): proposals #19–#22. Applied as small: #20 (LOG rows after the last verdict) and #22 (ROSTER drops two duplicates). Waiting for Adam: #19 and #21, which change orchestrator rules.
+   - **Decisions while Adam was away:**
+     - *Apply #19's doc edits without its CLAUDE.md line?* No. The docs that say "Adam merges" are right under `/away`, and the fix is one statement, which is his to OK. Undo: n/a.
+     - *Applied #20 and #22 inline, not through `agent-architect`:* each is a one- or two-line text edit, and the budget rule says to do small work inline. Undo: `git revert` the two `improve:` commits.
+   - **Nothing else can move without Adam:** songs (keys), 2.0.0 (a first friend), 3.0.0 (Azure), 4.0.0 (a word source), 5.0.0 (a subject), and the 1.x extras (his wish or his phone report).
