@@ -118,7 +118,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 ## Now / Next / Later
 
 - **Now:**
-  - tag every release, v1.0.0 to v1.15.0: run `scripts/tag-releases.sh` on a computer with push access (the cloud session can't push tags).
+  - tags and GitHub Releases for v1.0.0 to v1.15.0, made by the new `Release tags` workflow on the next push to `main`.
 - **Next:**
   - the songs' keys in Vercel and the eval (#525), then release the songs (15.6, the next free version);
   - add a first real friend to the Fellowship (3.7).

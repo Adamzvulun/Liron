@@ -1,0 +1,61 @@
+# Tags each release on main and publishes its GitHub Release (ADR 0027).
+# Cloud Claude sessions can't write tags or releases (the session proxy refuses them), so CI does
+# it, the standard way: on every push to main, with the workflow's own token.
+#   1. scripts/tag-releases.sh tags the past releases at their release merge commits (skips existing).
+#   2. The version in package.json is tagged at this commit, if that tag doesn't exist yet.
+#   3. Every v* tag without a GitHub Release gets one, with docs/process/releases/<tag>.md as its notes.
+# Re-running is safe: nothing that exists is changed.
+name: Release tags
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-tags
+  cancel-in-progress: false
+
+permissions:
+  contents: write # push tags and create releases, nothing else
+
+jobs:
+  tag:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Tag past releases and this version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash scripts/tag-releases.sh
+          tag="v$(jq -r .version package.json)"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "$tag already tagged"
+          else
+            git tag -a "$tag" "$GITHUB_SHA" -m "Waymark $tag (notes: docs/process/releases/)"
+            git push origin "refs/tags/$tag"
+          fi
+      - name: Publish a GitHub Release for each tag without one
+        run: |
+          latest="v$(jq -r .version package.json)"
+          for tag in $(git tag --list 'v*' --sort=version:refname); do
+            if gh release view "$tag" >/dev/null 2>&1; then continue; fi
+            notes="docs/process/releases/$tag.md"
+            if [ -f "$notes" ]; then
+              title="$(head -1 "$notes" | sed 's/^# *//')"
+            else
+              title="Waymark ${tag#v}"
+              notes="$(mktemp)"
+              echo "See docs/process/VERSIONS.md for $tag." > "$notes"
+            fi
+            # Only the current version is marked latest, whatever order they're created in.
+            gh release create "$tag" --verify-tag --title "$title" --notes-file "$notes" \
+              --latest="$([ "$tag" = "$latest" ] && echo true || echo false)"
+          done

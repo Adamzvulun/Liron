@@ -2,7 +2,7 @@
 
 **Read this first in every new session**, then the latest [handoff](HANDOFF.md). It says where we are and what comes next. Update it before a session ends.
 
-- **Last updated:** 2026-12-05: **v1.15.0 is live** (#613): *Hear it*, the echo well's sentence listening, renumbered from v1.9.0 because versions only go up (HANDOFF 220). The releases aren't tagged yet: run `scripts/tag-releases.sh` on a computer with push access.
+- **Last updated:** 2026-12-05: **v1.15.0 is live** (#613): *Hear it*, the echo well's sentence listening, renumbered from v1.9.0 because versions only go up (HANDOFF 220). Tags and GitHub Releases now come from the `Release tags` workflow (`.github/workflows/release-tags.yml`) on every push to `main`.
 - **The team's tools** (2026-11-28): the code graph (graphify), ponytail and auto-compact load in every session (#549, HANDOFF 206); the team logs its work and improves through retros (#550–#552, HANDOFF 207).
 - **The work order is [PLAN.md](PLAN.md)**, in the order of [VERSIONS.md](VERSIONS.md). How we got here is in [HISTORY.md](HISTORY.md).
 
@@ -91,7 +91,7 @@ M3 is in GitHub (2026-11-09). M4–M6 (E15–E20) stay in the [roadmap](ROADMAP.
   - Feature branches come from `dev`; PRs go into `dev` (`Closes #N`). Since [ADR 0057](../decisions/0057-fewer-deploys.md), Claude makes fewer, larger PRs: a phase's PR may close several issues.
   - Releases are PRs from `release/vX` into `main`, merged with a merge commit at Adam's go.
   - **When to release (Adam, 2026-11-03):** only when the game has a real base, meaning something the user can learn. Decor and styling alone are not a release. The first candidate is once M2 has lessons (e.g. E6 hearing Morse, E8 Arabic letters); Adam decides.
-  - **Version numbers ([ADR 0027](../decisions/0027-release-versioning.md)):** each release to `main` is a new X in X.Y.Z. **The first playable release is v1.0.0.** Y is a rare small addition between releases, and Z is a hotfix. 0.y.z means nothing is playable yet. The release PR sets `package.json`'s version, and the tag is made with `scripts/tag-releases.sh`.
+  - **Version numbers ([ADR 0027](../decisions/0027-release-versioning.md)):** each release to `main` is a new X in X.Y.Z. **The first playable release is v1.0.0.** Y is a rare small addition between releases, and Z is a hotfix. 0.y.z means nothing is playable yet. The release PR sets `package.json`'s version, and the tag and GitHub Release are made by the `Release tags` workflow (`.github/workflows/release-tags.yml`).
   - **Never merge a PR with a red CI check** (process rule, [CI](CI.md)).
   - **Always watch the PRs you open** (Adam, 2026-11-02): subscribe to PR activity right after creating a PR, fix red CI and answer review comments. Claude may merge its own PRs into `dev` once CI is green and it has checked the work (Adam, 2026-11-04). Release PRs into `main` too: Claude merges them (merge commit) once every check passes and the work checks out (Adam, 2026-11-21: "if all checks pass and everything is working - merge yourself").
   - Claude's session branch (`claude/…`) is the feature branch. If it doesn't start from `dev`, rebase it onto `dev` first.
@@ -111,7 +111,7 @@ M3 is in GitHub (2026-11-09). M4–M6 (E15–E20) stay in the [roadmap](ROADMAP.
   - Reachable (checked 2026-11-01): GitHub, `generativelanguage.googleapis.com` (Gemini), `registry.npmjs.org`, `supabase.com`, `api.vercel.com`.
   - Blocked: `openrouter.ai` and most websites. Use web search for research, and say when a fact comes only from search snippets.
 - **Secrets:** `GEMINI_API_KEY` (added 2026-11-01) and the Groq key (added 2026-11-02). **The Groq secret is actually named `GROQ_KEY`**, not `GROQ_API_KEY`; `groq.mjs` reads either. Rename it in the environment settings if you want them to match. Never ask for keys in chat; Adam adds them in the environment settings, and a new session picks them up.
-- **Git tags:** the session's git proxy disconnects on `git push` of a tag, and the GitHub tools can't create tags, so tags are made by `scripts/tag-releases.sh` on a computer with push access (add each new release to its list).
+- **Git tags:** the session's proxy refuses tags and releases (API and `git push`), so the `Release tags` workflow (`.github/workflows/release-tags.yml`) makes them on every push to `main`: past releases from `scripts/tag-releases.sh`'s list, the current one from `package.json`.
 - **Adam's working rule (2026-11-02):** automate everything. Hand steps only where it's truly impossible otherwise (account creation, secrets, approvals). Say why each time.
 - **npm gotcha:** npm 10 (Node 22's npm) crashes (`reading 'edgesOut'`) when it resolves vitest's optional peers from scratch. Installing from the lockfile works. To add or upgrade dependencies, run `npx -y npm@12.2.1 install …`, which updates the lockfile.
 - **Pinning:** exact versions, using releases at least two weeks old. `@playwright/test` stays at the pre-installed Playwright version (1.63.0) so it finds `/opt/pw-browsers`.

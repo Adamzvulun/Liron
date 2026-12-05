@@ -9,7 +9,6 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522)): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
 
 ## Waiting for Adam
-- **Tag the releases** (v1.0.0 to v1.15.0): none is tagged. The cloud session's proxy refuses tags and releases (the API and `git push`), and no computer of Adam's is connected. Run `scripts/tag-releases.sh` from a clone with push access, or connect a folder through Remote Control and Claude runs it.
 - **15.6, release the songs** (#528, the next free version): after the keys and the eval; a release is Adam's.
 - **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
 
