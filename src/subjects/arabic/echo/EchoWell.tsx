@@ -18,6 +18,8 @@ import {
   type SoundPair,
 } from './pairs.ts';
 import { reportRound, xpOfRound, type PairAnswer } from './report.ts';
+import { HearIt } from './HearIt.tsx';
+import { HEAR_MIN, hearable, hearOpen, hearPool, type HearSentence } from './hear.ts';
 import { Shadowing } from './Shadowing.tsx';
 import './echo.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
@@ -26,6 +28,7 @@ import { NoDeck } from '../NoDeck.tsx';
 type Stage =
   | { kind: 'start' }
   | { kind: 'shadow' }
+  | { kind: 'hear' }
   | {
       kind: 'round';
       questions: PairQuestion[];
@@ -46,7 +49,11 @@ const bare = (s: string) => s.replace(/\s*\(.*?\)/g, '');
  */
 export function EchoWell({ api }: { api: SubjectApi }) {
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
-  const [deck, setDeck] = useState<{ words: Word[]; items: Item[] } | null>(null);
+  const [deck, setDeck] = useState<{
+    words: Word[];
+    items: Item[];
+    hear: readonly HearSentence[];
+  } | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage>({ kind: 'start' });
@@ -58,7 +65,11 @@ export function EchoWell({ api }: { api: SubjectApi }) {
       ([state, pack]) => {
         if (!live) return;
         setProgress(parseProgress(state));
-        setDeck({ words: wordsFrom(pack.items, ECHO_POOL), items: pack.items });
+        setDeck({
+          words: wordsFrom(pack.items, ECHO_POOL),
+          items: pack.items,
+          hear: hearPool(pack.items).pool,
+        });
       },
       () => live && setFailed(true),
     );
@@ -111,7 +122,20 @@ export function EchoWell({ api }: { api: SubjectApi }) {
             shadowed={progress.echo.shadowed}
             onStart={() => setStage({ kind: 'shadow' })}
           />
+          <HearStart
+            progress={progress}
+            pool={deck.hear}
+            onStart={() => setStage({ kind: 'hear' })}
+          />
         </>
+      )}
+      {stage.kind === 'hear' && (
+        <HearIt
+          api={api}
+          items={deck.items}
+          progress={progress}
+          onLeave={() => setStage({ kind: 'start' })}
+        />
       )}
       {stage.kind === 'shadow' && (
         <Shadowing
@@ -211,6 +235,39 @@ function ShadowStart({ shadowed, onStart }: { shadowed: number; onStart: () => v
       <button type="button" className="lesson__go" onClick={onStart}>
         Shadow sentences
       </button>
+    </div>
+  );
+}
+
+function HearStart({
+  progress,
+  pool,
+  onStart,
+}: {
+  progress: ArabicProgress;
+  pool: readonly HearSentence[];
+  onStart: () => void;
+}) {
+  const open = hearOpen(progress, pool);
+  return (
+    <div className="lesson__card lesson__start">
+      <p className="lesson__kicker">The echo well · Hear it</p>
+      <h2 className="lesson__title">Hear a sentence</h2>
+      <p>
+        A sentence plays with no text. Say what it meant, then put its words in the order you heard
+        them.
+      </p>
+      {open ? (
+        <button type="button" className="lesson__go" onClick={onStart}>
+          Hear sentences
+        </button>
+      ) : (
+        <p className="arabic__note" role="status">
+          {progress.words.chapter <= 1
+            ? 'Hear it opens when you pass the first chapter of the word path.'
+            : `Hear it needs at least ${HEAR_MIN} sentences from your chapters, and it has ${hearable(progress, pool).length} so far. It grows as you pass chapters.`}
+        </p>
+      )}
     </div>
   );
 }

@@ -1251,6 +1251,28 @@ describe('daily contracts (ADR 0032)', () => {
     );
   });
 
+  it('counts Hear it rounds and offers its contract only after one was finished (#505)', async () => {
+    expect(
+      await rows(
+        `select t.gold, t.target, t.requires_kind, k.kind from contract_templates t
+           join subject_event_kinds k on k.subject_id = t.subject_id and k.kind = t.kind
+          where t.id = 'arabic-hear'`,
+      ),
+    ).toEqual([{ gold: 15, target: 2, requires_kind: 'hear-round', kind: 'hear-round' }]);
+    await save('arabic', [{ kind: 'hear-round' }, { kind: 'hear-90' }]);
+    const own = (await rows(
+      `select kind from subject_events where user_id = $1 and subject_id = 'arabic'
+          and kind like 'hear-%' order by kind`,
+      [ADAM],
+    )) as { kind: string }[];
+    expect(own.map((r) => r.kind)).toEqual(['hear-90', 'hear-round']);
+    await rows(
+      `delete from subject_events where user_id = $1 and subject_id = 'arabic'
+          and kind like 'hear-%'`,
+      [ADAM],
+    );
+  });
+
   it('counts a song’s three events, capped, and offers its contract after a song was opened (#527)', async () => {
     expect(
       await rows(

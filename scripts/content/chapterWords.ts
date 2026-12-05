@@ -17,8 +17,29 @@ const FRONT = ['وهال', 'وال', 'وا', 'بال', 'هال', 'ال', 'و', '
 const PERSON = ['بت', 'بن', 'بي', 'ب', 'ت', 'ن', 'ي', ''];
 const ENDS = ['وا', 'ات', 'ت', 'ها', 'نا', 'كم', 'هم', 'ني', 'ك', 'ي', 'و', 'ه', ''];
 
-/** The forms a word in a tale may come from. */
-export function stems(token: string): Set<string> {
+/** Short words that are never a verb's stem: a verb prefix cut from them is a false match (يلّا is not لا). */
+const NOT_A_STEM = new Set([
+  'لا',
+  'ما',
+  'من',
+  'مش',
+  'في',
+  'عن',
+  'مع',
+  'شو',
+  'هو',
+  'هي',
+  'لو',
+  'يا',
+  'كم',
+  'لي',
+]);
+
+/**
+ * The forms a word in a tale may come from. `strict` (the Hear it list) never cuts a verb prefix,
+ * or the alef of "I do", off a word to reach one of the short words above (بتمنّى is not من).
+ */
+export function stems(token: string, strict = false): Set<string> {
   const out = new Set<string>();
   // The negative -š comes last (ما بفهمش).
   const bare = token.length > 3 && token.endsWith('ش') ? [token, token.slice(0, -1)] : [token];
@@ -32,6 +53,7 @@ export function stems(token: string): Set<string> {
         for (const e of ENDS) {
           if (!b.endsWith(e) || b.length - e.length < 2) continue;
           const c = b.slice(0, b.length - e.length);
+          if (strict && (p || f.endsWith('ا')) && NOT_A_STEM.has(c)) continue;
           // The stem as said (دفع), with a he-does prefix (يدفع), or with -i (بدّي from بدّك);
           // -a written t before an ending (خالتو from خالة), and -āt for -a's plural (مجلات).
           out.add(c).add(`ي${c}`).add(`${c}ي`).add(c.replace(/ت$/, 'ه')).add(`${c}ه`);

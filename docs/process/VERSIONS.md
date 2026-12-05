@@ -212,9 +212,9 @@ Phase 9 (#482, [ADR 0056](../decisions/0056-visiting-together-live.md)): friends
 
 Phase 10 (#495): our own error log, take your data and leave, a dependency refresh. Like v1.0.0 ([ADR 0049](../decisions/0049-one-zero-ships-what-dev-holds.md)), it carries everything `dev` held on 2026-11-28 (Adam: "release"): the builds of v1.10.0 (Phase 12), v1.11.0 (Phase 13) and v1.12.0 (Phase 14), plus Phase 11's first task and Phase 15's first two, which players can't see yet. Notes: [releases/v1.8.0.md](releases/v1.8.0.md). Released 2026-11-28 ([#547](https://github.com/Adamzvulun/Liron/pull/547)), after v1.7.0 ([#485](https://github.com/Adamzvulun/Liron/pull/485)) the same day; six migrations applied to `waymark-prod`.
 
-### v1.9.0 — Hearing the street *(planned)*
+### v1.9.0 — Hearing the street *(planned; ships as v1.15.0)*
 
-Phase 11 (#496): **Hear it** in the echo well, sentence listening with a word bank ([arabic-listening.md](../game/arabic-listening.md)).
+Phase 11 (#496): **Hear it** in the echo well, sentence listening with a word bank ([arabic-listening.md](../game/arabic-listening.md)). It ships as v1.15.0, below.
 
 ### v1.10.0 — Faster than thought *(shipped in v1.8.0)*
 
@@ -228,10 +228,14 @@ Phase 13 (#513): our Arabic checked against its Latin in CI, the data budget, an
 
 Phase 14 (#514): *Spell it* at the slate, and the inn on the Arabic keyboard ([arabic-spelling.md](../game/arabic-spelling.md)).
 
-### v1.14.0 — The front door *(release PR open)*
+### v1.14.0 — The front door *(released 2026-11-29, #606)*
 
-Phase 16 (#573): a landing page at `/` for signed-out visitors, with login at `/login`, the "Join the private testing" form and Vercel Web Analytics ([ADR 0060](../decisions/0060-a-landing-page.md)). It carries everything `dev` held on 2026-11-29 (Adam: "approved"), as v1.8.0 did: Phase 15's songs (15.1–15.5, 15.7) ship too, switched off until their keys are set. Numbered after v1.13.0 so v1.9.0 and v1.13.0 keep their planned phases. Notes: [releases/v1.14.0.md](releases/v1.14.0.md).
+Phase 16 (#573): a landing page at `/` for signed-out visitors, with login at `/login`, the "Join the private testing" form and Vercel Web Analytics ([ADR 0060](../decisions/0060-a-landing-page.md)). It carries everything `dev` held on 2026-11-29 (Adam: "approved"), as v1.8.0 did: Phase 15's songs (15.1–15.5, 15.7) ship too, switched off until their keys are set. Numbered after v1.13.0 so v1.9.0 and v1.13.0 keep their planned phases (both retired in v1.15.0). Notes: [releases/v1.14.0.md](releases/v1.14.0.md).
 
-### v1.13.0 — Songs *(planned; its build ships dark in v1.14.0)*
+### v1.15.0 — Hearing the street *(prepared 2026-12-05)*
+
+Phase 11 (#496), planned as v1.9.0. After v1.14.0, semantic versions can only go up, so the planned numbers below 1.14 are retired: each remaining phase ships as the next free number (Claude, 2026-12-05, with Adam's "you decide everything"). Notes: [releases/v1.15.0.md](releases/v1.15.0.md).
+
+### v1.13.0 — Songs *(planned; its build ships dark in v1.14.0; ships as the next free number)*
 
 Phase 15 (#522): paste a YouTube link and learn the song, line by line, in karaoke style ([song-karaoke.md](../game/song-karaoke.md), ADR 0059 Proposed).

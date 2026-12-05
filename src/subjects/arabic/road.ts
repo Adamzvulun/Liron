@@ -22,6 +22,7 @@ import {
 import { heldRanks } from '../../core/ranks/ranks.ts';
 import { MAX_LINES, LINES_FOR_XP, OLD_FRIEND_CHATS } from './chat/limits.ts';
 import { WORD_CHAPTERS } from './core/wordChapters.ts';
+import { hearOpen } from './echo/hear.ts';
 import { PAIRS } from './echo/pairs.ts';
 import { LESSONS, LETTERS } from './letters.ts';
 import { parseProgress, wordsOpen, type ArabicProgress } from './progress.ts';
@@ -294,6 +295,8 @@ const STATION_LINE: Record<string, string> = {
 function evening(door: string, p: P): string | null {
   if (door === 'chat' && p.finale)
     return 'Tonight: the table is never empty. Sit and talk with a regular.';
+  if (door === 'echo' && p.finale && hearOpen(p))
+    return 'Tonight: the echo well. Hear a whole sentence, then say what it meant.';
   const words = new Set(p.words.met).size;
   if (door === 'words' && words >= 100)
     return `Tonight: the innkeeper’s table. Keep your ${words.toLocaleString('en-US')} words fresh.`;

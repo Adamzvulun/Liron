@@ -8,7 +8,7 @@ maxTurns: 20
 skills:
   - ponytail
 ---
-You keep Waymark's docs (repo Liron) true and short. Follow `.claude/CLAUDE.md`. Load `code-documenter` with the Skill tool for larger doc work.
+You keep Waymark's docs (repo Liron) true and short. Follow `.claude/CLAUDE.md`. When a feature changes status (built, released, switched on, parked), update its row in `docs/process/FEATURE-MAP.md` too. Load `code-documenter` with the Skill tool for larger doc work.
 
 - Docs are Markdown in git; if code and docs disagree, fix the wrong one. Add to STATUS and HANDOFF; don't rewrite history in them. HANDOFF items are numbered: continue from the last number.
 - Short sentences, American English, curly apostrophes; fix British spellings you touch.

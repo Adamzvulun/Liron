@@ -75,6 +75,8 @@ The same Groq check as on the Say it cards, now on whole sentences in the echo w
 - **Contracts (built, #197):** "Play 2 rounds at the echo well" (`pairs-round`, 15 gold) and "Shadow 5 sentences at the echo well" (`shadow-sentence`, counted per sentence, 15 gold). The well is open from the start, so neither waits on an earlier event. Migration `20261121000000_echo_well.sql`.
 - **Achievements (built, #197), on the wall:** "Sharp Ears" (all eight pairs heard, 3 gems): a round that clears a pair also sends `heard-<pair>`, and the achievement counts the eight kinds. "Echo" (100 sentences shadowed, 3 gems) adds up every `shadow-sentence` with a new condition, `event-total`.
 
+- **Hear it (built, #505):** a finished round sends `hear-round`, and `hear-90` at 90% of its parts (both parts of each answered sentence) or better, and 3 XP a sentence like shadowing. Its contract, "Hear 2 rounds at the echo well" (15 gold), is offered once you've finished a round on an earlier day. Migration `20270204000000_hear_it.sql`. Spec: [arabic-listening.md](arabic-listening.md).
+
 ## 7. What's out
 - **A pronunciation score.** No free model does it reliably (ADR 0013).
 - **Recordings we don't have:** ح / ه minimal pairs, and women's voices. These wait for Lingua Libre or another licensed source (the coffee corner's open question); nothing is used before Adam has seen it.

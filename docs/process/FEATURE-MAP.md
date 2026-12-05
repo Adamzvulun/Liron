@@ -1,0 +1,134 @@
+# Feature map
+
+Every feature of Waymark on one page: what it is, where it stands, and where its plan lives. It's organized by where a player meets it, from the front door to the end of the road.
+
+- **Why this format:** a feature map is the product's features grouped by area, each with a status. Product tools such as Productboard call it the feature hierarchy. The order here follows the player's path through the game, as in Jeff Patton's user story mapping, and **Now / Next / Later** at the end slices it by release.
+- **Kept current by:** the scribe, whenever a feature changes status (with STATUS and PLAN). PLAN.md and the issues stay the source of truth for tasks.
+- **Last checked:** 2026-12-05, against PLAN, VERSIONS, LATER, STATUS and the open issues.
+
+**Status:** ✅ live on www.waymarrk.com · 🧪 built, on `dev` only · 🌑 live but switched off · ⏳ waiting on Adam · 💤 parked (LATER.md) · ☐ not built
+
+## 1. The front door
+| Feature | Status | Where |
+|---|---|---|
+| Landing page: the trail viewer, Nour walking it, what's different, "Why I built this", the questions | ✅ v1.14.0 | Phase 16, [ADR 0060](../decisions/0060-a-landing-page.md) |
+| Request an invitation (name, email, what you'd learn, consent) | ✅ v1.14.0 | 16.7 |
+| Visit counts without cookies (Vercel Web Analytics, landing page only) | ✅ v1.14.0 | 16.8 |
+| Own domain, www.waymarrk.com (dev: dev.waymarrk.com) | ✅ | HANDOFF 217 |
+| Landing extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap | ☐ optional | 16.15, #597 |
+| Sign in at `/login`, invite links, password reset by the keeper | ✅ | 2.3, v1.2, FRIENDS.md |
+| Email invites | 💤 | #567 |
+
+## 2. The city
+| Feature | Status | Where |
+|---|---|---|
+| The painted square, with sound, small motion and day and night | ✅ | 4.6, Grounds |
+| World events by the calendar | ✅ | 4.4 |
+| Never lost: the compass line on every screen, a first page for a new player | ✅ | 1.3, the Road |
+| Nour the lamplighter: introductions, first-visit cards, the Guidebook | ✅ v1.3 | Phase 6 |
+| The Market: daily wares, furniture, wallpapers and floors | ✅ | E10, 7.8 |
+| The Notice Board: quests, daily contracts, chests, the party feed | ✅ | E10, 3.3 |
+| Empty plots for future guilds | ✅ (empty) | vision |
+| Pre-rendered scenery for a faster square on phones | 💤 | #137 |
+
+## 3. You
+| Feature | Status | Where |
+|---|---|---|
+| Avatar, wardrobe, gear, pets; a random Arabic name to start | ✅ | E5, #453 |
+| XP, levels, gold, gems, streaks, streak freezes | ✅ | E2, economy.md |
+| Ranks, trials, achievements and titles | ✅ | E13 |
+| The ledger: what you've learned, shown | ✅ v1.0 | 1.6 |
+| The milestone check: are the learner goals being met? | ✅ v1.8 | 13.3 |
+| Take your data, and leave (export and delete) | ✅ v1.8 | 10.2 |
+| A combo bonus inside activities | 💤 | #570 |
+
+## 4. Your house
+| Feature | Status | Where |
+|---|---|---|
+| A room you walk in, decorate, and sit in | ✅ v1.4 | Phase 7 |
+| Pieces that do things; notes at the letterbox; coziness; four facings | ✅ v1.5 | Phase 8 |
+| A second room under the roof, for gems | ✅ v1.6 | 8.4 |
+| Visiting a friend's room, and visiting together live | ✅ v1.4, v1.7 | 7.9, Phase 9 |
+
+## 5. Caravanserai: Arabic (Palestinian)
+| Feature | Status | Where |
+|---|---|---|
+| The road: 275 steps in 115 chapters, ending in the finale *The Stranger at the Gate* | ✅ | Phase 1, 4.2 |
+| The script and its marks, reading drills, read it aloud | ✅ | E8, 9.3 |
+| The slate: writing letters; *Spell it*; the inn's Arabic keyboard once you can spell | ✅ v1.8 | Phase 14 |
+| Survival phrases with audio | ✅ | E9 |
+| 3,390 core words in 113 chapters, with spaced repetition, a regular and a trial each | ✅ | E11 |
+| Grammar cards; shared-root and pattern badges | ✅ | E11, 9.4 |
+| The echo well: minimal pairs, shadowing, "did it understand you?" (Whisper) | ✅ | E14 |
+| **The echo well: *Hear it*, sentence listening** (hear a sentence, pick its meaning, put its words in order) | 🧪 → v1.15.0, release PR #613 ⏳ | Phase 11, #506 |
+| Sit and talk with the regulars (AI), with memory, reputation, the Coach's tips | ✅ | E17 |
+| The regulars' tales | ✅ v1.7 | 9.5 |
+| **Songs: the singer's corner, learn lines through music, *Keep this line*** | 🌑 live but off → ⏳ your keys, the eval, then a release | Phase 15, #525, #528 |
+| The regulars speak aloud | 💤 ⏳ your call on Azure | #342 |
+| Pronunciation scoring | 💤 same Azure call | #564 |
+| More word chapters past the deck | 💤 your call on a source | #565 |
+| Recordings for phrases the deck lacks | 💤 | #566 |
+| A root explorer | 💤 | #569 |
+| Songs: word-level timing, and scoring your singing | 💤 | #563 |
+
+## 6. Signal Tower: Morse
+| Feature | Status | Where |
+|---|---|---|
+| The road: 75 steps in 10 chapters, ending in the finale *Forty Winters* | ✅ | Phase 1, 4.2 |
+| Koch lessons for 41 characters, Instant Recognition | ✅ | E6 |
+| Sending with a key (keyboard or tap), the decoder, your fist's timing | ✅ | E7 |
+| The Codebook's words, Q-codes, prosigns; the callsign rush | ✅ | E12 |
+| The Radio Room: QSOs with AI operators who answer your news | ✅ | E15, E16 |
+| Past 20 wpm: your speed dial, the speed ladder to 35 wpm, the Long Copy | ✅ v1.8 | Phase 12 |
+
+## 7. After the end
+| Feature | Status | Where |
+|---|---|---|
+| The long evenings: master contracts, a station of the day, personal bests | ✅ | 4.1, ADR 0048 |
+| The capstones: have the goals been met? | ✅ | 4.3 |
+
+## 8. Friends: the Fellowship
+| Feature | Status | Where |
+|---|---|---|
+| Friend codes, friends list, visiting | ✅ (shows once a player has a friend) | 3.1, 3.2 |
+| Friends in the square, the party feed | ✅ | 3.3 |
+| Challenges and the Arena | ✅ | 3.4 |
+| Fellowship quests and gifts | ✅ | 3.5 |
+| The wire: live Morse between friends | ✅ | 3.6 |
+| Friends learning Arabic from the deck | ✅ v1.1 | ADR 0050 |
+| Opening the Fellowship to a first real friend | ⏳ | 3.7, #332 |
+| A weekly league | 💤 | #571 |
+
+## 9. A third guild
+| Feature | Status | Where |
+|---|---|---|
+| The guide to adding a subject | ✅ written | ADDING-A-SUBJECT.md |
+| The third hall | 💤 ⏳ your pick of subject | 4.5, #337 |
+
+## 10. Running it (for Adam)
+| Feature | Status | Where |
+|---|---|---|
+| The keeper's handbook, the weekly keep-alive | ✅ | 4.7, 1.9 |
+| Fair shares of the free AI (daily allowances) | ✅ | 2.2, ADR 0041 |
+| Our own error log | ✅ v1.8 | 10.1 |
+| CI: unit, browser and accessibility tests; the Arabic-Latin agreement check | ✅ | 13.1, CI.md |
+| The data budget: size report built; the retention ADR needs production numbers | ⏳ blocked | 13.2, #516 |
+| Backups | 💤 | #568 |
+
+## Now / Next / Later
+
+- **Now:**
+  - Adam merges the release PR [#613](https://github.com/Adamzvulun/Liron/pull/613), **v1.15.0**, *Hear it* (11.4): green, and Claude's merge was blocked by the session's permissions;
+  - Adam tags **v1.14.0** and **v1.15.0** in GitHub Releases.
+- **Next:**
+  - the songs' keys in Vercel and the eval (#525), then release the songs (15.6, the next free version);
+  - add a first real friend to the Fellowship (3.7).
+- **Later** (parked, each on one decision of Adam's):
+  - Azure: the regulars' voices and pronunciation scoring;
+  - a source for more Arabic words;
+  - the third subject;
+  - email invites;
+  - backups;
+  - a weekly league, a combo bonus and a root explorer.
+
+Sources for the format: [Productboard, the feature hierarchy](https://academy.productboard.com/hierarchy-deep-dive); [Jeff Patton, story mapping](https://jpattonassociates.com/wp-content/uploads/2015/03/story_mapping.pdf).

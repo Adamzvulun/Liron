@@ -3,9 +3,11 @@
 // the chapter each needs (content/arabic/hear-sentences.json, built locally from the deck).
 import { z } from 'zod';
 import pack from '../../../../content/arabic/hear-sentences.json' with { type: 'json' };
-import type { ReviewGrade } from '../../../core/subject.ts';
-import { shuffle } from '../core/coreWords.ts';
+import type { Item } from '../../../core/content/schema.ts';
+import type { ReviewGrade, SessionEvent } from '../../../core/subject.ts';
+import { line, shuffle, type DeckLine } from '../core/coreWords.ts';
 import type { ArabicProgress } from '../progress.ts';
+import { wordsOf } from './shadow.ts';
 
 type Rand = () => number;
 
@@ -100,7 +102,62 @@ export function wordBank(
 export const markPlaced = (placed: readonly string[], sentence: readonly string[]) =>
   placed.map((w, i) => w === sentence[i]);
 
+/** The share of a round's parts (meaning and order) that must be right for `hear-90`. */
+export const HEAR_90 = 0.9;
+
+/** Right parts over all parts of the sentences answered; 0 when none were. */
+export const hearScore = (answers: readonly { meaning: boolean; order: boolean }[]) =>
+  answers.length
+    ? answers.reduce((n, a) => n + Number(a.meaning) + Number(a.order), 0) / (2 * answers.length)
+    : 0;
+
+/** The events a finished round sends: `hear-90` only at a share of 0.9 or more. */
+export const hearEvents = (share: number): SessionEvent[] => [
+  { kind: 'hear-round' },
+  ...(share >= HEAR_90 ? [{ kind: 'hear-90' }] : []),
+];
+
 /** Both parts right is Good, one is Hard, neither is Again. */
 export function gradeHear(meaningRight: boolean, orderRight: boolean): ReviewGrade {
   return meaningRight && orderRight ? 'good' : meaningRight || orderRight ? 'hard' : 'again';
+}
+
+/** The list's sentences the deck has (with a recording), and their lines; the rest can't play. */
+export function hearPool(items: readonly Item[]) {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const lines = new Map<string, DeckLine>();
+  for (const s of HEAR_SENTENCES) {
+    const l = line(byId.get(s.deck));
+    if (l && wordsOf(l.arabic).length > 0) lines.set(s.deck, l);
+  }
+  return { pool: HEAR_SENTENCES.filter((s) => lines.has(s.deck)), lines };
+}
+
+export interface HearCard {
+  sentence: HearSentence;
+  line: DeckLine;
+  words: string[];
+  choices: string[];
+  bank: BankWord[];
+}
+
+/** One sentence ready to ask; `others` are lines from the learner's chapters, for the wrong answers. */
+export function hearCard(
+  sentence: HearSentence,
+  l: DeckLine,
+  others: readonly DeckLine[],
+  rand: Rand,
+): HearCard {
+  const words = wordsOf(l.arabic);
+  return {
+    sentence,
+    line: l,
+    words,
+    choices: meaningChoices(l.english, others.map((o) => o.english).filter(Boolean), rand),
+    bank: wordBank(
+      words,
+      others.flatMap((o) => wordsOf(o.arabic)),
+      rand,
+    ),
+  };
 }

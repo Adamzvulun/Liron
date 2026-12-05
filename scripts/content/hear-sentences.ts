@@ -20,7 +20,15 @@ export interface HearEntry {
   chapter: number;
 }
 
-/** The deck sentences you can hear at each chapter: every word taught by then (blanks: never). */
+/**
+ * One spoken sentence ends like one (`.`, `؟`, `?`, `!`). That leaves out the deck's word entries
+ * (a verb's two forms, "final exam"). Then, never: a blank (`___`, or a run of tatweel `ـــ`),
+ * forms or options (`X/Y`, brackets), or two speakers joined by a dash (`Q? – A.`).
+ */
+const isSentence = (arabic: string) =>
+  /[.؟?!]$/.test(arabic.trim()) && !/_|ـ{2,}|\/|[()[\]]|\s[–—-]\s/.test(arabic);
+
+/** The deck sentences you can hear at each chapter: every word taught by then. */
 export function hearList(
   deck: readonly { id: string; arabic: string }[],
   chapters: readonly { chapter: number; words: readonly { deck: string }[] }[],
@@ -29,10 +37,10 @@ export function hearList(
   const firstIn = firstInChapter(chapters, (id) => arabicOf.get(id) ?? '');
   return deck.flatMap(({ id, arabic }) => {
     const tokens = words(arabic);
-    if (arabic.includes('_') || tokens.length < MIN_WORDS || tokens.length > MAX_WORDS) return [];
+    if (!isSentence(arabic) || tokens.length < MIN_WORDS || tokens.length > MAX_WORDS) return [];
     // A token is taught from the earliest chapter that has any form it may come from.
     const from = tokens.map((t) =>
-      Math.min(...[...stems(t)].map((s) => firstIn.get(s) ?? Infinity)),
+      Math.min(...[...stems(t, true)].map((s) => firstIn.get(s) ?? Infinity)),
     );
     const chapter = Math.max(...from);
     return Number.isFinite(chapter) ? [{ deck: id, chapter }] : [];
