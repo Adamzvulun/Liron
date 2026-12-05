@@ -139,3 +139,15 @@
   font-size: 18px;
   color: var(--brass);
 }
+
+.together__league {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 4px;
+  font-weight: 700;
+}
+
+.together__league .together__note {
+  display: block;
+}

@@ -24,3 +24,5 @@ A board, on the Notice Board next to the Fellowship quest. It shows this week's 
 5. **The system shall** return only the signed-in player's and their accepted friends' weekly XP. A pending or removed friend, or a stranger, never appears (the RPC checks `auth.uid()` and `friendships.accepted_at`).
 6. **If** the league request fails, **the system shall** hide the board and leave the rest of the Notice Board working.
 7. **The system shall** meet WCAG 2.2 AA: the board is a list with a heading, the player's own row is marked as theirs in text, not only by color, and the axe check passes.
+
+**Built in:** `supabase/migrations/20270205000000_weekly_league.sql` (`fellowship_league()`), `src/core/fellowship/{together.ts,WeeklyLeague.tsx,together.css}`, mounted in `src/core/App.tsx`; tests in `together.test.ts`, `supabase/tests/fellowship.test.ts`, `tests/e2e/league.spec.ts`. The client can't know it has no friend, so criterion 2 holds as "no board": the RPC answers null for a player alone.

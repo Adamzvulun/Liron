@@ -18,6 +18,7 @@ export { HouseRoom } from './home/HouseRoom.tsx';
 export { PartyFeed } from './fellowship/PartyFeed.tsx';
 export { Arena } from './fellowship/Arena.tsx';
 export { TogetherQuest } from './fellowship/TogetherQuest.tsx';
+export { WeeklyLeague } from './fellowship/WeeklyLeague.tsx';
 
 export function HouseBackdrop() {
   return <HallBackdrop id="house" {...HOUSE_STAGE} paint={paintHouse} />;
