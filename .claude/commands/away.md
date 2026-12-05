@@ -37,7 +37,7 @@ Run each item through the orchestrator flow in `.claude/CLAUDE.md`: plan it, ask
 **Never, even when you're sure he'd agree.** Put these under "Waiting for Adam" in BACKLOG and move on:
 - merge into `main`, release, tag or deploy production;
   - Building a version's work on `dev` is fine.
-  - Its release PR stays open for him, unless his standing OK in `.claude/CLAUDE.md` covers it (release merges and tags, 2026-12-05).
+  - Its release PR stays open for him.
 - spend money, add a paid service, or add a dependency or technology without an ADR he approved;
 - delete or rewrite data, history or branches, or run a migration on production;
 - change keys, secrets, permissions, CI rules, hooks, settings or ponytail's webhook;

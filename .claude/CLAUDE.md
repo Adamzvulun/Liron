@@ -77,12 +77,10 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 
 **Escalate to Adam, don't decide alone:** scope changes, conflicting requirements, anything irreversible, new paid services or dependencies, and an agent failing twice on the same task.
 
-**When an action is refused, find the way through before handing it over (Adam, 2026-12-05).** "Adam does it" is the last resort, never the first note.
-1. Name the kind of refusal. A permission-check denial ("auto mode classifier") is a judgment on consent, so Adam's explicit OK for that exact action can lift it. A hard refusal by the proxy or the API (403, "not permitted for this session type", a dropped push) holds whatever he says.
-2. For a permission-check denial, ask Adam at once, in your next message, for his explicit OK on that exact action, then retry once. Don't log it as his job and move on.
-3. For a hard refusal, try the other legitimate routes in the same turn: another tool or API, a folder on his computer (`list_computer_folders`), or a script he runs in one step. Never route around a refusal by stealth.
-4. Then hand over only what is left, with the one step that finishes it.
-Standing OK (Adam, 2026-12-05: "you can do what i do"): Claude merges a green, reviewed release PR into `main` with a merge commit, and tags releases wherever tagging works.
+**When an action is refused (Adam, 2026-12-05):** find the way through before handing it over, and never route around a refusal by stealth (no proxy, hook, sandbox or credential tricks).
+1. A permission-check denial (the auto-mode classifier) judges consent: in your next message, ask Adam for his explicit OK on that exact action, then retry once. Don't park it as his job, and don't try another route without his OK.
+2. A hard refusal by the proxy or API (403, "not permitted for this session type", a dropped push) holds whatever he says: try the other routes that aren't refused (another tool, a folder on his computer via `list_computer_folders`), else hand over a one-step script.
+- **Standing OK** (Adam, 2026-12-05, in a live session): when Adam has asked for a release, Claude merges its green, reviewed release PR into `main` and tags it where tagging works. Not under `/away`, which keeps its limits.
 
 **The code graph (graphify).** `graphify-out/graph.json` maps every code file, symbol and import, rebuilt at each session start by `.claude/hooks/session-start.sh` and after each commit by graphify's git hooks (code only, no LLM cost). Skill: `.claude/skills/graphify/SKILL.md`, `/graphify`.
 - **Ask the graph first** for "where is X", "what depends on Y" and "what breaks if I change Z": `graphify query "<question>"`, `graphify affected "<X>"`, `graphify path "<A>" "<B>"`, `graphify explain "<X>"`. Then read only the lines it points to. `GRAPH_REPORT.md` is for broad architecture reviews only.
