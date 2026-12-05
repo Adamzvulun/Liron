@@ -18,7 +18,7 @@ A board, on the Notice Board next to the Fellowship quest. It shows this week's 
 
 ## Acceptance criteria (EARS)
 1. **When** a signed-in player with at least one accepted friend opens the Notice Board, **the system shall** show the league: one row for the player and one for each accepted friend, each with their name and this week's XP, ordered by XP (highest first), ties by name.
-2. **When** a player has no accepted friend, **the system shall** show no league and make no league request.
+2. **When** a player has no accepted friend, **the system shall** show no league (the RPC answers null; the client asks once, as for the quest).
 3. **The system shall** count a player's week as the days from the Monday of their `player_today()` to that day, inclusive, and sum `daily_activity.xp` over those days only.
 4. **The system shall** show, on the player's own row, last week's XP and whether this week is ahead of it, level with it, or behind it so far.
 5. **The system shall** return only the signed-in player's and their accepted friends' weekly XP. A pending or removed friend, or a stranger, never appears (the RPC checks `auth.uid()` and `friendships.accepted_at`).
