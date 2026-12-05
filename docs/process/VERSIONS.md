@@ -26,7 +26,7 @@
 | **3.0** | Journey's End | Both stories end, the learner goals can be passed, and a finished player still has a day worth opening. | 4.2, 4.3, 4.1 | The usual checklist; see the note on reaching the endings |
 | **4.0** | A Third Guild | The way to add a subject is written, and a third hall stands. Then the last sweep: Waymark is done. | 4.5, 5.1, 5.2 | The choice of subject |
 
-That is ten releases. `v0.1.0` (the scaffold on the live site today) is the only release before them.
+That is ten releases. **From v1.16.0 on, the order is "The road ahead" at the end of this file ([ADR 0061](../decisions/0061-the-road-past-one-x.md)).** `v0.1.0` (the scaffold on the live site today) is the only release before them.
 
 **Parked work has no number yet.** When Adam un-parks an item, it becomes the next free minor of whatever chapter is current (for example, the regulars' voices after a yes on Azure would ship as "The Regulars Speak", 1.3 or 2.5 depending on the day). The parked list is in PLAN.md.
 
@@ -240,19 +240,19 @@ Phase 11 (#496), planned as v1.9.0. After v1.14.0, semantic versions can only go
 
 Phase 15 (#522): paste a YouTube link and learn the song, line by line, in karaoke style ([song-karaoke.md](../game/song-karaoke.md), ADR 0059 Proposed).
 
-## The road ahead: 2.0.0 and after *(proposed by Claude, 2026-12-05; waits on Adam's go)*
+## The road ahead: 2.0.0 and after *(accepted 2026-12-05, [ADR 0061](../decisions/0061-the-road-past-one-x.md))*
 
-The map above was drawn before [ADR 0049](../decisions/0049-one-zero-ships-what-dev-holds.md). v1.0.0 then shipped the whole of 1.0 to 3.0, so the chapters it named are spent. Every release since has been 1.x, because nothing was new in kind. The rule itself still holds ([ADR 0040](../decisions/0040-versions-on-a-map.md)): **X is a new chapter, something a player meets for the first time; Y is a planned release inside it; Z is a fix.** This proposal applies that rule to what's left. Each chapter opens on one decision of Adam's, so none of them has a date.
+The map above was drawn before [ADR 0049](../decisions/0049-one-zero-ships-what-dev-holds.md). v1.0.0 then shipped the whole of 1.0 to 3.0, so the chapters it named are spent. Every release since has been 1.x, because nothing was new in kind. The rule itself still holds ([ADR 0040](../decisions/0040-versions-on-a-map.md)): **X is a new chapter, something a player meets for the first time; Y is a planned release inside it; Z is a fix.** This map applies that rule to what's left. Adam accepted it on 2026-12-05, with more road before the third guild. Each chapter opens on one decision of Adam's, so none of them has a date.
 
 | Version | Chapter | What's new in kind | Opens when | Inside it (Y releases) |
 |---|---|---|---|---|
 | **1.16.0** | (still 1.x) Songs | Learn lines from a song you paste | The songs' keys in Vercel, then the eval passes (#525, 15.6) | Then 1.x stays open for small things: the combo bonus (#570), landing extras (#597) |
 | **2.0.0** | **The Fellowship opens** | Waymark stops being a game for one: a real friend plays beside Adam | Adam adds a first friend (3.7, #332), after trying [FRIENDS.md](FRIENDS.md) once (gate 2.3) | 2.1 email invites (#567, a yearly cost); 2.2 a weekly league (#571); 2.3 backups (#568), since a friend's progress is data we keep for someone else |
 | **3.0.0** | **Voices** | The city speaks, and judges how you speak | Adam's yes on Azure (#342, #564; paid) | 3.1 the regulars speak aloud; 3.2 pronunciation scoring; 3.3 scoring your singing (#563); recordings for phrases the deck lacks (#566) |
-| **4.0.0** | **A third guild** | A new subject in the empty plot | Adam's pick of subject (4.5, #337) | The build starts with [ADDING-A-SUBJECT.md](ADDING-A-SUBJECT.md)'s known gaps |
-| **5.0.0** | **More road** | The Arabic road goes past the deck | Adam's call on a word source (#565; Maknuune is CC BY-SA) | Plus the root explorer (#569) |
+| **4.0.0** | **More road** | The Arabic road goes past the deck | Adam's call on a word source (#565; Maknuune is CC BY-SA) | Plus the root explorer (#569) |
+| **5.0.0** | **A third guild** | A new subject in the empty plot | Adam's pick of subject (4.5, #337) | The build starts with [ADDING-A-SUBJECT.md](ADDING-A-SUBJECT.md)'s known gaps |
 
 - **Order:** by what Adam unblocks first, not by number. A chapter that opens early simply takes the next free X.
 - **Why friends are 2.0:** it's the one change that alters who Waymark is for. It also raises the bar for data: someone else's progress lives in our database.
 - **Ordering, not cutting:** every parked item in [LATER.md](LATER.md) has a place above.
-- **Once Adam says yes:** an ADR amends 0040's examples, and the table moves into "The map".
+- **The old map above** is the record of 1.0–4.0 as first planned; this table is the order from here.
