@@ -10,7 +10,7 @@
 
 ## #19 One statement of who merges and tags a release
 
-**Status:** waiting for Adam (`/improve 19`).
+**Status:** applied 2026-12-05 (8c3acc6; Adam: "ok to all").
 
 **Class:** needs-Adam (an orchestrator rule in CLAUDE.md, plus the release docs that contradict it).
 
@@ -88,7 +88,7 @@ Logged as written, the pass rate is 2 of 6. Corrected, it is 1 of 6.
 
 ## #21 Every prompt or rule edit goes through an `improve:` commit
 
-**Status:** waiting for Adam (`/improve 21`).
+**Status:** applied 2026-12-05 (ed28d2c; Adam: "ok to all").
 
 **Class:** needs-Adam (the Self-improvement block in CLAUDE.md).
 

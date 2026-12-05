@@ -24,10 +24,12 @@ Retro 3 note: the pass rate counts only the 8 rows with a reviewer. #579 (`3407e
 
 ## Applied changes
 
-One entry per applied proposal, newest first. Each is its own commit `improve: <what> (proposal #N)`; undo with `git revert <sha>`. Verdicts come from the next retro.
+One entry per applied proposal, newest first. Each is its own commit `improve: <what> (proposal #N or the ask)`; undo with `git revert <sha>`. Verdicts come from the next retro.
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-12-05 | #19 | CLAUDE.md states who merges and tags a release; DEPLOY, VERSIONS and WORKFLOW point to it (Adam: "ok to all") | 8c3acc6 | `failed` rows for a release step parked for Adam (2; target 0) | |
+| 2026-12-05 | #21 | Every edit to agents, CLAUDE.md, commands, hooks or settings goes through an `improve:` commit (Adam: "ok to all") | ed28d2c | rule edits outside `improve:` (1; target 0) | |
 | 2026-12-05 | #20 | LOG legend: `first-pass` only with no review-fix commit; costs include every review round; write the row after the last verdict (`/away`, small) | 43d4c0c | rows with a placeholder or changed after review (2; target 0); first-time pass rate | |
 | 2026-12-05 | #22 | ROSTER drops the ponytail line and the memory rule CLAUDE.md holds (`/away`, small) | 9f50d13 | prompt lines (367 → 366) | |
 | 2026-12-05 | Adam's direct ask (no retro) | CLAUDE.md: name the kind of refusal, ask Adam's OK at once for a permission-check denial, try routes that aren't refused before handing over, never by stealth; standing OK for release merges and tags when Adam asks for a release (not under /away) | a7a1f3b | Fewer items parked as "Adam does it" that Claude could have done with one question | retro 5: **too early, kept.** One row after it ("Release tags … from CI") found a route instead of a handover, though Adam's "research that" also prompted it. No item parked since. Its review caught a widening of `/away`'s limits (`8418833`). +5 prompt lines. Its root cause is in the release docs, not only in the rule (proposal #19) |

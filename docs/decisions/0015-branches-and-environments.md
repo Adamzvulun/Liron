@@ -1,6 +1,6 @@
 # 0015 — Branches and environments: feature → dev → main
 
-- **Status:** Accepted (Adam, 2026-11-02)
+- **Status:** Accepted (Adam, 2026-11-02) Who merges a release into `main` is now set by the Standing OK in `.claude/CLAUDE.md` (Adam, 2026-11-21 and 2026-12-05).
 - **Date:** 2026-11-02
 
 ## Context
