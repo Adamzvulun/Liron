@@ -830,6 +830,10 @@ describe('the weekly league (#571)', () => {
       [B, true],
       [A, false],
     ]);
+    // A removed friend is gone at once, both ways.
+    await as(A, 'select remove_friend($1)', [B]);
+    expect(await league(A)).toBeNull();
+    expect(await league(B)).toBeNull();
   });
 
   it('counts Monday to today only, and gives your last week apart', async () => {
@@ -845,6 +849,8 @@ describe('the weekly league (#571)', () => {
     const l = (await league(A)) as League;
     expect(l.rows.find((r) => r.me)?.xp).toBe(dow === 0 ? 5 : 12);
     expect(l.last_week_mine).toBe(51);
+    // A friend with no XP this week still has a row, at 0.
+    expect(l.rows.find((r) => r.id === B)?.xp).toBe(0);
     expect(new Date(`${l.week}T00:00:00Z`).getUTCDay()).toBe(1);
   });
 

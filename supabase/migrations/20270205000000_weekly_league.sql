@@ -23,7 +23,7 @@ begin
     'week', this_week,
     'rows', (
       select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'xp', m.xp, 'me', m.id = uid)
-                       order by m.xp desc, m.name)
+                       order by m.xp desc, m.name, m.id)
       from (
         select p.id, public.shown_name(p.display_name) as name,
                (select coalesce(sum(a.xp), 0)::integer from public.daily_activity a

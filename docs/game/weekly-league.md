@@ -10,7 +10,7 @@ A board, on the Notice Board next to the Fellowship quest. It shows this week's 
 ## Rules
 - **Who:** you and every accepted friend. A player with no friend sees nothing.
 - **Score:** the XP the database already sums each day (`daily_activity.xp`). This XP is already capped and checked by `save_session`, so a replay can't inflate it.
-- **Week:** Monday to Sunday, by each player's own day (`player_today()`), the same week the Fellowship quest uses. *Provisional:* the research suggested one fixed time zone. Each player's own day keeps one week for both the quest and the board, and friends who live in the same zone see no difference.
+- **Week:** Monday to Sunday, by each player's own day (`player_today()`), the same week the Fellowship quest uses. *Provisional:* the research suggested one fixed time zone. Each player's own day keeps one week for both the quest and the board, and friends who live in the same zone see no difference. A friend whose day is ahead of yours sees that day count toward their next week on your board.
 - **Shown, not punished:** no one loses anything for being last. The headline of your line is "you vs your last week". The rank is a plain order.
 - **Not built yet:**
   - A winner's title. *Provisional:* left out. The shared quest already pays the whole group, and a prize for first place is the controlling kind of reward the research warns about.
