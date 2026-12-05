@@ -22,8 +22,9 @@ language sql immutable as $$
 $$;
 revoke execute on function public.league_bracket_gold(integer) from public, anon, authenticated;
 
--- A player's place in the week starting `p_week`, among them and their accepted friends:
--- 1 + how many had more XP. Null when they had no XP that week.
+-- A player's place in the week starting `p_week`, among them and the friends they had by that
+-- week's end: 1 + how many had more XP. Null when they had no XP that week or no such friend
+-- (a friend made later can't turn a week alone into a prize).
 create function public.league_place(uid uuid, p_week date) returns integer
 language sql stable security definer set search_path = '' as $$
   with m as (
@@ -32,9 +33,10 @@ language sql stable security definer set search_path = '' as $$
     from public.profiles p
     where p.id = uid or p.id in (
       select case when f.low = uid then f.high else f.low end from public.friendships f
-      where uid in (f.low, f.high) and f.accepted_at is not null)
+      where uid in (f.low, f.high) and f.accepted_at < p_week + 7)
   )
-  select case when me.xp > 0 then 1 + (select count(*) from m where m.xp > me.xp)::integer end
+  select case when me.xp > 0 and (select count(*) from m) > 1
+              then 1 + (select count(*) from m where m.xp > me.xp)::integer end
   from m me where me.id = uid
 $$;
 revoke execute on function public.league_place(uuid, date) from public, anon, authenticated;
@@ -101,8 +103,7 @@ begin
   last_week := date_trunc('week', public.player_today())::date - 7;
   won_place := public.league_place(uid, last_week);
   won_gold := coalesce(public.league_bracket_gold(won_place), 0);
-  if not exists (select 1 from public.friendships f
-                 where uid in (f.low, f.high) and f.accepted_at is not null) or won_gold < 1 then
+  if won_gold < 1 then
     raise exception 'no reward' using errcode = 'P0001', hint = 'none';
   end if;
   insert into public.league_rewards (user_id, week, place, gold)

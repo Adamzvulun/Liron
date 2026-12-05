@@ -878,7 +878,8 @@ describe('the league’s rewards by bracket (#571)', () => {
   const circle = (who: string, ids: string[]) =>
     rows(
       `insert into friendships (low, high, asked_by, accepted_at)
-       select least($1::uuid, f), greatest($1::uuid, f), $1::uuid, now() from unnest($2::uuid[]) f`,
+       select least($1::uuid, f), greatest($1::uuid, f), $1::uuid, now() - interval '14 days'
+       from unnest($2::uuid[]) f`,
       [who, ids],
     );
 
@@ -910,7 +911,7 @@ describe('the league’s rewards by bracket (#571)', () => {
   });
 
   it('pays nothing for a week with no XP, past 13th, or to a player alone', async () => {
-    await befriend(A, B);
+    await circle(A, [B]);
     await earnLast(B, 10);
     expect(await lastWeek(A)).toBeNull();
     await expect(collect(A)).rejects.toThrow(/no reward/);
@@ -923,5 +924,17 @@ describe('the league’s rewards by bracket (#571)', () => {
     const [alone] = await others(1, 0x300);
     await earnLast(alone as string, 80);
     await expect(collect(alone as string)).rejects.toThrow(/no reward/);
+  });
+
+  it('counts only the friends you had by the week’s end', async () => {
+    await earnLast(A, 5);
+    await befriend(A, B); // made this week: last week A was alone
+    await earnLast(B, 50);
+    expect(await lastWeek(A)).toBeNull();
+    await expect(collect(A)).rejects.toThrow(/no reward/);
+    // A friend from before the week counts, even one removed since.
+    await circle(A, [C]);
+    await earnLast(C, 1);
+    expect(await lastWeek(A)).toEqual({ place: 1, gold: 30, collected: false });
   });
 });

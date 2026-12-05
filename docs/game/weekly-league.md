@@ -14,7 +14,7 @@ A board, on the Notice Board next to the Fellowship quest. It shows this week's 
 - **Shown, not punished:** no one loses anything for being last. The headline of your line is "you vs your last week". The rank is a plain order.
 - **Rewards by bracket** (Adam, 2026-12-05: "not based on stand alone placing but like the first 3 then the next five and then the next 5"): last week's places 1–3 get 30 gold, 4–8 get 20, and 9–13 get 10. Brackets, not one prize for first, so a close race pays everyone near the top. The amounts sit under the shared quest's 40–60, which pays the group.
   - Your place is 1 + how many in the league had more XP than you, so ties share the better place. A week with no XP places nowhere.
-  - The league is you and your friends at the time you look or collect.
+  - Last week's league is you and the friends you had by that week's end, so a friend made later can't turn a week alone into a prize (review, 2026-12-05).
   - You collect it once, any day of the next week (`collect_league_reward()`); after that week it lapses.
 - **Not built:** a winner's title (the brackets are the prize) and an opt-out switch. XP is already on the list of what friends see ([ADR 0039](../decisions/0039-fellowship-answers.md)). Add one if a friend asks.
 
@@ -27,6 +27,6 @@ A board, on the Notice Board next to the Fellowship quest. It shows this week's 
 6. **If** the league request fails, **the system shall** hide the board and leave the rest of the Notice Board working.
 7. **The system shall** meet WCAG 2.2 AA: the board is a list with a heading, the player's own row is marked as theirs in text, not only by color, and the axe check passes.
 8. **When** a player with an accepted friend had XP last week and placed 13th or better, **the system shall** offer last week's place and its bracket's gold (30 for places 1–3, 20 for 4–8, 10 for 9–13), ties sharing the better place.
-9. **When** the player collects it, **the system shall** add the gold to their wallet once for that week, and refuse a second collect, a week with no XP, a place past 13th, and a player with no friend.
+9. **When** the player collects it, **the system shall** add the gold to their wallet once for that week, and refuse a second collect, a week with no XP, a place past 13th, and a player with no friend by that week's end.
 
 **Built in:** `supabase/migrations/20270205000000_weekly_league.sql` (`fellowship_league()`), `20270206000000_league_rewards.sql` (brackets, `collect_league_reward()`), `src/core/fellowship/{together.ts,WeeklyLeague.tsx,together.css}`, mounted in `src/core/App.tsx`; tests in `together.test.ts`, `supabase/tests/fellowship.test.ts`, `tests/e2e/league.spec.ts`. The client can't know it has no friend, so criterion 2 holds as "no board": the RPC answers null for a player alone.
