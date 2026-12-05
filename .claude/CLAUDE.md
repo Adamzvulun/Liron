@@ -94,7 +94,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 - **Applying a proposal** (`/improve <n>`):
   - **Small** (clarify a prompt, add a project fact, adjust a description): apply via `agent-architect`, then tell Adam in one line. Allowed under `/away`.
   - **Everything else needs Adam's OK first:** model or effort, adding or removing agents, tools or permissions, these orchestrator rules, hooks, settings, the ponytail or graphify setup. Adam typing `/improve <n>` for that proposal is his OK.
-  - Each applied change is its own commit, `improve: <what> (proposal #N)`, with a row in `improve/CHANGELOG.md` (date, proposal, the metric it should move). The next retro measures it: better, neutral (kept only if it simplifies) or worse (propose `git revert`).
+  - Each applied change, and any other edit to `.claude/agents/`, this file, commands, hooks or settings (Adam's direct asks too), is its own commit, `improve: <what> (proposal #N or the ask)`, with a row in `improve/CHANGELOG.md` (date, proposal, the metric it should move). The next retro measures it: better, neutral (kept only if it simplifies) or worse (propose `git revert`).
 - **Hard limits, never changed by the loop, whatever the reason:** weakening tests or the review step; removing a safety or escalation rule; widening permissions; lowering the quality bar to make the metrics look better; changing these limits. `reviewer` fails any `improve:` commit that crosses one.
 - **Keep it lean:** prompts and this file must not just grow. Each retro looks for text to merge or delete. The team stays at 6 to 10 agents.
 
