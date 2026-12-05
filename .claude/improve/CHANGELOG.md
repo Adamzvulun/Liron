@@ -24,7 +24,7 @@ Retro 3 note: the pass rate counts only the 8 rows with a reviewer. #579 (`3407e
 
 ## Applied changes
 
-One entry per applied proposal, newest first. Each is its own commit `improve: <what> (proposal #N)`; undo with `git revert <sha>`. Verdicts come from the next retro.
+One entry per applied proposal, newest first. Each is its own commit `improve: <what> (proposal #N or the ask)`; undo with `git revert <sha>`. Verdicts come from the next retro.
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
