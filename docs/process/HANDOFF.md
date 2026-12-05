@@ -930,3 +930,10 @@
      - *EARS 3's wording* matched to the flow: no Arabic before the meaning is picked (the word bank is Arabic), the full sentence only after both parts.
      - *About 13% of sentences may hold one untaught word* (loose matching; HANDOFF 218). Accepted: the bank shows every word.
    - **Retro 4** (11 tasks since retro 3): proposals #14–#18. Applied as small: #15 (the reviewer diffs against a base sha, 4a674cd) and #18 (ROSTER points to CLAUDE.md, ae62fb2). Waiting for Adam: #14, #16, #17.
+
+220. **Release Hear it as v1.15.0 (2026-12-05).** Adam: "you decide everything / continue working / decide based on research and accepted conventions".
+   - **Prepared:** the notes ([releases/v1.15.0.md](releases/v1.15.0.md)), `package.json` 1.15.0, the version map, PLAN 11.4 and the feature map. Then a release PR from `dev` into `main`, merged with a merge commit once green (Adam, 2026-11-21), and DB migrate applies `20270204000000_hear_it.sql` to `waymark-prod`.
+   - **Decisions:**
+     - *Which number?* v1.15.0, not the planned v1.9.0: v1.14.0 is out, and semantic versions only go up (a tool or a person reads 1.9.0 as older). Every planned number below 1.14 is retired; the songs ship as the next free number. Undo: rename before the tag.
+     - *Release without Adam's try on dev?* Yes: he handed the decisions over, so the full local checks, the three browser tests and the deck check stand in for 11.4's try. Undo: revert the release merge on `main` (the migration only inserts rows).
+   - **Left for Adam:** tag `v1.15.0` (and the earlier ones) in GitHub Releases; play a round on his phone and say if anything sounds wrong.

@@ -3,16 +3,14 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- (none)
+- **11.4, release Hear it as v1.15.0** (#506; planned as v1.9.0, renumbered because versions only go up): prep PR into `dev`, then the release PR into `main`. Adam handed the decision over ("you decide everything", 2026-12-05).
 
 ## Next
-1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522), v1.13.0): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
-2. **Phase 11, hearing the street** ([#496](https://github.com/Adamzvulun/Liron/issues/496), v1.9.0): built on `dev` (HANDOFF 219). Left: 11.4, the release, after Adam tries it on the dev site.
+1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522)): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
 
 ## Waiting for Adam
 - **Tag the releases** (v1.0.0 to v1.14.0): none was ever tagged. Claude's attempt was blocked by the session's permission check (2026-12-05), so Adam creates them in GitHub Releases, or allows Claude to.
-- **11.4, release v1.9.0** (#506): Adam tries Hear it on dev.waymarrk.com first (open the echo well at chapter 3 or later).
-- **15.6, release v1.13.0** (#528): after the keys and the eval; a release is Adam's.
+- **15.6, release the songs** (#528, the next free version): after the keys and the eval; a release is Adam's.
 - **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
 
 ## Blocked

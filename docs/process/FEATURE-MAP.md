@@ -60,10 +60,10 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | 3,390 core words in 113 chapters, with spaced repetition, a regular and a trial each | ✅ | E11 |
 | Grammar cards; shared-root and pattern badges | ✅ | E11, 9.4 |
 | The echo well: minimal pairs, shadowing, "did it understand you?" (Whisper) | ✅ | E14 |
-| **The echo well: *Hear it*, sentence listening** (hear a sentence, pick its meaning, put its words in order) | 🧪 → ⏳ try it on dev, then release v1.9.0 | Phase 11, #506 |
+| **The echo well: *Hear it*, sentence listening** (hear a sentence, pick its meaning, put its words in order) | 🧪 → releasing as v1.15.0 | Phase 11, #506 |
 | Sit and talk with the regulars (AI), with memory, reputation, the Coach's tips | ✅ | E17 |
 | The regulars' tales | ✅ v1.7 | 9.5 |
-| **Songs: the singer's corner, learn lines through music, *Keep this line*** | 🌑 live but off → ⏳ your keys, the eval, then v1.13.0 | Phase 15, #525, #528 |
+| **Songs: the singer's corner, learn lines through music, *Keep this line*** | 🌑 live but off → ⏳ your keys, the eval, then a release | Phase 15, #525, #528 |
 | The regulars speak aloud | 💤 ⏳ your call on Azure | #342 |
 | Pronunciation scoring | 💤 same Azure call | #564 |
 | More word chapters past the deck | 💤 your call on a source | #565 |
@@ -118,10 +118,10 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 ## Now / Next / Later
 
 - **Now** (built, waiting on Adam):
-  - try *Hear it* on dev.waymarrk.com, then release **v1.9.0** (11.4);
+  - **v1.15.0**, *Hear it* (11.4), released by Claude with Adam's go to decide;
   - tag **v1.14.0** in GitHub Releases.
 - **Next:**
-  - the songs' keys in Vercel and the eval (#525), then release **v1.13.0** (15.6);
+  - the songs' keys in Vercel and the eval (#525), then release the songs (15.6, the next free version);
   - add a first real friend to the Fellowship (3.7).
 - **Later** (parked, each on one decision of Adam's):
   - Azure: the regulars' voices and pronunciation scoring;
