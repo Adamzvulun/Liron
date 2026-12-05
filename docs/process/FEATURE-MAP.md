@@ -97,7 +97,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The wire: live Morse between friends | ✅ | 3.6 |
 | Friends learning Arabic from the deck | ✅ v1.1 | ADR 0050 |
 | Opening the Fellowship to a first real friend | ⏳ | 3.7, #332 |
-| A weekly league | 💤 | #571 |
+| A weekly league | 🧪 | 2.2, #571, [spec](../game/weekly-league.md) |
 
 ## 9. A third guild
 | Feature | Status | Where |
