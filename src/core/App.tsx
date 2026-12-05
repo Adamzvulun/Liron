@@ -697,7 +697,7 @@ function Lobby({ player }: { player: Player }) {
                       onOpen={openChest}
                     />
                     {together && <TogetherQuest source={together} onPurse={player.purse} />}
-                    {together && <WeeklyLeague source={together} />}
+                    {together && <WeeklyLeague source={together} onPurse={player.purse} />}
                     {fellowship && (
                       <PartyFeed source={fellowship} places={PLACES} today={state.today.day} />
                     )}

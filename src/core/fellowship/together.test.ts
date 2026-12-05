@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   leagueVsLast,
+  ordinal,
   readLeague,
   giftProblem,
   questLine,
@@ -111,6 +112,35 @@ describe('the weekly league', () => {
     });
     expect(l?.rows.map((r) => r.id)).toEqual(['c', 'a', 'b']);
     expect(l?.lastWeek).toBe(3);
+    expect(l?.reward).toBeNull();
+  });
+
+  it('reads last week’s reward, and drops an odd one', () => {
+    const rows = [row('a', 'Adam', 5, true)];
+    const read = (last_week: unknown) => readLeague({ rows, last_week_mine: 0, last_week })?.reward;
+    expect(read({ place: 2, gold: 30, collected: true })).toEqual({
+      place: 2,
+      gold: 30,
+      collected: true,
+    });
+    for (const bad of [null, 'x', { place: 0, gold: 30 }, { place: 2, gold: 0 }, { place: 2 }]) {
+      expect(read(bad)).toBeNull();
+    }
+  });
+
+  it('names places', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23].map(ordinal)).toEqual([
+      '1st',
+      '2nd',
+      '3rd',
+      '4th',
+      '11th',
+      '12th',
+      '13th',
+      '21st',
+      '22nd',
+      '23rd',
+    ]);
   });
 
   it('cleans odd values and refuses nonsense', () => {
