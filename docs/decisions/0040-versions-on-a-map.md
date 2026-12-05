@@ -1,6 +1,6 @@
 # 0040 — Versions on a map: X is a chapter, Y is a planned release
 
-- **Status:** Accepted (Adam's request, 2026-11-16; the details are Claude's proposal for him to correct)
+- **Status:** Accepted (Adam's request, 2026-11-16; the details are Claude's proposal for him to correct) Its chapter examples are amended by [ADR 0061](0061-the-road-past-one-x.md) (2026-12-05).
 - **Date:** 2026-11-16
 - **Amends:** [ADR 0027](0027-release-versioning.md) (what X and Y mean) and [ADR 0015](0015-branches-and-environments.md) (a release branch)
 
