@@ -176,6 +176,7 @@ const CALLABLE: Record<string, string> = {
   'challenges_per_day()': 'a constant',
   'open_challenges_max()': 'a constant',
   // Fellowship quests and gifts (task 3.5, ADR 0045).
+  'fellowship_league()': 'this week’s XP for the caller and accepted friends only',
   'fellowship_quest()': 'this week’s quest: the caller’s part and their Fellowship’s total',
   'collect_fellowship_quest()': 'pays the caller once a week, if reached and they helped',
   'give_item(p_friend uuid, p_item text)':
