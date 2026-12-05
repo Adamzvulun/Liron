@@ -527,7 +527,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 16.3 (#576) · The look: a mockup on the grounds, Nour as host
 ### ☑ 16.4 (#577) · Build it; signed-out `/` shows it, login moves to `/login`
 ### ☑ 16.5 (#578) · Checks: axe, phone width, first paint, link previews, preview deploy (the local checks HANDOFF 211; the live ones Adam's, done 2026-11-29)
-### ☐ 16.6 (#580) · Release, as v1.14.0 (Adam approved 2026-11-29; HANDOFF 218)
+### ☑ 16.6 (#580) · Release, as v1.14.0 (released 2026-11-29, #606; HANDOFF 218)
 ### ☑ 16.7 (#582) · The "Join the private testing" form
 ### ☑ 16.8 (#583) · Vercel Web Analytics on the landing page
 
