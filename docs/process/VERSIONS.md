@@ -125,7 +125,7 @@ A version is **done** when everything in its list is true *and* the release step
 2. The full local checks pass on `dev` (HANDOFF lists them), and CI on `dev` is green with a job log that checks out.
 3. `package.json` carries the version. `docs/process/releases/vX.Y.0.md` says what a player gets, in plain words. `tests/version.test.ts` fails until the version matches the newest notes.
 4. **A release branch, `release/vX.Y.0`, is cut from `dev` at that commit**, and the release PR goes from it into `main`. This is new (ADR 0040). It lets work on the next version go on in `dev` while Adam takes his time, without that work slipping into the release.
-5. **Adam's part:** for an X.0, the release checklist (about 45 minutes; extended for what's new). For an X.Y, a short list of the new things only (about 10 minutes). Then he merges the release PR, watches the DB migrate run on `main` go green, signs in on the live site, and creates the tag and its GitHub Release.
+5. **Adam's part:** for an X.0, the release checklist (about 45 minutes; extended for what's new). For an X.Y, a short list of the new things only (about 10 minutes). Then he merges the release PR, watches the DB migrate run on `main` go green, signs in on the live site, and tags it (`scripts/tag-releases.sh`, run where pushing a tag works; then a GitHub Release if wanted).
 6. Problems he finds before merging are fixed on `dev` and brought to the release branch. Problems found after are X.Y.Z fixes: into `main` through a small PR, then merged back into `dev`.
 7. STATUS, ROADMAP and this file's map are updated: the version is marked released, with its date.
 
@@ -232,7 +232,7 @@ Phase 14 (#514): *Spell it* at the slate, and the inn on the Arabic keyboard ([a
 
 Phase 16 (#573): a landing page at `/` for signed-out visitors, with login at `/login`, the "Join the private testing" form and Vercel Web Analytics ([ADR 0060](../decisions/0060-a-landing-page.md)). It carries everything `dev` held on 2026-11-29 (Adam: "approved"), as v1.8.0 did: Phase 15's songs (15.1–15.5, 15.7) ship too, switched off until their keys are set. Numbered after v1.13.0 so v1.9.0 and v1.13.0 keep their planned phases (both retired in v1.15.0). Notes: [releases/v1.14.0.md](releases/v1.14.0.md).
 
-### v1.15.0 — Hearing the street *(prepared 2026-12-05)*
+### v1.15.0 — Hearing the street *(released 2026-12-05, #613)*
 
 Phase 11 (#496), planned as v1.9.0. After v1.14.0, semantic versions can only go up, so the planned numbers below 1.14 are retired: each remaining phase ships as the next free number (Claude, 2026-12-05, with Adam's "you decide everything"). Notes: [releases/v1.15.0.md](releases/v1.15.0.md).
 
