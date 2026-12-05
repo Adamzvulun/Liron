@@ -473,7 +473,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 11.1 (#503) · v1.9 · The sentence pool and its reviews
 ### ☑ 11.2 (#504) · v1.9 · *Hear it* in the echo well
 ### ☑ 11.3 (#505) · v1.9 · Contract, events, the road and the Guidebook
-### ☐ 11.4 (#506) · v1.9 · Release v1.9.0 (ships as v1.15.0: versions only go up)
+### ☑ 11.4 (#506) · Released as v1.15.0 on 2026-12-05 (#613; v1.9.0 retired: versions only go up)
 
 **Order:** 11.1–11.3 in one PR, then 11.4.
 

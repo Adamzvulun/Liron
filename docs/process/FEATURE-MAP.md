@@ -60,7 +60,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | 3,390 core words in 113 chapters, with spaced repetition, a regular and a trial each | ✅ | E11 |
 | Grammar cards; shared-root and pattern badges | ✅ | E11, 9.4 |
 | The echo well: minimal pairs, shadowing, "did it understand you?" (Whisper) | ✅ | E14 |
-| **The echo well: *Hear it*, sentence listening** (hear a sentence, pick its meaning, put its words in order) | 🧪 → v1.15.0, release PR #613 ⏳ | Phase 11, #506 |
+| **The echo well: *Hear it*, sentence listening** (hear a sentence, pick its meaning, put its words in order) | ✅ v1.15.0 | Phase 11, #506 |
 | Sit and talk with the regulars (AI), with memory, reputation, the Coach's tips | ✅ | E17 |
 | The regulars' tales | ✅ v1.7 | 9.5 |
 | **Songs: the singer's corner, learn lines through music, *Keep this line*** | 🌑 live but off → ⏳ your keys, the eval, then a release | Phase 15, #525, #528 |
@@ -118,8 +118,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 ## Now / Next / Later
 
 - **Now:**
-  - Adam merges the release PR [#613](https://github.com/Adamzvulun/Liron/pull/613), **v1.15.0**, *Hear it* (11.4): green, and Claude's merge was blocked by the session's permissions;
-  - Adam tags **v1.14.0** and **v1.15.0** in GitHub Releases.
+  - tags and GitHub Releases for v1.0.0 to v1.15.0, made by the new `Release tags` workflow on the next push to `main`.
 - **Next:**
   - the songs' keys in Vercel and the eval (#525), then release the songs (15.6, the next free version);
   - add a first real friend to the Fellowship (3.7).
