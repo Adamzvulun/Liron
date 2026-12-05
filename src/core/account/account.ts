@@ -50,6 +50,7 @@ export const NOT_INCLUDED: Record<string, string> = {
   round_scores: 'no one can read it',
   challenges: 'in the file as my_challenges',
   fellowship_quest_rewards: 'no one can read it',
+  league_rewards: 'no one can read it',
   gifts: 'in the file as my_gifts',
   song_fixes: 'in the file as my_song_fixes',
   home_notes: 'in the file as my_notes',

@@ -54,6 +54,7 @@ const PLAYER_TABLES: Record<string, string> = {
   // A challenge has two players; each reads theirs through my_challenges() only.
   challenges: 'from_id',
   fellowship_quest_rewards: 'user_id',
+  league_rewards: 'user_id',
   // A gift has two players; the receiver reads theirs through my_gifts() only.
   gifts: 'from_id',
   // One room per player (task 7.3); a friend reads it through home_of() only.
@@ -179,6 +180,7 @@ const CALLABLE: Record<string, string> = {
   'fellowship_league()': 'this week’s XP for the caller and accepted friends only',
   'fellowship_quest()': 'this week’s quest: the caller’s part and their Fellowship’s total',
   'collect_fellowship_quest()': 'pays the caller once a week, if reached and they helped',
+  'collect_league_reward()': 'pays the caller once a week, by their own place among friends',
   'give_item(p_friend uuid, p_item text)':
     'a friend only, one of today’s gear or colors, in the giver’s gold; 3 a day',
   'my_gifts()': 'gifts to the caller from current friends: who, what, the day',
@@ -273,6 +275,7 @@ async function seed(id: string) {
     `insert into challenges (kind, from_id, to_id, from_score) values ('rush', $1, '${T}', 100)`,
     `insert into fellowship_quest_rewards (user_id, week, quest_id, gold)
        values ($1, '2026-11-02', 'inn-talk', 40)`,
+    `insert into league_rewards (user_id, week, place, gold) values ($1, '2026-11-02', 1, 30)`,
     `insert into gifts (from_id, to_id, item_id, price) values ($1, '${T}', 'cloak', 180)`,
     `insert into homes (user_id, layout) values ($1, home_starter())`,
     `insert into home_notes (visitor_id, host_id, note) values ($1, '${T}', 'tea')`,

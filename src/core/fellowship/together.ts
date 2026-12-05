@@ -30,6 +30,8 @@ export interface League {
   rows: LeagueRow[];
   /** Your XP last week. */
   lastWeek: number;
+  /** Last week's place and its bracket's gold; null when it placed nowhere (no XP, or past 13th). */
+  reward: { place: number; gold: number; collected: boolean } | null;
 }
 
 /** A gift someone sent you. */
@@ -66,6 +68,8 @@ export interface TogetherSource {
   league(): Promise<League | null>;
   /** Pays this week's quest; resolves to your gold after. */
   collect(): Promise<number>;
+  /** Pays last week's league bracket; resolves to your gold after. */
+  collectLeague(): Promise<number>;
   /** Gives a friend one of today's wares; resolves to your gold after. */
   give(friendId: string, item: string): Promise<number>;
   gifts(): Promise<Gift[]>;
@@ -105,7 +109,21 @@ export function readLeague(raw: unknown): League | null {
     rows.push({ id: o.id, name: name || 'A traveler', xp: num(o.xp), me: o.me === true });
   }
   rows.sort((a, b) => b.xp - a.xp || a.name.localeCompare(b.name));
-  return rows.length ? { rows, lastWeek: num(r.last_week_mine) } : null;
+  const w =
+    r.last_week && typeof r.last_week === 'object'
+      ? (r.last_week as Record<string, unknown>)
+      : null;
+  const reward =
+    w && num(w.place) >= 1 && num(w.gold) >= 1
+      ? { place: num(w.place), gold: num(w.gold), collected: w.collected === true }
+      : null;
+  return rows.length ? { rows, lastWeek: num(r.last_week_mine), reward } : null;
+}
+
+/** "1st", "2nd", "3rd", "4th", … "11th", "12th", "13th". */
+export function ordinal(n: number): string {
+  const end = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+  return `${n}${end}`;
 }
 
 /** Your week against your last: the words under your row. */
@@ -175,6 +193,7 @@ export function supabaseTogether(client: SupabaseClient): TogetherSource {
     quest: async () => readQuest(await call('fellowship_quest')),
     league: async () => readLeague(await call('fellowship_league')),
     collect: async () => purse(await call('collect_fellowship_quest')),
+    collectLeague: async () => purse(await call('collect_league_reward')),
     give: async (friendId, item) =>
       purse(await call('give_item', { p_friend: friendId, p_item: item })),
     gifts: async () => {

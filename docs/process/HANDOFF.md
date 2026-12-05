@@ -961,3 +961,9 @@
      - *An opt-out switch?* Left out: friends already see XP (ADR 0039). *Provisional.* Add one if a friend asks.
      - *The combo bonus (#570) next?* No: it touches about 40 activities, has no design, and rewards speed. Stays in LATER.
      - *Backups (2.3) and email invites (2.1)?* Not started: they need secrets, DNS and data-sharing choices, which are Adam's.
+   - **Adam (2026-12-05): "ok to all"** confirmed the league's choices, and asked for rewards by placement brackets: "the first 3 then the next five and then the next 5".
+   - **Rewards by bracket**, built: last week's places 1–3 get 30 gold, 4–8 get 20, 9–13 get 10, collected once the week after (`collect_league_reward()`).
+   - **More decisions:**
+     - *The amounts?* 30, 20 and 10: under the shared quest's 40–60, so the group effort stays the main weekly gold. Undo: `league_bracket_gold()`.
+     - *Ties?* They share the better place (1 + how many had more XP). A week with no XP places nowhere.
+     - *Which friends count?* Only those made by that week's end (the reviewer found a fresh friend, or a second account, turned a week alone into 30 gold). In a league of 3 or fewer, everyone with any XP still gets 30; a minimum XP to place could be added if that feels too easy.
