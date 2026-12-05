@@ -58,6 +58,8 @@
 
 ## #20 Write the LOG row after the last verdict, and count review fixes as rework
 
+**Status:** applied 2026-12-05 (43d4c0c, `/away`).
+
 **Class:** small (clarify a description: LOG.md's legend).
 
 **Problem and evidence:** 4 of the 10 rows were written before the review ended, or don't match git:
@@ -106,6 +108,8 @@ Logged as written, the pass rate is 2 of 6. Corrected, it is 1 of 6.
 **Measure:** commits that touch `.claude/agents/`, `.claude/CLAUDE.md`, `.claude/commands/`, `.claude/hooks/` or `.claude/settings.json` without `improve:` (1 this retro; target 0).
 
 ## #22 ROSTER: delete two lines CLAUDE.md already holds
+
+**Status:** applied 2026-12-05 (9f50d13, `/away`).
 
 **Class:** small (adjust a description; delete duplicates, as #2 and #18 did).
 
