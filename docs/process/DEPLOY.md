@@ -61,7 +61,9 @@ See [ADR 0015](../decisions/0015-branches-and-environments.md) and [WORKFLOW](WO
 3. When CI is green, it is merged with a **merge commit** (who merges: `.claude/CLAUDE.md`, Standing OK).
 4. The `Release tags` workflow tags `main` with `vX.Y.Z` and publishes its GitHub Release ([CI](CI.md)).
 
-### The first real release, v1.0.0 (done 2026-11-17; kept for its one-time steps)
+### The first real release, v1.0.0
+Done 2026-11-17; kept for its one-time steps.
+
 `main` still holds the M1 site (v0.1.0), so v1.0.0 carries everything since, every version on `dev` up to 3.0 ([ADR 0049](../decisions/0049-one-zero-ships-what-dev-holds.md)). When Adam says "release", these steps, in this order:
 1. **Vercel, Production environment:** check that `GROQ_API_KEY` and `GEMINI_API_KEY` are set for **Production**, not only Preview (the table above). Without them the live site runs, but Sit and talk, the "understood" check and the operators' live news stay off.
 2. **GitHub secrets:** check that `SUPABASE_PROD_DB_URL` and `SUPABASE_PROD_SECRET_KEY` are set ([SUPABASE](SUPABASE.md#migrations)). The DB migrate run stops at once without them.
