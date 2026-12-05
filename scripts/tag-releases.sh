@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tags every release on main at its release merge commit, then pushes the tags.
-# Cloud sessions can't push tags (the proxy refuses), so run this on a computer with push access.
+# Run by .github/workflows/release-tags.yml on each push to main (cloud sessions can't push tags).
+# Add each new release here only if its package.json version was not bumped; otherwise CI tags it.
 # Safe to re-run: a tag that already exists is skipped. Needs git's user.name and user.email set.
 set -euo pipefail
 tags=()

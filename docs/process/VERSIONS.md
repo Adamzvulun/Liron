@@ -125,7 +125,7 @@ A version is **done** when everything in its list is true *and* the release step
 2. The full local checks pass on `dev` (HANDOFF lists them), and CI on `dev` is green with a job log that checks out.
 3. `package.json` carries the version. `docs/process/releases/vX.Y.0.md` says what a player gets, in plain words. `tests/version.test.ts` fails until the version matches the newest notes.
 4. **A release branch, `release/vX.Y.0`, is cut from `dev` at that commit**, and the release PR goes from it into `main`. This is new (ADR 0040). It lets work on the next version go on in `dev` while Adam takes his time, without that work slipping into the release.
-5. **Adam's part:** for an X.0, the release checklist (about 45 minutes; extended for what's new). For an X.Y, a short list of the new things only (about 10 minutes). Then he merges the release PR, watches the DB migrate run on `main` go green, signs in on the live site, and tags it (`scripts/tag-releases.sh`, run where pushing a tag works; then a GitHub Release if wanted).
+5. **Adam's part:** for an X.0, the release checklist (about 45 minutes; extended for what's new). For an X.Y, a short list of the new things only (about 10 minutes). Then he merges the release PR, watches the DB migrate run on `main` go green, signs in on the live site, and the `Release tags` workflow (`.github/workflows/release-tags.yml`) tags it and publishes its GitHub Release on that push to `main`.
 6. Problems he finds before merging are fixed on `dev` and brought to the release branch. Problems found after are X.Y.Z fixes: into `main` through a small PR, then merged back into `dev`.
 7. STATUS, ROADMAP and this file's map are updated: the version is marked released, with its date.
 
@@ -239,3 +239,20 @@ Phase 11 (#496), planned as v1.9.0. After v1.14.0, semantic versions can only go
 ### v1.13.0 — Songs *(planned; its build ships dark in v1.14.0; ships as the next free number)*
 
 Phase 15 (#522): paste a YouTube link and learn the song, line by line, in karaoke style ([song-karaoke.md](../game/song-karaoke.md), ADR 0059 Proposed).
+
+## The road ahead: 2.0.0 and after *(proposed by Claude, 2026-12-05; waits on Adam's go)*
+
+The map above was drawn before [ADR 0049](../decisions/0049-one-zero-ships-what-dev-holds.md). v1.0.0 then shipped the whole of 1.0 to 3.0, so the chapters it named are spent. Every release since has been 1.x, because nothing was new in kind. The rule itself still holds ([ADR 0040](../decisions/0040-versions-on-a-map.md)): **X is a new chapter, something a player meets for the first time; Y is a planned release inside it; Z is a fix.** This proposal applies that rule to what's left. Each chapter opens on one decision of Adam's, so none of them has a date.
+
+| Version | Chapter | What's new in kind | Opens when | Inside it (Y releases) |
+|---|---|---|---|---|
+| **1.16.0** | (still 1.x) Songs | Learn lines from a song you paste | The songs' keys in Vercel, then the eval passes (#525, 15.6) | Then 1.x stays open for small things: the combo bonus (#570), landing extras (#597) |
+| **2.0.0** | **The Fellowship opens** | Waymark stops being a game for one: a real friend plays beside Adam | Adam adds a first friend (3.7, #332), after trying [FRIENDS.md](FRIENDS.md) once (gate 2.3) | 2.1 email invites (#567, a yearly cost); 2.2 a weekly league (#571); 2.3 backups (#568), since a friend's progress is data we keep for someone else |
+| **3.0.0** | **Voices** | The city speaks, and judges how you speak | Adam's yes on Azure (#342, #564; paid) | 3.1 the regulars speak aloud; 3.2 pronunciation scoring; 3.3 scoring your singing (#563); recordings for phrases the deck lacks (#566) |
+| **4.0.0** | **A third guild** | A new subject in the empty plot | Adam's pick of subject (4.5, #337) | The build starts with [ADDING-A-SUBJECT.md](ADDING-A-SUBJECT.md)'s known gaps |
+| **5.0.0** | **More road** | The Arabic road goes past the deck | Adam's call on a word source (#565; Maknuune is CC BY-SA) | Plus the root explorer (#569) |
+
+- **Order:** by what Adam unblocks first, not by number. A chapter that opens early simply takes the next free X.
+- **Why friends are 2.0:** it's the one change that alters who Waymark is for. It also raises the bar for data: someone else's progress lives in our database.
+- **Ordering, not cutting:** every parked item in [LATER.md](LATER.md) has a place above.
+- **Once Adam says yes:** an ADR amends 0040's examples, and the table moves into "The map".
