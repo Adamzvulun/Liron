@@ -3,12 +3,13 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- **11.4, release Hear it as v1.15.0** (#506; planned as v1.9.0, renumbered because versions only go up): prep PR into `dev`, then the release PR into `main`. Adam handed the decision over ("you decide everything", 2026-12-05).
+- (none)
 
 ## Next
 1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522)): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
 
 ## Waiting for Adam
+- **Merge the release PR [#613](https://github.com/Adamzvulun/Liron/pull/613), v1.15.0 (Hear it)**, with a merge commit. It's green and ready. Claude's merge into `main` was blocked by the session's permission check (2026-12-05). Then watch DB migrate, tag `v1.15.0`, and Claude ticks 11.4 and closes #506 and #496.
 - **Tag the releases** (v1.0.0 to v1.14.0): none was ever tagged. Claude's attempt was blocked by the session's permission check (2026-12-05), so Adam creates them in GitHub Releases, or allows Claude to.
 - **15.6, release the songs** (#528, the next free version): after the keys and the eval; a release is Adam's.
 - **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
@@ -18,6 +19,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **v1.15.0 prepared** (#612, 2026-12-05): Hear it renumbered from v1.9.0; the release PR #613 is open.
 - **Retro 4's #14, #16 and #17 applied; 11 finished issues closed** (2026-12-05, Adam: "you decide everything").
 - **The factory kit** (Adamzvulun/setup #1, 2026-11-30): this setup as a reusable kit and plugin, merged into `main` there.
 - **Landing page wording and the waymarrk.com docs** (#604, 2026-11-29, HANDOFF 217).

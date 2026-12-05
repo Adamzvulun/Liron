@@ -936,4 +936,7 @@
    - **Decisions:**
      - *Which number?* v1.15.0, not the planned v1.9.0: v1.14.0 is out, and semantic versions only go up (a tool or a person reads 1.9.0 as older). Every planned number below 1.14 is retired; the songs ship as the next free number. Undo: rename before the tag.
      - *Release without Adam's try on dev?* Yes: he handed the decisions over, so the full local checks, the three browser tests and the deck check stand in for 11.4's try. Undo: revert the release merge on `main` (the migration only inserts rows).
-   - **Left for Adam:** tag `v1.15.0` (and the earlier ones) in GitHub Releases; play a round on his phone and say if anything sounds wrong.
+   - **Done:** the prep (#612) is merged into `dev`, and the release PR [#613](https://github.com/Adamzvulun/Liron/pull/613) is green.
+   - **Blocked:** Claude's merge of #613 into `main` was refused by the session's permission check, as tags were. Claude didn't route around it.
+   - **Left for Adam:** merge #613 with a merge commit, watch DB migrate, and tag `v1.15.0` (and the earlier ones) in GitHub Releases. Then play a round on his phone and say if anything sounds wrong. After that, the next session ticks PLAN 11.4, sets the feature map's Hear it row to ✅ v1.15.0, and closes #506 and #496.
+   - **Parked items looked at, none started:** each has a written un-park condition in LATER.md that is Adam's. #570 (combo bonus) waits for him wanting it, #137 waits for his phone report, and #597 (landing extras) is an optional creative call. #569 (root explorer) needs a checked root for each of 3,390 words, a big content job with no ask behind it yet. Ordering, not cutting: all stay in LATER.
