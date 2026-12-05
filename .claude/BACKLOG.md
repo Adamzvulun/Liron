@@ -3,12 +3,13 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- **2.2, the weekly league** (#571; spec [weekly-league.md](../docs/game/weekly-league.md)): built on `dev` ahead of the first friend, shown only to a player with one (`/away`, Adam: "start things on your own").
+- Nothing.
 
 ## Next
 1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522)): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
 
 ## Waiting for Adam
+- **Confirm the league's provisional choices** (HANDOFF 222): each player's own week, no winner's title, no opt-out.
 - **2.0.0's questions** ([research](../docs/research/fellowship-2-0-2026-12-05.md), end): backups (an encrypted weekly dump in a private repo; he makes the repo, token and `age` key) and email invites (Resend's free tier on waymarrk.com; DNS records, and Resend sees friends' emails). Both are $0, but they share data and need his secrets.
 - **15.6, release the songs** (#528, the next free version): after the keys and the eval; a release is Adam's.
 - **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
@@ -18,6 +19,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **2.2, the weekly league** (#571, 2026-12-05, `/away`, HANDOFF 222): built on `dev` ahead of the first friend, shown only to a player with one.
 - **Retro 5** (2026-12-05, `/away`): 4 proposals; small #20 and #22 applied; #19 and #21 applied with Adam's "ok to all".
 - **v1.15.0 released** (#612, #613, 2026-12-05): Hear it, renumbered from v1.9.0; DB migrate green; #506 and #496 closed.
 - **Retro 4's #14, #16 and #17 applied; 11 finished issues closed** (2026-12-05, Adam: "you decide everything").

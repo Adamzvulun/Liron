@@ -951,3 +951,13 @@
      - *Apply #19's doc edits without its CLAUDE.md line?* No. The docs that say "Adam merges" are right under `/away`, and the fix is one statement, which is his to OK. Undo: n/a.
      - *Applied #20 and #22 inline, not through `agent-architect`:* each is a one- or two-line text edit, and the budget rule says to do small work inline. Undo: `git revert` the two `improve:` commits.
    - **Nothing else can move without Adam:** songs (keys), 2.0.0 (a first friend), 3.0.0 (Azure), 4.0.0 (a word source), 5.0.0 (a subject), and the 1.x extras (his wish or his phone report).
+
+222. **`/away`, second run (2026-12-05, Adam: "ok to all … you can start things on your own").** #19 and #21 applied; then 2.2, the weekly league (#571), built on `dev` ahead of the first friend.
+   - **Research:** [fellowship-2-0-2026-12-05.md](../research/fellowship-2-0-2026-12-05.md) covers backups, email invites and the league; it ends with Adam's questions. Spec: [weekly-league.md](../game/weekly-league.md).
+   - **Built:** `fellowship_league()` (security definer, accepted friends only, null for a player alone) and the board on the Notice Board. 52 DB tests, unit tests, 3 e2e tests with axe.
+   - **Decisions while Adam was away:**
+     - *Which week?* Each player's own day (`player_today()`), the same week as the Fellowship quest, not one fixed time zone. *Provisional.* Undo: change the `date_trunc` line in the RPC.
+     - *A winner's title?* Left out: the shared quest already pays the group, and a first-place prize is the controlling reward the research warns about. *Provisional.* Undo: add it later; nothing to remove.
+     - *An opt-out switch?* Left out: friends already see XP (ADR 0039). *Provisional.* Add one if a friend asks.
+     - *The combo bonus (#570) next?* No: it touches about 40 activities, has no design, and rewards speed. Stays in LATER.
+     - *Backups (2.3) and email invites (2.1)?* Not started: they need secrets, DNS and data-sharing choices, which are Adam's.
