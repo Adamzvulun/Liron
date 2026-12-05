@@ -117,9 +117,9 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 
 ## Now / Next / Later
 
-- **Now** (built, waiting on Adam):
-  - **v1.15.0**, *Hear it* (11.4), released by Claude with Adam's go to decide;
-  - tag **v1.14.0** in GitHub Releases.
+- **Now:**
+  - release **v1.15.0**, *Hear it* (11.4; Adam handed Claude the decision);
+  - Adam tags **v1.14.0** and **v1.15.0** in GitHub Releases.
 - **Next:**
   - the songs' keys in Vercel and the eval (#525), then release the songs (15.6, the next free version);
   - add a first real friend to the Fellowship (3.7).
