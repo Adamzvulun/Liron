@@ -2,7 +2,7 @@
 
 **Read this first in every new session**, then the latest [handoff](HANDOFF.md). It says where we are and what comes next. Update it before a session ends.
 
-- **Last updated:** 2026-12-06: **the weekly league (2.2) is built on `dev`**, with last week's place paying gold by bracket (top 3, next 5, next 5; #623, #625, HANDOFF 222), ahead of 2.0.0's first friend. Adam confirmed its choices. Before it, **v1.15.0 is live** (#613): *Hear it*, the echo well's sentence listening, renumbered from v1.9.0 because versions only go up (HANDOFF 220). Tags and GitHub Releases now come from the `Release tags` workflow (`.github/workflows/release-tags.yml`) on every push to `main`.
+- **Last updated:** 2026-12-06 (later): stale facts fixed in the code's comments (#628), and the Signal Tower shows the sending key uncovered and padlocks the Radio Room only while locked (#629; HANDOFF 223). Earlier that day: **the weekly league (2.2) is built on `dev`**, with last week's place paying gold by bracket (top 3, next 5, next 5; #623, #625, HANDOFF 222), ahead of 2.0.0's first friend. Adam confirmed its choices. Before it, **v1.15.0 is live** (#613): *Hear it*, the echo well's sentence listening, renumbered from v1.9.0 because versions only go up (HANDOFF 220). Tags and GitHub Releases now come from the `Release tags` workflow (`.github/workflows/release-tags.yml`) on every push to `main`.
 - **The team's tools** (2026-11-28): the code graph (graphify), ponytail and auto-compact load in every session (#549, HANDOFF 206); the team logs its work and improves through retros (#550–#552, HANDOFF 207).
 - **The work order is [PLAN.md](PLAN.md)**, in the order of [VERSIONS.md](VERSIONS.md). How we got here is in [HISTORY.md](HISTORY.md).
 
