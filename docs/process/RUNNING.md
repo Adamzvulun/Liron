@@ -81,6 +81,29 @@ Waymark is invite-only: sign-ups are switched off in Supabase.
 - **To remove a friend:** the same page → their row → **Delete user**. Everything of theirs goes with the account: progress, wallet and reviews are deleted with it (`on delete cascade`). *Untested.*
 - **When a friend asks to leave or to have their data:** they do it themselves in **Settings → Danger area** (**Download my data**, **Delete my account**); see [FRIENDS.md](FRIENDS.md#a-friend-wants-to-leave). Nothing to do on your side, and no way to undo it. *Untested on a live project.*
 
+## Backups
+
+Every Sunday, the **Backup** workflow dumps `waymark-prod` (accounts and everything in `public`), encrypts it with your `age` public key, and keeps it 90 days as the run's artifact ([ADR 0062](../decisions/0062-backups-and-mail.md)). The file is public, like every artifact of a public repo, so it is only ever stored encrypted.
+
+**Once, to switch it on** (about 5 minutes, on your own computer):
+1. Install `age` (`brew install age`, or `winget install FiloSottile.age`).
+2. `age-keygen -o waymark-backup.key`. It prints `Public key: age1…`.
+3. Keep `waymark-backup.key` safe and offline (a password manager's file attachment, plus a USB stick). **If it's lost, every backup is unreadable; if it leaks, delete the artifacts, make a new pair, and have every player reset their password (the backups hold emails and password hashes).** Never put it in GitHub.
+4. Give Claude the `age1…` public key (it's safe to paste anywhere). It goes into `AGE_RECIPIENT` in `.github/workflows/backup.yml`. Until then the weekly run fails and GitHub emails you.
+
+**To restore** (untested; do one drill into a scratch project before trusting it): download the newest artifact from the Backup run, then `age -d -i waymark-backup.key waymark-prod-<date>.dump.age > prod.dump`. In a new Supabase project, apply our migrations first (`supabase db push`), then `pg_restore --data-only --no-owner -d "<the new project's connection string>" prod.dump`, with a `pg_restore` at least as new as the dump's Postgres.
+
+## Email
+
+Supabase's own mail reaches only you, so a friend's "Send reset email" never arrives. With Resend as Supabase's mail server it does ([ADR 0062](../decisions/0062-backups-and-mail.md)). Free up to 100 emails a day; Resend sees each address and email it sends. Invites stay links.
+
+**Once, to switch it on:**
+1. Make a free account at resend.com. **Domains → Add domain:** `waymarrk.com`.
+2. Add the DNS records Resend shows (SPF and DKIM, a few TXT and MX lines) at the domain's registrar, then press **Verify** in Resend.
+3. **API Keys → Create:** sending access only, for that domain.
+4. In Supabase, for **`waymark-prod`** (and `waymark-dev` if you like): **Authentication → Emails → SMTP Settings → Enable custom SMTP**. Sender `no-reply@waymarrk.com`, name `Waymark`, host `smtp.resend.com`, port `465`, username `resend`, password the API key.
+5. Try it: on the live site's sign-in, **Forgot your password?** with your own email.
+
 ## Reading the error log
 
 When a friend says something crashed: in the Supabase dashboard, **Table Editor → `error_log`**, newest first. Each row has the message, the first 10 stack lines, the route, the app version, the browser and the time. No form or page content is read, and quoted text in an error is blanked out. A player writes at most 20 rows a day, the same message once a day, and the newest 2,000 rows are kept; no player can read the table ([ADR 0058](../decisions/0058-our-own-error-log.md)). *Untested on a live project.*

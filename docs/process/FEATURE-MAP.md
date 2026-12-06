@@ -17,7 +17,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Own domain, www.waymarrk.com (dev: dev.waymarrk.com) | ✅ | HANDOFF 217 |
 | Landing extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap | ☐ optional | 16.15, #597 |
 | Sign in at `/login`, invite links, password reset by the keeper | ✅ | 2.3, v1.2, FRIENDS.md |
-| Email invites | 💤 | #567 |
+| Reset emails that reach friends (Resend as Supabase's mail; invites stay links) | ⏳ Adam's Resend setup | 2.1, #567, [ADR 0062](../decisions/0062-backups-and-mail.md) |
 
 ## 2. The city
 | Feature | Status | Where |
@@ -113,7 +113,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Our own error log | ✅ v1.8 | 10.1 |
 | CI: unit, browser and accessibility tests; the Arabic-Latin agreement check | ✅ | 13.1, CI.md |
 | The data budget: size report built; the retention ADR needs production numbers | ⏳ blocked | 13.2, #516 |
-| Backups | 💤 | #568 |
+| Weekly encrypted backups of the live database | ⏳ Adam's `age` key | 2.3, #568, [ADR 0062](../decisions/0062-backups-and-mail.md) |
 
 ## Now / Next / Later
 
@@ -122,7 +122,7 @@ The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); 
 - **Now:** Adam plays a round of *Hear it* (v1.15.0) on his phone.
 - **Next:**
   - **1.16.0, songs:** the keys in Vercel and the eval (#525), then the release (15.6);
-  - **2.0.0, the Fellowship opens:** a first real friend (3.7), then email invites, a weekly league and backups.
+  - **2.0.0, the Fellowship opens:** a first real friend (3.7), then reset emails through Resend, a weekly league and backups (ADR 0062).
 - **Later** (by chapter):
   - **3.0.0, Voices** (Azure, paid): the regulars' voices, pronunciation scoring, scoring your singing, recordings for the phrases the deck lacks;
   - **4.0.0, More road** (a word source): more word chapters and a root explorer;
