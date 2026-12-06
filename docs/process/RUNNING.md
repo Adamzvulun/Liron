@@ -83,7 +83,7 @@ Waymark is invite-only: sign-ups are switched off in Supabase.
 
 ## Backups
 
-Every Sunday, the **Backup** workflow dumps `waymark-prod` (accounts and everything in `public`), encrypts it with your `age` public key, and keeps it 90 days as the run's artifact ([ADR 0062](../decisions/0062-backups-and-mail.md)). The file is public, like every artifact of a public repo, so it is only ever stored encrypted.
+Every Sunday (and whenever `backup.yml` itself changes on `dev`), the **Backup** workflow dumps `waymark-prod` (accounts and everything in `public`), encrypts it with your `age` public key, and keeps it 90 days as the run's artifact ([ADR 0062](../decisions/0062-backups-and-mail.md)). The file is public, like every artifact of a public repo, so it is only ever stored encrypted.
 
 **The key** (2026-12-06): Claude made the pair in its session, put the public key (`age1snc5e8aqxreenzq3cvswpqpafg3a2jf63cal5c2emgx2t9jvsafqrfnmzr`) in `AGE_RECIPIENT` in `.github/workflows/backup.yml`, and sent Adam the private key, `waymark-backup.key`, as a file in the Claude app. The private key passed through that session once; to rule that out, make a new pair yourself and swap the public key:
 1. Install `age` (`brew install age`, or `winget install FiloSottile.age`).
