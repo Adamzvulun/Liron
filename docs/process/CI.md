@@ -40,6 +40,7 @@ The release PR for v1.1.0 (#371), which runs every spec on the phone too, took 7
 **Decided (Adam, 2026-11-02): option 1, the process rule.**
 
 1. **Process rule (free, chosen):** a PR with a red check doesn't get merged. Claude never merges or asks to merge one. The red ✗ still shows on the PR.
+   - **How Claude keeps it:** `scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>"`, run in the background. It waits until every check on that commit has finished, merges only if all are green (or skipped), and stops at once on a PR that conflicts with its base (CI never starts there). It came after #621 was merged with a red check (2026-12-05).
 2. **GitHub Pro** (paid): then turn on the rule as below.
 3. **Make the repo public:** not possible while copyrighted sources live in `sources/` (ADR 0011).
 

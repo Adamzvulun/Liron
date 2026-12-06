@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Merges a PR once every check on its head commit has finished green (docs/process/CI.md).
+# usage: scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>" ["<message>"]
+# Cloud sessions reach GitHub only through `gh api` REST. Run it in the background: it waits.
+set -euo pipefail
+pr=$1 sha=$2 method=$3 title=$4 message=${5:-}
+repo=Adamzvulun/Liron
+api() { gh api "repos/$repo/commits/$sha/check-runs" --jq "$1"; }
+# A PR that conflicts with its base never starts CI: say so instead of waiting forever.
+for _ in 1 2 3 4 5 6; do
+  state=$(gh api "repos/$repo/pulls/$pr" --jq .mergeable_state)
+  [ "$state" != unknown ] && break
+  sleep 10
+done
+if [ "$state" = dirty ]; then echo "NOT MERGED: #$pr conflicts with its base; merge the base in first"; exit 1; fi
+until [ "$(api '.total_count')" -gt 0 ] && [ "$(api '[.check_runs[]|select(.status!="completed")]|length')" = 0 ]; do sleep 20; done
+bad=$(api '[.check_runs[]|select(.conclusion!="success" and .conclusion!="skipped" and .conclusion!="neutral")|.name]|join(", ")')
+if [ -n "$bad" ]; then echo "NOT MERGED: red checks: $bad"; exit 1; fi
+gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method="$method" -f sha="$sha" \
+  -f commit_title="$title" -f commit_message="$message" --jq '"merged: \(.merged)"'

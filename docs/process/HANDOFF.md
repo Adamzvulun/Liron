@@ -1,6 +1,6 @@
 # Handoff for the next Claude session
 
-- **Latest:** 2026-11-28: item 204 (v1.7.0 live). Before it, 2026-11-26/27: items 201–203 (the agent factory, Phase 10–15 work on `dev`). Before it, 2026-11-23: items 193–200 (Phases 10–15 planned; v1.7.0 waits on Adam's go in #485). Start at item 200, then 201.
+- **Latest:** 2026-12-06: items 220–222. v1.15.0 is live and tagged; tags and GitHub Releases now come from CI (`Release tags`); the road past 1.x is ADR 0061; two `/away` runs built 2.2, the weekly league, with bracket rewards, on `dev` (#623, #625). **Start at item 222**, then STATUS's "What comes next". Before them: 2026-11-28, item 204 (v1.7.0 live).
 - **Written:** 2026-11-03, during the overnight run; updated 2026-11-15 at the end of a session (items 54–59) and in the next session (items 60–64); updated 2026-11-04 (Arabic sprint, review fixes) and 2026-11-05 (the review's last items #120–#122; Adam's findings #123–#126, fixed in #128–#131), 2026-11-06 (the Groq check) and 2026-11-09 (E10: ADRs 0032–0034, #47, #46; that night E12 and E11). Adam told Claude to keep working through the plan, make the calls he'd make, research what needs researching, and keep working properly with git.
 - **Read first:** [STATUS](STATUS.md) for the full picture and the environment facts, then this file for what just happened and what's next.
 - **Starting prompt:** [next-session-prompt.md](next-session-prompt.md) is what Adam pastes to start the next session.
@@ -967,3 +967,7 @@
      - *The amounts?* 30, 20 and 10: under the shared quest's 40–60, so the group effort stays the main weekly gold. Undo: `league_bracket_gold()`.
      - *Ties?* They share the better place (1 + how many had more XP). A week with no XP places nowhere.
      - *Which friends count?* Only those made by that week's end (the reviewer found a fresh friend, or a second account, turned a week alone into 30 gold). In a league of 3 or fewer, everyone with any XP still gets 30; a minimum XP to place could be added if that feels too easy.
+   - **Session end (2026-12-06):**
+     - `dev` is ahead of `main` by the weekly league (#623, #625), the flaky-test fix and docs. Nothing waits for a release yet: the league shows only to a player with a friend, and 2.0.0 opens with the first friend.
+     - The merge helper is now in the repo: `scripts/merge-when-green.sh` (CI.md, "A red check blocks merging").
+     - The Notice Board league needs no migration step beyond the usual: `20270205000000_weekly_league.sql` and `20270206000000_league_rewards.sql` run on production with the next release (DB migrate on `main`).
