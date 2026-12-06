@@ -2,7 +2,7 @@
 
 **Read this first in every new session**, then the latest [handoff](HANDOFF.md). It says where we are and what comes next. Update it before a session ends.
 
-- **Last updated:** 2026-12-06 (later): stale facts fixed in the code's comments (#628), and the Signal Tower shows the sending key uncovered and padlocks the Radio Room only while locked (#629; HANDOFF 223). Earlier that day: **the weekly league (2.2) is built on `dev`**, with last week's place paying gold by bracket (top 3, next 5, next 5; #623, #625, HANDOFF 222), ahead of 2.0.0's first friend. Adam confirmed its choices. Before it, **v1.15.0 is live** (#613): *Hear it*, the echo well's sentence listening, renumbered from v1.9.0 because versions only go up (HANDOFF 220). Tags and GitHub Releases now come from the `Release tags` workflow (`.github/workflows/release-tags.yml`) on every push to `main`.
+- **Last updated:** 2026-12-06 (evening): 2.0.0's backups and reset emails are built ([ADR 0062](../decisions/0062-backups-and-mail.md); HANDOFF 224); each waits on one setup step of Adam's. Before that: stale facts fixed in the code's comments (#628), and the Signal Tower shows the sending key uncovered and padlocks the Radio Room only while locked (#629; HANDOFF 223). Earlier that day: **the weekly league (2.2) is built on `dev`**, with last week's place paying gold by bracket (top 3, next 5, next 5; #623, #625, HANDOFF 222), ahead of 2.0.0's first friend. Adam confirmed its choices. Before it, **v1.15.0 is live** (#613): *Hear it*, the echo well's sentence listening, renumbered from v1.9.0 because versions only go up (HANDOFF 220). Tags and GitHub Releases now come from the `Release tags` workflow (`.github/workflows/release-tags.yml`) on every push to `main`.
 - **The team's tools** (2026-11-28): the code graph (graphify), ponytail and auto-compact load in every session (#549, HANDOFF 206); the team logs its work and improves through retros (#550–#552, HANDOFF 207).
 - **The work order is [PLAN.md](PLAN.md)**, in the order of [VERSIONS.md](VERSIONS.md). How we got here is in [HISTORY.md](HISTORY.md).
 
@@ -30,7 +30,7 @@
 
 **Now (2026-12-06):** the road is [ADR 0061](../decisions/0061-the-road-past-one-x.md) (1.16.0 songs, 2.0.0 the Fellowship opens, 3.0.0 voices, 4.0.0 more road, 5.0.0 a third guild). The live list is [BACKLOG.md](../../.claude/BACKLOG.md). Everything left waits on Adam:
 - the song keys in Vercel, then the eval (#525) and the songs release;
-- 2.0.0: a first real friend; backups (he makes a private repo, a token and an `age` key) and email invites (Resend's DNS records; Resend sees friends' emails). The questions are at the end of [the research](../research/fellowship-2-0-2026-12-05.md).
+- 2.0.0: a first real friend; two setup steps from [ADR 0062](../decisions/0062-backups-and-mail.md) (Adam: "do everything yourself", 2026-12-06): an `age` key pair for the weekly encrypted backups (its public key goes into `backup.yml`), and Resend as Supabase's mail so reset emails reach friends (DNS records and the SMTP fields). Steps in [RUNNING](RUNNING.md#backups).
 
 **Adam's:** on 2026-11-23 he approved the guide's words and Nour's look, found the newcomer walk-through fine, deleted the `v1.0.0` tag, and visited a friend's room both ways. The ruleset that makes GitHub refuse a red PR stays off for now ("maybe later").
 

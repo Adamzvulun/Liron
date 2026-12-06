@@ -38,7 +38,7 @@ jobs:
             echo "::error::No SUPABASE_PROD_DB_URL secret. See docs/process/SUPABASE.md#keep-alive."
             exit 1
           fi
-          sudo apt-get install -y -qq age >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq age >/dev/null
           # pg_dump must be at least the server's version, so it runs from the matching image.
           # psql's and pg_dump's own errors can name the host and user, so they stay out of the log.
           NUM=$(PGCONNECT_TIMEOUT=30 psql "$DB_URL" -X -At -c 'show server_version_num' 2>/dev/null) \

@@ -20,12 +20,13 @@ Friends are about to join (2.0.0). Supabase Free keeps no backup we can download
 3. **Stay as now:** Adam resets passwords by hand.
 
 ## Decision
-- **Backups: option 2.** It needs the least from Adam and no token with write access anywhere. `age` with an X25519 public key is a standard, audited tool; public ciphertext under it is safe as long as the private key is. `.github/workflows/backup.yml` runs on Sundays: `pg_dump` of `public` and `auth` through the same `SUPABASE_PROD_DB_URL` keep-alive uses, from the Postgres image matching the server, then `age`, then a 90-day artifact. If the private key ever leaks, delete the artifacts and make a new key pair.
+- **Backups: option 2.** It needs the least from Adam and no token with write access anywhere. `age` with an X25519 public key is a standard, audited tool; public ciphertext under it is safe as long as the private key is. `.github/workflows/backup.yml` runs on Sundays: `pg_dump` of `public` and `auth` through the same `SUPABASE_PROD_DB_URL` keep-alive uses, from the Postgres image matching the server, then `age`, then a 90-day artifact. If the private key ever leaks, delete the artifacts, make a new key pair, and treat those backups as exposed (emails and password hashes): have every player reset their password.
 - **Mail: Resend** as custom SMTP on both Supabase projects. No code changes: the app already sends reset emails (`resetPasswordForEmail`); they now arrive. **Invites stay links** ([ADR 0052](0052-invite-links.md)): a link in a chat already works, needs no address, and email adds nothing to it.
 
 ## Consequences
 - Adam's steps (RUNNING.md, "Backups" and "Email"): make the `age` key pair and keep the private key safe (losing it makes every backup unreadable); set up Resend, its DNS records and the SMTP fields.
-- Data: Resend sees the address and the text of each reset email. Our privacy note must say so (FRIENDS.md).
+- Data: Resend sees the address and the text of each reset email; FRIENDS.md says so.
+- A downloaded backup can't be taken back: its safety rests on the private key for as long as anyone keeps a copy. X25519 is not post-quantum. A fair trade for a few friends' accounts.
 - Until the public key is in `backup.yml`, the weekly run fails and GitHub emails Adam: a missing backup should be loud.
 - A restore drill into a scratch project is still owed: restoring `auth` is untested.
 - Undo: delete `backup.yml` and its artifacts; clear the SMTP fields in Supabase.

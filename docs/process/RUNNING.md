@@ -88,10 +88,10 @@ Every Sunday, the **Backup** workflow dumps `waymark-prod` (accounts and everyth
 **Once, to switch it on** (about 5 minutes, on your own computer):
 1. Install `age` (`brew install age`, or `winget install FiloSottile.age`).
 2. `age-keygen -o waymark-backup.key`. It prints `Public key: age1…`.
-3. Keep `waymark-backup.key` safe and offline (a password manager's file attachment, plus a USB stick). **If it's lost, every backup is unreadable; if it leaks, delete the artifacts and make a new pair.** Never put it in GitHub.
+3. Keep `waymark-backup.key` safe and offline (a password manager's file attachment, plus a USB stick). **If it's lost, every backup is unreadable; if it leaks, delete the artifacts, make a new pair, and have every player reset their password (the backups hold emails and password hashes).** Never put it in GitHub.
 4. Give Claude the `age1…` public key (it's safe to paste anywhere). It goes into `AGE_RECIPIENT` in `.github/workflows/backup.yml`. Until then the weekly run fails and GitHub emails you.
 
-**To restore** (untested; do one drill into a scratch project before trusting it): download the newest artifact from the Backup run, then `age -d -i waymark-backup.key waymark-prod-<date>.dump.age > prod.dump` and `pg_restore --no-owner -d "<the new project's connection string>" prod.dump`.
+**To restore** (untested; do one drill into a scratch project before trusting it): download the newest artifact from the Backup run, then `age -d -i waymark-backup.key waymark-prod-<date>.dump.age > prod.dump`. In a new Supabase project, apply our migrations first (`supabase db push`), then `pg_restore --data-only --no-owner -d "<the new project's connection string>" prod.dump`, with a `pg_restore` at least as new as the dump's Postgres.
 
 ## Email
 
