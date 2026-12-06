@@ -700,7 +700,7 @@ export function paintKhan(): PaintedKhan {
       plaque: { x: gx, y: fy + 14 },
     };
   }
-  // the coffee corner (phrases, locked for now): a brass tray with a dallah, by the right wall
+  // the coffee corner (phrases): a brass tray with a dallah, by the right wall
   {
     const k = sz(2.85);
     const [x, y] = P(0.84, G, 2.85);

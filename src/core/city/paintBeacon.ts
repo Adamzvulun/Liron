@@ -4,7 +4,7 @@
 // The Guildmaster sits in the operator's chair at the right, her hand on the key, two cups of tea
 // beside the set. Painted in the browser, deterministic, at 1200×800 (the shape of a picture on a
 // card, so a phone sees all of it), in the city's style (ADR 0006, ADR 0025). The night is warm
-// plum and umber, never blue (Adam, v2.0).
+// plum and umber, never blue (Adam, 2026-11-16; docs/design/grounds.md).
 
 import { f, INK, OUT, poly, type Pt } from './paintKit.ts';
 

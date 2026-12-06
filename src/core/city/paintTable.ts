@@ -3,7 +3,7 @@
 // Leila's portrait over the table), lamps hang from the beam, the stranger sits on the bench at
 // the end, and the guest book lies open with the pen beside it. Painted in the browser,
 // deterministic, at 1200×800 (the shape of a picture on a card), in the city's style (ADR 0006,
-// ADR 0025). The night is warm, never blue (Adam, v2.0).
+// ADR 0025). The night is warm, never blue (Adam, 2026-11-16; docs/design/grounds.md).
 
 import { f, INK, OUT, poly } from './paintKit.ts';
 

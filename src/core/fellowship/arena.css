@@ -1,6 +1,6 @@
 /* The Arena (task 3.4): challenges as plaques hung on the stands' wall over the painted sand. A
    finished challenge is chalked on a slate, the two scores side by side with nothing to crown
-   either one. Warm stone and slate only: no blue (Adam, v2.0). */
+   either one. Warm stone and slate only: no blue (Adam, 2026-11-16; docs/design/grounds.md). */
 
 .arena {
   display: grid;
