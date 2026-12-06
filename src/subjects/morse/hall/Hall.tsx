@@ -499,7 +499,7 @@ function Room({
                 style={at(part.box)}
                 aria-hidden={compact || undefined}
               >
-                <Part svg={part.svg} box={part.box} />
+                <Part svg={part.svg + (part.locked ?? '')} box={part.box} />
                 {plaque}
               </div>
             );

@@ -21,6 +21,8 @@ export interface Box {
 export interface PaintedStation {
   svg: string;
   box: Box;
+  /** Drawn over the station only while it's locked (the Radio Room's padlock). */
+  locked?: string;
 }
 
 export interface PaintedTower {
@@ -728,7 +730,7 @@ export function paintTower(): PaintedTower {
     stations.recognition = { svg: o, box: { x: x - 200, y: y - 140, w: 360, h: 400 } };
   }
 
-  // The telegraph table (sending): a straight key under a dust sheet, roped off for now.
+  // The telegraph table (sending): a straight key, ready to work.
   {
     const x = 1090;
     const y = 870;
@@ -739,29 +741,15 @@ export function paintTower(): PaintedTower {
     ])}" ${OUT(3)}></path>`;
     for (const lx of [x + 6, x + 220])
       o += `<path d="M${lx} ${y + 30} h16 v130 h-16 z" fill="#5A3420" ${OUT(2.5)}></path>`;
-    // the sheet over the key
-    o += `<path d="M${x + 20} ${y + 4} Q${x + 34} ${y - 46} ${x + 90} ${y - 52} Q${x + 170} ${y - 58} ${x + 214} ${y - 18} Q${x + 232} ${y + 4} ${x + 230} ${y + 44} L${x + 204} ${y + 34} L${x + 176} ${y + 52} L${x + 146} ${y + 36} L${x + 116} ${y + 54} L${x + 86} ${y + 36} L${x + 56} ${y + 52} L${x + 28} ${y + 38} Q${x + 14} ${y + 24} ${x + 20} ${y + 4} Z" fill="${lin(
-      [
-        [0, '#EADCC0'],
-        [1, '#B8A88C'],
-      ],
-      0,
-      0,
-      1,
-      0,
-    )}" ${OUT(3)}></path>`;
-    o += `<path d="M${x + 80} ${y - 44} q14 24 6 56 M${x + 150} ${y - 46} q-10 30 0 60" stroke="#8A7A60" stroke-width="2.5" fill="none"></path>`;
-    // the key's knob peeking out
-    o += `<ellipse cx="${x + 222}" cy="${y - 14}" rx="15" ry="9" fill="#2A1A14" ${OUT(2.5)}></ellipse>`;
-    // rope barrier
-    for (const px of [x - 40, x + 280]) {
-      o += `<path d="M${px} 1040 V${y - 20}" stroke="#E8A93A" stroke-width="8" stroke-linecap="round"></path><circle cx="${px}" cy="${y - 24}" r="9" fill="#FFD36B" ${OUT(2.5)}></circle>`;
-    }
-    o += `<path d="M${x - 40} ${y - 14} Q${x + 120} ${y + 60} ${x + 280} ${y - 14}" stroke="#B5523C" stroke-width="8" fill="none" stroke-linecap="round"></path>`;
+    // the straight key: a wooden base, the brass lever on its pivot, the black knob
+    o += `<rect x="${x + 70}" y="${y - 16}" width="130" height="16" rx="3" fill="#3A2416" ${OUT(2.5)}></rect>`;
+    o += `<path d="M${x + 96} ${y - 16} v-12 M${x + 120} ${y - 16} v-12" stroke="#B88A3A" stroke-width="6" stroke-linecap="round"></path>`;
+    o += `<path d="M${x + 84} ${y - 30} L${x + 214} ${y - 22}" stroke="#E8A93A" stroke-width="7" stroke-linecap="round"></path>`;
+    o += `<ellipse cx="${x + 216}" cy="${y - 26}" rx="15" ry="9" fill="#2A1A14" ${OUT(2.5)}></ellipse>`;
     stations.sending = { svg: o, box: { x: x - 60, y: y - 70, w: 360, h: 180 } };
   }
 
-  // The Radio Room's door (locked): set deep in the curving wall, planks, iron bands, a padlock.
+  // The Radio Room's door: set deep in the curving wall, planks, iron bands, a padlock while locked.
   {
     const TC = 1.1; // the door's angle round the wall
     const HW = 0.075;
@@ -821,10 +809,11 @@ export function paintTower(): PaintedTower {
       P(TC - HW + 0.03, FLOOR_Y, DEEP),
     ];
     door += `<path d="${poly(jamb)}" fill="#0C0810" opacity=".55" filter="url(#tw-b3)"></path>`;
-    // padlock
+    // a padlock, while it's locked
+    let lock = '';
     const [lx, ly] = P(TC + 0.01, FLOOR_Y + 0.17, DEEP);
-    door += `<path d="M${f(lx - 20)} ${f(ly)} q0 -30 20 -30 q20 0 20 30" stroke="#8A8A8A" stroke-width="7" fill="none"></path>`;
-    door += `<rect x="${f(lx - 28)}" y="${f(ly - 2)}" width="56" height="46" rx="8" fill="${lin([
+    lock += `<path d="M${f(lx - 20)} ${f(ly)} q0 -30 20 -30 q20 0 20 30" stroke="#8A8A8A" stroke-width="7" fill="none"></path>`;
+    lock += `<rect x="${f(lx - 28)}" y="${f(ly - 2)}" width="56" height="46" rx="8" fill="${lin([
       [0, '#FFD98A'],
       [1, '#9A6A20'],
     ])}" ${OUT(3)}></rect><circle cx="${f(lx)}" cy="${f(ly + 18)}" r="6" fill="${INK}"></circle>`;
@@ -844,7 +833,7 @@ export function paintTower(): PaintedTower {
     };
     box.w = Math.min(1920, Math.ceil(Math.max(...xs)) + 10) - box.x;
     box.h = Math.min(1080, Math.ceil(Math.max(...ys)) + 10) - box.y;
-    stations.radio = { svg: o, box };
+    stations.radio = { svg: o, box, locked: lock };
   }
 
   // ---------- the gate at the top of the stair ----------
@@ -914,6 +903,6 @@ export const paintedTower = (): PaintedTower => (cached ??= paintTower());
 /** The whole room as one painting, with every station and the gate shut: the stations' backdrop (roadmap A1). */
 export function wholeTower(): string {
   const t = paintedTower();
-  const stations = Object.values(t.stations).map((s) => s.svg);
+  const stations = Object.values(t.stations).map((s) => s.svg + (s.locked ?? ''));
   return `<defs>${t.defs}</defs>${t.back}${t.gate.shut}${stations.join('')}${t.front}`;
 }
