@@ -18,7 +18,7 @@ permissions:
 
 env:
   # Adam's age public key (`age-keygen -y waymark-backup.key`). Public by design: it can only lock.
-  AGE_RECIPIENT: ''
+  AGE_RECIPIENT: 'age1snc5e8aqxreenzq3cvswpqpafg3a2jf63cal5c2emgx2t9jvsafqrfnmzr'
 
 jobs:
   backup:
