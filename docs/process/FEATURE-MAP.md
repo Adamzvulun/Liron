@@ -113,7 +113,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Our own error log | ✅ v1.8 | 10.1 |
 | CI: unit, browser and accessibility tests; the Arabic-Latin agreement check | ✅ | 13.1, CI.md |
 | The data budget: size report built; the retention ADR needs production numbers | ⏳ blocked | 13.2, #516 |
-| Weekly encrypted backups of the live database | ⏳ Adam's `age` key | 2.3, #568, [ADR 0062](../decisions/0062-backups-and-mail.md) |
+| Weekly encrypted backups of the live database | 🧪 key in place; first run and a restore drill owed | 2.3, #568, [ADR 0062](../decisions/0062-backups-and-mail.md) |
 
 ## Now / Next / Later
 
