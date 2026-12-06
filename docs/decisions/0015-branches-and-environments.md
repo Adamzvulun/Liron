@@ -30,7 +30,7 @@ Checked in Vercel's docs (2026-11-02), for the free Hobby plan:
 
 **Versions:** `v0.x.y` until the first real release to other users. Bump *minor* for a release with new features and *patch* for fixes only.
 
-**Rules (process, not enforced):** GitHub Free can't protect branches in a private repo (see [CI](../process/CI.md)), so these are working rules:
+**Rules (process, not enforced):** GitHub Free couldn't protect branches while the repo was private (see [CI](../process/CI.md)), so these are working rules. *(Since 2026-11-22 the repo is public ([ADR 0054](0054-the-repo-goes-public.md)): a branch rule is free, and stays off until Adam turns it on.)*
 - Never merge a red PR.
 - Only Adam merges into `main`.
 - Nobody pushes directly to `dev` or `main`.
