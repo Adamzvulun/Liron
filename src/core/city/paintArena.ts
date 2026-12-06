@@ -2,7 +2,7 @@
 // light. Raked sand, stone tiers curving round, banners on the rim and two braziers at the front.
 // Painted in the browser, deterministic, at 1920×1080, in the city's style (ADR 0006, ADR 0025).
 // It sits behind the challenges as a still image (HallBackdrop), so nothing in it is a button.
-// The sky is warm, never blue (Adam, v2.0).
+// The sky is warm, never blue (Adam, 2026-11-16; docs/design/grounds.md).
 
 import { f, OUT, poly, type Pt } from './paintKit.ts';
 

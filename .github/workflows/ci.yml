@@ -9,7 +9,7 @@
 #
 # Fast (2026-11-18, Adam: "16 minutes is way too long"): jobs side by side instead of one
 # after another. `check` (lint, types, unit tests), the browser tests in three parts, and the
-# `@timing` tests alone. Each job pays its own set-up, so the minutes billed stay about what one
+# `@timing` tests alone. Each job pays its own set-up, so the total minutes stay about what one
 # long job cost, while the wait is the longest job's. On a PR into `dev` the phone runs only the
 # specs that check the phone (PHONE_SPECS in playwright.config.ts); a release PR into `main`
 # runs every spec on both. Numbers in docs/process/CI.md.
