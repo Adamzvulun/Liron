@@ -11,7 +11,7 @@ Checked on 2026-11-02 in Supabase's and GitHub's docs, and by running the CLI he
 - `supabase db push --db-url <connection string>` applies the migrations a database doesn't have yet. It records each one in `supabase_migrations.schema_migrations`, has `--dry-run`, and needs no `supabase link` or account token.
   - Tested against a local Postgres 16 with our auth stand-in: the dry run listed the migration, the real run applied it and backfilled the existing user, and a second run said "Remote database is up to date".
 - GitHub's runners only have IPv4. Supabase's direct connection is IPv6-only on the free plan, but the **session pooler** (port 5432) works over IPv4 on every plan and supports everything a migration needs.
-- **GitHub Environments** (environment-scoped secrets) aren't available for private repos on GitHub Free, so the secrets are repository secrets.
+- **GitHub Environments** (environment-scoped secrets) aren't available for private repos on GitHub Free, so the secrets are repository secrets. *(The repo is public since 2026-11-22, [ADR 0054](0054-the-repo-goes-public.md), so Environments are now free; the secrets stay repository secrets until there's a reason to move them.)*
 
 ## Options considered
 1. **Supabase's GitHub integration** ("Deploy to production", works on any plan): no workflow to maintain. Rejected: Supabase's GitHub app would get read access to the whole private repo, including the copyrighted `sources/` (ADR 0011). Their docs also don't say whether one repo can feed two projects from two branches.
