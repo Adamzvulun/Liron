@@ -1,0 +1,66 @@
+# Weekly encrypted backup of waymark-prod (#568; docs/process/RUNNING.md, "Backups").
+# Supabase Free keeps no backups we can download, so this dumps the `public` schema (progress,
+# homes, friends) and `auth` (accounts and their hashed passwords) with pg_dump, encrypts the dump
+# with age to Adam's PUBLIC key, and keeps it as this run's artifact for 90 days.
+# The repo is public, so anyone can download the artifact: only the encrypted file is ever
+# uploaded, and only Adam's private key (offline, never in GitHub) can open it.
+# A run fails, and GitHub emails the owner, if the key, the secret or the database is missing.
+name: Backup
+
+on:
+  schedule:
+    # Sundays, 03:41 UTC: the quiet hour, away from keep-alive's runs.
+    - cron: '41 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Adam's age public key (`age-keygen -y waymark-backup.key`). Public by design: it can only lock.
+  AGE_RECIPIENT: ''
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Dump waymark-prod and encrypt it
+        env:
+          DB_URL: ${{ secrets.SUPABASE_PROD_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$AGE_RECIPIENT" ]; then
+            echo "::error::No age public key in backup.yml yet. See docs/process/RUNNING.md#backups."
+            exit 1
+          fi
+          if [ -z "$DB_URL" ]; then
+            echo "::error::No SUPABASE_PROD_DB_URL secret. See docs/process/SUPABASE.md#keep-alive."
+            exit 1
+          fi
+          sudo apt-get install -y -qq age >/dev/null
+          # pg_dump must be at least the server's version, so it runs from the matching image.
+          # psql's and pg_dump's own errors can name the host and user, so they stay out of the log.
+          NUM=$(PGCONNECT_TIMEOUT=30 psql "$DB_URL" -X -At -c 'show server_version_num' 2>/dev/null) \
+            || { echo "::error::waymark-prod did not answer. It may be paused."; exit 1; }
+          MAJOR=$((NUM / 10000))
+          DUMP="$RUNNER_TEMP/waymark-prod.dump"
+          docker run --rm -e DB_URL postgres:"$MAJOR" sh -c \
+            'pg_dump "$DB_URL" --schema=public --schema=auth --no-owner --no-privileges -Fc' \
+            > "$DUMP" 2>/dev/null || { echo "::error::pg_dump failed (Postgres $MAJOR)."; exit 1; }
+          SIZE=$(stat -c %s "$DUMP")
+          if [ "$SIZE" -lt 10000 ]; then
+            echo "::error::The dump is only $SIZE bytes: something is wrong."
+            exit 1
+          fi
+          OUT="waymark-prod-$(date -u +%F).dump.age"
+          age -r "$AGE_RECIPIENT" -o "$OUT" "$DUMP"
+          rm -f "$DUMP"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+          echo "Dumped $SIZE bytes from Postgres $MAJOR; encrypted to $OUT."
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ env.OUT }}
+          path: ${{ env.OUT }}
+          retention-days: 90
+          if-no-files-found: error

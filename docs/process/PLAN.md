@@ -555,8 +555,6 @@ All parked work is grouped in the epic [#308](https://github.com/Adamzvulun/Liro
 | More Arabic word chapters (#565) | The deck is used up. Maknuune is CC BY-SA, so anything built from it must be shared alike. | Adam's call on Maknuune or another source. |
 | Recordings for the phrases the deck lacks (#566) | No free, licensed source could be verified ([research](../research/phrase-audio-sources.md)). | A verified source, or the voice above. |
 | Pronunciation scoring (#564) | No free service does it (ADR 0013). Azure's does. | The Azure answer above. |
-| Email invites (#567) | A yearly cost. The domain itself is bought: Adam connected **waymarrk.com** on 2026-11-29 (HANDOFF 217). | Adam, if handing out passwords proves annoying (ADR 0039). |
-| Backups (#568) | Adam chose the keep-alive only. | Adam. |
 
 ## The gates, in one place (for Adam)
 
