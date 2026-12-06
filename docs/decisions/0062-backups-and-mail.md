@@ -24,9 +24,10 @@ Friends are about to join (2.0.0). Supabase Free keeps no backup we can download
 - **Mail: Resend** as custom SMTP on both Supabase projects. No code changes: the app already sends reset emails (`resetPasswordForEmail`); they now arrive. **Invites stay links** ([ADR 0052](0052-invite-links.md)): a link in a chat already works, needs no address, and email adds nothing to it.
 
 ## Consequences
-- Adam's steps (RUNNING.md, "Backups" and "Email"): make the `age` key pair and keep the private key safe (losing it makes every backup unreadable); set up Resend, its DNS records and the SMTP fields.
+- The `age` key pair: Claude made it (2026-12-06, Adam: "You sure you cant do that?") and sent Adam the private key in the Claude app; the public key is in `backup.yml`. Adam keeps the private key safe (losing it makes every backup unreadable) and may swap in a pair of his own.
+- Adam's step (RUNNING.md, "Email"): set up Resend, its DNS records and the SMTP fields.
 - Data: Resend sees the address and the text of each reset email; FRIENDS.md says so.
 - A downloaded backup can't be taken back: its safety rests on the private key for as long as anyone keeps a copy. X25519 is not post-quantum. A fair trade for a few friends' accounts.
-- Until the public key is in `backup.yml`, the weekly run fails and GitHub emails Adam: a missing backup should be loud.
+- A failed run (no key, no secret, a paused database) fails loudly and GitHub emails Adam.
 - A restore drill into a scratch project is still owed: restoring `auth` is untested.
 - Undo: delete `backup.yml` and its artifacts; clear the SMTP fields in Supabase.

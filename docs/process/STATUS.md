@@ -30,7 +30,7 @@
 
 **Now (2026-12-06):** the road is [ADR 0061](../decisions/0061-the-road-past-one-x.md) (1.16.0 songs, 2.0.0 the Fellowship opens, 3.0.0 voices, 4.0.0 more road, 5.0.0 a third guild). The live list is [BACKLOG.md](../../.claude/BACKLOG.md). Everything left waits on Adam:
 - the song keys in Vercel, then the eval (#525) and the songs release;
-- 2.0.0: a first real friend; two setup steps from [ADR 0062](../decisions/0062-backups-and-mail.md) (Adam: "do everything yourself", 2026-12-06): an `age` key pair for the weekly encrypted backups (its public key goes into `backup.yml`), and Resend as Supabase's mail so reset emails reach friends (DNS records and the SMTP fields). Steps in [RUNNING](RUNNING.md#backups).
+- 2.0.0: a first real friend; one setup step from [ADR 0062](../decisions/0062-backups-and-mail.md) (the backups' `age` key is in place; Adam keeps its private key): Resend as Supabase's mail so reset emails reach friends (DNS records and the SMTP fields). Steps in [RUNNING](RUNNING.md#backups).
 
 **Adam's:** on 2026-11-23 he approved the guide's words and Nour's look, found the newcomer walk-through fine, deleted the `v1.0.0` tag, and visited a friend's room both ways. The ruleset that makes GitHub refuse a red PR stays off for now ("maybe later").
 

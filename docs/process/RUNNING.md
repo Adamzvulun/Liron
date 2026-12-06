@@ -85,11 +85,11 @@ Waymark is invite-only: sign-ups are switched off in Supabase.
 
 Every Sunday, the **Backup** workflow dumps `waymark-prod` (accounts and everything in `public`), encrypts it with your `age` public key, and keeps it 90 days as the run's artifact ([ADR 0062](../decisions/0062-backups-and-mail.md)). The file is public, like every artifact of a public repo, so it is only ever stored encrypted.
 
-**Once, to switch it on** (about 5 minutes, on your own computer):
+**The key** (2026-12-06): Claude made the pair in its session, put the public key (`age1snc5e8aqxreenzq3cvswpqpafg3a2jf63cal5c2emgx2t9jvsafqrfnmzr`) in `AGE_RECIPIENT` in `.github/workflows/backup.yml`, and sent Adam the private key, `waymark-backup.key`, as a file in the Claude app. The private key passed through that session once; to rule that out, make a new pair yourself and swap the public key:
 1. Install `age` (`brew install age`, or `winget install FiloSottile.age`).
 2. `age-keygen -o waymark-backup.key`. It prints `Public key: age1…`.
 3. Keep `waymark-backup.key` safe and offline (a password manager's file attachment, plus a USB stick). **If it's lost, every backup is unreadable; if it leaks, delete the artifacts, make a new pair, and have every player reset their password (the backups hold emails and password hashes).** Never put it in GitHub.
-4. Give Claude the `age1…` public key (it's safe to paste anywhere). It goes into `AGE_RECIPIENT` in `.github/workflows/backup.yml`. Until then the weekly run fails and GitHub emails you.
+4. Put the `age1…` public key into `AGE_RECIPIENT` in `.github/workflows/backup.yml` (or give it to Claude; it's safe to paste anywhere).
 
 **To restore** (untested; do one drill into a scratch project before trusting it): download the newest artifact from the Backup run, then `age -d -i waymark-backup.key waymark-prod-<date>.dump.age > prod.dump`. In a new Supabase project, apply our migrations first (`supabase db push`), then `pg_restore --data-only --no-owner -d "<the new project's connection string>" prod.dump`, with a `pg_restore` at least as new as the dump's Postgres.
 

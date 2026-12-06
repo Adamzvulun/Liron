@@ -986,3 +986,4 @@
      - *Email invites?* No: links already work without an address (ADR 0052). Resend's value is the reset email. Undo: n/a.
    - **Waiting on Adam:** `age-keygen`, then paste the `age1…` public key (Claude puts it in `AGE_RECIPIENT`); until then the Sunday run fails on purpose and GitHub emails him. Resend: account, DNS records, an API key and Supabase's SMTP fields.
    - **Owed:** one restore drill into a scratch project (restoring `auth` is untested), and the first live run of `backup.yml` (the `age` package and the `postgres:<major>` image are unconfirmed on the runner).
+   - **The `age` key (later, Adam: "You sure you cant do that?"):** Claude made the pair here, sent Adam `waymark-backup.key` as a file in the Claude app, shredded it in the container, and put the public key in `backup.yml`. *Decision:* a key that passed through a session once, against a step for a busy Adam; RUNNING says how to swap in his own. Undo: a new pair and one line.
