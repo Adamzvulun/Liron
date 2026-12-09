@@ -8,7 +8,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 ## Next
 Adam, 2026-12-09: "Ok to all else" (Tarab, the #648 refactors, #653's live tries); Hydrogen left to Claude:
 1. **Tarab for songs heard by ear** ([ADR 0063](../docs/decisions/0063-tarab-for-heard-songs.md), Accepted; #652): check the 0.5 threshold on a larger sample, then build option 1.
-2. **#653's live tries:** 3–4 odd real videos on the dev site, about $0.03 a listen; watch Hydrogen's 429s there too.
+2. **#653's live tries:** 3–4 odd real videos on the dev site, about $0.03 a listen with lyrics, $0.07 by ear; watch `song: Gemini busy` in the logs too.
 3. **Songs refactors** (the #648 audit, on the issue): all approved, none urgent.
 4. **Test-coverage gaps in risky code** ([#656](https://github.com/Adamzvulun/Liron/issues/656)): the progress store is done; the next areas follow.
 5. **The flaky chest test on the phone** ([#646](https://github.com/Adamzvulun/Liron/issues/646)): not reproduced in 24 loaded runs; waits for its next failure with a trace.
@@ -27,7 +27,7 @@ Adam, 2026-12-09: "Ok to all else" (Tarab, the #648 refactors, #653's live tries
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
-- **Hydrogen first** (#663, Adam left it to Claude): fewer wrong words on niche songs and better timing; Flash on a 429.
+- **Hydrogen first by ear** (#663, Adam left it to Claude): fewer wrong words on niche songs and better timing; Flash on a 429; the lyrics path stays on Flash.
 - **#663 measured** (about $1.70): audio-only not adopted; Hydrogen better on niche songs (Adam's call).
 - **A busy second listen gives the settle back** (#668): `release_settle`, only when Gemini was busy or timed out.
 - **#648 audit** (report on the issue); the paste-length mismatch fixed; #668 filed. **#662:** title context gave no gain, not adopted.

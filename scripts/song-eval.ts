@@ -53,7 +53,7 @@ for (const [n, s] of songs.entries()) {
   // The lyrics path, as the app takes it for every song LRCLIB has: its words go in as the hint.
   // SONG_EVAL_BY_EAR=1 withholds them and takes the by-ear path instead: two listens, settled.
   const hint = byEar ? null : plainOf({ synced: rec.syncedLyrics, plain: rec.plainLyrics });
-  const model = modelFor(modelsOf(env), 0);
+  const model = modelFor(modelsOf(env, byEar), 0);
   // SONG_EVAL_ANY_LENGTH=1: the upload's length may not be LRCLIB's (an intro, a live take), and the
   // app checks lines against the player's real length; allow the full 10-minute listen instead.
   const length = process.env.SONG_EVAL_ANY_LENGTH === '1' ? 600 : rec.duration;
