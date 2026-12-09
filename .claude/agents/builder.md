@@ -26,4 +26,5 @@ Rules:
 - Secrets never in code or git. No model ids in code comments or commits. Any `rm` with a variable is written `"${VAR:?}"`. Don't touch `docs/process/next-session-prompt.md`.
 - Don't commit or push; the orchestrator does that. Fix the docs your change makes false (ADRs, specs, PLAN.md) and name them in your report.
 - Run the checks that cover what you changed (`npx tsc -b`, `npx eslint <files>`, `npx prettier --check <files>`, `npx vitest run <tests>`).
+
 Return ≤ 15 lines: what you changed (files), which tests you added and that they pass, then **Skipped or simplified:** and **Risks:**, one line each. Then `Lessons:` one line — what slowed you down, what your brief was missing, what you'd do differently; "None" is fine.
