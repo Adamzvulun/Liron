@@ -512,7 +512,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 
 ### ☑ 15.1 (#523) · v1.13 · CSP and privacy for YouTube's player, Gemini and LRCLIB (the CSP; the privacy lines move to 15.4)
 ### ☑ 15.2 (#524) · v1.13 · The song engine: link, LRC, `MM:SS` times, timing, word marking
-### ☐ 15.3 (#525) · v1.13 · `api/song.ts`: lookup, Gemini listens, explain, shared songbook, limits
+### ☑ 15.3 (#525) · v1.13 · `api/song.ts`: lookup, Gemini listens, explain, shared songbook, limits
 ### ☑ 15.4 (#526) · v1.13 · The singer's corner (and 15.1's privacy lines, as a guidebook page)
 ### ☑ 15.5 (#527) · v1.13 · *Keep this line*: song review cards, events, contract
 ### ☐ 15.6 (#528) · Release the songs (as the next free number; v1.13.0 is retired)
