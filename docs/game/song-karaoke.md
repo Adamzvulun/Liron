@@ -183,7 +183,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
   - `explain`: Claude, with Gemini text and Groq as backups;
   - `fix`: a player's word fix, saved with history;
   - the limits claimed in Supabase.
-- [x] Migration (15.3a, `20270130000000_songs.sql`; also `begin_settle()`, once per song, and `add_listen_try()`, which fails a song as *unheard* after 4 unusable paid listens):
+- [x] Migration (15.3a, `20270130000000_songs.sql`; also `begin_settle()`, once per song, and `add_listen_try()`, which fails a song as *unheard* after 4 unusable listens; a listen Gemini refuses (a 4xx other than 429, or a blocked answer with no text) counts as unusable, #653):
   - `songs`: shared, read by signed-in players, written only through `security definer` functions the server calls;
   - `songbook` and `songbook_lines`: own rows, RLS;
   - `claim_song()`: 5 a day per player, and 7 hours of video a day game-wide.

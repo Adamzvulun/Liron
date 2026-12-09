@@ -458,6 +458,34 @@ describe('handle', () => {
     }
   });
 
+  it('a refused or blocked listen is counted like an unusable one; a 5xx only releases', async () => {
+    const blocked = { status: 200, body: { candidates: [{ finishReason: 'RECITATION' }] } };
+    for (const [answer, counted] of [
+      [{ status: 403 }, true],
+      [{ status: 400 }, true],
+      [blocked, true],
+      [{ status: 500 }, false],
+      [{ status: 404 }, false],
+      [{ status: 401 }, false],
+      [{ status: 400, body: { error: { details: [{ reason: 'API_KEY_INVALID' }] } } }, false],
+      [
+        { status: 403, body: { error: { message: 'Your API key was reported as leaked.' } } },
+        false,
+      ],
+    ] as const) {
+      const w = world({
+        claim: 'go',
+        song: { title: 'T', duration_s: 60 },
+        gemini: () => answer,
+        rpc: { add_listen_try: 1 },
+      });
+      const res = await w.call({ op: 'listen', attempt: 0 });
+      expect(await res.json()).toEqual({ state: 'listening', busy: true });
+      expect(w.calls.includes('add_listen_try')).toBe(counted);
+      expect(w.calls).toContain('release_song');
+    }
+  });
+
   it('a Gemini timeout is not retried or counted: it only releases', async () => {
     const w = world({
       claim: 'go',
