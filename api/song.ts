@@ -553,8 +553,10 @@ export function validateSettled(v: unknown, a: readonly string[]) {
     const doubt = l.doubt;
     if (!ar || !Array.isArray(doubt) || doubt.length > 40) return null;
     const words = ar.split(/\s+/).length;
-    if (!doubt.every((d) => Number.isInteger(d) && d >= 0 && d < words)) return null;
-    out.push(doubt.length ? { ar, doubt: doubt as number[] } : { ar });
+    // A doubt past the line's words (Claude miscounting) loses only its dotted underline; once it
+    // threw away the whole song's settled text (#642).
+    const kept = doubt.filter((d): d is number => Number.isInteger(d) && d >= 0 && d < words);
+    out.push(kept.length ? { ar, doubt: kept } : { ar });
   }
   return out;
 }
@@ -971,6 +973,32 @@ async function failSong(c: Ctx, video: string, failure: string) {
 }
 
 /**
+ * A song heard by ear, settled: a second listen by another model, then Claude settles each line
+ * from the two (doubted words marked). One entry per first-listen line; null on any failure.
+ * Shared by `settle` and the eval (scripts/song-eval.ts).
+ */
+export async function settleHeard(
+  c: Ctx,
+  key: string,
+  video: string,
+  first: readonly Line[],
+  duration: number,
+  attempt: number,
+) {
+  const models = modelsOf(c.env);
+  const others = models.filter((m) => m !== modelFor(models, attempt));
+  const model = others.find((m) => m.includes('3.6')) ?? others[0] ?? modelFor(models, attempt);
+  const second = await askListen(c.f, key, model, video, null, duration);
+  if (!second.lines) return null;
+  const heard = first.map((l) => l.ar);
+  const user = settleUser(
+    heard,
+    second.lines.map((l) => l.ar),
+  );
+  return validateSettled(await askClaude(c, SETTLE_RULES, user, SETTLE_SCHEMA), heard);
+}
+
+/**
  * A second listen by the other model, then Claude settles the two transcripts word by word.
  * The first listen's times stay. shortcut: no lease (claim_song answers 'ready' for a ready
  * song), so two settles may run at once; upgrade with a force-lease argument if that costs.
@@ -986,19 +1014,7 @@ async function settle(c: Ctx, video: string, attempt: number) {
   // True once per song, ever: a second settle (or a retry) costs nothing.
   if ((await c.rpc('begin_settle', { p_video: video })) !== true)
     return answer({ state: 'ready', settled: false });
-  const models = modelsOf(c.env);
-  const others = models.filter((m) => m !== modelFor(models, attempt));
-  const model = others.find((m) => m.includes('3.6')) ?? others[0] ?? modelFor(models, attempt);
-  const second = await askListen(c.f, key, model, video, null, Number(row.duration_s));
-  if (!second.lines) return answer({ state: 'ready', settled: false });
-  const user = settleUser(
-    a.map((l) => l.ar),
-    second.lines.map((l) => l.ar),
-  );
-  const settled = validateSettled(
-    await askClaude(c, SETTLE_RULES, user, SETTLE_SCHEMA),
-    a.map((l) => l.ar),
-  );
+  const settled = await settleHeard(c, key, video, a, Number(row.duration_s), attempt);
   if (!settled) return answer({ state: 'ready', settled: false });
   // A line holding a player's fix keeps its text as it is now: re-read, since a fix may have
   // landed during the two calls above.

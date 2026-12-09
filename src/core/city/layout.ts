@@ -68,15 +68,6 @@ export const PLACE_PATHS: Record<PlaceId, string> = {
   market: '/market',
 };
 
-/** What each place's screen says until its real content arrives. */
-export const PLACE_SOON: Record<PlaceId, string> = {
-  tower: 'No guild has moved in yet.',
-  caravanserai: 'No guild has moved in yet.',
-  board: 'Today’s quests will be posted here.',
-  house: 'Your wardrobe, ledger and trophies are kept here.',
-  market: 'Gear and items will be for sale here.',
-};
-
 /** Where the player's avatar stands in the square: by the compass, 190 design px tall. */
 export const AVATAR_SPOT = { x: 1010, feetY: 938, scale: 0.74 } as const;
 

@@ -82,7 +82,7 @@ A third hall can't be added without touching the platform yet. These are the pla
 | Where | What is fixed to two halls | The fix |
 |---|---|---|
 | `src/core/subject.ts` | `HALL_BUILDINGS = ['tower', 'caravanserai']` | Buildings by plot: the square's empty plots become `plot-1`, `plot-2`, and a subject claims one |
-| `src/core/city/painter.d.ts`, `layout.ts` | `PlaceId`, `PLACE_PATHS`, `PLACE_SOON` list the two halls by name | Derive a hall's place and path from its subject (`/<id>`) |
+| `src/core/city/painter.d.ts`, `layout.ts` | `PlaceId` and `PLACE_PATHS` list the two halls by name | Derive a hall's place and path from its subject (`/<id>`) |
 | `src/core/city/painter.js` | The two halls are painted into the square; the plots are roped-off earth | A subject paints its own building onto its plot (`SubjectInfo.paintBuilding`), in the square's style and light |
 | `src/core/city/City.tsx` | A special case for `caravanserai` | Move it into the subject's building painting |
 | `src/core/App.tsx` | `place === 'tower' \|\| place === 'caravanserai'` (no sound bed in halls) | Ask whether the place has a resident subject |

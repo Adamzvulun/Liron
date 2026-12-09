@@ -6,13 +6,12 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - Nothing.
 
 ## Next
-1. **v1.16.0's migrations on `main`:** the DB migrate fix (3 minutes and a retry for the CLI) goes dev → main; its own change runs the workflow, which applies the two pending migrations. Check the run.
-2. **Measure songs heard by ear** ([#642](https://github.com/Adamzvulun/Liron/issues/642)): Adam's OK to spend about $1.50.
-3. **Paste the lyrics** ([#643](https://github.com/Adamzvulun/Liron/issues/643)): optional box; never sent to LRCLIB.
-4. **The flaky chest test on the phone** ([#646](https://github.com/Adamzvulun/Liron/issues/646)): the root cause.
-5. **Gap hunt: the halls' paintings and fallback texts** ([#647](https://github.com/Adamzvulun/Liron/issues/647)).
-6. **Research more lyrics sources** ([#644](https://github.com/Adamzvulun/Liron/issues/644)): research only, then Adam.
-7. **Cleanup audit of the songs code** ([#648](https://github.com/Adamzvulun/Liron/issues/648)): report only.
+1. **Measure songs heard by ear** ([#642](https://github.com/Adamzvulun/Liron/issues/642)): Adam's OK to spend about $1.50.
+2. **Paste the lyrics** ([#643](https://github.com/Adamzvulun/Liron/issues/643)): optional box; never sent to LRCLIB.
+3. **The flaky chest test on the phone** ([#646](https://github.com/Adamzvulun/Liron/issues/646)): not reproduced in 24 loaded runs; waits for its next failure with a trace (findings on the issue).
+4. **Gap hunt: the halls' paintings and fallback texts** ([#647](https://github.com/Adamzvulun/Liron/issues/647)): done on the branch (the fallback texts were dead); PR next.
+5. **Research more lyrics sources** ([#644](https://github.com/Adamzvulun/Liron/issues/644)): research only, then Adam.
+6. **Cleanup audit of the songs code** ([#648](https://github.com/Adamzvulun/Liron/issues/648)): report only.
 
 ## Waiting for Adam
 - **The backups' restore drill** ([#645](https://github.com/Adamzvulun/Liron/issues/645)): needs his age private key.
@@ -25,7 +24,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
-- v1.16.0 released (2026-12-09, #641): the songs; tag and GitHub Release by CI.
+- v1.16.0 released (2026-12-09, #641): the songs; tag and GitHub Release by CI. Its migrations reached `waymark-prod` after DB migrate got a CLI retry (#649, #650).
 - **The songs eval passes** (#525, 2026-12-09, HANDOFF 228): 3.8 Flash listens; 96% of lines within 1 s on 8 songs.
 - **Songs: Claude's workspace, split lines, the 8-song set** (#525, 2026-12-09, HANDOFF 227); **retro 6's #23 and #24** (scribe deleted).
 - **The songs eval, first run** (#525, 2026-12-09, HANDOFF 226): failed; causes found; the eval now takes the app's path and aligns lines in order; Claude errors are logged.

@@ -8,6 +8,8 @@
 // tier's limits would starve a run. Keep the list file out of git: no lyrics and no ids are committed.
 // SONGS_GEMINI_MODELS picks the models (default: the function's). Prints the issue's pass marks
 // and exits 1 when one is missed.
+// SONG_EVAL_BY_EAR=1 withholds the lyrics and scores the by-ear path instead (two listens, settled
+// by Claude; ANTHROPIC_WORKSPACE_ID too for an organization-wide key).
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
   askListen,
@@ -15,6 +17,7 @@ import {
   modelFor,
   modelsOf,
   plainOf,
+  settleHeard,
   type Ctx,
   type Env,
   type Line,
@@ -28,6 +31,7 @@ if (!key || !file) {
   console.error('Usage: GEMINI_SONGS_API_KEY=… node scripts/song-eval.ts <songs.json>');
   process.exit(2);
 }
+const byEar = process.env.SONG_EVAL_BY_EAR === '1';
 const songs = JSON.parse(readFileSync(file, 'utf8')) as { video: string; lrclibId: number }[];
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? NaN;
@@ -47,10 +51,28 @@ for (const [n, s] of songs.entries()) {
   ).json()) as { duration: number; syncedLyrics: string; plainLyrics: string | null };
   const ref = parseSynced(rec.syncedLyrics);
   // The lyrics path, as the app takes it for every song LRCLIB has: its words go in as the hint.
-  const hint = plainOf({ synced: rec.syncedLyrics, plain: rec.plainLyrics });
+  // SONG_EVAL_BY_EAR=1 withholds them and takes the by-ear path instead: two listens, settled.
+  const hint = byEar ? null : plainOf({ synced: rec.syncedLyrics, plain: rec.plainLyrics });
   const model = modelFor(modelsOf(env), 0);
   const got = await askListen(fetch, key, model, s.video, hint, rec.duration);
-  const lines: Line[] = got.lines ?? [];
+  let lines: Line[] = got.lines ?? [];
+  if (byEar && lines.length) {
+    const settled = await settleHeard(ctx, key, s.video, lines, rec.duration, 0);
+    if (!settled) console.error(`#${n + 1}: the settle failed; scoring the first listen`);
+    else {
+      // The first listen's score too, so a run shows what the settle changed.
+      const refWords = parseSynced(rec.syncedLyrics).flatMap((r) => normalize(r.ar));
+      const first = edits(
+        refWords,
+        lines.flatMap((l) => normalize(l.ar)),
+        nearWord,
+      );
+      console.log(
+        `#${n + 1}: first listen WER ${((100 * first) / Math.max(1, refWords.length)).toFixed(1)}%`,
+      );
+      lines = lines.map((l, i) => ({ ...l, ar: settled[i]?.ar ?? l.ar }));
+    }
+  }
   if (!lines.length) {
     console.log(`#${n + 1}: no usable listen (busy=${got.busy})`);
     continue;

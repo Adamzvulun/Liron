@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from '../Link.tsx';
 import type { SubjectInfo } from '../subject.ts';
-import { PLACE_SOON, PLAQUES } from './layout.ts';
+import { PLAQUES } from './layout.ts';
 import type { PlaceId } from './painter.js';
 
 /** What each place stands on (docs/design/grounds.md). */
@@ -28,8 +28,8 @@ export function PlaceScreen({
   /** A building on the square, or the Arena beyond it (task 3.4). */
   place: PlaceId | 'arena';
   resident?: SubjectInfo;
-  /** What the place already offers, shown instead of the "coming" note. */
-  children?: ReactNode;
+  /** What the place shows. */
+  children: ReactNode;
   /** Room for a two-column screen, like the wardrobe in Your House. */
   wide?: boolean;
   /** A name other than the place's own, e.g. a friend's house (task 3.2). */
@@ -60,7 +60,7 @@ export function PlaceScreen({
         {name}
       </h1>
       {resident && <p className="place-screen__tagline">{resident.tagline}</p>}
-      {children ?? (place !== 'arena' && <p className="place-screen__soon">{PLACE_SOON[place]}</p>)}
+      {children}
     </main>
   );
 }
