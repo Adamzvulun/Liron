@@ -1043,8 +1043,12 @@ async function settle(c: Ctx, video: string, attempt: number) {
   if ((await c.rpc('begin_settle', { p_video: video })) !== true)
     return answer({ state: 'ready', settled: false });
   const settled = await settleHeard(c, key, video, a, Number(row.duration_s), attempt);
-  if (settled === 'busy') await c.rpc('release_settle', { p_video: video });
-  if (!settled || settled === 'busy') return answer({ state: 'ready', settled: false });
+  if (settled === 'busy') {
+    // Best effort: a failed release leaves the settle spent, as before #668.
+    await c.rpc('release_settle', { p_video: video }).catch(() => undefined);
+    return answer({ state: 'ready', settled: false });
+  }
+  if (!settled) return answer({ state: 'ready', settled: false });
   // A line holding a player's fix keeps its text as it is now: re-read, since a fix may have
   // landed during the two calls above.
   const fresh = await songRow(c, video);
