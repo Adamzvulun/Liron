@@ -20,11 +20,10 @@ Rules:
 - Never copy text from `sources/` (the licensed deck) into `content/`, code, commits or our own sentences; the overlap test guards this.
 - No blue backgrounds. Visual work: screenshot with `docs/design/concept-v0/tools/render.js` or Playwright and look at it.
 - Migrations are forward-only, each with its own version prefix, with RLS and functions per the existing pattern. A new table also goes in the tests that list tables (`supabase/tests/isolation.test.ts`, `supabase/tests/delete-account.test.ts`, `src/core/account/account.test.ts`), and in `tests/e2e/fake-supabase.ts` if "Download my data" reads it; a function a player may call goes in isolation.test.ts's reviewed list. A shared table that records who did what gets column grants.
-- Paid or outside APIs (`api/`): trust nothing the client sends (ids, durations, attempt counts, calls made out of order), and guard each paid step once per thing in the database, not only in the handler. Their tests go in `tests/`: vitest doesn't include `api/`.
+- Paid or outside APIs (`api/`): trust nothing the client sends (ids, durations, attempt counts, calls made out of order), and guard each paid step once per thing in the database, not only in the handler. Their tests go in `tests/`: vitest doesn't include `api/`. A script that gates one of these paths (an eval) imports the product's own function rather than copying its steps, and every `catch` logs the error or rethrows: a failed call must never look like a pass.
 - Privacy text names every outside service that gets data, and exactly what each one gets.
 - No technology or dependency choice without an ADR; ask the orchestrator first.
 - Secrets never in code or git. No model ids in code comments or commits. Any `rm` with a variable is written `"${VAR:?}"`. Don't touch `docs/process/next-session-prompt.md`.
 - Don't commit or push; the orchestrator does that. Fix the docs your change makes false (ADRs, specs, PLAN.md) and name them in your report.
-- Run the checks that cover what you changed (`npx tsc -b`, `npx eslint <files>`, `npx prettier --check <files>`, `npx vitest run <tests>`). The tester runs the full suite.
-
+- Run the checks that cover what you changed (`npx tsc -b`, `npx eslint <files>`, `npx prettier --check <files>`, `npx vitest run <tests>`).
 Return ≤ 15 lines: what you changed (files), which tests you added and that they pass, then **Skipped or simplified:** and **Risks:**, one line each. Then `Lessons:` one line — what slowed you down, what your brief was missing, what you'd do differently; "None" is fine.
