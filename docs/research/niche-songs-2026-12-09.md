@@ -114,3 +114,19 @@ LRCLIB has no Sudanese song with timed Arabic lyrics. Each upload was heard by e
 - **Doubts:** measured on 1,463 heard words (545 wrong, 211 doubted) from 7 uploads.
 - **Scoring:** all word errors were computed after the NFKC fix (rescored offline from the saved listens).
 - **References:** LRCLIB's lyrics may themselves leave out repeats.
+
+## Measured: context, audio-only and Hydrogen (#662, #663; 2026-12-09, about $2.60)
+14 uploads (6 niche, 8 well-known), one first listen each, by ear, no settle. Word error rate, lower is better:
+
+| Arm | Niche | Well-known | Cost a song |
+|---|---|---|---|
+| 3.8 Flash, video (today) | 40.8% | 17.5% | about $0.03 |
+| + title and channel (#662) | 40.0% | 18.4% | about $0.03 |
+| 3.8 Flash, audio only | 40.6% | 25.7% | about $0.017 |
+| 4 Hydrogen, video | 40.2% (48.0% → 40.2% on the 5 songs both answered) | 18.8% | about $0.074 |
+| 4 Hydrogen, audio only | 2 songs; Gemini answered 429 to the rest | — | — |
+
+- **Context (#662):** within noise. Not adopted; the code is removed.
+- **Audio only:** 3.6x fewer input tokens, same on niche songs, worse on well-known ones. It drops lines on lyric videos, so the video layer reads on-screen lyrics. Not adopted.
+- **Hydrogen:** about 8 points better on the niche songs both models answered, the same on well-known ones. One run of 5 songs, so a hint, not proof. It costs about 2.5x today, but 3.8 Flash doubles to the same price ($1.50 in, $7.50 out) on 2027-01-01. Its rate limit is tight: the audio-only arm got mostly 429s right after the video arm.
+- **Limits:** one run each, 13–14 songs, and refusals are not fixed by any arm (the refused uploads were left out).
