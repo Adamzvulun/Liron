@@ -81,3 +81,28 @@ Adam decided to download YouTube audio despite YouTube's Terms. ADR 0059 rules t
 4. Score each against the lyrics.
 
 The experiment is #665. Production only follows a clear gain, on a small always-on machine rather than Vercel, behind an amended ADR 0059.
+
+## Measured: the niche set (#661, #660; 2026-12-09, about $0.91)
+I picked 17 uploads of 12 songs with timed LRCLIB lyrics, from rarer dialects and older or live recordings:
+- Algerian rai: Cheb Hasni, Cheikha Rimitti, Cheb Bilal.
+- Moroccan: Nass El Ghiwane, Douzi.
+- Iraqi: Hatem Al Iraqi, Ilham Al Madfai, including a live take of each.
+- Yemeni: Abu Bakr Salem.
+- Gulf: Hussain Al Jassmi, Mohammed Abdu.
+- Palestinian folk: Sanaa Moussa.
+- Art song: Kamilya Jubran.
+
+LRCLIB has no Sudanese song with timed Arabic lyrics. Each upload was heard by ear (`SONG_EVAL_BY_EAR=1`), with a settle.
+- **Gemini refused 9 of the 17 uploads** (403 "The caller does not have permission"). Mostly these were label and "Provided to YouTube" uploads, the usual form a niche song takes on YouTube. One more upload (the live Ilham Al Madfai) timed out. #653 now tells the player plainly, but the song stays unheard.
+- **Word error on the 6 scorable uploads:** settled 19%, 22%, 40%, 49%, 52% and 62%, about **41% on average**. Well-known studio songs by ear are about 12–17% (#642). The settle barely helps here either: the first listens were 21–62%.
+  - A seventh upload (Al Shaki) was left out: its LRCLIB record holds only 88 of the song's words.
+  - Some error comes from repeats and ad-libs that the lyrics leave out, so these numbers are an upper bound. The gap to studio songs is still large.
+- **Doubt marks (#660):**
+  - Precision 58%: a doubted word is wrong a bit more than half the time.
+  - Recall 22%: about four in five wrong words carry no doubt mark.
+  - So "unsure words are underlined" must never read as "the others are sure". #659's warning comes first for that reason.
+- **A bug found and fixed:** 2 of the 12 lyric records store Arabic as presentation forms (ﺷﻌﻠﻮﻣﻪ). Those lyrics corrected nothing, and they scored as all wrong. LRCLIB's lyrics, pasted lyrics and the scoring now pass through NFKC.
+
+**What this changes:**
+- Through the YouTube link alone, niche songs fail twice: half can't be heard at all, and the rest are about 40% wrong.
+- Downloading the audio (#665) addresses the first failure directly. A file sent to Gemini or Whisper isn't refused as a YouTube link is. That makes #665 the most valuable next step, ahead of prompt context (#662) and audio-only or Pro (#663).

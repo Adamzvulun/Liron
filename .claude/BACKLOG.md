@@ -3,20 +3,19 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- **Niche eval set** (#661, approved): 14 songs running by ear; then #660, #662, #663.
+- Nothing.
 
 ## Next
 The niche-songs plan ([research](../docs/research/niche-songs-2026-12-09.md)) comes first:
-1. **Can the doubt marks be trusted?** ([#660](https://github.com/Adamzvulun/Liron/issues/660)).
-2. **Test-coverage gaps in risky code** ([#656](https://github.com/Adamzvulun/Liron/issues/656)): the progress store is done; the next areas follow.
-3. **Cleanup audit of the songs code** ([#648](https://github.com/Adamzvulun/Liron/issues/648)): report only.
-4. **The flaky chest test on the phone** ([#646](https://github.com/Adamzvulun/Liron/issues/646)): not reproduced in 24 loaded runs; waits for its next failure with a trace.
-5. **YouTube descriptions as lyrics** ([#644](https://github.com/Adamzvulun/Liron/issues/644), research done): measure 30+ videos once Adam gives the key.
-6. **Niche songs** ([#654](https://github.com/Adamzvulun/Liron/issues/654)): needs Adam's song links.
+1. **Test-coverage gaps in risky code** ([#656](https://github.com/Adamzvulun/Liron/issues/656)): the progress store is done; the next areas follow.
+2. **Cleanup audit of the songs code** ([#648](https://github.com/Adamzvulun/Liron/issues/648)): report only.
+3. **The flaky chest test on the phone** ([#646](https://github.com/Adamzvulun/Liron/issues/646)): not reproduced in 24 loaded runs; waits for its next failure with a trace.
+4. **YouTube descriptions as lyrics** ([#644](https://github.com/Adamzvulun/Liron/issues/644), research done): measure 30+ videos once Adam gives the key.
+5. **Niche songs** ([#654](https://github.com/Adamzvulun/Liron/issues/654)): needs Adam's song links.
 
 ## Waiting for Adam
 - **Tarab** ([ADR 0063](../docs/decisions/0063-tarab-for-heard-songs.md), #652): Proposed; his call on Tarab's words reaching the screen.
-- **Download experiment** ([#665](https://github.com/Adamzvulun/Liron/issues/665)): needs Adam's computer connected through Remote Control (the cloud is blocked by YouTube).
+- **Download experiment, now first** ([#665](https://github.com/Adamzvulun/Liron/issues/665)): needs Adam's computer connected through Remote Control (the cloud is blocked by YouTube).
 - **#653's live tries:** 3–4 odd real videos, about $0.03 a listen.
 - **The backups' restore drill** ([#645](https://github.com/Adamzvulun/Liron/issues/645)): needs his age private key.
 - **2.0.0's setup steps** ([ADR 0062](../docs/decisions/0062-backups-and-mail.md), [RUNNING](../docs/process/RUNNING.md#backups)): Resend as Supabase's mail: Adam signs up; then Claude asks for a Resend API key by the secure form, adds the domain, sets both projects' SMTP through the Supabase token, and gives Adam the DNS lines to paste in Vercel → Domains. The backups run: the first, 2026-12-06, dumped 608 KB from Postgres 17, encrypted (#633). A restore drill is owed.
@@ -28,6 +27,7 @@ The niche-songs plan ([research](../docs/research/niche-songs-2026-12-09.md)) co
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **Niche songs measured** (#661, #660, about $0.91): Gemini refused 9 of 17 uploads; the rest about 41% wrong; doubts catch one wrong word in five. NFKC fix for presentation-form lyrics.
 - **Honest by-ear words** (#659): a warning line, "(unsure)" for screen readers, and doubted words never drilled.
 - **Other lyric datasets** (#664): Habibi is inside Tarab; the Egyptian set adds about 2,600 songs without lines; the rest are ruled out (ADR 0063).
 - **A refused listen fails clearly** (#653): a 400/403 or blocked Gemini answer counts as an unusable try, not "busy"; key and model faults stay busy; every failure message has an e2e test.
