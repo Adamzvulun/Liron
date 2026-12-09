@@ -19,6 +19,7 @@ import {
   settleUser,
   spendMicro,
   validateExplained,
+  validateSettled,
   validateHeard,
   type Env,
 } from '../api/song.ts';
@@ -132,6 +133,25 @@ describe('snapping to the lyrics', () => {
       'بنكسب بس حب الناس',
       'بيحسدونا علشان بنسعى',
     ]);
+  });
+});
+
+describe('settling by ear', () => {
+  it("drops a doubt past the line's words, and keeps the line", () => {
+    const heard = ['ده جايز يروح مننا والخير يجيلنا', 'يا قلبي'];
+    const said = {
+      lines: [
+        { ar: 'ده جايز يروح مننا والخير يجيلنا', doubt: [6] }, // six words: 0 to 5
+        { ar: 'يا قلبي', doubt: [1, -1, 1.5] },
+      ],
+    };
+    expect(validateSettled(said, heard)).toEqual([
+      { ar: 'ده جايز يروح مننا والخير يجيلنا' },
+      { ar: 'يا قلبي', doubt: [1] },
+    ]);
+    // The shape must still hold: one entry per heard line, with a doubt list.
+    expect(validateSettled({ lines: [said.lines[0]] }, heard)).toBeNull();
+    expect(validateSettled({ lines: [{ ar: 'x' }, { ar: 'y', doubt: [] }] }, heard)).toBeNull();
   });
 });
 

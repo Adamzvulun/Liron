@@ -553,8 +553,10 @@ export function validateSettled(v: unknown, a: readonly string[]) {
     const doubt = l.doubt;
     if (!ar || !Array.isArray(doubt) || doubt.length > 40) return null;
     const words = ar.split(/\s+/).length;
-    if (!doubt.every((d) => Number.isInteger(d) && d >= 0 && d < words)) return null;
-    out.push(doubt.length ? { ar, doubt: doubt as number[] } : { ar });
+    // A doubt past the line's words (Claude miscounting) loses only its dotted underline; once it
+    // threw away the whole song's settled text (#642).
+    const kept = doubt.filter((d): d is number => Number.isInteger(d) && d >= 0 && d < words);
+    out.push(kept.length ? { ar, doubt: kept } : { ar });
   }
   return out;
 }
