@@ -3,7 +3,7 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- **Release v1.16.0, the songs** (15.6, #528; Adam's go 2026-12-09, HANDOFF 230).
+- Nothing.
 
 ## Next
 1. **Measure songs heard by ear** (Adam's OK, 2026-12-09): the 8-song eval with LRCLIB's lyrics withheld, through the two-listen path; tune it if it's poor.
@@ -11,6 +11,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 3. **More lyrics sources:** research only (YouTube captions or descriptions, other databases: terms, prices, limits), then bring Adam the facts.
 
 ## Waiting for Adam
+- **v1.16.0's DB migrate on `main`:** the run timed out installing the Supabase tool (nothing applied); re-running it is refused to Claude (403). Adam: Actions → DB migrate → the run on `b6e068e` → Re-run all jobs. Until then only the weekly league (hidden without a friend) waits.
 - **2.0.0's setup steps** ([ADR 0062](../docs/decisions/0062-backups-and-mail.md), [RUNNING](../docs/process/RUNNING.md#backups)): Resend as Supabase's mail: Adam signs up; then Claude asks for a Resend API key by the secure form, adds the domain, sets both projects' SMTP through the Supabase token, and gives Adam the DNS lines to paste in Vercel → Domains. The backups run: the first, 2026-12-06, dumped 608 KB from Postgres 17, encrypted (#633). A restore drill is owed.
 - **A first real friend** (2.0.0, #332): only Adam can invite one.
 - **After the release:** Adam deletes the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from the environment, and the `api.vercel.com` network secret if it's still there.
@@ -20,6 +21,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- v1.16.0 released (2026-12-09, #641): the songs; tag and GitHub Release by CI.
 - **The songs eval passes** (#525, 2026-12-09, HANDOFF 228): 3.8 Flash listens; 96% of lines within 1 s on 8 songs.
 - **Songs: Claude's workspace, split lines, the 8-song set** (#525, 2026-12-09, HANDOFF 227); **retro 6's #23 and #24** (scribe deleted).
 - **The songs eval, first run** (#525, 2026-12-09, HANDOFF 226): failed; causes found; the eval now takes the app's path and aligns lines in order; Claude errors are logged.
