@@ -116,8 +116,9 @@ describe('delete_my_account (#500)', () => {
        values ($1, 0, 0, 'a', 'b', $2, now(), $2)`,
       [v, B],
     );
+    await db.query(`insert into song_pastes (video_id, user_id) values ($1, $2)`, [v, B]);
     await as(B, 'select delete_my_account()');
-    for (const t of ['songbook', 'songbook_lines', 'song_claims'])
+    for (const t of ['songbook', 'songbook_lines', 'song_claims', 'song_pastes'])
       expect(await count(`select 1 from ${t}`), t).toBe(0);
     expect(await count('select 1 from songs where created_by is null')).toBe(1);
     expect(

@@ -43,7 +43,7 @@ Set them in **Settings → Environment Variables**, never in git (`.env*` is git
 |---|---|---|---|
 | `api/understood.ts` | "Say it": writes down what it hears in a recording | `GROQ_API_KEY` | One of the player's 100 checks a day |
 | `api/partner.ts` | The Radio Room operators' lines, Sit and talk, the Coach | `GEMINI_API_KEY` and `GROQ_API_KEY` (operators work with either; the inn needs Groq) | One of the player's lines for the day |
-| `api/song.ts` | Songs: looks up the lyrics (LRCLIB), has Gemini listen to the link, explains and settles lines with Claude, saves word fixes, all into the shared songbook | `GEMINI_SONGS_API_KEY`, `ANTHROPIC_API_KEY`, `SUPABASE_SECRET_KEY`, and `GROQ_API_KEY` as the last fallback | One of the player's 5 new songs a day (opening a ready song is free); the game stops at 7 hours of video a day |
+| `api/song.ts` | Songs: looks up the lyrics (LRCLIB), has Gemini listen to the link, explains and settles lines with Claude, saves word fixes and pasted lyrics (3 pastes a player in 2 days), all into the shared songbook | `GEMINI_SONGS_API_KEY`, `ANTHROPIC_API_KEY`, `SUPABASE_SECRET_KEY`, and `GROQ_API_KEY` as the last fallback | One of the player's 5 new songs a day (opening a ready song is free); the game stops at 7 hours of video a day |
 | `api/join.ts` | Makes a friend's account from an invite link, and makes them the inviter's friend | `SUPABASE_SECRET_KEY` | Nothing: one link, one account |
 | `api/services.ts` | Tells a signed-in player which of the above are switched on (#316): three true-or-false answers, never a key or anything about one | Reads whether the two keys exist | Nothing: no AI call. It asks Supabase whose token it was sent, and the browser keeps the answer for five minutes |
 

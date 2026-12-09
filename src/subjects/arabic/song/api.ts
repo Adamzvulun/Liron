@@ -16,6 +16,7 @@ export type SongProblem =
   | 'busy'
   | 'not-found'
   | 'too-many-fixes'
+  | 'too-many-pastes'
   | 'bad-word'
   | 'failed';
 
@@ -31,6 +32,7 @@ const KNOWN: readonly SongProblem[] = [
   'busy',
   'not-found',
   'too-many-fixes',
+  'too-many-pastes',
   'bad-word',
 ];
 
@@ -55,6 +57,7 @@ export const PROBLEM_TEXT: Record<SongProblem, string> = {
   busy: 'The singer is learning this one…',
   'not-found': 'The singer can’t find that song.',
   'too-many-fixes': 'That’s 20 fixes today. Come back tomorrow.',
+  'too-many-pastes': 'That’s enough lyrics for today. Try again tomorrow.',
   'bad-word': 'A fix is one Arabic word of at most 30 letters.',
 };
 
@@ -77,7 +80,7 @@ export interface SongAnswer {
   state?: 'listening' | 'ready' | 'failed';
   title?: string;
   failure?: string | null;
-  source?: 'lrclib' | 'heard' | null;
+  source?: 'lrclib' | 'heard' | 'pasted' | null;
   lines?: SongLine[];
   explained?: (Explained | null)[];
   dialect?: string | null;
@@ -86,6 +89,10 @@ export interface SongAnswer {
   /** Explanations still to write. */
   left?: number;
   fix?: string;
+  /** Lines a paste changed. */
+  changed?: number;
+  /** The paste would move lines that hold fixes, so it was held back. */
+  held?: boolean;
 }
 
 export type SongAsk =
@@ -93,7 +100,8 @@ export type SongAsk =
   | { op: 'listen' | 'settle'; video: string; attempt: number }
   | { op: 'explain'; video: string }
   | { op: 'fix'; video: string; line: number; word: number; after: string }
-  | { op: 'undo'; video: string; fix: string };
+  | { op: 'undo'; video: string; fix: string }
+  | { op: 'paste'; video: string; lyrics: string };
 
 export interface SongSource {
   call(ask: SongAsk): Promise<SongAnswer>;

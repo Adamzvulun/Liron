@@ -113,6 +113,16 @@ async function setup(page: import('@playwright/test').Page, alwaysBusy = false) 
         song.song_fixes.length = 0;
         (row().lines as typeof LINES)[1] = { ...LINES[1], start: 4, end: 8 };
         return route.fulfill({ json: { ok: true } });
+      case 'paste': {
+        const lyrics = String(ask.lyrics);
+        if (lyrics === 'limit')
+          return route.fulfill({ status: 429, json: { error: 'too-many-pastes' } });
+        if (lyrics === 'other') return route.fulfill({ status: 500, json: { error: 'oops' } });
+        if (lyrics === 'nothing') return route.fulfill({ json: { state: 'ready', changed: 0 } });
+        row().source = 'pasted';
+        (row().lines as typeof LINES)[1] = { start: 4, end: 8, ar: lyrics };
+        return route.fulfill({ json: { state: 'ready', changed: 1 } });
+      }
       default:
         return route.fulfill({ json: { state: 'ready', settled: true } });
     }
@@ -229,6 +239,63 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
+});
+
+test('a heard song can take pasted lyrics, and says what happened', async ({ page }) => {
+  const { asked } = await setup(page);
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await expect.poll(() => asked.filter((a) => a.op === 'listen').length).toBe(1);
+  await page.clock.fastForward(30_000);
+  await expect(page.getByText('Moon and sun')).toBeVisible();
+
+  await page.getByRole('button', { name: 'I have the lyrics' }).click();
+  const box = page.getByLabel('The lyrics, pasted here');
+  await expect(box).toHaveAttribute('lang', 'ar');
+  // Too long is said, not cut off.
+  await box.fill('ب'.repeat(8001));
+  await expect(page.getByText('Too long: 8,000 letters at most.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save lyrics' })).toBeDisabled();
+  await box.fill('');
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
+
+  // Errors keep the form open, with the text kept for another try.
+  for (const [lyrics, says] of [
+    ['other', 'The lyrics couldn’t be saved. Check your connection and try again.'],
+    ['limit', 'That’s enough lyrics for today. Try again tomorrow.'],
+  ] as const) {
+    await box.fill(lyrics);
+    await page.getByRole('button', { name: 'Save lyrics' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: says })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(box).toBeHidden();
+  await expect(page.getByRole('button', { name: 'I have the lyrics' })).toBeFocused();
+
+  // Words that match nothing change nothing, and say so.
+  await page.getByRole('button', { name: 'I have the lyrics' }).click();
+  await box.fill('nothing');
+  await page.getByRole('button', { name: 'Save lyrics' }).click();
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: 'Those words didn’t match what’s sung, so nothing changed.' }),
+  ).toBeVisible();
+
+  // A match: one line changes, the song is no longer "heard by ear", and the button goes.
+  await page.getByRole('button', { name: 'I have the lyrics' }).click();
+  await box.fill('نجم وشمس');
+  await page.getByRole('button', { name: 'Save lyrics' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: '1 line now uses your lyrics.' }),
+  ).toBeVisible();
+  await expect(page.locator('.song__line').nth(1)).toContainText('نجم');
+  await expect(page.getByRole('button', { name: 'I have the lyrics' })).toBeHidden();
+  expect(asked.filter((a) => a.op === 'paste')).toHaveLength(4);
 });
 
 test('a singer who stays busy is asked six times, then the corner says so', async ({ page }) => {

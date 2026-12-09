@@ -67,6 +67,7 @@ const PLAYER_TABLES: Record<string, string> = {
   songbook: 'user_id',
   songbook_lines: 'user_id',
   song_claims: 'user_id',
+  song_pastes: 'user_id',
   // A fix is read by its maker through my_song_fixes() only (the user columns are hidden).
   song_fixes: 'user_id',
 };
@@ -285,6 +286,7 @@ async function seed(id: string) {
     `insert into songbook (user_id, video_id) values ($1, 'AAAAAAAAAAA')`,
     `insert into songbook_lines (user_id, video_id, line) values ($1, 'AAAAAAAAAAA', 0)`,
     `insert into song_claims (user_id, day, video_id) values ($1, '2026-11-02', 'AAAAAAAAAAA')`,
+    `insert into song_pastes (video_id, user_id) values ('AAAAAAAAAAA', $1)`,
     `insert into error_log (player_id, message, stack, route, version, user_agent)
        values ($1, 'boom', '', '/', '1', '')`,
   ];

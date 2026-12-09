@@ -44,6 +44,8 @@ const FAILURES: Record<string, string> = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const wordsOf = (ar: string) => ar.trim().split(/\s+/);
+// The server's cap on pasted lyrics (MAX_LYRICS in api/song.ts).
+const MAX_PASTE = 8000;
 
 type Phase = 'asking' | 'listening' | 'ready' | { say: string; cant?: true };
 
@@ -98,6 +100,17 @@ export function Karaoke({
   const [picked, setPicked] = useState<{ line: number; word: number } | null>(null);
   const [fixing, setFixing] = useState<string | null>(null);
   const [fixError, setFixError] = useState<SongProblem | null>(null);
+  const [pasting, setPasting] = useState<string | null>(null);
+  // Cancel puts focus back on the button that opened the box (WCAG 2.4.3).
+  const lyricsButton = useRef<HTMLButtonElement>(null);
+  const backToLyrics = useRef(false);
+  useEffect(() => {
+    if (pasting !== null || !backToLyrics.current) return;
+    backToLyrics.current = false;
+    lyricsButton.current?.focus();
+  }, [pasting]);
+  const [pasteBusy, setPasteBusy] = useState(false);
+  const [pasteSaid, setPasteSaid] = useState<{ text: string; bad: boolean } | null>(null);
   const [explainFailed, setExplainFailed] = useState(false);
   /** Counts the effect's runs: a loop from an older run (StrictMode, Try again) sees it has changed and stops. */
   const runId = useRef(0);
@@ -333,6 +346,41 @@ export function Karaoke({
     }
   };
 
+  const paste = async () => {
+    if (pasteBusy) return;
+    const alive = mine();
+    setPasteBusy(true);
+    setPasteSaid(null);
+    try {
+      const { changed = 0, held } = await sing.call({
+        op: 'paste',
+        video,
+        lyrics: (pasting ?? '').trim(),
+      });
+      setPasting(null);
+      setPasteSaid({
+        bad: false,
+        text: changed
+          ? `${changed} ${changed === 1 ? 'line now uses' : 'lines now use'} your lyrics.`
+          : held
+            ? 'This song has word fixes, so these lyrics can’t be laid in yet.'
+            : 'Those words didn’t match what’s sung, so nothing changed.',
+      });
+      await refresh(alive);
+      void explainAll(alive);
+    } catch (e) {
+      const problem = e instanceof SongError ? e.problem : 'failed';
+      setPasteSaid({
+        bad: true,
+        text:
+          problem === 'too-many-pastes'
+            ? PROBLEM_TEXT[problem]
+            : 'The lyrics couldn’t be saved. Check your connection and try again.',
+      });
+    }
+    setPasteBusy(false);
+  };
+
   const latinOf = (e: { latin: string | null } | null | undefined) =>
     e?.latin ? (hebrew ? latinToHebrew(e.latin) : e.latin) : null;
   const latinLang = hebrew ? { lang: 'he', dir: 'rtl' as const } : {};
@@ -360,7 +408,73 @@ export function Karaoke({
           </>
         )}
         {song?.dialect && <p className="song__small">Dialect: {song.dialect}</p>}
-        {song?.source === 'heard' && <p className="song__small">heard by ear</p>}
+        {song?.source === 'heard' && (
+          <p className="song__small">
+            heard by ear{' '}
+            {pasting === null && (
+              <button
+                ref={lyricsButton}
+                type="button"
+                className="song__link"
+                onClick={() => setPasting('')}
+              >
+                I have the lyrics
+              </button>
+            )}
+          </p>
+        )}
+        {song?.source === 'heard' && pasting !== null && (
+          <form
+            className="song__fix"
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              void paste();
+            }}
+          >
+            <label>
+              The lyrics, pasted here
+              <textarea
+                lang="ar"
+                dir="auto"
+                rows={6}
+                value={pasting}
+                aria-describedby={pasting.length > MAX_PASTE ? 'song-paste-long' : undefined}
+                autoFocus
+                onChange={(ev) => setPasting(ev.target.value)}
+              />
+            </label>
+            {pasting.length > MAX_PASTE && (
+              <p id="song-paste-long" className="lesson__warning">
+                Too long: {MAX_PASTE.toLocaleString('en-US')} letters at most.
+              </p>
+            )}
+            <button
+              type="submit"
+              className="lesson__plain"
+              disabled={pasteBusy || !pasting.trim() || pasting.length > MAX_PASTE}
+            >
+              Save lyrics
+            </button>
+            <button
+              type="button"
+              className="song__link"
+              onClick={() => {
+                backToLyrics.current = true;
+                setPasting(null);
+              }}
+            >
+              Cancel
+            </button>
+          </form>
+        )}
+        {pasteSaid && (
+          <p
+            className={pasteSaid.bad ? 'lesson__warning' : 'song__small'}
+            role={pasteSaid.bad ? 'alert' : 'status'}
+          >
+            {pasteSaid.text}
+          </p>
+        )}
         {!song && approx.length > 0 && <p className="song__small">timing approximate</p>}
       </div>
 
