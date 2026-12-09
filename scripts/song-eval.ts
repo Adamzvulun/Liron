@@ -59,7 +59,19 @@ for (const [n, s] of songs.entries()) {
   if (byEar && lines.length) {
     const settled = await settleHeard(ctx, key, s.video, lines, rec.duration, 0);
     if (!settled) console.error(`#${n + 1}: the settle failed; scoring the first listen`);
-    else lines = lines.map((l, i) => ({ ...l, ar: settled[i]?.ar ?? l.ar }));
+    else {
+      // The first listen's score too, so a run shows what the settle changed.
+      const refWords = parseSynced(rec.syncedLyrics).flatMap((r) => normalize(r.ar));
+      const first = edits(
+        refWords,
+        lines.flatMap((l) => normalize(l.ar)),
+        nearWord,
+      );
+      console.log(
+        `#${n + 1}: first listen WER ${((100 * first) / Math.max(1, refWords.length)).toFixed(1)}%`,
+      );
+      lines = lines.map((l, i) => ({ ...l, ar: settled[i]?.ar ?? l.ar }));
+    }
   }
   if (!lines.length) {
     console.log(`#${n + 1}: no usable listen (busy=${got.busy})`);
