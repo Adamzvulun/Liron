@@ -44,8 +44,9 @@ const FAILURES: Record<string, string> = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const wordsOf = (ar: string) => ar.trim().split(/\s+/);
-// The server's cap on pasted lyrics (MAX_LYRICS in api/song.ts).
+// The server's cap on pasted lyrics (MAX_LYRICS in api/song.ts), counted as it counts: after NFKC.
 const MAX_PASTE = 8000;
+const tooLong = (s: string) => s.normalize('NFKC').length > MAX_PASTE;
 
 type Phase = 'asking' | 'listening' | 'ready' | { say: string; cant?: true };
 
@@ -440,12 +441,12 @@ export function Karaoke({
                 dir="auto"
                 rows={6}
                 value={pasting}
-                aria-describedby={pasting.length > MAX_PASTE ? 'song-paste-long' : undefined}
+                aria-describedby={tooLong(pasting) ? 'song-paste-long' : undefined}
                 autoFocus
                 onChange={(ev) => setPasting(ev.target.value)}
               />
             </label>
-            {pasting.length > MAX_PASTE && (
+            {tooLong(pasting) && (
               <p id="song-paste-long" className="lesson__warning">
                 Too long: {MAX_PASTE.toLocaleString('en-US')} letters at most.
               </p>
@@ -453,7 +454,7 @@ export function Karaoke({
             <button
               type="submit"
               className="lesson__plain"
-              disabled={pasteBusy || !pasting.trim() || pasting.length > MAX_PASTE}
+              disabled={pasteBusy || !pasting.trim() || tooLong(pasting)}
             >
               Save lyrics
             </button>
