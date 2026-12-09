@@ -4,7 +4,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 
 - **Why this format:** a feature map is the product's features grouped by area, each with a status. Product tools such as Productboard call it the feature hierarchy. The order here follows the player's path through the game, as in Jeff Patton's user story mapping, and **Now / Next / Later** at the end slices it by release.
 - **Kept current by:** the orchestrator, whenever a feature changes status (with STATUS and PLAN). PLAN.md and the issues stay the source of truth for tasks.
-- **Last checked:** 2026-12-05, against PLAN, VERSIONS (with ADR 0061), LATER, STATUS and the open issues.
+- **Last checked:** 2026-12-09 (the songs rows), 2026-12-05 for the rest, against PLAN, VERSIONS (with ADR 0061), LATER, STATUS and the open issues.
 
 **Status:** ✅ live on www.waymarrk.com · 🧪 built, on `dev` only · 🌑 live but switched off · ⏳ waiting on Adam · 💤 parked (LATER.md) · ☐ not built
 
@@ -63,7 +63,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | **The echo well: *Hear it*, sentence listening** (hear a sentence, pick its meaning, put its words in order) | ✅ v1.15.0 | Phase 11, #506 |
 | Sit and talk with the regulars (AI), with memory, reputation, the Coach's tips | ✅ | E17 |
 | The regulars' tales | ✅ v1.7 | 9.5 |
-| **Songs: the singer's corner, learn lines through music, *Keep this line*** | 🌑 live but off → ⏳ your keys, the eval, then a release | Phase 15, #525, #528 |
+| **Songs: the singer's corner, learn lines through music, *Keep this line*** | 🌑 live but off → ⏳ the eval's timing gate and `ANTHROPIC_WORKSPACE_ID` in Vercel (HANDOFF 227), then a release | Phase 15, #525, #528 |
 | The regulars speak aloud | 💤 ⏳ your call on Azure | #342 |
 | Pronunciation scoring | 💤 same Azure call | #564 |
 | More word chapters past the deck | 💤 your call on a source | #565 |
@@ -121,7 +121,7 @@ The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); 
 
 - **Now:** Adam plays a round of *Hear it* (v1.15.0) on his phone.
 - **Next:**
-  - **1.16.0, songs:** the keys in Vercel and the eval (#525), then the release (15.6);
+  - **1.16.0, songs:** the keys are in and the eval ran (#525, HANDOFF 227); Adam's gate choice and `ANTHROPIC_WORKSPACE_ID` in Vercel, then the release (15.6);
   - **2.0.0, the Fellowship opens:** a first real friend (3.7), then reset emails through Resend, a weekly league and backups (ADR 0062).
 - **Later** (by chapter):
   - **3.0.0, Voices** (Azure, paid): the regulars' voices, pronunciation scoring, scoring your singing, recordings for the phrases the deck lacks;

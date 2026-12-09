@@ -73,7 +73,7 @@ describe('splitting by the hint', () => {
     ]);
   });
   it('keeps a line that matches one hint line, or none', () => {
-    const one = { start: 1, end: 3, ar: 'اجت شلة بنات وواحدة بالنص' };
+    const one = { start: 1, end: 3, ar: 'اجت شلة بنات واحدة بالنص' }; // one edit: a whole match
     const other = { start: 4, end: 6, ar: 'كلام ما في الكلمات أبدا' };
     expect(splitByHint([one, other], hint)).toEqual([one, other]);
     expect(splitByHint([one], '')).toEqual([one]);
