@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   checkLines,
+  splitByHint,
   claudeAllowed,
   explainUser,
   fill,
@@ -59,6 +60,26 @@ describe('video id, times, lengths', () => {
     expect(m).toEqual(['gemini-3.6-flash', 'gemini-3.5-flash-lite']);
     expect([0, 1, 2].map((i) => modelFor(m, i))).toEqual([m[0], m[1], m[0]]);
     expect(modelsOf({ SONGS_GEMINI_MODELS: 'x, y' })).toEqual(['x', 'y']);
+  });
+});
+
+describe('splitting by the hint', () => {
+  const hint = 'بنية ويا بنية ويا بنية\nغرامك اوف یابة شو سوى بية\nاجة شلة بنات واحدة بالنص';
+  it('splits a line that joined two hint lines, timed by words', () => {
+    const merged = { start: 33, end: 41, ar: 'بنية ويا بنية ويا بنية غرامك أوف يابا شو سوى بية' };
+    expect(splitByHint([merged], hint)).toEqual([
+      { start: 33, end: 33 + (8 * 5) / 11, ar: 'بنية ويا بنية ويا بنية' },
+      { start: 33 + (8 * 5) / 11, end: 41, ar: 'غرامك أوف يابا شو سوى بية' },
+    ]);
+  });
+  it('keeps a line that matches one hint line, or none', () => {
+    const one = { start: 1, end: 3, ar: 'اجت شلة بنات وواحدة بالنص' };
+    const other = { start: 4, end: 6, ar: 'كلام ما في الكلمات أبدا' };
+    expect(splitByHint([one, other], hint)).toEqual([one, other]);
+    expect(splitByHint([one], '')).toEqual([one]);
+    // A one-word hint line ('يا') must not cut any line into single words.
+    const two = { start: 7, end: 9, ar: 'حس اني بحبه' };
+    expect(splitByHint([two], 'يا\nقلبي')).toEqual([two]);
   });
 });
 
@@ -555,6 +576,17 @@ describe('handle', () => {
       expect.stringContaining('not scoped to a workspace'),
     );
     log.mockRestore();
+  });
+
+  it('names the workspace only when one is set', async () => {
+    const header = async (env: Env) => {
+      const w = world({ song: READY, claude: claudeSays(explainedFor(2)) });
+      await w.call({ op: 'explain' }, env);
+      const req = w.f.mock.calls.find((c) => String(c[0]).includes('anthropic.com'));
+      return (req?.[1]?.headers as Record<string, string>)['anthropic-workspace-id'];
+    };
+    expect(await header(ENV)).toBeUndefined();
+    expect(await header({ ...ENV, ANTHROPIC_WORKSPACE_ID: 'wrkspc_1' })).toBe('wrkspc_1');
   });
 
   it('Claude’s answer is used, and its spend counted', async () => {
