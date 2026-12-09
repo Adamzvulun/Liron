@@ -209,6 +209,106 @@ export function splitByHint(lines: Line[], hint: string): Line[] {
   });
 }
 
+/**
+ * The heard lines with the published lyrics' words, where they line up. Gemini times the lines
+ * well but mishears words (about one in ten); the lyrics have the words. The lines are laid along
+ * the lyrics in order, so a line may be up to half off; two heard lines join when they are halves
+ * of one lyric line. A line out of the lyrics' order (a chorus written once) must be a third off at
+ * most. A line the lyrics don't have keeps what Gemini heard.
+ */
+export function snapToHint(lines: Line[], hint: string): Line[] {
+  const raw = hint
+    .split('\n')
+    // Cleaned as Gemini's lines are (txt): no angle brackets, 300 letters at most.
+    .map((h) => h.replace(/[<>]/g, '').trim().slice(0, 300))
+    .filter((h) => normalize(h).length);
+  const all = (s: string) => [...normalize(s).join('').toLowerCase()];
+  const arabic = (s: string) => all(s).filter((ch) => !/[a-z]/.test(ch));
+  // A mixed line is compared on its Arabic letters (the singer's English may be heard in either
+  // script), but all its letters count toward how far off it may be.
+  const mixed = raw.map((h) => /[a-z]/i.test(h) && arabic(h).length > 0);
+  const hl = raw.map((h, j) => (mixed[j] ? arabic(h) : all(h)));
+  const size = raw.map((h) => all(h).length);
+  const seen = new Map<string, number>();
+  // A heard line's letters, both ways, worked out once (each line meets every lyric line).
+  const lettersOf = new Map<string, [string[], string[]]>();
+  const heardLetters = (heard: string) => {
+    const got = lettersOf.get(heard) ?? [all(heard), arabic(heard)];
+    lettersOf.set(heard, got);
+    return got;
+  };
+  // How far off heard is from lyric line j, as letter edits per letter; Infinity past half,
+  // which the lengths alone can show (edits are at least the difference in length).
+  const off = (heard: string, j: number) => {
+    const h = hl[j] ?? [];
+    const a = heardLetters(heard)[mixed[j] ? 1 : 0];
+    const per = size[j] || 1;
+    if (!h.length || !a.length || Math.abs(a.length - h.length) / per > 0.5) return Infinity;
+    const key = `${j}\n${heard}`;
+    const d = seen.get(key) ?? edits(a, h) / per;
+    seen.set(key, d);
+    return d;
+  };
+  const words = lines.map((l) => l.ar);
+  // Two heard lines join only as halves of one lyric line: closer together than either alone.
+  const fit = (i: number, k: number, j: number) => {
+    const part = words.slice(i, i + k);
+    const d = off(part.join(' '), j);
+    // Short lines must match closely, as in splitByHint: a third of their letters, rounded down.
+    const per = size[j] ?? 0;
+    const most = per < 8 ? Math.floor((per - 1) / 3) / per : 0.5;
+    return d <= most && (k === 1 || part.every((w) => off(w, j) > d)) ? d : Infinity;
+  };
+  const n = lines.length;
+  const m = raw.length;
+  // cost[i][j]: the cheapest way to lay the first i heard lines along the first j lyric lines;
+  // step: 0 skipped a heard line, -1 a lyric line, k joined k heard lines to one lyric line.
+  const cost = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(Infinity));
+  const step = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  const go = (i: number, j: number, c: number, k: number) => {
+    const row = cost[i];
+    if (row && c < (row[j] ?? Infinity)) {
+      row[j] = c;
+      const s = step[i];
+      if (s) s[j] = k;
+    }
+  };
+  go(0, 0, 0, 0);
+  for (let i = 0; i <= n; i++)
+    for (let j = 0; j <= m; j++) {
+      const c = cost[i]?.[j] ?? Infinity;
+      if (!Number.isFinite(c)) continue;
+      // A missed heard line costs more than any fit; a lyric line not sung (or not heard) costs little.
+      if (i < n) go(i + 1, j, c + 0.6, 0);
+      if (j < m) go(i, j + 1, c + 0.1, -1);
+      for (let k = 1; k <= 2 && i + k <= n && j < m; k++) go(i + k, j + 1, c + fit(i, k, j), k);
+    }
+  const out: Line[] = [];
+  for (let i = n, j = m; i > 0 || j > 0;) {
+    const k = step[i]?.[j] ?? 0;
+    if (k === -1) {
+      j--;
+      continue;
+    }
+    const first = lines[i - Math.max(1, k)];
+    const last = lines[i - 1];
+    if (!first || !last) break;
+    if (k > 0) {
+      out.push({ start: first.start, end: last.end, ar: raw[j - 1] ?? last.ar });
+      i -= k;
+      j--;
+      continue;
+    }
+    let near = -1;
+    for (let jj = 0; jj < m; jj++) if (near < 0 || off(last.ar, jj) < off(last.ar, near)) near = jj;
+    out.push(
+      near >= 0 && off(last.ar, near) <= 1 / 3 ? { ...last, ar: raw[near] ?? last.ar } : last,
+    );
+    i--;
+  }
+  return out.reverse();
+}
+
 /** The model for this attempt: the list rotates, so a busy model gives way to the next. */
 export const modelsOf = (env: Env) =>
   (env.SONGS_GEMINI_MODELS || DEFAULT_MODELS)
@@ -266,7 +366,8 @@ export const toScheme = (s: string) =>
 
 /** A Latin line in the scheme, or null when it still has a letter outside it, or is empty. */
 export function latinOf(s: string): string | null {
-  const out = toScheme(s).replace(/\s+/g, ' ').trim();
+  // The lyrics bracket backing vocals; the Hebrew letters drop a bracketed note, so keep the words.
+  const out = toScheme(s).replace(/[()]/g, '').replace(/\s+/g, ' ').trim();
   return out && SCHEME_OK.test(out) ? out : null;
 }
 
@@ -583,7 +684,7 @@ export async function askListen(
   const heard = busy ? null : validateHeard(parseJson(text));
   // No singing or not Arabic needs no times; otherwise the times must be sound.
   const checked = heard && heard.singing && heard.arabic ? checkLines(heard.rows, duration) : null;
-  const lines = checked && hint ? splitByHint(checked, hint) : checked;
+  const lines = checked && hint ? snapToHint(splitByHint(checked, hint), hint) : checked;
   return { busy, answered: text !== null, heard, lines: lines?.length ? lines : null };
 }
 
