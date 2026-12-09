@@ -6,6 +6,8 @@ type Result = { data: unknown; error: { message: string } | null };
 const fail: Result = { data: null, error: { message: 'boom' } };
 
 /** A client whose rpc and table queries answer from the given functions; `from` is where a range starts. */
+// Checks error wrapping and row mapping, not query shape (every call gets the same answer);
+// the queries themselves are covered by supabase/tests.
 function fakeClient(opts: {
   rpc?: (fn: string) => Result;
   table?: (table: string, from: number) => Result;
@@ -212,7 +214,6 @@ describe('supabaseStore mapping', () => {
     );
     const got = (await s.skillRatings('arabic')).get('read');
     expect(got).toEqual({ rating: 1500.5, rd: 80, volatility: 0.06, games: 3, ratedAt: date });
-    expect(got?.ratedAt).toBeInstanceOf(Date);
   });
 
   it('reads the ledger in pages until a short page comes back', async () => {
