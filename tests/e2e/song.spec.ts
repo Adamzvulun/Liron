@@ -298,6 +298,37 @@ test('a heard song can take pasted lyrics, and says what happened', async ({ pag
   expect(asked.filter((a) => a.op === 'paste')).toHaveLength(4);
 });
 
+test('each way a song can’t be heard says why, in words', async ({ page }) => {
+  await setup(page);
+  const cases: [string, number, object, string][] = [
+    [
+      'lookup',
+      422,
+      { error: 'not-public' },
+      'This video isn’t public, so the singer can’t hear it.',
+    ],
+    ['lookup', 422, { error: 'cant-embed' }, 'This video can’t play outside YouTube,'],
+    ['lookup', 429, { error: 'daily-limit' }, 'The singer is resting.'],
+    ['listen', 200, { state: 'failed', failure: 'no-singing' }, 'No singing in this one.'],
+    ['listen', 200, { state: 'failed', failure: 'not-arabic' }, 'This song isn’t in Arabic.'],
+    ['listen', 200, { state: 'failed', failure: 'unheard' }, 'Another upload of the same song'],
+  ];
+  let now = cases[0];
+  // Added after setup's route, so it answers first; other ops fall through to setup's.
+  await page.route('**/api/song', (route) =>
+    route.request().postDataJSON().op === now[0]
+      ? route.fulfill({ status: now[1], json: now[2] })
+      : route.fallback(),
+  );
+  for (const c of cases) {
+    now = c;
+    await page.goto('/caravanserai?open=song');
+    await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+    await page.getByRole('button', { name: 'Sing it' }).click();
+    await expect(page.getByText(c[3])).toBeVisible();
+  }
+});
+
 test('a singer who stays busy is asked six times, then the corner says so', async ({ page }) => {
   const { asked } = await setup(page, true);
   await page.goto('/caravanserai?open=song');

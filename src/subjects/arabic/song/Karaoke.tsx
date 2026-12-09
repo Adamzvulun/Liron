@@ -39,7 +39,7 @@ interface Fix {
 const FAILURES: Record<string, string> = {
   'no-singing': 'No singing in this one.',
   'not-arabic': 'This song isn’t in Arabic.',
-  unheard: 'The singer couldn’t make this one out.',
+  unheard: 'The singer couldn’t hear this video. Another upload of the same song may work.',
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

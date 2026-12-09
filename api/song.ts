@@ -631,7 +631,7 @@ async function gemini(
   model: string,
   body: object,
   ms: number,
-): Promise<{ busy: boolean; text: string | null }> {
+): Promise<{ busy: boolean; text: string | null; refused?: true }> {
   try {
     const res = await f(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -643,12 +643,24 @@ async function gemini(
       },
     );
     if (res.status === 503 || res.status === 429) return { busy: true, text: null };
-    if (!res.ok) return { busy: false, text: null };
+    if (!res.ok) {
+      const why = (await res.text().catch(() => '')).slice(0, 300);
+      console.error('song: Gemini refused', model, res.status, why);
+      // A 400 or 403 for the video won't pass on a retry with the same model. One about our key,
+      // project or model (API_KEY_INVALID, SERVICE_DISABLED, a 404) is ours to fix: not counted.
+      const ours = /API_KEY|API key|SERVICE_DISABLED|CONSUMER|BILLING/i.test(why);
+      return (res.status === 400 || res.status === 403) && !ours
+        ? { busy: false, text: null, refused: true }
+        : { busy: false, text: null };
+    }
     const j = (await res.json().catch(() => null)) as {
       candidates?: { content?: { parts?: { text?: unknown }[] } }[];
     } | null;
     const text = j?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('');
-    return { busy: false, text: typeof text === 'string' && text ? text : null };
+    // An answer with no text was blocked (safety, recitation): refused too.
+    return typeof text === 'string' && text
+      ? { busy: false, text }
+      : { busy: false, text: null, refused: true };
   } catch {
     return { busy: false, text: null };
   }
@@ -663,7 +675,7 @@ export async function askListen(
   hint: string | null,
   duration: number,
 ): Promise<{ busy: boolean; answered: boolean; heard: Heard | null; lines: Line[] | null }> {
-  const { busy, text } = await gemini(
+  const { busy, text, refused } = await gemini(
     f,
     key,
     model,
@@ -691,7 +703,7 @@ export async function askListen(
   // No singing or not Arabic needs no times; otherwise the times must be sound.
   const checked = heard && heard.singing && heard.arabic ? checkLines(heard.rows, duration) : null;
   const lines = checked && hint ? snapToHint(splitByHint(checked, hint), hint) : checked;
-  return { busy, answered: text !== null, heard, lines: lines?.length ? lines : null };
+  return { busy, answered: text !== null || !!refused, heard, lines: lines?.length ? lines : null };
 }
 
 /** Claude's JSON answer, with its cost counted. Null on a refusal, a cut-off or any failure. */
@@ -962,7 +974,7 @@ async function listen(c: Ctx, video: string, attempt: number) {
       });
       return answer((await songRow(c, video)) ?? { state: 'ready' });
     }
-    // Answered, but unusable (bad schema, times or nothing): counted, and the song is given up on.
+    // Answered but unusable (refused, bad schema, times or nothing): counted; the 4th gives up.
     const tries = Number(await c.rpc('add_listen_try', { p_video: video }));
     return tries >= MAX_TRIES ? await failSong(c, video, 'unheard') : await busy();
   } catch (e) {
