@@ -28,7 +28,7 @@ export function PlaceScreen({
   /** A building on the square, or the Arena beyond it (task 3.4). */
   place: PlaceId | 'arena';
   resident?: SubjectInfo;
-  /** What the place already offers, shown instead of the "coming" note. */
+  /** What the place shows. */
   children: ReactNode;
   /** Room for a two-column screen, like the wardrobe in Your House. */
   wide?: boolean;

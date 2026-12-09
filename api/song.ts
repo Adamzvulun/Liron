@@ -973,11 +973,6 @@ async function failSong(c: Ctx, video: string, failure: string) {
 }
 
 /**
- * A second listen by the other model, then Claude settles the two transcripts word by word.
- * The first listen's times stay. shortcut: no lease (claim_song answers 'ready' for a ready
- * song), so two settles may run at once; upgrade with a force-lease argument if that costs.
- */
-/**
  * A song heard by ear, settled: a second listen by another model, then Claude settles each line
  * from the two (doubted words marked). One entry per first-listen line; null on any failure.
  * Shared by `settle` and the eval (scripts/song-eval.ts).
@@ -1003,6 +998,11 @@ export async function settleHeard(
   return validateSettled(await askClaude(c, SETTLE_RULES, user, SETTLE_SCHEMA), heard);
 }
 
+/**
+ * A second listen by the other model, then Claude settles the two transcripts word by word.
+ * The first listen's times stay. shortcut: no lease (claim_song answers 'ready' for a ready
+ * song), so two settles may run at once; upgrade with a force-lease argument if that costs.
+ */
 async function settle(c: Ctx, video: string, attempt: number) {
   const key = c.env.GEMINI_SONGS_API_KEY;
   if (!key) return fail('not-set-up');
