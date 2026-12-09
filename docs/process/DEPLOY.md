@@ -33,7 +33,8 @@ Set them in **Settings → Environment Variables**, never in git (`.env*` is git
 | `SUPABASE_SECRET_KEY` | `waymark-prod`'s | `waymark-dev`'s | Invite links ([ADR 0052](../decisions/0052-invite-links.md)), in `api/join.ts`: makes a friend's account. **Server-only, never `VITE_`.** It can do anything in its project, so it goes nowhere else. Supabase → Project Settings → API Keys. Without it, the join page says invites aren't set up. |
 | `GEMINI_SONGS_API_KEY` | ✓ | ✓ | Songs (Phase 15, [ADR 0059](../decisions/0059-songs-from-youtube.md)), in `api/song.ts`: Gemini listens to the YouTube link. **Paid**, from its own Google Cloud project with billing and a budget alert, so the songs never use the Radio Room's quota (HANDOFF 209 has the steps). Server-only. Without it, new songs can't be heard; songs already in the songbook still open. |
 | `ANTHROPIC_API_KEY` | ✓ | ✓ | Songs, in `api/song.ts`: Claude explains each line and settles songs heard by ear. **Paid**; set a monthly spend limit in the Claude Console. Server-only. Without it, Gemini and then Groq explain. |
-| `SONGS_CLAUDE_MONTHLY_USD`, `SONGS_GEMINI_MODELS` | optional | optional | Songs: the game's own Claude budget in dollars (default 10; at 80% explaining falls back to Gemini, then Groq), and Gemini's model order, comma-separated (default `gemini-3.6-flash,gemini-3.5-flash-lite`; Google renames models often). |
+| `ANTHROPIC_WORKSPACE_ID` | ✓ | ✓ | Songs: the Console workspace (`wrkspc_…`, Settings → Workspaces → ID) that a key scoped to the whole organization must name on each call; without it such a key is refused (logged as `song: Claude refused`). Not a secret. Leave it out for a key made inside a workspace. |
+| `SONGS_CLAUDE_MONTHLY_USD`, `SONGS_GEMINI_MODELS` | optional | optional | Songs: the game's own Claude budget in dollars (default 10; set it to the Console's cap, $10 since 2026-12-09, so the game falls back before the Console refuses; at 80% explaining falls back to Gemini, then Groq), and Gemini's model order, comma-separated (default `gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite`; Google renames models often). |
 | `GEMINI_API_KEY` | ✓ | ✓ | The AI partner (E15, ADR 0036), in `api/partner.ts`: the Radio Room operators' news. Server-only, like the Groq key. A free AI Studio key; **don't attach a billing account** to its Cloud project (ADR 0036 keeps it on the free tier). The partner also uses `GROQ_API_KEY` as its backup and works with either key alone. Without both, operators keep their scripted lines. |
 
 **The functions in `api/`** (each needs the two Supabase variables at run time, to check who is asking):
@@ -58,10 +59,12 @@ After adding or removing a key, open **Settings → Services** on the site: it s
 See [ADR 0015](../decisions/0015-branches-and-environments.md) and [WORKFLOW](WORKFLOW.md):
 1. Check the dev site.
 2. Open a PR from `dev` into `main` titled `Release vX.Y.Z`, with a short list of changes.
-3. When CI is green, Adam merges it with a **merge commit**.
-4. Tag `main` with `vX.Y.Z`.
+3. When CI is green, it is merged with a **merge commit** (who merges: `.claude/CLAUDE.md`, Standing OK).
+4. The `Release tags` workflow tags `main` with `vX.Y.Z` and publishes its GitHub Release ([CI](CI.md)).
 
 ### The first real release, v1.0.0
+Done 2026-11-17; kept for its one-time steps.
+
 `main` still holds the M1 site (v0.1.0), so v1.0.0 carries everything since, every version on `dev` up to 3.0 ([ADR 0049](../decisions/0049-one-zero-ships-what-dev-holds.md)). When Adam says "release", these steps, in this order:
 1. **Vercel, Production environment:** check that `GROQ_API_KEY` and `GEMINI_API_KEY` are set for **Production**, not only Preview (the table above). Without them the live site runs, but Sit and talk, the "understood" check and the operators' live news stay off.
 2. **GitHub secrets:** check that `SUPABASE_PROD_DB_URL` and `SUPABASE_PROD_SECRET_KEY` are set ([SUPABASE](SUPABASE.md#migrations)). The DB migrate run stops at once without them.

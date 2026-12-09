@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   checkLines,
+  normalize,
+  splitByHint,
+  snapToHint,
   claudeAllowed,
   explainUser,
   fill,
@@ -56,9 +59,79 @@ describe('video id, times, lengths', () => {
   });
   it('rotates models by attempt', () => {
     const m = modelsOf(ENV);
-    expect(m).toEqual(['gemini-3.6-flash', 'gemini-3.5-flash-lite']);
-    expect([0, 1, 2].map((i) => modelFor(m, i))).toEqual([m[0], m[1], m[0]]);
+    expect(m).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']);
+    expect([0, 1, 2, 3].map((i) => modelFor(m, i))).toEqual([m[0], m[1], m[2], m[0]]);
     expect(modelsOf({ SONGS_GEMINI_MODELS: 'x, y' })).toEqual(['x', 'y']);
+  });
+});
+
+describe('splitting by the hint', () => {
+  const hint = 'بنية ويا بنية ويا بنية\nغرامك اوف یابة شو سوى بية\nاجة شلة بنات واحدة بالنص';
+  it('splits a line that joined two hint lines, timed by words', () => {
+    const merged = { start: 33, end: 41, ar: 'بنية ويا بنية ويا بنية غرامك أوف يابا شو سوى بية' };
+    expect(splitByHint([merged], hint)).toEqual([
+      { start: 33, end: 33 + (8 * 5) / 11, ar: 'بنية ويا بنية ويا بنية' },
+      { start: 33 + (8 * 5) / 11, end: 41, ar: 'غرامك أوف يابا شو سوى بية' },
+    ]);
+  });
+  it('compares letters, so a phrase written as one word still splits', () => {
+    const heard = { start: 41, end: 49, ar: 'بنية ويا بنية ويا بنية غرامك أوف يابا شسوى بية' };
+    const parts = splitByHint([heard], hint).map((l) => l.ar);
+    expect(parts).toEqual(['بنية ويا بنية ويا بنية', 'غرامك أوف يابا شسوى بية']);
+    expect(normalize('یابة کلام')).toEqual(normalize('يابه كلام'));
+  });
+  it('keeps a line that matches one hint line, or none', () => {
+    const one = { start: 1, end: 3, ar: 'اجت شلة بنات واحدة بالنص' }; // one edit: a whole match
+    const other = { start: 4, end: 6, ar: 'كلام ما في الكلمات أبدا' };
+    expect(splitByHint([one, other], hint)).toEqual([one, other]);
+    expect(splitByHint([one], '')).toEqual([one]);
+    // A one-word hint line ('يا') must not cut any line into single words.
+    const two = { start: 7, end: 9, ar: 'حس اني بحبه' };
+    expect(splitByHint([two], 'يا\nقلبي')).toEqual([two]);
+  });
+});
+
+describe('snapping to the lyrics', () => {
+  const at = (start: number, ar: string) => ({ start, end: start + 2, ar });
+  it("takes the lyrics' words and keeps the heard times, English lines too", () => {
+    const hint = 'ال haters دي ليها وقتها ay\nاحنا الي مسكين الgame\nWorking hard is only the way';
+    const heard = [
+      at(17, 'الهيترز دي ليها وقتها'),
+      at(38, 'احنا اللي ماسكين الجيم'),
+      at(40, 'Working hard is the only way'),
+    ];
+    expect(snapToHint(heard, hint)).toEqual([
+      at(17, 'ال haters دي ليها وقتها ay'),
+      at(38, 'احنا الي مسكين الgame'),
+      at(40, 'Working hard is only the way'),
+    ]);
+  });
+  it('joins two heard halves of one lyric line', () => {
+    const out = snapToHint([at(10, 'من زمان'), at(12, 'أنا وصغيرة')], 'من زمان أنا وصغيرة');
+    expect(out).toEqual([{ start: 10, end: 14, ar: 'من زمان أنا وصغيرة' }]);
+  });
+  it('never swallows a heard line the lyrics lack, nor snaps a far one', () => {
+    const heard = [at(97, 'طول الوقت جنبو وهو مش واخد بالو'), at(122, 'ياقلبو')];
+    expect(snapToHint(heard, 'طول الوقت جنبو وهو مش واخد بالو')).toEqual(heard);
+    expect(snapToHint([at(1, 'كلام ما في الكلمات أبدا')], 'بنية ويا بنية')).toEqual([
+      at(1, 'كلام ما في الكلمات أبدا'),
+    ]);
+    // A short lyric line ('يا ليل', 5 letters) takes one edit at most, not half.
+    expect(snapToHint([at(3, 'يا عين')], 'يا ليل')).toEqual([at(3, 'يا عين')]);
+    expect(snapToHint([at(3, 'يا ليلي')], 'يا ليل<>')).toEqual([at(3, 'يا ليل')]);
+  });
+  it('snaps a chorus the lyrics write once, if close', () => {
+    const hint = 'بيحسدونا علشان بنسعى\nبنكسب بس حب الناس';
+    const heard = [
+      at(50, 'بيحسدونا عشان بنسعى'),
+      at(59, 'بنكسب بس حب الناس'),
+      at(62, 'بيحسدونا عشان بنسعى'),
+    ];
+    expect(snapToHint(heard, hint).map((l) => l.ar)).toEqual([
+      'بيحسدونا علشان بنسعى',
+      'بنكسب بس حب الناس',
+      'بيحسدونا علشان بنسعى',
+    ]);
   });
 });
 
@@ -78,7 +151,15 @@ describe('explaining', () => {
       'ŧalāŧa đahab šams ʈayyib ɖaw ʐill ɣaib e',
     );
     expect(latinOf('hello 日本')).toBeNull();
-    expect(latinOf('c')).toBeNull();
+    expect(latinOf('ж')).toBeNull();
+    // The lyrics put backing vocals in brackets.
+    expect(latinOf('fataɧt fi qalbi mīya ɧsāb (mīya ɧsāb)')).toBe(
+      'fataɧt fi qalbi mīya ɧsāb mīya ɧsāb',
+    );
+    expect(latinOf('šaɧchī-lak')).toBe('šaɧtšī-lak');
+    expect(latinOf('w halla2 šiftak biyḧibbina ɧaʖne asʰar maṛɖāš šaɧčī cash 7abibi 5ali')).toBe(
+      'w hallaʔ šiftak biyɧibbina ɧa3ne ashar marɖāš šaɧtšī kash ɧabibi xali',
+    );
     expect(latinOf('  ')).toBeNull();
   });
   it('checks an AI answer against the schema', () => {
@@ -92,7 +173,7 @@ describe('explaining', () => {
     expect(validateExplained(good, 2)).toBeNull();
     expect(validateExplained({ ...good, lines: [{ en: 5 }] }, 1)).toBeNull();
     expect(validateExplained({ lines: good.lines }, 1)).toBeNull();
-    const bad = { ...good, lines: [{ ...good.lines[0], latin: 'q w c' }] };
+    const bad = { ...good, lines: [{ ...good.lines[0], latin: 'q w ж' }] };
     expect(validateExplained(bad, 1)?.lines[0]?.latin).toBeNull();
     const html = { ...good, lines: [{ ...good.lines[0], en: '<b>moon</b>' }] };
     expect(validateExplained(html, 1)?.lines[0]?.en).toBe('bmoon/b');
@@ -324,7 +405,7 @@ describe('handle', () => {
     const gemUrl = w.f.mock.calls
       .map((c) => String(c[0]))
       .find((u) => u.includes('generativelanguage'));
-    expect(gemUrl).toContain('models/gemini-3.5-flash-lite:');
+    expect(gemUrl).toContain('models/gemini-3.6-flash:');
     const save = w.f.mock.calls.find((c) => String(c[0]).includes('save_song_lines'));
     expect(JSON.parse(String(save?.[1]?.body))).toMatchObject({ p_source: 'heard' });
   });
@@ -538,6 +619,34 @@ describe('handle', () => {
     const save = w.f.mock.calls.find((c) => String(c[0]).includes('save_song_explained'));
     // The repeat reuses the first line's explanation: 3 lines, 2 distinct texts.
     expect(JSON.parse(String(save?.[1]?.body)).p_explained).toHaveLength(3);
+  });
+
+  it('a Claude error is logged, then falls back to Gemini', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const w = world({
+      song: READY,
+      claude: { status: 400, body: { error: { message: 'not scoped to a workspace' } } },
+      gemini: () => gem(explainedFor(2)),
+    });
+    const res = await w.call({ op: 'explain' });
+    expect(await res.json()).toEqual({ state: 'ready', left: 0 });
+    expect(log).toHaveBeenCalledWith(
+      'song: Claude refused',
+      400,
+      expect.stringContaining('not scoped to a workspace'),
+    );
+    log.mockRestore();
+  });
+
+  it('names the workspace only when one is set', async () => {
+    const header = async (env: Env) => {
+      const w = world({ song: READY, claude: claudeSays(explainedFor(2)) });
+      await w.call({ op: 'explain' }, env);
+      const req = w.f.mock.calls.find((c) => String(c[0]).includes('anthropic.com'));
+      return (req?.[1]?.headers as Record<string, string>)['anthropic-workspace-id'];
+    };
+    expect(await header(ENV)).toBeUndefined();
+    expect(await header({ ...ENV, ANTHROPIC_WORKSPACE_ID: 'wrkspc_1' })).toBe('wrkspc_1');
   });
 
   it('Claude’s answer is used, and its spend counted', async () => {

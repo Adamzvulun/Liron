@@ -1,38 +1,26 @@
-# Prompt for the next Claude session (written 2026-11-15, updated 2026-11-18)
+# Prompt for the next Claude session (rewritten 2026-12-09)
 
-Paste this as the first message of a new session:
+Paste this as the first message of a new session. The songs eval's video ids are not in git (the eval's rule); Adam's copy of the prompt carries them.
 
 ---
 
-We're continuing work on Waymark, my personal learning hub for Arabic and Morse (repo: Liron). v1.0.0 is live. Branch from `dev` (ADR 0015) and open PRs into `dev`. Merge your own PRs into `dev` once CI is green and the work checks out. Only I merge into `main`.
+We're continuing work on Waymark, my learning hub for Arabic and Morse (repo: Liron). v1.16.0 is live: the songs (the singer's corner), the weekly league (hidden until a friend), weekly encrypted backups and the Signal Tower fix. Branch from `dev` and open PRs into `dev`. Merge your own PRs into `dev` once CI is green and the reviewer passes, with `scripts/merge-when-green.sh` (docs/process/CI.md); never merge a red check.
 
-So continue working on the next version. Don't stop working until you're out of usage. Whatever questions arise, do what you think I would've done.
+Before anything else, read `.claude/CLAUDE.md`, then `docs/process/STATUS.md` (including its environment facts), then `docs/process/HANDOFF.md` from item 228 on (230 is the latest), then `.claude/BACKLOG.md`. Follow them.
 
-Before you do anything, read `.claude/CLAUDE.md`, then `docs/process/STATUS.md`, then `docs/process/HANDOFF.md` (items 111–113 are the latest), and follow them.
+What's next, in order:
 
-**The next version is v1.1.0, Open to Friends** (`docs/process/VERSIONS.md`, "Next: v1.1.0"):
-1. **My friends get the deck.** This is decided: `docs/decisions/0050-friends-learn-from-the-deck.md`. Don't reopen it. Make every account a licensee with no step from me: a migration plus a backfill, with database tests. Keep the path for an account without a licence honest, with no dead end and no "haven't been loaded". That's task 2.1's "Done when" in PLAN.md.
-2. **Everything for 3.7 (Release the Fellowship) that doesn't need me:**
-   - the two lows the v1 review left for 2.1;
-   - FRIENDS.md checked against the code;
-   - my steps for the first friend, as one short list.
-3. **Fix anything I report** from the live site.
-4. **When it's all merged into `dev`,** cut `release/v1.1.0`, write `docs/process/releases/v1.1.0.md`, open the release PR into `main`, and tell me my part.
+1. **Measure songs heard by ear.** This environment has `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` (check they're set without printing them). Run the 8-song eval with LRCLIB's lyrics withheld, through the app's two-listen path (HANDOFF 230), and report word error and timing; tune that path if it's poor. About $1.50.
+2. **Paste the lyrics:** an optional box for a song LRCLIB lacks; pasted lyrics go through the same snapping. Never send lyrics to LRCLIB.
+3. **More lyrics sources:** research only, then bring me the facts.
+4. **Email (Resend):** when I say I've signed up at resend.com, ask for a Resend API key with the secure form, add waymarrk.com in Resend, set both Supabase projects' SMTP through the Supabase token (a network secret for `api.supabase.com`), and give me the DNS lines to paste in Vercel → Domains. Steps: RUNNING.md, "Email"; ADR 0062.
+5. Then work the backlog in order, and when nothing is left that doesn't need me, look for real gaps, bugs and missing tests, and fix them.
 
-Then keep going. Look for real gaps, bugs, rough edges and test holes in what's built, and fix them in bundled PRs. Everything parked stays parked: the third subject (I said it won't come soon), the regulars' voices (Azure), new word chapters, and #137. Those are in `docs/process/LATER.md`.
+Rules:
+- Before every PR, run the tester's local checks (`.claude/agents/tester.md`): `tsc -b`, eslint, prettier and the whole vitest suite (`--maxWorkers=2`), plus Playwright (`--trace off`) on the specs a code change touches; the whole browser suite only for release PRs. CI runs everything on every PR and is the merge gate. Run them in the main checkout, not a worktree (HANDOFF 223).
+- If an action is refused, follow CLAUDE.md's refusal rule. Never call something impossible before researching it.
+- Ask me before anything that costs money, shares data or locks us in. If I'm away, decide as I would, log it, and keep going.
+- Keep STATUS, HANDOFF and BACKLOG current, and update them before you stop.
 
-Actions minutes cost money, so keep CI use low:
-- Bundle smaller fixes into one PR. No stacked PRs. Push rarely, and never while a run is going. A docs-only PR skips the browser tests (about 2 minutes); one that touches code runs about 16.
-- Run the full checks locally before opening a PR:
-  - tsc, eslint, prettier;
-  - vitest, and again with `TZ=UTC` as CI runs it;
-  - `npx vitest run supabase/tests`;
-  - `npm run e2e` (the whole Playwright suite, then the `@timing` tests alone on one worker).
-- Never treat a red, cancelled or flaky run as green: check the job log. On arm64 the load budget passes with less headroom than on x64 (CI.md). If it fails at random, compare with x64 before blaming the PR.
-- If a job fails within seconds with no runner and no log, the Actions budget has run out. Tell me, and don't push again to kick it.
-
-Rules that outlast the plan:
-- Deck text and deck analysis never go into `content/`, the bundle or commits (ADR 0011). Friends reading the deck through the database doesn't change that.
-- Don't release anything until I merge the release PR.
-
-Keep `docs/process/STATUS.md`, `HANDOFF.md`, this prompt and my report (`docs/process/reports/`) current as you go. Screenshot any visual change and look at it before showing me. Ask me anything that costs money, shares data or locks us in. If I'm away, make the call I'd make, note it in the report, and keep working.
+Songs list (not in git; a JSON array of `{"video":"<11-char YouTube id>","lrclibId":<n>}`). If the line below still says SONGS_LIST_HERE, ask Adam for the list instead of running the eval:
+SONGS_LIST_HERE

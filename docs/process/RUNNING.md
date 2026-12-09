@@ -81,6 +81,29 @@ Waymark is invite-only: sign-ups are switched off in Supabase.
 - **To remove a friend:** the same page → their row → **Delete user**. Everything of theirs goes with the account: progress, wallet and reviews are deleted with it (`on delete cascade`). *Untested.*
 - **When a friend asks to leave or to have their data:** they do it themselves in **Settings → Danger area** (**Download my data**, **Delete my account**); see [FRIENDS.md](FRIENDS.md#a-friend-wants-to-leave). Nothing to do on your side, and no way to undo it. *Untested on a live project.*
 
+## Backups
+
+Every Sunday (and whenever `backup.yml` itself changes on `dev`), the **Backup** workflow dumps `waymark-prod` (accounts and everything in `public`), encrypts it with your `age` public key, and keeps it 90 days as the run's artifact ([ADR 0062](../decisions/0062-backups-and-mail.md)). The file is public, like every artifact of a public repo, so it is only ever stored encrypted.
+
+**The key** (2026-12-06): Claude made the pair in its session, put the public key (`age1snc5e8aqxreenzq3cvswpqpafg3a2jf63cal5c2emgx2t9jvsafqrfnmzr`) in `AGE_RECIPIENT` in `.github/workflows/backup.yml`, and sent Adam the private key, `waymark-backup.key`, as a file in the Claude app. The private key passed through that session once; to rule that out, make a new pair yourself and swap the public key:
+1. Install `age` (`brew install age`, or `winget install FiloSottile.age`).
+2. `age-keygen -o waymark-backup.key`. It prints `Public key: age1…`.
+3. Keep `waymark-backup.key` safe and offline (a password manager's file attachment, plus a USB stick). **If it's lost, every backup is unreadable; if it leaks, delete the artifacts, make a new pair, and have every player reset their password (the backups hold emails and password hashes).** Never put it in GitHub.
+4. Put the `age1…` public key into `AGE_RECIPIENT` in `.github/workflows/backup.yml` (or give it to Claude; it's safe to paste anywhere). Keep the old private key until the backups made with it expire (90 days): they stay locked to it.
+
+**To restore** (untested; do one drill into a scratch project before trusting it): download the newest artifact from the Backup run, then `age -d -i waymark-backup.key waymark-prod-<date>.dump.age > prod.dump`. In a new Supabase project, apply our migrations first (`supabase db push`), then `pg_restore --data-only --no-owner -d "<the new project's connection string>" prod.dump`, with a `pg_restore` at least as new as the dump's Postgres.
+
+## Email
+
+Supabase's own mail reaches only you, so a friend's "Send reset email" never arrives. With Resend as Supabase's mail server it does ([ADR 0062](../decisions/0062-backups-and-mail.md)). Free up to 100 emails a day; Resend sees each address and email it sends. Invites stay links.
+
+**Once, to switch it on:**
+1. Make a free account at resend.com. **Domains → Add domain:** `waymarrk.com`.
+2. Add the DNS records Resend shows (SPF and DKIM, a few TXT and MX lines) at the domain's registrar, then press **Verify** in Resend.
+3. **API Keys → Create:** sending access only, for that domain.
+4. In Supabase, for **`waymark-prod`** (and `waymark-dev` if you like): **Authentication → Emails → SMTP Settings → Enable custom SMTP**. Sender `no-reply@waymarrk.com`, name `Waymark`, host `smtp.resend.com`, port `465`, username `resend`, password the API key.
+5. Try it: on the live site's sign-in, **Forgot your password?** with your own email.
+
 ## Reading the error log
 
 When a friend says something crashed: in the Supabase dashboard, **Table Editor → `error_log`**, newest first. Each row has the message, the first 10 stack lines, the route, the app version, the browser and the time. No form or page content is read, and quoted text in an error is blanked out. A player writes at most 20 rows a day, the same message once a day, and the newest 2,000 rows are kept; no player can read the table ([ADR 0058](../decisions/0058-our-own-error-log.md)). *Untested on a live project.*
@@ -91,11 +114,13 @@ People who ask to join on the landing page ([ADR 0060](../decisions/0060-a-landi
 
 ## Songs (Phase 15)
 
-*Not switched on until Adam adds the keys (HANDOFF 209).* What the server allows, and where to look:
+*Live since v1.16.0 (2026-12-09).* What the server allows, and where to look:
 - **Limits.** 5 new songs a day per player (opening a song someone already opened is free), 7 hours of video a day game-wide (each song counted at no more than 10 minutes), 20 word fixes a day per player. Claude's spend is counted in `songs_budget` (millionths of a dollar a month); at 80% of `SONGS_CLAUDE_MONTHLY_USD` explaining falls back to Gemini, then Groq. Adam's Claude Console limit is the hard stop; Google's budget only warns.
 - **Songs stuck in *listening*.** Table Editor → `songs`, filtered on `state = listening`. One is normal while Gemini is busy; the corner retries on its own. `lease_until` in the future means a listen is running (at most one game-wide). After 4 paid answers that couldn't be used, a song fails as `unheard` so no one pays for it again; to give one another chance, set `state` back to `listening` and `paid_tries` to 0.
 - **A bad word fix.** Any player can undo it in the corner. The history is in `song_fixes`.
-- **The real cost per song** goes here after the eval (`scripts/song-eval.ts`, #525).
+- **The real cost per song** (the eval, 2026-12-09, 8 songs of 2½ to 5 minutes, the run that passed #525): a listen on `gemini-3.8-flash` costs **$0.027** on average ($0.020–0.032; about 14–28K video tokens in, 2–4K out with its thinking), and Claude's explaining **$0.096 a song**. So a new song costs about **$0.12**, once (about $0.03 when explaining falls back to Gemini). Flash's price doubles on 2027-01-01 (about $0.15 a song then). Gemini's monthly cap is $5 (AI Studio → Spend) and Claude's $10 (the Console, raised 2026-12-09): about 100 new songs a month before Claude's cap, after which explaining falls back to Gemini.
+- **Running the eval** (`scripts/song-eval.ts`): the 8 songs' ids are kept out of git; the last list is in HANDOFF 228's session report. A song belongs in the set only if LRCLIB's timing fits its upload: pick an upload whose YouTube title matches LRCLIB's record, and drop one whose lines are all off by the same amount or drift (that's the reference, not the listen). `SONG_EVAL_OUT=<file>` keeps the listens to replay the scoring for free. A run with Claude costs about $1.
+- **Claude refusing.** Vercel → the project → Logs, search `song: Claude refused`: the status and the API's reason. Explaining still works meanwhile, on Gemini. "Not scoped to a workspace" means `ANTHROPIC_WORKSPACE_ID` is missing ([DEPLOY](DEPLOY.md)).
 
 ## Releasing
 

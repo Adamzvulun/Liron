@@ -3,8 +3,8 @@
 Every feature of Waymark on one page: what it is, where it stands, and where its plan lives. It's organized by where a player meets it, from the front door to the end of the road.
 
 - **Why this format:** a feature map is the product's features grouped by area, each with a status. Product tools such as Productboard call it the feature hierarchy. The order here follows the player's path through the game, as in Jeff Patton's user story mapping, and **Now / Next / Later** at the end slices it by release.
-- **Kept current by:** the scribe, whenever a feature changes status (with STATUS and PLAN). PLAN.md and the issues stay the source of truth for tasks.
-- **Last checked:** 2026-12-05, against PLAN, VERSIONS, LATER, STATUS and the open issues.
+- **Kept current by:** the orchestrator, whenever a feature changes status (with STATUS and PLAN). PLAN.md and the issues stay the source of truth for tasks.
+- **Last checked:** 2026-12-09 (the songs rows), 2026-12-05 for the rest, against PLAN, VERSIONS (with ADR 0061), LATER, STATUS and the open issues.
 
 **Status:** ✅ live on www.waymarrk.com · 🧪 built, on `dev` only · 🌑 live but switched off · ⏳ waiting on Adam · 💤 parked (LATER.md) · ☐ not built
 
@@ -17,7 +17,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Own domain, www.waymarrk.com (dev: dev.waymarrk.com) | ✅ | HANDOFF 217 |
 | Landing extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap | ☐ optional | 16.15, #597 |
 | Sign in at `/login`, invite links, password reset by the keeper | ✅ | 2.3, v1.2, FRIENDS.md |
-| Email invites | 💤 | #567 |
+| Reset emails that reach friends (Resend as Supabase's mail; invites stay links) | ⏳ Adam's Resend setup | 2.1, #567, [ADR 0062](../decisions/0062-backups-and-mail.md) |
 
 ## 2. The city
 | Feature | Status | Where |
@@ -63,7 +63,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | **The echo well: *Hear it*, sentence listening** (hear a sentence, pick its meaning, put its words in order) | ✅ v1.15.0 | Phase 11, #506 |
 | Sit and talk with the regulars (AI), with memory, reputation, the Coach's tips | ✅ | E17 |
 | The regulars' tales | ✅ v1.7 | 9.5 |
-| **Songs: the singer's corner, learn lines through music, *Keep this line*** | 🌑 live but off → ⏳ your keys, the eval, then a release | Phase 15, #525, #528 |
+| **Songs: the singer's corner, learn lines through music, *Keep this line*** | ✅ v1.16.0 (2026-12-09) | Phase 15, #525, #528 |
 | The regulars speak aloud | 💤 ⏳ your call on Azure | #342 |
 | Pronunciation scoring | 💤 same Azure call | #564 |
 | More word chapters past the deck | 💤 your call on a source | #565 |
@@ -97,7 +97,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The wire: live Morse between friends | ✅ | 3.6 |
 | Friends learning Arabic from the deck | ✅ v1.1 | ADR 0050 |
 | Opening the Fellowship to a first real friend | ⏳ | 3.7, #332 |
-| A weekly league | 💤 | #571 |
+| A weekly league | ✅ v1.16.0 (shown only with a friend) | 2.2, #571, [spec](../game/weekly-league.md) |
 
 ## 9. A third guild
 | Feature | Status | Where |
@@ -113,21 +113,20 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Our own error log | ✅ v1.8 | 10.1 |
 | CI: unit, browser and accessibility tests; the Arabic-Latin agreement check | ✅ | 13.1, CI.md |
 | The data budget: size report built; the retention ADR needs production numbers | ⏳ blocked | 13.2, #516 |
-| Backups | 💤 | #568 |
+| Weekly encrypted backups of the live database | ✅ v1.16.0; running weekly since 2026-12-06 (first run green, 608 KB); a restore drill owed | 2.3, #568, [ADR 0062](../decisions/0062-backups-and-mail.md) |
 
 ## Now / Next / Later
 
-- **Now:**
-  - tags and GitHub Releases for v1.0.0 to v1.15.0, made by the new `Release tags` workflow on the next push to `main`.
+The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); each opens on one decision of Adam's.
+
+- **Now:** Adam tries a song on the live site (v1.16.0).
 - **Next:**
-  - the songs' keys in Vercel and the eval (#525), then release the songs (15.6, the next free version);
-  - add a first real friend to the Fellowship (3.7).
-- **Later** (parked, each on one decision of Adam's):
-  - Azure: the regulars' voices and pronunciation scoring;
-  - a source for more Arabic words;
-  - the third subject;
-  - email invites;
-  - backups;
-  - a weekly league, a combo bonus and a root explorer.
+  - **1.16.0, songs:** released 2026-12-09 (15.6);
+  - **2.0.0, the Fellowship opens:** a first real friend (3.7), then reset emails through Resend, a weekly league and backups (ADR 0062).
+- **Later** (by chapter):
+  - **3.0.0, Voices** (Azure, paid): the regulars' voices, pronunciation scoring, scoring your singing, recordings for the phrases the deck lacks;
+  - **4.0.0, More road** (a word source): more word chapters and a root explorer;
+  - **5.0.0, A third guild** (a subject);
+  - any time in 1.x: a combo bonus, the landing extras, pre-rendered scenery.
 
 Sources for the format: [Productboard, the feature hierarchy](https://academy.productboard.com/hierarchy-deep-dive); [Jeff Patton, story mapping](https://jpattonassociates.com/wp-content/uploads/2015/03/story_mapping.pdf).

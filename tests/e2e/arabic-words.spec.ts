@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures.ts';
 import { deckWord, signedIn, type SubjectCall } from './fake-supabase.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
+import { LONG_CHOICE } from '../../src/subjects/arabic/lesson/questions.ts';
 
 // The innkeeper's table (#160): the word path's first chapter, with deck-like rows under the
 // ids of content/arabic/core-words.json (everyday words, not the deck's own).
@@ -203,7 +204,9 @@ test.describe('Arabic word lessons (#160)', () => {
   }) => {
     // Chapter 111 teaches whole sentences ("I’m going to the dentist’s for a check-up…").
     const ch = pack.items.find((c) => c.data.chapter === 111)?.data;
-    const rows = (ch?.words ?? []).map((w, i) => ({
+    // Only the sentences: a round drawn from the chapter's short words had no long choice.
+    const sentences = (ch?.words ?? []).filter((w) => w.gloss.length > LONG_CHOICE);
+    const rows = sentences.map((w, i) => ({
       ...deckWord(i + 1, `ما بسمع شو بحكوا، ممكن تعلّي الصوت شوي ${i + 1}`, w.gloss),
       item_id: w.deck,
     }));

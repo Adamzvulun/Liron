@@ -3,20 +3,31 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- (none)
+- **Release v1.16.0, the songs** (15.6, #528; Adam's go 2026-12-09, HANDOFF 230).
 
 ## Next
-1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522)): 15.1–15.5 built on `dev`. What's left waits for Adam: the keys and the eval (#525), then the release (15.6).
+1. **Measure songs heard by ear** (Adam's OK, 2026-12-09): the 8-song eval with LRCLIB's lyrics withheld, through the two-listen path; tune it if it's poor.
+2. **Paste the lyrics** (Adam's OK, 2026-12-09): an optional box for a song LRCLIB lacks; pasted lyrics go through the same snapping. Never sent to LRCLIB (Adam: no).
+3. **More lyrics sources:** research only (YouTube captions or descriptions, other databases: terms, prices, limits), then bring Adam the facts.
 
 ## Waiting for Adam
-- **15.6, release the songs** (#528, the next free version): after the keys and the eval; a release is Adam's.
-- **15.3's keys** (HANDOFF 209 has the steps): `GEMINI_SONGS_API_KEY` and `ANTHROPIC_API_KEY` in Vercel, with spend limits. Then the eval that gates #525.
+- **2.0.0's setup steps** ([ADR 0062](../docs/decisions/0062-backups-and-mail.md), [RUNNING](../docs/process/RUNNING.md#backups)): Resend as Supabase's mail: Adam signs up; then Claude asks for a Resend API key by the secure form, adds the domain, sets both projects' SMTP through the Supabase token, and gives Adam the DNS lines to paste in Vercel → Domains. The backups run: the first, 2026-12-06, dumped 608 KB from Postgres 17, encrypted (#633). A restore drill is owed.
+- **A first real friend** (2.0.0, #332): only Adam can invite one.
+- **After the release:** Adam deletes the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from the environment, and the `api.vercel.com` network secret if it's still there.
 
 ## Blocked
 - **13.2's retention ADR** ([#516](https://github.com/Adamzvulun/Liron/issues/516)): it needs production numbers that Claude can't read. The size report is in the monthly check; it's needed only if the database grows.
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **The songs eval passes** (#525, 2026-12-09, HANDOFF 228): 3.8 Flash listens; 96% of lines within 1 s on 8 songs.
+- **Songs: Claude's workspace, split lines, the 8-song set** (#525, 2026-12-09, HANDOFF 227); **retro 6's #23 and #24** (scribe deleted).
+- **The songs eval, first run** (#525, 2026-12-09, HANDOFF 226): failed; causes found; the eval now takes the app's path and aligns lines in order; Claude errors are logged.
+- **2.0.0's backups and reset emails** (ADR 0062, #568, #567, 2026-12-06, HANDOFF 224): built; each waits on one setup step of Adam's (Waiting for Adam).
+- **Stale facts in the code** (#628) and **the Signal Tower's key and padlock** (#629), 2026-12-06, HANDOFF 223.
+- **The league's rewards by bracket** (#571, 2026-12-05, Adam: "first 3, next five, next 5"; HANDOFF 222): 30, 20 and 10 gold, the week after.
+- **2.2, the weekly league** (#571, 2026-12-05, `/away`, HANDOFF 222): built on `dev` ahead of the first friend, shown only to a player with one.
+- **Retro 5** (2026-12-05, `/away`): 4 proposals; small #20 and #22 applied; #19 and #21 applied with Adam's "ok to all".
 - **v1.15.0 released** (#612, #613, 2026-12-05): Hear it, renumbered from v1.9.0; DB migrate green; #506 and #496 closed.
 - **Retro 4's #14, #16 and #17 applied; 11 finished issues closed** (2026-12-05, Adam: "you decide everything").
 - **The factory kit** (Adamzvulun/setup #1, 2026-11-30): this setup as a reusable kit and plugin, merged into `main` there.

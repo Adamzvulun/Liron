@@ -10,7 +10,7 @@
 
 1. **Order.** [VERSIONS.md](VERSIONS.md) decides the order: work the versions in turn (1.0, 1.1, 1.2, 2.0 … 4.0), and inside a version take its tasks in the order that file lists them. Each task's heading here carries its version. The phases below group tasks by theme; they are no longer the order.
 2. **Gates.** A 🚧 gate is a point where only Adam can act. At a gate: do everything up to it, write the question or the checklist where the task says, tell Adam once, and **keep working on the next task that doesn't depend on the gate**. Never wait idle, and never act for Adam (no merge into `main`, no spending, no new data sharing).
-3. **Rules that still hold** (CLAUDE.md, HANDOFF, next-session-prompt): research before suggesting; ask Adam about cost, data or lock-in; no technology without an ADR; content is data; American English; deck text never in the bundle or commits; screenshot visual work and look at it; bundle small tasks into one PR into `dev`; full local checks before a PR; never push during a CI run; check the job log before merging; only Adam merges into `main`.
+3. **Rules that still hold** (CLAUDE.md, HANDOFF, next-session-prompt): research before suggesting; ask Adam about cost, data or lock-in; no technology without an ADR; content is data; American English; deck text never in the bundle or commits; screenshot visual work and look at it; bundle small tasks into one PR into `dev`; full local checks before a PR; never push during a CI run; check the job log before merging; releases into `main` are merged under the Standing OK in `.claude/CLAUDE.md`.
 4. **Definition of done for every task:** its "Done when" list is true; tests cover the new behavior and fail without it; tsc, eslint, prettier, vitest (also `TZ=UTC`) and the whole Playwright suite pass; docs are updated in the same PR (STATUS, HANDOFF, the report); the PR is merged into `dev`; the task's box is ticked here and its issue is closed.
 5. **Design before building.** Tasks marked ✏️ change what the player sees or how the story runs. For those: write the design in `docs/game/`, draw the concept, screenshot it, look at it, and show Adam in the report. Don't wait for his answer unless the task is a gate; he has said to make the call he would make.
 6. **Verify before building.** If something a task asks for already exists and meets its "Done when" list, tick the task and write one line saying where it lives.
@@ -512,10 +512,10 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 
 ### ☑ 15.1 (#523) · v1.13 · CSP and privacy for YouTube's player, Gemini and LRCLIB (the CSP; the privacy lines move to 15.4)
 ### ☑ 15.2 (#524) · v1.13 · The song engine: link, LRC, `MM:SS` times, timing, word marking
-### ☐ 15.3 (#525) · v1.13 · `api/song.ts`: lookup, Gemini listens, explain, shared songbook, limits
+### ☑ 15.3 (#525) · v1.13 · `api/song.ts`: lookup, Gemini listens, explain, shared songbook, limits
 ### ☑ 15.4 (#526) · v1.13 · The singer's corner (and 15.1's privacy lines, as a guidebook page)
 ### ☑ 15.5 (#527) · v1.13 · *Keep this line*: song review cards, events, contract
-### ☐ 15.6 (#528) · Release the songs (as the next free number; v1.13.0 is retired)
+### ☑ 15.6 (#528) · Release the songs, as v1.16.0 (released 2026-12-09; HANDOFF 230)
 ### ☑ 15.7 (#562) · v1.13+ · The follow-ups from 15.4 and 15.5 (the corner in `ARABIC_DOORS` and the axe accessibility check, lesson words counted as known, removing a kept line)
 
 ## Phase 16 — The front door: a landing page (#573)
@@ -555,8 +555,6 @@ All parked work is grouped in the epic [#308](https://github.com/Adamzvulun/Liro
 | More Arabic word chapters (#565) | The deck is used up. Maknuune is CC BY-SA, so anything built from it must be shared alike. | Adam's call on Maknuune or another source. |
 | Recordings for the phrases the deck lacks (#566) | No free, licensed source could be verified ([research](../research/phrase-audio-sources.md)). | A verified source, or the voice above. |
 | Pronunciation scoring (#564) | No free service does it (ADR 0013). Azure's does. | The Azure answer above. |
-| Email invites (#567) | A yearly cost. The domain itself is bought: Adam connected **waymarrk.com** on 2026-11-29 (HANDOFF 217). | Adam, if handing out passwords proves annoying (ADR 0039). |
-| Backups (#568) | Adam chose the keep-alive only. | Adam. |
 
 ## The gates, in one place (for Adam)
 

@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  leagueVsLast,
+  ordinal,
+  readLeague,
   giftProblem,
   questLine,
   questUnit,
@@ -91,5 +94,88 @@ describe('supabaseTogether', () => {
       await expect(source.collect()).rejects.toMatchObject({ problem: 'failed' });
       await expect(source.give('b', 'cloak')).rejects.toMatchObject({ problem: 'failed' });
     }
+  });
+});
+
+describe('the weekly league', () => {
+  const row = (id: string, name: unknown, xp: unknown, me = false) => ({ id, name, xp, me });
+
+  it('orders by XP, ties by name, and keeps each player once', () => {
+    const l = readLeague({
+      rows: [
+        row('b', 'Basma', 5),
+        row('a', 'Adam', 5, true),
+        row('c', 'Chen', 9),
+        row('a', 'Adam', 99),
+      ],
+      last_week_mine: 3,
+    });
+    expect(l?.rows.map((r) => r.id)).toEqual(['c', 'a', 'b']);
+    expect(l?.lastWeek).toBe(3);
+    expect(l?.reward).toBeNull();
+  });
+
+  it('reads last week’s reward, and drops an odd one', () => {
+    const rows = [row('a', 'Adam', 5, true)];
+    const read = (last_week: unknown) => readLeague({ rows, last_week_mine: 0, last_week })?.reward;
+    expect(read({ place: 2, gold: 30, collected: true })).toEqual({
+      place: 2,
+      gold: 30,
+      collected: true,
+    });
+    for (const bad of [null, 'x', { place: 0, gold: 30 }, { place: 2, gold: 0 }, { place: 2 }]) {
+      expect(read(bad)).toBeNull();
+    }
+  });
+
+  it('names places', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23].map(ordinal)).toEqual([
+      '1st',
+      '2nd',
+      '3rd',
+      '4th',
+      '11th',
+      '12th',
+      '13th',
+      '21st',
+      '22nd',
+      '23rd',
+    ]);
+  });
+
+  it('cleans odd values and refuses nonsense', () => {
+    const l = readLeague({
+      rows: [row('a', 7, -4), row('b', '  ', 'x'), null, { xp: 3 }],
+      last_week_mine: 'x',
+    });
+    expect(l?.rows).toEqual([
+      { id: 'a', name: 'A traveler', xp: 0, me: false },
+      { id: 'b', name: 'A traveler', xp: 0, me: false },
+    ]);
+    expect(l?.lastWeek).toBe(0);
+    for (const bad of [null, undefined, 'x', {}, { rows: 'x' }, { rows: [] }]) {
+      expect(readLeague(bad)).toBeNull();
+    }
+  });
+
+  it('says ahead, level or behind your last week', () => {
+    expect(leagueVsLast(30, 20)).toBe('10 XP ahead of last week (20 XP)');
+    expect(leagueVsLast(20, 20)).toBe('Level with last week (20 XP)');
+    expect(leagueVsLast(0, 0)).toBe('Level with last week (0 XP)');
+    expect(leagueVsLast(5, 20)).toBe('15 XP behind last week (20 XP) so far');
+  });
+
+  it('reads through the database call, and a failure rejects', async () => {
+    const ok = vi.fn(async () => ({ data: { rows: [row('a', 'Adam', 1, true)] }, error: null }));
+    expect(
+      (await supabaseTogether({ rpc: ok } as unknown as SupabaseClient).league())?.rows,
+    ).toHaveLength(1);
+    expect(ok).toHaveBeenCalledWith('fellowship_league', undefined);
+    const bad = vi.fn(async () => ({ data: null, error: { message: 'no' } }));
+    await expect(
+      supabaseTogether({ rpc: bad } as unknown as SupabaseClient).league(),
+    ).rejects.toMatchObject({
+      problem: 'failed',
+    });
   });
 });

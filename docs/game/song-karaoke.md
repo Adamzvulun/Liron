@@ -1,6 +1,6 @@
 # Songs: learn the words through music (Phase 15)
 
-- **Status:** Planned (2026-11-23). The engine (15.2: link, LRC, times, timing, word marking) is built in `src/subjects/arabic/song/`; the rest is not.
+- **Status:** Released in v1.16.0 (2026-12-09). Code: `src/subjects/arabic/song/` and `api/song.ts`.
 - **Research:** [song-karaoke-2026-11-23.md](../research/song-karaoke-2026-11-23.md). Part 2 has the tests on real songs. Part 3 covers songs no one has written down, and Claude.
 - **Decision:** [ADR 0059](../decisions/0059-songs-from-youtube.md), Accepted.
 - **Epic:** Phase 15 in [PLAN.md](../process/PLAN.md), after Phase 14.
@@ -33,6 +33,7 @@ No picking a match, no pasting words, no setting the timing.
      - with its start and end in *this* video.
 
      The hint is only for words that are hard to hear. Gemini writes what's actually sung, as this video sings it.
+   - **Then each heard line takes the lyrics' words** where it lines up with a lyric line, in order (up to half its letters off; two heard halves of one lyric line join). The times stay Gemini's. A line the lyrics don't have (a repeat they leave out, an ad-lib) keeps what Gemini heard. This took the eval's word error from 9% to under 1% (HANDOFF 229).
 3. **The words are settled.** In the tests (research, Part 2):
    - **With the hint,** a Fairuz song came back near word-perfect.
    - **Without it,** about four lines in five were exact, and the rest were near-sounding words.
@@ -64,7 +65,7 @@ No picking a match, no pasting words, no setting the timing.
 Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of the research measured how often. The player still does nothing:
 
 - **The server tries the next model.** The order is a setting, not code, because Google renames models often (`gemini-2.5-flash` was already gone for new keys on 2026-11-23).
-  - **Gemini's paid tier is the plan** (Adam, 2026-11-23; about $0.03 a listen): `gemini-3.6-flash` first, then `gemini-3.5-flash-lite`.
+  - **Gemini's paid tier is the plan** (Adam, 2026-11-23; about $0.03 a listen): `gemini-3.8-flash` first, then `gemini-3.6-flash`, then `gemini-3.5-flash-lite` (3.8 since 2026-12-09: it timed lines best in the eval, #525).
   - **Only if billing lapses, the free tier:** `gemini-3.5-flash-lite` first, then `gemini-flash-lite-latest`. `gemini-3.6-flash` allows only 20 requests a day per project, so it's kept for the second listen on songs without lyrics, with our own count stopping at 15 a day.
 - **One attempt per server call.** The corner's retries drive the next attempt, so no call outlives Vercel's time limit.
 - **One listen at a time, game-wide** (a lease in `claim_song()`), so two friends pasting the same new song don't pay for it twice, and bursts don't hit the per-minute limits.

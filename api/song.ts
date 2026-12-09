@@ -21,6 +21,8 @@ export interface Env {
   GEMINI_SONGS_API_KEY?: string;
   GROQ_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
+  /** The Console workspace (wrkspc_…) a key scoped to the whole organization must name. */
+  ANTHROPIC_WORKSPACE_ID?: string;
   /** Comma-separated, tried by attempt number: Google renames models often. */
   SONGS_GEMINI_MODELS?: string;
   /** Claude's monthly budget in dollars. Provisional (Adam hasn't set it): default 10. */
@@ -60,7 +62,8 @@ const STATUS: Record<Failure, number> = {
   failed: 502,
 };
 
-export const DEFAULT_MODELS = 'gemini-3.6-flash,gemini-3.5-flash-lite';
+// 3.8 Flash times lines best (the eval, #525: 94% within 1 s on 8 songs, against 79-86% on 3.6).
+export const DEFAULT_MODELS = 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite';
 const EXPLAIN_GEMINI = 'gemini-3.5-flash-lite';
 const GROQ_MODEL = 'openai/gpt-oss-120b';
 const CLAUDE_MODEL = 'claude-opus-5-5';
@@ -111,6 +114,201 @@ export function checkLines(
   return out;
 }
 
+/** Alef/hamza forms, taa marbuta, ya/alef maqsura and marks folded, so spelling alone isn't an error. */
+export const normalize = (s: string) =>
+  s
+    .replace(/[ً-ْٰـ]/gu, '')
+    .replace(/[أإآٱ]/gu, 'ا')
+    .replace(/[ؤئ]/gu, 'ء')
+    .replace(/ة/gu, 'ه')
+    .replace(/[ىيی]/gu, 'ي')
+    .replace(/ک/gu, 'ك')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+
+/** Word edits (insert, delete, change) between two word lists. */
+export function edits(
+  a: string[],
+  b: string[],
+  same: (x: string, y: string) => boolean = (x, y) => x === y,
+): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++)
+      row.push(
+        Math.min(
+          (prev[j] ?? 0) + 1,
+          (row[j - 1] ?? 0) + 1,
+          (prev[j - 1] ?? 0) + (same(a[i - 1] ?? '', b[j - 1] ?? '') ? 0 : 1),
+        ),
+      );
+    prev = row;
+  }
+  return prev[b.length] ?? 0;
+}
+
+/**
+ * A heard line that holds two or more of the hint's lines, split at their seams, each part timed
+ * by its share of the words. Gemini sometimes joins two sung lines into one 8 s line even with the
+ * hint (#525). A line that matches a hint line as a whole is kept.
+ */
+export function splitByHint(lines: Line[], hint: string): Line[] {
+  const hints = hint
+    .split('\n')
+    .map(normalize)
+    .filter((h) => h.length);
+  // Letter edits from w to its closest hint line, or Infinity if none is close: letters, not
+  // words, so شسوى still matches شو سوى. Under a third may differ; short lines must match closely.
+  const letters = (w: string[]) => [...w.join('')];
+  const hintLetters = hints.map(letters);
+  const longest = Math.max(0, ...hintLetters.map((h) => h.length));
+  const dist = (w: string[]) => {
+    const a = letters(w);
+    if (a.length > 1.5 * longest) return Infinity;
+    return Math.min(
+      ...hintLetters.map((h) => {
+        const d = edits(a, h);
+        return d <= Math.floor((h.length - 1) / 3) ? d : Infinity;
+      }),
+    );
+  };
+  // best[i]: the fewest edits to cut words i.. into hint lines, and where the next seam is.
+  const parts = (w: string[]): number[] | null => {
+    const best: { cost: number; next: number }[] = [{ cost: 0, next: w.length }];
+    for (let i = w.length - 1; i >= 0; i--) {
+      best[w.length - i] = { cost: Infinity, next: w.length };
+      for (let j = i + 1; j <= w.length; j++) {
+        const cost =
+          dist(w.slice(i, j).flatMap(normalize)) + (best[w.length - j]?.cost ?? Infinity);
+        if (cost < (best[w.length - i]?.cost ?? Infinity)) best[w.length - i] = { cost, next: j };
+      }
+    }
+    if (!Number.isFinite(best[w.length]?.cost)) return null;
+    const cut: number[] = [];
+    for (let i = 0; i < w.length;) {
+      const j = best[w.length - i]?.next ?? w.length;
+      cut.push(j - i);
+      i = j;
+    }
+    return cut;
+  };
+  return lines.flatMap((l) => {
+    const w = l.ar.split(/\s+/).filter(Boolean);
+    // The cap keeps the seam search small; no sung line runs past 40 words.
+    if (w.length < 2 || w.length > 40 || Number.isFinite(dist(w.flatMap(normalize)))) return [l];
+    const cut = parts(w);
+    if (!cut || cut.length < 2) return [l];
+    let at = 0;
+    return cut.map((n) => {
+      const start = l.start + ((l.end - l.start) * at) / w.length;
+      const ar = w.slice(at, (at += n)).join(' ');
+      return { start, end: l.start + ((l.end - l.start) * at) / w.length, ar };
+    });
+  });
+}
+
+/**
+ * The heard lines with the published lyrics' words, where they line up. Gemini times the lines
+ * well but mishears words (about one in ten); the lyrics have the words. The lines are laid along
+ * the lyrics in order, so a line may be up to half off; two heard lines join when they are halves
+ * of one lyric line. A line out of the lyrics' order (a chorus written once) must be a third off at
+ * most. A line the lyrics don't have keeps what Gemini heard.
+ */
+export function snapToHint(lines: Line[], hint: string): Line[] {
+  const raw = hint
+    .split('\n')
+    // Cleaned as Gemini's lines are (txt): no angle brackets, 300 letters at most.
+    .map((h) => h.replace(/[<>]/g, '').trim().slice(0, 300))
+    .filter((h) => normalize(h).length);
+  const all = (s: string) => [...normalize(s).join('').toLowerCase()];
+  const arabic = (s: string) => all(s).filter((ch) => !/[a-z]/.test(ch));
+  // A mixed line is compared on its Arabic letters (the singer's English may be heard in either
+  // script), but all its letters count toward how far off it may be.
+  const mixed = raw.map((h) => /[a-z]/i.test(h) && arabic(h).length > 0);
+  const hl = raw.map((h, j) => (mixed[j] ? arabic(h) : all(h)));
+  const size = raw.map((h) => all(h).length);
+  const seen = new Map<string, number>();
+  // A heard line's letters, both ways, worked out once (each line meets every lyric line).
+  const lettersOf = new Map<string, [string[], string[]]>();
+  const heardLetters = (heard: string) => {
+    const got = lettersOf.get(heard) ?? [all(heard), arabic(heard)];
+    lettersOf.set(heard, got);
+    return got;
+  };
+  // How far off heard is from lyric line j, as letter edits per letter; Infinity past half,
+  // which the lengths alone can show (edits are at least the difference in length).
+  const off = (heard: string, j: number) => {
+    const h = hl[j] ?? [];
+    const a = heardLetters(heard)[mixed[j] ? 1 : 0];
+    const per = size[j] || 1;
+    if (!h.length || !a.length || Math.abs(a.length - h.length) / per > 0.5) return Infinity;
+    const key = `${j}\n${heard}`;
+    const d = seen.get(key) ?? edits(a, h) / per;
+    seen.set(key, d);
+    return d;
+  };
+  const words = lines.map((l) => l.ar);
+  // Two heard lines join only as halves of one lyric line: closer together than either alone.
+  const fit = (i: number, k: number, j: number) => {
+    const part = words.slice(i, i + k);
+    const d = off(part.join(' '), j);
+    // Short lines must match closely, as in splitByHint: a third of their letters, rounded down.
+    const per = size[j] ?? 0;
+    const most = per < 8 ? Math.floor((per - 1) / 3) / per : 0.5;
+    return d <= most && (k === 1 || part.every((w) => off(w, j) > d)) ? d : Infinity;
+  };
+  const n = lines.length;
+  const m = raw.length;
+  // cost[i][j]: the cheapest way to lay the first i heard lines along the first j lyric lines;
+  // step: 0 skipped a heard line, -1 a lyric line, k joined k heard lines to one lyric line.
+  const cost = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(Infinity));
+  const step = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  const go = (i: number, j: number, c: number, k: number) => {
+    const row = cost[i];
+    if (row && c < (row[j] ?? Infinity)) {
+      row[j] = c;
+      const s = step[i];
+      if (s) s[j] = k;
+    }
+  };
+  go(0, 0, 0, 0);
+  for (let i = 0; i <= n; i++)
+    for (let j = 0; j <= m; j++) {
+      const c = cost[i]?.[j] ?? Infinity;
+      if (!Number.isFinite(c)) continue;
+      // A missed heard line costs more than any fit; a lyric line not sung (or not heard) costs little.
+      if (i < n) go(i + 1, j, c + 0.6, 0);
+      if (j < m) go(i, j + 1, c + 0.1, -1);
+      for (let k = 1; k <= 2 && i + k <= n && j < m; k++) go(i + k, j + 1, c + fit(i, k, j), k);
+    }
+  const out: Line[] = [];
+  for (let i = n, j = m; i > 0 || j > 0;) {
+    const k = step[i]?.[j] ?? 0;
+    if (k === -1) {
+      j--;
+      continue;
+    }
+    const first = lines[i - Math.max(1, k)];
+    const last = lines[i - 1];
+    if (!first || !last) break;
+    if (k > 0) {
+      out.push({ start: first.start, end: last.end, ar: raw[j - 1] ?? last.ar });
+      i -= k;
+      j--;
+      continue;
+    }
+    let near = -1;
+    for (let jj = 0; jj < m; jj++) if (near < 0 || off(last.ar, jj) < off(last.ar, near)) near = jj;
+    out.push(
+      near >= 0 && off(last.ar, near) <= 1 / 3 ? { ...last, ar: raw[near] ?? last.ar } : last,
+    );
+    i--;
+  }
+  return out.reverse();
+}
+
 /** The model for this attempt: the list rotates, so a busy model gives way to the next. */
 export const modelsOf = (env: Env) =>
   (env.SONGS_GEMINI_MODELS || DEFAULT_MODELS)
@@ -118,7 +316,7 @@ export const modelsOf = (env: Env) =>
     .map((m) => m.trim())
     .filter(Boolean);
 export const modelFor = (models: readonly string[], attempt: number) =>
-  models[attempt % models.length] ?? 'gemini-3.6-flash';
+  models[attempt % models.length] ?? 'gemini-3.8-flash';
 
 // ---- the Latin scheme --------------------------------------------------------------------
 
@@ -146,16 +344,30 @@ const TO_SCHEME: Record<string, string> = {
   ʾ: 'ʔ',
   ʼ: 'ʔ',
   ɡ: 'g',
+  // Seen in Claude's answers in the eval (#525): other ح and ع glyphs, Arabizi digits, Iraqi چ.
+  ḩ: 'ɧ',
+  ḧ: 'ɧ',
+  ʖ: '3',
+  ʰ: 'h',
+  ṛ: 'r',
+  č: 'tš',
+  '2': 'ʔ',
+  '5': 'x',
+  '7': 'ɧ',
+  // shortcut: c is an English loanword's hard c (cash, back); a soft c (center) comes out k too.
+  c: 'k',
 };
 // The scheme's consonants and vowels (latinToHebrew's tables), then space, hyphen, punctuation.
 const SCHEME_OK = /^[btŧjɧxdđrzsšʂɖʈʐ3ɣfpvqgklmnhwyʔaáāiíīuúūeéēoóō\s\-.,?!…']*$/;
 
 export const toScheme = (s: string) =>
-  [...s.normalize('NFC').toLowerCase()].map((c) => TO_SCHEME[c] ?? c).join('');
+  // ch first (Iraqi چ, or English ch), so the lone c below doesn't make it kh.
+  [...s.normalize('NFC').toLowerCase().replace(/ch/g, 'č')].map((c) => TO_SCHEME[c] ?? c).join('');
 
 /** A Latin line in the scheme, or null when it still has a letter outside it, or is empty. */
 export function latinOf(s: string): string | null {
-  const out = toScheme(s).replace(/\s+/g, ' ').trim();
+  // The lyrics bracket backing vocals; the Hebrew letters drop a bracketed note, so keep the words.
+  const out = toScheme(s).replace(/[()]/g, '').replace(/\s+/g, ' ').trim();
   return out && SCHEME_OK.test(out) ? out : null;
 }
 
@@ -471,7 +683,8 @@ export async function askListen(
   );
   const heard = busy ? null : validateHeard(parseJson(text));
   // No singing or not Arabic needs no times; otherwise the times must be sound.
-  const lines = heard && heard.singing && heard.arabic ? checkLines(heard.rows, duration) : null;
+  const checked = heard && heard.singing && heard.arabic ? checkLines(heard.rows, duration) : null;
+  const lines = checked && hint ? snapToHint(splitByHint(checked, hint), hint) : checked;
   return { busy, answered: text !== null, heard, lines: lines?.length ? lines : null };
 }
 
@@ -487,6 +700,9 @@ async function askClaude(c: Ctx, system: string, user: string, schema: { type: s
         'anthropic-version': '2026-10-21',
         'anthropic-beta': 'server-side-fallback-2026-07-01',
         'content-type': 'application/json',
+        ...(c.env.ANTHROPIC_WORKSPACE_ID && {
+          'anthropic-workspace-id': c.env.ANTHROPIC_WORKSPACE_ID,
+        }),
       },
       body: JSON.stringify({
         model: CLAUDE_MODEL,
@@ -501,7 +717,15 @@ async function askClaude(c: Ctx, system: string, user: string, schema: { type: s
       }),
       signal: AbortSignal.timeout(EXPLAIN_MS),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      // Shown in Vercel's logs: a bad key or setting would otherwise fall back to Gemini unseen.
+      console.error(
+        'song: Claude refused',
+        res.status,
+        (await res.text().catch(() => '')).slice(0, 300),
+      );
+      return null;
+    }
     const j = (await res.json().catch(() => null)) as {
       stop_reason?: string;
       usage?: Rec;
@@ -638,7 +862,7 @@ export function syncedLines(lrc: string, total: number): Line[] {
   return rows.map((r, i) => ({ start: r.start, end: rows[i + 1]?.start ?? total, ar: r.ar }));
 }
 
-const plainOf = (r: { synced: string | null; plain: string | null }) =>
+export const plainOf = (r: { synced: string | null; plain: string | null }) =>
   (r.plain ?? (r.synced ?? '').replace(/^\[[^\]]*\]\s*/gm, '')).slice(0, 8000) || null;
 
 // ---- the handler -------------------------------------------------------------------------

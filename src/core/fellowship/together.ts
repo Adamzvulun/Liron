@@ -18,6 +18,22 @@ export interface FellowshipQuest {
   collected: boolean;
 }
 
+/** One line of the weekly league (#571). */
+export interface LeagueRow {
+  id: string;
+  name: string;
+  xp: number;
+  me: boolean;
+}
+
+export interface League {
+  rows: LeagueRow[];
+  /** Your XP last week. */
+  lastWeek: number;
+  /** Last week's place and its bracket's gold; null when it placed nowhere (no XP, or past 13th). */
+  reward: { place: number; gold: number; collected: boolean } | null;
+}
+
 /** A gift someone sent you. */
 export interface Gift {
   id: number;
@@ -48,8 +64,12 @@ export class TogetherError extends Error {
 export interface TogetherSource {
   /** Null for a player with no friend. */
   quest(): Promise<FellowshipQuest | null>;
+  /** This week's league; null for a player with no friend. */
+  league(): Promise<League | null>;
   /** Pays this week's quest; resolves to your gold after. */
   collect(): Promise<number>;
+  /** Pays last week's league bracket; resolves to your gold after. */
+  collectLeague(): Promise<number>;
   /** Gives a friend one of today's wares; resolves to your gold after. */
   give(friendId: string, item: string): Promise<number>;
   gifts(): Promise<Gift[]>;
@@ -72,6 +92,45 @@ export function readQuest(raw: unknown): FellowshipQuest | null {
     mine: num(r.mine),
     collected: r.collected === true,
   };
+}
+
+/** Highest XP first, ties by name; only rows with an id and a number of XP, one per player. */
+export function readLeague(raw: unknown): League | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!Array.isArray(r.rows)) return null;
+  const seen = new Set<string>();
+  const rows: LeagueRow[] = [];
+  for (const x of r.rows as unknown[]) {
+    const o = x && typeof x === 'object' ? (x as Record<string, unknown>) : {};
+    if (typeof o.id !== 'string' || seen.has(o.id)) continue;
+    seen.add(o.id);
+    const name = typeof o.name === 'string' ? o.name.slice(0, 40).trim() : '';
+    rows.push({ id: o.id, name: name || 'A traveler', xp: num(o.xp), me: o.me === true });
+  }
+  rows.sort((a, b) => b.xp - a.xp || a.name.localeCompare(b.name));
+  const w =
+    r.last_week && typeof r.last_week === 'object'
+      ? (r.last_week as Record<string, unknown>)
+      : null;
+  const reward =
+    w && num(w.place) >= 1 && num(w.gold) >= 1
+      ? { place: num(w.place), gold: num(w.gold), collected: w.collected === true }
+      : null;
+  return rows.length ? { rows, lastWeek: num(r.last_week_mine), reward } : null;
+}
+
+/** "1st", "2nd", "3rd", "4th", … "11th", "12th", "13th". */
+export function ordinal(n: number): string {
+  const end = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+  return `${n}${end}`;
+}
+
+/** Your week against your last: the words under your row. */
+export function leagueVsLast(xp: number, lastWeek: number): string {
+  if (xp > lastWeek) return `${xp - lastWeek} XP ahead of last week (${lastWeek} XP)`;
+  if (xp === lastWeek) return `Level with last week (${lastWeek} XP)`;
+  return `${lastWeek - xp} XP behind last week (${lastWeek} XP) so far`;
 }
 
 export function readGift(raw: unknown): Gift | null {
@@ -132,7 +191,9 @@ export function supabaseTogether(client: SupabaseClient): TogetherSource {
   };
   return {
     quest: async () => readQuest(await call('fellowship_quest')),
+    league: async () => readLeague(await call('fellowship_league')),
     collect: async () => purse(await call('collect_fellowship_quest')),
+    collectLeague: async () => purse(await call('collect_league_reward')),
     give: async (friendId, item) =>
       purse(await call('give_item', { p_friend: friendId, p_item: item })),
     gifts: async () => {

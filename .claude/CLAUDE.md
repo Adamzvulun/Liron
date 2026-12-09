@@ -53,7 +53,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
   - **Docs:** ADRs in Context, Options, Decision, Consequences form; specs with testable acceptance criteria.
   - **Performance and ops:** measure before optimizing; reproducible CI; rollback plans.
 
-- Docs are Markdown in git. If code and docs disagree, fix whichever one is wrong in the same PR.
+- Docs are Markdown in git. If code and docs disagree, fix whichever one is wrong in the same PR. When a change alters a fact other docs restate (a status, version, rule, count, name), grep the repo for its old and new wording before review and fix every place, including the feature's row in `docs/process/FEATURE-MAP.md`, STATUS, PLAN and VERSIONS.
 - **American English** in everything a player sees: practice (not practise), traveler, color, gray, center. `tests/spelling.test.ts` checks the app and `content/`. Stored ids and keys (`hairColour`, the `grey` hair id) stay as saved profiles use them. Fix docs to American as you touch them (#126).
 - Content (letters, words, Morse characters, lessons) is **data**, not code. It lives in `content/` once that exists.
 - Commits are small, written in the imperative mood, and reference an issue where one exists.
@@ -70,7 +70,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 2. Write a short plan: the tasks, the agent for each (model and effort), the order and dependencies, what runs in parallel. Size each builder task to fit well inside its turns (about one module or component with its tests); split a big UI feature rather than resume a builder.
 3. Small or clear requests: go ahead. Big, risky or ambiguous ones (new features, deletions, architecture or dependency changes): show the plan and wait for his OK.
 4. Carry it out, with independent tasks in parallel (at most about 4 at once). If no agent fits, have `agent-architect` make or change one first.
-5. Nothing is done until `reviewer` (with ponytail-review) passes and the full local checks (tester's list) pass locally, before the PR, not first in CI. The reviewer's Bash can't run tsc, eslint or prettier, so its brief carries their results.
+5. Nothing is done until `reviewer` (with ponytail-review) passes and the local checks (tester's list) pass, before the PR; CI's full run on every PR is the merge gate (Adam, 2026-12-09: fast checks locally, the whole browser suite in CI; the full local run only for release PRs). The reviewer's Bash can't run tsc, eslint or prettier, so its brief carries their results.
 6. Report briefly: what was done, what changed, the test results, what was skipped or simplified, open issues, and the suggested next step.
 
 **Backlog.** [`BACKLOG.md`](BACKLOG.md) has In progress, Next, Blocked (with the reason) and Done. Add every request and move it as work moves; keep it short. PLAN.md and the GitHub issues stay the source of truth for the phases; the backlog points to them. `/status` summarizes it, and "next" takes the top item of Next. Commands: `/task`, `/status`, `/plan`, `/review`, `/cleanup`, `/retro`, `/improve <n>`, `/scoreboard`, and `/away` when Adam is away: it is his go to work down the backlog in order, deciding as he would, logging every decision, and never crossing its hard limits (no `main`, no money, nothing irreversible).
@@ -80,12 +80,12 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 **When an action is refused (Adam, 2026-12-05):** find the way through before handing it over, and never route around a refusal by stealth (no proxy, hook, sandbox or credential tricks).
 1. A permission-check denial (the auto-mode classifier) judges consent: in your next message, ask Adam for his explicit OK on that exact action, then retry once. Don't park it as his job, and don't try another route without his OK.
 2. A hard refusal by the proxy or API (403, "not permitted for this session type", a dropped push) holds whatever he says: try the other routes that aren't refused (another tool, a folder on his computer via `list_computer_folders`), else hand over a one-step script.
-- **Standing OK** (Adam, 2026-12-05, in a live session): when Adam has asked for a release, Claude merges its green, reviewed release PR into `main` and tags it where tagging works. Not under `/away`, which keeps its limits.
+- **Standing OK** (Adam, 2026-11-21, again 2026-12-05 in a live session): when Adam has asked for a release, Claude merges its green, reviewed release PR into `main` with a merge commit, and the `Release tags` workflow tags it (`docs/process/CI.md`). Not under `/away`, which keeps its limits. The release docs point here.
 
 **The code graph (graphify).** `graphify-out/graph.json` maps every code file, symbol and import, rebuilt at each session start by `.claude/hooks/session-start.sh` and after each commit by graphify's git hooks (code only, no LLM cost). Skill: `.claude/skills/graphify/SKILL.md`, `/graphify`.
 - **Ask the graph first** for "where is X", "what depends on Y" and "what breaks if I change Z": `graphify query "<question>"`, `graphify affected "<X>"`, `graphify path "<A>" "<B>"`, `graphify explain "<X>"`. Then read only the lines it points to. `GRAPH_REPORT.md` is for broad architecture reviews only.
 - **Fresh before trusted:** if files changed since the last update (uncommitted edits, another worktree), run `graphify update .` first.
-- **Who queries:** the orchestrator, `scout`, `architect`, `agent-architect` and `reviewer` (`graphify affected` on what a change touches). `builder`, `tester` and `scribe` don't query; the orchestrator puts the files and callers that matter in their brief.
+- **Who queries:** the orchestrator, `scout`, `architect`, `agent-architect` and `reviewer` (`graphify affected` on what a change touches). `builder` and `tester` don't query; the orchestrator puts the files and callers that matter in their brief.
 - The docs and semantic pass (`/graphify` without `--code-only`) costs tokens: only with Adam's OK.
 
 **Self-improvement (`.claude/improve/`; Adam, 2026-11-28).** The team learns from its own work, under Adam's control.
@@ -94,7 +94,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 - **Applying a proposal** (`/improve <n>`):
   - **Small** (clarify a prompt, add a project fact, adjust a description): apply via `agent-architect`, then tell Adam in one line. Allowed under `/away`.
   - **Everything else needs Adam's OK first:** model or effort, adding or removing agents, tools or permissions, these orchestrator rules, hooks, settings, the ponytail or graphify setup. Adam typing `/improve <n>` for that proposal is his OK.
-  - Each applied change is its own commit, `improve: <what> (proposal #N)`, with a row in `improve/CHANGELOG.md` (date, proposal, the metric it should move). The next retro measures it: better, neutral (kept only if it simplifies) or worse (propose `git revert`).
+  - Each applied change, and any other edit to `.claude/agents/`, this file, commands, hooks or settings (Adam's direct asks too), is its own commit, `improve: <what> (proposal #N or the ask)`, with a row in `improve/CHANGELOG.md` (date, proposal, the metric it should move). The next retro measures it: better, neutral (kept only if it simplifies) or worse (propose `git revert`).
 - **Hard limits, never changed by the loop, whatever the reason:** weakening tests or the review step; removing a safety or escalation rule; widening permissions; lowering the quality bar to make the metrics look better; changing these limits. `reviewer` fails any `improve:` commit that crosses one.
 - **Keep it lean:** prompts and this file must not just grow. Each retro looks for text to merge or delete. The team stays at 6 to 10 agents.
 

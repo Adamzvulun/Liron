@@ -789,3 +789,152 @@ describe('the wire (task 3.6, ADR 0046): who may join a private Realtime channel
     }
   });
 });
+
+describe('the weekly league (#571)', () => {
+  type League = {
+    week: string;
+    rows: { id: string; name: string; xp: number; me: boolean }[];
+    last_week_mine: number;
+  };
+  const league = async (who: string) =>
+    (await as(who, 'select fellowship_league()')) as League | null;
+  /** Gives a player `xp` on the day `offset` days from this week's Monday. */
+  const earn = (who: string, offset: number, xp: number) =>
+    rows(
+      `insert into daily_activity (user_id, day, xp)
+       values ($1, date_trunc('week', now() at time zone 'UTC')::date + $2::int, $3)`,
+      [who, offset, xp],
+    );
+
+  it('is only for a player with an accepted friend', async () => {
+    expect(await league(A)).toBeNull();
+    await ask(A, await code(B));
+    expect(await league(A)).toBeNull();
+  });
+
+  it('lists you and accepted friends only, never a pending friend or a stranger', async () => {
+    await befriend(A, B);
+    await ask(A, await code(C));
+    const [stranger] = await others(1);
+    await earn(A, 0, 10);
+    await earn(B, 0, 30);
+    await earn(C, 0, 99);
+    await earn(stranger as string, 0, 99);
+    const l = (await league(A)) as League;
+    expect(l.rows).toEqual([
+      { id: B, name: 'Basma', xp: 30, me: false },
+      { id: A, name: 'Adam', xp: 10, me: true },
+    ]);
+    // The friend sees the same two, with their own row marked.
+    expect((await league(B))?.rows.map((r) => [r.id, r.me])).toEqual([
+      [B, true],
+      [A, false],
+    ]);
+    // A removed friend is gone at once, both ways.
+    await as(A, 'select remove_friend($1)', [B]);
+    expect(await league(A)).toBeNull();
+    expect(await league(B)).toBeNull();
+  });
+
+  it('counts Monday to today only, and gives your last week apart', async () => {
+    await befriend(A, B);
+    const today = ((await rows(`select now()::date as d`))[0] as { d: Date | string }).d;
+    const dow = (new Date(today).getUTCDay() + 6) % 7; // days since Monday
+    await earn(A, 0, 5); // Monday
+    if (dow > 0) await earn(A, dow, 7); // today
+    await earn(A, -1, 40); // last Sunday
+    await earn(A, -7, 11); // last Monday
+    await earn(A, -8, 100); // the week before last
+    await earn(A, 7, 1000); // next Monday
+    const l = (await league(A)) as League;
+    expect(l.rows.find((r) => r.me)?.xp).toBe(dow === 0 ? 5 : 12);
+    expect(l.last_week_mine).toBe(51);
+    // A friend with no XP this week still has a row, at 0.
+    expect(l.rows.find((r) => r.id === B)?.xp).toBe(0);
+    expect(new Date(`${l.week}T00:00:00Z`).getUTCDay()).toBe(1);
+  });
+
+  it('breaks ties by name', async () => {
+    await befriend(A, B);
+    await earn(A, 0, 4);
+    await earn(B, 0, 4);
+    expect((await league(B))?.rows.map((r) => r.name)).toEqual(['Adam', 'Basma']);
+  });
+});
+
+describe('the league’s rewards by bracket (#571)', () => {
+  type Last = { place: number; gold: number; collected: boolean } | null;
+  const lastWeek = async (who: string) =>
+    ((await as(who, 'select fellowship_league()')) as { last_week: Last } | null)?.last_week;
+  const collect = (who: string) => as(who, 'select collect_league_reward()');
+  /** Gives a player `xp` on last week's Monday. */
+  const earnLast = (who: string, xp: number) =>
+    rows(
+      `insert into daily_activity (user_id, day, xp)
+       values ($1, date_trunc('week', now() at time zone 'UTC')::date - 7, $2)`,
+      [who, xp],
+    );
+  /** Makes `who` friends with each of `ids` at once, skipping the daily ask limits. */
+  const circle = (who: string, ids: string[]) =>
+    rows(
+      `insert into friendships (low, high, asked_by, accepted_at)
+       select least($1::uuid, f), greatest($1::uuid, f), $1::uuid, now() - interval '14 days'
+       from unnest($2::uuid[]) f`,
+      [who, ids],
+    );
+
+  it('pays the top 3, the next 5 and the next 5, and nothing after', async () => {
+    const gold = async (p: number) =>
+      ((await rows('select league_bracket_gold($1) as g', [p]))[0] as { g: number }).g;
+    expect(await Promise.all([1, 3, 4, 8, 9, 13, 14].map(gold))).toEqual([
+      30, 30, 20, 20, 10, 10, 0,
+    ]);
+  });
+
+  it('places by last week’s XP, ties share the better place, and pays once', async () => {
+    const ids = await others(9);
+    await circle(A, ids);
+    for (const [i, id] of ids.entries()) await earnLast(id, 100 - i); // 100, 99, … 92
+    await earnLast(A, 92); // tied with the ninth friend: both 9th
+    expect(await lastWeek(A)).toEqual({ place: 9, gold: 10, collected: false });
+    await rows('update wallets set gold = 5 where user_id = $1', [A]);
+    expect(await collect(A)).toBe(15);
+    expect(await lastWeek(A)).toEqual({ place: 9, gold: 10, collected: true });
+    await expect(collect(A)).rejects.toThrow(/already collected/);
+    // This week's XP doesn't move last week's place.
+    await rows(
+      `insert into daily_activity (user_id, day, xp)
+       values ($1, date_trunc('week', now() at time zone 'UTC')::date, 999)`,
+      [A],
+    );
+    expect((await lastWeek(A))?.place).toBe(9);
+  });
+
+  it('pays nothing for a week with no XP, past 13th, or to a player alone', async () => {
+    await circle(A, [B]);
+    await earnLast(B, 10);
+    expect(await lastWeek(A)).toBeNull();
+    await expect(collect(A)).rejects.toThrow(/no reward/);
+    const ids = await others(13, 0x200);
+    await circle(C, ids);
+    for (const id of ids) await earnLast(id, 50);
+    await earnLast(C, 1); // 14th
+    expect(await lastWeek(C)).toBeNull();
+    await expect(collect(C)).rejects.toThrow(/no reward/);
+    const [alone] = await others(1, 0x300);
+    await earnLast(alone as string, 80);
+    await expect(collect(alone as string)).rejects.toThrow(/no reward/);
+  });
+
+  it('counts only the friends you had by the week’s end', async () => {
+    await earnLast(A, 5);
+    await befriend(A, B); // made this week: last week A was alone
+    await earnLast(B, 50);
+    expect(await lastWeek(A)).toBeNull();
+    await expect(collect(A)).rejects.toThrow(/no reward/);
+    // A friend from before the week counts, even one removed since.
+    await circle(A, [C]);
+    await earnLast(C, 1);
+    expect(await lastWeek(A)).toEqual({ place: 1, gold: 30, collected: false });
+  });
+});
