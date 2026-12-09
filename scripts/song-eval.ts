@@ -73,7 +73,8 @@ for (const [n, s] of songs.entries()) {
   // SONG_EVAL_NO_SETTLE=1 scores the first listen alone (half the cost; the settle barely helps).
   if (byEar && lines.length && process.env.SONG_EVAL_NO_SETTLE !== '1') {
     const settled = await settleHeard(ctx, key, s.video, lines, length, 0);
-    if (!settled) console.error(`#${n + 1}: the settle failed; scoring the first listen`);
+    if (!settled || settled === 'busy')
+      console.error(`#${n + 1}: the settle failed; scoring the first listen`);
     else {
       // The first listen's score too, so a run shows what the settle changed.
       const refWords = parseSynced(rec.syncedLyrics).flatMap((r) => normalize(r.ar));

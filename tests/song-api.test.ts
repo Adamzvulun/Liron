@@ -728,6 +728,28 @@ describe('handle', () => {
     expect(over.calls).not.toContain('begin_settle');
   });
 
+  it('a busy second listen gives the settle back; an unusable answer does not', async () => {
+    const busy = world({
+      song: READY,
+      gemini: () => ({ status: 503 }),
+      rpc: { begin_settle: true },
+    });
+    expect(await (await busy.call({ op: 'settle' })).json()).toEqual({
+      state: 'ready',
+      settled: false,
+    });
+    expect(busy.calls).toContain('release_settle');
+
+    const deaf = gem({ singing: false, arabic: true, lines: [] });
+    const spent = world({ song: READY, gemini: () => deaf, rpc: { begin_settle: true } });
+    expect(await (await spent.call({ op: 'settle' })).json()).toEqual({
+      state: 'ready',
+      settled: false,
+    });
+    expect(spent.calls).toContain('generativelanguage.googleapis.com');
+    expect(spent.calls).not.toContain('release_settle');
+  });
+
   it('a paste that lands during a settle is kept', async () => {
     const heard = gem({
       singing: true,

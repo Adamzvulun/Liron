@@ -1015,6 +1015,8 @@ export async function settleHeard(
   const others = models.filter((m) => m !== modelFor(models, attempt));
   const model = others.find((m) => m.includes('3.6')) ?? others[0] ?? modelFor(models, attempt);
   const second = await askListen(c.f, key, model, video, null, duration);
+  // Busy or timed out: nothing was heard, and a later settle may try again (#668).
+  if (second.busy || !second.answered) return 'busy' as const;
   if (!second.lines) return null;
   const heard = first.map((l) => l.ar);
   const user = settleUser(
@@ -1041,7 +1043,8 @@ async function settle(c: Ctx, video: string, attempt: number) {
   if ((await c.rpc('begin_settle', { p_video: video })) !== true)
     return answer({ state: 'ready', settled: false });
   const settled = await settleHeard(c, key, video, a, Number(row.duration_s), attempt);
-  if (!settled) return answer({ state: 'ready', settled: false });
+  if (settled === 'busy') await c.rpc('release_settle', { p_video: video });
+  if (!settled || settled === 'busy') return answer({ state: 'ready', settled: false });
   // A line holding a player's fix keeps its text as it is now: re-read, since a fix may have
   // landed during the two calls above.
   const fresh = await songRow(c, video);
