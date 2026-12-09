@@ -7,13 +7,11 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 
 ## Next
 The niche-songs plan ([research](../docs/research/niche-songs-2026-12-09.md)) comes first; #665 waits for Adam's computer:
-1. **Context in the by-ear listen** ([#662](https://github.com/Adamzvulun/Liron/issues/662)): approved, about $1.
-2. **Audio-only, Pro and Transcribe A/B** ([#663](https://github.com/Adamzvulun/Liron/issues/663)): approved, about $2.
-3. **Test-coverage gaps in risky code** ([#656](https://github.com/Adamzvulun/Liron/issues/656)): the progress store is done; the next areas follow.
-4. **A busy second listen uses up the settle** ([#668](https://github.com/Adamzvulun/Liron/issues/668)): from the #648 audit.
-5. **The flaky chest test on the phone** ([#646](https://github.com/Adamzvulun/Liron/issues/646)): not reproduced in 24 loaded runs; waits for its next failure with a trace.
-6. **YouTube descriptions as lyrics** ([#644](https://github.com/Adamzvulun/Liron/issues/644), research done): measure 30+ videos once Adam gives the key.
-7. **Niche songs** ([#654](https://github.com/Adamzvulun/Liron/issues/654)): needs Adam's song links.
+1. **Audio-only and Hydrogen A/B** ([#663](https://github.com/Adamzvulun/Liron/issues/663)): running.
+2. **Test-coverage gaps in risky code** ([#656](https://github.com/Adamzvulun/Liron/issues/656)): the progress store is done; the next areas follow.
+3. **The flaky chest test on the phone** ([#646](https://github.com/Adamzvulun/Liron/issues/646)): not reproduced in 24 loaded runs; waits for its next failure with a trace.
+4. **YouTube descriptions as lyrics** ([#644](https://github.com/Adamzvulun/Liron/issues/644), research done): measure 30+ videos once Adam gives the key.
+5. **Niche songs** ([#654](https://github.com/Adamzvulun/Liron/issues/654)): needs Adam's song links.
 
 ## Waiting for Adam
 - **Songs refactors** (the #648 audit, on the issue): his pick, none urgent.
@@ -30,6 +28,7 @@ The niche-songs plan ([research](../docs/research/niche-songs-2026-12-09.md)) co
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **A busy second listen gives the settle back** (#668): `release_settle`, only when Gemini was busy or timed out.
 - **#648 audit** (report on the issue); the paste-length mismatch fixed; #668 filed. **#662:** title context gave no gain, not adopted.
 - **Niche songs measured** (#661, #660, about $0.91): Gemini refused 9 of 17 uploads; the rest about 41% wrong; doubts catch one wrong word in five. NFKC fix for presentation-form lyrics.
 - **Honest by-ear words** (#659): a warning line, "(unsure)" for screen readers, and doubted words never drilled.
