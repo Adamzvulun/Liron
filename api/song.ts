@@ -228,10 +228,22 @@ export function snapToHint(lines: Line[], hint: string): Line[] {
   const mixed = raw.map((h) => /[a-z]/i.test(h) && arabic(h).length > 0);
   const hl = raw.map((h, j) => (mixed[j] ? arabic(h) : all(h)));
   const size = raw.map((h) => all(h).length);
+  const seen = new Map<string, number>();
+  // How far off heard is from lyric line j, as letter edits per letter; Infinity past half,
+  // which the lengths alone can show (edits are at least the difference in length).
   const off = (heard: string, j: number) => {
+    const key = `${j}\n${heard}`;
+    const known = seen.get(key);
+    if (known !== undefined) return known;
     const h = hl[j] ?? [];
     const a = mixed[j] ? arabic(heard) : all(heard);
-    return h.length && a.length ? edits(a, h) / (size[j] ?? 1) : Infinity;
+    const per = size[j] || 1;
+    const d =
+      h.length && a.length && Math.abs(a.length - h.length) / per <= 0.5
+        ? edits(a, h) / per
+        : Infinity;
+    seen.set(key, d);
+    return d;
   };
   const words = lines.map((l) => l.ar);
   // Two heard lines join only as halves of one lyric line: closer together than either alone.
