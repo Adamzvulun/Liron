@@ -6,15 +6,15 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - Nothing.
 
 ## Next
-1. **Tarab ADR draft** ([#655](https://github.com/Adamzvulun/Liron/issues/655), for [#652](https://github.com/Adamzvulun/Liron/issues/652)): Proposed only; Adam decides.
-2. **When a song can't be heard** ([#653](https://github.com/Adamzvulun/Liron/issues/653)): live tries need Adam's OK on the small cost.
-3. **Test-coverage gaps in risky code** ([#656](https://github.com/Adamzvulun/Liron/issues/656)).
-4. **Cleanup audit of the songs code** ([#648](https://github.com/Adamzvulun/Liron/issues/648)): report only.
-5. **The flaky chest test on the phone** ([#646](https://github.com/Adamzvulun/Liron/issues/646)): not reproduced in 24 loaded runs; waits for its next failure with a trace.
-6. **YouTube descriptions as lyrics** ([#644](https://github.com/Adamzvulun/Liron/issues/644), research done): measure 30+ videos once Adam gives the key.
-7. **Niche songs** ([#654](https://github.com/Adamzvulun/Liron/issues/654)): needs Adam's song links.
+1. **Test-coverage gaps in risky code** ([#656](https://github.com/Adamzvulun/Liron/issues/656)).
+2. **Cleanup audit of the songs code** ([#648](https://github.com/Adamzvulun/Liron/issues/648)): report only.
+3. **The flaky chest test on the phone** ([#646](https://github.com/Adamzvulun/Liron/issues/646)): not reproduced in 24 loaded runs; waits for its next failure with a trace.
+4. **YouTube descriptions as lyrics** ([#644](https://github.com/Adamzvulun/Liron/issues/644), research done): measure 30+ videos once Adam gives the key.
+5. **Niche songs** ([#654](https://github.com/Adamzvulun/Liron/issues/654)): needs Adam's song links.
 
 ## Waiting for Adam
+- **Tarab** ([ADR 0063](../docs/decisions/0063-tarab-for-heard-songs.md), #652): Proposed; his call on Tarab's words reaching the screen.
+- **#653's live tries:** 3–4 odd real videos, about $0.03 a listen.
 - **The backups' restore drill** ([#645](https://github.com/Adamzvulun/Liron/issues/645)): needs his age private key.
 - **2.0.0's setup steps** ([ADR 0062](../docs/decisions/0062-backups-and-mail.md), [RUNNING](../docs/process/RUNNING.md#backups)): Resend as Supabase's mail: Adam signs up; then Claude asks for a Resend API key by the secure form, adds the domain, sets both projects' SMTP through the Supabase token, and gives Adam the DNS lines to paste in Vercel → Domains. The backups run: the first, 2026-12-06, dumped 608 KB from Postgres 17, encrypted (#633). A restore drill is owed.
 - **A first real friend** (2.0.0, #332): only Adam can invite one.
@@ -25,6 +25,8 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **A refused listen fails clearly** (#653): a 400/403 or blocked Gemini answer counts as an unusable try, not "busy"; key and model faults stay busy; every failure message has an e2e test.
+- **Tarab ADR draft** (#655): ADR 0063, Proposed.
 - **Paste the lyrics** (#643, 2026-12-09): a heard song takes a player's pasted lyrics for everyone; 3 pastes in 2 days; never sent to LRCLIB.
 - **Songs heard by ear measured** (#642): about 12–17% of words wrong; the second listen barely helps, so the paste box is the fix.
 - **Gap hunt: the halls' fallback texts** (#647): the dead texts are gone.
