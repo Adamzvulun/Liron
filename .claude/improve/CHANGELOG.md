@@ -31,6 +31,7 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-12-09 | #24 | deleted `scribe` (never called in 54 tasks); ROSTER row and CLAUDE.md mention removed; its FEATURE-MAP rule lives in #23's sentence (Adam: "ok to all") | see next | prompt lines (-19); one less agent description in every session; team 9 | |
 | 2026-12-09 | #23 | CLAUDE.md states once: when a change alters a fact other docs restate, grep old and new wording and fix every place (FEATURE-MAP, STATUS, PLAN, VERSIONS) (Adam: "ok to all") | see next | LOG rows whose lesson is "grep the other places" (7 in 54 rows; 4 in the last 11; target 0); average rework; first-time pass rate | |
 | 2026-12-09 | #25 | reviewer flags a rule-file edit not in its own `improve:` commit | 726e747 | commits touching those paths without `improve:` (1 at retro 6; target 0); CHANGELOG shas that do not resolve (1; target 0) | |
 | 2026-12-09 | #26 | builder: a gating script imports the product code, no catch swallows an error; stale "tester runs the full suite" deleted | 072b315 | first-time review pass rate on builder rows; LOG lessons about a script that differed from its product path or hid an error (2 at retro 6; target 0) | |

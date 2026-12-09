@@ -85,7 +85,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 **The code graph (graphify).** `graphify-out/graph.json` maps every code file, symbol and import, rebuilt at each session start by `.claude/hooks/session-start.sh` and after each commit by graphify's git hooks (code only, no LLM cost). Skill: `.claude/skills/graphify/SKILL.md`, `/graphify`.
 - **Ask the graph first** for "where is X", "what depends on Y" and "what breaks if I change Z": `graphify query "<question>"`, `graphify affected "<X>"`, `graphify path "<A>" "<B>"`, `graphify explain "<X>"`. Then read only the lines it points to. `GRAPH_REPORT.md` is for broad architecture reviews only.
 - **Fresh before trusted:** if files changed since the last update (uncommitted edits, another worktree), run `graphify update .` first.
-- **Who queries:** the orchestrator, `scout`, `architect`, `agent-architect` and `reviewer` (`graphify affected` on what a change touches). `builder`, `tester` and `scribe` don't query; the orchestrator puts the files and callers that matter in their brief.
+- **Who queries:** the orchestrator, `scout`, `architect`, `agent-architect` and `reviewer` (`graphify affected` on what a change touches). `builder` and `tester` don't query; the orchestrator puts the files and callers that matter in their brief.
 - The docs and semantic pass (`/graphify` without `--code-only`) costs tokens: only with Adam's OK.
 
 **Self-improvement (`.claude/improve/`; Adam, 2026-11-28).** The team learns from its own work, under Adam's control.
