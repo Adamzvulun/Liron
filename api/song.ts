@@ -121,6 +121,7 @@ export function checkLines(
 /** Alef/hamza forms, taa marbuta, ya/alef maqsura and marks folded, so spelling alone isn't an error. */
 export const normalize = (s: string) =>
   s
+    .normalize('NFKC')
     .replace(/[ً-ْٰـ]/gu, '')
     .replace(/[أإآٱ]/gu, 'ا')
     .replace(/[ؤئ]/gu, 'ء')
@@ -486,9 +487,11 @@ const closedSchema = (n: unknown): unknown => {
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
-/** Text only, never markup: angle brackets go; too long is refused. */
-const txt = (v: unknown, max: number) =>
-  typeof v === 'string' && v.length <= max ? v.replace(/[<>]/g, '').trim() : null;
+/** Text only, never markup: presentation forms folded (NFKC), angle brackets go; too long is refused. */
+const txt = (v: unknown, max: number) => {
+  const s = typeof v === 'string' ? v.normalize('NFKC') : null;
+  return s !== null && s.length <= max ? s.replace(/[<>]/g, '').trim() : null;
+};
 
 export interface Heard {
   singing: boolean;
@@ -858,8 +861,10 @@ export async function lrclib(f: F, title: string, duration: number) {
     return best
       ? {
           duration: Number(best.duration),
-          synced: typeof best.syncedLyrics === 'string' ? best.syncedLyrics : null,
-          plain: typeof best.plainLyrics === 'string' ? best.plainLyrics : null,
+          // NFKC: some records store Arabic presentation forms (ﺷﻌﻠﻮﻣﻪ), which match nothing heard.
+          synced:
+            typeof best.syncedLyrics === 'string' ? best.syncedLyrics.normalize('NFKC') : null,
+          plain: typeof best.plainLyrics === 'string' ? best.plainLyrics.normalize('NFKC') : null,
         }
       : null;
   } catch {
@@ -1231,10 +1236,9 @@ export async function handle(request: Request, env: Env, fetchFn: F = fetch): Pr
         return answer({ fix });
       }
       case 'paste': {
-        const lyrics =
-          typeof body.lyrics === 'string' && body.lyrics.length <= MAX_LYRICS
-            ? body.lyrics.replace(/[<>]/g, '').trim()
-            : '';
+        // Folded before the length check: a ligature like ﷺ grows many times under NFKC.
+        const folded = typeof body.lyrics === 'string' ? body.lyrics.normalize('NFKC') : '';
+        const lyrics = folded.length <= MAX_LYRICS ? folded.replace(/[<>]/g, '').trim() : '';
         return lyrics ? await paste(c, video, lyrics) : fail('bad-request');
       }
       case 'undo': {
