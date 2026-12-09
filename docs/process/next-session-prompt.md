@@ -17,7 +17,7 @@ What's next, in order:
 5. Then work the backlog in order, and when nothing is left that doesn't need me, look for real gaps, bugs and missing tests, and fix them.
 
 Rules:
-- Run the full checks locally before every PR: `tsc -b`, eslint, prettier, vitest (`--maxWorkers=2`, the whole suite even for docs-only changes) and Playwright (`--trace off`). Run them in the main checkout, not a worktree (HANDOFF 223).
+- Before every PR, run the tester's local checks (`.claude/agents/tester.md`): `tsc -b`, eslint, prettier and the whole vitest suite (`--maxWorkers=2`), plus Playwright (`--trace off`) on the specs a code change touches; the whole browser suite only for release PRs. CI runs everything on every PR and is the merge gate. Run them in the main checkout, not a worktree (HANDOFF 223).
 - If an action is refused, follow CLAUDE.md's refusal rule. Never call something impossible before researching it.
 - Ask me before anything that costs money, shares data or locks us in. If I'm away, decide as I would, log it, and keep going.
 - Keep STATUS, HANDOFF and BACKLOG current, and update them before you stop.
