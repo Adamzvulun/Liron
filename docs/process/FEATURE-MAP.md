@@ -63,7 +63,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | **The echo well: *Hear it*, sentence listening** (hear a sentence, pick its meaning, put its words in order) | ✅ v1.15.0 | Phase 11, #506 |
 | Sit and talk with the regulars (AI), with memory, reputation, the Coach's tips | ✅ | E17 |
 | The regulars' tales | ✅ v1.7 | 9.5 |
-| **Songs: the singer's corner, learn lines through music, *Keep this line*** | 🌑 live but off → ⏳ the eval passes (HANDOFF 228); `ANTHROPIC_WORKSPACE_ID` in Vercel, then a release | Phase 15, #525, #528 |
+| **Songs: the singer's corner, learn lines through music, *Keep this line*** | ✅ v1.16.0 (2026-12-09) | Phase 15, #525, #528 |
 | The regulars speak aloud | 💤 ⏳ your call on Azure | #342 |
 | Pronunciation scoring | 💤 same Azure call | #564 |
 | More word chapters past the deck | 💤 your call on a source | #565 |
@@ -121,7 +121,7 @@ The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); 
 
 - **Now:** Adam plays a round of *Hear it* (v1.15.0) on his phone.
 - **Next:**
-  - **1.16.0, songs:** the eval passes (#525, HANDOFF 228); `ANTHROPIC_WORKSPACE_ID` in Vercel, then the release (15.6);
+  - **1.16.0, songs:** released 2026-12-09 (15.6);
   - **2.0.0, the Fellowship opens:** a first real friend (3.7), then reset emails through Resend, a weekly league and backups (ADR 0062).
 - **Later** (by chapter):
   - **3.0.0, Voices** (Azure, paid): the regulars' voices, pronunciation scoring, scoring your singing, recordings for the phrases the deck lacks;
