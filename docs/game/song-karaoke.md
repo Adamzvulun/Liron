@@ -33,6 +33,7 @@ No picking a match, no pasting words, no setting the timing.
      - with its start and end in *this* video.
 
      The hint is only for words that are hard to hear. Gemini writes what's actually sung, as this video sings it.
+   - **Then each heard line takes the lyrics' words** where it lines up with a lyric line, in order (up to half its letters off; two heard halves of one lyric line join). The times stay Gemini's. A line the lyrics don't have (a repeat they leave out, an ad-lib) keeps what Gemini heard. This took the eval's word error from 9% to under 1% (HANDOFF 229).
 3. **The words are settled.** In the tests (research, Part 2):
    - **With the hint,** a Fairuz song came back near word-perfect.
    - **Without it,** about four lines in five were exact, and the rest were near-sounding words.

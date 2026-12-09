@@ -3,6 +3,7 @@ import {
   checkLines,
   normalize,
   splitByHint,
+  snapToHint,
   claudeAllowed,
   explainUser,
   fill,
@@ -90,6 +91,47 @@ describe('splitting by the hint', () => {
   });
 });
 
+describe('snapping to the lyrics', () => {
+  const at = (start: number, ar: string) => ({ start, end: start + 2, ar });
+  it("takes the lyrics' words and keeps the heard times, English lines too", () => {
+    const hint = 'ال haters دي ليها وقتها ay\nاحنا الي مسكين الgame\nWorking hard is only the way';
+    const heard = [
+      at(17, 'الهيترز دي ليها وقتها'),
+      at(38, 'احنا اللي ماسكين الجيم'),
+      at(40, 'Working hard is the only way'),
+    ];
+    expect(snapToHint(heard, hint)).toEqual([
+      at(17, 'ال haters دي ليها وقتها ay'),
+      at(38, 'احنا الي مسكين الgame'),
+      at(40, 'Working hard is only the way'),
+    ]);
+  });
+  it('joins two heard halves of one lyric line', () => {
+    const out = snapToHint([at(10, 'من زمان'), at(12, 'أنا وصغيرة')], 'من زمان أنا وصغيرة');
+    expect(out).toEqual([{ start: 10, end: 14, ar: 'من زمان أنا وصغيرة' }]);
+  });
+  it('never swallows a heard line the lyrics lack, nor snaps a far one', () => {
+    const heard = [at(97, 'طول الوقت جنبو وهو مش واخد بالو'), at(122, 'ياقلبو')];
+    expect(snapToHint(heard, 'طول الوقت جنبو وهو مش واخد بالو')).toEqual(heard);
+    expect(snapToHint([at(1, 'كلام ما في الكلمات أبدا')], 'بنية ويا بنية')).toEqual([
+      at(1, 'كلام ما في الكلمات أبدا'),
+    ]);
+  });
+  it('snaps a chorus the lyrics write once, if close', () => {
+    const hint = 'بيحسدونا علشان بنسعى\nبنكسب بس حب الناس';
+    const heard = [
+      at(50, 'بيحسدونا عشان بنسعى'),
+      at(59, 'بنكسب بس حب الناس'),
+      at(62, 'بيحسدونا عشان بنسعى'),
+    ];
+    expect(snapToHint(heard, hint).map((l) => l.ar)).toEqual([
+      'بيحسدونا علشان بنسعى',
+      'بنكسب بس حب الناس',
+      'بيحسدونا علشان بنسعى',
+    ]);
+  });
+});
+
 describe('explaining', () => {
   it('dedupes on the exact text, and repeats reuse the first', () => {
     const lines = [A, B, A, A, B];
@@ -107,6 +149,10 @@ describe('explaining', () => {
     );
     expect(latinOf('hello 日本')).toBeNull();
     expect(latinOf('ж')).toBeNull();
+    // The lyrics put backing vocals in brackets.
+    expect(latinOf('fataɧt fi qalbi mīya ɧsāb (mīya ɧsāb)')).toBe(
+      'fataɧt fi qalbi mīya ɧsāb mīya ɧsāb',
+    );
     expect(latinOf('šaɧchī-lak')).toBe('šaɧtšī-lak');
     expect(latinOf('w halla2 šiftak biyḧibbina ɧaʖne asʰar maṛɖāš šaɧčī cash 7abibi 5ali')).toBe(
       'w hallaʔ šiftak biyɧibbina ɧa3ne ashar marɖāš šaɧtšī kash ɧabibi xali',

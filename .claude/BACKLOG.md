@@ -9,7 +9,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522)): the eval (#525) passes (HANDOFF 228). Next: the release (15.6, v1.16.0) at Adam's go, after his Vercel steps.
 
 ## Waiting for Adam
-- **The songs (HANDOFF 228):** `ANTHROPIC_WORKSPACE_ID` and `SONGS_CLAUDE_MONTHLY_USD=5` in Vercel, then the go on 1.16.0.
+- **The songs (HANDOFF 228):** Adam added the keys (2026-12-09) and raised Claude's Console cap to $10, so `SONGS_CLAUDE_MONTHLY_USD` should be `10`. Next: his go on 1.16.0.
 - **2.0.0's setup steps** ([ADR 0062](../docs/decisions/0062-backups-and-mail.md), [RUNNING](../docs/process/RUNNING.md#backups)): Resend as Supabase's mail: Adam signs up; then Claude asks for a Resend API key by the secure form, adds the domain, sets both projects' SMTP through the Supabase token, and gives Adam the DNS lines to paste in Vercel → Domains. The backups run: the first, 2026-12-06, dumped 608 KB from Postgres 17, encrypted (#633). A restore drill is owed.
 - **A first real friend** (2.0.0, #332): only Adam can invite one.
 - **After the release:** Adam deletes the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from the environment, and the `api.vercel.com` network secret if it's still there.
