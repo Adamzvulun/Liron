@@ -6,12 +6,16 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - Nothing.
 
 ## Next
-1. **Measure songs heard by ear** (Adam's OK, 2026-12-09): the 8-song eval with LRCLIB's lyrics withheld, through the two-listen path; tune it if it's poor.
-2. **Paste the lyrics** (Adam's OK, 2026-12-09): an optional box for a song LRCLIB lacks; pasted lyrics go through the same snapping. Never sent to LRCLIB (Adam: no).
-3. **More lyrics sources:** research only (YouTube captions or descriptions, other databases: terms, prices, limits), then bring Adam the facts.
+1. **v1.16.0's migrations on `main`:** the DB migrate fix (3 minutes and a retry for the CLI) goes dev → main; its own change runs the workflow, which applies the two pending migrations. Check the run.
+2. **Measure songs heard by ear** ([#642](https://github.com/Adamzvulun/Liron/issues/642)): Adam's OK to spend about $1.50.
+3. **Paste the lyrics** ([#643](https://github.com/Adamzvulun/Liron/issues/643)): optional box; never sent to LRCLIB.
+4. **The flaky chest test on the phone** ([#646](https://github.com/Adamzvulun/Liron/issues/646)): the root cause.
+5. **Gap hunt: the halls' paintings and fallback texts** ([#647](https://github.com/Adamzvulun/Liron/issues/647)).
+6. **Research more lyrics sources** ([#644](https://github.com/Adamzvulun/Liron/issues/644)): research only, then Adam.
+7. **Cleanup audit of the songs code** ([#648](https://github.com/Adamzvulun/Liron/issues/648)): report only.
 
 ## Waiting for Adam
-- **v1.16.0's DB migrate on `main`:** the run timed out installing the Supabase tool (nothing applied); re-running it is refused to Claude (403). Adam: Actions → DB migrate → the run on `b6e068e` → Re-run all jobs. Until then only the weekly league (hidden without a friend) waits.
+- **The backups' restore drill** ([#645](https://github.com/Adamzvulun/Liron/issues/645)): needs his age private key.
 - **2.0.0's setup steps** ([ADR 0062](../docs/decisions/0062-backups-and-mail.md), [RUNNING](../docs/process/RUNNING.md#backups)): Resend as Supabase's mail: Adam signs up; then Claude asks for a Resend API key by the secure form, adds the domain, sets both projects' SMTP through the Supabase token, and gives Adam the DNS lines to paste in Vercel → Domains. The backups run: the first, 2026-12-06, dumped 608 KB from Postgres 17, encrypted (#633). A restore drill is owed.
 - **A first real friend** (2.0.0, #332): only Adam can invite one.
 - **After the release:** Adam deletes the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from the environment, and the `api.vercel.com` network secret if it's still there.
