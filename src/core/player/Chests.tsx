@@ -70,51 +70,47 @@ export function ChestShelf({
     if (contents) setOpened(contents);
     else setStuck(true);
   };
-  // Opening your last chest empties the shelf, but its opening scene still has to show. The scene
-  // keeps one place in the tree either way: moved when the shelf emptied, it remounted, and a tap
-  // landing during the move was lost (#646).
+  // Opening your last chest empties the shelf, but its opening scene still has to show.
+  const scene = opened && <ChestOpening contents={opened} onDone={() => setOpened(null)} />;
+  if (!shelf.length) return scene || null;
   return (
-    <>
-      {shelf.length > 0 && (
-        <section className="chests" aria-labelledby="chests-title">
-          <h2 id="chests-title" className="hud__queststitle">
-            Chests
-          </h2>
-          <ul className="chests__shelf">
-            {shelf.map(({ id, ...c }) => (
-              <li key={id ?? 'today'} className={`chests__item${id ? '' : ' is-locked'}`}>
-                <ChestArt kind={c.kind} seals={c.seals} />
-                <div className="chests__text">
-                  <span className="chests__name">{c.name}</span>
-                  <span className="chests__reason">{c.reason}</span>
-                  {c.seals && (
-                    <span className="chests__seals">
-                      {c.seals.done} of {c.seals.of} done
-                    </span>
-                  )}
-                </div>
-                {id && (
-                  <button
-                    type="button"
-                    className="chests__open"
-                    disabled={opening !== null}
-                    onClick={() => void open(id)}
-                  >
-                    {opening === id ? 'Opening…' : 'Open'}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-          {stuck && (
-            <p className="chests__stuck" role="alert">
-              That chest wouldn’t open. Try again in a moment.
-            </p>
-          )}
-        </section>
+    <section className="chests" aria-labelledby="chests-title">
+      <h2 id="chests-title" className="hud__queststitle">
+        Chests
+      </h2>
+      <ul className="chests__shelf">
+        {shelf.map(({ id, ...c }) => (
+          <li key={id ?? 'today'} className={`chests__item${id ? '' : ' is-locked'}`}>
+            <ChestArt kind={c.kind} seals={c.seals} />
+            <div className="chests__text">
+              <span className="chests__name">{c.name}</span>
+              <span className="chests__reason">{c.reason}</span>
+              {c.seals && (
+                <span className="chests__seals">
+                  {c.seals.done} of {c.seals.of} done
+                </span>
+              )}
+            </div>
+            {id && (
+              <button
+                type="button"
+                className="chests__open"
+                disabled={opening !== null}
+                onClick={() => void open(id)}
+              >
+                {opening === id ? 'Opening…' : 'Open'}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {stuck && (
+        <p className="chests__stuck" role="alert">
+          That chest wouldn’t open. Try again in a moment.
+        </p>
       )}
-      {opened && <ChestOpening contents={opened} onDone={() => setOpened(null)} />}
-    </>
+      {scene}
+    </section>
   );
 }
 
