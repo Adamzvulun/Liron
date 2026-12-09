@@ -121,6 +121,7 @@ export function checkLines(
 /** Alef/hamza forms, taa marbuta, ya/alef maqsura and marks folded, so spelling alone isn't an error. */
 export const normalize = (s: string) =>
   s
+    .normalize('NFKC')
     .replace(/[ً-ْٰـ]/gu, '')
     .replace(/[أإآٱ]/gu, 'ا')
     .replace(/[ؤئ]/gu, 'ء')
@@ -858,8 +859,10 @@ export async function lrclib(f: F, title: string, duration: number) {
     return best
       ? {
           duration: Number(best.duration),
-          synced: typeof best.syncedLyrics === 'string' ? best.syncedLyrics : null,
-          plain: typeof best.plainLyrics === 'string' ? best.plainLyrics : null,
+          // NFKC: some records store Arabic presentation forms (ﺷﻌﻠﻮﻣﻪ), which match nothing heard.
+          synced:
+            typeof best.syncedLyrics === 'string' ? best.syncedLyrics.normalize('NFKC') : null,
+          plain: typeof best.plainLyrics === 'string' ? best.plainLyrics.normalize('NFKC') : null,
         }
       : null;
   } catch {
@@ -1233,7 +1236,7 @@ export async function handle(request: Request, env: Env, fetchFn: F = fetch): Pr
       case 'paste': {
         const lyrics =
           typeof body.lyrics === 'string' && body.lyrics.length <= MAX_LYRICS
-            ? body.lyrics.replace(/[<>]/g, '').trim()
+            ? body.lyrics.normalize('NFKC').replace(/[<>]/g, '').trim()
             : '';
         return lyrics ? await paste(c, video, lyrics) : fail('bad-request');
       }

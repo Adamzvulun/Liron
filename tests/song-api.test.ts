@@ -402,6 +402,17 @@ describe('handle', () => {
     expect(w.calls.indexOf('release_song')).toBeLessThan(w.calls.indexOf('lrclib.net'));
   });
 
+  it('LRCLIB’s presentation-form letters come out as plain Arabic, and score as such', async () => {
+    // ﺷﻌﻠﻮﻣﻪ is شعلومه in presentation forms, as some LRCLIB records store it.
+    const w = world({
+      claim: 'go',
+      lrclib: [{ duration: 60, syncedLyrics: '[00:01.00] ﺷﻌﻠﻮﻣﻪ ﻭﻳﻦ' }],
+    });
+    const out = await (await w.call({ op: 'lookup', duration: 60 })).json();
+    expect(out.approx[0].ar).toBe('شعلومه وين');
+    expect(normalize('ﺷﻌﻠﻮﻣﻪ ﻻ')).toEqual(normalize('شعلومه لا'));
+  });
+
   it('a Gemini 503 releases the lease and answers busy', async () => {
     const w = world({
       claim: 'go',
