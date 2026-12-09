@@ -116,6 +116,9 @@ describe('snapping to the lyrics', () => {
     expect(snapToHint([at(1, 'كلام ما في الكلمات أبدا')], 'بنية ويا بنية')).toEqual([
       at(1, 'كلام ما في الكلمات أبدا'),
     ]);
+    // A short lyric line ('يا ليل', 5 letters) takes one edit at most, not half.
+    expect(snapToHint([at(3, 'يا عين')], 'يا ليل')).toEqual([at(3, 'يا عين')]);
+    expect(snapToHint([at(3, 'يا ليلي')], 'يا ليل<>')).toEqual([at(3, 'يا ليل')]);
   });
   it('snaps a chorus the lyrics write once, if close', () => {
     const hint = 'بيحسدونا علشان بنسعى\nبنكسب بس حب الناس';

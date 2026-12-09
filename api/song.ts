@@ -219,7 +219,8 @@ export function splitByHint(lines: Line[], hint: string): Line[] {
 export function snapToHint(lines: Line[], hint: string): Line[] {
   const raw = hint
     .split('\n')
-    .map((h) => h.trim())
+    // Cleaned as Gemini's lines are (txt): no angle brackets, 300 letters at most.
+    .map((h) => h.replace(/[<>]/g, '').trim().slice(0, 300))
     .filter((h) => normalize(h).length);
   const all = (s: string) => [...normalize(s).join('').toLowerCase()];
   const arabic = (s: string) => all(s).filter((ch) => !/[a-z]/.test(ch));
@@ -229,19 +230,22 @@ export function snapToHint(lines: Line[], hint: string): Line[] {
   const hl = raw.map((h, j) => (mixed[j] ? arabic(h) : all(h)));
   const size = raw.map((h) => all(h).length);
   const seen = new Map<string, number>();
+  // A heard line's letters, both ways, worked out once (each line meets every lyric line).
+  const lettersOf = new Map<string, [string[], string[]]>();
+  const heardLetters = (heard: string) => {
+    const got = lettersOf.get(heard) ?? [all(heard), arabic(heard)];
+    lettersOf.set(heard, got);
+    return got;
+  };
   // How far off heard is from lyric line j, as letter edits per letter; Infinity past half,
   // which the lengths alone can show (edits are at least the difference in length).
   const off = (heard: string, j: number) => {
-    const key = `${j}\n${heard}`;
-    const known = seen.get(key);
-    if (known !== undefined) return known;
     const h = hl[j] ?? [];
-    const a = mixed[j] ? arabic(heard) : all(heard);
+    const a = heardLetters(heard)[mixed[j] ? 1 : 0];
     const per = size[j] || 1;
-    const d =
-      h.length && a.length && Math.abs(a.length - h.length) / per <= 0.5
-        ? edits(a, h) / per
-        : Infinity;
+    if (!h.length || !a.length || Math.abs(a.length - h.length) / per > 0.5) return Infinity;
+    const key = `${j}\n${heard}`;
+    const d = seen.get(key) ?? edits(a, h) / per;
     seen.set(key, d);
     return d;
   };
@@ -250,7 +254,10 @@ export function snapToHint(lines: Line[], hint: string): Line[] {
   const fit = (i: number, k: number, j: number) => {
     const part = words.slice(i, i + k);
     const d = off(part.join(' '), j);
-    return d <= 0.5 && (k === 1 || part.every((w) => off(w, j) > d)) ? d : Infinity;
+    // Short lines must match closely, as in splitByHint: a third of their letters, rounded down.
+    const per = size[j] ?? 0;
+    const most = per < 8 ? Math.floor((per - 1) / 3) / per : 0.5;
+    return d <= most && (k === 1 || part.every((w) => off(w, j) > d)) ? d : Infinity;
   };
   const n = lines.length;
   const m = raw.length;
