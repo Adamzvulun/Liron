@@ -27,7 +27,7 @@ Pricing and model names come from a page summary, so they need re-checking again
   - The docs describe an audio-only mode, billed at audio rates. That makes a 4-minute song about 7.7K tokens instead of about 28K.
   - Whether audio-only, or Pro instead of Flash, changes accuracy on singing is **not published**. It must be tested on our songs.
 - **YouTube** ([Terms](https://www.youtube.com/t/terms)):
-  - Downloading a video's audio is not allowed. That rules out vocal separation (Demucs) and running our own speech model.
+  - Downloading a video's audio is not allowed. That rules out vocal separation (Demucs) and running our own speech model. (Adam has since decided to download anyway: see Downloading the audio, below.)
   - Captions can be downloaded only with the video owner's rights ([captions.download](https://developers.google.com/youtube/v3/docs/captions/download)).
   - Passing the link to Gemini, as we do now, is a feature Google provides.
 - **Arabic singing:** there is no published benchmark. Whisper does badly on dialect even without music: 50% to over 100% of words wrong on Tunisian speech ([arXiv 2504.02604](https://arxiv.org/pdf/2504.02604)). No cheap model beats a multimodal LLM here.
@@ -55,3 +55,29 @@ Order: what is free and protects the learner first, then measurement, then what 
 | 8 (#664) | **The other datasets' licenses and coverage**, for ADR 0063. | Research only |
 
 What no plan can fix: a song that no one has published and that Gemini can't hear well will stay imperfect. The goal there is honesty: the learner sees which words are unsure and doesn't drill them.
+
+## Downloading the audio (Adam, 2026-12-09: "do it")
+Adam decided to download YouTube audio despite YouTube's Terms. ADR 0059 rules this out today, so it needs an amendment once the experiment below shows a gain. Findings:
+- **Cloud machines are blocked.**
+  - yt-dlp 2026.12.06 from this cloud container answers "Sign in to confirm you're not a bot", even with `--js-runtimes node`.
+  - The PO-token provider's README says bot checks are "common on datacenter IPs", and a token "does not guarantee" a way past them ([bgutil](https://github.com/Brainicism/bgutil-ytdlp-pot-provider)).
+  - Vercel's servers would meet the same block.
+  - Cookies from a Google account work around it, but yt-dlp warns the account may be banned ([wiki](https://github.com/yt-dlp/yt-dlp/wiki/Extractors)).
+  - Residential proxies cost about $1–7 a GB (vendor pages), and nothing shows them working with YouTube in 2026.
+- **A home connection is the likely route.** Even so, 2026 reports show intermittent 403s at home without a PO-token provider ([#17395](https://github.com/yt-dlp/yt-dlp/issues/17395)).
+- **Vocal separation:**
+  - [Demucs](https://github.com/facebookresearch/demucs) (MIT, now archived) takes about 1–2 minutes a song on CPU. Too slow and too big for a Vercel function.
+  - On the one benchmark with numbers ([arXiv 2506.15514](https://arxiv.org/html/2506.15514), Whisper, Jam-ALT, four European languages), separating the vocals barely moved word error: 23.02% → 22.87%. Spanish got worse.
+  - No Arabic numbers exist.
+- **Transcribing a file:**
+  - Gemini audio costs 32 tokens a second. Files up to 20 MB go inline, larger ones through the Files API ([audio](https://aistudio.google.com/docs/audio)).
+  - Gemini's pricing page lists a new Gemini 3.5 Transcribe model at about $0.003 a minute. It is untested on singing.
+  - Groq's `whisper-large-v3` costs $0.111 an hour ([Groq](https://console.groq.com/docs/speech-to-text)).
+
+**So:** the download pays off only if a measurement on our songs shows a gain. The experiment runs on Adam's computer, connected to this session through Remote Control:
+1. Download the niche set's audio (#661).
+2. Separate the vocals.
+3. Transcribe the full mix and the vocals with Gemini, Gemini 3.5 Transcribe and Groq Whisper.
+4. Score each against the lyrics.
+
+The experiment is #665. Production only follows a clear gain, on a small always-on machine rather than Vercel, behind an amended ADR 0059.
