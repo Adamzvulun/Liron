@@ -114,7 +114,7 @@ People who ask to join on the landing page ([ADR 0060](../decisions/0060-a-landi
 
 ## Songs (Phase 15)
 
-*Not switched on until Adam adds the keys (HANDOFF 209).* What the server allows, and where to look:
+*Live since v1.16.0 (2026-12-09).* What the server allows, and where to look:
 - **Limits.** 5 new songs a day per player (opening a song someone already opened is free), 7 hours of video a day game-wide (each song counted at no more than 10 minutes), 20 word fixes a day per player. Claude's spend is counted in `songs_budget` (millionths of a dollar a month); at 80% of `SONGS_CLAUDE_MONTHLY_USD` explaining falls back to Gemini, then Groq. Adam's Claude Console limit is the hard stop; Google's budget only warns.
 - **Songs stuck in *listening*.** Table Editor → `songs`, filtered on `state = listening`. One is normal while Gemini is busy; the corner retries on its own. `lease_until` in the future means a listen is running (at most one game-wide). After 4 paid answers that couldn't be used, a song fails as `unheard` so no one pays for it again; to give one another chance, set `state` back to `listening` and `paid_tries` to 0.
 - **A bad word fix.** Any player can undo it in the corner. The history is in `song_fixes`.

@@ -515,7 +515,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 15.3 (#525) · v1.13 · `api/song.ts`: lookup, Gemini listens, explain, shared songbook, limits
 ### ☑ 15.4 (#526) · v1.13 · The singer's corner (and 15.1's privacy lines, as a guidebook page)
 ### ☑ 15.5 (#527) · v1.13 · *Keep this line*: song review cards, events, contract
-### ☐ 15.6 (#528) · Release the songs (as the next free number; v1.13.0 is retired)
+### ☑ 15.6 (#528) · Release the songs, as v1.16.0 (released 2026-12-09; HANDOFF 230)
 ### ☑ 15.7 (#562) · v1.13+ · The follow-ups from 15.4 and 15.5 (the corner in `ARABIC_DOORS` and the axe accessibility check, lesson words counted as known, removing a kept line)
 
 ## Phase 16 — The front door: a landing page (#573)

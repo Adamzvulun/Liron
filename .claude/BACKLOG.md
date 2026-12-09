@@ -3,13 +3,14 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- Nothing.
+- **Release v1.16.0, the songs** (15.6, #528; Adam's go 2026-12-09, HANDOFF 230).
 
 ## Next
-1. **Phase 15, songs** ([#522](https://github.com/Adamzvulun/Liron/issues/522)): the eval (#525) passes (HANDOFF 228). Next: the release (15.6, v1.16.0) at Adam's go, after his Vercel steps.
+1. **Measure songs heard by ear** (Adam's OK, 2026-12-09): the 8-song eval with LRCLIB's lyrics withheld, through the two-listen path; tune it if it's poor.
+2. **Paste the lyrics** (Adam's OK, 2026-12-09): an optional box for a song LRCLIB lacks; pasted lyrics go through the same snapping. Never sent to LRCLIB (Adam: no).
+3. **More lyrics sources:** research only (YouTube captions or descriptions, other databases: terms, prices, limits), then bring Adam the facts.
 
 ## Waiting for Adam
-- **The songs (HANDOFF 228):** Adam added the keys (2026-12-09) and raised Claude's Console cap to $10, so `SONGS_CLAUDE_MONTHLY_USD` should be `10`. Next: his go on 1.16.0.
 - **2.0.0's setup steps** ([ADR 0062](../docs/decisions/0062-backups-and-mail.md), [RUNNING](../docs/process/RUNNING.md#backups)): Resend as Supabase's mail: Adam signs up; then Claude asks for a Resend API key by the secure form, adds the domain, sets both projects' SMTP through the Supabase token, and gives Adam the DNS lines to paste in Vercel → Domains. The backups run: the first, 2026-12-06, dumped 608 KB from Postgres 17, encrypted (#633). A restore drill is owed.
 - **A first real friend** (2.0.0, #332): only Adam can invite one.
 - **After the release:** Adam deletes the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from the environment, and the `api.vercel.com` network secret if it's still there.
