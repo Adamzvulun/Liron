@@ -26,6 +26,8 @@ interface Card {
   to: number;
   words: string[];
   blanks: Blank[];
+  /** Word indexes the song still doubts: shown marked, never the missing word. */
+  doubt: number[];
 }
 
 type Row = Record<string, unknown>;
@@ -64,6 +66,7 @@ async function loadCards(db: SupabaseClient, api: SubjectApi): Promise<Card[]> {
       lines.map((l) => l.ar),
       status.get(item)?.reps ?? 0,
       rand,
+      line.doubt,
     );
     if (!blanks) return [];
     const nudge = nudges.get(p.video) ?? 0;
@@ -77,6 +80,7 @@ async function loadCards(db: SupabaseClient, api: SubjectApi): Promise<Card[]> {
         to: end - nudge,
         words: line.ar.trim().split(/\s+/),
         blanks,
+        doubt: line.doubt ?? [],
       },
     ];
   });
@@ -204,7 +208,15 @@ function CardView({
         {card.words.map((w, i) => {
           const b = hidden.get(i);
           return b === undefined || b < done.length ? (
-            <span key={i}>{w}</span>
+            <span key={i} className={card.doubt.includes(i) ? 'is-doubt' : undefined}>
+              {w}
+              {card.doubt.includes(i) && (
+                <span className="arabic__sr-only" lang="en" dir="ltr">
+                  {' '}
+                  (unsure)
+                </span>
+              )}
+            </span>
           ) : (
             <span key={i} role="img" aria-label="missing word">
               ____
@@ -212,6 +224,11 @@ function CardView({
           );
         })}
       </p>
+      {card.doubt.length > 0 && (
+        <p className="song__small">
+          Some words may be wrong. Unsure words are underlined with dots.
+        </p>
+      )}
       {blank && !finished && (
         <div className="arabic__choices is-words" lang="ar" dir="rtl" ref={choicesEl}>
           {blank.choices.map((c) => (
