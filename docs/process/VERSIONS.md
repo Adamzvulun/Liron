@@ -236,9 +236,9 @@ Phase 16 (#573): a landing page at `/` for signed-out visitors, with login at `/
 
 Phase 11 (#496), planned as v1.9.0. After v1.14.0, semantic versions can only go up, so the planned numbers below 1.14 are retired: each remaining phase ships as the next free number (Claude, 2026-12-05, with Adam's "you decide everything"). Notes: [releases/v1.15.0.md](releases/v1.15.0.md).
 
-### v1.13.0 — Songs *(planned; its build ships dark in v1.14.0; ships as the next free number)*
+### v1.16.0 — The singer's corner *(released 2026-12-09)*
 
-Phase 15 (#522): paste a YouTube link and learn the song, line by line, in karaoke style ([song-karaoke.md](../game/song-karaoke.md), ADR 0059 Proposed).
+Phase 15 (#522), planned as v1.13.0: paste a YouTube link and learn the song, line by line, in karaoke style ([song-karaoke.md](../game/song-karaoke.md), ADR 0059 Accepted). Its build shipped dark in v1.14.0; 15.6 switched it on, with everything `dev` held (the weekly league, the backups, the Signal Tower fix). Notes: [releases/v1.16.0.md](releases/v1.16.0.md).
 
 ## The road ahead: 2.0.0 and after *(accepted 2026-12-05, [ADR 0061](../decisions/0061-the-road-past-one-x.md))*
 

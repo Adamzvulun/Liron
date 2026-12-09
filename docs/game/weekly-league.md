@@ -1,6 +1,6 @@
 # The weekly league (#571)
 
-- **Chapter:** 2.2 in [ADR 0061](../decisions/0061-the-road-past-one-x.md)'s 2.0.0, *The Fellowship opens*. It is built on `dev` ahead of the first friend, and shows only to a player who has one.
+- **Chapter:** 2.2 in [ADR 0061](../decisions/0061-the-road-past-one-x.md)'s 2.0.0, *The Fellowship opens*. Released in v1.16.0 ahead of the first friend; it shows only to a player who has one.
 - **Research:** [fellowship-2-0-2026-12-05.md](../research/fellowship-2-0-2026-12-05.md) §3.
 - **Written:** 2026-12-05, during `/away`. Adam confirmed its choices the same day ("ok to all") and asked for rewards by placement brackets.
 

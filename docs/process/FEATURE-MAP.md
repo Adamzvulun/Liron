@@ -97,7 +97,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The wire: live Morse between friends | ✅ | 3.6 |
 | Friends learning Arabic from the deck | ✅ v1.1 | ADR 0050 |
 | Opening the Fellowship to a first real friend | ⏳ | 3.7, #332 |
-| A weekly league | 🧪 | 2.2, #571, [spec](../game/weekly-league.md) |
+| A weekly league | ✅ v1.16.0 (shown only with a friend) | 2.2, #571, [spec](../game/weekly-league.md) |
 
 ## 9. A third guild
 | Feature | Status | Where |
@@ -113,13 +113,13 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Our own error log | ✅ v1.8 | 10.1 |
 | CI: unit, browser and accessibility tests; the Arabic-Latin agreement check | ✅ | 13.1, CI.md |
 | The data budget: size report built; the retention ADR needs production numbers | ⏳ blocked | 13.2, #516 |
-| Weekly encrypted backups of the live database | 🧪 running weekly since 2026-12-06 (first run green, 608 KB); a restore drill owed | 2.3, #568, [ADR 0062](../decisions/0062-backups-and-mail.md) |
+| Weekly encrypted backups of the live database | ✅ v1.16.0; running weekly since 2026-12-06 (first run green, 608 KB); a restore drill owed | 2.3, #568, [ADR 0062](../decisions/0062-backups-and-mail.md) |
 
 ## Now / Next / Later
 
 The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); each opens on one decision of Adam's.
 
-- **Now:** Adam plays a round of *Hear it* (v1.15.0) on his phone.
+- **Now:** Adam tries a song on the live site (v1.16.0).
 - **Next:**
   - **1.16.0, songs:** released 2026-12-09 (15.6);
   - **2.0.0, the Fellowship opens:** a first real friend (3.7), then reset emails through Resend, a weekly league and backups (ADR 0062).
