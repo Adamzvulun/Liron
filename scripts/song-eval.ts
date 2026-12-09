@@ -1,5 +1,5 @@
 // The songs' listening eval (Phase 15.3b, #525): a listen to each song you name, scored against
-// LRCLIB's synced text. Run by hand, never in CI: it calls Gemini (paid) and the explain chain.
+// LRCLIB's synced text, on the lyrics path (LRCLIB's words as the hint). Run by hand, never in CI: it calls Gemini (paid) and the explain chain.
 //
 //   echo '[{"video":"<11-char id>","lrclibId":123}]' > /path/outside/the/repo/songs.json
 //   GEMINI_SONGS_API_KEY=… GROQ_API_KEY=… ANTHROPIC_API_KEY=… node scripts/song-eval.ts /path/outside/the/repo/songs.json
@@ -14,10 +14,12 @@ import {
   explainBatch,
   modelFor,
   modelsOf,
+  plainOf,
   type Ctx,
   type Env,
   type Line,
 } from '../api/song.ts';
+import { alignLines, edits, normalize, parseSynced } from './song-score.ts';
 
 const env: Env = process.env;
 const key = env.GEMINI_SONGS_API_KEY;
@@ -27,36 +29,6 @@ if (!key || !file) {
   process.exit(2);
 }
 const songs = JSON.parse(readFileSync(file, 'utf8')) as { video: string; lrclibId: number }[];
-
-/** Alef/hamza forms, taa marbuta, ya/alef maqsura and marks folded, so spelling alone isn't an error. */
-export const normalize = (s: string) =>
-  s
-    .replace(/[ً-ْٰـ]/gu, '')
-    .replace(/[أإآٱ]/gu, 'ا')
-    .replace(/[ؤئ]/gu, 'ء')
-    .replace(/ة/gu, 'ه')
-    .replace(/[ىي]/gu, 'ي')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .split(/\s+/)
-    .filter(Boolean);
-
-/** Word edits (insert, delete, change) between two word lists. */
-export function edits(a: string[], b: string[]): number {
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i];
-    for (let j = 1; j <= b.length; j++)
-      row.push(
-        Math.min(
-          (prev[j] ?? 0) + 1,
-          (row[j - 1] ?? 0) + 1,
-          (prev[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
-        ),
-      );
-    prev = row;
-  }
-  return prev[b.length] ?? 0;
-}
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? NaN;
 const ctx: Ctx = { env, f: fetch, user: 'eval', rpc: async () => 0, rows: async () => [] };
@@ -70,13 +42,12 @@ for (const [n, s] of songs.entries()) {
     await fetch(`https://lrclib.net/api/get/${s.lrclibId}`, {
       headers: { 'User-Agent': 'Waymark song-eval (https://github.com/Adamzvulun/Liron)' },
     })
-  ).json()) as { duration: number; syncedLyrics: string };
-  const ref = rec.syncedLyrics.split('\n').flatMap((r) => {
-    const m = /^\[(\d+):([\d.]+)\]\s*(.+)$/.exec(r.trim());
-    return m ? [{ start: Number(m[1]) * 60 + Number(m[2]), ar: m[3] ?? '' }] : [];
-  });
+  ).json()) as { duration: number; syncedLyrics: string; plainLyrics: string | null };
+  const ref = parseSynced(rec.syncedLyrics);
+  // The lyrics path, as the app takes it for every song LRCLIB has: its words go in as the hint.
+  const hint = plainOf({ synced: rec.syncedLyrics, plain: rec.plainLyrics });
   const model = modelFor(modelsOf(env), 0);
-  const got = await askListen(fetch, key, model, s.video, null, rec.duration);
+  const got = await askListen(fetch, key, model, s.video, hint, rec.duration);
   const lines: Line[] = got.lines ?? [];
   if (!lines.length) {
     console.log(`#${n + 1}: no usable listen (busy=${got.busy})`);
@@ -89,16 +60,9 @@ for (const [n, s] of songs.entries()) {
       lines.flatMap((l) => normalize(l.ar)),
     ) / Math.max(1, refWords.length);
   werAll.push(wer);
-  // Each reference line is matched to the heard line closest in words, then compared in time.
-  for (const r of ref) {
-    const rw = normalize(r.ar);
-    const best = lines
-      .map((l) => ({ l, d: edits(rw, normalize(l.ar)) }))
-      .sort(
-        (x, y) => x.d - y.d || Math.abs(x.l.start - r.start) - Math.abs(y.l.start - r.start),
-      )[0];
-    if (best) startErrors.push(Math.abs(best.l.start - r.start));
-  }
+  // Each reference line is lined up, in order, with the heard line it was sung in.
+  const path = alignLines(ref, lines);
+  ref.forEach((r, i) => startErrors.push(Math.abs((lines[path[i] ?? 0]?.start ?? 0) - r.start)));
   for (let i = 0; i < lines.length; i += 20) {
     const out = await explainBatch(
       ctx,

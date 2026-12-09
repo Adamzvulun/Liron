@@ -540,6 +540,23 @@ describe('handle', () => {
     expect(JSON.parse(String(save?.[1]?.body)).p_explained).toHaveLength(3);
   });
 
+  it('a Claude error is logged, then falls back to Gemini', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const w = world({
+      song: READY,
+      claude: { status: 400, body: { error: { message: 'not scoped to a workspace' } } },
+      gemini: () => gem(explainedFor(2)),
+    });
+    const res = await w.call({ op: 'explain' });
+    expect(await res.json()).toEqual({ state: 'ready', left: 0 });
+    expect(log).toHaveBeenCalledWith(
+      'song: Claude refused',
+      400,
+      expect.stringContaining('not scoped to a workspace'),
+    );
+    log.mockRestore();
+  });
+
   it('Claude’s answer is used, and its spend counted', async () => {
     const w = world({ song: READY, claude: claudeSays(explainedFor(2)) });
     await w.call({ op: 'explain' });

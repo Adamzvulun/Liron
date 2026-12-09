@@ -501,7 +501,15 @@ async function askClaude(c: Ctx, system: string, user: string, schema: { type: s
       }),
       signal: AbortSignal.timeout(EXPLAIN_MS),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      // Shown in Vercel's logs: a bad key or setting would otherwise fall back to Gemini unseen.
+      console.error(
+        'song: Claude refused',
+        res.status,
+        (await res.text().catch(() => '')).slice(0, 300),
+      );
+      return null;
+    }
     const j = (await res.json().catch(() => null)) as {
       stop_reason?: string;
       usage?: Rec;
@@ -638,7 +646,7 @@ export function syncedLines(lrc: string, total: number): Line[] {
   return rows.map((r, i) => ({ start: r.start, end: rows[i + 1]?.start ?? total, ar: r.ar }));
 }
 
-const plainOf = (r: { synced: string | null; plain: string | null }) =>
+export const plainOf = (r: { synced: string | null; plain: string | null }) =>
   (r.plain ?? (r.synced ?? '').replace(/^\[[^\]]*\]\s*/gm, '')).slice(0, 8000) || null;
 
 // ---- the handler -------------------------------------------------------------------------

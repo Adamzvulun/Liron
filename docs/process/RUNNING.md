@@ -118,7 +118,8 @@ People who ask to join on the landing page ([ADR 0060](../decisions/0060-a-landi
 - **Limits.** 5 new songs a day per player (opening a song someone already opened is free), 7 hours of video a day game-wide (each song counted at no more than 10 minutes), 20 word fixes a day per player. Claude's spend is counted in `songs_budget` (millionths of a dollar a month); at 80% of `SONGS_CLAUDE_MONTHLY_USD` explaining falls back to Gemini, then Groq. Adam's Claude Console limit is the hard stop; Google's budget only warns.
 - **Songs stuck in *listening*.** Table Editor → `songs`, filtered on `state = listening`. One is normal while Gemini is busy; the corner retries on its own. `lease_until` in the future means a listen is running (at most one game-wide). After 4 paid answers that couldn't be used, a song fails as `unheard` so no one pays for it again; to give one another chance, set `state` back to `listening` and `paid_tries` to 0.
 - **A bad word fix.** Any player can undo it in the corner. The history is in `song_fixes`.
-- **The real cost per song** goes here after the eval (`scripts/song-eval.ts`, #525).
+- **The real cost per song** (the eval, 2026-12-09: 20 paid listens of 5 songs, 2½ to 5 minutes long): a listen on `gemini-3.6-flash` costs **$0.029** on average ($0.022–0.037; about 14–28K video tokens in, 2–4K out with its thinking), and explaining on `gemini-3.5-flash-lite` about $0.007 a song. Claude's share isn't measured yet: every call was refused (a key not scoped to a workspace, HANDOFF 226); the research's estimate is about $0.10 a song. So a new song costs about **$0.04 without Claude and about $0.13 with it**, once; 3.6 Flash's price doubles on 2027-01-01. Both projects have a $5 monthly cap (Gemini in AI Studio → Spend, Claude in the Console).
+- **Claude refusing.** Vercel → the project → Logs, search `song: Claude refused`: the status and the API's reason. Explaining still works meanwhile, on Gemini.
 
 ## Releasing
 
