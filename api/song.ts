@@ -261,7 +261,8 @@ const TO_SCHEME: Record<string, string> = {
 const SCHEME_OK = /^[btŧjɧxdđrzsšʂɖʈʐ3ɣfpvqgklmnhwyʔaáāiíīuúūeéēoóō\s\-.,?!…']*$/;
 
 export const toScheme = (s: string) =>
-  [...s.normalize('NFC').toLowerCase()].map((c) => TO_SCHEME[c] ?? c).join('');
+  // ch first (Iraqi چ, or English ch), so the lone c below doesn't make it kh.
+  [...s.normalize('NFC').toLowerCase().replace(/ch/g, 'č')].map((c) => TO_SCHEME[c] ?? c).join('');
 
 /** A Latin line in the scheme, or null when it still has a letter outside it, or is empty. */
 export function latinOf(s: string): string | null {

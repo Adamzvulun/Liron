@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   checkLines,
+  normalize,
   splitByHint,
   claudeAllowed,
   explainUser,
@@ -72,6 +73,12 @@ describe('splitting by the hint', () => {
       { start: 33 + (8 * 5) / 11, end: 41, ar: 'غرامك أوف يابا شو سوى بية' },
     ]);
   });
+  it('compares letters, so a phrase written as one word still splits', () => {
+    const heard = { start: 41, end: 49, ar: 'بنية ويا بنية ويا بنية غرامك أوف يابا شسوى بية' };
+    const parts = splitByHint([heard], hint).map((l) => l.ar);
+    expect(parts).toEqual(['بنية ويا بنية ويا بنية', 'غرامك أوف يابا شسوى بية']);
+    expect(normalize('یابة کلام')).toEqual(normalize('يابه كلام'));
+  });
   it('keeps a line that matches one hint line, or none', () => {
     const one = { start: 1, end: 3, ar: 'اجت شلة بنات واحدة بالنص' }; // one edit: a whole match
     const other = { start: 4, end: 6, ar: 'كلام ما في الكلمات أبدا' };
@@ -100,6 +107,7 @@ describe('explaining', () => {
     );
     expect(latinOf('hello 日本')).toBeNull();
     expect(latinOf('ж')).toBeNull();
+    expect(latinOf('šaɧchī-lak')).toBe('šaɧtšī-lak');
     expect(latinOf('w halla2 šiftak biyḧibbina ɧaʖne asʰar maṛɖāš šaɧčī cash 7abibi 5ali')).toBe(
       'w hallaʔ šiftak biyɧibbina ɧa3ne ashar marɖāš šaɧtšī kash ɧabibi xali',
     );
