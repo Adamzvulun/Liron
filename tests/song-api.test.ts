@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   checkLines,
+  normalize,
   splitByHint,
   claudeAllowed,
   explainUser,
@@ -57,8 +58,8 @@ describe('video id, times, lengths', () => {
   });
   it('rotates models by attempt', () => {
     const m = modelsOf(ENV);
-    expect(m).toEqual(['gemini-3.6-flash', 'gemini-3.5-flash-lite']);
-    expect([0, 1, 2].map((i) => modelFor(m, i))).toEqual([m[0], m[1], m[0]]);
+    expect(m).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']);
+    expect([0, 1, 2, 3].map((i) => modelFor(m, i))).toEqual([m[0], m[1], m[2], m[0]]);
     expect(modelsOf({ SONGS_GEMINI_MODELS: 'x, y' })).toEqual(['x', 'y']);
   });
 });
@@ -71,6 +72,12 @@ describe('splitting by the hint', () => {
       { start: 33, end: 33 + (8 * 5) / 11, ar: 'بنية ويا بنية ويا بنية' },
       { start: 33 + (8 * 5) / 11, end: 41, ar: 'غرامك أوف يابا شو سوى بية' },
     ]);
+  });
+  it('compares letters, so a phrase written as one word still splits', () => {
+    const heard = { start: 41, end: 49, ar: 'بنية ويا بنية ويا بنية غرامك أوف يابا شسوى بية' };
+    const parts = splitByHint([heard], hint).map((l) => l.ar);
+    expect(parts).toEqual(['بنية ويا بنية ويا بنية', 'غرامك أوف يابا شسوى بية']);
+    expect(normalize('یابة کلام')).toEqual(normalize('يابه كلام'));
   });
   it('keeps a line that matches one hint line, or none', () => {
     const one = { start: 1, end: 3, ar: 'اجت شلة بنات واحدة بالنص' }; // one edit: a whole match
@@ -99,7 +106,11 @@ describe('explaining', () => {
       'ŧalāŧa đahab šams ʈayyib ɖaw ʐill ɣaib e',
     );
     expect(latinOf('hello 日本')).toBeNull();
-    expect(latinOf('c')).toBeNull();
+    expect(latinOf('ж')).toBeNull();
+    expect(latinOf('šaɧchī-lak')).toBe('šaɧtšī-lak');
+    expect(latinOf('w halla2 šiftak biyḧibbina ɧaʖne asʰar maṛɖāš šaɧčī cash 7abibi 5ali')).toBe(
+      'w hallaʔ šiftak biyɧibbina ɧa3ne ashar marɖāš šaɧtšī kash ɧabibi xali',
+    );
     expect(latinOf('  ')).toBeNull();
   });
   it('checks an AI answer against the schema', () => {
@@ -113,7 +124,7 @@ describe('explaining', () => {
     expect(validateExplained(good, 2)).toBeNull();
     expect(validateExplained({ ...good, lines: [{ en: 5 }] }, 1)).toBeNull();
     expect(validateExplained({ lines: good.lines }, 1)).toBeNull();
-    const bad = { ...good, lines: [{ ...good.lines[0], latin: 'q w c' }] };
+    const bad = { ...good, lines: [{ ...good.lines[0], latin: 'q w ж' }] };
     expect(validateExplained(bad, 1)?.lines[0]?.latin).toBeNull();
     const html = { ...good, lines: [{ ...good.lines[0], en: '<b>moon</b>' }] };
     expect(validateExplained(html, 1)?.lines[0]?.en).toBe('bmoon/b');
@@ -345,7 +356,7 @@ describe('handle', () => {
     const gemUrl = w.f.mock.calls
       .map((c) => String(c[0]))
       .find((u) => u.includes('generativelanguage'));
-    expect(gemUrl).toContain('models/gemini-3.5-flash-lite:');
+    expect(gemUrl).toContain('models/gemini-3.6-flash:');
     const save = w.f.mock.calls.find((c) => String(c[0]).includes('save_song_lines'));
     expect(JSON.parse(String(save?.[1]?.body))).toMatchObject({ p_source: 'heard' });
   });

@@ -38,7 +38,7 @@ Option A, with C as the hint and the stand-in.
   - LRCLIB's lyrics, when found, go with it as a hint.
   - Times are asked as `MM:SS.s` text and parsed by us. The tests showed Gemini writes 1:07 as "107" when asked for seconds.
 - **Models.** A setting, not code, tried in turn on 503 or 429.
-  - **Paid tier:** `gemini-3.6-flash`, then `gemini-3.5-flash-lite`.
+  - **Paid tier:** `gemini-3.6-flash`, then `gemini-3.5-flash-lite`. *Amended 2026-12-09:* `gemini-3.8-flash` first, then `gemini-3.6-flash`, then `gemini-3.5-flash-lite`. The eval (#525, 8 songs) had 94% of lines within 1 s on 3.8 against 79–86% on 3.6, at the same price ($0.75 in, $3.75 out per million tokens until 2026-12-31).
   - **Free tier:** `gemini-3.5-flash-lite`, then `gemini-flash-lite-latest`. `gemini-3.6-flash` is kept for second listens, because its free tier is 20 requests a day per project (found in testing; research §K).
 - **A Google Cloud project of the songs' own,** so they never share the Radio Room's quota (limits are per project).
 - **Every listen is clipped to the first 10 minutes,** and each server call makes one attempt; the corner drives retries.

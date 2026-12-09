@@ -62,7 +62,8 @@ const STATUS: Record<Failure, number> = {
   failed: 502,
 };
 
-export const DEFAULT_MODELS = 'gemini-3.6-flash,gemini-3.5-flash-lite';
+// 3.8 Flash times lines best (the eval, #525: 94% within 1 s on 8 songs, against 79-86% on 3.6).
+export const DEFAULT_MODELS = 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite';
 const EXPLAIN_GEMINI = 'gemini-3.5-flash-lite';
 const GROQ_MODEL = 'openai/gpt-oss-120b';
 const CLAUDE_MODEL = 'claude-opus-5-5';
@@ -120,13 +121,18 @@ export const normalize = (s: string) =>
     .replace(/[أإآٱ]/gu, 'ا')
     .replace(/[ؤئ]/gu, 'ء')
     .replace(/ة/gu, 'ه')
-    .replace(/[ىي]/gu, 'ي')
+    .replace(/[ىيی]/gu, 'ي')
+    .replace(/ک/gu, 'ك')
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
     .filter(Boolean);
 
 /** Word edits (insert, delete, change) between two word lists. */
-export function edits(a: string[], b: string[]): number {
+export function edits(
+  a: string[],
+  b: string[],
+  same: (x: string, y: string) => boolean = (x, y) => x === y,
+): number {
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
     const row = [i];
@@ -135,7 +141,7 @@ export function edits(a: string[], b: string[]): number {
         Math.min(
           (prev[j] ?? 0) + 1,
           (row[j - 1] ?? 0) + 1,
-          (prev[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
+          (prev[j - 1] ?? 0) + (same(a[i - 1] ?? '', b[j - 1] ?? '') ? 0 : 1),
         ),
       );
     prev = row;
@@ -153,15 +159,21 @@ export function splitByHint(lines: Line[], hint: string): Line[] {
     .split('\n')
     .map(normalize)
     .filter((h) => h.length);
-  // Edits from w to its closest hint line, or Infinity if none is close.
-  const dist = (w: string[]) =>
-    Math.min(
-      ...hints.map((h) => {
-        const d = edits(w, h);
-        // A third of the words may differ; a line of one or two words must match exactly.
-        return d <= Math.floor(h.length / 3) ? d : Infinity;
+  // Letter edits from w to its closest hint line, or Infinity if none is close: letters, not
+  // words, so شسوى still matches شو سوى. Under a third may differ; short lines must match closely.
+  const letters = (w: string[]) => [...w.join('')];
+  const hintLetters = hints.map(letters);
+  const longest = Math.max(0, ...hintLetters.map((h) => h.length));
+  const dist = (w: string[]) => {
+    const a = letters(w);
+    if (a.length > 1.5 * longest) return Infinity;
+    return Math.min(
+      ...hintLetters.map((h) => {
+        const d = edits(a, h);
+        return d <= Math.floor((h.length - 1) / 3) ? d : Infinity;
       }),
     );
+  };
   // best[i]: the fewest edits to cut words i.. into hint lines, and where the next seam is.
   const parts = (w: string[]): number[] | null => {
     const best: { cost: number; next: number }[] = [{ cost: 0, next: w.length }];
@@ -204,7 +216,7 @@ export const modelsOf = (env: Env) =>
     .map((m) => m.trim())
     .filter(Boolean);
 export const modelFor = (models: readonly string[], attempt: number) =>
-  models[attempt % models.length] ?? 'gemini-3.6-flash';
+  models[attempt % models.length] ?? 'gemini-3.8-flash';
 
 // ---- the Latin scheme --------------------------------------------------------------------
 
@@ -232,12 +244,25 @@ const TO_SCHEME: Record<string, string> = {
   ʾ: 'ʔ',
   ʼ: 'ʔ',
   ɡ: 'g',
+  // Seen in Claude's answers in the eval (#525): other ح and ع glyphs, Arabizi digits, Iraqi چ.
+  ḩ: 'ɧ',
+  ḧ: 'ɧ',
+  ʖ: '3',
+  ʰ: 'h',
+  ṛ: 'r',
+  č: 'tš',
+  '2': 'ʔ',
+  '5': 'x',
+  '7': 'ɧ',
+  // shortcut: c is an English loanword's hard c (cash, back); a soft c (center) comes out k too.
+  c: 'k',
 };
 // The scheme's consonants and vowels (latinToHebrew's tables), then space, hyphen, punctuation.
 const SCHEME_OK = /^[btŧjɧxdđrzsšʂɖʈʐ3ɣfpvqgklmnhwyʔaáāiíīuúūeéēoóō\s\-.,?!…']*$/;
 
 export const toScheme = (s: string) =>
-  [...s.normalize('NFC').toLowerCase()].map((c) => TO_SCHEME[c] ?? c).join('');
+  // ch first (Iraqi چ, or English ch), so the lone c below doesn't make it kh.
+  [...s.normalize('NFC').toLowerCase().replace(/ch/g, 'č')].map((c) => TO_SCHEME[c] ?? c).join('');
 
 /** A Latin line in the scheme, or null when it still has a letter outside it, or is empty. */
 export function latinOf(s: string): string | null {
