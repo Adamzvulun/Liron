@@ -1,34 +1,8 @@
 // Scoring for the songs eval (scripts/song-eval.ts, #525): word error and line timing against LRCLIB.
 
-/** Alef/hamza forms, taa marbuta, ya/alef maqsura and marks folded, so spelling alone isn't an error. */
-export const normalize = (s: string) =>
-  s
-    .replace(/[ً-ْٰـ]/gu, '')
-    .replace(/[أإآٱ]/gu, 'ا')
-    .replace(/[ؤئ]/gu, 'ء')
-    .replace(/ة/gu, 'ه')
-    .replace(/[ىي]/gu, 'ي')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .split(/\s+/)
-    .filter(Boolean);
+import { edits, normalize } from '../api/song.ts';
 
-/** Word edits (insert, delete, change) between two word lists. */
-export function edits(a: string[], b: string[]): number {
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i];
-    for (let j = 1; j <= b.length; j++)
-      row.push(
-        Math.min(
-          (prev[j] ?? 0) + 1,
-          (row[j - 1] ?? 0) + 1,
-          (prev[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
-        ),
-      );
-    prev = row;
-  }
-  return prev[b.length] ?? 0;
-}
+export { edits, normalize };
 
 export type Timed = { start: number; ar: string };
 

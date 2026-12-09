@@ -62,18 +62,23 @@ for (const [n, s] of songs.entries()) {
   werAll.push(wer);
   // Each reference line is lined up, in order, with the heard line it was sung in.
   const path = alignLines(ref, lines);
-  ref.forEach((r, i) => startErrors.push(Math.abs((lines[path[i] ?? 0]?.start ?? 0) - r.start)));
+  const errs = ref.map((r, i) => Math.abs((lines[path[i] ?? 0]?.start ?? 0) - r.start));
+  startErrors.push(...errs);
+  const timing = `median ${median(errs).toFixed(2)} s, ${Math.round((100 * errs.filter((e) => e <= 1).length) / errs.length)}% within 1 s`;
   for (let i = 0; i < lines.length; i += 20) {
-    const out = await explainBatch(
-      ctx,
-      [...new Set(lines.slice(i, i + 20).map((l) => l.ar))],
-      false,
-    );
-    const asked = Math.min(20, lines.length - i);
-    latinAll += out?.lines.length ?? asked;
-    latinOk += out?.lines.filter((l) => l.latin).length ?? 0;
+    const texts = [...new Set(lines.slice(i, i + 20).map((l) => l.ar))];
+    const out = await explainBatch(ctx, texts, false);
+    // Lines sung in English rightly have no Latin; only Arabic lines are scored.
+    texts.forEach((ar, k) => {
+      if (!/[\u0600-\u06FF]/u.test(ar)) return;
+      latinAll++;
+      if (out?.lines[k]?.latin) latinOk++;
+      else console.error(`  no Latin: ${ar}`);
+    });
   }
-  console.log(`#${n + 1}: ${model}, ${lines.length} lines, WER ${(wer * 100).toFixed(1)}%`);
+  console.log(
+    `#${n + 1}: ${model}, ${lines.length} lines, WER ${(wer * 100).toFixed(1)}%, ${timing}`,
+  );
 }
 
 const row = (name: string, value: number, pass: boolean) =>

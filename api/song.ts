@@ -21,6 +21,8 @@ export interface Env {
   GEMINI_SONGS_API_KEY?: string;
   GROQ_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
+  /** The Console workspace (wrkspc_…) a key scoped to the whole organization must name. */
+  ANTHROPIC_WORKSPACE_ID?: string;
   /** Comma-separated, tried by attempt number: Google renames models often. */
   SONGS_GEMINI_MODELS?: string;
   /** Claude's monthly budget in dollars. Provisional (Adam hasn't set it): default 10. */
@@ -109,6 +111,90 @@ export function checkLines(
     last = start;
   }
   return out;
+}
+
+/** Alef/hamza forms, taa marbuta, ya/alef maqsura and marks folded, so spelling alone isn't an error. */
+export const normalize = (s: string) =>
+  s
+    .replace(/[ً-ْٰـ]/gu, '')
+    .replace(/[أإآٱ]/gu, 'ا')
+    .replace(/[ؤئ]/gu, 'ء')
+    .replace(/ة/gu, 'ه')
+    .replace(/[ىي]/gu, 'ي')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+
+/** Word edits (insert, delete, change) between two word lists. */
+export function edits(a: string[], b: string[]): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++)
+      row.push(
+        Math.min(
+          (prev[j] ?? 0) + 1,
+          (row[j - 1] ?? 0) + 1,
+          (prev[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
+        ),
+      );
+    prev = row;
+  }
+  return prev[b.length] ?? 0;
+}
+
+/**
+ * A heard line that holds two or more of the hint's lines, split at their seams, each part timed
+ * by its share of the words. Gemini sometimes joins two sung lines into one 8 s line even with the
+ * hint (#525). A line that matches a hint line as a whole is kept.
+ */
+export function splitByHint(lines: Line[], hint: string): Line[] {
+  const hints = hint
+    .split('\n')
+    .map(normalize)
+    .filter((h) => h.length);
+  // Edits from w to its closest hint line, or Infinity if none is close.
+  const dist = (w: string[]) =>
+    Math.min(
+      ...hints.map((h) => {
+        const d = edits(w, h);
+        // A third of the words may differ; a line of one or two words must match exactly.
+        return d <= Math.floor(h.length / 3) ? d : Infinity;
+      }),
+    );
+  // best[i]: the fewest edits to cut words i.. into hint lines, and where the next seam is.
+  const parts = (w: string[]): number[] | null => {
+    const best: { cost: number; next: number }[] = [{ cost: 0, next: w.length }];
+    for (let i = w.length - 1; i >= 0; i--) {
+      best[w.length - i] = { cost: Infinity, next: w.length };
+      for (let j = i + 1; j <= w.length; j++) {
+        const cost =
+          dist(w.slice(i, j).flatMap(normalize)) + (best[w.length - j]?.cost ?? Infinity);
+        if (cost < (best[w.length - i]?.cost ?? Infinity)) best[w.length - i] = { cost, next: j };
+      }
+    }
+    if (!Number.isFinite(best[w.length]?.cost)) return null;
+    const cut: number[] = [];
+    for (let i = 0; i < w.length;) {
+      const j = best[w.length - i]?.next ?? w.length;
+      cut.push(j - i);
+      i = j;
+    }
+    return cut;
+  };
+  return lines.flatMap((l) => {
+    const w = l.ar.split(/\s+/).filter(Boolean);
+    // The cap keeps the seam search small; no sung line runs past 40 words.
+    if (w.length < 2 || w.length > 40 || Number.isFinite(dist(w.flatMap(normalize)))) return [l];
+    const cut = parts(w);
+    if (!cut || cut.length < 2) return [l];
+    let at = 0;
+    return cut.map((n) => {
+      const start = l.start + ((l.end - l.start) * at) / w.length;
+      const ar = w.slice(at, (at += n)).join(' ');
+      return { start, end: l.start + ((l.end - l.start) * at) / w.length, ar };
+    });
+  });
 }
 
 /** The model for this attempt: the list rotates, so a busy model gives way to the next. */
@@ -471,7 +557,8 @@ export async function askListen(
   );
   const heard = busy ? null : validateHeard(parseJson(text));
   // No singing or not Arabic needs no times; otherwise the times must be sound.
-  const lines = heard && heard.singing && heard.arabic ? checkLines(heard.rows, duration) : null;
+  const checked = heard && heard.singing && heard.arabic ? checkLines(heard.rows, duration) : null;
+  const lines = checked && hint ? splitByHint(checked, hint) : checked;
   return { busy, answered: text !== null, heard, lines: lines?.length ? lines : null };
 }
 
@@ -487,6 +574,9 @@ async function askClaude(c: Ctx, system: string, user: string, schema: { type: s
         'anthropic-version': '2026-10-21',
         'anthropic-beta': 'server-side-fallback-2026-07-01',
         'content-type': 'application/json',
+        ...(c.env.ANTHROPIC_WORKSPACE_ID && {
+          'anthropic-workspace-id': c.env.ANTHROPIC_WORKSPACE_ID,
+        }),
       },
       body: JSON.stringify({
         model: CLAUDE_MODEL,
