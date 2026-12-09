@@ -60,8 +60,13 @@ describe('video id, times, lengths', () => {
   });
   it('rotates models by attempt', () => {
     const m = modelsOf(ENV);
-    expect(m).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']);
-    expect([0, 1, 2, 3].map((i) => modelFor(m, i))).toEqual([m[0], m[1], m[2], m[0]]);
+    expect(m).toEqual([
+      'gemini-4-hydrogen',
+      'gemini-3.8-flash',
+      'gemini-3.6-flash',
+      'gemini-3.5-flash-lite',
+    ]);
+    expect([0, 1, 4].map((i) => modelFor(m, i))).toEqual([m[0], m[1], m[0]]);
     expect(modelsOf({ SONGS_GEMINI_MODELS: 'x, y' })).toEqual(['x', 'y']);
   });
 });
@@ -436,7 +441,7 @@ describe('handle', () => {
     const gemUrl = w.f.mock.calls
       .map((c) => String(c[0]))
       .find((u) => u.includes('generativelanguage'));
-    expect(gemUrl).toContain('models/gemini-3.6-flash:');
+    expect(gemUrl).toContain('models/gemini-3.8-flash:');
     const save = w.f.mock.calls.find((c) => String(c[0]).includes('save_song_lines'));
     expect(JSON.parse(String(save?.[1]?.body))).toMatchObject({ p_source: 'heard' });
   });

@@ -64,8 +64,11 @@ const STATUS: Record<Failure, number> = {
   failed: 502,
 };
 
-// 3.8 Flash times lines best (the eval, #525: 94% within 1 s on 8 songs, against 79-86% on 3.6).
-export const DEFAULT_MODELS = 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite';
+// Of the Flash models, 3.8 times lines best (the eval, #525: 94% within 1 s on 8 songs, against 79-86% on 3.6).
+// Hydrogen first (#663): fewer wrong words by ear on niche songs and 76% within 1 s against 61%;
+// a busy or 429 Hydrogen makes the corner's next try use Flash.
+export const DEFAULT_MODELS =
+  'gemini-4-hydrogen,gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite';
 const EXPLAIN_GEMINI = 'gemini-3.5-flash-lite';
 const GROQ_MODEL = 'openai/gpt-oss-120b';
 const CLAUDE_MODEL = 'claude-opus-5-5';
