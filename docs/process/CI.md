@@ -1,6 +1,6 @@
 # CI (issue #14)
 
-`.github/workflows/db-migrate.yml` applies database migrations on pushes to `dev` and `main` that touch `supabase/migrations/`, `sources/`, `scripts/content/` or `src/core/content/` (ADR 0018), or when run by hand. The `migrate` job takes well under a minute. A second job, `content`, then uploads the private content (ADR 0023); it has a 20-minute limit, and the first full upload took about 26 minutes.
+`.github/workflows/db-migrate.yml` applies database migrations on pushes to `dev` and `main` that touch `supabase/migrations/`, `sources/`, `scripts/content/` or `src/core/content/` (ADR 0018), or when the workflow file itself changes, or when run by hand. The `migrate` job takes well under a minute; installing the Supabase CLI gets 3 minutes and one retry, since its download once hung until the job's 10 minutes ran out (v1.16.0). Only Adam can re-run a run or start one by hand (the cloud session gets a 403); Claude's route is a change to the workflow reaching the branch. A second job, `content`, then uploads the private content (ADR 0023); it has a 20-minute limit, and the first full upload took about 26 minutes.
 
 `.github/workflows/release-tags.yml` runs on every push to `main` (and by hand), with `contents: write` only. It tags past releases from `scripts/tag-releases.sh`'s list, tags the `package.json` version at the pushed commit, and publishes a GitHub Release for each tag without one, from `docs/process/releases/<tag>.md`. Cloud Claude sessions can't write tags or releases, so CI does it. Re-running changes nothing that exists.
 
