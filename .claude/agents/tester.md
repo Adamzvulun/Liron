@@ -1,6 +1,6 @@
 ---
 name: tester
-description: Runs the full local checks, writes e2e and axe tests, and finds the root cause of red tests or bugs. Use after building and before every PR, and for any failing test.
+description: Runs the local checks, writes e2e and axe tests, and finds the root cause of red tests or bugs. Use after building and before every PR, and for any failing test.
 model: sonnet
 effort: medium
 tools: Read, Edit, Write, Grep, Glob, Bash
