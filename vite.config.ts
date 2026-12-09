@@ -32,7 +32,7 @@ export default defineConfig({
     // `npm run coverage` (ADR 0030): a report to read, not a gate.
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.{ts,tsx}', 'scripts/**/*.ts'],
+      include: ['src/**/*.{ts,tsx}', 'api/**/*.ts', 'scripts/**/*.ts'],
       exclude: ['**/*.test.{ts,tsx}', '**/*.d.ts'],
       reporter: ['text-summary', 'html'],
     },
