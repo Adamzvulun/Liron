@@ -57,10 +57,37 @@ for (const [n, s] of songs.entries()) {
   // SONG_EVAL_ANY_LENGTH=1: the upload's length may not be LRCLIB's (an intro, a live take), and the
   // app checks lines against the player's real length; allow the full 10-minute listen instead.
   const length = process.env.SONG_EVAL_ANY_LENGTH === '1' ? 600 : rec.duration;
-  const got = await askListen(fetch, key, model, s.video, hint, length);
+  // SONG_EVAL_CONTEXT=1 (#662): the by-ear listen also gets the video's title and channel, from
+  // YouTube's oEmbed as the app would see them.
+  const meta =
+    process.env.SONG_EVAL_CONTEXT === '1'
+      ? ((await (
+          await fetch(
+            `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${s.video}&format=json`,
+          )
+        )
+          .json()
+          .catch(() => null)) as { title?: string; author_name?: string } | null)
+      : null;
+  const context = meta ? `${meta.title ?? ''}\n${meta.author_name ?? ''}`.trim() : undefined;
+  // SONG_EVAL_AUDIO_ONLY=1 (#663): the audio track alone, about a quarter of the input tokens.
+  // SONG_EVAL_MODEL overrides the first model (e.g. gemini-4-hydrogen).
+  const got = await askListen(
+    fetch,
+    key,
+    process.env.SONG_EVAL_MODEL ?? model,
+    s.video,
+    hint,
+    length,
+    {
+      context,
+      audioOnly: process.env.SONG_EVAL_AUDIO_ONLY === '1',
+    },
+  );
   let lines: Line[] = got.lines ?? [];
   const first = lines;
-  if (byEar && lines.length) {
+  // SONG_EVAL_NO_SETTLE=1 scores the first listen alone (half the cost; the settle barely helps).
+  if (byEar && lines.length && process.env.SONG_EVAL_NO_SETTLE !== '1') {
     const settled = await settleHeard(ctx, key, s.video, lines, length, 0);
     if (!settled) console.error(`#${n + 1}: the settle failed; scoring the first listen`);
     else {
