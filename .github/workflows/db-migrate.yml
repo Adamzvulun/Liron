@@ -37,7 +37,17 @@ jobs:
       TARGET: ${{ github.ref_name == 'main' && 'waymark-prod' || 'waymark-dev' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+      # The CLI's download once hung until the job's 10 minutes ran out (v1.16.0's release, and
+      # v1.0.0's): give it 3 minutes, then one more try.
+      - id: cli
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          version: 2.121.0
+      - if: steps.cli.outcome != 'success'
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        timeout-minutes: 3
         with:
           version: 2.121.0
       - name: Check the secret is set
