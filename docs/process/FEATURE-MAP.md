@@ -3,7 +3,7 @@
 Every feature of Waymark on one page: what it is, where it stands, and where its plan lives. It's organized by where a player meets it, from the front door to the end of the road.
 
 - **Why this format:** a feature map is the product's features grouped by area, each with a status. Product tools such as Productboard call it the feature hierarchy. The order here follows the player's path through the game, as in Jeff Patton's user story mapping, and **Now / Next / Later** at the end slices it by release.
-- **Kept current by:** the scribe, whenever a feature changes status (with STATUS and PLAN). PLAN.md and the issues stay the source of truth for tasks.
+- **Kept current by:** the orchestrator, whenever a feature changes status (with STATUS and PLAN). PLAN.md and the issues stay the source of truth for tasks.
 - **Last checked:** 2026-12-05, against PLAN, VERSIONS (with ADR 0061), LATER, STATUS and the open issues.
 
 **Status:** ✅ live on www.waymarrk.com · 🧪 built, on `dev` only · 🌑 live but switched off · ⏳ waiting on Adam · 💤 parked (LATER.md) · ☐ not built
