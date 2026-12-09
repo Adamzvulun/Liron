@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { supabaseStore } from './supabaseStore.ts';
+
+type Result = { data: unknown; error: { message: string } | null };
+const fail: Result = { data: null, error: { message: 'boom' } };
+
+/** A client whose rpc and table queries answer from the given functions; `from` is where a range starts. */
+// Checks error wrapping and row mapping, not query shape (every call gets the same answer);
+// the queries themselves are covered by supabase/tests.
+function fakeClient(opts: {
+  rpc?: (fn: string) => Result;
+  table?: (table: string, from: number) => Result;
+  userId?: string;
+}) {
+  const from = (table: string) => {
+    let start = 0;
+    const b: Record<string, unknown> = {};
+    const answer = () => (opts.table ?? (() => fail))(table, start);
+    for (const m of [
+      'select',
+      'eq',
+      'is',
+      'gt',
+      'gte',
+      'lte',
+      'in',
+      'or',
+      'order',
+      'limit',
+      'returns',
+      'update',
+    ]) {
+      b[m] = () => b;
+    }
+    b.range = (f: number) => {
+      start = f;
+      return b;
+    };
+    b.maybeSingle = () => Promise.resolve(answer());
+    b.then = (ok: (r: Result) => unknown, no: (e: unknown) => unknown) =>
+      Promise.resolve(answer()).then(ok, no);
+    return b;
+  };
+  return {
+    rpc: async (fn: string) => (opts.rpc ?? (() => fail))(fn),
+    from,
+    auth: {
+      getSession: async () => ({
+        data: { session: opts.userId ? { user: { id: opts.userId } } : null },
+      }),
+    },
+  } as unknown as SupabaseClient;
+}
+
+const date = new Date('2026-12-01T10:00:00Z');
+const session = {
+  sessionId: 's1',
+  state: {},
+  reviews: [],
+  results: [],
+  xp: 1,
+  minutes: 1,
+  events: [],
+};
+
+// Plausible arguments per method; the default is none.
+const args: Record<string, unknown[]> = {
+  record: ['arabic', 10, 5],
+  openChest: ['c1'],
+  buyItem: ['i1'],
+  saveSession: ['arabic', session],
+  setDailyGoal: [10],
+  setTimeZone: ['UTC'],
+  setTitle: ['Scout'],
+  setAvatar: [{}],
+  markGuideSeen: [['g1']],
+  saveHome: [[]],
+  setDisplayName: ['Ada'],
+  summary: ['arabic'],
+  loadState: ['arabic'],
+  cardSummary: ['arabic'],
+  reviewsSince: ['arabic', date],
+  saveMilestoneCheck: ['arabic', [1], 0],
+  reviewCards: ['arabic', ['a']],
+  dueCards: ['arabic', date, 5],
+  skillRatings: ['arabic'],
+  itemRatings: ['arabic', 'read', ['a']],
+  saveState: ['arabic', {}],
+};
+
+// These never reach the database by design (ADR 0031): they always throw their own message.
+const alwaysThrow: Record<string, string> = {
+  saveReview: 'Reviews are saved with saveSession',
+  saveResult: 'Results are saved with saveSession',
+};
+
+describe('supabaseStore errors', () => {
+  const store = supabaseStore(fakeClient({ userId: 'u1' }));
+  const methods = store as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
+  const call = (name: string) =>
+    Reflect.apply(methods[name] as never, store, args[name] ?? []) as Promise<unknown>;
+
+  it.each(Object.keys(store))(
+    '%s rejects with a readable error when Supabase fails',
+    async (name) => {
+      if (name in alwaysThrow) {
+        await expect(call(name)).rejects.toThrow(alwaysThrow[name]);
+        return;
+      }
+      const err = await call(name).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toMatch(/^Couldn't /);
+      expect((err as Error).message).toContain('boom');
+    },
+  );
+
+  it('refuses to save a look or a name when nobody is signed in', async () => {
+    const out = supabaseStore(fakeClient({}));
+    await expect(out.setAvatar({} as never)).rejects.toThrow('not signed in');
+    await expect(out.setDisplayName('Ada')).rejects.toThrow('not signed in');
+  });
+
+  it('skips the database for an empty guide list and empty id lists', async () => {
+    await expect(store.markGuideSeen([])).resolves.toBeUndefined();
+    expect((await store.reviewCards('arabic', [])).size).toBe(0);
+    expect((await store.itemRatings('arabic', 'read', [])).size).toBe(0);
+    expect(await store.dueCards('arabic', date, 5, date, [])).toEqual([]);
+  });
+
+  it('falls back to what is due now when the day-end filter fails once', async () => {
+    let calls = 0;
+    const s = supabaseStore(
+      fakeClient({
+        table: () =>
+          calls++ === 0 ? fail : { data: [{ item_id: 'a', due: date.toISOString() }], error: null },
+      }),
+    );
+    expect(await s.dueCards('arabic', date, 5)).toEqual([{ itemId: 'a', due: date }]);
+    expect(calls).toBe(2);
+  });
+});
+
+describe('supabaseStore mapping', () => {
+  it('maps an award row to camelCase, defaulting missing optional fields', async () => {
+    const s = supabaseStore(
+      fakeClient({
+        rpc: () => ({
+          error: null,
+          data: {
+            xp: '120',
+            gold: 5,
+            gems: 2,
+            xp_earned: 10,
+            gold_earned: 1,
+            gems_earned: 0,
+            level_before: 1,
+            level: 2,
+            today: {
+              day: '2026-12-01',
+              minutes: 3,
+              goal_minutes: 10,
+              goal_reached: false,
+              streak: 4,
+            },
+          },
+        }),
+      }),
+    );
+    expect(await s.record('arabic', 10, 3)).toEqual({
+      xp: 120,
+      gold: 5,
+      gems: 2,
+      xpEarned: 10,
+      goldEarned: 1,
+      gemsEarned: 0,
+      levelBefore: 1,
+      level: 2,
+      today: {
+        day: '2026-12-01',
+        minutes: 3,
+        goalMinutes: 10,
+        goalReached: false,
+        streak: 4,
+        shields: 0,
+        shieldedDays: 0,
+        goalReachedNow: false,
+        chestGold: 0,
+        chestGems: 0,
+      },
+    });
+  });
+
+  it('maps a rating row to a StoredRating with a Date', async () => {
+    const s = supabaseStore(
+      fakeClient({
+        table: () => ({
+          error: null,
+          data: [
+            {
+              skill: 'read',
+              rating: '1500.5',
+              rd: '80',
+              volatility: '0.06',
+              games: '3',
+              rated_at: date.toISOString(),
+            },
+          ],
+        }),
+      }),
+    );
+    const got = (await s.skillRatings('arabic')).get('read');
+    expect(got).toEqual({ rating: 1500.5, rd: 80, volatility: 0.06, games: 3, ratedAt: date });
+  });
+
+  it('reads the ledger in pages until a short page comes back', async () => {
+    const full = Array.from({ length: 1000 }, (_, i) => ({ day: `d${i}`, minutes: 1 }));
+    const froms: number[] = [];
+    const s = supabaseStore(
+      fakeClient({
+        table: (_t, from) => {
+          froms.push(from);
+          return { error: null, data: from === 0 ? full : [{ day: 'last', minutes: 2 }] };
+        },
+      }),
+    );
+    const rows = await s.activity();
+    expect(froms).toEqual([0, 1000]);
+    expect(rows).toHaveLength(1001);
+    expect(rows[1000]).toEqual({ day: 'last', minutes: 2 });
+  });
+
+  it('treats a missing wallet row as empty and a null ledger page as no rows', async () => {
+    const s = supabaseStore(fakeClient({ table: () => ({ error: null, data: null }) }));
+    expect(await s.wallet()).toEqual({ xp: 0, gold: 0, gems: 0 });
+    expect(await s.activity()).toEqual([]);
+  });
+});

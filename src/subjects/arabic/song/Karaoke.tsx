@@ -410,7 +410,9 @@ export function Karaoke({
         {song?.dialect && <p className="song__small">Dialect: {song.dialect}</p>}
         {song?.source === 'heard' && (
           <p className="song__small">
-            heard by ear{' '}
+            Heard by ear, so some words may be wrong.
+            {song.lines?.some((l) => l.doubt?.length) &&
+              ' Unsure words are underlined with dots.'}{' '}
             {pasting === null && (
               <button
                 ref={lyricsButton}
@@ -571,6 +573,12 @@ export function Karaoke({
                         }}
                       >
                         {w}
+                        {l.doubt?.includes(j) && (
+                          <span className="arabic__sr-only" lang="en" dir="ltr">
+                            {' '}
+                            (unsure)
+                          </span>
+                        )}
                       </button>
                     ))}
                   </p>

@@ -15,7 +15,7 @@ const ROAD = {
 };
 const LINES = [
   { start: 0, end: 4, ar: 'بيت كبير جدا' },
-  { start: 4, end: 8, ar: 'قمر وشمس' },
+  { start: 4, end: 8, ar: 'قمر وشمس', doubt: [1] },
 ];
 const EXPLAINED = [
   {
@@ -250,6 +250,17 @@ test('a heard song can take pasted lyrics, and says what happened', async ({ pag
   await page.clock.fastForward(30_000);
   await expect(page.getByText('Moon and sun')).toBeVisible();
 
+  // Heard by ear: said so, with the doubted word named for a screen reader and marked with dots.
+  await expect(
+    page.getByText(
+      'Heard by ear, so some words may be wrong. Unsure words are underlined with dots.',
+    ),
+  ).toBeVisible();
+  const doubted = page.getByRole('button', { name: /وشمس \(unsure\)/ });
+  await expect(doubted).toHaveCount(1);
+  await expect(doubted).toHaveClass(/is-doubt/);
+  await expect(page.getByRole('button', { name: /قمر/ })).not.toContainText('unsure');
+
   await page.getByRole('button', { name: 'I have the lyrics' }).click();
   const box = page.getByLabel('The lyrics, pasted here');
   await expect(box).toHaveAttribute('lang', 'ar');
@@ -402,8 +413,11 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   await page.screenshot({
     path: process.env.SONG_SHOT ?? test.info().outputPath('song-review.png'),
   });
-  const shown = await line.locator('span').allTextContents();
-  const answer = ['قمر', 'وشمس'].find((w) => !shown.includes(w)) as string;
+  // The doubted word is shown marked, never the missing one.
+  await expect(page.getByText('Some words may be wrong.')).toBeVisible();
+  await expect(line.locator('.is-doubt')).toContainText('وشمس (unsure)');
+  const answer = 'قمر';
+  await expect(line.locator('span').first()).toHaveText('____');
   // A miss, then the answer: Hard.
   await choices.filter({ hasNotText: answer }).first().click();
   await expect(page.getByText('Not quite. Listen again and try once more.')).toBeVisible();
@@ -411,6 +425,10 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   await expect(page.getByText('Right this time.')).toBeVisible();
   await expect(line).not.toContainText('____');
   expect(await overlaps(page)).toEqual([]);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByText('Lines sung back right.')).toBeVisible();
   await expect

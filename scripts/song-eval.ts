@@ -54,27 +54,37 @@ for (const [n, s] of songs.entries()) {
   // SONG_EVAL_BY_EAR=1 withholds them and takes the by-ear path instead: two listens, settled.
   const hint = byEar ? null : plainOf({ synced: rec.syncedLyrics, plain: rec.plainLyrics });
   const model = modelFor(modelsOf(env), 0);
-  const got = await askListen(fetch, key, model, s.video, hint, rec.duration);
+  // SONG_EVAL_ANY_LENGTH=1: the upload's length may not be LRCLIB's (an intro, a live take), and the
+  // app checks lines against the player's real length; allow the full 10-minute listen instead.
+  const length = process.env.SONG_EVAL_ANY_LENGTH === '1' ? 600 : rec.duration;
+  const got = await askListen(fetch, key, model, s.video, hint, length);
   let lines: Line[] = got.lines ?? [];
+  const first = lines;
   if (byEar && lines.length) {
-    const settled = await settleHeard(ctx, key, s.video, lines, rec.duration, 0);
+    const settled = await settleHeard(ctx, key, s.video, lines, length, 0);
     if (!settled) console.error(`#${n + 1}: the settle failed; scoring the first listen`);
     else {
       // The first listen's score too, so a run shows what the settle changed.
       const refWords = parseSynced(rec.syncedLyrics).flatMap((r) => normalize(r.ar));
-      const first = edits(
+      const firstEdits = edits(
         refWords,
         lines.flatMap((l) => normalize(l.ar)),
         nearWord,
       );
       console.log(
-        `#${n + 1}: first listen WER ${((100 * first) / Math.max(1, refWords.length)).toFixed(1)}%`,
+        `#${n + 1}: first listen WER ${((100 * firstEdits) / Math.max(1, refWords.length)).toFixed(1)}%`,
       );
-      lines = lines.map((l, i) => ({ ...l, ar: settled[i]?.ar ?? l.ar }));
+      // The doubts are kept, so a saved run can measure them against the lyrics (#660).
+      lines = lines.map((l, i) => {
+        const t = settled[i];
+        return t ? { ...l, ar: t.ar, ...(t.doubt && { doubt: t.doubt }) } : l;
+      });
     }
   }
   if (!lines.length) {
-    console.log(`#${n + 1}: no usable listen (busy=${got.busy})`);
+    console.log(
+      `#${n + 1}: no usable listen (busy=${got.busy}, answered=${got.answered}, singing=${got.heard?.singing}, arabic=${got.heard?.arabic})`,
+    );
     continue;
   }
   const refWords = ref.flatMap((r) => normalize(r.ar));
@@ -87,11 +97,12 @@ for (const [n, s] of songs.entries()) {
   werAll.push(wer);
   // Each reference line is lined up, in order, with the heard line it was sung in.
   const path = alignLines(ref, lines);
-  kept.push({ video: s.video, lrclibId: s.lrclibId, ref, lines });
+  kept.push({ video: s.video, lrclibId: s.lrclibId, ref, lines, ...(byEar && { first }) });
   const errs = ref.map((r, i) => Math.abs((lines[path[i] ?? 0]?.start ?? 0) - r.start));
   startErrors.push(...errs);
   const timing = `median ${median(errs).toFixed(2)} s, ${Math.round((100 * errs.filter((e) => e <= 1).length) / errs.length)}% within 1 s`;
-  for (let i = 0; i < lines.length; i += 20) {
+  // SONG_EVAL_NO_EXPLAIN=1 skips Claude's explaining (about $0.10 a song) when only the words count.
+  for (let i = 0; i < lines.length && process.env.SONG_EVAL_NO_EXPLAIN !== '1'; i += 20) {
     const texts = [...new Set(lines.slice(i, i + 20).map((l) => l.ar))];
     const out = await explainBatch(ctx, texts, false);
     // Lines sung in English rightly have no Latin; only Arabic lines are scored.

@@ -21,6 +21,11 @@ A song LRCLIB lacks is heard by ear, with about 12–17% of its words wrong (#64
   - This happens once per heard song, and a listen already takes about 30 s.
 - **There is room.** `waymark-prod`'s database is 27 MB of the free 500 MB. Free Storage is 1 GB. Egress is 5 GB a month; the extra 5 GB of cached egress does not cover a private bucket's signed downloads ([Supabase pricing](https://supabase.com/pricing)). Vercel functions can be up to 250 MB unzipped ([limits](https://vercel.com/docs/functions/limitations)).
 
+**Other datasets (#664, checked 2026-12-09):**
+- [Habibi](https://huggingface.co/datasets/drelhaj/Habibi) (CC BY 4.0) is already inside Tarab: 30,072 of Tarab's 34,240 songs come from it.
+- [1milion_token_EGY_songs](https://huggingface.co/datasets/HeshamHaroon/1milion_token_EGY_songs) (tagged Apache-2.0) holds 6,554 Egyptian songs, each one block of text with no line breaks. In a sample of 300, 179 were already in Tarab, so about 2,600 would be new. With no lines, it can't be laid along heard lines as they are, and its lyrics have the same unclear rights as Tarab's. A later add-on at most.
+- [arabic-music-lyrics](https://huggingface.co/datasets/akbargherbal/arabic-music-lyrics) (license "other") is mostly a Genius dump, and Genius's terms rule it out. `arbml/ArzEn_MultiGenre_songs` and `atlasia/moroccan_lyrics` state no license. Not used.
+
 ## Options
 1. **A private Storage bucket holding the one gzipped file.**
    - A script fetches the six files at a pinned dataset revision (`7a7792a`), packs them and uploads the result with the service role.

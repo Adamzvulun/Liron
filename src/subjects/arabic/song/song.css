@@ -177,7 +177,8 @@
   background: var(--lamplight);
 }
 
-.song__word.is-doubt {
+.song__word.is-doubt,
+.song__ar span.is-doubt {
   text-decoration: underline dotted;
   text-decoration-color: var(--stone);
   text-underline-offset: 6px;
