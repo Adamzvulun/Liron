@@ -42,6 +42,7 @@ export type Failure =
   | 'busy'
   | 'not-found'
   | 'too-many-fixes'
+  | 'too-many-pastes'
   | 'bad-word'
   | 'failed';
 
@@ -58,6 +59,7 @@ const STATUS: Record<Failure, number> = {
   busy: 503,
   'not-found': 404,
   'too-many-fixes': 429,
+  'too-many-pastes': 429,
   'bad-word': 422,
   failed: 502,
 };
@@ -67,7 +69,9 @@ export const DEFAULT_MODELS = 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flas
 const EXPLAIN_GEMINI = 'gemini-3.5-flash-lite';
 const GROQ_MODEL = 'openai/gpt-oss-120b';
 const CLAUDE_MODEL = 'claude-opus-5-5';
-const MAX_BODY = 4_000;
+// Room for pasted lyrics: 8000 letters, two bytes each in Arabic.
+const MAX_BODY = 20_000;
+const MAX_LYRICS = 8000;
 /** The first 10 minutes of a video are listened to. */
 const CLIP_S = 600;
 const BATCH = 20;
@@ -1018,7 +1022,10 @@ async function settle(c: Ctx, video: string, attempt: number) {
   if (!settled) return answer({ state: 'ready', settled: false });
   // A line holding a player's fix keeps its text as it is now: re-read, since a fix may have
   // landed during the two calls above.
-  const now = ((await songRow(c, video))?.lines as Line[] | null) ?? a;
+  const fresh = await songRow(c, video);
+  // A paste landed meanwhile: it holds the lyrics, so this settle's lines are dropped.
+  if (fresh && fresh.source !== 'heard') return answer({ state: 'ready', settled: false });
+  const now = (fresh?.lines as Line[] | null) ?? a;
   const fixes = await c.rows(`song_fixes?video_id=eq.${video}&undone_at=is.null&select=line`);
   const fixed = new Set(fixes.map((r) => r.line));
   const lines = a.map((l, i) => ({
@@ -1074,6 +1081,36 @@ async function forget(c: Ctx, video: string, line: number) {
   });
 }
 
+/**
+ * A player's pasted lyrics laid along a heard song's lines, for everyone. A line holding a fix
+ * keeps its text. A join changes the line count: explanations then start over, and with fixes on
+ * the song nothing changes (their line numbers would shift). Answers how many lines changed.
+ */
+async function paste(c: Ctx, video: string, lyrics: string) {
+  const row = await songRow(c, video);
+  if (!row || row.state !== 'ready' || row.source !== 'heard') return fail('not-found');
+  await c.rpc('record_song_paste', { p_user: c.user, p_video: video });
+  const lines = (row.lines as Line[] | null) ?? [];
+  const fixes = await c.rows(`song_fixes?video_id=eq.${video}&undone_at=is.null&select=line`);
+  const fixed = new Set(fixes.map((r) => r.line));
+  const snapped = snapToHint(lines, lyrics);
+  const same = snapped.length === lines.length;
+  // shortcut: a join with a fix on the song is held back, since the fix's line number would shift; upgrade if players ask.
+  if (!same && fixed.size) return answer({ state: 'ready', changed: 0, held: true });
+  const next = snapped.map((l, i) => (same && fixed.has(i) ? (lines[i] as Line) : l));
+  const changed = next.filter((l, i) => l.ar !== lines[i]?.ar).length;
+  if (!changed) return answer({ state: 'ready', changed: 0 });
+  await c.rpc('save_song_lines', { p_video: video, p_lines: next, p_source: 'pasted' });
+  // Changed lines lose their explanation (all of them after a join), in one write.
+  const old = (row.explained as (Explained | null)[] | null) ?? [];
+  await c.rpc('save_song_explained', {
+    p_video: video,
+    p_explained: same ? next.map((l, i) => (l.ar === lines[i]?.ar ? (old[i] ?? null) : null)) : [],
+    p_dialect: row.dialect ?? null,
+  });
+  return answer({ state: 'ready', changed });
+}
+
 const int = (v: unknown, min: number, max: number) =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null;
 
@@ -1083,7 +1120,10 @@ const int = (v: unknown, min: number, max: number) =>
  */
 export const rpcFailure = (message: string): Failure | null => {
   const code = (parseJson(message.slice(message.indexOf('{'))) as { code?: string } | null)?.code;
-  return code === 'P0429' ? 'too-many-fixes' : code === '22023' ? 'bad-word' : null;
+  // The message starts with the function's name (c.rpc), so the two P0429 limits tell apart.
+  if (code === 'P0429')
+    return message.startsWith('record_song_paste') ? 'too-many-pastes' : 'too-many-fixes';
+  return code === '22023' ? 'bad-word' : null;
 };
 
 /** The handler, with its environment and `fetch` passed in so tests can fake both. */
@@ -1177,6 +1217,13 @@ export async function handle(request: Request, env: Env, fetchFn: F = fetch): Pr
         });
         await forget(c, video, line);
         return answer({ fix });
+      }
+      case 'paste': {
+        const lyrics =
+          typeof body.lyrics === 'string' && body.lyrics.length <= MAX_LYRICS
+            ? body.lyrics.replace(/[<>]/g, '').trim()
+            : '';
+        return lyrics ? await paste(c, video, lyrics) : fail('bad-request');
       }
       case 'undo': {
         const fix =

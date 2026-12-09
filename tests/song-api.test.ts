@@ -515,7 +515,7 @@ describe('handle', () => {
 
   it('turns away an oversize body, and a duration over the table’s 36000', async () => {
     const w = world({});
-    const big = await w.call({ op: 'lookup', duration: 60, pad: 'x'.repeat(5000) });
+    const big = await w.call({ op: 'lookup', duration: 60, pad: 'x'.repeat(21_000) });
     expect(await big.json()).toEqual({ error: 'bad-request' });
     const long = await w.call({ op: 'lookup', duration: 36001 });
     expect(await long.json()).toEqual({ error: 'bad-request' });
@@ -537,6 +537,91 @@ describe('handle', () => {
       const res = await w.call({ op: 'fix', line: 0, word: 0, after: 'نجوم' });
       expect(await res.json()).toEqual({ error });
     }
+  });
+
+  describe('paste', () => {
+    // READY's lines are A, B, A. The lyrics fix B's heard word and leave the rest.
+    const B2 = 'نجمة بعيدة جدا';
+    const saved = (w: ReturnType<typeof world>) =>
+      w.f.mock.calls
+        .filter((x) => String(x[0]).includes('save_song_lines'))
+        .map((x) => JSON.parse(String(x[1]?.body)));
+
+    it('changes only the lines that fit, as source pasted', async () => {
+      const w = world({ song: READY });
+      const res = await w.call({ op: 'paste', lyrics: `${A}\n${B2}\n${A}` });
+      expect(await res.json()).toEqual({ state: 'ready', changed: 1 });
+      const [s] = saved(w);
+      expect(s.p_source).toBe('pasted');
+      expect(s.p_lines.map((l: { ar: string }) => l.ar)).toEqual([A, B2, A]);
+      expect(w.calls).toContain('record_song_paste');
+      expect(
+        JSON.parse(
+          String(w.f.mock.calls.find((x) => String(x[0]).includes('record_song_paste'))?.[1]?.body),
+        ).p_user,
+      ).toBe('u1');
+    });
+
+    it('forgets only the changed lines’ explanations, in one write', async () => {
+      const ex = explainedFor(3).lines;
+      const w = world({ song: { ...READY, explained: ex } });
+      await w.call({ op: 'paste', lyrics: `${A}\n${B2}\n${A}` });
+      const writes = w.f.mock.calls.filter((x) => String(x[0]).includes('save_song_explained'));
+      expect(writes).toHaveLength(1);
+      expect(JSON.parse(String(writes[0]?.[1]?.body)).p_explained).toEqual([ex[0], null, ex[2]]);
+    });
+
+    it('a join on a song with fixes is held back, and says so', async () => {
+      const w = world({ song: READY, fixes: [{ line: 0 }] });
+      const res = await w.call({ op: 'paste', lyrics: `${A} ${B}\n${A}` });
+      expect(await res.json()).toEqual({ state: 'ready', changed: 0, held: true });
+      expect(saved(w)).toEqual([]);
+    });
+
+    it('a garbage paste, or the same words, changes and saves nothing', async () => {
+      for (const lyrics of ['zzz qqq\nxxx', `${A}\n${B}\n${A}`]) {
+        const w = world({ song: READY });
+        const res = await w.call({ op: 'paste', lyrics });
+        expect(await res.json()).toEqual({ state: 'ready', changed: 0 });
+        expect(saved(w)).toEqual([]);
+      }
+    });
+
+    it('a line holding a fix keeps its text', async () => {
+      const w = world({ song: READY, fixes: [{ line: 1 }] });
+      const res = await w.call({ op: 'paste', lyrics: `${A}\n${B2}\n${A}` });
+      expect(await res.json()).toEqual({ state: 'ready', changed: 0 });
+      expect(saved(w)).toEqual([]);
+    });
+
+    it('turns away missing, non-string, empty and over-long lyrics before any work', async () => {
+      const w = world({ song: READY });
+      for (const lyrics of [undefined, 5, '', '  <>  ', 'ب'.repeat(8001)]) {
+        const res = await w.call({ op: 'paste', lyrics });
+        expect(await res.json()).toEqual({ error: 'bad-request' });
+      }
+      expect(w.calls).not.toContain('record_song_paste');
+      const ok = await w.call({ op: 'paste', lyrics: 'ب'.repeat(8000) });
+      expect(ok.status).toBe(200);
+    });
+
+    it('needs a ready song heard by ear', async () => {
+      for (const song of [null, { ...READY, source: 'lrclib' }, { ...READY, state: 'failed' }]) {
+        const w = world({ song });
+        const res = await w.call({ op: 'paste', lyrics: A });
+        expect(res.status).toBe(404);
+        expect(w.calls).not.toContain('record_song_paste');
+      }
+    });
+
+    it('the paste limit is too-many-pastes, and a fix’s limit stays too-many-fixes', async () => {
+      const body = { status: 400, body: { code: 'P0429' } };
+      const w = world({ song: READY, rpc: { record_song_paste: body } });
+      const res = await w.call({ op: 'paste', lyrics: A });
+      expect([res.status, await res.json()]).toEqual([429, { error: 'too-many-pastes' }]);
+      expect(saved(w)).toEqual([]);
+      expect(rpcFailure('fix_song_word: 400 {"code":"P0429"}')).toBe('too-many-fixes');
+    });
   });
 
   it('settle runs once, keeps fixed lines, and never uses Claude over 80%', async () => {
@@ -595,6 +680,39 @@ describe('handle', () => {
     });
     expect(over.calls).not.toContain('api.anthropic.com');
     expect(over.calls).not.toContain('begin_settle');
+  });
+
+  it('a paste that lands during a settle is kept', async () => {
+    const heard = gem({
+      singing: true,
+      arabic: true,
+      lines: [
+        { start: '00:01.0', end: '00:02.0', ar: A },
+        { start: '00:03.0', end: '00:04.0', ar: B },
+        { start: '00:05.0', end: '00:06.0', ar: A },
+      ],
+    });
+    const song = { ...READY };
+    const w = world({
+      song,
+      gemini: () => {
+        song.source = 'pasted';
+        return heard;
+      },
+      claude: claudeSays({
+        lines: [
+          { ar: 'س', doubt: [] },
+          { ar: 'ص', doubt: [] },
+          { ar: 'ع', doubt: [] },
+        ],
+      }),
+      rpc: { begin_settle: true },
+    });
+    expect(await (await w.call({ op: 'settle' })).json()).toEqual({
+      state: 'ready',
+      settled: false,
+    });
+    expect(w.calls).not.toContain('save_song_lines');
   });
 
   it('undo forgets the line, and refuses another video’s fix', async () => {

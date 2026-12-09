@@ -6,12 +6,13 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - Nothing.
 
 ## Next
-1. **Measure songs heard by ear** ([#642](https://github.com/Adamzvulun/Liron/issues/642)): Adam's OK to spend about $1.50.
-2. **Paste the lyrics** ([#643](https://github.com/Adamzvulun/Liron/issues/643)): optional box; never sent to LRCLIB.
-3. **The flaky chest test on the phone** ([#646](https://github.com/Adamzvulun/Liron/issues/646)): not reproduced in 24 loaded runs; waits for its next failure with a trace (findings on the issue).
-4. **Gap hunt: the halls' paintings and fallback texts** ([#647](https://github.com/Adamzvulun/Liron/issues/647)): done on the branch (the fallback texts were dead); PR next.
-5. **Research more lyrics sources** ([#644](https://github.com/Adamzvulun/Liron/issues/644)): research only, then Adam.
-6. **Cleanup audit of the songs code** ([#648](https://github.com/Adamzvulun/Liron/issues/648)): report only.
+1. **Tarab ADR draft** ([#655](https://github.com/Adamzvulun/Liron/issues/655), for [#652](https://github.com/Adamzvulun/Liron/issues/652)): Proposed only; Adam decides.
+2. **When a song can't be heard** ([#653](https://github.com/Adamzvulun/Liron/issues/653)): live tries need Adam's OK on the small cost.
+3. **Test-coverage gaps in risky code** ([#656](https://github.com/Adamzvulun/Liron/issues/656)).
+4. **Cleanup audit of the songs code** ([#648](https://github.com/Adamzvulun/Liron/issues/648)): report only.
+5. **The flaky chest test on the phone** ([#646](https://github.com/Adamzvulun/Liron/issues/646)): not reproduced in 24 loaded runs; waits for its next failure with a trace.
+6. **YouTube descriptions as lyrics** ([#644](https://github.com/Adamzvulun/Liron/issues/644), research done): measure 30+ videos once Adam gives the key.
+7. **Niche songs** ([#654](https://github.com/Adamzvulun/Liron/issues/654)): needs Adam's song links.
 
 ## Waiting for Adam
 - **The backups' restore drill** ([#645](https://github.com/Adamzvulun/Liron/issues/645)): needs his age private key.
@@ -24,6 +25,9 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **Paste the lyrics** (#643, 2026-12-09): a heard song takes a player's pasted lyrics for everyone; 3 pastes in 2 days; never sent to LRCLIB.
+- **Songs heard by ear measured** (#642): about 12–17% of words wrong; the second listen barely helps, so the paste box is the fix.
+- **Gap hunt: the halls' fallback texts** (#647): the dead texts are gone.
 - v1.16.0 released (2026-12-09, #641): the songs; tag and GitHub Release by CI. Its migrations reached `waymark-prod` after DB migrate got a CLI retry (#649, #650).
 - **The songs eval passes** (#525, 2026-12-09, HANDOFF 228): 3.8 Flash listens; 96% of lines within 1 s on 8 songs.
 - **Songs: Claude's workspace, split lines, the 8-song set** (#525, 2026-12-09, HANDOFF 227); **retro 6's #23 and #24** (scribe deleted).

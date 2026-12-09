@@ -127,10 +127,10 @@ describe('songs: who may read and write', () => {
          where p.pronamespace = 'public'::regnamespace
            and p.proname in ('song_day', 'claim_song', 'save_song_lines', 'release_song', 'fail_song',
              'save_song_explained', 'fix_song_word', 'undo_song_fix', 'add_song_spend',
-             'add_listen_try', 'begin_settle')`,
+             'add_listen_try', 'begin_settle', 'record_song_paste')`,
       )
     ).rows.map((r) => r.f);
-    expect(new Set(fns).size).toBe(11);
+    expect(new Set(fns).size).toBe(12);
     for (const f of new Set(fns))
       for (const [role, ok] of [
         ['anon', false],
@@ -256,6 +256,27 @@ describe('fixing a word', () => {
     for (let i = 0; i < 20; i++) await fix(A, 0, i % 2 ? 'بيت' : 'دار');
     await expect(fix(A, 0, 'قلب')).rejects.toThrow(/too many fixes/);
     await expect(fix(B, 0, 'قلب')).resolves.toBeTruthy();
+  });
+
+  it('refuses the 4th paste in 2 days, per player, and the table is the server’s alone', async () => {
+    await ready();
+    const paste = (who: string) => server('select record_song_paste($1, $2)', [who, V(1)]);
+    for (let i = 0; i < 3; i++) await paste(A);
+    await expect(paste(A)).rejects.toThrow(/too many pastes/);
+    await paste(B);
+    await db.exec(`update song_pastes set at = now() - interval '3 days' where user_id = '${A}'`);
+    await paste(A);
+    await expect(as(A, 'select count(*) from song_pastes')).rejects.toThrow(/permission denied/);
+  });
+
+  it('a pasted song keeps its source', async () => {
+    await ready();
+    await server('select save_song_lines($1, $2::jsonb, $3)', [
+      V(1),
+      JSON.stringify(LINES),
+      'pasted',
+    ]);
+    expect(await as(A, 'select source from songs where video_id = $1', [V(1)])).toBe('pasted');
   });
 
   it('refuses a word that isn’t one Arabic word, or isn’t there', async () => {

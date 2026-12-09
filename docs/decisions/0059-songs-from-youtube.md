@@ -68,3 +68,4 @@ Option A, with C as the hint and the stand-in.
 - **Third-party script.** The CSP allows it for the first time, site-wide, since Waymark is one page. The script is loaded only when the corner opens.
 - **Copyright.** Lyrics are someone else's text. They live in our private database for the game's signed-in players, never in git or `content/`.
 - **Supersedes** this ADR's Proposed draft of the same day (YouTube player plus LRCLIB, with the player pasting words when missing). Adam ruled that out.
+- **Amended 2026-12-09 (#643).** A player may paste the lyrics of a song heard by ear; they correct the shared song for everyone (source *pasted*, 3 pastes a player in 2 days). Adam's rule of 2026-11-23 against players pasting words is widened for this case only.

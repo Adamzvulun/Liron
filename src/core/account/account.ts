@@ -56,6 +56,7 @@ export const NOT_INCLUDED: Record<string, string> = {
   home_notes: 'in the file as my_notes',
   friendships: 'in the file as fellowship',
   song_claims: 'a daily counter',
+  song_pastes: 'a counter: no one can read it',
   error_log: 'our own crash log: no one can read it, and it holds nothing you typed',
 };
 const PAGE = 1000;
