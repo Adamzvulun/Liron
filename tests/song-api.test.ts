@@ -617,6 +617,13 @@ describe('handle', () => {
       expect(saved(w)).toEqual([]);
     });
 
+    it('pasted presentation forms are folded to plain letters', async () => {
+      const w = world({ song: READY });
+      // نجمة بعيدة جدا, in presentation forms.
+      await w.call({ op: 'paste', lyrics: `${A}\nﻧﺠﻤﺔ ﺑﻌﻴﺪﺓ ﺟﺪﺍ\n${A}` });
+      expect(saved(w)[0].p_lines[1].ar).toBe(B2);
+    });
+
     it('a garbage paste, or the same words, changes and saves nothing', async () => {
       for (const lyrics of ['zzz qqq\nxxx', `${A}\n${B}\n${A}`]) {
         const w = world({ song: READY });

@@ -487,9 +487,11 @@ const closedSchema = (n: unknown): unknown => {
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
-/** Text only, never markup: angle brackets go; too long is refused. */
-const txt = (v: unknown, max: number) =>
-  typeof v === 'string' && v.length <= max ? v.replace(/[<>]/g, '').trim() : null;
+/** Text only, never markup: presentation forms folded (NFKC), angle brackets go; too long is refused. */
+const txt = (v: unknown, max: number) => {
+  const s = typeof v === 'string' ? v.normalize('NFKC') : null;
+  return s !== null && s.length <= max ? s.replace(/[<>]/g, '').trim() : null;
+};
 
 export interface Heard {
   singing: boolean;
@@ -1234,10 +1236,9 @@ export async function handle(request: Request, env: Env, fetchFn: F = fetch): Pr
         return answer({ fix });
       }
       case 'paste': {
-        const lyrics =
-          typeof body.lyrics === 'string' && body.lyrics.length <= MAX_LYRICS
-            ? body.lyrics.normalize('NFKC').replace(/[<>]/g, '').trim()
-            : '';
+        // Folded before the length check: a ligature like ﷺ grows many times under NFKC.
+        const folded = typeof body.lyrics === 'string' ? body.lyrics.normalize('NFKC') : '';
+        const lyrics = folded.length <= MAX_LYRICS ? folded.replace(/[<>]/g, '').trim() : '';
         return lyrics ? await paste(c, video, lyrics) : fail('bad-request');
       }
       case 'undo': {

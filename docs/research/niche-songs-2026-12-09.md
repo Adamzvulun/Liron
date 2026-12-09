@@ -7,7 +7,7 @@ Adam asked whether the singer's corner works on niche songs that have no lyrics 
 - **Without lyrics, heard by ear:** about 12–17% of words wrong (#642).
   - That was measured on well-known songs, with clear studio audio.
   - Niche songs are often live recordings, in rarer dialects (Maghrebi, Sudanese, Gulf), with worse sound.
-  - **We have never measured a niche song.**
+  - Niche songs were first measured on 2026-12-09: see Measured, below.
 - **Today's helps:**
   - Players can fix a word.
   - Since #643, a player can paste the lyrics.
@@ -45,14 +45,15 @@ Order: what is free and protects the learner first, then measurement, then what 
 
 | # | Work | Needs |
 |---|---|---|
-| 1 (#659) | **Be honest on screen.** Say that "heard by ear" words may be wrong. Give doubted words text a screen reader reads, plus a one-line key. Keep doubted words out of review cards, or mark them as unsure. | Nothing |
-| 2 (#660) | **Can doubts be trusted?** On saved eval data, measure how often a doubted word is really wrong, and how many wrong words are doubted. That decides how much item 1 can lean on doubts. | Nothing (data on disk) |
-| 3 (#661) | **A niche eval set:** 12–15 songs with known lyrics, in rare dialects, live recordings and small channels, chosen through LRCLIB and Tarab, run by ear. Adam's songs (#654) join it. | Adam's OK: about $1.50 |
+| 1 (#659, done) | **Be honest on screen.** Say that "heard by ear" words may be wrong. Give doubted words text a screen reader reads, plus a one-line key. Keep doubted words out of review cards, or mark them as unsure. | Nothing |
+| 2 (#660, done) | **Can doubts be trusted?** On saved eval data, measure how often a doubted word is really wrong, and how many wrong words are doubted. That decides how much item 1 can lean on doubts. | Nothing (data on disk) |
+| 3 (#661, done: 17 uploads of 12 songs, about $0.91) | **A niche eval set:** 12–15 songs with known lyrics, in rare dialects, live recordings and small channels, chosen through LRCLIB and Tarab, run by ear. Adam's songs (#654) join it. | Adam's OK: about $1.50 |
 | 4 (#662) | **Context in the listen:** the title, the channel and a dialect guess. Measured on set 3, with and without. | About $1 on set 3 |
 | 5 (#663) | **Audio-only and Pro, A/B:** the same set, audio-only Flash, video Flash and audio-only Pro. If audio-only holds accuracy, it costs about a third. | About $2 |
 | 6 | **YouTube descriptions as a hint** (#644). | Adam's key |
 | 7 | **Tarab** (ADR 0063, #652). | Adam's answer |
-| 8 (#664) | **The other datasets' licenses and coverage**, for ADR 0063. | Research only |
+| 8 (#664, done) | **The other datasets' licenses and coverage**, for ADR 0063. | Research only |
+| 9 (#665) | **Download the audio and separate the vocals**, measured on set 3. Added after Adam's decision, and ranked first among the measurements once set 3 was measured (see below). | Adam's computer |
 
 What no plan can fix: a song that no one has published and that Gemini can't hear well will stay imperfect. The goal there is honesty: the learner sees which words are unsure and doesn't drill them.
 
@@ -105,4 +106,11 @@ LRCLIB has no Sudanese song with timed Arabic lyrics. Each upload was heard by e
 
 **What this changes:**
 - Through the YouTube link alone, niche songs fail twice: half can't be heard at all, and the rest are about 40% wrong.
-- Downloading the audio (#665) addresses the first failure directly. A file sent to Gemini or Whisper isn't refused as a YouTube link is. That makes #665 the most valuable next step, ahead of prompt context (#662) and audio-only or Pro (#663).
+- Downloading the audio (#665) should address the first failure. Gemini's refusal seems tied to the YouTube link, so a file sent to Gemini or Whisper is expected to go through. #665 has to confirm that. It makes #665 the most valuable next measurement, ahead of prompt context (#662) and audio-only or Pro (#663). #659 (honesty) shipped first because it was free and protects the learner today.
+
+**Limits:**
+- **Small sample:** 6 scorable uploads.
+- **Selection bias:** they are the uploads Gemini could hear, so about 41% probably understates the error across all niche uploads.
+- **Doubts:** measured on 1,463 heard words (545 wrong, 211 doubted) from 7 uploads.
+- **Scoring:** all word errors were computed after the NFKC fix (rescored offline from the saved listens).
+- **References:** LRCLIB's lyrics may themselves leave out repeats.
