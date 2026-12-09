@@ -677,6 +677,8 @@ export async function askListen(
   video: string,
   hint: string | null,
   duration: number,
+  /** For the eval's experiment (#663): the audio track alone. */
+  opts: { audioOnly?: boolean } = {},
 ): Promise<{ busy: boolean; answered: boolean; heard: Heard | null; lines: Line[] | null }> {
   const { busy, text, refused } = await gemini(
     f,
@@ -688,7 +690,10 @@ export async function askListen(
           parts: [
             {
               file_data: { file_uri: `https://www.youtube.com/watch?v=${video}` },
-              video_metadata: { end_offset: `${CLIP_S}s` },
+              video_metadata: {
+                end_offset: `${CLIP_S}s`,
+                ...(opts.audioOnly && { content_layers: ['audio'] }),
+              },
             },
             { text: listenPrompt(hint) },
           ],
@@ -1010,6 +1015,8 @@ export async function settleHeard(
   const others = models.filter((m) => m !== modelFor(models, attempt));
   const model = others.find((m) => m.includes('3.6')) ?? others[0] ?? modelFor(models, attempt);
   const second = await askListen(c.f, key, model, video, null, duration);
+  // Busy or timed out: nothing was heard, and a later settle may try again (#668).
+  if (second.busy || !second.answered) return 'busy' as const;
   if (!second.lines) return null;
   const heard = first.map((l) => l.ar);
   const user = settleUser(
@@ -1036,6 +1043,11 @@ async function settle(c: Ctx, video: string, attempt: number) {
   if ((await c.rpc('begin_settle', { p_video: video })) !== true)
     return answer({ state: 'ready', settled: false });
   const settled = await settleHeard(c, key, video, a, Number(row.duration_s), attempt);
+  if (settled === 'busy') {
+    // Best effort: a failed release leaves the settle spent, as before #668.
+    await c.rpc('release_settle', { p_video: video }).catch(() => undefined);
+    return answer({ state: 'ready', settled: false });
+  }
   if (!settled) return answer({ state: 'ready', settled: false });
   // A line holding a player's fix keeps its text as it is now: re-read, since a fix may have
   // landed during the two calls above.

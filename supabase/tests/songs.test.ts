@@ -127,10 +127,10 @@ describe('songs: who may read and write', () => {
          where p.pronamespace = 'public'::regnamespace
            and p.proname in ('song_day', 'claim_song', 'save_song_lines', 'release_song', 'fail_song',
              'save_song_explained', 'fix_song_word', 'undo_song_fix', 'add_song_spend',
-             'add_listen_try', 'begin_settle', 'record_song_paste')`,
+             'add_listen_try', 'begin_settle', 'record_song_paste', 'release_settle')`,
       )
     ).rows.map((r) => r.f);
-    expect(new Set(fns).size).toBe(12);
+    expect(new Set(fns).size).toBe(13);
     for (const f of new Set(fns))
       for (const [role, ok] of [
         ['anon', false],
@@ -316,6 +316,9 @@ describe('saving lines and spend', () => {
     ]);
     expect(await server('select begin_settle($1)', [V(30)])).toBe(true);
     expect(await server('select begin_settle($1)', [V(30)])).toBe(false);
+    // #668: a busy second listen gives the chance back, once.
+    await server('select release_settle($1)', [V(30)]);
+    expect(await server('select begin_settle($1)', [V(30)])).toBe(true);
     await ready(31); // LRCLIB's words: nothing to settle
     expect(await server('select begin_settle($1)', [V(31)])).toBe(false);
   });

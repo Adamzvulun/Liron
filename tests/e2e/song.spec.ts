@@ -268,6 +268,9 @@ test('a heard song can take pasted lyrics, and says what happened', async ({ pag
   await box.fill('ب'.repeat(8001));
   await expect(page.getByText('Too long: 8,000 letters at most.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save lyrics' })).toBeDisabled();
+  // Counted as the server counts, after NFKC: one ligature unfolds into 18 letters.
+  await box.fill('ﷺ'.repeat(500));
+  await expect(page.getByText('Too long: 8,000 letters at most.')).toBeVisible();
   await box.fill('');
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

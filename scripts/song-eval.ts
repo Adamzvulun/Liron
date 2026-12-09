@@ -57,12 +57,24 @@ for (const [n, s] of songs.entries()) {
   // SONG_EVAL_ANY_LENGTH=1: the upload's length may not be LRCLIB's (an intro, a live take), and the
   // app checks lines against the player's real length; allow the full 10-minute listen instead.
   const length = process.env.SONG_EVAL_ANY_LENGTH === '1' ? 600 : rec.duration;
-  const got = await askListen(fetch, key, model, s.video, hint, length);
+  // SONG_EVAL_AUDIO_ONLY=1 (#663): the audio track alone, about a quarter of the input tokens.
+  // SONG_EVAL_MODEL overrides the first model (e.g. gemini-4-hydrogen).
+  const got = await askListen(
+    fetch,
+    key,
+    process.env.SONG_EVAL_MODEL ?? model,
+    s.video,
+    hint,
+    length,
+    { audioOnly: process.env.SONG_EVAL_AUDIO_ONLY === '1' },
+  );
   let lines: Line[] = got.lines ?? [];
   const first = lines;
-  if (byEar && lines.length) {
+  // SONG_EVAL_NO_SETTLE=1 scores the first listen alone (half the cost; the settle barely helps).
+  if (byEar && lines.length && process.env.SONG_EVAL_NO_SETTLE !== '1') {
     const settled = await settleHeard(ctx, key, s.video, lines, length, 0);
-    if (!settled) console.error(`#${n + 1}: the settle failed; scoring the first listen`);
+    if (!settled || settled === 'busy')
+      console.error(`#${n + 1}: the settle failed; scoring the first listen`);
     else {
       // The first listen's score too, so a run shows what the settle changed.
       const refWords = parseSynced(rec.syncedLyrics).flatMap((r) => normalize(r.ar));
