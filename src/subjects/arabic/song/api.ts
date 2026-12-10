@@ -39,7 +39,7 @@ export const PROBLEM_TEXT: Record<SongProblem, string> = {
   'site-limit': 'The singer is resting. Your songbook is open; new songs tomorrow.',
   'not-found': 'The singer can’t find that song.',
   'too-many-fixes': 'That’s 20 fixes today. Come back tomorrow.',
-  'too-many-pastes': 'That’s enough lyrics for today. Try again tomorrow.',
+  'too-many-pastes': 'That’s 3 pastes in 2 days. Try again later.',
   'bad-word': 'A fix is one Arabic word of at most 30 letters.',
 };
 const KNOWN = Object.keys(PROBLEM_TEXT) as SongProblem[];

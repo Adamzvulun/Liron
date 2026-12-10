@@ -44,6 +44,7 @@ window.YT = { Player: class {
     this.host = o.host;
     window.__yt.host = o.host;
     setTimeout(o.events.onReady, 0);
+    if (window.__ytError) setTimeout(() => o.events.onError({ data: window.__ytError }), 0);
   }
   getCurrentTime() { return window.__yt.time; }
   getDuration() { return window.__yt.duration; }
@@ -95,6 +96,8 @@ async function setup(page: import('@playwright/test').Page, alwaysBusy = false, 
         return route.fulfill({ json: { state: 'ready', left: 0 } });
       case 'fix': {
         if (ask.after === 'x') return route.fulfill({ status: 422, json: { error: 'bad-word' } });
+        if (ask.after === 'لا')
+          return route.fulfill({ status: 429, json: { error: 'too-many-fixes' } });
         const lines = row().lines as typeof LINES;
         song.song_fixes.push({
           id: '11111111-1111-1111-1111-111111111111',
@@ -205,6 +208,9 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   await expect(panel.getByRole('alert')).toHaveText(
     'A fix is one Arabic word of at most 30 letters.',
   );
+  await panel.getByLabel('The word as you hear it').fill('لا');
+  await panel.getByRole('button', { name: 'Save fix' }).click();
+  await expect(panel.getByRole('alert')).toHaveText('That’s 20 fixes today. Come back tomorrow.');
   await panel.getByLabel('The word as you hear it').fill('نجم');
   await panel.getByRole('button', { name: 'Save fix' }).click();
   await expect(second.getByRole('button', { name: 'نجم' })).toBeVisible();
@@ -281,7 +287,7 @@ test('a heard song can take pasted lyrics, and says what happened', async ({ pag
   // Errors keep the form open, with the text kept for another try.
   for (const [lyrics, says] of [
     ['other', 'The lyrics couldn’t be saved. Check your connection and try again.'],
-    ['limit', 'That’s enough lyrics for today. Try again tomorrow.'],
+    ['limit', 'That’s 3 pastes in 2 days. Try again later.'],
   ] as const) {
     await box.fill(lyrics);
     await page.getByRole('button', { name: 'Save lyrics' }).click();
@@ -357,6 +363,15 @@ test('each way a song can’t be heard says why, in words', async ({ page }) => 
     ],
     ['lookup', 422, { error: 'cant-embed' }, 'This video can’t play outside YouTube,'],
     ['lookup', 429, { error: 'daily-limit' }, 'The singer is resting.'],
+    ['lookup', 429, { error: 'site-limit' }, 'The singer is resting.'],
+    ['listen', 404, { error: 'not-found' }, 'The singer can’t find that song.'],
+    ['lookup', 503, { error: 'not-set-up' }, 'The singer isn’t set up here yet.'],
+    ['lookup', 400, { error: 'bad-request' }, 'The singer couldn’t read that request.'],
+    ['lookup', 400, { error: 'bad-link' }, 'That isn’t a YouTube video link.'],
+    ['lookup', 502, { error: 'failed' }, 'The singer needs a connection. Check yours'],
+    ['lookup', 401, { error: 'signed-out' }, 'needs a connection and your sign-in'],
+    // A code the corner doesn't know (a newer function, a proxy's page) reads as a lost connection.
+    ['lookup', 502, { error: 'bad-gateway' }, 'The singer needs a connection. Check yours'],
     ['listen', 200, { state: 'failed', failure: 'no-singing' }, 'No singing in this one.'],
     ['listen', 200, { state: 'failed', failure: 'not-arabic' }, 'This song isn’t in Arabic.'],
     ['listen', 200, { state: 'failed', failure: 'unheard' }, 'Another upload of the same song'],
@@ -375,6 +390,28 @@ test('each way a song can’t be heard says why, in words', async ({ page }) => 
     await page.getByRole('button', { name: 'Sing it' }).click();
     await expect(page.getByText(c[3])).toBeVisible();
   }
+});
+
+test('a player error other than "can’t embed" says the player couldn’t play it', async ({
+  page,
+}) => {
+  await setup(page);
+  await page.addInitScript(() => ((window as never as { __ytError: number }).__ytError = 5));
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await expect(page.getByRole('alert')).toContainText('The player couldn’t play this video.');
+});
+
+test('a songbook that won’t load says it needs a connection', async ({ page }) => {
+  await setup(page);
+  await page.route('**/rest/v1/songbook*', (route) =>
+    route.fulfill({ status: 500, json: { message: 'down' } }),
+  );
+  await page.goto('/caravanserai?open=song');
+  await expect(
+    page.getByText('Your songbook needs a connection. Check yours and reload the page.'),
+  ).toBeVisible();
 });
 
 test('a singer who stays busy is asked six times, then the corner says so', async ({ page }) => {

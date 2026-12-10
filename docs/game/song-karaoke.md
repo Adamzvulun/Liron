@@ -156,16 +156,29 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 
 | Case | What happens |
 |---|---|
-| Not a YouTube link | "That isn't a YouTube video link." |
-| The video can't be embedded (player errors 101/150) | "This video can't play outside YouTube," with a link to YouTube. |
-| The video is private, unlisted or deleted | "This video isn't public, so the singer can't hear it." (Gemini reads public videos only.) |
-| Gemini busy on every model | *Listening*, with automatic retries (above). |
-| Gemini answers but hears no singing | "No singing in this one." The song is saved as *failed*, so no one pays for it again. |
-| The lyrics aren't Arabic | "This song isn't in Arabic." It's saved as *failed*, for the same reason. |
+| Not a YouTube link | “That isn’t a YouTube video link.” |
+| The video can't be embedded (player errors 101/150) | “This video can’t play outside YouTube,” with a link to YouTube. |
+| The video is private, unlisted or deleted | “This video isn’t public, so the singer can’t hear it.” (Gemini reads public videos only.) |
+| The song has no row (`not-found`, from listen, explain, paste or undo) | “The singer can’t find that song.” |
+| A server setting is missing: the songs key, the AI keys or the Supabase settings (`not-set-up`) | “The singer isn’t set up here yet.” |
+| A request the function can't read (`bad-request`) | “The singer couldn’t read that request.” |
+| Gemini busy on every model | *Listening*, with automatic retries (above). After the last retry: “The singer is still busy. Open this song again later.” |
+| Gemini answers four times with nothing usable; a refusal of the video (a 400 or 403 for it) counts as one of the four | “The singer couldn’t hear this video. Another upload of the same song may work.” Saved as *failed* (`unheard`). |
+| Gemini answers but hears no singing | “No singing in this one.” The song is saved as *failed*, so no one pays for it again. |
+| The lyrics aren't Arabic | “This song isn’t in Arabic.” It's saved as *failed*, for the same reason. |
 | LRCLIB says 429 or 503 | Honor `Retry-After` once. Then go on without it (Gemini's lines). |
 | The explanation fails | The Arabic still plays and lights up. The meanings fill in on the next retry. |
-| Over a daily limit | The resting message (requirement 12). |
-| Signed out, or offline | The corner says it needs a connection, like the inn. |
+| Over a daily limit, the player's or the site's | The resting message (requirement 12): “The singer is resting. Your songbook is open; new songs tomorrow.” |
+| Over 20 word fixes in a day (`too-many-fixes`) | Under the fix: “That’s 20 fixes today. Come back tomorrow.” |
+| A fix that isn't one Arabic word of at most 30 letters (`bad-word`) | Under the fix: “A fix is one Arabic word of at most 30 letters.” |
+| Over 3 pastes in 2 days (`too-many-pastes`, requirement 18a) | Under the paste: “That’s 3 pastes in 2 days. Try again later.” |
+| Signed out (`signed-out`) | “The singer needs a connection and your sign-in. Check yours and try again.” |
+| Offline, a failed call (`failed`), or a code the corner doesn't know | “The singer needs a connection. Check yours and try again.” |
+| The player itself can't play the video (any other player error) | “The player couldn’t play this video.” |
+| The songbook won't load | “Your songbook needs a connection. Check yours and reload the page.” |
+| The corner can't start (no Supabase, or its first load fails) | “The singer’s corner needs a connection. Check yours and reload the page.” |
+
+The function's `method` (405) is never sent by the corner. The corner's own lines that aren't function errors (a held or unmatched paste, the player's own errors, the review cards) are in the requirements above, not here.
 
 ## Tarab matching (ADR 0063)
 

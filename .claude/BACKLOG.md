@@ -8,7 +8,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 ## Next
 Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../docs/process/WORKFLOW.md#from-a-plan-to-a-queue) says. Take them in this order:
 1. **Before the next release:** Adam's 2-minute check of Tarab on the dev site (the dev site is behind Vercel's protection, so Claude can't call it): paste the song Claude gives him; good: the Tarab credit under the lyrics.
-2. **Clear the parked and loose work** (epic #760, planned 2026-12-10, waiting on Adam's go), in order: #646 the flaky chest test; #653 the singer's corner's failure messages, then #756 their e2e; #644 research on lyrics sources beyond LRCLIB; #758 a backup restore-check script; #759 research on Gemini's free TTS for the regulars' voices.
+2. **Clear the parked and loose work** (epic #760), Adam's go 2026-12-10 ("Ok to all"). #646 the flaky chest test: not reproduced in 70 runs (40 under 8 workers, 30 more at 12× CPU throttling), so it waits on its next failure with a trace; no fix without a failing test. #653 and #756 together: every error code the song function can send has its row in the spec's table and an e2e case; the paste limit's message now says 3 in 2 days, not "tomorrow". The corner's own lines (held paste, review cards) stay covered by their requirements, not this table. #644 was already answered by yesterday's note (now with a dated update); closed by this PR, and the YouTube key added to Waiting for Adam. Next: #758 a backup restore-check script; #759 research on Gemini's free TTS for the regulars' voices.
 3. **Speed and dependencies** (epic #719): the Lighthouse baseline is recorded (#708: mobile 86, desktop 95); signed-out visitors now go to the landing page before the app loads (#748; Lighthouse is run again on the live site after the next release); from 2026-12-21, the dev tools' advisory fixes (#727).
 
 ## Waiting for Adam
@@ -16,6 +16,7 @@ Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../do
 - **The backups' restore drill** ([#645](https://github.com/Adamzvulun/Liron/issues/645)): needs his age private key; after #758 it's one command.
 - **Live tries of odd song videos** (#757): his OK on about $0.12.
 - **Niche songs** (#654): his song links.
+- **The YouTube key** ([lyrics-sources](../docs/research/lyrics-sources-2026-12-09.md), question 1): a free Google API key, so a video's description can be a lyrics hint. It sends the looked-up video ids to YouTube.
 - **2.0.0's setup steps** ([ADR 0062](../docs/decisions/0062-backups-and-mail.md), [RUNNING](../docs/process/RUNNING.md#backups)): Resend as Supabase's mail: Adam signs up; then Claude asks for a Resend API key by the secure form, adds the domain, sets both projects' SMTP through the Supabase token, and gives Adam the DNS lines to paste in Vercel → Domains. The backups run: the first, 2026-12-06, dumped 608 KB from Postgres 17, encrypted (#633). A restore drill is owed.
 - **A first real friend** (2.0.0, #332): only Adam can invite one.
 - **After the release:** Adam deletes the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from the environment, and the `api.vercel.com` network secret if it's still there.
