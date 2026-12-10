@@ -1,6 +1,6 @@
 # 0064 — The regulars speak aloud, with Gemini's free TTS
 
-- **Status:** Accepted (Adam, 2026-12-10: "All ok and confirmed", after listening to the five clips in [the TTS note](../research/gemini-tts-voices-2026-12.md) and answering its three questions). Built on `dev` (#765–#768).
+- **Status:** Accepted (Adam, 2026-12-10: "All ok and confirmed", after listening to the five clips in [the TTS note](../research/gemini-tts-voices-2026-12.md) and answering its three questions). Built (#765–#768); ships in v1.17.0.
 - **Date:** 2026-12-10
 - **Issues:** #342, the epic: #765 the allowance, #766 the function, #767 the button, #768 the docs. #566 in part (see "The phrases the deck lacks").
 - **Builds on:** [0013](0013-speech-on-free-gemini.md) (free Gemini, TTS planned), [0036](0036-ai-partner-first-slice.md) (the partner function and its terms check), [0038](0038-talking-with-the-regulars.md) (talking at the inn), [0041](0041-fair-shares-of-the-free-ai.md) (the site's ceilings)
