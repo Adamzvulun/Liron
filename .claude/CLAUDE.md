@@ -49,7 +49,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
   - **Code:** idiomatic TypeScript and React per their docs, clear names, explicit error handling, input validated at the edges, the codebase's existing patterns first.
   - **Tests:** the testing pyramid; deterministic tests of behavior; a failing test with every bug fix.
   - **Security:** OWASP Top 10, least privilege, row-level security, a strict CSP, audited dependencies.
-  - **Data and APIs:** backward-compatible migrations, REST conventions and status codes, timeouts and rate limits, privacy by design.
+  - **Data and APIs:** backward-compatible migrations, REST conventions and status codes, timeouts and rate limits, privacy by design. Before review, for a paid or time-limited `api/` path write down: what the client controls (ids, durations, attempt counts, calls out of order); what a repeat or a second call at the same moment does (re-read a row after any long call); the path's worst-case time, added up from measured numbers; for an error counted as permanent, its real response bodies, probing the free cases first. A measurement counts only on the path it was taken on.
   - **Git:** small atomic commits, descriptive PRs, review before merge, semantic versioning.
   - **Design:** a consistent design system, mobile first, WCAG 2.2 AA.
   - **Game and learning design:** proven practice and evidence-based methods.
