@@ -183,7 +183,7 @@ export function Karaoke({
         ...(problem === 'cant-embed' && { cant: true as const }),
       });
 
-    // The YouTube player in `el`, and the video's length once YouTube knows it (0 if it never does).
+    // Opens the YouTube player in `el`; returns the video's length once YouTube knows it, or 0 if it never does or the run has ended.
     const openPlayer = async () => {
       const yt = await loadYouTube();
       if (!alive()) return 0;
