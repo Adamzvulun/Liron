@@ -564,7 +564,8 @@ function SharingRow({ source }: { source: SharingSource }) {
         Share my milestones with friends
       </label>
       <p className="hud__switchnote" role="status">
-        {note || 'Ranks, trials, achievements and long streaks, on the Notice Board.'}
+        {note ||
+          'Ranks, trials, achievements and long streaks, on the Notice Board. Switching off removes what you already shared.'}
       </p>
     </section>
   );
