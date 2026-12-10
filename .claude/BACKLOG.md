@@ -24,11 +24,11 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 2. **Release `dev` → `main` now?** Everything since v1.16.0 (voices, phrases, songs' fixes). Recommend: yes, after the Tarab fix merges (the check found Tarab never ran on heard songs; fixed and verified on dev).
 3. **Retro 9's proposals** #36 (the reviewer's base sha from a command), #37 (reviews on sonnet), #40 (delete `scout`). Recommend: yes to all three; `/improve <n>`.
 4. **Pronunciation scoring** (#564): free only through Gemini's free tier, which would send players' recordings to Google (may be used for training). Recommend: no for now; Azure stays a money question.
-6. **The bare domain** (#708): make `waymarrk.com` (without `www`) the main address, saving a redirect (0.9 s on a phone). It also moves Supabase's site URL. Recommend: yes, with Claude doing the Supabase side.
-7. **Hear it on the dev site** (#342): how the voice sounds, and how often the button shows. Optional; it's built either way.
+5. **The bare domain** (#708): make `waymarrk.com` (without `www`) the main address, saving a redirect (0.9 s on a phone). It also moves Supabase's site URL. Recommend: yes, with Claude doing the Supabase side.
+6. **Hear it on the dev site** (#342): how the voice sounds, and how often the button shows. Optional; it's built either way.
 
 ## 3. Only Adam can do these (workarounds tried)
-- **The YouTube key**: creating a Google API key needs his Google account; the cloud tools here were refused (a permission check), so Claude asks for his OK in chat to try once through `gcloud`.
+- **The YouTube key** (#644, the video's description as a lyrics hint): Adam's OK came on 2026-12-10, but `gcloud` here holds no valid Google login (UNAUTHENTICATED), so it can't be done from here. His steps, about 3 minutes: in the songs' Google Cloud project, open APIs & Services, enable "YouTube Data API v3", then Credentials → Create credentials → API key → restrict it to that API. Paste it into Vercel as `YOUTUBE_API_KEY` (dev and production), then tell Claude.
 - **The backups' restore drill** (#645): needs his age private key, which only he holds. One command: `scripts/backup-restore-check.sh`.
 - **Resend for the sign-up mails** (#567, ADR 0062): he signs up for the account; then Claude does the rest through the secure key form.
 - **A first real friend** (#332): only he can invite one.
