@@ -18,10 +18,10 @@ export const STYLE =
   'spoken in a natural Palestinian Arabic (Levantine) accent, relaxed and clear, for a learner';
 const URL_ = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const VOICES = { women: ['Kore', 'Aoede'], men: ['Charon', 'Puck'] };
-const TIMEOUT_MS = 12_000;
+// Claim (8 s) + Flash + Lite stays under vercel.json's 30 s.
+const TIMEOUT_MS = 10_000;
 /** A short line is about 115 kB; far more than this is not a line. */
 export const MAX_AUDIO = 2 * 1024 * 1024;
-const MAX_BODY = 2_000;
 
 const STATUS: Partial<Record<PartnerFailure, number>> = {
   method: 405,
@@ -127,7 +127,6 @@ export async function handle(
     return fail('not-set-up');
   }
   const raw = await request.text().catch(() => '');
-  if (new TextEncoder().encode(raw).length > MAX_BODY) return fail('bad-request');
   let body: { regular?: unknown; text?: unknown } | null = null;
   try {
     body = JSON.parse(raw);
