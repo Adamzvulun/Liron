@@ -223,17 +223,17 @@ describe('the limits (fellowship-build.md §6, test 6)', () => {
   });
 
   it('a request unanswered for 14 days stops counting, and can still be accepted', async () => {
-    const five = await others(5);
-    for (const p of five) await ask(A, await code(p));
+    const [first = '', ...rest] = await others(5);
+    for (const p of [first, ...rest]) await ask(A, await code(p));
     await rows(
       `update friendships set created_at = now() - interval '15 days'
        where asked_by = $1 and high = greatest($1::uuid, $2::uuid) and low = least($1::uuid, $2::uuid)`,
-      [A, five[0]],
+      [A, first],
     );
     await ask(A, await code(B));
     expect(await requests(B)).toHaveLength(1);
     // The old request is still open to the player it went to.
-    expect(await requests(five[0]!)).toHaveLength(1);
+    expect(await requests(first)).toHaveLength(1);
   });
 
   it('the 21st friend fails cleanly, on either side', async () => {
