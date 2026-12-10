@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures.ts';
-import { FAKE_SUPABASE_URL, fakeSupabase } from './fake-supabase.ts';
+import { FAKE_SUPABASE_URL, fakeSupabase, signedIn } from './fake-supabase.ts';
 
 // The landing page (ADR 0060): plain HTML at /welcome/, the front door for signed-out visitors.
 
@@ -316,4 +316,59 @@ test('Hear W plays a Morse letter only when tapped, by mouse or keyboard (#701)'
   await hear.focus();
   await page.keyboard.press('Enter');
   await expect.poll(tones).toBe(2);
+});
+
+test('signed out at the bare address: the first script redirects without the app’s bundle (#748)', async ({
+  page,
+}) => {
+  await fakeSupabase(page);
+  // With the bundle blocked, only first.js can send the visitor on (the app's own fallback can't run).
+  await page.route(/\/assets\/main-.*\.js/, (route) => route.abort());
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/welcome\/$/);
+});
+
+test('after deleting an account, the bare address shows the goodbye, not the landing page (#748)', async ({
+  page,
+}) => {
+  await fakeSupabase(page);
+  await page.addInitScript(() => sessionStorage.setItem('waymark:goodbye', '1'));
+  await page.route(/\/assets\/main-.*\.js/, (route) => route.abort());
+  await page.goto('/');
+  // Give the first script time to act if it were going to.
+  await page.waitForTimeout(500);
+  await expect(page).not.toHaveURL(/\/welcome\//);
+});
+
+test('the signed-out redirect leaves no kept deck behind (#748)', async ({ page }) => {
+  await fakeSupabase(page);
+  // Seed on a page of our origin that doesn't redirect, then visit the bare address.
+  await page.goto('/welcome/');
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('waymark-content', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('x');
+        open.onsuccess = () => {
+          open.result.close();
+          resolve();
+        };
+        open.onerror = () => reject(open.error);
+      }),
+  );
+  const names = () => page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
+  expect(await names()).toContain('waymark-content');
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/welcome\/$/);
+  await expect.poll(names).not.toContain('waymark-content');
+});
+
+test('signed in at the bare address: it stays and opens the city (#748)', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/');
+  await expect(page).not.toHaveURL(/\/welcome\//);
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toHaveCount(0);
+  await expect(page.locator('.app__loading')).toHaveCount(0);
+  await expect(page.locator('a.city__place').first()).toBeVisible();
+  await expect(page).not.toHaveURL(/\/welcome\//);
 });

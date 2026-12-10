@@ -102,7 +102,7 @@ export function saveJson(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-/** Set once an account is gone, so the next page shows the goodbye. */
+/** Set once an account is gone, so the next page shows the goodbye. `public/first.js` reads it too. */
 export const GOODBYE_KEY = 'waymark:goodbye';
 
 /** What the player must type to confirm the deletion. */
