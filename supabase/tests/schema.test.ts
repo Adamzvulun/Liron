@@ -993,6 +993,16 @@ describe('private content (ADR 0023)', () => {
     expect(await as(null, () => rows(`select name from storage.objects`))).toEqual([]);
   });
 
+  it('the Tarab bucket is private: no player or visitor sees its file (ADR 0063)', async () => {
+    await rows(`insert into storage.objects (bucket_id, name) values ('tarab', 'songs.json.gz')`);
+    expect(await rows(`select public from storage.buckets where id = 'tarab'`)).toEqual([
+      { public: false },
+    ]);
+    const tarab = `select name from storage.objects where bucket_id = 'tarab'`;
+    expect(await as(ADAM, () => rows(tarab))).toEqual([]);
+    expect(await as(null, () => rows(tarab))).toEqual([]);
+  });
+
   it('nobody can change content through the API', async () => {
     for (const sql of [
       `update content_items set type = 'x'`,

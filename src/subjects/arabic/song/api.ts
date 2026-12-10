@@ -80,7 +80,7 @@ export interface SongAnswer {
   state?: 'listening' | 'ready' | 'failed';
   title?: string;
   failure?: string | null;
-  source?: 'lrclib' | 'heard' | 'pasted' | null;
+  source?: 'lrclib' | 'heard' | 'tarab' | 'pasted' | null;
   lines?: SongLine[];
   explained?: (Explained | null)[];
   dialect?: string | null;

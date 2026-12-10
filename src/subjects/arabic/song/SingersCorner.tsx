@@ -172,7 +172,9 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
             Said openly: the video plays in YouTube’s own player. The song’s title and length go to
             LRCLIB to look up its lyrics. The video’s link, title and lyrics go to Google’s Gemini
             and Anthropic’s Claude, which write the lines down and explain them, and the lyrics to
-            Groq, which explains them as a backup. Nothing you type does, except a word you fix.
+            Groq, which explains them as a backup. The words Gemini hears are matched against the
+            Tarab lyrics dataset inside our own server, so nothing extra is sent anywhere. Nothing
+            you type goes out, except a word you fix.
           </p>
         </form>
         <div className="lesson__card song__book">
