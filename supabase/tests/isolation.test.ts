@@ -187,6 +187,7 @@ const CALLABLE: Record<string, string> = {
     'a friend only, one of today’s gear or colors, in the giver’s gold; 3 a day',
   'my_gifts()': 'gifts to the caller from current friends: who, what, the day',
   'gifts_per_day()': 'a constant',
+  'my_records()': 'the caller’s own rows of five closed tables, and their own feed lines (#738)',
   'my_song_fixes()': 'the caller’s own song fixes (task 15.3a)',
   'set_song_nudge(p_video text, p_nudge numeric)':
     'the caller’s own timing nudge for a song (task 15.4)',
