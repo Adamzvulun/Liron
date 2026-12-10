@@ -9,8 +9,9 @@
 # Needs bash, age and a running Docker. [major] is the dump's Postgres version (the backup run's
 # log says it; 17 today). Exits 0 when every table matches, 1 otherwise.
 set -euo pipefail
-# Git Bash on Windows rewrites arguments that look like paths; the ones here are the container's.
-export MSYS_NO_PATHCONV=1
+# Git Bash on Windows rewrites arguments that look like paths. Docker's here are the container's,
+# so only docker is spared it; age's are this machine's and need the rewriting.
+docker() { MSYS_NO_PATHCONV=1 command docker "$@"; }
 
 file=${1:?usage: $0 <file.dump.age> <age key file> [postgres major, default 17]}
 key=${2:?usage: $0 <file.dump.age> <age key file> [postgres major, default 17]}
