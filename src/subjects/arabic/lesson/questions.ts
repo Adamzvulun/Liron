@@ -98,12 +98,16 @@ const short = (w: Word) => w.letters.length <= 6;
 
 /** Whether the word's first letter is said with another letter's sound (its `saidAs`). */
 export function heardAsAnother(w: Word): boolean {
-  const said = w.letters[0]?.saidAs ?? [];
+  return saysStart(w.letters[0], w);
+}
+
+/** Whether `l` can be said with the sound `w` starts with (its `saidAs`, ض as d). */
+const saysStart = (l: Letter | undefined, w: Word) => {
   const start = latinOf(w)
     .replace(/^[^\p{L}]+/u, '')
     .toLowerCase();
-  return said.some((s) => start.startsWith(s));
-}
+  return (l?.saidAs ?? []).some((s) => start.startsWith(s));
+};
 
 /** Hear a word, pick its first letter: mostly the lesson's new letters, some older ones. */
 export function listenQuestions(
@@ -128,8 +132,10 @@ export function listenQuestions(
   const chosen = pick(freshWords, usable, count, rand);
   return chosen.map((word) => {
     const answer = word.letters[0] as Letter;
-    const near = lookalikes(answer).filter((l) => known.some((k) => k.id === l.id));
-    const others = known.filter((l) => l.id !== answer.id && l.letter.length === 1);
+    // Nor is a wrong choice that can be said with the word's own first sound (ض for دار).
+    const fair = (l: Letter) => known.some((k) => k.id === l.id) && !saysStart(l, word);
+    const near = lookalikes(answer).filter(fair);
+    const others = known.filter((l) => l.id !== answer.id && l.letter.length === 1 && fair(l));
     const wrong = pick(near.slice(0, 2), others, CHOICES - 1, rand);
     return { kind: 'listen', word, answer, choices: shuffle([answer, ...wrong], rand) };
   });

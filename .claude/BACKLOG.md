@@ -9,7 +9,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../docs/process/WORKFLOW.md#from-a-plan-to-a-queue) says. Take them in this order:
 1. **Before the next release:** Adam's 2-minute check of Tarab on the dev site (the dev site is behind Vercel's protection, so Claude can't call it): paste the song Claude gives him; good: the Tarab credit under the lyrics.
 2. **Speed and dependencies** (epic #719): a Lighthouse baseline (#708, feeds #137; the dev site is protected, so the live landing page plus a local build of the square); from 2026-12-21, the dev tools' advisory fixes (#727).
-3. **Ponytail audits** (epic #720): Morse (#705), Arabic lessons (#706). For Adam from the audits: #729, #730, #731.
+3. **Ponytail audits** (epic #720): done (#705 clean; #706 fixed a Listen choice said with the word's own sound). For Adam: #729, #730, #731, and whether ذ is said as d and ث as t (the same bug if so).
 4. **Landing extras** (epic #597): peek-at-the-square strip, weight first (#700); a sound on tap (#701); hero parallax (#699). Adam has the final look, and decides on a FAQ page (#722).
 - Waiting on their next failure or Adam: the flaky chest test (#646); YouTube descriptions (#644, needs the key); niche songs (#654, needs his links).
 
