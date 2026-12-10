@@ -546,6 +546,8 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☐ 16.15 (#597) · Optional extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap
 
 - ☑ A sound on tap (#701): "Hear W, for Waymark" under the Morse medallion plays · − − at 20 wpm, only when tapped; hidden without script or Web Audio. Its look is provisional until Adam sees it.
+- ☐ A peek at the square (#700): measured, not built (provisional): the painter is 13.0 KB gzipped against the page's 2.1 KB, and the viewer already shows the square ([research](../research/landing-page-ux-2026-11-29.md#6-recommendations)).
+- ☐ Hero parallax (#699): waits on Adam finding the street flat.
 
 ## Parked: ordered after everything above, each waiting on Adam
 
