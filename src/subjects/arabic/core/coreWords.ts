@@ -89,6 +89,7 @@ export function line(item: Item | undefined): DeckLine | undefined {
   };
 }
 
+/** A word's Arabic without its vowel marks, shadda or tatweel, to tell which words look alike. */
 const bareArabic = (arabic: string) => arabic.replace(/[\u064b-\u0652\u0670\u0640]/g, '');
 
 const MAK = 'mak:';
@@ -227,8 +228,6 @@ export interface WordQuestion {
 
 /** The Glicko skill a question rates: recall is reading the Arabic choices. */
 export const skillOf = (kind: WordQuestionKind) => (kind === 'listen' ? 'listen' : 'read');
-
-/** A word's Arabic without its vowel marks, shadda or tatweel, to tell which words look alike. */
 
 /** One question a word, taking turns: listen, read, recall. Wrong choices come from the pool. */
 export function wordQuestions(
