@@ -258,12 +258,12 @@ test.describe('Arabic word lessons (#160)', () => {
         ...GUEST,
         words: {
           chapter: 114,
-          met: [],
+          met: FIRST.map((w) => w.deck), // the deck words met: the session's new words are Maknuune's
           sessions: 0,
           cards: grammar.items.map((g) => g.id), // every grammar card seen: the first screen is the word
         },
       },
-      [],
+      WORDS, // every account reads the deck (ADR 0050); without it the table says so
     );
     await page.goto('/caravanserai?open=words&run=short');
     await page.getByRole('button', { name: 'Start a session' }).click();
