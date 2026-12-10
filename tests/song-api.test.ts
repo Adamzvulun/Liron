@@ -66,6 +66,7 @@ describe('video id, times, lengths', () => {
     // By ear, Hydrogen first, then the same list (#663); its own override.
     expect(modelsOf(ENV, true)).toEqual(['gemini-4-hydrogen', ...m]);
     expect(modelsOf({ SONGS_GEMINI_BY_EAR_MODELS: 'z' }, true)).toEqual(['z']);
+    expect(modelsOf({ SONGS_GEMINI_MODELS: 'x,y' }, true)).toEqual(['gemini-4-hydrogen', 'x', 'y']);
   });
 });
 

@@ -6,7 +6,8 @@
 //
 // GEMINI_SONGS_API_KEY is the paid songs key (its own Google Cloud project, billing on); the free
 // tier's limits would starve a run. Keep the list file out of git: no lyrics and no ids are committed.
-// SONGS_GEMINI_MODELS picks the models (default: the function's). Prints the issue's pass marks
+// SONGS_GEMINI_MODELS picks the models (default: the function's); a by-ear run puts Hydrogen first,
+// or reads SONGS_GEMINI_BY_EAR_MODELS when set. SONG_EVAL_MODEL overrides the first listen's model. Prints the issue's pass marks
 // and exits 1 when one is missed.
 // SONG_EVAL_BY_EAR=1 withholds the lyrics and scores the by-ear path instead (two listens, settled
 // by Claude; ANTHROPIC_WORKSPACE_ID too for an organization-wide key).

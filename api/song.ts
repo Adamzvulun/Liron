@@ -25,7 +25,7 @@ export interface Env {
   ANTHROPIC_WORKSPACE_ID?: string;
   /** Comma-separated, tried by attempt number: Google renames models often. */
   SONGS_GEMINI_MODELS?: string;
-  /** The same, for a song heard by ear (no lyrics as a hint). */
+  /** The whole order for a song heard by ear (no lyrics); default Hydrogen, then the list above. */
   SONGS_GEMINI_BY_EAR_MODELS?: string;
   /** Claude's monthly budget in dollars. Provisional (Adam hasn't set it): default 10. */
   SONGS_CLAUDE_MONTHLY_USD?: string;
@@ -68,9 +68,9 @@ const STATUS: Record<Failure, number> = {
 
 // Of the Flash models, 3.8 times lines best (the eval, #525: 94% within 1 s on 8 songs, against 79-86% on 3.6).
 export const DEFAULT_MODELS = 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite';
-// By ear, Hydrogen first (#663): fewer wrong words on niche songs and 76% of lines within 1 s
-// against 61%. Unmeasured with lyrics, so that path stays on Flash. A busy Hydrogen gives way.
-export const BY_EAR_MODELS = `gemini-4-hydrogen,${DEFAULT_MODELS}`;
+// By ear, Hydrogen goes before that list (#663): fewer wrong words on niche songs and 76% of lines
+// within 1 s against 61%. Unmeasured with lyrics, so that path stays on Flash. A busy one gives way.
+const BY_EAR_FIRST = 'gemini-4-hydrogen';
 const EXPLAIN_GEMINI = 'gemini-3.5-flash-lite';
 const GROQ_MODEL = 'openai/gpt-oss-120b';
 const CLAUDE_MODEL = 'claude-opus-5-5';
@@ -322,8 +322,8 @@ export function snapToHint(lines: Line[], hint: string): Line[] {
 /** The model for this attempt: the list rotates, so a busy model gives way to the next. */
 export const modelsOf = (env: Env, byEar = false) =>
   (
-    (byEar ? env.SONGS_GEMINI_BY_EAR_MODELS || BY_EAR_MODELS : env.SONGS_GEMINI_MODELS) ||
-    DEFAULT_MODELS
+    (byEar && env.SONGS_GEMINI_BY_EAR_MODELS) ||
+    `${byEar ? `${BY_EAR_FIRST},` : ''}${env.SONGS_GEMINI_MODELS || DEFAULT_MODELS}`
   )
     .split(',')
     .map((m) => m.trim())
