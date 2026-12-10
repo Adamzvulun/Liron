@@ -20,11 +20,10 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 11. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
 ## 2. Claude thinks it needs Adam (one-word answers)
-1. **Niche songs' paid listen** (#654): about $0.12 a song, 5 songs ≈ $0.60. Recommend: yes.
-2. **Release `dev` → `main` now?** Everything since v1.16.0 (voices, phrases, songs' fixes). Recommend: yes, after the Tarab fix merges (the check found Tarab never ran on heard songs; fixed and verified on dev).
-3. **Pronunciation scoring** (#564): free only through Gemini's free tier, which would send players' recordings to Google (may be used for training). Recommend: no for now; Azure stays a money question.
-4. **The bare domain** (#708): make `waymarrk.com` (without `www`) the main address, saving a redirect (0.9 s on a phone). It also moves Supabase's site URL. Recommend: yes, with Claude doing the Supabase side.
-5. **Hear it on the dev site** (#342): how the voice sounds, and how often the button shows. Optional; it's built either way.
+1. **Release `dev` → `main` now?** Everything since v1.16.0 (voices, phrases, songs' fixes). Recommend: yes, after the Tarab fix merges (the check found Tarab never ran on heard songs; fixed and verified on dev).
+2. **Pronunciation scoring** (#564): free only through Gemini's free tier, which would send players' recordings to Google (may be used for training). Recommend: no for now; Azure stays a money question.
+3. **The bare domain** (#708): make `waymarrk.com` (without `www`) the main address, saving a redirect (0.9 s on a phone). It also moves Supabase's site URL. Recommend: yes, with Claude doing the Supabase side.
+4. **Hear it on the dev site** (#342): how the voice sounds, and how often the button shows. Optional; it's built either way.
 
 ## 3. Only Adam can do these (workarounds tried)
 - **The YouTube key** (#644, the video's description as a lyrics hint): Adam's OK came on 2026-12-10, but `gcloud` here holds no valid Google login (UNAUTHENTICATED), so it can't be done from here. His steps, about 3 minutes: in the songs' Google Cloud project, open APIs & Services, enable "YouTube Data API v3", then Credentials → Create credentials → API key → restrict it to that API. Paste it into Vercel as `YOUTUBE_API_KEY` (dev and production), then tell Claude.
@@ -48,6 +47,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 - **Not changed, by recorded decisions:** a model call that fails still spends the player's check or reply (ADR 0014, ADR 0036: "amend if outages ever eat a day's checks"). A `claim_invite` that times out leaves the link used: releasing it in the catch could free a link someone else just used. The epic adds it only "if the street still feels flat", which is Adam's judgment.
 
 ## Done
+- **Niche songs** (#654, 2026-12-10): 3 of 5 listened on dev (Amal Murkus with Tarab's words, Rim Banna and Haya Zaatry by ear); the other 2 hit the test account's daily limit and run tomorrow. LRCLIB had missed every mixed-script YouTube title: fixed (a second search by the title's Latin words), 5 of 5 found.
 - **Retro 9's #36, #37, #40 applied** (Adam's yes, 2026-12-10).
 - **The Tarab check** (2026-12-10): found Tarab never ran for songs heard by ear (its load started too late); fixed so it loads beside the listen, verified on dev with a real song.
 - **/away audits, 2026-12-10:** #706 (Listen distractors), #735 (api time limits), #736 (account, clean), #741 (deck upload order), #742 (milestone date); #701 sound on tap; #700 measured. Retro 8 with #32, #34 applied.
