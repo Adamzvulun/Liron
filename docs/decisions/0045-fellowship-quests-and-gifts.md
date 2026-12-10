@@ -17,7 +17,7 @@
 
    Half are minutes, so a friend on either road can always help.
 2. **Progress is counted from rows the database already keeps:** `daily_activity` minutes, or `subject_events` counts, within the week. Each member's own rows count once. Nobody's browser bumps a counter.
-3. **"Your Fellowship" is you and your accepted friends.** Friendships are pairs, not groups, so two friends of yours who aren't friends with each other see different totals. That is honest: each player's quest counts the people they chose.
+3. **"Your Fellowship" is you and your accepted friends.** Friendships are pairs, not groups, so two friends of yours who aren't friends with each other see different totals. That is honest: each player's quest counts the people they chose. *Amended 2026-12-10 (#729, Adam chose option 2): the total counts only friends accepted before the week began, so a friend made on Sunday can't bring a whole week's play. A new friend still opens the quest; their play counts from next week.*
 4. **The gold is paid once per player per week** (`fellowship_quest_rewards`, keyed on player and week). It goes only to a player who helped (their part is at least 1), when they press **Collect**. A player whose friends finished without them is asked to lend a hand. A shared win shouldn't pay someone who did nothing, and that also stops a player from collecting from many idle friends.
 5. **A gift is one of today's Market gear or colors, bought for a friend** (`give_item`), in one transaction:
    - It checks the friendship and today's stall.
