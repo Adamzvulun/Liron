@@ -127,10 +127,11 @@ describe('songs: who may read and write', () => {
          where p.pronamespace = 'public'::regnamespace
            and p.proname in ('song_day', 'claim_song', 'save_song_lines', 'release_song', 'fail_song',
              'save_song_explained', 'fix_song_word', 'undo_song_fix', 'add_song_spend',
-             'add_listen_try', 'begin_settle', 'record_song_paste', 'release_settle')`,
+             'add_listen_try', 'begin_settle', 'record_song_paste', 'release_settle',
+             'add_tarab_download')`,
       )
     ).rows.map((r) => r.f);
-    expect(new Set(fns).size).toBe(13);
+    expect(new Set(fns).size).toBe(14);
     for (const f of new Set(fns))
       for (const [role, ok] of [
         ['anon', false],
@@ -153,7 +154,7 @@ describe('songs: who may read and write', () => {
       /permission denied/,
     );
     await expect(as(A, 'select add_song_spend(1)')).rejects.toThrow(/permission denied/);
-    for (const t of ['song_claims', 'song_site_days', 'songs_budget'])
+    for (const t of ['song_claims', 'song_site_days', 'songs_budget', 'songs_tarab_downloads'])
       await expect(as(A, `select 1 from ${t}`), t).rejects.toThrow(/permission denied/);
   });
 
@@ -321,6 +322,35 @@ describe('saving lines and spend', () => {
     expect(await server('select begin_settle($1)', [V(30)])).toBe(true);
     await ready(31); // LRCLIB's words: nothing to settle
     expect(await server('select begin_settle($1)', [V(31)])).toBe(false);
+  });
+
+  it('saves a tarab song, which the settle leaves alone, and still takes a paste', async () => {
+    await claim(A, 32);
+    await server('select save_song_lines($1, $2::jsonb, $3)', [
+      V(32),
+      JSON.stringify(LINES),
+      'tarab',
+    ]);
+    expect(await server('select begin_settle($1)', [V(32)])).toBe(false);
+    await server('select record_song_paste($1, $2)', [A, V(32)]);
+    await server('select save_song_lines($1, $2::jsonb, $3)', [
+      V(32),
+      JSON.stringify(LINES),
+      'pasted',
+    ]);
+    await expect(
+      server('select save_song_lines($1, $2::jsonb, $3)', [V(32), JSON.stringify(LINES), 'other']),
+    ).rejects.toThrow(/songs_source_check/);
+  });
+
+  it('counts Tarab downloads within the month, for the server only', async () => {
+    expect(await server('select add_tarab_download()')).toBe(1);
+    expect(await server('select add_tarab_download()')).toBe(2);
+    await expect(as(A, 'select add_tarab_download()')).rejects.toThrow(/permission denied/);
+    await expect(one('anon', null, 'select add_tarab_download()')).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(as(A, 'select n from songs_tarab_downloads')).rejects.toThrow(/permission denied/);
   });
 
   it('adds up spend within the month', async () => {

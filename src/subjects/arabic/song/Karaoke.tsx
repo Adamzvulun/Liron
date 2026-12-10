@@ -409,11 +409,32 @@ export function Karaoke({
           </>
         )}
         {song?.dialect && <p className="song__small">Dialect: {song.dialect}</p>}
-        {song?.source === 'heard' && (
+        {(song?.source === 'heard' || song?.source === 'tarab') && (
           <p className="song__small">
-            Heard by ear, so some words may be wrong.
-            {song.lines?.some((l) => l.doubt?.length) &&
-              ' Unsure words are underlined with dots.'}{' '}
+            {song.source === 'tarab' ? (
+              <>
+                Heard by ear, then matched to lyrics from the{' '}
+                <a
+                  href="https://huggingface.co/datasets/drelhaj/Tarab"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Tarab
+                </a>{' '}
+                dataset by Mo El-Haj (
+                <a
+                  href="https://creativecommons.org/licenses/by/4.0/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  CC BY 4.0
+                </a>
+                ).
+              </>
+            ) : (
+              'Heard by ear, so some words may be wrong.'
+            )}
+            {song.lines?.some((l) => l.doubt?.length) && ' Unsure words are underlined with dots.'}{' '}
             {pasting === null && (
               <button
                 ref={lyricsButton}
@@ -426,7 +447,7 @@ export function Karaoke({
             )}
           </p>
         )}
-        {song?.source === 'heard' && pasting !== null && (
+        {(song?.source === 'heard' || song?.source === 'tarab') && pasting !== null && (
           <form
             className="song__fix"
             onSubmit={(ev) => {

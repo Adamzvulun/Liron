@@ -15,8 +15,9 @@ A song LRCLIB lacks is heard by ear, with about 12–17% of its words wrong (#64
   - Across all eight, the best *other* song scored 0.30 at most. One exception: Natasha's recording of *Makanak Khali* scored 0.88 against Assaf's, but it is the same lyrics.
   - The two misses are absent from Tarab. Tarab has 228 Nancy Ajram songs, none of them *Ya Albo*, and no Saint Levant at all. Their best scores were 0.28 and 0.29.
   - A threshold of 0.5 separates the groups here. It is provisional: the false-match rate needs a larger sample before building.
+  - **Checked on a larger sample (2026-12-10, #652):** 118 by-ear transcripts (Flash and Hydrogen, video and audio-only, first and settled listens) of 15 songs, 10 of them in Tarab. At 0.5, all 80 transcripts of songs in Tarab found their song (or the same lyrics under another singer), and none of the 118 matched a wrong song. The best wrong score was 0.34, always one very long Egyptian song (*Samah*) that holds many common words; 0.55 would lose 1 of 80 and 0.6 would lose 9. The transcripts come from only 15 songs, so this is still a small sample of songs.
 - **It is small and fast enough.** The six song files, reduced to artist, title and verses, are 70 MB raw and 10.3 MB gzipped.
-  - In Node, unzipping, parsing and building each song's word set take 3.2 s, with 335 MB of heap. Vercel's Hobby functions have 2 GB.
+  - In Node, unzipping, parsing and building each song's word set take 3.2 s, with 335 MB of heap. With the app's own `normalize()`, building took 5.2 s and 338 MB (2026-12-10), so a listen waits for a cold load only in its first 10 s. Vercel's Hobby functions have 2 GB.
   - Scoring all songs directly, with no index, then takes about 100 ms a transcript.
   - This happens once per heard song, and a listen already takes about 30 s.
 - **There is room.** `waymark-prod`'s database is 27 MB of the free 500 MB. Free Storage is 1 GB. Egress is 5 GB a month; the extra 5 GB of cached egress does not cover a private bucket's signed downloads ([Supabase pricing](https://supabase.com/pricing)). Vercel functions can be up to 250 MB unzipped ([limits](https://vercel.com/docs/functions/limitations)).

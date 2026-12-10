@@ -123,6 +123,14 @@ People who ask to join on the landing page ([ADR 0060](../decisions/0060-a-landi
 - **Running the eval** (`scripts/song-eval.ts`): the 8 songs' ids are kept out of git; the last list is in HANDOFF 228's session report. A song belongs in the set only if LRCLIB's timing fits its upload: pick an upload whose YouTube title matches LRCLIB's record, and drop one whose lines are all off by the same amount or drift (that's the reference, not the listen). `SONG_EVAL_OUT=<file>` keeps the listens to replay the scoring for free. A run with Claude costs about $1.
 - **Claude refusing.** Vercel → the project → Logs, search `song: Claude refused`: the status and the API's reason. Explaining still works meanwhile, on Gemini. "Not scoped to a workspace" means `ANTHROPIC_WORKSPACE_ID` is missing ([DEPLOY](DEPLOY.md)).
 
+## Tarab (ADR 0063)
+
+Tarab's 34,240 songs correct songs heard by ear. They sit in one gzipped file, `songs.json.gz`, in the private `tarab` bucket (Storage; only the server reads it). Built from [drelhaj/Tarab](https://huggingface.co/datasets/drelhaj/Tarab) at the pinned revision `7a7792a` by `scripts/tarab/pack.ts` (its `--dry-run` checks the count).
+- **Upload or re-upload:** the `Tarab` workflow (Actions, Run workflow, on `dev` or `main`; it also runs when `scripts/tarab/**` changes). It waits up to 10 minutes for the bucket, which DB migrate makes. A new dataset revision means changing `REVISION` in the script and running it again.
+- **Remove it:** Supabase → Storage → `tarab`, delete `songs.json.gz`. Songs already corrected keep their lines; heard songs fall back to the plain by-ear lines.
+- **Downloads:** counted a month in `songs_tarab_downloads`; the server stops at 300.
+- **Attribution ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)):** *Tarab: A Multi-Dialect Corpus of Arabic Lyrics and Poetry*, by Mo El-Haj (AbjadNLP 2026, EACL 2026), https://huggingface.co/datasets/drelhaj/Tarab. A song matched to Tarab shows this credit under its lyrics.
+
 ## Releasing
 
 [DEPLOY](DEPLOY.md#releasing):

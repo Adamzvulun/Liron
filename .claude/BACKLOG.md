@@ -7,7 +7,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 
 ## Next
 Adam, 2026-12-09: "Ok to all else" (Tarab, the #648 refactors, #653's live tries); Hydrogen left to Claude:
-1. **Tarab for songs heard by ear** ([ADR 0063](../docs/decisions/0063-tarab-for-heard-songs.md), Accepted; #652): check the 0.5 threshold on a larger sample, then build option 1.
+1. **Tarab for songs heard by ear** ([ADR 0063](../docs/decisions/0063-tarab-for-heard-songs.md), #652): built; after the merge, the `Tarab` workflow uploads the file to dev (it waits for the bucket). Check its run, then try a by-ear song Tarab holds on the dev site.
 2. **#653's live tries:** 3–4 odd real videos on the dev site, about $0.03 a listen with lyrics, $0.07 by ear; watch `song: Gemini busy` in the logs too.
 3. **Songs refactors** (the #648 audit, on the issue): all approved, none urgent.
 4. **Test-coverage gaps in risky code** ([#656](https://github.com/Adamzvulun/Liron/issues/656)): the progress store is done; the next areas follow.

@@ -965,7 +965,93 @@ async function lookup(c: Ctx, video: string, duration: number) {
 /** After this many answers Gemini gave that couldn't be used, the song is saved as unheard. */
 const MAX_TRIES = 4;
 
+// ---- Tarab (ADR 0063): lyrics matched to a song heard by ear -------------------------------
+
+const TARAB_MIN_SCORE = 0.5;
+/** The ADR's egress cap: downloads a month, counted on each cold load. */
+const TARAB_MAX_DOWNLOADS = 300;
+const TARAB_RETRY_MS = 60_000;
+/** A cold load is waited for only this early in a listen. Worst case after it: the count (8 s),
+ * the download (10 s), building (5.2 s measured, 2026-12-10), the save and the read (8 s each),
+ * plus the 5 s sign-in check before the listen: about 55 s, inside maxDuration (60 s). */
+const TARAB_COLD_BY_MS = 10_000;
+type TarabSong = { v: string[]; words: Set<string> };
+let tarabReady: TarabSong[] | null = null;
+let tarabLoading: Promise<TarabSong[] | null> | null = null;
+let tarabFailedAt = 0;
+/** Test-only: forget the warm cache. */
+export const resetTarab = () => {
+  tarabReady = null;
+  tarabLoading = null;
+  tarabFailedAt = 0;
+};
+
+const longWords = (s: string) => normalize(s).filter((w) => [...w].length >= 3);
+
+function tarabLoad(c: Ctx, started: number): TarabSong[] | Promise<TarabSong[] | null> | null {
+  if (tarabReady) return tarabReady;
+  // Too late in this listen to wait for a load, even one already in flight.
+  if (Date.now() - started > TARAB_COLD_BY_MS) return null;
+  if (Date.now() - tarabFailedAt < TARAB_RETRY_MS) return null;
+  // One load in flight at a time: two cold listens share it.
+  return (tarabLoading ??= tarabFetch(c)
+    .then((songs) => {
+      if (songs) tarabReady = songs;
+      else tarabFailedAt = Date.now();
+      return songs;
+    })
+    .finally(() => (tarabLoading = null)));
+}
+
+async function tarabFetch(c: Ctx): Promise<TarabSong[] | null> {
+  try {
+    if (Number(await c.rpc('add_tarab_download', {})) > TARAB_MAX_DOWNLOADS) throw new Error('cap');
+    const secret = c.env.SUPABASE_SECRET_KEY ?? '';
+    const res = await c.f(`${c.env.VITE_SUPABASE_URL}/storage/v1/object/tarab/songs.json.gz`, {
+      headers: { apikey: secret, Authorization: `Bearer ${secret}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`tarab: ${res.status}`);
+    const { gunzipSync } = await import('node:zlib');
+    // scripts/tarab/pack.ts writes [{ a, t, v: string[] }]; anything else throws below.
+    const list = JSON.parse(gunzipSync(Buffer.from(await res.arrayBuffer())).toString()) as {
+      v: string[];
+    }[];
+    return list.map(({ v }) => ({ v, words: new Set(v.flatMap(longWords)) }));
+  } catch (e) {
+    console.error('tarab', e);
+    return null;
+  }
+}
+
+/** The heard lines with the wording of the Tarab song they match (half their words or more), else as heard. */
+async function tarabMatch(
+  c: Ctx,
+  lines: Line[],
+  started: number,
+): Promise<{ lines: Line[]; source: string }> {
+  try {
+    const heard = new Set(lines.flatMap((l) => longWords(l.ar)));
+    const songs = heard.size ? await tarabLoad(c, started) : null;
+    let best: TarabSong | null = null;
+    let top = 0;
+    for (const s of songs ?? []) {
+      let n = 0;
+      for (const w of heard) if (s.words.has(w)) n++;
+      if (n > top) [top, best] = [n, s];
+    }
+    if (best && top / heard.size >= TARAB_MIN_SCORE) {
+      const hint = best.v.join('\n');
+      return { lines: snapToHint(splitByHint(lines, hint), hint), source: 'tarab' };
+    }
+  } catch (e) {
+    console.error('tarab', e);
+  }
+  return { lines, source: 'heard' };
+}
+
 async function listen(c: Ctx, video: string, attempt: number) {
+  const started = Date.now();
   const key = c.env.GEMINI_SONGS_API_KEY;
   if (!key) return fail('not-set-up');
   // lookup made the row (and checked the video); its title and length are the ones used.
@@ -995,10 +1081,13 @@ async function listen(c: Ctx, video: string, attempt: number) {
     if (r.heard && !r.heard.singing) return await failSong(c, video, 'no-singing');
     if (r.heard && !r.heard.arabic) return await failSong(c, video, 'not-arabic');
     if (r.lines) {
+      const saved = hint
+        ? { lines: r.lines, source: 'lrclib' }
+        : await tarabMatch(c, r.lines as Line[], started);
       await c.rpc('save_song_lines', {
         p_video: video,
-        p_lines: r.lines,
-        p_source: hint ? 'lrclib' : 'heard',
+        p_lines: saved.lines,
+        p_source: saved.source,
       });
       return answer((await songRow(c, video)) ?? { state: 'ready' });
     }
@@ -1135,7 +1224,8 @@ async function forget(c: Ctx, video: string, line: number) {
  */
 async function paste(c: Ctx, video: string, lyrics: string) {
   const row = await songRow(c, video);
-  if (!row || row.state !== 'ready' || row.source !== 'heard') return fail('not-found');
+  if (!row || row.state !== 'ready' || (row.source !== 'heard' && row.source !== 'tarab'))
+    return fail('not-found');
   await c.rpc('record_song_paste', { p_user: c.user, p_video: video });
   const lines = (row.lines as Line[] | null) ?? [];
   const fixes = await c.rows(`song_fixes?video_id=eq.${video}&undone_at=is.null&select=line`);

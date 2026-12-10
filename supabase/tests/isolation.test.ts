@@ -98,6 +98,7 @@ const SHARED_TABLES = [
   'song_site_days',
   'songs',
   'songs_budget',
+  'songs_tarab_downloads',
   'world_events',
 ];
 
