@@ -23,7 +23,7 @@ const TABLE: Record<string, string> = {
   'D.': 'ɖ',
   't.': 'ʈ',
   't.IIt': 'ʈ', // a typo in the source for t.
-  'z.': 'ʐ',
+  'z.': 'ʐ', // Maknuune's emphatic z (صغير is said zghīr), not ص's ʂ
   'Z.': 'ʐ',
   gh: 'ɣ',
   f: 'f',
