@@ -66,7 +66,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | **Songs: the singer's corner, learn lines through music, *Keep this line*** | ✅ v1.16.0 (2026-12-09) | Phase 15, #525, #528 |
 | Songs: paste the lyrics of a song heard by ear | 🧪 on dev | #643 |
 | Songs: a song heard by ear takes the lyrics of the Tarab song it matches, with Tarab's credit | 🧪 on dev | ADR 0063, #652 |
-| The regulars speak aloud | 💤 ⏳ your call on Azure | #342 |
+| The regulars speak aloud | 🔨 Gemini's free TTS, ADR 0064 | #342 |
 | Pronunciation scoring | 💤 same Azure call | #564 |
 | More word chapters past the deck | 💤 your call on a source | #565 |
 | Recordings for phrases the deck lacks | 💤 | #566 |

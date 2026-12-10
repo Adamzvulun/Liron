@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-14, by Claude while Adam worked; he said to answer open questions the way he would. Every call below is easy to change: see "Undoing it".)
 - **Date:** 2026-11-14
+- **Amended:** 2026-12-10 by [ADR 0064](0064-the-regulars-speak-aloud.md): a regular's reply text, without the player's name, may go to Gemini's free TTS to be read aloud. Point 1 still holds for the chat itself: your lines go to Groq only.
 - **Builds on:** [0007](0007-partners-are-simulated-people.md) (partners are people, the silent Coach), [0004](0004-free-llm-provider-agnostic.md) (free models behind our own function), [0036](0036-ai-partner-first-slice.md) and [0037](0037-ai-partner-answers-your-news.md) (the partner function, its cap and its memory), and the proposal in [cafe-conversations.md](../game/cafe-conversations.md).
 
 ## Context
@@ -29,7 +30,7 @@ E17's proposal (2026-11-11) ended with seven questions for Adam. On 2026-11-14 h
 - **Reputation (added 2026-11-14):** each regular counts your chats with them (`chat.met`, a chat counts when you said at least one line). The pick list shows *New face*, *Knows you* (1 to 4 chats) or *Old friend* (5 or more), and the count goes with the next chat (`met`), and the greeting asks for one that fits (`greeting` in `api/partner.ts`: like تشرّفنا the first time, أهلين فيك مرة تانية after, وينك من زمان؟ for an old friend; none of them says anything of the traveler's gender). A live check showed that the count alone barely changed the greeting, and the example phrases did. `OLD_FRIENDS` (5) in `api/partner.ts` and `standingWith` in the app must agree.
 
 ## Not in this slice (ordered, not cut)
-The regulars speaking their lines aloud (no free Arabic voice yet).
+The regulars speaking their lines aloud (no free Arabic voice yet). Since 2026-12-10: [ADR 0064](0064-the-regulars-speak-aloud.md).
 
 **Added the same day: the Coach** (ADR 0007). After a chat, "Ask the Coach" sends the same chat once more to Groq (kind `inn-coach`, nothing new leaves the app, one chat line). The answer is JSON with at most 3 tips, each one of your lines, how a Palestinian would say it, and why in one English sentence. `cleanTips` keeps a tip only if it's about one of your own lines and its better line passes `cleanArabic`. The Coach thinks at medium effort (about 1 s): at low effort it "fixed" أنا يعمل to the Standard أنا أعمل, so its rules now name the Palestinian form against each Standard one (بشتغل, بدّي, شو, منيح, آه).
 
