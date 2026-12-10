@@ -29,8 +29,8 @@ const PHRASES = {
 };
 const GROQ = 'https://api.groq.com/openai/v1/audio/transcriptions';
 
-const key = process.env['GEMINI_API_KEY'];
-const groq = process.env['GROQ_KEY'];
+const key = process.env['GEMINI_API_KEY'] ?? '';
+const groq = process.env['GROQ_KEY'] ?? '';
 if (!key || !groq) throw new Error('Set GEMINI_API_KEY and GROQ_KEY.');
 mkdirSync(OUT, { recursive: true });
 
