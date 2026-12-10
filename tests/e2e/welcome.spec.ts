@@ -292,3 +292,28 @@ test('Nour rides the trail (sticky, no script per frame) and reaches each stop w
   }));
   expect(reach.line).toBeGreaterThan(reach.trail);
 });
+
+test('Hear W plays a Morse letter only when tapped, by mouse or keyboard (#701)', async ({
+  page,
+}) => {
+  // Counts the tones started, in place of real sound.
+  await page.addInitScript(() => {
+    const w = window as unknown as { tones: number };
+    w.tones = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      w.tones++;
+      return start.apply(this, args);
+    };
+  });
+  await page.goto('/welcome/');
+  const hear = page.getByRole('button', { name: 'Hear W, for Waymark' });
+  await expect(hear).toBeVisible();
+  const tones = () => page.evaluate(() => (window as unknown as { tones: number }).tones);
+  expect(await tones()).toBe(0);
+  await hear.click();
+  await expect.poll(tones).toBe(1);
+  await hear.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(tones).toBe(2);
+});

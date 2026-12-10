@@ -644,6 +644,12 @@ textarea {
   background: #e8a93a22;
 }
 
+/* Hear W: a Morse letter played on tap, under its medallion (#701). */
+.hear {
+  display: block;
+  margin: 10px 0 0;
+}
+
 .faq {
   columns: 2;
   column-gap: 40px;
