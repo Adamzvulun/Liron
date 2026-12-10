@@ -122,7 +122,7 @@ A version is **done** when everything in its list is true *and* the release step
 ## The release steps, the same every time
 
 1. Every task of the version is merged into `dev`, with its issue closed and its box ticked in PLAN.md.
-2. The full local checks pass on `dev` (HANDOFF lists them), and CI on `dev` is green with a job log that checks out.
+2. The full local checks pass on `dev` (`docs/process/CI.md`, Locally), and CI on `dev` is green with a job log that checks out.
 3. `package.json` carries the version. `docs/process/releases/vX.Y.0.md` says what a player gets, in plain words, and each claim in it is checked against an ADR or the code. `tests/version.test.ts` fails until the version matches the newest notes. Before the release PR, grep STATUS, FEATURE-MAP, PLAN and this file for the shipped features' old status words (🧪, "built on dev", "switched off", "planned").
 4. **A release branch, `release/vX.Y.0`, is cut from `dev` at that commit**, and the release PR goes from it into `main`. This is new (ADR 0040). It lets work on the next version go on in `dev` while Adam takes his time, without that work slipping into the release.
 5. **Adam's part:** for an X.0, the release checklist (about 45 minutes; extended for what's new). For an X.Y, a short list of the new things only (about 10 minutes). Then the release PR is merged (who merges: `.claude/CLAUDE.md`, Standing OK), the DB migrate run on `main` goes green, he signs in on the live site, and the `Release tags` workflow (`.github/workflows/release-tags.yml`) tags it and publishes its GitHub Release on that push to `main`.
