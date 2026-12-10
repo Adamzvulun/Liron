@@ -2,8 +2,8 @@
 // (#748, ADR 0060). Mirrors toLanding() and the signed-out wipe in src/core/App.tsx, which stay as
 // the fallback. The CSP allows no inline script, so this is a file. Any failure: the app runs as before.
 try {
-  var l = location;
-  var signedIn = Object.keys(localStorage).some(function (k) {
+  const l = location;
+  const signedIn = Object.keys(localStorage).some(function (k) {
     return /^sb-.*-auth-token$/.test(k);
   });
   // 'waymark:goodbye' is GOODBYE_KEY (account.ts). Invite links live at /join, never at /.
@@ -13,13 +13,14 @@ try {
     !signedIn &&
     sessionStorage.getItem('waymark:goodbye') === null
   ) {
-    var go = function () {
-      if (go.done) return;
-      go.done = true;
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
       l.replace('/welcome/');
     };
     // Wipe the kept deck first (packCache.ts); leaving the page would cut it short.
-    var del = indexedDB.deleteDatabase('waymark-content');
+    const del = indexedDB.deleteDatabase('waymark-content');
     del.onsuccess = del.onerror = del.onblocked = go;
     setTimeout(go, 300);
   }

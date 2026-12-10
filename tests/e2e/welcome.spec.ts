@@ -318,17 +318,26 @@ test('Hear W plays a Morse letter only when tapped, by mouse or keyboard (#701)'
   await expect.poll(tones).toBe(2);
 });
 
-test('signed out at the bare address: the first script redirects before the app’s bundle loads (#748)', async ({
+test('signed out at the bare address: the first script redirects without the app’s bundle (#748)', async ({
   page,
 }) => {
   await fakeSupabase(page);
-  const bundles: string[] = [];
-  page.on('request', (r) => {
-    if (/\/assets\/main-.*\.js/.test(r.url())) bundles.push(r.url());
-  });
+  // With the bundle blocked, only first.js can send the visitor on (the app's own fallback can't run).
+  await page.route(/\/assets\/main-.*\.js/, (route) => route.abort());
   await page.goto('/');
   await expect(page).toHaveURL(/\/welcome\/$/);
-  expect(bundles).toEqual([]);
+});
+
+test('after deleting an account, the bare address shows the goodbye, not the landing page (#748)', async ({
+  page,
+}) => {
+  await fakeSupabase(page);
+  await page.addInitScript(() => sessionStorage.setItem('waymark:goodbye', '1'));
+  await page.route(/\/assets\/main-.*\.js/, (route) => route.abort());
+  await page.goto('/');
+  // Give the first script time to act if it were going to.
+  await page.waitForTimeout(500);
+  await expect(page).not.toHaveURL(/\/welcome\//);
 });
 
 test('the signed-out redirect leaves no kept deck behind (#748)', async ({ page }) => {
@@ -351,7 +360,7 @@ test('the signed-out redirect leaves no kept deck behind (#748)', async ({ page 
   expect(await names()).toContain('waymark-content');
   await page.goto('/');
   await expect(page).toHaveURL(/\/welcome\/$/);
-  expect(await names()).not.toContain('waymark-content');
+  await expect.poll(names).not.toContain('waymark-content');
 });
 
 test('signed in at the bare address: it stays and opens the city (#748)', async ({ page }) => {
@@ -360,4 +369,6 @@ test('signed in at the bare address: it stays and opens the city (#748)', async 
   await expect(page).not.toHaveURL(/\/welcome\//);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toHaveCount(0);
   await expect(page.locator('.app__loading')).toHaveCount(0);
+  await expect(page.locator('a.city__place').first()).toBeVisible();
+  await expect(page).not.toHaveURL(/\/welcome\//);
 });
