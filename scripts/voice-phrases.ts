@@ -89,7 +89,11 @@ for (const [name, text] of Object.entries(PHRASES)) {
   let ok = false;
   for (let attempt = 0; attempt < 2 && !ok; attempt++) {
     await voice(name, text);
-    const said = await heard(name);
+    // an unchecked clip must not stay on disk: the next run would skip it as done
+    const said = await heard(name).catch((e: unknown) => {
+      rmSync(`${OUT}${name}.mp3`, { force: true });
+      throw e;
+    });
     ok = heardMatches(text, said);
     console.log(`${name}: Whisper heard "${said}" ${ok ? 'ok' : 'MISMATCH'}`);
   }

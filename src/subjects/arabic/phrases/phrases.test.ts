@@ -20,6 +20,7 @@ describe('the Hebrew bridge for phrases (#45)', () => {
     expect(latinToHebrew('márɧaba!')).toBe(he('מַרחַבַּא!'));
     expect(latinToHebrew('hādi')).toBe(he('הַאדִי'));
     expect(latinToHebrew('āsfe')).toBe(he('אַספֶה')); // a final e takes a ה, not a final-form ף
+    expect(latinToHebrew('knāfe')).toBe(he('כּנַאפֶה')); // every line ending in e, not only the new phrases
   });
 
   it('drops the deck’s notes, blanks and hyphens', () => {
