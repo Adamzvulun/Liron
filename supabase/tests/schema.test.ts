@@ -329,6 +329,23 @@ describe('record_progress and save_subject_state (ADR 0019)', () => {
     expect(await rows(`select xp from wallets where user_id = $1`, [OTHER])).toEqual([{ xp: 0 }]);
   });
 
+  it('counts at most 300 minutes a day (#731)', async () => {
+    await as(ADAM, async () => {
+      await rows(`select record_progress('morse', 10, 240)`);
+      await rows(`select record_progress('morse', 10, 240)`);
+      await rows(`select record_progress('morse', 10, 5)`); // the day is full: no more minutes
+    });
+    expect(await rows(`select minutes from subject_progress where user_id = $1`, [ADAM])).toEqual([
+      { minutes: 300 },
+    ]);
+    expect(
+      await rows(
+        `select minutes from daily_activity where user_id = $1 and day = (now() at time zone 'UTC')::date`,
+        [ADAM],
+      ),
+    ).toEqual([{ minutes: 300 }]);
+  });
+
   it('falls back to UTC when the profile has an unknown time zone', async () => {
     await rows(`update profiles set time_zone = 'Not/AZone' where id = $1`, [ADAM]);
     await as(ADAM, () => rows(`select record_progress('morse', 5, 1)`));
