@@ -8,11 +8,11 @@ Checked against the code on 2026-11-17; issue numbers added 2026-11-29 (all park
 
 | Item | Why it waits | What un-parks it |
 |---|---|---|
-| **Pronunciation scoring** (#564) | No free service does it ([ADR 0013](../decisions/0013-speech-on-free-gemini.md)). Azure's does. Both finales say plainly that they can't judge it. | The same Azure answer. |
+| **Pronunciation scoring** (#564) | No free service does it ([ADR 0013](../decisions/0013-speech-on-free-gemini.md)). Azure's does. Both finales say plainly that they can't judge it. | Adam's call on Azure. |
 | **More Arabic word chapters** (#565) | The deck is used up at 3,390 words. Maknuune is CC BY-SA, so anything built from it must be shared alike. Adult and toilet words were skipped on purpose (Adam, 2026-11-15). | Adam's call on Maknuune or another source. |
 | **Recordings for the phrases the deck lacks** (#566), the forms to a woman | No free, licensed source could be verified ([research](../research/phrase-audio-sources.md)). Our own four phrases (السلام عليكم, وعليكم السلام, صباح النور, إن شاء الله) are covered by a made voice ([ADR 0064](../decisions/0064-the-regulars-speak-aloud.md)); the forms to a woman come from the deck's licensed text, which never leaves the app. | A verified source for those forms. |
 | **The third guild hall** (task 4.5, #337) | Parked by Adam on 2026-11-18: "third subject won't come soon". The subject is his choice. The guide is written: [ADDING-A-SUBJECT.md](ADDING-A-SUBJECT.md). | His pick. The build starts with that guide's "Known gaps". Don't start it before then. |
-| **Songs: word-level timing, and being scored on your singing** (#563) | Out of scope for Phase 15 ([song-karaoke.md](../game/song-karaoke.md), "Singing back and being scored on it"): lines are timed, and words are estimated within a line. Scoring a player's singing needs a voice service. (Not the built *Sing back your kept lines* review.) | Azure's answer (#342) for the scoring; a source of word times for the timing. |
+| **Songs: word-level timing, and being scored on your singing** (#563) | Out of scope for Phase 15 ([song-karaoke.md](../game/song-karaoke.md), "Singing back and being scored on it"): lines are timed, and words are estimated within a line. Scoring a player's singing needs a voice service. (Not the built *Sing back your kept lines* review.) | Adam's call on Azure (#564) for the scoring; a source of word times for the timing. |
 | **Pre-rendered scenery** (#137) | Prototyped on 2026-11-09. It made the slowed phone slower, and Adam's yes depended on it helping (HANDOFF, item 4). | Adam's report from his phone on how the square feels now. |
 
 ## Ordered after the roadmap, no decision needed

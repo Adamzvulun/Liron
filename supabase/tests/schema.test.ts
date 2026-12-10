@@ -2526,24 +2526,24 @@ describe('the daily cap on voiced lines at the inn (ADR 0064)', () => {
     ((await as(userId, () => rows(`select claim_voice_line() as left`)))[0] as { left: number })
       .left;
 
-  it('counts down from 20 a day per player and then refuses, taking nothing more', async () => {
-    expect(await claim(ADAM)).toBe(19);
-    expect(await claim(OTHER)).toBe(19);
-    await rows(`update voice_lines set lines = 19 where user_id = $1`, [ADAM]);
+  it('counts down from 10 a day per player and then refuses, taking nothing more', async () => {
+    expect(await claim(ADAM)).toBe(9);
+    expect(await claim(OTHER)).toBe(9);
+    await rows(`update voice_lines set lines = 9 where user_id = $1`, [ADAM]);
     expect(await claim(ADAM)).toBe(0);
     expect(await claim(ADAM)).toBe(-1);
     expect(await rows(`select lines from voice_lines where user_id = $1`, [ADAM])).toEqual([
-      { lines: 20 },
+      { lines: 10 },
     ]);
   });
 
   it('starts again each UTC day, and is apart from the chat lines', async () => {
     await rows(
       `insert into voice_lines (user_id, day, lines)
-       values ($1, (now() at time zone 'utc')::date - 1, 20)`,
+       values ($1, (now() at time zone 'utc')::date - 1, 10)`,
       [ADAM],
     );
-    expect(await claim(ADAM)).toBe(19);
+    expect(await claim(ADAM)).toBe(9);
     expect(
       ((await as(ADAM, () => rows(`select claim_chat_line() as left`)))[0] as { left: number })
         .left,
@@ -2583,7 +2583,7 @@ describe('the site’s ceilings on the free AI (task 2.2, ADR 0041)', () => {
         `select site_ceiling('speech') as speech, site_ceiling('partner') as partner,
                 site_ceiling('chat') as chat, site_ceiling('voice') as voice`,
       ),
-    ).toEqual([{ speech: 1500, partner: 500, chat: 150, voice: 30 }]);
+    ).toEqual([{ speech: 1500, partner: 500, chat: 150, voice: 11 }]);
   });
 
   it('counts every player’s claims into the site’s day', async () => {
@@ -2598,7 +2598,7 @@ describe('the site’s ceilings on the free AI (task 2.2, ADR 0041)', () => {
     ['claim_speech_check', 'speech', 1500, 'speech_checks', 'checks'],
     ['claim_partner_reply', 'partner', 500, 'partner_replies', 'replies'],
     ['claim_chat_line', 'chat', 150, 'chat_lines', 'lines'],
-    ['claim_voice_line', 'voice', 30, 'voice_lines', 'lines'],
+    ['claim_voice_line', 'voice', 11, 'voice_lines', 'lines'],
   ] as const) {
     it(`${fn}: when the site’s day is spent, says so and takes nothing from the player`, async () => {
       await fill(kind, cap - 1);

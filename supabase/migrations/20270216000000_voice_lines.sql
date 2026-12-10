@@ -22,7 +22,7 @@ revoke all on public.voice_lines from anon, authenticated;
 
 -- Voiced lines per player per UTC day (ADR 0064).
 create function public.voice_lines_per_day() returns integer
-language sql immutable set search_path = '' as $$ select 20 $$;
+language sql immutable set search_path = '' as $$ select 10 $$;
 revoke execute on function public.voice_lines_per_day() from public, anon;
 grant execute on function public.voice_lines_per_day() to authenticated;
 
@@ -41,9 +41,9 @@ language sql immutable set search_path = '' as $$
     when 'partner' then 500
     -- Groq openai/gpt-oss-120b: 200,000 tokens a day, about 800 tokens a call, a retry at most.
     when 'chat' then 150
-    -- Gemini's two 3.8 TTS models on the free tier: at least 11 calls a day each was seen
-    -- (2026-12-10); kept a little above, since a refused call costs nothing but a kind message.
-    when 'voice' then 30
+    -- Gemini 3.8 Flash TTS on the free tier answered 11 calls on 2026-12-10 (Lite wasn't
+    -- measured, so it is only a fallback, not counted): the ceiling is what was measured.
+    when 'voice' then 11
   end
 $$;
 revoke execute on function public.site_ceiling(text) from public, anon, authenticated;

@@ -116,7 +116,7 @@ const CALLABLE: Record<string, string> = {
   'claim_chat_line()': 'the caller’s allowance (60 a day) and the site’s ceiling (ADR 0041)',
   'claim_partner_reply()': 'the caller’s allowance (40 a day) and the site’s ceiling',
   'claim_speech_check()': 'the licensee’s allowance (100 a day) and the site’s ceiling',
-  'claim_voice_line()': 'the caller’s allowance (20 a day) and the site’s ceiling (ADR 0064)',
+  'claim_voice_line()': 'the caller’s allowance (10 a day) and the site’s ceiling (ADR 0064)',
   'current_streak()': 'the caller’s own streak',
   'is_content_licensee()': 'whether the caller is a licensee',
   'level_for_xp(p_xp bigint)': 'pure arithmetic',
