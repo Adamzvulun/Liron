@@ -3,7 +3,7 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- Nothing.
+- **Release v1.17.0** (Adam's yes, 2026-12-10): notes written and reviewed; the release PR `dev` → `main` next.
 
 ## 1. Needs nothing from Adam: Claude does these now
 Adam, 2026-12-10: work autonomously; a question that isn't major is decided as he would (CLAUDE.md, *Work autonomously*). In this order:
@@ -20,9 +20,8 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 11. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
 ## 2. Claude thinks it needs Adam (one-word answers)
-1. **Release `dev` → `main` now?** Everything since v1.16.0 (voices, phrases, songs' fixes). Recommend: yes, after the Tarab fix merges (the check found Tarab never ran on heard songs; fixed and verified on dev).
-2. **Pronunciation scoring** (#564): free only through Gemini's free tier, which would send players' recordings to Google (may be used for training). Recommend: no for now; Azure stays a money question.
-3. **Hear it on the dev site** (#342): how the voice sounds, and how often the button shows. Optional; it's built either way.
+1. **Pronunciation scoring** (#564): free only through Gemini's free tier, which would send players' recordings to Google (may be used for training). Recommend: no for now; Azure stays a money question.
+2. **Hear it on the dev site** (#342): how the voice sounds, and how often the button shows. Optional; it's built either way.
 
 ## 3. Only Adam can do these (workarounds tried)
 - **The live site's sign-in addresses, and the bare domain** (#708, his yes 2026-12-10). Found while doing it: `waymark-prod`'s Site URL is still `https://waymark-phi.vercel.app` and its Redirect URLs hold only localhost (HANDOFF's domain item was applied to `waymark-dev` instead), so a password-reset mail from the live site lands players on the old address, signed out. Supabase refused the change from here (403: this session lacks `auth_config_write` on prod), and Vercel's API refuses domains (403). His steps, about 3 minutes: (1) Vercel → the project → Domains: make `waymarrk.com` the primary, so `www` redirects to it. (2) Supabase → `waymark-prod` → Authentication → URL Configuration: Site URL `https://waymarrk.com`; Redirect URLs add `https://waymarrk.com` and `https://www.waymarrk.com`. Undo: the old values above.
