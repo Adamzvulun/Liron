@@ -121,7 +121,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 
 The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); each opens on one decision of Adam's.
 
-- **Now:** v1.17.0 (the regulars speak) waits for Adam's merge; then he tries a song and *Hear it* on the live site.
+- **Now:** v1.17.0 (the regulars speak) is live; Adam tries a song and *Hear it* on the live site.
 - **Next:**
   - **1.17.0, the regulars speak:** released 2026-12-10 (#791);
   - **1.16.0, songs:** released 2026-12-09 (15.6);
