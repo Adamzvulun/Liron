@@ -38,6 +38,8 @@ describe('the day it was offered, kept on this device', () => {
     });
     rememberOffered('not a day');
     expect(offeredOn()).toBeNull();
+    rememberOffered('2026-13-45');
+    expect(offeredOn()).toBeNull();
     expect(
       milestoneDue({ today: '2026-12-10', anchor: '2026-11-01', offeredOn: offeredOn() }),
     ).toBe(true);
