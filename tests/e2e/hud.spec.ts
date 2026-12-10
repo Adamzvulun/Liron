@@ -395,7 +395,7 @@ test('on the narrowest phone, a long-time player’s purse wraps and keeps the g
 test('Settings say which services are switched on (#316)', async ({ page }) => {
   await signedIn(page);
   let asked = 0;
-  let answer: object = { say: false, talk: false, radio: false };
+  let answer: object = { say: false, talk: false, radio: false, voice: false };
   await page.route('**/api/services', (route) => {
     asked++;
     expect(route.request().headers().authorization).toMatch(/^Bearer \S+/);
@@ -405,7 +405,7 @@ test('Settings say which services are switched on (#316)', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click();
   const settings = page.getByRole('group', { name: 'Settings' });
   // A site with no keys says so, for each service by the name its station uses.
-  for (const name of ['Sit and talk', 'Say it', 'Radio operators']) {
+  for (const name of ['Sit and talk', 'Say it', 'Radio operators', 'Regulars’ voices']) {
     await expect(settings.getByText(`${name}: not set up on this site`)).toBeVisible();
   }
   // Closing and opening Settings doesn't ask again.
@@ -414,11 +414,12 @@ test('Settings say which services are switched on (#316)', async ({ page }) => {
   await expect(settings.getByText('Sit and talk: not set up on this site')).toBeVisible();
   expect(asked).toBe(1);
 
-  answer = { say: true, talk: true, radio: true };
+  answer = { say: true, talk: true, radio: true, voice: true };
   await page.reload();
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(settings.getByText('Sit and talk: ready')).toBeVisible();
   await expect(settings.getByText('Radio operators: ready')).toBeVisible();
+  await expect(settings.getByText('Regulars’ voices: ready')).toBeVisible();
 });
 
 test('Settings say so when the services can’t be checked', async ({ page }) => {

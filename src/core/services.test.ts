@@ -50,10 +50,11 @@ describe('what’s switched on (#316)', () => {
   });
 
   it('names each service the way its station does', () => {
-    expect(serviceLines({ say: false, talk: true, radio: false, voice: false })).toEqual([
+    expect(serviceLines({ say: false, talk: true, radio: false, voice: true })).toEqual([
       { name: 'Sit and talk', ready: true },
       { name: 'Say it', ready: false },
       { name: 'Radio operators', ready: false },
+      { name: 'Regulars’ voices', ready: true },
     ]);
   });
 });

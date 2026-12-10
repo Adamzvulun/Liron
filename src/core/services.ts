@@ -59,5 +59,6 @@ export function serviceLines(s: Services): { name: string; ready: boolean }[] {
     { name: 'Sit and talk', ready: s.talk },
     { name: 'Say it', ready: s.say },
     { name: 'Radio operators', ready: s.radio },
+    { name: 'Regulars’ voices', ready: s.voice },
   ];
 }
