@@ -70,7 +70,7 @@ describe('POST /api/join (ADR 0052)', () => {
     const big = new Request('https://waymark.example/api/join', {
       method: 'POST',
       headers: { 'Content-Length': '5000' },
-      body: '{}',
+      body: await join().text(),
     });
     expect((await handle(big, ENV, fetchFn)).status).toBe(400);
     expect(calls).toHaveLength(0);
