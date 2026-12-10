@@ -560,6 +560,7 @@ async function claim(
         'Content-Type': 'application/json',
       },
       body: '{}',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
     return 'failed';

@@ -68,6 +68,7 @@ export async function handle(
   try {
     res = await fetchFn(`${VITE_SUPABASE_URL}/auth/v1/user`, {
       headers: { apikey: VITE_SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(8_000),
     });
   } catch {
     return fail('failed');

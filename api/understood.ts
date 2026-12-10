@@ -85,6 +85,7 @@ async function claim(
         'Content-Type': 'application/json',
       },
       body: '{}',
+      signal: AbortSignal.timeout(8_000),
     });
   } catch {
     return 'failed';
@@ -153,6 +154,8 @@ export async function handle(
       method: 'POST',
       headers: { Authorization: `Bearer ${GROQ_API_KEY}` },
       body: form,
+      // An upload of up to MAX_AUDIO_BYTES plus the transcription.
+      signal: AbortSignal.timeout(25_000),
     });
   } catch {
     return fail('failed');

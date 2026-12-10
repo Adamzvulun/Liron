@@ -14,7 +14,7 @@ Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../do
 - Waiting on their next failure or Adam: the flaky chest test (#646); YouTube descriptions (#644, needs the key); niche songs (#654, needs his links).
 
 ## Waiting for Adam
-- **Landing extras:** confirm #701's look; the square strip (#700: 13.0 KB of painter against 2.1 KB of page script, not built); parallax (#699, if the street feels flat); a FAQ page (#722). **Lighthouse (#708):** his OK to run it. **Product calls:** #729, #730, #731.
+- **Landing extras:** confirm #701's look; the square strip (#700: 13.0 KB of painter against 2.1 KB of page script, not built); parallax (#699, if the street feels flat); a FAQ page (#722). **Lighthouse (#708):** his OK to run it. **Product calls:** #729, #730, #731, #738, #739.
 - **Download experiment** ([#665](https://github.com/Adamzvulun/Liron/issues/665)): **parked by Adam, 2026-12-10.** Remote Control can't serve a folder to cloud sessions on his Windows app; from the cloud, every yt-dlp mode and a PO token still get 403 (the data-center address is blocked). The route left is a home-network proxy (about $1/GB, $5 top-up) run from a GitHub job; likely, not certain.
 - **The backups' restore drill** ([#645](https://github.com/Adamzvulun/Liron/issues/645)): needs his age private key.
 - **2.0.0's setup steps** ([ADR 0062](../docs/decisions/0062-backups-and-mail.md), [RUNNING](../docs/process/RUNNING.md#backups)): Resend as Supabase's mail: Adam signs up; then Claude asks for a Resend API key by the secure form, adds the domain, sets both projects' SMTP through the Supabase token, and gives Adam the DNS lines to paste in Vercel → Domains. The backups run: the first, 2026-12-06, dumped 608 KB from Postgres 17, encrypted (#633). A restore drill is owed.
@@ -26,7 +26,9 @@ Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../do
 - **ذ said as d, ث as t?** Answered from data, not asked: on dev, the deck romanizes ث words with s or ŧ and ذ words with z or đ, never t or d. No change.
 - **#701, Morse or Arabic?** Morse W ("for Waymark"): the Arabic recordings are the licensed private deck (ADR 0023), not for a public page. Look **provisional**: a small outlined button under the Morse medallion. Undo: revert its PR.
 - **#700 peek strip:** measured, not built, **provisional**: no landing budget is written down, and it repeats the picture the viewer already shows. Undo: build it as #700 says.
-- **#699 parallax:** skipped. The epic adds it only "if the street still feels flat", which is Adam's judgment.
+- **#699 parallax:** skipped.
+- **Two more audits added to epic #720** (#735 api paths, #736 account and sign-in): its goal is every area, and these guard money and players' data. #735 fixed timeouts and body caps. #736 found no bug; two product questions were filed (#738 what Download my data holds, #739 the invite's "email taken" answer).
+- **Not changed, by recorded decisions:** a model call that fails still spends the player's check or reply (ADR 0014, ADR 0036: "amend if outages ever eat a day's checks"). A `claim_invite` that times out leaves the link used: releasing it in the catch could free a link someone else just used. The epic adds it only "if the street still feels flat", which is Adam's judgment.
 
 ## Blocked
 - **13.2's retention ADR** ([#516](https://github.com/Adamzvulun/Liron/issues/516)): it needs production numbers that Claude can't read. The size report is in the monthly check; it's needed only if the database grows.

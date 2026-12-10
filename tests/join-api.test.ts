@@ -28,13 +28,19 @@ const join = (over: Record<string, unknown> = {}) =>
 
 /** A fake Supabase: each path answers from `answers`, and every call is recorded. */
 function supabase(answers: Record<string, () => Response>) {
-  const calls: { path: string; body: unknown; headers: Record<string, string> }[] = [];
+  const calls: {
+    path: string;
+    body: unknown;
+    headers: Record<string, string>;
+    signal?: AbortSignal | null;
+  }[] = [];
   const fetchFn = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const path = String(url).replace('https://project.supabase.co', '');
     calls.push({
       path,
       body: init?.body ? (JSON.parse(String(init.body)) as unknown) : null,
       headers: init?.headers as Record<string, string>,
+      signal: init?.signal,
     });
     const answer = answers[path];
     if (!answer) throw new Error(`unexpected ${path}`);
@@ -52,6 +58,24 @@ const happy = {
 };
 
 describe('POST /api/join (ADR 0052)', () => {
+  it('gives every call to Supabase a timeout, so a hung one can’t outlive the function (#735)', async () => {
+    const { calls, fetchFn } = supabase(happy);
+    await handle(join(), ENV, fetchFn);
+    expect(calls).toHaveLength(3);
+    for (const c of calls) expect(c.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('refuses a body declared too big before reading it (#735)', async () => {
+    const { calls, fetchFn } = supabase(happy);
+    const big = new Request('https://waymark.example/api/join', {
+      method: 'POST',
+      headers: { 'Content-Length': '5000' },
+      body: await join().text(),
+    });
+    expect((await handle(big, ENV, fetchFn)).status).toBe(400);
+    expect(calls).toHaveLength(0);
+  });
+
   it('makes the account, confirmed, uses up the link and befriends the inviter', async () => {
     const { calls, fetchFn } = supabase(happy);
     const res = await handle(join(), ENV, fetchFn);
