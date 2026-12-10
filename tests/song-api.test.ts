@@ -962,6 +962,15 @@ describe('handle', () => {
     expect(out).toEqual({ state: 'ready', settled: true });
     // The second listen is the next model after the first try's Hydrogen: 3.8 Flash.
     expect(gemUrls(w)).toEqual([expect.stringContaining('models/gemini-3.8-flash:')]);
+    // Heard on attempt 1 (3.8, Hydrogen busy): the second listen is 3.6.
+    const later = world({
+      song: READY,
+      gemini: () => heard,
+      claude: settled,
+      rpc: { begin_settle: true },
+    });
+    await later.call({ op: 'settle', attempt: 1 });
+    expect(gemUrls(later)).toEqual([expect.stringContaining('models/gemini-3.6-flash:')]);
     const save = w.f.mock.calls.find((x) => String(x[0]).includes('save_song_lines'));
     const lines = JSON.parse(String(save?.[1]?.body)).p_lines;
     expect(lines.map((l: { ar: string }) => l.ar)).toEqual(['س', B, 'ع']);

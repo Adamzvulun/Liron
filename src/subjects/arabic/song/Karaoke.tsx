@@ -222,7 +222,8 @@ export function Karaoke({
       if (!alive()) return;
       setPhase(answer.state === 'ready' ? 'ready' : 'listening');
       // The first listen is now; the retries follow at 30 s, 1, 2, 4 and 8 minutes.
-      for (let attempt = 0; answer.state === 'listening' && alive(); attempt++) {
+      let attempt = 0;
+      for (; answer.state === 'listening' && alive(); attempt++) {
         const wait = attempt > 0 ? RETRY_SECONDS[attempt - 1] : 0;
         if (wait === undefined)
           return (
@@ -239,7 +240,10 @@ export function Karaoke({
       setPhase('ready');
       // A song heard by ear is settled once, then every line is explained.
       if (answer.source === 'heard') {
-        await sing.call({ op: 'settle', video, attempt: 0 }).catch(() => undefined);
+        // The attempt the listen succeeded on, so the second listen is a different model.
+        await sing
+          .call({ op: 'settle', video, attempt: Math.max(0, attempt - 1) })
+          .catch(() => undefined);
         await refresh(alive);
       }
       await explainAll(alive);
