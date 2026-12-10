@@ -27,6 +27,8 @@ import {
   type CoreWord,
   type WordQuestion,
 } from './coreWords.ts';
+import { MaknuuneCredit } from './MaknuuneCredit.tsx';
+import { FIRST_MAK_CHAPTER } from './wordChapters.ts';
 import {
   cardDue,
   cardsRead,
@@ -277,6 +279,7 @@ export function WordLessons({
               ? 'You’ve passed every chapter. A session keeps your words fresh.'
               : chapter.theme}
           </p>
+          {!w.done && chapterNo === FIRST_MAK_CHAPTER && <MaknuuneCredit />}
           {road && (
             <blockquote className="arabic__beat">
               <ArabicText text={road.beat ?? road.regular.intro} />

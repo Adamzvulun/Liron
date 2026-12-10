@@ -22,6 +22,8 @@ const DECK_CHAPTERS = pack.items
 
 /** The Maknuune chapters (#779, ADR 0065) follow the deck's: the voiced words, ranked, 30 a chapter. */
 export const MAK_PER_CHAPTER = 30;
+/** The first Maknuune chapter, whose intro carries the dictionary's credit (#780). */
+export const FIRST_MAK_CHAPTER = DECK_CHAPTERS.length + 1;
 const voicedIds = new Set<number>(voiced.ids);
 const makWords = mak.words
   .filter((w) => voicedIds.has(w.id))

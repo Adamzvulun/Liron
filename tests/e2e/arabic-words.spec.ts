@@ -266,6 +266,9 @@ test.describe('Arabic word lessons (#160)', () => {
       WORDS, // every account reads the deck (ADR 0050); without it the table says so
     );
     await page.goto('/caravanserai?open=words&run=short');
+    // The first Maknuune chapter's intro credits the dictionary (#780).
+    await expect(page.getByRole('link', { name: 'Maknuune' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'CC BY-SA 4.0' })).toBeVisible();
     await page.getByRole('button', { name: 'Start a session' }).click();
     await expect(page.getByText('New word · 1 of 3')).toBeVisible();
     await expect(page.getByText(first?.lemma ?? '', { exact: true })).toBeVisible();
