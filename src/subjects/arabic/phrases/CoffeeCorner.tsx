@@ -59,7 +59,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
     let live = true;
     // Only the phrases' own cards: the first 50 due of the whole subject were often all words
     // and letters, and the phrases never came back for review (review, 2026-11-19).
-    // Asked 200 at a time, the most dueItems takes (third review, 2026-11-19): there are 91
+    // Asked 200 at a time, the most dueItems takes (third review, 2026-11-19): there are 95
     // phrases today, and more sets mustn't stop the corner from opening.
     const only = PHRASE_SETS.flatMap((s) => s.items);
     const chunks = Array.from({ length: Math.ceil(only.length / MAX_DUE_ONLY) }, (_, i) =>

@@ -4,6 +4,7 @@ import { seeded } from '../lesson/questions.ts';
 import { NEW_PROGRESS, parseProgress } from '../progress.ts';
 import { dropGroups, latinToHebrew } from './hebrew.ts';
 import { PHRASE_SETS, phrasesOf, understandQuestions } from './sets.ts';
+import { judge } from './understood.ts';
 
 const he = (s: string) => s.normalize('NFC');
 
@@ -64,7 +65,8 @@ describe('dropGroups', () => {
 describe('the coffee corner’s sets (#45)', () => {
   it('has nine sets of deck phrases, in order, and no phrase in two sets', () => {
     expect(PHRASE_SETS.map((s) => s.order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    for (const s of PHRASE_SETS) expect(s.items.every((id) => /^pcav:\d{4}$/.test(id))).toBe(true);
+    for (const s of PHRASE_SETS)
+      expect(s.items.every((id) => /^(pcav:\d{4}|own:[a-z-]+)$/.test(id))).toBe(true);
     const all = PHRASE_SETS.flatMap((s) => s.items);
     expect(new Set(all).size).toBe(all.length);
   });
@@ -76,9 +78,51 @@ describe('the coffee corner’s sets (#45)', () => {
       deckItem(first.items[1] ?? '', 'هلا!', 'hála!', 'Hi!; Hello!'),
       deckItem(first.items[0] ?? '', 'مرْحبا!', 'márɧaba!', 'Hi!; Hello!'),
     ];
-    const phrases = phrasesOf(first, items);
+    const phrases = phrasesOf(first, items).filter((p) => !p.id.startsWith('own:'));
     expect(phrases.map((p) => p.id)).toEqual(first.items.slice(0, 2));
     expect(phrases[0]).toMatchObject({ latin: 'márɧaba!', hebrew: he('מַרחַבַּא!') });
+  });
+
+  it('gives our own four phrases from the content, with public recordings (#566)', () => {
+    // Without the deck a set is empty, our own phrases too (ADR 0050 §3).
+    expect(PHRASE_SETS.flatMap((s) => phrasesOf(s, []))).toEqual([]);
+    const withDeck = (s: (typeof PHRASE_SETS)[number]) =>
+      phrasesOf(s, [
+        deckItem(s.items.find((id) => !id.startsWith('own:')) ?? '', 'هلا!', 'hála!', 'Hi!'),
+      ]);
+    const own = PHRASE_SETS.flatMap(withDeck).filter((p) => p.id.startsWith('own:'));
+    expect(own.map((p) => p.id)).toEqual([
+      'own:salam',
+      'own:salam-reply',
+      'own:sabah-nur',
+      'own:inshallah',
+    ]);
+    expect(own.map((p) => p.audio)).toEqual([
+      '/audio/phrases/salam.mp3',
+      '/audio/phrases/salam-reply.mp3',
+      '/audio/phrases/sabah-nur.mp3',
+      '/audio/phrases/inshallah.mp3',
+    ]);
+    // Saying one of them, or good morning, never passes for another (#769).
+    const said = [...own.map((p) => p.arabic), 'صباح الخير'];
+    for (const p of own)
+      for (const heard of said)
+        if (heard !== p.arabic)
+          expect(judge(heard, p.arabic).understood, `${heard} → ${p.id}`).toBe(false);
+    expect(own.map((p) => p.hebrew)).toEqual([
+      he('אִסַּלַאמוּ עַלֵיכֻּם'),
+      he('ועַלֵיכֻּם אִסַּלַאם'),
+      he('צַבַּאח אִנּוּר'),
+      he('אִנשַלַּא'),
+    ]);
+    // Set 1 puts the three after the deck's good-morning phrase (pcav:4764).
+    expect(PHRASE_SETS[0]?.items.slice(2, 6)).toEqual([
+      'pcav:4764',
+      'own:salam',
+      'own:salam-reply',
+      'own:sabah-nur',
+    ]);
+    expect(PHRASE_SETS[8]?.items.at(-1)).toBe('own:inshallah');
   });
 
   it('asks the meaning of each phrase, never offering the same meaning twice', () => {

@@ -69,7 +69,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The regulars speak aloud | ✅ on `dev`: Hear it at the inn, Gemini's free TTS, ADR 0064 | #342 |
 | Pronunciation scoring | 💤 same Azure call | #564 |
 | More word chapters past the deck | 💤 your call on a source | #565 |
-| Recordings for phrases the deck lacks | 💤 | #566 |
+| Recordings for phrases the deck lacks: our own four, made once | ✅ | #566, #769 |
 | A root explorer | 💤 | #569 |
 | Songs: word-level timing, and scoring your singing | 💤 | #563 |
 
@@ -126,7 +126,7 @@ The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); 
   - **1.16.0, songs:** released 2026-12-09 (15.6);
   - **2.0.0, the Fellowship opens:** a first real friend (3.7), then reset emails through Resend, a weekly league and backups (ADR 0062).
 - **Later** (by chapter):
-  - **3.0.0, Voices** (Azure, paid): the regulars' voices, pronunciation scoring, scoring your singing, recordings for the phrases the deck lacks;
+  - **3.0.0, Voices** (Azure, paid): pronunciation scoring, scoring your singing, recordings of the forms to a woman (the regulars' voices and our own four phrases are built free on Gemini, ADR 0064);
   - **4.0.0, More road** (a word source): more word chapters and a root explorer;
   - **5.0.0, A third guild** (a subject);
   - any time in 1.x: a combo bonus, the landing extras, pre-rendered scenery.

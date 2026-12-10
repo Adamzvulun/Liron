@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { GREETINGS, lessonWord, signedIn, type SubjectCall } from './fake-supabase.ts';
+import {
+  GREETINGS,
+  lessonWord,
+  listenForAudio,
+  played,
+  signedIn,
+  type SubjectCall,
+} from './fake-supabase.ts';
 
 // Everyday words made of lesson 1's letters (ا ب ت ن ي), shaped like the deck's rows.
 const WORDS = [
@@ -396,18 +403,18 @@ test.describe('the coffee corner (#45)', () => {
     await page.getByRole('button', { name: /Coffee corner/ }).click();
     await expect(page.getByRole('heading', { name: 'At the door' })).toBeVisible();
     await page.getByRole('button', { name: 'Meet the phrases' }).click();
-    await expect(page.getByText('Meet a phrase · 1 of 10')).toBeVisible();
+    await expect(page.getByText('Meet a phrase · 1 of 13')).toBeVisible();
     await expect(page.getByText('מַרחַבַּא'.normalize('NFC'))).toBeVisible();
-    for (let i = 0; i < 9; i++) await page.getByRole('button', { name: 'Next' }).click();
+    for (let i = 0; i < 12; i++) await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('button', { name: 'Start practice' }).click();
 
-    for (let i = 0; i < 10; i++) {
-      await expect(page.getByText(`Understand · ${i + 1} of 10`)).toBeVisible();
+    for (let i = 0; i < 13; i++) {
+      await expect(page.getByText(`Understand · ${i + 1} of 13`)).toBeVisible();
       await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
       await page.getByRole('button', { name: 'Next' }).click();
     }
-    for (let i = 0; i < 10; i++) {
-      await expect(page.getByText(`Say it · ${i + 1} of 10`)).toBeVisible();
+    for (let i = 0; i < 13; i++) {
+      await expect(page.getByText(`Say it · ${i + 1} of 13`)).toBeVisible();
       await page.getByRole('button', { name: 'Close enough' }).click();
     }
     await expect(page.getByText('Coffee corner · done')).toBeVisible();
@@ -415,7 +422,26 @@ test.describe('the coffee corner (#45)', () => {
     const saved = calls.find((c) => c.rpc === 'save_subject_state')?.args as {
       p_state: { phrasesMet: string[] };
     };
-    expect(saved.p_state.phrasesMet).toHaveLength(10);
-    expect(calls.filter((c) => c.rpc === 'record_review')).toHaveLength(10);
+    expect(saved.p_state.phrasesMet).toHaveLength(13);
+    expect(calls.filter((c) => c.rpc === 'record_review')).toHaveLength(13);
+  });
+
+  test('our own phrase plays from /audio/, with no signed link asked for (#566)', async ({
+    page,
+  }) => {
+    await listenForAudio(page);
+    const signs: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/object/sign/') && r.url().includes('salam')) signs.push(r.url());
+    });
+    await signedIn(page, [], [], null, GREETINGS);
+    await page.goto('/caravanserai');
+    await page.getByRole('button', { name: /Coffee corner/ }).click();
+    await page.getByRole('button', { name: 'Meet the phrases' }).click();
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByText('Peace be upon you (the greeting, at any hour)')).toBeVisible();
+    await page.getByRole('button', { name: 'Play the phrase' }).click();
+    await expect.poll(() => played(page)).toContain('/audio/phrases/salam.mp3');
+    expect(signs).toEqual([]);
   });
 });

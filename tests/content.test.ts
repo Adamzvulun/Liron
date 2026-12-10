@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkPack, ContentPack } from '../src/core/content/schema.ts';
@@ -198,5 +198,16 @@ describe('arabic/grammar.json (#162)', () => {
       pack('arabic/core-words.json').items.map((i) => (i.data as { chapter: number }).chapter),
     );
     expect(cards.every((c) => chapters.has(c.chapter) && c.points.length > 0)).toBe(true);
+  });
+});
+
+describe('our own phrase recordings (#769)', () => {
+  it('exist under public/ for every own phrase, since play() swallows a missing file', () => {
+    const pack = JSON.parse(readFileSync(join(CONTENT, 'arabic', 'phrases.json'), 'utf8')) as {
+      items: { data: { own?: Record<string, { audio: string }> } }[];
+    };
+    const paths = pack.items.flatMap((i) => Object.values(i.data.own ?? {}).map((o) => o.audio));
+    expect(paths).toHaveLength(4);
+    for (const p of paths) expect(existsSync(join(ROOT, 'public', p)), p).toBe(true);
   });
 });
