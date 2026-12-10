@@ -980,10 +980,15 @@ const TARAB_MIN_SCORE = 0.5;
 /** The ADR's egress cap: downloads a month, counted on each cold load. */
 const TARAB_MAX_DOWNLOADS = 300;
 const TARAB_RETRY_MS = 60_000;
-/** A cold load is waited for only this early in a listen. Worst case after it: the count (8 s),
- * the download (10 s), building (5.2 s measured, 2026-12-10), the save and the read (8 s each),
- * plus the 5 s sign-in check before the listen: about 55 s, inside maxDuration (60 s). */
+/** A cold load starts only this early in a listen: beside the Gemini call, not after it (a song
+ * heard by ear takes about 20 s, measured 2026-12-10, so a load asked for afterwards never ran). */
 const TARAB_COLD_BY_MS = 10_000;
+/** After Gemini answers, a load in flight is waited for until this long into the listen; later,
+ * the song is saved as heard. The wait's own bound: the 5 s sign-in check, 35 s, then the save and
+ * the read (8 s each): 56 s, inside maxDuration (60 s). Two limits on it: a Gemini answer near its
+ * own 40 s timeout skips the wait but can still pass 60 s (as before Tarab), and the file's ~5 s
+ * build blocks the timer, so a build that spans 35 s ends the wait up to 5 s late. */
+const TARAB_WAIT_MS = 35_000;
 type TarabSong = { v: string[]; words: Set<string> };
 let tarabReady: TarabSong[] | null = null;
 let tarabLoading: Promise<TarabSong[] | null> | null = null;
@@ -999,7 +1004,8 @@ const longWords = (s: string) => normalize(s).filter((w) => [...w].length >= 3);
 
 function tarabLoad(c: Ctx, started: number): TarabSong[] | Promise<TarabSong[] | null> | null {
   if (tarabReady) return tarabReady;
-  // Too late in this listen to wait for a load, even one already in flight.
+  if (tarabLoading) return tarabLoading;
+  // Too late in this listen to start a load.
   if (Date.now() - started > TARAB_COLD_BY_MS) return null;
   if (Date.now() - tarabFailedAt < TARAB_RETRY_MS) return null;
   // One load in flight at a time: two cold listens share it.
@@ -1010,6 +1016,17 @@ function tarabLoad(c: Ctx, started: number): TarabSong[] | Promise<TarabSong[] |
       return songs;
     })
     .finally(() => (tarabLoading = null)));
+}
+
+/** Tarab's songs: warm, or a load in flight (or one this listen may still start) until the wait ends. */
+async function tarabBy(c: Ctx, started: number): Promise<TarabSong[] | null> {
+  const loading = tarabLoad(c, started);
+  if (!loading || Array.isArray(loading)) return loading;
+  const left = started + TARAB_WAIT_MS - Date.now();
+  if (left <= 0) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((done) => (timer = setTimeout(() => done(null), left)));
+  return Promise.race([loading, late]).finally(() => clearTimeout(timer));
 }
 
 async function tarabFetch(c: Ctx): Promise<TarabSong[] | null> {
@@ -1041,7 +1058,7 @@ async function tarabMatch(
 ): Promise<{ lines: Line[]; source: string }> {
   try {
     const heard = new Set(lines.flatMap((l) => longWords(l.ar)));
-    const songs = heard.size ? await tarabLoad(c, started) : null;
+    const songs = heard.size ? await tarabBy(c, started) : null;
     let best: TarabSong | null = null;
     let top = 0;
     for (const s of songs ?? []) {
@@ -1075,6 +1092,8 @@ async function listen(c: Ctx, video: string, attempt: number) {
   try {
     const found = title ? await lrclib(c.f, title, duration) : null;
     const hint = found ? plainOf(found) : null;
+    // A song heard by ear may need Tarab: its load runs beside the listen (tarabFetch catches).
+    if (!hint) void tarabLoad(c, started);
     // One attempt a call: the corner's retries drive the next.
     const r = await askListen(
       c.f,
