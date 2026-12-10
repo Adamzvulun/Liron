@@ -41,7 +41,7 @@ Versions are pinned exactly in `package.json`, and a new version should be at le
 4. All green: commit, push, and open a PR into `dev`. CI runs the same checks. Merge it when CI is green, check the dev site, then release as usual ([DEPLOY](DEPLOY.md#releasing)).
 5. Red: undo that package (`git checkout package.json package-lock.json && npm ci`) and leave it for later, writing in an issue what failed.
 
-**When CI's `npm audit` step fails** (#707): a production dependency has a high or critical advisory. Take the fixed version the advisory names; a security fix may skip the two-week wait, after a look at its release notes. If no fix exists yet, open an issue and decide with Claude whether the advisory touches how Waymark uses the package. Dev-only tools aren't gated in CI: their advisories are read at the yearly update, or sooner when one is critical.
+**When CI's `npm audit` step fails** (#707): a production dependency has a high or critical advisory. Take the fixed version the advisory names; a security fix may skip the two-week wait, after a look at its release notes. If no fix exists yet, open an issue and decide with Claude whether the advisory touches how Waymark uses the package. If it failed on a network error instead (the registry didn't answer), re-run the job. Dev-only tools aren't gated in CI: their advisories are read at the yearly update, or sooner when one is critical.
 
 A **major** version (the first number changes, e.g. React 19 → 20) usually needs code changes. Leave those for a session with Claude.
 

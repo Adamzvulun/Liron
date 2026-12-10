@@ -74,7 +74,8 @@ const VIEWS = [
     view: 'gate',
     state: { ...GUEST, ranks: ['guest', 'storyteller'] },
     rows: [],
-    ready: 'The Stranger at the Gate',
+    // The gate's button, not its title: the title shows on the locked gate too.
+    ready: 'Go to the gate',
   },
 ];
 

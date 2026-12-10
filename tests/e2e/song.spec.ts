@@ -338,7 +338,9 @@ test('a song matched to Tarab credits the dataset and still takes pasted lyrics'
     'href',
     'https://creativecommons.org/licenses/by/4.0/',
   );
-  await expect(page.getByText('so some words may be wrong')).toBeHidden();
+  await expect(
+    page.locator('.song__small').filter({ hasText: 'matched to lyrics from' }),
+  ).not.toContainText('may be wrong');
   // A match can still be wrong, so a player's lyrics are still taken.
   await page.getByRole('button', { name: 'I have the lyrics' }).click();
   await expect(page.getByLabel('The lyrics, pasted here')).toBeVisible();
