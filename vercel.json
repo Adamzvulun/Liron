@@ -12,7 +12,11 @@
   },
   "functions": {
     "api/partner.ts": {
-      "includeFiles": "content/**"
+      "includeFiles": "content/**",
+      "maxDuration": 30
+    },
+    "api/understood.ts": {
+      "maxDuration": 40
     },
     "api/song.ts": {
       "maxDuration": 60

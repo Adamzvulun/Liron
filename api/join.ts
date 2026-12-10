@@ -52,6 +52,8 @@ const STATUS: Record<JoinFailure, number> = {
 /** The same as the app's (src/core/auth/password.ts). */
 export const MIN_PASSWORD = 8;
 const MAX_BODY = 2_000;
+/** Each call to Supabase; a hung one would let the platform kill the function mid-join. */
+const TIMEOUT_MS = 8_000;
 const CODE = /^[0-9a-f]{64}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -74,8 +76,9 @@ export async function handle(
 
   let body: Record<string, unknown>;
   try {
+    if (Number(request.headers.get('Content-Length') ?? 0) > MAX_BODY) return fail('bad-request');
     const text = await request.text();
-    if (text.length > MAX_BODY) return fail('bad-request');
+    if (new TextEncoder().encode(text).length > MAX_BODY) return fail('bad-request');
     const parsed: unknown = JSON.parse(text);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fail('bad-request');
     body = parsed as Record<string, unknown>;
@@ -95,6 +98,7 @@ export async function handle(
       method: 'POST',
       headers,
       body: JSON.stringify(args),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`${fn}: ${res.status}`);
     const text = await res.text();
@@ -128,6 +132,7 @@ export async function handle(
         method: 'POST',
         headers,
         body: JSON.stringify({ email, password, email_confirm: true }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {
       // No answer: the account may or may not have been made. Keep the link used, so it can't

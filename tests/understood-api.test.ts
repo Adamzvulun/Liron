@@ -61,6 +61,13 @@ describe('POST /api/understood (ADR 0014)', () => {
     expect((sent.get('file') as File).name).toBe('phrase.webm');
   });
 
+  it('gives the claim and Groq a timeout each, since the check is spent first (#735)', async () => {
+    const { calls, fetchFn } = services();
+    await handle(request(), ENV, fetchFn);
+    expect(calls).toHaveLength(2);
+    for (const c of calls) expect(c.init.signal).toBeInstanceOf(AbortSignal);
+  });
+
   it('names Safari recordings .mp4 so Groq reads them right', async () => {
     const { calls, fetchFn } = services();
     await handle(request(recording(1000, 'audio/mp4')), ENV, fetchFn);
