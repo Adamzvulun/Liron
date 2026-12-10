@@ -287,7 +287,7 @@ interface World {
   auth?: number;
   fix?: { line: number }[];
   /** Tarab's Storage file: its bytes, or a status for a failed download. */
-  tarab?: Buffer | number;
+  tarab?: Buffer | number | (() => Promise<Response>);
 }
 const gemUrls = (w: { f: { mock: { calls: unknown[][] } } }) =>
   w.f.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('generativelanguage'));
@@ -308,9 +308,11 @@ function world(w: World) {
     const rpc = /\/rpc\/(\w+)/.exec(url)?.[1];
     calls.push(rpc ?? new URL(url).host);
     if (url.includes('/storage/v1/object/tarab/'))
-      return typeof w.tarab === 'object'
-        ? new Response(new Uint8Array(w.tarab))
-        : new Response('', { status: w.tarab ?? 404 });
+      return typeof w.tarab === 'function'
+        ? w.tarab()
+        : typeof w.tarab === 'object'
+          ? new Response(new Uint8Array(w.tarab))
+          : new Response('', { status: w.tarab ?? 404 });
     if (url.includes('/auth/v1/user')) return json({ id: 'u1' }, w.auth ?? 200);
     if (url.includes('oembed')) return json({ title: 'Some Song' });
     const over = rpc ? w.rpc?.[rpc] : undefined;
@@ -517,7 +519,7 @@ describe('handle', () => {
       expect(savedBody(under).p_source).toBe('heard');
     });
 
-    it('a cold load starts only in the first 30 s of a listen', async () => {
+    it('a cold load starts only in the first 15 s of a listen', async () => {
       let now = 1_000_000;
       const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
       try {
@@ -526,7 +528,7 @@ describe('handle', () => {
           song: { title: 'Some Song', duration_s: 60 },
           tarab: FILE,
           gemini: () => {
-            now += 31_000; // a slow listen
+            now += 16_000; // a slow listen
             return gem({
               singing: true,
               arabic: true,
@@ -537,6 +539,41 @@ describe('handle', () => {
         await w.call({ op: 'listen', duration: 60, attempt: 0 });
         expect(w.calls).not.toContain('add_tarab_download');
         expect(savedBody(w).p_source).toBe('heard');
+      } finally {
+        clock.mockRestore();
+      }
+    });
+
+    it('a late listen doesn’t wait on a load already in flight', async () => {
+      let now = 1_000_000;
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+      let release = () => {};
+      const held = new Promise<Response>((r) => {
+        release = () => r(new Response(new Uint8Array(FILE)));
+      });
+      try {
+        const first = listenWith([A], { tarab: () => held });
+        const pending = first.call({ op: 'listen', duration: 60, attempt: 0 });
+        await vi.waitFor(() => expect(downloads(first)).toBe(1));
+        const late = world({
+          claim: 'go',
+          song: { title: 'Some Song', duration_s: 60 },
+          tarab: FILE,
+          gemini: () => {
+            now += 16_000;
+            return gem({
+              singing: true,
+              arabic: true,
+              lines: [{ start: '00:01.0', end: '00:02.0', ar: A }],
+            });
+          },
+        });
+        await late.call({ op: 'listen', duration: 60, attempt: 0 });
+        expect(savedBody(late).p_source).toBe('heard');
+        expect(downloads(late)).toBe(0);
+        release();
+        await pending;
+        expect(savedBody(first).p_source).toBe('tarab');
       } finally {
         clock.mockRestore();
       }

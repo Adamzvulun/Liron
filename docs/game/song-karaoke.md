@@ -172,8 +172,8 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 A song heard by ear (no LRCLIB lyrics) is matched to the Tarab lyrics dataset (CC BY 4.0, 34,240 songs) inside `api/song.ts`, before it is saved.
 
 - **Score:** the share of the transcript's distinct words of 3+ letters (after `normalize()`) that the best song holds. At 0.5 or more the heard lines are laid along that song's verses (`splitByHint`, `snapToHint`) and saved with source `tarab`; below it, or on any failure, as `heard`. Measured on 118 by-ear transcripts of 15 songs: the right song scored 0.55 to 0.94, the best wrong one 0.34 at most.
-- **Loading:** the gzipped file sits in the private Storage bucket `tarab`. It is fetched on a cold load only, never on lookup and never for a song with LRCLIB lyrics, and kept in memory for a warm function. `add_tarab_download()` counts each cold load; over 300 a month, Tarab is skipped. A missing file or any error means no match for that call (retried after a minute).
-- **After:** a `tarab` song takes pasted lyrics like a heard one, is never settled, and says "Heard by ear, then matched to lyrics from the Tarab dataset (CC BY 4.0)", linking the dataset.
+- **Loading:** the gzipped file sits in the private Storage bucket `tarab`. It is fetched on a cold load only, never on lookup and never for a song with LRCLIB lyrics, and kept in memory for a warm function. `add_tarab_download()` counts each cold load; over 300 a month, Tarab is skipped. A missing file or any error means no match for that call (retried after a minute). A listen waits for a cold load only in its first 15 s, so the call stays inside Vercel's 60 s; two cold listens share one download.
+- **After:** a `tarab` song takes pasted lyrics like a heard one, is never settled, and says "Heard by ear, then matched to lyrics from the Tarab dataset by Mo El-Haj (CC BY 4.0)", linking the dataset and the license.
 
 ## Implementation checklist
 

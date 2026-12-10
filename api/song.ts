@@ -971,26 +971,35 @@ const TARAB_MIN_SCORE = 0.5;
 /** The ADR's egress cap: downloads a month, counted on each cold load. */
 const TARAB_MAX_DOWNLOADS = 300;
 const TARAB_RETRY_MS = 60_000;
-/** A cold load (count, 10 MB download, about 3 s to build) starts only this early in a listen,
- * so the call stays inside maxDuration (60 s); later, the song is saved as heard. */
-const TARAB_COLD_BY_MS = 30_000;
+/** A cold load is waited for only this early in a listen. Worst case after it: the count (8 s),
+ * the download (10 s), building (about 3 s), the save and the read (8 s each), plus the 5 s
+ * sign-in check before the listen: about 57 s, inside maxDuration (60 s). Later, it's heard. */
+const TARAB_COLD_BY_MS = 15_000;
 type TarabSong = { v: string[]; words: Set<string> };
-let tarabSongs: Promise<TarabSong[] | null> | null = null;
+let tarabReady: TarabSong[] | null = null;
+let tarabLoading: Promise<TarabSong[] | null> | null = null;
 let tarabFailedAt = 0;
 /** Test-only: forget the warm cache. */
 export const resetTarab = () => {
-  tarabSongs = null;
+  tarabReady = null;
+  tarabLoading = null;
   tarabFailedAt = 0;
 };
 
 const longWords = (s: string) => normalize(s).filter((w) => [...w].length >= 3);
 
-function tarabLoad(c: Ctx, started: number): Promise<TarabSong[] | null> | null {
-  // One load in flight at a time: two cold listens share it.
-  if (tarabSongs) return tarabSongs;
-  if (Date.now() - tarabFailedAt < TARAB_RETRY_MS) return null;
+function tarabLoad(c: Ctx, started: number): TarabSong[] | Promise<TarabSong[] | null> | null {
+  if (tarabReady) return tarabReady;
+  // Too late in this listen to wait for a load, even one already in flight.
   if (Date.now() - started > TARAB_COLD_BY_MS) return null;
-  return (tarabSongs = tarabFetch(c));
+  if (Date.now() - tarabFailedAt < TARAB_RETRY_MS) return null;
+  // One load in flight at a time: two cold listens share it.
+  return (tarabLoading ??= tarabFetch(c).then((songs) => {
+    tarabLoading = null;
+    if (songs) tarabReady = songs;
+    else tarabFailedAt = Date.now();
+    return songs;
+  }));
 }
 
 async function tarabFetch(c: Ctx): Promise<TarabSong[] | null> {
@@ -1009,8 +1018,6 @@ async function tarabFetch(c: Ctx): Promise<TarabSong[] | null> {
     }[];
     return list.map(({ v }) => ({ v, words: new Set(v.flatMap(longWords)) }));
   } catch (e) {
-    tarabSongs = null;
-    tarabFailedAt = Date.now();
     console.error('tarab', e);
     return null;
   }
