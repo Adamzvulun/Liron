@@ -1,6 +1,9 @@
 import { expect, test } from './fixtures.ts';
 import { deckWord, signedIn, type SubjectCall } from './fake-supabase.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
+import mak from '../../content/arabic/maknuune-words.json' with { type: 'json' };
+import grammar from '../../content/arabic/grammar.json' with { type: 'json' };
+import voiced from '../../content/arabic/maknuune-voiced.json' with { type: 'json' };
 import { LONG_CHOICE } from '../../src/subjects/arabic/lesson/questions.ts';
 
 // The innkeeper's table (#160): the word path's first chapter, with deck-like rows under the
@@ -238,5 +241,35 @@ test.describe('Arabic word lessons (#160)', () => {
       );
       await page.getByRole('button', { name: 'Next', exact: true }).click();
     }
+  });
+
+  test('chapter 114 teaches a Maknuune word, its recording from /audio/ (#779)', async ({
+    page,
+  }) => {
+    // The first voiced word in Maknuune's ranked order is the chapter's first new word.
+    const first = mak.words.find((w) => voiced.ids.includes(w.id));
+    expect(first).toBeDefined();
+    const asked = page.waitForRequest(`**/audio/words/${first?.id}.mp3`);
+    await signedIn(
+      page,
+      [],
+      [],
+      {
+        ...GUEST,
+        words: {
+          chapter: 114,
+          met: [],
+          sessions: 0,
+          cards: grammar.items.map((g) => g.id), // every grammar card seen: the first screen is the word
+        },
+      },
+      [],
+    );
+    await page.goto('/caravanserai?open=words&run=short');
+    await page.getByRole('button', { name: 'Start a session' }).click();
+    await expect(page.getByText('New word · 1 of 3')).toBeVisible();
+    await expect(page.getByText(first?.lemma ?? '', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Play the word' }).click();
+    await asked;
   });
 });

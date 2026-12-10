@@ -507,7 +507,7 @@ export function WordLessons({
           <p>
             {stage.passed
               ? progress.words.done
-                ? `Chapter passed! That’s all ${WORD_CHAPTERS.length * 30} words.`
+                ? `Chapter passed! That’s all ${WORD_CHAPTERS.reduce((n, c) => n + c.words.length, 0)} words.`
                 : `Chapter passed! Next: ${WORD_CHAPTERS[progress.words.chapter - 1]?.title ?? ''}.`
               : progress.words.done
                 ? 'Your words are fresher for it.'
