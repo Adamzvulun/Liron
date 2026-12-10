@@ -55,7 +55,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
   - **Design:** a consistent design system, mobile first, WCAG 2.2 AA.
   - **Game and learning design:** proven practice and evidence-based methods.
   - **Docs:** ADRs in Context, Options, Decision, Consequences form; specs with testable acceptance criteria.
-  - **Performance and ops:** measure before optimizing; reproducible CI; rollback plans.
+  - **Performance and ops:** measure before optimizing; reproducible CI; rollback plans. A change to a live service's settings (Supabase, Vercel) is done only once its new value is read back from the project it names (`waymark-prod` or `waymark-dev`), and the handover says which.
 
 - Docs are Markdown in git. If code and docs disagree, fix whichever one is wrong in the same PR. When a change alters a fact other docs restate (a status, version, rule, count, name), grep the repo for its old and new wording before review and fix every place, including the feature's row in `docs/process/FEATURE-MAP.md`, STATUS, PLAN and VERSIONS.
 - **American English** in everything a player sees: practice (not practise), traveler, color, gray, center. `tests/spelling.test.ts` checks the app and `content/`. Stored ids and keys (`hairColour`, the `grey` hair id) stay as saved profiles use them. Fix docs to American as you touch them (#126).
