@@ -174,7 +174,6 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 | Over 3 pastes in 2 days (`too-many-pastes`, requirement 18a) | Under the paste: “That’s 3 pastes in 2 days. Try again later.” |
 | Signed out (`signed-out`) | “The singer needs a connection and your sign-in. Check yours and try again.” |
 | Offline, a failed call (`failed`), or a code the corner doesn't know | “The singer needs a connection. Check yours and try again.” |
-
 | The player itself can't play the video (any other player error) | “The player couldn’t play this video.” |
 | The songbook won't load | “Your songbook needs a connection. Check yours and reload the page.” |
 | The corner can't start (no Supabase, or its first load fails) | “The singer’s corner needs a connection. Check yours and reload the page.” |

@@ -367,6 +367,8 @@ test('each way a song can’t be heard says why, in words', async ({ page }) => 
     ['listen', 404, { error: 'not-found' }, 'The singer can’t find that song.'],
     ['lookup', 503, { error: 'not-set-up' }, 'The singer isn’t set up here yet.'],
     ['lookup', 400, { error: 'bad-request' }, 'The singer couldn’t read that request.'],
+    ['lookup', 400, { error: 'bad-link' }, 'That isn’t a YouTube video link.'],
+    ['lookup', 502, { error: 'failed' }, 'The singer needs a connection. Check yours'],
     ['lookup', 401, { error: 'signed-out' }, 'needs a connection and your sign-in'],
     // A code the corner doesn't know (a newer function, a proxy's page) reads as a lost connection.
     ['lookup', 502, { error: 'bad-gateway' }, 'The singer needs a connection. Check yours'],
