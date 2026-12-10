@@ -812,8 +812,14 @@ describe('handle', () => {
       expect(res.status).toBe(429);
       expect(await res.json()).toEqual({ error: limit });
     }
-    const out = await world({ auth: 401 }).call({ op: 'explain' });
-    expect(await out.json()).toEqual({ error: 'signed-out' });
+    for (const [auth, error] of [
+      [401, 'signed-out'],
+      [403, 'signed-out'],
+      [500, 'failed'],
+    ] as const) {
+      const out = await world({ auth }).call({ op: 'explain' });
+      expect(await out.json()).toEqual({ error });
+    }
   });
 
   it('turns away an oversize body, and a duration over the table’s 36000', async () => {
