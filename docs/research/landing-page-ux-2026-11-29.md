@@ -138,6 +138,8 @@ S means under a day of builder time, M about a day, L more.
 
 Nothing here needs money or a new dependency.
 
+**Measured 2026-12-10 (#700): the "peek at the real square" strip.** The painter (`src/core/city/painter.js`), bundled and minified alone, is **13.0 KB gzipped**. The landing page ships **2.1 KB** of gzipped script today, so the strip would add about 6×. On load it would also draw about 5,300 SVG elements (57 ms, 245 ms with the CPU slowed 4×, ADR 0025). The viewer's first tab already shows the real square, as `city.webp` (83 KB). Claude's call while Adam was away (provisional): not built, since it repeats a picture the page has, at a cost to the front door's speed. Adam decides.
+
 ## 7. Recommended direction
 
 **The layout: "the street".**

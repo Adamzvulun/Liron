@@ -10,7 +10,7 @@ Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../do
 1. **Before the next release:** Adam's 2-minute check of Tarab on the dev site (the dev site is behind Vercel's protection, so Claude can't call it): paste the song Claude gives him; good: the Tarab credit under the lyrics.
 2. **Speed and dependencies** (epic #719): a Lighthouse baseline (#708, feeds #137; the dev site is protected, so the live landing page plus a local build of the square); from 2026-12-21, the dev tools' advisory fixes (#727).
 3. **Ponytail audits** (epic #720): done (#705 clean; #706 fixed a Listen choice said with the word's own sound). For Adam: #729, #730, #731. (Whether ذ is said as d and ث as t: no, the deck's own romanization never starts them with d or t, so `saidAs` is right.)
-4. **Landing extras** (epic #597): a sound on tap is built (#701, look provisional); peek-at-the-square strip, weight measured (#700); hero parallax (#699) waits on Adam feeling the street is flat; a FAQ page (#722) is his call.
+4. **Landing extras** (epic #597): a sound on tap is built (#701, look provisional); peek-at-the-square strip measured and not built, for Adam (#700); hero parallax (#699) waits on Adam feeling the street is flat; a FAQ page (#722) is his call.
 - Waiting on their next failure or Adam: the flaky chest test (#646); YouTube descriptions (#644, needs the key); niche songs (#654, needs his links).
 
 ## Waiting for Adam
@@ -24,6 +24,7 @@ Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../do
 - **Where to log these:** here and in each PR, not in HANDOFF, since Adam said not to touch HANDOFF until a session move. Undo: copy this list to HANDOFF.
 - **ذ said as d, ث as t?** Answered from data, not asked: on dev, the deck romanizes ث words with s or ŧ and ذ words with z or đ, never t or d. No change.
 - **#701, Morse or Arabic?** Morse W ("for Waymark"): the Arabic recordings are the licensed private deck (ADR 0023), not for a public page. Look **provisional**: a small outlined button under the Morse medallion. Undo: revert its PR.
+- **#700 peek strip:** measured (13.0 KB gzipped painter vs 2.1 KB of page script; the viewer already shows the square), not built, **provisional**. Undo: build it as #700 says.
 - **#699 parallax:** skipped. The epic adds it only "if the street still feels flat", which is Adam's judgment.
 
 ## Blocked
