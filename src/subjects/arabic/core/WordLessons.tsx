@@ -410,7 +410,7 @@ export function WordLessons({
         <div className="lesson__card lesson__start">
           <p className="lesson__kicker">The innkeeper’s table · roots</p>
           <h2 className="lesson__title">Roots</h2>
-          <p className="arabic__note">Words you’ve met that grow from the same three letters.</p>
+          <p className="arabic__note">Words you’ve met that grow from the same root letters.</p>
           <ul className="arabic__book">
             {roots.map(([root, ws]) => (
               <li key={root}>
