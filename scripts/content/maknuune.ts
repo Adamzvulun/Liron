@@ -111,12 +111,16 @@ export function oneWordPerSpelling(words: Word[]): Word[] {
 export type Senses = { pick: Record<string, number>; drop: string[] };
 
 // Our curation (#792): `pick` swaps a spelling's lemma for the candidate with that id, `drop` removes the spelling.
-// A pick whose id is not a candidate with that spelling throws, so a stale file fails loudly.
+// A pick whose id is not a candidate with that spelling, or a drop no candidate has, throws, so a
+// stale or mistyped file fails loudly.
 export function applySenses(chosen: Word[], candidates: Word[], senses: Senses): Word[] {
   for (const [spelling, id] of Object.entries(senses.pick)) {
     if (!candidates.some((c) => c.id === id && bare(c.lemma) === spelling))
       throw new Error(`Unknown sense id ${id} for ${spelling}`);
   }
+  for (const spelling of senses.drop)
+    if (!candidates.some((c) => bare(c.lemma) === spelling))
+      throw new Error(`Drop names no candidate: ${spelling}`);
   return chosen
     .filter((w) => !senses.drop.includes(bare(w.lemma)))
     .map((w) => {

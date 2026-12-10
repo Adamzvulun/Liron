@@ -78,7 +78,7 @@ describe('maknuune ranking', () => {
 
   it('ranks by whole-token count, strips a prefix, ties by id, drops zero counts', () => {
     const sentences = ['البيت كبير', 'وبيت جديد', 'كلب', 'قطة', 'كلبان', 'بالبيت'];
-    // بيت x3 (ال, وب, بال), كلب x1 (not كلبان), قطة x1, نجم x0
+    // بيت x3 (ال, و then بيت, بال), كلب x1 (not كلبان), قطة x1, نجم x0
     expect(rankWords(words, sentences).map((x) => x.id)).toEqual([2, 1, 3]);
   });
 
@@ -134,5 +134,6 @@ describe('maknuune function words and homographs', () => {
     expect(out.map((x) => x.id)).toEqual([2, 3]);
     expect(() => applySenses(chosen, cands, { pick: { سنة: 99 }, drop: [] })).toThrow(/99/);
     expect(() => applySenses(chosen, cands, { pick: { كلب: 2 }, drop: [] })).toThrow(/كلب/);
+    expect(() => applySenses(chosen, cands, { pick: {}, drop: ['قطر'] })).toThrow(/قطر/);
   });
 });

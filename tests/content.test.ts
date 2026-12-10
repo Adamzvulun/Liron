@@ -229,6 +229,17 @@ describe('content/arabic/maknuune-words.json (CC BY-SA 4.0, ADR 0065)', () => {
     expect(f.changes).toBe('filtered, ranked, reformatted');
   });
 
+  it('matches its curation: no dropped spelling, and every picked word that ranks is the picked one', () => {
+    const senses = JSON.parse(
+      readFileSync(join(ROOT, 'scripts/content/maknuune-senses.json'), 'utf8'),
+    ) as { pick: Record<string, number>; drop: string[] };
+    const bare = (s: string) => s.replace(/[\u064B-\u0652\u0670\u0640]/g, '');
+    const bySpelling = new Map(f.words.map((w) => [bare(w.lemma), w.id]));
+    for (const d of senses.drop) expect(bySpelling.has(d), d).toBe(false);
+    for (const [s, id] of Object.entries(senses.pick))
+      if (bySpelling.has(s)) expect(bySpelling.get(s), s).toBe(id);
+  });
+
   it('holds only the allowed fields: no annotator names or notes', () => {
     const allowed = ['id', 'lemma', 'root', 'gloss', 'pos', 'caphi', 'example'];
     for (const w of f.words) expect(Object.keys(w).filter((k) => !allowed.includes(k))).toEqual([]);
