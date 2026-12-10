@@ -249,7 +249,7 @@ describe('content/arabic/maknuune-words.json (CC BY-SA 4.0, ADR 0065)', () => {
     const dir = join(ROOT, 'public/audio/words');
     const ids = new Set(f.words.map((w) => `${w.id}.mp3`));
     const files = existsSync(dir) ? readdirSync(dir) : [];
-    expect(files.filter((n) => !ids.has(n))).toEqual([]);
+    expect(files.filter((n) => !ids.has(n) && n !== 'README.md')).toEqual([]);
   });
 
   it('has unique ids, Arabic lemmas and non-empty glosses', () => {

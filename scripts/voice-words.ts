@@ -11,6 +11,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   readdirSync,
   rmSync,
   statSync,
@@ -147,6 +148,7 @@ async function whisper(mp3: string): Promise<string> {
       await sleep((Number(res.headers.get('retry-after')) || 10) * 1000);
       continue;
     }
+    if (res.status === 429) throw new Quota(`Groq kept answering 429`);
     if (!res.ok) throw new Error(`Groq HTTP ${res.status} ${await res.text()}`);
     return ((await res.json()) as { text: string }).text;
   }
@@ -175,7 +177,9 @@ let stopped = '';
 async function check(w: (typeof WORDS)[number], mp3: string): Promise<void> {
   const heard = await whisper(mp3);
   if (heardMatches(w.lemma, heard)) {
-    writeFileSync(`${OUT}${w.id}.mp3`, readFileSync(mp3));
+    // copy then rename, so a killed run never leaves a cut clip that a rerun would keep
+    writeFileSync(`${OUT}${w.id}.mp3.part`, readFileSync(mp3));
+    renameSync(`${OUT}${w.id}.mp3.part`, `${OUT}${w.id}.mp3`);
     kept.push(w.id);
   } else dropped.push({ lemma: w.lemma, heard });
 }
