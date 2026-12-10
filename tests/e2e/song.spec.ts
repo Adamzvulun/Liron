@@ -181,7 +181,8 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   await expect(page.getByText('heard by ear')).toBeVisible();
   await expect(page.getByText('The singer is learning this one…')).toBeHidden();
   expect(asked.find((a) => a.op === 'listen' && a.attempt === 1)).toBeTruthy();
-  expect(asked.some((a) => a.op === 'settle')).toBe(true);
+  // The settle is told the attempt that heard the song, so its second listen is another model.
+  await expect.poll(() => asked.find((a) => a.op === 'settle')?.attempt).toBe(1);
   await expect(page.getByText('Moon and sun')).toBeVisible();
 
   // The lines light as the player's clock moves.

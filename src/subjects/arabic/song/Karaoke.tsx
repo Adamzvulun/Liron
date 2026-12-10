@@ -14,7 +14,7 @@ import {
 } from './api.ts';
 import { markWords } from './mark.ts';
 import { RETRY_SECONDS, stepNudge } from './plan.ts';
-import { KEEP_MAX } from './review.ts';
+import { KEEP_MAX, wordsOf } from './review.ts';
 import { currentLine, currentWord } from './timing.ts';
 import { loadYouTube, YT_HOST, type YtPlayer } from './youtube.ts';
 import './song.css';
@@ -43,7 +43,6 @@ const FAILURES: Record<string, string> = {
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const wordsOf = (ar: string) => ar.trim().split(/\s+/);
 // The server's cap on pasted lyrics (MAX_LYRICS in api/song.ts), counted as it counts: after NFKC.
 const MAX_PASTE = 8000;
 const tooLong = (s: string) => s.normalize('NFKC').length > MAX_PASTE;
@@ -223,7 +222,8 @@ export function Karaoke({
       if (!alive()) return;
       setPhase(answer.state === 'ready' ? 'ready' : 'listening');
       // The first listen is now; the retries follow at 30 s, 1, 2, 4 and 8 minutes.
-      for (let attempt = 0; answer.state === 'listening' && alive(); attempt++) {
+      let attempt = 0;
+      for (; answer.state === 'listening' && alive(); attempt++) {
         const wait = attempt > 0 ? RETRY_SECONDS[attempt - 1] : 0;
         if (wait === undefined)
           return (
@@ -240,7 +240,10 @@ export function Karaoke({
       setPhase('ready');
       // A song heard by ear is settled once, then every line is explained.
       if (answer.source === 'heard') {
-        await sing.call({ op: 'settle', video, attempt: 0 }).catch(() => undefined);
+        // The attempt the listen succeeded on, so the second listen is a different model.
+        await sing
+          .call({ op: 'settle', video, attempt: Math.max(0, attempt - 1) })
+          .catch(() => undefined);
         await refresh(alive);
       }
       await explainAll(alive);

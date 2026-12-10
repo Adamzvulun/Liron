@@ -39,6 +39,12 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.len
 const ctx: Ctx = { env, f: fetch, user: 'eval', rpc: async () => 0, rows: async () => [] };
 
 const werAll: number[] = [];
+/** Lenient word error rate of heard lines against the reference lines. */
+const werOf = (ref: readonly { ar: string }[], heard: readonly { ar: string }[]) => {
+  const refWords = ref.flatMap((r) => normalize(r.ar));
+  const got = heard.flatMap((l) => normalize(l.ar));
+  return edits(refWords, got, nearWord) / Math.max(1, refWords.length);
+};
 const startErrors: number[] = [];
 // SONG_EVAL_OUT=<file> keeps each listen (outside the repo), to replay the scoring without paying again.
 const kept: unknown[] = [];
@@ -78,15 +84,7 @@ for (const [n, s] of songs.entries()) {
       console.error(`#${n + 1}: the settle failed; scoring the first listen`);
     else {
       // The first listen's score too, so a run shows what the settle changed.
-      const refWords = parseSynced(rec.syncedLyrics).flatMap((r) => normalize(r.ar));
-      const firstEdits = edits(
-        refWords,
-        lines.flatMap((l) => normalize(l.ar)),
-        nearWord,
-      );
-      console.log(
-        `#${n + 1}: first listen WER ${((100 * firstEdits) / Math.max(1, refWords.length)).toFixed(1)}%`,
-      );
+      console.log(`#${n + 1}: first listen WER ${(werOf(ref, lines) * 100).toFixed(1)}%`);
       // The doubts are kept, so a saved run can measure them against the lyrics (#660).
       lines = lines.map((l, i) => {
         const t = settled[i];
@@ -100,13 +98,7 @@ for (const [n, s] of songs.entries()) {
     );
     continue;
   }
-  const refWords = ref.flatMap((r) => normalize(r.ar));
-  const wer =
-    edits(
-      refWords,
-      lines.flatMap((l) => normalize(l.ar)),
-      nearWord,
-    ) / Math.max(1, refWords.length);
+  const wer = werOf(ref, lines);
   werAll.push(wer);
   // Each reference line is lined up, in order, with the heard line it was sung in.
   const path = alignLines(ref, lines);

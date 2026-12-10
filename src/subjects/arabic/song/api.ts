@@ -13,28 +13,11 @@ export type SongProblem =
   | 'not-public'
   | 'daily-limit'
   | 'site-limit'
-  | 'busy'
   | 'not-found'
   | 'too-many-fixes'
   | 'too-many-pastes'
   | 'bad-word'
   | 'failed';
-
-const KNOWN: readonly SongProblem[] = [
-  'signed-out',
-  'not-set-up',
-  'bad-request',
-  'bad-link',
-  'cant-embed',
-  'not-public',
-  'daily-limit',
-  'site-limit',
-  'busy',
-  'not-found',
-  'too-many-fixes',
-  'too-many-pastes',
-  'bad-word',
-];
 
 export class SongError extends Error {
   constructor(readonly problem: SongProblem) {
@@ -54,12 +37,12 @@ export const PROBLEM_TEXT: Record<SongProblem, string> = {
   'not-public': 'This video isn’t public, so the singer can’t hear it.',
   'daily-limit': 'The singer is resting. Your songbook is open; new songs tomorrow.',
   'site-limit': 'The singer is resting. Your songbook is open; new songs tomorrow.',
-  busy: 'The singer is learning this one…',
   'not-found': 'The singer can’t find that song.',
   'too-many-fixes': 'That’s 20 fixes today. Come back tomorrow.',
   'too-many-pastes': 'That’s enough lyrics for today. Try again tomorrow.',
   'bad-word': 'A fix is one Arabic word of at most 30 letters.',
 };
+const KNOWN = Object.keys(PROBLEM_TEXT) as SongProblem[];
 
 export interface SongLine {
   start: number;
