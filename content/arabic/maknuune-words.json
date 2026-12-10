@@ -1,0 +1,3120 @@
+{
+  "license": "CC BY-SA 4.0",
+  "credit": "Dibas, Khairallah, Habash, Sadi, Sairafy, Sarabta, Ardah. “Maknuune: A Large Open Palestinian Arabic Lexicon.” WANLP 2022, pages 131–141. Word order from Levanti (guymorlan/levanti, https://huggingface.co/datasets/guymorlan/levanti, CC BY-SA 4.0), used for ranking only.",
+  "source": "https://sites.google.com/nyu.edu/palestine-lexicon",
+  "changes": "filtered, ranked, reformatted",
+  "words": [
+    {
+      "id": 29087,
+      "lemma": "لَازِم",
+      "root": "ل.ز.م",
+      "gloss": "necessary",
+      "pos": "ADJ:MS",
+      "caphi": "l aa z i m",
+      "example": "مش لازِم تروح عرام الله كل آخر أسبوع"
+    },
+    {
+      "id": 25320,
+      "lemma": "قِدِر",
+      "root": "ق.د.ر",
+      "gloss": "cooking pot",
+      "pos": "NOUN:MS",
+      "caphi": "q||g i d i r",
+      "example": "والله ما كان قصدي أشحبر القِدِرْ"
+    },
+    {
+      "id": 33748,
+      "lemma": "نَاس",
+      "root": "ن.و.س",
+      "gloss": "people",
+      "pos": "NOUN:P",
+      "caphi": "n aa s"
+    },
+    {
+      "id": 1802,
+      "lemma": "بِعِد",
+      "root": "ب.ع.د",
+      "gloss": "keep away;stay away",
+      "pos": "VERB:P",
+      "caphi": "b i 3 i d"
+    },
+    {
+      "id": 28578,
+      "lemma": "كَان",
+      "root": "ك.و.ن",
+      "gloss": "be;become",
+      "pos": "VERB:P",
+      "caphi": "k aa n",
+      "example": "كانت الكلمنتينا مْبَعْبِزِة من الشنطة"
+    },
+    {
+      "id": 3644,
+      "lemma": "جْدِيد",
+      "root": "ج.د.د",
+      "gloss": "new",
+      "pos": "ADJ:MS",
+      "caphi": "J d ii d",
+      "example": "ما تمشي عالكريصة لأنه جديد"
+    },
+    {
+      "id": 36281,
+      "lemma": "يَوم",
+      "root": "ي.و.م",
+      "gloss": "day",
+      "pos": "NOUN:MS",
+      "caphi": "y oo m"
+    },
+    {
+      "id": 17250,
+      "lemma": "إِشِي",
+      "root": "ش.ي.ء",
+      "gloss": "thing",
+      "pos": "NOUN:MS",
+      "caphi": "2 i sh i"
+    },
+    {
+      "id": 16162,
+      "lemma": "شِرْكِة",
+      "root": "ش.ر.ك",
+      "gloss": "company",
+      "pos": "NOUN:FS",
+      "caphi": "sh i r k e"
+    },
+    {
+      "id": 5045,
+      "lemma": "حُبّ",
+      "root": "ح.ب.ب",
+      "gloss": "love;affection",
+      "pos": "NOUN:MS",
+      "caphi": "7 u b b",
+      "example": "من نظراة عيونهم بتحس إِنه في بينهم حُب ووِد"
+    },
+    {
+      "id": 31016,
+      "lemma": "مُمْكِن",
+      "root": "م.ك.ن",
+      "gloss": "maybe;perhaps;possibly",
+      "pos": "ADJ:MS",
+      "caphi": "m u m k i n",
+      "example": "مش مُمْكِن يكون مزَط بهالسرعة ومحدِّش حس عليه"
+    },
+    {
+      "id": 20553,
+      "lemma": "تْعَرَّف",
+      "root": "ع.ر.ف",
+      "gloss": "be introduced to sth or sb;get to know sth or sb",
+      "pos": "VERB:P",
+      "caphi": "t 3 a r r a f"
+    },
+    {
+      "id": 16449,
+      "lemma": "شُغُل",
+      "root": "ش.غ.ل",
+      "gloss": "work",
+      "pos": "NOUN:MS",
+      "caphi": "sh u gh u l",
+      "example": "جايني شُغُل جديد برام الله"
+    },
+    {
+      "id": 2683,
+      "lemma": "بِيت",
+      "root": "ب.ي.ت",
+      "gloss": "house",
+      "pos": "NOUN:MS",
+      "caphi": "b ii t"
+    },
+    {
+      "id": 18260,
+      "lemma": "صَار",
+      "root": "ص.ي.ر",
+      "gloss": "become",
+      "pos": "VERB:P",
+      "caphi": "s. aa r"
+    },
+    {
+      "id": 35857,
+      "lemma": "وَقِت",
+      "root": "و.ق.ت",
+      "gloss": "time",
+      "pos": "NOUN:MS",
+      "caphi": "w a Q i t"
+    },
+    {
+      "id": 5412,
+      "lemma": "حَدَا",
+      "root": "ح.د.د",
+      "gloss": "the person who sings folk songs",
+      "pos": "NOUN:MS",
+      "caphi": "7 a d a"
+    },
+    {
+      "id": 10004,
+      "lemma": "دَكّ",
+      "root": "د.ك.ك",
+      "gloss": "tighten;send sb to jail",
+      "pos": "VERB:P",
+      "caphi": "d a k k",
+      "example": "المسكين دَكُّوه بالحبس شهرين تبلي"
+    },
+    {
+      "id": 28572,
+      "lemma": "تْكَوَّن",
+      "root": "ك.و.ن",
+      "gloss": "be formed",
+      "pos": "VERB:P",
+      "caphi": "t k a w w a n"
+    },
+    {
+      "id": 31227,
+      "lemma": "مْنِيح",
+      "root": "م.ن.ح",
+      "gloss": "very well/good",
+      "pos": "ADJ:MS",
+      "caphi": "m n ii 7",
+      "example": "جليت الطبلية منيح"
+    },
+    {
+      "id": 27230,
+      "lemma": "كَبِيرَة",
+      "root": "ك.ب.ر",
+      "gloss": "major sin (in Islam)",
+      "pos": "NOUN:FS",
+      "caphi": "k a b ii r a"
+    },
+    {
+      "id": 21011,
+      "lemma": "عَضّ",
+      "root": "ع.ض.ض",
+      "gloss": "bite",
+      "pos": "VERB:P",
+      "caphi": "3 a D. D.",
+      "example": "عَضّيتها فسناني صارت توجعني"
+    },
+    {
+      "id": 2798,
+      "lemma": "بَين",
+      "root": "ب.ي.ن",
+      "gloss": "between",
+      "pos": "NOUN:MS",
+      "caphi": "b ee n",
+      "example": "حطيها بين الكتاب والدفة"
+    },
+    {
+      "id": 7495,
+      "lemma": "حَيَاة",
+      "root": "ح.ي.ي",
+      "gloss": "life",
+      "pos": "NOUN:FS",
+      "caphi": "7 a y aa"
+    },
+    {
+      "id": 15085,
+      "lemma": "سُنَّة",
+      "root": "س.ن.ن",
+      "gloss": "Sunnah are the traditions and practices of the Islamic prophet, Muhammad, that constitute a model for Muslims to follow",
+      "pos": "NOUN:FS",
+      "caphi": "s u n n e"
+    },
+    {
+      "id": 13488,
+      "lemma": "زِيّ",
+      "root": "ز.ي.ي",
+      "gloss": "attire;dress",
+      "pos": "NOUN:MS",
+      "caphi": "z i y y",
+      "example": "هذا الزِّي الخاص بالتَّمرجي"
+    },
+    {
+      "id": 27220,
+      "lemma": "كْبِير",
+      "root": "ك.ب.ر",
+      "gloss": "big",
+      "pos": "ADJ:MS",
+      "caphi": "k b ii r",
+      "example": "كأنه الشبشب كْبِير؟"
+    },
+    {
+      "id": 6457,
+      "lemma": "حَفْلِة",
+      "root": "ح.ف.ل",
+      "gloss": "party",
+      "pos": "NOUN:FS",
+      "caphi": "7 a f l e",
+      "example": "عييت أروح معها عالحفلة"
+    },
+    {
+      "id": 30368,
+      "lemma": "مَرَة",
+      "root": "م.ر.ء",
+      "gloss": "woman",
+      "pos": "NOUN:FS",
+      "caphi": "m a r a",
+      "example": "في مرة ومرمرة ومُسمار في العُنْطَرَة"
+    },
+    {
+      "id": 17806,
+      "lemma": "صْغِير",
+      "root": "ص.غ.ر",
+      "gloss": "small",
+      "pos": "ADJ:MS",
+      "caphi": "z. gh ii r"
+    },
+    {
+      "id": 14072,
+      "lemma": "سُرْعَة",
+      "root": "س.ر.ع",
+      "gloss": "speed;quickness",
+      "pos": "NOUN:MS",
+      "caphi": "s u r 3 a",
+      "example": "الشرطي خالفه عشانه ماشي بسُرْعَة أكبر من المسموح فيها"
+    },
+    {
+      "id": 413,
+      "lemma": "أَكِل",
+      "root": "ء.ك.ل",
+      "gloss": "food;meal",
+      "pos": "NOUN:MS",
+      "caphi": "2 a k i l",
+      "example": "حاسس حالي مَبْعوج بعد الأكل بدي أمدلي شوي عالحصيرة"
+    },
+    {
+      "id": 30351,
+      "lemma": "مَدِينِة",
+      "root": "م.د.ن",
+      "gloss": "city",
+      "pos": "NOUN:FS",
+      "caphi": "m a d ii n e"
+    },
+    {
+      "id": 36009,
+      "lemma": "وَلَد",
+      "root": "و.ل.د",
+      "gloss": "boy",
+      "pos": "NOUN:MS",
+      "caphi": "w a l a d",
+      "example": "ماله الولد كرّز ؟"
+    },
+    {
+      "id": 28564,
+      "lemma": "كَون",
+      "root": "ك.و.ن",
+      "gloss": "universe",
+      "pos": "NOUN:MS",
+      "caphi": "k oo n",
+      "example": "انت اسعى يا ابني وكأنه ربنا بسخرلك الكُون كله لأجلك"
+    },
+    {
+      "id": 15381,
+      "lemma": "سَيَّارَة",
+      "root": "س.ي.ر",
+      "gloss": "car",
+      "pos": "NOUN:FS",
+      "caphi": "s a y y aa r a",
+      "example": "اقلُط بسرعة قبل ما تيجي سيارة"
+    },
+    {
+      "id": 10600,
+      "lemma": "دُون",
+      "root": "د.و.ن",
+      "gloss": "less than",
+      "pos": "NOUN:MS",
+      "caphi": "d uu n"
+    },
+    {
+      "id": 9988,
+      "lemma": "دَكْتُور",
+      "root": "NTWS",
+      "gloss": "doctor;PhD holder",
+      "pos": "NOUN:MS",
+      "caphi": "d u k t uu r"
+    },
+    {
+      "id": 19710,
+      "lemma": "طُول",
+      "root": "ط.و.ل",
+      "gloss": "length",
+      "pos": "NOUN:MS",
+      "caphi": "t. uu l",
+      "example": "طولُه هيك مناسب. تقصريهوش!"
+    },
+    {
+      "id": 19032,
+      "lemma": "طَرِيقَة",
+      "root": "ط.ر.ق",
+      "gloss": "method;procedure;methods;manners",
+      "pos": "NOUN:P",
+      "caphi": "t. u r u Q"
+    },
+    {
+      "id": 16720,
+      "lemma": "شِكِل",
+      "root": "ش.ك.ل",
+      "gloss": "figure;shape;format;appearance",
+      "pos": "NOUN:MS",
+      "caphi": "sh i k i l",
+      "example": "شَكْلُه مش غريب علي"
+    },
+    {
+      "id": 17778,
+      "lemma": "صَعِب",
+      "root": "ص.ع.ب",
+      "gloss": "difficult",
+      "pos": "ADJ:MS",
+      "caphi": "s. a 3 i b",
+      "example": "صَعِب أجي بكرة خليها لنهاية الأسبوع بكون مروِّق"
+    },
+    {
+      "id": 15270,
+      "lemma": "سُوق",
+      "root": "س.و.ق",
+      "gloss": "shop",
+      "pos": "NOUN:MS",
+      "caphi": "s uu Q"
+    },
+    {
+      "id": 3643,
+      "lemma": "جَدِّي",
+      "root": "ج.د.د",
+      "gloss": "serious",
+      "pos": "ADJ:MS",
+      "caphi": "J a d d i",
+      "example": "مش حاسستك جَدِّي بموضوع آلاء"
+    },
+    {
+      "id": 16093,
+      "lemma": "شَارِع",
+      "root": "ش.ر.ع",
+      "gloss": "street",
+      "pos": "NOUN:MS",
+      "caphi": "sh aa r i 3"
+    },
+    {
+      "id": 20527,
+      "lemma": "عُرْف",
+      "root": "ع.ر.ف",
+      "gloss": "customary",
+      "pos": "NOUN:MS",
+      "caphi": "3 u r f"
+    },
+    {
+      "id": 12401,
+      "lemma": "أَرْوَح",
+      "root": "ر.و.ح",
+      "gloss": "go",
+      "pos": "VERB:P",
+      "caphi": "2 a r w a 7"
+    },
+    {
+      "id": 19160,
+      "lemma": "مَطْعَم",
+      "root": "ط.ع.م",
+      "gloss": "restaurant",
+      "pos": "NOUN:MS",
+      "caphi": "m a t. 3 a m"
+    },
+    {
+      "id": 34665,
+      "lemma": "مُهِمّ",
+      "root": "ه.م.م",
+      "gloss": "important;significant",
+      "pos": "ADJ:MS",
+      "caphi": "m u h i m m",
+      "example": "في شي مُهِمّ لازم نحكيه مع بعض لو سمحت"
+    },
+    {
+      "id": 9461,
+      "lemma": "مَدْرَسِة",
+      "root": "د.ر.س",
+      "gloss": "school",
+      "pos": "NOUN:FS",
+      "caphi": "m a d r a s e",
+      "example": "كم مَدرَسِة وكالة بالمخيم؟"
+    },
+    {
+      "id": 10303,
+      "lemma": "دَنَّا",
+      "root": "د.ن.ء",
+      "gloss": "stoop;lower;make sth inferior",
+      "pos": "VERB:P",
+      "caphi": "d a n n a"
+    },
+    {
+      "id": 22184,
+      "lemma": "عِيد",
+      "root": "ع.ي.د",
+      "gloss": "Eid",
+      "pos": "NOUN:MS",
+      "caphi": "3 ii d",
+      "example": "العِيد بيجي يوم سبت ان شاء الله"
+    },
+    {
+      "id": 35638,
+      "lemma": "وَضِع",
+      "root": "و.ض.ع",
+      "gloss": "position;situation",
+      "pos": "NOUN:MS",
+      "caphi": "w a D. i 3",
+      "example": "وَضِعنا بعد هالغلا مش منيح بالمرة"
+    },
+    {
+      "id": 6584,
+      "lemma": "حُكُومِة",
+      "root": "ح.ك.م",
+      "gloss": "government",
+      "pos": "NOUN:FS",
+      "caphi": "7 u k uu m e",
+      "example": "الحُكُومِة لسة ماصرحت بشي"
+    },
+    {
+      "id": 10476,
+      "lemma": "مُدِير",
+      "root": "د.و.ر",
+      "gloss": "director;manager;chief",
+      "pos": "NOUN:FS",
+      "caphi": "m u d ii r"
+    },
+    {
+      "id": 16094,
+      "lemma": "مَشْرُوع",
+      "root": "ش.ر.ع",
+      "gloss": "project;plan",
+      "pos": "NOUN:MS",
+      "caphi": "m a sh r uu 3",
+      "example": "مَشْرُوع الطبيخ البيتي مربح والله"
+    },
+    {
+      "id": 16719,
+      "lemma": "مُشْكِلِة",
+      "root": "ش.ك.ل",
+      "gloss": "problem;trouble",
+      "pos": "NOUN:FS",
+      "caphi": "m u sh k i l e"
+    },
+    {
+      "id": 2116,
+      "lemma": "بَلَد",
+      "root": "ب.ل.د",
+      "gloss": "country;village;the market;down town",
+      "pos": "NOUN:FS",
+      "caphi": "b a l a d",
+      "example": "والله البلد حلوة رح تشتهي تضلك فيها وماتروِّح"
+    },
+    {
+      "id": 4484,
+      "lemma": "جَامْعَة",
+      "root": "ج.م.ع",
+      "gloss": "university",
+      "pos": "NOUN:FS",
+      "caphi": "J aa m 3 a",
+      "example": "سهير ماعندهاش دوام بالجامْعَة اليوم"
+    },
+    {
+      "id": 13515,
+      "lemma": "سَبَب",
+      "root": "س.ب.ب",
+      "gloss": "reason",
+      "pos": "NOUN:MS",
+      "caphi": "s a b a b"
+    },
+    {
+      "id": 8653,
+      "lemma": "تَخَلِّي",
+      "root": "خ.ل.ي",
+      "gloss": "leaving",
+      "pos": "NOUN:MS",
+      "caphi": "t a kh a l l i",
+      "example": "أصعب شي شعور التَخَلِّي بهالدنيا"
+    },
+    {
+      "id": 13575,
+      "lemma": "أُسْبُوع",
+      "root": "س.ب.ع",
+      "gloss": "week",
+      "pos": "NOUN:MS",
+      "caphi": "2 u s b uu 3",
+      "example": "أعطيني أُسْبُوع زمان ورح تشوف شو رح أعملك بالسروات"
+    },
+    {
+      "id": 1156,
+      "lemma": "بَرَّا",
+      "root": "ب.ر.ر",
+      "gloss": "outside",
+      "pos": "NOUN:MS",
+      "caphi": "b a r r a",
+      "example": "اطلع لاقي صاحبك هيو برا"
+    },
+    {
+      "id": 18162,
+      "lemma": "صَوت",
+      "root": "ص.و.ت",
+      "gloss": "vote;voice;sound;vote;votes;voice;sound;voices;sounds;voice;sound;voice;sound;voices;sounds;voice;vote;votes;sound;voices;sounds",
+      "pos": "NOUN:MS",
+      "caphi": "s. oo t"
+    },
+    {
+      "id": 13123,
+      "lemma": "زَلَمِة",
+      "root": "ز.ل.م",
+      "gloss": "man",
+      "pos": "NOUN:MS",
+      "caphi": "z a l a m e",
+      "example": "هالزلمة مجعمص بده كلشي عمزاجه"
+    },
+    {
+      "id": 7373,
+      "lemma": "حَاوَل",
+      "root": "ح.و.ل",
+      "gloss": "try",
+      "pos": "VERB:P",
+      "caphi": "7 aa w a l"
+    },
+    {
+      "id": 21779,
+      "lemma": "عَمَل",
+      "root": "ع.م.ل",
+      "gloss": "black magic;sorcery;action",
+      "pos": "NOUN:MS",
+      "caphi": "3 a m a l",
+      "example": "وأنا بنظف لقيت العَمَل تحت الخزانة ومسكته بايدي. الله لا يوفقه اللي عمله ولا يوفق كل مين بده يضرنا."
+    },
+    {
+      "id": 27003,
+      "lemma": "تْقَوَّل",
+      "root": "ق.و.ل",
+      "gloss": "attribute a made-up statement to sb",
+      "pos": "VERB:P",
+      "caphi": "t q a w w a l",
+      "example": "الناس تْقَوَّلت عليه بلاوي"
+    },
+    {
+      "id": 7339,
+      "lemma": "حَالِي",
+      "root": "ح.و.ل",
+      "gloss": "current",
+      "pos": "ADJ:MS",
+      "caphi": "7 aa l i",
+      "example": "الوضع الحالِي مابيسمحلي أضلني"
+    },
+    {
+      "id": 30808,
+      "lemma": "مَصَارِي",
+      "root": "م.ص.ر",
+      "gloss": "money",
+      "pos": "NOUN:P",
+      "caphi": "m a s. aa r i",
+      "example": "مزنجل معه مصاري نعف"
+    },
+    {
+      "id": 4952,
+      "lemma": "جَوّ",
+      "root": "ج.و.و",
+      "gloss": "weather",
+      "pos": "NOUN:MS",
+      "caphi": "J a w w",
+      "example": "الجَو عنا كثير حم والله دبَّقِت"
+    },
+    {
+      "id": 20546,
+      "lemma": "عَارِف",
+      "root": "ع.ر.ف",
+      "gloss": "knowing;having knowledge of",
+      "pos": "NOUN_ACT:MS",
+      "caphi": "3 aa r i f"
+    },
+    {
+      "id": 5991,
+      "lemma": "حِسّ",
+      "root": "ح.س.س",
+      "gloss": "voice;sound",
+      "pos": "NOUN:MS",
+      "caphi": "7 i s s",
+      "example": "وأنا بالمطبخ زي كأني سامِح حِس اشي بيتحرك بالصالة"
+    },
+    {
+      "id": 26990,
+      "lemma": "قَول",
+      "root": "ق.و.ل",
+      "gloss": "saying;opinion",
+      "pos": "NOUN:MS",
+      "caphi": "Q oo l",
+      "example": "شو قُوْلك أنت؟"
+    },
+    {
+      "id": 21887,
+      "lemma": "عِنْد",
+      "root": "ع.ن.د",
+      "gloss": "at",
+      "pos": "NOUN:MS",
+      "caphi": "3 i n d",
+      "example": "رايحين عِنْد دار سيدك عالعصر"
+    },
+    {
+      "id": 22251,
+      "lemma": "عَيلِة",
+      "root": "ع.ي.ل",
+      "gloss": "family",
+      "pos": "NOUN:FS",
+      "caphi": "3 ee l e"
+    },
+    {
+      "id": 15247,
+      "lemma": "سَاعَة",
+      "root": "س.و.ع",
+      "gloss": "hour;watch",
+      "pos": "NOUN:FS",
+      "caphi": "s aa 3 a"
+    },
+    {
+      "id": 17209,
+      "lemma": "شَوَّف",
+      "root": "ش.و.ف",
+      "gloss": "cover the Saj with dough clay in order to reduce the heat;make sb see (see)",
+      "pos": "VERB:P",
+      "caphi": "sh a w w a f",
+      "example": "شوف أخوك إِذا شَوَّف عالصاج ولا لا"
+    },
+    {
+      "id": 21608,
+      "lemma": "عَالِم",
+      "root": "ع.ل.م",
+      "gloss": "scholar",
+      "pos": "NOUN:MS",
+      "caphi": "3 aa l i m",
+      "example": "كيف بتغلط على ابن كثير؟ هذا عالِم جليل"
+    },
+    {
+      "id": 21661,
+      "lemma": "عِلِي",
+      "root": "ع.ل.و",
+      "gloss": "become high/higher",
+      "pos": "VERB:P",
+      "caphi": "3 i l i"
+    },
+    {
+      "id": 6776,
+      "lemma": "مَحَلّ",
+      "root": "ح.ل.ل",
+      "gloss": "shop;space",
+      "pos": "NOUN:MS",
+      "caphi": "m a 7 a l l",
+      "example": "في مَحَل أقعد جنبك؟"
+    },
+    {
+      "id": 28565,
+      "lemma": "مَكَان",
+      "root": "ك.و.ن",
+      "gloss": "place",
+      "pos": "NOUN:MS",
+      "caphi": "m a k aa n",
+      "example": "خليك مَكانك. أنا باجيك!"
+    },
+    {
+      "id": 27321,
+      "lemma": "كُتَّاب",
+      "root": "ك.ت.ب",
+      "gloss": "an old school where kids in the past used to go to in order to learn reading, writing and reciting Qura’an",
+      "pos": "NOUN:MS",
+      "caphi": "k u t t aa b",
+      "example": "سيدي راح عالكُتّاب مع سيدك أبو الحاتم"
+    },
+    {
+      "id": 17082,
+      "lemma": "شَهَر",
+      "root": "ش.ه.ر",
+      "gloss": "month",
+      "pos": "NOUN:MS",
+      "caphi": "sh a h a r",
+      "example": "لسة ماخلصنا شَهَر وصاير مخلص التنك تبع المي"
+    },
+    {
+      "id": 5451,
+      "lemma": "حَدِيقَة",
+      "root": "ح.د.ق",
+      "gloss": "garden",
+      "pos": "NOUN:FS",
+      "caphi": "7 a d ii q a",
+      "example": "هذاك اليوم رحنا على حَدِيقَة الإِستقلال اللي عند شارع الإِرسال"
+    },
+    {
+      "id": 24173,
+      "lemma": "فَضِل",
+      "root": "ف.ض.ل",
+      "gloss": "favor;good action",
+      "pos": "NOUN:MS",
+      "caphi": "f a D. i l"
+    },
+    {
+      "id": 35635,
+      "lemma": "مَوْضُوع",
+      "root": "و.ض.ع",
+      "gloss": "issue",
+      "pos": "NOUN:MS",
+      "caphi": "m a w D. uu 3",
+      "example": "الموضوع كله بَلَفني"
+    },
+    {
+      "id": 6797,
+      "lemma": "حَلّ",
+      "root": "ح.ل.ل",
+      "gloss": "spreading;releasing;allowing sth to move freely",
+      "pos": "NOUN:MS",
+      "caphi": "7 a l l"
+    },
+    {
+      "id": 812,
+      "lemma": "بَحَر",
+      "root": "ب.ح.ر",
+      "gloss": "sea",
+      "pos": "NOUN:MS",
+      "caphi": "b a 7 a r",
+      "example": "روح عالعيد عناتانيا رح تلاقي كل أمة الله هناك عالبَحَر"
+    },
+    {
+      "id": 30089,
+      "lemma": "لَيل",
+      "root": "ل.ي.ل",
+      "gloss": "night time",
+      "pos": "NOUN:MS",
+      "caphi": "l ee l"
+    },
+    {
+      "id": 26910,
+      "lemma": "قَهْوِة",
+      "root": "ق.ه.و",
+      "gloss": "coffee;coffeehouse",
+      "pos": "NOUN:FS",
+      "caphi": "Q a h w e"
+    },
+    {
+      "id": 32973,
+      "lemma": "نَفْس",
+      "root": "ن.ف.س",
+      "gloss": "soul",
+      "pos": "NOUN:FS",
+      "caphi": "n a f s",
+      "example": "هاي نَفْس مالك حق تجهضيها"
+    },
+    {
+      "id": 11304,
+      "lemma": "رِحْلِة",
+      "root": "ر.ح.ل",
+      "gloss": "picnic;flight;trip;journey",
+      "pos": "NOUN:FS",
+      "caphi": "r i 7 l e",
+      "example": "طالعين رِحْلِة عالردّانة وحدايقة الاستقلال"
+    },
+    {
+      "id": 2876,
+      "lemma": "تَحِت",
+      "root": "ت.ح.ت",
+      "gloss": "under",
+      "pos": "NOUN:MS",
+      "caphi": "t a 7 i t",
+      "example": "انزلي تحِت بتلاقيها مجهزيتلك الأكل كله"
+    },
+    {
+      "id": 6618,
+      "lemma": "حَكِي",
+      "root": "ح.ك.ي",
+      "gloss": "speech",
+      "pos": "NOUN:MS",
+      "caphi": "7 a k i",
+      "example": "ما عجبه الحكي وبلش يعنفص"
+    },
+    {
+      "id": 34666,
+      "lemma": "مُهِمِّة",
+      "root": "ه.م.م",
+      "gloss": "mission;task;assignment",
+      "pos": "NOUN:FS",
+      "caphi": "m u h i m m e"
+    },
+    {
+      "id": 25353,
+      "lemma": "قَدِيم",
+      "root": "ق.د.م",
+      "gloss": "old",
+      "pos": "ADJ:MS",
+      "caphi": "Q a d ii m",
+      "example": "هاي التساريح موديلها قَديم شوفيلك زهوة بتعملك شي عالموضة"
+    },
+    {
+      "id": 10783,
+      "lemma": "تْذَكَّر",
+      "root": "ذ.ك.ر",
+      "gloss": "remember",
+      "pos": "VERB:P",
+      "caphi": "t Z||D a K K a r"
+    },
+    {
+      "id": 5408,
+      "lemma": "حَدّ",
+      "root": "ح.د.د",
+      "gloss": "limit;border",
+      "pos": "NOUN:MS",
+      "caphi": "7 a d d"
+    },
+    {
+      "id": 1028,
+      "lemma": "بَدُو",
+      "root": "ب.د.و",
+      "gloss": "Bedouin",
+      "pos": "NOUN:MS",
+      "caphi": "b a d u"
+    },
+    {
+      "id": 302,
+      "lemma": "أُسْتَاذ",
+      "root": "ء.س.ت.ذ",
+      "gloss": "teacher",
+      "pos": "NOUN:MS",
+      "caphi": "2 u s t aa Z",
+      "example": "أبوي أُسْتاذ عربي بمدرسة الوكالة"
+    },
+    {
+      "id": 438,
+      "lemma": "وَكَّل",
+      "root": "ء.ك.ل",
+      "gloss": "feed",
+      "pos": "VERB:P",
+      "caphi": "w a k k a l"
+    },
+    {
+      "id": 2676,
+      "lemma": "بِيئَة",
+      "root": "ب.ي.ء",
+      "gloss": "environment;atmosphere",
+      "pos": "NOUN:FS",
+      "caphi": "b ii 2 a",
+      "example": "بِيئَة العمل متعبة عنا"
+    },
+    {
+      "id": 4957,
+      "lemma": "جَاي",
+      "root": "ج.ي.ء",
+      "gloss": "coming",
+      "pos": "NOUN_ACT:MS",
+      "caphi": "J aa y",
+      "example": "جيبلي الدوشكة وانت جاي علينا بكرة"
+    },
+    {
+      "id": 255,
+      "lemma": "أَرْض",
+      "root": "ء.ر.ض",
+      "gloss": "land;territory;land plot",
+      "pos": "NOUN:FS",
+      "caphi": "2 a r D.",
+      "example": "في قطعة أَرْض تلا مسجد صلاح الدين. ال مصلحة؟"
+    },
+    {
+      "id": 17497,
+      "lemma": "صِحَّة",
+      "root": "ص.ح.ح",
+      "gloss": "health",
+      "pos": "NOUN:FS",
+      "caphi": "s. i 7 7 a",
+      "example": "صِحَّته منيحة زي الحصان الحمدلله"
+    },
+    {
+      "id": 19334,
+      "lemma": "طَلَب",
+      "root": "ط.ل.ب",
+      "gloss": "request",
+      "pos": "NOUN:MS",
+      "caphi": "t. a l a b",
+      "example": "بدي منك طَلَب بلا مؤاخذة"
+    },
+    {
+      "id": 15464,
+      "lemma": "شَبَاب",
+      "root": "ش.ب.ب",
+      "gloss": "the state of being young",
+      "pos": "NOUN:MS",
+      "caphi": "sh a b aa b",
+      "example": "لساتك شَباب ما شاء الله عليك والله لو أنا منك غير أطقها جوازة رابعة"
+    },
+    {
+      "id": 14218,
+      "lemma": "تْسَاعَد",
+      "root": "س.ع.د",
+      "gloss": "help one another;help each other",
+      "pos": "VERB:P",
+      "caphi": "t s aa 3 a d"
+    },
+    {
+      "id": 30236,
+      "lemma": "اِمْتِحَان",
+      "root": "م.ح.ن",
+      "gloss": "test;exam",
+      "pos": "NOUN:MS",
+      "caphi": "2 i m t i 7 aa n",
+      "example": "علي اِمْتِحان رياصيات ان شاء الله ما أكعِّكش فيه"
+    },
+    {
+      "id": 10338,
+      "lemma": "دِنْيَا",
+      "root": "د.ن.ي",
+      "gloss": "life;sky",
+      "pos": "NOUN:FS",
+      "caphi": "d i n y a",
+      "example": "دلهمت الدنيا"
+    },
+    {
+      "id": 12352,
+      "lemma": "رَوح",
+      "root": "ر.و.ح",
+      "gloss": "soul",
+      "pos": "NOUN:FS",
+      "caphi": "r oo 7",
+      "example": "بيهمنيش الشكل. بدي أتجوز وحدة روحْها حلوة وتكون سِت بيت معدَّلِة"
+    },
+    {
+      "id": 326,
+      "lemma": "أَسَف",
+      "root": "ء.س.ف",
+      "gloss": "apology;apologizing",
+      "pos": "NOUN:MS",
+      "caphi": "2 aa s i f",
+      "example": "ببالغ الأَسَف بنخبرك إِنه طلبك تم رفضه"
+    },
+    {
+      "id": 19704,
+      "lemma": "طَوِيل",
+      "root": "ط.و.ل",
+      "gloss": "long",
+      "pos": "ADJ:MS",
+      "caphi": "t. a w ii l",
+      "example": "الكنب بيضاين فترة طويلة وما بصيرله اشي"
+    },
+    {
+      "id": 14215,
+      "lemma": "سَاعَد",
+      "root": "س.ع.د",
+      "gloss": "help",
+      "pos": "VERB:P",
+      "caphi": "s aa 3 a d"
+    },
+    {
+      "id": 25334,
+      "lemma": "قَادِر",
+      "root": "ق.د.ر",
+      "gloss": "capable;able;be able to;be capable of",
+      "pos": "ADJ:MS",
+      "caphi": "q aa d i r"
+    },
+    {
+      "id": 524,
+      "lemma": "أُمِّي",
+      "root": "ء.م.م",
+      "gloss": "illiterate",
+      "pos": "ADJ:MS",
+      "caphi": "2 u m m i",
+      "example": "الرسول صلى الله عليه وسلم بقى أُمِّي وقاد أُمِّة بحالها"
+    },
+    {
+      "id": 112,
+      "lemma": "آخِر",
+      "root": "ء.خ.ر",
+      "gloss": "last",
+      "pos": "ADJ:MS",
+      "caphi": "2 aa kh i r",
+      "example": "آخِر واحد هو حمار"
+    },
+    {
+      "id": 31288,
+      "lemma": "مَنِي",
+      "root": "م.ن.ي",
+      "gloss": "semen",
+      "pos": "NOUN:MS",
+      "caphi": "m a n i"
+    },
+    {
+      "id": 2341,
+      "lemma": "بِنِت",
+      "root": "ب.ن.ت",
+      "gloss": "girl",
+      "pos": "NOUN:FS",
+      "caphi": "b i n i t",
+      "example": "هاي البنت نوّاشِه بتاخدك عالبحر وبترجعك عطشان"
+    },
+    {
+      "id": 19380,
+      "lemma": "تَطَلُّع",
+      "root": "ط.ل.ع",
+      "gloss": "aspirations;hopes",
+      "pos": "NOUN:MS",
+      "caphi": "t a t. a l l u 3"
+    },
+    {
+      "id": 16053,
+      "lemma": "شُرْطَة",
+      "root": "ش.ر.ط",
+      "gloss": "police",
+      "pos": "NOUN:FS",
+      "caphi": "sh u r t. a",
+      "example": "هذا تلفون عامر اللي بيشتغل بالشُّرطَة. هو أكثر حدا ممكن يفيدك"
+    },
+    {
+      "id": 29439,
+      "lemma": "لُغَة",
+      "root": "ل.غ.و",
+      "gloss": "language",
+      "pos": "NOUN:FS",
+      "caphi": "l u gh a",
+      "example": "كيف تعلمت اللغو الألمانية بهالسرعة"
+    },
+    {
+      "id": 1005,
+      "lemma": "بَدَل",
+      "root": "ب.د.ل",
+      "gloss": "instead of;in lieu of;substitution",
+      "pos": "NOUN:MS",
+      "caphi": "b a d a l",
+      "example": "شو رأيك توخذ وحدة بَدَل وحدة؟"
+    },
+    {
+      "id": 30922,
+      "lemma": "مَعِك",
+      "root": "م.ع.ك",
+      "gloss": "rubbing",
+      "pos": "NOUN:MS",
+      "caphi": "m a 3 i K"
+    },
+    {
+      "id": 10402,
+      "lemma": "دَهَم",
+      "root": "د.ه.م",
+      "gloss": "hit;be hit",
+      "pos": "VERB:P",
+      "caphi": "d a h a m",
+      "example": "دَهَم إِجره بحرف الطاولة"
+    },
+    {
+      "id": 241,
+      "lemma": "تَارِيخ",
+      "root": "ء.ر.خ",
+      "gloss": "history;date",
+      "pos": "NOUN:MS",
+      "caphi": "t aa r ii kh"
+    },
+    {
+      "id": 8354,
+      "lemma": "خَطِير",
+      "root": "خ.ط.ر",
+      "gloss": "dangerous;marvellous;magnificant",
+      "pos": "ADJ:MS",
+      "caphi": "kh a t. ii r",
+      "example": "هذا اللون كثير خَطِير عليكِ. مطلعك مثل ملكات الجمال!"
+    },
+    {
+      "id": 4493,
+      "lemma": "مُجْتَمَع",
+      "root": "ج.م.ع",
+      "gloss": "community;society",
+      "pos": "NOUN:MS",
+      "caphi": "m u J t a m a 3",
+      "example": "مُجْتَمَعنا مريض وبفرض شغلات عالمرأة"
+    },
+    {
+      "id": 16904,
+      "lemma": "شَمِس",
+      "root": "ش.م.س",
+      "gloss": "sun",
+      "pos": "NOUN:FS",
+      "caphi": "sh a m i s"
+    },
+    {
+      "id": 22405,
+      "lemma": "غَرِيب",
+      "root": "غ.ر.ب",
+      "gloss": "weird;strange",
+      "pos": "ADJ:MS",
+      "caphi": "gh a r ii b",
+      "example": "زيارته غَريبة شوي بالذات انه الدنيا رمضان"
+    },
+    {
+      "id": 7566,
+      "lemma": "خَبَر",
+      "root": "خ.ب.ر",
+      "gloss": "news",
+      "pos": "NOUN:MS",
+      "caphi": "kh a b a r"
+    },
+    {
+      "id": 23088,
+      "lemma": "غَير",
+      "root": "غ.ي.ر",
+      "gloss": "except for",
+      "pos": "NOUN:MS",
+      "caphi": "gh ee r",
+      "example": "رحمة الحج أبو الحسن بقت عنده مِقْثاة كبيرة يزرع فيها بصل وثوم وغيره"
+    },
+    {
+      "id": 17379,
+      "lemma": "صُبِح",
+      "root": "ص.ب.ح",
+      "gloss": "morning",
+      "pos": "NOUN:MS",
+      "caphi": "s. u b i 7",
+      "example": "تتملكعش للصبح وروح بدري"
+    },
+    {
+      "id": 19028,
+      "lemma": "طَرِيق",
+      "root": "ط.ر.ق",
+      "gloss": "way;road;path",
+      "pos": "NOUN:MS",
+      "caphi": "t. a r ii Q",
+      "example": "طَرِيقنا واحد. خليني أوصلك."
+    },
+    {
+      "id": 25434,
+      "lemma": "قَرِيب",
+      "root": "ق.ر.ب",
+      "gloss": "close;near",
+      "pos": "ADJ:MS",
+      "caphi": "Q a r ii b",
+      "example": "بيتكم الجديد قَريب كثير عشغلي"
+    },
+    {
+      "id": 1777,
+      "lemma": "بْعِيد",
+      "root": "ب.ع.د",
+      "gloss": "distant",
+      "pos": "ADJ:MS",
+      "caphi": "b 3 ii d",
+      "example": "قوطر بعيد ما أشوفك"
+    },
+    {
+      "id": 20378,
+      "lemma": "عَرَبِي",
+      "root": "ع.ر.ب",
+      "gloss": "Arab",
+      "pos": "ADJ:MS",
+      "caphi": "3 a r a b i",
+      "example": "جوني بيدور ععروس عَرَبِية"
+    },
+    {
+      "id": 22482,
+      "lemma": "غُرْفِة",
+      "root": "غ.ر.ف",
+      "gloss": "room",
+      "pos": "NOUN:FS",
+      "caphi": "gh u r f e",
+      "example": "عنا غُرْفِة زيادة للضيوف"
+    },
+    {
+      "id": 19378,
+      "lemma": "طِلِع",
+      "root": "ط.ل.ع",
+      "gloss": "exit;go out;rise;seem that",
+      "pos": "VERB:P",
+      "caphi": "t. i l i 3",
+      "example": "طِلِع أبوه هو نفسه السمسار اللي سمسرلنا عشان أرض كتابه"
+    },
+    {
+      "id": 2553,
+      "lemma": "بَاب",
+      "root": "ب.و.ب",
+      "gloss": "door",
+      "pos": "NOUN:MS",
+      "caphi": "b aa b",
+      "example": "سكِّر الباب بالدِّرْباس"
+    },
+    {
+      "id": 17495,
+      "lemma": "صَحِيح",
+      "root": "ص.ح.ح",
+      "gloss": "correct;right;well;healthy",
+      "pos": "ADJ:MS",
+      "caphi": "s. a 7 ii 7",
+      "example": "أهم شي يرجعلنا صَحيح ومعافى وبدناش شي من هالدنيا"
+    },
+    {
+      "id": 14201,
+      "lemma": "مُسَاعَدِة",
+      "root": "س.ع.د",
+      "gloss": "help;assistance",
+      "pos": "NOUN:FS",
+      "caphi": "m u s aa 3 a d e",
+      "example": "بدي مُساعَدِة ما يؤمر عليك ظالم"
+    },
+    {
+      "id": 18288,
+      "lemma": "صَيف",
+      "root": "ص.ي.ف",
+      "gloss": "Summer",
+      "pos": "NOUN:MS",
+      "caphi": "s. ee f",
+      "example": "إِجى الصِّيف وحر الصِّيف وقرف الصِّيف"
+    },
+    {
+      "id": 27011,
+      "lemma": "قَال",
+      "root": "ق.و.ل",
+      "gloss": "say",
+      "pos": "VERB:P",
+      "caphi": "Q aa l"
+    },
+    {
+      "id": 28,
+      "lemma": "بَابَا",
+      "root": "ء.ب.و",
+      "gloss": "daddy;father Pope",
+      "pos": "NOUN:MS",
+      "caphi": "b aa b a"
+    },
+    {
+      "id": 5382,
+      "lemma": "حَادِث",
+      "root": "ح.د.ث",
+      "gloss": "accident",
+      "pos": "NOUN:MS",
+      "caphi": "7 aa d i S"
+    },
+    {
+      "id": 5791,
+      "lemma": "حَارَة",
+      "root": "ح.ر.ي",
+      "gloss": "neighborhood",
+      "pos": "NOUN:FS",
+      "caphi": "7 aa r a",
+      "example": "الحارَة هادية اليوم. شو الدعوة؟"
+    },
+    {
+      "id": 13328,
+      "lemma": "زِيَادِة",
+      "root": "ز.و.د",
+      "gloss": "extra;addition",
+      "pos": "NOUN:FS",
+      "caphi": "z i y aa d e",
+      "example": "أي زِيادِة بالسعر احنا مش مسؤولين عنها"
+    },
+    {
+      "id": 28282,
+      "lemma": "كِلْمِة",
+      "root": "ك.ل.م",
+      "gloss": "word",
+      "pos": "NOUN:FS",
+      "caphi": "k i l m e"
+    },
+    {
+      "id": 15460,
+      "lemma": "شَاي",
+      "root": "NTWS",
+      "gloss": "tea",
+      "pos": "NOUN:MS",
+      "caphi": "sh aa y",
+      "example": "ضليتني أكيِّل شاي وقهوة لحديت ما انفزرت"
+    },
+    {
+      "id": 25125,
+      "lemma": "مُسْتَقْبَل",
+      "root": "ق.ب.ل",
+      "gloss": "future;in the future future",
+      "pos": "NOUN:MS",
+      "caphi": "m u s t a q b a l"
+    },
+    {
+      "id": 30315,
+      "lemma": "مُدِّة",
+      "root": "م.د.د",
+      "gloss": "period",
+      "pos": "NOUN:FS",
+      "caphi": "m u d d e",
+      "example": "طول هالمُدِّة وأنت بتضحك علي وهسَّة جاي بدك تطلب إِيدي؟"
+    },
+    {
+      "id": 14291,
+      "lemma": "سَفَر",
+      "root": "س.ف.ر",
+      "gloss": "traveling",
+      "pos": "NOUN:MS",
+      "caphi": "s a f a r",
+      "example": "السَّفَر قطعة من جهنم آه والله بس نزلة الجسر هي جهنم بحد ذاتها"
+    },
+    {
+      "id": 8634,
+      "lemma": "خْلَال",
+      "root": "خ.ل.ل",
+      "gloss": "the olive stalk (it is used to close the large bag made of coarse cloth where olives are kept)",
+      "pos": "NOUN:MS",
+      "caphi": "kh l aa l",
+      "example": "لما نخلص جد الزيتون بقينا نسكر الشوال بخلال"
+    },
+    {
+      "id": 607,
+      "lemma": "إِنْسَان",
+      "root": "ء.ن.س",
+      "gloss": "human being",
+      "pos": "NOUN:MS",
+      "caphi": "2 i n s aa n"
+    },
+    {
+      "id": 25352,
+      "lemma": "قَدَّس",
+      "root": "ق.د.س",
+      "gloss": "hold sth sacred;sanctify;venerate",
+      "pos": "VERB:P",
+      "caphi": "q a d d a s"
+    },
+    {
+      "id": 27050,
+      "lemma": "قَوِي",
+      "root": "ق.و.ي",
+      "gloss": "strong;malicious;wicked",
+      "pos": "ADJ:MS",
+      "caphi": "Q a w i"
+    },
+    {
+      "id": 24524,
+      "lemma": "تَفَكُّر",
+      "root": "ف.ك.ر",
+      "gloss": "contemplation;reflection on sth",
+      "pos": "NOUN:MS",
+      "caphi": "t a f a k k u r"
+    },
+    {
+      "id": 15638,
+      "lemma": "شِتَا",
+      "root": "ش.ت.ي",
+      "gloss": "winter",
+      "pos": "NOUN:MS",
+      "caphi": "sh i t a",
+      "example": "شِتاهالسنة غير عن كل سنة"
+    },
+    {
+      "id": 19708,
+      "lemma": "طَاوْلِة",
+      "root": "ط.و.ل",
+      "gloss": "table",
+      "pos": "NOUN:FS",
+      "caphi": "t. aa w l e",
+      "example": "جيبي خرقَة امسحي فيها الطاولة والكراسي"
+    },
+    {
+      "id": 27348,
+      "lemma": "كَتَب",
+      "root": "ك.ت.ب",
+      "gloss": "write;destine;get married (legally on a paper that is signed by a proper officiant)",
+      "pos": "VERB:P",
+      "caphi": "k a t a b",
+      "example": "كَتَبت اسم أبوي ورقمه عالكرتونة عشان نعلِّمها"
+    },
+    {
+      "id": 15807,
+      "lemma": "شَخْص",
+      "root": "ش.خ.ص",
+      "gloss": "person",
+      "pos": "NOUN:MS",
+      "caphi": "sh a kh s."
+    },
+    {
+      "id": 6034,
+      "lemma": "تَحْسِين",
+      "root": "ح.س.ن",
+      "gloss": "enhancement;improvement",
+      "pos": "NOUN:MS",
+      "caphi": "t a 7 s ii n",
+      "example": "عملت عليه شوية تَحْسِين"
+    },
+    {
+      "id": 34207,
+      "lemma": "هَادِي",
+      "root": "ه.د.ي",
+      "gloss": "calm",
+      "pos": "ADJ:MS",
+      "caphi": "h aa d i",
+      "example": "ولادي أصلا هاديين اسم الله عليهم"
+    },
+    {
+      "id": 8213,
+      "lemma": "خَاصّ",
+      "root": "خ.ص.ص",
+      "gloss": "special",
+      "pos": "ADJ:MS",
+      "caphi": "kh aa s. s.",
+      "example": "بدك تدير بالك عليها عشان بتحتاج معاملِة خاصَّة"
+    },
+    {
+      "id": 32150,
+      "lemma": "مُنَاسِب",
+      "root": "ن.س.ب",
+      "gloss": "concenient;suitable",
+      "pos": "ADJ:MS",
+      "caphi": "m u n aa s i b",
+      "example": "اعمل اللي بتشوفه مُناسِب"
+    },
+    {
+      "id": 8363,
+      "lemma": "خَطَر",
+      "root": "خ.ط.ر",
+      "gloss": "danger;hazard",
+      "pos": "NOUN:MS",
+      "caphi": "kh a t. a r",
+      "example": "إِذا بتطلعي عرام الله بيكون على حياتك خَطَر"
+    },
+    {
+      "id": 8937,
+      "lemma": "خَاف",
+      "root": "خ.و.ف",
+      "gloss": "be afraid",
+      "pos": "VERB:P",
+      "caphi": "kh aa f",
+      "example": "أقسم بالله خُفِت عليك"
+    },
+    {
+      "id": 15643,
+      "lemma": "شَجَرَة",
+      "root": "ش.ج.ر",
+      "gloss": "tree",
+      "pos": "NOUN:FS",
+      "caphi": "sh a J a r a , s a j a r a"
+    },
+    {
+      "id": 4568,
+      "lemma": "جَنْب",
+      "root": "ج.ن.ب",
+      "gloss": "next to",
+      "pos": "NOUN:MS",
+      "caphi": "J a n b , J a m b",
+      "example": "بدي أنام جَنبك الليلِة"
+    },
+    {
+      "id": 528,
+      "lemma": "أُمّ",
+      "root": "ء.م.م",
+      "gloss": "mother",
+      "pos": "NOUN:FS",
+      "caphi": "2 u m m"
+    },
+    {
+      "id": 24621,
+      "lemma": "فَلَسْطِينِي",
+      "root": "NTWS",
+      "gloss": "Palestinian",
+      "pos": "ADJ:MS",
+      "caphi": "f a l a s. t. ii n i"
+    },
+    {
+      "id": 32589,
+      "lemma": "مَنْطِقَة",
+      "root": "ن.ط.ق",
+      "gloss": "area",
+      "pos": "NOUN:FS",
+      "caphi": "m a n t. i Q a",
+      "example": "كل مَنْطِقَة بتكون مواعيد قطع الكهربا عندهم شكل"
+    },
+    {
+      "id": 32618,
+      "lemma": "مَنْظَر",
+      "root": "ن.ظ.ر",
+      "gloss": "view",
+      "pos": "NOUN:MS",
+      "caphi": "m a n z. a r"
+    },
+    {
+      "id": 5485,
+      "lemma": "حَرِب",
+      "root": "ح.ر.ب",
+      "gloss": "war",
+      "pos": "NOUN:FS",
+      "caphi": "7 a r i b",
+      "example": "هاي الحَرِب كانت صعبِة عالجميع"
+    },
+    {
+      "id": 17499,
+      "lemma": "صَحّ",
+      "root": "ص.ح.ح",
+      "gloss": "check mark;correct",
+      "pos": "NOUN:FS",
+      "caphi": "s. a 7 7",
+      "example": "حطِّله علامة صَح مش مشكلة"
+    },
+    {
+      "id": 35706,
+      "lemma": "وَظِيفِة",
+      "root": "و.ظ.ف",
+      "gloss": "job",
+      "pos": "NOUN:P",
+      "caphi": "w a Z aa 2 i f",
+      "example": "هياتهم معلنين عن وَظائِف جديدة عالموقع تبع الوكالة"
+    },
+    {
+      "id": 18756,
+      "lemma": "طَبِيعِي",
+      "root": "ط.ب.ع",
+      "gloss": "natural;normal;regurlar",
+      "pos": "ADJ:MS",
+      "caphi": "t. a b ii 3 i",
+      "example": "طَبِيعِي إِنه ستي تأخرت لهلا"
+    },
+    {
+      "id": 12452,
+      "lemma": "رِيَاضَة",
+      "root": "ر.و.ض",
+      "gloss": "sports",
+      "pos": "NOUN:FS",
+      "caphi": "r i y aa D. a"
+    },
+    {
+      "id": 21518,
+      "lemma": "عِلَاج",
+      "root": "ع.ل.ج",
+      "gloss": "treatment",
+      "pos": "NOUN:MS",
+      "caphi": "3 i l aa J",
+      "example": "ما كنت باخذ عِلاج طول هالفترة عشان هيك تعبت كثير وودوني عالمستشفى"
+    },
+    {
+      "id": 24523,
+      "lemma": "فِكِر",
+      "root": "ف.ك.ر",
+      "gloss": "mentality;thinking;intellect",
+      "pos": "NOUN:MS",
+      "caphi": "f i k i r"
+    },
+    {
+      "id": 9388,
+      "lemma": "دَرَجِة",
+      "root": "د.ر.ج",
+      "gloss": "grade;score",
+      "pos": "NOUN:FS",
+      "caphi": "d a r a J e",
+      "example": "صارت تعيط عدَرَجِة وحدة وتترجاني اعيدلها الامتحان"
+    },
+    {
+      "id": 4492,
+      "lemma": "اِجْتَمَاع",
+      "root": "ج.م.ع",
+      "gloss": "meeting",
+      "pos": "NOUN:MS",
+      "caphi": "2 i j t i m aa 3",
+      "example": "عندي اجْتَماع أخرى نص ساعة"
+    },
+    {
+      "id": 18697,
+      "lemma": "مَطْبَخ",
+      "root": "ط.ب.خ",
+      "gloss": "kitchen",
+      "pos": "NOUN:P",
+      "caphi": "m a t. aa b i kh",
+      "example": "موديل المَطابِخ كله هسعيات مفتوح عالصالون"
+    },
+    {
+      "id": 8661,
+      "lemma": "خَلَّى",
+      "root": "خ.ل.ي",
+      "gloss": "let;allow",
+      "pos": "VERB:P",
+      "caphi": "kh a l l a",
+      "example": "كدحه كف خلاه يعيط"
+    },
+    {
+      "id": 16539,
+      "lemma": "مُسْتَشْفَى",
+      "root": "ش.ف.ي",
+      "gloss": "hospital",
+      "pos": "NOUN:MS",
+      "caphi": "m u s t a sh f a",
+      "example": "بنوا مُسْتَشْفَى تابع للوكالة بقلقيليا"
+    },
+    {
+      "id": 21773,
+      "lemma": "عَمَليِّة",
+      "root": "ع.م.ل",
+      "gloss": "operation;surgery",
+      "pos": "NOUN:FS",
+      "caphi": "3 a m a l i y y e",
+      "example": "عندي عَمَليِّة يوم الأربعاء مش رح أقدر أشوفم من هون لشهر"
+    },
+    {
+      "id": 10481,
+      "lemma": "دَور",
+      "root": "د.و.ر",
+      "gloss": "floor;role",
+      "pos": "NOUN:MS",
+      "caphi": "d oo r",
+      "example": "الدُّور الأول فش في حدا اطلع عالدُّور الثاني أو الثالث"
+    },
+    {
+      "id": 21611,
+      "lemma": "تَعْلِيم",
+      "root": "ع.ل.م",
+      "gloss": "education",
+      "pos": "NOUN:MS",
+      "caphi": "t a 3 l ii m",
+      "example": "أخوي بيشتغل بقسم التعليم بوكالة الغوث"
+    },
+    {
+      "id": 31436,
+      "lemma": "مَيّ",
+      "root": "م.و.ه",
+      "gloss": "water",
+      "pos": "NOUN:MS",
+      "caphi": "m a. y y",
+      "example": "بدي كاسة مَيّ لو سمحت"
+    },
+    {
+      "id": 23235,
+      "lemma": "فَتْرَة",
+      "root": "ف.ت.ر",
+      "gloss": "period",
+      "pos": "NOUN:FS",
+      "caphi": "f a t r a",
+      "example": "الكنب بيضاين فترة طويلة وما بصيرله اشي"
+    },
+    {
+      "id": 10618,
+      "lemma": "دَوَا",
+      "root": "د.و.ي",
+      "gloss": "remedy;medication",
+      "pos": "NOUN:P",
+      "caphi": "2 a d w i y e",
+      "example": "تضلكيش تبلبعي بهالأَدْوِيِة"
+    },
+    {
+      "id": 9464,
+      "lemma": "دَرِس",
+      "root": "د.ر.س",
+      "gloss": "lesson",
+      "pos": "NOUN:MS",
+      "caphi": "d a r i s"
+    },
+    {
+      "id": 25503,
+      "lemma": "قَرَار",
+      "root": "ق.ر.ر",
+      "gloss": "decision",
+      "pos": "NOUN:MS",
+      "caphi": "q a r aa r",
+      "example": "بالرغم من كل شي أنا بحترم قَرارك والله يوفقك"
+    },
+    {
+      "id": 17875,
+      "lemma": "صَفّ",
+      "root": "ص.ف.ف",
+      "gloss": "class;row",
+      "pos": "NOUN:MS",
+      "caphi": "s. a f f"
+    },
+    {
+      "id": 6509,
+      "lemma": "حَقِيقَة",
+      "root": "ح.ق.ق",
+      "gloss": "fact",
+      "pos": "NOUN:FS",
+      "caphi": "7 a q ii q a"
+    },
+    {
+      "id": 23172,
+      "lemma": "فِتِح",
+      "root": "ف.ت.ح",
+      "gloss": "worldly-wise/hard-bitten",
+      "pos": "ADJ:MS",
+      "caphi": "f i t i h",
+      "example": "الأب فِتِح ما حدا بضحك عليه بسهولة"
+    },
+    {
+      "id": 32155,
+      "lemma": "مُنَاسَبِة",
+      "root": "ن.س.ب",
+      "gloss": "occasion;opportunity;occasions;opportunities [CALIMA",
+      "pos": "NOUN:FS",
+      "caphi": "m u n aa s a b e"
+    },
+    {
+      "id": 30088,
+      "lemma": "لَيلِة",
+      "root": "ل.ي.ل",
+      "gloss": "night",
+      "pos": "NOUN:FS",
+      "caphi": "l ee l e"
+    },
+    {
+      "id": 8929,
+      "lemma": "خَايِف",
+      "root": "خ.و.ف",
+      "gloss": "afraid;scared",
+      "pos": "ADJ:MS",
+      "caphi": "kh aa y i f",
+      "example": "أنت مفكرني خايِِف منك؟"
+    },
+    {
+      "id": 21647,
+      "lemma": "عَالِي",
+      "root": "ع.ل.و",
+      "gloss": "tall;high",
+      "pos": "ADJ:MS",
+      "caphi": "3 aa l i",
+      "example": "مصطفى بقى يوخذ راتب عالِي بالخليل"
+    },
+    {
+      "id": 13424,
+      "lemma": "زَيت",
+      "root": "ز.ي.ت",
+      "gloss": "oil",
+      "pos": "NOUN:MS",
+      "caphi": "z ee t",
+      "example": "الزِّيت هذا أنا أعطيتكم اياه عشان توكلوه مع الزعتر مش تليطوه عوجوهكم"
+    },
+    {
+      "id": 4972,
+      "lemma": "جَيب",
+      "root": "ج.ي.ب",
+      "gloss": "bringing",
+      "pos": "NOUN:MS",
+      "caphi": "J ee b",
+      "example": "تعبت من الجِيب الكثير والدفع"
+    },
+    {
+      "id": 23599,
+      "lemma": "فُرْصَة",
+      "root": "ف.ر.ص",
+      "gloss": "chance;opportunity",
+      "pos": "NOUN:FS",
+      "caphi": "f u r s. a"
+    },
+    {
+      "id": 30,
+      "lemma": "أَبُو",
+      "root": "ء.ب.و",
+      "gloss": "the father of;the possessor of;having a particular quality",
+      "pos": "NOUN:MS",
+      "caphi": "2 a b u"
+    },
+    {
+      "id": 12668,
+      "lemma": "زَحْمِة",
+      "root": "ز.ح.م",
+      "gloss": "crowdedness",
+      "pos": "NOUN:FS",
+      "caphi": "z a 7 m e",
+      "example": "المكان زَحْمِة فش مجال تحط إِجرك"
+    },
+    {
+      "id": 34209,
+      "lemma": "هَدِيِّة",
+      "root": "ه.د.ي",
+      "gloss": "gift;present",
+      "pos": "NOUN:FS",
+      "caphi": "h a d i y y e"
+    },
+    {
+      "id": 30174,
+      "lemma": "مِثِل",
+      "root": "م.ث.ل",
+      "gloss": "like;as",
+      "pos": "NOUN:MS",
+      "caphi": "m i S i l",
+      "example": "وجهك مِثِل الصرماية"
+    },
+    {
+      "id": 8931,
+      "lemma": "خَوف",
+      "root": "خ.و.ف",
+      "gloss": "fear",
+      "pos": "NOUN:MS",
+      "caphi": "kh oo f",
+      "example": "الخُوف اللي عندي راح مجرد مابيت ألقي القصيدة قدام الجمهور"
+    },
+    {
+      "id": 28212,
+      "lemma": "كَلِب",
+      "root": "ك.ل.ب",
+      "gloss": "dog",
+      "pos": "NOUN:MS",
+      "caphi": "K a l i b"
+    },
+    {
+      "id": 4480,
+      "lemma": "جَمْعَة",
+      "root": "ج.م.ع",
+      "gloss": "gathering",
+      "pos": "NOUN:FS",
+      "caphi": "J a m 3 a",
+      "example": "اليوم عنا جَمْعَة نسوان شو رأيك تيجي أنت وكنتك؟"
+    },
+    {
+      "id": 5014,
+      "lemma": "جَيش",
+      "root": "ج.ي.ش",
+      "gloss": "army;the military",
+      "pos": "NOUN:MS",
+      "caphi": "J ee sh",
+      "example": "خالتك جوّّزت بنتها لشب أردني بيشتغل بالجَيْش"
+    },
+    {
+      "id": 8288,
+      "lemma": "خُضْرَة",
+      "root": "خ.ض.ر",
+      "gloss": "greenery;greens;vegetables",
+      "pos": "NOUN:FS",
+      "caphi": "kh u D. r a",
+      "example": "مش جايبة معي خُضْرَة هالأسبوع"
+    },
+    {
+      "id": 10895,
+      "lemma": "رَئِيس",
+      "root": "ر.ء.س",
+      "gloss": "president",
+      "pos": "NOUN:MS",
+      "caphi": "r a 2 ii s",
+      "example": "عملوا قمة بالرياض وراحوا عليها أغلب رؤَساء الدول العربية_[auto]"
+    },
+    {
+      "id": 12450,
+      "lemma": "مْرَيِّض",
+      "root": "ر.و.ض",
+      "gloss": "leaning",
+      "pos": "NOUN_ACT:MS",
+      "caphi": "m r a y y i D.",
+      "example": "شو يا حبيبي قاعد ومْرَيِّض ولا عدِّنُّه وراك شغل؟"
+    },
+    {
+      "id": 8505,
+      "lemma": "تَخَلُّص",
+      "root": "خ.ل.ص",
+      "gloss": "getting rid of;disposing of",
+      "pos": "NOUN:MS",
+      "caphi": "t a kh a l l u s.",
+      "example": "أنت بهالوقت حاول التَّخَلُّص من كل الذكريات القديمة البشعة"
+    },
+    {
+      "id": 1361,
+      "lemma": "مُبَارَاة",
+      "root": "ب.ر.ي",
+      "gloss": "match;game;competition",
+      "pos": "NOUN:FS",
+      "caphi": "m u b aa r aa",
+      "example": "خسرنا بالمُباراة معهم. جابوا فينا 10 جوال."
+    },
+    {
+      "id": 43,
+      "lemma": "أَثَر",
+      "root": "ء.ث.ر",
+      "gloss": "trace;effect",
+      "pos": "NOUN:MS",
+      "caphi": "2 a S a r",
+      "example": "الأَثَر اللي تركه أبوي الله يرحمه عمره مابنتسى"
+    },
+    {
+      "id": 15561,
+      "lemma": "شُبَّاك",
+      "root": "ش.ب.ك",
+      "gloss": "window",
+      "pos": "NOUN:MS",
+      "caphi": "sh u b b aa k"
+    },
+    {
+      "id": 22799,
+      "lemma": "غَالِي",
+      "root": "غ.ل.ي",
+      "gloss": "expensive",
+      "pos": "ADJ:MS",
+      "caphi": "gh aa l i",
+      "example": "كل ما أمسك شي بالسوق بيحكيلي \"غالِي\" و\"\"فش حاجة اله\""
+    },
+    {
+      "id": 33765,
+      "lemma": "نَوع",
+      "root": "ن.و.ع",
+      "gloss": "type",
+      "pos": "NOUN:MS",
+      "caphi": "n oo 3"
+    },
+    {
+      "id": 9468,
+      "lemma": "دْرَاسِة",
+      "root": "د.ر.س",
+      "gloss": "study;studies;research",
+      "pos": "NOUN:FS",
+      "caphi": "d r aa s e"
+    },
+    {
+      "id": 22019,
+      "lemma": "عَادِة",
+      "root": "ع.و.د",
+      "gloss": "habit",
+      "pos": "NOUN:FS",
+      "caphi": "3 aa d e",
+      "example": "اترك هالعادِة السيئة. والله مش حلوة بحقَّك!"
+    },
+    {
+      "id": 28283,
+      "lemma": "كَلَام",
+      "root": "ك.ل.م",
+      "gloss": "talk",
+      "pos": "NOUN:MS",
+      "caphi": "k a l aa m",
+      "example": "صار بيننا كَلام عادي بس فش شي مهم"
+    },
+    {
+      "id": 19331,
+      "lemma": "طَالِب",
+      "root": "ط.ل.ب",
+      "gloss": "asking for",
+      "pos": "NOUN_ACT:MS",
+      "caphi": "t. aa l i b",
+      "example": "أنا مش طالِبِة منك غير شي واحد بس وهو إِنك تخليني أزور أهلي مرة بالشهر"
+    },
+    {
+      "id": 17404,
+      "lemma": "صَبِر",
+      "root": "ص.ب.ر",
+      "gloss": "Opuntia, commonly called prickly pear",
+      "pos": "NOUN:MS",
+      "caphi": "s. a b i r"
+    },
+    {
+      "id": 7490,
+      "lemma": "حَيّ",
+      "root": "ح.ي.ي",
+      "gloss": "alive",
+      "pos": "ADJ:MS",
+      "caphi": "7 a y y"
+    },
+    {
+      "id": 31400,
+      "lemma": "مُوسِيقَى",
+      "root": "NTWS",
+      "gloss": "musical",
+      "pos": "ADJ:MS",
+      "caphi": "m uu s ii q||2 i"
+    },
+    {
+      "id": 23083,
+      "lemma": "تَغَيُّر",
+      "root": "غ.ي.ر",
+      "gloss": "change",
+      "pos": "NOUN:MS",
+      "caphi": "t a gh a y y u r",
+      "example": "صار في تَغَيُّر بسيط عأسعار السلع بالأسواق بسبب المقاطعة"
+    },
+    {
+      "id": 30853,
+      "lemma": "مَطَر",
+      "root": "م.ط.ر",
+      "gloss": "airport;airfield;airports;airfields",
+      "pos": "NOUN:MS",
+      "caphi": "m a t. a r"
+    },
+    {
+      "id": 1325,
+      "lemma": "بَرْنَامَج",
+      "root": "ب.ر.م.ج",
+      "gloss": "program;schedule",
+      "pos": "NOUN:MS",
+      "caphi": "b a r n aa m a J",
+      "example": "كيف بَرْنامَجك لليوم؟ إِذا ماعندك التزامات تعال اسهر معنا وبنعمل عشوة بسيطة."
+    },
+    {
+      "id": 7207,
+      "lemma": "حَاجِة",
+      "root": "ح.و.ج",
+      "gloss": "need",
+      "pos": "NOUN:FS",
+      "caphi": "7 aa J e",
+      "example": "المرة عندها حاجات ولازم تتلبَّى"
+    },
+    {
+      "id": 12353,
+      "lemma": "رَاحَة",
+      "root": "ر.و.ح",
+      "gloss": "Turkish delight (sweets)",
+      "pos": "NOUN:FS",
+      "caphi": "r aa 7 a",
+      "example": "بدي أوصِّيك عكيلو راحَة"
+    },
+    {
+      "id": 14234,
+      "lemma": "سِعِر",
+      "root": "س.ع.ر",
+      "gloss": "price",
+      "pos": "NOUN:MS",
+      "caphi": "s i 3 i r"
+    },
+    {
+      "id": 18173,
+      "lemma": "صُورَة",
+      "root": "ص.و.ر",
+      "gloss": "picture;photo",
+      "pos": "NOUN:FS",
+      "caphi": "s. uu r a"
+    },
+    {
+      "id": 24520,
+      "lemma": "فِكْرَة",
+      "root": "ف.ك.ر",
+      "gloss": "idea;notion;thought",
+      "pos": "NOUN:FS",
+      "caphi": "f i k r a"
+    },
+    {
+      "id": 9566,
+      "lemma": "دِري",
+      "root": "د.ر.ي",
+      "gloss": "know",
+      "pos": "VERB:P",
+      "caphi": "d i r i",
+      "example": "من وين دِري أبوك عن موضوع القمار؟"
+    },
+    {
+      "id": 26123,
+      "lemma": "قَصَّة",
+      "root": "ق.ص.ص",
+      "gloss": "design;haircut",
+      "pos": "NOUN:FS",
+      "caphi": "Q a s. s. a"
+    },
+    {
+      "id": 21388,
+      "lemma": "مَعْقُول",
+      "root": "ع.ق.ل",
+      "gloss": "plausible;logical;reasonable",
+      "pos": "ADJ:MS",
+      "caphi": "m a 3 Q uu l",
+      "example": "مُش مُعَلِّق قديشك شرشوحة طالعة بهاللبس"
+    },
+    {
+      "id": 14942,
+      "lemma": "سَمَع",
+      "root": "س.م.ع",
+      "gloss": "hearing",
+      "pos": "NOUN:MS",
+      "caphi": "s a m a 3",
+      "example": "عنده مشكلة بالسَّمَع"
+    },
+    {
+      "id": 5910,
+      "lemma": "حَسَب",
+      "root": "ح.س.ب",
+      "gloss": "according;depending",
+      "pos": "NOUN:MS",
+      "caphi": "7 a s a b"
+    },
+    {
+      "id": 35999,
+      "lemma": "مِيلَاد",
+      "root": "و.ل.د",
+      "gloss": "birthday;birth;Christmas;Christian Era",
+      "pos": "NOUN:MS",
+      "caphi": "m ii l aa d",
+      "example": "يوم مِيلادي بيكون بعد شهر ان شاء الله"
+    },
+    {
+      "id": 3979,
+      "lemma": "جُزُء",
+      "root": "ج.ز.ء",
+      "gloss": "part",
+      "pos": "NOUN:FS",
+      "caphi": "J u z u 2",
+      "example": "اليوم الحمدلله سمَّعت جُزُء كامل من القرآن"
+    },
+    {
+      "id": 19866,
+      "lemma": "ظَنّ",
+      "root": "ظ.ن.ن",
+      "gloss": "assumption;suspicion",
+      "pos": "NOUN:MS",
+      "caphi": "Z. a n n"
+    },
+    {
+      "id": 7565,
+      "lemma": "خِبْرَة",
+      "root": "خ.ب.ر",
+      "gloss": "experience",
+      "pos": "NOUN:FS",
+      "caphi": "kh i b r a",
+      "example": "عندي خِبْرَة تدريس بالوكالة لمدة خمس سنين"
+    },
+    {
+      "id": 560,
+      "lemma": "أَمَان",
+      "root": "ء.م.ن",
+      "gloss": "safety;security",
+      "pos": "NOUN:MS",
+      "caphi": "2 a m aa n"
+    },
+    {
+      "id": 12517,
+      "lemma": "رِيحَة",
+      "root": "ر.ي.ح",
+      "gloss": "smell",
+      "pos": "NOUN:FS",
+      "caphi": "r ii 7 a",
+      "example": "في رِيحَة مش لطيفة بالأوضة. افتحوا الشبابيك هوُّوا المكان"
+    },
+    {
+      "id": 25363,
+      "lemma": "قَدَم",
+      "root": "ق.د.م",
+      "gloss": "foot",
+      "pos": "NOUN:MS",
+      "caphi": "q a d a m"
+    },
+    {
+      "id": 32151,
+      "lemma": "نِسْبِة",
+      "root": "ن.س.ب",
+      "gloss": "percentage",
+      "pos": "NOUN:FS",
+      "caphi": "n i s b e",
+      "example": "نِسْبِة الأرباح هالسنة مش بزيادة"
+    },
+    {
+      "id": 23729,
+      "lemma": "فَرِيق",
+      "root": "ف.ر.ق",
+      "gloss": "team;group;band",
+      "pos": "NOUN:MS",
+      "caphi": "f a r ii q",
+      "example": "انضميت لفريق كرة القدر بالمدرسة ويوم السبت رح نبلِّش تمرين السبت"
+    },
+    {
+      "id": 719,
+      "lemma": "بَاص",
+      "root": "NTWS",
+      "gloss": "bus",
+      "pos": "NOUN:MS",
+      "caphi": "b aa s.",
+      "example": "هَنكوتِه الباص اركض بسرعة"
+    },
+    {
+      "id": 19342,
+      "lemma": "تْطَلَّب",
+      "root": "ط.ل.ب",
+      "gloss": "be very demanding;ask for several things;need;require",
+      "pos": "VERB:P",
+      "caphi": "2 i t. t. a l l a b",
+      "example": "الموضوع اتطَلَّب تدخل المختار عشان تنحل الأمور"
+    },
+    {
+      "id": 25837,
+      "lemma": "قَرْيِة",
+      "root": "ق.ر.ي",
+      "gloss": "village",
+      "pos": "NOUN:P",
+      "caphi": "q u r a"
+    },
+    {
+      "id": 14967,
+      "lemma": "سَمَك",
+      "root": "س.م.ك",
+      "gloss": "fish",
+      "pos": "NOUN:MS",
+      "caphi": "s a m a k"
+    },
+    {
+      "id": 19267,
+      "lemma": "طَقِس",
+      "root": "ط.ق.س",
+      "gloss": "weather",
+      "pos": "NOUN:MS",
+      "caphi": "t. a Q i s",
+      "example": "الطَّقِس اليوم بيجنن"
+    },
+    {
+      "id": 24843,
+      "lemma": "تْفَهَّم",
+      "root": "ف.ه.م",
+      "gloss": "totally understand sth",
+      "pos": "VERB:P",
+      "caphi": "t f a h h a m"
+    },
+    {
+      "id": 27325,
+      "lemma": "مَكْتَب",
+      "root": "ك.ت.ب",
+      "gloss": "office",
+      "pos": "NOUN:MS",
+      "caphi": "m a k t a b"
+    },
+    {
+      "id": 30847,
+      "lemma": "مَاضِي",
+      "root": "م.ض.ي",
+      "gloss": "sharp",
+      "pos": "ADJ:MS",
+      "caphi": "m aa D. i",
+      "example": "السكينة ماضية هيك ولا بدك أمضيلك اياها أكثر؟"
+    },
+    {
+      "id": 28917,
+      "lemma": "لَحْمِة",
+      "root": "ل.ح.م",
+      "gloss": "a piece of meat;a type of meat",
+      "pos": "NOUN:FS",
+      "caphi": "l a 7 m e"
+    },
+    {
+      "id": 25382,
+      "lemma": "تَقَدُّم",
+      "root": "ق.د.م",
+      "gloss": "progress;advancement;coming forward",
+      "pos": "NOUN:MS",
+      "caphi": "t a q a d d u m"
+    },
+    {
+      "id": 14084,
+      "lemma": "أَسْرَع",
+      "root": "س.ر.ع",
+      "gloss": "hurry up",
+      "pos": "VERB:P",
+      "caphi": "2 a s r a 3"
+    },
+    {
+      "id": 6334,
+      "lemma": "حَطّ",
+      "root": "ح.ط.ط",
+      "gloss": "put;place;devalue",
+      "pos": "VERB:P",
+      "caphi": "7 a t. t.",
+      "example": "حطيتلها زَطْمِيِّة جديدة"
+    },
+    {
+      "id": 7588,
+      "lemma": "خَبِز",
+      "root": "خ.ب.ز",
+      "gloss": "baking",
+      "pos": "NOUN:MS",
+      "caphi": "kh a b i z",
+      "example": "عادي اخبزيه خَبِز مش ضروري تقليه"
+    },
+    {
+      "id": 26867,
+      "lemma": "قَانُون",
+      "root": "ق.ن.ن",
+      "gloss": "law;statutes;regulations;laws;rules",
+      "pos": "NOUN:P",
+      "caphi": "q a w aa n ii n"
+    },
+    {
+      "id": 4950,
+      "lemma": "جُوَّا",
+      "root": "ج.و.و",
+      "gloss": "in",
+      "pos": "NOUN:MS",
+      "caphi": "J u w w a",
+      "example": "مد إِيدك جُوّا وشوف شو بيطلع معك"
+    },
+    {
+      "id": 8518,
+      "lemma": "خِلِص",
+      "root": "خ.ل.ص",
+      "gloss": "finish;end;come to an end",
+      "pos": "VERB:P",
+      "caphi": "kh i l i s."
+    },
+    {
+      "id": 15012,
+      "lemma": "سَمَا",
+      "root": "س.م.و",
+      "gloss": "sky",
+      "pos": "NOUN:FS",
+      "caphi": "s a m a",
+      "example": "شوف ما أصفى السَّما ما شاء الله"
+    },
+    {
+      "id": 28484,
+      "lemma": "كَهْرَبَا",
+      "root": "ك.ه.ر.ب",
+      "gloss": "electricity",
+      "pos": "NOUN:FS",
+      "caphi": "k a h r a b a",
+      "example": "الكَهْرَبا عنا لساتها قاطعة"
+    },
+    {
+      "id": 18061,
+      "lemma": "مَصْنَع",
+      "root": "ص.ن.ع",
+      "gloss": "factory",
+      "pos": "NOUN:MS",
+      "caphi": "m a s. n a 3",
+      "example": "أبوي عنده مَصْنَع حلويات بالديشة"
+    },
+    {
+      "id": 2118,
+      "lemma": "بْلَاد",
+      "root": "ب.ل.د",
+      "gloss": "country",
+      "pos": "NOUN:MS",
+      "caphi": "b l aa d",
+      "example": "لفيت بْلاد كثيرة مالقيت أحلى من بلدنا"
+    },
+    {
+      "id": 2833,
+      "lemma": "تَبَع",
+      "root": "ت.ب.ع",
+      "gloss": "owned by",
+      "pos": "NOUN:MS",
+      "caphi": "t a b a 3",
+      "example": "رحت عالصَّف تَبَع ياسر وشفته قايم قاعد عدمت عقلي"
+    },
+    {
+      "id": 16355,
+      "lemma": "شِعِر",
+      "root": "ش.ع.ر",
+      "gloss": "poem;poetry",
+      "pos": "NOUN:MS",
+      "caphi": "sh i 3 i r"
+    },
+    {
+      "id": 19775,
+      "lemma": "طَيَّارَة",
+      "root": "ط.ي.ر",
+      "gloss": "aero plane",
+      "pos": "NOUN:FS",
+      "caphi": "t. a y y aa r a"
+    },
+    {
+      "id": 15399,
+      "lemma": "سِيَاسِي",
+      "root": "س.ي.س",
+      "gloss": "political",
+      "pos": "ADJ:MS",
+      "caphi": "s i y aa s i",
+      "example": "الوضع السِّياسِي مضعْضَع شوي هالأيام"
+    },
+    {
+      "id": 35317,
+      "lemma": "وَرَق",
+      "root": "و.ر.ق",
+      "gloss": "paper",
+      "pos": "NOUN:MS",
+      "caphi": "w a r a Q",
+      "example": "عندك وَرَق طباعة زيادة؟"
+    },
+    {
+      "id": 27319,
+      "lemma": "مَكْتَبِة",
+      "root": "ك.ت.ب",
+      "gloss": "library;bookshop",
+      "pos": "NOUN:FS",
+      "caphi": "m a k t a b e",
+      "example": "يا الله فش ولا مَكْتَبِة فاتحة يوم الجمعة يعني؟"
+    },
+    {
+      "id": 33602,
+      "lemma": "نْهَار",
+      "root": "ن.ه.ر",
+      "gloss": "morning",
+      "pos": "NOUN:MS",
+      "caphi": "n h aa r"
+    },
+    {
+      "id": 21633,
+      "lemma": "تْعَلَّم",
+      "root": "ع.ل.م",
+      "gloss": "learn",
+      "pos": "VERB:P",
+      "caphi": "t 3 a l l a m"
+    },
+    {
+      "id": 13446,
+      "lemma": "زَيْتُون",
+      "root": "ز.ي.ت.ن",
+      "gloss": "olives",
+      "pos": "NOUN:MS",
+      "caphi": "z a y t uu n , z a t uu n",
+      "example": "خلي خالد يحت الزيتون"
+    },
+    {
+      "id": 17496,
+      "lemma": "صِحِّي",
+      "root": "ص.ح.ح",
+      "gloss": "healthy",
+      "pos": "ADJ:MS",
+      "caphi": "s. i 7 7 i",
+      "example": "أكلي كله صِحِّي ومابكثرش خبز ورز عشان هيك ضعفت"
+    },
+    {
+      "id": 18760,
+      "lemma": "طَبِيعَة",
+      "root": "ط.ب.ع",
+      "gloss": "nature",
+      "pos": "NOUN:FS",
+      "caphi": "t. a b ii 3 a",
+      "example": "طَبِيعَة الأحراش بجنين بتخوت"
+    },
+    {
+      "id": 27054,
+      "lemma": "قُوِّة",
+      "root": "ق.و.ي",
+      "gloss": "power;strength",
+      "pos": "NOUN:FS",
+      "caphi": "Q u w w e",
+      "example": "ما عاد عندي قُوِّة زي أيام زمان"
+    },
+    {
+      "id": 2114,
+      "lemma": "بَلَدِيِّة",
+      "root": "ب.ل.د",
+      "gloss": "munipality",
+      "pos": "NOUN:FS",
+      "caphi": "b a l a d i y y e"
+    },
+    {
+      "id": 30022,
+      "lemma": "لَون",
+      "root": "ل.و.ن",
+      "gloss": "color;type",
+      "pos": "NOUN:MS",
+      "caphi": "l oo n",
+      "example": "اللون اللي بتغنيه هدى هو لون شعبي مش طربي"
+    },
+    {
+      "id": 5565,
+      "lemma": "حَار",
+      "root": "ح.ر.ر",
+      "gloss": "hot;very spicy",
+      "pos": "ADJ:MS",
+      "caphi": "7 aa r",
+      "example": "الأكل حار حسيته"
+    },
+    {
+      "id": 16247,
+      "lemma": "شَاطِئ",
+      "root": "ش.ط.ء",
+      "gloss": "shores;coast;beach",
+      "pos": "NOUN:P",
+      "caphi": "sh a w aa t. i 2"
+    },
+    {
+      "id": 33790,
+      "lemma": "نَوم",
+      "root": "ن.و.م",
+      "gloss": "sleep",
+      "pos": "NOUN:MS",
+      "caphi": "n oo m",
+      "example": "مش جاييني نوم أبداً مابعرف ليش"
+    },
+    {
+      "id": 1119,
+      "lemma": "بَارِد",
+      "root": "ب.ر.د",
+      "gloss": "cold;feelingless",
+      "pos": "ADJ:MS",
+      "caphi": "b aa r i d",
+      "example": "شو متوقع من واحد باَرِد إِمه نفسها بتشتكي منه"
+    },
+    {
+      "id": 21607,
+      "lemma": "عِلِم",
+      "root": "ع.ل.م",
+      "gloss": "knowledge",
+      "pos": "NOUN:MS",
+      "caphi": "3 i l i m",
+      "example": "أستاذ نزار عنده عِلِم واسع اسم الله"
+    },
+    {
+      "id": 31298,
+      "lemma": "تْمَنَّى",
+      "root": "م.ن.ي",
+      "gloss": "wish",
+      "pos": "VERB:P",
+      "caphi": "t m a n n a",
+      "example": "يا الله شو تْمَنَّيتك تيجي معنا"
+    },
+    {
+      "id": 15134,
+      "lemma": "سَهِل",
+      "root": "س.ه.ل",
+      "gloss": "easy",
+      "pos": "ADJ:MS",
+      "caphi": "s a h i l"
+    },
+    {
+      "id": 2417,
+      "lemma": "بَنْك",
+      "root": "NTWS",
+      "gloss": "bank;ATM machine",
+      "pos": "NOUN:MS",
+      "caphi": "b a n k",
+      "example": "عندي مشوار عالبَنْك اليوم لازم أسكِّر حسابي قبل ما أسافر"
+    },
+    {
+      "id": 14959,
+      "lemma": "تْسَمَّع",
+      "root": "س.م.ع",
+      "gloss": "eavesdrop",
+      "pos": "VERB:P",
+      "caphi": "t s a m m a 3"
+    },
+    {
+      "id": 27816,
+      "lemma": "كُرَة",
+      "root": "ك.ر.و",
+      "gloss": "ball",
+      "pos": "NOUN:FS",
+      "caphi": "k u r a",
+      "example": "جبنالهم أربع كرات عشان نرتاح من نقهم وبرضه مش خالصين"
+    },
+    {
+      "id": 23229,
+      "lemma": "تْفَتَّح",
+      "root": "ف.ت.ح",
+      "gloss": "open;become worldly-wise and hard-bitten;look fresh",
+      "pos": "VERB:P",
+      "caphi": "t f a t t a 7",
+      "example": "هيك اسم الله تْفَتَّحتي واحلويتي بعد الجيزة. ليش عملتي كل هالنكد؟"
+    },
+    {
+      "id": 30051,
+      "lemma": "لَادّ",
+      "root": "ل.ي.د",
+      "gloss": "strong",
+      "pos": "ADJ:MS",
+      "caphi": "l a d d",
+      "example": "الشمس اليوم لادة لا تطلع من البيت"
+    },
+    {
+      "id": 28383,
+      "lemma": "كَامِل",
+      "root": "ك.م.ل",
+      "gloss": "complete;full;integral",
+      "pos": "ADJ:MS",
+      "caphi": "k aa m i l",
+      "example": "العروسة ما شاء الله عليها كاملة والكمال لله"
+    },
+    {
+      "id": 15804,
+      "lemma": "شَخْصِيِّة",
+      "root": "ش.خ.ص",
+      "gloss": "personality",
+      "pos": "NOUN:FS",
+      "caphi": "sh a kh s. i y y e",
+      "example": "ماحبيت شَخْصِيِّتها أبداً حسيتها متسلطة وعنيدة."
+    },
+    {
+      "id": 18517,
+      "lemma": "ضَغِط",
+      "root": "ض.غ.ط",
+      "gloss": "pressure;the state of being very busy and having several tasks to finish",
+      "pos": "NOUN:MS",
+      "caphi": "D. a gh i t.",
+      "example": "مش طبيعي قديش فيه ضَغِط علي هالفترة اصبروا علي شهر عبين ما أخلص اللي بايدي"
+    },
+    {
+      "id": 3559,
+      "lemma": "جَبَل",
+      "root": "ج.ب.ل",
+      "gloss": "mountain",
+      "pos": "NOUN:MS",
+      "caphi": "J a b a l",
+      "example": "طلعت عجَبَل فقوعة وصيحت بأعلى صوت"
+    },
+    {
+      "id": 30493,
+      "lemma": "مَرَض",
+      "root": "م.ر.ض",
+      "gloss": "illness",
+      "pos": "NOUN:MS",
+      "caphi": "m a r a D.",
+      "example": "كل مَرَض بيجيها بتهبط بالسرير مسكينة"
+    },
+    {
+      "id": 31899,
+      "lemma": "نَحِل",
+      "root": "ن.ح.ل",
+      "gloss": "bees",
+      "pos": "NOUN:MS",
+      "caphi": "n a 7 i l",
+      "example": "إِذا عندهم بالبيت مربيين نَحِل بيكون هالشي لصالحك"
+    },
+    {
+      "id": 3673,
+      "lemma": "جَدَّد",
+      "root": "ج.د.د",
+      "gloss": "renew",
+      "pos": "VERB:P",
+      "caphi": "J a d d a d"
+    },
+    {
+      "id": 7333,
+      "lemma": "حَوَالَين",
+      "root": "ح.و.ل",
+      "gloss": "near;around",
+      "pos": "NOUN:MS",
+      "caphi": "7 a w aa l a y n"
+    },
+    {
+      "id": 20234,
+      "lemma": "عَدَد",
+      "root": "ع.د.د",
+      "gloss": "number;issue",
+      "pos": "NOUN:MS",
+      "caphi": "3 a d a d"
+    },
+    {
+      "id": 11657,
+      "lemma": "رَصّ",
+      "root": "ر.ص.ص",
+      "gloss": "press;toughen;be firm with",
+      "pos": "VERB:P",
+      "caphi": "r a s. s."
+    },
+    {
+      "id": 33676,
+      "lemma": "نِهَايِة",
+      "root": "ن.ه.ي",
+      "gloss": "end",
+      "pos": "NOUN:FS",
+      "caphi": "n i h aa y e",
+      "example": "عمري ماكنت بتمنى هيك نِهايِة قاسية لاني ما بستاهل هيك شي"
+    },
+    {
+      "id": 1674,
+      "lemma": "بَطَل",
+      "root": "ب.ط.ل",
+      "gloss": "hero",
+      "pos": "NOUN:MS",
+      "caphi": "b a t. a l",
+      "example": "تعال يا بَطَل! خبرني شو أخذتوا اليوم بالمدرسة."
+    },
+    {
+      "id": 7367,
+      "lemma": "حَالِة",
+      "root": "ح.و.ل",
+      "gloss": "condition;case;situation",
+      "pos": "NOUN:FS",
+      "caphi": "7 aa l a"
+    },
+    {
+      "id": 8135,
+      "lemma": "خَشَب",
+      "root": "خ.ش.ب",
+      "gloss": "wood",
+      "pos": "NOUN:MS",
+      "caphi": "kh a sh a b"
+    },
+    {
+      "id": 1452,
+      "lemma": "مَبْسُوط",
+      "root": "ب.س.ط",
+      "gloss": "happy",
+      "pos": "ADJ:MS",
+      "caphi": "m a b s. uu t.",
+      "example": "أنا مَبْسُوطَة الحمدلله"
+    },
+    {
+      "id": 14024,
+      "lemma": "سِرّ",
+      "root": "س.ر.ر",
+      "gloss": "secret",
+      "pos": "NOUN:MS",
+      "caphi": "s i r r"
+    },
+    {
+      "id": 23909,
+      "lemma": "فُسْتَان",
+      "root": "ف.س.ت.ن",
+      "gloss": "dress",
+      "pos": "NOUN:MS",
+      "caphi": "f u s. t. aa n"
+    },
+    {
+      "id": 19044,
+      "lemma": "طَرَق",
+      "root": "ط.ر.ق",
+      "gloss": "knock;go somewhere",
+      "pos": "VERB:P",
+      "caphi": "t. a r a Q"
+    },
+    {
+      "id": 23380,
+      "lemma": "فَحِص",
+      "root": "ف.ح.ص",
+      "gloss": "scrutiny;test;medical test",
+      "pos": "NOUN:MS",
+      "caphi": "f a 7 i s."
+    },
+    {
+      "id": 20832,
+      "lemma": "عُشُر",
+      "root": "ع.ش.ر",
+      "gloss": "one tenth",
+      "pos": "NOUN:MS",
+      "caphi": "3 u sh u r",
+      "example": "بكل الخبثنة اللي أيمن فيها مابيجي عُشُر من حقارة أنس"
+    },
+    {
+      "id": 33728,
+      "lemma": "نَار",
+      "root": "ن.و.ر",
+      "gloss": "fire",
+      "pos": "NOUN:MS",
+      "caphi": "n aa r",
+      "example": "شبت النّار والبارود غنَّى، أطلب شهداء ياوطن وتمنَّى"
+    },
+    {
+      "id": 7046,
+      "lemma": "حَمَام",
+      "root": "ح.م.م",
+      "gloss": "pigeon",
+      "pos": "NOUN:MS",
+      "caphi": "7 a m aa m",
+      "example": "مربِّين عنا حَمام بالحوش"
+    },
+    {
+      "id": 512,
+      "lemma": "أَمَل",
+      "root": "ء.م.ل",
+      "gloss": "hope",
+      "pos": "NOUN:MS",
+      "caphi": "2 a m a l",
+      "example": "لساتني عندي أمَل إِنه نلتقي مرة ثانية"
+    },
+    {
+      "id": 8520,
+      "lemma": "أَخْلَص",
+      "root": "خ.ل.ص",
+      "gloss": "be loyal to sb",
+      "pos": "VERB:P",
+      "caphi": "2 a kh l a s.",
+      "example": "عفكرة هو أخْلَص لمرته وماتجوز بعديها ابداً من كثر ما كان يحبها"
+    },
+    {
+      "id": 4056,
+      "lemma": "جِسِم",
+      "root": "ج.س.م",
+      "gloss": "body",
+      "pos": "NOUN:MS",
+      "caphi": "J i s i m"
+    },
+    {
+      "id": 6895,
+      "lemma": "أَحْمَر",
+      "root": "ح.م.ر",
+      "gloss": "red",
+      "pos": "ADJ:FS",
+      "caphi": "7 a m r a",
+      "example": "عيني حَمْرا مش عارف أشوف فيها منيح."
+    },
+    {
+      "id": 16617,
+      "lemma": "شَقَّة",
+      "root": "ش.ق.ق",
+      "gloss": "apartment",
+      "pos": "NOUN:FS",
+      "caphi": "sh a Q Q a"
+    },
+    {
+      "id": 858,
+      "lemma": "بَحَّط",
+      "root": "ب.ح.ط",
+      "gloss": "stay in a place where people feel annoyed",
+      "pos": "VERB:P",
+      "caphi": "b a 7 7 a t."
+    },
+    {
+      "id": 4930,
+      "lemma": "مَجَال",
+      "root": "ج.و.ل",
+      "gloss": "area;field;arena;context;opportunity;areas;fields;arenas",
+      "pos": "NOUN:MS",
+      "caphi": "m a J aa l",
+      "example": "البكالوريوس تبعي بالترجمة بس الماجستير عملته بمَجال مختلف تماماً"
+    },
+    {
+      "id": 6641,
+      "lemma": "حَلِيب",
+      "root": "ح.ل.ب",
+      "gloss": "milk",
+      "pos": "NOUN:MS",
+      "caphi": "7 a l ii b",
+      "example": "لما ستك حَلِيبْبها نشف ودوني عند إِم العبد ترضعني وهيك صرنا أنا والعبد أخوة بالرضاعة"
+    },
+    {
+      "id": 31747,
+      "lemma": "نَجَاح",
+      "root": "ن.ج.ح",
+      "gloss": "success",
+      "pos": "NOUN:MS",
+      "caphi": "n a J aa 7",
+      "example": "ألف مبروك ومن نَجاح لنَجاح يارب"
+    },
+    {
+      "id": 10896,
+      "lemma": "رَاس",
+      "root": "ر.ء.س",
+      "gloss": "head",
+      "pos": "NOUN:MS",
+      "caphi": "r aa s",
+      "example": "بتيجي بتاخذ مصروفك أنت وأمك واخوتك راسكل شهر_[auto]"
+    },
+    {
+      "id": 19601,
+      "lemma": "تَطْوِير",
+      "root": "ط.و.ر",
+      "gloss": "development",
+      "pos": "NOUN:MS",
+      "caphi": "t a t. w ii r",
+      "example": "أستاذ محمد بقى اله إِيد بتطْوير المناهج للإِنجليزي"
+    },
+    {
+      "id": 6887,
+      "lemma": "حَمْد",
+      "root": "ح.م.د",
+      "gloss": "praise",
+      "pos": "NOUN:MS",
+      "caphi": "7 a m d",
+      "example": "مش فاهمة منطقك؟ حَمْد ربنا بده سبب؟"
+    },
+    {
+      "id": 17472,
+      "lemma": "صَاحِب",
+      "root": "ص.ح.ب",
+      "gloss": "friend;companion",
+      "pos": "NOUN:MS",
+      "caphi": "s. aa 7 i b"
+    },
+    {
+      "id": 21616,
+      "lemma": "مْعَلِّم",
+      "root": "ع.ل.م",
+      "gloss": "teacher",
+      "pos": "NOUN:MS",
+      "caphi": "m 3 a l l i m",
+      "example": "إِجانا مْعَلِّم جديد من دير إِستيا بس مبين عليه إِنه وْلِد مش مْعَلِّم"
+    },
+    {
+      "id": 24185,
+      "lemma": "فَاضِي",
+      "root": "ف.ض.ي",
+      "gloss": "free",
+      "pos": "ADJ:MS",
+      "caphi": "f aa D. i",
+      "example": "فاضِي تطلع معي هالمشوار؟"
+    },
+    {
+      "id": 29313,
+      "lemma": "لِعْبِة",
+      "root": "ل.ع.ب",
+      "gloss": "game;toy;a made-up scenario to deceive sb",
+      "pos": "NOUN:FS",
+      "caphi": "l i 3 b e",
+      "example": "هاي لِعْبِة وسخة عملوها عشان يوقعوا كاظم"
+    },
+    {
+      "id": 26073,
+      "lemma": "اِقْتِصَاد",
+      "root": "ق.ص.د",
+      "gloss": "economy",
+      "pos": "NOUN:MS",
+      "caphi": "2 i q t i s. aa d",
+      "example": "اِقْتِصاد البلد واقع عنا وفش وظايف"
+    },
+    {
+      "id": 15914,
+      "lemma": "شُرُب",
+      "root": "ش.ر.ب",
+      "gloss": "drinking;drinking alcohol",
+      "pos": "NOUN:MS",
+      "caphi": "sh u r u b",
+      "example": "الأكل والشُرُب مقدور عليه بالغربة بس المشكلة بتصفي بالسكن"
+    },
+    {
+      "id": 7070,
+      "lemma": "حِمَايِة",
+      "root": "ح.م.ي",
+      "gloss": "protection",
+      "pos": "NOUN:FS",
+      "caphi": "7 i m aa y e",
+      "example": "إِذا أخذت اللقاح يعني نسبة حِمايتك من المرض رح تكون عالية كثير"
+    },
+    {
+      "id": 14641,
+      "lemma": "سَلَطَة",
+      "root": "س.ل.ط",
+      "gloss": "It is coat, but with short sleeves.",
+      "pos": "NOUN:FS",
+      "caphi": "s a l a t. a",
+      "example": "أنا ايدي طوال ما بنفع البس السلطة"
+    },
+    {
+      "id": 32679,
+      "lemma": "نِظَام",
+      "root": "ن.ظ.م",
+      "gloss": "systematicness",
+      "pos": "NOUN:MS",
+      "caphi": "n i Z. aa m",
+      "example": "كل شي بهالبلد ماشي بنِظِام"
+    },
+    {
+      "id": 19250,
+      "lemma": "طِفِل",
+      "root": "ط.ف.ل",
+      "gloss": "child",
+      "pos": "NOUN:MS",
+      "caphi": "t. i f i l"
+    },
+    {
+      "id": 35600,
+      "lemma": "تْوَصَّل",
+      "root": "و.ص.ل",
+      "gloss": "reach",
+      "pos": "VERB:P",
+      "caphi": "t w a s. s. a l",
+      "example": "تْوَصَّلنا لحل يرضي جميع الأطراف"
+    },
+    {
+      "id": 35722,
+      "lemma": "مَوْعِد",
+      "root": "و.ع.د",
+      "gloss": "appointment",
+      "pos": "NOUN:MS",
+      "caphi": "m a w 3 i d",
+      "example": "ماقدرت أحصِّل أي موعِد عند ركتور الأسنان. حكالي انه المَواعِيد لحديت شهر 3 كلها مفللة."
+    },
+    {
+      "id": 2716,
+      "lemma": "بَيجِي",
+      "root": "ب.ي.ج",
+      "gloss": "relating to beige color",
+      "pos": "ADJ:MS",
+      "caphi": "b ee J i",
+      "example": "اللي بقت لابسة بابوج بيجِي بتكون ناهوند بنت عمتو انتصار"
+    },
+    {
+      "id": 134,
+      "lemma": "مِتْأَخِّر",
+      "root": "ء.خ.ر",
+      "gloss": "latecomer;late",
+      "pos": "ADJ:MS",
+      "caphi": "m i t 2 a kh kh i r",
+      "example": "أنت دايماً بتيجي مِتْأَخِّر. شو اللي فارق عليك؟"
+    },
+    {
+      "id": 13056,
+      "lemma": "زَاكِي",
+      "root": "ز.ك.ي",
+      "gloss": "beautiful;pretty",
+      "pos": "ADJ:FS",
+      "caphi": "z aa k y e",
+      "example": "بنتها الصغيرة زاكْيِة شو رأيك تخطبيها لابنك عمر"
+    },
+    {
+      "id": 26506,
+      "lemma": "قَلْب",
+      "root": "ق.ل.ب",
+      "gloss": "stomach",
+      "pos": "NOUN:MS",
+      "caphi": "q a l b",
+      "example": "قَلْبُه بضرب عليه"
+    },
+    {
+      "id": 11206,
+      "lemma": "رِجِع",
+      "root": "ر.ج.ع",
+      "gloss": "return;come back",
+      "pos": "VERB:P",
+      "caphi": "r i J i 3"
+    },
+    {
+      "id": 18180,
+      "lemma": "صَوَّر",
+      "root": "ص.و.ر",
+      "gloss": "take a picture",
+      "pos": "VERB:P",
+      "caphi": "s. a w w a r"
+    },
+    {
+      "id": 10478,
+      "lemma": "دَار",
+      "root": "د.و.ر",
+      "gloss": "house",
+      "pos": "NOUN:MS",
+      "caphi": "d aa r",
+      "example": "كليل الدار رح يوقع"
+    },
+    {
+      "id": 35449,
+      "lemma": "وَسَط",
+      "root": "و.س.ط",
+      "gloss": "middle;field",
+      "pos": "NOUN:MS",
+      "caphi": "w a s. a t.",
+      "example": "الوَسَط الفني وَسَط وسخ"
+    },
+    {
+      "id": 5731,
+      "lemma": "اِحْتِرَام",
+      "root": "ح.ر.م",
+      "gloss": "respect",
+      "pos": "NOUN:MS",
+      "caphi": "2 i 7 t i r a m",
+      "example": "الاِحْتِرام واجب للجميع"
+    },
+    {
+      "id": 13494,
+      "lemma": "سُؤَال",
+      "root": "س.ء.ل",
+      "gloss": "question",
+      "pos": "NOUN:MS",
+      "caphi": "s u 2 aa l",
+      "example": "آخر سُؤال مش فاهمه شو قصدك فيه أستاذ"
+    },
+    {
+      "id": 23726,
+      "lemma": "فَرِق",
+      "root": "ف.ر.ق",
+      "gloss": "difference",
+      "pos": "NOUN:MS",
+      "caphi": "f a r i Q",
+      "example": "مافي أي فَرِق بيني وبينك"
+    },
+    {
+      "id": 20478,
+      "lemma": "عَرْض",
+      "root": "ع.ر.ض",
+      "gloss": "width",
+      "pos": "NOUN:MS",
+      "caphi": "3 a r D.",
+      "example": "طولها وعَرْضها مش متناسقين بالمرة."
+    },
+    {
+      "id": 6512,
+      "lemma": "حُقُوق",
+      "root": "ح.ق.ق",
+      "gloss": "law",
+      "pos": "NOUN:MS",
+      "caphi": "7 u q uu q",
+      "example": "عندها أخوها الكبير دارس طب بمصر واختها الصغيرة بتدرس حُقْوق بالنجاح"
+    },
+    {
+      "id": 9479,
+      "lemma": "تْدَرَّس",
+      "root": "د.ر.س",
+      "gloss": "be taught",
+      "pos": "VERB:P",
+      "caphi": "2 i d d a r r a s"
+    },
+    {
+      "id": 15452,
+      "lemma": "شَاف",
+      "root": "NTWS",
+      "gloss": "jug",
+      "pos": "NOUN:MS",
+      "caphi": "sh aa f",
+      "example": "حُطِّي عصير التمر هندي بالشّاف الأحمر"
+    },
+    {
+      "id": 21778,
+      "lemma": "تَعَامُل",
+      "root": "ع.م.ل",
+      "gloss": "dealing with",
+      "pos": "NOUN:MS",
+      "caphi": "t a 3 aa m u l",
+      "example": "رحت عالبنك فرع المصيون تَعامُلهم زبالة بعيد عنك"
+    },
+    {
+      "id": 23056,
+      "lemma": "غَابِة",
+      "root": "غ.ي.ب",
+      "gloss": "forest;jungle",
+      "pos": "NOUN:FS",
+      "caphi": "gh aa b e"
+    }
+  ]
+}
