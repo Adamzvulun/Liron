@@ -6,15 +6,15 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - Nothing.
 
 ## Next
-Adam, 2026-12-10: a plan ends in epics and issues of 30–60 minutes ([WORKFLOW](../docs/process/WORKFLOW.md#from-a-plan-to-a-queue)); top up when under 2 hours of ready work remain. Take them in this order:
+Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../docs/process/WORKFLOW.md#from-a-plan-to-a-queue) says. Take them in this order:
 1. **Retro 7's proposals for Adam:** #27 (one checklist for paid or time-limited `api/` work) and #29 (delete `tester`); #28 and #30 applied.
 2. **Before the next release:** a live try on dev of a by-ear song Tarab holds, and #653's odd videos (approved, a few cents).
 3. **Accessibility** (epic #718): axe for Listen, Read, Write (#692); for Phrases, Trial, Regulars, gate (#693).
-4. **Health checks** (epic #719): a Lighthouse baseline on dev (#708, feeds #137).
+4. **Speed** (epic #719): a Lighthouse baseline on dev (#708, feeds #137).
 5. **Songs** (epic #522): the Tarab e2e (#694); the three shortcuts in `api/song.ts` (#698).
 6. **The progress store's other long id lists** (#716, epic #719).
 7. **Tests, risky code first** (epic #656): progress store (#681), auth and Supabase store (#689), fellowship wire (#688), Tarab packer (#677), Anki reader (#678), pack cache (#686), home live (#687), dialog focus (#682), recorder (#683), echo player (#675), lesson audio (#679), Morse audio (#685), glyph (#684), stage (#680), square (#676), player and YouTube (#690), avatar painter (#674).
-8. **Security headers** against OWASP (#709); **dependency updates** (#707); both epic #719.
+8. **Security headers** against OWASP (#709); **dependency updates** (#707); both epic #723.
 9. **Ponytail audits** (epic #720): fellowship (#702), home (#703), player and economy (#704), Morse (#705), Arabic lessons (#706).
 10. **Docs** (epic #721): FEATURE-MAP and STATUS check (#714); American English in docs/game (#710), decisions (#711), research and discovery (#712), process and design (#713).
 11. **Landing extras** (epic #597): peek-at-the-square strip, weight first (#700); a sound on tap (#701); hero parallax (#699). Adam has the final look, and decides on a FAQ page (#722).
