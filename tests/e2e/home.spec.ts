@@ -502,3 +502,21 @@ test.describe('the roof (#472)', () => {
     await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
   });
 });
+
+test('a room that fails to load can be walked in but not decorated, so the real one is kept', async ({
+  page,
+}) => {
+  await signedIn(page);
+  // Registered after the fake server's routes, so it answers first: the house room only.
+  await page.route('**/rest/v1/rpc/my_home', (route) =>
+    (route.request().postDataJSON() as { p_room?: string }).p_room === 'roof'
+      ? route.fallback()
+      : route.fulfill({ status: 500, json: { message: 'boom' } }),
+  );
+  await page.goto('/house');
+  await expect(at(page)).toHaveAttribute('data-at', '0,4');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Your room couldn’t be loaded' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Decorate', exact: true })).toHaveCount(0);
+});
