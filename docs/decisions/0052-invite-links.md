@@ -38,3 +38,5 @@ Until now Adam made each friend's account in the Supabase dashboard, made up a p
 - **Supabase's `generateLink`** (an invite link without email): it ties the link to an email Adam must type first, and an old report says it can come back empty on a project without its own mail setup.
 - **Turning sign-ups on, gated by a trigger that checks a code:** two auth settings to change on each project, and a mistake there opens sign-ups to anyone.
 - **Writing the account straight into `auth.users`:** no key needed, but Supabase doesn't support it, and it can't be tested here against the real auth server.
+
+**2026-12-10 (#739):** the "that email already has an account" answer stays, and the link is given back. Only the holder of an unguessable invite can try emails one by one, and Adam chose to keep it while only friends are invited (option A). Revisit if invites go wider.
