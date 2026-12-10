@@ -17,10 +17,10 @@ describe('raw sources', () => {
 
   // The speech spike's 31 clips, made from deck sentences, sat in docs/research/ until
   // 2026-11-22. The game's sounds are made in the browser, so no recording belongs in git, except
-  // our own four phrases, voiced from our own text and passed by Adam (#769, ADR 0064).
+  // our own phrases, voiced from our own text and passed by Adam (#769, ADR 0064).
   // plus one voice per Maknuune word, made once and Whisper-checked (#778)
   const ownAudio =
-    /^public\/audio\/(phrases\/(salam|salam-reply|sabah-nur|inshallah)|words\/\d+)\.mp3$/;
+    /^public\/audio\/(phrases\/(salam|salam-reply|sabah-nur|inshallah|kif-halik|shu-ismik|min-wen-inti|law-samahti|asfe|bikhatrik)|words\/\d+)\.mp3$/;
   it('the guard allows only our phrases and numbered word files', () => {
     expect(ownAudio.test('public/audio/words/33748.mp3')).toBe(true);
     for (const f of [

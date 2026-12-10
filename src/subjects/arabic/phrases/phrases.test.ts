@@ -19,6 +19,7 @@ describe('the Hebrew bridge for phrases (#45)', () => {
     expect(latinToHebrew('gaddēš ɧággu?')).toBe(he('גַדֵּיש חַגּוּ?'));
     expect(latinToHebrew('márɧaba!')).toBe(he('מַרחַבַּא!'));
     expect(latinToHebrew('hādi')).toBe(he('הַאדִי'));
+    expect(latinToHebrew('āsfe')).toBe(he('אַספֶה')); // a final e takes a ה, not a final-form ף
   });
 
   it('drops the deck’s notes, blanks and hyphens', () => {
@@ -83,7 +84,7 @@ describe('the coffee corner’s sets (#45)', () => {
     expect(phrases[0]).toMatchObject({ latin: 'márɧaba!', hebrew: he('מַרחַבַּא!') });
   });
 
-  it('gives our own four phrases from the content, with public recordings (#566)', () => {
+  it('gives our own phrases (the forms to a woman: #783) from the content, with public recordings (#566)', () => {
     // Without the deck a set is empty, our own phrases too (ADR 0050 §3).
     expect(PHRASE_SETS.flatMap((s) => phrasesOf(s, []))).toEqual([]);
     const withDeck = (s: (typeof PHRASE_SETS)[number]) =>
@@ -95,14 +96,40 @@ describe('the coffee corner’s sets (#45)', () => {
       'own:salam',
       'own:salam-reply',
       'own:sabah-nur',
+      'own:kif-halik',
+      'own:bikhatrik',
+      'own:asfe',
+      'own:law-samahti',
+      'own:shu-ismik',
+      'own:min-wen-inti',
       'own:inshallah',
     ]);
-    expect(own.map((p) => p.audio)).toEqual([
-      '/audio/phrases/salam.mp3',
-      '/audio/phrases/salam-reply.mp3',
-      '/audio/phrases/sabah-nur.mp3',
-      '/audio/phrases/inshallah.mp3',
+    expect(own.map((p) => p.audio)).toEqual(
+      [
+        'salam',
+        'salam-reply',
+        'sabah-nur',
+        'kif-halik',
+        'bikhatrik',
+        'asfe',
+        'law-samahti',
+        'shu-ismik',
+        'min-wen-inti',
+        'inshallah',
+      ].map((n) => `/audio/phrases/${n}.mp3`),
+    );
+    // Each one to a woman sits right after its masculine deck form and says who it is for.
+    const next = (m: string) =>
+      PHRASE_SETS.flatMap((s) => s.items).find((_, i, a) => a[i - 1] === m);
+    expect([next('pcav:4765'), next('pcav:4754'), next('pcav:4759')]).toEqual([
+      'own:kif-halik',
+      'own:law-samahti',
+      'own:asfe',
     ]);
+    expect([next('pcav:0215'), next('pcav:3410')]).toEqual(['own:shu-ismik', 'own:min-wen-inti']);
+    expect(own.filter((p) => /woman/.test(p.meaning)).map((p) => p.id)).toEqual(
+      own.map((p) => p.id).filter((id) => !/salam|sabah|inshallah/.test(id)),
+    );
     // Saying one of them, or good morning, never passes for another (#769).
     const said = [...own.map((p) => p.arabic), 'صباح الخير'];
     for (const p of own)
@@ -113,6 +140,12 @@ describe('the coffee corner’s sets (#45)', () => {
       he('אִסַּלַאמוּ עַלֵיכֻּם'),
       he('ועַלֵיכֻּם אִסַּלַאם'),
       he('צַבַּאח אִנּוּר'),
+      he('כֵּיף חַאלִכּ'),
+      he('בּחַ׳אטרִכּ'),
+      he('אַספֶה'),
+      he('לַו סַמַחתִי'),
+      he('שוּ אִסמִכּ'),
+      he('מִן וֵין אִנתִי'),
       he('אִנשַלַּא'),
     ]);
     // Set 1 puts the three after the deck's good-morning phrase (pcav:4764).

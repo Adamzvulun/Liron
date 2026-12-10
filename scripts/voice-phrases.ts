@@ -1,13 +1,17 @@
-// Remakes the coffee corner's own four recordings (#566, ADR 0064) in public/audio/phrases/.
+// Makes the coffee corner's own phrase recordings (#566, #783, ADR 0064) in public/audio/phrases/.
 // Made once and committed; never fetched live. Adam checks ح and ع by ear before new files are
 // committed.
 //
-//   GEMINI_API_KEY=… node scripts/voice-phrases.ts
+//   GEMINI_API_KEY=… GROQ_KEY=… node scripts/voice-phrases.ts
+//
+// Files already on disk are kept. Each new clip is checked with Whisper (Groq) against its text;
+// one retry, then the phrase is reported as failed and its file removed.
 //
 // Needs ffmpeg on the path. The voice and style are the regulars' (api/voice.ts).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { STYLE } from '../api/voice.ts';
+import { heardMatches } from './voice-words-match.ts';
 
 const URL_ = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const OUT = new URL('../public/audio/phrases/', import.meta.url).pathname;
@@ -16,13 +20,21 @@ const PHRASES = {
   'salam-reply': 'وعليكم السلام',
   'sabah-nur': 'صباح النور',
   inshallah: 'إن شاء الله',
+  'kif-halik': 'كيف حالِك',
+  'shu-ismik': 'شو اسمِك',
+  'min-wen-inti': 'من وين إنتي',
+  'law-samahti': 'لو سمحتي',
+  asfe: 'آسفة',
+  bikhatrik: 'بخاطرِك',
 };
+const GROQ = 'https://api.groq.com/openai/v1/audio/transcriptions';
 
 const key = process.env['GEMINI_API_KEY'];
-if (!key) throw new Error('Set GEMINI_API_KEY.');
+const groq = process.env['GROQ_KEY'];
+if (!key || !groq) throw new Error('Set GEMINI_API_KEY and GROQ_KEY.');
 mkdirSync(OUT, { recursive: true });
 
-for (const [name, text] of Object.entries(PHRASES)) {
+async function voice(name: string, text: string): Promise<void> {
   const res = await fetch(URL_, {
     method: 'POST',
     headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
@@ -55,5 +67,35 @@ for (const [name, text] of Object.entries(PHRASES)) {
   } finally {
     rmSync(wav, { force: true });
   }
-  console.log(`${name}.mp3`);
 }
+
+async function heard(name: string): Promise<string> {
+  const form = new FormData();
+  form.set('model', 'whisper-large-v3');
+  form.set('language', 'ar');
+  form.set('file', new Blob([readFileSync(`${OUT}${name}.mp3`)], { type: 'audio/mpeg' }), 'p.mp3');
+  const res = await fetch(GROQ, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${groq}` },
+    body: form,
+  });
+  if (!res.ok) throw new Error(`Groq HTTP ${res.status} ${await res.text()}`);
+  return ((await res.json()) as { text: string }).text;
+}
+
+const failed: string[] = [];
+for (const [name, text] of Object.entries(PHRASES)) {
+  if (existsSync(`${OUT}${name}.mp3`)) continue;
+  let ok = false;
+  for (let attempt = 0; attempt < 2 && !ok; attempt++) {
+    await voice(name, text);
+    const said = await heard(name);
+    ok = heardMatches(text, said);
+    console.log(`${name}: Whisper heard "${said}" ${ok ? 'ok' : 'MISMATCH'}`);
+  }
+  if (!ok) {
+    rmSync(`${OUT}${name}.mp3`, { force: true });
+    failed.push(name);
+  }
+}
+if (failed.length) throw new Error(`Whisper never matched: ${failed.join(', ')}`);
