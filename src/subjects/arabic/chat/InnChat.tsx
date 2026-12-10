@@ -7,6 +7,7 @@ import { CoachPhrases } from './CoachPhrases.tsx';
 import { LineInput } from './LineInput.tsx';
 import { Glosses } from './Glosses.tsx';
 import { DECK } from '../words.ts';
+import { hidesVoice } from './voiceHide.ts';
 import {
   afterChat,
   CHAT_XP,
@@ -58,7 +59,70 @@ function endLine(r: Regular, e: unknown): string {
   return `${r.who} has to serve a customer. Come back in a while.`;
 }
 
+/** "Hear it" (ADR 0064): fetched on press only; a played line's audio is kept in `urls`. */
+function HearIt({
+  api,
+  regular,
+  text,
+  urls,
+}: {
+  api: SubjectApi;
+  regular: Regular;
+  text: string;
+  urls: React.RefObject<Map<string, string>>;
+}) {
+  const [state, setState] = useState<'idle' | 'loading' | 'resting' | 'failed'>('idle');
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  const play = (url: string) => {
+    setState('idle');
+    new Audio(url).play().catch(() => live.current && setState('failed'));
+  };
+  const press = () => {
+    const kept = urls.current.get(text);
+    if (kept) return play(kept);
+    setState('loading');
+    api.voice(regular.number, text).then(
+      (blob) => {
+        // Kept even if the line has left the screen: the page's memory is cleared on unmount.
+        const url = urls.current.get(text) ?? URL.createObjectURL(blob);
+        urls.current.set(text, url);
+        if (live.current) play(url);
+      },
+      (e: unknown) => {
+        if (!live.current) return;
+        const limit =
+          e instanceof PartnerError && (e.problem === 'daily-limit' || e.problem === 'site-limit');
+        setState(limit ? 'resting' : 'failed');
+      },
+    );
+  };
+  if (state === 'resting')
+    return <p className="arabic__note">{regular.who}’s voice is resting until tomorrow.</p>;
+  if (state === 'failed')
+    return <p className="arabic__note">{regular.who} can’t speak just now.</p>;
+  return (
+    <button
+      type="button"
+      className="lesson__plain arabic__hear"
+      aria-label={`Hear it, said by ${regular.who}`}
+      aria-busy={state === 'loading'}
+      disabled={state === 'loading'}
+      onClick={press}
+    >
+      {state === 'loading' ? '…' : 'Hear it'}
+    </button>
+  );
+}
+
 export function InnChat({ api }: { api: SubjectApi }) {
+  const [voiceOn, setVoiceOn] = useState(false);
+  const urls = useRef(new Map<string, string>());
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -88,6 +152,18 @@ export function InnChat({ api }: { api: SubjectApi }) {
     if (el && (count || waiting)) el.scrollTop = el.scrollHeight;
   }, [count, waiting]);
   const live = useRef(true);
+
+  useEffect(() => {
+    const kept = urls.current;
+    api.voiceOn().then(
+      (on) => live.current && setVoiceOn(on),
+      () => undefined,
+    );
+    return () => {
+      kept.forEach((u) => URL.revokeObjectURL(u));
+      kept.clear();
+    };
+  }, [api]);
 
   useEffect(() => {
     live.current = true;
@@ -224,7 +300,8 @@ export function InnChat({ api }: { api: SubjectApi }) {
           </p>
           <p className="arabic__note">
             Said openly: the regulars’ lines are written by an AI (Groq), and what you type, or say
-            into the microphone, is sent to it. Say nothing private.
+            into the microphone, is sent to it. Say nothing private. Their voices come from Google’s
+            Gemini: when you press “Hear it”, only that line is sent there, and never your name.
           </p>
           <label className="arabic__chat-name">
             The name they know you by
@@ -360,6 +437,9 @@ export function InnChat({ api }: { api: SubjectApi }) {
                 <span lang="ar" dir="rtl">
                   {t.text}
                 </span>
+              )}
+              {t.who === 'them' && voiceOn && !hidesVoice(s.turns, i, progress.chat.name) && (
+                <HearIt api={api} regular={s.regular} text={t.text} urls={urls} />
               )}
             </li>
           ))}

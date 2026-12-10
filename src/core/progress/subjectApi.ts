@@ -475,6 +475,11 @@ export function subjectApi<State extends object>(
       if (!partner) return Promise.reject(new PartnerError('not-set-up'));
       return partner.reply(ask);
     },
+    voice(regular, text) {
+      if (!partner) return Promise.reject(new PartnerError('not-set-up'));
+      return partner.voice(regular, text);
+    },
+    voiceOn: () => partner?.voiceOn?.().catch(() => false) ?? Promise.resolve(false),
     rounds,
     wire,
   };

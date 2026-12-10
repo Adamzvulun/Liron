@@ -250,6 +250,10 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
    * caller keeps a scripted line to fall back on.
    */
   partner(ask: PartnerAsk): Promise<PartnerReply>;
+  /** A regular's line read aloud as a WAV (ADR 0064); fails with a `PartnerError`. */
+  voice(regular: number, text: string): Promise<Blob>;
+  /** Whether this site has the regulars' voice switched on. */
+  voiceOn(): Promise<boolean>;
   /**
    * Challenges between friends (task 3.4, docs/game/challenges.md): record a finished round's
    * score against the session that saved it (pass `sessionId` to `saveSession`), offer it to a

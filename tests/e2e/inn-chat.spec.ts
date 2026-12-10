@@ -397,6 +397,99 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect(who).toHaveCount(13);
     await expect(page.getByRole('button', { name: /Salim the carter/ })).toBeVisible();
   });
+  test.describe('Hear it (ADR 0064)', () => {
+    // A tiny silent WAV: 44 header bytes and 8 samples.
+    const wav = Buffer.alloc(60);
+    wav.write('RIFF', 0);
+    wav.writeUInt32LE(52, 4);
+    wav.write('WAVEfmt ', 8);
+    wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20);
+    wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(24000, 24);
+    wav.writeUInt32LE(48000, 28);
+    wav.writeUInt16LE(2, 32);
+    wav.writeUInt16LE(16, 34);
+    wav.write('data', 36);
+    wav.writeUInt32LE(16, 40);
+
+    /** Sits with Salim: a greeting, then a later line, with the voice switched `on`. */
+    async function sit(
+      page: import('@playwright/test').Page,
+      on: boolean,
+      voice: object,
+      later = 'منيح! وإنت شو بتشتغل؟',
+    ) {
+      const voices: { regular: number; text: string }[] = [];
+      await page.addInitScript(() => {
+        HTMLMediaElement.prototype.play = () => Promise.resolve();
+      });
+      await page.route('**/api/services', (route) =>
+        route.fulfill({ json: { say: true, talk: true, radio: true, voice: on } }),
+      );
+      await page.route('**/api/voice', (route) => {
+        voices.push(route.request().postDataJSON() as { regular: number; text: string });
+        return route.fulfill(voice);
+      });
+      await page.route('**/api/partner', (route) => {
+        const ask = route.request().postDataJSON() as InnAsk;
+        const text = ask.turns.length ? later : 'أهلين يا آدم!';
+        return route.fulfill({ json: { text, left: 50 } });
+      });
+      await signedIn(page, [], [], {
+        ...GUEST,
+        chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+      });
+      await page.goto('/caravanserai?open=chat');
+      await page.getByRole('button', { name: /Salim the carter/ }).click();
+      await expect(page.getByText('أهلين يا آدم!')).toBeVisible();
+      await page.getByLabel('Your line, in Arabic').fill('منيح');
+      await page.getByRole('button', { name: 'Say it' }).click();
+      await expect(page.getByText(later)).toBeVisible();
+      return voices;
+    }
+    const hear = (page: import('@playwright/test').Page) =>
+      page.getByRole('button', { name: /^Hear it, said by Salim the carter/ });
+
+    test('on a later line only, fetched once and replayed from memory', async ({ page }) => {
+      const voices = await sit(page, true, { body: wav, contentType: 'audio/wav' });
+      await expect(hear(page)).toHaveCount(1); // not on the greeting
+      await hear(page).click();
+      await expect.poll(() => voices.length).toBe(1);
+      expect(voices[0]).toEqual({ regular: 2, text: 'منيح! وإنت شو بتشتغل؟' });
+      await expect(hear(page)).toBeEnabled();
+      await hear(page).click();
+      await page.waitForTimeout(200);
+      expect(voices).toHaveLength(1);
+    });
+
+    test('a later line that holds the name is not offered', async ({ page }) => {
+      await sit(page, true, { body: wav, contentType: 'audio/wav' }, 'شو أخبارك يا آدم؟');
+      await expect(hear(page)).toHaveCount(0);
+    });
+
+    test('the daily limit says the voice is resting, and the text stays', async ({ page }) => {
+      await sit(page, true, { status: 429, json: { error: 'daily-limit' } });
+      await hear(page).click();
+      await expect(
+        page.getByText('Salim the carter’s voice is resting until tomorrow.'),
+      ).toBeVisible();
+      await expect(page.getByText('منيح! وإنت شو بتشتغل؟')).toBeVisible();
+      await expect(hear(page)).toHaveCount(0);
+    });
+
+    test('another failure says the regular can’t speak just now', async ({ page }) => {
+      await sit(page, true, { status: 502, json: { error: 'failed' } });
+      await hear(page).click();
+      await expect(page.getByText('Salim the carter can’t speak just now.')).toBeVisible();
+    });
+
+    test('no button when the site has no voice', async ({ page }) => {
+      await sit(page, false, { body: wav, contentType: 'audio/wav' });
+      await expect(hear(page)).toHaveCount(0);
+    });
+  });
+
   test('the newest reply scrolls into view, even when it is taller than the wait (2026-11-15)', async ({
     page,
   }) => {

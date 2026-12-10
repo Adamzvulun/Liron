@@ -109,7 +109,8 @@ const accessToken = (client: NonNullable<typeof supabase>) => async () =>
 const speechOf = (client: NonNullable<typeof supabase>) => functionSpeech(accessToken(client));
 
 /** The AI partner (E15, ADR 0036), signed in as the current learner. */
-const partnerOf = (client: NonNullable<typeof supabase>) => functionPartner(accessToken(client));
+const partnerOf = (client: NonNullable<typeof supabase>) =>
+  functionPartner(accessToken(client), undefined, async () => (await services?.())?.voice === true);
 
 /** What's switched on (#316), asked as the current learner, once per page. */
 const services = supabase ? functionServices(accessToken(supabase)) : undefined;
