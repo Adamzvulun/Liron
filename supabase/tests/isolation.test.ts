@@ -127,7 +127,7 @@ const CALLABLE: Record<string, string> = {
   'partner_replies_per_day()': 'a constant',
   'player_today()': 'the caller’s own day',
   'record_progress(p_subject text, p_xp integer, p_minutes integer)':
-    'the caller’s own progress, capped per call and at 3,000 XP a day',
+    'the caller’s own progress, capped per call and at 3,000 XP and 300 minutes a day',
   'save_session(p_subject text, p_session uuid, p_state jsonb, p_reviews jsonb, p_results jsonb, p_xp integer, p_minutes integer, p_events jsonb)':
     'the caller’s own rows, once per session id',
   'save_subject_state(p_subject text, p_state jsonb)': 'the caller’s own state',
