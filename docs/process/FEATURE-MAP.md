@@ -4,7 +4,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 
 - **Why this format:** a feature map is the product's features grouped by area, each with a status. Product tools such as Productboard call it the feature hierarchy. The order here follows the player's path through the game, as in Jeff Patton's user story mapping, and **Now / Next / Later** at the end slices it by release.
 - **Kept current by:** the orchestrator, whenever a feature changes status (with STATUS and PLAN). PLAN.md and the issues stay the source of truth for tasks.
-- **Last checked:** 2026-12-10 (the songs rows), 2026-12-05 for the rest, against PLAN, VERSIONS (with ADR 0061), LATER, STATUS and the open issues.
+- **Last checked:** 2026-12-10 (the songs, landing extras and data budget rows), 2026-12-05 for the rest, against PLAN, VERSIONS (with ADR 0061), LATER, STATUS and the open issues.
 
 **Status:** ✅ live on www.waymarrk.com · 🧪 built, on `dev` only · 🌑 live but switched off · ⏳ waiting on Adam · 💤 parked (LATER.md) · ☐ not built
 
@@ -15,7 +15,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Request an invitation (name, email, what you'd learn, consent) | ✅ v1.14.0 | 16.7 |
 | Visit counts without cookies (Vercel Web Analytics, landing page only) | ✅ v1.14.0 | 16.8 |
 | Own domain, www.waymarrk.com (dev: dev.waymarrk.com) | ✅ | HANDOFF 217 |
-| Landing extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap | ☐ optional (the sound on tap is done, #701) | 16.15, #597 |
+| Landing extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap | ✅ the sound on tap is live (#701); the peek, parallax and a separate FAQ page closed unbuilt by Adam (2026-12-10) | 16.15, #597 |
 | Sign in at `/login`, invite links, password reset by the keeper | ✅ | 2.3, v1.2, FRIENDS.md |
 | Reset emails that reach friends (Resend as Supabase's mail; invites stay links) | ⏳ Adam's Resend setup | 2.1, #567, [ADR 0062](../decisions/0062-backups-and-mail.md) |
 
@@ -114,7 +114,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Fair shares of the free AI (daily allowances) | ✅ | 2.2, ADR 0041 |
 | Our own error log | ✅ v1.8 | 10.1 |
 | CI: unit, browser and accessibility tests; the Arabic-Latin agreement check | ✅ | 13.1, CI.md |
-| The data budget: size report built; the retention ADR needs production numbers | ⏳ blocked | 13.2, #516 |
+| The data budget: size report built; prod measured at 27 MB (2026-12-10); the retention ADR waits until the monthly report passes 300 MB | ✅ | 13.2, #516 |
 | Weekly encrypted backups of the live database | ✅ v1.16.0; running weekly since 2026-12-06 (first run green, 608 KB); a restore drill owed | 2.3, #568, [ADR 0062](../decisions/0062-backups-and-mail.md) |
 
 ## Now / Next / Later
