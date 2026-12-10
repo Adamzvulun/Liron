@@ -41,6 +41,31 @@ async function upload(builds: PrivateBuild[], url: string, key: string) {
     if (error) throw new Error(`${what}: ${error.message}`);
   };
   for (const { pack, media } of builds) {
+    // Audio first: saving the rows makes the new version live, so their audio must be there
+    // already. Upload only what the bucket doesn't have (files never change once published).
+    const folder = pack.source;
+    const existing = new Set<string>();
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await db.storage.from(BUCKET).list(folder, { limit: 1000, offset });
+      fail('Listing audio', error);
+      for (const f of data ?? []) existing.add(`${folder}/${f.name}`);
+      if (!data || data.length < 1000) break;
+    }
+    // A few uploads at a time: one by one, the first upload of the deck took about 26 minutes.
+    const queue = [...media].filter(([path]) => !existing.has(path));
+    let uploaded = 0;
+    const worker = async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const [path, file] = next;
+        const { error } = await db.storage
+          .from(BUCKET)
+          .upload(path, file, { contentType: 'audio/mpeg', upsert: false });
+        fail(`Uploading ${path}`, error);
+        if (++uploaded % 500 === 0) console.log(`  ${uploaded} audio files uploaded…`);
+      }
+    };
+    await Promise.all(Array.from({ length: UPLOAD_CONCURRENCY }, worker));
+
     const items = pack.items.map((i) => ({
       subject_id: i.subject,
       item_id: i.id,
@@ -104,29 +129,6 @@ async function upload(builds: PrivateBuild[], url: string, key: string) {
       : oldLessons);
     fail('Removing old lessons', lessonError);
 
-    // Upload only audio the bucket doesn't have yet (files never change once published).
-    const folder = pack.source;
-    const existing = new Set<string>();
-    for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await db.storage.from(BUCKET).list(folder, { limit: 1000, offset });
-      fail('Listing audio', error);
-      for (const f of data ?? []) existing.add(`${folder}/${f.name}`);
-      if (!data || data.length < 1000) break;
-    }
-    // A few uploads at a time: one by one, the first upload of the deck took about 26 minutes.
-    const queue = [...media].filter(([path]) => !existing.has(path));
-    let uploaded = 0;
-    const worker = async () => {
-      for (let next = queue.shift(); next; next = queue.shift()) {
-        const [path, file] = next;
-        const { error } = await db.storage
-          .from(BUCKET)
-          .upload(path, file, { contentType: 'audio/mpeg', upsert: false });
-        fail(`Uploading ${path}`, error);
-        if (++uploaded % 500 === 0) console.log(`  ${uploaded} audio files uploaded…`);
-      }
-    };
-    await Promise.all(Array.from({ length: UPLOAD_CONCURRENCY }, worker));
     console.log(
       `${pack.source}: ${items.length} items, ${lessons.length} lessons, ${stale.length} removed, ` +
         `${uploaded} new audio files (${existing.size} already there).`,
