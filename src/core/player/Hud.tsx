@@ -523,7 +523,8 @@ function CreditsRows() {
         >
           CC BY-SA 4.0
         </a>
-        : filtered, ranked and reformatted, and read by a made voice.
+        : filtered, ranked and reformatted (the ranking counts words in the Levanti dataset), and
+        read by a made voice.
       </p>
     </section>
   );

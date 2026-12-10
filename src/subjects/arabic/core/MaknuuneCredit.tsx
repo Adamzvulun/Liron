@@ -1,7 +1,7 @@
 /** Maknuune's credit (#780, ADR 0065): CC BY-SA 4.0 asks for the source, the license and the changes. */
 export function MaknuuneCredit() {
   return (
-    <p className="arabic__note">
+    <p>
       These words come from{' '}
       <a
         href="https://sites.google.com/nyu.edu/palestine-lexicon"
