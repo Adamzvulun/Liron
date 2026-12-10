@@ -208,7 +208,7 @@ describe('our own phrase recordings (#769)', () => {
       items: { data: { own?: Record<string, { audio: string }> } }[];
     };
     const paths = pack.items.flatMap((i) => Object.values(i.data.own ?? {}).map((o) => o.audio));
-    expect(paths).toHaveLength(4);
+    expect(paths).toHaveLength(10);
     for (const p of paths) expect(existsSync(join(ROOT, 'public', p)), p).toBe(true);
   });
 });

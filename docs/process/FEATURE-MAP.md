@@ -70,7 +70,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The regulars speak aloud | ✅ v1.17.0: Hear it at the inn, Gemini's free TTS, ADR 0064 | #342 |
 | Pronunciation scoring | 💤 same Azure call | #564 |
 | More word chapters past the deck | 💤 your call on a source | #565 |
-| Recordings for phrases the deck lacks: our own four, made once | ✅ | #566, #769 |
+| Recordings for phrases the deck lacks: our own four, made once | ✅ | #566, #769, #783 |
 | A root explorer: "Roots" at the innkeeper’s table lists the met words that share a root, each playable | 🧪 | #569, #782 |
 | Songs: word-level timing, and scoring your singing | 💤 | #563 |
 

@@ -19,12 +19,14 @@
           "own:salam-reply",
           "own:sabah-nur",
           "pcav:4765",
+          "own:kif-halik",
           "pcav:4767",
           "pcav:4766",
           "pcav:4780",
           "pcav:4771",
           "pcav:4772",
-          "pcav:4773"
+          "pcav:4773",
+          "own:bikhatrik"
         ],
         "glosses": {
           "pcav:4765": "How are you? (to a man)",
@@ -49,6 +51,18 @@
             "latin": "ʂabāɧ innūr",
             "meaning": "Morning of light (the reply to good morning)",
             "audio": "/audio/phrases/sabah-nur.mp3"
+          },
+          "own:kif-halik": {
+            "arabic": "كيف حالِك",
+            "latin": "kēf ɧālik",
+            "meaning": "How are you? (to a woman)",
+            "audio": "/audio/phrases/kif-halik.mp3"
+          },
+          "own:bikhatrik": {
+            "arabic": "بخاطرِك",
+            "latin": "b-xāʈrik",
+            "meaning": "Goodbye (to a woman)",
+            "audio": "/audio/phrases/bikhatrik.mp3"
           }
         }
       }
@@ -69,7 +83,9 @@
           "pcav:4758",
           "pcav:4756",
           "pcav:4759",
+          "own:asfe",
           "pcav:4754",
+          "own:law-samahti",
           "pcav:4818",
           "pcav:4819"
         ],
@@ -81,6 +97,20 @@
         },
         "latin": {
           "pcav:4753": "laʔ"
+        },
+        "own": {
+          "own:law-samahti": {
+            "arabic": "لو سمحتي",
+            "latin": "law samáɧti",
+            "meaning": "Excuse me, please (to a woman)",
+            "audio": "/audio/phrases/law-samahti.mp3"
+          },
+          "own:asfe": {
+            "arabic": "آسفة",
+            "latin": "āsfe",
+            "meaning": "Sorry (said by a woman)",
+            "audio": "/audio/phrases/asfe.mp3"
+          }
         }
       }
     },
@@ -173,7 +203,9 @@
         "intro": "Names, where people are from, and asking them to slow down.",
         "items": [
           "pcav:0215",
+          "own:shu-ismik",
           "pcav:3410",
+          "own:min-wen-inti",
           "pcav:4784",
           "pcav:0186",
           "pcav:3328",
@@ -193,6 +225,20 @@
           "pcav:4395": "You speak Arabic well (to a man)",
           "pcav:4558": "I didn’t understand a thing you said",
           "pcav:4777": "See you later! (to a man)"
+        },
+        "own": {
+          "own:shu-ismik": {
+            "arabic": "شو اسمِك",
+            "latin": "šu ísmik",
+            "meaning": "What’s your name? (to a woman)",
+            "audio": "/audio/phrases/shu-ismik.mp3"
+          },
+          "own:min-wen-inti": {
+            "arabic": "من وين إنتي",
+            "latin": "min wēn ínti",
+            "meaning": "Where are you from? (to a woman)",
+            "audio": "/audio/phrases/min-wen-inti.mp3"
+          }
         }
       }
     },
