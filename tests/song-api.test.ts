@@ -43,7 +43,13 @@ const ENV: Env = {
 const VID = 'abcDEF12345';
 
 describe('LRCLIB', () => {
-  const rec = { duration: 60, syncedLyrics: '[00:01.00] a', plainLyrics: 'a' };
+  const rec = {
+    duration: 60,
+    syncedLyrics: '[00:01.00] a',
+    plainLyrics: 'a',
+    trackName: 'Ya Oud',
+    artistName: 'Amal Murkus',
+  };
   const answers = (...rs: Response[]) => {
     const f = vi.fn<typeof fetch>(async () => rs.shift() ?? new Response('[]'));
     return f;
@@ -82,6 +88,11 @@ describe('LRCLIB', () => {
     );
     expect(await lrclib(slow, 'Ya Oud- يا عود', 60)).toBeNull();
     expect(slow).toHaveBeenCalledTimes(2);
+    const stranger = answers(Response.json([]), Response.json([{ ...rec, artistName: 'Other' }]));
+    expect(await lrclib(stranger, 'Ya Oud- يا عود - امل مرقس Amal murkus', 60)).toBeNull();
+    const broken = answers(Response.json([]), new Response('', { status: 500 }));
+    expect(await lrclib(broken, 'Ya Oud- يا عود', 60)).toBeNull();
+    expect(broken).toHaveBeenCalledTimes(2);
     expect(latinWords('Some Song')).toBeNull();
     expect(latinWords('10 سفربرلك Safar')).toBeNull();
     expect(latinWords('Rim Banna - The sun of love ريم بنّا')).toBe('Rim Banna The sun of love');

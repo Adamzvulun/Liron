@@ -876,11 +876,20 @@ export async function lrclib(f: F, title: string, duration: number) {
     let list = (await res.json().catch(() => null)) as unknown;
     // A title in two scripts ("Ya Oud- يا عود - امل مرقس") matches nothing whole; its Latin words
     // often do (#654). One 3 s search at most, never after a Retry-After wait, so the worst case
-    // stays 5 + 2 + 5 s.
+    // stays 5 + 2 + 5 s (and under listen's 10 s start for Tarab's load).
     const latin = latinWords(title);
     if (Array.isArray(list) && !list.length && latin && !waited) {
       const again = await get(latin, 3000);
-      if (again.ok) list = (await again.json().catch(() => null)) as unknown;
+      const more = again.ok ? ((await again.json().catch(() => null)) as unknown) : null;
+      // Few words match loosely, so a record must name every one in its title or artist.
+      const words = latin.toLowerCase().split(' ');
+      list = Array.isArray(more)
+        ? more.filter(isRec).filter((r) => {
+            const named =
+              `${String(r.trackName ?? '')} ${String(r.artistName ?? '')}`.toLowerCase();
+            return words.every((w) => named.includes(w));
+          })
+        : null;
     }
     if (!Array.isArray(list)) return null;
     const hits = list
