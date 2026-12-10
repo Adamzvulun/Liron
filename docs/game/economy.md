@@ -8,7 +8,7 @@ The numbers that make progress feel like a game. They're meant to be tuned: chan
 - Subjects award it (ADR 0019). **Guideline: about 10 XP per minute of real learning.** New material and hard reviews earn more; replaying something easy earns little (game-layer notes, [03](../discovery/03-game-layer-and-partners.md)).
 - A 15-minute day (the default daily goal) is about **150 XP**.
 - At most 10,000 XP per award, 240 minutes per practice report (sanity limits).
-- **Combo (#787):** 5 right answers in a row in a letters or word session show a quiet "Combo ×N" and add 2 XP. A run of 10 is two combos, and a miss starts the run over. At most 3 combos (6 XP) a session. These numbers are provisional. The other activities (Morse, the games) have no combo yet.
+- **Combo (#787):** 5 right answers in a row in a letters or word session show a quiet "Combo ×N" and add 2 XP. A run of 10 is two combos, and a miss starts the run over. At most 3 combos (6 XP) a session, and the mark shows only for a combo that pays. The trials (the Painted Sign, the regulars') pay it too, on top of their fixed rewards; it never changes a pass. These numbers are provisional. The other activities (Morse, the games) have no combo yet.
 
 ## Levels
 Going from level *n* to *n*+1 costs **10n + 10 XP**: 20, 30, 40, … So reaching level *L* takes 5(*L*−1)(*L*+2) XP in total.

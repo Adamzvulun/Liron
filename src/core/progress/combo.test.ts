@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { COMBO_CAP, COMBO_XP, comboBonus, combosOf } from './combo.ts';
+import { COMBO_CAP, COMBO_XP, comboAt, comboBonus, combosOf } from './combo.ts';
 
+const COMBO_RUN_X_CAP = 5 * COMBO_CAP;
 const rights = (n: number) => Array.from({ length: n }, () => true);
 
 describe('combo bonus (#787)', () => {
@@ -21,5 +22,13 @@ describe('combo bonus (#787)', () => {
     expect(comboBonus(rights(5))).toBe(COMBO_XP);
     expect(comboBonus(rights(5 * COMBO_CAP))).toBe(COMBO_CAP * COMBO_XP);
     expect(comboBonus(rights(5 * COMBO_CAP + 10))).toBe(COMBO_CAP * COMBO_XP);
+  });
+
+  it('marks a combo only on the answer that completes it, and not past the cap', () => {
+    expect(comboAt(rights(3))).toBe(0);
+    expect(comboAt(rights(4))).toBe(1);
+    expect(comboAt(rights(9))).toBe(2);
+    expect(comboAt(rights(COMBO_RUN_X_CAP - 1))).toBe(COMBO_CAP);
+    expect(comboAt(rights(COMBO_RUN_X_CAP + 4))).toBe(0); // a 4th combo pays nothing, so shows nothing
   });
 });

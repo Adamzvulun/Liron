@@ -15,6 +15,12 @@ export function combosOf(results: readonly boolean[]): number {
   return combos;
 }
 
+/** The combo a right answer would complete after `before`, or 0: none, or past the cap (it pays nothing). */
+export function comboAt(before: readonly boolean[]): number {
+  const n = combosOf([...before, true]);
+  return n > combosOf(before) && n <= COMBO_CAP ? n : 0;
+}
+
 /** The XP a session's answers earn from combos, at most COMBO_CAP of them. */
 export const comboBonus = (results: readonly boolean[]) =>
   Math.min(combosOf(results), COMBO_CAP) * COMBO_XP;
