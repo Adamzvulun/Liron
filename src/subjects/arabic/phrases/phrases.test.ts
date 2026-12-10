@@ -4,6 +4,7 @@ import { seeded } from '../lesson/questions.ts';
 import { NEW_PROGRESS, parseProgress } from '../progress.ts';
 import { dropGroups, latinToHebrew } from './hebrew.ts';
 import { PHRASE_SETS, phrasesOf, understandQuestions } from './sets.ts';
+import { judge } from './understood.ts';
 
 const he = (s: string) => s.normalize('NFC');
 
@@ -96,6 +97,12 @@ describe('the coffee corner’s sets (#45)', () => {
       '/audio/phrases/sabah-nur.mp3',
       '/audio/phrases/inshallah.mp3',
     ]);
+    // Saying one of them, or good morning, never passes for another (#769).
+    const said = [...own.map((p) => p.arabic), 'صباح الخير'];
+    for (const p of own)
+      for (const heard of said)
+        if (heard !== p.arabic)
+          expect(judge(heard, p.arabic).understood, `${heard} → ${p.id}`).toBe(false);
     expect(own.map((p) => p.hebrew)).toEqual([
       he('אִסַּלַאמוּ עַלֵיכֻּם'),
       he('ועַלֵיכֻּם אִסַּלַאם'),

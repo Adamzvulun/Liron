@@ -42,7 +42,7 @@
 | 14 | **Nothing says what happens when the content runs out.** A player who has passed every chapter and taken every rank has no story left and no reason to come back but the reviews. Neither questline has an ending. | 4.1, 4.2 |
 | 15 | **The learner goals have no finish line.** The vision says "hold a conversation" and "send and receive without thinking". Nothing tests either. | 4.3 |
 | 16 | The vision promises "room to grow" (empty plots for new subjects). Nobody has written down how a subject is added, and it has never been tried. | 4.5 |
-| 17 | A few phrases the deck lacks (السلام عليكم, صباح النور, إن شاء الله, and the "to a woman" forms) have no free, licensed recording. | Parked |
+| 17 | The "to a woman" forms of the deck's phrases have no free, licensed recording. (السلام عليكم, وعليكم السلام, صباح النور and إن شاء الله are built with our own made voice, #769, ADR 0064.) | Parked |
 | 18 | There is no Arabic voice for the regulars. | Parked 🚧 |
 
 **Not gaps (checked, leave alone):** error monitoring (a third-party service would share data; the error boundary and save-failure messages are enough), offline use (a website, not a PWA), backups (Adam chose the keep-alive only).
@@ -558,7 +558,7 @@ All parked work is grouped in the epic [#308](https://github.com/Adamzvulun/Liro
 |---|---|---|
 | **The regulars speak aloud** 🚧 (#342) | There is no free Arabic voice that meets the rules so far. Adam will look at Azure himself (2026-11-16); he ruled it out on 2026-11-02, so the choice is his to reopen. | Adam's answer on Azure. Then: a research note comparing Azure with whatever else qualifies that day (free tier, card needed or not, dialect, what happens to the text), sample lines from our own sentences, an ADR, and the build: a play button on each regular's line, fetched on press, with a daily allowance, in the pattern of `api/partner.ts`. |
 | More Arabic word chapters (#565) | The deck is used up. Maknuune is CC BY-SA, so anything built from it must be shared alike. | Adam's call on Maknuune or another source. |
-| Recordings for the phrases the deck lacks (#566) | No free, licensed source could be verified ([research](../research/phrase-audio-sources.md)). | A verified source, or the voice above. |
+| Recordings for the phrases the deck lacks (#566), the forms to a woman | No free, licensed source could be verified ([research](../research/phrase-audio-sources.md)); our own four phrases are built (#769). | A verified source for those forms. |
 | Pronunciation scoring (#564) | No free service does it (ADR 0013). Azure's does. | The Azure answer above. |
 
 ## The gates, in one place (for Adam)

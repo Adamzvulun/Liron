@@ -6,7 +6,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 const REUSE_MS = (MEDIA_LINK_SECONDS - 60) * 1000;
 
 /** Our own recordings are public files on this site: played as they are, never signed. */
-export const isOwnAudio = (path: string) => path.startsWith('/audio/');
+const isOwnAudio = (path: string) => path.startsWith('/audio/');
 
 /** At most this many links are asked for in one request. */
 const BATCH = 100;
