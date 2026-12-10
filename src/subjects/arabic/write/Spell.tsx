@@ -64,9 +64,7 @@ export function Spell({ api }: { api: SubjectApi }) {
         // Which words are new: of a sample of the rest, those with no card yet.
         const dueIds = new Set(due.map((d) => d.itemId));
         const ids = words.map(spellItemId).filter((id) => !dueIds.has(id));
-        // shortcut: only the first 200 count as maybe-seen; the rest are taken as new. Fine while
-        // reviewStatus is one call; page through all ids if the deck's order starts to show.
-        const seen = await api.reviewStatus(ids.slice(0, 200));
+        const seen = await api.reviewStatus(ids);
         if (!live) return;
         const picked = pickSpellRound(
           words,

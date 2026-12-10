@@ -32,11 +32,7 @@ async function wordSets(api: SubjectApi, p: ArabicProgress) {
       }),
     );
     const ids = p.words.met.filter((id) => arabic.has(id));
-    const cards = new Map<string, unknown>();
-    for (let i = 0; i < ids.length; i += 200)
-      (await api.reviewStatus(ids.slice(i, i + 200).map(itemIdOf))).forEach((v, k) =>
-        cards.set(k, v),
-      );
+    const cards = await api.reviewStatus(ids.map(itemIdOf));
     lessonKnown(p.done ? p.lesson + 1 : p.lesson, REVIEWS, arabic).forEach((a) => known.add(a));
     for (const id of ids) (cards.has(itemIdOf(id)) ? known : met).add(arabic.get(id) ?? '');
   } catch {
