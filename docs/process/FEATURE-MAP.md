@@ -40,7 +40,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The ledger: what you've learned, shown | ✅ v1.0 | 1.6 |
 | The milestone check: are the learner goals being met? | ✅ v1.8 | 13.3 |
 | Take your data, and leave (export and delete) | ✅ v1.8 | 10.2 |
-| A combo bonus inside activities | 💤 | #570 |
+| A combo bonus inside activities | ✅ letters and word sessions (provisional: +2 XP a run of 5, 3 a session); Morse and the games wait | #570, #787 |
 
 ## 4. Your house
 | Feature | Status | Where |

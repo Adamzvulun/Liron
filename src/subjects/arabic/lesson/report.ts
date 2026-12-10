@@ -1,5 +1,6 @@
 // Reports a finished script session (#38, #41): saved state, spaced repetition for each letter,
 // the listen and read ratings, XP and practice time. All in one save (ADR 0031).
+import { comboBonus } from '../../../core/progress/combo.ts';
 import { gradeFrom } from '../../../core/srs/grades.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { PASS_SCORE, type ArabicProgress } from '../progress.ts';
@@ -28,7 +29,11 @@ export const LESSON_BONUS = 30;
 export const XP_PER_RIGHT = 2;
 
 export function xpFor(answers: readonly Answer[], bonus: number): number {
-  return answers.filter((a) => a.right).length * XP_PER_RIGHT + bonus;
+  return (
+    answers.filter((a) => a.right).length * XP_PER_RIGHT +
+    comboBonus(answers.map((a) => a.right)) +
+    bonus
+  );
 }
 
 export async function reportSession(

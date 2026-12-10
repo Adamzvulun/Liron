@@ -3,6 +3,7 @@
 // the Latin and the recordings come from the private deck (ADR 0011).
 import mak from '../../../../content/arabic/maknuune-words.json' with { type: 'json' };
 import type { Item } from '../../../core/content/schema.ts';
+import { comboBonus } from '../../../core/progress/combo.ts';
 import type { ReviewGrade } from '../../../core/subject.ts';
 import { caphiToLatin } from '../caphi.ts';
 import { dropGroups, latinToHebrew } from '../phrases/hebrew.ts';
@@ -271,6 +272,9 @@ export function wordQuestions(
 
 export const gradeOf = (right: boolean): ReviewGrade => (right ? 'good' : 'again');
 
-/** XP: 2 a right answer (about 10 a minute), and 20 for passing a chapter. */
+/** XP: 2 a right answer (about 10 a minute), a combo bonus, and 20 for passing a chapter. */
 export const CHAPTER_BONUS = 20;
-export const wordXp = (right: number, passed: boolean) => 2 * right + (passed ? CHAPTER_BONUS : 0);
+export const wordXp = (answers: readonly { right: boolean }[], passed: boolean) =>
+  2 * answers.filter((a) => a.right).length +
+  comboBonus(answers.map((a) => a.right)) +
+  (passed ? CHAPTER_BONUS : 0);
