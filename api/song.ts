@@ -25,6 +25,8 @@ export interface Env {
   ANTHROPIC_WORKSPACE_ID?: string;
   /** Comma-separated, tried by attempt number: Google renames models often. */
   SONGS_GEMINI_MODELS?: string;
+  /** The whole order for a song heard by ear (no lyrics); default Hydrogen, then the list above. */
+  SONGS_GEMINI_BY_EAR_MODELS?: string;
   /** Claude's monthly budget in dollars. Provisional (Adam hasn't set it): default 10. */
   SONGS_CLAUDE_MONTHLY_USD?: string;
 }
@@ -64,8 +66,11 @@ const STATUS: Record<Failure, number> = {
   failed: 502,
 };
 
-// 3.8 Flash times lines best (the eval, #525: 94% within 1 s on 8 songs, against 79-86% on 3.6).
+// Of the Flash models, 3.8 times lines best (the eval, #525: 94% within 1 s on 8 songs, against 79-86% on 3.6).
 export const DEFAULT_MODELS = 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite';
+// By ear, Hydrogen goes before that list (#663): fewer wrong words on niche songs and 76% of lines
+// within 1 s against 61%. Unmeasured with lyrics, so that path stays on Flash. A busy one gives way.
+const BY_EAR_FIRST = 'gemini-4-hydrogen';
 const EXPLAIN_GEMINI = 'gemini-3.5-flash-lite';
 const GROQ_MODEL = 'openai/gpt-oss-120b';
 const CLAUDE_MODEL = 'claude-opus-5-5';
@@ -315,8 +320,11 @@ export function snapToHint(lines: Line[], hint: string): Line[] {
 }
 
 /** The model for this attempt: the list rotates, so a busy model gives way to the next. */
-export const modelsOf = (env: Env) =>
-  (env.SONGS_GEMINI_MODELS || DEFAULT_MODELS)
+export const modelsOf = (env: Env, byEar = false) =>
+  (
+    (byEar && env.SONGS_GEMINI_BY_EAR_MODELS) ||
+    `${byEar ? `${BY_EAR_FIRST},` : ''}${env.SONGS_GEMINI_MODELS || DEFAULT_MODELS}`
+  )
     .split(',')
     .map((m) => m.trim())
     .filter(Boolean);
@@ -645,7 +653,10 @@ async function gemini(
         signal: AbortSignal.timeout(ms),
       },
     );
-    if (res.status === 503 || res.status === 429) return { busy: true, text: null };
+    if (res.status === 503 || res.status === 429) {
+      console.warn('song: Gemini busy', model, res.status);
+      return { busy: true, text: null };
+    }
     if (!res.ok) {
       const why = (await res.text().catch(() => '')).slice(0, 300);
       console.error('song: Gemini refused', model, res.status, why);
@@ -971,7 +982,14 @@ async function listen(c: Ctx, video: string, attempt: number) {
     const found = title ? await lrclib(c.f, title, duration) : null;
     const hint = found ? plainOf(found) : null;
     // One attempt a call: the corner's retries drive the next.
-    const r = await askListen(c.f, key, modelFor(modelsOf(c.env), attempt), video, hint, duration);
+    const r = await askListen(
+      c.f,
+      key,
+      modelFor(modelsOf(c.env, !hint), attempt),
+      video,
+      hint,
+      duration,
+    );
     // Busy, a timeout or an HTTP error: nothing was heard, so only the lease goes back.
     if (r.busy || !r.answered) return await busy();
     if (r.heard && !r.heard.singing) return await failSong(c, video, 'no-singing');

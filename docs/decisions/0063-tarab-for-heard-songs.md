@@ -1,6 +1,6 @@
 # 0063 — Tarab's lyrics to correct songs heard by ear
 
-- **Status:** Proposed (2026-12-09). Waiting for Adam; nothing is built before his answer.
+- **Status:** Accepted (Adam, 2026-12-09: "Ok to all else"). Option 1; the matching threshold is checked on a larger sample before it ships (#652).
 - **Date:** 2026-12-09
 - **Issues:** #652, #655
 
@@ -36,7 +36,7 @@ A song LRCLIB lacks is heard by ear, with about 12–17% of its words wrong (#64
 4. **Download from Hugging Face at run time.** 210 MB per cold start. Rejected.
 5. **A paid tier.** Not needed: option 1 fits the free plans. Option 3's data fits too, but its index size is not measured.
 
-## Decision (proposed)
+## Decision
 Option 1.
 - When a song is heard by ear, take its heard words. Find the Tarab song that holds the largest share of them. If that share is at least 0.5, pass that song's verses to the existing `snapToHint` as the hint. Below 0.5, do nothing.
 - A corrected song is saved with a new source, `tarab` (a migration widens the `source` check). The settle, which rewrites every unfixed line of a `heard` song from two by-ear listens, then leaves it alone. Players can still fix words and paste lyrics (the paste accepts `heard` and `tarab`), and a paste still wins over Tarab.

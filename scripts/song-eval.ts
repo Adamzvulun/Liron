@@ -6,7 +6,8 @@
 //
 // GEMINI_SONGS_API_KEY is the paid songs key (its own Google Cloud project, billing on); the free
 // tier's limits would starve a run. Keep the list file out of git: no lyrics and no ids are committed.
-// SONGS_GEMINI_MODELS picks the models (default: the function's). Prints the issue's pass marks
+// SONGS_GEMINI_MODELS picks the models (default: the function's); a by-ear run puts Hydrogen first,
+// or reads SONGS_GEMINI_BY_EAR_MODELS when set. SONG_EVAL_MODEL overrides the first listen's model. Prints the issue's pass marks
 // and exits 1 when one is missed.
 // SONG_EVAL_BY_EAR=1 withholds the lyrics and scores the by-ear path instead (two listens, settled
 // by Claude; ANTHROPIC_WORKSPACE_ID too for an organization-wide key).
@@ -53,7 +54,7 @@ for (const [n, s] of songs.entries()) {
   // The lyrics path, as the app takes it for every song LRCLIB has: its words go in as the hint.
   // SONG_EVAL_BY_EAR=1 withholds them and takes the by-ear path instead: two listens, settled.
   const hint = byEar ? null : plainOf({ synced: rec.syncedLyrics, plain: rec.plainLyrics });
-  const model = modelFor(modelsOf(env), 0);
+  const model = modelFor(modelsOf(env, byEar), 0);
   // SONG_EVAL_ANY_LENGTH=1: the upload's length may not be LRCLIB's (an intro, a live take), and the
   // app checks lines against the player's real length; allow the full 10-minute listen instead.
   const length = process.env.SONG_EVAL_ANY_LENGTH === '1' ? 600 : rec.duration;

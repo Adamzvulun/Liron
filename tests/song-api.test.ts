@@ -63,6 +63,10 @@ describe('video id, times, lengths', () => {
     expect(m).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']);
     expect([0, 1, 2, 3].map((i) => modelFor(m, i))).toEqual([m[0], m[1], m[2], m[0]]);
     expect(modelsOf({ SONGS_GEMINI_MODELS: 'x, y' })).toEqual(['x', 'y']);
+    // By ear, Hydrogen first, then the same list (#663); its own override.
+    expect(modelsOf(ENV, true)).toEqual(['gemini-4-hydrogen', ...m]);
+    expect(modelsOf({ SONGS_GEMINI_BY_EAR_MODELS: 'z' }, true)).toEqual(['z']);
+    expect(modelsOf({ SONGS_GEMINI_MODELS: 'x,y' }, true)).toEqual(['gemini-4-hydrogen', 'x', 'y']);
   });
 });
 
@@ -281,6 +285,8 @@ interface World {
   auth?: number;
   fix?: { line: number }[];
 }
+const gemUrls = (w: { f: { mock: { calls: unknown[][] } } }) =>
+  w.f.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('generativelanguage'));
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const gem = (o: unknown) => ({
   status: 200,
@@ -432,11 +438,23 @@ describe('handle', () => {
       gemini: () =>
         gem({ singing: true, arabic: true, lines: [{ start: '00:01.0', end: '00:02.0', ar: A }] }),
     });
-    await w.call({ op: 'listen', duration: 60, attempt: 1 });
+    await w.call({ op: 'listen', duration: 60, attempt: 0 });
     const gemUrl = w.f.mock.calls
       .map((c) => String(c[0]))
       .find((u) => u.includes('generativelanguage'));
-    expect(gemUrl).toContain('models/gemini-3.6-flash:');
+    // No lyrics found, so by ear: Hydrogen on the first try (#663).
+    expect(gemUrl).toContain('models/gemini-4-hydrogen:');
+
+    // With lyrics as a hint, Flash stays first.
+    const lyr = world({
+      claim: 'go',
+      song: { title: 'Some Song', duration_s: 60 },
+      lrclib: [{ duration: 60, syncedLyrics: `[00:01.00] ${A}`, plainLyrics: A }],
+      gemini: () =>
+        gem({ singing: true, arabic: true, lines: [{ start: '00:01.0', end: '00:02.0', ar: A }] }),
+    });
+    await lyr.call({ op: 'listen', duration: 60, attempt: 0 });
+    expect(gemUrls(lyr)).toEqual([expect.stringContaining('models/gemini-3.8-flash:')]);
     const save = w.f.mock.calls.find((c) => String(c[0]).includes('save_song_lines'));
     expect(JSON.parse(String(save?.[1]?.body))).toMatchObject({ p_source: 'heard' });
   });
@@ -696,6 +714,8 @@ describe('handle', () => {
     });
     const out = await (await w.call({ op: 'settle' })).json();
     expect(out).toEqual({ state: 'ready', settled: true });
+    // The second listen is another model: 3.6, never the first try's Hydrogen.
+    expect(gemUrls(w)).toEqual([expect.stringContaining('models/gemini-3.6-flash:')]);
     const save = w.f.mock.calls.find((x) => String(x[0]).includes('save_song_lines'));
     const lines = JSON.parse(String(save?.[1]?.body)).p_lines;
     expect(lines.map((l: { ar: string }) => l.ar)).toEqual(['س', B, 'ع']);
