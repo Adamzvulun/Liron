@@ -9,7 +9,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../docs/process/WORKFLOW.md#from-a-plan-to-a-queue) says. Take them in this order:
 1. **Before the next release:** Adam's 2-minute check of Tarab on the dev site (the dev site is behind Vercel's protection, so Claude can't call it): paste the song Claude gives him; good: the Tarab credit under the lyrics.
 2. **Speed and dependencies** (epic #719): a Lighthouse baseline (#708, feeds #137; the dev site is protected, so the live landing page plus a local build of the square); from 2026-12-21, the dev tools' advisory fixes (#727).
-3. **Ponytail audits** (epic #720): fellowship (#702), home (#703), player and economy (#704), Morse (#705), Arabic lessons (#706).
+3. **Ponytail audits** (epic #720): Morse (#705), Arabic lessons (#706). For Adam from the audits: #729, #730, #731.
 4. **Landing extras** (epic #597): peek-at-the-square strip, weight first (#700); a sound on tap (#701); hero parallax (#699). Adam has the final look, and decides on a FAQ page (#722).
 - Waiting on their next failure or Adam: the flaky chest test (#646); YouTube descriptions (#644, needs the key); niche songs (#654, needs his links).
 
@@ -25,6 +25,7 @@ Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../do
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **Audits, batch 4** (2026-12-10): fellowship (#702: five unanswered asks no longer lock a player out), home (#703: a room that failed to load can't be saved over the real one), economy (#704: a missed day takes one shield; a paid contract is never re-picked). Three product questions filed for Adam.
 - **Batch 3** (2026-12-10): #692 and #693 (axe now checks every Caravanserai view with its content; the old checks of four of them saw only the no-deck message), #707 (`npm audit` on what ships, in CI; it found 10 dev-tool advisories, #727).
 - **Batch 2** (2026-12-10): #694 (the Tarab credit's e2e), #714 (STATUS and FEATURE-MAP fixed: v1.16.0 live, the songs work on dev, a Tarab row). Checked and closed as not real work: #698 (no songs live, so no shortcut's trigger can have fired), #681 (the in-memory test store) and 11 more test issues already covered end to end; epic #656 closed.
 - **Retro 7's #27 and #29 applied** (Adam's OK, 2026-12-10): one checklist for paid or time-limited `api/` work; `tester` deleted, its check list in CI.md (Locally). New rules: *A correction becomes a rule*, *Real work only*.

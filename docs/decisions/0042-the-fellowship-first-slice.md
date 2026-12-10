@@ -19,7 +19,7 @@ Friends are the first time one player's data reaches another player's screen. fe
 5. **Choices the design left open, made here:**
    - **Your own waiting requests are never listed to you.** If they were, asking would reveal whether a code was real (trap 5). The answer to a request says so: "If that code is right, they’ll see your request."
    - **Asking someone who already asked you makes you friends** at once, without a second step.
-   - **The limits** fail with a plain reason and say nothing about the code: 10 asks a day (wrong codes count), 5 of your requests waiting, 20 friends, 3 new codes a day.
+   - **The limits** fail with a plain reason and say nothing about the code: 10 asks a day (wrong codes count), 5 of your requests waiting (from the last 14 days, since 2026-12-10, #702), 20 friends, 3 new codes a day.
    - **Names:** a new name with control or direction characters is refused (`profiles_display_name_plain`, `not valid` so old names don't block the migration), and every name is cleaned on its way to a friend.
    - **A friend's look** goes through the same schema as your own, and gear is kept only if it exists in the catalog in the right slot (`parseOthersLook`). Ownership isn't checked for a friend's look.
    - **A friend's house is `/house/visit/<id>`.** It is painted from their card alone. No wardrobe is rendered, and the room has no buttons. A player who isn't a friend finds "This door is closed."
