@@ -131,7 +131,9 @@ export function WordLessons({
     if (stage.kind === 'ask') return stage.questions.map((q) => q.word.audio);
     if (stage.kind === 'card') return stage.card.lines.map((l) => l.audio);
     if (stage.kind === 'book') return stage.open?.lines.map((l) => l.audio) ?? [];
-    if (stage.kind === 'roots') return roots.flatMap(([, ws]) => ws.map((x) => x.audio));
+    // the first few only: deck clips are signed in batches, and a long list would sign hundreds
+    if (stage.kind === 'roots')
+      return roots.flatMap(([, ws]) => ws.map((x) => x.audio)).slice(0, 20);
     return (chapters?.[chapterNo - 1] ?? []).slice(0, 5).map((w) => w.audio);
   }, [stage, chapters, chapterNo, roots]);
   const play = useAudio(api, upcoming);

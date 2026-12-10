@@ -313,8 +313,9 @@ test.describe('Arabic word lessons (#160)', () => {
     const root = page.getByRole('heading', { level: 3 });
     await expect(root).toHaveText(one?.root.split('.').join(' ') ?? '');
     await expect(root).toHaveAttribute('lang', 'ar');
-    await expect(page.getByText(one?.gloss ?? '', { exact: true })).toBeVisible();
-    await expect(page.getByText(two?.gloss ?? '', { exact: true })).toBeVisible();
+    const shown = (gloss = '') => gloss.replace(/;\s*/g, '; '); // as the path shows Maknuune's glosses
+    await expect(page.getByText(shown(one?.gloss), { exact: true })).toBeVisible();
+    await expect(page.getByText(shown(two?.gloss), { exact: true })).toBeVisible();
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();

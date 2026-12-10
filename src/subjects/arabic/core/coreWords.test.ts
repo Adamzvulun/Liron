@@ -287,6 +287,13 @@ describe('the Maknuune chapters (#779, ADR 0065)', () => {
     expect(w?.sentence).toBeUndefined();
   });
 
+  it('space Maknuune’s glosses after a semicolon (“busy; occupied”)', () => {
+    const glosses = WORD_CHAPTERS.flatMap((c) => c.words)
+      .filter((w) => w.deck.startsWith('mak:'))
+      .map((w) => w.gloss);
+    expect(glosses.filter((g) => /;\S/.test(g))).toEqual([]);
+  });
+
   it('skip a word the player’s deck spells the same, vowel marks ignored', () => {
     const first = makFile.words.find((x) => `mak:${x.id}` === makIds[0]);
     const lemma = first?.lemma ?? '';

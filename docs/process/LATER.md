@@ -19,7 +19,6 @@ Checked against the code on 2026-11-17; issue numbers added 2026-11-29 (all park
 
 | Item | Where it was promised | Why it waits | What un-parks it |
 |---|---|---|---|
-| **A root explorer** (#569) | [arabic-core-words.md](../game/arabic-core-words.md) §7 | Shared-root badges (311 words) and pattern badges (124 verbs, #489) came first. An explorer needs every taught word's root, which the deck doesn't give. | A root for each taught word, written and checked like the own sentences. |
 | **A combo bonus inside activities** (#570) | [economy.md](../game/economy.md) | Planned since E6. The end-of-activity screens came first, and the contracts and chests now carry the daily rhythm. | Adam wanting it after playing v3.0. |
 
 ## Not on this list
