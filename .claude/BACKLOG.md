@@ -14,7 +14,7 @@ Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../do
 - Waiting on their next failure or Adam: the flaky chest test (#646); YouTube descriptions (#644, needs the key); niche songs (#654, needs his links).
 
 ## Waiting for Adam
-- **Landing extras:** confirm #701's look; the square strip (#700: 13.0 KB of painter against 2.1 KB of page script, not built); parallax (#699, if the street feels flat); a FAQ page (#722). **Lighthouse (#708):** his OK to run it. **Product calls:** #729, #730, #731, #738, #739. **Retro 8 proposals needing his OK:** #31 (a new guard is shown to fail before review), #33 (merge the two planning rules), #35 (the reviewer's brief carries a base sha).
+- **Landing extras:** confirm #701's look; the square strip (#700: 13.0 KB of painter against 2.1 KB of page script, not built); parallax (#699, if the street feels flat); a FAQ page (#722). **Lighthouse (#708):** his OK to run it. **Product calls:** #729, #730, #731, #738, #739.
 - **Download experiment** ([#665](https://github.com/Adamzvulun/Liron/issues/665)): **parked by Adam, 2026-12-10.** Remote Control can't serve a folder to cloud sessions on his Windows app; from the cloud, every yt-dlp mode and a PO token still get 403 (the data-center address is blocked). The route left is a home-network proxy (about $1/GB, $5 top-up) run from a GitHub job; likely, not certain.
 - **The backups' restore drill** ([#645](https://github.com/Adamzvulun/Liron/issues/645)): needs his age private key.
 - **2.0.0's setup steps** ([ADR 0062](../docs/decisions/0062-backups-and-mail.md), [RUNNING](../docs/process/RUNNING.md#backups)): Resend as Supabase's mail: Adam signs up; then Claude asks for a Resend API key by the secure form, adds the domain, sets both projects' SMTP through the Supabase token, and gives Adam the DNS lines to paste in Vercel → Domains. The backups run: the first, 2026-12-06, dumped 608 KB from Postgres 17, encrypted (#633). A restore drill is owed.
@@ -22,6 +22,7 @@ Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../do
 - **After the release:** Adam deletes the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from the environment, and the `api.vercel.com` network secret if it's still there.
 
 ## Decisions while Adam was away (2026-12-10)
+- **Adam, 2026-12-10: "Ok to all"** on that report. That covers: the #701 look, #700 not built and #699 skipped (confirmed, no longer provisional); running Lighthouse; #738 option B; #739 option A; retro proposals #31, #33 and #35 (applied); and Claude's view, option 2, on #729, #730 and #731 (being built).
 - **Where to log these:** here and in each PR, not in HANDOFF, since Adam said not to touch HANDOFF until a session move. Undo: copy this list to HANDOFF.
 - **ذ said as d, ث as t?** Answered from data, not asked: on dev, the deck romanizes ث words with s or ŧ and ذ words with z or đ, never t or d. No change.
 - **#701, Morse or Arabic?** Morse W ("for Waymark"): the Arabic recordings are the licensed private deck (ADR 0023), not for a public page. Look **provisional**: a small outlined button under the Morse medallion. Undo: revert its PR.
