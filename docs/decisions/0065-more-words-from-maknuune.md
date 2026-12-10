@@ -20,7 +20,7 @@ The word path's 113 chapters use up the Lingualism deck's 3,390 words. #565 wait
 - **The same lesson** as the deck's chapters: Meet, Listen, Read and Recall, FSRS items `word:mak:<id>`, and the same gate.
 - **Latin** is made from Maknuune's CAPHI++ code in the deck's style (ʕ as 3, ɧ for ح), and Hebrew through the same bridge.
 - **Sentences:** Maknuune's own example where it has one; otherwise none, as for most deck words.
-- **Audio, made once and kept** (ADR 0013's rule): Gemini's free TTS with the Palestinian style Adam passed, 20 words a call with pauses, cut on the silences, so 300 words take 15 calls. Groq's Whisper checks each clip says its word; a clip that fails is left out with its word. Files go to `public/audio/words/`, under the same CC BY-SA notice.
+- **Audio, made once and kept** (ADR 0013's rule): Gemini's free TTS with the Palestinian style Adam passed, 20 words a call with pauses, cut on the silences, so 300 words take 15 calls. Groq's Whisper checks each clip says its word; a clip that fails is left out with its word. Files go to `public/audio/words/`, under the same CC BY-SA notice. Made 2026-12-10 by `scripts/voice-words.ts` (#778): 323 of 360 clips kept (about 1 MB), 37 words dropped because Whisper heard another word, often the standard-Arabic form (دوا as دواء); a rerun voices only the missing ids. The Gemini key is prepaid since 2026-12-10, so a rerun costs a little.
 - **Credit in the game:** the first Maknuune chapter's intro and Settings' credits name Maknuune and its license.
 - **Roots (#569):** every Maknuune word carries its root. The explorer groups taught words by root; a deck word joins when its bare spelling matches a Maknuune lemma.
 
