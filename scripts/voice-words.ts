@@ -204,7 +204,7 @@ try {
   }
 } catch (e) {
   if (!(e instanceof Quota)) throw e;
-  stopped = `Gemini quota hit: ${e.message}`;
+  stopped = `quota hit: ${e.message}`;
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
