@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { COMBO_CAP, COMBO_XP, comboAt, comboBonus, combosOf } from './combo.ts';
+import { COMBO_CAP, COMBO_RUN, COMBO_XP, comboAt, comboBonus, combosOf } from './combo.ts';
 
-const COMBO_RUN_X_CAP = 5 * COMBO_CAP;
+const COMBO_RUN_X_CAP = COMBO_RUN * COMBO_CAP;
 const rights = (n: number) => Array.from({ length: n }, () => true);
 
 describe('combo bonus (#787)', () => {
