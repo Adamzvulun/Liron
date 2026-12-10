@@ -64,9 +64,9 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Sit and talk with the regulars (AI), with memory, reputation, the Coach's tips | ✅ | E17 |
 | The regulars' tales | ✅ v1.7 | 9.5 |
 | **Songs: the singer's corner, learn lines through music, *Keep this line*** | ✅ v1.16.0 (2026-12-09) | Phase 15, #525, #528 |
-| Songs: paste the lyrics of a song heard by ear | ✅ v1.17.0 (pending merge) | #643 |
-| Songs: a song heard by ear takes the lyrics of the Tarab song it matches, with Tarab's credit | ✅ v1.17.0 (pending merge) | ADR 0063, #652 |
-| The regulars speak aloud | ✅ v1.17.0 (pending merge): Hear it at the inn, Gemini's free TTS, ADR 0064 | #342 |
+| Songs: paste the lyrics of a song heard by ear | ✅ v1.17.0 | #643 |
+| Songs: a song heard by ear takes the lyrics of the Tarab song it matches, with Tarab's credit | ✅ v1.17.0 | ADR 0063, #652 |
+| The regulars speak aloud | ✅ v1.17.0: Hear it at the inn, Gemini's free TTS, ADR 0064 | #342 |
 | Pronunciation scoring | 💤 same Azure call | #564 |
 | More word chapters past the deck | 💤 your call on a source | #565 |
 | Recordings for phrases the deck lacks: our own four, made once | ✅ | #566, #769 |
@@ -123,7 +123,7 @@ The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); 
 
 - **Now:** v1.17.0 (the regulars speak) waits for Adam's merge; then he tries a song and *Hear it* on the live site.
 - **Next:**
-  - **1.17.0, the regulars speak:** release PR open, approved 2026-12-10;
+  - **1.17.0, the regulars speak:** released 2026-12-10 (#791);
   - **1.16.0, songs:** released 2026-12-09 (15.6);
   - **2.0.0, the Fellowship opens:** a first real friend (3.7), then reset emails through Resend, a weekly league and backups (ADR 0062).
 - **Later** (by chapter):
