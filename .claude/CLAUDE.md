@@ -48,14 +48,14 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 
 - **Work to professional, industry-standard conventions, whatever the task** (Adam, 2026-11-23). Hold each piece of work to what's accepted and widely used in the field, and look it up when unsure; don't invent ad hoc patterns. If you deviate on purpose, say why in the PR or an ADR. For example:
   - **Code:** idiomatic TypeScript and React per their docs, clear names, explicit error handling, input validated at the edges, the codebase's existing patterns first.
-  - **Tests:** the testing pyramid; deterministic tests of behavior; a failing test with every bug fix. A new guard, cap or check must be shown to fail before review: turn the guarded code off once and see the test go red, with an otherwise valid input, so no other check refuses it first.
+  - **Tests:** the testing pyramid; deterministic tests of behavior; a failing test with every bug fix. An e2e waits for a signal only the finished state has (the view's own content, after its async loads), never the first thing that paints. A new guard, cap or check must be shown to fail before review: turn the guarded code off once and see the test go red, with an otherwise valid input, so no other check refuses it first.
   - **Security:** OWASP Top 10, least privilege, row-level security, a strict CSP, audited dependencies.
   - **Data and APIs:** backward-compatible migrations, REST conventions and status codes, timeouts and rate limits, privacy by design. Before review, for a paid or time-limited `api/` path write down: what the client controls (ids, durations, attempt counts, calls out of order); what a repeat or a second call at the same moment does (re-read a row after any long call); the path's worst-case time, added up from measured numbers; for an error counted as permanent, its real response bodies, probing the free cases first. A measurement counts only on the path it was taken on.
   - **Git:** small atomic commits, descriptive PRs, review before merge, semantic versioning.
   - **Design:** a consistent design system, mobile first, WCAG 2.2 AA.
   - **Game and learning design:** proven practice and evidence-based methods.
   - **Docs:** ADRs in Context, Options, Decision, Consequences form; specs with testable acceptance criteria.
-  - **Performance and ops:** measure before optimizing; reproducible CI; rollback plans.
+  - **Performance and ops:** measure before optimizing; reproducible CI; rollback plans. A change to a live service's settings (Supabase, Vercel) is done only once its new value is read back from the project it names (`waymark-prod` or `waymark-dev`), and the handover says which.
 
 - Docs are Markdown in git. If code and docs disagree, fix whichever one is wrong in the same PR. When a change alters a fact other docs restate (a status, version, rule, count, name), grep the repo for its old and new wording before review and fix every place, including the feature's row in `docs/process/FEATURE-MAP.md`, STATUS, PLAN and VERSIONS.
 - **American English** in everything a player sees: practice (not practise), traveler, color, gray, center. `tests/spelling.test.ts` checks the app and `content/`. Stored ids and keys (`hairColour`, the `grey` hair id) stay as saved profiles use them. Fix docs to American as you touch them (#126).
