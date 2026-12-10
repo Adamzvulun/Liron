@@ -15,7 +15,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Request an invitation (name, email, what you'd learn, consent) | ✅ v1.14.0 | 16.7 |
 | Visit counts without cookies (Vercel Web Analytics, landing page only) | ✅ v1.14.0 | 16.8 |
 | Own domain, www.waymarrk.com (dev: dev.waymarrk.com) | ✅ | HANDOFF 217 |
-| Landing extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap | ☐ optional | 16.15, #597 |
+| Landing extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap | ☐ optional (the sound on tap is done, #701) | 16.15, #597 |
 | Sign in at `/login`, invite links, password reset by the keeper | ✅ | 2.3, v1.2, FRIENDS.md |
 | Reset emails that reach friends (Resend as Supabase's mail; invites stay links) | ⏳ Adam's Resend setup | 2.1, #567, [ADR 0062](../decisions/0062-backups-and-mail.md) |
 

@@ -5,6 +5,7 @@ const DOT = 1.2 / 20; // seconds: one dot at 20 words a minute, the app's real s
 const W = [1, 3, 3]; // dot, dash, dash, in dots
 const RAMP = 0.005; // click-free rise and fall, as in the app
 let ctx;
+let playing; // a second tap restarts W rather than overlapping it
 
 if (button && 'AudioContext' in window) {
   button.hidden = false;
@@ -24,6 +25,8 @@ if (button && 'AudioContext' in window) {
       key.gain.linearRampToValueAtTime(0, off);
       at = off + DOT;
     }
+    playing?.stop();
+    playing = osc;
     osc.connect(key).connect(ctx.destination);
     osc.start();
     osc.stop(at);
