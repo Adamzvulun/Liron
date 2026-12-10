@@ -54,6 +54,8 @@ The release PR for v1.1.0 (#371), which runs every spec on the phone too, took 7
 
 What a player feels when the site loads, each with a ceiling that CI enforces in `tests/e2e/load-budget.spec.ts`. Times are taken on the production build, in a phone-sized window with the CPU slowed 4×.
 
+A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.75–1.0 s, one 0.5–0.7 s startup task, no idle long tasks; see [the note](../research/square-phone-perf-2026-12.md).
+
 | What | Measured | Ceiling |
 |---|---|---|
 | Script downloaded on the first visit (gzipped) | 172.9 kB | 199 kB (plus 15%) |
