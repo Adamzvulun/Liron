@@ -39,7 +39,7 @@ Adam, 2026-12-10: once a plan is agreed (or a research and planning phase ends),
   - "After #N" for each dependency.
 
   Leave no "decide X" inside a build issue. A choice only Adam can make is its own `needs:adam` issue, and so is anything that costs money, shares data or needs his keys.
-- **Only real work** (CLAUDE.md, *Real work only*): each issue's *Why* names the need it meets, checked in the code, logs or docs.
+- **Only real work** (CLAUDE.md, *Real work only*): each issue's *Why* names the need it meets, checked in the code, logs or docs. A coverage gap counts only after checking the browser suite and the other tests too (unit coverage alone overstates it), and only where a break would lose data, money or access.
 - **Count everything the plan implies,** not only features: tests, e2e and axe checks for new screens, docs that restate the facts, migrations, release steps, and the cleanup after.
 - **Check against Adam's words:** reread his request and tick off each thing he asked for. Ordering is not cutting, so later items get issues too.
 - **Queue them** in `.claude/BACKLOG.md` Next, in build order, ready ones first. Aim for at least 3–4 hours of ready work (about 6–8 issues) that doesn't wait on Adam.

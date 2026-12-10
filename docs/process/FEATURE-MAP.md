@@ -4,7 +4,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 
 - **Why this format:** a feature map is the product's features grouped by area, each with a status. Product tools such as Productboard call it the feature hierarchy. The order here follows the player's path through the game, as in Jeff Patton's user story mapping, and **Now / Next / Later** at the end slices it by release.
 - **Kept current by:** the orchestrator, whenever a feature changes status (with STATUS and PLAN). PLAN.md and the issues stay the source of truth for tasks.
-- **Last checked:** 2026-12-09 (the songs rows), 2026-12-05 for the rest, against PLAN, VERSIONS (with ADR 0061), LATER, STATUS and the open issues.
+- **Last checked:** 2026-12-10 (the songs rows), 2026-12-05 for the rest, against PLAN, VERSIONS (with ADR 0061), LATER, STATUS and the open issues.
 
 **Status:** ✅ live on www.waymarrk.com · 🧪 built, on `dev` only · 🌑 live but switched off · ⏳ waiting on Adam · 💤 parked (LATER.md) · ☐ not built
 
@@ -65,6 +65,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The regulars' tales | ✅ v1.7 | 9.5 |
 | **Songs: the singer's corner, learn lines through music, *Keep this line*** | ✅ v1.16.0 (2026-12-09) | Phase 15, #525, #528 |
 | Songs: paste the lyrics of a song heard by ear | 🧪 on dev | #643 |
+| Songs: a song heard by ear takes the lyrics of the Tarab song it matches, with Tarab's credit | 🧪 on dev | ADR 0063, #652 |
 | The regulars speak aloud | 💤 ⏳ your call on Azure | #342 |
 | Pronunciation scoring | 💤 same Azure call | #564 |
 | More word chapters past the deck | 💤 your call on a source | #565 |

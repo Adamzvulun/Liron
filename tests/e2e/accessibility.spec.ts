@@ -1,10 +1,20 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { emailLinkFragment, fakeSupabase, friendCard, signedIn } from './fake-supabase.ts';
+import {
+  deckWord,
+  emailLinkFragment,
+  fakeSupabase,
+  friendCard,
+  GREETINGS,
+  lessonWord,
+  pathWord,
+  signedIn,
+} from './fake-supabase.ts';
+import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 
-// Every screen against WCAG 2.2 A and AA (2.2 since #691), with axe-core (ADR 0051). Adam, 2026-11-19: "not
+// Every screen (the Caravanserai's views each with their own content, below) against WCAG 2.2 A and AA (2.2 since #691), with axe-core (ADR 0051). Adam, 2026-11-19: "not
 // automatically every CI, once we push a major release". So it runs on a release PR into `main`
 // and on every local run, like the phone's full set (playwright.config.ts), and is skipped on a
 // PR into `dev`.
@@ -12,6 +22,62 @@ const release = !process.env.CI || process.env.PHONE_ALL === '1';
 
 const MORSE = { unlocked: 24, met: [...'KMURESNAPTLWI.JZ=FOY,VG5'], trials: [1, 2] };
 const BASMA = '00000000-0000-0000-0000-0000000000b2';
+
+// The Caravanserai's views need a deck, or each shows only "the deck's words haven't been loaded".
+// Seeds as in each feature's own spec; `ready` is a control only the real view has.
+const LESSON_ROWS = ['بيت', 'تين', 'أنا', 'بنت', 'نبي', 'يابا', 'بنّ', 'تبن', 'باب', 'بابا'].map(
+  (arabic, i) => lessonWord(i + 1, arabic, `word ${i + 1}`),
+);
+const ARABIC = ['نعم', 'لا', 'شكرا', 'عفوا', 'آسف', 'مرحبا', 'صباح', 'أهلا'];
+const WORD_ROWS = (pack.items[0]?.data.words ?? []).slice(0, 8).map((w, i) => ({
+  ...deckWord(i + 1, ARABIC[i] ?? 'كلمة', w.gloss),
+  item_id: w.deck,
+}));
+const ECHO_ROWS = ['حسك', 'حشك', 'حسن', 'حكم', 'حشم', 'هسك', 'هشك', 'هسن', 'هكم', 'هشم'].map(
+  (arabic, i) => ({
+    ...pathWord(i + 1, arabic, `word ${i + 1}`),
+    data: {
+      ...pathWord(i + 1, arabic, `word ${i + 1}`).data,
+      pronunciation: i < 5 ? 'ɧask' : 'hask',
+    },
+  }),
+);
+const GUEST = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
+const MET5 = ['letter:alef', 'letter:beh', 'letter:teh', 'letter:noon', 'letter:yeh'];
+const VIEWS = [
+  { view: 'lesson', state: null, rows: LESSON_ROWS, ready: /^Meet a letter · 1 of 8$/ },
+  { view: 'listen', state: { lesson: 4, met: [] }, rows: LESSON_ROWS, ready: 'Begin' },
+  { view: 'read', state: { lesson: 4, met: [] }, rows: LESSON_ROWS, ready: 'Begin' },
+  { view: 'write', state: { lesson: 1, met: MET5 }, rows: LESSON_ROWS, ready: 'Trace the letter' },
+  { view: 'phrases', state: null, rows: GREETINGS, ready: 'At the door' },
+  { view: 'words', state: GUEST, rows: WORD_ROWS, ready: 'Chapter 1' },
+  {
+    view: 'trial',
+    state: { lesson: 8, done: true, sessions: 20 },
+    rows: LESSON_ROWS,
+    ready: 'Read the sign',
+  },
+  {
+    view: 'regular',
+    state: { ...GUEST, words: { chapter: 2 } },
+    rows: WORD_ROWS,
+    ready: 'Begin the trial',
+  },
+  {
+    view: 'chat',
+    state: { ...GUEST, chat: { hebrew: false } },
+    rows: [],
+    ready: 'Who will you sit with?',
+  },
+  { view: 'echo', state: { lesson: 2 }, rows: ECHO_ROWS, ready: 'ḥ or h' },
+  {
+    view: 'gate',
+    state: { ...GUEST, ranks: ['guest', 'storyteller'] },
+    rows: [],
+    // The gate's button, not its title: the title shows on the locked gate too.
+    ready: 'Go to the gate',
+  },
+];
 
 const SCREENS = [
   '/',
@@ -38,10 +104,6 @@ const SCREENS = [
   '/signal-tower?open=wire',
   '/signal-tower?open=beacon',
   '/signal-tower?open=trial',
-  '/caravanserai?open=lesson',
-  '/caravanserai?open=words',
-  '/caravanserai?open=chat',
-  '/caravanserai?open=echo',
 ];
 
 /** What axe finds on the page as it stands, one line per problem and element. */
@@ -193,6 +255,20 @@ test.describe('accessibility (ADR 0051)', () => {
     await expect(page.getByRole('heading', { name: 'Your songbook' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
   });
+
+  for (const { view, state, rows, ready } of VIEWS) {
+    test(`/caravanserai?open=${view}, with its content`, async ({ page }) => {
+      await signedIn(page, [], [], state, rows);
+      await page.goto(`/caravanserai?open=${view}`);
+      await expect(
+        page
+          .getByText(ready)
+          .or(page.getByRole('button', { name: ready, exact: true }))
+          .first(),
+      ).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+    });
+  }
 
   for (const path of SCREENS) {
     test(`${path}`, async ({ page }) => {
