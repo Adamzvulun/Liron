@@ -19,7 +19,7 @@ Checked against the code on 2026-11-17; issue numbers added 2026-11-29 (all park
 
 | Item | Where it was promised | Why it waits | What un-parks it |
 |---|---|---|---|
-| **A combo bonus inside activities** (#570) | [economy.md](../game/economy.md) | Planned since E6. The end-of-activity screens came first, and the contracts and chests now carry the daily rhythm. | Adam wanting it after playing v3.0. |
+| **A combo bonus in the other activities** (#570; letters and word sessions have it, #787) | [economy.md](../game/economy.md) | Planned since E6. The end-of-activity screens came first, and the contracts and chests now carry the daily rhythm. | Adam wanting it after playing v3.0. |
 
 ## Not on this list
 

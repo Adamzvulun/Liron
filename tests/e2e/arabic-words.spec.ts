@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures.ts';
-import { deckWord, signedIn, type SubjectCall } from './fake-supabase.ts';
+import { deckWord, listenForAudio, played, signedIn, type SubjectCall } from './fake-supabase.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import mak from '../../content/arabic/maknuune-words.json' with { type: 'json' };
 import grammar from '../../content/arabic/grammar.json' with { type: 'json' };
@@ -40,6 +40,47 @@ test.describe('Arabic word lessons (#160)', () => {
     const card = await shut.boundingBox();
     const width = page.viewportSize()?.width ?? 0;
     expect(Math.abs((card?.x ?? 0) * 2 + (card?.width ?? 0) - width)).toBeLessThan(4);
+  });
+
+  test('5 right in a row shows a quiet combo mark, and no sooner (#787)', async ({ page }) => {
+    await listenForAudio(page);
+    const state = {
+      ...GUEST,
+      words: { chapter: 1, met: FIRST.map((w) => w.deck), cards: ['grammar:no-is'] },
+    };
+    await signedIn(page, [], [], state, WORDS);
+    await page.goto('/caravanserai?open=words');
+    await page.getByRole('button', { name: 'Start a session' }).click();
+    const done = new Set<number>();
+    const kicker = page.getByText(/^(Listen|Read|Recall) · \d+ of \d+$/);
+    for (let i = 1; i <= 5; i++) {
+      await expect(kicker).toContainText(`· ${i} of`);
+      const kind = (await kicker.textContent())?.split(' ')[0];
+      const lastWord = async () =>
+        Number(/w(\d+)\.mp3$/.exec((await played(page)).at(-1) ?? '')?.[1]);
+      let gloss = '';
+      if (kind === 'Listen') {
+        // Each word comes once, so the newest recording not yet answered is this question's.
+        await expect
+          .poll(async () => !done.has(await lastWord()) && (await lastWord()) > 0)
+          .toBe(true);
+        gloss = FIRST[(await lastWord()) - 1]?.gloss ?? '';
+      } else if (kind === 'Read') {
+        const arabic = (await page.locator('.arabic__word bdi').textContent()) ?? '';
+        gloss = FIRST[ARABIC.indexOf(arabic)]?.gloss ?? '';
+      } else {
+        gloss = (await page.locator('.arabic__word--meaning').textContent()) ?? '';
+      }
+      done.add(FIRST.findIndex((w) => w.gloss === gloss) + 1);
+      const choices = page.getByRole('group', { name: 'Choices' });
+      const pick = kind === 'Recall' ? ARABIC[FIRST.findIndex((w) => w.gloss === gloss)] : gloss;
+      await choices.getByRole('button', { name: pick, exact: true }).click();
+      await expect(page.getByText('Right!', { exact: true })).toBeVisible();
+      // The mark shows on the fifth right answer only, inside the polite live region.
+      if (i < 5) await expect(page.getByText('Combo ×1')).toHaveCount(0);
+      else await expect(page.locator('[aria-live="polite"]').getByText('Combo ×1')).toBeVisible();
+      if (i < 5) await page.getByRole('button', { name: 'Next', exact: true }).click();
+    }
   });
 
   test('a regular whose trial you passed tells you a tale (#491)', async ({ page }) => {

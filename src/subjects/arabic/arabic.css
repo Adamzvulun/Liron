@@ -342,6 +342,12 @@
   font-weight: 800;
 }
 
+.arabic__combo {
+  color: #2f6b1e;
+  font-weight: 800;
+  font-size: 0.9em;
+}
+
 .arabic__bad {
   color: #8a2a18;
   font-weight: 800;

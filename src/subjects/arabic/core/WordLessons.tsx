@@ -39,6 +39,7 @@ import {
   type GrammarCard,
 } from './grammar.ts';
 import { reportWords, reportWordTrial, scoreOfWords, type WordAnswer } from './report.ts';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 import { BINYAN } from './verbShapes.ts';
@@ -512,6 +513,7 @@ export function WordLessons({
           count={stage.questions.length}
           play={play}
           pool={pool}
+          before={stage.answers.map((a) => a.right)}
           onAnswered={(right, now) => {
             const answers = [...stage.answers, { question: current, right }];
             if (stage.index + 1 < stage.questions.length)
@@ -538,10 +540,7 @@ export function WordLessons({
             </p>
           )}
           <p className="arabic__xp">
-            +
-            {wordXp(stage.answers.filter((a) => a.right).length, false) +
-              (stage.passed ? stage.trial.trial.xp : 0)}{' '}
-            XP
+            +{wordXp(stage.answers, false) + (stage.passed ? stage.trial.trial.xp : 0)} XP
           </p>
           {stage.passed && taleOf(stage.trial.number) && (
             <button
@@ -585,9 +584,7 @@ export function WordLessons({
                     ? `A good session: ${progress.words.streak}/${PASSES_NEEDED} toward the chapter.`
                     : `Reach ${Math.round(PASS_SCORE * 100)}% to count toward the chapter.`}
           </p>
-          <p className="arabic__xp">
-            +{wordXp(stage.answers.filter((a) => a.right).length, stage.passed)} XP
-          </p>
+          <p className="arabic__xp">+{wordXp(stage.answers, stage.passed)} XP</p>
           <ul className="arabic__words">
             {stage.answers.map((a) => (
               <li key={a.question.word.deck} className={a.right ? 'is-right' : 'is-wrong'}>
@@ -890,6 +887,7 @@ function Ask({
   count,
   play,
   pool,
+  before,
   onAnswered,
 }: {
   question: WordQuestion;
@@ -897,6 +895,8 @@ function Ask({
   count: number;
   play: (path: string) => void;
   pool: readonly CoreWord[];
+  /** The answers so far, for the combo mark. */
+  before: readonly boolean[];
   onAnswered: (right: boolean, now: number) => void;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
@@ -967,6 +967,7 @@ function Ask({
               </>
             )}
           </p>
+          {picked === question.answer && <ComboMark before={before} />}
           <WordCard word={word} play={play} pool={pool} />
           <SayWord key={word.deck} word={word} play={play} />
           <button

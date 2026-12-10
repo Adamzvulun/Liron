@@ -21,7 +21,6 @@ export async function reportWords(
   seconds: number,
   at = new Date(),
 ): Promise<void> {
-  const right = answers.filter((a) => a.right).length;
   await api.saveSession({
     state: next,
     reviews: answers.map((a) => ({ itemId: a.question.word.itemId, grade: gradeOf(a.right) })),
@@ -30,7 +29,7 @@ export async function reportWords(
       itemId: a.question.word.itemId,
       score: a.right ? 1 : 0,
     })),
-    xp: wordXp(right, passed),
+    xp: wordXp(answers, passed),
     minutes: seconds / 60,
     events: [
       { kind: 'word-session' },
@@ -53,7 +52,6 @@ export async function reportWordTrial(
   met: ReadonlySet<string> = new Set(answers.map((a) => a.question.word.deck)),
   at = new Date(),
 ): Promise<void> {
-  const right = answers.filter((a) => a.right).length;
   await api.saveSession({
     state: next,
     // Only words you've met get a review card: a card for one the path hasn't taught yet would
@@ -66,7 +64,7 @@ export async function reportWordTrial(
       itemId: a.question.word.itemId,
       score: a.right ? 1 : 0,
     })),
-    xp: wordXp(right, false) + (trial.passed ? trial.xp : 0),
+    xp: wordXp(answers, false) + (trial.passed ? trial.xp : 0),
     minutes: seconds / 60,
     events: [
       { kind: 'word-session' },
