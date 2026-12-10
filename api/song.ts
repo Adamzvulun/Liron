@@ -783,7 +783,6 @@ async function claudeOn(c: Ctx) {
   return claudeAllowed(spent, c.env);
 }
 
-/** Explains distinct lines: Claude, then Gemini text (never for a line holding a fix), then Groq. */
 /** Gemini's explaining of the lines, as raw JSON (unchecked), or null. */
 async function geminiExplain(c: Ctx, key: string, user: string) {
   const { text } = await gemini(
@@ -829,6 +828,7 @@ async function groqExplain(c: Ctx, key: string, user: string) {
   }
 }
 
+/** Explains distinct lines: Claude, then Gemini text (never for a line holding a fix), then Groq. */
 export async function explainBatch(c: Ctx, texts: readonly string[], hasFix: boolean) {
   const { GEMINI_SONGS_API_KEY: gk, GROQ_API_KEY: qk } = c.env;
   const user = explainUser(texts);
