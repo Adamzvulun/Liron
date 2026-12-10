@@ -175,6 +175,10 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 | Signed out (`signed-out`) | “The singer needs a connection and your sign-in. Check yours and try again.” |
 | Offline, a failed call (`failed`), or a code the corner doesn't know | “The singer needs a connection. Check yours and try again.” |
 
+| The player itself can't play the video (any other player error) | “The player couldn’t play this video.” |
+| The songbook won't load | “Your songbook needs a connection. Check yours and reload the page.” |
+| The corner can't start (no Supabase, or its first load fails) | “The singer’s corner needs a connection. Check yours and reload the page.” |
+
 The function's `method` (405) is never sent by the corner. The corner's own lines that aren't function errors (a held or unmatched paste, the player's own errors, the review cards) are in the requirements above, not here.
 
 ## Tarab matching (ADR 0063)

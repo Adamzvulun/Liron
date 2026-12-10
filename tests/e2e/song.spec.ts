@@ -44,6 +44,7 @@ window.YT = { Player: class {
     this.host = o.host;
     window.__yt.host = o.host;
     setTimeout(o.events.onReady, 0);
+    if (window.__ytError) setTimeout(() => o.events.onError({ data: window.__ytError }), 0);
   }
   getCurrentTime() { return window.__yt.time; }
   getDuration() { return window.__yt.duration; }
@@ -365,6 +366,7 @@ test('each way a song can’t be heard says why, in words', async ({ page }) => 
     ['lookup', 429, { error: 'site-limit' }, 'The singer is resting.'],
     ['listen', 404, { error: 'not-found' }, 'The singer can’t find that song.'],
     ['lookup', 503, { error: 'not-set-up' }, 'The singer isn’t set up here yet.'],
+    ['lookup', 400, { error: 'bad-request' }, 'The singer couldn’t read that request.'],
     ['lookup', 401, { error: 'signed-out' }, 'needs a connection and your sign-in'],
     // A code the corner doesn't know (a newer function, a proxy's page) reads as a lost connection.
     ['lookup', 502, { error: 'bad-gateway' }, 'The singer needs a connection. Check yours'],
@@ -386,6 +388,28 @@ test('each way a song can’t be heard says why, in words', async ({ page }) => 
     await page.getByRole('button', { name: 'Sing it' }).click();
     await expect(page.getByText(c[3])).toBeVisible();
   }
+});
+
+test('a player error other than "can’t embed" says the player couldn’t play it', async ({
+  page,
+}) => {
+  await setup(page);
+  await page.addInitScript(() => ((window as never as { __ytError: number }).__ytError = 5));
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await expect(page.getByRole('alert')).toContainText('The player couldn’t play this video.');
+});
+
+test('a songbook that won’t load says it needs a connection', async ({ page }) => {
+  await setup(page);
+  await page.route('**/rest/v1/songbook*', (route) =>
+    route.fulfill({ status: 500, json: { message: 'down' } }),
+  );
+  await page.goto('/caravanserai?open=song');
+  await expect(
+    page.getByText('Your songbook needs a connection. Check yours and reload the page.'),
+  ).toBeVisible();
 });
 
 test('a singer who stays busy is asked six times, then the corner says so', async ({ page }) => {

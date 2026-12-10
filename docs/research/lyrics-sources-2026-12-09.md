@@ -32,10 +32,10 @@ All pages accessed 2026-12-09. Other datasets (1milion_token_EGY_songs, Habibi, 
 
 ## Update, 2026-12-10
 
-A second pass (the queue's #644) changed nothing above and added:
+A second pass (the queue's #644; its pages accessed 2026-12-10) changed nothing above and added:
 - **Lyrics.ovh** ([site](https://lyrics.ovh), [code](https://github.com/NTag/lyrics.ovh)): plain text, no timings, no key, no stated limits or terms. The MIT license covers its code, not the lyrics. It asks LRCLIB first, then NetEase, eLyrics.net and Paroles.net, with no sign of Arabic coverage. It would send the artist and title to a third party. **No.**
 - **ArzEn-MultiGenre** ([Mendeley](https://data.mendeley.com/datasets/6k97jty9xg/3)): CC BY 4.0, but 25,557 Egyptian–English segment pairs, not whole songs. **No.**
-- Question 2 is answered: Adam said yes, and Tarab matching is built for internal correction (ADR 0063). Question 1, the YouTube key, is still his.
+- Question 2 is half answered: Adam's OK covers internal correction, and Tarab matching is built (ADR 0063); whether Tarab's wording may reach players is still open there. Question 1, the YouTube key, is still his.
 
 ## Not verified
 
