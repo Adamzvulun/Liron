@@ -30,6 +30,13 @@ All pages accessed 2026-12-09. Other datasets (1milion_token_EGY_songs, Habibi, 
 2. **Tarab:** OK to use a dataset whose lyrics' rights are unclear, for internal correction only, never shown?
 3. **Paid licenses** (Musixmatch, LyricFind): not advised.
 
+## Update, 2026-12-10
+
+A second pass (the queue's #644) changed nothing above and added:
+- **Lyrics.ovh** ([site](https://lyrics.ovh), [code](https://github.com/NTag/lyrics.ovh)): plain text, no timings, no key, no stated limits or terms. The MIT license covers its code, not the lyrics. It asks LRCLIB first, then NetEase, eLyrics.net and Paroles.net, with no sign of Arabic coverage. It would send the artist and title to a third party. **No.**
+- **ArzEn-MultiGenre** ([Mendeley](https://data.mendeley.com/datasets/6k97jty9xg/3)): CC BY 4.0, but 25,557 Egyptian–English segment pairs, not whole songs. **No.**
+- Question 2 is answered: Adam said yes, and Tarab matching is built for internal correction (ADR 0063). Question 1, the YouTube key, is still his.
+
 ## Not verified
 
 Musixmatch's official plans and terms, Genius's terms page, LyricFind's prices, the other datasets' licenses, and how many of our songs Tarab holds. Confidence is high on YouTube and low on the rest.
