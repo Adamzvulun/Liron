@@ -183,9 +183,10 @@ export function Karaoke({
         ...(problem === 'cant-embed' && { cant: true as const }),
       });
 
-    const go = async () => {
+    // Opens the YouTube player in `el`; returns the video's length once YouTube knows it, or 0 if it never does or the run has ended.
+    const openPlayer = async () => {
       const yt = await loadYouTube();
-      if (!alive()) return;
+      if (!alive()) return 0;
       let ready!: () => void;
       const opened = new Promise<void>((r) => (ready = r));
       const p = new yt.Player(el, {
@@ -198,7 +199,7 @@ export function Karaoke({
       });
       player.current = p;
       await opened;
-      if (!alive()) return;
+      if (!alive()) return 0;
       setPlayerUp(true);
       // The length is 0 until YouTube knows it.
       let seconds = p.getDuration();
@@ -206,34 +207,52 @@ export function Karaoke({
         await sleep(200);
         seconds = p.getDuration();
       }
-      if (!alive()) return;
-      if (!(seconds > 0)) return say('failed');
+      return seconds > 0 ? seconds : 0;
+    };
 
-      let answer = await sing.call({ op: 'lookup', video, duration: Math.ceil(seconds) });
-      if (!alive()) return;
-      setTitle(answer.title ?? '');
+    // This player's own place in the song: their nudge and the lines they kept.
+    const loadMine = async () => {
       const book = await db.from('songbook').select('nudge').eq('video_id', video);
       const saved = Number((book.data as { nudge: unknown }[] | null)?.[0]?.nudge);
       if (alive() && Number.isFinite(saved)) setNudge(saved);
       const mine = await db.from('songbook_lines').select('line').eq('video_id', video);
       if (alive() && mine.data)
         setKept(new Set((mine.data as { line: number }[]).map((r) => r.line)));
-      if (answer.approx?.length) setApprox(answer.approx);
-      if (!alive()) return;
-      setPhase(answer.state === 'ready' ? 'ready' : 'listening');
-      // The first listen is now; the retries follow at 30 s, 1, 2, 4 and 8 minutes.
+    };
+
+    // The first listen is now; the retries follow at 30 s, 1, 2, 4 and 8 minutes. Returns the last
+    // answer and the attempt that gave it, or null once the corner gives up or closes.
+    const listenUntilHeard = async (first: SongAnswer) => {
+      let answer = first;
       let attempt = 0;
       for (; answer.state === 'listening' && alive(); attempt++) {
         const wait = attempt > 0 ? RETRY_SECONDS[attempt - 1] : 0;
-        if (wait === undefined)
-          return (
-            alive() && setPhase({ say: 'The singer is still busy. Open this song again later.' })
-          );
+        if (wait === undefined) {
+          if (alive()) setPhase({ say: 'The singer is still busy. Open this song again later.' });
+          return null;
+        }
         await sleep(wait * 1000);
-        if (!alive()) return;
+        if (!alive()) return null;
         answer = await sing.call({ op: 'listen', video, attempt });
       }
+      return alive() ? { answer, attempt: Math.max(0, attempt - 1) } : null;
+    };
+
+    const go = async () => {
+      const seconds = await openPlayer();
       if (!alive()) return;
+      if (!seconds) return say('failed');
+
+      const looked = await sing.call({ op: 'lookup', video, duration: Math.ceil(seconds) });
+      if (!alive()) return;
+      setTitle(looked.title ?? '');
+      await loadMine();
+      if (looked.approx?.length) setApprox(looked.approx);
+      if (!alive()) return;
+      setPhase(looked.state === 'ready' ? 'ready' : 'listening');
+      const heard = await listenUntilHeard(looked);
+      if (!heard) return;
+      const { answer, attempt } = heard;
       if (answer.state === 'failed')
         return setPhase({ say: FAILURES[answer.failure ?? ''] ?? PROBLEM_TEXT.failed });
       setSong(answer);
@@ -241,9 +260,7 @@ export function Karaoke({
       // A song heard by ear is settled once, then every line is explained.
       if (answer.source === 'heard') {
         // The attempt the listen succeeded on, so the second listen is a different model.
-        await sing
-          .call({ op: 'settle', video, attempt: Math.max(0, attempt - 1) })
-          .catch(() => undefined);
+        await sing.call({ op: 'settle', video, attempt }).catch(() => undefined);
         await refresh(alive);
       }
       await explainAll(alive);

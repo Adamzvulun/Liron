@@ -3,17 +3,22 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- Nothing.
+- **The song screen's effect split** (Karaoke.tsx, reviewer PASS): open its PR, fix the openPlayer comment nit, merge when green.
 
 ## Next
-Adam, 2026-12-09: "Ok to all else" (Tarab, the #648 refactors, #653's live tries); Hydrogen left to Claude:
-1. **Tarab for songs heard by ear** ([ADR 0063](../docs/decisions/0063-tarab-for-heard-songs.md), #652): built; after the merge, the `Tarab` workflow uploads the file to dev (it waits for the bucket). Check its run, then try a by-ear song Tarab holds on the dev site.
-2. **#653's live tries:** 3–4 odd real videos on the dev site, about $0.03 a listen with lyrics, $0.07 by ear; watch `song: Gemini busy` in the logs too.
-3. **Songs refactors** (the #648 audit, on the issue): all approved, none urgent.
-4. **Test-coverage gaps in risky code** ([#656](https://github.com/Adamzvulun/Liron/issues/656)): the progress store is done; the next areas follow.
-5. **The flaky chest test on the phone** ([#646](https://github.com/Adamzvulun/Liron/issues/646)): not reproduced in 24 loaded runs; waits for its next failure with a trace.
-6. **YouTube descriptions as lyrics** ([#644](https://github.com/Adamzvulun/Liron/issues/644), research done): measure 30+ videos once Adam gives the key.
-7. **Niche songs** ([#654](https://github.com/Adamzvulun/Liron/issues/654)): needs Adam's song links.
+Adam, 2026-12-10: split the work into small issues that fill hours of away work. Each is about 30–60 minutes; take them in this order.
+1. **/retro** (14 tasks since the last one).
+2. **Before the next release:** the Tarab upload to prod in the release steps (#695); a live try on dev of a by-ear song Tarab holds, and #653's odd videos (approved, a few cents).
+3. **Accessibility:** WCAG 2.2 AA in the axe suite (#691); axe for Listen, Read, Write (#692); for Phrases, Trial, Regulars, gate (#693).
+4. **Performance baseline:** a Lighthouse run on dev, written down (#708, feeds #137).
+5. **Songs:** the Tarab e2e (#694); the songs architecture in RUNNING (#696); the three shortcuts in `api/song.ts` (#698).
+6. **Spell's 200-word shortcut** (#697).
+7. **Tests, risky code first** (#656): progress store (#681), auth and Supabase store (#689), fellowship wire (#688), Tarab packer (#677), Anki reader (#678), pack cache (#686), home live (#687), dialog focus (#682), recorder (#683), echo player (#675), lesson audio (#679), Morse audio (#685), glyph (#684), stage (#680), square (#676), player and YouTube (#690), avatar painter (#674).
+8. **Security headers** against OWASP (#709); **dependency updates** (#707).
+9. **Ponytail audits:** fellowship (#702), home (#703), player and economy (#704), Morse (#705), Arabic lessons (#706).
+10. **Docs:** FEATURE-MAP and STATUS check (#714); American English in docs/game (#710), decisions (#711), research and discovery (#712), process and design (#713).
+11. **Landing extras** (#597): peek-at-the-square strip, weight first (#700); a sound on tap (#701); hero parallax (#699). Adam has the final look.
+- Waiting on their next failure or Adam: the flaky chest test (#646); YouTube descriptions (#644, needs the key); niche songs (#654, needs his links).
 
 ## Waiting for Adam
 - **Download experiment** ([#665](https://github.com/Adamzvulun/Liron/issues/665)): **parked by Adam, 2026-12-10.** Remote Control can't serve a folder to cloud sessions on his Windows app; from the cloud, every yt-dlp mode and a PO token still get 403 (the data-center address is blocked). The route left is a home-network proxy (about $1/GB, $5 top-up) run from a GitHub job; likely, not certain.
