@@ -71,7 +71,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Pronunciation scoring | 💤 same Azure call | #564 |
 | More word chapters past the deck | 💤 your call on a source | #565 |
 | Recordings for phrases the deck lacks: our own four, made once | ✅ | #566, #769 |
-| A root explorer | 💤 | #569 |
+| A root explorer: "Roots" at the innkeeper’s table lists the met words that share a root, each playable | 🧪 | #569, #782 |
 | Songs: word-level timing, and scoring your singing | 💤 | #563 |
 
 ## 6. Signal Tower: Morse
