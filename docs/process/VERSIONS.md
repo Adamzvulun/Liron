@@ -240,12 +240,17 @@ Phase 11 (#496), planned as v1.9.0. After v1.14.0, semantic versions can only go
 
 Phase 15 (#522), planned as v1.13.0: paste a YouTube link and learn the song, line by line, in karaoke style ([song-karaoke.md](../game/song-karaoke.md), ADR 0059 Accepted). Its build shipped dark in v1.14.0; 15.6 switched it on, with everything `dev` held (the weekly league, the backups, the Signal Tower fix). Notes: [releases/v1.16.0.md](releases/v1.16.0.md).
 
+### v1.17.0 — The regulars speak *(release PR open; Adam approved 2026-12-10)*
+
+Everything `dev` held on 2026-12-10: the regulars' voices with *Hear it* (#342, ADR 0064), our own four phrases with audio (#769), songs heard by ear (pasted lyrics, Tarab's words, LRCLIB for two-script titles, Hydrogen first) and the audits since v1.16.0. Notes: [releases/v1.17.0.md](releases/v1.17.0.md).
+
 ## The road ahead: 2.0.0 and after *(accepted 2026-12-05, [ADR 0061](../decisions/0061-the-road-past-one-x.md))*
 
 The map above was drawn before [ADR 0049](../decisions/0049-one-zero-ships-what-dev-holds.md). v1.0.0 then shipped the whole of 1.0 to 3.0, so the chapters it named are spent. Every release since has been 1.x, because nothing was new in kind. The rule itself still holds ([ADR 0040](../decisions/0040-versions-on-a-map.md)): **X is a new chapter, something a player meets for the first time; Y is a planned release inside it; Z is a fix.** This map applies that rule to what's left. Adam accepted it on 2026-12-05, with more road before the third guild. Each chapter opens on one decision of Adam's, so none of them has a date.
 
 | Version | Chapter | What's new in kind | Opens when | Inside it (Y releases) |
 |---|---|---|---|---|
+| **1.17.0** | (still 1.x) The regulars speak | The regulars read their lines aloud (*Hear it*), songs heard by ear get better | Release PR open; Adam approved 2026-12-10 ([notes](releases/v1.17.0.md)) | Built free on Gemini ([ADR 0064](../decisions/0064-the-regulars-speak-aloud.md)); 3.0.0 keeps the paid voices |
 | **1.16.0** | (still 1.x) Songs | Learn lines from a song you paste | Released 2026-12-09 ([notes](releases/v1.16.0.md)) | Then 1.x stays open for small things: the combo bonus (#570), pre-rendered scenery (#137) |
 | **2.0.0** | **The Fellowship opens** | Waymark stops being a game for one: a real friend plays beside Adam | Adam adds a first friend (3.7, #332), after trying [FRIENDS.md](FRIENDS.md) once (gate 2.3) | 2.1 reset emails through Resend (#567, ADR 0062); 2.2 a weekly league (#571); 2.3 weekly encrypted backups (#568, ADR 0062), since a friend's progress is data we keep for someone else |
 | **3.0.0** | **Voices** | The city speaks, and judges how you speak | Adam's yes on Azure (#564; paid) | 3.1 the regulars speak aloud (moved: built free on Gemini, #342, ADR 0064); 3.2 pronunciation scoring; 3.3 scoring your singing (#563); recordings of the forms to a woman (#566; our own four phrases moved: built, #769) |
