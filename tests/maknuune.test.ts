@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applySenses,
   dropFunctionWords,
   filterRows,
   oneWordPerSpelling,
@@ -76,9 +77,14 @@ describe('maknuune ranking', () => {
   const words = [w(1, 'كَلْب'), w(2, 'بَيْت'), w(3, 'قِطّة'), w(4, 'نَجْم')];
 
   it('ranks by whole-token count, strips a prefix, ties by id, drops zero counts', () => {
-    const sentences = ['البيت كبير', 'وبيت جديد', 'كلب', 'قطة', 'كلبان', 'ببيت'];
-    // بيت x3 (ال, وب, ب), كلب x1 (not كلبان), قطة x1, نجم x0
+    const sentences = ['البيت كبير', 'وبيت جديد', 'كلب', 'قطة', 'كلبان', 'بالبيت'];
+    // بيت x3 (ال, وب, بال), كلب x1 (not كلبان), قطة x1, نجم x0
     expect(rankWords(words, sentences).map((x) => x.id)).toEqual([2, 1, 3]);
+  });
+
+  it('never strips a bare ب, ل or ف', () => {
+    const out = rankWords([w(1, 'عَضّ'), w(2, 'بَيْت')], ['بعض', 'لبيت', 'فبيت', 'بالبيت']);
+    expect(out.map((x) => x.id)).toEqual([2]);
   });
 
   it('keeps only the first `limit`', () => {
@@ -119,5 +125,14 @@ describe('maknuune function words and homographs', () => {
   it('keeps the lowest id per bare spelling', () => {
     const out = oneWordPerSpelling([w(9, 'بَيت'), w(2, 'بِيت'), w(5, 'كلب')]);
     expect(out.map((x) => x.id)).toEqual([2, 5]);
+  });
+
+  it('applies a pick, a drop, and throws on an unknown id', () => {
+    const cands = [w(1, 'سُنَّة'), w(2, 'سَنِة'), w(3, 'كلب'), w(4, 'قدر')];
+    const chosen = oneWordPerSpelling(cands);
+    const out = applySenses(chosen, cands, { pick: { سنة: 2 }, drop: ['قدر'] });
+    expect(out.map((x) => x.id)).toEqual([2, 3]);
+    expect(() => applySenses(chosen, cands, { pick: { سنة: 99 }, drop: [] })).toThrow(/99/);
+    expect(() => applySenses(chosen, cands, { pick: { كلب: 2 }, drop: [] })).toThrow(/كلب/);
   });
 });
