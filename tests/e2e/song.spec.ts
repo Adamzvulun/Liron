@@ -55,7 +55,7 @@ window.YT = { Player: class {
 window.onYouTubeIframeAPIReady();
 `;
 
-async function setup(page: import('@playwright/test').Page, alwaysBusy = false) {
+async function setup(page: import('@playwright/test').Page, alwaysBusy = false, source = 'heard') {
   const song: NonNullable<Extras['song']> = {
     songbook: [],
     songbook_lines: [],
@@ -84,7 +84,7 @@ async function setup(page: import('@playwright/test').Page, alwaysBusy = false) 
           video_id: ID,
           title: 'Made-up song',
           state: 'ready',
-          source: 'heard',
+          source,
           lines: structuredClone(LINES),
           explained: [],
           dialect: 'Palestinian',
@@ -237,7 +237,7 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   expect(await overlaps(page)).toEqual([]);
 
   const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
 });
@@ -311,6 +311,37 @@ test('a heard song can take pasted lyrics, and says what happened', async ({ pag
   await expect(page.locator('.song__line').nth(1)).toContainText('نجم');
   await expect(page.getByRole('button', { name: 'I have the lyrics' })).toBeHidden();
   expect(asked.filter((a) => a.op === 'paste')).toHaveLength(4);
+});
+
+test('a song matched to Tarab credits the dataset and still takes pasted lyrics', async ({
+  page,
+}) => {
+  const { asked } = await setup(page, false, 'tarab');
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await expect.poll(() => asked.filter((a) => a.op === 'listen').length).toBe(1);
+  await page.clock.fastForward(30_000);
+  await expect(page.getByText('Moon and sun')).toBeVisible();
+
+  // The credit CC BY 4.0 asks for (ADR 0063): the dataset, its author and the license, linked.
+  await expect(
+    page.getByText(
+      /^Heard by ear, then matched to lyrics from the Tarab dataset by Mo El-Haj \(CC BY 4\.0\)\./,
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Tarab' })).toHaveAttribute(
+    'href',
+    'https://huggingface.co/datasets/drelhaj/Tarab',
+  );
+  await expect(page.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute(
+    'href',
+    'https://creativecommons.org/licenses/by/4.0/',
+  );
+  await expect(page.getByText('so some words may be wrong')).toBeHidden();
+  // A match can still be wrong, so a player's lyrics are still taken.
+  await page.getByRole('button', { name: 'I have the lyrics' }).click();
+  await expect(page.getByLabel('The lyrics, pasted here')).toBeVisible();
 });
 
 test('each way a song can’t be heard says why, in words', async ({ page }) => {
