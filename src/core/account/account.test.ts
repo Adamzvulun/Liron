@@ -47,6 +47,7 @@ describe('readMyData', () => {
       'my_challenges',
       'my_song_fixes',
       'fellowship',
+      'my_records',
     ]);
     expect((data.review_log as unknown[]).length).toBe(1003);
     expect(calls).toContain('review_log@1000');
