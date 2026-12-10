@@ -35,7 +35,7 @@ Both go to #806, with the probe kept and the Arabic road tried after the first d
 
 ## Decision
 
-Nothing was changed, so there are only before numbers. The longest task is the one-time work of building the square: the scene is
+Nothing was changed, so there are only before numbers. The longest task is mostly the one-time work of building the square: the scene is
 painted once per page (`scene()` in `square.ts`, already cached and already timed as `city:paint`),
 the markup is turned into pictures once, and the browser draws them. After it the square is idle.
 A fix would be one of:
