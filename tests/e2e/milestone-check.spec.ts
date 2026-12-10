@@ -68,7 +68,19 @@ test.describe('the milestone check (#517)', () => {
       milestone: { checks: [], saved: [] },
     });
     await page.goto('/');
-    await expect(page.getByText(/take the milestone check/).first()).toBeVisible();
+    // The check comes after the guilds' lines, which load a moment later; a phone shows only the
+    // first line until the rest are unfolded.
+    if (test.info().project.name === 'phone') {
+      const more = page.getByRole('button', { name: /^Show the other/ });
+      await expect(more).toBeVisible();
+      await more.click();
+    }
+    await expect(
+      page
+        .getByText(/take the milestone check/)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
     await page.reload();
     await expect(page.getByText(/take the milestone check/)).toHaveCount(0);
   });
