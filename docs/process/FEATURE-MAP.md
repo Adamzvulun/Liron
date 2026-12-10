@@ -58,6 +58,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The slate: writing letters; *Spell it*; the inn's Arabic keyboard once you can spell | ✅ v1.8 | Phase 14 |
 | Survival phrases with audio | ✅ | E9 |
 | 3,390 core words in 113 chapters, with spaced repetition, a regular and a trial each | ✅ | E11 |
+| Chapters 114 and on: the 323 voiced Maknuune words, 30 a chapter, the same lesson and gate (no regular or trial yet) | ✅ | #779, ADR 0065 |
 | Grammar cards; shared-root and pattern badges | ✅ | E11, 9.4 |
 | The echo well: minimal pairs, shadowing, "did it understand you?" (Whisper) | ✅ | E14 |
 | **The echo well: *Hear it*, sentence listening** (hear a sentence, pick its meaning, put its words in order) | ✅ v1.15.0 | Phase 11, #506 |

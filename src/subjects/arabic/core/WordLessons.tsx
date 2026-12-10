@@ -137,7 +137,9 @@ export function WordLessons({
       </p>
     );
   const chapter = WORD_CHAPTERS[chapterNo - 1];
-  if (!chapter || !chapters.some((c) => c.length)) return <NoDeck what="words" />;
+  // The Maknuune chapters need no deck, so "no deck" means no deck word at all (#779).
+  if (!chapter || !chapters.flat().some((w) => !w.deck.startsWith('mak:')))
+    return <NoDeck what="words" />;
 
   const met = new Set(progress.words.met);
   const pool = chapters.flat();
@@ -507,7 +509,7 @@ export function WordLessons({
           <p>
             {stage.passed
               ? progress.words.done
-                ? `Chapter passed! That’s all ${WORD_CHAPTERS.length * 30} words.`
+                ? `Chapter passed! That’s all ${WORD_CHAPTERS.reduce((n, c) => n + c.words.length, 0)} words.`
                 : `Chapter passed! Next: ${WORD_CHAPTERS[progress.words.chapter - 1]?.title ?? ''}.`
               : progress.words.done
                 ? 'Your words are fresher for it.'

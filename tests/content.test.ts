@@ -21,7 +21,7 @@ const pack = (path: string) => ContentPack.parse(load(join(CONTENT, path)));
 
 describe('content/', () => {
   // The Maknuune word list is not a pack; it has its own checks below (ADR 0065).
-  const files = jsonFiles(CONTENT).filter((f) => !f.endsWith('maknuune-words.json'));
+  const files = jsonFiles(CONTENT).filter((f) => !/maknuune-(words|voiced)\.json$/.test(f));
 
   it('has content to check', () => {
     expect(files.length).toBeGreaterThan(0);
@@ -250,6 +250,16 @@ describe('content/arabic/maknuune-words.json (CC BY-SA 4.0, ADR 0065)', () => {
     const ids = new Set(f.words.map((w) => `${w.id}.mp3`));
     const files = existsSync(dir) ? readdirSync(dir) : [];
     expect(files.filter((n) => !ids.has(n) && n !== 'README.md')).toEqual([]);
+  });
+
+  it('lists in maknuune-voiced.json exactly the voiced ids, sorted (#779)', () => {
+    const dir = join(ROOT, 'public/audio/words');
+    const ids = readdirSync(dir)
+      .filter((n) => n.endsWith('.mp3'))
+      .map((n) => Number(n.slice(0, -4)))
+      .sort((a, b) => a - b);
+    const voiced = load(join(CONTENT, 'arabic/maknuune-voiced.json')) as { ids: number[] };
+    expect(voiced.ids).toEqual(ids);
   });
 
   it('has unique ids, Arabic lemmas and non-empty glosses', () => {

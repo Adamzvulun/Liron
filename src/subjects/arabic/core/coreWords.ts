@@ -1,8 +1,10 @@
 // The word path (#160, E11): its words in chapters of 30 (wordChapters.ts, from
 // content/arabic/core-words.json, #159, #163). That file holds only deck ids and our glosses; the Arabic,
 // the Latin and the recordings come from the private deck (ADR 0011).
+import mak from '../../../../content/arabic/maknuune-words.json' with { type: 'json' };
 import type { Item } from '../../../core/content/schema.ts';
 import type { ReviewGrade } from '../../../core/subject.ts';
+import { caphiToLatin } from '../caphi.ts';
 import { dropGroups, latinToHebrew } from '../phrases/hebrew.ts';
 import type { OwnSentence } from './ownSentences.ts';
 import { SHARED_ROOTS, type Kin } from './sharedRoots.ts';
@@ -85,6 +87,21 @@ export function line(item: Item | undefined): DeckLine | undefined {
   };
 }
 
+const MAK = 'mak:';
+const MAK_WORDS = new Map(mak.words.map((w) => [`${MAK}${w.id}`, w]));
+
+/** A Maknuune word as a card line: no deck, a made voice from /audio/, none when a deck word is spelled alike. */
+function makLine(deck: string, deckBare: ReadonlySet<string>): DeckLine | undefined {
+  const w = MAK_WORDS.get(deck);
+  if (!w || deckBare.has(bareArabic(w.lemma))) return undefined;
+  return {
+    arabic: w.lemma,
+    latin: caphiToLatin(w.caphi),
+    english: w.gloss,
+    audio: `/audio/words/${w.id}.mp3`,
+  };
+}
+
 /**
  * Every chapter's words from the deck's items; a word the deck lacks is left out. A word with no
  * deck sentence takes ours from `ownSentences` (see `loadOwnSentences`).
@@ -94,9 +111,16 @@ export function coreWordsFrom(
   ownSentences: ReadonlyMap<string, OwnSentence> = new Map(),
 ): CoreWord[][] {
   const byId = new Map(items.map((i) => [i.id, i]));
+  // The deck isn't public, so a Maknuune word the player's deck already teaches is skipped here.
+  const deckBare = new Set(
+    WORD_CHAPTERS.flatMap((c) => c.words)
+      .filter((w) => !w.deck.startsWith(MAK))
+      .flatMap((w) => line(byId.get(w.deck))?.arabic ?? [])
+      .map(bareArabic),
+  );
   return WORD_CHAPTERS.map((c) =>
     c.words.flatMap((w) => {
-      const own = line(byId.get(w.deck));
+      const own = w.deck.startsWith(MAK) ? makLine(w.deck, deckBare) : line(byId.get(w.deck));
       if (!own) return [];
       const said = w.sentence ? line(byId.get(w.sentence)) : undefined;
       const sentence = said && w.sentence ? { ...said, deck: w.sentence } : undefined;

@@ -218,3 +218,13 @@ if (stopped) {
   console.log(stopped);
   process.exitCode = 2;
 }
+
+// The browser can't list public/, so the voiced ids go to a file the word chapters read (#779).
+const voiced = readdirSync(OUT)
+  .filter((f) => f.endsWith('.mp3'))
+  .map((f) => Number(f.slice(0, -4)))
+  .sort((a, b) => a - b);
+writeFileSync(
+  new URL('../content/arabic/maknuune-voiced.json', import.meta.url),
+  JSON.stringify({ ids: voiced }) + '\n',
+);

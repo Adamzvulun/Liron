@@ -20,3 +20,13 @@ describe('the Arabic probe’s words', () => {
     expect(probeWords(chapters, at(3, true), seeded(2)).some((x) => x.chapter === 3)).toBe(true);
   });
 });
+
+describe('a word path finished before #779', () => {
+  it('goes on to the first Maknuune chapter', () => {
+    const p = parseProgress({ words: { chapter: 113, done: true, met: [] } });
+    expect(p.words).toMatchObject({ chapter: 114, done: false });
+  });
+  it('stays done when finished past the deck', () => {
+    expect(parseProgress({ words: { chapter: 124, done: true, met: [] } }).words.done).toBe(true);
+  });
+});
