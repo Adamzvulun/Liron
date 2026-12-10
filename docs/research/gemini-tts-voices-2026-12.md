@@ -1,8 +1,8 @@
 # Gemini's free TTS for the regulars' voices (#759)
 
 - **Date:** 2026-12-10. Research only: nothing is built, and no ADR until Adam has listened.
-- **Why:** the regulars speaking aloud (#342) is parked because no free Arabic voice met the rules, and Adam was going to look at Azure, whose free account usually asks for a card ([speech APIs](speech-apis.md), "Account"). The phrases with no recording (#566) are parked for lack of a verified licensed source, and a voice is one way out ([LATER](../process/LATER.md)). Gemini's TTS was used in the November spike to make test audio (ADR 0013), but never checked for an accent or as a learner's voice.
-- **Answer:** promising, not proven. Asked the documented way, Gemini 3.8 Flash TTS kept our Palestinian wording in 3 of 5 sentences exactly as Whisper hears it, and the other 2 differ by one small word each. Google lists no Palestinian or Levantine voice, so whether it *sounds* Palestinian, and whether ح and ع are said right, only Adam's ear can tell.
+- **Why:** the regulars speaking aloud (#342) is parked because no free Arabic voice met the rules, and Adam was going to look at Azure, whose free account usually asks for a card (per third parties, unverified: [speech APIs](speech-apis.md), "Account"). The phrases with no recording (#566) are parked for lack of a verified licensed source, and a voice is one way out ([LATER](../process/LATER.md)). Gemini's TTS was used in the November spike to make test audio (ADR 0013), but never checked for an accent or as a learner's voice.
+- **Answer:** promising, not proven. Asked the documented way, Gemini 3.8 Flash TTS kept our Palestinian wording in 3 of 5 sentences exactly as Whisper hears it, and the other 2 differ by one word (sentence 2) and two words (sentence 5). Google lists no Palestinian or Levantine voice, so whether it *sounds* Palestinian, and whether ح and ع are said right, only Adam's ear can tell.
 
 ## What Gemini offers (its docs, read 2026-12-10)
 
@@ -32,7 +32,7 @@ Calls used today: 5 wrong-way and 5 right-way on Flash TTS (likely the day's fre
 
 ## Questions for Adam
 
-1. **Listen to the five clips.** They were sent to Adam as files in the Claude app, and they aren't in the repo. Do they sound Palestinian, or Egyptian or Standard? Are ح and ع said right (صاحبي, عايش, الساعة, حليب, اللحم)? In clip 2, is it أخو or أخ? In clip 5, is it رز مع?
+1. **Listen to the five clips.** They are attached as file cards to the 2026-12-10 `/away` report in the Claude Code session (open them from that message in the app); they aren't in the repo, and Claude can make them again on a new day's quota. Do they sound Palestinian, or Egyptian or Standard? Are ح and ع said right (صاحبي, عايش, الساعة, حليب, اللحم)? In clip 2, is it أخو or أخ? In clip 5, is it رز مع?
 2. **The data:** a build would send each regular's lines (our own text) to Gemini's free tier once, then keep the audio. Adam's yes to the free tier in ADR 0036 covered the partner's English news, not this. OK to send these lines too?
 3. **What next**, by what he hears:
    - **All pass:** Claude writes the ADR for the regulars' voices on Gemini (#342: a play button per line, made once and kept), and Azure and its card aren't needed for voices. Pronunciation *scoring* (#564) would still need Azure.
