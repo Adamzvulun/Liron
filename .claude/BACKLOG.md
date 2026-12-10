@@ -13,6 +13,8 @@ Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../do
 4. **Speed and dependencies** (epic #719): the Lighthouse baseline is recorded (#708: mobile 86, desktop 95); signed-out visitors now go to the landing page before the app loads (#748; Lighthouse is run again on the live site after the next release); from 2026-12-21, the dev tools' advisory fixes (#727).
 
 ## Waiting for Adam
+- **Retro 9's proposals that need his OK** ([PROPOSALS](improve/PROPOSALS.md)): #36 the reviewer's base sha from a command, and the checkout holds still until the verdict; #37 reviews run on sonnet, docs included; #40 delete `scout` (0 calls in 93 rows). Type `/improve <n>` for each he wants. #38 and #39 were small and are applied.
+- **The regulars' voices on the dev site** (#342): sit with a regular, press Hear it on a later line: how the voice sounds, and how often the button shows (the name guard hides on purpose). Then #769.
 - **The bare domain** (#708): the address without `www` redirects first, 0.9 s of a phone's load; changing it is in Vercel → Domains. **The release PR** `dev` → `main`: everything on `dev` since v1.16.0.
 - **The backups' restore drill** ([#645](https://github.com/Adamzvulun/Liron/issues/645)): needs his age private key: one command, `scripts/backup-restore-check.sh`, with Docker and age (RUNNING, Backups).
 - **Live tries of odd song videos** (#757): his OK on about $0.12.
