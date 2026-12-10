@@ -79,20 +79,24 @@ function HearIt({
       live.current = false;
     };
   }, []);
+  const key = `${regular.number}:${text}`;
+  // A refused play() (a browser that no longer counts the tap) keeps the button: the audio is kept.
   const play = (url: string) => {
     setState('idle');
-    new Audio(url).play().catch(() => live.current && setState('failed'));
+    new Audio(url).play().catch(() => undefined);
   };
   const press = () => {
-    const kept = urls.current.get(text);
+    if (state === 'loading') return;
+    const kept = urls.current.get(key);
     if (kept) return play(kept);
     setState('loading');
     api.voice(regular.number, text).then(
       (blob) => {
-        // Kept even if the line has left the screen: the page's memory is cleared on unmount.
-        const url = urls.current.get(text) ?? URL.createObjectURL(blob);
-        urls.current.set(text, url);
-        if (live.current) play(url);
+        // After the chat has closed, its URLs are already revoked: keep nothing.
+        if (!live.current) return;
+        const url = urls.current.get(key) ?? URL.createObjectURL(blob);
+        urls.current.set(key, url);
+        play(url);
       },
       (e: unknown) => {
         if (!live.current) return;
@@ -103,16 +107,24 @@ function HearIt({
     );
   };
   if (state === 'resting')
-    return <p className="arabic__note">{regular.who}’s voice is resting until tomorrow.</p>;
+    return (
+      <p className="arabic__note" role="status">
+        {regular.who}’s voice is resting until tomorrow.
+      </p>
+    );
   if (state === 'failed')
-    return <p className="arabic__note">{regular.who} can’t speak just now.</p>;
+    return (
+      <p className="arabic__note" role="status">
+        {regular.who} can’t speak just now.
+      </p>
+    );
   return (
     <button
       type="button"
-      className="lesson__plain arabic__hear"
+      className="lesson__plain"
       aria-label={`Hear it, said by ${regular.who}`}
       aria-busy={state === 'loading'}
-      disabled={state === 'loading'}
+      aria-disabled={state === 'loading'}
       onClick={press}
     >
       {state === 'loading' ? '…' : 'Hear it'}
