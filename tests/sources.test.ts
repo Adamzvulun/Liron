@@ -19,7 +19,7 @@ describe('raw sources', () => {
   // 2026-11-22. The game's sounds are made in the browser, so no recording belongs in git, except
   // our own four phrases, voiced from our own text and passed by Adam (#769, ADR 0064).
   it('no recording is tracked anywhere but our own phrases', () => {
-    const ours = /^public\/audio\/phrases\/[a-z-]+\.mp3$/;
+    const ours = /^public\/audio\/phrases\/(salam|salam-reply|sabah-nur|inshallah)\.mp3$/;
     expect(
       tracked.filter((f) => /\.(mp3|ogg|wav|m4a|aac|flac|opus)$/i.test(f) && !ours.test(f)),
     ).toEqual([]);
