@@ -1,6 +1,6 @@
 // The coffee corner's survival phrases (#45): small sets of the deck's own phrases, picked for
-// a first week of daily life (content/arabic/phrases.json lists the deck ids only; the phrases
-// themselves stay private, ADR 0011). Each phrase carries its recording, its Arabic, the deck's
+// a first week of daily life (content/arabic/phrases.json lists the deck ids, plus our own four
+// under `own`; the deck's phrases stay private, ADR 0011). Each phrase carries its recording, its Arabic, the deck's
 // Latin, the Hebrew bridge made from that Latin, and its meaning.
 import { z } from 'zod';
 import type { Item } from '../../../core/content/schema.ts';
@@ -16,6 +16,18 @@ const PhraseSet = z.object({
   glosses: z.record(z.string(), z.string()).default({}),
   /** Our own Latin where the deck's gives two forms ("laʔ/lā"). */
   latin: z.record(z.string(), z.string()).default({}),
+  /** Our own phrases the deck lacks (#566): ids `own:…`, recorded with a made voice, served from /audio/. */
+  own: z
+    .record(
+      z.string().startsWith('own:'),
+      z.object({
+        arabic: z.string(),
+        latin: z.string(),
+        meaning: z.string(),
+        audio: z.string().startsWith('/audio/'),
+      }),
+    )
+    .default({}),
 });
 export type PhraseSet = z.infer<typeof PhraseSet>;
 
@@ -49,6 +61,8 @@ const tidy = (s: string) =>
 export function phrasesOf(set: PhraseSet, items: readonly Item[]): Phrase[] {
   const byId = new Map(items.map((i) => [i.id, i]));
   return set.items.flatMap((id) => {
+    const mine = set.own[id];
+    if (mine) return [{ id, ...mine, hebrew: latinToHebrew(mine.latin) }];
     const item = byId.get(id);
     const d = item?.data as { arabic?: unknown; pronunciation?: unknown; english?: unknown };
     const audio = item?.media.find((m) => m.kind === 'audio')?.path;

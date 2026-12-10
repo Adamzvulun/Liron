@@ -5,6 +5,9 @@ import type { SubjectApi } from '../../../core/subject.ts';
 /** A cached link is fetched again a minute before it would expire. */
 const REUSE_MS = (MEDIA_LINK_SECONDS - 60) * 1000;
 
+/** Our own recordings are public files on this site: played as they are, never signed. */
+export const isOwnAudio = (path: string) => path.startsWith('/audio/');
+
 /** At most this many links are asked for in one request. */
 const BATCH = 100;
 
@@ -24,6 +27,7 @@ export function linkCache(
     return hit && now() - hit.at < REUSE_MS ? hit : null;
   };
   const one = (path: string): Promise<string> => {
+    if (isOwnAudio(path)) return Promise.resolve(path);
     const hit = fresh(path);
     if (hit) return hit.url;
     const url = fetch(path);
@@ -32,7 +36,7 @@ export function linkCache(
     return url;
   };
   one.prepare = (paths: readonly string[]) => {
-    const wanted = [...new Set(paths)].filter((p) => !fresh(p));
+    const wanted = [...new Set(paths)].filter((p) => !isOwnAudio(p) && !fresh(p));
     if (!fetchMany) return;
     for (let i = 0; i < wanted.length; i += BATCH) {
       const batch = wanted.slice(i, i + BATCH);

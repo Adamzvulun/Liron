@@ -52,7 +52,7 @@ Measured the same day:
 - **No voice for the Coach** (as #342 said).
 
 ## The phrases the deck lacks (#566)
-- **Covered:** السلام عليكم, وعليكم السلام, صباح النور and إن شاء الله are not in the deck ([survival-phrases.md](../game/survival-phrases.md), "Scheduled"), so they are our own text. They are fixed, so they follow ADR 0013's own rule: made once by a script, kept as files, and never fetched live. Adam's "All ok" answered the TTS note's question 3, which said the same ADR could cover them. They are built in #769, after #767. Before the files are committed, Google's terms on keeping the output are checked, and Adam checks ح and ع by ear, since Whisper can't judge them.
+- **Covered:** السلام عليكم, وعليكم السلام, صباح النور and إن شاء الله are not in the deck ([survival-phrases.md](../game/survival-phrases.md), "What the deck doesn’t have"), so they are our own text. They are fixed, so they follow ADR 0013's own rule: made once by a script, kept as files, and never fetched live. Adam's "All ok" answered the TTS note's question 3, which said the same ADR could cover them. They are built (#769). Google's terms (effective 2026-03-23) put no limit on keeping or serving the output, and Adam passed ح and ع by ear on 2026-12-10 (Whisper can't judge them).
 - **Not covered:** the "to a woman" forms are changed from the deck's phrases, which are private and licensed (ADR 0011), and no deck Arabic leaves the app (ADR 0038, point 5). They stay parked until a licensed source exists.
 
 ## Consequences

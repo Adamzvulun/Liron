@@ -15,6 +15,9 @@
           "pcav:4761",
           "pcav:4762",
           "pcav:4764",
+          "own:salam",
+          "own:salam-reply",
+          "own:sabah-nur",
           "pcav:4765",
           "pcav:4767",
           "pcav:4766",
@@ -27,6 +30,26 @@
           "pcav:4765": "How are you? (to a man)",
           "pcav:4767": "Fine, all good",
           "pcav:4766": "Praise God! (= I’m fine)"
+        },
+        "own": {
+          "own:salam": {
+            "arabic": "السلام عليكم",
+            "latin": "issalāmu 3alēkum",
+            "meaning": "Peace be upon you (the greeting, at any hour)",
+            "audio": "/audio/phrases/salam.mp3"
+          },
+          "own:salam-reply": {
+            "arabic": "وعليكم السلام",
+            "latin": "w3alēkum issalām",
+            "meaning": "And upon you peace (the reply)",
+            "audio": "/audio/phrases/salam-reply.mp3"
+          },
+          "own:sabah-nur": {
+            "arabic": "صباح النور",
+            "latin": "ʂabāɧ innūr",
+            "meaning": "Morning of light (the reply to good morning)",
+            "audio": "/audio/phrases/sabah-nur.mp3"
+          }
         }
       }
     },
@@ -238,10 +261,19 @@
           "pcav:4225",
           "pcav:4226",
           "pcav:4102",
-          "pcav:4249"
+          "pcav:4249",
+          "own:inshallah"
         ],
         "glosses": {
           "pcav:4204": "right now / just now"
+        },
+        "own": {
+          "own:inshallah": {
+            "arabic": "إن شاء الله",
+            "latin": "inšálla",
+            "meaning": "God willing (said of anything planned: tomorrow, later, soon)",
+            "audio": "/audio/phrases/inshallah.mp3"
+          }
         }
       }
     }

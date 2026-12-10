@@ -31,14 +31,14 @@ test('sends a recording to Groq only when asked, and shows what it heard', async
   await page.getByRole('button', { name: '■ Stop' }).click();
   await expect(page.getByRole('button', { name: '▶ You' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Would they understand me?' })).toBeHidden();
-  for (let i = 0; i < 9; i++) await page.getByRole('button', { name: 'Next' }).click();
+  for (let i = 0; i < 12; i++) await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Start practice' }).click();
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 13; i++) {
     await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
     await page.getByRole('button', { name: 'Next' }).click();
   }
 
-  await expect(page.getByText('Say it · 1 of 10')).toBeVisible();
+  await expect(page.getByText('Say it · 1 of 13')).toBeVisible();
   const target = (await page.locator('.arabic__phrase-ar').textContent()) ?? '';
   await page.getByRole('button', { name: '● Record yourself' }).click();
   await page.getByRole('button', { name: '■ Stop' }).click();
@@ -63,7 +63,7 @@ test('sends a recording to Groq only when asked, and shows what it heard', async
 
   // The learner still rates the phrase; the check only advises.
   await page.getByRole('button', { name: 'Close enough' }).click();
-  await expect(page.getByText('Say it · 2 of 10')).toBeVisible();
+  await expect(page.getByText('Say it · 2 of 13')).toBeVisible();
   answer = { status: 429, json: { error: 'daily-limit' } };
   await page.getByRole('button', { name: '● Record yourself' }).click();
   await page.getByRole('button', { name: '■ Stop' }).click();
