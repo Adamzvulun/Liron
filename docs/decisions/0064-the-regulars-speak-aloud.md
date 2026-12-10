@@ -38,7 +38,7 @@ Measured the same day:
   - words are compared after folding spellings (marks, alef and hamza forms, ة and ه), and inside other words, so a name glued to و, ل or ب is caught; over-hiding is the safe side;
   - when the greeting has no word outside the common list, nothing can be watched for, so the sitting has no voice at all;
   - #767 tests each of these, with a Latin name, a Hebrew one and Arabic spellings.
-  - **The limit:** a later line could spell the name in Arabic differently from the greeting. That is rare, but not ruled out. Before friends join, ADR 0036's terms are read again.
+  - **The limit:** a later line could spell the name in Arabic differently from the greeting, or glue a name of under 3 letters (جو) to a prefix. That is rare, but not ruled out. The other side: every content word of the greeting counts as a possible name, so the button may hide often; Adam judges that on the dev site. Before friends join, ADR 0036's terms are read again.
 - **The model chain:** `gemini-3.8-flash-tts`, then `gemini-3.8-flash-lite-tts` when the first is busy or out of quota (429 or 503). Each call has a time limit (`AbortSignal.timeout`), and `vercel.json` sets the function's `maxDuration`.
 - **The style:** "spoken in a natural Palestinian Arabic (Levantine) accent, relaxed and clear, for a learner", as Adam heard it.
 - **A voice per regular:** a prebuilt voice picked by the regular's gender (the `she` flag in `questline.json`) from a short list per gender. Regulars who share a gender share a voice when the list runs out. Kore is the women's first voice, since Adam heard it.
