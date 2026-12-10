@@ -7,22 +7,21 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 
 ## 1. Needs nothing from Adam: Claude does these now
 Adam, 2026-12-10: work autonomously; a question that isn't major is decided as he would (CLAUDE.md, *Work autonomously*). In this order:
-1. **The Tarab check** (before the next release): run the song function locally against the dev project with the dev keys, paste a song heard by ear, and see Tarab's credit. The dev site's Vercel protection doesn't block a local run.
-2. **Odd song videos** (#757; Adam OK'd about $0.12 on 2026-12-10): the same local run, 3–4 videos.
-3. **Niche songs, the free part** (#654): Claude finds niche Palestinian songs itself and checks LRCLIB for each (free). The paid listen is question 1 in list 2.
-4. **More Arabic words from an open dictionary** (#565): decided as Adam would: Maknuune (Palestinian, CC BY-SA), with its share-alike kept in its own content file and credited. Research note, ADR, epic and issues; voices made once by Gemini, as #769 did.
-5. **A root explorer** (#569): Maknuune gives each word's root, which un-parks it after #565.
-6. **The forms to a woman** (#566): our own text of these everyday phrases, checked against Maknuune and a grammar, voiced once by Gemini; Adam listens after, not before.
-7. **Word-level timing in songs** (#563, first half): Groq's Whisper gives word times; a spike on 3 songs decides it.
-8. **Scoring your singing by what's heard** (#563, second half): the "understood" check on a sung line, the same Groq path Adam approved for "Say it": no new data shared.
-9. **The phone's speed** (#137): measure the square under a throttled phone profile, fix what the numbers show; Adam's feel on his phone stays the final check.
-10. **A combo bonus inside activities** (#570): a small, reversible version, after the above.
-11. **The flaky chest test** (#646): waits on its next failure with a trace (not reproduced in 70 runs).
-12. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
+1. **Odd song videos** (#757; Adam OK'd about $0.12 on 2026-12-10): the same local run, 3–4 videos.
+2. **Niche songs, the free part** (#654): Claude finds niche Palestinian songs itself and checks LRCLIB for each (free). The paid listen is question 1 in list 2.
+3. **More Arabic words from an open dictionary** (#565): decided as Adam would: Maknuune (Palestinian, CC BY-SA), with its share-alike kept in its own content file and credited. Research note and ADR 0065 written; epic #774, issues #775–#781.
+4. **A root explorer** (#569): Maknuune gives each word's root, which un-parks it after #565: #781 (data), #782 (screen).
+5. **The forms to a woman** (#566): our own text of these everyday phrases, checked against Maknuune and a grammar, voiced once by Gemini; Adam listens after, not before: #783.
+6. **Word-level timing in songs** (#563, first half): Groq's Whisper gives word times; a spike on 3 songs decides it: #784.
+7. **Scoring your singing by what's heard** (#563, second half): the "understood" check on a sung line, the same Groq path Adam approved for "Say it": no new data shared: #785.
+8. **The phone's speed** (#137): measure the square under a throttled phone profile, fix what the numbers show; Adam's feel on his phone stays the final check: #786.
+9. **A combo bonus inside activities** (#570): a small, reversible version, after the above: #787.
+10. **The flaky chest test** (#646): waits on its next failure with a trace (not reproduced in 70 runs).
+11. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
 ## 2. Claude thinks it needs Adam (one-word answers)
 1. **Niche songs' paid listen** (#654): about $0.12 a song, 5 songs ≈ $0.60. Recommend: yes.
-2. **Release `dev` → `main` now?** Everything since v1.16.0 (voices, phrases, songs' fixes). Recommend: yes, after the Tarab check (list 1).
+2. **Release `dev` → `main` now?** Everything since v1.16.0 (voices, phrases, songs' fixes). Recommend: yes, after the Tarab fix merges (the check found Tarab never ran on heard songs; fixed and verified on dev).
 3. **Retro 9's proposals** #36 (the reviewer's base sha from a command), #37 (reviews on sonnet), #40 (delete `scout`). Recommend: yes to all three; `/improve <n>`.
 4. **Pronunciation scoring** (#564): free only through Gemini's free tier, which would send players' recordings to Google (may be used for training). Recommend: no for now; Azure stays a money question.
 5. **The third subject** (#337): his pick, and he said it won't come soon. Recommend: leave parked.
@@ -50,6 +49,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 - **Not changed, by recorded decisions:** a model call that fails still spends the player's check or reply (ADR 0014, ADR 0036: "amend if outages ever eat a day's checks"). A `claim_invite` that times out leaves the link used: releasing it in the catch could free a link someone else just used. The epic adds it only "if the street still feels flat", which is Adam's judgment.
 
 ## Done
+- **The Tarab check** (2026-12-10): found Tarab never ran for songs heard by ear (its load started too late); fixed so it loads beside the listen, verified on dev with a real song.
 - **/away audits, 2026-12-10:** #706 (Listen distractors), #735 (api time limits), #736 (account, clean), #741 (deck upload order), #742 (milestone date); #701 sound on tap; #700 measured. Retro 8 with #32, #34 applied.
 - **Audits, batch 4** (2026-12-10): fellowship (#702: five unanswered asks no longer lock a player out), home (#703: a room that failed to load can't be saved over the real one), economy (#704: a missed day takes one shield; a paid contract is never re-picked). Three product questions filed for Adam.
 - **Batch 3** (2026-12-10): #692 and #693 (axe now checks every Caravanserai view with its content; the old checks of four of them saw only the no-deck message), #707 (`npm audit` on what ships, in CI; it found 10 dev-tool advisories, #727).
