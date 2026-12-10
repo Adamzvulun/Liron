@@ -972,9 +972,9 @@ const TARAB_MIN_SCORE = 0.5;
 const TARAB_MAX_DOWNLOADS = 300;
 const TARAB_RETRY_MS = 60_000;
 /** A cold load is waited for only this early in a listen. Worst case after it: the count (8 s),
- * the download (10 s), building (about 3 s), the save and the read (8 s each), plus the 5 s
- * sign-in check before the listen: about 57 s, inside maxDuration (60 s). Later, it's heard. */
-const TARAB_COLD_BY_MS = 15_000;
+ * the download (10 s), building (5.2 s measured, 2026-12-10), the save and the read (8 s each),
+ * plus the 5 s sign-in check before the listen: about 55 s, inside maxDuration (60 s). */
+const TARAB_COLD_BY_MS = 10_000;
 type TarabSong = { v: string[]; words: Set<string> };
 let tarabReady: TarabSong[] | null = null;
 let tarabLoading: Promise<TarabSong[] | null> | null = null;
@@ -994,12 +994,13 @@ function tarabLoad(c: Ctx, started: number): TarabSong[] | Promise<TarabSong[] |
   if (Date.now() - started > TARAB_COLD_BY_MS) return null;
   if (Date.now() - tarabFailedAt < TARAB_RETRY_MS) return null;
   // One load in flight at a time: two cold listens share it.
-  return (tarabLoading ??= tarabFetch(c).then((songs) => {
-    tarabLoading = null;
-    if (songs) tarabReady = songs;
-    else tarabFailedAt = Date.now();
-    return songs;
-  }));
+  return (tarabLoading ??= tarabFetch(c)
+    .then((songs) => {
+      if (songs) tarabReady = songs;
+      else tarabFailedAt = Date.now();
+      return songs;
+    })
+    .finally(() => (tarabLoading = null)));
 }
 
 async function tarabFetch(c: Ctx): Promise<TarabSong[] | null> {

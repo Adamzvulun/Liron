@@ -519,7 +519,7 @@ describe('handle', () => {
       expect(savedBody(under).p_source).toBe('heard');
     });
 
-    it('a cold load starts only in the first 15 s of a listen', async () => {
+    it('a cold load starts only in the first 10 s of a listen', async () => {
       let now = 1_000_000;
       const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
       try {
@@ -528,7 +528,7 @@ describe('handle', () => {
           song: { title: 'Some Song', duration_s: 60 },
           tarab: FILE,
           gemini: () => {
-            now += 16_000; // a slow listen
+            now += 11_000; // a slow listen
             return gem({
               singing: true,
               arabic: true,
@@ -560,7 +560,7 @@ describe('handle', () => {
           song: { title: 'Some Song', duration_s: 60 },
           tarab: FILE,
           gemini: () => {
-            now += 16_000;
+            now += 11_000;
             return gem({
               singing: true,
               arabic: true,
