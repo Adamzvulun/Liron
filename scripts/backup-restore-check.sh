@@ -9,6 +9,8 @@
 # Needs bash, age and a running Docker. [major] is the dump's Postgres version (the backup run's
 # log says it; 17 today). Exits 0 when every table matches, 1 otherwise.
 set -euo pipefail
+# Git Bash on Windows rewrites arguments that look like paths; the ones here are the container's.
+export MSYS_NO_PATHCONV=1
 
 file=${1:?usage: $0 <file.dump.age> <age key file> [postgres major, default 17]}
 key=${2:?usage: $0 <file.dump.age> <age key file> [postgres major, default 17]}
@@ -25,7 +27,7 @@ done
 work=$(mktemp -d)
 name="waymark-restore-$$"
 cleanup() {
-  docker rm -f "$name" >/dev/null 2>&1 || true
+  docker rm -fv "$name" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -35,7 +37,9 @@ if ! age -d -i "$key" -o "$work/prod.dump" "$file" 2>/dev/null; then
   exit 1
 fi
 
-docker run -d --name "$name" -e POSTGRES_PASSWORD=restore -v "$work:/w" "$image" >/dev/null
+# No network and no disk: the restored data lives in memory and goes with the container.
+docker run -d --name "$name" --network none --tmpfs /var/lib/postgresql/data \
+  -e POSTGRES_PASSWORD=restore "$image" >/dev/null
 # Over TCP, so the wait ends on the real server, not the one the image runs while it sets up.
 psql_() { docker exec "$name" psql -h 127.0.0.1 -U postgres -X -q -v ON_ERROR_STOP=1 "$@"; }
 for _ in $(seq 60); do
@@ -44,7 +48,9 @@ for _ in $(seq 60); do
 done
 psql_ -c 'select 1' >/dev/null 2>&1 || { echo "The throwaway Postgres didn't start." >&2; exit 1; }
 
-if ! docker exec "$name" pg_restore --list /w/prod.dump >/dev/null 2>&1; then
+# The dump goes in on stdin each time, so no folder is shared with the container.
+restore_() { docker exec -i "$name" pg_restore "$@" <"$work/prod.dump"; }
+if ! restore_ --list >/dev/null 2>&1; then
   echo "The decrypted file isn't a Postgres $major dump (or needs a newer pg_restore)." >&2
   exit 1
 fi
@@ -60,25 +66,28 @@ psql_ -c "do \$\$ declare r text; begin
 
 # Some of Supabase's own objects (extensions, its admin functions) won't restore here. They are
 # counted, not fatal: what this checks is that the data comes back.
-docker exec "$name" pg_restore -h 127.0.0.1 -U postgres -d postgres --no-owner --no-privileges \
-  /w/prod.dump 2>"$work/errors.log" || true
+restore_ -h 127.0.0.1 -U postgres -d postgres --no-owner --no-privileges 2>"$work/errors.log" || true
 errors=$(grep -c '^pg_restore: error' "$work/errors.log" || true)
 
 # Rows per table as the archive holds them: each COPY block's lines up to its end marker.
-docker exec "$name" pg_restore -f - --data-only /w/prod.dump |
-  awk '/^COPY / { t = $2; n = 0; next } t != "" && /^\\\.$/ { print t, n; t = ""; next } t != "" { n++ }' \
-    >"$work/archive.txt"
+restore_ -f - --data-only 2>/dev/null |
+  awk 't != "" && /^\\\.$/ { print t, n; t = ""; next } t != "" { n++; next } /^COPY / { t = $2; n = 0 }' \
+    >"$work/archive.txt" || { echo "Couldn't read the rows inside the archive." >&2; exit 1; }
 
 [ -s "$work/archive.txt" ] || { echo "The archive holds no table data." >&2; exit 1; }
 
 bad=0
+total=0
 printf '%-44s %10s %10s\n' table archive restored
 while read -r table want; do
   got=$(psql_ -At -c "select count(*) from $table" 2>/dev/null || echo missing)
   mark=''
   [ "$got" = "$want" ] || { mark='  <-- differs'; bad=1; }
   printf '%-44s %10s %10s%s\n' "$table" "$want" "$got" "$mark"
+  total=$((total + want))
 done <"$work/archive.txt"
+# A dump of an empty database (or the wrong one) would match 0 for 0 everywhere.
+[ "$total" -gt 0 ] || { echo "The archive holds no rows at all." >&2; bad=1; }
 
 echo "pg_restore reported $errors error(s); the first few, if any:"
 grep '^pg_restore: error' "$work/errors.log" | head -5 || true
