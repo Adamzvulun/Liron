@@ -47,10 +47,12 @@ export const milestoneErrand = (): CompassLine => ({
 
 const OFFERED = 'waymark:milestone-offered';
 
-/** The day the check was last offered on this device. */
+/** The day the check was last offered on this device (anything but a date is ignored). */
 export function offeredOn(): string | null {
   try {
-    return localStorage.getItem(OFFERED);
+    const day = localStorage.getItem(OFFERED);
+    // A hand-edited or old value would make addDays throw, and nothing would ever replace it.
+    return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
   } catch {
     return null;
   }

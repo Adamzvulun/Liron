@@ -1,7 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import arabic from '../../../content/arabic/milestone.json' with { type: 'json' };
 import morse from '../../../content/morse/milestone.json' with { type: 'json' };
-import { canDoPercent, milestoneDue, probePercent, STATEMENTS } from './milestone.ts';
+import {
+  canDoPercent,
+  milestoneDue,
+  offeredOn,
+  probePercent,
+  rememberOffered,
+  STATEMENTS,
+} from './milestone.ts';
 
 describe('when the milestone check is offered', () => {
   const due = (today: string, anchor: string | null, offeredOn: string | null = null) =>
@@ -17,6 +24,25 @@ describe('when the milestone check is offered', () => {
   it('is not offered again for 7 days after it was offered', () => {
     expect(due('2026-12-05', '2026-11-01', '2026-12-01')).toBe(false);
     expect(due('2026-12-08', '2026-11-01', '2026-12-01')).toBe(true);
+  });
+});
+
+describe('the day it was offered, kept on this device', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('ignores a stored value that isn’t a date, so the offer check can’t throw (#742)', () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => kept.set(k, v),
+    });
+    rememberOffered('not a day');
+    expect(offeredOn()).toBeNull();
+    expect(
+      milestoneDue({ today: '2026-12-10', anchor: '2026-11-01', offeredOn: offeredOn() }),
+    ).toBe(true);
+    rememberOffered('2026-12-01');
+    expect(offeredOn()).toBe('2026-12-01');
   });
 });
 
