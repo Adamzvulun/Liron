@@ -159,13 +159,17 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 | Not a YouTube link | "That isn't a YouTube video link." |
 | The video can't be embedded (player errors 101/150) | "This video can't play outside YouTube," with a link to YouTube. |
 | The video is private, unlisted or deleted | "This video isn't public, so the singer can't hear it." (Gemini reads public videos only.) |
-| Gemini busy on every model | *Listening*, with automatic retries (above). |
+| The song can't be found (no row for it) | "The singer can't find that song." |
+| The songs key isn't set (`not-set-up`) | "The singer isn't set up here yet." |
+| Gemini busy on every model | *Listening*, with automatic retries (above). After the last retry: "The singer is still busy. Open this song again later." |
+| Gemini answers four times with nothing usable, or refuses the video (a 400 or 403 for it, as with some record-label uploads) | "The singer couldn't hear this video. Another upload of the same song may work." Saved as *failed* (`unheard`). |
 | Gemini answers but hears no singing | "No singing in this one." The song is saved as *failed*, so no one pays for it again. |
 | The lyrics aren't Arabic | "This song isn't in Arabic." It's saved as *failed*, for the same reason. |
 | LRCLIB says 429 or 503 | Honor `Retry-After` once. Then go on without it (Gemini's lines). |
 | The explanation fails | The Arabic still plays and lights up. The meanings fill in on the next retry. |
-| Over a daily limit | The resting message (requirement 12). |
-| Signed out, or offline | The corner says it needs a connection, like the inn. |
+| Over a daily limit, the player's or the site's | The resting message (requirement 12). |
+| Over 20 word fixes or 3 pastes, or a fix that isn't one Arabic word | Its own line under the fix or the paste (`PROBLEM_TEXT` in `src/subjects/arabic/song/api.ts`). |
+| Signed out, or offline | The corner says it needs a connection, like the inn. Any code the corner doesn't know reads the same way. |
 
 ## Tarab matching (ADR 0063)
 

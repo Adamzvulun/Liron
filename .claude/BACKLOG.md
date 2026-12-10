@@ -8,7 +8,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 ## Next
 Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../docs/process/WORKFLOW.md#from-a-plan-to-a-queue) says. Take them in this order:
 1. **Before the next release:** Adam's 2-minute check of Tarab on the dev site (the dev site is behind Vercel's protection, so Claude can't call it): paste the song Claude gives him; good: the Tarab credit under the lyrics.
-2. **Clear the parked and loose work** (epic #760, planned 2026-12-10, waiting on Adam's go), in order: #646 the flaky chest test; #653 the singer's corner's failure messages, then #756 their e2e; #644 research on lyrics sources beyond LRCLIB; #758 a backup restore-check script; #759 research on Gemini's free TTS for the regulars' voices.
+2. **Clear the parked and loose work** (epic #760, planned 2026-12-10, waiting on Adam's go), Adam's go 2026-12-10 ("Ok to all"). #646 the flaky chest test: not reproduced in 70 runs (40 under 8 workers, 30 more at 12× CPU throttling), so it waits on its next failure with a trace; no fix without a failing test. #653 and #756 together: the failure messages were already all there; the spec's table and the e2e now cover every one. Next: #644 research on lyrics sources beyond LRCLIB; #758 a backup restore-check script; #759 research on Gemini's free TTS for the regulars' voices.
 3. **Speed and dependencies** (epic #719): the Lighthouse baseline is recorded (#708: mobile 86, desktop 95); signed-out visitors now go to the landing page before the app loads (#748; Lighthouse is run again on the live site after the next release); from 2026-12-21, the dev tools' advisory fixes (#727).
 
 ## Waiting for Adam

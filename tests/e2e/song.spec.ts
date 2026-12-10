@@ -357,6 +357,12 @@ test('each way a song can’t be heard says why, in words', async ({ page }) => 
     ],
     ['lookup', 422, { error: 'cant-embed' }, 'This video can’t play outside YouTube,'],
     ['lookup', 429, { error: 'daily-limit' }, 'The singer is resting.'],
+    ['lookup', 429, { error: 'site-limit' }, 'The singer is resting.'],
+    ['lookup', 404, { error: 'not-found' }, 'The singer can’t find that song.'],
+    ['lookup', 503, { error: 'not-set-up' }, 'The singer isn’t set up here yet.'],
+    ['lookup', 401, { error: 'signed-out' }, 'needs a connection and your sign-in'],
+    // A code the corner doesn't know (a newer function, a proxy's page) reads as a lost connection.
+    ['lookup', 502, { error: 'bad-gateway' }, 'The singer needs a connection. Check yours'],
     ['listen', 200, { state: 'failed', failure: 'no-singing' }, 'No singing in this one.'],
     ['listen', 200, { state: 'failed', failure: 'not-arabic' }, 'This song isn’t in Arabic.'],
     ['listen', 200, { state: 'failed', failure: 'unheard' }, 'Another upload of the same song'],
