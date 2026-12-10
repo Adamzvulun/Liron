@@ -95,6 +95,8 @@ async function setup(page: import('@playwright/test').Page, alwaysBusy = false, 
         return route.fulfill({ json: { state: 'ready', left: 0 } });
       case 'fix': {
         if (ask.after === 'x') return route.fulfill({ status: 422, json: { error: 'bad-word' } });
+        if (ask.after === 'لا')
+          return route.fulfill({ status: 429, json: { error: 'too-many-fixes' } });
         const lines = row().lines as typeof LINES;
         song.song_fixes.push({
           id: '11111111-1111-1111-1111-111111111111',
@@ -205,6 +207,9 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   await expect(panel.getByRole('alert')).toHaveText(
     'A fix is one Arabic word of at most 30 letters.',
   );
+  await panel.getByLabel('The word as you hear it').fill('لا');
+  await panel.getByRole('button', { name: 'Save fix' }).click();
+  await expect(panel.getByRole('alert')).toHaveText('That’s 20 fixes today. Come back tomorrow.');
   await panel.getByLabel('The word as you hear it').fill('نجم');
   await panel.getByRole('button', { name: 'Save fix' }).click();
   await expect(second.getByRole('button', { name: 'نجم' })).toBeVisible();
@@ -281,7 +286,7 @@ test('a heard song can take pasted lyrics, and says what happened', async ({ pag
   // Errors keep the form open, with the text kept for another try.
   for (const [lyrics, says] of [
     ['other', 'The lyrics couldn’t be saved. Check your connection and try again.'],
-    ['limit', 'That’s enough lyrics for today. Try again tomorrow.'],
+    ['limit', 'That’s 3 pastes in 2 days. Try again later.'],
   ] as const) {
     await box.fill(lyrics);
     await page.getByRole('button', { name: 'Save lyrics' }).click();
@@ -358,7 +363,7 @@ test('each way a song can’t be heard says why, in words', async ({ page }) => 
     ['lookup', 422, { error: 'cant-embed' }, 'This video can’t play outside YouTube,'],
     ['lookup', 429, { error: 'daily-limit' }, 'The singer is resting.'],
     ['lookup', 429, { error: 'site-limit' }, 'The singer is resting.'],
-    ['lookup', 404, { error: 'not-found' }, 'The singer can’t find that song.'],
+    ['listen', 404, { error: 'not-found' }, 'The singer can’t find that song.'],
     ['lookup', 503, { error: 'not-set-up' }, 'The singer isn’t set up here yet.'],
     ['lookup', 401, { error: 'signed-out' }, 'needs a connection and your sign-in'],
     // A code the corner doesn't know (a newer function, a proxy's page) reads as a lost connection.
