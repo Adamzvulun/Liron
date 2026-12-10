@@ -1,12 +1,12 @@
 // Builds content/arabic/maknuune-words.json from the official Maknuune lexicon (CC BY-SA 4.0, ADR 0065).
 // Run: node --experimental-strip-types scripts/content/maknuune.ts <path-to-zip> <path-to-levanti_v1.csv>
+// The zip: https://drive.google.com/uc?id=1prIUi6nw9DHVkvBx0YiVcm6aQYYfqXLy&export=download (v1.0.1).
+// Levanti: https://huggingface.co/datasets/guymorlan/levanti/resolve/main/levanti_v1.csv
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const URL_ZIP = 'https://drive.google.com/uc?id=1prIUi6nw9DHVkvBx0YiVcm6aQYYfqXLy&export=download';
 const SHA256 = '7aa9b53d494965801143a62b6bafabceb2fe5377fdc3551bbe802d654826bb0f';
 const LEVANTI_SHA256 = 'b1945feaa70d3e02cce67e8ac6b3d4b1197e950f323896c93efcf7c235dfd950';
 const KEEP_TOP = 360; // #776: 300 plus a margin of 60
@@ -41,9 +41,9 @@ const american = (t: string) =>
   t
     .replace(/\b(colo|neighbo|favo|hono|behavio|flavo|armo)ur/gi, '$1r')
     .replace(/\btowards\b/gi, 'toward')
-    .replace(/\b(cancel|travel)l/gi, '$1')
+    .replace(/\b(cancel|travel)l(?=ed|ing|er)/gi, '$1')
     .replace(/\bgrey\b/gi, 'gray')
-    .replace(/\b(practis|realis|organis|recognis)(?=e|es|ed|ing\b)/gi, (w) => w.slice(0, -1) + 'z')
+    .replace(/\b(realis|organis|recognis)(?=e|es|ed|ing\b)/gi, (w) => w.slice(0, -1) + 'z')
     .replace(/\bcentre/gi, 'center');
 
 // Rows are objects keyed by the header names. Pure: no I/O.
@@ -187,19 +187,11 @@ export function parseTsv(text: string): Record<string, string>[] {
 }
 
 async function main() {
-  const dir = mkdtempSync(join(tmpdir(), 'maknuune-'));
-  let zip = process.argv[2];
-  if (!zip) {
-    const res = await fetch(URL_ZIP);
-    if (!res.ok) throw new Error(`Download failed: ${res.status}`);
-    zip = join(dir, 'm.zip');
-    writeFileSync(zip, Buffer.from(await res.arrayBuffer()));
-  }
+  const [zip, levanti] = process.argv.slice(2);
+  if (!zip || !levanti) throw new Error('Usage: maknuune.ts <zip> <levanti_v1.csv>');
   const sum = createHash('sha256').update(readFileSync(zip)).digest('hex');
   if (sum !== SHA256) throw new Error(`Zip checksum mismatch: ${sum}`);
   const text = execFileSync('unzip', ['-p', zip, TSV], { encoding: 'utf8', maxBuffer: 1 << 28 });
-  const levanti = process.argv[3];
-  if (!levanti) throw new Error('Usage: maknuune.ts <zip> <levanti_v1.csv>');
   const csv = readFileSync(levanti);
   const lsum = createHash('sha256').update(csv).digest('hex');
   if (lsum !== LEVANTI_SHA256) throw new Error(`Levanti checksum mismatch: ${lsum}`);

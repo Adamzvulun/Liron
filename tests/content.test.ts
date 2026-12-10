@@ -229,8 +229,13 @@ describe('content/arabic/maknuune-words.json (CC BY-SA 4.0, ADR 0065)', () => {
     expect(f.changes).toBe('filtered, ranked, reformatted');
   });
 
+  it('holds only the allowed fields: no annotator names or notes', () => {
+    const allowed = ['id', 'lemma', 'root', 'gloss', 'pos', 'caphi', 'example'];
+    for (const w of f.words) expect(Object.keys(w).filter((k) => !allowed.includes(k))).toEqual([]);
+  });
+
   it('has unique ids, Arabic lemmas and non-empty glosses', () => {
-    expect(f.words.length).toBeGreaterThan(0);
+    expect(f.words).toHaveLength(360); // #776: 300 plus a margin of 60
     expect(new Set(f.words.map((w) => w.id)).size).toBe(f.words.length);
     for (const w of f.words) {
       expect(w.lemma).toMatch(/\p{Script=Arabic}/u);
