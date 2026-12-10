@@ -395,6 +395,20 @@ describe('a session’s questions', () => {
     expect(asked).not.toContain('ذكي');
   });
 
+  it('never offers a Listen choice said with the word’s own first sound (ض for دار)', () => {
+    const said = (id: string, arabic: string, sound: string): Item => ({
+      ...vocab(id, arabic),
+      data: { arabic, pronunciation: sound, english: '' },
+    });
+    const ws = wordsFrom([said('d:1', 'دار', 'dār'), said('d:2', 'درس', 'dars')], NO_REVIEW);
+    for (let seed = 0; seed < 40; seed++) {
+      for (const q of listenQuestions(ws, 8, seeded(seed), 2)) {
+        expect(q.choices.map((c) => c.letter)).not.toContain('ض');
+        expect(q.choices).toHaveLength(4);
+      }
+    }
+  });
+
   it('is the same session for the same seed', () => {
     expect(readQuestions(words, 1, seeded(9))).toEqual(readQuestions(words, 1, seeded(9)));
   });
