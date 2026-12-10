@@ -51,6 +51,7 @@ export const NOT_INCLUDED: Record<string, string> = {
   speech_checks: 'a daily counter',
   partner_replies: 'a daily counter',
   chat_lines: 'a daily counter; chats themselves aren’t stored',
+  voice_lines: 'a daily counter; the voices aren’t stored',
   content_licensees: 'the licence switch',
   fellowship_limits: 'a daily counter',
   fellowship_feed: 'your own lines are in the file as my_records; friends’ lines are theirs',

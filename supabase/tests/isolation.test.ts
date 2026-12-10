@@ -44,6 +44,7 @@ const PLAYER_TABLES: Record<string, string> = {
   speech_checks: 'user_id',
   partner_replies: 'user_id',
   chat_lines: 'user_id',
+  voice_lines: 'user_id',
   content_licensees: 'user_id',
   friend_codes: 'user_id',
   fellowship_limits: 'user_id',
@@ -115,6 +116,7 @@ const CALLABLE: Record<string, string> = {
   'claim_chat_line()': 'the caller’s allowance (60 a day) and the site’s ceiling (ADR 0041)',
   'claim_partner_reply()': 'the caller’s allowance (40 a day) and the site’s ceiling',
   'claim_speech_check()': 'the licensee’s allowance (100 a day) and the site’s ceiling',
+  'claim_voice_line()': 'the caller’s allowance (10 a day) and the site’s ceiling (ADR 0064)',
   'current_streak()': 'the caller’s own streak',
   'is_content_licensee()': 'whether the caller is a licensee',
   'level_for_xp(p_xp bigint)': 'pure arithmetic',
@@ -152,6 +154,7 @@ const CALLABLE: Record<string, string> = {
   'today_status()': 'the caller’s own day',
   'todays_contracts()': 'the caller’s own contracts',
   'touch_updated_at()': 'a trigger function; calling it directly does nothing',
+  'voice_lines_per_day()': 'a constant',
   'xp_for_level(p_level integer)': 'pure arithmetic',
   // The Fellowship (task 3.1, fellowship-build.md §3).
   'my_friend_code()': 'the caller’s own code',
@@ -265,6 +268,7 @@ async function seed(id: string) {
     `insert into speech_checks (user_id, day, checks) values ($1, '2026-11-02', 1)`,
     `insert into partner_replies (user_id, day, replies) values ($1, '2026-11-02', 1)`,
     `insert into chat_lines (user_id, day, lines) values ($1, '2026-11-02', 1)`,
+    `insert into voice_lines (user_id, day, lines) values ($1, '2026-11-02', 1)`,
     `insert into content_licensees (user_id) values ($1) on conflict do nothing`,
     `insert into friend_codes (user_id, code)
        values ($1, 'ABCDEFG' || case when $1::uuid = '${A}' then 'H' else 'J' end)`,

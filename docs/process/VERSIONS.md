@@ -248,7 +248,7 @@ The map above was drawn before [ADR 0049](../decisions/0049-one-zero-ships-what-
 |---|---|---|---|---|
 | **1.16.0** | (still 1.x) Songs | Learn lines from a song you paste | Released 2026-12-09 ([notes](releases/v1.16.0.md)) | Then 1.x stays open for small things: the combo bonus (#570), pre-rendered scenery (#137) |
 | **2.0.0** | **The Fellowship opens** | Waymark stops being a game for one: a real friend plays beside Adam | Adam adds a first friend (3.7, #332), after trying [FRIENDS.md](FRIENDS.md) once (gate 2.3) | 2.1 reset emails through Resend (#567, ADR 0062); 2.2 a weekly league (#571); 2.3 weekly encrypted backups (#568, ADR 0062), since a friend's progress is data we keep for someone else |
-| **3.0.0** | **Voices** | The city speaks, and judges how you speak | Adam's yes on Azure (#342, #564; paid) | 3.1 the regulars speak aloud; 3.2 pronunciation scoring; 3.3 scoring your singing (#563); recordings for phrases the deck lacks (#566) |
+| **3.0.0** | **Voices** | The city speaks, and judges how you speak | Adam's yes on Azure (#564; paid) | 3.1 the regulars speak aloud (moved: to be built free on Gemini, #342, ADR 0064); 3.2 pronunciation scoring; 3.3 scoring your singing (#563); recordings for phrases the deck lacks (#566) |
 | **4.0.0** | **More road** | The Arabic road goes past the deck | Adam's call on a word source (#565; Maknuune is CC BY-SA) | Plus the root explorer (#569) |
 | **5.0.0** | **A third guild** | A new subject in the empty plot | Adam's pick of subject (4.5, #337) | The build starts with [ADDING-A-SUBJECT.md](ADDING-A-SUBJECT.md)'s known gaps |
 
