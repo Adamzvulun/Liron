@@ -114,7 +114,14 @@ People who ask to join on the landing page ([ADR 0060](../decisions/0060-a-landi
 
 ## Songs (Phase 15)
 
-*Live since v1.16.0 (2026-12-09).* What the server allows, and where to look:
+*Live since v1.16.0 (2026-12-09).* **How a song is made:** the singer's corner calls `api/song.ts` one step at a time ([ADR 0059](../decisions/0059-songs-from-youtube.md); each call fits Vercel's 60 s):
+1. **`lookup`:** YouTube's oEmbed gives the title (and refuses private or unembeddable videos); the song's row is claimed (this is where the daily limits count); LRCLIB's timed lines, if any, come back as a rough first view.
+2. **`listen`** (the corner repeats it with a rising `attempt` until the song is ready or fails): one listen game-wide holds the lease. Gemini watches the YouTube link. With LRCLIB's lyrics as the hint, it times them (source `lrclib`); without, it hears the words itself, Hydrogen first (source `heard`), and Tarab may replace those words with a matching song's (source `tarab`, below). A busy or timed-out Gemini only gives the lease back; an unusable answer counts toward `unheard`.
+3. **`settle`** (songs heard by ear only, once per song): a second listen by another model, then Claude picks each line's words. Lines holding a player's fix keep them; a paste meanwhile wins. A busy second listen gives the settle back for later.
+4. **`explain`:** Claude (Gemini, then Groq, past the budget or on failure) explains each line once, for everyone.
+5. **`fix`, `undo`, `paste`:** players' word fixes and pasted lyrics; a fix makes its line be explained again.
+
+What the server allows, and where to look:
 - **Limits.** 5 new songs a day per player (opening a song someone already opened is free), 7 hours of video a day game-wide (each song counted at no more than 10 minutes), 20 word fixes a day per player, 3 pasted lyrics (`song_pastes`) per player in 2 days. Claude's spend is counted in `songs_budget` (millionths of a dollar a month); at 80% of `SONGS_CLAUDE_MONTHLY_USD` explaining falls back to Gemini, then Groq. Adam's Claude Console limit is the hard stop; Google's budget only warns.
 - **Songs stuck in *listening*.** Table Editor → `songs`, filtered on `state = listening`. One is normal while Gemini is busy; the corner retries on its own. `lease_until` in the future means a listen is running (at most one game-wide). After 4 answers that couldn't be used (paid answers, or a 400/403 or blocked answer from Gemini for that video, #653), a song fails as `unheard` so no one pays for it again; to give one another chance, set `state` back to `listening` and `paid_tries` to 0. Each refusal is logged in Vercel as `song: Gemini refused`; errors about our key, project or model (a bad key, a retired model's 404) are logged but not counted. If many songs fail as `unheard` at once, read that log first, then reopen them the same way.
 - **A bad word fix.** Any player can undo it in the corner. The history is in `song_fixes`.

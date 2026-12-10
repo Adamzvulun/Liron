@@ -61,6 +61,7 @@ See [ADR 0015](../decisions/0015-branches-and-environments.md) and [WORKFLOW](WO
 2. Open a PR from `dev` into `main` titled `Release vX.Y.Z`, with a short list of changes.
 3. When CI is green, it is merged with a **merge commit** (who merges: `.claude/CLAUDE.md`, Standing OK).
 4. The `Release tags` workflow tags `main` with `vX.Y.Z` and publishes its GitHub Release ([CI](CI.md)).
+5. **Check the runs on `main`:** DB migrate green, then, while `waymark-prod` has no Tarab file, the `Tarab` workflow (ADR 0063). It starts by itself on the release that brings `scripts/tarab/` changes, after waiting for the bucket DB migrate makes; if it didn't run, run it by hand (Actions → Tarab → Run workflow, on `main`). Good: its log ends `Uploaded tarab/songs.json.gz.` and Supabase → `waymark-prod` → Storage → `tarab` holds the file. Without it, prod songs heard by ear simply go without Tarab's corrections.
 
 ### The first real release, v1.0.0
 Done 2026-11-17; kept for its one-time steps.

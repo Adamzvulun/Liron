@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { ReviewStatus, SubjectApi } from '../../../core/subject.ts';
+import type { SubjectApi } from '../../../core/subject.ts';
 import { seeded } from '../lesson/questions.ts';
 import type { SongLine } from './api.ts';
 import {
@@ -39,9 +39,7 @@ async function loadCards(db: SupabaseClient, api: SubjectApi): Promise<Card[]> {
   const ids = (kept.data as { video_id: string; line: number }[]).map((k) =>
     songItemId(k.video_id, k.line),
   );
-  const status = new Map<string, ReviewStatus>();
-  for (let i = 0; i < ids.length; i += 200)
-    (await api.reviewStatus(ids.slice(i, i + 200))).forEach((v, k) => status.set(k, v));
+  const status = await api.reviewStatus(ids);
   const due = pickDue(ids, status, new Date());
   const videos = [...new Set(due.map((d) => parseSongItem(d)?.video ?? ''))];
   if (!videos.length) return [];

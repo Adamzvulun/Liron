@@ -3,16 +3,16 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- **The song screen's effect split** (Karaoke.tsx, reviewer PASS): open its PR, fix the openPlayer comment nit, merge when green.
+- Nothing.
 
 ## Next
 Adam, 2026-12-10: split the work into small issues that fill hours of away work. Each is about 30–60 minutes; take them in this order.
-1. **/retro** (14 tasks since the last one).
-2. **Before the next release:** the Tarab upload to prod in the release steps (#695); a live try on dev of a by-ear song Tarab holds, and #653's odd videos (approved, a few cents).
-3. **Accessibility:** WCAG 2.2 AA in the axe suite (#691); axe for Listen, Read, Write (#692); for Phrases, Trial, Regulars, gate (#693).
+1. **Retro 7's proposals for Adam:** #27 (one checklist for paid or time-limited `api/` work) and #29 (delete `tester`); #28 and #30 applied.
+2. **Before the next release:** a live try on dev of a by-ear song Tarab holds, and #653's odd videos (approved, a few cents).
+3. **Accessibility:** axe for Listen, Read, Write (#692); for Phrases, Trial, Regulars, gate (#693).
 4. **Performance baseline:** a Lighthouse run on dev, written down (#708, feeds #137).
-5. **Songs:** the Tarab e2e (#694); the songs architecture in RUNNING (#696); the three shortcuts in `api/song.ts` (#698).
-6. **Spell's 200-word shortcut** (#697).
+5. **Songs:** the Tarab e2e (#694); the three shortcuts in `api/song.ts` (#698).
+6. **The progress store's other long id lists** (#716).
 7. **Tests, risky code first** (#656): progress store (#681), auth and Supabase store (#689), fellowship wire (#688), Tarab packer (#677), Anki reader (#678), pack cache (#686), home live (#687), dialog focus (#682), recorder (#683), echo player (#675), lesson audio (#679), Morse audio (#685), glyph (#684), stage (#680), square (#676), player and YouTube (#690), avatar painter (#674).
 8. **Security headers** against OWASP (#709); **dependency updates** (#707).
 9. **Ponytail audits:** fellowship (#702), home (#703), player and economy (#704), Morse (#705), Arabic lessons (#706).
@@ -32,6 +32,8 @@ Adam, 2026-12-10: split the work into small issues that fill hours of away work.
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **Small issues, batch 1** (2026-12-10): #695 (Tarab upload checked after a release), #696 (how a song is made, in RUNNING), #697 (review cards read in pages; Spell counts every word), #691 (WCAG 2.2 AA in axe; the road button's target size). Retro 7 ran: #28 and #30 applied.
+- **Work split into 41 small issues** (#674–#714, Adam 2026-12-10); the Karaoke effect split merged (#715).
 - **Hydrogen first by ear** (#663, Adam left it to Claude): fewer wrong words on niche songs and better timing; Flash on a 429; the lyrics path stays on Flash.
 - **#663 measured** (about $1.70): audio-only not adopted; Hydrogen better on niche songs (Adam's call).
 - **A busy second listen gives the settle back** (#668): `release_settle`, only when Gemini was busy or timed out.

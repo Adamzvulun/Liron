@@ -203,7 +203,7 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
     now?: Date;
     only?: readonly string[];
   }): Promise<{ itemId: string; due: Date }[]>;
-  /** Review status of the given items. Items missing from the map have never been reviewed. */
+  /** Review status of the given items, any number of them. Items missing from the map have never been reviewed. */
   reviewStatus(itemIds: readonly string[]): Promise<Map<string, ReviewStatus>>;
   /**
    * Skill ratings (Glicko-2, ADR 0024). Records one answer to an item in one skill: `score` is
