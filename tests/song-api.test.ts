@@ -568,7 +568,7 @@ describe('handle', () => {
       expect(savedBody(under).p_source).toBe('heard');
     });
 
-    it('a cold load starts only in the first 10 s of a listen', async () => {
+    it('loads beside a slow listen, so a song heard in 20 s still gets Tarab’s words', async () => {
       let now = 1_000_000;
       const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
       try {
@@ -577,7 +577,7 @@ describe('handle', () => {
           song: { title: 'Some Song', duration_s: 60 },
           tarab: FILE,
           gemini: () => {
-            now += 11_000; // a slow listen
+            now += 20_000; // a listen by ear, as measured on 2026-12-10
             return gem({
               singing: true,
               arabic: true,
@@ -586,14 +586,14 @@ describe('handle', () => {
           },
         });
         await w.call({ op: 'listen', duration: 60, attempt: 0 });
-        expect(w.calls).not.toContain('add_tarab_download');
-        expect(savedBody(w).p_source).toBe('heard');
+        expect(downloads(w)).toBe(1);
+        expect(savedBody(w).p_source).toBe('tarab');
       } finally {
         clock.mockRestore();
       }
     });
 
-    it('a late listen doesn’t wait on a load already in flight', async () => {
+    it('doesn’t wait on a load still running 35 s into the listen; the next one uses it', async () => {
       let now = 1_000_000;
       const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
       let release = () => {};
@@ -601,15 +601,12 @@ describe('handle', () => {
         release = () => r(new Response(new Uint8Array(FILE)));
       });
       try {
-        const first = listenWith([A], { tarab: () => held });
-        const pending = first.call({ op: 'listen', duration: 60, attempt: 0 });
-        await vi.waitFor(() => expect(downloads(first)).toBe(1));
         const late = world({
           claim: 'go',
           song: { title: 'Some Song', duration_s: 60 },
-          tarab: FILE,
+          tarab: () => held,
           gemini: () => {
-            now += 11_000;
+            now += 36_000;
             return gem({
               singing: true,
               arabic: true,
@@ -619,10 +616,13 @@ describe('handle', () => {
         });
         await late.call({ op: 'listen', duration: 60, attempt: 0 });
         expect(savedBody(late).p_source).toBe('heard');
-        expect(downloads(late)).toBe(0);
         release();
-        await pending;
-        expect(savedBody(first).p_source).toBe('tarab');
+        await vi.waitFor(async () => {
+          const next = listenWith([A]);
+          await next.call({ op: 'listen', duration: 60, attempt: 0 });
+          expect(savedBody(next).p_source).toBe('tarab');
+          expect(downloads(next)).toBe(0);
+        });
       } finally {
         clock.mockRestore();
       }
