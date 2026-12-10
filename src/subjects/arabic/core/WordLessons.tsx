@@ -18,6 +18,7 @@ import { Compare } from '../phrases/Compare.tsx';
 import {
   coreWordsFrom,
   loadOwnSentences,
+  byRoot,
   pickSession,
   shapeMates,
   shuffle,
@@ -48,6 +49,7 @@ type Stage =
   | { kind: 'card'; card: GrammarCard; fresh: CoreWord[]; words: CoreWord[] }
   | { kind: 'book'; open: GrammarCard | null }
   | { kind: 'tales'; open: Tale | null }
+  | { kind: 'roots' }
   | { kind: 'meet'; fresh: CoreWord[]; words: CoreWord[]; index: number }
   | {
       kind: 'ask';
@@ -115,14 +117,25 @@ export function WordLessons({
   }, [api]);
 
   const chapterNo = Math.min(progress?.words.chapter ?? 1, WORD_CHAPTERS.length);
+  // Roots with 2 or more met words, the biggest family first (#782).
+  const roots = useMemo(
+    () =>
+      [...byRoot((chapters ?? []).flat(), new Set(progress?.words.met))]
+        .filter(([, ws]) => ws.length >= 2)
+        .sort((a, b) => b[1].length - a[1].length),
+    [chapters, progress],
+  );
   const upcoming = useMemo(() => {
     if (stage.kind === 'meet')
       return stage.fresh.flatMap((w) => [w.audio, ...(w.sentence ? [w.sentence.audio] : [])]);
     if (stage.kind === 'ask') return stage.questions.map((q) => q.word.audio);
     if (stage.kind === 'card') return stage.card.lines.map((l) => l.audio);
     if (stage.kind === 'book') return stage.open?.lines.map((l) => l.audio) ?? [];
+    // the first few only: deck clips are signed in batches, and a long list would sign hundreds
+    if (stage.kind === 'roots')
+      return roots.flatMap(([, ws]) => ws.map((x) => x.audio)).slice(0, 20);
     return (chapters?.[chapterNo - 1] ?? []).slice(0, 5).map((w) => w.audio);
-  }, [stage, chapters, chapterNo]);
+  }, [stage, chapters, chapterNo, roots]);
   const play = useAudio(api, upcoming);
 
   if (failed)
@@ -315,6 +328,15 @@ export function WordLessons({
                 Grammar book · {book.length}
               </button>
             )}
+            {roots.length > 0 && (
+              <button
+                type="button"
+                className="lesson__plain"
+                onClick={() => setStage({ kind: 'roots' })}
+              >
+                Roots · {roots.length}
+              </button>
+            )}
             {tales.length > 0 && (
               <button
                 type="button"
@@ -386,6 +408,47 @@ export function WordLessons({
             </div>
           </div>
         ))}
+      {stage.kind === 'roots' && (
+        <div className="lesson__card lesson__start">
+          <p className="lesson__kicker">The innkeeper’s table · roots</p>
+          <h2 className="lesson__title">Roots</h2>
+          <p className="arabic__note">Words you’ve met that grow from the same root letters.</p>
+          <ul className="arabic__book">
+            {roots.map(([root, ws]) => (
+              <li key={root}>
+                <h3 className="arabic__root" lang="ar" dir="rtl">
+                  {root.split('.').join(' ')}
+                </h3>
+                {ws.map((x) => (
+                  <div key={x.deck} className="arabic__sentence">
+                    <button
+                      type="button"
+                      className="arabic__play"
+                      onClick={() => play(x.audio)}
+                      aria-label={`Play ${x.arabic}`}
+                    >
+                      ▶
+                    </button>
+                    <bdi lang="ar" dir="rtl" className="arabic__sentence-ar">
+                      {x.arabic}
+                    </bdi>
+                    <span className="arabic__sentence-en">{x.meaning}</span>
+                  </div>
+                ))}
+              </li>
+            ))}
+          </ul>
+          <div className="lesson__actions">
+            <button
+              type="button"
+              className="lesson__plain"
+              onClick={() => setStage({ kind: 'start' })}
+            >
+              Back to the table
+            </button>
+          </div>
+        </div>
+      )}
       {stage.kind === 'tales' &&
         (stage.open ? (
           <TaleView tale={stage.open}>

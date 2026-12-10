@@ -106,7 +106,7 @@ function makLine(deck: string, deckBare: ReadonlySet<string>): DeckLine | undefi
   return {
     arabic: w.lemma,
     latin: caphiToLatin(w.caphi),
-    english: w.gloss,
+    english: w.gloss.replace(/;\s*/g, '; '),
     audio: `/audio/words/${w.id}.mp3`,
   };
 }

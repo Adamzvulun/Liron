@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures.ts';
 import { deckWord, signedIn, type SubjectCall } from './fake-supabase.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
@@ -274,5 +275,76 @@ test.describe('Arabic word lessons (#160)', () => {
     await expect(page.getByText(first?.lemma ?? '', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Play the word' }).click();
     await asked;
+  });
+
+  test('the root explorer lists the met words that share a root, each playable (#782)', async ({
+    page,
+  }) => {
+    // Two voiced Maknuune words with one root, and no other voiced word spelled like either.
+    const bare = (a: string) => a.replace(/[\u064b-\u0652\u0670\u0640]/g, '');
+    const voicedWords = mak.words.filter((w) => voiced.ids.includes(w.id) && w.root !== 'NTWS');
+    const pair = voicedWords
+      .filter((a) => voicedWords.filter((b) => bare(b.lemma) === bare(a.lemma)).length === 1)
+      .filter(
+        (a, _, all) =>
+          all.filter((b) => b.root === a.root).length === 2 && !ARABIC.includes(a.lemma),
+      );
+    const [one, two] = pair.filter((w) => w.root === pair[0]?.root);
+    expect(one && two).toBeTruthy();
+    const asked = page.waitForRequest(`**/audio/words/${one?.id}.mp3`);
+    await signedIn(
+      page,
+      [],
+      [],
+      {
+        ...GUEST,
+        words: {
+          chapter: 114,
+          met: [`mak:${one?.id}`, `mak:${two?.id}`],
+          sessions: 0,
+          cards: grammar.items.map((g) => g.id),
+        },
+      },
+      WORDS,
+    );
+    await page.goto('/caravanserai?open=words');
+    await page.getByRole('button', { name: 'Roots · 1' }).click();
+    await expect(page.getByRole('heading', { name: 'Roots', exact: true })).toBeVisible();
+    const root = page.getByRole('heading', { level: 3 });
+    await expect(root).toHaveText(one?.root.split('.').join(' ') ?? '');
+    await expect(root).toHaveAttribute('lang', 'ar');
+    const shown = (gloss = '') => gloss.replace(/;\s*/g, '; '); // as the path shows Maknuune's glosses
+    await expect(page.getByText(shown(one?.gloss), { exact: true })).toBeVisible();
+    await expect(page.getByText(shown(two?.gloss), { exact: true })).toBeVisible();
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+    await page.getByRole('button', { name: `Play ${one?.lemma}` }).click();
+    await asked;
+    await page.getByRole('button', { name: 'Back to the table' }).click();
+    await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
+  });
+
+  test('a lone met word has no Roots button (#782)', async ({ page }) => {
+    const one = mak.words.find((w) => voiced.ids.includes(w.id) && w.root !== 'NTWS');
+    await signedIn(
+      page,
+      [],
+      [],
+      {
+        ...GUEST,
+        words: {
+          chapter: 114,
+          met: [`mak:${one?.id}`],
+          sessions: 0,
+          cards: grammar.items.map((g) => g.id),
+        },
+      },
+      WORDS,
+    );
+    await page.goto('/caravanserai?open=words');
+    await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Roots/ })).toHaveCount(0);
   });
 });

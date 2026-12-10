@@ -27,7 +27,8 @@ export const FIRST_MAK_CHAPTER = DECK_CHAPTERS.length + 1;
 const voicedIds = new Set<number>(voiced.ids);
 const makWords = mak.words
   .filter((w) => voicedIds.has(w.id))
-  .map((w) => ({ deck: `mak:${w.id}`, gloss: w.gloss }));
+  // Maknuune writes "busy;occupied": a space after each semicolon reads as English.
+  .map((w) => ({ deck: `mak:${w.id}`, gloss: w.gloss.replace(/;\s*/g, '; ') }));
 const makChapters: WordChapter[] = Array.from(
   { length: Math.ceil(makWords.length / MAK_PER_CHAPTER) },
   (_, n) => ({
