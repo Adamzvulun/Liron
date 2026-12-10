@@ -133,28 +133,36 @@ describe('supabaseStore errors', () => {
 
   it('reads review cards in pages of 200, so a long id list keeps a short URL', async () => {
     const asked: number[] = [];
-    const client = {
-      from: () => {
-        const b: Record<string, unknown> = {};
-        let ids: string[] = [];
-        for (const m of ['select', 'eq']) b[m] = () => b;
-        b.in = (_: string, v: string[]) => {
-          ids = v;
-          asked.push(v.length);
+    // A client whose page starting at `failFrom` answers with an error.
+    const clientFailing = (failFrom?: string) =>
+      ({
+        from: () => {
+          const b: Record<string, unknown> = {};
+          let ids: string[] = [];
+          for (const m of ['select', 'eq']) b[m] = () => b;
+          b.in = (_: string, v: string[]) => {
+            ids = v;
+            asked.push(v.length);
+            return b;
+          };
+          b.then = (ok: (r: Result) => unknown) =>
+            Promise.resolve(
+              ids[0] === failFrom
+                ? fail
+                : { data: ids.map((id) => ({ item_id: id, card: {} })), error: null },
+            ).then(ok);
           return b;
-        };
-        b.then = (ok: (r: Result) => unknown) =>
-          Promise.resolve({ data: ids.map((id) => ({ item_id: id, card: {} })), error: null }).then(
-            ok,
-          );
-        return b;
-      },
-    } as unknown as SupabaseClient;
+        },
+      }) as unknown as SupabaseClient;
     const ids = Array.from({ length: 450 }, (_, i) => `w${i}`);
-    const found = await supabaseStore(client).reviewCards('arabic', ids);
+    const found = await supabaseStore(clientFailing()).reviewCards('arabic', ids);
     expect(asked).toEqual([200, 200, 50]);
     expect(found.has('w449')).toBe(true);
     expect(found.size).toBe(450);
+    // A failed later page fails the whole read, rather than passing its words off as new.
+    await expect(supabaseStore(clientFailing('w200')).reviewCards('arabic', ids)).rejects.toThrow(
+      "Couldn't read arabic reviews: boom",
+    );
   });
 
   it('falls back to what is due now when the day-end filter fails once', async () => {

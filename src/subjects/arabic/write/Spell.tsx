@@ -61,7 +61,7 @@ export function Spell({ api }: { api: SubjectApi }) {
       async ([state, pack, due]) => {
         const met = new Set(parseProgress(state).met);
         const words = wordsFrom(pack.items);
-        // Which words are new: of a sample of the rest, those with no card yet.
+        // Which words are new: of the rest, those with no card yet.
         const dueIds = new Set(due.map((d) => d.itemId));
         const ids = words.map(spellItemId).filter((id) => !dueIds.has(id));
         const seen = await api.reviewStatus(ids);
