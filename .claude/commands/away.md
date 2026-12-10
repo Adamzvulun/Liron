@@ -10,7 +10,7 @@ Adam is away and can't answer until he returns. Extra words from him, if any: $A
 
 **Choosing the work**
 1. Finish anything under In progress first, including your own open PRs that are red or have review comments.
-2. Then take the top item of Next that you're allowed to do. Follow PLAN.md's order inside a phase.
+2. If Next has under about 2 hours of ready work, top it up first ([WORKFLOW](../../docs/process/WORKFLOW.md#from-a-plan-to-a-queue)). Then take the top item of Next that you're allowed to do. Follow PLAN.md's order inside a phase.
 3. Skip what needs Adam (see the limits below), note why, and take the next item.
 4. When an item is done, move straight to the next one. Finishing a phase's build is not a reason to stop.
 5. If he named a focus or an `until` time above, respect it.
