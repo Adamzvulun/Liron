@@ -7,14 +7,11 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 
 ## Next
 Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../docs/process/WORKFLOW.md#from-a-plan-to-a-queue) says. Take them in this order:
-1. **Before the next release:** a live try on dev of a by-ear song Tarab holds, and #653's odd videos (approved, a few cents).
+1. **Before the next release:** Adam's 2-minute check of Tarab on the dev site (the dev site is behind Vercel's protection, so Claude can't call it): paste the song Claude gives him; good: the Tarab credit under the lyrics.
 2. **Accessibility** (epic #718): axe for Listen, Read, Write (#692); for Phrases, Trial, Regulars, gate (#693).
 3. **Speed** (epic #719): a Lighthouse baseline on dev (#708, feeds #137, which says the site still feels too slow). `npm audit` on every PR (#707: CLAUDE.md asks for audited dependencies, and nothing checks them).
-4. **Songs** (epic #522): the Tarab e2e (#694); the three shortcuts in `api/song.ts` (#698).
-5. **Tests where a break loses data, money or access** (epic #656): progress store (#681), auth and Supabase store (#689), player and its gold (#690), fellowship wire, a trust boundary (#688), pack cache (#686), Tarab packer (#677), Anki reader (#678), home live (#687), dialog focus (#682), recorder (#683), echo player (#675), lesson audio (#679).
-6. **Ponytail audits** (epic #720): fellowship (#702), home (#703), player and economy (#704), Morse (#705), Arabic lessons (#706).
-7. **Docs** (epic #721): FEATURE-MAP and STATUS checked against the code (#714).
-8. **Landing extras** (epic #597): peek-at-the-square strip, weight first (#700); a sound on tap (#701); hero parallax (#699). Adam has the final look, and decides on a FAQ page (#722).
+4. **Ponytail audits** (epic #720): fellowship (#702), home (#703), player and economy (#704), Morse (#705), Arabic lessons (#706).
+5. **Landing extras** (epic #597): peek-at-the-square strip, weight first (#700); a sound on tap (#701); hero parallax (#699). Adam has the final look, and decides on a FAQ page (#722).
 - Waiting on their next failure or Adam: the flaky chest test (#646); YouTube descriptions (#644, needs the key); niche songs (#654, needs his links).
 
 ## Waiting for Adam
@@ -29,6 +26,7 @@ Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../do
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
+- **Batch 2** (2026-12-10): #694 (the Tarab credit's e2e), #714 (STATUS and FEATURE-MAP fixed: v1.16.0 live, the songs work on dev, a Tarab row). Checked and closed as not real work: #698 (no songs live, so no shortcut's trigger can have fired), #681 (the in-memory test store) and 11 more test issues already covered end to end; epic #656 closed.
 - **Retro 7's #27 and #29 applied** (Adam's OK, 2026-12-10): one checklist for paid or time-limited `api/` work; `tester` deleted, its check list in CI.md (Locally). New rules: *A correction becomes a rule*, *Real work only*.
 - **The queue checked for busywork** (Adam, 2026-12-10: "actual, real work"): 11 issues closed as not needed (#674, #676, #680, #684, #685, #709, #710–#713, #716); #707 reopened narrowed, after the reviewer caught a wrong reason, each with its reason.
 - **Small issues, batch 1** (2026-12-10): #695 (Tarab upload checked after a release), #696 (how a song is made, in RUNNING), #697 (review cards read in pages; Spell counts every word), #691 (WCAG 2.2 AA in axe; the road button's target size). Retro 7 ran: #28 and #30 applied.
