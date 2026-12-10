@@ -2,6 +2,27 @@ import { describe, expect, it } from 'vitest';
 import { linkCache } from './useAudio.ts';
 
 describe('linkCache (security review L1)', () => {
+  it('plays our own /audio/ files as they are: never signed, never prepared (#566)', async () => {
+    const asked: string[] = [];
+    const batches: string[][] = [];
+    const get = linkCache(
+      async (p) => {
+        asked.push(p);
+        return `${p}?signed`;
+      },
+      () => 0,
+      async (ps) => {
+        batches.push([...ps]);
+        return new Map(ps.map((p) => [p, `${p}?signed`]));
+      },
+    );
+    get.prepare(['/audio/phrases/salam.mp3', 'deck/a.mp3']);
+    expect(await get('/audio/phrases/salam.mp3')).toBe('/audio/phrases/salam.mp3');
+    expect(await get('deck/a.mp3')).toBe('deck/a.mp3?signed');
+    expect(batches).toEqual([['deck/a.mp3']]);
+    expect(asked).toEqual([]);
+  });
+
   it('reuses a link while it is fresh and renews it before it expires', async () => {
     let t = 0;
     let n = 0;

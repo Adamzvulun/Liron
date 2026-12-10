@@ -20,6 +20,8 @@ interface RatingRow {
   rated_at: string;
 }
 
+/** Item ids a review-card query takes at once, so its URL stays short. */
+const REVIEW_PAGE = 200;
 const RATING_COLUMNS = 'rating, rd, volatility, games, rated_at';
 
 const toRating = (r: RatingRow): StoredRating => ({
@@ -399,15 +401,25 @@ export function supabaseStore(client: SupabaseClient): ProgressStore {
     },
     async reviewCards(subjectId, itemIds) {
       const found = new Map<string, Record<string, unknown>>();
-      if (itemIds.length === 0) return found;
-      const { data, error } = await client
-        .from('review_cards')
-        .select('item_id, card')
-        .eq('subject_id', subjectId)
-        .in('item_id', [...itemIds]);
-      if (error) throw new Error(`Couldn't read ${subjectId} reviews: ${error.message}`);
-      for (const r of data as { item_id: string; card: Record<string, unknown> }[]) {
-        found.set(r.item_id, r.card);
+      // In pages: a long id list in one query outgrows the request URL.
+      const pages = [];
+      for (let i = 0; i < itemIds.length; i += REVIEW_PAGE) {
+        pages.push(itemIds.slice(i, i + REVIEW_PAGE));
+      }
+      const results = await Promise.all(
+        pages.map((ids) =>
+          client
+            .from('review_cards')
+            .select('item_id, card')
+            .eq('subject_id', subjectId)
+            .in('item_id', ids),
+        ),
+      );
+      for (const { data, error } of results) {
+        if (error) throw new Error(`Couldn't read ${subjectId} reviews: ${error.message}`);
+        for (const r of data as { item_id: string; card: Record<string, unknown> }[]) {
+          found.set(r.item_id, r.card);
+        }
       }
       return found;
     },

@@ -16,7 +16,7 @@ Open an issue from the **Monthly check** template (GitHub → Issues → New iss
 1. **The keep-alive.** GitHub → Actions → **Keep alive**. The last runs should be green. If one is red, see [When the keep-alive fails](#when-the-keep-alive-fails). *Untested: the schedule only starts once v1.0.0 is on `main`.*
 2. **The usage pages.** Look at each, and note anything near its limit in the issue:
    - **Supabase:** each project → **Usage** (database size, storage, egress).
-   - **The data budget** (`waymark-prod` only): **SQL Editor** → paste [`supabase/reports/size-report.sql`](../../supabase/reports/size-report.sql) → **Run**. It only reads. Copy the whole-database line and the five growing tables (`review_log`, `rating_log`, `subject_events`, `saved_sessions`, `chat_lines`) into the issue. The free database holds 500 MB; anything past 300 MB, tell Claude, and we'll write the retention ADR (#516). *Untested on the real project: Claude can't reach it.*
+   - **The data budget** (`waymark-prod` only): **SQL Editor** → paste [`supabase/reports/size-report.sql`](../../supabase/reports/size-report.sql) → **Run**. It only reads. Copy the whole-database line and the five growing tables (`review_log`, `rating_log`, `subject_events`, `saved_sessions`, `chat_lines`) into the issue. The free database holds 500 MB; anything past 300 MB, tell Claude, and we'll write the retention ADR (#516). Claude can also read it with the Supabase Management API (first run 2026-12-10: 27 MB).
    - **Vercel:** the team → **Usage**. Going over doesn't bill on Hobby; the feature stops until the 30 days are up ([DEPLOY](DEPLOY.md#free-plan-limits-checked-2026-11-02-on-vercelcomdocs)).
    - **GitHub Actions:** nothing to check. The repo is public, so its runs are free ([CI](CI.md#cost)).
    - **Groq:** console.groq.com → **Usage**. **Google AI Studio:** aistudio.google.com → your key's project → usage.
@@ -40,6 +40,8 @@ Versions are pinned exactly in `package.json`, and a new version should be at le
 3. Run the checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, then `npm run e2e`. The first e2e run on a computer needs `npx playwright install chromium`.
 4. All green: commit, push, and open a PR into `dev`. CI runs the same checks. Merge it when CI is green, check the dev site, then release as usual ([DEPLOY](DEPLOY.md#releasing)).
 5. Red: undo that package (`git checkout package.json package-lock.json && npm ci`) and leave it for later, writing in an issue what failed.
+
+**When CI's `npm audit` step fails** (#707): a production dependency has a high or critical advisory. Take the fixed version the advisory names; a security fix may skip the two-week wait, after a look at its release notes. If no fix exists yet, open an issue and decide with Claude whether the advisory touches how Waymark uses the package. If it failed on a network error instead (the registry didn't answer), re-run the job. Dev-only tools aren't gated in CI: their advisories are read at the yearly update, or sooner when one is critical.
 
 A **major** version (the first number changes, e.g. React 19 → 20) usually needs code changes. Leave those for a session with Claude.
 
@@ -91,7 +93,15 @@ Every Sunday (and whenever `backup.yml` itself changes on `dev`), the **Backup**
 3. Keep `waymark-backup.key` safe and offline (a password manager's file attachment, plus a USB stick). **If it's lost, every backup is unreadable; if it leaks, delete the artifacts, make a new pair, and have every player reset their password (the backups hold emails and password hashes).** Never put it in GitHub.
 4. Put the `age1…` public key into `AGE_RECIPIENT` in `.github/workflows/backup.yml` (or give it to Claude; it's safe to paste anywhere). Keep the old private key until the backups made with it expire (90 days): they stay locked to it.
 
-**To restore** (untested; do one drill into a scratch project before trusting it): download the newest artifact from the Backup run, then `age -d -i waymark-backup.key waymark-prod-<date>.dump.age > prod.dump`. In a new Supabase project, apply our migrations first (`supabase db push`), then `pg_restore --data-only --no-owner -d "<the new project's connection string>" prod.dump`, with a `pg_restore` at least as new as the dump's Postgres.
+**Check a backup restores** (the drill, #645; do it once, then after any change to `backup.yml`): download the newest artifact from the Backup run, unzip it, and run
+
+```bash
+scripts/backup-restore-check.sh waymark-prod-<date>.dump.age waymark-backup.key
+```
+
+It needs `age` and a running Docker (on Windows, Docker Desktop with WSL or Git Bash; only Linux has been tried so far). If prod has moved past Postgres 17, add its major version as a third argument (the Backup run's log says it). It decrypts the file, restores it into a throwaway Postgres container with no network and its data in memory, and prints each table's rows in the archive and after the restore. Good: it ends `PASS: every table restored with all its rows`. A few `pg_restore` errors are expected and fine (for example `schema "public" already exists`, and Supabase's own admin objects), because the check is the row counts. Nothing leaves your machine; the container, its data and the decrypted copy are deleted at the end. A first FAIL on a real backup may be Supabase's own `auth` objects not restoring here: Claude checks the error lines before blaming the backup. If it says FAIL, or can't decrypt, tell Claude. *Proven 2026-12-10 (#758) on a test backup made the way the weekly run makes one (Postgres 17, the migrations, seeded rows): a pass, plus a wrong key, a damaged file, a file that isn't a dump, a dump with no rows, and a skipped restore each fail, and a run leaves no container or volume behind. Not yet run on a real backup: that's #645.*
+
+**To restore for real** (into a new Supabase project, never tried): `age -d -i waymark-backup.key waymark-prod-<date>.dump.age > prod.dump`. In the new project, apply our migrations first (`supabase db push`), then `pg_restore --data-only --no-owner -d "<the new project's connection string>" prod.dump`, with a `pg_restore` at least as new as the dump's Postgres.
 
 ## Email
 
@@ -114,13 +124,29 @@ People who ask to join on the landing page ([ADR 0060](../decisions/0060-a-landi
 
 ## Songs (Phase 15)
 
-*Live since v1.16.0 (2026-12-09).* What the server allows, and where to look:
-- **Limits.** 5 new songs a day per player (opening a song someone already opened is free), 7 hours of video a day game-wide (each song counted at no more than 10 minutes), 20 word fixes a day per player. Claude's spend is counted in `songs_budget` (millionths of a dollar a month); at 80% of `SONGS_CLAUDE_MONTHLY_USD` explaining falls back to Gemini, then Groq. Adam's Claude Console limit is the hard stop; Google's budget only warns.
-- **Songs stuck in *listening*.** Table Editor → `songs`, filtered on `state = listening`. One is normal while Gemini is busy; the corner retries on its own. `lease_until` in the future means a listen is running (at most one game-wide). After 4 paid answers that couldn't be used, a song fails as `unheard` so no one pays for it again; to give one another chance, set `state` back to `listening` and `paid_tries` to 0.
+*Live since v1.16.0 (2026-12-09).* **How a song is made:** the singer's corner calls `api/song.ts` one step at a time ([ADR 0059](../decisions/0059-songs-from-youtube.md); each call fits Vercel's 60 s):
+1. **`lookup`:** YouTube's oEmbed gives the title (and refuses private or unembeddable videos); the song's row is claimed (this is where the daily limits count); LRCLIB's timed lines, if any, come back as a rough first view.
+2. **`listen`** (the corner repeats it with a rising `attempt` until the song is ready or fails): one listen game-wide holds the lease. Gemini watches the YouTube link. With LRCLIB's lyrics as the hint, it times them (source `lrclib`); without, it hears the words itself, Hydrogen first (source `heard`), and Tarab may replace those words with a matching song's (source `tarab`, below). A busy or timed-out Gemini only gives the lease back; an unusable answer counts toward `unheard`.
+3. **`settle`** (songs heard by ear only, once per song): a second listen by another model, then Claude picks each line's words. Lines holding a player's fix keep them; a paste meanwhile wins. A busy second listen gives the settle back for later.
+4. **`explain`:** Claude (Gemini, then Groq, past the budget or on failure) explains each line once, for everyone.
+5. **`fix`, `undo`, `paste`:** players' word fixes and pasted lyrics; a fix makes its line be explained again.
+
+What the server allows, and where to look:
+- **Limits.** 5 new songs a day per player (opening a song someone already opened is free), 7 hours of video a day game-wide (each song counted at no more than 10 minutes), 20 word fixes a day per player, 3 pasted lyrics (`song_pastes`) per player in 2 days. Claude's spend is counted in `songs_budget` (millionths of a dollar a month); at 80% of `SONGS_CLAUDE_MONTHLY_USD` explaining falls back to Gemini, then Groq. Adam's Claude Console limit is the hard stop; Google's budget only warns.
+- **Songs stuck in *listening*.** Table Editor → `songs`, filtered on `state = listening`. One is normal while Gemini is busy; the corner retries on its own. `lease_until` in the future means a listen is running (at most one game-wide). After 4 answers that couldn't be used (paid answers, or a 400/403 or blocked answer from Gemini for that video, #653), a song fails as `unheard` so no one pays for it again; to give one another chance, set `state` back to `listening` and `paid_tries` to 0. Each refusal is logged in Vercel as `song: Gemini refused`; errors about our key, project or model (a bad key, a retired model's 404) are logged but not counted. If many songs fail as `unheard` at once, read that log first, then reopen them the same way.
 - **A bad word fix.** Any player can undo it in the corner. The history is in `song_fixes`.
 - **The real cost per song** (the eval, 2026-12-09, 8 songs of 2½ to 5 minutes, the run that passed #525): a listen on `gemini-3.8-flash` costs **$0.027** on average ($0.020–0.032; about 14–28K video tokens in, 2–4K out with its thinking), and Claude's explaining **$0.096 a song**. So a new song costs about **$0.12**, once (about $0.03 when explaining falls back to Gemini). Flash's price doubles on 2027-01-01 (about $0.15 a song then). Gemini's monthly cap is $5 (AI Studio → Spend) and Claude's $10 (the Console, raised 2026-12-09): about 100 new songs a month before Claude's cap, after which explaining falls back to Gemini.
+- **Songs heard by ear** (no LRCLIB lyrics; the eval with `SONG_EVAL_BY_EAR=1`, 2026-12-09, #642): about 12–17% of words differ (song by song 4–25%; two songs score 35% because their lyrics write English words in Latin letters), median start 0.41 s, 79% of lines within 1 s. The settle (a second listen, then Claude) barely moved it on the two songs measured both ways (10.7% → 10.2%, 35.3% → 36.8%). With LRCLIB's lyrics it's 0.9% and 94–96%, so pasted lyrics (#643, the `paste` op of `api/song.ts`) are the way to fix a song LRCLIB lacks.
 - **Running the eval** (`scripts/song-eval.ts`): the 8 songs' ids are kept out of git; the last list is in HANDOFF 228's session report. A song belongs in the set only if LRCLIB's timing fits its upload: pick an upload whose YouTube title matches LRCLIB's record, and drop one whose lines are all off by the same amount or drift (that's the reference, not the listen). `SONG_EVAL_OUT=<file>` keeps the listens to replay the scoring for free. A run with Claude costs about $1.
 - **Claude refusing.** Vercel → the project → Logs, search `song: Claude refused`: the status and the API's reason. Explaining still works meanwhile, on Gemini. "Not scoped to a workspace" means `ANTHROPIC_WORKSPACE_ID` is missing ([DEPLOY](DEPLOY.md)).
+
+## Tarab (ADR 0063)
+
+Tarab's 34,240 songs correct songs heard by ear. They sit in one gzipped file, `songs.json.gz`, in the private `tarab` bucket (Storage; only the server reads it). Built from [drelhaj/Tarab](https://huggingface.co/datasets/drelhaj/Tarab) at the pinned revision `7a7792a` by `scripts/tarab/pack.ts` (its `--dry-run` checks the count).
+- **Upload or re-upload:** the `Tarab` workflow (Actions, Run workflow, on `dev` or `main`; it also runs when `scripts/tarab/**` changes). It waits up to 10 minutes for the bucket, which DB migrate makes. A new dataset revision means changing `REVISION` in the script and running it again.
+- **Remove it:** Supabase → Storage → `tarab`, delete `songs.json.gz`. Songs already corrected keep their lines; heard songs fall back to the plain by-ear lines.
+- **Downloads:** counted a month in `songs_tarab_downloads`; the server stops at 300.
+- **Attribution ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)):** *Tarab: A Multi-Dialect Corpus of Arabic Lyrics and Poetry*, by Mo El-Haj (AbjadNLP 2026, EACL 2026), https://huggingface.co/datasets/drelhaj/Tarab. A song matched to Tarab shows this credit under its lyrics.
 
 ## Releasing
 

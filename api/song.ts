@@ -25,6 +25,8 @@ export interface Env {
   ANTHROPIC_WORKSPACE_ID?: string;
   /** Comma-separated, tried by attempt number: Google renames models often. */
   SONGS_GEMINI_MODELS?: string;
+  /** The whole order for a song heard by ear (no lyrics); default Hydrogen, then the list above. */
+  SONGS_GEMINI_BY_EAR_MODELS?: string;
   /** Claude's monthly budget in dollars. Provisional (Adam hasn't set it): default 10. */
   SONGS_CLAUDE_MONTHLY_USD?: string;
 }
@@ -39,9 +41,9 @@ export type Failure =
   | 'not-public'
   | 'daily-limit'
   | 'site-limit'
-  | 'busy'
   | 'not-found'
   | 'too-many-fixes'
+  | 'too-many-pastes'
   | 'bad-word'
   | 'failed';
 
@@ -55,19 +57,24 @@ const STATUS: Record<Failure, number> = {
   'not-public': 422,
   'daily-limit': 429,
   'site-limit': 429,
-  busy: 503,
   'not-found': 404,
   'too-many-fixes': 429,
+  'too-many-pastes': 429,
   'bad-word': 422,
   failed: 502,
 };
 
-// 3.8 Flash times lines best (the eval, #525: 94% within 1 s on 8 songs, against 79-86% on 3.6).
+// Of the Flash models, 3.8 times lines best (the eval, #525: 94% within 1 s on 8 songs, against 79-86% on 3.6).
 export const DEFAULT_MODELS = 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite';
+// By ear, Hydrogen goes before that list (#663): fewer wrong words on niche songs and 76% of lines
+// within 1 s against 61%. Unmeasured with lyrics, so that path stays on Flash. A busy one gives way.
+const BY_EAR_FIRST = 'gemini-4-hydrogen';
 const EXPLAIN_GEMINI = 'gemini-3.5-flash-lite';
 const GROQ_MODEL = 'openai/gpt-oss-120b';
 const CLAUDE_MODEL = 'claude-opus-5-5';
-const MAX_BODY = 4_000;
+// Room for pasted lyrics: 8000 letters, two bytes each in Arabic.
+const MAX_BODY = 20_000;
+const MAX_LYRICS = 8000;
 /** The first 10 minutes of a video are listened to. */
 const CLIP_S = 600;
 const BATCH = 20;
@@ -117,6 +124,7 @@ export function checkLines(
 /** Alef/hamza forms, taa marbuta, ya/alef maqsura and marks folded, so spelling alone isn't an error. */
 export const normalize = (s: string) =>
   s
+    .normalize('NFKC')
     .replace(/[ً-ْٰـ]/gu, '')
     .replace(/[أإآٱ]/gu, 'ا')
     .replace(/[ؤئ]/gu, 'ء')
@@ -310,8 +318,11 @@ export function snapToHint(lines: Line[], hint: string): Line[] {
 }
 
 /** The model for this attempt: the list rotates, so a busy model gives way to the next. */
-export const modelsOf = (env: Env) =>
-  (env.SONGS_GEMINI_MODELS || DEFAULT_MODELS)
+export const modelsOf = (env: Env, byEar = false) =>
+  (
+    (byEar && env.SONGS_GEMINI_BY_EAR_MODELS) ||
+    `${byEar ? `${BY_EAR_FIRST},` : ''}${env.SONGS_GEMINI_MODELS || DEFAULT_MODELS}`
+  )
     .split(',')
     .map((m) => m.trim())
     .filter(Boolean);
@@ -482,9 +493,11 @@ const closedSchema = (n: unknown): unknown => {
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
-/** Text only, never markup: angle brackets go; too long is refused. */
-const txt = (v: unknown, max: number) =>
-  typeof v === 'string' && v.length <= max ? v.replace(/[<>]/g, '').trim() : null;
+/** Text only, never markup: presentation forms folded (NFKC), angle brackets go; too long is refused. */
+const txt = (v: unknown, max: number) => {
+  const s = typeof v === 'string' ? v.normalize('NFKC') : null;
+  return s !== null && s.length <= max ? s.replace(/[<>]/g, '').trim() : null;
+};
 
 export interface Heard {
   singing: boolean;
@@ -553,8 +566,10 @@ export function validateSettled(v: unknown, a: readonly string[]) {
     const doubt = l.doubt;
     if (!ar || !Array.isArray(doubt) || doubt.length > 40) return null;
     const words = ar.split(/\s+/).length;
-    if (!doubt.every((d) => Number.isInteger(d) && d >= 0 && d < words)) return null;
-    out.push(doubt.length ? { ar, doubt: doubt as number[] } : { ar });
+    // A doubt past the line's words (Claude miscounting) loses only its dotted underline; once it
+    // threw away the whole song's settled text (#642).
+    const kept = doubt.filter((d): d is number => Number.isInteger(d) && d >= 0 && d < words);
+    out.push(kept.length ? { ar, doubt: kept } : { ar });
   }
   return out;
 }
@@ -625,7 +640,7 @@ async function gemini(
   model: string,
   body: object,
   ms: number,
-): Promise<{ busy: boolean; text: string | null }> {
+): Promise<{ busy: boolean; text: string | null; refused?: true }> {
   try {
     const res = await f(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -636,13 +651,28 @@ async function gemini(
         signal: AbortSignal.timeout(ms),
       },
     );
-    if (res.status === 503 || res.status === 429) return { busy: true, text: null };
-    if (!res.ok) return { busy: false, text: null };
+    if (res.status === 503 || res.status === 429) {
+      console.warn('song: Gemini busy', model, res.status);
+      return { busy: true, text: null };
+    }
+    if (!res.ok) {
+      const why = (await res.text().catch(() => '')).slice(0, 300);
+      console.error('song: Gemini refused', model, res.status, why);
+      // A 400 or 403 for the video won't pass on a retry with the same model. One about our key,
+      // project or model (API_KEY_INVALID, SERVICE_DISABLED, a 404) is ours to fix: not counted.
+      const ours = /API_KEY|API key|SERVICE_DISABLED|CONSUMER|BILLING/i.test(why);
+      return (res.status === 400 || res.status === 403) && !ours
+        ? { busy: false, text: null, refused: true }
+        : { busy: false, text: null };
+    }
     const j = (await res.json().catch(() => null)) as {
       candidates?: { content?: { parts?: { text?: unknown }[] } }[];
     } | null;
     const text = j?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('');
-    return { busy: false, text: typeof text === 'string' && text ? text : null };
+    // An answer with no text was blocked (safety, recitation): refused too.
+    return typeof text === 'string' && text
+      ? { busy: false, text }
+      : { busy: false, text: null, refused: true };
   } catch {
     return { busy: false, text: null };
   }
@@ -656,8 +686,10 @@ export async function askListen(
   video: string,
   hint: string | null,
   duration: number,
+  /** For the eval's experiment (#663): the audio track alone. */
+  opts: { audioOnly?: boolean } = {},
 ): Promise<{ busy: boolean; answered: boolean; heard: Heard | null; lines: Line[] | null }> {
-  const { busy, text } = await gemini(
+  const { busy, text, refused } = await gemini(
     f,
     key,
     model,
@@ -667,7 +699,10 @@ export async function askListen(
           parts: [
             {
               file_data: { file_uri: `https://www.youtube.com/watch?v=${video}` },
-              video_metadata: { end_offset: `${CLIP_S}s` },
+              video_metadata: {
+                end_offset: `${CLIP_S}s`,
+                ...(opts.audioOnly && { content_layers: ['audio'] }),
+              },
             },
             { text: listenPrompt(hint) },
           ],
@@ -685,7 +720,7 @@ export async function askListen(
   // No singing or not Arabic needs no times; otherwise the times must be sound.
   const checked = heard && heard.singing && heard.arabic ? checkLines(heard.rows, duration) : null;
   const lines = checked && hint ? snapToHint(splitByHint(checked, hint), hint) : checked;
-  return { busy, answered: text !== null, heard, lines: lines?.length ? lines : null };
+  return { busy, answered: text !== null || !!refused, heard, lines: lines?.length ? lines : null };
 }
 
 /** Claude's JSON answer, with its cost counted. Null on a refusal, a cut-off or any failure. */
@@ -748,89 +783,114 @@ async function claudeOn(c: Ctx) {
   return claudeAllowed(spent, c.env);
 }
 
+/** Gemini's explaining of the lines, as raw JSON (unchecked), or null. */
+async function geminiExplain(c: Ctx, key: string, user: string) {
+  const { text } = await gemini(
+    c.f,
+    key,
+    EXPLAIN_GEMINI,
+    {
+      systemInstruction: { parts: [{ text: EXPLAIN_RULES }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: { responseMimeType: 'application/json', responseSchema: EXPLAIN_SCHEMA },
+    },
+    EXPLAIN_MS,
+  );
+  return parseJson(text);
+}
+
+/** Groq's explaining of the lines, as raw JSON (unchecked), or null. */
+async function groqExplain(c: Ctx, key: string, user: string) {
+  try {
+    const res = await c.f('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        messages: [
+          { role: 'system', content: EXPLAIN_RULES },
+          { role: 'user', content: user },
+        ],
+        response_format: { type: 'json_object' },
+        max_completion_tokens: 8000,
+        reasoning_effort: 'low',
+        include_reasoning: false,
+      }),
+      signal: AbortSignal.timeout(EXPLAIN_MS),
+    });
+    if (!res.ok) return null;
+    const j = (await res.json().catch(() => null)) as {
+      choices?: { message?: { content?: string } }[];
+    } | null;
+    return parseJson(j?.choices?.[0]?.message?.content);
+  } catch {
+    return null;
+  }
+}
+
 /** Explains distinct lines: Claude, then Gemini text (never for a line holding a fix), then Groq. */
 export async function explainBatch(c: Ctx, texts: readonly string[], hasFix: boolean) {
   const { GEMINI_SONGS_API_KEY: gk, GROQ_API_KEY: qk } = c.env;
-  const n = texts.length;
   const user = explainUser(texts);
+  // Claude first; Gemini only for lines with no player's fix (ADR 0038); Groq last.
   const chain: (() => Promise<unknown>)[] = [
     () => claudeOn(c).then((on) => (on ? askClaude(c, EXPLAIN_RULES, user, EXPLAIN_SCHEMA) : null)),
+    ...(gk && !hasFix ? [() => geminiExplain(c, gk, user)] : []),
+    ...(qk ? [() => groqExplain(c, qk, user)] : []),
   ];
-  if (gk && !hasFix) {
-    chain.push(async () =>
-      parseJson(
-        (
-          await gemini(
-            c.f,
-            gk,
-            EXPLAIN_GEMINI,
-            {
-              systemInstruction: { parts: [{ text: EXPLAIN_RULES }] },
-              contents: [{ role: 'user', parts: [{ text: user }] }],
-              generationConfig: {
-                responseMimeType: 'application/json',
-                responseSchema: EXPLAIN_SCHEMA,
-              },
-            },
-            EXPLAIN_MS,
-          )
-        ).text,
-      ),
-    );
-  }
-  if (qk) {
-    chain.push(async () => {
-      try {
-        const res = await c.f('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${qk}` },
-          body: JSON.stringify({
-            model: GROQ_MODEL,
-            messages: [
-              { role: 'system', content: EXPLAIN_RULES },
-              { role: 'user', content: user },
-            ],
-            response_format: { type: 'json_object' },
-            max_completion_tokens: 8000,
-            reasoning_effort: 'low',
-            include_reasoning: false,
-          }),
-          signal: AbortSignal.timeout(EXPLAIN_MS),
-        });
-        if (!res.ok) return null;
-        const j = (await res.json().catch(() => null)) as {
-          choices?: { message?: { content?: string } }[];
-        } | null;
-        return parseJson(j?.choices?.[0]?.message?.content);
-      } catch {
-        return null;
-      }
-    });
-  }
   for (const ask of chain) {
-    const ok = validateExplained(await ask(), n);
+    const ok = validateExplained(await ask(), texts.length);
     if (ok) return ok;
   }
   return null;
 }
 
+/** A mixed-script title's Latin words, or null when the title has no Arabic or under two words. */
+export function latinWords(title: string): string | null {
+  if (!/[\u0600-\u06FF]/.test(title)) return null;
+  const words = title
+    .replace(/[\u0600-\u06FF]+/g, ' ')
+    .replace(/[^\p{L}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  return words.length >= 2 ? words.join(' ') : null;
+}
+
 /** LRCLIB's best record for the title and length (±3 s). Honors Retry-After once, if it's short. */
 export async function lrclib(f: F, title: string, duration: number) {
-  const get = () =>
-    f(`${LRCLIB}/search?q=${encodeURIComponent(title)}`, {
+  const get = (q: string, ms = 5000) =>
+    f(`${LRCLIB}/search?q=${encodeURIComponent(q)}`, {
       headers: { 'User-Agent': USER_AGENT },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(ms),
     });
   try {
-    let res = await get();
-    if (res.status === 429 || res.status === 503) {
+    let res = await get(title);
+    const waited = res.status === 429 || res.status === 503;
+    if (waited) {
       const wait = Number(res.headers.get('Retry-After') ?? NaN);
       if (!(wait <= 2)) return null;
       await new Promise((r) => setTimeout(r, wait * 1000));
-      res = await get();
+      res = await get(title);
     }
     if (!res.ok) return null;
-    const list = (await res.json().catch(() => null)) as unknown;
+    let list = (await res.json().catch(() => null)) as unknown;
+    // A title in two scripts ("Ya Oud- يا عود - امل مرقس") matches nothing whole; its Latin words
+    // often do (#654). One 3 s search at most, never after a Retry-After wait, so the worst case
+    // stays 5 + 2 + 5 s (and under listen's 10 s start for Tarab's load).
+    const latin = latinWords(title);
+    if (Array.isArray(list) && !list.length && latin && !waited) {
+      const again = await get(latin, 3000);
+      const more = again.ok ? ((await again.json().catch(() => null)) as unknown) : null;
+      // Few words match loosely, so a record must name every one in its title or artist.
+      const words = latin.toLowerCase().split(' ');
+      list = Array.isArray(more)
+        ? more.filter(isRec).filter((r) => {
+            const named =
+              `${String(r.trackName ?? '')} ${String(r.artistName ?? '')}`.toLowerCase();
+            return words.every((w) => named.includes(w));
+          })
+        : null;
+    }
     if (!Array.isArray(list)) return null;
     const hits = list
       .filter(isRec)
@@ -840,8 +900,10 @@ export async function lrclib(f: F, title: string, duration: number) {
     return best
       ? {
           duration: Number(best.duration),
-          synced: typeof best.syncedLyrics === 'string' ? best.syncedLyrics : null,
-          plain: typeof best.plainLyrics === 'string' ? best.plainLyrics : null,
+          // NFKC: some records store Arabic presentation forms (ﺷﻌﻠﻮﻣﻪ), which match nothing heard.
+          synced:
+            typeof best.syncedLyrics === 'string' ? best.syncedLyrics.normalize('NFKC') : null,
+          plain: typeof best.plainLyrics === 'string' ? best.plainLyrics.normalize('NFKC') : null,
         }
       : null;
   } catch {
@@ -910,12 +972,19 @@ async function titleOf(f: F, video: string): Promise<string | Failure> {
 
 const LIMITS = new Set(['daily-limit', 'site-limit']);
 
-async function lookup(c: Ctx, video: string, duration: number) {
-  const title = await titleOf(c.f, video);
-  if (title === 'cant-embed' || title === 'not-public' || title === 'failed') return fail(title);
+/** The song's lease: 'go' or 'busy', or the response when a limit is hit or the song is done. */
+async function claimed(c: Ctx, video: string, title: string, duration: number) {
   const got = await claim(c, video, title, duration);
   if (LIMITS.has(got)) return fail(got as Failure);
   if (got === 'ready' || got === 'failed') return answer((await songRow(c, video)) ?? {});
+  return got;
+}
+
+async function lookup(c: Ctx, video: string, duration: number) {
+  const title = await titleOf(c.f, video);
+  if (title === 'cant-embed' || title === 'not-public' || title === 'failed') return fail(title);
+  const got = await claimed(c, video, title, duration);
+  if (got instanceof Response) return got;
   // listen claims the lease again; it's not held while LRCLIB is asked.
   if (got === 'go') await release(c, video);
   const found = await lrclib(c.f, title, duration);
@@ -926,7 +995,118 @@ async function lookup(c: Ctx, video: string, duration: number) {
 /** After this many answers Gemini gave that couldn't be used, the song is saved as unheard. */
 const MAX_TRIES = 4;
 
+/** The lines that hold a player's word fix (not undone). */
+const fixedLines = async (c: Ctx, video: string) =>
+  new Set(
+    (await c.rows(`song_fixes?video_id=eq.${video}&undone_at=is.null&select=line`)).map(
+      (r) => r.line,
+    ),
+  );
+
+// ---- Tarab (ADR 0063): lyrics matched to a song heard by ear -------------------------------
+
+const TARAB_MIN_SCORE = 0.5;
+/** The ADR's egress cap: downloads a month, counted on each cold load. */
+const TARAB_MAX_DOWNLOADS = 300;
+const TARAB_RETRY_MS = 60_000;
+/** A cold load starts only this early in a listen: beside the Gemini call, not after it (a song
+ * heard by ear takes about 20 s, measured 2026-12-10, so a load asked for afterwards never ran). */
+const TARAB_COLD_BY_MS = 10_000;
+/** After Gemini answers, a load in flight is waited for until this long into the listen; later,
+ * the song is saved as heard. The wait's own bound: the 5 s sign-in check, 35 s, then the save and
+ * the read (8 s each): 56 s, inside maxDuration (60 s). Two limits on it: a Gemini answer near its
+ * own 40 s timeout skips the wait but can still pass 60 s (as before Tarab), and the file's ~5 s
+ * build blocks the timer, so a build that spans 35 s ends the wait up to 5 s late. */
+const TARAB_WAIT_MS = 35_000;
+type TarabSong = { v: string[]; words: Set<string> };
+let tarabReady: TarabSong[] | null = null;
+let tarabLoading: Promise<TarabSong[] | null> | null = null;
+let tarabFailedAt = 0;
+/** Test-only: forget the warm cache. */
+export const resetTarab = () => {
+  tarabReady = null;
+  tarabLoading = null;
+  tarabFailedAt = 0;
+};
+
+const longWords = (s: string) => normalize(s).filter((w) => [...w].length >= 3);
+
+function tarabLoad(c: Ctx, started: number): TarabSong[] | Promise<TarabSong[] | null> | null {
+  if (tarabReady) return tarabReady;
+  if (tarabLoading) return tarabLoading;
+  // Too late in this listen to start a load.
+  if (Date.now() - started > TARAB_COLD_BY_MS) return null;
+  if (Date.now() - tarabFailedAt < TARAB_RETRY_MS) return null;
+  // One load in flight at a time: two cold listens share it.
+  return (tarabLoading ??= tarabFetch(c)
+    .then((songs) => {
+      if (songs) tarabReady = songs;
+      else tarabFailedAt = Date.now();
+      return songs;
+    })
+    .finally(() => (tarabLoading = null)));
+}
+
+/** Tarab's songs: warm, or a load in flight (or one this listen may still start) until the wait ends. */
+async function tarabBy(c: Ctx, started: number): Promise<TarabSong[] | null> {
+  const loading = tarabLoad(c, started);
+  if (!loading || Array.isArray(loading)) return loading;
+  const left = started + TARAB_WAIT_MS - Date.now();
+  if (left <= 0) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((done) => (timer = setTimeout(() => done(null), left)));
+  return Promise.race([loading, late]).finally(() => clearTimeout(timer));
+}
+
+async function tarabFetch(c: Ctx): Promise<TarabSong[] | null> {
+  try {
+    if (Number(await c.rpc('add_tarab_download', {})) > TARAB_MAX_DOWNLOADS) throw new Error('cap');
+    const secret = c.env.SUPABASE_SECRET_KEY ?? '';
+    const res = await c.f(`${c.env.VITE_SUPABASE_URL}/storage/v1/object/tarab/songs.json.gz`, {
+      headers: { apikey: secret, Authorization: `Bearer ${secret}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`tarab: ${res.status}`);
+    const { gunzipSync } = await import('node:zlib');
+    // scripts/tarab/pack.ts writes [{ a, t, v: string[] }]; anything else throws below.
+    const list = JSON.parse(gunzipSync(Buffer.from(await res.arrayBuffer())).toString()) as {
+      v: string[];
+    }[];
+    return list.map(({ v }) => ({ v, words: new Set(v.flatMap(longWords)) }));
+  } catch (e) {
+    console.error('tarab', e);
+    return null;
+  }
+}
+
+/** The heard lines with the wording of the Tarab song they match (half their words or more), else as heard. */
+async function tarabMatch(
+  c: Ctx,
+  lines: Line[],
+  started: number,
+): Promise<{ lines: Line[]; source: string }> {
+  try {
+    const heard = new Set(lines.flatMap((l) => longWords(l.ar)));
+    const songs = heard.size ? await tarabBy(c, started) : null;
+    let best: TarabSong | null = null;
+    let top = 0;
+    for (const s of songs ?? []) {
+      let n = 0;
+      for (const w of heard) if (s.words.has(w)) n++;
+      if (n > top) [top, best] = [n, s];
+    }
+    if (best && top / heard.size >= TARAB_MIN_SCORE) {
+      const hint = best.v.join('\n');
+      return { lines: snapToHint(splitByHint(lines, hint), hint), source: 'tarab' };
+    }
+  } catch (e) {
+    console.error('tarab', e);
+  }
+  return { lines, source: 'heard' };
+}
+
 async function listen(c: Ctx, video: string, attempt: number) {
+  const started = Date.now();
   const key = c.env.GEMINI_SONGS_API_KEY;
   if (!key) return fail('not-set-up');
   // lookup made the row (and checked the video); its title and length are the ones used.
@@ -934,29 +1114,40 @@ async function listen(c: Ctx, video: string, attempt: number) {
   if (!row) return fail('not-found');
   const duration = Number(row.duration_s);
   const title = String(row.title ?? '');
-  const got = await claim(c, video, title, duration);
-  if (LIMITS.has(got)) return fail(got as Failure);
-  if (got === 'ready' || got === 'failed') return answer((await songRow(c, video)) ?? {});
+  const got = await claimed(c, video, title, duration);
+  if (got instanceof Response) return got;
   if (got !== 'go') return answer({ state: 'listening', busy: true });
   const busy = () => release(c, video).then(() => answer({ state: 'listening', busy: true }));
   try {
     const found = title ? await lrclib(c.f, title, duration) : null;
     const hint = found ? plainOf(found) : null;
+    // A song heard by ear may need Tarab: its load runs beside the listen (tarabFetch catches).
+    if (!hint) void tarabLoad(c, started);
     // One attempt a call: the corner's retries drive the next.
-    const r = await askListen(c.f, key, modelFor(modelsOf(c.env), attempt), video, hint, duration);
+    const r = await askListen(
+      c.f,
+      key,
+      modelFor(modelsOf(c.env, !hint), attempt),
+      video,
+      hint,
+      duration,
+    );
     // Busy, a timeout or an HTTP error: nothing was heard, so only the lease goes back.
     if (r.busy || !r.answered) return await busy();
     if (r.heard && !r.heard.singing) return await failSong(c, video, 'no-singing');
     if (r.heard && !r.heard.arabic) return await failSong(c, video, 'not-arabic');
     if (r.lines) {
+      const saved = hint
+        ? { lines: r.lines, source: 'lrclib' }
+        : await tarabMatch(c, r.lines as Line[], started);
       await c.rpc('save_song_lines', {
         p_video: video,
-        p_lines: r.lines,
-        p_source: hint ? 'lrclib' : 'heard',
+        p_lines: saved.lines,
+        p_source: saved.source,
       });
       return answer((await songRow(c, video)) ?? { state: 'ready' });
     }
-    // Answered, but unusable (bad schema, times or nothing): counted, and the song is given up on.
+    // Answered but unusable (refused, bad schema, times or nothing): counted; the 4th gives up.
     const tries = Number(await c.rpc('add_listen_try', { p_video: video }));
     return tries >= MAX_TRIES ? await failSong(c, video, 'unheard') : await busy();
   } catch (e) {
@@ -971,9 +1162,38 @@ async function failSong(c: Ctx, video: string, failure: string) {
 }
 
 /**
+ * A song heard by ear, settled: a second listen by another model, then Claude settles each line
+ * from the two (doubted words marked). One entry per first-listen line; null on any failure.
+ * Shared by `settle` and the eval (scripts/song-eval.ts).
+ */
+export async function settleHeard(
+  c: Ctx,
+  key: string,
+  video: string,
+  first: readonly Line[],
+  duration: number,
+  attempt: number,
+) {
+  const models = modelsOf(c.env);
+  // The first listen (by ear) used this attempt's model; the next in the list hears it again.
+  const byEar = modelFor(modelsOf(c.env, true), attempt);
+  const model = models.find((m) => m !== byEar) ?? byEar;
+  const second = await askListen(c.f, key, model, video, null, duration);
+  // Busy or timed out: nothing was heard, and a later settle may try again (#668).
+  if (second.busy || !second.answered) return 'busy' as const;
+  if (!second.lines) return null;
+  const heard = first.map((l) => l.ar);
+  const user = settleUser(
+    heard,
+    second.lines.map((l) => l.ar),
+  );
+  return validateSettled(await askClaude(c, SETTLE_RULES, user, SETTLE_SCHEMA), heard);
+}
+
+/**
  * A second listen by the other model, then Claude settles the two transcripts word by word.
- * The first listen's times stay. shortcut: no lease (claim_song answers 'ready' for a ready
- * song), so two settles may run at once; upgrade with a force-lease argument if that costs.
+ * The first listen's times stay. begin_settle lets one settle run per song (release_settle
+ * gives it back when the second listen was busy).
  */
 async function settle(c: Ctx, video: string, attempt: number) {
   const key = c.env.GEMINI_SONGS_API_KEY;
@@ -986,25 +1206,20 @@ async function settle(c: Ctx, video: string, attempt: number) {
   // True once per song, ever: a second settle (or a retry) costs nothing.
   if ((await c.rpc('begin_settle', { p_video: video })) !== true)
     return answer({ state: 'ready', settled: false });
-  const models = modelsOf(c.env);
-  const others = models.filter((m) => m !== modelFor(models, attempt));
-  const model = others.find((m) => m.includes('3.6')) ?? others[0] ?? modelFor(models, attempt);
-  const second = await askListen(c.f, key, model, video, null, Number(row.duration_s));
-  if (!second.lines) return answer({ state: 'ready', settled: false });
-  const user = settleUser(
-    a.map((l) => l.ar),
-    second.lines.map((l) => l.ar),
-  );
-  const settled = validateSettled(
-    await askClaude(c, SETTLE_RULES, user, SETTLE_SCHEMA),
-    a.map((l) => l.ar),
-  );
+  const settled = await settleHeard(c, key, video, a, Number(row.duration_s), attempt);
+  if (settled === 'busy') {
+    // Best effort: a failed release leaves the settle spent, as before #668.
+    await c.rpc('release_settle', { p_video: video }).catch(() => undefined);
+    return answer({ state: 'ready', settled: false });
+  }
   if (!settled) return answer({ state: 'ready', settled: false });
   // A line holding a player's fix keeps its text as it is now: re-read, since a fix may have
   // landed during the two calls above.
-  const now = ((await songRow(c, video))?.lines as Line[] | null) ?? a;
-  const fixes = await c.rows(`song_fixes?video_id=eq.${video}&undone_at=is.null&select=line`);
-  const fixed = new Set(fixes.map((r) => r.line));
+  const fresh = await songRow(c, video);
+  // A paste landed meanwhile: it holds the lyrics, so this settle's lines are dropped.
+  if (fresh && fresh.source !== 'heard') return answer({ state: 'ready', settled: false });
+  const now = (fresh?.lines as Line[] | null) ?? a;
+  const fixed = await fixedLines(c, video);
   const lines = a.map((l, i) => ({
     start: l.start,
     end: l.end,
@@ -1023,8 +1238,7 @@ async function explain(c: Ctx, video: string) {
   const old = ((row.explained as (Explained | null)[] | null) ?? []).slice(0, lines.length);
   const batch = pending(lines, old);
   if (batch.length) {
-    const fixes = await c.rows(`song_fixes?video_id=eq.${video}&undone_at=is.null&select=line`);
-    const fixed = new Set(fixes.map((r) => r.line));
+    const fixed = await fixedLines(c, video);
     // A line holding a player's fix is explained by Claude or Groq only (ADR 0038).
     const hasFix = lines.some((ar, i) => batch.includes(ar) && fixed.has(i));
     const out = await explainBatch(c, batch, hasFix);
@@ -1058,6 +1272,36 @@ async function forget(c: Ctx, video: string, line: number) {
   });
 }
 
+/**
+ * A player's pasted lyrics laid along a heard song's lines, for everyone. A line holding a fix
+ * keeps its text. A join changes the line count: explanations then start over, and with fixes on
+ * the song nothing changes (their line numbers would shift). Answers how many lines changed.
+ */
+async function paste(c: Ctx, video: string, lyrics: string) {
+  const row = await songRow(c, video);
+  if (!row || row.state !== 'ready' || (row.source !== 'heard' && row.source !== 'tarab'))
+    return fail('not-found');
+  await c.rpc('record_song_paste', { p_user: c.user, p_video: video });
+  const lines = (row.lines as Line[] | null) ?? [];
+  const fixed = await fixedLines(c, video);
+  const snapped = snapToHint(lines, lyrics);
+  const same = snapped.length === lines.length;
+  // shortcut: a join with a fix on the song is held back, since the fix's line number would shift; upgrade if players ask.
+  if (!same && fixed.size) return answer({ state: 'ready', changed: 0, held: true });
+  const next = snapped.map((l, i) => (same && fixed.has(i) ? (lines[i] as Line) : l));
+  const changed = next.filter((l, i) => l.ar !== lines[i]?.ar).length;
+  if (!changed) return answer({ state: 'ready', changed: 0 });
+  await c.rpc('save_song_lines', { p_video: video, p_lines: next, p_source: 'pasted' });
+  // Changed lines lose their explanation (all of them after a join), in one write.
+  const old = (row.explained as (Explained | null)[] | null) ?? [];
+  await c.rpc('save_song_explained', {
+    p_video: video,
+    p_explained: same ? next.map((l, i) => (l.ar === lines[i]?.ar ? (old[i] ?? null) : null)) : [],
+    p_dialect: row.dialect ?? null,
+  });
+  return answer({ state: 'ready', changed });
+}
+
 const int = (v: unknown, min: number, max: number) =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null;
 
@@ -1067,7 +1311,10 @@ const int = (v: unknown, min: number, max: number) =>
  */
 export const rpcFailure = (message: string): Failure | null => {
   const code = (parseJson(message.slice(message.indexOf('{'))) as { code?: string } | null)?.code;
-  return code === 'P0429' ? 'too-many-fixes' : code === '22023' ? 'bad-word' : null;
+  // The message starts with the function's name (c.rpc), so the two P0429 limits tell apart.
+  if (code === 'P0429')
+    return message.startsWith('record_song_paste') ? 'too-many-pastes' : 'too-many-fixes';
+  return code === '22023' ? 'bad-word' : null;
 };
 
 /** The handler, with its environment and `fetch` passed in so tests can fake both. */
@@ -1089,26 +1336,41 @@ export async function handle(request: Request, env: Env, fetchFn: F = fetch): Pr
   if (!isVideoId(body.video)) return fail('bad-link');
   const video = body.video;
 
+  const user = await signedInUser(fetchFn, url, pub, token);
+  if (user === 'signed-out' || user === 'failed') return fail(user);
+  return dispatch(songCtx(env, fetchFn, user, url, secret), video, body);
+}
+
+/** The caller's user id from Supabase Auth, or why there is none. */
+async function signedInUser(
+  fetchFn: F,
+  url: string,
+  pub: string,
+  token: string,
+): Promise<string | 'signed-out' | 'failed'> {
   let user: unknown;
   try {
     const res = await fetchFn(`${url}/auth/v1/user`, {
       headers: { apikey: pub, Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(5000),
     });
-    if (res.status === 401 || res.status === 403) return fail('signed-out');
-    if (!res.ok) return fail('failed');
+    if (res.status === 401 || res.status === 403) return 'signed-out';
+    if (!res.ok) return 'failed';
     user = ((await res.json().catch(() => ({}))) as { id?: unknown }).id;
   } catch {
-    return fail('failed');
+    return 'failed';
   }
-  if (typeof user !== 'string') return fail('signed-out');
+  return typeof user === 'string' ? user : 'signed-out';
+}
 
+/** Supabase reads and RPCs with the secret key, for one signed-in user's call. */
+function songCtx(env: Env, fetchFn: F, user: string, url: string, secret: string): Ctx {
   const headers = {
     apikey: secret,
     Authorization: `Bearer ${secret}`,
     'Content-Type': 'application/json',
   };
-  const c: Ctx = {
+  return {
     env,
     f: fetchFn,
     user,
@@ -1133,7 +1395,11 @@ export async function handle(request: Request, env: Env, fetchFn: F = fetch): Pr
       return Array.isArray(list) ? list.filter(isRec) : [];
     },
   };
+}
 
+/** One op of a signed-in call; a refusal from Postgres becomes its failure code. */
+async function dispatch(c: Ctx, video: string, body: Record<string, unknown>): Promise<Response> {
+  const user = c.user;
   const duration = int(body.duration, 1, 36_000);
   try {
     switch (body.op) {
@@ -1161,6 +1427,12 @@ export async function handle(request: Request, env: Env, fetchFn: F = fetch): Pr
         });
         await forget(c, video, line);
         return answer({ fix });
+      }
+      case 'paste': {
+        // Folded before the length check: a ligature like ﷺ grows many times under NFKC.
+        const folded = typeof body.lyrics === 'string' ? body.lyrics.normalize('NFKC') : '';
+        const lyrics = folded.length <= MAX_LYRICS ? folded.replace(/[<>]/g, '').trim() : '';
+        return lyrics ? await paste(c, video, lyrics) : fail('bad-request');
       }
       case 'undo': {
         const fix =

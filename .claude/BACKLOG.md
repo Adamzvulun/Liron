@@ -3,56 +3,61 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- Nothing.
+- **Release v1.17.0** (Adam's yes, 2026-12-10): notes written and reviewed; the release PR `dev` → `main` next.
 
-## Next
-1. **v1.16.0's migrations on `main`:** the DB migrate fix (3 minutes and a retry for the CLI) goes dev → main; its own change runs the workflow, which applies the two pending migrations. Check the run.
-2. **Measure songs heard by ear** ([#642](https://github.com/Adamzvulun/Liron/issues/642)): Adam's OK to spend about $1.50.
-3. **Paste the lyrics** ([#643](https://github.com/Adamzvulun/Liron/issues/643)): optional box; never sent to LRCLIB.
-4. **The flaky chest test on the phone** ([#646](https://github.com/Adamzvulun/Liron/issues/646)): the root cause.
-5. **Gap hunt: the halls' paintings and fallback texts** ([#647](https://github.com/Adamzvulun/Liron/issues/647)).
-6. **Research more lyrics sources** ([#644](https://github.com/Adamzvulun/Liron/issues/644)): research only, then Adam.
-7. **Cleanup audit of the songs code** ([#648](https://github.com/Adamzvulun/Liron/issues/648)): report only.
+## 1. Needs nothing from Adam: Claude does these now
+Adam, 2026-12-10: work autonomously; a question that isn't major is decided as he would (CLAUDE.md, *Work autonomously*). In this order:
+1. **Odd song videos** (#757; Adam OK'd about $0.12 on 2026-12-10): the same local run, 3–4 videos.
+2. **Niche songs, the free part** (#654): done 2026-12-10. LRCLIB has synced lyrics in Arabic script for 56 songs by niche Palestinian singers: Amal Murkus 20, Rim Banna 13, Haya Zaatry 12, Sanaa Moussa 8 and Kamilya Jubran 3. Those songs take the cheaper path, where Gemini is given LRCLIB's lines. DAM, Shadi Al Bourini, Mira Awad and Le Trio Joubran had none. The paid listen is question 1 in list 2.
+3. **More Arabic words from an open dictionary** (#565): decided as Adam would: Maknuune (Palestinian, CC BY-SA), with its share-alike kept in its own content file and credited. Research note and ADR 0065 written; epic #774, issues #775–#781. #775 and #776 built (360 ranked words). **#779's sense check and re-rank comes before any chapter uses the file**: a spelling's count can belong to another word with the same letters (قدر, بعد).
+4. **A root explorer** (#569): Maknuune gives each word's root, which un-parks it after #565: #781 (data), #782 (screen).
+5. **The forms to a woman** (#566): our own text of these everyday phrases, checked against Maknuune and a grammar, voiced once by Gemini; Adam listens after, not before: #783.
+6. **Word-level timing in songs** (#563, first half): Groq's Whisper gives word times; a spike on 3 songs decides it: #784.
+7. **Scoring your singing by what's heard** (#563, second half): the "understood" check on a sung line, the same Groq path Adam approved for "Say it": no new data shared: #785.
+8. **The phone's speed** (#137): measure the square under a throttled phone profile, fix what the numbers show; Adam's feel on his phone stays the final check: #786.
+9. **A combo bonus inside activities** (#570): a small, reversible version, after the above: #787.
+10. **The flaky chest test** (#646): waits on its next failure with a trace (not reproduced in 70 runs).
+11. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
-## Waiting for Adam
-- **The backups' restore drill** ([#645](https://github.com/Adamzvulun/Liron/issues/645)): needs his age private key.
-- **2.0.0's setup steps** ([ADR 0062](../docs/decisions/0062-backups-and-mail.md), [RUNNING](../docs/process/RUNNING.md#backups)): Resend as Supabase's mail: Adam signs up; then Claude asks for a Resend API key by the secure form, adds the domain, sets both projects' SMTP through the Supabase token, and gives Adam the DNS lines to paste in Vercel → Domains. The backups run: the first, 2026-12-06, dumped 608 KB from Postgres 17, encrypted (#633). A restore drill is owed.
-- **A first real friend** (2.0.0, #332): only Adam can invite one.
-- **After the release:** Adam deletes the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from the environment, and the `api.vercel.com` network secret if it's still there.
+## 2. Claude thinks it needs Adam (one-word answers)
+1. **Pronunciation scoring** (#564): free only through Gemini's free tier, which would send players' recordings to Google (may be used for training). Recommend: no for now; Azure stays a money question.
+2. **Hear it on the dev site** (#342): how the voice sounds, and how often the button shows. Optional; it's built either way.
 
-## Blocked
-- **13.2's retention ADR** ([#516](https://github.com/Adamzvulun/Liron/issues/516)): it needs production numbers that Claude can't read. The size report is in the monthly check; it's needed only if the database grows.
-- **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
+## 3. Only Adam can do these (workarounds tried)
+- **The live site's sign-in addresses, and the bare domain** (#708, his yes 2026-12-10). Found while doing it: `waymark-prod`'s Site URL is still `https://waymark-phi.vercel.app` and its Redirect URLs hold only localhost (HANDOFF's domain item was applied to `waymark-dev` instead), so a password-reset mail from the live site lands players on the old address, signed out. Supabase refused the change from here (403: this session lacks `auth_config_write` on prod), and Vercel's API refuses domains (403). His steps, about 3 minutes: (1) Vercel → the project → Domains: make `waymarrk.com` the primary, so `www` redirects to it. (2) Supabase → `waymark-prod` → Authentication → URL Configuration: Site URL `https://waymarrk.com`; Redirect URLs add `https://waymarrk.com` and `https://www.waymarrk.com`. Undo: the old values above.
+- **The YouTube key** (#644, the video's description as a lyrics hint): Adam's OK came on 2026-12-10, but `gcloud` here holds no valid Google login (UNAUTHENTICATED), so it can't be done from here. His steps, about 3 minutes: in the songs' Google Cloud project, open APIs & Services, enable "YouTube Data API v3", then Credentials → Create credentials → API key → restrict it to that API. Paste it into Vercel as `YOUTUBE_API_KEY` (dev and production), then tell Claude.
+- **The backups' restore drill** (#645): needs his age private key, which only he holds. One command: `scripts/backup-restore-check.sh`.
+- **Resend for the sign-up mails** (#567, ADR 0062): he signs up for the account; then Claude does the rest through the secure key form.
+- **A first real friend** (#332): only he can invite one.
+- **After the release:** delete the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from this environment's settings, and the `api.vercel.com` secret if still there (environment settings are his).
+
+## Decisions while Adam was away (2026-12-10)
+- **Adam, 2026-12-10, "yes to all" on list 2** (except the subject, which stays out of lists): niche songs' paid listen, the release after #775 merges, retro #36, #37, #40, the bare domain, and gcloud once for the YouTube key. Read as yes to Claude's recommendation each time, so pronunciation scoring stays no for now: a yes there would send players' recordings to Google, which he must say outright. Undo: ask again.
+- **Adam, 2026-12-10, second "Ok to all":** no separate FAQ page; close the parked issues as he would; plan more `/away` work. Closed: #722 (FAQ stays in Nour's window), #700 and #699 (not planned, reopenable), epic #597, epics #718, #720 and #721 (all done), #665 (he parked it; separation barely helps, the route left is paid), #516 (prod measured read-only at 27 MB; the monthly check calls for the ADR past 300 MB). Kept open, each needing him: #342 (since planned, ADR 0064), #563–#567, #569, #570 (his feel after playing), #337 (which subject), #332 (after the release), #137 (his phone report), #645, #654, #757. Undo: reopen the issue.
+- **Adam, 2026-12-10: "Ok to all"** on that report. That covers: the #701 look, #700 not built and #699 skipped (confirmed, no longer provisional); running Lighthouse; #738 option B; #739 option A; retro proposals #31, #33 and #35 (applied); and Claude's view, option 2, on #729, #730 and #731 (merged to dev).
+- **Where to log these:** here and in each PR, not in HANDOFF, since Adam said not to touch HANDOFF until a session move. Undo: copy this list to HANDOFF.
+- **ذ said as d, ث as t?** Answered from data, not asked: on dev, the deck romanizes ث words with s or ŧ and ذ words with z or đ, never t or d. No change.
+- **#701, Morse or Arabic?** Morse W ("for Waymark"): the Arabic recordings are the licensed private deck (ADR 0023), not for a public page. Look confirmed by Adam: a small outlined button under the Morse medallion. Undo: revert its PR.
+- **#700 peek strip:** measured, not built (confirmed by Adam): no landing budget is written down, and it repeats the picture the viewer already shows. Undo: build it as #700 says.
+- **#699 parallax:** skipped.
+- **Two more audits added to epic #720** (#735 api paths, #736 account and sign-in): its goal is every area, and these guard money and players' data. #735 fixed timeouts and body caps. #736 found no bug; two product questions were filed (#738 what Download my data holds, #739 the invite's "email taken" answer).
+- **Two more audits** (#741 private content, #742 achievements and milestones), for #720's goal. #742: a stored offer date that isn't a real date no longer breaks the milestone nudge for good; the rest is clean, and the offer stays "once, remembered on this device" per the spec.
+- **#741:** the deck's rules are sound and tested; the upload now saves audio before the rows that make a new version live. Not changed: a re-recorded file under the same name isn't replaced (the script's design: files never change), and audio a pack no longer uses stays in the bucket (deleting stored data is Adam's call).
+- **Not changed, by recorded decisions:** a model call that fails still spends the player's check or reply (ADR 0014, ADR 0036: "amend if outages ever eat a day's checks"). A `claim_invite` that times out leaves the link used: releasing it in the catch could free a link someone else just used. The epic adds it only "if the street still feels flat", which is Adam's judgment.
 
 ## Done
-- v1.16.0 released (2026-12-09, #641): the songs; tag and GitHub Release by CI.
-- **The songs eval passes** (#525, 2026-12-09, HANDOFF 228): 3.8 Flash listens; 96% of lines within 1 s on 8 songs.
-- **Songs: Claude's workspace, split lines, the 8-song set** (#525, 2026-12-09, HANDOFF 227); **retro 6's #23 and #24** (scribe deleted).
-- **The songs eval, first run** (#525, 2026-12-09, HANDOFF 226): failed; causes found; the eval now takes the app's path and aligns lines in order; Claude errors are logged.
-- **2.0.0's backups and reset emails** (ADR 0062, #568, #567, 2026-12-06, HANDOFF 224): built; each waits on one setup step of Adam's (Waiting for Adam).
-- **Stale facts in the code** (#628) and **the Signal Tower's key and padlock** (#629), 2026-12-06, HANDOFF 223.
-- **The league's rewards by bracket** (#571, 2026-12-05, Adam: "first 3, next five, next 5"; HANDOFF 222): 30, 20 and 10 gold, the week after.
-- **2.2, the weekly league** (#571, 2026-12-05, `/away`, HANDOFF 222): built on `dev` ahead of the first friend, shown only to a player with one.
-- **Retro 5** (2026-12-05, `/away`): 4 proposals; small #20 and #22 applied; #19 and #21 applied with Adam's "ok to all".
-- **v1.15.0 released** (#612, #613, 2026-12-05): Hear it, renumbered from v1.9.0; DB migrate green; #506 and #496 closed.
-- **Retro 4's #14, #16 and #17 applied; 11 finished issues closed** (2026-12-05, Adam: "you decide everything").
-- **The factory kit** (Adamzvulun/setup #1, 2026-11-30): this setup as a reusable kit and plugin, merged into `main` there.
-- **Landing page wording and the waymarrk.com docs** (#604, 2026-11-29, HANDOFF 217).
-- **Landing page round 3, the trail** (2026-11-29, `/away`, HANDOFF 214): Adam's chosen design built into `welcome/`; round 2's scene retired.
-- **Landing page round 2** (2026-11-29, HANDOFF 213): the street scene, places, a real FAQ and draft 2's words (#591–#594).
-- **`/away` run 2026-11-29** (HANDOFF 211): Phase 16 built (#585, #586, #587), #579 (#588), 15.7 (#589), and retro 3 with proposals #9–#13 applied.
-- **Landing page research** (2026-11-29, `/away`, HANDOFF 210): the research doc, epic #573 with #574–#578 and #580, and the side find #579.
-- **Adam's answers** (2026-11-29): provisional decisions confirmed; retro 2's #5 and #6 applied; the open issues closed except the songs' (HANDOFF 209). Later that day every unfinished item got an issue again, and #308 became the parked epic.
-- **15.5, *Keep this line*** (#560, 2026-11-28, `/away`).
-- **Retro 2** (#559, 2026-11-28, `/away`): proposals #4, #7 and #8 applied; #5 and #6 applied 2026-11-29 with Adam's OK.
-- **15.4, the singer's corner** (#558, 2026-11-28, `/away`).
-- **15.3b, `api/song.ts`** (#557, 2026-11-28, `/away`). #525 stays open for the eval (Adam's keys).
-- **15.3a, the songs' database** (#556, 2026-11-28, `/away`).
-- **The memory write guards work** (#555, 2026-11-28, HANDOFF 208): moved from agent frontmatter, which cloud sessions skip, to a `settings.json` hook keyed on `agent_type`. Seen blocking live.
-- **Read-only agents can write their memory** (2026-11-28, HANDOFF 208): Write/Edit added to scout, reviewer, cleanup, researcher.
-- **Self-improvement loops** (#550, 2026-11-28): the task log, agent memory with write guards, the retro agent, /retro, /improve, /scoreboard, the guardrails. Retro 1 ran; proposals 1–3 applied.
-- **graphify, ponytail and auto-compact in every session** (#549, 2026-11-28): the session-start hook, the code graph, the agents query it (HANDOFF 206).
-- (Newest first. Trim to the last ~10.)
-- **v1.7.0 and v1.8.0 released** (#485, #547, 2026-11-28). v1.8.0 carries Phases 10 and 12–14. Built issues closed.
-- **/away run** (2026-11-26 to 2026-11-27): PRs #533–#544 into `dev` (HANDOFF 203).
-- **Agent factory** (PR #531, 2026-11-26): agents, roster, backlog, commands, the orchestrator section. Test run: the two tale fixes (#495) with a regression test; reviewer PASS.
+- **Niche songs** (#654, 2026-12-10): 3 of 5 listened on dev (Amal Murkus with Tarab's words, Rim Banna and Haya Zaatry by ear); the other 2 hit the test account's daily limit and run tomorrow. LRCLIB had missed every mixed-script YouTube title: fixed (a second search by the title's Latin words), 5 of 5 found.
+- **Retro 9's #36, #37, #40 applied** (Adam's yes, 2026-12-10).
+- **The Tarab check** (2026-12-10): found Tarab never ran for songs heard by ear (its load started too late); fixed so it loads beside the listen, verified on dev with a real song.
+- **/away audits, 2026-12-10:** #706 (Listen distractors), #735 (api time limits), #736 (account, clean), #741 (deck upload order), #742 (milestone date); #701 sound on tap; #700 measured. Retro 8 with #32, #34 applied.
+- **Audits, batch 4** (2026-12-10): fellowship (#702: five unanswered asks no longer lock a player out), home (#703: a room that failed to load can't be saved over the real one), economy (#704: a missed day takes one shield; a paid contract is never re-picked). Three product questions filed for Adam.
+- **Batch 3** (2026-12-10): #692 and #693 (axe now checks every Caravanserai view with its content; the old checks of four of them saw only the no-deck message), #707 (`npm audit` on what ships, in CI; it found 10 dev-tool advisories, #727).
+- **Batch 2** (2026-12-10): #694 (the Tarab credit's e2e), #714 (STATUS and FEATURE-MAP fixed: v1.16.0 live, the songs work on dev, a Tarab row). Checked and closed as not real work: #698 (no songs live, so no shortcut's trigger can have fired), #681 (the in-memory test store) and 11 more test issues already covered end to end; epic #656 closed.
+- **Retro 7's #27 and #29 applied** (Adam's OK, 2026-12-10): one checklist for paid or time-limited `api/` work; `tester` deleted, its check list in CI.md (Locally). New rules: *A correction becomes a rule*, *Real work only*.
+- **The queue checked for busywork** (Adam, 2026-12-10: "actual, real work"): 11 issues closed as not needed (#674, #676, #680, #684, #685, #709, #710–#713, #716); #707 reopened narrowed, after the reviewer caught a wrong reason, each with its reason.
+- **Small issues, batch 1** (2026-12-10): #695 (Tarab upload checked after a release), #696 (how a song is made, in RUNNING), #697 (review cards read in pages; Spell counts every word), #691 (WCAG 2.2 AA in axe; the road button's target size). Retro 7 ran: #28 and #30 applied.
+- **Work split into 41 small issues** (#674–#714, Adam 2026-12-10); the Karaoke effect split merged (#715).
+- **Hydrogen first by ear** (#663, Adam left it to Claude): fewer wrong words on niche songs and better timing; Flash on a 429; the lyrics path stays on Flash.
+- **#663 measured** (about $1.70): audio-only not adopted; Hydrogen better on niche songs (Adam's call).
+- **A busy second listen gives the settle back** (#668): `release_settle`, only when Gemini was busy or timed out.
+- Older entries: see git history of this file.

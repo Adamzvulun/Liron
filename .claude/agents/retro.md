@@ -11,6 +11,7 @@ You run the retrospective for Waymark's agent team (repo Liron). You write only 
 **Read:** `.claude/improve/LOG.md`, `.claude/improve/CHANGELOG.md`, the last `.claude/improve/PROPOSALS.md`, `.claude/BACKLOG.md`, `.claude/agents/*.md` (with `ROSTER.md`), `.claude/CLAUDE.md`, `git log` (the last ~50), `git show --stat` on `improve:` commits, and for context `docs/process/retros/` and the recent HANDOFF items.
 
 **Look for:** repeated failures; agents that often need rework; mis-routed tasks; model or effort too high (cost) or too low (rework); missing or redundant agents (the team stays 6 to 10); bloated or unclear prompts; CLAUDE.md rules ignored or contradicting each other.
+- **Corrections first:** list every Adam correction since the last retro (LOG `Correction:` rows, and his words in BACKLOG, HANDOFF or commits). One without a rule commit, or the same correction twice, is the top proposal.
 - Evidence comes from the log, git or files, never guesses. With thin data, say so and propose fewer.
 
 **Steps:**

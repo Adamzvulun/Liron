@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { gzipSync } from 'node:zlib';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  resetTarab,
   checkLines,
   normalize,
   splitByHint,
@@ -9,6 +11,8 @@ import {
   fill,
   handle,
   isVideoId,
+  lrclib,
+  syncedLines,
   latinOf,
   listenPrompt,
   modelFor,
@@ -19,8 +23,10 @@ import {
   settleUser,
   spendMicro,
   validateExplained,
+  validateSettled,
   validateHeard,
   type Env,
+  latinWords,
 } from '../api/song.ts';
 
 // Made-up Arabic only: never a real song's words.
@@ -35,6 +41,71 @@ const ENV: Env = {
   ANTHROPIC_API_KEY: 'a',
 };
 const VID = 'abcDEF12345';
+
+describe('LRCLIB', () => {
+  const rec = {
+    duration: 60,
+    syncedLyrics: '[00:01.00] a',
+    plainLyrics: 'a',
+    trackName: 'Ya Oud',
+    artistName: 'Amal Murkus',
+  };
+  const answers = (...rs: Response[]) => {
+    const f = vi.fn<typeof fetch>(async () => rs.shift() ?? new Response('[]'));
+    return f;
+  };
+
+  it('waits out a short Retry-After once, and gives up on a long or missing one', async () => {
+    const short = answers(
+      new Response('', { status: 429, headers: { 'Retry-After': '0' } }),
+      Response.json([rec]),
+    );
+    expect(await lrclib(short, 'T', 60)).toMatchObject({ duration: 60, plain: 'a' });
+    expect(short).toHaveBeenCalledTimes(2);
+    for (const headers of [{ 'Retry-After': '5' }, {} as Record<string, string>]) {
+      const f = answers(new Response('', { status: 503, headers }), Response.json([rec]));
+      expect(await lrclib(f, 'T', 60)).toBeNull();
+      expect(f).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('searches a mixed-script title again by its Latin words, once, only when nothing matched', async () => {
+    const f = answers(Response.json([]), Response.json([rec]));
+    expect(await lrclib(f, 'Ya Oud- يا عود - امل مرقس Amal murkus', 60)).toMatchObject({
+      plain: 'a',
+    });
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(decodeURIComponent(String(f.mock.calls[1]?.[0]))).toContain('q=Ya Oud Amal murkus');
+    const found = answers(Response.json([rec]));
+    await lrclib(found, 'Ya Oud- يا عود', 60);
+    expect(found).toHaveBeenCalledTimes(1);
+    const none = answers(Response.json([]), Response.json([]));
+    expect(await lrclib(none, 'Ya Oud- يا عود', 60)).toBeNull();
+    expect(none).toHaveBeenCalledTimes(2);
+    const slow = answers(
+      new Response('', { status: 429, headers: { 'Retry-After': '0' } }),
+      Response.json([]),
+    );
+    expect(await lrclib(slow, 'Ya Oud- يا عود', 60)).toBeNull();
+    expect(slow).toHaveBeenCalledTimes(2);
+    const stranger = answers(Response.json([]), Response.json([{ ...rec, artistName: 'Other' }]));
+    expect(await lrclib(stranger, 'Ya Oud- يا عود - امل مرقس Amal murkus', 60)).toBeNull();
+    const broken = answers(Response.json([]), new Response('', { status: 500 }));
+    expect(await lrclib(broken, 'Ya Oud- يا عود', 60)).toBeNull();
+    expect(broken).toHaveBeenCalledTimes(2);
+    expect(latinWords('Some Song')).toBeNull();
+    expect(latinWords('10 سفربرلك Safar')).toBeNull();
+    expect(latinWords('Rim Banna - The sun of love ريم بنّا')).toBe('Rim Banna The sun of love');
+  });
+
+  it('timed lines: sorted, each ending where the next begins, the last at the song’s end', () => {
+    const lrc = '[00:05.50] ثاني\r\n[00:01.00]  أول <b>\n[00:09.00]\nno stamp\n[ar:Someone]';
+    expect(syncedLines(lrc, 60)).toEqual([
+      { start: 1, end: 5.5, ar: 'أول b' },
+      { start: 5.5, end: 60, ar: 'ثاني' },
+    ]);
+  });
+});
 
 describe('video id, times, lengths', () => {
   it('checks the id', () => {
@@ -62,6 +133,10 @@ describe('video id, times, lengths', () => {
     expect(m).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']);
     expect([0, 1, 2, 3].map((i) => modelFor(m, i))).toEqual([m[0], m[1], m[2], m[0]]);
     expect(modelsOf({ SONGS_GEMINI_MODELS: 'x, y' })).toEqual(['x', 'y']);
+    // By ear, Hydrogen first, then the same list (#663); its own override.
+    expect(modelsOf(ENV, true)).toEqual(['gemini-4-hydrogen', ...m]);
+    expect(modelsOf({ SONGS_GEMINI_BY_EAR_MODELS: 'z' }, true)).toEqual(['z']);
+    expect(modelsOf({ SONGS_GEMINI_MODELS: 'x,y' }, true)).toEqual(['gemini-4-hydrogen', 'x', 'y']);
   });
 });
 
@@ -132,6 +207,25 @@ describe('snapping to the lyrics', () => {
       'بنكسب بس حب الناس',
       'بيحسدونا علشان بنسعى',
     ]);
+  });
+});
+
+describe('settling by ear', () => {
+  it("drops a doubt past the line's words, and keeps the line", () => {
+    const heard = ['ده جايز يروح مننا والخير يجيلنا', 'يا قلبي'];
+    const said = {
+      lines: [
+        { ar: 'ده جايز يروح مننا والخير يجيلنا', doubt: [6] }, // six words: 0 to 5
+        { ar: 'يا قلبي', doubt: [1, -1, 1.5] },
+      ],
+    };
+    expect(validateSettled(said, heard)).toEqual([
+      { ar: 'ده جايز يروح مننا والخير يجيلنا' },
+      { ar: 'يا قلبي', doubt: [1] },
+    ]);
+    // The shape must still hold: one entry per heard line, with a doubt list.
+    expect(validateSettled({ lines: [said.lines[0]] }, heard)).toBeNull();
+    expect(validateSettled({ lines: [{ ar: 'x' }, { ar: 'y', doubt: [] }] }, heard)).toBeNull();
   });
 });
 
@@ -260,7 +354,13 @@ interface World {
   rpc?: Record<string, unknown>;
   auth?: number;
   fix?: { line: number }[];
+  /** Tarab's Storage file: its bytes, or a status for a failed download. */
+  tarab?: Buffer | number | (() => Promise<Response>);
+  /** YouTube oEmbed's status, when it isn't a 200 with a title. */
+  oembed?: number;
 }
+const gemUrls = (w: { f: { mock: { calls: unknown[][] } } }) =>
+  w.f.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('generativelanguage'));
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const gem = (o: unknown) => ({
   status: 200,
@@ -277,8 +377,15 @@ function world(w: World) {
     const url = String(input);
     const rpc = /\/rpc\/(\w+)/.exec(url)?.[1];
     calls.push(rpc ?? new URL(url).host);
+    if (url.includes('/storage/v1/object/tarab/'))
+      return typeof w.tarab === 'function'
+        ? w.tarab()
+        : typeof w.tarab === 'object'
+          ? new Response(new Uint8Array(w.tarab))
+          : new Response('', { status: w.tarab ?? 404 });
     if (url.includes('/auth/v1/user')) return json({ id: 'u1' }, w.auth ?? 200);
-    if (url.includes('oembed')) return json({ title: 'Some Song' });
+    if (url.includes('oembed'))
+      return w.oembed ? new Response('', { status: w.oembed }) : json({ title: 'Some Song' });
     const over = rpc ? w.rpc?.[rpc] : undefined;
     if (over && typeof over === 'object' && 'status' in over)
       return json(
@@ -361,6 +468,20 @@ describe('handle', () => {
     expect(w.calls.join()).not.toMatch(/generativelanguage|lrclib/);
   });
 
+  it('lookup says why YouTube won’t give a title: not embeddable, not public, or a fault', async () => {
+    for (const [status, code, error] of [
+      [401, 422, 'cant-embed'],
+      [403, 422, 'cant-embed'],
+      [404, 422, 'not-public'],
+      [500, 502, 'failed'],
+    ] as const) {
+      const w = world({ claim: 'go', oembed: status });
+      const res = await w.call({ op: 'lookup', duration: 60 });
+      expect([res.status, await res.json()]).toEqual([code, { error }]);
+      expect(w.calls).not.toContain('claim_song');
+    }
+  });
+
   it('lookup offers LRCLIB’s timing when the length matches, and gives the lease back', async () => {
     const w = world({
       claim: 'go',
@@ -382,6 +503,17 @@ describe('handle', () => {
     expect(w.calls.indexOf('release_song')).toBeLessThan(w.calls.indexOf('lrclib.net'));
   });
 
+  it('LRCLIB’s presentation-form letters come out as plain Arabic, and score as such', async () => {
+    // ﺷﻌﻠﻮﻣﻪ is شعلومه in presentation forms, as some LRCLIB records store it.
+    const w = world({
+      claim: 'go',
+      lrclib: [{ duration: 60, syncedLyrics: '[00:01.00] ﺷﻌﻠﻮﻣﻪ ﻭﻳﻦ' }],
+    });
+    const out = await (await w.call({ op: 'lookup', duration: 60 })).json();
+    expect(out.approx[0].ar).toBe('شعلومه وين');
+    expect(normalize('ﺷﻌﻠﻮﻣﻪ ﻻ')).toEqual(normalize('شعلومه لا'));
+  });
+
   it('a Gemini 503 releases the lease and answers busy', async () => {
     const w = world({
       claim: 'go',
@@ -401,13 +533,245 @@ describe('handle', () => {
       gemini: () =>
         gem({ singing: true, arabic: true, lines: [{ start: '00:01.0', end: '00:02.0', ar: A }] }),
     });
-    await w.call({ op: 'listen', duration: 60, attempt: 1 });
+    await w.call({ op: 'listen', duration: 60, attempt: 0 });
     const gemUrl = w.f.mock.calls
       .map((c) => String(c[0]))
       .find((u) => u.includes('generativelanguage'));
-    expect(gemUrl).toContain('models/gemini-3.6-flash:');
+    // No lyrics found, so by ear: Hydrogen on the first try (#663).
+    expect(gemUrl).toContain('models/gemini-4-hydrogen:');
+
+    // With lyrics as a hint, Flash stays first.
+    const lyr = world({
+      claim: 'go',
+      song: { title: 'Some Song', duration_s: 60 },
+      lrclib: [{ duration: 60, syncedLyrics: `[00:01.00] ${A}`, plainLyrics: A }],
+      gemini: () =>
+        gem({ singing: true, arabic: true, lines: [{ start: '00:01.0', end: '00:02.0', ar: A }] }),
+    });
+    await lyr.call({ op: 'listen', duration: 60, attempt: 0 });
+    expect(gemUrls(lyr)).toEqual([expect.stringContaining('models/gemini-3.8-flash:')]);
     const save = w.f.mock.calls.find((c) => String(c[0]).includes('save_song_lines'));
     expect(JSON.parse(String(save?.[1]?.body))).toMatchObject({ p_source: 'heard' });
+  });
+
+  describe('Tarab', () => {
+    const SONG_V = [A, 'نجمة بعيدة جدا'];
+    const FILE = gzipSync(
+      JSON.stringify([
+        { a: 'x', t: 'y', v: ['ورد احمر جميل', 'سيارة طويلة'] },
+        { a: 'x', t: 'z', v: SONG_V },
+      ]),
+    );
+    const listenWith = (heard: string[], o: World = {}) => {
+      const w = world({
+        claim: 'go',
+        song: { title: 'Some Song', duration_s: 60 },
+        tarab: FILE,
+        ...o,
+        gemini: () =>
+          gem({
+            singing: true,
+            arabic: true,
+            lines: heard.map((ar, i) => ({ start: `00:0${i}.0`, end: `00:0${i}.5`, ar })),
+          }),
+      });
+      return w;
+    };
+    const savedBody = (w: ReturnType<typeof world>) =>
+      JSON.parse(
+        String(w.f.mock.calls.find((c) => String(c[0]).includes('save_song_lines'))?.[1]?.body),
+      );
+    const downloads = (w: ReturnType<typeof world>) =>
+      w.f.mock.calls.filter((c) => String(c[0]).includes('/storage/')).length;
+    beforeEach(resetTarab);
+
+    it('saves the song’s own wording when the heard words match', async () => {
+      const w = listenWith([A, 'نجمة بعيدة']);
+      await w.call({ op: 'listen', duration: 60, attempt: 0 });
+      const s = savedBody(w);
+      expect(s.p_source).toBe('tarab');
+      expect(s.p_lines.map((l: { ar: string }) => l.ar).join(' ')).toContain('جدا');
+    });
+
+    it('matches at exactly half the heard words, and not at 0.4', async () => {
+      // Two of four words are the song's (نجمة, بعيدة): 0.5.
+      const half = listenWith(['نجمة بعيدة', 'كلمة غريبة']);
+      await half.call({ op: 'listen', duration: 60, attempt: 0 });
+      expect(savedBody(half).p_source).toBe('tarab');
+      // Two of five: 0.4.
+      const under = listenWith(['نجمة بعيدة', 'كلمة غريبة اخرى']);
+      await under.call({ op: 'listen', duration: 60, attempt: 0 });
+      expect(savedBody(under).p_source).toBe('heard');
+    });
+
+    it('loads beside a slow listen, so a song heard in 20 s still gets Tarab’s words', async () => {
+      let now = 1_000_000;
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+      try {
+        const w = world({
+          claim: 'go',
+          song: { title: 'Some Song', duration_s: 60 },
+          tarab: FILE,
+          gemini: () => {
+            now += 20_000; // a listen by ear, as measured on 2026-12-10
+            return gem({
+              singing: true,
+              arabic: true,
+              lines: [{ start: '00:01.0', end: '00:02.0', ar: A }],
+            });
+          },
+        });
+        await w.call({ op: 'listen', duration: 60, attempt: 0 });
+        expect(downloads(w)).toBe(1);
+        expect(savedBody(w).p_source).toBe('tarab');
+      } finally {
+        clock.mockRestore();
+      }
+    });
+
+    it('waits for a load in flight only until 35 s in: a 20 s listen gives up 15 s later', async () => {
+      let now = 1_000_000;
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const held = new Promise<Response>(() => {});
+      try {
+        const w = world({
+          claim: 'go',
+          song: { title: 'Some Song', duration_s: 60 },
+          tarab: () => held,
+          gemini: () => {
+            now += 20_000;
+            return gem({
+              singing: true,
+              arabic: true,
+              lines: [{ start: '00:01.0', end: '00:02.0', ar: A }],
+            });
+          },
+        });
+        let done = false;
+        const call = w.call({ op: 'listen', duration: 60, attempt: 0 }).then(() => (done = true));
+        await vi.advanceTimersByTimeAsync(14_000);
+        expect(done).toBe(false);
+        await vi.advanceTimersByTimeAsync(2_000);
+        await call;
+        expect(savedBody(w).p_source).toBe('heard');
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+        clock.mockRestore();
+      }
+    });
+
+    it('doesn’t wait on a load still running 35 s into the listen; the next one uses it', async () => {
+      let now = 1_000_000;
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+      let release = () => {};
+      const held = new Promise<Response>((r) => {
+        release = () => r(new Response(new Uint8Array(FILE)));
+      });
+      try {
+        const late = world({
+          claim: 'go',
+          song: { title: 'Some Song', duration_s: 60 },
+          tarab: () => held,
+          gemini: () => {
+            now += 36_000;
+            return gem({
+              singing: true,
+              arabic: true,
+              lines: [{ start: '00:01.0', end: '00:02.0', ar: A }],
+            });
+          },
+        });
+        await late.call({ op: 'listen', duration: 60, attempt: 0 });
+        expect(savedBody(late).p_source).toBe('heard');
+        release();
+        await vi.waitFor(async () => {
+          const next = listenWith([A]);
+          await next.call({ op: 'listen', duration: 60, attempt: 0 });
+          expect(savedBody(next).p_source).toBe('tarab');
+          expect(downloads(next)).toBe(0);
+        });
+      } finally {
+        clock.mockRestore();
+      }
+    });
+
+    it('two cold listens at once share one download', async () => {
+      const [a, b] = [listenWith([A]), listenWith([A])];
+      await Promise.all([a, b].map((w) => w.call({ op: 'listen', duration: 60, attempt: 0 })));
+      expect(downloads(a) + downloads(b)).toBe(1);
+    });
+
+    it('saves the plain lines as heard below half', async () => {
+      // One of four words is in the song: 0.25.
+      const heard = ['قمر', 'كلمة غريبة', 'اخرى'];
+      const w = listenWith(heard);
+      await w.call({ op: 'listen', duration: 60, attempt: 0 });
+      const s = savedBody(w);
+      expect(s.p_source).toBe('heard');
+      expect(s.p_lines.map((l: { ar: string }) => l.ar)).toEqual(heard);
+    });
+
+    it('a missing file or a broken one saves heard, and a warm call needn’t retry at once', async () => {
+      const gone = listenWith([A], { tarab: 404 });
+      await gone.call({ op: 'listen', duration: 60, attempt: 0 });
+      expect(savedBody(gone).p_source).toBe('heard');
+      const again = listenWith([A]);
+      await again.call({ op: 'listen', duration: 60, attempt: 0 });
+      expect(savedBody(again).p_source).toBe('heard');
+      expect(downloads(again)).toBe(0);
+      resetTarab();
+      const bad = listenWith([A], { tarab: Buffer.from('not gzip') });
+      await bad.call({ op: 'listen', duration: 60, attempt: 0 });
+      expect(savedBody(bad).p_source).toBe('heard');
+    });
+
+    it('the 300th download a month still loads', async () => {
+      const w = listenWith([A], { rpc: { add_tarab_download: 300 } });
+      await w.call({ op: 'listen', duration: 60, attempt: 0 });
+      expect(downloads(w)).toBe(1);
+      expect(savedBody(w).p_source).toBe('tarab');
+    });
+
+    it('over 300 downloads a month: no download, heard', async () => {
+      const w = listenWith([A], { rpc: { add_tarab_download: 301 } });
+      await w.call({ op: 'listen', duration: 60, attempt: 0 });
+      expect(downloads(w)).toBe(0);
+      expect(savedBody(w).p_source).toBe('heard');
+    });
+
+    it('a warm second listen doesn’t count or download again', async () => {
+      const first = listenWith([A]);
+      await first.call({ op: 'listen', duration: 60, attempt: 0 });
+      const second = listenWith([A]);
+      await second.call({ op: 'listen', duration: 60, attempt: 0 });
+      expect(second.calls).not.toContain('add_tarab_download');
+      expect(downloads(second)).toBe(0);
+      expect(savedBody(second).p_source).toBe('tarab');
+    });
+
+    it('a song with LRCLIB lyrics never loads Tarab', async () => {
+      const w = listenWith([A], {
+        lrclib: [{ duration: 60, syncedLyrics: `[00:01.00] ${A}`, plainLyrics: A }],
+      });
+      await w.call({ op: 'listen', duration: 60, attempt: 0 });
+      expect(w.calls).not.toContain('add_tarab_download');
+      expect(savedBody(w).p_source).toBe('lrclib');
+    });
+
+    it('lookup never loads Tarab', async () => {
+      const w = listenWith([A]);
+      await w.call({ op: 'lookup', duration: 60 });
+      expect(w.calls).not.toContain('add_tarab_download');
+    });
+
+    it('takes pasted lyrics like a heard song', async () => {
+      const w = world({ song: { ...READY, source: 'tarab' } });
+      const res = await w.call({ op: 'paste', lyrics: `${A}\n${A}` });
+      expect(res.status).toBe(200);
+      expect(w.calls).toContain('record_song_paste');
+    });
   });
 
   const outOfOrder = gem({
@@ -435,6 +799,34 @@ describe('handle', () => {
       expect(w.calls.filter((c) => c === 'generativelanguage.googleapis.com')).toHaveLength(1);
       expect(w.calls).toContain(tries === 4 ? 'fail_song' : 'release_song');
       expect(w.calls).not.toContain('save_song_lines');
+    }
+  });
+
+  it('a refused or blocked listen is counted like an unusable one; a 5xx only releases', async () => {
+    const blocked = { status: 200, body: { candidates: [{ finishReason: 'RECITATION' }] } };
+    for (const [answer, counted] of [
+      [{ status: 403 }, true],
+      [{ status: 400 }, true],
+      [blocked, true],
+      [{ status: 500 }, false],
+      [{ status: 404 }, false],
+      [{ status: 401 }, false],
+      [{ status: 400, body: { error: { details: [{ reason: 'API_KEY_INVALID' }] } } }, false],
+      [
+        { status: 403, body: { error: { message: 'Your API key was reported as leaked.' } } },
+        false,
+      ],
+    ] as const) {
+      const w = world({
+        claim: 'go',
+        song: { title: 'T', duration_s: 60 },
+        gemini: () => answer,
+        rpc: { add_listen_try: 1 },
+      });
+      const res = await w.call({ op: 'listen', attempt: 0 });
+      expect(await res.json()).toEqual({ state: 'listening', busy: true });
+      expect(w.calls.includes('add_listen_try')).toBe(counted);
+      expect(w.calls).toContain('release_song');
     }
   });
 
@@ -489,13 +881,19 @@ describe('handle', () => {
       expect(res.status).toBe(429);
       expect(await res.json()).toEqual({ error: limit });
     }
-    const out = await world({ auth: 401 }).call({ op: 'explain' });
-    expect(await out.json()).toEqual({ error: 'signed-out' });
+    for (const [auth, error] of [
+      [401, 'signed-out'],
+      [403, 'signed-out'],
+      [500, 'failed'],
+    ] as const) {
+      const out = await world({ auth }).call({ op: 'explain' });
+      expect(await out.json()).toEqual({ error });
+    }
   });
 
   it('turns away an oversize body, and a duration over the table’s 36000', async () => {
     const w = world({});
-    const big = await w.call({ op: 'lookup', duration: 60, pad: 'x'.repeat(5000) });
+    const big = await w.call({ op: 'lookup', duration: 60, pad: 'x'.repeat(21_000) });
     expect(await big.json()).toEqual({ error: 'bad-request' });
     const long = await w.call({ op: 'lookup', duration: 36001 });
     expect(await long.json()).toEqual({ error: 'bad-request' });
@@ -517,6 +915,98 @@ describe('handle', () => {
       const res = await w.call({ op: 'fix', line: 0, word: 0, after: 'نجوم' });
       expect(await res.json()).toEqual({ error });
     }
+  });
+
+  describe('paste', () => {
+    // READY's lines are A, B, A. The lyrics fix B's heard word and leave the rest.
+    const B2 = 'نجمة بعيدة جدا';
+    const saved = (w: ReturnType<typeof world>) =>
+      w.f.mock.calls
+        .filter((x) => String(x[0]).includes('save_song_lines'))
+        .map((x) => JSON.parse(String(x[1]?.body)));
+
+    it('changes only the lines that fit, as source pasted', async () => {
+      const w = world({ song: READY });
+      const res = await w.call({ op: 'paste', lyrics: `${A}\n${B2}\n${A}` });
+      expect(await res.json()).toEqual({ state: 'ready', changed: 1 });
+      const [s] = saved(w);
+      expect(s.p_source).toBe('pasted');
+      expect(s.p_lines.map((l: { ar: string }) => l.ar)).toEqual([A, B2, A]);
+      expect(w.calls).toContain('record_song_paste');
+      expect(
+        JSON.parse(
+          String(w.f.mock.calls.find((x) => String(x[0]).includes('record_song_paste'))?.[1]?.body),
+        ).p_user,
+      ).toBe('u1');
+    });
+
+    it('forgets only the changed lines’ explanations, in one write', async () => {
+      const ex = explainedFor(3).lines;
+      const w = world({ song: { ...READY, explained: ex } });
+      await w.call({ op: 'paste', lyrics: `${A}\n${B2}\n${A}` });
+      const writes = w.f.mock.calls.filter((x) => String(x[0]).includes('save_song_explained'));
+      expect(writes).toHaveLength(1);
+      expect(JSON.parse(String(writes[0]?.[1]?.body)).p_explained).toEqual([ex[0], null, ex[2]]);
+    });
+
+    it('a join on a song with fixes is held back, and says so', async () => {
+      const w = world({ song: READY, fixes: [{ line: 0 }] });
+      const res = await w.call({ op: 'paste', lyrics: `${A} ${B}\n${A}` });
+      expect(await res.json()).toEqual({ state: 'ready', changed: 0, held: true });
+      expect(saved(w)).toEqual([]);
+    });
+
+    it('pasted presentation forms are folded to plain letters', async () => {
+      const w = world({ song: READY });
+      // نجمة بعيدة جدا, in presentation forms.
+      await w.call({ op: 'paste', lyrics: `${A}\nﻧﺠﻤﺔ ﺑﻌﻴﺪﺓ ﺟﺪﺍ\n${A}` });
+      expect(saved(w)[0].p_lines[1].ar).toBe(B2);
+    });
+
+    it('a garbage paste, or the same words, changes and saves nothing', async () => {
+      for (const lyrics of ['zzz qqq\nxxx', `${A}\n${B}\n${A}`]) {
+        const w = world({ song: READY });
+        const res = await w.call({ op: 'paste', lyrics });
+        expect(await res.json()).toEqual({ state: 'ready', changed: 0 });
+        expect(saved(w)).toEqual([]);
+      }
+    });
+
+    it('a line holding a fix keeps its text', async () => {
+      const w = world({ song: READY, fixes: [{ line: 1 }] });
+      const res = await w.call({ op: 'paste', lyrics: `${A}\n${B2}\n${A}` });
+      expect(await res.json()).toEqual({ state: 'ready', changed: 0 });
+      expect(saved(w)).toEqual([]);
+    });
+
+    it('turns away missing, non-string, empty and over-long lyrics before any work', async () => {
+      const w = world({ song: READY });
+      for (const lyrics of [undefined, 5, '', '  <>  ', 'ب'.repeat(8001)]) {
+        const res = await w.call({ op: 'paste', lyrics });
+        expect(await res.json()).toEqual({ error: 'bad-request' });
+      }
+      expect(w.calls).not.toContain('record_song_paste');
+      const ok = await w.call({ op: 'paste', lyrics: 'ب'.repeat(8000) });
+      expect(ok.status).toBe(200);
+    });
+
+    it('needs a ready song heard by ear', async () => {
+      for (const song of [null, { ...READY, source: 'lrclib' }, { ...READY, state: 'failed' }]) {
+        const w = world({ song });
+        const res = await w.call({ op: 'paste', lyrics: A });
+        expect(res.status).toBe(404);
+        expect(w.calls).not.toContain('record_song_paste');
+      }
+    });
+
+    it('the paste limit is too-many-pastes, and a fix’s limit stays too-many-fixes', async () => {
+      const body = { status: 400, body: { code: 'P0429' } };
+      const w = world({ song: READY, rpc: { record_song_paste: body } });
+      const res = await w.call({ op: 'paste', lyrics: A });
+      expect([res.status, await res.json()]).toEqual([429, { error: 'too-many-pastes' }]);
+      expect(saved(w)).toEqual([]);
+      expect(rpcFailure('fix_song_word: 400 {"code":"P0429"}')).toBe('too-many-fixes');
+    });
   });
 
   it('settle runs once, keeps fixed lines, and never uses Claude over 80%', async () => {
@@ -545,6 +1035,17 @@ describe('handle', () => {
     });
     const out = await (await w.call({ op: 'settle' })).json();
     expect(out).toEqual({ state: 'ready', settled: true });
+    // The second listen is the next model after the first try's Hydrogen: 3.8 Flash.
+    expect(gemUrls(w)).toEqual([expect.stringContaining('models/gemini-3.8-flash:')]);
+    // Heard on attempt 1 (3.8, Hydrogen busy): the second listen is 3.6.
+    const later = world({
+      song: READY,
+      gemini: () => heard,
+      claude: settled,
+      rpc: { begin_settle: true },
+    });
+    await later.call({ op: 'settle', attempt: 1 });
+    expect(gemUrls(later)).toEqual([expect.stringContaining('models/gemini-3.6-flash:')]);
     const save = w.f.mock.calls.find((x) => String(x[0]).includes('save_song_lines'));
     const lines = JSON.parse(String(save?.[1]?.body)).p_lines;
     expect(lines.map((l: { ar: string }) => l.ar)).toEqual(['س', B, 'ع']);
@@ -575,6 +1076,61 @@ describe('handle', () => {
     });
     expect(over.calls).not.toContain('api.anthropic.com');
     expect(over.calls).not.toContain('begin_settle');
+  });
+
+  it('a busy second listen gives the settle back; an unusable answer does not', async () => {
+    const busy = world({
+      song: READY,
+      gemini: () => ({ status: 503 }),
+      rpc: { begin_settle: true },
+    });
+    expect(await (await busy.call({ op: 'settle' })).json()).toEqual({
+      state: 'ready',
+      settled: false,
+    });
+    expect(busy.calls).toContain('release_settle');
+
+    const deaf = gem({ singing: false, arabic: true, lines: [] });
+    const spent = world({ song: READY, gemini: () => deaf, rpc: { begin_settle: true } });
+    expect(await (await spent.call({ op: 'settle' })).json()).toEqual({
+      state: 'ready',
+      settled: false,
+    });
+    expect(spent.calls).toContain('generativelanguage.googleapis.com');
+    expect(spent.calls).not.toContain('release_settle');
+  });
+
+  it('a paste that lands during a settle is kept', async () => {
+    const heard = gem({
+      singing: true,
+      arabic: true,
+      lines: [
+        { start: '00:01.0', end: '00:02.0', ar: A },
+        { start: '00:03.0', end: '00:04.0', ar: B },
+        { start: '00:05.0', end: '00:06.0', ar: A },
+      ],
+    });
+    const song = { ...READY };
+    const w = world({
+      song,
+      gemini: () => {
+        song.source = 'pasted';
+        return heard;
+      },
+      claude: claudeSays({
+        lines: [
+          { ar: 'س', doubt: [] },
+          { ar: 'ص', doubt: [] },
+          { ar: 'ع', doubt: [] },
+        ],
+      }),
+      rpc: { begin_settle: true },
+    });
+    expect(await (await w.call({ op: 'settle' })).json()).toEqual({
+      state: 'ready',
+      settled: false,
+    });
+    expect(w.calls).not.toContain('save_song_lines');
   });
 
   it('undo forgets the line, and refuses another video’s fix', async () => {

@@ -15,7 +15,7 @@ const ROAD = {
 };
 const LINES = [
   { start: 0, end: 4, ar: 'بيت كبير جدا' },
-  { start: 4, end: 8, ar: 'قمر وشمس' },
+  { start: 4, end: 8, ar: 'قمر وشمس', doubt: [1] },
 ];
 const EXPLAINED = [
   {
@@ -44,6 +44,7 @@ window.YT = { Player: class {
     this.host = o.host;
     window.__yt.host = o.host;
     setTimeout(o.events.onReady, 0);
+    if (window.__ytError) setTimeout(() => o.events.onError({ data: window.__ytError }), 0);
   }
   getCurrentTime() { return window.__yt.time; }
   getDuration() { return window.__yt.duration; }
@@ -55,7 +56,7 @@ window.YT = { Player: class {
 window.onYouTubeIframeAPIReady();
 `;
 
-async function setup(page: import('@playwright/test').Page, alwaysBusy = false) {
+async function setup(page: import('@playwright/test').Page, alwaysBusy = false, source = 'heard') {
   const song: NonNullable<Extras['song']> = {
     songbook: [],
     songbook_lines: [],
@@ -84,7 +85,7 @@ async function setup(page: import('@playwright/test').Page, alwaysBusy = false) 
           video_id: ID,
           title: 'Made-up song',
           state: 'ready',
-          source: 'heard',
+          source,
           lines: structuredClone(LINES),
           explained: [],
           dialect: 'Palestinian',
@@ -95,6 +96,8 @@ async function setup(page: import('@playwright/test').Page, alwaysBusy = false) 
         return route.fulfill({ json: { state: 'ready', left: 0 } });
       case 'fix': {
         if (ask.after === 'x') return route.fulfill({ status: 422, json: { error: 'bad-word' } });
+        if (ask.after === 'لا')
+          return route.fulfill({ status: 429, json: { error: 'too-many-fixes' } });
         const lines = row().lines as typeof LINES;
         song.song_fixes.push({
           id: '11111111-1111-1111-1111-111111111111',
@@ -113,6 +116,16 @@ async function setup(page: import('@playwright/test').Page, alwaysBusy = false) 
         song.song_fixes.length = 0;
         (row().lines as typeof LINES)[1] = { ...LINES[1], start: 4, end: 8 };
         return route.fulfill({ json: { ok: true } });
+      case 'paste': {
+        const lyrics = String(ask.lyrics);
+        if (lyrics === 'limit')
+          return route.fulfill({ status: 429, json: { error: 'too-many-pastes' } });
+        if (lyrics === 'other') return route.fulfill({ status: 500, json: { error: 'oops' } });
+        if (lyrics === 'nothing') return route.fulfill({ json: { state: 'ready', changed: 0 } });
+        row().source = 'pasted';
+        (row().lines as typeof LINES)[1] = { start: 4, end: 8, ar: lyrics };
+        return route.fulfill({ json: { state: 'ready', changed: 1 } });
+      }
       default:
         return route.fulfill({ json: { state: 'ready', settled: true } });
     }
@@ -171,7 +184,8 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   await expect(page.getByText('heard by ear')).toBeVisible();
   await expect(page.getByText('The singer is learning this one…')).toBeHidden();
   expect(asked.find((a) => a.op === 'listen' && a.attempt === 1)).toBeTruthy();
-  expect(asked.some((a) => a.op === 'settle')).toBe(true);
+  // The settle is told the attempt that heard the song, so its second listen is another model.
+  await expect.poll(() => asked.find((a) => a.op === 'settle')?.attempt).toBe(1);
   await expect(page.getByText('Moon and sun')).toBeVisible();
 
   // The lines light as the player's clock moves.
@@ -194,6 +208,9 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   await expect(panel.getByRole('alert')).toHaveText(
     'A fix is one Arabic word of at most 30 letters.',
   );
+  await panel.getByLabel('The word as you hear it').fill('لا');
+  await panel.getByRole('button', { name: 'Save fix' }).click();
+  await expect(panel.getByRole('alert')).toHaveText('That’s 20 fixes today. Come back tomorrow.');
   await panel.getByLabel('The word as you hear it').fill('نجم');
   await panel.getByRole('button', { name: 'Save fix' }).click();
   await expect(second.getByRole('button', { name: 'نجم' })).toBeVisible();
@@ -226,9 +243,175 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   expect(await overlaps(page)).toEqual([]);
 
   const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
+});
+
+test('a heard song can take pasted lyrics, and says what happened', async ({ page }) => {
+  const { asked } = await setup(page);
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await expect.poll(() => asked.filter((a) => a.op === 'listen').length).toBe(1);
+  await page.clock.fastForward(30_000);
+  await expect(page.getByText('Moon and sun')).toBeVisible();
+
+  // Heard by ear: said so, with the doubted word named for a screen reader and marked with dots.
+  await expect(
+    page.getByText(
+      'Heard by ear, so some words may be wrong. Unsure words are underlined with dots.',
+    ),
+  ).toBeVisible();
+  const doubted = page.getByRole('button', { name: /وشمس \(unsure\)/ });
+  await expect(doubted).toHaveCount(1);
+  await expect(doubted).toHaveClass(/is-doubt/);
+  await expect(page.getByRole('button', { name: /قمر/ })).not.toContainText('unsure');
+
+  await page.getByRole('button', { name: 'I have the lyrics' }).click();
+  const box = page.getByLabel('The lyrics, pasted here');
+  await expect(box).toHaveAttribute('lang', 'ar');
+  // Too long is said, not cut off.
+  await box.fill('ب'.repeat(8001));
+  await expect(page.getByText('Too long: 8,000 letters at most.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save lyrics' })).toBeDisabled();
+  // Counted as the server counts, after NFKC: one ligature unfolds into 18 letters.
+  await box.fill('ﷺ'.repeat(500));
+  await expect(page.getByText('Too long: 8,000 letters at most.')).toBeVisible();
+  await box.fill('');
+  const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
+
+  // Errors keep the form open, with the text kept for another try.
+  for (const [lyrics, says] of [
+    ['other', 'The lyrics couldn’t be saved. Check your connection and try again.'],
+    ['limit', 'That’s 3 pastes in 2 days. Try again later.'],
+  ] as const) {
+    await box.fill(lyrics);
+    await page.getByRole('button', { name: 'Save lyrics' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: says })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(box).toBeHidden();
+  await expect(page.getByRole('button', { name: 'I have the lyrics' })).toBeFocused();
+
+  // Words that match nothing change nothing, and say so.
+  await page.getByRole('button', { name: 'I have the lyrics' }).click();
+  await box.fill('nothing');
+  await page.getByRole('button', { name: 'Save lyrics' }).click();
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: 'Those words didn’t match what’s sung, so nothing changed.' }),
+  ).toBeVisible();
+
+  // A match: one line changes, the song is no longer "heard by ear", and the button goes.
+  await page.getByRole('button', { name: 'I have the lyrics' }).click();
+  await box.fill('نجم وشمس');
+  await page.getByRole('button', { name: 'Save lyrics' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: '1 line now uses your lyrics.' }),
+  ).toBeVisible();
+  await expect(page.locator('.song__line').nth(1)).toContainText('نجم');
+  await expect(page.getByRole('button', { name: 'I have the lyrics' })).toBeHidden();
+  expect(asked.filter((a) => a.op === 'paste')).toHaveLength(4);
+});
+
+test('a song matched to Tarab credits the dataset and still takes pasted lyrics', async ({
+  page,
+}) => {
+  const { asked } = await setup(page, false, 'tarab');
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await expect.poll(() => asked.filter((a) => a.op === 'listen').length).toBe(1);
+  await page.clock.fastForward(30_000);
+  await expect(page.getByText('Moon and sun')).toBeVisible();
+
+  // The credit CC BY 4.0 asks for (ADR 0063): the dataset, its author and the license, linked.
+  await expect(
+    page.getByText(
+      /^Heard by ear, then matched to lyrics from the Tarab dataset by Mo El-Haj \(CC BY 4\.0\)\./,
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Tarab' })).toHaveAttribute(
+    'href',
+    'https://huggingface.co/datasets/drelhaj/Tarab',
+  );
+  await expect(page.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute(
+    'href',
+    'https://creativecommons.org/licenses/by/4.0/',
+  );
+  await expect(
+    page.locator('.song__small').filter({ hasText: 'matched to lyrics from' }),
+  ).not.toContainText('may be wrong');
+  // A match can still be wrong, so a player's lyrics are still taken.
+  await page.getByRole('button', { name: 'I have the lyrics' }).click();
+  await expect(page.getByLabel('The lyrics, pasted here')).toBeVisible();
+});
+
+test('each way a song can’t be heard says why, in words', async ({ page }) => {
+  await setup(page);
+  const cases: [string, number, object, string][] = [
+    [
+      'lookup',
+      422,
+      { error: 'not-public' },
+      'This video isn’t public, so the singer can’t hear it.',
+    ],
+    ['lookup', 422, { error: 'cant-embed' }, 'This video can’t play outside YouTube,'],
+    ['lookup', 429, { error: 'daily-limit' }, 'The singer is resting.'],
+    ['lookup', 429, { error: 'site-limit' }, 'The singer is resting.'],
+    ['listen', 404, { error: 'not-found' }, 'The singer can’t find that song.'],
+    ['lookup', 503, { error: 'not-set-up' }, 'The singer isn’t set up here yet.'],
+    ['lookup', 400, { error: 'bad-request' }, 'The singer couldn’t read that request.'],
+    ['lookup', 400, { error: 'bad-link' }, 'That isn’t a YouTube video link.'],
+    ['lookup', 502, { error: 'failed' }, 'The singer needs a connection. Check yours'],
+    ['lookup', 401, { error: 'signed-out' }, 'needs a connection and your sign-in'],
+    // A code the corner doesn't know (a newer function, a proxy's page) reads as a lost connection.
+    ['lookup', 502, { error: 'bad-gateway' }, 'The singer needs a connection. Check yours'],
+    ['listen', 200, { state: 'failed', failure: 'no-singing' }, 'No singing in this one.'],
+    ['listen', 200, { state: 'failed', failure: 'not-arabic' }, 'This song isn’t in Arabic.'],
+    ['listen', 200, { state: 'failed', failure: 'unheard' }, 'Another upload of the same song'],
+  ];
+  let now = cases[0];
+  // Added after setup's route, so it answers first; other ops fall through to setup's.
+  await page.route('**/api/song', (route) =>
+    route.request().postDataJSON().op === now[0]
+      ? route.fulfill({ status: now[1], json: now[2] })
+      : route.fallback(),
+  );
+  for (const c of cases) {
+    now = c;
+    await page.goto('/caravanserai?open=song');
+    await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+    await page.getByRole('button', { name: 'Sing it' }).click();
+    await expect(page.getByText(c[3])).toBeVisible();
+  }
+});
+
+test('a player error other than "can’t embed" says the player couldn’t play it', async ({
+  page,
+}) => {
+  await setup(page);
+  await page.addInitScript(() => ((window as never as { __ytError: number }).__ytError = 5));
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await expect(page.getByRole('alert')).toContainText('The player couldn’t play this video.');
+});
+
+test('a songbook that won’t load says it needs a connection', async ({ page }) => {
+  await setup(page);
+  await page.route('**/rest/v1/songbook*', (route) =>
+    route.fulfill({ status: 500, json: { message: 'down' } }),
+  );
+  await page.goto('/caravanserai?open=song');
+  await expect(
+    page.getByText('Your songbook needs a connection. Check yours and reload the page.'),
+  ).toBeVisible();
 });
 
 test('a singer who stays busy is asked six times, then the corner says so', async ({ page }) => {
@@ -304,8 +487,11 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   await page.screenshot({
     path: process.env.SONG_SHOT ?? test.info().outputPath('song-review.png'),
   });
-  const shown = await line.locator('span').allTextContents();
-  const answer = ['قمر', 'وشمس'].find((w) => !shown.includes(w)) as string;
+  // The doubted word is shown marked, never the missing one.
+  await expect(page.getByText('Some words may be wrong.')).toBeVisible();
+  await expect(line.locator('.is-doubt')).toContainText('وشمس (unsure)');
+  const answer = 'قمر';
+  await expect(line.locator('span').first()).toHaveText('____');
   // A miss, then the answer: Hard.
   await choices.filter({ hasNotText: answer }).first().click();
   await expect(page.getByText('Not quite. Listen again and try once more.')).toBeVisible();
@@ -313,6 +499,10 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   await expect(page.getByText('Right this time.')).toBeVisible();
   await expect(line).not.toContainText('____');
   expect(await overlaps(page)).toEqual([]);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByText('Lines sung back right.')).toBeVisible();
   await expect

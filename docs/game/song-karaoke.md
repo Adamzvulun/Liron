@@ -65,7 +65,7 @@ No picking a match, no pasting words, no setting the timing.
 Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of the research measured how often. The player still does nothing:
 
 - **The server tries the next model.** The order is a setting, not code, because Google renames models often (`gemini-2.5-flash` was already gone for new keys on 2026-11-23).
-  - **Gemini's paid tier is the plan** (Adam, 2026-11-23; about $0.03 a listen): `gemini-3.8-flash` first, then `gemini-3.6-flash`, then `gemini-3.5-flash-lite` (3.8 since 2026-12-09: it timed lines best in the eval, #525).
+  - **Gemini's paid tier is the plan** (Adam, 2026-11-23; about $0.03 a listen): `gemini-3.8-flash` first, then `gemini-3.6-flash`, then `gemini-3.5-flash-lite` (3.8 since 2026-12-09: it timed lines best of the Flash models, #525). A song heard by ear (no lyrics found) tries `gemini-4-hydrogen` first, then the same list (#663): it got fewer words wrong on niche songs and timed lines better by ear. About $0.07 a listen until 2027-01-01, when Flash rises to the same price. A busy Hydrogen gives way to Flash on the next try. Hydrogen is unmeasured with lyrics as a hint, so that path stays on Flash. The settle's second listen takes the next model in the Flash list that isn't the first listen's (3.8 after Hydrogen).
   - **Only if billing lapses, the free tier:** `gemini-3.5-flash-lite` first, then `gemini-flash-lite-latest`. `gemini-3.6-flash` allows only 20 requests a day per project, so it's kept for the second listen on songs without lyrics, with our own count stopping at 15 a day.
 - **One attempt per server call.** The corner's retries drive the next attempt, so no call outlives Vercel's time limit.
 - **One listen at a time, game-wide** (a lease in `claim_song()`), so two friends pasting the same new song don't pay for it twice, and bursts don't hit the per-minute limits.
@@ -92,8 +92,10 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 13. *Keep this line* shall add an FSRS item `song:<videoId>:<line>`, at most 10 per song. Its review shall play the line through the player, and shall be graded like the other choice drills (first try Good, second Hard, otherwise Again), as a result in the `listen` skill.
 14. When the player's script setting is Hebrew letters, the Latin shall be shown through `latinToHebrew`.
 15. The events shall be `song-open`, `song-line-kept` and `song-review`, with one daily contract ("Sing along: keep 2 lines", 15 gold).
-16. The LRCLIB requests shall name the game (`User-Agent: Waymark (…)`), go one at a time, and honor `Retry-After`.
+16. The LRCLIB requests shall name the game (`User-Agent: Waymark (…)`), go one at a time, and honor `Retry-After`. When a title in two scripts finds nothing, LRCLIB is searched once more by its Latin words (3 s, not after a `Retry-After` wait), and only a record whose title or artist names every one of those words counts (#654).
 17. Where LRCLIB had no lyrics, the system shall listen with two different Gemini models and shall send both transcripts to Claude to settle each differing word. Words Claude marks as doubtful shall be shown with a dotted underline.
+18a. Where a song was heard by ear (no LRCLIB lyrics), a player may paste its lyrics in an optional box (#643; Adam, 2026-12-09, widening the 2026-11-23 rule). The system shall lay them along the heard lines for everyone, change only the lines that fit, keep a line holding a fix, save the song with the source *pasted*, and allow 3 pastes per player in 2 days. A paste that would shift the line numbers of a song with fixes is held back, and the player is told why. A settle still running when the paste lands is dropped.
+18b. Where a song was heard by ear, the system shall say that some words may be wrong, and where words are doubted, say that they are underlined with dots; each doubted word shall carry the hidden text “(unsure)” for a screen reader. A kept line with doubted words shall show them the same way on its review card, and shall never hide one as the missing word (#659).
 18. When a player fixes a word (one word, at most 30 Arabic letters, 20 fixes a day per player), the system shall save the fix to the shared song, with the player and the time, keep the earlier text in the song's history, let any player undo it, and explain that line again.
 19. The system shall explain each distinct line once; repeated lines (75% of one test song, 28% of another) reuse the first explanation.
 20. Every Latin string shall pass through the scheme converter (ħ→ɧ, ʕ→3, ṣ→ʂ, ḍ→ɖ, ṭ→ʈ, ẓ→ʐ, ġ→ɣ, θ→ŧ, ð→đ, ʃ→š, ə→e and the like), and then the checker (the scheme's letters, spaces, hyphens and punctuation only). A line that still fails shall be shown without Latin, and asked again the next time that line is explained (after a fix or undo). Lines in another language (English, French) get no Latin.
@@ -154,16 +156,37 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 
 | Case | What happens |
 |---|---|
-| Not a YouTube link | "That isn't a YouTube video link." |
-| The video can't be embedded (player errors 101/150) | "This video can't play outside YouTube," with a link to YouTube. |
-| The video is private, unlisted or deleted | "This video isn't public, so the singer can't hear it." (Gemini reads public videos only.) |
-| Gemini busy on every model | *Listening*, with automatic retries (above). |
-| Gemini answers but hears no singing | "No singing in this one." The song is saved as *failed*, so no one pays for it again. |
-| The lyrics aren't Arabic | "This song isn't in Arabic." It's saved as *failed*, for the same reason. |
+| Not a YouTube link | “That isn’t a YouTube video link.” |
+| The video can't be embedded (player errors 101/150) | “This video can’t play outside YouTube,” with a link to YouTube. |
+| The video is private, unlisted or deleted | “This video isn’t public, so the singer can’t hear it.” (Gemini reads public videos only.) |
+| The song has no row (`not-found`, from listen, explain, paste or undo) | “The singer can’t find that song.” |
+| A server setting is missing: the songs key, the AI keys or the Supabase settings (`not-set-up`) | “The singer isn’t set up here yet.” |
+| A request the function can't read (`bad-request`) | “The singer couldn’t read that request.” |
+| Gemini busy on every model | *Listening*, with automatic retries (above). After the last retry: “The singer is still busy. Open this song again later.” |
+| Gemini answers four times with nothing usable; a refusal of the video (a 400 or 403 for it) counts as one of the four | “The singer couldn’t hear this video. Another upload of the same song may work.” Saved as *failed* (`unheard`). |
+| Gemini answers but hears no singing | “No singing in this one.” The song is saved as *failed*, so no one pays for it again. |
+| The lyrics aren't Arabic | “This song isn’t in Arabic.” It's saved as *failed*, for the same reason. |
 | LRCLIB says 429 or 503 | Honor `Retry-After` once. Then go on without it (Gemini's lines). |
 | The explanation fails | The Arabic still plays and lights up. The meanings fill in on the next retry. |
-| Over a daily limit | The resting message (requirement 12). |
-| Signed out, or offline | The corner says it needs a connection, like the inn. |
+| Over a daily limit, the player's or the site's | The resting message (requirement 12): “The singer is resting. Your songbook is open; new songs tomorrow.” |
+| Over 20 word fixes in a day (`too-many-fixes`) | Under the fix: “That’s 20 fixes today. Come back tomorrow.” |
+| A fix that isn't one Arabic word of at most 30 letters (`bad-word`) | Under the fix: “A fix is one Arabic word of at most 30 letters.” |
+| Over 3 pastes in 2 days (`too-many-pastes`, requirement 18a) | Under the paste: “That’s 3 pastes in 2 days. Try again later.” |
+| Signed out (`signed-out`) | “The singer needs a connection and your sign-in. Check yours and try again.” |
+| Offline, a failed call (`failed`), or a code the corner doesn't know | “The singer needs a connection. Check yours and try again.” |
+| The player itself can't play the video (any other player error) | “The player couldn’t play this video.” |
+| The songbook won't load | “Your songbook needs a connection. Check yours and reload the page.” |
+| The corner can't start (no Supabase, or its first load fails) | “The singer’s corner needs a connection. Check yours and reload the page.” |
+
+The function's `method` (405) is never sent by the corner. The corner's own lines that aren't function errors (a held or unmatched paste, the player's own errors, the review cards) are in the requirements above, not here.
+
+## Tarab matching (ADR 0063)
+
+A song heard by ear (no LRCLIB lyrics) is matched to the Tarab lyrics dataset (CC BY 4.0, 34,240 songs) inside `api/song.ts`, before it is saved.
+
+- **Score:** the share of the transcript's distinct words of 3+ letters (after `normalize()`) that the best song holds. At 0.5 or more the heard lines are laid along that song's verses (`splitByHint`, `snapToHint`) and saved with source `tarab`; below it, or on any failure, as `heard`. Measured on 118 by-ear transcripts of 15 songs: the right song scored 0.55 to 0.94, the best wrong one 0.34 at most.
+- **Loading:** the gzipped file sits in the private Storage bucket `tarab`. It is fetched on a cold load only, never on lookup and never for a song with LRCLIB lyrics, and kept in memory for a warm function. `add_tarab_download()` counts each cold load; over 300 a month, Tarab is skipped. A missing file or any error means no match for that call (retried after a minute). The load starts beside Gemini's listen (in its first 10 s); after Gemini answers, a load still in flight is waited for until 35 s into the listen, so the wait itself stays inside Vercel's 60 s; two cold listens share one download. (Until 2026-12-10 the load was only asked for after Gemini answered, about 20 s in, so it never ran.)
+- **After:** a `tarab` song takes pasted lyrics like a heard one, is never settled, and says "Heard by ear, then matched to lyrics from the Tarab dataset by Mo El-Haj (CC BY 4.0)", linking the dataset and the license.
 
 ## Implementation checklist
 
@@ -182,7 +205,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
   - `explain`: Claude, with Gemini text and Groq as backups;
   - `fix`: a player's word fix, saved with history;
   - the limits claimed in Supabase.
-- [x] Migration (15.3a, `20270130000000_songs.sql`; also `begin_settle()`, once per song, and `add_listen_try()`, which fails a song as *unheard* after 4 unusable paid listens):
+- [x] Migration (15.3a, `20270130000000_songs.sql`; also `begin_settle()`, once per song (`release_settle()` gives it back when the second listen was busy or timed out, #668), and `add_listen_try()`, which fails a song as *unheard* after 4 unusable listens; a listen Gemini refuses (a 4xx other than 429, or a blocked answer with no text) counts as unusable, #653):
   - `songs`: shared, read by signed-in players, written only through `security definer` functions the server calls;
   - `songbook` and `songbook_lines`: own rows, RLS;
   - `claim_song()`: 5 a day per player, and 7 hours of video a day game-wide.
@@ -193,7 +216,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
   - the lines and word taps;
   - the nudge and the songbook.
 - [x] *Keep this line*, the review card (`song:` items), the events and the contract.
-- [ ] Docs: the songs’ architecture in `docs/process/HANDOFF.md` (there is no `ARCHITECTURE.md`; the subject contract is ADR 0019), `docs/process/RUNNING.md` (the limits, and how to see songs stuck in *listening*), and the guidebook’s songs page (which holds the privacy lines).
+- [x] Docs: `docs/process/RUNNING.md` holds the songs’ architecture (*How a song is made*, #696; there is no `ARCHITECTURE.md`; the subject contract is ADR 0019), the limits and how to see songs stuck in *listening*; the guidebook’s songs page holds the privacy lines.
 
 ## Out of scope (kept, not dropped)
 

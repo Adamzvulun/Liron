@@ -14,7 +14,7 @@ import {
 } from './api.ts';
 import { markWords } from './mark.ts';
 import { RETRY_SECONDS, stepNudge } from './plan.ts';
-import { KEEP_MAX } from './review.ts';
+import { KEEP_MAX, wordsOf } from './review.ts';
 import { currentLine, currentWord } from './timing.ts';
 import { loadYouTube, YT_HOST, type YtPlayer } from './youtube.ts';
 import './song.css';
@@ -39,11 +39,13 @@ interface Fix {
 const FAILURES: Record<string, string> = {
   'no-singing': 'No singing in this one.',
   'not-arabic': 'This song isn’t in Arabic.',
-  unheard: 'The singer couldn’t make this one out.',
+  unheard: 'The singer couldn’t hear this video. Another upload of the same song may work.',
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const wordsOf = (ar: string) => ar.trim().split(/\s+/);
+// The server's cap on pasted lyrics (MAX_LYRICS in api/song.ts), counted as it counts: after NFKC.
+const MAX_PASTE = 8000;
+const tooLong = (s: string) => s.normalize('NFKC').length > MAX_PASTE;
 
 type Phase = 'asking' | 'listening' | 'ready' | { say: string; cant?: true };
 
@@ -98,6 +100,17 @@ export function Karaoke({
   const [picked, setPicked] = useState<{ line: number; word: number } | null>(null);
   const [fixing, setFixing] = useState<string | null>(null);
   const [fixError, setFixError] = useState<SongProblem | null>(null);
+  const [pasting, setPasting] = useState<string | null>(null);
+  // Cancel puts focus back on the button that opened the box (WCAG 2.4.3).
+  const lyricsButton = useRef<HTMLButtonElement>(null);
+  const backToLyrics = useRef(false);
+  useEffect(() => {
+    if (pasting !== null || !backToLyrics.current) return;
+    backToLyrics.current = false;
+    lyricsButton.current?.focus();
+  }, [pasting]);
+  const [pasteBusy, setPasteBusy] = useState(false);
+  const [pasteSaid, setPasteSaid] = useState<{ text: string; bad: boolean } | null>(null);
   const [explainFailed, setExplainFailed] = useState(false);
   /** Counts the effect's runs: a loop from an older run (StrictMode, Try again) sees it has changed and stops. */
   const runId = useRef(0);
@@ -170,9 +183,10 @@ export function Karaoke({
         ...(problem === 'cant-embed' && { cant: true as const }),
       });
 
-    const go = async () => {
+    // Opens the YouTube player in `el`; returns the video's length once YouTube knows it, or 0 if it never does or the run has ended.
+    const openPlayer = async () => {
       const yt = await loadYouTube();
-      if (!alive()) return;
+      if (!alive()) return 0;
       let ready!: () => void;
       const opened = new Promise<void>((r) => (ready = r));
       const p = new yt.Player(el, {
@@ -185,7 +199,7 @@ export function Karaoke({
       });
       player.current = p;
       await opened;
-      if (!alive()) return;
+      if (!alive()) return 0;
       setPlayerUp(true);
       // The length is 0 until YouTube knows it.
       let seconds = p.getDuration();
@@ -193,40 +207,60 @@ export function Karaoke({
         await sleep(200);
         seconds = p.getDuration();
       }
-      if (!alive()) return;
-      if (!(seconds > 0)) return say('failed');
+      return seconds > 0 ? seconds : 0;
+    };
 
-      let answer = await sing.call({ op: 'lookup', video, duration: Math.ceil(seconds) });
-      if (!alive()) return;
-      setTitle(answer.title ?? '');
+    // This player's own place in the song: their nudge and the lines they kept.
+    const loadMine = async () => {
       const book = await db.from('songbook').select('nudge').eq('video_id', video);
       const saved = Number((book.data as { nudge: unknown }[] | null)?.[0]?.nudge);
       if (alive() && Number.isFinite(saved)) setNudge(saved);
       const mine = await db.from('songbook_lines').select('line').eq('video_id', video);
       if (alive() && mine.data)
         setKept(new Set((mine.data as { line: number }[]).map((r) => r.line)));
-      if (answer.approx?.length) setApprox(answer.approx);
-      if (!alive()) return;
-      setPhase(answer.state === 'ready' ? 'ready' : 'listening');
-      // The first listen is now; the retries follow at 30 s, 1, 2, 4 and 8 minutes.
-      for (let attempt = 0; answer.state === 'listening' && alive(); attempt++) {
+    };
+
+    // The first listen is now; the retries follow at 30 s, 1, 2, 4 and 8 minutes. Returns the last
+    // answer and the attempt that gave it, or null once the corner gives up or closes.
+    const listenUntilHeard = async (first: SongAnswer) => {
+      let answer = first;
+      let attempt = 0;
+      for (; answer.state === 'listening' && alive(); attempt++) {
         const wait = attempt > 0 ? RETRY_SECONDS[attempt - 1] : 0;
-        if (wait === undefined)
-          return (
-            alive() && setPhase({ say: 'The singer is still busy. Open this song again later.' })
-          );
+        if (wait === undefined) {
+          if (alive()) setPhase({ say: 'The singer is still busy. Open this song again later.' });
+          return null;
+        }
         await sleep(wait * 1000);
-        if (!alive()) return;
+        if (!alive()) return null;
         answer = await sing.call({ op: 'listen', video, attempt });
       }
+      return alive() ? { answer, attempt: Math.max(0, attempt - 1) } : null;
+    };
+
+    const go = async () => {
+      const seconds = await openPlayer();
       if (!alive()) return;
+      if (!seconds) return say('failed');
+
+      const looked = await sing.call({ op: 'lookup', video, duration: Math.ceil(seconds) });
+      if (!alive()) return;
+      setTitle(looked.title ?? '');
+      await loadMine();
+      if (looked.approx?.length) setApprox(looked.approx);
+      if (!alive()) return;
+      setPhase(looked.state === 'ready' ? 'ready' : 'listening');
+      const heard = await listenUntilHeard(looked);
+      if (!heard) return;
+      const { answer, attempt } = heard;
       if (answer.state === 'failed')
         return setPhase({ say: FAILURES[answer.failure ?? ''] ?? PROBLEM_TEXT.failed });
       setSong(answer);
       setPhase('ready');
       // A song heard by ear is settled once, then every line is explained.
       if (answer.source === 'heard') {
-        await sing.call({ op: 'settle', video, attempt: 0 }).catch(() => undefined);
+        // The attempt the listen succeeded on, so the second listen is a different model.
+        await sing.call({ op: 'settle', video, attempt }).catch(() => undefined);
         await refresh(alive);
       }
       await explainAll(alive);
@@ -333,6 +367,41 @@ export function Karaoke({
     }
   };
 
+  const paste = async () => {
+    if (pasteBusy) return;
+    const alive = mine();
+    setPasteBusy(true);
+    setPasteSaid(null);
+    try {
+      const { changed = 0, held } = await sing.call({
+        op: 'paste',
+        video,
+        lyrics: (pasting ?? '').trim(),
+      });
+      setPasting(null);
+      setPasteSaid({
+        bad: false,
+        text: changed
+          ? `${changed} ${changed === 1 ? 'line now uses' : 'lines now use'} your lyrics.`
+          : held
+            ? 'This song has word fixes, so these lyrics can’t be laid in yet.'
+            : 'Those words didn’t match what’s sung, so nothing changed.',
+      });
+      await refresh(alive);
+      void explainAll(alive);
+    } catch (e) {
+      const problem = e instanceof SongError ? e.problem : 'failed';
+      setPasteSaid({
+        bad: true,
+        text:
+          problem === 'too-many-pastes'
+            ? PROBLEM_TEXT[problem]
+            : 'The lyrics couldn’t be saved. Check your connection and try again.',
+      });
+    }
+    setPasteBusy(false);
+  };
+
   const latinOf = (e: { latin: string | null } | null | undefined) =>
     e?.latin ? (hebrew ? latinToHebrew(e.latin) : e.latin) : null;
   const latinLang = hebrew ? { lang: 'he', dir: 'rtl' as const } : {};
@@ -360,7 +429,96 @@ export function Karaoke({
           </>
         )}
         {song?.dialect && <p className="song__small">Dialect: {song.dialect}</p>}
-        {song?.source === 'heard' && <p className="song__small">heard by ear</p>}
+        {(song?.source === 'heard' || song?.source === 'tarab') && (
+          <p className="song__small">
+            {song.source === 'tarab' ? (
+              <>
+                Heard by ear, then matched to lyrics from the{' '}
+                <a
+                  href="https://huggingface.co/datasets/drelhaj/Tarab"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Tarab
+                </a>{' '}
+                dataset by Mo El-Haj (
+                <a
+                  href="https://creativecommons.org/licenses/by/4.0/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  CC BY 4.0
+                </a>
+                ).
+              </>
+            ) : (
+              'Heard by ear, so some words may be wrong.'
+            )}
+            {song.lines?.some((l) => l.doubt?.length) && ' Unsure words are underlined with dots.'}{' '}
+            {pasting === null && (
+              <button
+                ref={lyricsButton}
+                type="button"
+                className="song__link"
+                onClick={() => setPasting('')}
+              >
+                I have the lyrics
+              </button>
+            )}
+          </p>
+        )}
+        {(song?.source === 'heard' || song?.source === 'tarab') && pasting !== null && (
+          <form
+            className="song__fix"
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              void paste();
+            }}
+          >
+            <label>
+              The lyrics, pasted here
+              <textarea
+                lang="ar"
+                dir="auto"
+                rows={6}
+                value={pasting}
+                aria-describedby={tooLong(pasting) ? 'song-paste-long' : undefined}
+                autoFocus
+                onChange={(ev) => setPasting(ev.target.value)}
+              />
+            </label>
+            {tooLong(pasting) && (
+              <p id="song-paste-long" className="lesson__warning">
+                Too long: {MAX_PASTE.toLocaleString('en-US')} letters at most.
+              </p>
+            )}
+            <button
+              type="submit"
+              className="lesson__plain"
+              disabled={pasteBusy || !pasting.trim() || tooLong(pasting)}
+            >
+              Save lyrics
+            </button>
+            <button
+              type="button"
+              className="song__link"
+              onClick={() => {
+                backToLyrics.current = true;
+                setPasting(null);
+              }}
+            >
+              Cancel
+            </button>
+          </form>
+        )}
+        {pasteSaid && (
+          <p
+            className={pasteSaid.bad ? 'lesson__warning' : 'song__small'}
+            role={pasteSaid.bad ? 'alert' : 'status'}
+          >
+            {pasteSaid.text}
+          </p>
+        )}
         {!song && approx.length > 0 && <p className="song__small">timing approximate</p>}
       </div>
 
@@ -457,6 +615,12 @@ export function Karaoke({
                         }}
                       >
                         {w}
+                        {l.doubt?.includes(j) && (
+                          <span className="arabic__sr-only" lang="en" dir="ltr">
+                            {' '}
+                            (unsure)
+                          </span>
+                        )}
                       </button>
                     ))}
                   </p>

@@ -34,28 +34,37 @@ export const MY_TABLES: readonly (readonly [table: string, ...order: string[]])[
  * What friends sent or are, read through the functions that show only the player's own side (the
  * tables behind them can't be read directly).
  */
-const MY_CALLS = ['my_notes', 'my_gifts', 'my_challenges', 'my_song_fixes', 'fellowship'] as const;
+const MY_CALLS = [
+  'my_notes',
+  'my_gifts',
+  'my_challenges',
+  'my_song_fixes',
+  'fellowship',
+  'my_records',
+] as const;
 /**
  * Player tables left out of the file, and why. supabase/tests/isolation.test.ts checks that every
  * player table is in MY_TABLES or here.
  */
 export const NOT_INCLUDED: Record<string, string> = {
-  saved_sessions: 'no one can read it',
+  saved_sessions: 'in the file as my_records',
   speech_checks: 'a daily counter',
   partner_replies: 'a daily counter',
   chat_lines: 'a daily counter; chats themselves aren’t stored',
+  voice_lines: 'a daily counter; the voices aren’t stored',
   content_licensees: 'the licence switch',
   fellowship_limits: 'a daily counter',
-  fellowship_feed: 'friends’ milestones, read through the Notice Board',
-  round_scores: 'no one can read it',
+  fellowship_feed: 'your own lines are in the file as my_records; friends’ lines are theirs',
+  round_scores: 'in the file as my_records',
   challenges: 'in the file as my_challenges',
-  fellowship_quest_rewards: 'no one can read it',
-  league_rewards: 'no one can read it',
+  fellowship_quest_rewards: 'in the file as my_records',
+  league_rewards: 'in the file as my_records',
   gifts: 'in the file as my_gifts',
   song_fixes: 'in the file as my_song_fixes',
   home_notes: 'in the file as my_notes',
   friendships: 'in the file as fellowship',
   song_claims: 'a daily counter',
+  song_pastes: 'a counter: no one can read it',
   error_log: 'our own crash log: no one can read it, and it holds nothing you typed',
 };
 const PAGE = 1000;
@@ -94,7 +103,7 @@ export function saveJson(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-/** Set once an account is gone, so the next page shows the goodbye. */
+/** Set once an account is gone, so the next page shows the goodbye. `public/first.js` reads it too. */
 export const GOODBYE_KEY = 'waymark:goodbye';
 
 /** What the player must type to confirm the deletion. */

@@ -1,0 +1,199 @@
+import { describe, expect, it, vi } from 'vitest';
+import { innSheets, type Env } from '../api/partner.ts';
+import {
+  audioOf,
+  FLASH_MODEL,
+  handle,
+  LITE_MODEL,
+  MAX_AUDIO,
+  STYLE,
+  voiceOf,
+} from '../api/voice.ts';
+
+const ENV: Env = {
+  GEMINI_API_KEY: 'gemini_test',
+  VITE_SUPABASE_URL: 'https://project.supabase.co',
+  VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+};
+const LINE = 'مرحبا، كيفك اليوم؟';
+const sheets = [...innSheets()];
+const isWoman = (n: number) =>
+  sheets.find(([k]) => k === n)?.[1].persona.about.startsWith('You are a woman.');
+const WOMAN = sheets.find(([n]) => isWoman(n))?.[0] ?? -1;
+const MAN = sheets.find(([n]) => !isWoman(n))?.[0] ?? -1;
+
+const WAV = Buffer.from('RIFF....WAVEfmt fake audio');
+/** An interactions answer shaped like Google's: steps, a model_output one holding base64 audio. */
+const audioAnswer = (b64 = WAV.toString('base64')) =>
+  Response.json({
+    steps: [
+      { type: 'user_input', content: [{ type: 'text', text: 'x' }] },
+      { type: 'model_output', content: [{ type: 'audio', mime_type: 'audio/wav', data: b64 }] },
+    ],
+  });
+
+function request(
+  body: unknown = { regular: WOMAN, text: LINE },
+  token: string | null = 't',
+  method = 'POST',
+) {
+  return new Request('https://waymark.example/api/voice', {
+    method,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    ...(method === 'POST' ? { body: JSON.stringify(body) } : {}),
+  });
+}
+
+function fakes({
+  claim = () => Response.json(19),
+  gemini = () => audioAnswer() as Response | Promise<Response>,
+}: { claim?: () => Response; gemini?: (model: string) => Response | Promise<Response> } = {}) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetchFn = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+    calls.push({ url: String(url), init: init ?? {} });
+    if (String(url).includes('supabase.co')) return claim();
+    return gemini(JSON.parse(String(init?.body)).model);
+  }) as unknown as typeof fetch;
+  return { calls, fetchFn };
+}
+const gemini = (calls: { url: string; init: RequestInit }[]) =>
+  calls.filter((c) => c.url.includes('googleapis'));
+
+describe('POST /api/voice (ADR 0064)', () => {
+  it('claims a line, asks Flash, and answers the WAV bytes', async () => {
+    const { calls, fetchFn } = fakes();
+    const res = await handle(request(), ENV, fetchFn);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('audio/wav');
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(WAV);
+    expect(calls[0]?.url).toBe('https://project.supabase.co/rest/v1/rpc/claim_voice_line');
+    const [g] = gemini(calls);
+    expect(g?.url).toBe('https://generativelanguage.googleapis.com/v1beta/interactions');
+    expect(g?.init.headers).toMatchObject({ 'x-goog-api-key': 'gemini_test' });
+    const sent = JSON.parse(String(g?.init.body));
+    expect(sent.model).toBe(FLASH_MODEL);
+    // The steps-based API refuses `role: 'user'` with a 400 (seen live, 2026-12-10).
+    expect(sent.input[0].type).toBe('user_input');
+    expect(sent.response_format).toEqual({ type: 'audio' });
+    expect(sent.input[0].content[0]).toMatchObject({
+      text: LINE,
+      annotations: [{ type: 'speech_metadata', style: STYLE }],
+    });
+    expect(sent.generation_config.speech_config[0].voice).toBe(voiceOf(WOMAN));
+  });
+
+  it('picks a voice by gender, and the lists are used round the circle', () => {
+    expect(['Kore', 'Aoede']).toContain(voiceOf(WOMAN));
+    expect(['Charon', 'Puck']).toContain(voiceOf(MAN));
+    expect(voiceOf(-5)).toBeNull();
+    const women = sheets.filter(([n]) => isWoman(n)).map(([n]) => voiceOf(n));
+    expect(women.slice(0, 3)).toEqual(['Kore', 'Aoede', 'Kore']);
+  });
+
+  it('turns away the wrong method, a signed-out caller, and a missing key without a claim', async () => {
+    const { fetchFn } = fakes();
+    expect((await handle(request(undefined, 't', 'GET'), ENV, fetchFn)).status).toBe(405);
+    expect((await handle(request(undefined, null), ENV, fetchFn)).status).toBe(401);
+    for (const env of [
+      { ...ENV, GEMINI_API_KEY: undefined },
+      { ...ENV, VITE_SUPABASE_URL: undefined },
+    ]) {
+      const res = await handle(request(), env, fetchFn);
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error: 'not-set-up' });
+    }
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unknown regular, a bad or long text, with no claim', async () => {
+    const { fetchFn } = fakes();
+    for (const body of [
+      { regular: 99999, text: LINE },
+      { regular: '1', text: LINE },
+      { regular: WOMAN, text: 'hello' },
+      { regular: WOMAN, text: 5 },
+      { regular: WOMAN, text: 'ا'.repeat(161) },
+    ]) {
+      const res = await handle(request(body), ENV, fetchFn);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'bad-request' });
+    }
+    expect(
+      (
+        await handle(
+          new Request('https://x/api/voice', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer t' },
+            body: 'nope',
+          }),
+          ENV,
+          fetchFn,
+        )
+      ).status,
+    ).toBe(400);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('answers 429 for the daily limit and for the site’s day, and never calls Gemini', async () => {
+    for (const [n, error] of [
+      [-1, 'daily-limit'],
+      [-2, 'site-limit'],
+    ] as const) {
+      const { calls, fetchFn } = fakes({ claim: () => Response.json(n) });
+      const res = await handle(request(), ENV, fetchFn);
+      expect(res.status).toBe(429);
+      expect(await res.json()).toEqual({ error });
+      expect(gemini(calls)).toHaveLength(0);
+    }
+  });
+
+  it('uses Lite when Flash is out of quota or busy', async () => {
+    for (const status of [429, 503]) {
+      const { calls, fetchFn } = fakes({
+        gemini: (m) => (m === FLASH_MODEL ? new Response('quota', { status }) : audioAnswer()),
+      });
+      expect((await handle(request(), ENV, fetchFn)).status).toBe(200);
+      expect(JSON.parse(String(gemini(calls)[1]?.init.body)).model).toBe(LITE_MODEL);
+    }
+  });
+
+  it('keeps the claim and answers 502, without Lite, when Flash fails otherwise', async () => {
+    const { calls, fetchFn } = fakes({
+      gemini: () => new Response('secret upstream body', { status: 500 }),
+    });
+    const res = await handle(request(), ENV, fetchFn);
+    expect(res.status).toBe(502);
+    expect(await res.text()).not.toContain('secret');
+    expect(gemini(calls)).toHaveLength(1);
+    expect(calls[0]?.url).toContain('claim_voice_line');
+  });
+
+  it('answers 502 when both models are out of quota, on a timeout, and on audio too big or missing', async () => {
+    const timeout = () => Promise.reject(new DOMException('slow', 'TimeoutError'));
+    const big = audioAnswer(Buffer.alloc(MAX_AUDIO + 1).toString('base64'));
+    for (const g of [
+      () => new Response('', { status: 429 }),
+      timeout,
+      () => big.clone(),
+      () => Response.json({ steps: [] }),
+    ]) {
+      const res = await handle(request(), ENV, fakes({ gemini: g }).fetchFn);
+      expect(res.status).toBe(502);
+      expect(await res.json()).toEqual({ error: 'failed' });
+    }
+  });
+
+  it('finds the audio in the model_output step, and nowhere else', () => {
+    expect(
+      audioOf({ steps: [{ type: 'model_output', content: [{ type: 'audio', data: 'QUJD' }] }] }),
+    ).toBe('QUJD');
+    expect(audioOf({ steps: [{ type: 'user_input', content: [{ data: 'QUJD' }] }] })).toBeNull();
+    expect(
+      audioOf({ steps: [{ type: 'model_output', content: [{ type: 'text', data: 'QUJD' }] }] }),
+    ).toBeNull();
+    for (const odd of [null, {}, { steps: 'x' }, { steps: [null, { type: 'model_output' }] }]) {
+      expect(audioOf(odd)).toBeNull();
+    }
+  });
+});

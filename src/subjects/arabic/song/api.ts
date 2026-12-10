@@ -13,26 +13,11 @@ export type SongProblem =
   | 'not-public'
   | 'daily-limit'
   | 'site-limit'
-  | 'busy'
   | 'not-found'
   | 'too-many-fixes'
+  | 'too-many-pastes'
   | 'bad-word'
   | 'failed';
-
-const KNOWN: readonly SongProblem[] = [
-  'signed-out',
-  'not-set-up',
-  'bad-request',
-  'bad-link',
-  'cant-embed',
-  'not-public',
-  'daily-limit',
-  'site-limit',
-  'busy',
-  'not-found',
-  'too-many-fixes',
-  'bad-word',
-];
 
 export class SongError extends Error {
   constructor(readonly problem: SongProblem) {
@@ -52,11 +37,12 @@ export const PROBLEM_TEXT: Record<SongProblem, string> = {
   'not-public': 'This video isn’t public, so the singer can’t hear it.',
   'daily-limit': 'The singer is resting. Your songbook is open; new songs tomorrow.',
   'site-limit': 'The singer is resting. Your songbook is open; new songs tomorrow.',
-  busy: 'The singer is learning this one…',
   'not-found': 'The singer can’t find that song.',
   'too-many-fixes': 'That’s 20 fixes today. Come back tomorrow.',
+  'too-many-pastes': 'That’s 3 pastes in 2 days. Try again later.',
   'bad-word': 'A fix is one Arabic word of at most 30 letters.',
 };
+const KNOWN = Object.keys(PROBLEM_TEXT) as SongProblem[];
 
 export interface SongLine {
   start: number;
@@ -77,7 +63,7 @@ export interface SongAnswer {
   state?: 'listening' | 'ready' | 'failed';
   title?: string;
   failure?: string | null;
-  source?: 'lrclib' | 'heard' | null;
+  source?: 'lrclib' | 'heard' | 'tarab' | 'pasted' | null;
   lines?: SongLine[];
   explained?: (Explained | null)[];
   dialect?: string | null;
@@ -86,6 +72,10 @@ export interface SongAnswer {
   /** Explanations still to write. */
   left?: number;
   fix?: string;
+  /** Lines a paste changed. */
+  changed?: number;
+  /** The paste would move lines that hold fixes, so it was held back. */
+  held?: boolean;
 }
 
 export type SongAsk =
@@ -93,7 +83,8 @@ export type SongAsk =
   | { op: 'listen' | 'settle'; video: string; attempt: number }
   | { op: 'explain'; video: string }
   | { op: 'fix'; video: string; line: number; word: number; after: string }
-  | { op: 'undo'; video: string; fix: string };
+  | { op: 'undo'; video: string; fix: string }
+  | { op: 'paste'; video: string; lyrics: string };
 
 export interface SongSource {
   call(ask: SongAsk): Promise<SongAnswer>;

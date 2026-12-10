@@ -581,6 +581,65 @@ describe('the Coach after a chat (ADR 0007, 0038)', () => {
   });
 });
 
+describe('the judge after a chat (ADR 0038)', () => {
+  const JUDGE = { kind: 'inn-judge', turns: COACH.turns };
+  const VERDICT = { understood: true, answered: true, kept_going: false, why: 'Short answers.' };
+
+  it('claims a chat line, then answers Groq’s verdict', async () => {
+    const { calls, fetchFn } = services({
+      claim: () => Response.json(40),
+      groq: () => groqSays(JSON.stringify(VERDICT)),
+    });
+    const res = await json(await handle(request(JUDGE), ENV, fetchFn));
+    expect(res).toMatchObject({ status: 200, body: { left: 40 } });
+    expect(JSON.parse(res.body.text as string)).toEqual({
+      understood: true,
+      answered: true,
+      keptGoing: false,
+      why: 'Short answers.',
+    });
+    expect(calls.map((c) => c.url)).toEqual([
+      'https://project.supabase.co/rest/v1/rpc/claim_chat_line',
+      'https://api.groq.com/openai/v1/chat/completions',
+    ]);
+  });
+
+  it('asks twice, then fails; a 429 is busy', async () => {
+    const bad = services({ groq: () => groqSays('Well done!') });
+    expect(await json(await handle(request(JUDGE), ENV, bad.fetchFn))).toMatchObject({
+      status: 502,
+      body: { error: 'failed' },
+    });
+    expect(bad.calls.filter((c) => c.url.includes('groq')).length).toBe(2);
+    const busy = services({ groq: () => new Response('', { status: 429 }) });
+    expect(await json(await handle(request(JUDGE), ENV, busy.fetchFn))).toMatchObject({
+      body: { error: 'busy' },
+    });
+  });
+
+  it('asks Groq nothing without a key, or when the line can’t be claimed', async () => {
+    const none = services();
+    const res = await handle(request(JUDGE), { ...ENV, GROQ_API_KEY: undefined }, none.fetchFn);
+    expect(await json(res)).toMatchObject({ status: 503, body: { error: 'not-set-up' } });
+    expect(none.calls).toEqual([]);
+    for (const [claim, error] of [
+      [() => new Response('', { status: 401 }), 'signed-out'],
+      [
+        () => {
+          throw new TypeError('network');
+        },
+        'failed',
+      ],
+    ] as const) {
+      const s = services({ claim });
+      expect(await json(await handle(request(JUDGE), ENV, s.fetchFn))).toMatchObject({
+        body: { error },
+      });
+      expect(s.calls.some((c) => c.url.includes('groq'))).toBe(false);
+    }
+  });
+});
+
 describe('"Your Story", the Long Road In’s finale (task 4.2, ADR 0047)', () => {
   const turns = [
     { who: 'them' as const, text: 'أهلين آدم! احكيلنا قصتك.' },

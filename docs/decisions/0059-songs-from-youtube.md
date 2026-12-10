@@ -38,7 +38,7 @@ Option A, with C as the hint and the stand-in.
   - LRCLIB's lyrics, when found, go with it as a hint.
   - Times are asked as `MM:SS.s` text and parsed by us. The tests showed Gemini writes 1:07 as "107" when asked for seconds.
 - **Models.** A setting, not code, tried in turn on 503 or 429.
-  - **Paid tier:** `gemini-3.6-flash`, then `gemini-3.5-flash-lite`. *Amended 2026-12-09:* `gemini-3.8-flash` first, then `gemini-3.6-flash`, then `gemini-3.5-flash-lite`. The eval (#525, 8 songs) had 94% of lines within 1 s on 3.8 against 79–86% on 3.6, at the same price ($0.75 in, $3.75 out per million tokens until 2026-12-31).
+  - **Paid tier:** `gemini-3.6-flash`, then `gemini-3.5-flash-lite`. *Amended 2026-12-09:* `gemini-3.8-flash` first, then `gemini-3.6-flash`, then `gemini-3.5-flash-lite`. The eval (#525, 8 songs) had 94% of lines within 1 s on 3.8 against 79–86% on 3.6, at the same price ($0.75 in, $3.75 out per million tokens until 2026-12-31). *Amended again 2026-12-09 (#663):* a song heard by ear (no lyrics) tries `gemini-4-hydrogen` first, then the same three; the lyrics path is unchanged, since Hydrogen is unmeasured there. On 14 uploads by ear it got fewer words wrong on niche songs (40.2% against 48.0% on the 5 both answered) and timed 76% of lines within 1 s against 61%. It costs $1.50 in and $7.50 out per million tokens, which is 3.8 Flash's price from 2027-01-01. Its rate limit is tight, so a 429 gives way to Flash.
   - **Free tier:** `gemini-3.5-flash-lite`, then `gemini-flash-lite-latest`. `gemini-3.6-flash` is kept for second listens, because its free tier is 20 requests a day per project (found in testing; research §K).
 - **A Google Cloud project of the songs' own,** so they never share the Radio Room's quota (limits are per project).
 - **Every listen is clipped to the first 10 minutes,** and each server call makes one attempt; the corner drives retries.
@@ -68,3 +68,4 @@ Option A, with C as the hint and the stand-in.
 - **Third-party script.** The CSP allows it for the first time, site-wide, since Waymark is one page. The script is loaded only when the corner opens.
 - **Copyright.** Lyrics are someone else's text. They live in our private database for the game's signed-in players, never in git or `content/`.
 - **Supersedes** this ADR's Proposed draft of the same day (YouTube player plus LRCLIB, with the player pasting words when missing). Adam ruled that out.
+- **Amended 2026-12-09 (#643).** A player may paste the lyrics of a song heard by ear; they correct the shared song for everyone (source *pasted*, 3 pastes a player in 2 days). Adam's rule of 2026-11-23 against players pasting words is widened for this case only.

@@ -13,7 +13,7 @@
    - Each milestone is written once ever (`unique (user_id, kind, detail)`).
 2. **A row holds codes only:** for example `morse:rank-keyer` or `30`. The words are made in the app (`milestoneLine`), so the only thing a player typed that friends read is their name, which is cleaned (ADR 0042).
 3. **`fellowship_feed()` returns the last 50 rows** of the caller and their accepted friends, newest first. Each row carries the day, never the time. The same function deletes rows older than 60 days.
-4. **Sharing:** `profiles.share_milestones` (default on). With it off, nothing is written; it doesn't merely hide rows. The switch is in Settings, and only appears once the player has a friend, so a player alone sees nothing social.
+4. **Sharing:** `profiles.share_milestones` (default on). With it off, nothing is written; it doesn't merely hide rows. *Amended 2026-12-10 (#730): Adam chose deletion. Switching it off also deletes the player's own feed rows; switching it on again brings none back.* The switch is in Settings, and only appears once the player has a friend, so a player alone sees nothing social.
 5. **On the Notice Board, "Word in the square"** sits under the chests. It shows only to a player with a friend.
 6. **Friends in the square:**
    - At most eight figures, painted from the cards the list already uses.

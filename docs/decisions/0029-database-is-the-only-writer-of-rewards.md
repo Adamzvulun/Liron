@@ -18,7 +18,7 @@ E10 (contracts, chests, the Market) assumes "the database pays", so this has to 
 - **Only database functions write rewards and progress.** They become `security definer`, act only on `auth.uid()`'s rows, and the `authenticated` role loses insert and update on `wallets`, `daily_activity` and `subject_progress`. On `profiles` it may update only `display_name` and `avatar`.
 - **The daily chest is a row** in `daily_chests (user_id, day)`. A chest is paid only when that row is first inserted, so it's paid once per day, whatever happens to `daily_activity`.
 - **Known subjects only:** a `subjects` table lists `morse`, `arabic` and `example`. Adding a subject means adding a row in its migration.
-- **At most 3,000 XP a day** across subjects. Above that, minutes still count but XP stops. A normal day is far below it (15 minutes at about 10 XP a minute is 150).
+- **At most 3,000 XP a day** across subjects. Above that, XP stops. *Update (2026-12-10, #731):* minutes stop too, at 300 a day. A normal day is far below it (15 minutes at about 10 XP a minute is 150).
 - **The time zone changes at most once every 20 hours.** Otherwise the call does nothing, so the app never shows an error for it.
 - **The deck is read by licensees only:** `content_licensees` lists who may read `content_items`, `content_lessons` and the `private-media` bucket, and anonymous sessions are always refused. Existing accounts were added when the migration ran. **The first account ever created** is added too, so a fresh prod project gives Adam access. Anyone else is added by hand (see [SUPABASE](../process/SUPABASE.md#adding-a-licensee)).
 - **Size limits:** an avatar is under 4 KB, a subject's state under 64 KB.

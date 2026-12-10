@@ -48,6 +48,7 @@ export async function handle(
 
   let body: Record<string, unknown>;
   try {
+    if (Number(request.headers.get('Content-Length') ?? 0) > MAX_BODY) return fail('bad-request');
     const text = await request.text();
     if (new TextEncoder().encode(text).length > MAX_BODY) return fail('bad-request');
     const parsed: unknown = JSON.parse(text);

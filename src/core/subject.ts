@@ -203,7 +203,7 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
     now?: Date;
     only?: readonly string[];
   }): Promise<{ itemId: string; due: Date }[]>;
-  /** Review status of the given items. Items missing from the map have never been reviewed. */
+  /** Review status of the given items, any number of them. Items missing from the map have never been reviewed. */
   reviewStatus(itemIds: readonly string[]): Promise<Map<string, ReviewStatus>>;
   /**
    * Skill ratings (Glicko-2, ADR 0024). Records one answer to an item in one skill: `score` is
@@ -250,6 +250,10 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
    * caller keeps a scripted line to fall back on.
    */
   partner(ask: PartnerAsk): Promise<PartnerReply>;
+  /** A regular's line read aloud as a WAV (ADR 0064); fails with a `PartnerError`. */
+  voice(regular: number, text: string): Promise<Blob>;
+  /** Whether this site has the regulars' voice switched on. */
+  voiceOn(): Promise<boolean>;
   /**
    * Challenges between friends (task 3.4, docs/game/challenges.md): record a finished round's
    * score against the session that saved it (pass `sessionId` to `saveSession`), offer it to a

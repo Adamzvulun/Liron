@@ -329,6 +329,23 @@ describe('record_progress and save_subject_state (ADR 0019)', () => {
     expect(await rows(`select xp from wallets where user_id = $1`, [OTHER])).toEqual([{ xp: 0 }]);
   });
 
+  it('counts at most 300 minutes a day (#731)', async () => {
+    await as(ADAM, async () => {
+      await rows(`select record_progress('morse', 10, 240)`);
+      await rows(`select record_progress('morse', 10, 240)`);
+      await rows(`select record_progress('morse', 10, 5)`); // the day is full: no more minutes
+    });
+    expect(await rows(`select minutes from subject_progress where user_id = $1`, [ADAM])).toEqual([
+      { minutes: 300 },
+    ]);
+    expect(
+      await rows(
+        `select minutes from daily_activity where user_id = $1 and day = (now() at time zone 'UTC')::date`,
+        [ADAM],
+      ),
+    ).toEqual([{ minutes: 300 }]);
+  });
+
   it('falls back to UTC when the profile has an unknown time zone', async () => {
     await rows(`update profiles set time_zone = 'Not/AZone' where id = $1`, [ADAM]);
     await as(ADAM, () => rows(`select record_progress('morse', 5, 1)`));
@@ -991,6 +1008,16 @@ describe('private content (ADR 0023)', () => {
       /permission denied/,
     );
     expect(await as(null, () => rows(`select name from storage.objects`))).toEqual([]);
+  });
+
+  it('the Tarab bucket is private: no player or visitor sees its file (ADR 0063)', async () => {
+    await rows(`insert into storage.objects (bucket_id, name) values ('tarab', 'songs.json.gz')`);
+    expect(await rows(`select public from storage.buckets where id = 'tarab'`)).toEqual([
+      { public: false },
+    ]);
+    const tarab = `select name from storage.objects where bucket_id = 'tarab'`;
+    expect(await as(ADAM, () => rows(tarab))).toEqual([]);
+    expect(await as(null, () => rows(tarab))).toEqual([]);
   });
 
   it('nobody can change content through the API', async () => {
@@ -2494,6 +2521,47 @@ describe('the daily cap on chat lines at the inn (ADR 0038)', () => {
   });
 });
 
+describe('the daily cap on voiced lines at the inn (ADR 0064)', () => {
+  const claim = async (userId: string | null) =>
+    ((await as(userId, () => rows(`select claim_voice_line() as left`)))[0] as { left: number })
+      .left;
+
+  it('counts down from 10 a day per player and then refuses, taking nothing more', async () => {
+    expect(await claim(ADAM)).toBe(9);
+    expect(await claim(OTHER)).toBe(9);
+    await rows(`update voice_lines set lines = 9 where user_id = $1`, [ADAM]);
+    expect(await claim(ADAM)).toBe(0);
+    expect(await claim(ADAM)).toBe(-1);
+    expect(await rows(`select lines from voice_lines where user_id = $1`, [ADAM])).toEqual([
+      { lines: 10 },
+    ]);
+  });
+
+  it('starts again each UTC day, and is apart from the chat lines', async () => {
+    await rows(
+      `insert into voice_lines (user_id, day, lines)
+       values ($1, (now() at time zone 'utc')::date - 1, 10)`,
+      [ADAM],
+    );
+    expect(await claim(ADAM)).toBe(9);
+    expect(
+      ((await as(ADAM, () => rows(`select claim_chat_line() as left`)))[0] as { left: number })
+        .left,
+    ).toBe(59);
+  });
+
+  it('only works for signed-in users, and nobody touches the counts through the API', async () => {
+    await expect(claim(null)).rejects.toThrow(/permission denied/);
+    for (const sql of [
+      `select * from voice_lines`,
+      `insert into voice_lines (user_id, day, lines) values ('${ADAM}', '2026-01-01', 0)`,
+      `delete from voice_lines`,
+    ]) {
+      await expect(as(ADAM, () => rows(sql))).rejects.toThrow(/permission denied/);
+    }
+  });
+});
+
 describe('the site’s ceilings on the free AI (task 2.2, ADR 0041)', () => {
   const claim = async (fn: string, userId = ADAM) =>
     ((await as(userId, () => rows(`select ${fn}() as left`)))[0] as { left: number }).left;
@@ -2513,9 +2581,9 @@ describe('the site’s ceilings on the free AI (task 2.2, ADR 0041)', () => {
     expect(
       await rows(
         `select site_ceiling('speech') as speech, site_ceiling('partner') as partner,
-                site_ceiling('chat') as chat`,
+                site_ceiling('chat') as chat, site_ceiling('voice') as voice`,
       ),
-    ).toEqual([{ speech: 1500, partner: 500, chat: 150 }]);
+    ).toEqual([{ speech: 1500, partner: 500, chat: 150, voice: 11 }]);
   });
 
   it('counts every player’s claims into the site’s day', async () => {
@@ -2530,6 +2598,7 @@ describe('the site’s ceilings on the free AI (task 2.2, ADR 0041)', () => {
     ['claim_speech_check', 'speech', 1500, 'speech_checks', 'checks'],
     ['claim_partner_reply', 'partner', 500, 'partner_replies', 'replies'],
     ['claim_chat_line', 'chat', 150, 'chat_lines', 'lines'],
+    ['claim_voice_line', 'voice', 11, 'voice_lines', 'lines'],
   ] as const) {
     it(`${fn}: when the site’s day is spent, says so and takes nothing from the player`, async () => {
       await fill(kind, cap - 1);
@@ -2610,9 +2679,13 @@ describe('the licence and the AI allowances, hardened (2026-11-15)', () => {
       await expect(as(ADAM, () => rows(sql))).rejects.toThrow(/permission denied/);
   });
 
-  it('anonymous sessions get no partner replies or chat lines', async () => {
+  it('anonymous sessions get no partner replies, chat lines or voiced lines', async () => {
     await rows(`select set_config('request.jwt.claims', '{"is_anonymous": true}', true)`);
-    for (const sql of [`select claim_partner_reply()`, `select claim_chat_line()`])
+    for (const sql of [
+      `select claim_partner_reply()`,
+      `select claim_chat_line()`,
+      `select claim_voice_line()`,
+    ])
       await expect(as(ADAM, () => rows(sql))).rejects.toThrow(/not signed in/);
     await rows(`select set_config('request.jwt.claims', '', true)`);
   });

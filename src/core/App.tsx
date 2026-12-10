@@ -109,7 +109,8 @@ const accessToken = (client: NonNullable<typeof supabase>) => async () =>
 const speechOf = (client: NonNullable<typeof supabase>) => functionSpeech(accessToken(client));
 
 /** The AI partner (E15, ADR 0036), signed in as the current learner. */
-const partnerOf = (client: NonNullable<typeof supabase>) => functionPartner(accessToken(client));
+const partnerOf = (client: NonNullable<typeof supabase>) =>
+  functionPartner(accessToken(client), undefined, async () => (await services?.())?.voice === true);
 
 /** What's switched on (#316), asked as the current learner, once per page. */
 const services = supabase ? functionServices(accessToken(supabase)) : undefined;
@@ -273,6 +274,7 @@ const leaveJoin = () => {
 /**
  * Signed out and arriving at the bare address: the landing page is the front door (ADR 0060).
  * A hash on `/` is Supabase's answer to a reset link (an expired one says `#error=…`): it needs the gate.
+ * `public/first.js` mirrors this rule (and the goodbye check) to redirect before the bundle (#748).
  */
 const toLanding = () =>
   !invite && !goodbye && window.location.pathname === '/' && !window.location.hash;

@@ -47,7 +47,8 @@
 }
 
 .song__paste input,
-.song__fix input {
+.song__fix input,
+.song__fix textarea {
   min-height: 44px;
   padding: 0 10px;
   border: 3px solid var(--ink);
@@ -56,6 +57,12 @@
   color: var(--ink);
   font-family: inherit;
   font-size: 18px;
+}
+
+.song__fix textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
 }
 
 .song__listening {
@@ -170,7 +177,8 @@
   background: var(--lamplight);
 }
 
-.song__word.is-doubt {
+.song__word.is-doubt,
+.song__ar span.is-doubt {
   text-decoration: underline dotted;
   text-decoration-color: var(--stone);
   text-underline-offset: 6px;

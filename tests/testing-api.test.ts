@@ -45,6 +45,17 @@ describe('POST /api/testing (ADR 0060)', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
+  it('refuses a body declared too big before reading it (#735)', async () => {
+    const fetchFn = answering('ok');
+    const big = new Request('https://waymark.example/api/testing', {
+      method: 'POST',
+      headers: { 'Content-Length': '5000' },
+      body: await form().text(),
+    });
+    expect((await handle(big, ENV, fetchFn)).status).toBe(400);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
   it('sends no "learn" when it is left empty or missing', async () => {
     for (const learn of ['', '  ', undefined]) {
       const fetchFn = answering('ok');

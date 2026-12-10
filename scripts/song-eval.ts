@@ -6,8 +6,11 @@
 //
 // GEMINI_SONGS_API_KEY is the paid songs key (its own Google Cloud project, billing on); the free
 // tier's limits would starve a run. Keep the list file out of git: no lyrics and no ids are committed.
-// SONGS_GEMINI_MODELS picks the models (default: the function's). Prints the issue's pass marks
+// SONGS_GEMINI_MODELS picks the models (default: the function's); a by-ear run puts Hydrogen first,
+// or reads SONGS_GEMINI_BY_EAR_MODELS when set. SONG_EVAL_MODEL overrides the first listen's model. Prints the issue's pass marks
 // and exits 1 when one is missed.
+// SONG_EVAL_BY_EAR=1 withholds the lyrics and scores the by-ear path instead (two listens, settled
+// by Claude; ANTHROPIC_WORKSPACE_ID too for an organization-wide key).
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
   askListen,
@@ -15,6 +18,7 @@ import {
   modelFor,
   modelsOf,
   plainOf,
+  settleHeard,
   type Ctx,
   type Env,
   type Line,
@@ -28,12 +32,19 @@ if (!key || !file) {
   console.error('Usage: GEMINI_SONGS_API_KEY=… node scripts/song-eval.ts <songs.json>');
   process.exit(2);
 }
+const byEar = process.env.SONG_EVAL_BY_EAR === '1';
 const songs = JSON.parse(readFileSync(file, 'utf8')) as { video: string; lrclibId: number }[];
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? NaN;
 const ctx: Ctx = { env, f: fetch, user: 'eval', rpc: async () => 0, rows: async () => [] };
 
 const werAll: number[] = [];
+/** Lenient word error rate of heard lines against the reference lines. */
+const werOf = (ref: readonly { ar: string }[], heard: readonly { ar: string }[]) => {
+  const refWords = ref.flatMap((r) => normalize(r.ar));
+  const got = heard.flatMap((l) => normalize(l.ar));
+  return edits(refWords, got, nearWord) / Math.max(1, refWords.length);
+};
 const startErrors: number[] = [];
 // SONG_EVAL_OUT=<file> keeps each listen (outside the repo), to replay the scoring without paying again.
 const kept: unknown[] = [];
@@ -47,29 +58,56 @@ for (const [n, s] of songs.entries()) {
   ).json()) as { duration: number; syncedLyrics: string; plainLyrics: string | null };
   const ref = parseSynced(rec.syncedLyrics);
   // The lyrics path, as the app takes it for every song LRCLIB has: its words go in as the hint.
-  const hint = plainOf({ synced: rec.syncedLyrics, plain: rec.plainLyrics });
-  const model = modelFor(modelsOf(env), 0);
-  const got = await askListen(fetch, key, model, s.video, hint, rec.duration);
-  const lines: Line[] = got.lines ?? [];
+  // SONG_EVAL_BY_EAR=1 withholds them and takes the by-ear path instead: two listens, settled.
+  const hint = byEar ? null : plainOf({ synced: rec.syncedLyrics, plain: rec.plainLyrics });
+  const model = modelFor(modelsOf(env, byEar), 0);
+  // SONG_EVAL_ANY_LENGTH=1: the upload's length may not be LRCLIB's (an intro, a live take), and the
+  // app checks lines against the player's real length; allow the full 10-minute listen instead.
+  const length = process.env.SONG_EVAL_ANY_LENGTH === '1' ? 600 : rec.duration;
+  // SONG_EVAL_AUDIO_ONLY=1 (#663): the audio track alone, about a quarter of the input tokens.
+  // SONG_EVAL_MODEL overrides the first model (e.g. gemini-4-hydrogen).
+  const got = await askListen(
+    fetch,
+    key,
+    process.env.SONG_EVAL_MODEL ?? model,
+    s.video,
+    hint,
+    length,
+    { audioOnly: process.env.SONG_EVAL_AUDIO_ONLY === '1' },
+  );
+  let lines: Line[] = got.lines ?? [];
+  const first = lines;
+  // SONG_EVAL_NO_SETTLE=1 scores the first listen alone (half the cost; the settle barely helps).
+  if (byEar && lines.length && process.env.SONG_EVAL_NO_SETTLE !== '1') {
+    const settled = await settleHeard(ctx, key, s.video, lines, length, 0);
+    if (!settled || settled === 'busy')
+      console.error(`#${n + 1}: the settle failed; scoring the first listen`);
+    else {
+      // The first listen's score too, so a run shows what the settle changed.
+      console.log(`#${n + 1}: first listen WER ${(werOf(ref, lines) * 100).toFixed(1)}%`);
+      // The doubts are kept, so a saved run can measure them against the lyrics (#660).
+      lines = lines.map((l, i) => {
+        const t = settled[i];
+        return t ? { ...l, ar: t.ar, ...(t.doubt && { doubt: t.doubt }) } : l;
+      });
+    }
+  }
   if (!lines.length) {
-    console.log(`#${n + 1}: no usable listen (busy=${got.busy})`);
+    console.log(
+      `#${n + 1}: no usable listen (busy=${got.busy}, answered=${got.answered}, singing=${got.heard?.singing}, arabic=${got.heard?.arabic})`,
+    );
     continue;
   }
-  const refWords = ref.flatMap((r) => normalize(r.ar));
-  const wer =
-    edits(
-      refWords,
-      lines.flatMap((l) => normalize(l.ar)),
-      nearWord,
-    ) / Math.max(1, refWords.length);
+  const wer = werOf(ref, lines);
   werAll.push(wer);
   // Each reference line is lined up, in order, with the heard line it was sung in.
   const path = alignLines(ref, lines);
-  kept.push({ video: s.video, lrclibId: s.lrclibId, ref, lines });
+  kept.push({ video: s.video, lrclibId: s.lrclibId, ref, lines, ...(byEar && { first }) });
   const errs = ref.map((r, i) => Math.abs((lines[path[i] ?? 0]?.start ?? 0) - r.start));
   startErrors.push(...errs);
   const timing = `median ${median(errs).toFixed(2)} s, ${Math.round((100 * errs.filter((e) => e <= 1).length) / errs.length)}% within 1 s`;
-  for (let i = 0; i < lines.length; i += 20) {
+  // SONG_EVAL_NO_EXPLAIN=1 skips Claude's explaining (about $0.10 a song) when only the words count.
+  for (let i = 0; i < lines.length && process.env.SONG_EVAL_NO_EXPLAIN !== '1'; i += 20) {
     const texts = [...new Set(lines.slice(i, i + 20).map((l) => l.ar))];
     const out = await explainBatch(ctx, texts, false);
     // Lines sung in English rightly have no Latin; only Arabic lines are scored.

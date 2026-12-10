@@ -222,6 +222,20 @@ describe('the limits (fellowship-build.md §6, test 6)', () => {
     await expect(ask(A, await code(B))).rejects.toThrow(/too many requests waiting/);
   });
 
+  it('a request unanswered for 14 days stops counting, and can still be accepted', async () => {
+    const [first = '', ...rest] = await others(5);
+    for (const p of [first, ...rest]) await ask(A, await code(p));
+    await rows(
+      `update friendships set created_at = now() - interval '15 days'
+       where asked_by = $1 and high = greatest($1::uuid, $2::uuid) and low = least($1::uuid, $2::uuid)`,
+      [A, first],
+    );
+    await ask(A, await code(B));
+    expect(await requests(B)).toHaveLength(1);
+    // The old request is still open to the player it went to.
+    expect(await requests(first)).toHaveLength(1);
+  });
+
   it('the 21st friend fails cleanly, on either side', async () => {
     const twenty = await others(20);
     for (const p of twenty) {
@@ -316,6 +330,20 @@ describe('the party feed (task 3.3, fellowship-build.md §6 test 8)', () => {
     expect(
       await rows(`select * from fellowship_feed where user_id = $1 and detail like '%keyer'`, [A]),
     ).toEqual([]);
+  });
+
+  it('switching sharing off deletes your feed rows, and on again brings none back (#730)', async () => {
+    await befriend(A, B);
+    await event(A, 'rank-keyer');
+    await event(B, 'rank-keyer');
+    expect((await feed(B)).filter((r) => r.who === A).length).toBeGreaterThan(0);
+    await as(A, `update profiles set share_milestones = false where id = '${A}'`);
+    expect(await rows(`select 1 from fellowship_feed where user_id = $1`, [A])).toEqual([]);
+    expect((await feed(B)).filter((r) => r.who === A)).toEqual([]);
+    // B's own rows stay.
+    expect((await feed(B)).filter((r) => r.who === B).length).toBeGreaterThan(0);
+    await as(A, `update profiles set share_milestones = true where id = '${A}'`);
+    expect(await rows(`select 1 from fellowship_feed where user_id = $1`, [A])).toEqual([]);
   });
 
   it('a stranger, or a removed friend, reads none of it', async () => {
@@ -509,6 +537,11 @@ describe('Fellowship quests (task 3.5, fellowship-build.md §5)', () => {
     collected: boolean;
   };
   const quest = async (who: string) => (await as(who, 'select fellowship_quest()')) as Quest | null;
+  /** Friends since before this week began, whose play the quest counts. */
+  async function befriendBefore(x: string, y: string) {
+    await befriend(x, y);
+    await rows(`update friendships set accepted_at = now() - interval '8 days'`);
+  }
   const gold = async (who: string) =>
     ((await rows('select gold from wallets where user_id = $1', [who]))[0] as { gold: number })
       .gold;
@@ -539,7 +572,7 @@ describe('Fellowship quests (task 3.5, fellowship-build.md §5)', () => {
 
   it('is only for a player with a friend, and the same for everyone this week', async () => {
     expect(await quest(A)).toBeNull();
-    await befriend(A, B);
+    await befriendBefore(A, B);
     const a = await quest(A);
     expect(a).toMatchObject({ total: 0, mine: 0, collected: false });
     expect((await quest(B))?.id).toBe(a?.id);
@@ -547,8 +580,8 @@ describe('Fellowship quests (task 3.5, fellowship-build.md §5)', () => {
   });
 
   it('counts each member’s own rows once, and only your Fellowship’s', async () => {
-    await befriend(A, B);
-    await befriend(A, C);
+    await befriendBefore(A, B);
+    await befriendBefore(A, C);
     const q = (await quest(A)) as Quest;
     await help(A, q, 2);
     await help(B, q, 3);
@@ -565,8 +598,20 @@ describe('Fellowship quests (task 3.5, fellowship-build.md §5)', () => {
     expect(await quest(A)).toMatchObject({ total: 5 });
   });
 
+  it('counts a friend made before the week began, not one made during it (#729)', async () => {
+    await befriendBefore(A, B);
+    await befriend(A, C); // accepted just now: this week
+    const q = (await quest(A)) as Quest;
+    await help(A, q, 2);
+    await help(B, q, 3);
+    await help(C, q, 4);
+    expect(await quest(A)).toMatchObject({ total: 5, mine: 2 });
+    // C's friendship with A is from this week, so C counts only C.
+    expect(await quest(C)).toMatchObject({ total: 4, mine: 4 });
+  });
+
   it('pays once, to members who helped, when the Fellowship reaches it', async () => {
-    await befriend(A, B);
+    await befriendBefore(A, B);
     const q = (await quest(A)) as Quest;
     await help(B, q, q.target - 1);
     await expect(as(B, 'select collect_fellowship_quest()')).rejects.toThrow(/not done yet/);
@@ -581,7 +626,7 @@ describe('Fellowship quests (task 3.5, fellowship-build.md §5)', () => {
   });
 
   it('a member who didn’t help collects nothing', async () => {
-    await befriend(A, B);
+    await befriendBefore(A, B);
     const q = (await quest(A)) as Quest;
     await help(B, q, q.target);
     await expect(as(A, 'select collect_fellowship_quest()')).rejects.toThrow(/help first/);

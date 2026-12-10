@@ -117,6 +117,8 @@ export function HouseRoom({
     };
   }, [onHeld]);
   const [layout, setLayout] = useState<Layout | null>(null);
+  // The room couldn't be read: the starter is shown to walk in, but saving it would replace the real room.
+  const [homeFailed, setHomeFailed] = useState(false);
   const [decorating, setDecorating] = useState(false);
   const [open, setOpen] = useState<Panel | null>(() => {
     const hash = window.location.hash.slice(1);
@@ -134,7 +136,11 @@ export function HouseRoom({
     let live = true;
     onLoad('home').then(
       (raw) => live && setLayout(parseLayout(raw) ?? STARTER),
-      () => live && setLayout(STARTER),
+      () => {
+        if (!live) return;
+        setLayout(STARTER);
+        setHomeFailed(true);
+      },
     );
     return () => {
       live = false;
@@ -226,9 +232,15 @@ export function HouseRoom({
       {shown && onSave && !decorating && (
         <div className="room-cozy">
           <div className="room-cozy__buttons">
-            <button type="button" className="decorate__start" onClick={() => setDecorating(true)}>
-              Decorate
-            </button>
+            {homeFailed ? (
+              <p className="room-cozy__said" role="status">
+                Your room couldn’t be loaded, so it can’t be decorated now. Try again later.
+              </p>
+            ) : (
+              <button type="button" className="decorate__start" onClick={() => setDecorating(true)}>
+                Decorate
+              </button>
+            )}
             {where === 'roof' ? (
               <button type="button" className="decorate__start" onClick={() => climb('home')}>
                 Down to your room

@@ -543,12 +543,12 @@ const answer = (body: object, status = 200) =>
 const fail = (error: PartnerFailure) => answer({ error }, STATUS[error]);
 
 /** Takes one of today's replies as the learner: how many are left, or why not. */
-async function claim(
+export async function claim(
   url: string,
   key: string,
   token: string,
   fetchFn: typeof fetch,
-  rpc: 'claim_partner_reply' | 'claim_chat_line' = 'claim_partner_reply',
+  rpc: 'claim_partner_reply' | 'claim_chat_line' | 'claim_voice_line' = 'claim_partner_reply',
 ): Promise<number | PartnerFailure> {
   let res: Response;
   try {
@@ -560,6 +560,7 @@ async function claim(
         'Content-Type': 'application/json',
       },
       body: '{}',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
     return 'failed';

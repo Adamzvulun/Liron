@@ -122,8 +122,8 @@ A version is **done** when everything in its list is true *and* the release step
 ## The release steps, the same every time
 
 1. Every task of the version is merged into `dev`, with its issue closed and its box ticked in PLAN.md.
-2. The full local checks pass on `dev` (HANDOFF lists them), and CI on `dev` is green with a job log that checks out.
-3. `package.json` carries the version. `docs/process/releases/vX.Y.0.md` says what a player gets, in plain words. `tests/version.test.ts` fails until the version matches the newest notes.
+2. The full local checks pass on `dev` (`docs/process/CI.md`, Locally), and CI on `dev` is green with a job log that checks out.
+3. `package.json` carries the version. `docs/process/releases/vX.Y.0.md` says what a player gets, in plain words, and each claim in it is checked against an ADR or the code. `tests/version.test.ts` fails until the version matches the newest notes. Before the release PR, grep STATUS, FEATURE-MAP, PLAN and this file for the shipped features' old status words (🧪, "built on dev", "switched off", "planned").
 4. **A release branch, `release/vX.Y.0`, is cut from `dev` at that commit**, and the release PR goes from it into `main`. This is new (ADR 0040). It lets work on the next version go on in `dev` while Adam takes his time, without that work slipping into the release.
 5. **Adam's part:** for an X.0, the release checklist (about 45 minutes; extended for what's new). For an X.Y, a short list of the new things only (about 10 minutes). Then the release PR is merged (who merges: `.claude/CLAUDE.md`, Standing OK), the DB migrate run on `main` goes green, he signs in on the live site, and the `Release tags` workflow (`.github/workflows/release-tags.yml`) tags it and publishes its GitHub Release on that push to `main`.
 6. Problems he finds before merging are fixed on `dev` and brought to the release branch. Problems found after are X.Y.Z fixes: into `main` through a small PR, then merged back into `dev`.
@@ -240,15 +240,20 @@ Phase 11 (#496), planned as v1.9.0. After v1.14.0, semantic versions can only go
 
 Phase 15 (#522), planned as v1.13.0: paste a YouTube link and learn the song, line by line, in karaoke style ([song-karaoke.md](../game/song-karaoke.md), ADR 0059 Accepted). Its build shipped dark in v1.14.0; 15.6 switched it on, with everything `dev` held (the weekly league, the backups, the Signal Tower fix). Notes: [releases/v1.16.0.md](releases/v1.16.0.md).
 
+### v1.17.0 — The regulars speak *(release PR open; Adam approved 2026-12-10)*
+
+Everything `dev` held on 2026-12-10: the regulars' voices with *Hear it* (#342, ADR 0064), our own four phrases with audio (#769), songs heard by ear (pasted lyrics, Tarab's words, LRCLIB for two-script titles, Hydrogen first) and the audits since v1.16.0. Notes: [releases/v1.17.0.md](releases/v1.17.0.md).
+
 ## The road ahead: 2.0.0 and after *(accepted 2026-12-05, [ADR 0061](../decisions/0061-the-road-past-one-x.md))*
 
 The map above was drawn before [ADR 0049](../decisions/0049-one-zero-ships-what-dev-holds.md). v1.0.0 then shipped the whole of 1.0 to 3.0, so the chapters it named are spent. Every release since has been 1.x, because nothing was new in kind. The rule itself still holds ([ADR 0040](../decisions/0040-versions-on-a-map.md)): **X is a new chapter, something a player meets for the first time; Y is a planned release inside it; Z is a fix.** This map applies that rule to what's left. Adam accepted it on 2026-12-05, with more road before the third guild. Each chapter opens on one decision of Adam's, so none of them has a date.
 
 | Version | Chapter | What's new in kind | Opens when | Inside it (Y releases) |
 |---|---|---|---|---|
-| **1.16.0** | (still 1.x) Songs | Learn lines from a song you paste | Released 2026-12-09 ([notes](releases/v1.16.0.md)) | Then 1.x stays open for small things: the combo bonus (#570), landing extras (#597), pre-rendered scenery (#137) |
+| **1.17.0** | (still 1.x) The regulars speak | The regulars read their lines aloud (*Hear it*), songs heard by ear get better | Release PR open; Adam approved 2026-12-10 ([notes](releases/v1.17.0.md)) | Built free on Gemini ([ADR 0064](../decisions/0064-the-regulars-speak-aloud.md)); 3.0.0 keeps the paid voices |
+| **1.16.0** | (still 1.x) Songs | Learn lines from a song you paste | Released 2026-12-09 ([notes](releases/v1.16.0.md)) | Then 1.x stays open for small things: the combo bonus (#570), pre-rendered scenery (#137) |
 | **2.0.0** | **The Fellowship opens** | Waymark stops being a game for one: a real friend plays beside Adam | Adam adds a first friend (3.7, #332), after trying [FRIENDS.md](FRIENDS.md) once (gate 2.3) | 2.1 reset emails through Resend (#567, ADR 0062); 2.2 a weekly league (#571); 2.3 weekly encrypted backups (#568, ADR 0062), since a friend's progress is data we keep for someone else |
-| **3.0.0** | **Voices** | The city speaks, and judges how you speak | Adam's yes on Azure (#342, #564; paid) | 3.1 the regulars speak aloud; 3.2 pronunciation scoring; 3.3 scoring your singing (#563); recordings for phrases the deck lacks (#566) |
+| **3.0.0** | **Voices** | The city speaks, and judges how you speak | Adam's yes on Azure (#564; paid) | 3.1 the regulars speak aloud (moved: built free on Gemini, #342, ADR 0064); 3.2 pronunciation scoring; 3.3 scoring your singing (#563); recordings of the forms to a woman (#566; our own four phrases moved: built, #769) |
 | **4.0.0** | **More road** | The Arabic road goes past the deck | Adam's call on a word source (#565; Maknuune is CC BY-SA) | Plus the root explorer (#569) |
 | **5.0.0** | **A third guild** | A new subject in the empty plot | Adam's pick of subject (4.5, #337) | The build starts with [ADDING-A-SUBJECT.md](ADDING-A-SUBJECT.md)'s known gaps |
 

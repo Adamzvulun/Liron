@@ -40,7 +40,8 @@ export interface Blank {
   choices: string[];
 }
 
-const wordsOf = (ar: string) => ar.trim().split(/\s+/);
+/** A line's words, split on spaces as the karaoke shows them. */
+export const wordsOf = (ar: string) => ar.trim().split(/\s+/);
 const key = normalizeArabic;
 
 /**
@@ -53,6 +54,7 @@ export function makeBlanks(
   song: readonly string[],
   reps: number,
   rand: () => number,
+  doubt: readonly number[] = [], // words the song still doubts are never the answer
 ): Blank[] | null {
   const words = wordsOf(line);
   // Other words of the song, none of them in this line (a choice that is already shown is no choice).
@@ -61,7 +63,7 @@ export function makeBlanks(
     (w) => key(w).length >= 2 && !inLine.has(key(w)),
   );
   const hidable = shuffle(
-    words.flatMap((w, at) => (key(w).length >= 2 ? [at] : [])),
+    words.flatMap((w, at) => (key(w).length >= 2 && !doubt.includes(at) ? [at] : [])),
     rand,
   );
   const want = reps >= TWO_BLANKS_AT && hidable.length >= 3 ? 2 : 1;

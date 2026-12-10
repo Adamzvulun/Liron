@@ -44,6 +44,7 @@ const PLAYER_TABLES: Record<string, string> = {
   speech_checks: 'user_id',
   partner_replies: 'user_id',
   chat_lines: 'user_id',
+  voice_lines: 'user_id',
   content_licensees: 'user_id',
   friend_codes: 'user_id',
   fellowship_limits: 'user_id',
@@ -67,6 +68,7 @@ const PLAYER_TABLES: Record<string, string> = {
   songbook: 'user_id',
   songbook_lines: 'user_id',
   song_claims: 'user_id',
+  song_pastes: 'user_id',
   // A fix is read by its maker through my_song_fixes() only (the user columns are hidden).
   song_fixes: 'user_id',
 };
@@ -97,6 +99,7 @@ const SHARED_TABLES = [
   'song_site_days',
   'songs',
   'songs_budget',
+  'songs_tarab_downloads',
   'world_events',
 ];
 
@@ -113,6 +116,7 @@ const CALLABLE: Record<string, string> = {
   'claim_chat_line()': 'the caller’s allowance (60 a day) and the site’s ceiling (ADR 0041)',
   'claim_partner_reply()': 'the caller’s allowance (40 a day) and the site’s ceiling',
   'claim_speech_check()': 'the licensee’s allowance (100 a day) and the site’s ceiling',
+  'claim_voice_line()': 'the caller’s allowance (10 a day) and the site’s ceiling (ADR 0064)',
   'current_streak()': 'the caller’s own streak',
   'is_content_licensee()': 'whether the caller is a licensee',
   'level_for_xp(p_xp bigint)': 'pure arithmetic',
@@ -125,7 +129,7 @@ const CALLABLE: Record<string, string> = {
   'partner_replies_per_day()': 'a constant',
   'player_today()': 'the caller’s own day',
   'record_progress(p_subject text, p_xp integer, p_minutes integer)':
-    'the caller’s own progress, capped per call and at 3,000 XP a day',
+    'the caller’s own progress, capped per call and at 3,000 XP and 300 minutes a day',
   'save_session(p_subject text, p_session uuid, p_state jsonb, p_reviews jsonb, p_results jsonb, p_xp integer, p_minutes integer, p_events jsonb)':
     'the caller’s own rows, once per session id',
   'save_subject_state(p_subject text, p_state jsonb)': 'the caller’s own state',
@@ -150,6 +154,7 @@ const CALLABLE: Record<string, string> = {
   'today_status()': 'the caller’s own day',
   'todays_contracts()': 'the caller’s own contracts',
   'touch_updated_at()': 'a trigger function; calling it directly does nothing',
+  'voice_lines_per_day()': 'a constant',
   'xp_for_level(p_level integer)': 'pure arithmetic',
   // The Fellowship (task 3.1, fellowship-build.md §3).
   'my_friend_code()': 'the caller’s own code',
@@ -185,6 +190,7 @@ const CALLABLE: Record<string, string> = {
     'a friend only, one of today’s gear or colors, in the giver’s gold; 3 a day',
   'my_gifts()': 'gifts to the caller from current friends: who, what, the day',
   'gifts_per_day()': 'a constant',
+  'my_records()': 'the caller’s own rows of five closed tables, and their own feed lines (#738)',
   'my_song_fixes()': 'the caller’s own song fixes (task 15.3a)',
   'set_song_nudge(p_video text, p_nudge numeric)':
     'the caller’s own timing nudge for a song (task 15.4)',
@@ -262,6 +268,7 @@ async function seed(id: string) {
     `insert into speech_checks (user_id, day, checks) values ($1, '2026-11-02', 1)`,
     `insert into partner_replies (user_id, day, replies) values ($1, '2026-11-02', 1)`,
     `insert into chat_lines (user_id, day, lines) values ($1, '2026-11-02', 1)`,
+    `insert into voice_lines (user_id, day, lines) values ($1, '2026-11-02', 1)`,
     `insert into content_licensees (user_id) values ($1) on conflict do nothing`,
     `insert into friend_codes (user_id, code)
        values ($1, 'ABCDEFG' || case when $1::uuid = '${A}' then 'H' else 'J' end)`,
@@ -285,6 +292,7 @@ async function seed(id: string) {
     `insert into songbook (user_id, video_id) values ($1, 'AAAAAAAAAAA')`,
     `insert into songbook_lines (user_id, video_id, line) values ($1, 'AAAAAAAAAAA', 0)`,
     `insert into song_claims (user_id, day, video_id) values ($1, '2026-11-02', 'AAAAAAAAAAA')`,
+    `insert into song_pastes (video_id, user_id) values ('AAAAAAAAAAA', $1)`,
     `insert into error_log (player_id, message, stack, route, version, user_agent)
        values ($1, 'boom', '', '/', '1', '')`,
   ];

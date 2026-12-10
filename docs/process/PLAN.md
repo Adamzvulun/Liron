@@ -42,8 +42,8 @@
 | 14 | **Nothing says what happens when the content runs out.** A player who has passed every chapter and taken every rank has no story left and no reason to come back but the reviews. Neither questline has an ending. | 4.1, 4.2 |
 | 15 | **The learner goals have no finish line.** The vision says "hold a conversation" and "send and receive without thinking". Nothing tests either. | 4.3 |
 | 16 | The vision promises "room to grow" (empty plots for new subjects). Nobody has written down how a subject is added, and it has never been tried. | 4.5 |
-| 17 | A few phrases the deck lacks (السلام عليكم, صباح النور, إن شاء الله, and the "to a woman" forms) have no free, licensed recording. | Parked |
-| 18 | There is no Arabic voice for the regulars. | Parked 🚧 |
+| 17 | The "to a woman" forms of the deck's phrases have no free, licensed recording. (السلام عليكم, وعليكم السلام, صباح النور and إن شاء الله are built with our own made voice, #769, ADR 0064.) | Parked |
+| 18 | There is no Arabic voice for the regulars. (Built free on Gemini in v1.17.0, ADR 0064.) | Done ✅ |
 
 **Not gaps (checked, leave alone):** error monitoring (a third-party service would share data; the error boundary and save-failure messages are enough), offline use (a website, not a PWA), backups (Adam chose the keep-alive only).
 
@@ -494,7 +494,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 **Goal:** check three things the game rests on but nothing checks: our own Arabic is right, the free database lasts, and the game shows learning toward the vision's goals. From [next-work-2026-11-23.md](../research/next-work-2026-11-23.md) Part 2 (the-fool, *expose my assumptions*).
 
 ### ☑ 13.1 (#515) · v1.11 · Our Arabic agrees with its Latin (a CI check)
-### ☐ 13.2 (#516) · v1.11 · The data budget: measure, then a retention ADR (the size report is built; the numbers, forecast and ADR wait for Adam)
+### ☑ 13.2 (#516) · v1.11 · The data budget: measured (2026-12-10: prod is 27 MB of 500, the growing tables nearly empty). The retention ADR is deferred: the monthly size report calls for it past 300 MB (RUNNING.md)
 ### ☑ 13.3 (#517) · v1.11 · The milestone check ([milestone-check.md](../game/milestone-check.md))
 ### ☑ 13.4 (#518) · v1.11 · Release v1.11.0 (carried by v1.8.0, ADR 0049)
 
@@ -543,7 +543,12 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 
 ### ☑ 16.13 (#595) · Adam writes "Why I built this" (his own text, grammar fixes only; HANDOFF 216)
 ### ☑ 16.14 (#596) · Two real people try it on a phone (Adam, 2026-11-29)
-### ☐ 16.15 (#597) · Optional extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap
+### ☑ 16.15 (#597) · Optional extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap
+
+- ☑ A sound on tap (#701): "Hear W, for Waymark" under the Morse medallion plays · − − at 20 wpm, only when tapped; hidden without script or Web Audio. Adam confirmed its look (2026-12-10).
+- ☑ (not built) A peek at the square (#700): measured, not built (Adam confirmed, 2026-12-10; closed, reopen if a weight budget allows it): the painter is 13.0 KB gzipped against the page's 2.1 KB, and the viewer already shows the square ([research](../research/landing-page-ux-2026-11-29.md#6-recommendations)).
+- ☑ (not built) Hero parallax (#699): closed with Adam's OK (2026-12-10); reopen if the street ever feels flat.
+- ☑ (not built) A separate FAQ page (#722): Adam, 2026-12-10: no separate page; Nour's window keeps the FAQ.
 
 ## Parked: ordered after everything above, each waiting on Adam
 
@@ -551,9 +556,9 @@ All parked work is grouped in the epic [#308](https://github.com/Adamzvulun/Liro
 
 | Item | Why it waits | What un-parks it |
 |---|---|---|
-| **The regulars speak aloud** 🚧 (#342) | There is no free Arabic voice that meets the rules so far. Adam will look at Azure himself (2026-11-16); he ruled it out on 2026-11-02, so the choice is his to reopen. | Adam's answer on Azure. Then: a research note comparing Azure with whatever else qualifies that day (free tier, card needed or not, dialect, what happens to the text), sample lines from our own sentences, an ADR, and the build: a play button on each regular's line, fetched on press, with a daily allowance, in the pattern of `api/partner.ts`. |
+| **The regulars speak aloud** ✅ in v1.17.0 (#342, ADR 0064) | Built free on Gemini after Adam passed the sample voices (2026-12-10). | Nothing: Azure only if the free quota proves too small (Adam's call, money). |
 | More Arabic word chapters (#565) | The deck is used up. Maknuune is CC BY-SA, so anything built from it must be shared alike. | Adam's call on Maknuune or another source. |
-| Recordings for the phrases the deck lacks (#566) | No free, licensed source could be verified ([research](../research/phrase-audio-sources.md)). | A verified source, or the voice above. |
+| Recordings for the phrases the deck lacks (#566), the forms to a woman | No free, licensed source could be verified ([research](../research/phrase-audio-sources.md)); our own four phrases are built (#769). | A verified source for those forms. |
 | Pronunciation scoring (#564) | No free service does it (ADR 0013). Azure's does. | The Azure answer above. |
 
 ## The gates, in one place (for Adam)

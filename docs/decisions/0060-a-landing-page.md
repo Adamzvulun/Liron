@@ -61,3 +61,5 @@ Four things need deciding: how the page is built, how it sits in front of the ap
 - The daily cap is table-wide, so a bot that gets past the honeypot could use up a day's 50 places and turn real people away until the next day. The page then says to try again tomorrow. If that happens, the fix is a per-address limit, which would mean storing IP addresses: a new decision.
 - The login screen moves to `/login`. The e2e tests that start signed out go through it.
 - Undo: remove the redirect and `/login` goes back to `/`. The page and the table can stay or go on their own.
+
+**2026-12-10:** the first script is built (#748): `public/first.js`, a classic script in `index.html`'s head, sends a signed-out visit to `/` to `/welcome/` before the bundle runs (the browser may still start fetching it ahead). `App.tsx`'s redirect stays as the fallback.

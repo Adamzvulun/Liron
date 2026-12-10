@@ -11,6 +11,8 @@ export interface Services {
   talk: boolean;
   /** The Radio Room's operators answering in their own words. */
   radio: boolean;
+  /** The regulars reading their lines aloud. */
+  voice: boolean;
 }
 
 /** Asks once per page; `null` when the answer couldn't be had (offline, signed out). */
@@ -35,7 +37,8 @@ export function functionServices(
       if (!res.ok) return null;
       const json = (await res.json()) as Partial<Record<keyof Services, unknown>> | null;
       if (!json || !flag(json.say) || !flag(json.talk) || !flag(json.radio)) return null;
-      return { say: json.say, talk: json.talk, radio: json.radio };
+      // voice may be missing from an older cached answer: that reads as off.
+      return { say: json.say, talk: json.talk, radio: json.radio, voice: json.voice === true };
     } catch {
       return null;
     }
@@ -56,5 +59,6 @@ export function serviceLines(s: Services): { name: string; ready: boolean }[] {
     { name: 'Sit and talk', ready: s.talk },
     { name: 'Say it', ready: s.say },
     { name: 'Radio operators', ready: s.radio },
+    { name: 'Regulars’ voices', ready: s.voice },
   ];
 }

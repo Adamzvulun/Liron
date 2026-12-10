@@ -44,6 +44,15 @@ describe('makeBlanks', () => {
     expect(blanks[0]?.at).toBeLessThan(blanks[1]?.at ?? 0);
   });
 
+  it('never hides a doubted word, and skips the line when only doubted ones are left', () => {
+    // 'بيت كبير جدا': only the second word is sure.
+    for (const r of [0.1, 0.5, 0.9]) {
+      const blanks = makeBlanks(SONG[0] as string, SONG, 3, () => r, [0, 2]) ?? [];
+      expect(blanks.map((b) => b.at)).toEqual([1]);
+    }
+    expect(makeBlanks(SONG[0] as string, SONG, 0, rand, [0, 1, 2])).toBeNull();
+  });
+
   it('skips a song with too few different words', () => {
     expect(makeBlanks('بيت كبير', ['بيت كبير'], 0, rand)).toBeNull();
     expect(makeBlanks('و', SONG, 0, rand)).toBeNull(); // no word of 2 letters
