@@ -52,7 +52,7 @@ Friends are invited by Adam, so this is a small circle. It is still built as if 
 | Reading a non-friend's card | `fellowship()` joins on accepted `friendships` rows that include `auth.uid()`. Test: three players, A–B friends, C a stranger; C gets one card (their own). |
 | Still reading a card after being removed | The function reads `friendships` on every call. Test: remove, then call. |
 | Guessing codes | Same answer for hit and miss; 10 tries a day; 32⁸ codes. |
-| Pestering with requests | 5 waiting at most; a decline is silent; a pair has one row, so a declined player can ask again only within the daily limit. If this proves annoying in practice, add a quiet block list then, not before. |
+| Pestering with requests | 5 waiting at most (a request unanswered for 14 days stops counting, since its asker can't see or cancel it; #702); a decline is silent; a pair has one row, so a declined player can ask again only within the daily limit. If this proves annoying in practice, add a quiet block list then, not before. |
 | A script in a name or an avatar | Traps 3 and 4. |
 | Faking a milestone | The feed is written by the database from events that are already capped per day (`subject_event_kinds.daily_cap`). A rank event is still *reported by the subject in the browser*, so a determined friend could claim a rank they didn't earn. That is true of ranks today and is accepted for a friendly circle; say so in the ADR. Challenge scores (§5) are the exception and are checked. |
 | Learning when a friend is online, or where they are | No presence, no "last seen", no time zone. The feed's `at` is shown as a day, not a time. |

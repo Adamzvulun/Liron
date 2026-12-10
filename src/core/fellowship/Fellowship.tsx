@@ -26,7 +26,8 @@ type Loaded = { cards: FriendCard[]; requests: FriendRequest[]; code: string };
 /** What to say when an action is refused, by why. */
 const REFUSED: Record<FellowshipProblem, string> = {
   'daily-limit': 'That’s enough for today. Try again tomorrow.',
-  waiting: 'Five of your requests are still waiting. Wait for an answer first.',
+  waiting:
+    'Five of your requests are still waiting. Wait for an answer, or ask again once one is two weeks old.',
   full: 'A Fellowship holds 20 friends at most.',
   failed: 'Couldn’t reach Waymark just now. Try again in a moment.',
 };
