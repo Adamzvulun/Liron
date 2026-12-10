@@ -784,66 +784,62 @@ async function claudeOn(c: Ctx) {
 }
 
 /** Explains distinct lines: Claude, then Gemini text (never for a line holding a fix), then Groq. */
+/** Gemini's explaining of the lines, as raw JSON (unchecked), or null. */
+async function geminiExplain(c: Ctx, key: string, user: string) {
+  const { text } = await gemini(
+    c.f,
+    key,
+    EXPLAIN_GEMINI,
+    {
+      systemInstruction: { parts: [{ text: EXPLAIN_RULES }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: { responseMimeType: 'application/json', responseSchema: EXPLAIN_SCHEMA },
+    },
+    EXPLAIN_MS,
+  );
+  return parseJson(text);
+}
+
+/** Groq's explaining of the lines, as raw JSON (unchecked), or null. */
+async function groqExplain(c: Ctx, key: string, user: string) {
+  try {
+    const res = await c.f('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        messages: [
+          { role: 'system', content: EXPLAIN_RULES },
+          { role: 'user', content: user },
+        ],
+        response_format: { type: 'json_object' },
+        max_completion_tokens: 8000,
+        reasoning_effort: 'low',
+        include_reasoning: false,
+      }),
+      signal: AbortSignal.timeout(EXPLAIN_MS),
+    });
+    if (!res.ok) return null;
+    const j = (await res.json().catch(() => null)) as {
+      choices?: { message?: { content?: string } }[];
+    } | null;
+    return parseJson(j?.choices?.[0]?.message?.content);
+  } catch {
+    return null;
+  }
+}
+
 export async function explainBatch(c: Ctx, texts: readonly string[], hasFix: boolean) {
   const { GEMINI_SONGS_API_KEY: gk, GROQ_API_KEY: qk } = c.env;
-  const n = texts.length;
   const user = explainUser(texts);
+  // Claude first; Gemini only for lines with no player's fix (ADR 0038); Groq last.
   const chain: (() => Promise<unknown>)[] = [
     () => claudeOn(c).then((on) => (on ? askClaude(c, EXPLAIN_RULES, user, EXPLAIN_SCHEMA) : null)),
+    ...(gk && !hasFix ? [() => geminiExplain(c, gk, user)] : []),
+    ...(qk ? [() => groqExplain(c, qk, user)] : []),
   ];
-  if (gk && !hasFix) {
-    chain.push(async () =>
-      parseJson(
-        (
-          await gemini(
-            c.f,
-            gk,
-            EXPLAIN_GEMINI,
-            {
-              systemInstruction: { parts: [{ text: EXPLAIN_RULES }] },
-              contents: [{ role: 'user', parts: [{ text: user }] }],
-              generationConfig: {
-                responseMimeType: 'application/json',
-                responseSchema: EXPLAIN_SCHEMA,
-              },
-            },
-            EXPLAIN_MS,
-          )
-        ).text,
-      ),
-    );
-  }
-  if (qk) {
-    chain.push(async () => {
-      try {
-        const res = await c.f('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${qk}` },
-          body: JSON.stringify({
-            model: GROQ_MODEL,
-            messages: [
-              { role: 'system', content: EXPLAIN_RULES },
-              { role: 'user', content: user },
-            ],
-            response_format: { type: 'json_object' },
-            max_completion_tokens: 8000,
-            reasoning_effort: 'low',
-            include_reasoning: false,
-          }),
-          signal: AbortSignal.timeout(EXPLAIN_MS),
-        });
-        if (!res.ok) return null;
-        const j = (await res.json().catch(() => null)) as {
-          choices?: { message?: { content?: string } }[];
-        } | null;
-        return parseJson(j?.choices?.[0]?.message?.content);
-      } catch {
-        return null;
-      }
-    });
-  }
   for (const ask of chain) {
-    const ok = validateExplained(await ask(), n);
+    const ok = validateExplained(await ask(), texts.length);
     if (ok) return ok;
   }
   return null;
@@ -947,12 +943,19 @@ async function titleOf(f: F, video: string): Promise<string | Failure> {
 
 const LIMITS = new Set(['daily-limit', 'site-limit']);
 
-async function lookup(c: Ctx, video: string, duration: number) {
-  const title = await titleOf(c.f, video);
-  if (title === 'cant-embed' || title === 'not-public' || title === 'failed') return fail(title);
+/** The song's lease: 'go' or 'busy', or the response when a limit is hit or the song is done. */
+async function claimed(c: Ctx, video: string, title: string, duration: number) {
   const got = await claim(c, video, title, duration);
   if (LIMITS.has(got)) return fail(got as Failure);
   if (got === 'ready' || got === 'failed') return answer((await songRow(c, video)) ?? {});
+  return got;
+}
+
+async function lookup(c: Ctx, video: string, duration: number) {
+  const title = await titleOf(c.f, video);
+  if (title === 'cant-embed' || title === 'not-public' || title === 'failed') return fail(title);
+  const got = await claimed(c, video, title, duration);
+  if (got instanceof Response) return got;
   // listen claims the lease again; it's not held while LRCLIB is asked.
   if (got === 'go') await release(c, video);
   const found = await lrclib(c.f, title, duration);
@@ -1065,9 +1068,8 @@ async function listen(c: Ctx, video: string, attempt: number) {
   if (!row) return fail('not-found');
   const duration = Number(row.duration_s);
   const title = String(row.title ?? '');
-  const got = await claim(c, video, title, duration);
-  if (LIMITS.has(got)) return fail(got as Failure);
-  if (got === 'ready' || got === 'failed') return answer((await songRow(c, video)) ?? {});
+  const got = await claimed(c, video, title, duration);
+  if (got instanceof Response) return got;
   if (got !== 'go') return answer({ state: 'listening', busy: true });
   const busy = () => release(c, video).then(() => answer({ state: 'listening', busy: true }));
   try {
@@ -1286,26 +1288,41 @@ export async function handle(request: Request, env: Env, fetchFn: F = fetch): Pr
   if (!isVideoId(body.video)) return fail('bad-link');
   const video = body.video;
 
+  const user = await signedInUser(fetchFn, url, pub, token);
+  if (user === 'signed-out' || user === 'failed') return fail(user);
+  return dispatch(songCtx(env, fetchFn, user, url, secret), video, body);
+}
+
+/** The caller's user id from Supabase Auth, or why there is none. */
+async function signedInUser(
+  fetchFn: F,
+  url: string,
+  pub: string,
+  token: string,
+): Promise<string | 'signed-out' | 'failed'> {
   let user: unknown;
   try {
     const res = await fetchFn(`${url}/auth/v1/user`, {
       headers: { apikey: pub, Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(5000),
     });
-    if (res.status === 401 || res.status === 403) return fail('signed-out');
-    if (!res.ok) return fail('failed');
+    if (res.status === 401 || res.status === 403) return 'signed-out';
+    if (!res.ok) return 'failed';
     user = ((await res.json().catch(() => ({}))) as { id?: unknown }).id;
   } catch {
-    return fail('failed');
+    return 'failed';
   }
-  if (typeof user !== 'string') return fail('signed-out');
+  return typeof user === 'string' ? user : 'signed-out';
+}
 
+/** Supabase reads and RPCs with the secret key, for one signed-in user's call. */
+function songCtx(env: Env, fetchFn: F, user: string, url: string, secret: string): Ctx {
   const headers = {
     apikey: secret,
     Authorization: `Bearer ${secret}`,
     'Content-Type': 'application/json',
   };
-  const c: Ctx = {
+  return {
     env,
     f: fetchFn,
     user,
@@ -1330,7 +1347,11 @@ export async function handle(request: Request, env: Env, fetchFn: F = fetch): Pr
       return Array.isArray(list) ? list.filter(isRec) : [];
     },
   };
+}
 
+/** One op of a signed-in call; a refusal from Postgres becomes its failure code. */
+async function dispatch(c: Ctx, video: string, body: Record<string, unknown>): Promise<Response> {
+  const user = c.user;
   const duration = int(body.duration, 1, 36_000);
   try {
     switch (body.op) {
