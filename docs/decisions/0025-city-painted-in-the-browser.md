@@ -9,7 +9,7 @@
 - **(a)** move the generator (`docs/design/concept-v0/tools/city.js`) into the app;
 - **(b)** export a static SVG at build time.
 
-Measured on 2026-11-03:
+Measured on 2026-11-03 (on 2026-12-10 the painter bundled alone measured 13.0 KB gzipped, see [the landing research](../research/landing-page-ux-2026-11-29.md#6-recommendations)):
 
 | | Download (gzip) | Work in the browser |
 |---|---|---|
