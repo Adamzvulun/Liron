@@ -41,7 +41,6 @@ export type Failure =
   | 'not-public'
   | 'daily-limit'
   | 'site-limit'
-  | 'busy'
   | 'not-found'
   | 'too-many-fixes'
   | 'too-many-pastes'
@@ -58,7 +57,6 @@ const STATUS: Record<Failure, number> = {
   'not-public': 422,
   'daily-limit': 429,
   'site-limit': 429,
-  busy: 503,
   'not-found': 404,
   'too-many-fixes': 429,
   'too-many-pastes': 429,
@@ -965,6 +963,14 @@ async function lookup(c: Ctx, video: string, duration: number) {
 /** After this many answers Gemini gave that couldn't be used, the song is saved as unheard. */
 const MAX_TRIES = 4;
 
+/** The lines that hold a player's word fix (not undone). */
+const fixedLines = async (c: Ctx, video: string) =>
+  new Set(
+    (await c.rows(`song_fixes?video_id=eq.${video}&undone_at=is.null&select=line`)).map(
+      (r) => r.line,
+    ),
+  );
+
 // ---- Tarab (ADR 0063): lyrics matched to a song heard by ear -------------------------------
 
 const TARAB_MIN_SCORE = 0.5;
@@ -1119,8 +1125,9 @@ export async function settleHeard(
   attempt: number,
 ) {
   const models = modelsOf(c.env);
-  const others = models.filter((m) => m !== modelFor(models, attempt));
-  const model = others.find((m) => m.includes('3.6')) ?? others[0] ?? modelFor(models, attempt);
+  // The first listen (by ear) used this attempt's model; the next in the list hears it again.
+  const byEar = modelFor(modelsOf(c.env, true), attempt);
+  const model = models.find((m) => m !== byEar) ?? byEar;
   const second = await askListen(c.f, key, model, video, null, duration);
   // Busy or timed out: nothing was heard, and a later settle may try again (#668).
   if (second.busy || !second.answered) return 'busy' as const;
@@ -1135,8 +1142,8 @@ export async function settleHeard(
 
 /**
  * A second listen by the other model, then Claude settles the two transcripts word by word.
- * The first listen's times stay. shortcut: no lease (claim_song answers 'ready' for a ready
- * song), so two settles may run at once; upgrade with a force-lease argument if that costs.
+ * The first listen's times stay. begin_settle lets one settle run per song (release_settle
+ * gives it back when the second listen was busy).
  */
 async function settle(c: Ctx, video: string, attempt: number) {
   const key = c.env.GEMINI_SONGS_API_KEY;
@@ -1162,8 +1169,7 @@ async function settle(c: Ctx, video: string, attempt: number) {
   // A paste landed meanwhile: it holds the lyrics, so this settle's lines are dropped.
   if (fresh && fresh.source !== 'heard') return answer({ state: 'ready', settled: false });
   const now = (fresh?.lines as Line[] | null) ?? a;
-  const fixes = await c.rows(`song_fixes?video_id=eq.${video}&undone_at=is.null&select=line`);
-  const fixed = new Set(fixes.map((r) => r.line));
+  const fixed = await fixedLines(c, video);
   const lines = a.map((l, i) => ({
     start: l.start,
     end: l.end,
@@ -1182,8 +1188,7 @@ async function explain(c: Ctx, video: string) {
   const old = ((row.explained as (Explained | null)[] | null) ?? []).slice(0, lines.length);
   const batch = pending(lines, old);
   if (batch.length) {
-    const fixes = await c.rows(`song_fixes?video_id=eq.${video}&undone_at=is.null&select=line`);
-    const fixed = new Set(fixes.map((r) => r.line));
+    const fixed = await fixedLines(c, video);
     // A line holding a player's fix is explained by Claude or Groq only (ADR 0038).
     const hasFix = lines.some((ar, i) => batch.includes(ar) && fixed.has(i));
     const out = await explainBatch(c, batch, hasFix);
@@ -1228,8 +1233,7 @@ async function paste(c: Ctx, video: string, lyrics: string) {
     return fail('not-found');
   await c.rpc('record_song_paste', { p_user: c.user, p_video: video });
   const lines = (row.lines as Line[] | null) ?? [];
-  const fixes = await c.rows(`song_fixes?video_id=eq.${video}&undone_at=is.null&select=line`);
-  const fixed = new Set(fixes.map((r) => r.line));
+  const fixed = await fixedLines(c, video);
   const snapped = snapToHint(lines, lyrics);
   const same = snapped.length === lines.length;
   // shortcut: a join with a fix on the song is held back, since the fix's line number would shift; upgrade if players ask.

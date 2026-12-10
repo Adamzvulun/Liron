@@ -14,7 +14,7 @@ import {
 } from './api.ts';
 import { markWords } from './mark.ts';
 import { RETRY_SECONDS, stepNudge } from './plan.ts';
-import { KEEP_MAX } from './review.ts';
+import { KEEP_MAX, wordsOf } from './review.ts';
 import { currentLine, currentWord } from './timing.ts';
 import { loadYouTube, YT_HOST, type YtPlayer } from './youtube.ts';
 import './song.css';
@@ -43,7 +43,6 @@ const FAILURES: Record<string, string> = {
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const wordsOf = (ar: string) => ar.trim().split(/\s+/);
 // The server's cap on pasted lyrics (MAX_LYRICS in api/song.ts), counted as it counts: after NFKC.
 const MAX_PASTE = 8000;
 const tooLong = (s: string) => s.normalize('NFKC').length > MAX_PASTE;

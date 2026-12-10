@@ -40,7 +40,8 @@ export interface Blank {
   choices: string[];
 }
 
-const wordsOf = (ar: string) => ar.trim().split(/\s+/);
+/** A line's words, split on spaces as the karaoke shows them. */
+export const wordsOf = (ar: string) => ar.trim().split(/\s+/);
 const key = normalizeArabic;
 
 /**
