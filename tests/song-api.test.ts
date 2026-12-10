@@ -26,6 +26,7 @@ import {
   validateSettled,
   validateHeard,
   type Env,
+  latinWords,
 } from '../api/song.ts';
 
 // Made-up Arabic only: never a real song's words.
@@ -42,7 +43,13 @@ const ENV: Env = {
 const VID = 'abcDEF12345';
 
 describe('LRCLIB', () => {
-  const rec = { duration: 60, syncedLyrics: '[00:01.00] a', plainLyrics: 'a' };
+  const rec = {
+    duration: 60,
+    syncedLyrics: '[00:01.00] a',
+    plainLyrics: 'a',
+    trackName: 'Ya Oud',
+    artistName: 'Amal Murkus',
+  };
   const answers = (...rs: Response[]) => {
     const f = vi.fn<typeof fetch>(async () => rs.shift() ?? new Response('[]'));
     return f;
@@ -60,6 +67,35 @@ describe('LRCLIB', () => {
       expect(await lrclib(f, 'T', 60)).toBeNull();
       expect(f).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it('searches a mixed-script title again by its Latin words, once, only when nothing matched', async () => {
+    const f = answers(Response.json([]), Response.json([rec]));
+    expect(await lrclib(f, 'Ya Oud- يا عود - امل مرقس Amal murkus', 60)).toMatchObject({
+      plain: 'a',
+    });
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(decodeURIComponent(String(f.mock.calls[1]?.[0]))).toContain('q=Ya Oud Amal murkus');
+    const found = answers(Response.json([rec]));
+    await lrclib(found, 'Ya Oud- يا عود', 60);
+    expect(found).toHaveBeenCalledTimes(1);
+    const none = answers(Response.json([]), Response.json([]));
+    expect(await lrclib(none, 'Ya Oud- يا عود', 60)).toBeNull();
+    expect(none).toHaveBeenCalledTimes(2);
+    const slow = answers(
+      new Response('', { status: 429, headers: { 'Retry-After': '0' } }),
+      Response.json([]),
+    );
+    expect(await lrclib(slow, 'Ya Oud- يا عود', 60)).toBeNull();
+    expect(slow).toHaveBeenCalledTimes(2);
+    const stranger = answers(Response.json([]), Response.json([{ ...rec, artistName: 'Other' }]));
+    expect(await lrclib(stranger, 'Ya Oud- يا عود - امل مرقس Amal murkus', 60)).toBeNull();
+    const broken = answers(Response.json([]), new Response('', { status: 500 }));
+    expect(await lrclib(broken, 'Ya Oud- يا عود', 60)).toBeNull();
+    expect(broken).toHaveBeenCalledTimes(2);
+    expect(latinWords('Some Song')).toBeNull();
+    expect(latinWords('10 سفربرلك Safar')).toBeNull();
+    expect(latinWords('Rim Banna - The sun of love ريم بنّا')).toBe('Rim Banna The sun of love');
   });
 
   it('timed lines: sorted, each ending where the next begins, the last at the song’s end', () => {

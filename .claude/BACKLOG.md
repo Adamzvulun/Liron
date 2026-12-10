@@ -8,8 +8,8 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 ## 1. Needs nothing from Adam: Claude does these now
 Adam, 2026-12-10: work autonomously; a question that isn't major is decided as he would (CLAUDE.md, *Work autonomously*). In this order:
 1. **Odd song videos** (#757; Adam OK'd about $0.12 on 2026-12-10): the same local run, 3–4 videos.
-2. **Niche songs, the free part** (#654): Claude finds niche Palestinian songs itself and checks LRCLIB for each (free). The paid listen is question 1 in list 2.
-3. **More Arabic words from an open dictionary** (#565): decided as Adam would: Maknuune (Palestinian, CC BY-SA), with its share-alike kept in its own content file and credited. Research note and ADR 0065 written; epic #774, issues #775–#781.
+2. **Niche songs, the free part** (#654): done 2026-12-10. LRCLIB has synced lyrics in Arabic script for 56 songs by niche Palestinian singers: Amal Murkus 20, Rim Banna 13, Haya Zaatry 12, Sanaa Moussa 8 and Kamilya Jubran 3. Those songs take the cheaper path, where Gemini is given LRCLIB's lines. DAM, Shadi Al Bourini, Mira Awad and Le Trio Joubran had none. The paid listen is question 1 in list 2.
+3. **More Arabic words from an open dictionary** (#565): decided as Adam would: Maknuune (Palestinian, CC BY-SA), with its share-alike kept in its own content file and credited. Research note and ADR 0065 written; epic #774, issues #775–#781. #775 and #776 built (360 ranked words). **#779's sense check and re-rank comes before any chapter uses the file**: a spelling's count can belong to another word with the same letters (قدر, بعد).
 4. **A root explorer** (#569): Maknuune gives each word's root, which un-parks it after #565: #781 (data), #782 (screen).
 5. **The forms to a woman** (#566): our own text of these everyday phrases, checked against Maknuune and a grammar, voiced once by Gemini; Adam listens after, not before: #783.
 6. **Word-level timing in songs** (#563, first half): Groq's Whisper gives word times; a spike on 3 songs decides it: #784.
@@ -20,22 +20,20 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 11. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
 ## 2. Claude thinks it needs Adam (one-word answers)
-1. **Niche songs' paid listen** (#654): about $0.12 a song, 5 songs ≈ $0.60. Recommend: yes.
-2. **Release `dev` → `main` now?** Everything since v1.16.0 (voices, phrases, songs' fixes). Recommend: yes, after the Tarab fix merges (the check found Tarab never ran on heard songs; fixed and verified on dev).
-3. **Retro 9's proposals** #36 (the reviewer's base sha from a command), #37 (reviews on sonnet), #40 (delete `scout`). Recommend: yes to all three; `/improve <n>`.
-4. **Pronunciation scoring** (#564): free only through Gemini's free tier, which would send players' recordings to Google (may be used for training). Recommend: no for now; Azure stays a money question.
-5. **The third subject** (#337): his pick, and he said it won't come soon. Recommend: leave parked.
-6. **The bare domain** (#708): make `waymarrk.com` (without `www`) the main address, saving a redirect (0.9 s on a phone). It also moves Supabase's site URL. Recommend: yes, with Claude doing the Supabase side.
-7. **Hear it on the dev site** (#342): how the voice sounds, and how often the button shows. Optional; it's built either way.
+1. **Release `dev` → `main` now?** Everything since v1.16.0 (voices, phrases, songs' fixes). Recommend: yes, after the Tarab fix merges (the check found Tarab never ran on heard songs; fixed and verified on dev).
+2. **Pronunciation scoring** (#564): free only through Gemini's free tier, which would send players' recordings to Google (may be used for training). Recommend: no for now; Azure stays a money question.
+3. **The bare domain** (#708): make `waymarrk.com` (without `www`) the main address, saving a redirect (0.9 s on a phone). It also moves Supabase's site URL. Recommend: yes, with Claude doing the Supabase side.
+4. **Hear it on the dev site** (#342): how the voice sounds, and how often the button shows. Optional; it's built either way.
 
 ## 3. Only Adam can do these (workarounds tried)
-- **The YouTube key**: creating a Google API key needs his Google account; the cloud tools here were refused (a permission check), so Claude asks for his OK in chat to try once through `gcloud`.
+- **The YouTube key** (#644, the video's description as a lyrics hint): Adam's OK came on 2026-12-10, but `gcloud` here holds no valid Google login (UNAUTHENTICATED), so it can't be done from here. His steps, about 3 minutes: in the songs' Google Cloud project, open APIs & Services, enable "YouTube Data API v3", then Credentials → Create credentials → API key → restrict it to that API. Paste it into Vercel as `YOUTUBE_API_KEY` (dev and production), then tell Claude.
 - **The backups' restore drill** (#645): needs his age private key, which only he holds. One command: `scripts/backup-restore-check.sh`.
 - **Resend for the sign-up mails** (#567, ADR 0062): he signs up for the account; then Claude does the rest through the secure key form.
 - **A first real friend** (#332): only he can invite one.
 - **After the release:** delete the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from this environment's settings, and the `api.vercel.com` secret if still there (environment settings are his).
 
 ## Decisions while Adam was away (2026-12-10)
+- **Adam, 2026-12-10, "yes to all" on list 2** (except the subject, which stays out of lists): niche songs' paid listen, the release after #775 merges, retro #36, #37, #40, the bare domain, and gcloud once for the YouTube key. Read as yes to Claude's recommendation each time, so pronunciation scoring stays no for now: a yes there would send players' recordings to Google, which he must say outright. Undo: ask again.
 - **Adam, 2026-12-10, second "Ok to all":** no separate FAQ page; close the parked issues as he would; plan more `/away` work. Closed: #722 (FAQ stays in Nour's window), #700 and #699 (not planned, reopenable), epic #597, epics #718, #720 and #721 (all done), #665 (he parked it; separation barely helps, the route left is paid), #516 (prod measured read-only at 27 MB; the monthly check calls for the ADR past 300 MB). Kept open, each needing him: #342 (since planned, ADR 0064), #563–#567, #569, #570 (his feel after playing), #337 (which subject), #332 (after the release), #137 (his phone report), #645, #654, #757. Undo: reopen the issue.
 - **Adam, 2026-12-10: "Ok to all"** on that report. That covers: the #701 look, #700 not built and #699 skipped (confirmed, no longer provisional); running Lighthouse; #738 option B; #739 option A; retro proposals #31, #33 and #35 (applied); and Claude's view, option 2, on #729, #730 and #731 (merged to dev).
 - **Where to log these:** here and in each PR, not in HANDOFF, since Adam said not to touch HANDOFF until a session move. Undo: copy this list to HANDOFF.
@@ -49,6 +47,8 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 - **Not changed, by recorded decisions:** a model call that fails still spends the player's check or reply (ADR 0014, ADR 0036: "amend if outages ever eat a day's checks"). A `claim_invite` that times out leaves the link used: releasing it in the catch could free a link someone else just used. The epic adds it only "if the street still feels flat", which is Adam's judgment.
 
 ## Done
+- **Niche songs** (#654, 2026-12-10): 3 of 5 listened on dev (Amal Murkus with Tarab's words, Rim Banna and Haya Zaatry by ear); the other 2 hit the test account's daily limit and run tomorrow. LRCLIB had missed every mixed-script YouTube title: fixed (a second search by the title's Latin words), 5 of 5 found.
+- **Retro 9's #36, #37, #40 applied** (Adam's yes, 2026-12-10).
 - **The Tarab check** (2026-12-10): found Tarab never ran for songs heard by ear (its load started too late); fixed so it loads beside the listen, verified on dev with a real song.
 - **/away audits, 2026-12-10:** #706 (Listen distractors), #735 (api time limits), #736 (account, clean), #741 (deck upload order), #742 (milestone date); #701 sound on tap; #700 measured. Retro 8 with #32, #34 applied.
 - **Audits, batch 4** (2026-12-10): fellowship (#702: five unanswered asks no longer lock a player out), home (#703: a room that failed to load can't be saved over the real one), economy (#704: a missed day takes one shield; a paid contract is never re-picked). Three product questions filed for Adam.

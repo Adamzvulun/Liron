@@ -20,7 +20,8 @@ const load = (path: string) => JSON.parse(readFileSync(path, 'utf8')) as unknown
 const pack = (path: string) => ContentPack.parse(load(join(CONTENT, path)));
 
 describe('content/', () => {
-  const files = jsonFiles(CONTENT);
+  // The Maknuune word list is not a pack; it has its own checks below (ADR 0065).
+  const files = jsonFiles(CONTENT).filter((f) => !f.endsWith('maknuune-words.json'));
 
   it('has content to check', () => {
     expect(files.length).toBeGreaterThan(0);
@@ -209,5 +210,38 @@ describe('our own phrase recordings (#769)', () => {
     const paths = pack.items.flatMap((i) => Object.values(i.data.own ?? {}).map((o) => o.audio));
     expect(paths).toHaveLength(4);
     for (const p of paths) expect(existsSync(join(ROOT, 'public', p)), p).toBe(true);
+  });
+});
+
+describe('content/arabic/maknuune-words.json (CC BY-SA 4.0, ADR 0065)', () => {
+  const f = load(join(CONTENT, 'arabic/maknuune-words.json')) as {
+    license: string;
+    credit: string;
+    source: string;
+    changes: string;
+    words: { id: number; lemma: string; gloss: string; pos: string; caphi: string }[];
+  };
+
+  it('carries the license, credit, source and change note', () => {
+    expect(f.license).toBe('CC BY-SA 4.0');
+    expect(f.credit).toContain('Maknuune');
+    expect(f.source).toMatch(/^https:\/\//);
+    expect(f.changes).toBe('filtered, ranked, reformatted');
+  });
+
+  it('holds only the allowed fields: no annotator names or notes', () => {
+    const allowed = ['id', 'lemma', 'root', 'gloss', 'pos', 'caphi', 'example'];
+    for (const w of f.words) expect(Object.keys(w).filter((k) => !allowed.includes(k))).toEqual([]);
+  });
+
+  it('has unique ids, Arabic lemmas and non-empty glosses', () => {
+    expect(f.words).toHaveLength(360); // #776: 300 plus a margin of 60
+    expect(new Set(f.words.map((w) => w.id)).size).toBe(f.words.length);
+    for (const w of f.words) {
+      expect(w.lemma).toMatch(/\p{Script=Arabic}/u);
+      expect(w.gloss.trim()).not.toBe('');
+      expect(w.pos).toMatch(/^(NOUN|ADJ|NOUN_ACT|VERB):/);
+      expect(w.caphi).not.toBe('');
+    }
   });
 });

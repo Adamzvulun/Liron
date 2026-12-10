@@ -95,9 +95,9 @@ const as = (agent_type: string | undefined, tool_name: string, tool_input: objec
 
 describe('agent guard', () => {
   it('confines each read-only agent to its own folder', () => {
-    expect(as('scout', 'Write', { file_path: '.claude/agent-memory/scout/MEMORY.md' })).toBe(0);
-    expect(as('scout', 'Write', { file_path: '.claude/guard-test.md' })).toBe(2);
-    expect(as('scout', 'Edit', { file_path: '.claude/agent-memory/reviewer/MEMORY.md' })).toBe(2);
+    expect(as('cleanup', 'Write', { file_path: '.claude/agent-memory/cleanup/MEMORY.md' })).toBe(0);
+    expect(as('cleanup', 'Write', { file_path: '.claude/guard-test.md' })).toBe(2);
+    expect(as('cleanup', 'Edit', { file_path: '.claude/agent-memory/reviewer/MEMORY.md' })).toBe(2);
     expect(as('reviewer', 'Edit', { file_path: 'src/core/App.tsx' })).toBe(2);
     expect(as('cleanup', 'Write', { file_path: '.claude/agent-memory/cleanup/MEMORY.md' })).toBe(0);
     expect(
@@ -109,7 +109,7 @@ describe('agent guard', () => {
   });
 
   it('keeps their Bash read-only', () => {
-    expect(as('scout', 'Bash', { command: 'echo x > .claude/guard-test.md' })).toBe(2);
+    expect(as('cleanup', 'Bash', { command: 'echo x > .claude/guard-test.md' })).toBe(2);
     expect(as('reviewer', 'Bash', { command: 'graphify update .' })).toBe(2);
     expect(as('cleanup', 'Bash', { command: 'git log --oneline -5' })).toBe(0);
     expect(as('retro', 'Bash', { command: 'npx vitest run tests/write-guard.test.ts' })).toBe(0);

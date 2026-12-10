@@ -14,7 +14,7 @@ if ! agent=$(jq -r '.agent_type // empty' <<<"$input" 2>/dev/null); then
   exit 0
 fi
 case "$agent" in
-scout | reviewer | cleanup) args=(".claude/agent-memory/$agent" --bash-read-only) ;;
+reviewer | cleanup) args=(".claude/agent-memory/$agent" --bash-read-only) ;;
 researcher) args=(.claude/agent-memory/researcher) ;;
 retro) args=(.claude/improve --bash-read-only) ;;
 *) exit 0 ;;
