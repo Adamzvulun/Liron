@@ -245,6 +245,13 @@ describe('content/arabic/maknuune-words.json (CC BY-SA 4.0, ADR 0065)', () => {
     for (const w of f.words) expect(Object.keys(w).filter((k) => !allowed.includes(k))).toEqual([]);
   });
 
+  it('has a word voice only for an id in the list (#778)', () => {
+    const dir = join(ROOT, 'public/audio/words');
+    const ids = new Set(f.words.map((w) => `${w.id}.mp3`));
+    const files = existsSync(dir) ? readdirSync(dir) : [];
+    expect(files.filter((n) => !ids.has(n))).toEqual([]);
+  });
+
   it('has unique ids, Arabic lemmas and non-empty glosses', () => {
     expect(f.words).toHaveLength(360); // #776: 300 plus a margin of 60
     expect(new Set(f.words.map((w) => w.id)).size).toBe(f.words.length);
