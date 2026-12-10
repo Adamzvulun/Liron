@@ -48,6 +48,8 @@ export interface CoreWord {
   kin?: Kin;
   /** The Hebrew binyan its shape matches, for a verb that has one (ADR 0002). */
   shape?: Binyan;
+  /** Its root as Maknuune writes it, e.g. `ك.ت.ب` (#781): its own, or a lemma's spelled alike. */
+  root?: string;
 }
 
 export const itemIdOf = (deck: string) => `word:${deck}`;
@@ -87,8 +89,15 @@ export function line(item: Item | undefined): DeckLine | undefined {
   };
 }
 
+/** A word's Arabic without its vowel marks, shadda or tatweel, to tell which words look alike. */
+const bareArabic = (arabic: string) => arabic.replace(/[\u064b-\u0652\u0670\u0640]/g, '');
+
 const MAK = 'mak:';
 const MAK_WORDS = new Map(mak.words.map((w) => [`${MAK}${w.id}`, w]));
+/** A root by bare spelling, from every Maknuune lemma; NTWS (a loanword's "no root") is left out. */
+const ROOTS = new Map(
+  mak.words.filter((w) => w.root !== 'NTWS').map((w) => [bareArabic(w.lemma), w.root] as const),
+);
 
 /** A Maknuune word as a card line: no deck, a made voice from /audio/, none when a deck word is spelled alike. */
 function makLine(deck: string, deckBare: ReadonlySet<string>): DeckLine | undefined {
@@ -127,6 +136,7 @@ export function coreWordsFrom(
       const mine = sentence ? undefined : ownSentences.get(w.deck);
       const kin = SHARED_ROOTS.get(w.deck);
       const shape = VERB_SHAPES.get(w.deck);
+      const root = ROOTS.get(bareArabic(own.arabic));
       const written = mine && {
         arabic: mine.arabic,
         latin: mine.latin,
@@ -147,10 +157,22 @@ export function coreWordsFrom(
           ...(written ? { written } : {}),
           ...(kin ? { kin } : {}),
           ...(shape ? { shape } : {}),
+          ...(root ? { root } : {}),
         },
       ];
     }),
   );
+}
+
+/** The words you've met, grouped by root (#781), in teaching order. */
+export function byRoot(
+  words: readonly CoreWord[],
+  met: ReadonlySet<string>,
+): Map<string, CoreWord[]> {
+  const groups = new Map<string, CoreWord[]>();
+  for (const w of words)
+    if (w.root && met.has(w.deck)) groups.set(w.root, [...(groups.get(w.root) ?? []), w]);
+  return groups;
 }
 
 type Rand = () => number;
@@ -206,9 +228,6 @@ export interface WordQuestion {
 
 /** The Glicko skill a question rates: recall is reading the Arabic choices. */
 export const skillOf = (kind: WordQuestionKind) => (kind === 'listen' ? 'listen' : 'read');
-
-/** A word's Arabic without its vowel marks, shadda or tatweel, to tell which words look alike. */
-const bareArabic = (arabic: string) => arabic.replace(/[\u064b-\u0652\u0670\u0640]/g, '');
 
 /** One question a word, taking turns: listen, read, recall. Wrong choices come from the pool. */
 export function wordQuestions(

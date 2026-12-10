@@ -8,6 +8,7 @@ import makFile from '../../../../content/arabic/maknuune-words.json' with { type
 import voicedFile from '../../../../content/arabic/maknuune-voiced.json' with { type: 'json' };
 import { OWN_SENTENCES } from './ownSentences.ts';
 import {
+  byRoot,
   coreWordsFrom,
   loadOwnSentences,
   NEW_PER_SESSION,
@@ -296,5 +297,40 @@ describe('the Maknuune chapters (#779, ADR 0065)', () => {
     expect(has(coreWordsFrom([]))).toBe(true);
     expect(has(coreWordsFrom(items))).toBe(false);
     expect(has(coreWordsFrom([item('pcav:4751', lemma + 'ن', 'x')]))).toBe(true);
+  });
+});
+
+describe('roots (#781)', () => {
+  const rooted = makFile.words.find((x) => x.root !== 'NTWS' && voicedFile.ids.includes(x.id));
+  const loan = makFile.words.find((x) => x.root === 'NTWS' && voicedFile.ids.includes(x.id));
+  const deckWord = (list: CoreWord[][]) => list.flat().find((x) => x.deck === 'pcav:4751');
+
+  it('give a Maknuune word its own root, and a loanword none', () => {
+    const all = coreWordsFrom([]).flat();
+    expect(all.find((x) => x.deck === `mak:${rooted?.id}`)?.root).toBe(rooted?.root);
+    expect(all.find((x) => x.deck === `mak:${loan?.id}`)?.root).toBeUndefined();
+  });
+
+  it('give a deck word the root of the lemma spelled alike, vowel marks ignored', () => {
+    const lemma = rooted?.lemma ?? '';
+    const marked = lemma.replace(/(\p{Script=Arabic})/u, '$1\u064E');
+    expect(deckWord(coreWordsFrom([item('pcav:4751', marked, 'x')]))?.root).toBe(rooted?.root);
+    expect(deckWord(coreWordsFrom([item('pcav:4751', 'ججججج', 'x')]))?.root).toBeUndefined();
+  });
+
+  it('group only the words met, by root', () => {
+    const words = coreWordsFrom([])
+      .flat()
+      .filter((x) => x.root);
+    // a root two words share, and one word of another root
+    const a = words.find((x) => words.some((y) => y !== x && y.root === x.root));
+    const twin = words.find((x) => x !== a && x.root === a?.root);
+    const b = words.find((x) => x.root !== a?.root);
+    const met = new Set([a?.deck, b?.deck, twin?.deck].filter((d): d is string => !!d));
+    const groups = byRoot(words, met);
+    expect([...groups.values()].flat().every((w) => met.has(w.deck))).toBe(true);
+    expect([...groups.values()].flat()).toHaveLength(met.size);
+    expect(twin).toBeDefined();
+    expect(groups.get(a?.root ?? '')).toHaveLength(2);
   });
 });
