@@ -26,6 +26,24 @@ Idea ──► Discovery doc ──► ADR(s) ──► Epic issue ──► Fea
   - `type:epic|feature|bug|research|content|design|chore`
   - `prio:p0|p1|p2`
 
+### From a plan to a queue
+
+Adam, 2026-12-10: once a plan is agreed (or a research and planning phase ends), split it into epics and issues before any building, so a later session can work alone for a couple of hours.
+- **Epics:** one per phase or feature area, `type:epic`. Each holds the goal and links to its spec, ADR and research, with its issues attached as sub-issues (REST: `POST /repos/{owner}/{repo}/issues/{epic}/sub_issues` with the body `{"sub_issue_id": <the child's numeric id>}`, not its number or node id). Reuse an open epic when one fits.
+- **Issues:** each is one PR of about 30–60 minutes: one module or component with its tests, a migration with its tests, or one doc. Split anything bigger. Fold anything under about 15 minutes into a neighbor.
+- **Each issue stands alone,** for a session that starts cold:
+  - *Why* (the link to the plan);
+  - *Do* (the files and the existing functions it builds on);
+  - *Done when* (testable criteria, with the tests named);
+  - its labels and its epic;
+  - "After #N" for each dependency.
+
+  Leave no "decide X" inside a build issue. A choice only Adam can make is its own `needs:adam` issue, and so is anything that costs money, shares data or needs his keys.
+- **Count everything the plan implies,** not only features: tests, e2e and axe checks for new screens, docs that restate the facts, migrations, release steps, and the cleanup after.
+- **Check against Adam's words:** reread his request and tick off each thing he asked for. Ordering is not cutting, so later items get issues too.
+- **Queue them** in `.claude/BACKLOG.md` Next, in build order, ready ones first. Aim for at least 3–4 hours of ready work (about 6–8 issues) that doesn't wait on Adam.
+- **Top up:** when Next has under about 2 hours of ready work, split the next part of the plan the same way before building. If the plan is used up, split the open quality gaps instead: missing tests, axe checks, `shortcut:` debt, stale docs. New features or scope never come from a top-up: they go to Adam (BACKLOG, Waiting for Adam).
+
 ## 4. Execution
 - **Branches** ([ADR 0015](../decisions/0015-branches-and-environments.md)): `main` is the live site, `dev` is the live dev site and the default branch, and feature branches are created from `dev`.
   - Branch per issue or feature, from `dev`. A PR into `dev` says `Closes #N`.
