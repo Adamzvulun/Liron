@@ -39,6 +39,8 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 - **Ordering is not cutting.** Use the roadmap to decide *when* things are built. Never quietly drop features from the vision.
 - **Planning means planning.** When Adam asks to plan something (research, plan, make issues), do that and stop: research, use the skills, write the docs and issues, then wait for his go before building (Adam, 2026-11-22).
 - **A plan ends in epics and issues** (Adam, 2026-12-10). Before building, split an agreed plan into epics and issues of about 30–60 minutes each, so a later session can work through them for a couple of hours under `/away` without asking. How: [WORKFLOW](../docs/process/WORKFLOW.md#from-a-plan-to-a-queue).
+- **A correction becomes a rule** (Adam, 2026-12-10). When Adam corrects a misunderstanding or a miss, fix the case and, in the same task and without being asked, write the lesson as a rule where it will be read next time (this file, WORKFLOW or the command). Make it its own `improve:` commit and tell him.
+- **Real work only** (Adam, 2026-12-10). When asked to find work, every item must meet a real need: a bug, a risk to players' data or money, a gap in what Adam asked for, a measured problem, or a written rule not yet met. Check the need in the code, logs or docs before filing. Never invent busywork to look productive: a short honest list beats a long one.
 - **Don't over-engineer.** Check each choice against what's actually needed (e.g. a regular website, not a PWA).
 
 ## Conventions
