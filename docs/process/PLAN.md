@@ -494,7 +494,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 **Goal:** check three things the game rests on but nothing checks: our own Arabic is right, the free database lasts, and the game shows learning toward the vision's goals. From [next-work-2026-11-23.md](../research/next-work-2026-11-23.md) Part 2 (the-fool, *expose my assumptions*).
 
 ### ☑ 13.1 (#515) · v1.11 · Our Arabic agrees with its Latin (a CI check)
-### ☐ 13.2 (#516) · v1.11 · The data budget: measure, then a retention ADR (the size report is built; the numbers, forecast and ADR wait for Adam)
+### ☑ 13.2 (#516) · v1.11 · The data budget: measured (2026-12-10: prod is 27 MB of 500, the growing tables nearly empty); the forecast and retention ADR wait until the monthly size report shows them past 100 MB
 ### ☑ 13.3 (#517) · v1.11 · The milestone check ([milestone-check.md](../game/milestone-check.md))
 ### ☑ 13.4 (#518) · v1.11 · Release v1.11.0 (carried by v1.8.0, ADR 0049)
 
@@ -543,11 +543,12 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 
 ### ☑ 16.13 (#595) · Adam writes "Why I built this" (his own text, grammar fixes only; HANDOFF 216)
 ### ☑ 16.14 (#596) · Two real people try it on a phone (Adam, 2026-11-29)
-### ☐ 16.15 (#597) · Optional extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap
+### ☑ 16.15 (#597) · Optional extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap
 
-- ☑ A sound on tap (#701): "Hear W, for Waymark" under the Morse medallion plays · − − at 20 wpm, only when tapped; hidden without script or Web Audio. Its look is provisional until Adam sees it.
-- ☐ A peek at the square (#700): measured, not built (provisional): the painter is 13.0 KB gzipped against the page's 2.1 KB, and the viewer already shows the square ([research](../research/landing-page-ux-2026-11-29.md#6-recommendations)).
-- ☐ Hero parallax (#699): waits on Adam finding the street flat.
+- ☑ A sound on tap (#701): "Hear W, for Waymark" under the Morse medallion plays · − − at 20 wpm, only when tapped; hidden without script or Web Audio. Adam confirmed its look (2026-12-10).
+- ☒ A peek at the square (#700): measured, not built (Adam confirmed, 2026-12-10; closed, reopen if a weight budget allows it): the painter is 13.0 KB gzipped against the page's 2.1 KB, and the viewer already shows the square ([research](../research/landing-page-ux-2026-11-29.md#6-recommendations)).
+- ☒ Hero parallax (#699): closed with Adam's OK (2026-12-10); reopen if the street ever feels flat.
+- ☒ A separate FAQ page (#722): Adam, 2026-12-10: no separate page; Nour's window keeps the FAQ.
 
 ## Parked: ordered after everything above, each waiting on Adam
 

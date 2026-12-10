@@ -8,20 +8,20 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 ## Next
 Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../docs/process/WORKFLOW.md#from-a-plan-to-a-queue) says. Take them in this order:
 1. **Before the next release:** Adam's 2-minute check of Tarab on the dev site (the dev site is behind Vercel's protection, so Claude can't call it): paste the song Claude gives him; good: the Tarab credit under the lyrics.
-2. **Speed and dependencies** (epic #719): the Lighthouse baseline is recorded (#708: mobile 86, desktop 95; 2.9 s of a phone's 3.6 s is redirects); signed-out visitors now go to the landing page before the app loads (#748; Lighthouse is run again on the live site after the next release); from 2026-12-21, the dev tools' advisory fixes (#727).
-3. **Ponytail audits** (epic #720): done (#705 clean; #706 fixed a Listen choice said with the word's own sound). Its follow-ups #729, #730 and #731 are merged to dev. (Whether ذ is said as d and ث as t: no, the deck's own romanization never starts them with d or t, so `saidAs` is right.)
-4. **Landing extras** (epic #597): a sound on tap is built (#701; Adam confirmed the look); hero parallax (#699) waits on Adam feeling the street is flat; a FAQ page (#722) is his call.
-- Waiting on their next failure or Adam: the flaky chest test (#646); YouTube descriptions (#644, needs the key); niche songs (#654, needs his links).
+2. **Clear the parked and loose work** (epic #760, planned 2026-12-10, waiting on Adam's go), in order: #646 the flaky chest test; #653 the singer's corner's failure messages, then #756 their e2e; #644 research on lyrics sources beyond LRCLIB; #758 a backup restore-check script; #759 research on Gemini's free TTS for the regulars' voices.
+3. **Speed and dependencies** (epic #719): the Lighthouse baseline is recorded (#708: mobile 86, desktop 95); signed-out visitors now go to the landing page before the app loads (#748; Lighthouse is run again on the live site after the next release); from 2026-12-21, the dev tools' advisory fixes (#727).
 
 ## Waiting for Adam
-- **Landing extras:** parallax (#699, if the street feels flat); a FAQ page (#722); close #700 (the square strip, confirmed not built). **The bare domain** (#708): the address without `www` redirects first, 0.9 s of a phone's load; changing it is in Vercel → Domains. **The release PR** `dev` → `main`: everything on `dev` since v1.16.0.
-- **Download experiment** ([#665](https://github.com/Adamzvulun/Liron/issues/665)): **parked by Adam, 2026-12-10.** Remote Control can't serve a folder to cloud sessions on his Windows app; from the cloud, every yt-dlp mode and a PO token still get 403 (the data-center address is blocked). The route left is a home-network proxy (about $1/GB, $5 top-up) run from a GitHub job; likely, not certain.
-- **The backups' restore drill** ([#645](https://github.com/Adamzvulun/Liron/issues/645)): needs his age private key.
+- **The bare domain** (#708): the address without `www` redirects first, 0.9 s of a phone's load; changing it is in Vercel → Domains. **The release PR** `dev` → `main`: everything on `dev` since v1.16.0.
+- **The backups' restore drill** ([#645](https://github.com/Adamzvulun/Liron/issues/645)): needs his age private key; after #758 it's one command.
+- **Live tries of odd song videos** (#757): his OK on about $0.12.
+- **Niche songs** (#654): his song links.
 - **2.0.0's setup steps** ([ADR 0062](../docs/decisions/0062-backups-and-mail.md), [RUNNING](../docs/process/RUNNING.md#backups)): Resend as Supabase's mail: Adam signs up; then Claude asks for a Resend API key by the secure form, adds the domain, sets both projects' SMTP through the Supabase token, and gives Adam the DNS lines to paste in Vercel → Domains. The backups run: the first, 2026-12-06, dumped 608 KB from Postgres 17, encrypted (#633). A restore drill is owed.
 - **A first real friend** (2.0.0, #332): only Adam can invite one.
 - **After the release:** Adam deletes the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from the environment, and the `api.vercel.com` network secret if it's still there.
 
 ## Decisions while Adam was away (2026-12-10)
+- **Adam, 2026-12-10, second "Ok to all":** no separate FAQ page; close the parked issues as he would; plan more `/away` work. Closed: #722 (FAQ stays in Nour's window), #700 and #699 (not planned, reopenable), epic #597, epics #718, #720 and #721 (all done), #665 (he parked it; separation barely helps, the route left is paid), #516 (prod measured read-only at 27 MB; reopen past 100 MB). Kept open, each needing him: #342, #563–#567, #569, #570 (his feel after playing), #337 (which subject), #332 and #137 (after the release), #645, #654, #757. Undo: reopen the issue.
 - **Adam, 2026-12-10: "Ok to all"** on that report. That covers: the #701 look, #700 not built and #699 skipped (confirmed, no longer provisional); running Lighthouse; #738 option B; #739 option A; retro proposals #31, #33 and #35 (applied); and Claude's view, option 2, on #729, #730 and #731 (merged to dev).
 - **Where to log these:** here and in each PR, not in HANDOFF, since Adam said not to touch HANDOFF until a session move. Undo: copy this list to HANDOFF.
 - **ذ said as d, ث as t?** Answered from data, not asked: on dev, the deck romanizes ث words with s or ŧ and ذ words with z or đ, never t or d. No change.
@@ -34,7 +34,6 @@ Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../do
 - **Not changed, by recorded decisions:** a model call that fails still spends the player's check or reply (ADR 0014, ADR 0036: "amend if outages ever eat a day's checks"). A `claim_invite` that times out leaves the link used: releasing it in the catch could free a link someone else just used. The epic adds it only "if the street still feels flat", which is Adam's judgment.
 
 ## Blocked
-- **13.2's retention ADR** ([#516](https://github.com/Adamzvulun/Liron/issues/516)): it needs production numbers that Claude can't read. The size report is in the monthly check; it's needed only if the database grows.
 - **Parked by Adam** ([LATER.md](../docs/process/LATER.md), epic [#308](https://github.com/Adamzvulun/Liron/issues/308)): the third subject (#337), the regulars' voices (#342), the Fellowship's release (#332), the square on his phone (#137), and #563–#571.
 
 ## Done
