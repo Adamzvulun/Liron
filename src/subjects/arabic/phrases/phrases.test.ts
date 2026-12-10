@@ -84,7 +84,13 @@ describe('the coffee corner’s sets (#45)', () => {
   });
 
   it('gives our own four phrases from the content, with public recordings (#566)', () => {
-    const own = PHRASE_SETS.flatMap((s) => phrasesOf(s, [])).filter((p) => p.id.startsWith('own:'));
+    // Without the deck a set is empty, our own phrases too (ADR 0050 §3).
+    expect(PHRASE_SETS.flatMap((s) => phrasesOf(s, []))).toEqual([]);
+    const withDeck = (s: (typeof PHRASE_SETS)[number]) =>
+      phrasesOf(s, [
+        deckItem(s.items.find((id) => !id.startsWith('own:')) ?? '', 'هلا!', 'hála!', 'Hi!'),
+      ]);
+    const own = PHRASE_SETS.flatMap(withDeck).filter((p) => p.id.startsWith('own:'));
     expect(own.map((p) => p.id)).toEqual([
       'own:salam',
       'own:salam-reply',

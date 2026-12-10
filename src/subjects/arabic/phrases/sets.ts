@@ -60,6 +60,9 @@ const tidy = (s: string) =>
 /** A set's phrases from the deck's items, in the set's order; missing ones are left out. */
 export function phrasesOf(set: PhraseSet, items: readonly Item[]): Phrase[] {
   const byId = new Map(items.map((i) => [i.id, i]));
+  // Our own phrases are taught inside the deck's sets: without the deck a set is empty, and the
+  // corner says why (ADR 0050 §3), rather than opening a set of only our own few.
+  if (!set.items.some((id) => byId.has(id))) return [];
   return set.items.flatMap((id) => {
     const mine = set.own[id];
     if (mine) return [{ id, ...mine, hebrew: latinToHebrew(mine.latin) }];
