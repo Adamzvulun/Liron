@@ -117,6 +117,10 @@ export class PartnerError extends Error {
 /** Where partner lines come from: our function in the app, a fake in tests. */
 export interface PartnerSource {
   reply(ask: PartnerAsk): Promise<PartnerReply>;
+  /** A regular's line read aloud as a WAV (api/voice.ts, ADR 0064). */
+  voice(regular: number, text: string): Promise<Blob>;
+  /** Whether the site has the voice switched on; absent means off. */
+  voiceOn?(): Promise<boolean>;
 }
 
 const KNOWN: readonly PartnerProblem[] = [
@@ -131,8 +135,33 @@ const KNOWN: readonly PartnerProblem[] = [
 export function functionPartner(
   token: () => Promise<string | null>,
   fetchFn: typeof fetch = (...args) => fetch(...args),
+  voiceOn?: () => Promise<boolean>,
 ): PartnerSource {
   return {
+    voiceOn,
+    async voice(regular, text) {
+      const access = await token().catch(() => {
+        throw new PartnerError('failed');
+      });
+      if (!access) throw new PartnerError('signed-out');
+      let res: Response;
+      try {
+        res = await fetchFn('/api/voice', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ regular, text }),
+        });
+      } catch {
+        throw new PartnerError('failed');
+      }
+      if (!res.ok) {
+        const json = (await res.json().catch(() => null)) as { error?: unknown } | null;
+        throw new PartnerError(KNOWN.find((p) => p === json?.error) ?? 'failed');
+      }
+      return res.blob().catch(() => {
+        throw new PartnerError('failed');
+      });
+    },
     async reply(ask) {
       // A token that can't be read is a failed reply, like a dropped connection (review,
       // 2026-11-19): callers tell PartnerErrors apart, and this one wasn't one.

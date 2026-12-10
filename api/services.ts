@@ -4,7 +4,7 @@
  * before they walk to a station that can't answer.
  *
  * GET /api/services, `Authorization: Bearer <the player's Supabase access token>`. Answers
- * `{ say, talk, radio }`, three booleans. It never answers a key, part of a key, a key's length
+ * `{ say, talk, radio, voice }`, four booleans. It never answers a key, part of a key, a key's length
  * or which provider is behind a service. Errors answer `{ error }`.
  *
  * It spends nothing: no AI call is made. The one request it sends asks Supabase whose token this
@@ -30,6 +30,8 @@ export interface Services {
   talk: boolean;
   /** The Radio Room's operators answering in their own words (api/partner.ts). */
   radio: boolean;
+  /** The regulars reading their lines aloud (api/voice.ts). */
+  voice: boolean;
 }
 
 export type ServicesFailure = 'method' | 'signed-out' | 'not-set-up' | 'failed';
@@ -50,7 +52,14 @@ const fail = (error: ServicesFailure) =>
 /** Which services have what they need. The same rules as the functions that use the keys. */
 export function servicesOf(env: Env): Services {
   const groq = Boolean(env.GROQ_API_KEY);
-  return { say: groq, talk: groq, radio: groq || Boolean(env.GEMINI_API_KEY) };
+  return {
+    say: groq,
+    talk: groq,
+    radio: groq || Boolean(env.GEMINI_API_KEY),
+    voice: Boolean(
+      env.GEMINI_API_KEY && env.VITE_SUPABASE_URL && env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    ),
+  };
 }
 
 /** The handler, with its environment and `fetch` passed in so tests can fake both. */

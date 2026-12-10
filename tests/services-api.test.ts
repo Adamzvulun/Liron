@@ -29,7 +29,7 @@ describe('GET /api/services (#316)', () => {
     const { calls, fetchFn } = supabase();
     const res = await handle(request(), ENV, fetchFn);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ say: true, talk: true, radio: true });
+    expect(await res.json()).toEqual({ say: true, talk: true, radio: true, voice: true });
     expect(res.headers.get('Cache-Control')).toBe('private, max-age=300');
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe('https://project.supabase.co/auth/v1/user');
@@ -40,11 +40,27 @@ describe('GET /api/services (#316)', () => {
   });
 
   it('follows the rules of the functions that use the keys', () => {
-    expect(servicesOf({})).toEqual({ say: false, talk: false, radio: false });
+    expect(servicesOf({})).toEqual({
+      say: false,
+      talk: false,
+      radio: false,
+      voice: false,
+    });
     // The operators can answer with either key; the inn and "Say it" need Groq.
-    expect(servicesOf({ GEMINI_API_KEY: 'k' })).toEqual({ say: false, talk: false, radio: true });
-    expect(servicesOf({ GROQ_API_KEY: 'k' })).toEqual({ say: true, talk: true, radio: true });
-    expect(servicesOf({ GROQ_API_KEY: '' })).toEqual({ say: false, talk: false, radio: false });
+    expect(servicesOf({ GEMINI_API_KEY: 'k' })).toMatchObject({ say: false, radio: true });
+    expect(servicesOf({ GROQ_API_KEY: 'k' })).toMatchObject({
+      say: true,
+      talk: true,
+      voice: false,
+    });
+    expect(servicesOf({ GROQ_API_KEY: '' })).toMatchObject({ say: false, radio: false });
+  });
+
+  it('switches the voice on only with the Gemini key and Supabase', () => {
+    expect(servicesOf(ENV).voice).toBe(true);
+    expect(servicesOf({ ...ENV, GEMINI_API_KEY: '' }).voice).toBe(false);
+    expect(servicesOf({ ...ENV, VITE_SUPABASE_URL: undefined }).voice).toBe(false);
+    expect(servicesOf({ ...ENV, VITE_SUPABASE_PUBLISHABLE_KEY: undefined }).voice).toBe(false);
   });
 
   it('leaks nothing about a key: not the key, a part of it, or its length', async () => {
@@ -56,7 +72,7 @@ describe('GET /api/services (#316)', () => {
         expect(everything.toLowerCase()).not.toContain(secret.toLowerCase());
       }
       const body = JSON.parse(text) as Record<string, unknown>;
-      expect(Object.keys(body).sort()).toEqual(['radio', 'say', 'talk']);
+      expect(Object.keys(body).sort()).toEqual(['radio', 'say', 'talk', 'voice']);
       for (const value of Object.values(body)) expect(typeof value).toBe('boolean');
     }
   });

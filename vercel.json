@@ -15,6 +15,10 @@
       "includeFiles": "content/**",
       "maxDuration": 30
     },
+    "api/voice.ts": {
+      "includeFiles": "content/**",
+      "maxDuration": 30
+    },
     "api/understood.ts": {
       "maxDuration": 60
     },
