@@ -545,6 +545,8 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 16.14 (#596) · Two real people try it on a phone (Adam, 2026-11-29)
 ### ☐ 16.15 (#597) · Optional extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap
 
+- ☑ A sound on tap (#701): "Hear W, for Waymark" under the Morse medallion plays · − − at 20 wpm, only when tapped; hidden without script or Web Audio. Its look is provisional until Adam sees it.
+
 ## Parked: ordered after everything above, each waiting on Adam
 
 All parked work is grouped in the epic [#308](https://github.com/Adamzvulun/Liron/issues/308).

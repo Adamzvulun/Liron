@@ -9,8 +9,8 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../docs/process/WORKFLOW.md#from-a-plan-to-a-queue) says. Take them in this order:
 1. **Before the next release:** Adam's 2-minute check of Tarab on the dev site (the dev site is behind Vercel's protection, so Claude can't call it): paste the song Claude gives him; good: the Tarab credit under the lyrics.
 2. **Speed and dependencies** (epic #719): a Lighthouse baseline (#708, feeds #137; the dev site is protected, so the live landing page plus a local build of the square); from 2026-12-21, the dev tools' advisory fixes (#727).
-3. **Ponytail audits** (epic #720): done (#705 clean; #706 fixed a Listen choice said with the word's own sound). For Adam: #729, #730, #731, and whether ذ is said as d and ث as t (the same bug if so).
-4. **Landing extras** (epic #597): peek-at-the-square strip, weight first (#700); a sound on tap (#701); hero parallax (#699). Adam has the final look, and decides on a FAQ page (#722).
+3. **Ponytail audits** (epic #720): done (#705 clean; #706 fixed a Listen choice said with the word's own sound). For Adam: #729, #730, #731. (Whether ذ is said as d and ث as t: no, the deck's own romanization never starts them with d or t, so `saidAs` is right.)
+4. **Landing extras** (epic #597): a sound on tap is built (#701, look provisional); peek-at-the-square strip, weight measured (#700); hero parallax (#699) waits on Adam feeling the street is flat; a FAQ page (#722) is his call.
 - Waiting on their next failure or Adam: the flaky chest test (#646); YouTube descriptions (#644, needs the key); niche songs (#654, needs his links).
 
 ## Waiting for Adam
@@ -19,6 +19,12 @@ Adam, 2026-12-10: a plan ends in epics and issues, topped up as [WORKFLOW](../do
 - **2.0.0's setup steps** ([ADR 0062](../docs/decisions/0062-backups-and-mail.md), [RUNNING](../docs/process/RUNNING.md#backups)): Resend as Supabase's mail: Adam signs up; then Claude asks for a Resend API key by the secure form, adds the domain, sets both projects' SMTP through the Supabase token, and gives Adam the DNS lines to paste in Vercel → Domains. The backups run: the first, 2026-12-06, dumped 608 KB from Postgres 17, encrypted (#633). A restore drill is owed.
 - **A first real friend** (2.0.0, #332): only Adam can invite one.
 - **After the release:** Adam deletes the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from the environment, and the `api.vercel.com` network secret if it's still there.
+
+## Decisions while Adam was away (2026-12-10)
+- **Where to log these:** here and in each PR, not in HANDOFF, since Adam said not to touch HANDOFF until a session move. Undo: copy this list to HANDOFF.
+- **ذ said as d, ث as t?** Answered from data, not asked: on dev, the deck romanizes ث words with s or ŧ and ذ words with z or đ, never t or d. No change.
+- **#701, Morse or Arabic?** Morse W ("for Waymark"): the Arabic recordings are the licensed private deck (ADR 0023), not for a public page. Look **provisional**: a small outlined button under the Morse medallion. Undo: revert its PR.
+- **#699 parallax:** skipped. The epic adds it only "if the street still feels flat", which is Adam's judgment.
 
 ## Blocked
 - **13.2's retention ADR** ([#516](https://github.com/Adamzvulun/Liron/issues/516)): it needs production numbers that Claude can't read. The size report is in the monthly check; it's needed only if the database grows.
