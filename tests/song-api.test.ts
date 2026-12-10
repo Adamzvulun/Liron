@@ -11,6 +11,8 @@ import {
   fill,
   handle,
   isVideoId,
+  lrclib,
+  syncedLines,
   latinOf,
   listenPrompt,
   modelFor,
@@ -38,6 +40,36 @@ const ENV: Env = {
   ANTHROPIC_API_KEY: 'a',
 };
 const VID = 'abcDEF12345';
+
+describe('LRCLIB', () => {
+  const rec = { duration: 60, syncedLyrics: '[00:01.00] a', plainLyrics: 'a' };
+  const answers = (...rs: Response[]) => {
+    const f = vi.fn<typeof fetch>(async () => rs.shift() ?? new Response('[]'));
+    return f;
+  };
+
+  it('waits out a short Retry-After once, and gives up on a long or missing one', async () => {
+    const short = answers(
+      new Response('', { status: 429, headers: { 'Retry-After': '0' } }),
+      Response.json([rec]),
+    );
+    expect(await lrclib(short, 'T', 60)).toMatchObject({ duration: 60, plain: 'a' });
+    expect(short).toHaveBeenCalledTimes(2);
+    for (const headers of [{ 'Retry-After': '5' }, {} as Record<string, string>]) {
+      const f = answers(new Response('', { status: 503, headers }), Response.json([rec]));
+      expect(await lrclib(f, 'T', 60)).toBeNull();
+      expect(f).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('timed lines: sorted, each ending where the next begins, the last at the song’s end', () => {
+    const lrc = '[00:05.50] ثاني\r\n[00:01.00]  أول <b>\n[00:09.00]\nno stamp\n[ar:Someone]';
+    expect(syncedLines(lrc, 60)).toEqual([
+      { start: 1, end: 5.5, ar: 'أول b' },
+      { start: 5.5, end: 60, ar: 'ثاني' },
+    ]);
+  });
+});
 
 describe('video id, times, lengths', () => {
   it('checks the id', () => {
@@ -288,6 +320,8 @@ interface World {
   fix?: { line: number }[];
   /** Tarab's Storage file: its bytes, or a status for a failed download. */
   tarab?: Buffer | number | (() => Promise<Response>);
+  /** YouTube oEmbed's status, when it isn't a 200 with a title. */
+  oembed?: number;
 }
 const gemUrls = (w: { f: { mock: { calls: unknown[][] } } }) =>
   w.f.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('generativelanguage'));
@@ -314,7 +348,8 @@ function world(w: World) {
           ? new Response(new Uint8Array(w.tarab))
           : new Response('', { status: w.tarab ?? 404 });
     if (url.includes('/auth/v1/user')) return json({ id: 'u1' }, w.auth ?? 200);
-    if (url.includes('oembed')) return json({ title: 'Some Song' });
+    if (url.includes('oembed'))
+      return w.oembed ? new Response('', { status: w.oembed }) : json({ title: 'Some Song' });
     const over = rpc ? w.rpc?.[rpc] : undefined;
     if (over && typeof over === 'object' && 'status' in over)
       return json(
@@ -395,6 +430,20 @@ describe('handle', () => {
     const res = await w.call({ op: 'lookup', duration: 60 });
     expect((await res.json()).state).toBe('ready');
     expect(w.calls.join()).not.toMatch(/generativelanguage|lrclib/);
+  });
+
+  it('lookup says why YouTube won’t give a title: not embeddable, not public, or a fault', async () => {
+    for (const [status, code, error] of [
+      [401, 422, 'cant-embed'],
+      [403, 422, 'cant-embed'],
+      [404, 422, 'not-public'],
+      [500, 502, 'failed'],
+    ] as const) {
+      const w = world({ claim: 'go', oembed: status });
+      const res = await w.call({ op: 'lookup', duration: 60 });
+      expect([res.status, await res.json()]).toEqual([code, { error }]);
+      expect(w.calls).not.toContain('claim_song');
+    }
   });
 
   it('lookup offers LRCLIB’s timing when the length matches, and gives the lease back', async () => {
@@ -911,8 +960,8 @@ describe('handle', () => {
     });
     const out = await (await w.call({ op: 'settle' })).json();
     expect(out).toEqual({ state: 'ready', settled: true });
-    // The second listen is another model: 3.6, never the first try's Hydrogen.
-    expect(gemUrls(w)).toEqual([expect.stringContaining('models/gemini-3.6-flash:')]);
+    // The second listen is the next model after the first try's Hydrogen: 3.8 Flash.
+    expect(gemUrls(w)).toEqual([expect.stringContaining('models/gemini-3.8-flash:')]);
     const save = w.f.mock.calls.find((x) => String(x[0]).includes('save_song_lines'));
     const lines = JSON.parse(String(save?.[1]?.body)).p_lines;
     expect(lines.map((l: { ar: string }) => l.ar)).toEqual(['س', B, 'ع']);
