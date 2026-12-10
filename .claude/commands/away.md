@@ -51,7 +51,7 @@ Run each item through the orchestrator flow in `.claude/CLAUDE.md`: plan it, ask
   - A PR of `improve:` commits is merged with a merge commit instead (`/improve`, step 6).
 
 **Keep going safely**
-- The tester's local checks before every push.
+- The local checks (`docs/process/CI.md`, Locally) before every push.
 - One PR per item, so each can be undone on its own.
 - An agent that fails twice on the same task: log it, park the task under "Waiting for Adam", and move on.
 - Mind the budget. Do small work inline, and use subagents only where the roster says so.

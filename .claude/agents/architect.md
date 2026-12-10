@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Expensive; use sparingly. ADRs, specs, hard bugs the tester could not solve, multi-file refactors, and the final review of a phase PR.
+description: Expensive; use sparingly. ADRs, specs, hard bugs the builder could not solve, multi-file refactors, and the final review of a phase PR.
 model: opus
 effort: high
 tools: Read, Edit, Write, Grep, Glob, Bash
