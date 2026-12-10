@@ -845,23 +845,43 @@ export async function explainBatch(c: Ctx, texts: readonly string[], hasFix: boo
   return null;
 }
 
+/** A mixed-script title's Latin words, or null when the title has no Arabic or under two words. */
+export function latinWords(title: string): string | null {
+  if (!/[\u0600-\u06FF]/.test(title)) return null;
+  const words = title
+    .replace(/[\u0600-\u06FF]+/g, ' ')
+    .replace(/[^\p{L}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  return words.length >= 2 ? words.join(' ') : null;
+}
+
 /** LRCLIB's best record for the title and length (±3 s). Honors Retry-After once, if it's short. */
 export async function lrclib(f: F, title: string, duration: number) {
-  const get = () =>
-    f(`${LRCLIB}/search?q=${encodeURIComponent(title)}`, {
+  const get = (q: string, ms = 5000) =>
+    f(`${LRCLIB}/search?q=${encodeURIComponent(q)}`, {
       headers: { 'User-Agent': USER_AGENT },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(ms),
     });
   try {
-    let res = await get();
-    if (res.status === 429 || res.status === 503) {
+    let res = await get(title);
+    const waited = res.status === 429 || res.status === 503;
+    if (waited) {
       const wait = Number(res.headers.get('Retry-After') ?? NaN);
       if (!(wait <= 2)) return null;
       await new Promise((r) => setTimeout(r, wait * 1000));
-      res = await get();
+      res = await get(title);
     }
     if (!res.ok) return null;
-    const list = (await res.json().catch(() => null)) as unknown;
+    let list = (await res.json().catch(() => null)) as unknown;
+    // A title in two scripts ("Ya Oud- يا عود - امل مرقس") matches nothing whole; its Latin words
+    // often do (#654). One 3 s search at most, never after a Retry-After wait, so the worst case
+    // stays 5 + 2 + 5 s.
+    const latin = latinWords(title);
+    if (Array.isArray(list) && !list.length && latin && !waited) {
+      const again = await get(latin, 3000);
+      if (again.ok) list = (await again.json().catch(() => null)) as unknown;
+    }
     if (!Array.isArray(list)) return null;
     const hits = list
       .filter(isRec)
