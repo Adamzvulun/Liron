@@ -6,7 +6,7 @@ Written 2026-11-04 during the autonomous run. It still needs Adam's review: thes
 The Caravanserai's coffee corner teaches **phrases for a first week** of daily life in Israel. It runs alongside the script lessons and is open from day one, because it's taught by ear: you don't need to read Arabic for it.
 
 ## The sets
-Nine sets, each from the Lingualism deck with its native recording, plus our own four phrases (set 1 has 13, set 6 has 11, set 9 has 11, the others 10). `content/arabic/phrases.json` holds the deck ids, our own titles and our own four phrases (`own`). The deck's phrases stay private (ADR 0011); ours are public files in `public/audio/phrases/`.
+Nine sets, each from the Lingualism deck with its native recording, plus our own ten phrases: four greetings and six forms to a woman (#783) (set 1 has 15, set 2 has 12, set 6 has 13, set 9 has 11, the others 10). `content/arabic/phrases.json` holds the deck ids, our own titles and our own four phrases (`own`). The deck's phrases stay private (ADR 0011); ours are public files in `public/audio/phrases/`.
 
 | Set | Title | From the deck's sections |
 |---|---|---|
