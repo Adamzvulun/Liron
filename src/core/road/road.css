@@ -20,6 +20,7 @@ button.road__next {
 }
 
 .road__count {
+  min-height: 24px; /* WCAG 2.2's smallest target (2.5.8) */
   font-size: 0.85em;
   font-weight: 800;
   text-decoration: underline;

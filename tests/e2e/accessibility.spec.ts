@@ -4,7 +4,7 @@ import { expect, test } from './fixtures.ts';
 import { emailLinkFragment, fakeSupabase, friendCard, signedIn } from './fake-supabase.ts';
 import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 
-// Every screen against WCAG 2.1 A and AA, with axe-core (ADR 0051). Adam, 2026-11-19: "not
+// Every screen against WCAG 2.2 A and AA (2.2 since #691), with axe-core (ADR 0051). Adam, 2026-11-19: "not
 // automatically every CI, once we push a major release". So it runs on a release PR into `main`
 // and on every local run, like the phone's full set (playwright.config.ts), and is skipped on a
 // PR into `dev`.

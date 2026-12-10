@@ -8,6 +8,8 @@
 
 A release PR into `main` checks every screen against WCAG 2.1 A and AA with [axe-core](https://github.com/dequelabs/axe-core), through `@axe-core/playwright` 4.14.0 (pinned; it brings axe-core 4.14.1). The spec is `tests/e2e/accessibility.spec.ts`, on both the desktop and the phone. Any problem axe reports fails the run.
 
+*Amended 2026-12-10 (#691):* the checks add axe's `wcag22aa` tag, so they cover WCAG 2.2 AA, the house standard. Its one new finding, the road line's "the road so far" button under 24 px tall (2.5.8), was fixed.
+
 It runs where the phone's full set runs: on a release PR (`PHONE_ALL=1`) and on every local `npm run e2e`. A PR into `dev` skips it, so the everyday wait doesn't grow.
 
 ## Why
