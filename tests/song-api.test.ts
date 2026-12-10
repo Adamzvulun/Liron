@@ -593,6 +593,39 @@ describe('handle', () => {
       }
     });
 
+    it('waits for a load in flight only until 35 s in: a 20 s listen gives up 15 s later', async () => {
+      let now = 1_000_000;
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const held = new Promise<Response>(() => {});
+      try {
+        const w = world({
+          claim: 'go',
+          song: { title: 'Some Song', duration_s: 60 },
+          tarab: () => held,
+          gemini: () => {
+            now += 20_000;
+            return gem({
+              singing: true,
+              arabic: true,
+              lines: [{ start: '00:01.0', end: '00:02.0', ar: A }],
+            });
+          },
+        });
+        let done = false;
+        const call = w.call({ op: 'listen', duration: 60, attempt: 0 }).then(() => (done = true));
+        await vi.advanceTimersByTimeAsync(14_000);
+        expect(done).toBe(false);
+        await vi.advanceTimersByTimeAsync(2_000);
+        await call;
+        expect(savedBody(w).p_source).toBe('heard');
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+        clock.mockRestore();
+      }
+    });
+
     it('doesn’t wait on a load still running 35 s into the listen; the next one uses it', async () => {
       let now = 1_000_000;
       const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);

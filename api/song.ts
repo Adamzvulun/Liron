@@ -983,9 +983,11 @@ const TARAB_RETRY_MS = 60_000;
 /** A cold load starts only this early in a listen: beside the Gemini call, not after it (a song
  * heard by ear takes about 20 s, measured 2026-12-10, so a load asked for afterwards never ran). */
 const TARAB_COLD_BY_MS = 10_000;
-/** After Gemini answers, a load in flight is waited for until this long into the listen. Worst
- * case: the 5 s sign-in check, then 35 s, then the save and the read (8 s each): 56 s, inside
- * maxDuration (60 s). Later, the song is saved as heard. */
+/** After Gemini answers, a load in flight is waited for until this long into the listen; later,
+ * the song is saved as heard. The wait's own bound: the 5 s sign-in check, 35 s, then the save and
+ * the read (8 s each): 56 s, inside maxDuration (60 s). Two limits on it: a Gemini answer near its
+ * own 40 s timeout skips the wait but can still pass 60 s (as before Tarab), and the file's ~5 s
+ * build blocks the timer, so a build that spans 35 s ends the wait up to 5 s late. */
 const TARAB_WAIT_MS = 35_000;
 type TarabSong = { v: string[]; words: Set<string> };
 let tarabReady: TarabSong[] | null = null;
