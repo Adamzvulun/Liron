@@ -203,7 +203,7 @@ A song heard by ear (no LRCLIB lyrics) is matched to the Tarab lyrics dataset (C
   - the lines and word taps;
   - the nudge and the songbook.
 - [x] *Keep this line*, the review card (`song:` items), the events and the contract.
-- [ ] Docs: the songs’ architecture in `docs/process/HANDOFF.md` (there is no `ARCHITECTURE.md`; the subject contract is ADR 0019), `docs/process/RUNNING.md` (the limits, and how to see songs stuck in *listening*), and the guidebook’s songs page (which holds the privacy lines).
+- [x] Docs: `docs/process/RUNNING.md` holds the songs’ architecture (*How a song is made*, #696; there is no `ARCHITECTURE.md`; the subject contract is ADR 0019), the limits and how to see songs stuck in *listening*; the guidebook’s songs page holds the privacy lines.
 
 ## Out of scope (kept, not dropped)
 

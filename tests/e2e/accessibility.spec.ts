@@ -49,7 +49,7 @@ async function problems(page: Page): Promise<string[]> {
   // Let the screen settle: paintings fade in, and a door opens after its data arrives.
   await page.waitForLoadState('networkidle');
   const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   return violations.flatMap((v) =>
     v.nodes.map((n) => `${v.id} (${v.impact}): ${n.target.join(' ')}`),
