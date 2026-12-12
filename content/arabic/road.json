@@ -716,6 +716,15 @@
       }
     },
     {
+      "id": "road:chapters:115-125",
+      "subject": "arabic",
+      "type": "road-chapters",
+      "data": {
+        "from": 115,
+        "to": 125
+      }
+    },
+    {
       "id": "road:stranger-at-the-gate",
       "subject": "arabic",
       "type": "road-step",

@@ -1052,7 +1052,7 @@
    - **Decided as Adam would:** Koch runs get no combo (copied in groups, marked at the end); Instant Recognition does (#822). Undo: add it to Koch.
    - **Waiting for Adam:** his ear on the live site (he gave the v1.18.0 go without listening, later on 2026-12-12); BACKLOG list 3.
    - **/away run, 2026-12-12 (sonnet):** #814 done (titles and themes in `content/arabic/maknuune-chapters.json`; arc in `docs/game/maknuune-regulars.md`), PR #831.
-   - **Decisions while Adam was away (#814):** chapter themes written from each chapter's real words (ranked by frequency, so loose); regular names chosen as new first names (Maysa, Bashar, Walid, Lubna, Nidal, Hamza, Reem, Mazen, Suha, Ihab, Munir). A chapter with no title entry keeps the old generic title at run time; the test fails instead. Undo: revert the PR.
+   - **Decisions while Adam was away (#814):** chapter themes written from each chapter's real words (ranked by frequency, so loose); regular names chosen as new first names (Maysa, Bashar, Jihad, Siham, Nidal, Zaid, Samah, Mazen, Layal, Ihab, Sabri). A chapter with no title entry keeps the old generic title at run time; the test fails instead. Undo: revert the PR.
    - **Next step:** `/away` down BACKLOG list 1, item 12, in order, now at #815.
    - **Note:** `tests/version.test.ts` failed on this branch until `dev`'s release bump was merged in; not from the #814 work.
 

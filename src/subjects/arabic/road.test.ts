@@ -122,11 +122,12 @@ describe('The Long Road In as a road', () => {
     expect([...written].sort()).toEqual(Object.keys(ARABIC_CHECKS).sort());
   });
 
-  it('is 275 steps in 115 chapters, the last of them the finale', () => {
-    expect(ARABIC_ROAD).toHaveLength(275);
-    expect(new Set(ARABIC_ROAD.map((s) => s.id)).size).toBe(275);
-    expect(ARABIC_ROAD_CHAPTERS).toHaveLength(115);
-    expect(arabicRoad(null, ctx)).toMatchObject({ steps: 275, chapters: 115 });
+  it('is 275 steps in 115 chapters, and 2 steps in 1 chapter more for each regular after the 113th, the last of them the finale', () => {
+    const more = REGULARS.length - 113;
+    expect(ARABIC_ROAD).toHaveLength(275 + 2 * more);
+    expect(new Set(ARABIC_ROAD.map((s) => s.id)).size).toBe(275 + 2 * more);
+    expect(ARABIC_ROAD_CHAPTERS).toHaveLength(115 + more);
+    expect(arabicRoad(null, ctx)).toMatchObject({ steps: 275 + 2 * more, chapters: 115 + more });
     expect(ARABIC_ROAD.at(-1)).toMatchObject({ id: 'stranger-at-the-gate', kind: 'finale' });
   });
 

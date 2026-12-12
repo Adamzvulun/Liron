@@ -149,8 +149,8 @@ export const ARABIC_CHECKS: Record<string, Check> = {
   'stranger-at-the-gate': { done: finalePassed, open: finaleOpen },
 };
 
-/** The Long Road In's last chapter, after the 114 of the regulars. */
-const FINALE_CHAPTER = 115;
+/** The Long Road In's last chapter, after the last regular's (the finale stays at the end as regulars are added, #815). */
+const FINALE_CHAPTER = (REGULARS[REGULARS.length - 1]?.number ?? 114) + 1;
 
 type Built = RoadStep & Check;
 
@@ -172,7 +172,13 @@ function build(): { steps: Built[]; chapters: RoadChapter[] } {
       const id = slug(item.id);
       const check = ARABIC_CHECKS[id];
       if (!check) throw new Error(`content/arabic/road.json: no check for ${id}`);
-      steps.push({ id, ...StepData.parse(item.data), ...check });
+      const data = StepData.parse(item.data);
+      steps.push({
+        id,
+        ...data,
+        chapter: data.kind === 'finale' ? FINALE_CHAPTER : data.chapter,
+        ...check,
+      });
     } else if (item.type === 'road-lesson') {
       const { lesson } = LessonData.parse(item.data);
       steps.push({

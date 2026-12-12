@@ -141,7 +141,7 @@ There is a speed past which code stops being sound and becomes meaning, the way 
 
 ## The Long Road In
 
-275 steps in 115 chapters.
+283 steps in 119 chapters.
 
 ### Chapter 1: The Stranger at the Gate
 
@@ -987,8 +987,36 @@ Lama’s father remarried last year, and this Friday both families sit down at t
 273. **Two Families, One Table.** Her grandfather, an only child who lived all his life in the village, gathered a family instead. Her adopted cousin reads the year’s days from his history book: Children’s Day in March, and the days in May and November.
 274. **Trial: Who Is Who.** She leaves the innkeeper a drawing of the table, every name written over every head: “So you never mix up my aunts again.”
 
-### Chapter 115: The Stranger at the Gate
+### Chapter 115: The Key to the First House
+
+Maysa signed the lease this morning, and the key is still warm from the landlord’s hand. A house of her own, on a big street, a short walk from the school where she works.
+
+275. **The Key to the First House.** By evening the street is a party. The boys bring a car to the door, the sofa is a difficult climb, and the whole company laughs on the stairs. She says it is the best day of the year.
+276. **Trial: The First Evening.** She hangs the key on a nail by the door: “It is a small thing, but it is my own.”
+
+### Chapter 116: Before Eid
+
+Eid is a week away, and Bashar’s shop in the old market has not been so full in a month. The manager of the bank has already come for his book of stamps, and the whole street smells of coffee.
+
+277. **Before Eid.** At night he writes the month’s plan in an old book: a second shop, a project he has carried for years, and his father’s method: “Do one thing, and do it well.”
+278. **Trial: Counting Before Eid.** He wraps your purchase himself and will not take your money: “Eid is for everyone.”
+
+### Chapter 117: The Driving Test
+
+Jihad has walked to work for twenty years. At forty he has booked the driving test, and he did not sleep all night.
+
+279. **The Driving Test.** On the day of the exam the sun is already hot. He drives past the health center and round the last bend, and the examiner writes one word: “Correct.”
+280. **Trial: The Last Bend.** He drives the whole neighborhood twice with the window down, then parks at the door of the inn with a grin.
+
+### Chapter 118: Tea for the Night Ward
+
+Every night at ten Siham fills a big kettle in the hospital kitchen and carries tea to the ward. It is not part of her job. She says someone has to.
+
+281. **Tea for the Night Ward.** At the dawn meeting the doctors thank her for the extra hours. She says it is only tea, and that kindness needs no special reason.
+282. **Trial: The Night Round.** She pours you the last cup from the kettle: “Help yourself, and sit. The night is long.”
+
+### Chapter 119: The Stranger at the Gate
 
 Dusk, and dust on someone’s boots. A stranger stands at the gate, looks up at the words painted over the arch, and can’t read them. The innkeeper has her hands in the dough. She looks at you.
 
-275. **Finale: The Stranger at the Gate.** You say what was said to you. “You can’t read the signs on the road? Then sit. Every traveler starts with a few letters.” The innkeeper opens her book to a clean page and, this time, hands you the pen.
+283. **Finale: The Stranger at the Gate.** You say what was said to you. “You can’t read the signs on the road? Then sit. Every traveler starts with a few letters.” The innkeeper opens her book to a clean page and, this time, hands you the pen.
