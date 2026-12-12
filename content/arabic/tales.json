@@ -3876,6 +3876,134 @@
           }
         ]
       }
+    },
+    {
+      "id": "tale:road:119",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 118,
+        "regular": "road:119",
+        "title": "Nidal’s Friday",
+        "lines": [
+          {
+            "arabic": "الجُمْعة والدّنْيا بِتْشَتّي!",
+            "latin": "ijjum3a w iddínya bitšatti!",
+            "english": "Friday, and it’s raining!"
+          },
+          {
+            "arabic": "المُباراة بِتْبَلِّش!",
+            "latin": "ilmubāra bitbálliš!",
+            "english": "The match is starting!"
+          },
+          {
+            "arabic": "هَدِيّة لِبِنْتي، غالْية بَسّ حِلْوَة.",
+            "latin": "hadíyye l bínti, ɣālye bass ɧílwe.",
+            "english": "A gift for my daughter, expensive but nice."
+          },
+          {
+            "arabic": "يا رَبّ، نِفوز!",
+            "latin": "ya rabb, nifūz!",
+            "english": "Please, let us win!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:120",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 119,
+        "regular": "road:120",
+        "title": "Zaid’s first oil",
+        "lines": [
+          {
+            "arabic": "الزَّيْتون جاهِز!",
+            "latin": "izzētūn jāhiz!",
+            "english": "The olives are ready!"
+          },
+          {
+            "arabic": "خُبْز طازِج وسَمَك مِن البَحْر.",
+            "latin": "xubz ʈāzaj w samak min ilbáɧr.",
+            "english": "Fresh bread and fish from the sea."
+          },
+          {
+            "arabic": "القانون بِدّو نِسْبة.",
+            "latin": "ilgānūn biddu nisbe.",
+            "english": "The law wants a percentage."
+          },
+          {
+            "arabic": "تَفَضَّلوا، جَرِّبوا!",
+            "latin": "tfaɖɖalu, jarribu!",
+            "english": "Please, try it!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:121",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 120,
+        "regular": "road:121",
+        "title": "Samah’s week",
+        "lines": [
+          {
+            "arabic": "أُسْبوع عَالبَحْر!",
+            "latin": "usbū3 3albáɧr!",
+            "english": "A week by the sea!"
+          },
+          {
+            "arabic": "الدّنْيا حامْية!",
+            "latin": "iddínya ɧāmye!",
+            "english": "It’s hot!"
+          },
+          {
+            "arabic": "بِدّي أنام وبِدّي أرْتاح.",
+            "latin": "biddi anām w biddi artāɧ.",
+            "english": "I want to sleep and I want to rest."
+          },
+          {
+            "arabic": "وأنا سَعيدة!",
+            "latin": "w ána sa3īde!",
+            "english": "And I’m happy!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:122",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 121,
+        "regular": "road:122",
+        "title": "Mazen’s bees",
+        "lines": [
+          {
+            "arabic": "النَّحْل شُغْلي.",
+            "latin": "innaɧl šuɣli.",
+            "english": "The bees are my work."
+          },
+          {
+            "arabic": "الحَليب والعَسَل!",
+            "latin": "ilɧalīb wil3asal!",
+            "english": "Milk and honey!"
+          },
+          {
+            "arabic": "أنا مِتْأَخِّر!",
+            "latin": "ána mitʔáxxir!",
+            "english": "I’m late!"
+          },
+          {
+            "arabic": "صاحْبي بِيِسْتَنّى!",
+            "latin": "ʂāɧbi biyistánna!",
+            "english": "My friend is waiting!"
+          }
+        ]
+      }
     }
   ]
 }

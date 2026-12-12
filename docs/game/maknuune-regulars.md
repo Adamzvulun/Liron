@@ -15,7 +15,7 @@ Rules for writing them (the same as the deck’s regulars): one person, one erra
 | road:119 | 118 Friday, Rain and a Gift | The Rainy Match | Nidal, who never misses Friday’s match | Rain on the window, a gift that costs too much, the army and the president on the radio |
 | road:120 | 119 Bread, Olives and the Bus | The Olive Press | Zaid, who runs the olive press | Bread and olives, a fish, the bus to the factory, electricity and the office |
 | road:121 | 120 Mountain, Shore and Bank | The First Holiday | Samah, who has saved all year for a week on the shore | The mountain road, the bank, prices, the sea and a secret she has kept |
-| road:122 | 121 Milk, Colors and a Late Friend | The Beekeeper’s Friend | Mazen, who keeps bees and is always late | Milk and honey, red and other colors, an appointment, and a game with the children |
+| road:122 | 121 Milk, Colors and a Late Friend | Honey and a Late Friend | Mazen, who keeps bees and is always late | Milk and honey, red and other colors, an appointment, and a game with the children |
 | road:123 | 122 Soup, Sugar and the Museum | Soup at the Museum | Layal, who guides a museum and cooks for its guests | Soup, sugar and vegetables, the bill, Hebrew on the sign, a famous marriage |
 | road:124 | 123 Supermarket, Church and Court | The Longest Day | Ihab, a lawyer whose day starts in court | The supermarket’s bags and kilos, a church prayer, a generous doctor, the shekel |
 | road:125 | 124 Juice, Earthquake and Airport | The Flight Home | Sabri, who is coming home after twenty years | Juice and apples, an airport, the news of an earthquake, art, homework and happiness |

@@ -141,7 +141,7 @@ There is a speed past which code stops being sound and becomes meaning, the way 
 
 ## The Long Road In
 
-283 steps in 119 chapters.
+291 steps in 123 chapters.
 
 ### Chapter 1: The Stranger at the Gate
 
@@ -1015,8 +1015,36 @@ Every night at ten Siham fills a big kettle in the hospital kitchen and carries 
 281. **Tea for the Night Ward.** At the dawn meeting the doctors thank her for the extra hours. She says it is only tea, and that the job needs no special reason.
 282. **Trial: The Night Round.** She pours you the last cup from the kettle: “Help yourself, and sit. The night is long.”
 
-### Chapter 119: The Stranger at the Gate
+### Chapter 119: The Rainy Match
+
+Every Friday Nidal watches the match with the whole street, and this Friday the rain has come early. The window of the café is steamed over, and the president of the club has promised the game will go on.
+
+283. **The Rainy Match.** On the way home he buys his daughter a gift she has wanted for a year: a musical box, expensive, with a tune. “It is a habit of mine,” he says, “a gift every time we win.”
+284. **Trial: Rain on the Window.** Win or lose, he stays until the last whistle: “Rain is only the sky cheering.”
+
+### Chapter 120: The Olive Press
+
+The olives came down from the village this week, and Zaid’s press has not stopped. There is bread from the oven next door, fish from the shore, and an office full of papers about the law that wants a number on every jar.
+
+285. **The Olive Press.** A man from the office reads out the law and the percentage of oil each jar must hold. Zaid listens, puts a picture of the village on the label, and signs. The library in town will keep a jar.
+286. **Trial: The First Pressing.** He fills a small bottle for you: “The first oil is for a guest. Put it on bread.”
+
+### Chapter 121: The First Holiday
+
+Samah has saved all year for one week on the shore. This morning she takes the bus out of the city, past the mountain, with a small bag and a long list.
+
+287. **The First Holiday.** At night, in the bathroom of the little room, she writes her secret in her notebook: she has never felt so safe. The country is beautiful when you stop counting its numbers.
+288. **Trial: A Week by the Shore.** She leaves you a shell from the shore: “Everyone needs a holiday. I had to learn it.”
+
+### Chapter 122: Honey and a Late Friend
+
+Mazen keeps bees at the end of the village, and he has never once arrived on time. This morning he has an appointment, a jar of honey for everyone, and a long way to walk.
+
+289. **Honey and a Late Friend.** His speech at the village meeting is short: the bees are the only authority he fears. His friend praises the honey, and says it is beautiful, and for once Mazen is on time for his own appointment.
+290. **Trial: Honey and a Late Friend.** He leaves a jar by your door: “Easy, isn’t it? Wait, and the bees do the rest.”
+
+### Chapter 123: The Stranger at the Gate
 
 Dusk, and dust on someone’s boots. A stranger stands at the gate, looks up at the words painted over the arch, and can’t read them. The innkeeper has her hands in the dough. She looks at you.
 
-283. **Finale: The Stranger at the Gate.** You say what was said to you. “You can’t read the signs on the road? Then sit. Every traveler starts with a few letters.” The innkeeper opens her book to a clean page and, this time, hands you the pen.
+291. **Finale: The Stranger at the Gate.** You say what was said to you. “You can’t read the signs on the road? Then sit. Every traveler starts with a few letters.” The innkeeper opens her book to a clean page and, this time, hands you the pen.
