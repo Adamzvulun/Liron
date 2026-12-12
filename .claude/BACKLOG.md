@@ -14,7 +14,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 5. **The forms to a woman** (#566): six built (#783, 2026-12-10); Adam listens on dev (list 3).
 6. **Word-level timing in songs** (#784): parked, see list 2.
 7. **Scoring your singing by what's heard** (#785): done (2026-12-12), PR into dev. Sign-in only, as the songs are (no licence): provisional.
-8. **The phone's speed** (#137): measure the square under a throttled phone profile, measured 2026-12-10, no single safe fix (#786, docs/research/square-phone-perf-2026-12.md); the follow-up is #806. Adam's feel on his phone stays the final check.
+8. **The phone's speed** (#137): measure the square under a throttled phone profile, measured 2026-12-10, no single safe fix (#786, docs/research/square-phone-perf-2026-12.md); the follow-up #806 is done (2026-12-12): the probe is kept, the startup is broken down, and the road after first draw gave no gain. Adam's feel on his phone stays the final check.
 9. **A combo bonus inside activities** (#570): a small, reversible version, built (#787, 2026-12-10; +2 XP a combo, 3 a session, provisional).
 10. **The flaky chest test** (#646): waits on its next failure with a trace (not reproduced in 70 runs).
 11. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
