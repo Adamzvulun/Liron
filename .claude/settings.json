@@ -4,12 +4,6 @@
     "GRAPHIFY_QUERY_LOG_DISABLE": "1"
   },
   "extraKnownMarketplaces": {
-    "fullstack-dev-skills": {
-      "source": {
-        "source": "github",
-        "repo": "jeffallan/claude-skills"
-      }
-    },
     "ponytail": {
       "source": {
         "source": "github",
@@ -18,7 +12,6 @@
     }
   },
   "enabledPlugins": {
-    "fullstack-dev-skills@fullstack-dev-skills": true,
     "ponytail@ponytail": true
   },
   "hooks": {
