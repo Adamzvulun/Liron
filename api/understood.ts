@@ -7,7 +7,7 @@
  * many checks are left today. Errors answer `{ error }` with one of the codes in `SpeechFailure`.
  *
  * Nothing is stored here: the recording goes to Groq and the answer comes back. The Supabase
- * call (claim_speech_check) proves sign-in and licence and takes one of today's checks.
+ * call (claim_speech_check, or claim_song_check with the form field `for=song`) proves sign-in and licence and takes one of today's checks.
  *
  * Self-contained on purpose: Vercel compiles this file on its own, so it imports nothing from
  * src/ (whose imports end in `.ts`).
@@ -27,6 +27,7 @@ export type SpeechFailure =
   | 'not-set-up'
   | 'too-big'
   | 'no-audio'
+  | 'bad-request'
   | 'daily-limit'
   | 'site-limit'
   | 'busy'
@@ -55,6 +56,7 @@ const STATUS: Record<SpeechFailure, number> = {
   'not-set-up': 503,
   'too-big': 413,
   'no-audio': 400,
+  'bad-request': 400,
   'daily-limit': 429,
   // Everyone's checks for today are used up (ADR 0041).
   'site-limit': 429,
@@ -74,10 +76,11 @@ async function claim(
   env: Required<Env>,
   token: string,
   fetchFn: typeof fetch,
+  rpc: string,
 ): Promise<number | SpeechFailure> {
   let res: Response;
   try {
-    res = await fetchFn(`${env.VITE_SUPABASE_URL}/rest/v1/rpc/claim_speech_check`, {
+    res = await fetchFn(`${env.VITE_SUPABASE_URL}/rest/v1/rpc/${rpc}`, {
       method: 'POST',
       headers: {
         apikey: env.VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -127,8 +130,11 @@ export async function handle(
   if (size > MAX_AUDIO_BYTES + 10_000) return fail('too-big');
 
   let audio: FormDataEntryValue | null;
+  let use: FormDataEntryValue | null;
   try {
-    audio = (await request.formData()).get('audio');
+    const form = await request.formData();
+    audio = form.get('audio');
+    use = form.get('for');
   } catch {
     return fail('no-audio');
   }
@@ -136,10 +142,14 @@ export async function handle(
   if (audio.size > MAX_AUDIO_BYTES) return fail('too-big');
   if (!/^(audio|video)\/[\w.+-]+/.test(audio.type)) return fail('no-audio');
 
+  // `for=song` (#785) takes the check from the song allowance; nothing else is allowed.
+  if (use !== null && use !== 'song') return fail('bad-request');
+
   const left = await claim(
     { GROQ_API_KEY, VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY },
     token,
     fetchFn,
+    use === 'song' ? 'claim_song_check' : 'claim_speech_check',
   );
   if (typeof left !== 'number') return fail(left);
 

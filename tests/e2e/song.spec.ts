@@ -13,6 +13,13 @@ const ROAD = {
   ranks: ['guest'],
   words: { chapter: 6, trials: [2, 3, 4, 5] },
 };
+// Chromium's fake microphone (a beep), allowed without a prompt, for "Sing it" on a kept line.
+test.use({
+  permissions: ['microphone'],
+  launchOptions: {
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+  },
+});
 const LINES = [
   { start: 0, end: 4, ar: 'بيت كبير جدا' },
   { start: 4, end: 8, ar: 'قمر وشمس', doubt: [1] },
@@ -498,6 +505,25 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   await choices.filter({ hasText: answer }).click();
   await expect(page.getByText('Right this time.')).toBeVisible();
   await expect(line).not.toContainText('____');
+  // Sing it back (#785): the faked transcript is judged here, heard or not, with no number.
+  const forms: (string | null)[] = [];
+  let heard = 'غنية ثانية';
+  await page.route('**/api/understood', (r) => {
+    const body = r.request().postData() ?? '';
+    forms.push(/name="for"\r\n\r\nsong/.test(body) ? 'song' : null);
+    return r.fulfill({ json: { text: heard, left: 29 } });
+  });
+  const sing = page.getByRole('button', { name: '🎙 Sing it' });
+  const sungNote = async () => {
+    await sing.click();
+    await page.getByRole('button', { name: '■ Stop' }).click();
+  };
+  await sungNote();
+  await expect(page.getByText('Not heard yet: try again')).toBeVisible();
+  heard = 'قمر وشمس';
+  await sungNote();
+  await expect(page.getByText('Heard it', { exact: true })).toBeVisible();
+  expect(forms).toEqual(['song', 'song']);
   expect(await overlaps(page)).toEqual([]);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

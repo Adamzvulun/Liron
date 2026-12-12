@@ -467,9 +467,9 @@ export function subjectApi<State extends object>(
         return new Map(unique.map((p, i) => [p, urls[i] ?? '']));
       });
     },
-    transcribe(audio) {
+    transcribe(audio, use) {
       if (!speech) return Promise.reject(new SpeechError('not-set-up'));
-      return speech.transcribe(audio);
+      return speech.transcribe(audio, use);
     },
     partner(ask) {
       if (!partner) return Promise.reject(new PartnerError('not-set-up'));

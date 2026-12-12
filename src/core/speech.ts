@@ -31,7 +31,8 @@ export interface Heard {
 
 /** Where transcripts come from: our function in the app, a fake in tests. */
 export interface SpeechSource {
-  transcribe(audio: Blob): Promise<Heard>;
+  /** `use: 'song'` takes the check from the singing allowance instead of Say it's. */
+  transcribe(audio: Blob, use?: 'song'): Promise<Heard>;
 }
 
 const KNOWN: readonly SpeechProblem[] = [
@@ -51,11 +52,12 @@ export function functionSpeech(
   fetchFn: typeof fetch = (...args) => fetch(...args),
 ): SpeechSource {
   return {
-    async transcribe(audio) {
+    async transcribe(audio, use) {
       const access = await token();
       if (!access) throw new SpeechError('signed-out');
       const body = new FormData();
       body.append('audio', audio, 'phrase');
+      if (use) body.append('for', use);
       let res: Response;
       try {
         res = await fetchFn('/api/understood', {

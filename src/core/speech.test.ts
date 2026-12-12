@@ -26,6 +26,9 @@ describe('functionSpeech (ADR 0014)', () => {
     const speech = functionSpeech(async () => 'token-1', fetchFn);
     expect(await speech.transcribe(audio)).toEqual({ text: 'مرحبا', left: 41 });
     expect(calls[0]?.url).toBe('/api/understood');
+    expect((calls[0]?.init?.body as FormData).get('for')).toBeNull();
+    await speech.transcribe(audio, 'song');
+    expect((calls[1]?.init?.body as FormData).get('for')).toBe('song');
     expect(calls[0]?.init?.headers).toEqual({ Authorization: 'Bearer token-1' });
     expect((calls[0]?.init?.body as FormData).get('audio')).toBeInstanceOf(Blob);
   });
@@ -64,7 +67,9 @@ describe('functionSpeech (ADR 0014)', () => {
     const transcribe = vi.fn(async () => ({ text: 'هلا', left: 3 }));
     const api = subjectApi({ id: 'arabic' }, memoryStore(), undefined, null, { transcribe });
     expect(await api.transcribe(audio)).toEqual({ text: 'هلا', left: 3 });
-    expect(transcribe).toHaveBeenCalledWith(audio);
+    expect(transcribe).toHaveBeenCalledWith(audio, undefined);
+    await api.transcribe(audio, 'song');
+    expect(transcribe).toHaveBeenLastCalledWith(audio, 'song');
     expect(await problem(subjectApi({ id: 'arabic' }, memoryStore()).transcribe(audio))).toBe(
       'not-set-up',
     );
