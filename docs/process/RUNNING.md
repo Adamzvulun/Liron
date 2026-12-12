@@ -174,7 +174,7 @@ Every Claude session, local or cloud, sets itself up from files in the repo. Not
   - its skill in `.claude/skills/graphify/`;
   - two PreToolUse hooks and a compact-time SessionStart hook (`graphify hook-guard`) in `.claude/settings.json`, which nudge Claude to ask the graph before grepping;
   - `.gitattributes` (a merge rule for the graph file).
-- **Compaction:** `"autoCompactWindow": 450000` in `.claude/settings.json`, and in the long-running agents' frontmatter.
+- **Compaction:** `"autoCompactWindow": 300000` in `.claude/settings.json`, and in the long-running agents' frontmatter. Lowered from 450000 on 2026-12-12 (Adam): the main session re-sent a median 244k tokens a step, about 70% of all usage; 300000 compacts sooner without forgetting as often as 200000 would.
 - **Upgrading graphify:** change the version in the script. It must be at least two weeks old (ADR 0030).
 - **Removing it:**
   1. Delete the `.claude/hooks/session-start.sh` entry and the three `hook-guard` entries from `.claude/settings.json`.

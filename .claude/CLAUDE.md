@@ -7,20 +7,11 @@ It is built by a team of two: **Adam** (product owner, creative director, and th
 
 ## Roles (the hats Claude wears)
 
-| Hat | Responsibility | Skills to load |
-|-----|----------------|----------------|
-| Product / PM | Vision, scope, backlog, priorities, acceptance criteria | `feature-forge`, `the-fool` |
-| Learning designer | Pedagogy, research of methods/apps, content curriculum | (research + `docs/research/`) |
-| Creative | UX, game design, look & feel, tone | `frontend-design`, `game-developer`, `react-expert` |
-| Architect | Stack, data model, ADRs | `architecture-designer`, `api-designer` |
-| Engineer | Implementation | `typescript-pro`, `javascript-pro`, `react-expert`, `fullstack-guardian`, `prompt-engineer` |
-| QA | Tests, reviews | `test-master`, `playwright-expert`, `code-reviewer`, `secure-code-guardian` |
-| Docs | Keep docs truthful and current | `code-documenter` |
-| Ops | CI/CD, hosting | `devops-engineer` |
+Product / PM, learning designer, creative (UX, game design, tone), architect, engineer, QA, docs and ops. The agents that cover them are in [`agents/ROSTER.md`](agents/ROSTER.md); skills: `typescript-pro` (builder), `architecture-designer` (architect), ponytail and graphify.
 
 `/common-ground` surfaces Claude's hidden assumptions about the project. Run it before big phases.
 
-**Adam has the final say** on product and creative decisions. Claude recommends and pushes back, using `the-fool` when an idea needs a stress test.
+**Adam has the final say** on product and creative decisions. Claude recommends and pushes back, with a pre-mortem when an idea needs a stress test.
 
 ## How we work
 
@@ -106,7 +97,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 
 ## Skills
 
-The repo vendors a curated set of skills from [jeffallan/claude-skills](https://github.com/jeffallan/claude-skills) (MIT) in `.claude/skills/`. `.claude/settings.json` also enables the full `fullstack-dev-skills` plugin from that marketplace, and the [`ponytail`](https://github.com/DietrichGebert/ponytail) plugin (MIT; skills `ponytail`, `ponytail-review`, `ponytail-audit`, `ponytail-debt`, `ponytail-gain`, `ponytail-help`). Ponytail's webhook settings stay empty. `frontend-design` comes from [anthropics/skills](https://github.com/anthropics/skills) (Apache 2.0, see `.claude/skills/LICENSE-anthropic-skills`). `graphify` (Apache 2.0, the PyPI package `graphifyy`, pinned in the session-start hook) is installed by `graphify install --project`. Ponytail reaches cloud sessions through Adam's claude.ai account. Its six skills are also vendored in `.claude/skills/ponytail*` (MIT, v5.3.3, `LICENSE-ponytail`): where the plugin isn't loaded, the agents still preload them and the session-start hook puts ponytail's rules into the session.
+Vendored in `.claude/skills/`: `typescript-pro` and `architecture-designer` from [jeffallan/claude-skills](https://github.com/jeffallan/claude-skills) (MIT); ponytail's six skills ([ponytail](https://github.com/DietrichGebert/ponytail), MIT, v5.3.3, `LICENSE-ponytail`; webhook settings stay empty), which agents preload and the session-start hook injects where the plugin (from Adam's claude.ai account) isn't loaded; and `graphify` (Apache 2.0, PyPI `graphifyy`, pinned in the session-start hook). The other jeffallan skills, the `fullstack-dev-skills` plugin and `frontend-design` were removed on 2026-12-12 (token audit: never invoked). **Never remove ponytail or graphify skills, commands or hooks** (Adam, 2026-12-12). Add a skill back only for a real, repeated need.
 
 **Visual work:** always screenshot what you draw (`docs/design/concept-v0/tools/render.js`) and look at it before showing Adam.
 The upstream Jira and Confluence workflow commands are **not** used. Our workflow maps those phases onto GitHub Issues and Markdown docs (see WORKFLOW.md).
