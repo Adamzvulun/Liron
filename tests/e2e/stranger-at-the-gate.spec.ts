@@ -1,12 +1,14 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import own from '../../content/arabic/own-sentences.json' with { type: 'json' };
+import questline from '../../content/arabic/questline.json' with { type: 'json' };
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 
 // The Stranger at the Gate (tasks 4.2 and 4.3, #334, #335; ADR 0047): the Long Road In's finale.
 // The partner function is mocked: the innkeeper's lines and the judge's verdict here are ours.
 // With Math.random at 0 the stranger is the first in content: نور, Nūr.
 const MEANING = new Map(own.items.map((i) => [i.data.arabic, i.data.english]));
+const regulars = questline.items.filter((i) => i.type === 'regular');
 const storyteller = {
   lesson: 8,
   done: true,
@@ -14,10 +16,10 @@ const storyteller = {
   ranks: ['guest', 'traveler', 'neighbor', 'friend', 'local', 'storyteller'],
   words: {
     met: own.items.map((i) => i.data.word),
-    chapter: 118,
+    chapter: regulars.length + 1,
     done: true,
-    // Every regular's trial faced, chapters 2 to 118.
-    trials: Array.from({ length: 117 }, (_, i) => i + 2),
+    // Every regular's trial faced, all of them.
+    trials: regulars.map((r) => r.data.number),
   },
   chat: { name: 'Sami', hebrew: false },
 };

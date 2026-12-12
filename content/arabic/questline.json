@@ -3064,6 +3064,107 @@
         "outro": "She pours you the last cup from the kettle: “Help yourself, and sit. The night is long.”",
         "she": true
       }
+    },
+    {
+      "id": "road:119",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 119,
+        "wordChapter": 118,
+        "title": "The Rainy Match",
+        "who": "Nidal, who never misses Friday’s match",
+        "intro": "Every Friday Nidal watches the match with the whole street, and this Friday the rain has come early. The window of the café is steamed over, and the president of the club has promised the game will go on.",
+        "milestones": [
+          "The street fills up before the match: tall boys, a sick uncle in a blanket, a dog under the table. Nobody has a chance of a seat, and the owner counts the crowdedness out loud.",
+          "At half time the radio says the president of the club has made a decision nobody expected. Nidal admits he is afraid for the team, and for the type of game they will play now.",
+          "On the way home he buys his daughter a gift she has wanted for a year: a musical box, expensive, with a tune. “It is a habit of mine,” he says, “a gift every time we win.”"
+        ],
+        "trial": {
+          "name": "Rain on the Window",
+          "text": "Nidal reads the match’s words off the steamed window and you give the meaning of each one. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "Win or lose, he stays until the last whistle: “Rain is only the sky cheering.”"
+      }
+    },
+    {
+      "id": "road:120",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 120,
+        "wordChapter": 119,
+        "title": "The Olive Press",
+        "who": "Zaid, who runs the olive press",
+        "intro": "The olives came down from the village this week, and Zaid’s press has not stopped. There is bread from the oven next door, fish from the shore, and an office full of papers about the law that wants a number on every jar.",
+        "milestones": [
+          "He talks while the press turns: a program for the week, a part for each cousin, a team of six around the oil. “An idea,” he says, “is only the first olive.”",
+          "The factory’s bus arrives with the smell of fresh bread. He tries the new oil on a piece, with a little fish, and says the experience is worth the trip.",
+          "A man from the office reads out the law and the percentage of oil each jar must hold. Zaid listens, puts a picture of the village on the label, and signs. The library in town will keep a jar."
+        ],
+        "trial": {
+          "name": "The First Pressing",
+          "text": "Zaid pours the first oil of the year and you give the meaning of each word. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "He fills a small bottle for you: “The first oil is for a guest. Put it on bread.”"
+      }
+    },
+    {
+      "id": "road:121",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 121,
+        "wordChapter": 120,
+        "title": "The First Holiday",
+        "who": "Samah, who has saved all year for a week on the shore",
+        "intro": "Samah has saved all year for one week on the shore. This morning she takes the bus out of the city, past the mountain, with a small bag and a long list.",
+        "milestones": [
+          "At the bank the line is long and the room is cold, and she is told to hurry. She asks the price of changing her money and waits, happy, with her list in her hand.",
+          "On the shore she sleeps late and walks early. A man selling hot corn teaches her the lesson of the sea: be patient, the water always comes back. She buys a dress for the evening.",
+          "At night, in the bathroom of the little room, she writes her secret in her notebook: she has never felt so safe. The country is beautiful when you stop counting its numbers."
+        ],
+        "trial": {
+          "name": "A Week by the Shore",
+          "text": "Samah reads her notebook aloud and you give the meaning of each word. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "She leaves you a shell from the shore: “Everyone needs a holiday. I had to learn it.”",
+        "she": true
+      }
+    },
+    {
+      "id": "road:122",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 122,
+        "wordChapter": 121,
+        "title": "Honey and a Late Friend",
+        "who": "Mazen, who keeps bees and is always late",
+        "intro": "Mazen keeps bees at the end of the village, and he has never once arrived on time. This morning he has an appointment, a jar of honey for everyone, and a long way to walk.",
+        "milestones": [
+          "His friend waits at the end of the road with the milk and laughs: “Late again.” Mazen says the bees are not easy to leave, and shows the red mark on his leg.",
+          "At the school the teacher gives him a free hour with the children. A child asks the first question: do bees get angry? He answers with a game that has a color for each bee.",
+          "His speech at the village meeting is short: the bees are the only authority he fears. His friend praises the honey, and says it is beautiful, and for once Mazen is on time for his own appointment."
+        ],
+        "trial": {
+          "name": "Honey and a Late Friend",
+          "text": "Mazen sets the jars on the table and you give the meaning of each word. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "He leaves a jar by your door: “Easy, isn’t it? Wait, and the bees do the rest.”"
+      }
     }
   ]
 }
