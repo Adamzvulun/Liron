@@ -58,6 +58,8 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 
 **Roles.** Adam is the project manager: he says *what* is needed and sets priorities. Claude, in the main session, is the orchestrator and tech lead: it decides *how*, breaks the work down, picks agents, runs them, verifies, and reports. The team is in [`agents/ROSTER.md`](agents/ROSTER.md).
 
+**Fresh sessions (Adam, 2026-12-12).** A long session re-sends its whole context on every step (the token audit: about 70% of all usage). When the context is heavy or the next task is unrelated, run `/handoff` yourself; Adam does not type `/clear`.
+
 **Budget (Adam, 2026-11-26: a small plan, tokens are scarce).** A subagent starts cold and re-reads what it needs, so delegating costs more than doing a small task inline. Do small, clear work yourself. Delegate big, parallel or isolated work, and lookups whose file dumps would fill your context. Prefer haiku for lookups and sonnet for building and every review, docs included; use opus agents sparingly. Give each agent paths, the exact task, its terms, and what earlier tasks already built that it relies on (which functions, and what they do now), not pasted file contents.
 
 **When Adam gives a request:**
@@ -68,7 +70,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 5. Nothing is done until `reviewer` (with ponytail-review) passes and the local checks (`docs/process/CI.md`, Locally) pass, before the PR; CI's full run on every PR is the merge gate (Adam, 2026-12-09: fast checks locally, the whole browser suite in CI; the full local run only for release PRs). The reviewer's Bash can't run tsc, eslint, prettier or `git fetch`, so its brief carries their results and a base sha copied from `git log --oneline -1 <sha>` run in its checkout after the last reset or cherry-pick; don't reset, cherry-pick or switch that checkout until the verdict is in.
 6. Report briefly: what was done, what changed, the test results, what was skipped or simplified, open issues, and the suggested next step.
 
-**Backlog.** [`BACKLOG.md`](BACKLOG.md) has In progress, Next, Blocked (with the reason) and Done. Add every request and move it as work moves; keep it short. PLAN.md and the GitHub issues stay the source of truth for the phases; the backlog points to them. `/status` summarizes it, and "next" takes the top item of Next. Commands: `/task`, `/status`, `/plan`, `/review`, `/cleanup`, `/retro`, `/improve <n>`, `/scoreboard`, and `/away` when Adam is away: it is his go to work down the backlog in order, deciding as he would, logging every decision, and never crossing its hard limits (no `main`, no money, nothing irreversible).
+**Backlog.** [`BACKLOG.md`](BACKLOG.md) has In progress, Next, Blocked (with the reason) and Done. Add every request and move it as work moves; keep it short. PLAN.md and the GitHub issues stay the source of truth for the phases; the backlog points to them. `/status` summarizes it, and "next" takes the top item of Next. Commands: `/task`, `/status`, `/plan`, `/review`, `/cleanup`, `/retro`, `/improve <n>`, `/scoreboard`, and `/handoff` to move to a fresh session, and `/away` when Adam is away: it is his go to work down the backlog in order, deciding as he would, logging every decision, and never crossing its hard limits (no `main`, no money, nothing irreversible).
 
 **Escalate to Adam, don't decide alone:** scope changes, conflicting requirements, anything irreversible, new paid services or dependencies, and an agent failing twice on the same task.
 
