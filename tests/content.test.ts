@@ -20,8 +20,10 @@ const load = (path: string) => JSON.parse(readFileSync(path, 'utf8')) as unknown
 const pack = (path: string) => ContentPack.parse(load(join(CONTENT, path)));
 
 describe('content/', () => {
-  // The Maknuune word list is not a pack; it has its own checks below (ADR 0065).
-  const files = jsonFiles(CONTENT).filter((f) => !/maknuune-(words|voiced)\.json$/.test(f));
+  // The Maknuune word list and chapter titles are not packs; they have their own checks (ADR 0065, #814).
+  const files = jsonFiles(CONTENT).filter(
+    (f) => !/maknuune-(words|voiced|chapters)\.json$/.test(f),
+  );
 
   it('has content to check', () => {
     expect(files.length).toBeGreaterThan(0);
