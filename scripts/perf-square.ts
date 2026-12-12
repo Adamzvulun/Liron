@@ -2,11 +2,12 @@
 // The square on a throttled phone (docs/research/square-phone-perf-2026-12.md, #786, #806).
 // Run: VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_e2e npm run build
 //      node --experimental-strip-types scripts/perf-square.ts [runs]
+// Stop any old preview first (`pkill -f "vite preview"`): --strictPort would exit silently.
 // Builds nothing itself: it serves ./dist with `vite preview`, loads `/` signed in against the
 // fake Supabase of the e2e tests (Pixel 7, CPU 4x slower), idles 5 s and prints, per run, the
 // long tasks, the longest main-thread task, `city:paint`, and the layout tasks that script forced.
 import { spawn } from 'node:child_process';
-import { chromium, devices } from 'playwright';
+import { chromium, devices, type Browser } from '@playwright/test';
 import { signedIn } from '../tests/e2e/fake-supabase.ts';
 
 const PORT = 4174;
@@ -18,7 +19,7 @@ const ms = (us: number) => Math.round(us / 1000);
 
 type Ev = { name: string; ph: string; dur?: number; ts: number; tid: number; args?: any };
 
-async function run(browser: import('playwright').Browser) {
+async function run(browser: Browser) {
   const context = await browser.newContext({ ...devices['Pixel 7'] });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
@@ -52,8 +53,7 @@ async function run(browser: import('playwright').Browser) {
     Math.round(performance.getEntriesByName('city:paint').at(0)?.duration ?? -1),
   );
   await context.close();
-  // The renderer's main thread is the one that ran the most tasks.
-  if (process.env.DUMP) console.log([...new Set(events.map((e) => e.name + ':' + e.ph))].join(' '));
+  // The main thread: the one that evaluated the first script.
   const tasks = events.filter((e) => e.name === 'RunTask' && e.ph === 'X' && e.dur);
   const mainTid = events.find((e) => e.name === 'EvaluateScript')!.tid;
   const main = tasks.filter((e) => e.tid === mainTid);
@@ -85,7 +85,7 @@ async function run(browser: import('playwright').Browser) {
   const top = [...main].sort((x, y) => y.dur! - x.dur!).slice(0, 2);
   const longest = top[0]!;
   const layouts = events.filter((e) => e.name === 'Layout' && e.ph === 'X' && e.tid === mainTid);
-  const widest = layouts.reduce((a, b) => ((b.dur ?? 0) > (a.dur ?? 0) ? b : a), layouts[0]!);
+  const widest = layouts.reduce((a, b) => ((b.dur ?? 0) > (a.dur ?? 0) ? b : a), layouts[0]);
   const forced = (e: Ev) => !!e.args?.beginData?.stackTrace?.length;
   console.log(
     JSON.stringify({
