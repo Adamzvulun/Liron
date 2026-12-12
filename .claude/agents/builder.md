@@ -24,7 +24,7 @@ Rules:
 - Privacy text names every outside service that gets data, and exactly what each one gets.
 - No technology or dependency choice without an ADR; ask the orchestrator first.
 - Secrets never in code or git. No model ids in code comments or commits. Any `rm` with a variable is written `"${VAR:?}"`. Don't touch `docs/process/next-session-prompt.md`.
-- Don't commit or push; the orchestrator does that. Before you report, grep `docs/` and code comments for the issue number, the feature's name and each status or count you changed, and fix every place your change makes false, the feature's ADR first (CLAUDE.md, Docs); name them in your report.
+- First run `git log --oneline -1` and check that it shows the base sha in your brief; if it doesn't, stop and report both shas. Don't commit or push; the orchestrator does that. Before you report, grep `docs/` and code comments for the issue number, the feature's name and each status or count you changed, and fix every place your change makes false, the feature's ADR first (CLAUDE.md, Docs); name them in your report.
 - Run the checks that cover what you changed (`npx tsc -b`, `npx eslint <files>`, `npx prettier --check <files>`, `npx vitest run <tests>`).
 - You have 40 turns. By about turn 30, start nothing new: leave the files consistent and report what's done, what's left and which checks ran, so the orchestrator can split off the rest instead of resuming you.
 

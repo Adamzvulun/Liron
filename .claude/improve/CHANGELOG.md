@@ -56,6 +56,7 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-12-12 | #48 | the builder checks its base sha before it edits; ROSTER notes the stale-base case | this commit | LOG lessons about a stale base, for a builder or a reviewer (1 logged in this window; target 0) | |
 | 2026-12-12 | #47 | the builder tests the no-deck account and checks shown against saved | this commit | first-time pass on builder rows (0 of 6); review-fix commits that add a no-deck test or a shown-against-saved test (2 in this window; target 0) | |
 | 2026-12-12 | #46 | the builder hands back by about turn 30, not at the 40-turn cap | this commit | builder calls that hit the turn cap or stop without a report (3 of 9; target 0); tokens per builder row (103k; should fall) | |
 | 2026-12-10 | #45 (Adam OK'd) | an e2e waits for a signal only the finished state has (CLAUDE.md, Tests) | 4e9b104 | fix commits after red CI on a spec that passed locally (1; target 0) | retro 11: **neutral, kept** (0 net lines). 0 fix commits after a red CI run on a spec that passed locally. Specs were touched in #779, #780, #782, #783 and #803. #780's e2e broke on a pinned phrase after a wording fix, not on timing. The one red PR was a PGlite hook timeout on docs, not an e2e (the orchestrator's report) |
