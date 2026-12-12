@@ -56,6 +56,7 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-12-12 | Adam's ask (token audit, review fix) | reviewer drops its load of two removed skills; the correction reminder keeps the LOG and tell-Adam steps | 2736c3c | no Skill call to a missing skill; Correction: rows still logged | |
 | 2026-12-12 | Adam's ask (token audit) | autoCompactWindow 450000 → 300000 (settings and the four long-running agents) | 62a238c | main-session median context per step (was 244k) and total tokens per task (was about 115k subagent tokens) | |
 | 2026-12-12 | Adam's ask (token audit) | 17 never-invoked skills and the fullstack-dev-skills plugin removed; ponytail and graphify kept | 1d5dd43 | session-start context (was about 88k); no task needs a removed skill | |
 | 2026-12-12 | Adam's ask (token audit) | the correction reminder shortened to one line | 2eb8b3a | tokens per prompt; corrections still logged with an improve: rule | |
