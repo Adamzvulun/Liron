@@ -56,6 +56,7 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-12-12 | #50 | the LOG's Result column header names the four results | this commit | rows whose Result is outside the legend (10 of 10; target 0); rows with review-fix commits but no reviewer named (1; target 0) | |
 | 2026-12-12 | #48 | the builder checks its base sha before it edits; ROSTER notes the stale-base case | this commit | LOG lessons about a stale base, for a builder or a reviewer (1 logged in this window; target 0) | |
 | 2026-12-12 | #47 | the builder tests the no-deck account and checks shown against saved | this commit | first-time pass on builder rows (0 of 6); review-fix commits that add a no-deck test or a shown-against-saved test (2 in this window; target 0) | |
 | 2026-12-12 | #46 | the builder hands back by about turn 30, not at the 40-turn cap | this commit | builder calls that hit the turn cap or stop without a report (3 of 9; target 0); tokens per builder row (103k; should fall) | |

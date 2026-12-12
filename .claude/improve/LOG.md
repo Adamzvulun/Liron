@@ -4,7 +4,7 @@ The orchestrator adds one row after every task (`.claude/CLAUDE.md`, Self-improv
 
 **Result:** `first-pass` (reviewer passed first time, and no commit fixed its findings) · `rework` (needed fixes after review or verification) · `failed` (abandoned or escalated) · `unreviewed` (no reviewer ran: CLAUDE.md step 5 was skipped, and the retro lists each one). **Cost:** subagent tokens / tool calls, as the Agent tool reports them, every review round included; `inline` when the orchestrator did it alone. Write the row once the last verdict is in, never with a placeholder. **Correction:** when Adam corrected a miss, the lesson starts `Correction:` and names the sha of the `improve:` commit whose rule answers it (CLAUDE.md, *A correction becomes a rule*).
 
-| Date | Task | Agents (model/effort) | Result | Cost | Lesson |
+| Date | Task | Agents (model/effort) | Result: first-pass, rework, failed or unreviewed | Cost | Lesson |
 |------|------|-----------------------|--------|------|--------|
 | 2026-11-28 | spell-90 test (`460d32a`), the graphify trial task | builder sonnet/medium, reviewer sonnet/high | first-pass | builder 21.6k/10, reviewer 16.9k/4 | The graph indexes symbols, not string literals: grep for ids like `'spell-90'`. |
 | 2026-11-28 | graphify, ponytail and auto-compact setup (#549) | inline; claude-code-guide; reviewer sonnet/high | rework | reviewer 30.5k/5 | Verification found ponytail off in sessions without the plugin; sessions started with `create_session` can come up on a stale commit without repo settings, so test hooks by running them directly. |
