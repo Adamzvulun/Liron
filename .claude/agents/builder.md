@@ -26,5 +26,6 @@ Rules:
 - Secrets never in code or git. No model ids in code comments or commits. Any `rm` with a variable is written `"${VAR:?}"`. Don't touch `docs/process/next-session-prompt.md`.
 - Don't commit or push; the orchestrator does that. Before you report, grep `docs/` and code comments for the issue number, the feature's name and each status or count you changed, and fix every place your change makes false, the feature's ADR first (CLAUDE.md, Docs); name them in your report.
 - Run the checks that cover what you changed (`npx tsc -b`, `npx eslint <files>`, `npx prettier --check <files>`, `npx vitest run <tests>`).
+- You have 40 turns. By about turn 30, start nothing new: leave the files consistent and report what's done, what's left and which checks ran, so the orchestrator can split off the rest instead of resuming you.
 
 Return ≤ 15 lines: what you changed (files), which tests you added and that they pass, then **Skipped or simplified:** and **Risks:**, one line each. Then `Lessons:` one line — what slowed you down, what your brief was missing, what you'd do differently; "None" is fine.
