@@ -5,6 +5,7 @@ import { z } from 'zod';
 import pack from '../../../../content/arabic/core-words.json' with { type: 'json' };
 import mak from '../../../../content/arabic/maknuune-words.json' with { type: 'json' };
 import voiced from '../../../../content/arabic/maknuune-voiced.json' with { type: 'json' };
+import makTitles from '../../../../content/arabic/maknuune-chapters.json' with { type: 'json' };
 
 const Chapter = z.object({
   chapter: z.number().int().positive(),
@@ -15,6 +16,12 @@ const Chapter = z.object({
   ),
 });
 export type WordChapter = z.infer<typeof Chapter>;
+
+/** Each Maknuune chapter's own title and theme (#814), by chapter number. */
+const MakTitles = z.object({
+  chapters: z.array(z.object({ chapter: z.number().int(), title: z.string(), theme: z.string() })),
+});
+const makTitleOf = new Map(MakTitles.parse(makTitles).chapters.map((c) => [c.chapter, c]));
 
 const DECK_CHAPTERS = pack.items
   .map((i) => Chapter.parse(i.data))
@@ -31,12 +38,18 @@ const makWords = mak.words
   .map((w) => ({ deck: `mak:${w.id}`, gloss: w.gloss.replace(/;\s*/g, '; ') }));
 const makChapters: WordChapter[] = Array.from(
   { length: Math.ceil(makWords.length / MAK_PER_CHAPTER) },
-  (_, n) => ({
-    chapter: DECK_CHAPTERS.length + n + 1,
-    title: `Everyday Palestinian words ${n + 1}`,
-    theme: 'The most-heard words in Palestinian speech, from the Maknuune dictionary',
-    words: makWords.slice(n * MAK_PER_CHAPTER, (n + 1) * MAK_PER_CHAPTER),
-  }),
+  (_, n) => {
+    const chapter = DECK_CHAPTERS.length + n + 1;
+    // A chapter without an entry keeps a plain title; tests/maknuune.test.ts fails until it has one.
+    const own = makTitleOf.get(chapter);
+    return {
+      chapter,
+      title: own?.title ?? `Everyday Palestinian words ${n + 1}`,
+      theme:
+        own?.theme ?? 'The most-heard words in Palestinian speech, from the Maknuune dictionary',
+      words: makWords.slice(n * MAK_PER_CHAPTER, (n + 1) * MAK_PER_CHAPTER),
+    };
+  },
 );
 
 export const WORD_CHAPTERS: readonly WordChapter[] = [...DECK_CHAPTERS, ...makChapters];
