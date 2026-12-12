@@ -1046,6 +1046,13 @@
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
 
+232. **2026-12-12: a work queue planned; `/away` moved to a fresh session on sonnet.** Adam: "Okay to all, find yourself some more work. And after that, after you've planned everything and research what needs to be done, start an away session."
+   - **Done:** closed 8 built-but-open issues (#565, #569, #570, #774–#777, #792); drafted `docs/process/releases/v1.18.0.md` with Adam's listening steps; the plan `docs/research/next-work-2026-12-12.md`; epics #813 (Maknuune regulars, titles, sentences) and #825 (Maknuune batch 2), issues #814–#824, #826–#829; #784 rewritten as Adam's yes (Gemini word times, about $0.10).
+   - **"Okay to all" on list 2:** #784 yes, #564 stays no, #342 nothing to do.
+   - **Decided as Adam would:** Koch runs get no combo (copied in groups, marked at the end); Instant Recognition does (#822). Undo: add it to Koch.
+   - **Waiting for Adam:** his ear on dev, then the v1.18.0 release; BACKLOG list 3.
+   - **Next step:** `/away` down BACKLOG list 1, item 12, in order, starting with #814. The branch's docs commits go into dev with the first PR.
+
 231. **2026-12-10 to 12-12: Maknuune words, sing-back, the token audit; moved to a fresh session.** Adam: `/away`, then "Lets park our work now" and a token audit ("Okay to all, except don't remove any ponytail or Graphify related skills or commands", compaction at 300k), then "Yes to both" (`/handoff`, a sonnet `/away` trial) and "do it yourself when relevant" (Claude moves sessions, not him).
    - **On dev, not released since v1.17.0** (STATUS has the list): Maknuune chapters 114–124 with voices, credit and roots (#775–#782, #792), six phrases to a woman (#783), a combo bonus (#787), sing a kept line back (#785, PR #809; the `song_checks` migration is on waymark-dev, read back: claim_song_check and song_checks_per_day are callable by authenticated only), the square's phone startup broken down with `scripts/perf-square.ts` (#786, #806, PR #810), retro 11 (PR #808).
    - **Token audit** (PRs #811, #812): from the transcripts (2026-12-09..12), about 70% of usage was the main session re-sending a median 244k context each step; subagents about 16%; start-up about 88k. Done: `autoCompactWindow` 300000; 17 never-invoked skills and the fullstack-dev-skills plugin removed (ponytail and graphify kept, a CLAUDE.md rule); the correction hook is one line; retro on sonnet; `/handoff` (Claude moves to a fresh session via `create_session` after about two compactions). Adam's account-level items (academic-build skill, a second ponytail copy, the Docs and Artifacts connectors) are his to turn off.
