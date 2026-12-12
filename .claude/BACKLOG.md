@@ -20,12 +20,18 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 9. **A combo bonus inside activities** (#570): a small, reversible version, built (#787, 2026-12-10; +2 XP a combo, 3 a session, provisional).
 10. **The flaky chest test** (#646): waits on its next failure with a trace (not reproduced in 70 runs).
 11. **Tidy and release prep** (2026-12-12, fresh session): closed #565, #569, #570, #774–#777 and #792, all built on dev but left open; drafted the v1.18.0 notes (`docs/process/releases/v1.18.0.md`), with Adam's listening steps.
-12. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
+12. **The queue from Adam's 2026-12-12 "find yourself more work"** (plan: `docs/research/next-work-2026-12-12.md`), in this order:
+    1. #814 Maknuune chapters: titles, themes and the regulars' arc (epic #813)
+    2. #815, #816, #817 regulars road:115–125 with tales and trials
+    3. #822 combos in Instant Recognition
+    4. #784 the word-times spike (paid, about $0.10, Adam's yes)
+    5. #823, #824 three phrases to a woman: sources, then voices
+    6. #818–#821 example sentences for the Maknuune words
+    7. epic #825, Maknuune batch 2: #826–#829
+13. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
 ## 2. Claude thinks it needs Adam (one-word answers)
-- **Word times in songs** (#784): Whisper needs the song's audio file, but our listen only sends the YouTube link to Gemini (`api/song.ts`); getting the file means downloading from YouTube (yt-dlp), which YouTube's terms forbid. Recommend: ask Gemini for word times in the listen it already makes (one prompt change, a small paid spike on 3 songs). Answer: yes / no.
-1. **Pronunciation scoring** (#564): free only through Gemini's free tier, which would send players' recordings to Google (may be used for training). Recommend: no for now; Azure stays a money question.
-2. **Hear it on the dev site** (#342): how the voice sounds, and how often the button shows. Optional; it's built either way.
+- Nothing. Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.
 
 ## 3. Only Adam can do these (workarounds tried)
 - **Listen on dev before the next release** (his ear; Whisper can't judge these; steps in `docs/process/releases/v1.18.0.md`, For Adam): the six forms to a woman (#783), **لو سمحتي first** (Whisper hears it as لو سمحت, so it may sound masculine), and a few Maknuune word voices with ح and ع (#778). A clip he rejects is re-voiced or dropped.
