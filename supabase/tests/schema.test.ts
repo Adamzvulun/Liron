@@ -2599,6 +2599,7 @@ describe('the site’s ceilings on the free AI (task 2.2, ADR 0041)', () => {
     ['claim_partner_reply', 'partner', 500, 'partner_replies', 'replies'],
     ['claim_chat_line', 'chat', 150, 'chat_lines', 'lines'],
     ['claim_voice_line', 'voice', 11, 'voice_lines', 'lines'],
+    ['claim_song_check', 'speech', 1500, 'song_checks', 'checks'],
   ] as const) {
     it(`${fn}: when the site’s day is spent, says so and takes nothing from the player`, async () => {
       await fill(kind, cap - 1);

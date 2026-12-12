@@ -93,6 +93,8 @@ const SING_PROBLEM: Record<string, string> = {
   busy: 'The listening is busy. Try again in a moment.',
   'too-big': 'That was too long. Sing just this line.',
   'not-set-up': 'The listening isn’t set up here yet.',
+  'signed-out': 'Singing checks need a signed-in account.',
+  'not-allowed': 'Singing checks need a signed-in account.',
 };
 
 /** Sing the line back (#785): one recording goes to Groq like "Say it"; heard or not, no score. */

@@ -7,7 +7,8 @@
  * many checks are left today. Errors answer `{ error }` with one of the codes in `SpeechFailure`.
  *
  * Nothing is stored here: the recording goes to Groq and the answer comes back. The Supabase
- * call (claim_speech_check, or claim_song_check with the form field `for=song`) proves sign-in and licence and takes one of today's checks.
+ * call takes one of today's checks: claim_speech_check proves sign-in and licence; with the form
+ * field `for=song`, claim_song_check proves sign-in only, as the songs need (#785).
  *
  * Self-contained on purpose: Vercel compiles this file on its own, so it imports nothing from
  * src/ (whose imports end in `.ts`).

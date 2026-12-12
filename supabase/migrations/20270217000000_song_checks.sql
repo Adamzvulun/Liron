@@ -12,6 +12,8 @@ revoke all on public.song_checks from anon, authenticated;
 
 create function public.song_checks_per_day() returns integer
 language sql immutable set search_path = '' as $$ select 30 $$;
+revoke execute on function public.song_checks_per_day() from public, anon;
+grant execute on function public.song_checks_per_day() to authenticated;
 
 create function public.claim_song_check() returns integer
 language plpgsql security definer set search_path = '' as $$

@@ -435,7 +435,6 @@ describe('two players, one database (task 2.4, #325)', () => {
       'level_for_xp(p_xp bigint)',
       'partner_replies_per_day()',
       'speech_checks_per_day()',
-      'song_checks_per_day()',
       'touch_updated_at()',
       'xp_for_level(p_level integer)',
     ];
