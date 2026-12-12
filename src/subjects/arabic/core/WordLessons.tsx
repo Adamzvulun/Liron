@@ -50,7 +50,7 @@ const focusOnOpen = (el: HTMLElement | null) => el?.focus();
 
 type Stage =
   /** `from`: the view just closed, whose button takes the focus back (#803). */
-  | { kind: 'start'; from?: 'book' | 'roots' }
+  | { kind: 'start'; from?: 'book' | 'roots' | 'tales' }
   | { kind: 'card'; card: GrammarCard; fresh: CoreWord[]; words: CoreWord[] }
   | { kind: 'book'; open: GrammarCard | null }
   | { kind: 'tales'; open: Tale | null }
@@ -349,6 +349,7 @@ export function WordLessons({
                 type="button"
                 className="lesson__plain"
                 onClick={() => setStage({ kind: 'tales', open: null })}
+                autoFocus={stage.from === 'tales'}
               >
                 Tales · {tales.length}
               </button>
@@ -474,7 +475,9 @@ export function WordLessons({
         ) : (
           <div className="lesson__card lesson__start">
             <p className="lesson__kicker">The innkeeper’s table · tales</p>
-            <h2 className="lesson__title">Tales at the table</h2>
+            <h2 className="lesson__title" tabIndex={-1} ref={focusOnOpen}>
+              Tales at the table
+            </h2>
             <p>Each regular whose trial you’ve passed tells you a tale, in words you know.</p>
             <ul className="arabic__book">
               {tales.map((t) => (
@@ -493,7 +496,7 @@ export function WordLessons({
               <button
                 type="button"
                 className="lesson__plain"
-                onClick={() => setStage({ kind: 'start' })}
+                onClick={() => setStage({ kind: 'start', from: 'tales' })}
               >
                 Back to the table
               </button>
