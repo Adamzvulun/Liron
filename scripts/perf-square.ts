@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion -- a probe over untyped trace JSON */
 // The square on a throttled phone (docs/research/square-phone-perf-2026-12.md, #786, #806).
 // Run: VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_e2e npm run build
 //      node --experimental-strip-types scripts/perf-square.ts [runs]
