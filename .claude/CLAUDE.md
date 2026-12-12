@@ -58,7 +58,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 
 **Roles.** Adam is the project manager: he says *what* is needed and sets priorities. Claude, in the main session, is the orchestrator and tech lead: it decides *how*, breaks the work down, picks agents, runs them, verifies, and reports. The team is in [`agents/ROSTER.md`](agents/ROSTER.md).
 
-**Fresh sessions (Adam, 2026-12-12).** A long session re-sends its whole context on every step (the token audit: about 70% of all usage). When the context is heavy or the next task is unrelated, run `/handoff` yourself; Adam does not type `/clear`.
+**Fresh sessions (Adam, 2026-12-12).** A long session re-sends its whole context on every step (the token audit: about 70% of all usage). After about two compactions in one session, or before a big task unrelated to the last one, run `/handoff` yourself; Adam does not type `/clear`.
 
 **Budget (Adam, 2026-11-26: a small plan, tokens are scarce).** A subagent starts cold and re-reads what it needs, so delegating costs more than doing a small task inline. Do small, clear work yourself. Delegate big, parallel or isolated work, and lookups whose file dumps would fill your context. Prefer haiku for lookups and sonnet for building and every review, docs included; use opus agents sparingly. Give each agent paths, the exact task, its terms, and what earlier tasks already built that it relies on (which functions, and what they do now), not pasted file contents.
 
