@@ -45,6 +45,7 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-12-12 | Adam's correction | a classifier block is retried as the turn's last call, never asked for in words; edits to `.claude/` rules go last | f50583c2 | approval asks in words to Adam (target 0) | |
 | 2026-12-12 | #51 (retro 12, Adam's OK) | /handoff brief in three parts, the next-step rule once, HANDOFF's Latest line moved each handoff | a0fbd47c | Correction rows about /handoff (3 in retro 12's window; target 0); stalls Adam reports himself (target 0) | |
 | 2026-12-12 | #54 (retro 12) | retro 1–8 notes in CHANGELOG rolled into one paragraph | 58725bb2 | CHANGELOG.md size (53.2 KB to 47.8 KB); no later retro asks for a deleted figure | |
 | 2026-12-12 | #52 (retro 12) | builder greps for a service's name to update every privacy text (guide.json, the screen's notice, Settings → Services) | b04d4c4a | review-fix commits for privacy text after a builder hand-back (2 in 24 days; target 0) | |
