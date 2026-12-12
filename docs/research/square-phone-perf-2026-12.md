@@ -6,7 +6,7 @@ Playwright chromium, Pixel 7 descriptor (the `phone` project), CDP `Emulation.se
 rate 4, the production build behind `vite preview`, fake Supabase `signedIn` (as `city-speed.spec.ts`).
 One cold load of `/`, then 5 s idle. Recorded with a `longtask` observer, a Chrome trace
 (`devtools.timeline`, `v8.execute`) and the CDP sampling profiler (a non-minified build, for names).
-A second profile ran `paintCity()` alone in Node. The probe scripts were throwaway and are not kept, so this can't be re-run as is: #806 keeps one.
+A second profile ran `paintCity()` alone in Node. The first probes were throwaway; since #806 `scripts/perf-square.ts` is kept (build with the e2e Supabase variables, then `node --experimental-strip-types scripts/perf-square.ts 4`; the header has the full command). It takes the numbers below in one trace (`devtools.timeline` with stacks) and a `longtask` observer, so its times run a little above the first measurements (the trace costs something).
 Three cold runs, read together: a run moves by about a sixth.
 
 ## Numbers (before; nothing was changed)
@@ -26,7 +26,7 @@ Three cold runs, read together: a run moves by about a sixth.
 third, then `smooth` (path strings), `segments` (the sprite split) and `soft`. No function holds
 more than a quarter of it.
 
-## Not found out
+## Not found out (before #806)
 
 - What the other 300-440 ms of the longest task is (the render, parsing, setup): the profile wasn't broken down past `paintCity`.
 - Whether the layout work is a forced reflow.
@@ -52,3 +52,19 @@ and clickable 3× the yardstick. No budget number changed. Adam's feel on his ow
 final check; if the first second there feels slow, the order above is where to start.
 
 The load-budget spec on the same day (best of four rounds, yardstick about 330 ms): drawn 1.3x, clickable 1.3x, back 1.6x, against ceilings of 3, 3 and 2.6. The frame budget passed (square idle compositor 492 ms/s against a reference of 152).
+
+## Breakdown and the road tried later (#806, 2026-12-12)
+
+Four cold runs of the committed probe, 4× slowed, no code changed:
+
+| What | Result |
+| --- | --- |
+| Long tasks | 5-6: about 560-620, 285-295, 137-146, then two of 50-70 ms (and one early 65-87 ms) |
+| Longest task (`main` running) | 558-617 ms; `city:paint` inside it 223-253 ms |
+| That task's own time, by event | `FunctionCall` (script: the render, `paintCity`, setup) 370-400 ms, layout 40-55, style recalc 42-50, scavenger GC 20-56, HTML parse about 25, microtasks 15-25 |
+| Next task | 285-300 ms: about 235 ms with no trace event under it (the browser's own work between the draw and the pictures, not named by the trace), style recalc 48-87, layout 15-20 |
+| Layout inside the longest task | 33-50 ms, forced by script: `useStage` reads `clientWidth` and `clientHeight` (`panning`) in a layout effect, right after React inserted the square |
+
+So the 300-440 ms beyond `paintCity` is mostly script (about 150 ms more than `paintCity`: React's first render and the module setup) plus about 100 ms of layout, style and GC. The 220-270 ms "layout" task is not a forced reflow and is not mostly layout: layout is 15-20 ms of it and style 50-90; the rest the trace doesn't name. The one forced layout is the stage's size read, which is needed to size the stage and runs once; it costs 33-50 ms slowed, and moving it (a CSS-only fit) is a bigger change than this task.
+
+**The road after the first draw, tried and reverted.** The compass (`useCompass`) is the only caller of the Arabic road (`subject.road` in `compass.ts`, loaded by `import('./road.ts')` in `subjects/arabic/index.ts`), and it already starts after the state loads, in parallel with the draw. Delaying it by 600 ms with a `setTimeout` gave the same picture: first draw 1464 ms against 1459 ms (four runs each, same session), the same 5-6 long tasks of the same sizes. The 55-65 ms tasks are not the road chunks alone; they just move. No gain, so the code was reverted and the compass is unchanged (its e2e wasn't needed).
