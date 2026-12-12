@@ -56,6 +56,7 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-12-12 | Adam's correction | /handoff: never hand off into idle (the next step is a task to start; an empty list 1 means top it up), and the reply limit comes first in the prompt | ca09670 | new sessions start work without Adam's word; their first reply within its limit | |
 | 2026-12-12 | Adam's ask (review fix) | /handoff never grants /away, loads away.md with its limits, checks the new session's base; one trigger (two compactions) in CLAUDE.md | b05b9dc | no session started in /away without Adam's go | |
 | 2026-12-12 | Adam's ask | /handoff: Claude moves the work to a fresh cloud session when the context is heavy; the next /away starts on sonnet as a trial | a50896e | main-session median context per step; first-pass rate and tokens per task on sonnet vs opus | |
 | 2026-12-12 | Adam's ask (token audit, review fix) | reviewer drops its load of two removed skills; the correction reminder keeps the LOG and tell-Adam steps | 2736c3c | no Skill call to a missing skill; Correction: rows still logged | |
