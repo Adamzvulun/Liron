@@ -123,9 +123,9 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 
 The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); each opens on one decision of Adam's.
 
-- **Now:** v1.18.0 (new words and their roots) is going out; Adam listens to the six phrases and some Maknuune voices on the live site.
+- **Now:** v1.18.0 (new words and their roots) is live; Adam listens to the six phrases and some Maknuune voices on the live site.
 - **Next:**
-  - **1.18.0, new words and their roots:** release PR, Adam's go 2026-12-12;
+  - **1.18.0, new words and their roots:** released 2026-12-12 (#832);
   - **1.17.0, the regulars speak:** released 2026-12-10 (#791);
   - **1.16.0, songs:** released 2026-12-09 (15.6);
   - **2.0.0, the Fellowship opens:** a first real friend (3.7), then reset emails through Resend, a weekly league and backups (ADR 0062).
