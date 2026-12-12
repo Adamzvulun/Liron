@@ -5,7 +5,7 @@ model: sonnet
 effort: medium
 tools: Read, Edit, Write, Grep, Glob, Bash
 maxTurns: 40
-autoCompactWindow: 450000
+autoCompactWindow: 300000
 memory: project
 skills:
   - ponytail

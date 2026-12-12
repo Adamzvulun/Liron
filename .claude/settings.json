@@ -1,5 +1,5 @@
 {
-  "autoCompactWindow": 450000,
+  "autoCompactWindow": 300000,
   "env": {
     "GRAPHIFY_QUERY_LOG_DISABLE": "1"
   },

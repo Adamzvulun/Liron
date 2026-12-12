@@ -16,7 +16,7 @@ The team the orchestrator (the main Claude session) delegates to. The orchestrat
 
 ## The code graph (graphify)
 - **Who queries the graph, and who doesn't:** [`../CLAUDE.md`](../CLAUDE.md#orchestrator) (The code graph).
-- **Long runners** (`architect`, `agent-architect`, `reviewer`, `builder`) carry `autoCompactWindow: 450000`, as the main session does in `settings.json`. The short ones keep the default.
+- **Long runners** (`architect`, `agent-architect`, `reviewer`, `builder`) carry `autoCompactWindow: 300000`, as the main session does in `settings.json`. The short ones keep the default.
 
 ## Escalation
 - A failing task goes to the same agent once more with the error. Next it moves up: `builder` to `effort: high` (say so in the prompt), then `architect`. The second failure on the same task goes to Adam.
