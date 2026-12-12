@@ -244,7 +244,7 @@ Phase 15 (#522), planned as v1.13.0: paste a YouTube link and learn the song, li
 
 Everything `dev` held on 2026-12-10: the regulars' voices with *Hear it* (#342, ADR 0064), our own four phrases with audio (#769), songs heard by ear (pasted lyrics, Tarab's words, LRCLIB for two-script titles, Hydrogen first) and the audits since v1.16.0. Notes: [releases/v1.17.0.md](releases/v1.17.0.md).
 
-### v1.18.0 — New words, and their roots *(release PR, Adam's go 2026-12-12)*
+### v1.18.0 — New words, and their roots *(released 2026-12-12, #832)*
 
 Everything `dev` held on 2026-12-12: the Maknuune chapters 114–124 with voices, credit and roots (epic #774), six phrases to a woman (#783), a combo bonus (#787), singing a kept line back (#785). Notes: [releases/v1.18.0.md](releases/v1.18.0.md).
 
@@ -254,7 +254,7 @@ The map above was drawn before [ADR 0049](../decisions/0049-one-zero-ships-what-
 
 | Version | Chapter | What's new in kind | Opens when | Inside it (Y releases) |
 |---|---|---|---|---|
-| **1.18.0** | (still 1.x) New words, and their roots | Chapters past the deck, from Maknuune, with a root explorer | Release PR, Adam's go 2026-12-12 ([notes](releases/v1.18.0.md)) | The first batch of 4.0.0's more road, shipped as 1.x since it is more of the same kind |
+| **1.18.0** | (still 1.x) New words, and their roots | Chapters past the deck, from Maknuune, with a root explorer | Released 2026-12-12 ([notes](releases/v1.18.0.md)) | The first batch of 4.0.0's more road, shipped as 1.x since it is more of the same kind |
 | **1.17.0** | (still 1.x) The regulars speak | The regulars read their lines aloud (*Hear it*), songs heard by ear get better | Released 2026-12-10 ([notes](releases/v1.17.0.md)) | Built free on Gemini ([ADR 0064](../decisions/0064-the-regulars-speak-aloud.md)); 3.0.0 keeps the paid voices |
 | **1.16.0** | (still 1.x) Songs | Learn lines from a song you paste | Released 2026-12-09 ([notes](releases/v1.16.0.md)) | Then 1.x stays open for small things: the combo bonus (#570, shipped in v1.18.0), pre-rendered scenery (#137) |
 | **2.0.0** | **The Fellowship opens** | Waymark stops being a game for one: a real friend plays beside Adam | Adam adds a first friend (3.7, #332), after trying [FRIENDS.md](FRIENDS.md) once (gate 2.3) | 2.1 reset emails through Resend (#567, ADR 0062); 2.2 a weekly league (#571); 2.3 weekly encrypted backups (#568, ADR 0062), since a friend's progress is data we keep for someone else |
