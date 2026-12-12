@@ -180,6 +180,17 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 
 The function's `method` (405) is never sent by the corner. The corner's own lines that aren't function errors (a held or unmatched paste, the player's own errors, the review cards) are in the requirements above, not here.
 
+**Tried live on dev (#757, 2026-12-12).** Four odd videos, through the same calls the corner makes. The first three ended as designed and the fourth played. The oud, the French song and the lyric video each spent a listen; the embed-off video didn't, and no song's paid tries (`paid_tries`) went up:
+
+| Video | What happened |
+| --- | --- |
+| A live concert whose owner turned off embedding | Refused at once by the server's embed check: `cant-embed` (no listen spent) |
+| An oud taqsim, no voice | Listened once, then `failed` with `no-singing` |
+| A French song (Piaf, live) | Listened once, then `failed` with `not-arabic` |
+| A record label's lyric video (Mohammed Assaf) | `ready`, matched to Tarab, dialect Palestinian; explained |
+
+A live recording that can be embedded is still untried.
+
 ## Tarab matching (ADR 0063)
 
 A song heard by ear (no LRCLIB lyrics) is matched to the Tarab lyrics dataset (CC BY 4.0, 34,240 songs) inside `api/song.ts`, before it is saved.
