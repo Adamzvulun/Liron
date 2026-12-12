@@ -1050,7 +1050,7 @@
    - **Done:** closed 8 built-but-open issues (#565, #569, #570, #774–#777, #792); drafted `docs/process/releases/v1.18.0.md` with Adam's listening steps; the plan `docs/research/next-work-2026-12-12.md`; epics #813 (Maknuune regulars, titles, sentences) and #825 (Maknuune batch 2), issues #814–#824, #826–#829; #784 rewritten as Adam's yes (Gemini word times, about $0.10).
    - **"Okay to all" on list 2:** #784 yes, #564 stays no, #342 nothing to do.
    - **Decided as Adam would:** Koch runs get no combo (copied in groups, marked at the end); Instant Recognition does (#822). Undo: add it to Koch.
-   - **Waiting for Adam:** his ear on dev, then the v1.18.0 release; BACKLOG list 3.
+   - **Waiting for Adam:** his ear on the live site (he gave the v1.18.0 go without listening, later on 2026-12-12); BACKLOG list 3.
    - **Next step:** `/away` down BACKLOG list 1, item 12, in order, starting with #814. The branch's docs commits go into dev with the first PR.
 
 231. **2026-12-10 to 12-12: Maknuune words, sing-back, the token audit; moved to a fresh session.** Adam: `/away`, then "Lets park our work now" and a token audit ("Okay to all, except don't remove any ponytail or Graphify related skills or commands", compaction at 300k), then "Yes to both" (`/handoff`, a sonnet `/away` trial) and "do it yourself when relevant" (Claude moves sessions, not him).
