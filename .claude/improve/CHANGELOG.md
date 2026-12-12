@@ -56,6 +56,10 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-12-12 | Adam's ask (token audit) | autoCompactWindow 450000 → 300000 (settings and the four long-running agents) | 62a238c | main-session median context per step (was 244k) and total tokens per task (was about 115k subagent tokens) | |
+| 2026-12-12 | Adam's ask (token audit) | 17 never-invoked skills and the fullstack-dev-skills plugin removed; ponytail and graphify kept | 1d5dd43 | session-start context (was about 88k); no task needs a removed skill | |
+| 2026-12-12 | Adam's ask (token audit) | the correction reminder shortened to one line | 2eb8b3a | tokens per prompt; corrections still logged with an improve: rule | |
+| 2026-12-12 | Adam's ask (token audit) | retro runs on sonnet, not opus | f8d2140 | retro cost per run (6 opus runs cost as much as about 30 reviewer runs); proposals still useful | |
 | 2026-12-12 | #50 | the LOG's Result column header names the four results | 461c0de | rows whose Result is outside the legend (10 of 10; target 0); rows with review-fix commits but no reviewer named (1; target 0) | |
 | 2026-12-12 | #48 | the builder checks its base sha before it edits; ROSTER notes the stale-base case | 6a9fcd0 | LOG lessons about a stale base, for a builder or a reviewer (1 logged in this window; target 0) | |
 | 2026-12-12 | #47 | the builder tests the no-deck account and checks shown against saved | 82abbf4 | first-time pass on builder rows (0 of 6); review-fix commits that add a no-deck test or a shown-against-saved test (2 in this window; target 0) | |
