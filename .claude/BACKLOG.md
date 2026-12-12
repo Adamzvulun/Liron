@@ -20,7 +20,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 11. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
 ## 2. Claude thinks it needs Adam (one-word answers)
-0. **Word times in songs** (#784): Whisper needs the song's audio file, but our listen only sends the YouTube link to Gemini (`api/song.ts`); getting the file means downloading from YouTube (yt-dlp), which YouTube's terms forbid. Recommend: ask Gemini for word times in the listen it already makes (one prompt change, a small paid spike on 3 songs). Answer: yes / no.
+- **Word times in songs** (#784): Whisper needs the song's audio file, but our listen only sends the YouTube link to Gemini (`api/song.ts`); getting the file means downloading from YouTube (yt-dlp), which YouTube's terms forbid. Recommend: ask Gemini for word times in the listen it already makes (one prompt change, a small paid spike on 3 songs). Answer: yes / no.
 1. **Pronunciation scoring** (#564): free only through Gemini's free tier, which would send players' recordings to Google (may be used for training). Recommend: no for now; Azure stays a money question.
 2. **Hear it on the dev site** (#342): how the voice sounds, and how often the button shows. Optional; it's built either way.
 
