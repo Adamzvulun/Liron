@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { SpeechError } from '../../../core/speech.ts';
+import { judge } from '../phrases/understood.ts';
+import { useRecorder } from '../phrases/useRecorder.ts';
 import { seeded } from '../lesson/questions.ts';
 import type { SongLine } from './api.ts';
 import {
@@ -84,15 +87,85 @@ async function loadCards(db: SupabaseClient, api: SubjectApi): Promise<Card[]> {
   });
 }
 
+const SING_PROBLEM: Record<string, string> = {
+  'daily-limit': 'That’s all the singing checks for today.',
+  'site-limit': 'The listening is used up for everyone today.',
+  busy: 'The listening is busy. Try again in a moment.',
+  'too-big': 'That was too long. Sing just this line.',
+  'not-set-up': 'The listening isn’t set up here yet.',
+  'signed-out': 'Singing checks need a signed-in account.',
+  'not-allowed': 'Singing checks need a signed-in account.',
+};
+
+/** Sing the line back (#785): one recording goes to Groq like "Say it"; heard or not, no score. */
+function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
+  const rec = useRecorder();
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const sent = useRef<Blob | null>(null);
+  const { blob, reset } = rec;
+  useEffect(() => {
+    if (!blob || sent.current === blob) return;
+    sent.current = blob;
+    let live = true;
+    setBusy(true);
+    api.transcribe(blob, 'song').then(
+      (heard) => {
+        if (!live) return;
+        setBusy(false);
+        reset();
+        setNote(judge(heard.text, line).understood ? 'Heard it' : 'Not heard yet: try again');
+      },
+      (e: unknown) => {
+        if (!live) return;
+        setBusy(false);
+        reset();
+        const problem = e instanceof SpeechError ? e.problem : 'failed';
+        setNote(SING_PROBLEM[problem] ?? 'The listening didn’t work just now. Try again later.');
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, blob, reset, line]);
+  if (rec.state === 'unsupported') return null;
+  const recording = rec.state === 'recording';
+  return (
+    <div>
+      <button
+        type="button"
+        className="lesson__plain"
+        disabled={busy || rec.state === 'starting'}
+        aria-pressed={recording}
+        onClick={() => {
+          setNote('');
+          if (recording) rec.stop();
+          else void rec.start();
+        }}
+      >
+        {busy ? 'Listening…' : recording ? '■ Stop' : '🎙 Sing it'}
+      </button>
+      {rec.state === 'denied' && (
+        <p className="song__small">The microphone is off for this site.</p>
+      )}
+      <p className="song__small" role="status">
+        {note}
+      </p>
+    </div>
+  );
+}
+
 /**
  * One card: YouTube's player plays the line (from its start to the next line's, then pauses) with
  * nothing drawn over it, and the line is written below with its missing word or words to choose.
  */
 function CardView({
+  api,
   card,
   onDone,
   onRemove,
 }: {
+  api: SubjectApi;
   card: Card;
   onDone: (tries: Tries[]) => void;
   onRemove: () => Promise<boolean>;
@@ -255,6 +328,7 @@ function CardView({
                   ? 'Right this time.'
                   : 'Not this time. Here is the line.'}
             </p>
+            <SingCheck api={api} line={card.words.join(' ')} />
             <button type="button" className="lesson__go" onClick={() => onDone(done)} autoFocus>
               Next
             </button>
@@ -391,7 +465,13 @@ export function SongReview({
         )}
         {Array.isArray(cards) && !cards.length && <p>No kept lines are due. Come back later.</p>}
         {card && (
-          <CardView key={card.item} card={card} onDone={next} onRemove={() => remove(card)} />
+          <CardView
+            key={card.item}
+            api={api}
+            card={card}
+            onDone={next}
+            onRemove={() => remove(card)}
+          />
         )}
         {Array.isArray(cards) && cards.length > 0 && !card && (
           <>

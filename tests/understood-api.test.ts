@@ -10,9 +10,14 @@ const ENV: Env = {
 const recording = (bytes = 1000, type = 'audio/webm;codecs=opus') =>
   new Blob([new Uint8Array(bytes)], { type });
 
-function request(audio: Blob | null = recording(), token: string | null = 'user-token') {
+function request(
+  audio: Blob | null = recording(),
+  token: string | null = 'user-token',
+  use?: string,
+) {
   const body = new FormData();
   if (audio) body.append('audio', audio, 'phrase');
+  if (use !== undefined) body.append('for', use);
   return new Request('https://waymark.example/api/understood', {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -59,6 +64,26 @@ describe('POST /api/understood (ADR 0014)', () => {
       prompt: expect.stringContaining('باللهجة الفلسطينية'),
     });
     expect((sent.get('file') as File).name).toBe('phrase.webm');
+  });
+
+  it('takes the check from the song allowance for `for=song`, and Say it’s without it (#785)', async () => {
+    const song = services();
+    expect(
+      (await handle(request(recording(), 'user-token', 'song'), ENV, song.fetchFn)).status,
+    ).toBe(200);
+    expect(song.calls[0]?.url).toBe('https://project.supabase.co/rest/v1/rpc/claim_song_check');
+    const plain = services();
+    await handle(request(), ENV, plain.fetchFn);
+    expect(plain.calls[0]?.url).toMatch(/\/claim_speech_check$/);
+  });
+
+  it('refuses any other `for` before claiming or sending anything (#785)', async () => {
+    for (const use of ['', 'speech', 'Song', 'song ']) {
+      const { calls, fetchFn } = services();
+      const res = await handle(request(recording(), 'user-token', use), ENV, fetchFn);
+      expect(await json(res)).toEqual({ status: 400, body: { error: 'bad-request' } });
+      expect(calls).toHaveLength(0);
+    }
   });
 
   it('gives the claim and Groq a timeout each, since the check is spent first (#735)', async () => {

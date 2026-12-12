@@ -13,7 +13,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 4. **A root explorer** (#569): Maknuune gives each word's root, which un-parks it after #565: #781 (data) and #782 (screen) built, 2026-12-10.
 5. **The forms to a woman** (#566): six built (#783, 2026-12-10); Adam listens on dev (list 3).
 6. **Word-level timing in songs** (#784): parked, see list 2.
-7. **Scoring your singing by what's heard** (#785): building (2026-12-12), the Say it path with its own cap of 30 a day.
+7. **Scoring your singing by what's heard** (#785): done (2026-12-12), PR into dev. Sign-in only, as the songs are (no licence): provisional.
 8. **The phone's speed** (#137): measure the square under a throttled phone profile, measured 2026-12-10, no single safe fix (#786, docs/research/square-phone-perf-2026-12.md); the follow-up is #806. Adam's feel on his phone stays the final check.
 9. **A combo bonus inside activities** (#570): a small, reversible version, built (#787, 2026-12-10; +2 XP a combo, 3 a session, provisional).
 10. **The flaky chest test** (#646): waits on its next failure with a trace (not reproduced in 70 runs).
@@ -36,6 +36,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 ## Decisions while Adam was away (2026-12-12, /away)
 - **#784 parked, #785 built first:** #784's spike needs the song audio, which only a YouTube download gives (against YouTube's terms); #785 doesn't depend on it. Undo: run the spike once Adam says yes to a source.
 - **#785's own cap: 30 sung checks a day**, a separate counter from Say it's 100, same Groq key (Groq's free tier is about 2,000 a day for the key). Provisional; one SQL function to change.
+- **#785 needs sign-in, not a licence**, matching the songs (api/song.ts checks sign-in only); anonymous guests are refused. Provisional; undo: add the licence check from claim_speech_check to claim_song_check.
 - **The two remaining niche songs** (Sanaa Moussa, Kamilya Jubran) ran on dev under Adam's 2026-12-10 OK: both heard, written and explained (about 20 s each). Five of five now.
 - **#803 rode along in PR #807:** #807 (docs only) went red on a PGlite hook timeout, and the CI re-run API is refused from here, so the next reviewed commit gave it a fresh run. Undo: none needed; each issue is closed by name.
 - **Retro 11 run** (10 tasks since retro 10).

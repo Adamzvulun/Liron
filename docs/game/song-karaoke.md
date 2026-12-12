@@ -112,6 +112,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 - **Privacy.**
   - The song's title and length go to LRCLIB, to look up its lyrics.
   - The video's link, its lyrics and its title go to Gemini and Claude, and to Groq, which explains lines as a backup. Never anything the player typed goes, except a word a player fixes, which is part of the song.
+  - When a player sings a kept line back (#785), the recording goes to Groq Whisper to be written down, through the same `api/understood.ts` as Say it (ADR 0014), with its own cap of 30 a day (`claim_song_check`, any signed-in player). Nothing is stored; the browser judges the text and shows heard or not heard.
   - YouTube sees the video play, as on YouTube itself.
   - Both facts go on the guidebook’s songs page (with 15.4; there is no separate privacy page).
 - **Speed.**
@@ -232,5 +233,5 @@ A song heard by ear (no LRCLIB lyrics) is matched to the Tarab lyrics dataset (C
 ## Out of scope (kept, not dropped)
 
 - Word-level timing heard from the audio (lines are timed; words are estimated within a line).
-- Singing back and being scored on it (that's the voice work of #342).
+- A pitch or timing score for singing (#342). Singing a kept line back is checked as heard or not heard, with no number (#785).
 - Songs in the Morse track. A Morse "song" is the rhythm itself, and that's the Radio Room.
