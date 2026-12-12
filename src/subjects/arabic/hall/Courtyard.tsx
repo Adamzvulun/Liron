@@ -21,7 +21,7 @@ import { WORD_CHAPTERS } from '../core/coreWords.ts';
 import { currentPair } from '../echo/pairs.ts';
 import { opensAt } from '../../../core/road/road.ts';
 import { RoadLine } from '../../../core/road/RoadLine.tsx';
-import { ARABIC_ROAD, arabicDone, arabicRoad } from '../road.ts';
+import { ARABIC_ROAD, arabicDone, arabicRoad, FINALE_CHAPTER } from '../road.ts';
 import { useRoadFacts } from '../../../core/road/facts.ts';
 import { FINALE_STORY, finaleOpen } from '../finale/stranger.ts';
 import './khan.css';
@@ -306,7 +306,7 @@ function Scene({
         ? {
             // The Long Road In's finale (task 4.2): a stranger at the very gate you came in by.
             name: FINALE_STORY.title,
-            where: 'Finale · Chapter 115 · at the gate',
+            where: `Finale · Chapter ${FINALE_CHAPTER} · at the gate`,
             open: 'gate' as const,
           }
         : undefined;
@@ -319,7 +319,7 @@ function Scene({
       <p className="khan__kicker">Main questline · {quest.chapter.questline}</p>
       <h2 className="khan__chapter">
         {atGate
-          ? `Chapter 115: ${FINALE_STORY.title}`
+          ? `Chapter ${FINALE_CHAPTER}: ${FINALE_STORY.title}`
           : `Chapter ${road?.regular.number ?? 1}: ${road?.regular.title ?? quest.chapter.title}`}
       </h2>
       <blockquote className="khan__beat">
