@@ -40,7 +40,7 @@ const makChapters: WordChapter[] = Array.from(
   { length: Math.ceil(makWords.length / MAK_PER_CHAPTER) },
   (_, n) => {
     const chapter = DECK_CHAPTERS.length + n + 1;
-    // A chapter without an entry keeps a plain title; tests/maknuune.test.ts fails until it has one.
+    // A chapter without an entry keeps a plain title; tests/maknuune-chapters.test.ts fails until it has one.
     const own = makTitleOf.get(chapter);
     return {
       chapter,

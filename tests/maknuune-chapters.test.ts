@@ -21,6 +21,12 @@ describe('Maknuune chapters', () => {
     },
   );
 
+  it('has one title entry per chapter, none stray', () => {
+    const nums = MAK.map((c) => c.chapter);
+    expect(new Set(nums).size).toBe(nums.length);
+    expect(MAK.length).toBe(11);
+  });
+
   it('gives no Maknuune chapter a title another chapter has', () => {
     const deck = new Set(
       WORD_CHAPTERS.filter((c) => c.chapter < FIRST_MAK_CHAPTER).map((c) => c.title),
