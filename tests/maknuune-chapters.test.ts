@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { innSheets } from '../api/partner.ts';
+import { taleOf } from '../src/subjects/arabic/core/tales.ts';
 import { FIRST_MAK_CHAPTER, WORD_CHAPTERS } from '../src/subjects/arabic/core/wordChapters';
+import { REGULARS } from '../src/subjects/arabic/questline.ts';
 
 // #814: every Maknuune chapter has a title and a theme of its own, and the arc lists its regulars.
 const MAK = WORD_CHAPTERS.filter((c) => c.chapter >= FIRST_MAK_CHAPTER);
@@ -40,5 +43,28 @@ describe('Maknuune chapters', () => {
     const doc = readFileSync('docs/game/maknuune-regulars.md', 'utf8');
     for (let n = 115; n <= 125; n++) expect(doc).toContain(`road:${n} `);
     expect((doc.match(/^\| road:\d+ /gm) ?? []).length).toBe(11);
+  });
+});
+
+describe('Maknuune regulars (#815)', () => {
+  const regulars = REGULARS.filter((r) => r.wordChapter >= FIRST_MAK_CHAPTER);
+  it('have a tale titled with their own first name, and a chapter title and theme of their own', () => {
+    expect(regulars.length).toBeGreaterThan(0);
+    for (const r of regulars) {
+      const first = r.who.split(/[ ,]/)[0] ?? '';
+      expect(taleOf(r.number)?.title, r.who).toContain(first);
+    }
+  });
+  it('are told the chat sheet’s theme and glosses of their chapter', () => {
+    const sheets = innSheets();
+    for (const r of regulars) {
+      const chapter = WORD_CHAPTERS[r.wordChapter - 1];
+      expect(sheets.get(r.number)?.theme).toBe(chapter?.theme.slice(0, 160));
+      const glosses = [...new Set(chapter?.words.map((w) => w.gloss.slice(0, 40)))];
+      expect(sheets.get(r.number)?.words).toEqual(
+        glosses.slice(0, sheets.get(r.number)?.words.length),
+      );
+      expect(sheets.get(r.number)?.words.length).toBeGreaterThan(5);
+    }
   });
 });

@@ -314,6 +314,24 @@ export function innSheets(): Map<number, InnSheet> {
       return [c.chapter, c] as const;
     }),
   );
+  // The Maknuune chapters follow the deck's, 30 voiced words each (wordChapters.ts, #779, #814).
+  const json = (f: string) =>
+    JSON.parse(readFileSync(join(process.cwd(), 'content', 'arabic', f), 'utf8')) as Record<
+      string,
+      never
+    >;
+  const voiced = new Set<number>((json('maknuune-voiced.json').ids ?? []) as number[]);
+  const makGlosses = ((json('maknuune-words.json').words ?? []) as { id: number; gloss: string }[])
+    .filter((w) => voiced.has(w.id))
+    .map((w) => ({ gloss: w.gloss.replace(/;\s*/g, '; ') }));
+  const first = Math.max(...chapters.keys()) + 1;
+  for (const c of (json('maknuune-chapters.json').chapters ?? []) as {
+    chapter: number;
+    theme: string;
+  }[]) {
+    const at = (c.chapter - first) * 30;
+    chapters.set(c.chapter, { ...c, words: makGlosses.slice(at, at + 30) });
+  }
   sheets = new Map(
     read('questline.json')
       .items.filter((i) => i.type === 'regular')

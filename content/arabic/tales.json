@@ -3748,6 +3748,134 @@
           }
         ]
       }
+    },
+    {
+      "id": "tale:road:115",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 114,
+        "regular": "road:115",
+        "title": "Maysa’s first house",
+        "lines": [
+          {
+            "arabic": "بَيْتي الجْديد!",
+            "latin": "bēti ijjdīd!",
+            "english": "My new house!"
+          },
+          {
+            "arabic": "عِنْدي مِفْتاح وكُرْسي.",
+            "latin": "3índi miftāɧ w kúrsi.",
+            "english": "I have a key and a chair."
+          },
+          {
+            "arabic": "والشّارِع؟ كْبير وحِلو!",
+            "latin": "w iššāri3? kbīr w ɧílu!",
+            "english": "And the street? Big and nice!"
+          },
+          {
+            "arabic": "اليوْم عِنْدي حَفْلة!",
+            "latin": "ilyōm 3índi ɧáfle!",
+            "english": "Today I have a party!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:116",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 115,
+        "regular": "road:116",
+        "title": "Bashar’s week before Eid",
+        "lines": [
+          {
+            "arabic": "العيد بعْد أُسْبوع!",
+            "latin": "il3īd ba3d usbū3!",
+            "english": "Eid is a week away!"
+          },
+          {
+            "arabic": "المحَلّ مَليان ناس.",
+            "latin": "ilmaɧáll mályān nās.",
+            "english": "The shop is full of people."
+          },
+          {
+            "arabic": "والسّاعة؟ مِش شُغّالة!",
+            "latin": "wissā3a? miš šuɣɣāle!",
+            "english": "And the clock? It doesn’t work!"
+          },
+          {
+            "arabic": "بِدّي أطْلَع عالبَحْر مَع العيْلة!",
+            "latin": "biddi aʈla3 3albáɧr ma3 il3ēle!",
+            "english": "I want to go to the sea with the family!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:117",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 116,
+        "regular": "road:117",
+        "title": "Jihad’s test",
+        "lines": [
+          {
+            "arabic": "عُمْري أرْبعين، وبِدّي أسوق!",
+            "latin": "3umri arba3īn, w biddi asūg!",
+            "english": "I’m forty, and I want to drive!"
+          },
+          {
+            "arabic": "الطّريق طْويل، والشُّرْطة قْريبة.",
+            "latin": "iʈʈarīg ʈwīl, wiššúrʈa gríbe.",
+            "english": "The road is long, and the police are near."
+          },
+          {
+            "arabic": "الإمْتِحان بُكْرة الصُّبُح!",
+            "latin": "ilimtiɧān búkra iʂʂúbuɧ!",
+            "english": "The exam is tomorrow morning!"
+          },
+          {
+            "arabic": "إنْ شاء الله بِنْجَح!",
+            "latin": "in šā llāh bínjaɧ!",
+            "english": "God willing, I’ll pass!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:118",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 117,
+        "regular": "road:118",
+        "title": "Siham’s night round",
+        "lines": [
+          {
+            "arabic": "الشّاي حاضِر!",
+            "latin": "iššāy ɧāɖir!",
+            "english": "The tea is ready!"
+          },
+          {
+            "arabic": "سُكّر زْيادة؟",
+            "latin": "sukkar zyāde?",
+            "english": "Extra sugar?"
+          },
+          {
+            "arabic": "المُسْتَشْفى هادي بِاللّيْل.",
+            "latin": "ilmustašfa hādi billēl.",
+            "english": "The hospital is quiet at night."
+          },
+          {
+            "arabic": "اُقْعُد، الشّاي سُخْن!",
+            "latin": "ug3ud, iššāy suxn!",
+            "english": "Sit, the tea is hot!"
+          }
+        ]
+      }
     }
   ]
 }

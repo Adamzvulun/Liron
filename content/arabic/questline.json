@@ -2962,6 +2962,108 @@
         "outro": "She leaves the innkeeper a drawing of the table, every name written over every head: “So you never mix up my aunts again.”",
         "she": true
       }
+    },
+    {
+      "id": "road:115",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 115,
+        "wordChapter": 114,
+        "title": "The Key to the First House",
+        "who": "Maysa, who has just rented her first house",
+        "intro": "Maysa signed the lease this morning, and the key is still warm from the landlord’s hand. A house of her own, on a big street, a short walk from the school where she works.",
+        "milestones": [
+          "She walks you through the empty rooms: a table for the kitchen, a big window, one chair. “A house is new to me,” she says. “Everything in it is a thing to be named.”",
+          "Her friends arrive with food from the restaurant down the street, and the talk turns to work: a new job in the city, the school where she teaches, and a doctor from next door who stops to say hello.",
+          "By evening the street is a party. The boys bring a car to the door, the stairs are difficult with a big box, and the whole company laughs. She says it is the best day of the year."
+        ],
+        "trial": {
+          "name": "The First Evening",
+          "text": "Maysa lights the first lamp in her new house and you give the meaning of each word. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "She hangs the key on a nail by the door: “It is a small thing, but it is my own.”",
+        "she": true
+      }
+    },
+    {
+      "id": "road:116",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 116,
+        "wordChapter": 115,
+        "title": "Before Eid",
+        "who": "Bashar, the shopkeeper counting the days to Eid",
+        "intro": "Eid is a week away, and Bashar’s shop in the old market has not been so full in a month. The manager of the university has already come for books, and the whole street smells of coffee.",
+        "milestones": [
+          "He counts the day’s money twice. One problem: the shop is too small for the crowd, and every customer wants a book for Eid. His nephew, a student at the university, promises to help at the counter.",
+          "On Friday the shop closes early. Bashar takes his family to the sea for a picnic: a teacher from the school, a cousin from the village with a tray of coffee, and the children in the garden of the beach café.",
+          "At night he writes the month’s plan in an old book: a bigger place for the shop, a project he has carried for years, and a garden behind the shop for the coffee."
+        ],
+        "trial": {
+          "name": "Counting Before Eid",
+          "text": "Bashar counts the shop’s stock and you give the meaning of each word. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "He wraps your purchase himself and will not take your money: “Eid is for everyone.”"
+      }
+    },
+    {
+      "id": "road:117",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 117,
+        "wordChapter": 116,
+        "title": "The Driving Test",
+        "who": "Jihad, who is learning to drive at forty",
+        "intro": "Jihad has walked to work for twenty years. At forty he has booked the driving test, and he did not sleep all night.",
+        "milestones": [
+          "At the morning lesson the instructor is a girl half his age. “The road is long and the neighborhood is near,” she says. Jihad answers every question with the right word and the wrong gear.",
+          "The police stop him at the corner, and for a moment his heart stops too. It is only a checkpoint, with news of a dangerous bend, a strange sign and a car with its door left open.",
+          "On the day of the exam the sun is already hot. He drives past the health center and round the last bend, and the examiner writes one word: “Correct.”"
+        ],
+        "trial": {
+          "name": "The Last Bend",
+          "text": "The examiner reads out the road’s words and you give the meaning of each one. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "He drives the whole neighborhood twice with the window down, then parks at the door of the inn with a grin."
+      }
+    },
+    {
+      "id": "road:118",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 118,
+        "wordChapter": 117,
+        "title": "Tea for the Night Ward",
+        "who": "Siham, who carries tea to the hospital’s night ward",
+        "intro": "Every night at ten Siham fills a big kettle in the hospital kitchen and carries tea to the ward. It is not part of her job. She says someone has to.",
+        "milestones": [
+          "A man from the afternoon’s accident cannot sleep. She sits at his table and he tells her, word by word, what happened: a tree, a turn, a car that came too fast. “A danger, and nothing more,” he says.",
+          "An old Palestinian woman in the next bed talks of the war and of the land before it. “A view from a window is all I ask of the future,” she says. Siham leaves the window open.",
+          "At the dawn meeting the doctors thank her for the extra hours. She says it is only tea, and that the job needs no special reason."
+        ],
+        "trial": {
+          "name": "The Night Round",
+          "text": "Siham pours the tea one cup at a time and you give the meaning of each word. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "She pours you the last cup from the kettle: “Help yourself, and sit. The night is long.”",
+        "she": true
+      }
     }
   ]
 }

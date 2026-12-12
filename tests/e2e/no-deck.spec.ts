@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { lessonWord, signedIn } from './fake-supabase.ts';
+import questline from '../../content/arabic/questline.json' with { type: 'json' };
 
 // Every account reads the deck (ADR 0050). This is the safety net for one that doesn't, say
 // because its licence row was deleted by hand: task 2.1's "Done when". The deck's rows are
@@ -80,7 +81,9 @@ test.describe('an account without the deck (ADR 0050 §3)', () => {
     // The courtyard says the same, and counts the whole road.
     await expect(page).toHaveURL(/\/caravanserai$/);
     await expect(page.getByText('This account can’t read the deck yet')).toBeVisible();
-    await expect(page.getByText(/^Step 1 of 275/)).toBeVisible();
+    // 275 steps with the 113 deck regulars; each Maknuune regular adds a pass and a trial (#815).
+    const regulars = questline.items.filter((i) => i.type === 'regular').length;
+    await expect(page.getByText(`Step 1 of ${275 + 2 * (regulars - 113)}`)).toBeVisible();
 
     // Every door that reads the deck says why it's empty, and the way back is beside it.
     // (The innkeeper's table first asks a new player to pass the Painted Sign, which is true.)

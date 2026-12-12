@@ -14,10 +14,10 @@ const storyteller = {
   ranks: ['guest', 'traveler', 'neighbor', 'friend', 'local', 'storyteller'],
   words: {
     met: own.items.map((i) => i.data.word),
-    chapter: 114,
+    chapter: 118,
     done: true,
-    // Every regular's trial faced, chapters 2 to 114.
-    trials: Array.from({ length: 113 }, (_, i) => i + 2),
+    // Every regular's trial faced, chapters 2 to 118.
+    trials: Array.from({ length: 117 }, (_, i) => i + 2),
   },
   chat: { name: 'Sami', hebrew: false },
 };
