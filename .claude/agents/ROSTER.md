@@ -12,7 +12,7 @@ The team the orchestrator (the main Claude session) delegates to. The orchestrat
 | `architect` | opus / high | read + edit + Bash | `ponytail`, `architecture-designer` | ADRs, specs, hard bugs, multi-file refactors, a phase's final review. Sparingly |
 | `cleanup` | sonnet / medium | Read, Grep, Glob, Bash (read-only use); writes only its memory | `ponytail-audit`, `ponytail-debt` | Debt and bloat report on request; changes nothing |
 | `agent-architect` | opus / medium | read + edit, Bash (`graphify` only) | `ponytail` | A new or changed agent when the roster has a gap |
-| `retro` | opus / high | read; writes only `.claude/improve/`; read-only Bash (hook-enforced) | none | The retrospective: `/retro`, every ~10 logged tasks, after a task that failed twice. Proposes only |
+| `retro` | sonnet / high | read; writes only `.claude/improve/`; read-only Bash (hook-enforced) | none | The retrospective: `/retro`, every ~10 logged tasks, after a task that failed twice. Proposes only |
 
 ## The code graph (graphify)
 - **Who queries the graph, and who doesn't:** [`../CLAUDE.md`](../CLAUDE.md#orchestrator) (The code graph).
