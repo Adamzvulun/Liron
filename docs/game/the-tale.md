@@ -991,14 +991,14 @@ Lama’s father remarried last year, and this Friday both families sit down at t
 
 Maysa signed the lease this morning, and the key is still warm from the landlord’s hand. A house of her own, on a big street, a short walk from the school where she works.
 
-275. **The Key to the First House.** By evening the street is a party. The boys bring a car to the door, the sofa is a difficult climb, and the whole company laughs on the stairs. She says it is the best day of the year.
+275. **The Key to the First House.** By evening the street is a party. The boys bring a car to the door, the stairs are difficult with a big box, and the whole company laughs. She says it is the best day of the year.
 276. **Trial: The First Evening.** She hangs the key on a nail by the door: “It is a small thing, but it is my own.”
 
 ### Chapter 116: Before Eid
 
-Eid is a week away, and Bashar’s shop in the old market has not been so full in a month. The manager of the bank has already come for his book of stamps, and the whole street smells of coffee.
+Eid is a week away, and Bashar’s shop in the old market has not been so full in a month. The manager of the university has already come for books, and the whole street smells of coffee.
 
-277. **Before Eid.** At night he writes the month’s plan in an old book: a second shop, a project he has carried for years, and his father’s method: “Do one thing, and do it well.”
+277. **Before Eid.** At night he writes the month’s plan in an old book: a bigger place for the shop, a project he has carried for years, and a garden behind the shop for the coffee.
 278. **Trial: Counting Before Eid.** He wraps your purchase himself and will not take your money: “Eid is for everyone.”
 
 ### Chapter 117: The Driving Test
@@ -1012,7 +1012,7 @@ Jihad has walked to work for twenty years. At forty he has booked the driving te
 
 Every night at ten Siham fills a big kettle in the hospital kitchen and carries tea to the ward. It is not part of her job. She says someone has to.
 
-281. **Tea for the Night Ward.** At the dawn meeting the doctors thank her for the extra hours. She says it is only tea, and that kindness needs no special reason.
+281. **Tea for the Night Ward.** At the dawn meeting the doctors thank her for the extra hours. She says it is only tea, and that the job needs no special reason.
 282. **Trial: The Night Round.** She pours you the last cup from the kettle: “Help yourself, and sit. The night is long.”
 
 ### Chapter 119: The Stranger at the Gate

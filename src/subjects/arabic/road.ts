@@ -150,7 +150,7 @@ export const ARABIC_CHECKS: Record<string, Check> = {
 };
 
 /** The Long Road In's last chapter, after the last regular's (the finale stays at the end as regulars are added, #815). */
-const FINALE_CHAPTER = (REGULARS[REGULARS.length - 1]?.number ?? 114) + 1;
+export const FINALE_CHAPTER = (REGULARS[REGULARS.length - 1]?.number ?? 114) + 1;
 
 type Built = RoadStep & Check;
 

@@ -3801,9 +3801,9 @@
             "english": "The shop is full of people."
           },
           {
-            "arabic": "والسّاعة؟ وقْفِت!",
-            "latin": "wissā3a? wágfit!",
-            "english": "And the clock? It stopped!"
+            "arabic": "والسّاعة؟ مِش شُغّالة!",
+            "latin": "wissā3a? miš šuɣɣāle!",
+            "english": "And the clock? It doesn’t work!"
           },
           {
             "arabic": "بِدّي أطْلَع عالبَحْر مَع العيْلة!",
@@ -3820,7 +3820,7 @@
       "data": {
         "chapter": 116,
         "regular": "road:117",
-        "title": "Walid’s test",
+        "title": "Jihad’s test",
         "lines": [
           {
             "arabic": "عُمْري أرْبعين، وبِدّي أسوق!",
@@ -3852,7 +3852,7 @@
       "data": {
         "chapter": 117,
         "regular": "road:118",
-        "title": "Lubna’s night round",
+        "title": "Siham’s night round",
         "lines": [
           {
             "arabic": "الشّاي حاضِر!",
@@ -3870,8 +3870,8 @@
             "english": "The hospital is quiet at night."
           },
           {
-            "arabic": "اُقْعُد، الشّاي حارّ!",
-            "latin": "ug3ud, iššāy ɧārr!",
+            "arabic": "اُقْعُد، الشّاي سُخْن!",
+            "latin": "ug3ud, iššāy suxn!",
             "english": "Sit, the tea is hot!"
           }
         ]

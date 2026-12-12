@@ -3,7 +3,7 @@
 // sentences, for words you've met; never deck text, ADR 0011); write the stranger's name on the
 // slate from memory; then tell the table your story, judged against the rubric by api/partner.ts.
 // The story is content (content/arabic/finale.json); the rules are here, the screen in
-// StrangerAtTheGate.tsx. Design: docs/game/the-road.md §5, chapter 115.
+// StrangerAtTheGate.tsx. Design: docs/game/the-road.md §5, the road's last chapter.
 
 import { z } from 'zod';
 import pack from '../../../../content/arabic/finale.json' with { type: 'json' };

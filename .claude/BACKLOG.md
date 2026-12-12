@@ -21,7 +21,8 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 10. **The flaky chest test** (#646): waits on its next failure with a trace (not reproduced in 70 runs).
 11. **Tidy and release prep** (2026-12-12, fresh session): closed #565, #569, #570, #774–#777 and #792, all built on dev but left open; drafted the v1.18.0 notes (`docs/process/releases/v1.18.0.md`), with Adam's listening steps.
 12. **The queue from Adam's 2026-12-12 "find yourself more work"** (plan: `docs/research/next-work-2026-12-12.md`), in this order:
-    1. #814 Maknuune chapters: titles, themes and the regulars' arc (epic #813): done 2026-12-12 (PR into dev); next #815
+    1. #814 Maknuune chapters: titles, themes and the regulars' arc (epic #813): done 2026-12-12 (#831)
+    2. #815 (road:115–118) done 2026-12-12 (PR into dev); next #816, #817
     2. #815, #816, #817 regulars road:115–125 with tales and trials
     3. #822 combos in Instant Recognition
     4. #784 the word-times spike (paid, about $0.10, Adam's yes)
