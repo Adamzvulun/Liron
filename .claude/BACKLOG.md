@@ -14,7 +14,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 5. **The forms to a woman** (#566): our own text of these everyday phrases, checked against Maknuune and a grammar, voiced once by Gemini; Adam listens after, not before: #783.
 6. **Word-level timing in songs** (#563, first half): Groq's Whisper gives word times; a spike on 3 songs decides it: #784.
 7. **Scoring your singing by what's heard** (#563, second half): the "understood" check on a sung line, the same Groq path Adam approved for "Say it": no new data shared: #785.
-8. **The phone's speed** (#137): measure the square under a throttled phone profile, fix what the numbers show; Adam's feel on his phone stays the final check: #786.
+8. **The phone's speed** (#137): measure the square under a throttled phone profile, measured 2026-12-10, no single safe fix (#786, docs/research/square-phone-perf-2026-12.md); the follow-up is #806. Adam's feel on his phone stays the final check.
 9. **A combo bonus inside activities** (#570): a small, reversible version, built (#787, 2026-12-10; +2 XP a combo, 3 a session, provisional).
 10. **The flaky chest test** (#646): waits on its next failure with a trace (not reproduced in 70 runs).
 11. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).

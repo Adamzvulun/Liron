@@ -96,6 +96,7 @@ test.describe('Arabic word lessons (#160)', () => {
     );
     await page.goto('/caravanserai?open=words');
     await page.getByRole('button', { name: 'Tales · 1' }).click();
+    await expect(page.getByRole('heading', { name: 'Tales at the table' })).toBeFocused(); // #803
     await page.getByRole('button', { name: /Salim at the gate/ }).click();
     await expect(page.getByText('أنا بْخيْر، شُكْراً.')).toBeVisible();
     await expect(page.getByText('I’m fine, thanks.')).toBeHidden();
@@ -103,7 +104,7 @@ test.describe('Arabic word lessons (#160)', () => {
     await expect(page.getByText('I’m fine, thanks.')).toBeVisible();
     await page.getByRole('button', { name: 'Back to the tales' }).click();
     await page.getByRole('button', { name: 'Back to the table' }).click();
-    await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tales · 1' })).toBeFocused();
   });
 
   test('a verb shaped like a binyan says so, and opens to how (ADR 0002)', async ({ page }) => {
@@ -186,10 +187,13 @@ test.describe('Arabic word lessons (#160)', () => {
       true,
     );
     await page.getByRole('button', { name: 'Grammar book · 1' }).click();
+    // Focus follows the view (#803): its heading on open, its button on the way back.
+    await expect(page.getByRole('heading', { name: 'Grammar book' })).toBeFocused();
     await page.getByRole('button', { name: /No word for “is”/ }).click();
     await expect(page.getByText('I’m ready!')).toBeVisible();
     await page.getByRole('button', { name: 'Back to the book' }).click();
     await page.getByRole('button', { name: 'Back to the table' }).click();
+    await expect(page.getByRole('button', { name: 'Grammar book · 1' })).toBeFocused();
     // Read already: a session goes straight to the new words.
     await page.getByRole('button', { name: 'Start a session' }).click();
     await expect(page.getByText(/^New word · 1 of/)).toBeVisible();
@@ -350,7 +354,7 @@ test.describe('Arabic word lessons (#160)', () => {
     );
     await page.goto('/caravanserai?open=words');
     await page.getByRole('button', { name: 'Roots · 1' }).click();
-    await expect(page.getByRole('heading', { name: 'Roots', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Roots', exact: true })).toBeFocused(); // #803
     const root = page.getByRole('heading', { level: 3 });
     await expect(root).toHaveText(one?.root.split('.').join(' ') ?? '');
     await expect(root).toHaveAttribute('lang', 'ar');
@@ -364,7 +368,7 @@ test.describe('Arabic word lessons (#160)', () => {
     await page.getByRole('button', { name: `Play ${one?.lemma}` }).click();
     await asked;
     await page.getByRole('button', { name: 'Back to the table' }).click();
-    await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Roots · 1' })).toBeFocused();
   });
 
   test('a lone met word has no Roots button (#782)', async ({ page }) => {

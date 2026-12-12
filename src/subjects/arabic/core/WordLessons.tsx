@@ -45,8 +45,12 @@ import { NoDeck } from '../NoDeck.tsx';
 import { BINYAN } from './verbShapes.ts';
 import { taleOf, talesEarned, type Tale } from './tales.ts';
 
+/** Focus a view's heading when it opens, so a keyboard or screen-reader player keeps their place (#803). Stable, so it runs once per mount. */
+const focusOnOpen = (el: HTMLElement | null) => el?.focus();
+
 type Stage =
-  | { kind: 'start' }
+  /** `from`: the view just closed, whose button takes the focus back (#803). */
+  | { kind: 'start'; from?: 'book' | 'roots' | 'tales' }
   | { kind: 'card'; card: GrammarCard; fresh: CoreWord[]; words: CoreWord[] }
   | { kind: 'book'; open: GrammarCard | null }
   | { kind: 'tales'; open: Tale | null }
@@ -325,6 +329,7 @@ export function WordLessons({
                 type="button"
                 className="lesson__plain"
                 onClick={() => setStage({ kind: 'book', open: null })}
+                autoFocus={stage.from === 'book'}
               >
                 Grammar book · {book.length}
               </button>
@@ -334,6 +339,7 @@ export function WordLessons({
                 type="button"
                 className="lesson__plain"
                 onClick={() => setStage({ kind: 'roots' })}
+                autoFocus={stage.from === 'roots'}
               >
                 Roots · {roots.length}
               </button>
@@ -343,6 +349,7 @@ export function WordLessons({
                 type="button"
                 className="lesson__plain"
                 onClick={() => setStage({ kind: 'tales', open: null })}
+                autoFocus={stage.from === 'tales'}
               >
                 Tales · {tales.length}
               </button>
@@ -384,7 +391,9 @@ export function WordLessons({
         ) : (
           <div className="lesson__card lesson__start">
             <p className="lesson__kicker">The innkeeper’s table · grammar book</p>
-            <h2 className="lesson__title">Grammar book</h2>
+            <h2 className="lesson__title" tabIndex={-1} ref={focusOnOpen}>
+              Grammar book
+            </h2>
             <ul className="arabic__book">
               {book.map((c) => (
                 <li key={c.id}>
@@ -402,7 +411,7 @@ export function WordLessons({
               <button
                 type="button"
                 className="lesson__plain"
-                onClick={() => setStage({ kind: 'start' })}
+                onClick={() => setStage({ kind: 'start', from: 'book' })}
               >
                 Back to the table
               </button>
@@ -412,7 +421,9 @@ export function WordLessons({
       {stage.kind === 'roots' && (
         <div className="lesson__card lesson__start">
           <p className="lesson__kicker">The innkeeper’s table · roots</p>
-          <h2 className="lesson__title">Roots</h2>
+          <h2 className="lesson__title" tabIndex={-1} ref={focusOnOpen}>
+            Roots
+          </h2>
           <p className="arabic__note">Words you’ve met that grow from the same root letters.</p>
           <ul className="arabic__book">
             {roots.map(([root, ws]) => (
@@ -443,7 +454,7 @@ export function WordLessons({
             <button
               type="button"
               className="lesson__plain"
-              onClick={() => setStage({ kind: 'start' })}
+              onClick={() => setStage({ kind: 'start', from: 'roots' })}
             >
               Back to the table
             </button>
@@ -464,7 +475,9 @@ export function WordLessons({
         ) : (
           <div className="lesson__card lesson__start">
             <p className="lesson__kicker">The innkeeper’s table · tales</p>
-            <h2 className="lesson__title">Tales at the table</h2>
+            <h2 className="lesson__title" tabIndex={-1} ref={focusOnOpen}>
+              Tales at the table
+            </h2>
             <p>Each regular whose trial you’ve passed tells you a tale, in words you know.</p>
             <ul className="arabic__book">
               {tales.map((t) => (
@@ -483,7 +496,7 @@ export function WordLessons({
               <button
                 type="button"
                 className="lesson__plain"
-                onClick={() => setStage({ kind: 'start' })}
+                onClick={() => setStage({ kind: 'start', from: 'tales' })}
               >
                 Back to the table
               </button>
