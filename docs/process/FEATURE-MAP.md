@@ -40,7 +40,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The ledger: what you've learned, shown | ✅ v1.0 | 1.6 |
 | The milestone check: are the learner goals being met? | ✅ v1.8 | 13.3 |
 | Take your data, and leave (export and delete) | ✅ v1.8 | 10.2 |
-| A combo bonus inside activities | 💤 | #570 |
+| A combo bonus inside activities | ✅ v1.18.0: letters and word sessions (provisional: +2 XP a run of 5, 3 a session); Morse and the games wait | #570, #787 |
 
 ## 4. Your house
 | Feature | Status | Where |
@@ -58,20 +58,22 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The slate: writing letters; *Spell it*; the inn's Arabic keyboard once you can spell | ✅ v1.8 | Phase 14 |
 | Survival phrases with audio | ✅ | E9 |
 | 3,390 core words in 113 chapters, with spaced repetition, a regular and a trial each | ✅ | E11 |
+| Chapters 114 and on: the 323 voiced Maknuune words, 30 a chapter, the same lesson and gate (no regular or trial yet, epic #813); credited in chapter 114's intro and in Settings | ✅ v1.18.0 | #779, #780, ADR 0065 |
 | Grammar cards; shared-root and pattern badges | ✅ | E11, 9.4 |
 | The echo well: minimal pairs, shadowing, "did it understand you?" (Whisper) | ✅ | E14 |
 | **The echo well: *Hear it*, sentence listening** (hear a sentence, pick its meaning, put its words in order) | ✅ v1.15.0 | Phase 11, #506 |
 | Sit and talk with the regulars (AI), with memory, reputation, the Coach's tips | ✅ | E17 |
 | The regulars' tales | ✅ v1.7 | 9.5 |
 | **Songs: the singer's corner, learn lines through music, *Keep this line*** | ✅ v1.16.0 (2026-12-09) | Phase 15, #525, #528 |
-| Songs: paste the lyrics of a song heard by ear | ✅ v1.17.0 (pending merge) | #643 |
-| Songs: a song heard by ear takes the lyrics of the Tarab song it matches, with Tarab's credit | ✅ v1.17.0 (pending merge) | ADR 0063, #652 |
-| The regulars speak aloud | ✅ v1.17.0 (pending merge): Hear it at the inn, Gemini's free TTS, ADR 0064 | #342 |
+| Songs: paste the lyrics of a song heard by ear | ✅ v1.17.0 | #643 |
+| Songs: a song heard by ear takes the lyrics of the Tarab song it matches, with Tarab's credit | ✅ v1.17.0 | ADR 0063, #652 |
+| The regulars speak aloud | ✅ v1.17.0: Hear it at the inn, Gemini's free TTS, ADR 0064 | #342 |
 | Pronunciation scoring | 💤 same Azure call | #564 |
 | More word chapters past the deck | 💤 your call on a source | #565 |
-| Recordings for phrases the deck lacks: our own four, made once | ✅ | #566, #769 |
-| A root explorer | 💤 | #569 |
-| Songs: word-level timing, and scoring your singing | 💤 | #563 |
+| Recordings for phrases the deck lacks: our own four, then six forms to a woman (v1.18.0), made once | ✅ | #566, #769, #783 |
+| A root explorer: "Roots" at the innkeeper’s table lists the met words that share a root, each playable | ✅ v1.18.0 | #569, #782 |
+| Songs: sing a kept line back, heard or not heard (no score) | ✅ v1.18.0 | #785 |
+| Songs: word-level timing | 💤 | #563 |
 
 ## 6. Signal Tower: Morse
 | Feature | Status | Where |
@@ -121,15 +123,16 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 
 The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); each opens on one decision of Adam's.
 
-- **Now:** v1.17.0 (the regulars speak) waits for Adam's merge; then he tries a song and *Hear it* on the live site.
+- **Now:** v1.18.0 (new words and their roots) is going out; Adam listens to the six phrases and some Maknuune voices on the live site.
 - **Next:**
-  - **1.17.0, the regulars speak:** release PR open, approved 2026-12-10;
+  - **1.18.0, new words and their roots:** release PR, Adam's go 2026-12-12;
+  - **1.17.0, the regulars speak:** released 2026-12-10 (#791);
   - **1.16.0, songs:** released 2026-12-09 (15.6);
   - **2.0.0, the Fellowship opens:** a first real friend (3.7), then reset emails through Resend, a weekly league and backups (ADR 0062).
 - **Later** (by chapter):
-  - **3.0.0, Voices** (Azure, paid): pronunciation scoring, scoring your singing, recordings of the forms to a woman (the regulars' voices and our own four phrases are built free on Gemini, ADR 0064);
-  - **4.0.0, More road** (a word source): more word chapters and a root explorer;
+  - **3.0.0, Voices** (Azure, paid): pronunciation scoring, scoring your singing, the last three forms to a woman, if no free voice passes (the regulars' voices, our own four phrases and six forms to a woman are built free on Gemini, ADR 0064, #783);
+  - **4.0.0, More road** (a word source): more word chapters (the first 11 and the root explorer shipped in v1.18.0; batch 2 is epic #825);
   - **5.0.0, A third guild** (a subject);
-  - any time in 1.x: a combo bonus, the landing extras, pre-rendered scenery.
+  - any time in 1.x: combos in Morse (#822; the Caravanserai's shipped in v1.18.0), the landing extras, pre-rendered scenery.
 
 Sources for the format: [Productboard, the feature hierarchy](https://academy.productboard.com/hierarchy-deep-dive); [Jeff Patton, story mapping](https://jpattonassociates.com/wp-content/uploads/2015/03/story_mapping.pdf).

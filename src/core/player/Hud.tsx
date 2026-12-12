@@ -486,6 +486,7 @@ function SettingsPanel({
       {sharing && <SharingRow source={sharing} />}
       {invites && <InviteRows source={invites} />}
       {services && <ServicesRows source={services} />}
+      <CreditsRows />
       <section className="hud__section" aria-label="Account">
         {onPasswordChange && <PasswordRows onPasswordChange={onPasswordChange} />}
         <button type="button" className="hud__signout" onClick={onSignOut}>
@@ -494,6 +495,38 @@ function SettingsPanel({
       </section>
       {account && <DangerZone source={account} />}
     </>
+  );
+}
+
+/** Settings' credits (#780): Maknuune's CC BY-SA 4.0 asks for the source, the license and the changes. */
+function CreditsRows() {
+  return (
+    <section className="hud__section" aria-labelledby="hud-credits">
+      <h3 id="hud-credits" className="hud__rowlabel hud__serviceshead">
+        Credits
+      </h3>
+      <p className="hud__service">
+        The Arabic word path after chapter 113 uses{' '}
+        <a
+          href="https://sites.google.com/nyu.edu/palestine-lexicon"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Maknuune
+        </a>
+        , an open dictionary of Palestinian Arabic by Dibas, Khairallah, Habash, Sadi, Sairafy,
+        Sarabta and Ardah (WANLP 2022), under{' '}
+        <a
+          href="https://creativecommons.org/licenses/by-sa/4.0/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          CC BY-SA 4.0
+        </a>
+        : filtered, ranked and reformatted (the ranking counts words in the Levanti dataset), and
+        read by a made voice.
+      </p>
+    </section>
   );
 }
 

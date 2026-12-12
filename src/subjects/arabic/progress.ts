@@ -58,6 +58,8 @@ const Progress = z.object({
       /** The regulars' trials you've passed (#161), by road chapter number (2–11). */
       trials: z.array(z.number().int()).catch([]),
     })
+    // #779 added chapters after the deck's 113: a path finished there goes on to 114.
+    .transform((w) => (w.done && w.chapter === 113 ? { ...w, done: false, chapter: 114 } : w))
     .catch({
       chapter: 1,
       streak: 0,

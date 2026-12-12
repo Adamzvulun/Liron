@@ -122,9 +122,9 @@ function word(latin: string): string {
     out.push(k);
     prev = c;
   }
-  // Hebrew writes a final vowel with a letter: márɧaba → מַרְחַבַּא, hādi → הַאדִי.
+  // Hebrew writes a final vowel with a letter: márɧaba → מַרְחַבַּא, hādi → הַאדִי, āsfe → אַסְפֶה.
   const lastChar = latin[latin.length - 1] ?? '';
-  const mater = { a: 'א', á: 'א', i: 'י', í: 'י', u: 'וּ', ú: 'וּ' }[lastChar];
+  const mater = { a: 'א', á: 'א', e: 'ה', é: 'ה', i: 'י', í: 'י', u: 'וּ', ú: 'וּ' }[lastChar];
   if (mater === 'וּ') out[out.length - 1] = (out[out.length - 1] ?? '').replace(KUBUTZ, '');
   if (mater) out.push(mater);
   const last = out.length - 1;

@@ -2599,6 +2599,7 @@ describe('the site’s ceilings on the free AI (task 2.2, ADR 0041)', () => {
     ['claim_partner_reply', 'partner', 500, 'partner_replies', 'replies'],
     ['claim_chat_line', 'chat', 150, 'chat_lines', 'lines'],
     ['claim_voice_line', 'voice', 11, 'voice_lines', 'lines'],
+    ['claim_song_check', 'speech', 1500, 'song_checks', 'checks'],
   ] as const) {
     it(`${fn}: when the site’s day is spent, says so and takes nothing from the player`, async () => {
       await fill(kind, cap - 1);
@@ -2634,6 +2635,36 @@ describe('the site’s ceilings on the free AI (task 2.2, ADR 0041)', () => {
     ]) {
       await expect(as(ADAM, () => rows(sql))).rejects.toThrow(/permission denied/);
     }
+  });
+});
+
+describe('the daily cap on singing a line back (#785)', () => {
+  const claim = async (userId: string | null) =>
+    ((await as(userId, () => rows(`select claim_song_check() as left`)))[0] as { left: number })
+      .left;
+
+  it('counts down from 30 a day, then refuses, separate from Say it’s checks', async () => {
+    expect(await claim(ADAM)).toBe(29);
+    await rows(`update song_checks set checks = 29 where user_id = $1`, [ADAM]);
+    expect(await claim(ADAM)).toBe(0);
+    expect(await claim(ADAM)).toBe(-1);
+    expect(await claim(ADAM)).toBe(-1);
+    expect(await rows(`select checks from song_checks where user_id = $1`, [ADAM])).toEqual([
+      { checks: 30 },
+    ]);
+    expect(await rows(`select checks from speech_checks where user_id = $1`, [ADAM])).toEqual([]);
+    expect(await as(ADAM, () => rows(`select claim_speech_check() as left`))).toEqual([
+      { left: 99 },
+    ]);
+  });
+
+  it('is for signed-in players only, no licence needed, never anonymous or logged out', async () => {
+    await rows(`delete from content_licensees where user_id = $1`, [OTHER]);
+    expect(await claim(OTHER)).toBe(29);
+    await rows(`select set_config('request.jwt.claims', '{"is_anonymous": true}', true)`);
+    await expect(claim(ADAM)).rejects.toThrow(/not signed in/);
+    await rows(`select set_config('request.jwt.claims', '', true)`);
+    await expect(claim(null)).rejects.toThrow(/permission denied/);
   });
 });
 

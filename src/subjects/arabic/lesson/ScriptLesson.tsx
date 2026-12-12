@@ -13,6 +13,7 @@ import {
   type Question,
   sessionAudio,
 } from './questions.ts';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { LESSON_BONUS, reportSession, scoreOf, xpFor, type Answer } from './report.ts';
 import { useAudio } from './useAudio.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
@@ -237,6 +238,7 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
           index={stage.index}
           count={stage.questions.length}
           play={play}
+          before={stage.answers.map((a) => a.right)}
           onAnswered={(answer) => {
             const answers = [...stage.answers, answer];
             if (stage.index + 1 >= stage.questions.length) finish(answers, stage.startedAt);
@@ -585,12 +587,15 @@ export function Practice({
   index,
   count,
   play,
+  before,
   onAnswered,
 }: {
   question: Question;
   index: number;
   count: number;
   play: (path: string) => void;
+  /** The answers so far, for the combo mark. */
+  before: readonly boolean[];
   onAnswered: (a: Answer) => void;
 }) {
   const [picked, setPicked] = useState<number | null>(null);
@@ -796,6 +801,7 @@ export function Practice({
               </>
             )}
           </p>
+          {picked === right && <ComboMark before={before} />}
           <p>
             <Ar className="arabic__example">{word.arabic}</Ar> ·{' '}
             <bdi lang="he">{listen || sound || aloud ? word.hebrew : question.answer}</bdi> ·{' '}

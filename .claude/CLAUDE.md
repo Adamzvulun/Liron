@@ -7,20 +7,11 @@ It is built by a team of two: **Adam** (product owner, creative director, and th
 
 ## Roles (the hats Claude wears)
 
-| Hat | Responsibility | Skills to load |
-|-----|----------------|----------------|
-| Product / PM | Vision, scope, backlog, priorities, acceptance criteria | `feature-forge`, `the-fool` |
-| Learning designer | Pedagogy, research of methods/apps, content curriculum | (research + `docs/research/`) |
-| Creative | UX, game design, look & feel, tone | `frontend-design`, `game-developer`, `react-expert` |
-| Architect | Stack, data model, ADRs | `architecture-designer`, `api-designer` |
-| Engineer | Implementation | `typescript-pro`, `javascript-pro`, `react-expert`, `fullstack-guardian`, `prompt-engineer` |
-| QA | Tests, reviews | `test-master`, `playwright-expert`, `code-reviewer`, `secure-code-guardian` |
-| Docs | Keep docs truthful and current | `code-documenter` |
-| Ops | CI/CD, hosting | `devops-engineer` |
+Product / PM, learning designer, creative (UX, game design, tone), architect, engineer, QA, docs and ops. The agents that cover them are in [`agents/ROSTER.md`](agents/ROSTER.md); skills: `typescript-pro` (builder), `architecture-designer` (architect), ponytail and graphify.
 
 `/common-ground` surfaces Claude's hidden assumptions about the project. Run it before big phases.
 
-**Adam has the final say** on product and creative decisions. Claude recommends and pushes back, using `the-fool` when an idea needs a stress test.
+**Adam has the final say** on product and creative decisions. Claude recommends and pushes back, with a pre-mortem when an idea needs a stress test.
 
 ## How we work
 
@@ -48,14 +39,14 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 
 - **Work to professional, industry-standard conventions, whatever the task** (Adam, 2026-11-23). Hold each piece of work to what's accepted and widely used in the field, and look it up when unsure; don't invent ad hoc patterns. If you deviate on purpose, say why in the PR or an ADR. For example:
   - **Code:** idiomatic TypeScript and React per their docs, clear names, explicit error handling, input validated at the edges, the codebase's existing patterns first.
-  - **Tests:** the testing pyramid; deterministic tests of behavior; a failing test with every bug fix. A new guard, cap or check must be shown to fail before review: turn the guarded code off once and see the test go red, with an otherwise valid input, so no other check refuses it first.
+  - **Tests:** the testing pyramid; deterministic tests of behavior; a failing test with every bug fix. An e2e waits for a signal only the finished state has (the view's own content, after its async loads), never the first thing that paints. A new guard, cap or check must be shown to fail before review: turn the guarded code off once and see the test go red, with an otherwise valid input, so no other check refuses it first.
   - **Security:** OWASP Top 10, least privilege, row-level security, a strict CSP, audited dependencies.
   - **Data and APIs:** backward-compatible migrations, REST conventions and status codes, timeouts and rate limits, privacy by design. Before review, for a paid or time-limited `api/` path write down: what the client controls (ids, durations, attempt counts, calls out of order); what a repeat or a second call at the same moment does (re-read a row after any long call); the path's worst-case time, added up from measured numbers; for an error counted as permanent, its real response bodies, probing the free cases first. A measurement counts only on the path it was taken on.
   - **Git:** small atomic commits, descriptive PRs, review before merge, semantic versioning.
   - **Design:** a consistent design system, mobile first, WCAG 2.2 AA.
   - **Game and learning design:** proven practice and evidence-based methods.
   - **Docs:** ADRs in Context, Options, Decision, Consequences form; specs with testable acceptance criteria.
-  - **Performance and ops:** measure before optimizing; reproducible CI; rollback plans.
+  - **Performance and ops:** measure before optimizing; reproducible CI; rollback plans. A change to a live service's settings (Supabase, Vercel) is done only once its new value is read back from the project it names (`waymark-prod` or `waymark-dev`), and the handover says which.
 
 - Docs are Markdown in git. If code and docs disagree, fix whichever one is wrong in the same PR. When a change alters a fact other docs restate (a status, version, rule, count, name), grep the repo for its old and new wording before review and fix every place, including the feature's row in `docs/process/FEATURE-MAP.md`, STATUS, PLAN and VERSIONS.
 - **American English** in everything a player sees: practice (not practise), traveler, color, gray, center. `tests/spelling.test.ts` checks the app and `content/`. Stored ids and keys (`hairColour`, the `grey` hair id) stay as saved profiles use them. Fix docs to American as you touch them (#126).
@@ -67,6 +58,8 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 
 **Roles.** Adam is the project manager: he says *what* is needed and sets priorities. Claude, in the main session, is the orchestrator and tech lead: it decides *how*, breaks the work down, picks agents, runs them, verifies, and reports. The team is in [`agents/ROSTER.md`](agents/ROSTER.md).
 
+**Fresh sessions (Adam, 2026-12-12).** A long session re-sends its whole context on every step (the token audit: about 70% of all usage). After about two compactions in one session, or before a big task unrelated to the last one, run `/handoff` yourself; Adam does not type `/clear`.
+
 **Budget (Adam, 2026-11-26: a small plan, tokens are scarce).** A subagent starts cold and re-reads what it needs, so delegating costs more than doing a small task inline. Do small, clear work yourself. Delegate big, parallel or isolated work, and lookups whose file dumps would fill your context. Prefer haiku for lookups and sonnet for building and every review, docs included; use opus agents sparingly. Give each agent paths, the exact task, its terms, and what earlier tasks already built that it relies on (which functions, and what they do now), not pasted file contents.
 
 **When Adam gives a request:**
@@ -77,7 +70,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 5. Nothing is done until `reviewer` (with ponytail-review) passes and the local checks (`docs/process/CI.md`, Locally) pass, before the PR; CI's full run on every PR is the merge gate (Adam, 2026-12-09: fast checks locally, the whole browser suite in CI; the full local run only for release PRs). The reviewer's Bash can't run tsc, eslint, prettier or `git fetch`, so its brief carries their results and a base sha copied from `git log --oneline -1 <sha>` run in its checkout after the last reset or cherry-pick; don't reset, cherry-pick or switch that checkout until the verdict is in.
 6. Report briefly: what was done, what changed, the test results, what was skipped or simplified, open issues, and the suggested next step.
 
-**Backlog.** [`BACKLOG.md`](BACKLOG.md) has In progress, Next, Blocked (with the reason) and Done. Add every request and move it as work moves; keep it short. PLAN.md and the GitHub issues stay the source of truth for the phases; the backlog points to them. `/status` summarizes it, and "next" takes the top item of Next. Commands: `/task`, `/status`, `/plan`, `/review`, `/cleanup`, `/retro`, `/improve <n>`, `/scoreboard`, and `/away` when Adam is away: it is his go to work down the backlog in order, deciding as he would, logging every decision, and never crossing its hard limits (no `main`, no money, nothing irreversible).
+**Backlog.** [`BACKLOG.md`](BACKLOG.md) has In progress, Next, Blocked (with the reason) and Done. Add every request and move it as work moves; keep it short. PLAN.md and the GitHub issues stay the source of truth for the phases; the backlog points to them. `/status` summarizes it, and "next" takes the top item of Next. Commands: `/task`, `/status`, `/plan`, `/review`, `/cleanup`, `/retro`, `/improve <n>`, `/scoreboard`, and `/handoff` to move to a fresh session, and `/away` when Adam is away: it is his go to work down the backlog in order, deciding as he would, logging every decision, and never crossing its hard limits (no `main`, no money, nothing irreversible).
 
 **Escalate to Adam, don't decide alone:** scope changes, conflicting requirements, anything irreversible, new paid services or dependencies, and an agent failing twice on the same task.
 
@@ -106,7 +99,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 
 ## Skills
 
-The repo vendors a curated set of skills from [jeffallan/claude-skills](https://github.com/jeffallan/claude-skills) (MIT) in `.claude/skills/`. `.claude/settings.json` also enables the full `fullstack-dev-skills` plugin from that marketplace, and the [`ponytail`](https://github.com/DietrichGebert/ponytail) plugin (MIT; skills `ponytail`, `ponytail-review`, `ponytail-audit`, `ponytail-debt`, `ponytail-gain`, `ponytail-help`). Ponytail's webhook settings stay empty. `frontend-design` comes from [anthropics/skills](https://github.com/anthropics/skills) (Apache 2.0, see `.claude/skills/LICENSE-anthropic-skills`). `graphify` (Apache 2.0, the PyPI package `graphifyy`, pinned in the session-start hook) is installed by `graphify install --project`. Ponytail reaches cloud sessions through Adam's claude.ai account. Its six skills are also vendored in `.claude/skills/ponytail*` (MIT, v5.3.3, `LICENSE-ponytail`): where the plugin isn't loaded, the agents still preload them and the session-start hook puts ponytail's rules into the session.
+Vendored in `.claude/skills/`: `typescript-pro` and `architecture-designer` from [jeffallan/claude-skills](https://github.com/jeffallan/claude-skills) (MIT); ponytail's six skills ([ponytail](https://github.com/DietrichGebert/ponytail), MIT, v5.3.3, `LICENSE-ponytail`; webhook settings stay empty), which agents preload and the session-start hook injects where the plugin (from Adam's claude.ai account) isn't loaded; and `graphify` (Apache 2.0, PyPI `graphifyy`, pinned in the session-start hook). The other jeffallan skills, the `fullstack-dev-skills` plugin and `frontend-design` were removed on 2026-12-12 (token audit: never invoked). **Never remove ponytail or graphify skills, commands or hooks** (Adam, 2026-12-12). Add a skill back only for a real, repeated need.
 
 **Visual work:** always screenshot what you draw (`docs/design/concept-v0/tools/render.js`) and look at it before showing Adam.
 The upstream Jira and Confluence workflow commands are **not** used. Our workflow maps those phases onto GitHub Issues and Markdown docs (see WORKFLOW.md).

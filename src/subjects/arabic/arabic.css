@@ -342,6 +342,12 @@
   font-weight: 800;
 }
 
+.arabic__combo {
+  color: #2f6b1e;
+  font-weight: 800;
+  font-size: 0.9em;
+}
+
 .arabic__bad {
   color: #8a2a18;
   font-weight: 800;
@@ -1189,4 +1195,13 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+.arabic__root {
+  margin: 6px 0;
+  font-family: 'Noto Naskh Arabic', serif;
+  font-size: 30px;
+  line-height: 1.4;
+  letter-spacing: 0.15em;
+  text-align: center;
 }

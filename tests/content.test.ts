@@ -20,8 +20,10 @@ const load = (path: string) => JSON.parse(readFileSync(path, 'utf8')) as unknown
 const pack = (path: string) => ContentPack.parse(load(join(CONTENT, path)));
 
 describe('content/', () => {
-  // The Maknuune word list is not a pack; it has its own checks below (ADR 0065).
-  const files = jsonFiles(CONTENT).filter((f) => !f.endsWith('maknuune-words.json'));
+  // The Maknuune word list and chapter titles are not packs; they have their own checks (ADR 0065, #814).
+  const files = jsonFiles(CONTENT).filter(
+    (f) => !/maknuune-(words|voiced|chapters)\.json$/.test(f),
+  );
 
   it('has content to check', () => {
     expect(files.length).toBeGreaterThan(0);
@@ -208,7 +210,7 @@ describe('our own phrase recordings (#769)', () => {
       items: { data: { own?: Record<string, { audio: string }> } }[];
     };
     const paths = pack.items.flatMap((i) => Object.values(i.data.own ?? {}).map((o) => o.audio));
-    expect(paths).toHaveLength(4);
+    expect(paths).toHaveLength(10);
     for (const p of paths) expect(existsSync(join(ROOT, 'public', p)), p).toBe(true);
   });
 });
@@ -229,9 +231,37 @@ describe('content/arabic/maknuune-words.json (CC BY-SA 4.0, ADR 0065)', () => {
     expect(f.changes).toBe('filtered, ranked, reformatted');
   });
 
+  it('matches its curation: no dropped spelling, and every picked word that ranks is the picked one', () => {
+    const senses = JSON.parse(
+      readFileSync(join(ROOT, 'scripts/content/maknuune-senses.json'), 'utf8'),
+    ) as { pick: Record<string, number>; drop: string[] };
+    const bare = (s: string) => s.replace(/[\u064B-\u0652\u0670\u0640]/g, '');
+    const bySpelling = new Map(f.words.map((w) => [bare(w.lemma), w.id]));
+    for (const d of senses.drop) expect(bySpelling.has(d), d).toBe(false);
+    for (const [s, id] of Object.entries(senses.pick))
+      if (bySpelling.has(s)) expect(bySpelling.get(s), s).toBe(id);
+  });
+
   it('holds only the allowed fields: no annotator names or notes', () => {
     const allowed = ['id', 'lemma', 'root', 'gloss', 'pos', 'caphi', 'example'];
     for (const w of f.words) expect(Object.keys(w).filter((k) => !allowed.includes(k))).toEqual([]);
+  });
+
+  it('has a word voice only for an id in the list (#778)', () => {
+    const dir = join(ROOT, 'public/audio/words');
+    const ids = new Set(f.words.map((w) => `${w.id}.mp3`));
+    const files = existsSync(dir) ? readdirSync(dir) : [];
+    expect(files.filter((n) => !ids.has(n) && n !== 'README.md')).toEqual([]);
+  });
+
+  it('lists in maknuune-voiced.json exactly the voiced ids, sorted (#779)', () => {
+    const dir = join(ROOT, 'public/audio/words');
+    const ids = readdirSync(dir)
+      .filter((n) => n.endsWith('.mp3'))
+      .map((n) => Number(n.slice(0, -4)))
+      .sort((a, b) => a - b);
+    const voiced = load(join(CONTENT, 'arabic/maknuune-voiced.json')) as { ids: number[] };
+    expect(voiced.ids).toEqual(ids);
   });
 
   it('has unique ids, Arabic lemmas and non-empty glosses', () => {

@@ -3,33 +3,52 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- **Release v1.17.0** (Adam's yes, 2026-12-10): notes written and reviewed; the release PR `dev` → `main` next.
+- Nothing.
+
+- **Token audit** (2026-12-12): done, PRs #811 and #812; the next `/away` is the sonnet trial (HANDOFF 231).
 
 ## 1. Needs nothing from Adam: Claude does these now
 Adam, 2026-12-10: work autonomously; a question that isn't major is decided as he would (CLAUDE.md, *Work autonomously*). In this order:
-1. **Odd song videos** (#757; Adam OK'd about $0.12 on 2026-12-10): the same local run, 3–4 videos.
+1. **Odd song videos** (#757): done 2026-12-12, four videos, each failed as designed or played (song-karaoke.md).
 2. **Niche songs, the free part** (#654): done 2026-12-10. LRCLIB has synced lyrics in Arabic script for 56 songs by niche Palestinian singers: Amal Murkus 20, Rim Banna 13, Haya Zaatry 12, Sanaa Moussa 8 and Kamilya Jubran 3. Those songs take the cheaper path, where Gemini is given LRCLIB's lines. DAM, Shadi Al Bourini, Mira Awad and Le Trio Joubran had none. The paid listen is question 1 in list 2.
-3. **More Arabic words from an open dictionary** (#565): decided as Adam would: Maknuune (Palestinian, CC BY-SA), with its share-alike kept in its own content file and credited. Research note and ADR 0065 written; epic #774, issues #775–#781. #775 and #776 built (360 ranked words). **#779's sense check and re-rank comes before any chapter uses the file**: a spelling's count can belong to another word with the same letters (قدر, بعد).
-4. **A root explorer** (#569): Maknuune gives each word's root, which un-parks it after #565: #781 (data), #782 (screen).
-5. **The forms to a woman** (#566): our own text of these everyday phrases, checked against Maknuune and a grammar, voiced once by Gemini; Adam listens after, not before: #783.
-6. **Word-level timing in songs** (#563, first half): Groq's Whisper gives word times; a spike on 3 songs decides it: #784.
-7. **Scoring your singing by what's heard** (#563, second half): the "understood" check on a sung line, the same Groq path Adam approved for "Say it": no new data shared: #785.
-8. **The phone's speed** (#137): measure the square under a throttled phone profile, fix what the numbers show; Adam's feel on his phone stays the final check: #786.
-9. **A combo bonus inside activities** (#570): a small, reversible version, after the above: #787.
+3. **More Arabic words from an open dictionary** (#565): decided as Adam would: Maknuune (Palestinian, CC BY-SA), with its share-alike kept in its own content file and credited. Research note and ADR 0065 written; epic #774, issues #775–#781. #775 and #776 built (360 ranked words). Senses curated and the ranker fixed (#792); #777 (Latin), #778 (voices) and #779 (chapters 114–124) built; #780 (credit) and #781 (roots data) built; next #782 (the root screen).
+4. **A root explorer** (#569): Maknuune gives each word's root, which un-parks it after #565: #781 (data) and #782 (screen) built, 2026-12-10.
+5. **The forms to a woman** (#566): six built (#783, 2026-12-10); Adam listens on dev (list 3).
+6. **Word-level timing in songs** (#784): parked, see list 2.
+7. **Scoring your singing by what's heard** (#785): done (2026-12-12), PR into dev. Sign-in only, as the songs are (no licence): provisional.
+8. **The phone's speed** (#137): measure the square under a throttled phone profile, measured 2026-12-10, no single safe fix (#786, docs/research/square-phone-perf-2026-12.md); the follow-up #806 is done (2026-12-12): the probe is kept, the startup is broken down, and the road after first draw gave no gain. Adam's feel on his phone stays the final check.
+9. **A combo bonus inside activities** (#570): a small, reversible version, built (#787, 2026-12-10; +2 XP a combo, 3 a session, provisional).
 10. **The flaky chest test** (#646): waits on its next failure with a trace (not reproduced in 70 runs).
-11. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
+11. **Tidy and release prep** (2026-12-12, fresh session): closed #565, #569, #570, #774–#777 and #792, all built on dev but left open; drafted the v1.18.0 notes (`docs/process/releases/v1.18.0.md`), with Adam's listening steps.
+12. **The queue from Adam's 2026-12-12 "find yourself more work"** (plan: `docs/research/next-work-2026-12-12.md`), in this order:
+    1. #814 Maknuune chapters: titles, themes and the regulars' arc (epic #813): done 2026-12-12 (PR into dev); next #815
+    2. #815, #816, #817 regulars road:115–125 with tales and trials
+    3. #822 combos in Instant Recognition
+    4. #784 the word-times spike (paid, about $0.10, Adam's yes)
+    5. #823, #824 three phrases to a woman: sources, then voices
+    6. #818–#821 example sentences for the Maknuune words
+    7. epic #825, Maknuune batch 2: #826–#829
+13. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
 ## 2. Claude thinks it needs Adam (one-word answers)
-1. **Pronunciation scoring** (#564): free only through Gemini's free tier, which would send players' recordings to Google (may be used for training). Recommend: no for now; Azure stays a money question.
-2. **Hear it on the dev site** (#342): how the voice sounds, and how often the button shows. Optional; it's built either way.
+- Nothing. Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.
 
 ## 3. Only Adam can do these (workarounds tried)
+- **Listen on the live site after v1.18.0** (his go came without listening, 2026-12-12; his ear; Whisper can't judge these; steps in `docs/process/releases/v1.18.0.md`, For Adam): the six forms to a woman (#783), **لو سمحتي first** (Whisper hears it as لو سمحت, so it may sound masculine), and a few Maknuune word voices with ح and ع (#778). A clip he rejects is re-voiced or dropped.
 - **The live site's sign-in addresses, and the bare domain** (#708, his yes 2026-12-10). Found while doing it: `waymark-prod`'s Site URL is still `https://waymark-phi.vercel.app` and its Redirect URLs hold only localhost (HANDOFF's domain item was applied to `waymark-dev` instead), so a password-reset mail from the live site lands players on the old address, signed out. Supabase refused the change from here (403: this session lacks `auth_config_write` on prod), and Vercel's API refuses domains (403). His steps, about 3 minutes: (1) Vercel → the project → Domains: make `waymarrk.com` the primary, so `www` redirects to it. (2) Supabase → `waymark-prod` → Authentication → URL Configuration: Site URL `https://waymarrk.com`; Redirect URLs add `https://waymarrk.com` and `https://www.waymarrk.com`. Undo: the old values above.
 - **The YouTube key** (#644, the video's description as a lyrics hint): Adam's OK came on 2026-12-10, but `gcloud` here holds no valid Google login (UNAUTHENTICATED), so it can't be done from here. His steps, about 3 minutes: in the songs' Google Cloud project, open APIs & Services, enable "YouTube Data API v3", then Credentials → Create credentials → API key → restrict it to that API. Paste it into Vercel as `YOUTUBE_API_KEY` (dev and production), then tell Claude.
 - **The backups' restore drill** (#645): needs his age private key, which only he holds. One command: `scripts/backup-restore-check.sh`.
 - **Resend for the sign-up mails** (#567, ADR 0062): he signs up for the account; then Claude does the rest through the secure key form.
 - **A first real friend** (#332): only he can invite one.
 - **After the release:** delete the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from this environment's settings, and the `api.vercel.com` secret if still there (environment settings are his).
+
+## Decisions while Adam was away (2026-12-12, /away)
+- **#784 parked, #785 built first:** #784's spike needs the song audio, which only a YouTube download gives (against YouTube's terms); #785 doesn't depend on it. Undo: run the spike once Adam says yes to a source.
+- **#785's own cap: 30 sung checks a day**, a separate counter from Say it's 100, same Groq key (Groq's free tier is about 2,000 a day for the key). Provisional; one SQL function to change.
+- **#785 needs sign-in, not a licence**, matching the songs (api/song.ts checks sign-in only); anonymous guests are refused. Provisional; undo: add the licence check from claim_speech_check to claim_song_check.
+- **The two remaining niche songs** (Sanaa Moussa, Kamilya Jubran) ran on dev under Adam's 2026-12-10 OK: both heard, written and explained (about 20 s each). Five of five now.
+- **#803 rode along in PR #807:** #807 (docs only) went red on a PGlite hook timeout, and the CI re-run API is refused from here, so the next reviewed commit gave it a fresh run. Undo: none needed; each issue is closed by name.
+- **Retro 11 run** (10 tasks since retro 10).
 
 ## Decisions while Adam was away (2026-12-10)
 - **Adam, 2026-12-10, "yes to all" on list 2** (except the subject, which stays out of lists): niche songs' paid listen, the release after #775 merges, retro #36, #37, #40, the bare domain, and gcloud once for the YouTube key. Read as yes to Claude's recommendation each time, so pronunciation scoring stays no for now: a yes there would send players' recordings to Google, which he must say outright. Undo: ask again.
@@ -46,6 +65,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 - **Not changed, by recorded decisions:** a model call that fails still spends the player's check or reply (ADR 0014, ADR 0036: "amend if outages ever eat a day's checks"). A `claim_invite` that times out leaves the link used: releasing it in the catch could free a link someone else just used. The epic adds it only "if the street still feels flat", which is Adam's judgment.
 
 ## Done
+- **v1.17.0 released** (2026-12-10, #791): DB migrate, the Tarab upload and the tag passed; the live database has the new tables.
 - **Niche songs** (#654, 2026-12-10): 3 of 5 listened on dev (Amal Murkus with Tarab's words, Rim Banna and Haya Zaatry by ear); the other 2 hit the test account's daily limit and run tomorrow. LRCLIB had missed every mixed-script YouTube title: fixed (a second search by the title's Latin words), 5 of 5 found.
 - **Retro 9's #36, #37, #40 applied** (Adam's yes, 2026-12-10).
 - **The Tarab check** (2026-12-10): found Tarab never ran for songs heard by ear (its load started too late); fixed so it loads beside the listen, verified on dev with a real song.

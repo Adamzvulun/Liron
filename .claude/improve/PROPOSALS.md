@@ -1,68 +1,50 @@
-# Proposals: retro 9, 2026-12-10
+# Proposals: retro 11, 2026-12-12
 
-**Data:** 13 task rows since retro 8 (LOG rows "Apply retro 8's #31, #33, #35" through "ADR 0064"). 12 have a verdict; "ADR 0064" is logged `pending review`, which is outside the legend, and its review fixes have since landed (`b7f59d5`). 11 rows had a reviewer. 4 passed first time (36%), 7 had rework (0.58), and 1 failed (#646, not reproduced, so no fix without a red test). Tokens: about 794k, or 61k per task, down from 132k. This is a lower bound: two review resumes and all inline work aren't counted, and neither are the 3 rounds the orchestrator says were lost to a sha that didn't resolve. Reviewers took 579k (73%). The 4 haiku-reviewed rows cost 342k and all had rework (1 to 4 rounds). The 6 sonnet-reviewed rows cost 236k, and 4 of them passed first time. Builders: 4 rows, 3 first-pass.
+**Data:** 10 task rows since retro 10, from "Retro 10; proposals #41–#45 applied" through "#803 focus follows". All 10 had a reviewer. Row #786 names none, but `ab5160c` and `2323ee0` are its review fixes. By the legend, 2 passed first time (20%): the retro-10 row, and #781, whose `7666a1b` moves a comment and isn't marked as a review fix. 8 had rework (0.8), and 0 failed. Tokens: 1,038k known for the 9 task rows, about 115k a task, up from ~67k. That's a lower bound: #779's second review round, #786's reviewer, row 129's reviewer and all inline work have no count. Builders took 615k (59%) in 9 calls on 6 rows, and none passed first time. 0 of 10 rows use a legend word in the Result column.
 
-**Corrections from Adam since retro 8:** none. No `Correction:` row, and his words in BACKLOG are two "Ok to all" approvals. No proposal answers a correction.
+**Corrections from Adam since retro 10:** 0. There are no `Correction:` rows. His only words are "Ok all" on retro 10 (row 129, `86b8dde`) and the ear check he still owes (BACKLOG list 3). No rule-file commit has landed since `86b8dde`.
 
 **Measured** (details in CHANGELOG.md):
-- **Better:** #33 (-1 line; the one plan since ended in issues and waited for his go), #34 (5 tool calls, no lesson about committing).
-- **Neutral, kept:** #31 (the class fell from 2 of 6 reworks to 1 of 7; reverting it would weaken tests), `4b57048` (no corrections to enforce).
-- **Not met, kept:** #35 (0 lessons logged, but 3 reviews were briefed with a sha that didn't resolve). Proposal #36 follows it up.
-- **No data:** #32 (`cleanup` didn't run).
+- **Better, thin data:** #43 (2 builder rows called Gemini and Groq; 0 were blocked or reworked over a key or request shape, against 2 in 15 before). #41 (stale docs were the only finding in 0 of 8 reworks, against 5 of 10 before, though doc fixes still rode along in 3 builder review fixes).
+- **Neutral, kept:** #45 (0 fix commits after a red CI run on a spec that passed locally; the one red docs-only PR was a PGlite hook timeout, not an e2e).
+- **No data:** #42 (no release since), #44 (no live settings change; prod's Site URL still waits on Adam).
 - No change was worse, so nothing is reverted.
 
 **Not proposed:**
-- **Docker Hub's rate limit.** It happened once (row #758), and `scripts/backup-restore-check.sh` already pulls from the AWS public mirror. It's a stable fact, so it belongs in an agent's memory if it comes up again.
-- **`architect`, never called in 92 rows.** It is the second step of the escalation path (ROSTER, Escalation), and removing an escalation rule is a hard limit.
-- **BACKLOG's long "Next" item 2.** It is orchestrator housekeeping, not a rule.
+- **A docs-only PR went red on a PGlite hook timeout, and this session can't re-run CI** (the orchestrator's report; no LOG row or sha). The route is in HANDOFF line 97: merge the latest `dev` into the branch to get a fresh run. A new intermittent test is real work for an issue, not a rule. CI.md line 87 already turns a repeat into a root-cause task. File it with the suite's name and the CI run link the next time it fails.
+- **Bash refusals of `git -C`, `node -e`, heredocs and env sourcing** (the orchestrator's report; no LOG row). The repo's `agent-guard.sh` guards only `reviewer`, `cleanup`, `researcher` and `retro`, and `reviewer.md` already lists its banned forms. A builder's refusals come from the session's permission check. Widening that is a hard limit, and CLAUDE.md bars routing around it. Log the refused command if it costs a builder its turns again.
+- **Whisper can't judge gender, ح against ع, or dialect forms** (rows #778 and #783). BACKLOG list 3 already holds Adam's ear check for exactly those clips, and the gap cost no review round. Add it to `builder.md` only if a builder offers a Whisper pass as proof of such a clip.
+- **`architect`, at 0 calls in 117 rows:** it is still the second escalation step, and removing an escalation rule is a hard limit.
 
-## #36 The reviewer's base sha comes from a command, and the checkout holds still until the verdict
+## #46 The builder hands back by about turn 30 instead of running into the 40-turn cap
 
-**Class:** needs-Adam (CLAUDE.md orchestrator step 5).
+**Class:** small (clarifies a prompt; #32 gave `cleanup` the same kind of line).
 
-**Problem and evidence:** #35 (`3c5696a`) says the brief carries "a base sha that already exists locally". Since then, the orchestrator reports 3 reviews briefed with a sha that didn't resolve, each costing a round. No LOG row records them, so the costs above are short by those rounds. Row "#759 research" adds that "a branch reset drops a local commit's file from the checkout, so reviewers see it vanish". The reflog shows the cause. The session branch is reset to `origin/dev` after every squash merge: 9 resets in the last 60 reflog entries. Unmerged commits are then cherry-picked onto the new base with new shas (#759 went from `f68d1b0` to `3c4cb08`, then to the squash `e4819fa`). A sha from before a reset or cherry-pick, or a merge sha that exists only on GitHub, can't be read by a reviewer that can't `git fetch`. A rule that relies on remembering needs a mechanical trigger (row "The loop enforces corrections").
-
-**Change:**
-
-```diff
---- a/.claude/CLAUDE.md
-+++ b/.claude/CLAUDE.md
-@@ step 5 @@
--... The reviewer's Bash can't run tsc, eslint, prettier or `git fetch`, so its brief carries their results and a base sha that already exists locally.
-+... The reviewer's Bash can't run tsc, eslint, prettier or `git fetch`, so its brief carries their results and a base sha copied from `git log --oneline -1 <sha>` run in its checkout after the last reset or cherry-pick; don't reset, cherry-pick or switch that checkout until the verdict is in.
-```
-
-(The `...` stands for the rest of step 5, unchanged.)
-
-**Expected effect:** no review round is lost to a base the reviewer can't read, and no file disappears while a reviewer reads it. +0 lines.
-
-**Measure:** review rounds per row (the LOG's cost column); LOG lessons about a missing sha or a vanished file (target 0). Log each lost round from now on.
-
-## #37 Reviews run on sonnet, docs included
-
-**Class:** needs-Adam (model choice).
-
-**Problem and evidence:** retro 8 held this back for one more retro. Rows since retro 7 with a haiku reviewer: "a plan ends in epics" (rework, 72.1k), #700 (3 rounds, 182.5k), #708 (rework plus a resume), the tidy-up (rework, 78.1k, fixes `f6e9bb4`), #653 (4 rounds, 148.9k, fixes `a006c0e` and `478242b`), and #759 (3 rounds, 72.4k, fixes `2342139`). That is 0 of 6 first-pass. Rows with sonnet as the only reviewer in the same window passed first time 9 of 16 times, including both docs-only rows (rows 89 and 99). Haiku's rounds were not cheaper in raw tokens (37k to 61k each, against sonnet's 36k to 66k). Each extra round also costs the orchestrator a fix and a new brief, which the LOG doesn't count. `reviewer.md` already sets sonnet, so the haiku runs are an orchestrator override justified by "Prefer haiku and sonnet". There is a confound: haiku reviewed only docs-only work, which restates many facts.
+**Problem and evidence:** 3 of 6 builder rows ran out of turns or stopped mid-task. Row #779: "44 tool calls (hit 40-turn limit once)", which took a second call of 81k. Row #783: "46 tool calls (hit 40-turn limit)", with a second call of 78k. Row #787: "51 tool calls (left work uncommitted)", and the orchestrator finished it (`0bb8f0a`, `0140a09`). From #6 (retro 3) to retro 10, no row says a builder hit the cap (8 to 45 tool calls a call). Since then, each builder task has picked up extra work before it can report: the red check with the guard off (#38), the docs grep (#41) and the API probe (#43). A builder cut off by the cap leaves no report, so the orchestrator can't tell what's done. The second calls on #779 and #783 cost 159k, 15% of the window's tokens. The rows don't say how much of that was the resume and how much was review fixes.
 
 **Change:**
 
 ```diff
---- a/.claude/CLAUDE.md
-+++ b/.claude/CLAUDE.md
-@@ Orchestrator, Budget @@
--... Prefer haiku and sonnet; use opus agents sparingly. ...
-+... Prefer haiku for lookups and sonnet for building and every review, docs included; use opus agents sparingly. ...
+--- a/.claude/agents/builder.md
++++ b/.claude/agents/builder.md
+@@ -28,1 +28,2 @@
+ - Run the checks that cover what you changed (`npx tsc -b`, `npx eslint <files>`, `npx prettier --check <files>`, `npx vitest run <tests>`).
++- You have 40 turns. By about turn 30, start nothing new: leave the files consistent and report what's done, what's left and which checks ran, so the orchestrator can split off the rest instead of resuming you.
 ```
 
-**Expected effect:** docs reviews take 1 or 2 rounds instead of 3 or 4. This raises the review bar and doesn't lower it. +0 lines.
+**Expected effect:** every builder call ends with a report. A task too big for one call comes back as a short "left" list, and the orchestrator briefs it fresh (#6) instead of resuming. +1 line, which #49 offsets.
 
-**Measure:** first-time review pass rate on docs-only rows (0 of 6 under haiku); review rounds and reviewer tokens per docs row.
+**Measure:** builder calls that hit the turn cap or stop without a report (3 of 9; target 0); tokens per builder row (103k; should fall).
 
-## #38 The builder's report says which guard it saw go red
+## #47 The builder tests the no-deck account, and checks that what the player sees matches what's saved
 
 **Class:** small (clarifies a prompt).
 
-**Problem and evidence:** #31 put "show a new guard, cap or check failing before review" in CLAUDE.md. One builder row after it still had a check that passed for the wrong reason: row #748, "the preload scanner may run [the bundle] first and the test passes for the wrong reason" (rework). Turning the first script off once would have left that test green. `builder.md` still says only "a bug fix gets a test that fails without the fix", and its report has no place to show that the check was done.
+**Problem and evidence:** in this window and the one before, review rounds and a red CI run went to two kinds of gaps that builder's edge list doesn't name.
+- **The account without the deck**, twice in two windows. Row #779: "the no-deck guard stopped firing". `575a90c` adds `tests/e2e/no-deck.spec.ts` cases. Row #769 (retro 10): "a no-deck account saw a set of only our phrases", which CI found after review. Row "Batch 3" is the other side of the same state: axe saw only the no-deck message.
+- **A shown reward that isn't the one paid.** Row #787: "mark past the cap, XP path untested"; its lesson is "A reward the player sees must be the one paid: test the shown mark and the saved XP from the same rule". `0bb8f0a` changes `ComboMark.tsx` and adds `combo-xp.test.ts`.
+
+Line 17 names the repeat, the empty case, the finished case and route URLs, but neither of these.
 
 **Change:**
 
@@ -70,86 +52,90 @@
 --- a/.claude/agents/builder.md
 +++ b/.claude/agents/builder.md
 @@ -17 +17 @@
--... New logic gets a unit test; a bug fix gets a test that fails without the fix. ...
-+... New logic gets a unit test; a bug fix, guard, cap or redirect gets a test that fails without it: turn it off once, see the test go red, and say so in your report. ...
+-- Ponytail is on: ... Test each new branch at its edges: a repeat (a double tap, a retry), the empty and the finished case (a done course), and for a route, hash and error URLs.
++- Ponytail is on: ... Test each new branch at its edges: a repeat (a double tap, a retry), the empty and the finished case (a done course), an account without the deck, and for a route, hash and error URLs. A reward or count the player sees comes from the same rule as the one saved, and one test checks both.
 ```
 
 (The `...` stands for the rest of line 17, unchanged.)
 
-**Expected effect:** the reviewer reads in the report that the test went red, instead of finding out in a second round. +0 lines.
+**Expected effect:** the builder finds the no-deck and shown-against-saved gaps before review, so those rows don't need a round for them. +0 lines.
 
-**Measure:** first-time pass rate on builder rows (3 of 4 now); rework rows whose lesson is a check that passed without proving anything (1 of 7; target 0).
+**Measure:** first-time pass on builder rows (0 of 6); review-fix commits that add a no-deck test or a shown-against-saved test (2 in this window; target 0).
 
-## #39 Research that's already answered gets closed, not queued; a researcher returns the text
+## #48 The builder checks its base sha before it edits
 
-**Class:** small (clarifies a prompt and adds a project fact to WORKFLOW).
+**Class:** small (clarifies a prompt, and refreshes a project fact in ROSTER).
 
-**Problem and evidence:** #644 was queued in epic #760 (row "Adam's tidy-up") and given to a researcher (row #644, 32.1k), but `docs/research/lyrics-sources-2026-12-09.md` already answered it. The issue number is in the note's title, and commit `b2c219a` names it without `Closes`. The researcher then couldn't write `docs/research` and had to return the text. Row 25 learned the same thing on 2026-11-29. `researcher.md` says the orchestrator writes the docs, but its return format is capped at 20 lines, which leaves no room for a document.
+**Problem and evidence:** row #779: "A builder in a worktree can start on a stale base: brief the base sha". The orchestrator reports the same for #782. ROSTER line 25 says builders don't use `isolation: worktree`, yet #779 ran in one. The builder never checks which commit it's on, so a stale base shows up only at merge or in review. Retro 9 saw the same class on the reviewer's side, a sha that didn't resolve, and #36 answered it with one command.
 
 **Change:**
 
 ```diff
---- a/.claude/agents/researcher.md
-+++ b/.claude/agents/researcher.md
-@@ -14 +14 @@
--- Check `docs/research/` and `docs/decisions/` first, so you don't redo research we already have.
-+- Check `docs/research/` and `docs/decisions/` first (grep the issue number and the topic). If a note already answers it, say so in your first line and add only what the note lacks.
-@@ -17 +17 @@
--Return a short summary (≤ 20 lines): the answer, ...
-+Return a short summary (≤ 20 lines): the answer, ... When the brief asks for a document, put its full Markdown after the summary: a hook stops you writing `docs/`, and the orchestrator saves it.
---- a/docs/process/WORKFLOW.md
-+++ b/docs/process/WORKFLOW.md
-@@ -42 +42 @@
--- **Only real work** (CLAUDE.md, *Real work only*): each issue's *Why* names the need it meets, checked in the code, logs or docs. ...
-+- **Only real work** (CLAUDE.md, *Real work only*): each issue's *Why* names the need it meets, checked in the code, logs or docs. Before queuing an open issue, grep `docs/` and `git log` for its number: one a note or commit already answers is closed, not queued (#644). ...
+--- a/.claude/agents/builder.md
++++ b/.claude/agents/builder.md
+@@ -27 +27 @@
+-- Don't commit or push; the orchestrator does that. Before you report, ...
++- First run `git log --oneline -1` and check that it shows the base sha in your brief; if it doesn't, stop and report both shas. Don't commit or push; the orchestrator does that. Before you report, ...
+--- a/.claude/agents/ROSTER.md
++++ b/.claude/agents/ROSTER.md
+@@ -25 +25 @@
+-- **No `isolation: worktree`.** A worktree starts without `node_modules` and its branch has to be merged back. ... so it still costs more than it saves.
++- **No `isolation: worktree`.** A worktree starts without `node_modules` and its branch has to be merged back. ... so it still costs more than it saves. A builder run in one anyway started on a stale base (LOG #779), so every builder brief names the base sha.
 ```
 
 (The `...` stands for the rest of each line, unchanged.)
 
-**Expected effect:** no research call spent on a settled question, and no researcher turns spent trying to write a doc. +0 lines in the prompts.
+**Expected effect:** a builder on the wrong commit stops after one call, before 40 turns of work on the wrong base. +0 lines.
 
-**Measure:** LOG lessons saying research was already answered or the researcher couldn't write (2 so far; target 0); researcher tokens per row.
+**Measure:** LOG lessons about a stale base, for a builder or a reviewer (1 logged in this window; target 0).
 
-## #40 Delete `scout`: 0 calls in 93 rows
+## #49 `/improve` applies a small proposal's diff inline; `agent-architect` only builds or reworks agents
 
-**Class:** needs-Adam (removes an agent and edits a hook).
+**Class:** needs-Adam (the orchestrator rules in CLAUDE.md, and a command). This is the retro's deletion.
 
-**Problem and evidence:** `scout`'s last LOG call is row 18 (2026-11-28). It has 0 calls in the 93 rows since, while the orchestrator does its lookups with `graphify`, as CLAUDE.md asks it to. `scribe` (0 in 54 rows) and `tester` (0 in 70) were deleted on the same test, and both were measured **better** (CHANGELOG). Its description, "Use proactively before any change", still sits in every session's agent list. This is the retro's deletion candidate. CLAUDE.md's "Who queries" list also names `scout` and leaves out `cleanup`, which #32 told to query the graph.
+**Problem and evidence:** CLAUDE.md line 99 says a small proposal is applied "via `agent-architect`", and `/improve` step 4 says the same. The last three runs were inline: rows "Retro 9's small proposals #38 and #39", "Retro 9's #36, #37, #40" and "Retro 10; proposals #41–#45 applied". Row 115's lesson: "Applied inline from the proposals' exact diffs: cheaper than agent-architect for one-line prompt edits". The 7 `agent-architect` calls that applied proposals (rows 13, 24, 70, 71, 86, 88, 99) cost about 36k each (253k in all). 4 of the 7 are logged first-pass, though row 71 names no reviewer. The inline runs did as well: row 129 passed first time, and row 115's second round was a changelog sha after a rebase, not the diff. Retro 10 said to propose aligning the rules if this held, and it has. The review step stays: `/improve` step 5 is unchanged. Row 120 had no reviewer, and that's a slip against step 5, not a reason to change it.
 
 **Change:**
 
 ```diff
---- a/.claude/agents/scout.md
-+++ /dev/null
-(the whole file, 17 lines)
 --- a/.claude/CLAUDE.md
 +++ b/.claude/CLAUDE.md
-@@ The code graph @@
--- **Who queries:** the orchestrator, `scout`, `architect`, `agent-architect` and `reviewer` (`graphify affected` on what a change touches). ...
-+- **Who queries:** the orchestrator, `architect`, `agent-architect`, `cleanup` and `reviewer` (`graphify affected` on what a change touches). ...
---- a/.claude/agents/ROSTER.md
-+++ b/.claude/agents/ROSTER.md
-@@ -9 +8,0 @@
--| `scout` | haiku / low | Read, Grep, Glob, Bash (`graphify` only); writes only its memory | none | Lookups: where is X, who calls Y, reading logs and docs |
-@@ Deliberate choices, Memory @@
--... `architect`, `builder`, `researcher`, `reviewer`, `scout`, `cleanup`. ... the read-only ones (`scout`, `cleanup`, `reviewer`, `researcher`) ... `scout`, `reviewer` and `cleanup` also get read-only Bash ...
-+... `architect`, `builder`, `researcher`, `reviewer`, `cleanup`. ... the read-only ones (`cleanup`, `reviewer`, `researcher`) ... `reviewer` and `cleanup` also get read-only Bash ...
-@@ -30 +29 @@
--- The team is 8 agents (the range is 6–10); ...
-+- The team is 7 agents (the range is 6–10); ...
---- a/.claude/hooks/agent-guard.sh
-+++ b/.claude/hooks/agent-guard.sh
-@@ -17 +17 @@
--scout | reviewer | cleanup) args=(".claude/agent-memory/$agent" --bash-read-only) ;;
-+reviewer | cleanup) args=(".claude/agent-memory/$agent" --bash-read-only) ;;
---- a/tests/write-guard.test.ts
-+++ b/tests/write-guard.test.ts
-@@ -98,3 +98,3 @@ and @@ -112 +112 @@
- (`as('scout', …)` becomes `as('cleanup', …)`, and `agent-memory/scout/` becomes `agent-memory/cleanup/`, on lines 98, 99, 100 and 112; the same case branch, so the guard's coverage is unchanged)
+@@ -99 +99 @@
+-  - **Small** (clarify a prompt, add a project fact, adjust a description): apply via `agent-architect`, then tell Adam in one line. Allowed under `/away`.
++  - **Small** (clarify a prompt, add a project fact, adjust a description): apply the proposal's exact diff yourself (`agent-architect` only for a new or reworked agent), then tell Adam in one line. Allowed under `/away`.
+--- a/.claude/commands/improve.md
++++ b/.claude/commands/improve.md
+@@ -10 +10 @@
+-4. Have `agent-architect` apply exactly the proposal's diff, nothing more.
++4. Apply exactly the proposal's diff, nothing more (`agent-architect` only when it creates or reworks an agent).
+--- a/.claude/agents/agent-architect.md
++++ b/.claude/agents/agent-architect.md
+@@ -20,3 +20,2 @@
+ - Update `ROSTER.md` in the same change.
+-- For `/improve`, apply exactly the proposal's diff, nothing more. Don't commit: the orchestrator commits it alone as `improve: <what> (proposal #N)`.
+ 
 ```
 
-Lines 122 (`fullstack-dev-skills:scout`, an unguarded plugin agent) and 129 (broken JSON) stay: they test other paths. `agent-architect` greps `docs/` for `scout` too (row "Retro 6's #23 and #24": HANDOFF's mentions are history and stay). The team stays in range at 7.
+**Expected effect:** the rule matches what the team does, and each `/improve` saves an agent call of about 36k. -1 line. That offsets #46's +1.
 
-**Expected effect:** -18 prompt lines, and one fewer agent description in every session. No rule is lost: the graph rule lives in CLAUDE.md, and the write guard keeps its tests.
+**Measure:** prompt lines (307; -1); tokens per `/improve` row; first-time pass on `/improve` rows (should not fall); `/improve` rows with no reviewer (1 of 3 inline; target 0).
 
-**Measure:** prompt lines (323 → about 305); a LOG row where a lookup had no agent to go to (target 0); `tests/write-guard.test.ts` stays green.
+## #50 The LOG's Result column header names the four results
+
+**Class:** small (clarifies a format).
+
+**Problem and evidence:** 0 of 10 rows in this window use a legend word. They say "done", "done after fixes", "passed first time" and "done (measured, no code change)". At retro 10 it was 10 of 15 rows off the legend, at retro 9 it was 1 row, and at retro 4 it was 2. Each time the retro maps them by hand, and "done" hides whether a review ran: row #786's names no reviewer, though `ab5160c` and `2323ee0` are its review fixes. The legend sits in line 5's paragraph, above the table, and it has been ignored in two windows running. Row 89's lesson applies: "A rule that relies on remembering needs a mechanical trigger". The header is the line the writer copies the row's shape from.
+
+**Change:**
+
+```diff
+--- a/.claude/improve/LOG.md
++++ b/.claude/improve/LOG.md
+@@ -7 +7 @@
+-| Date | Task | Agents (model/effort) | Result | Cost | Lesson |
++| Date | Task | Agents (model/effort) | Result: first-pass, rework, failed or unreviewed | Cost | Lesson |
+```
+
+**Expected effect:** rows use the four results, so the pass rate is read rather than guessed, and a row without a review says `unreviewed`. +0 lines.
+
+**Measure:** rows whose Result is outside the legend (10 of 10; target 0); rows with review-fix commits but no reviewer named (1; target 0).

@@ -80,6 +80,7 @@ Maknuune is a word list, not a phrasebook. Forms found in citable sources:
 | I'm sorry (said by a woman) | `'ana assfeh` | Wikivoyage Jordanian | Jordanian |
 | Goodbye | `b-ḵātrek` | Wikibooks Levantine; Maknuune has the masculine `بْخَاطْرَك` | Levantine |
 
+- **Using these (#783, decided as Adam would):** each is a short everyday phrase, and short phrases aren't protected by copyright ([US Copyright Office, Circular 33](https://www.copyright.gov/circs/circ33.pdf): "words and short phrases"), so writing the same common phrase in our own spelling copies no protected text and carries no share-alike. The phrasebooks are named here as the sources we checked the forms against. Undo: if Adam prefers, credit Wikivoyage and Wikibooks in Settings' credits.
 - Not found in any verifiable source: "here you are" (تفضلي), "see you later", "would you like a bag?".
 - Palestinian sources to check against: Elihay's *Olive Tree Dictionary* (print), Yoda's *The Palestinian Arabic Grammar* (TUFS, 2015), PalWeb (content license not stated).
 

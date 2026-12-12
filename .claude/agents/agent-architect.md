@@ -5,7 +5,7 @@ model: opus
 effort: medium
 tools: Read, Edit, Write, Grep, Glob, Bash
 maxTurns: 15
-autoCompactWindow: 450000
+autoCompactWindow: 300000
 skills:
   - ponytail
 ---

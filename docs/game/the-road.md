@@ -45,8 +45,8 @@
 | The echo well, 8 sound pairs in order | from the start | `echo.heard`, `.rounds` |
 | Shadowing, at the echo well | from the start | `echo.shadowed` |
 | The Painted Sign (trial) | all 8 lessons passed | `guest` |
-| The innkeeper's table: 113 word chapters, 30 words each (same pass rule) | guest (`wordsOpen`) | `words.chapter`, `.met`, `.sessions` |
-| 113 regulars' trials | that word chapter passed | `words.trials` |
+| The innkeeper's table: 124 word chapters (113 from the deck, 11 from Maknuune, #779), 30 words each (same pass rule) | guest (`wordsOpen`) | `words.chapter`, `.met`, `.sessions` |
+| 113 regulars' trials (the Maknuune chapters have none) | that word chapter passed | `words.trials` |
 | Sit and talk | guest; with your road's regular and every regular whose trial you passed | `chat.chats`, `.best`, `.met` |
 | Ranks: Stranger, Guest, Traveler, Neighbor, Friend, Local, Storyteller | each rank's conditions, in ladder order | `ranks` |
 

@@ -4,8 +4,11 @@ import { reportWordTrial } from './report.ts';
 import type { Item } from '../../../core/content/schema.ts';
 import { seeded } from '../lesson/questions.ts';
 import { applyWordSession, NEW_PROGRESS, parseProgress, wordsOpen } from '../progress.ts';
+import makFile from '../../../../content/arabic/maknuune-words.json' with { type: 'json' };
+import voicedFile from '../../../../content/arabic/maknuune-voiced.json' with { type: 'json' };
 import { OWN_SENTENCES } from './ownSentences.ts';
 import {
+  byRoot,
   coreWordsFrom,
   loadOwnSentences,
   NEW_PER_SESSION,
@@ -43,7 +46,7 @@ describe('the word path (#160)', () => {
 
   it('builds every chapter from the deck, with our gloss and the sentence when there is one', () => {
     const chapters = coreWordsFrom(deck(), OWN_SENTENCES);
-    expect(chapters.map((c) => c.length)).toEqual(WORD_CHAPTERS.map(() => 30));
+    expect(chapters.map((c) => c.length)).toEqual(WORD_CHAPTERS.map((c) => c.words.length));
     const first = chapters[0]?.[0];
     expect(first).toMatchObject({ deck: 'pcav:4751', itemId: 'word:pcav:4751', meaning: 'yes' });
     expect(first?.sentence).toMatchObject({ english: 'A sentence.' });
@@ -67,7 +70,7 @@ describe('the word path (#160)', () => {
 });
 
 describe('our own sentences (#164)', () => {
-  const words = WORD_CHAPTERS.flatMap((c) => c.words);
+  const words = WORD_CHAPTERS.flatMap((c) => c.words).filter((w) => !w.deck.startsWith('mak:'));
 
   it('only for path words the deck has no sentence for', () => {
     const lacking = new Set(words.filter((w) => !w.sentence).map((w) => w.deck));
@@ -254,5 +257,87 @@ describe('a regular’s trial (review, 2026-11-15)', () => {
     // Every answer still rates you, and the trial still pays.
     expect(report.results).toHaveLength(4);
     expect(report.events).toContainEqual({ kind: 'trial-2' });
+  });
+});
+
+describe('the Maknuune chapters (#779, ADR 0065)', () => {
+  const mak = WORD_CHAPTERS.filter((c) => c.words.every((w) => w.deck.startsWith('mak:')));
+  const makIds = mak.flatMap((c) => c.words.map((w) => w.deck));
+
+  it('follow the deck’s 113, 30 voiced words each, the last one shorter', () => {
+    expect(mak.length).toBeGreaterThan(0);
+    expect(mak[0]?.chapter).toBe(114);
+    expect(WORD_CHAPTERS.map((c) => c.chapter)).toEqual(WORD_CHAPTERS.map((_, i) => i + 1));
+    for (const c of mak.slice(0, -1)) expect(c.words).toHaveLength(30);
+    expect(mak.at(-1)?.words.length).toBeLessThanOrEqual(30);
+    const voiced = new Set(voicedFile.ids.map((i) => `mak:${i}`));
+    expect(makIds.every((id) => voiced.has(id))).toBe(true);
+    expect(makIds).toHaveLength(voicedFile.ids.length);
+  });
+
+  it('give a word its Latin, Hebrew and a voice from /audio/, and no sentence', () => {
+    const w = coreWordsFrom([])
+      .flat()
+      .find((x) => x.deck === makIds[0]);
+    const src = makFile.words.find((x) => `mak:${x.id}` === makIds[0]);
+    expect(w).toMatchObject({ itemId: `word:${makIds[0]}`, chapter: 114, arabic: src?.lemma });
+    expect(w?.audio).toBe(`/audio/words/${src?.id}.mp3`);
+    expect(w?.latin).not.toBe('');
+    expect(w?.hebrew).toMatch(/[א-ת]/);
+    expect(w?.sentence).toBeUndefined();
+  });
+
+  it('space Maknuune’s glosses after a semicolon (“busy; occupied”)', () => {
+    const glosses = WORD_CHAPTERS.flatMap((c) => c.words)
+      .filter((w) => w.deck.startsWith('mak:'))
+      .map((w) => w.gloss);
+    expect(glosses.filter((g) => /;\S/.test(g))).toEqual([]);
+  });
+
+  it('skip a word the player’s deck spells the same, vowel marks ignored', () => {
+    const first = makFile.words.find((x) => `mak:${x.id}` === makIds[0]);
+    const lemma = first?.lemma ?? '';
+    const marked = lemma.replace(/(\p{Script=Arabic})/u, '$1\u064E');
+    // a deck word with other marks on the same letters
+    const items = [item('pcav:4751', marked, 'x')];
+    const has = (list: CoreWord[][]) => list.flat().some((x) => x.deck === makIds[0]);
+    expect(has(coreWordsFrom([]))).toBe(true);
+    expect(has(coreWordsFrom(items))).toBe(false);
+    expect(has(coreWordsFrom([item('pcav:4751', lemma + 'ن', 'x')]))).toBe(true);
+  });
+});
+
+describe('roots (#781)', () => {
+  const rooted = makFile.words.find((x) => x.root !== 'NTWS' && voicedFile.ids.includes(x.id));
+  const loan = makFile.words.find((x) => x.root === 'NTWS' && voicedFile.ids.includes(x.id));
+  const deckWord = (list: CoreWord[][]) => list.flat().find((x) => x.deck === 'pcav:4751');
+
+  it('give a Maknuune word its own root, and a loanword none', () => {
+    const all = coreWordsFrom([]).flat();
+    expect(all.find((x) => x.deck === `mak:${rooted?.id}`)?.root).toBe(rooted?.root);
+    expect(all.find((x) => x.deck === `mak:${loan?.id}`)?.root).toBeUndefined();
+  });
+
+  it('give a deck word the root of the lemma spelled alike, vowel marks ignored', () => {
+    const lemma = rooted?.lemma ?? '';
+    const marked = lemma.replace(/(\p{Script=Arabic})/u, '$1\u064E');
+    expect(deckWord(coreWordsFrom([item('pcav:4751', marked, 'x')]))?.root).toBe(rooted?.root);
+    expect(deckWord(coreWordsFrom([item('pcav:4751', 'ججججج', 'x')]))?.root).toBeUndefined();
+  });
+
+  it('group only the words met, by root', () => {
+    const words = coreWordsFrom([])
+      .flat()
+      .filter((x) => x.root);
+    // a root two words share, and one word of another root
+    const a = words.find((x) => words.some((y) => y !== x && y.root === x.root));
+    const twin = words.find((x) => x !== a && x.root === a?.root);
+    const b = words.find((x) => x.root !== a?.root);
+    const met = new Set([a?.deck, b?.deck, twin?.deck].filter((d): d is string => !!d));
+    const groups = byRoot(words, met);
+    expect([...groups.values()].flat().every((w) => met.has(w.deck))).toBe(true);
+    expect([...groups.values()].flat()).toHaveLength(met.size);
+    expect(twin).toBeDefined();
+    expect(groups.get(a?.root ?? '')).toHaveLength(2);
   });
 });

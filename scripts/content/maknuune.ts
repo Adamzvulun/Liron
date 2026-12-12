@@ -83,7 +83,8 @@ export function filterRows(rows: Record<string, string>[]): Word[] {
 }
 
 const bare = (t: string) => t.replace(/[\u064b-\u0652\u0670\u0640]/g, '');
-const PREFIXES = ['و', 'ال', 'ب', 'ل', 'ف'];
+// A bare ب, ل or ف is never stripped: بعض ("some") must not count for عض.
+const PREFIXES = ['ال', 'بال', 'لل', 'فال', 'و'];
 
 // Tags (before any ":") of function words, read from the lexicon's own ANALYSIS column.
 const FUNCTION_TAG =
@@ -105,6 +106,27 @@ export function oneWordPerSpelling(words: Word[]): Word[] {
   return [...words]
     .sort((a, b) => a.id - b.id)
     .filter((w) => !seen.has(bare(w.lemma)) && seen.add(bare(w.lemma)));
+}
+
+export type Senses = { pick: Record<string, number>; drop: string[] };
+
+// Our curation (#792): `pick` swaps a spelling's lemma for the candidate with that id, `drop` removes the spelling.
+// A pick whose id is not a candidate with that spelling, or a drop no candidate has, throws, so a
+// stale or mistyped file fails loudly.
+export function applySenses(chosen: Word[], candidates: Word[], senses: Senses): Word[] {
+  for (const [spelling, id] of Object.entries(senses.pick)) {
+    if (!candidates.some((c) => c.id === id && bare(c.lemma) === spelling))
+      throw new Error(`Unknown sense id ${id} for ${spelling}`);
+  }
+  for (const spelling of senses.drop)
+    if (!candidates.some((c) => bare(c.lemma) === spelling))
+      throw new Error(`Drop names no candidate: ${spelling}`);
+  return chosen
+    .filter((w) => !senses.drop.includes(bare(w.lemma)))
+    .map((w) => {
+      const id = senses.pick[bare(w.lemma)];
+      return id === undefined ? w : (candidates.find((c) => c.id === id) ?? w);
+    });
 }
 
 // Counts each word's bare spelling as a whole token in the sentences (after stripping up to two
@@ -196,8 +218,12 @@ async function main() {
   const lsum = createHash('sha256').update(csv).digest('hex');
   if (lsum !== LEVANTI_SHA256) throw new Error(`Levanti checksum mismatch: ${lsum}`);
   const rows = parseTsv(text);
+  const candidates = dropFunctionWords(filterRows(rows), rows);
+  const senses = JSON.parse(
+    readFileSync(join(import.meta.dirname, 'maknuune-senses.json'), 'utf8'),
+  );
   const words = rankWords(
-    oneWordPerSpelling(dropFunctionWords(filterRows(rows), rows)),
+    applySenses(oneWordPerSpelling(candidates), candidates, senses),
     palestinianSentences(csv.toString('utf8')),
   );
   const file = {

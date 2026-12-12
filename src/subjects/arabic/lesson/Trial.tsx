@@ -128,6 +128,7 @@ export function Trial({ api }: { api: SubjectApi }) {
           index={stage.index}
           count={stage.questions.length}
           play={play}
+          before={stage.answers.map((a) => a.right)}
           onAnswered={(answer) => {
             const answers = [...stage.answers, answer];
             if (stage.index + 1 >= stage.questions.length) finish(answers, stage.startedAt);

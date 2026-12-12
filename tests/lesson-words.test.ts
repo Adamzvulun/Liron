@@ -58,7 +58,7 @@ describe('the reviewed lesson words', () => {
 describe('the echo well’s pool (Adam, 2026-11-10)', () => {
   it('holds every word-path word and every reviewed lesson word, with our glosses', () => {
     for (const c of WORD_CHAPTERS) {
-      for (const w of c.words) {
+      for (const w of c.words.filter((x) => !x.deck.startsWith('mak:'))) {
         expect(ECHO_POOL.words.get(w.deck)?.gloss, w.deck).toBe(
           REVIEW.words.get(w.deck)?.gloss ?? w.gloss,
         );

@@ -94,6 +94,13 @@ test.describe('an account without the deck (ADR 0050 §3)', () => {
     await expect(page.getByText('This account can’t read the deck yet')).toBeVisible();
   });
 
+  test('a guest without the deck finds the innkeeper’s table says why (#779)', async ({ page }) => {
+    // The Maknuune chapters need no deck, so the table must not count them as the deck's words.
+    await signedIn(page, [], [], AT_SALIM, WORDS, { licensee: false });
+    await page.goto('/caravanserai?open=words');
+    await expect(page.getByText(/come from a deck this account can’t read yet/)).toBeVisible();
+  });
+
   test('a licensee still sees the deck’s words', async ({ page }) => {
     await signedIn(page, [], [], null, WORDS);
     await page.goto('/caravanserai');

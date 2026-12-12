@@ -11,7 +11,7 @@ Idea ──► Discovery doc ──► ADR(s) ──► Epic issue ──► Fea
 ## 1. Discovery
 - Open-ended brainstorm and research go in `docs/discovery/NN-topic.md` and `docs/research/`.
 - Each discovery doc ends with **Open questions** and **Proposed decisions**.
-- Use `the-fool` to stress-test an idea before we commit to it.
+- Stress-test an idea (a pre-mortem: how would this fail?) before we commit to it.
 
 ## 2. Decisions (ADRs)
 - One file per decision: `docs/decisions/NNNN-short-title.md`, based on [`0000-template.md`](../decisions/0000-template.md).
@@ -20,7 +20,7 @@ Idea ──► Discovery doc ──► ADR(s) ──► Epic issue ──► Fea
 ## 3. Planning (GitHub)
 - **Milestones** are goal-based releases, for example `M1 – Foundations`. In GitHub they are labels (`milestone:M1`), because Claude's GitHub tools can't create real milestones.
 - **Epics** are issues labeled `type:epic`, with their feature issues attached as GitHub sub-issues.
-- **Features, tasks, and bugs** are issues with acceptance criteria. `feature-forge` writes them in EARS / Given-When-Then format.
+- **Features, tasks, and bugs** are issues with acceptance criteria. They are written in EARS / Given-When-Then format.
 - **Labels:**
   - `track:core`, `track:arabic`, `track:morse`
   - `type:epic|feature|bug|research|content|design|chore`

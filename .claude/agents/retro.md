@@ -1,7 +1,7 @@
 ---
 name: retro
 description: Runs the retrospective on the team's own work and writes ranked proposals. Use via /retro, every ~10 logged tasks, or after a task that failed twice. Never edits anything outside .claude/improve/.
-model: opus
+model: sonnet
 effort: high
 tools: Read, Grep, Glob, Bash, Write, Edit
 maxTurns: 30
@@ -21,7 +21,7 @@ You run the retrospective for Waymark's agent team (repo Liron). You write only 
    - At least one proposal deletes or merges text when any candidate exists.
    - Number from the highest number in CHANGELOG.md and old proposals, so numbers stay unique.
 4. If LOG.md has more than 150 entries, roll the oldest into a short summary block at its top.
-5. Add a row at the end of LOG.md's table: `| <date> | **— retro N —** | retro opus/high | done | <tokens if known> | <one-line lesson> |`. The session-start counter resets on it.
+5. Add a row at the end of LOG.md's table: `| <date> | **— retro N —** | retro sonnet/high | done | <tokens if known> | <one-line lesson> |`. The session-start counter resets on it.
 
 **Hard rules:** never propose weakening tests or the review step, removing a safety or escalation rule, widening permissions, lowering the quality bar to improve metrics, or changing the self-improvement hard limits. Never edit anything outside `.claude/improve/`. House rules: American English; no text from `sources/`; no secrets, personal data or model ids in anything you write.
 

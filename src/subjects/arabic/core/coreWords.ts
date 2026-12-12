@@ -1,8 +1,11 @@
 // The word path (#160, E11): its words in chapters of 30 (wordChapters.ts, from
 // content/arabic/core-words.json, #159, #163). That file holds only deck ids and our glosses; the Arabic,
 // the Latin and the recordings come from the private deck (ADR 0011).
+import mak from '../../../../content/arabic/maknuune-words.json' with { type: 'json' };
 import type { Item } from '../../../core/content/schema.ts';
+import { comboBonus } from '../../../core/progress/combo.ts';
 import type { ReviewGrade } from '../../../core/subject.ts';
+import { caphiToLatin } from '../caphi.ts';
 import { dropGroups, latinToHebrew } from '../phrases/hebrew.ts';
 import type { OwnSentence } from './ownSentences.ts';
 import { SHARED_ROOTS, type Kin } from './sharedRoots.ts';
@@ -46,6 +49,8 @@ export interface CoreWord {
   kin?: Kin;
   /** The Hebrew binyan its shape matches, for a verb that has one (ADR 0002). */
   shape?: Binyan;
+  /** Its root as Maknuune writes it, e.g. `ك.ت.ب` (#781): its own, or a lemma's spelled alike. */
+  root?: string;
 }
 
 export const itemIdOf = (deck: string) => `word:${deck}`;
@@ -85,6 +90,28 @@ export function line(item: Item | undefined): DeckLine | undefined {
   };
 }
 
+/** A word's Arabic without its vowel marks, shadda or tatweel, to tell which words look alike. */
+const bareArabic = (arabic: string) => arabic.replace(/[\u064b-\u0652\u0670\u0640]/g, '');
+
+const MAK = 'mak:';
+const MAK_WORDS = new Map(mak.words.map((w) => [`${MAK}${w.id}`, w]));
+/** A root by bare spelling, from every Maknuune lemma; NTWS (a loanword's "no root") is left out. */
+const ROOTS = new Map(
+  mak.words.filter((w) => w.root !== 'NTWS').map((w) => [bareArabic(w.lemma), w.root] as const),
+);
+
+/** A Maknuune word as a card line: no deck, a made voice from /audio/, none when a deck word is spelled alike. */
+function makLine(deck: string, deckBare: ReadonlySet<string>): DeckLine | undefined {
+  const w = MAK_WORDS.get(deck);
+  if (!w || deckBare.has(bareArabic(w.lemma))) return undefined;
+  return {
+    arabic: w.lemma,
+    latin: caphiToLatin(w.caphi),
+    english: w.gloss.replace(/;\s*/g, '; '),
+    audio: `/audio/words/${w.id}.mp3`,
+  };
+}
+
 /**
  * Every chapter's words from the deck's items; a word the deck lacks is left out. A word with no
  * deck sentence takes ours from `ownSentences` (see `loadOwnSentences`).
@@ -94,15 +121,23 @@ export function coreWordsFrom(
   ownSentences: ReadonlyMap<string, OwnSentence> = new Map(),
 ): CoreWord[][] {
   const byId = new Map(items.map((i) => [i.id, i]));
+  // The deck isn't public, so a Maknuune word the player's deck already teaches is skipped here.
+  const deckBare = new Set(
+    WORD_CHAPTERS.flatMap((c) => c.words)
+      .filter((w) => !w.deck.startsWith(MAK))
+      .flatMap((w) => line(byId.get(w.deck))?.arabic ?? [])
+      .map(bareArabic),
+  );
   return WORD_CHAPTERS.map((c) =>
     c.words.flatMap((w) => {
-      const own = line(byId.get(w.deck));
+      const own = w.deck.startsWith(MAK) ? makLine(w.deck, deckBare) : line(byId.get(w.deck));
       if (!own) return [];
       const said = w.sentence ? line(byId.get(w.sentence)) : undefined;
       const sentence = said && w.sentence ? { ...said, deck: w.sentence } : undefined;
       const mine = sentence ? undefined : ownSentences.get(w.deck);
       const kin = SHARED_ROOTS.get(w.deck);
       const shape = VERB_SHAPES.get(w.deck);
+      const root = ROOTS.get(bareArabic(own.arabic));
       const written = mine && {
         arabic: mine.arabic,
         latin: mine.latin,
@@ -123,10 +158,22 @@ export function coreWordsFrom(
           ...(written ? { written } : {}),
           ...(kin ? { kin } : {}),
           ...(shape ? { shape } : {}),
+          ...(root ? { root } : {}),
         },
       ];
     }),
   );
+}
+
+/** The words you've met, grouped by root (#781), in teaching order. */
+export function byRoot(
+  words: readonly CoreWord[],
+  met: ReadonlySet<string>,
+): Map<string, CoreWord[]> {
+  const groups = new Map<string, CoreWord[]>();
+  for (const w of words)
+    if (w.root && met.has(w.deck)) groups.set(w.root, [...(groups.get(w.root) ?? []), w]);
+  return groups;
 }
 
 type Rand = () => number;
@@ -183,9 +230,6 @@ export interface WordQuestion {
 /** The Glicko skill a question rates: recall is reading the Arabic choices. */
 export const skillOf = (kind: WordQuestionKind) => (kind === 'listen' ? 'listen' : 'read');
 
-/** A word's Arabic without its vowel marks, shadda or tatweel, to tell which words look alike. */
-const bareArabic = (arabic: string) => arabic.replace(/[\u064b-\u0652\u0670\u0640]/g, '');
-
 /** One question a word, taking turns: listen, read, recall. Wrong choices come from the pool. */
 export function wordQuestions(
   words: readonly CoreWord[],
@@ -228,6 +272,9 @@ export function wordQuestions(
 
 export const gradeOf = (right: boolean): ReviewGrade => (right ? 'good' : 'again');
 
-/** XP: 2 a right answer (about 10 a minute), and 20 for passing a chapter. */
+/** XP: 2 a right answer (about 10 a minute), a combo bonus, and 20 for passing a chapter. */
 export const CHAPTER_BONUS = 20;
-export const wordXp = (right: number, passed: boolean) => 2 * right + (passed ? CHAPTER_BONUS : 0);
+export const wordXp = (answers: readonly { right: boolean }[], passed: boolean) =>
+  2 * answers.filter((a) => a.right).length +
+  comboBonus(answers.map((a) => a.right)) +
+  (passed ? CHAPTER_BONUS : 0);
