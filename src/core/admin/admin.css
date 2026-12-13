@@ -100,6 +100,39 @@
   font-size: 0.8rem;
 }
 
+.admin-usage {
+  margin-top: 18px;
+}
+
+.admin-usage h2 {
+  font-size: 1.1rem;
+  margin: 0 0 8px;
+}
+
+.admin-usage__row {
+  margin-bottom: 10px;
+}
+
+.admin-usage__label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.admin-usage__meter {
+  height: 14px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--vellum);
+  overflow: hidden;
+}
+
+.admin-usage__bar {
+  height: 100%;
+  background: var(--ink);
+}
+
 .admin__errors {
   margin: 12px 0 0;
   padding: 0;

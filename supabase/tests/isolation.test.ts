@@ -124,6 +124,7 @@ const CALLABLE: Record<string, string> = {
   'admin_errors(p_days integer)': 'admins only (aal2); error counts by message, no player ids',
   'admin_error_stack(p_id bigint)': 'admins only (aal2); one error row’s stack',
   'admin_overview()': 'admins only (aal2); counts, no names',
+  'admin_usage()': 'admins only (aal2); money and limits, no names',
   'admin_log(p_action text, p_target uuid, p_note text)': 'admins only (aal2); appends one log row',
   'admin_requests()': 'admins only (aal2); the testing sign-ups, newest first (#842)',
   'admin_decline_request(p_id uuid)':
