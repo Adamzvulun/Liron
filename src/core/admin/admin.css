@@ -132,3 +132,30 @@
   height: 100%;
   background: var(--ink);
 }
+
+.admin__errors {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin__error {
+  padding: 10px 0;
+  border-top: 2px solid var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.admin__error p {
+  margin: 4px 0;
+}
+
+.admin__stack {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+.admin__tab[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--brass);
+}

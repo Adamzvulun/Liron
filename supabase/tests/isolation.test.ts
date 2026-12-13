@@ -121,6 +121,8 @@ const CALLABLE: Record<string, string> = {
   'claim_speech_check()': 'the licensee’s allowance (100 a day) and the site’s ceiling',
   'claim_song_check()': 'the caller’s allowance (30 a day) and the site’s ceiling (#785)',
   'claim_voice_line()': 'the caller’s allowance (10 a day) and the site’s ceiling (ADR 0064)',
+  'admin_errors(p_days integer)': 'admins only (aal2); error counts by message, no player ids',
+  'admin_error_stack(p_id bigint)': 'admins only (aal2); one error row’s stack',
   'admin_overview()': 'admins only (aal2); counts, no names',
   'admin_usage()': 'admins only (aal2); money and limits, no names',
   'admin_log(p_action text, p_target uuid, p_note text)': 'admins only (aal2); appends one log row',
