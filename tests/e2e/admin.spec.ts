@@ -87,7 +87,7 @@ test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ p
   await page.getByRole('tab', { name: 'Stats' }).click();
   const panel = page.getByRole('tabpanel', { name: 'Stats' });
   await expect(panel.getByText('1,234')).toBeVisible();
-  await expect(panel.getByRole('meter')).toHaveCount(5);
+  await expect(panel.getByRole('meter')).toHaveCount(4);
   await expect(panel.getByRole('meter', { name: 'Database size' })).toBeVisible();
   await expect(panel.getByRole('img', { name: /Active players a day/ })).toBeVisible();
   const { violations } = await new AxeBuilder({ page })

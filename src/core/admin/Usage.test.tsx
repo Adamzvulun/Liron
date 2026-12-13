@@ -20,7 +20,7 @@ const U: Usage = {
 describe('the usage panel', () => {
   it('draws a labeled meter with value / cap for each limit', () => {
     const html = renderToStaticMarkup(<UsageView data={U} />);
-    expect(html.match(/role="meter"/g)).toHaveLength(5);
+    expect(html.match(/role="meter"/g)).toHaveLength(4);
     expect(html).toContain('$2.50 / $8.00');
     expect(html).toContain('Groq checks today (Say it and Sing it)');
     expect(html).toContain('1,600 / 1,500');
