@@ -141,7 +141,7 @@ There is a speed past which code stops being sound and becomes meaning, the way 
 
 ## The Long Road In
 
-291 steps in 123 chapters.
+297 steps in 126 chapters.
 
 ### Chapter 1: The Stranger at the Gate
 
@@ -1043,8 +1043,29 @@ Mazen keeps bees at the end of the village, and he has never once arrived on tim
 289. **Honey and a Late Friend.** His speech at the village meeting is short: the bees are the only authority he fears. His friend praises the honey, and says it is beautiful, and for once Mazen is on time for his own appointment.
 290. **Trial: Honey and a Late Friend.** He leaves a jar by your door: “Easy, isn’t it? Wait, and the bees do the rest.”
 
-### Chapter 123: The Stranger at the Gate
+### Chapter 123: Soup at the Museum
+
+Layal guides the morning visitors through the museum and, at noon, feeds them in the kitchen behind it. Today the main hall is full, her head is heavy from a night without sleep, and a pot of soup is already on the fire.
+
+291. **Soup at the Museum.** At the end of the day the bill comes and the sale of the old glass cabinet is announced. She feels cold with worry, then warm with trust: the visitors stay for the soup, and the crisis passes.
+292. **Trial: Soup for the Guests.** She wraps a glass jar of soup for the road: “Take it warm. The museum is open to you, and so is the kitchen.”
+
+### Chapter 124: The Longest Day
+
+Ihab’s day starts in court at eight, and he has a plan for every hour of it. There is a case to win, a church where his mother prays at noon, and a list for the supermarket that is longer than the case.
+
+293. **The Longest Day.** At the supermarket the bag is full, a kilo of sugar and a chair for his mother’s room, and a letter from the court arrives on his phone. He pays in shekels, and for the first time all day he sits down.
+294. **Trial: The Court Steps.** He gives you a bag from the supermarket: “A long day needs something sweet. The result can wait until tomorrow.”
+
+### Chapter 125: The Flight Home
+
+Sabri left twenty years ago and has never been back. This morning he stands in the airport with one bag, a nervous stomach and a drawing his daughter made him for the flight.
+
+295. **The Flight Home.** He lands at dusk, and the road to the village is clear. The old fuel tank by the gate is still there, and so is the light in his mother’s window. What remains of twenty years is a single word: happiness.
+296. **Trial: The Arrival Hall.** He puts a drawing in your hand: “Twenty years, and the road was shorter than I feared. Come, eat at my mother’s.”
+
+### Chapter 126: The Stranger at the Gate
 
 Dusk, and dust on someone’s boots. A stranger stands at the gate, looks up at the words painted over the arch, and can’t read them. The innkeeper has her hands in the dough. She looks at you.
 
-291. **Finale: The Stranger at the Gate.** You say what was said to you. “You can’t read the signs on the road? Then sit. Every traveler starts with a few letters.” The innkeeper opens her book to a clean page and, this time, hands you the pen.
+297. **Finale: The Stranger at the Gate.** You say what was said to you. “You can’t read the signs on the road? Then sit. Every traveler starts with a few letters.” The innkeeper opens her book to a clean page and, this time, hands you the pen.

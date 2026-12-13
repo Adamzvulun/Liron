@@ -54,7 +54,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 ## 5. Caravanserai: Arabic (Palestinian)
 | Feature | Status | Where |
 |---|---|---|
-| The road: 275 steps in 115 chapters, ending in the finale *The Stranger at the Gate* | ✅ | Phase 1, 4.2 |
+| The road: 297 steps in 126 chapters, ending in the finale *The Stranger at the Gate* | ✅ | Phase 1, 4.2 |
 | The script and its marks, reading drills, read it aloud | ✅ | E8, 9.3 |
 | The slate: writing letters; *Spell it*; the inn's Arabic keyboard once you can spell | ✅ v1.8 | Phase 14 |
 | Survival phrases with audio | ✅ | E9 |
