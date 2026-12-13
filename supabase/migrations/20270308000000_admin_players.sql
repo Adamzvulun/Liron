@@ -1,7 +1,7 @@
 -- Waymark: admin Players tab (#850). Applies to dev on merge and to prod on release.
 --
 -- admin_players(): one row per player, the facts a list needs. Nothing a player typed beyond the shown
--- name: no notes, recordings, lyrics or chat. There is no ban column yet (B6, #851 adds it), so none here.
+-- name: no notes, recordings, lyrics or chat. Banned is Supabase's own ban (auth.users.banned_until, ADR 0066).
 -- admin_player_progress(p_id): that one player's road states, cut by the SAME whitelist as admin_progress().
 -- The whitelist now lives once, in admin_road_state(); admin_progress() calls it (output unchanged).
 
@@ -69,7 +69,7 @@ grant execute on function public.admin_player_progress(uuid) to authenticated;
 
 create function public.admin_players()
 returns table (id uuid, name text, email text, created_at timestamptz, last_day date,
-  level integer, gold integer, gems integer)
+  level integer, gold integer, gems integer, banned boolean)
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if not public.is_admin() then
@@ -78,7 +78,8 @@ begin
   return query
   select u.id, public.shown_name(p.display_name), u.email::text, u.created_at,
     (select max(d.day) from public.daily_activity d where d.user_id = u.id),
-    public.level_for_xp(coalesce(w.xp, 0)), coalesce(w.gold, 0), coalesce(w.gems, 0)
+    public.level_for_xp(coalesce(w.xp, 0)), coalesce(w.gold, 0), coalesce(w.gems, 0),
+    coalesce(u.banned_until > now(), false)
   from auth.users u
   left join public.profiles p on p.id = u.id
   left join public.wallets w on w.user_id = u.id

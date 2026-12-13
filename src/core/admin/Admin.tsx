@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isAdmin, TABS } from './gate.ts';
 import { Errors } from './Errors.tsx';
 import { Players } from './Players.tsx';
+import { Log } from './Log.tsx';
 import { Requests } from './Requests.tsx';
 import { Stats } from './Stats.tsx';
 import './admin.css';
@@ -67,6 +68,8 @@ function AdminTabs() {
             <Players />
           ) : name === 'Errors' ? (
             <Errors />
+          ) : name === 'Log' ? (
+            <Log active={i === at} />
           ) : (
             <p>Nothing here yet: {name.toLowerCase()} is coming.</p>
           )}

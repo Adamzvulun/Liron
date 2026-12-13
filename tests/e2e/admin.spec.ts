@@ -250,6 +250,7 @@ test('the Players tab searches, opens a player’s roads, and axe is clean', asy
     level: 3,
     gold: 5,
     gems: 1,
+    banned: false,
   });
   await page.route('**/rest/v1/rpc/admin_players', (route) =>
     route.fulfill({ json: [row('1', 'Dana', 'dana@x.com'), row('2', 'Noa', 'noa@x.com')] }),
@@ -264,9 +265,38 @@ test('the Players tab searches, opens a player’s roads, and axe is clean', asy
   await page.getByRole('searchbox').fill('NOA@');
   await expect(page.getByRole('button', { name: 'Dana' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Noa' }).click();
-  await expect(page.getByText('Level 3 · 5 gold · 1 gems')).toBeVisible();
+  await expect(page.getByText('Level 3 · 5 gold · Gems: 1')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Noa' })).toBeFocused();
   await expect(page.getByText(/Morse road: /)).toBeVisible();
   expect(asked).toEqual({ p_id: '2' });
+  await page.getByRole('button', { name: 'Back to players' }).click();
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(page.getByRole('searchbox')).toHaveValue('NOA@');
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
+
+test('the Log tab lists the actions, and axe is clean', async ({ page }) => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_actions_list', (route) =>
+    route.fulfill({
+      json: [
+        {
+          at: '2027-03-05T10:00:00Z',
+          action: 'decline_request',
+          note: 'domain example.com',
+          target_name: null,
+        },
+      ],
+    }),
+  );
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Log' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Log' });
+  await expect(panel).toContainText('decline_request');
+  await expect(panel).toContainText('domain example.com');
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();

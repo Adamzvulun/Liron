@@ -10,6 +10,7 @@ const p = (name: string, email: string): Player => ({
   level: 1,
   gold: 0,
   gems: 0,
+  banned: false,
 });
 const ALL = [p('Dana', 'dana@x.com'), p('', 'Lee@Y.org'), p('Noa', 'noa@x.com')];
 

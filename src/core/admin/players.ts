@@ -8,6 +8,7 @@ export type Player = {
   level: number;
   gold: number;
   gems: number;
+  banned: boolean;
 };
 
 /** Players whose name or email holds `query` (case-insensitive, trimmed); empty query keeps all. */

@@ -47,6 +47,7 @@ type Player = {
   level: number;
   gold: number;
   gems: number;
+  banned: boolean;
 };
 const players = (uid: string | null, aal: string, role?: string) =>
   call<Player>('select * from admin_players()', [], uid, aal, role);
@@ -96,6 +97,7 @@ describe('admin_players', () => {
       'level',
       'gold',
       'gems',
+      'banned',
     ]);
     expect(r.rows).toHaveLength(4);
     const dana = r.rows.find((x) => x.id === id(1));
@@ -113,6 +115,18 @@ describe('admin_players', () => {
       gold: 0,
       gems: 0,
     });
+  });
+
+  it('shows a ban that is in force, not one that has ended or never was', async () => {
+    await db.exec(
+      `update auth.users set banned_until = now() + interval '1 day' where id = '${id(1)}'`,
+    );
+    await db.exec(
+      `update auth.users set banned_until = now() - interval '1 day' where id = '${id(2)}'`,
+    );
+    const r = await players(ADMIN, 'aal2');
+    const banned = (n: number) => r.rows.find((x) => x.id === id(n))?.banned;
+    expect([banned(1), banned(2), banned(3)]).toEqual([true, false, false]);
   });
 
   it('derives the level from XP as the app does', async () => {

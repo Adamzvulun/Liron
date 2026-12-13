@@ -12,6 +12,7 @@ const P: Player = {
   level: 4,
   gold: 7,
   gems: 2,
+  banned: false,
 };
 const list = (state: Parameters<typeof PlayerList>[0]['state'], query = '') =>
   renderToStaticMarkup(
@@ -32,6 +33,7 @@ describe('the players list', () => {
     );
     expect(html).not.toContain('Dana');
     expect(html).toContain('never');
+    expect(list([{ ...P, banned: true }])).toContain('Access off');
     expect(html).toContain('1 player<');
   });
 });
@@ -41,9 +43,15 @@ describe('a player’s page', () => {
     renderToStaticMarkup(<PlayerPage player={P} roads={roads} onBack={() => {}} />);
   it('shows the facts and each road, loading and error included', () => {
     const html = page([{ subject: 'morse', step: null }]);
-    expect(html).toContain('Level 4 · 7 gold · 2 gems');
+    expect(html).toContain('Level 4 · 7 gold · Gems: 2');
     expect(html).toContain('joined 2027-03-01');
     expect(html).toContain('Morse road: not started');
+    expect(html).not.toContain('Access off');
+    expect(
+      renderToStaticMarkup(
+        <PlayerPage player={{ ...P, banned: true }} roads={[]} onBack={() => {}} />,
+      ),
+    ).toContain('Access off');
     expect(page('loading')).toContain('Loading the roads');
     expect(page('error')).toContain('role="alert"');
   });

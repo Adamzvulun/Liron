@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
 import { searchPlayers, type Player } from './players.ts';
@@ -13,12 +13,19 @@ export function PlayerList({
   query,
   onQuery,
   onOpen,
+  focusSearch = false,
 }: {
   state: Player[] | null | 'error';
   query: string;
   onQuery: (q: string) => void;
   onOpen: (p: Player) => void;
+  /** Hand focus to the search box on arrival (coming back from a player's page). */
+  focusSearch?: boolean;
 }) {
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusSearch) search.current?.focus();
+  }, [focusSearch, state]);
   if (state === null) return <p role="status">Loading players…</p>;
   if (state === 'error') return <p role="alert">Couldn’t load the players. Try again later.</p>;
   const shown = searchPlayers(state, query);
@@ -26,7 +33,7 @@ export function PlayerList({
     <div className="admin-players">
       <label>
         Search by name or email{' '}
-        <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} />
+        <input ref={search} type="search" value={query} onChange={(e) => onQuery(e.target.value)} />
       </label>
       {shown.length === 0 ? (
         <p>{state.length === 0 ? 'No players yet.' : 'No player matches that.'}</p>
@@ -40,6 +47,7 @@ export function PlayerList({
               <th scope="col">Name</th>
               <th scope="col">Email</th>
               <th scope="col">Level</th>
+              <th scope="col">Access</th>
               <th scope="col">Last active</th>
             </tr>
           </thead>
@@ -47,12 +55,13 @@ export function PlayerList({
             {shown.map((p) => (
               <tr key={p.id}>
                 <th scope="row">
-                  <button type="button" className="admin__tab" onClick={() => onOpen(p)}>
+                  <button type="button" className="admin__link" onClick={() => onOpen(p)}>
                     {p.name || '(no name)'}
                   </button>
                 </th>
                 <td>{p.email}</td>
                 <td>{p.level}</td>
+                <td>{p.banned ? 'Access off' : 'On'}</td>
                 <td>{p.last_day ?? 'never'}</td>
               </tr>
             ))}
@@ -73,18 +82,23 @@ export function PlayerPage({
   roads: Roads;
   onBack: () => void;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
   return (
     <div className="admin-players">
-      <button type="button" className="admin__tab" onClick={onBack}>
+      <button type="button" className="admin__link" onClick={onBack}>
         Back to players
       </button>
-      <h2>{player.name || '(no name)'}</h2>
+      <h2 ref={heading} tabIndex={-1}>
+        {player.name || '(no name)'}
+      </h2>
       <p>
         {player.email} · joined {player.created_at.slice(0, 10)} · last active{' '}
         {player.last_day ?? 'never'}
+        {player.banned && ' · Access off'}
       </p>
       <p>
-        Level {player.level} · {player.gold} gold · {player.gems} gems
+        Level {player.level} · {player.gold} gold · Gems: {player.gems}
       </p>
       {roads === 'loading' ? (
         <p role="status">Loading the roads…</p>
@@ -107,6 +121,7 @@ export function Players() {
   const [list, setList] = useState<Player[] | null | 'error'>(supabase ? null : 'error');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<Player | null>(null);
+  const [back, setBack] = useState(false);
   const [roads, setRoads] = useState<Roads>('loading');
   useEffect(() => {
     if (!supabase) return;
@@ -137,14 +152,23 @@ export function Players() {
     };
   }, [id]);
   return open ? (
-    <PlayerPage player={open} roads={roads} onBack={() => setOpen(null)} />
+    <PlayerPage
+      player={open}
+      roads={roads}
+      onBack={() => {
+        setBack(true);
+        setOpen(null);
+      }}
+    />
   ) : (
     <PlayerList
       state={list}
+      focusSearch={back}
       query={query}
       onQuery={setQuery}
       onOpen={(p) => {
         setRoads('loading');
+        setBack(false);
         setOpen(p);
       }}
     />
