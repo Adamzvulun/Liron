@@ -239,6 +239,45 @@ test('a decline of a row already gone refetches the list', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '1 waiting' })).toBeFocused();
 });
 
+test('the Players tab searches, opens a player’s roads, and axe is clean', async ({ page }) => {
+  await asking(page, true);
+  const row = (id: string, name: string, email: string) => ({
+    id,
+    name,
+    email,
+    created_at: '2027-03-01T10:00:00Z',
+    last_day: '2027-03-04',
+    level: 3,
+    gold: 5,
+    gems: 1,
+    banned: false,
+  });
+  await page.route('**/rest/v1/rpc/admin_players', (route) =>
+    route.fulfill({ json: [row('1', 'Dana', 'dana@x.com'), row('2', 'Noa', 'noa@x.com')] }),
+  );
+  let asked: unknown = null;
+  await page.route('**/rest/v1/rpc/admin_player_progress', (route) => {
+    asked = route.request().postDataJSON();
+    return route.fulfill({ json: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }] });
+  });
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Players' }).click();
+  await page.getByRole('searchbox').fill('NOA@');
+  await expect(page.getByRole('button', { name: 'Dana' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Noa' }).click();
+  await expect(page.getByText('Level 3 · 5 gold · Gems: 1')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Noa' })).toBeFocused();
+  await expect(page.getByText(/Morse road: /)).toBeVisible();
+  expect(asked).toEqual({ p_id: '2' });
+  await page.getByRole('button', { name: 'Back to players' }).click();
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(page.getByRole('searchbox')).toHaveValue('NOA@');
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
+
 test('the Log tab lists the actions, and axe is clean', async ({ page }) => {
   await asking(page, true);
   await page.route('**/rest/v1/rpc/admin_actions_list', (route) =>
