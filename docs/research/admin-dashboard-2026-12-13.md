@@ -64,4 +64,4 @@ Filed 2026-12-13. Build order (ready first; each about 30–60 minutes):
 - **Epic #836, the keeper's door and requests:** #839 admins and `is_admin()` → #840 the `/admin` page → #841 two-factor → #842 requests inbox → #843 Accept emails the invite; #860 docs and the privacy line; #861 release v1.19.0.
 - **Epic #837, stats and player care:** #846 players and activity, #848 money and limits, #849 errors, #847 progress and drop-off, #850 players list, #852 reset and gifts, #851 access off and delete, #853 a message to all, #854 the log.
 - **Epic #838, the test player:** #855 Morse `complete()`/`seedTo()` → #856 Arabic; #857 Morse practices at a level, #858 Arabic; #859 the Test tab.
-- **Adam's (`needs:adam`, no money):** #844 Resend on both projects; #845 an admin account per site with an authenticator; and `waymark-prod`'s Site URL (BACKLOG list 3), which the invite's link needs.
+- **Adam's (`needs:adam`, no money):** #844 Resend on both projects; #845 an admin account per site with an authenticator (list the account, then open `/admin` right away and enroll); and `waymark-prod`'s Site URL (BACKLOG list 3), which the invite's link needs.

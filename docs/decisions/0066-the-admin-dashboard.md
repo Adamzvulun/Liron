@@ -40,8 +40,9 @@ The repo is public and the publishable key is in every browser, so anything the 
 - **Adam's learning account is untouched** and isn't an admin.
 
 ## Consequences
-- **Adam's setup** (no money): a Resend account, its DNS records on `waymarrk.com`, the SMTP fields on both Supabase projects, the invite template's words; an admin account per project with an authenticator app (enrolled before it is listed in `admins`, ideally on two devices), listed as a content licensee; `waymark-prod`'s Site URL (BACKLOG list 3).
+- **Adam's setup** (no money): a Resend account, its DNS records on `waymarrk.com`, the SMTP fields on both Supabase projects, the invite template's words; an admin account per project with an authenticator app (list the account in `admins`, then open `/admin` right away and enroll, ideally on two devices), listed as a content licensee; `waymark-prod`'s Site URL (BACKLOG list 3).
 - **Data:** each accepted person's email address and the invite text pass through Resend (US), as ADR 0062 accepted for reset emails. The landing page and Settings say that the keeper sees progress and activity, never private content.
+- **The enrolling window:** only a listed account is offered enrollment (`admin_listed`, #841), so between listing the account and enrolling, a password-only login to it could enroll its own factor. Keep the window short, and afterward check the factor list (Supabase dashboard → the user's MFA factors).
 - **Lost phone:** no recovery codes for app users. Enroll a second authenticator; failing that, a factor is removed with the secret key (`auth.admin.mfa.deleteFactor`), a step for RUNNING.md.
 - **Later (Adam, 2026-12-13, ordered not cut):** kill switches for songs and speech (#862), in [LATER](../process/LATER.md).
 - **Every new road step needs a `complete`,** or the walk-every-step test fails. That is the point.
