@@ -200,3 +200,20 @@
 .admin__entry p {
   margin: 4px 0;
 }
+
+.admin__link {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--parchment);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+}
+
+.admin__link:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ARABIC_ROAD, arabicRoad, arabicSeed } from '../src/subjects/arabic/road.ts';
 import { MORSE_ROAD, morseRoad, morseSeed } from '../src/subjects/morse/road.ts';
-import { countRoads as countAll, type ProgressRow } from '../src/core/admin/progress.ts';
+import {
+  countRoads as countAll,
+  playerRoads,
+  type ProgressRow,
+} from '../src/core/admin/progress.ts';
 import type { RoadContext } from '../src/core/road/road.ts';
 
 // The registry's two roads, without the registry (it pulls in the pages).
@@ -104,4 +108,16 @@ describe('countRoads', () => {
       }
     },
   );
+});
+
+describe('playerRoads', () => {
+  it('names the step, Finished, and null for a road never started', async () => {
+    const r = await playerRoads(
+      [row('morse', morseSeed(3), null), row('arabic', arabicSeed(ARABIC_ROAD.length), null)],
+      SUBJECTS,
+    );
+    expect(r.find((x) => x.subject === 'morse')?.step).toBe(MORSE_ROAD[3]?.title);
+    expect(r.find((x) => x.subject === 'arabic')?.step).toBe('Finished');
+    expect((await playerRoads([], SUBJECTS)).map((x) => x.step)).toEqual([null, null]);
+  });
 });
