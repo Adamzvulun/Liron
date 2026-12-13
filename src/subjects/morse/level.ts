@@ -13,14 +13,19 @@ const LESSONS: Record<string, number> = {
   koch: MORSE_CHARS.length - 1,
   recognition: MORSE_CHARS.length - 1,
 };
-const CHAPTER_DOORS = ['trial', 'words'];
+/** Door id to its highest level (the Test tab's launcher reads it too). */
+export const LEVEL_MAX: Record<string, number> = {
+  ...LESSONS,
+  trial: CHAPTERS.length,
+  words: CHAPTERS.length,
+};
 
 /** The level asked for, or undefined when absent, not a whole number, out of range or for another door. */
 export function parseLevel(search: string, door: string | null): number | undefined {
   const raw = new URLSearchParams(search).get('level');
   if (raw === null || !/^\d+$/.test(raw) || door === null) return undefined;
   const n = Number(raw);
-  const max = LESSONS[door] ?? (CHAPTER_DOORS.includes(door) ? CHAPTERS.length : 0);
+  const max = LEVEL_MAX[door] ?? 0;
   return n >= 1 && n <= max ? n : undefined;
 }
 

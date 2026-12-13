@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures.ts';
-import { fakeSession, signedIn } from './fake-supabase.ts';
+import { fakeSession, signedIn, type SubjectCall } from './fake-supabase.ts';
 
 // The admin page (#840): the database's is_admin() decides (#839); the page asks nothing else.
 const asking = async (page: import('@playwright/test').Page, answer: boolean | 'error') => {
@@ -197,7 +197,7 @@ test('the Requests tab lists sign-ups, asks before declining, and axe is clean',
   await page.getByRole('button', { name: 'Decline Dana' }).click();
   await expect(page.getByText('Decline Dana?')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Yes, decline' })).toBeFocused();
-  await page.getByRole('button', { name: 'Keep' }).click();
+  await page.getByRole('button', { name: 'Keep', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Decline Dana' })).toBeFocused();
   await expect(page.getByText('2 waiting')).toBeVisible();
   await page.getByRole('button', { name: 'Decline Dana' }).click();
@@ -301,6 +301,110 @@ test('the Log tab lists the actions, and axe is clean', async ({ page }) => {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
+});
+
+// The Test tab (#859): only the admin's own saved state changes; the calls carry no player.
+const testTab = async (page: import('@playwright/test').Page) => {
+  const calls: SubjectCall[] = [];
+  await signedIn(page);
+  await page.route('**/rest/v1/rpc/is_admin', (route) => route.fulfill({ json: true }));
+  // Registered last, so it answers first and records.
+  page.on('request', (r) => {
+    if (r.url().endsWith('/rpc/save_subject_state'))
+      calls.push({ rpc: 'save_subject_state', args: r.postDataJSON() });
+  });
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Test' }).click();
+  await expect(page.getByRole('button', { name: 'Unlock everything' })).toBeVisible();
+  return calls;
+};
+const states = (calls: SubjectCall[]) =>
+  calls.map((c) => c.args as { p_subject: string; p_state: Record<string, unknown> });
+
+test('the Test tab puts the admin at a step, asking first, for the signed-in user only', async ({
+  page,
+}) => {
+  const calls = await testTab(page);
+  await page
+    .getByRole('button', { name: /^Put me here:/ })
+    .nth(3)
+    .click();
+  await expect(page.getByRole('button', { name: 'Yes, do it' })).toBeFocused();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  expect(calls).toHaveLength(0);
+  await page.getByRole('button', { name: 'Yes, do it' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /^Done: you’re at/ })).toBeVisible();
+  await expect(page.locator('#test-put-3')).toBeFocused();
+  expect(calls).toHaveLength(1);
+  // Only a subject and a state: nothing names a player.
+  expect(Object.keys(calls[0]?.args as object).sort()).toEqual(['p_state', 'p_subject']);
+  expect(states(calls)[0]?.p_subject).toBe('morse');
+  expect(states(calls)[0]?.p_state.runs).toBeGreaterThanOrEqual(1);
+});
+
+test('Back to the start saves a fresh state, and Keep saves nothing', async ({ page }) => {
+  const calls = await testTab(page);
+  await page.getByRole('button', { name: 'Back to the start' }).click();
+  await page.getByRole('button', { name: 'Keep', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Back to the start' })).toBeFocused();
+  expect(calls).toHaveLength(0);
+  await page.getByRole('button', { name: 'Back to the start' }).click();
+  await page.getByRole('button', { name: 'Yes, do it' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'back at the start' })).toBeVisible();
+  expect(states(calls).map((c) => [c.p_subject, c.p_state.runs])).toEqual([['morse', 0]]);
+});
+
+test('Unlock everything saves every road, and a door shut before is open after', async ({
+  page,
+}) => {
+  const calls = await testTab(page);
+  await page.goto('/signal-tower?open=far');
+  await expect(page.getByText('Opens once you’ve passed the Lamp Signal.')).toBeVisible();
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Test' }).click();
+  await page.getByRole('button', { name: 'Unlock everything' }).click();
+  await page.getByRole('button', { name: 'Yes, do it' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'every step' })).toBeVisible();
+  expect(states(calls).map((c) => c.p_subject)).toEqual(['morse', 'arabic']);
+  await page.goto('/signal-tower?open=far');
+  await expect(page.getByRole('heading', { name: 'The Far Station' })).toBeVisible();
+  await expect(page.getByText('Opens once you’ve passed the Lamp Signal.')).toHaveCount(0);
+});
+
+test('the practice launcher links a door and level, and refuses one out of range', async ({
+  page,
+}) => {
+  await testTab(page);
+  await page.getByLabel('Door').selectOption('koch');
+  await page.getByLabel('Level').fill('3');
+  await expect(page.getByRole('link', { name: 'Open the practice' })).toHaveAttribute(
+    'href',
+    '/signal-tower?open=koch&level=3',
+  );
+  await page.getByLabel('Level').fill('999');
+  await expect(page.getByRole('link', { name: 'Open the practice' })).toHaveCount(0);
+});
+
+test('a failed save shows an alert, and a retry works', async ({ page }) => {
+  const calls = await testTab(page);
+  let fail = true;
+  // Registered after the fake database's, so it answers first.
+  await page.route('**/rest/v1/rpc/save_subject_state', (route) =>
+    fail ? route.fulfill({ status: 500, json: { message: 'boom' } }) : route.fallback(),
+  );
+  await page.getByRole('button', { name: 'Back to the start' }).click();
+  await page.getByRole('button', { name: 'Yes, do it' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Couldn’t save morse' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back to the start' })).toBeFocused();
+  fail = false;
+  await page.getByRole('button', { name: 'Back to the start' }).click();
+  await page.getByRole('button', { name: 'Yes, do it' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'back at the start' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Couldn’t save' })).toHaveCount(0);
+  expect(calls.length).toBeGreaterThanOrEqual(2);
 });
 
 // A JWT-shaped token: supabase-js reads the assurance level from the token's own claims.

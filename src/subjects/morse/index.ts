@@ -12,6 +12,15 @@ export const morse: SubjectInfo = {
   quest: { text: 'The Silent Beacon, Chapter 1: hear K and M' },
   welcome: 'Climb the Signal Tower',
   road: (state, ctx) => import('./road.ts').then((m) => m.morseRoad(state, ctx)),
+  testRoad: async () => {
+    const [r, l] = await Promise.all([import('./road.ts'), import('./level.ts')]);
+    return {
+      steps: r.MORSE_ROAD,
+      chapters: r.MORSE_ROAD_CHAPTERS,
+      seed: r.morseSeed,
+      levels: l.LEVEL_MAX,
+    };
+  },
   ledger: (state, look) => import('./ledger.ts').then((m) => m.morseLedger(state, look)),
   milestone: () => import('./milestone.ts').then((m) => m.kit),
   guidebook: () => import('./guide.ts').then((m) => m.chapter()),

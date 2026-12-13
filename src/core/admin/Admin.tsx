@@ -8,6 +8,7 @@ import { Players } from './Players.tsx';
 import { Log } from './Log.tsx';
 import { Requests } from './Requests.tsx';
 import { Stats } from './Stats.tsx';
+import { Test } from './Test.tsx';
 import './admin.css';
 
 /** Tabs per the WAI-ARIA pattern: arrows, Home and End move; only the chosen tab is in the tab order. */
@@ -72,10 +73,10 @@ function AdminTabs() {
             <Errors />
           ) : name === 'Message' ? (
             <Message />
-          ) : name === 'Log' ? (
-            <Log active={i === at} />
+          ) : name === 'Test' ? (
+            <Test />
           ) : (
-            <p>Nothing here yet: {name.toLowerCase()} is coming.</p>
+            <Log active={i === at} />
           )}
         </section>
       ))}
