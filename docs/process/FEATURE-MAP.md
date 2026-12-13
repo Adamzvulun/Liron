@@ -18,7 +18,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Landing extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap | ✅ the sound on tap is live (#701); the peek, parallax and a separate FAQ page closed unbuilt by Adam (2026-12-10) | 16.15, #597 |
 | Sign in at `/login`, invite links, password reset by the keeper | ✅ | 2.3, v1.2, FRIENDS.md |
 | Reset emails that reach friends (Resend as Supabase's mail; invites stay links) | ⏳ Adam's Resend setup | 2.1, #567, [ADR 0062](../decisions/0062-backups-and-mail.md) |
-| Admin dashboard at `/admin`: admin role with two-factor, request inbox, stats, players, message, gifts, jump to any step and Unlock everything on a test account | 🚧 building: role, page and the road jump on dev (#839, #840, #855, #856); the rest in order | Epics #836–#838, [ADR 0066](../decisions/0066-the-admin-dashboard.md) |
+| Admin dashboard at `/admin`: admin role with two-factor, request inbox, stats, players, message, gifts, jump to any step and Unlock everything on a test account | 🚧 building: on dev: role and two-factor, page, request inbox, stats, progress, money and limits, errors, log, players, message to all, practice at a level, Test tab with Unlock everything (#839–#842, #846–#850, #853–#859); next: gifts and resets (#852), access and delete (#851), accept by email (#843, waits on #844) | Epics #836–#838, [ADR 0066](../decisions/0066-the-admin-dashboard.md) |
 
 ## 2. The city
 | Feature | Status | Where |
