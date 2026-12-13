@@ -27,6 +27,7 @@ The repo is public and the publishable key is in every browser, so anything the 
 5. **Jumping to a step**
    - a. **A `complete(step, p)` beside every road rule's `done`, and `seedTo(n)`** (chosen). The account really is a player at step `n`, so what Adam checks is what a player sees. A test walks every step of both roads.
    - b. An "everything open" switch that skips the road's rules. Less code, but a skipped rule is a state no player is ever in, so it tests something else.
+   - **Unlock everything** (Adam, 2026-12-13): a button that runs `seedTo(the end)` on both roads, so the admin account is a player who has finished everything and every door opens. It is 5a's last step, a real state, not 5b's skip.
 
 ## Decision
 - **Admins:** `admins(user_id)` with RLS on, no policies, and `revoke all` from `anon` and `authenticated` (as `testing_requests`); `is_admin()` (`security definer`, `stable`) is true only for a listed user whose `auth.jwt()->>'aal'` is `aal2`. Being listed is set by SQL on each project, never from the app, and only after the account has enrolled its authenticator. `is_admin()` and every admin RPC follow `is_content_licensee()`'s hardening: `set search_path = ''`, `revoke execute` from `public` and `anon`, `grant` to `authenticated`.
@@ -34,6 +35,7 @@ The repo is public and the publishable key is in every browser, so anything the 
 - **`/admin`** is a route in `src/core/App.tsx`. A signed-in session that isn't `aal2` is asked for its code; a non-admin sees the usual lost page.
 - **Guards on what changes another player,** each enforced by the server and tested red with the guard off: an admin can't switch off, delete or reset themselves or any listed admin; switching access off (Supabase's ban) and deleting go through `api/admin.ts` with the secret key; gifts are a `security definer` RPC capped at 1,000 gold and 50 gems a call with a required note (a logged exception to [ADR 0029](0029-database-is-the-only-writer-of-rewards.md)'s "the database is the only writer of rewards": the database still writes it, on the keeper's word); the message to all is plain text, at most 280 characters, and expires.
 - **Accept** takes a request id, never an address: the server reads the email from the `testing_requests` row, and caps the body and the time like `api/join.ts`. It emails the invite and deletes the request row; **Decline** deletes it. Each is logged. "Already a player" (422 `email_exists`) deletes the row and says so.
+- **Unlock everything** on the Test tab seeds both roads to their end for the admin's own account (Adam, 2026-12-13).
 - **The admin account plays,** and is added to `content_licensees` by SQL like Adam's learning account, so the deck's steps and the licensee-only practices open for it. The Test tab writes only its own `subject_progress` through the existing `save_subject_state`, so no server change is needed to jump; practices take an admin-only `level` in their deep link.
 - **Adam's learning account is untouched** and isn't an admin.
 
