@@ -3165,6 +3165,82 @@
         },
         "outro": "He leaves a jar by your door: “Easy, isn’t it? Wait, and the bees do the rest.”"
       }
+    },
+    {
+      "id": "road:123",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 123,
+        "wordChapter": 122,
+        "title": "Soup at the Museum",
+        "who": "Layal, who guides a museum and cooks for its guests",
+        "intro": "Layal guides the morning visitors through the museum and, at noon, feeds them in the kitchen behind it. Today the main hall is full, her head is heavy from a night without sleep, and a pot of soup is already on the fire.",
+        "milestones": [
+          "Between two rooms she tells a famous story: the marriage that began a war and ended a feud. A visitor asks about the sign in Hebrew, and she explains that the museum speaks to everyone who walks in, even for a minute.",
+          "In the kitchen she cuts the vegetables, tastes the soup and adds a little sugar. Her phone rings with an interview offer, and she says she is tired but proud: success, for her, is a full table.",
+          "At the end of the day the bill comes and the sale of the old glass cabinet is announced. She feels cold with worry, then warm with trust: the visitors stay for the soup, and the crisis passes."
+        ],
+        "trial": {
+          "name": "Soup for the Guests",
+          "text": "Layal ladles the soup and you give the meaning of each word she says. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "She wraps a glass jar of soup for the road: “Take it warm. The museum is open to you, and so is the kitchen.”",
+        "she": true
+      }
+    },
+    {
+      "id": "road:124",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 124,
+        "wordChapter": 123,
+        "title": "The Longest Day",
+        "who": "Ihab, a lawyer whose day starts in court",
+        "intro": "Ihab’s day starts in court at eight, and he has a plan for every hour of it. There is a case to win, a church where his mother prays at noon, and a list for the supermarket that is longer than the case.",
+        "milestones": [
+          "In the plaza outside the court a general in a white coat and a judge walk past him without a word. The hearing is long, the judgment is different from what he expected, and he shakes the other lawyer’s hand with respect.",
+          "At noon he stops at the church for a short prayer for his mother. A doctor from the village, a generous man, is waiting there to thank him for the case he won last year.",
+          "At the supermarket the bag is full, a kilo of sugar and a chair for his mother’s room, and a letter from the court arrives on his phone. He pays in shekels, and for the first time all day he sits down."
+        ],
+        "trial": {
+          "name": "The Court Steps",
+          "text": "Ihab stands on the court steps and you give the meaning of each word he reads out. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "He gives you a bag from the supermarket: “A long day needs something sweet. The result can wait until tomorrow.”"
+      }
+    },
+    {
+      "id": "road:125",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 125,
+        "wordChapter": 124,
+        "title": "The Flight Home",
+        "who": "Sabri, who is coming home after twenty years",
+        "intro": "Sabri left twenty years ago and has never been back. This morning he stands in the airport with one bag, a nervous stomach and a drawing his daughter made him for the flight.",
+        "milestones": [
+          "At the airport the line is ordinary and long, and the clerk is busy. He loses his ticket, finds it under his foot, and an employee brings him a glass of apple juice and tells him to breathe out his nervousness.",
+          "On the plane the news speaks of an earthquake far away, and the whole row goes quiet. He looks at the art in his daughter’s drawing, and at the handwriting of her homework in the corner: “Come home, Baba.”",
+          "He lands at dusk, and the road to the village is clear. The old fuel tank by the gate is still there, and so is the light in his mother’s window. What remains of twenty years is a single word: happiness."
+        ],
+        "trial": {
+          "name": "The Arrival Hall",
+          "text": "Sabri reads the signs in the arrival hall and you give the meaning of each word. Hear and read the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "He presses an apple into your hand: “Twenty years, and the road was shorter than I feared. Come, eat at my mother’s.”"
+      }
     }
   ]
 }
