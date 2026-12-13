@@ -123,6 +123,8 @@ const CALLABLE: Record<string, string> = {
   'claim_voice_line()': 'the caller’s allowance (10 a day) and the site’s ceiling (ADR 0064)',
   'admin_errors(p_days integer)': 'admins only (aal2); error counts by message, no player ids',
   'admin_error_stack(p_id bigint)': 'admins only (aal2); one error row’s stack',
+  'admin_actions_list(p_limit integer)':
+    'admins only (aal2); the action log with the target’s name, no ids',
   'admin_overview()': 'admins only (aal2); counts, no names',
   'admin_progress()': 'admins only (aal2); each road’s state without typed text, no ids (#847)',
   'admin_usage()': 'admins only (aal2); money and limits, no names',

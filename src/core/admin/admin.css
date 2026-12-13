@@ -184,3 +184,19 @@
 .admin__tab[aria-pressed='true'] {
   box-shadow: inset 0 0 0 2px var(--brass);
 }
+
+.admin__log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.admin__entry {
+  padding: 10px 0;
+  border-top: 2px solid var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.admin__entry p {
+  margin: 4px 0;
+}
