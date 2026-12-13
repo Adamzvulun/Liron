@@ -37,8 +37,10 @@ function Stack({ client, id }: { client: Client; id: number }) {
         aria-controls={`error-stack-${id}`}
         aria-describedby={`error-message-${id}`}
         onClick={() => {
-          if (stack === 'error') setStack('loading'); // a failed load retries on the next click
-          setOpen(!open);
+          if (stack === 'error') {
+            setStack('loading'); // a failed load retries on the next click and stays open
+            setOpen(true);
+          } else setOpen(!open);
         }}
       >
         Show stack
