@@ -66,7 +66,7 @@ function AdminTabs() {
           ) : name === 'Errors' ? (
             <Errors />
           ) : name === 'Log' ? (
-            <Log />
+            <Log active={i === at} />
           ) : (
             <p>Nothing here yet: {name.toLowerCase()} is coming.</p>
           )}

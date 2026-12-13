@@ -75,6 +75,18 @@ describe('admin_actions_list', () => {
       ['old', 'Dana'],
     ]);
   });
+  it('puts the higher id first when two rows share the same time, and shows an empty name as null', async () => {
+    await db.exec(
+      `insert into admin_actions (at, admin_id, action) values ('2027-03-05 10:00+00', '${ADMIN}', 'first'), ('2027-03-05 10:00+00', '${ADMIN}', 'second')`,
+    );
+    await db.exec(`update profiles set display_name = '' where id = '${P1}'`);
+    await act('blank', 100, P1);
+    expect((await list()).map((r) => [r.action, r.target_name])).toEqual([
+      ['second', null],
+      ['first', null],
+      ['blank', null],
+    ]);
+  });
   it('is empty with no rows, caps at the limit and refuses a limit outside 1 to 500', async () => {
     expect(await list()).toEqual([]);
     await act('a', 3);
