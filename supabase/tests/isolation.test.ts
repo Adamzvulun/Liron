@@ -81,6 +81,8 @@ const PLAYER_TABLES: Record<string, string> = {
  */
 const SHARED_TABLES = [
   'achievements',
+  'admin_actions',
+  'admins',
   'chest_drops',
   'chest_sources',
   'content_items',
@@ -119,7 +121,9 @@ const CALLABLE: Record<string, string> = {
   'claim_speech_check()': 'the licensee’s allowance (100 a day) and the site’s ceiling',
   'claim_song_check()': 'the caller’s allowance (30 a day) and the site’s ceiling (#785)',
   'claim_voice_line()': 'the caller’s allowance (10 a day) and the site’s ceiling (ADR 0064)',
+  'admin_log(p_action text, p_target uuid, p_note text)': 'admins only (aal2); appends one log row',
   'current_streak()': 'the caller’s own streak',
+  'is_admin()': 'whether the caller is an admin on a second-factor session',
   'is_content_licensee()': 'whether the caller is a licensee',
   'level_for_xp(p_xp bigint)': 'pure arithmetic',
   'make_invite()': 'only an inviter; 20 open links at most (ADR 0052)',

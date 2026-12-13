@@ -15,6 +15,7 @@ Decision record: [ADR 0066](../decisions/0066-the-admin-dashboard.md). Epics and
 | Where | A plain `/admin` page, not a building in the city |
 | Sites | Both: dev and live each have their own dashboard and admin account |
 | Two-factor login on the admin account | Yes |
+| Unlock everything (2026-12-13, added) | A button that finishes both roads on the admin account, so every door and practice opens (#859) |
 | Jump to a step | Puts the test account at that step with every earlier step done, plus "back to the start" |
 | What an admin never sees | Private content (friends' notes, sung recordings, pasted lyrics); the admin sees counts and progress |
 
