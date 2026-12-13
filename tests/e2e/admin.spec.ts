@@ -39,7 +39,38 @@ test('an admin sees the tabs, moves with the arrow keys, and axe is clean', asyn
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab', { name: 'Stats' })).toBeFocused();
   await expect(page.getByRole('tab', { name: 'Stats' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel')).toContainText('stats');
+  await expect(page.getByRole('tabpanel', { name: 'Stats' })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
+
+test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ page }) => {
+  await asking(page, true);
+  const days = Array.from({ length: 30 }, (_, i) => ({
+    day: `2027-03-${String(i + 1).padStart(2, '0')}`,
+    active: i % 5,
+    minutes: i * 3,
+  }));
+  await page.route('**/rest/v1/rpc/admin_overview', (route) =>
+    route.fulfill({
+      json: {
+        players: 1234,
+        joined_7d: 5,
+        active_today: 2,
+        active_7d: 7,
+        active_30d: 9,
+        minutes_7d: 80,
+        days,
+      },
+    }),
+  );
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Stats' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Stats' });
+  await expect(panel.getByText('1,234')).toBeVisible();
+  await expect(panel.getByRole('img', { name: /Active players a day/ })).toBeVisible();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();

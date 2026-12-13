@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AdminView } from './Admin.tsx';
 import { isAdmin, TABS } from './gate.ts';
+import { StatsView } from './Stats.tsx';
 
 // No DOM library is installed (it would need an ADR), so the gate is tested as its two halves:
 // the question put to the database, and what each answer draws.
@@ -35,5 +36,34 @@ describe('the admin gate', () => {
     const html = renderToStaticMarkup(<AdminView admin={null} lost={LOST} />);
     expect(html).not.toContain('Lost?');
     expect(html).not.toContain('tablist');
+  });
+});
+
+describe('the Stats panel', () => {
+  const day = (i: number) => ({
+    day: `2027-03-${String(i + 1).padStart(2, '0')}`,
+    active: i % 3,
+    minutes: i,
+  });
+  const data = {
+    players: 1234,
+    joined_7d: 5,
+    active_today: 2,
+    active_7d: 7,
+    active_30d: 9,
+    minutes_7d: 80,
+    days: Array.from({ length: 30 }, (_, i) => day(i)),
+  };
+  it('draws the tiles, 30 bars and a table as the text alternative', () => {
+    const html = renderToStaticMarkup(<StatsView data={data} />);
+    expect(html).toContain('1,234');
+    expect(html).toContain('Minutes in 7 days');
+    expect(html.match(/<rect /g)).toHaveLength(30);
+    expect(html).toContain('role="img"');
+    expect(html.match(/<tr>/g)).toHaveLength(31);
+  });
+  it('shows loading and error states', () => {
+    expect(renderToStaticMarkup(<StatsView data={null} />)).toContain('Counting');
+    expect(renderToStaticMarkup(<StatsView data="error" />)).toContain('role="alert"');
   });
 });
