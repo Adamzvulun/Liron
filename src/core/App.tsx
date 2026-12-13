@@ -23,6 +23,7 @@ import { Link } from './Link.tsx';
 import { navigate, usePath } from './router.ts';
 import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
+import { Announcement } from './city/Announcement.tsx';
 import { Hud, QuestTracker } from './player/Hud.tsx';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
@@ -860,6 +861,7 @@ function Lobby({ player }: { player: Player }) {
             void supabase?.auth.signOut({ scope: 'local' });
           }}
         />
+        <Announcement client={supabase ?? null} />
       </div>
       {/* One celebration at a time: the level-up first, then the daily goal. */}
       {voice === 'celebration' && celebrations}

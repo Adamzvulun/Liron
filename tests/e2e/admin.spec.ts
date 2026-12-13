@@ -302,3 +302,37 @@ test('the Log tab lists the actions, and axe is clean', async ({ page }) => {
     .analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
 });
+
+test('the Message tab posts, asks before clearing, and axe is clean', async ({ page }) => {
+  await asking(page, true);
+  const calls: string[] = [];
+  for (const fn of ['admin_post_announcement', 'admin_clear_announcement']) {
+    await page.route(`**/rest/v1/rpc/${fn}`, (route) => {
+      calls.push(`${fn} ${route.request().postData() ?? ''}`);
+      return route.fulfill({ json: null });
+    });
+  }
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Message' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Message' });
+  await expect(panel.getByRole('button', { name: 'Post' })).toBeDisabled();
+  await panel.getByLabel('Message').fill('Maintenance tonight');
+  await expect(panel.getByText('19 of 280 characters')).toBeVisible();
+  await panel.getByRole('button', { name: 'Post' }).click();
+  await expect(panel.getByText('Posted.')).toBeVisible();
+  expect(calls).toEqual(['admin_post_announcement {"p_text":"Maintenance tonight","p_days":7}']);
+  await panel.getByRole('button', { name: 'Clear' }).click();
+  await expect(panel.getByText('Clear the message for everyone?')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Keep' })).toBeFocused();
+  await panel.getByRole('button', { name: 'Keep' }).click();
+  await expect(panel.getByRole('button', { name: 'Clear' })).toBeFocused();
+  await panel.getByRole('button', { name: 'Clear' }).click();
+  expect(calls).toHaveLength(1);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await panel.getByRole('button', { name: 'Yes, clear' }).click();
+  await expect(panel.getByText('Cleared.')).toBeVisible();
+  expect(calls).toHaveLength(2);
+});
