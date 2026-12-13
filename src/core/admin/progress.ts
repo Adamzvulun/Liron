@@ -13,6 +13,13 @@ const STALL_DAYS = 7;
 // Only `position` is read, and it depends on what is done, never on the day or the partner.
 const CTX: RoadContext = { today: '', partner: 'ready', licensee: true, due: 0 };
 
+/** The server cuts the station to `set`; the parser wants the three fields (see stationOf). */
+const restoreRadio = (state: unknown): unknown => {
+  const s = state as { radio?: { set?: unknown } } | null;
+  if (!s?.radio?.set) return state;
+  return { ...s, radio: { ...s.radio, call: 'X', name: 'X', qth: 'X' } };
+};
+
 type Road = { subject: string; steps: readonly RoadStep[]; position: (state: unknown) => number };
 const road = <P>(
   subject: string,
@@ -25,11 +32,11 @@ const road = <P>(
   position: (state) => walk(steps, parse(state), rules, CTX).position,
 });
 const ROADS: Road[] = [
-  road('morse', MORSE_ROAD, parseMorse, morseRules),
+  road('morse', MORSE_ROAD, (s) => parseMorse(restoreRadio(s)), morseRules),
   road('arabic', ARABIC_ROAD, parseArabic, arabicRules),
 ];
 
-/** Players and stalled players (last active more than 7 UTC days before `today`, or never) per step. */
+/** Players and stalled players (road last saved more than 7 UTC days before `today`) per step. */
 export function countRoads(rows: readonly ProgressRow[], today: string): RoadCount[] {
   const limit = new Date(Date.parse(today) - STALL_DAYS * 86_400_000).toISOString().slice(0, 10);
   return ROADS.map((r) => {
@@ -41,7 +48,8 @@ export function countRoads(rows: readonly ProgressRow[], today: string): RoadCou
       const c = at < 0 ? finished : steps[at];
       if (!c) continue;
       c.players++;
-      if (!row.last_day || row.last_day < limit) c.stalled++;
+      // A finished player has nowhere to be stuck.
+      if (at >= 0 && (!row.last_day || row.last_day < limit)) c.stalled++;
     }
     return { subject: r.subject, steps, finished };
   });

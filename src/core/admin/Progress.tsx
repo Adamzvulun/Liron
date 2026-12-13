@@ -33,7 +33,7 @@ export function ProgressView({ roads }: { roads: RoadCount[] | null | 'error' })
                   <tr key={s.id}>
                     <th scope="row">{s.title}</th>
                     <td>{s.players}</td>
-                    <td>{s.stalled}</td>
+                    <td>{s === r.finished ? '–' : s.stalled}</td>
                   </tr>
                 ))
               )}
@@ -41,7 +41,7 @@ export function ProgressView({ roads }: { roads: RoadCount[] | null | 'error' })
           </table>
         );
       })}
-      <p className="admin-stats__note">Stalled: last active more than 7 UTC days ago.</p>
+      <p className="admin-stats__note">Stalled: road last saved more than 7 UTC days ago.</p>
     </div>
   );
 }

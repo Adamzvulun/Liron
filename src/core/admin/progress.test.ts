@@ -50,7 +50,7 @@ describe('countRoads', () => {
     expect(arabic(roads).finished.players).toBe(0);
   });
 
-  it('counts stalled players: more than 7 days back, or never active', () => {
+  it('counts stalled players: more than 7 days back, or no date', () => {
     const roads = countRoads(
       [
         row('morse', morseSeed(1), '2027-03-03'), // exactly 7 days: not stalled
@@ -61,7 +61,7 @@ describe('countRoads', () => {
       TODAY,
     );
     expect(morse(roads).steps[1]).toMatchObject({ players: 3, stalled: 2 });
-    expect(arabic(roads).finished).toMatchObject({ players: 1, stalled: 1 });
+    expect(arabic(roads).finished).toMatchObject({ players: 1, stalled: 0 }); // finished: never stalled
   });
 
   it('is all zeros with no rows, and ignores a subject it has no road for', () => {
@@ -69,4 +69,34 @@ describe('countRoads', () => {
     expect(roads).toHaveLength(2);
     expect(roads.every((r) => r.steps.every((s) => s.players === 0))).toBe(true);
   });
+
+  // What the SQL keeps: the station as `set`, the chat as three numbers.
+  const cut = (subject: string, full: unknown) => {
+    const s = full as { radio?: Record<string, unknown>; chat?: Record<string, unknown> };
+    if (subject === 'morse' && s.radio) {
+      const { call, name, qth, contacts, cleanFast } = s.radio;
+      return { ...s, radio: { contacts, cleanFast, set: !!(call && name && qth) } };
+    }
+    if (s.chat) {
+      const { chats, best, met } = s.chat;
+      return { ...s, chat: { chats, best, met } };
+    }
+    return s;
+  };
+  it.each([
+    ['morse', MORSE_ROAD.length, morseSeed],
+    ['arabic', ARABIC_ROAD.length, arabicSeed],
+  ])(
+    'puts a %s state cut as the server cuts it at the same step as the full one',
+    (subject, len, seed) => {
+      for (let n = 0; n <= len; n++) {
+        const full = seed(n);
+        const at = (state: unknown) => {
+          const r = pick(countRoads([row(subject, state, TODAY)], TODAY), subject);
+          return r.finished.players ? -1 : r.steps.findIndex((x) => x.players);
+        };
+        expect(at(cut(subject, full)), `${subject} ${n}`).toBe(at(full));
+      }
+    },
+  );
 });

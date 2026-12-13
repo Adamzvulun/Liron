@@ -45,39 +45,51 @@ beforeEach(async () => {
   }
   await db.exec(`insert into admins (user_id) values ('${ADMIN}')`);
   const state = (s: object) => JSON.stringify(s).replace(/'/g, "''");
-  const put = (n: number, subject: string, s: object) =>
+  const put = (n: number, subject: string, s: object, at: string) =>
     db.exec(
-      `insert into subject_progress (user_id, subject_id, state) values ('${id(n)}', '${subject}', '${state(s)}')`,
+      `insert into subject_progress (user_id, subject_id, state, updated_at) values ('${id(n)}', '${subject}', '${state(s)}', '${at}')`,
     );
-  await put(1, 'morse', {
-    unlocked: 5,
-    radio: {
-      call: 'W1AW',
-      name: 'DANA',
-      qth: 'HAIFA',
-      contacts: 3,
-      cleanFast: false,
-      log: [{ op: 'Z', day: 'd', ok: true }],
-      notes: { x: ['secret'] },
+  await put(
+    1,
+    'morse',
+    {
+      nick: 'x',
+      unlocked: 5,
+      radio: {
+        call: 'W1AW',
+        name: 'DANA',
+        qth: 'HAIFA',
+        contacts: 3,
+        cleanFast: false,
+        log: [{ op: 'Z', day: 'd', ok: true }],
+        notes: { x: ['secret'] },
+      },
     },
-  });
-  await put(1, 'arabic', {
-    lesson: 3,
-    chat: {
-      name: 'Dana',
-      told: { '2': ['my secret'] },
-      chats: 4,
-      best: 6,
-      met: { '2': 3 },
-      tips: [{ id: 't', said: 'oops' }],
-    },
-  });
-  await put(2, 'morse', { unlocked: 2 });
-  await put(3, 'chess', { anything: 'typed' });
-  await db.exec(
-    `insert into daily_activity (user_id, day, minutes, xp) values
-     ('${id(1)}', '2027-03-01', 1, 1), ('${id(1)}', '2027-03-05', 1, 1)`,
+    '2027-03-01T10:00:00Z',
   );
+  await put(
+    1,
+    'arabic',
+    {
+      lesson: 3,
+      chat: {
+        name: 'Dana',
+        told: { '2': ['my secret'] },
+        chats: 4,
+        best: 6,
+        met: { '2': 3 },
+        tips: [{ id: 't', said: 'oops' }],
+      },
+    },
+    '2027-03-05T10:00:00Z',
+  );
+  await put(
+    2,
+    'morse',
+    { unlocked: 2, nick: 'x', radio: { call: 'w1aw', name: 'DANA', qth: 'HAIFA', contacts: 1 } },
+    '2027-03-09T10:00:00Z',
+  );
+  await put(3, 'chess', { anything: 'typed' }, '2027-02-01T10:00:00Z');
 });
 afterEach(() => db.exec('rollback'));
 
@@ -89,7 +101,7 @@ describe('admin_progress', () => {
     for (const row of r.rows) expect(Object.keys(row)).toEqual(['subject_id', 'state', 'last_day']);
   });
 
-  it('orders by subject, then last day newest first, no activity last', async () => {
+  it('orders by subject, then the road’s last save, newest first', async () => {
     const r = await progress(ADMIN, 'aal2');
     expect(
       r.rows.map((x) => [
@@ -98,9 +110,9 @@ describe('admin_progress', () => {
       ]),
     ).toEqual([
       ['arabic', '2027-03-05'],
-      ['chess', null],
-      ['morse', '2027-03-05'],
-      ['morse', null],
+      ['chess', '2027-02-01'],
+      ['morse', '2027-03-09'],
+      ['morse', '2027-03-01'],
     ]);
   });
 
@@ -112,11 +124,19 @@ describe('admin_progress', () => {
     }
     const arabic = r.rows.find((x) => x.subject_id === 'arabic')?.state;
     expect(arabic).toMatchObject({ lesson: 3, chat: { chats: 4, best: 6, met: { '2': 3 } } });
-    const morse = r.rows.find((x) => x.subject_id === 'morse' && x.last_day)?.state;
+    const morse = r.rows.find((x) => x.subject_id === 'morse' && x.state.unlocked === 5)?.state;
     expect(morse).toMatchObject({
       unlocked: 5,
-      radio: { call: 'X', name: 'X', qth: 'X', contacts: 3, cleanFast: false },
+      radio: { set: true, contacts: 3, cleanFast: false },
     });
+  });
+
+  it('passes no key the road does not read, and a bad station is not set', async () => {
+    const r = await progress(ADMIN, 'aal2');
+    for (const row of r.rows) expect(row.state).not.toHaveProperty('nick');
+    const lower = r.rows.find((x) => x.subject_id === 'morse' && x.state.unlocked === 2)?.state;
+    expect(lower).toMatchObject({ radio: { set: false, contacts: 1 } });
+    expect(lower?.radio).not.toHaveProperty('call');
   });
 
   it('refuses a player, an admin on a first-factor session, and anon', async () => {
