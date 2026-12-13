@@ -1062,7 +1062,7 @@ Ihab’s day starts in court at eight, and he has a plan for every hour of it. T
 Sabri left twenty years ago and has never been back. This morning he stands in the airport with one bag, a nervous stomach and a drawing his daughter made him for the flight.
 
 295. **The Flight Home.** He lands at dusk, and the road to the village is clear. The old fuel tank by the gate is still there, and so is the light in his mother’s window. What remains of twenty years is a single word: happiness.
-296. **Trial: The Arrival Hall.** He puts a drawing in your hand: “Twenty years, and the road was shorter than I feared. Come, eat at my mother’s.”
+296. **Trial: The Arrival Hall.** He presses an apple into your hand: “Twenty years, and the road was shorter than I feared. Come, eat at my mother’s.”
 
 ### Chapter 126: The Stranger at the Gate
 
