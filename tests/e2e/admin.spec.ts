@@ -545,3 +545,75 @@ test('the Message tab posts, asks before clearing, and axe is clean', async ({ p
   await expect(panel.getByText('Cleared.')).toBeVisible();
   expect(calls).toHaveLength(2);
 });
+
+test('a player’s page resets a road after asking, gives a gift, and axe is clean', async ({
+  page,
+}) => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_players', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: '2',
+          name: 'Noa',
+          email: 'noa@x.com',
+          created_at: '2027-03-01T10:00:00Z',
+          last_day: null,
+          level: 3,
+          gold: 5,
+          gems: 1,
+          banned: false,
+        },
+      ],
+    }),
+  );
+  await page.route('**/rest/v1/rpc/admin_player_progress', (route) => route.fulfill({ json: [] }));
+  const calls: string[] = [];
+  let fail = false;
+  for (const fn of ['admin_reset_progress', 'admin_gift']) {
+    await page.route(`**/rest/v1/rpc/${fn}`, (route) => {
+      calls.push(`${fn} ${route.request().postData() ?? ''}`);
+      return fail
+        ? route.fulfill({
+            status: 400,
+            json: { message: 'no progress for that player and subject' },
+          })
+        : route.fulfill({ json: null });
+    });
+  }
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Players' }).click();
+  await page.getByRole('button', { name: 'Noa' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Players' });
+  await panel.getByRole('button', { name: 'Reset Morse road' }).click();
+  await expect(panel.getByText('Reset Morse road for this player?')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Keep' })).toBeFocused();
+  await panel.getByRole('button', { name: 'Keep' }).click();
+  await expect(panel.getByRole('button', { name: 'Reset Morse road' })).toBeFocused();
+  expect(calls).toEqual([]);
+  await panel.getByRole('button', { name: 'Reset Morse road' }).click();
+  await panel.getByRole('button', { name: 'Yes, reset' }).click();
+  await expect(panel.getByRole('status').filter({ hasText: 'Reset Morse road.' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Reset Morse road' })).toBeFocused();
+  expect(calls).toEqual(['admin_reset_progress {"p_player":"2","p_subject":"morse"}']);
+  await expect(panel.getByRole('button', { name: 'Give' })).toBeDisabled();
+  await panel.getByLabel(/^Gold/).fill('100');
+  await panel.getByLabel(/^Why/).fill('lost a day');
+  await panel.getByRole('button', { name: 'Give' }).click();
+  await expect(
+    panel.getByRole('status').filter({ hasText: 'Gave 100 gold and 0 gems.' }),
+  ).toBeVisible();
+  expect(calls[1]).toBe(
+    'admin_gift {"p_player":"2","p_gold":100,"p_gems":0,"p_note":"lost a day"}',
+  );
+  await expect(panel.getByLabel(/^Gold/)).toBeFocused();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  fail = true;
+  await panel.getByLabel(/^Gems/).fill('2');
+  await panel.getByLabel(/^Why/).fill('again');
+  await panel.getByRole('button', { name: 'Give' }).click();
+  await expect(panel.getByRole('alert')).toContainText('hasn’t started');
+});
