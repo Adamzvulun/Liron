@@ -74,10 +74,8 @@ function AdminTabs() {
             <Message />
           ) : name === 'Test' ? (
             <Test />
-          ) : name === 'Log' ? (
-            <Log active={i === at} />
           ) : (
-            <p>Nothing here yet: {name.toLowerCase()} is coming.</p>
+            <Log active={i === at} />
           )}
         </section>
       ))}
