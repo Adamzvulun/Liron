@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { seedTo, walk, type RoadContext } from '../../core/road/road.ts';
+import { OWN_SENTENCES } from './core/ownSentences.ts';
+import { WORD_CHAPTERS } from './core/wordChapters.ts';
+import { guestPage } from './finale/stranger.ts';
 import { NEW_PROGRESS, parseProgress } from './progress.ts';
 import { ARABIC_ROAD, arabicDone, arabicRoad, arabicRules, arabicSeed } from './road.ts';
 
@@ -9,19 +12,24 @@ const ctx: RoadContext = { today: '2026-11-16', partner: 'ready', licensee: true
 const seed = (n: number) => seedTo(ARABIC_ROAD, arabicRules, n, NEW_PROGRESS);
 
 describe('seeding the Arabic road (#856)', () => {
+  // The word-count steps are done by the passes before them, as in play (chapter 34 meets 1,020
+  // words), so a seed never stands on them and never has them undone: they are skipped, not forced.
+  const COUNTED = ['a-thousand-words', 'two-thousand-words'];
   it.each(ARABIC_ROAD.map((s, n) => [n, s.id] as const))(
     'step %i (%s): you stand there, it is open, nothing from it on is done',
-    (n) => {
+    (n, id) => {
       const p = seed(n);
-      expect(walk(ARABIC_ROAD, p, arabicRules, ctx).position).toBe(n);
-      const step = ARABIC_ROAD[n];
+      const expected = COUNTED.includes(id) ? n + 1 : n;
+      expect(walk(ARABIC_ROAD, p, arabicRules, ctx).position).toBe(expected);
+      const step = ARABIC_ROAD[expected];
       if (!step) throw new Error('no step');
       expect(arabicRules.open(step, p)).toBe(true);
       expect(arabicRules.waiting(step, p, ctx)).toBeNull();
-      for (const later of ARABIC_ROAD.slice(n)) expect(arabicDone(later, p), later.id).toBe(false);
+      for (const later of ARABIC_ROAD.slice(n))
+        expect(arabicDone(later, p) && !COUNTED.includes(later.id), later.id).toBe(false);
       // The seed survives the stored shape and the subject's own loader.
       expect(parseProgress(arabicSeed(n))).toEqual(p);
-      expect(arabicRoad(arabicSeed(n), ctx).position?.index).toBe(n);
+      expect(arabicRoad(arabicSeed(n), ctx).position?.index).toBe(expected);
     },
   );
 
@@ -30,6 +38,21 @@ describe('seeding the Arabic road (#856)', () => {
     expect(walk(ARABIC_ROAD, p, arabicRules, ctx).position).toBe(-1);
     expect(parseProgress(arabicSeed(ARABIC_ROAD.length))).toEqual(p);
     expect(arabicRoad(arabicSeed(ARABIC_ROAD.length), ctx).position).toBeNull();
+  });
+
+  it('a seeded word pass has met every word of its chapter and those before', () => {
+    for (const [n, step] of ARABIC_ROAD.entries()) {
+      if (!step.id.startsWith('pass:')) continue;
+      const wc = ARABIC_ROAD.slice(0, n + 1).filter((s) => s.id.startsWith('pass:')).length;
+      const met = new Set(seed(n + 1).words.met);
+      for (const c of WORD_CHAPTERS.slice(0, wc))
+        for (const w of c.words) expect(met.has(w.deck), `${step.id} ${w.deck}`).toBe(true);
+    }
+  });
+
+  it('the finished road has met words for the finale’s page', () => {
+    const met = seed(ARABIC_ROAD.length).words.met;
+    expect(guestPage(met, OWN_SENTENCES)).not.toBeNull();
   });
 
   it('seeding from a seeded state changes nothing more', () => {

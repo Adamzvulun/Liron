@@ -87,20 +87,20 @@ const lessonPassed = (n: number) => (p: P) => p.done || p.lesson > n;
 const slateLetters = (n: number) =>
   LETTERS.filter((l) => l.lesson <= n && SLATE_IDS.includes(l.id)).map((l) => l.id);
 // Admin seeding: each helper returns NEW progress and only raises values or unions lists.
-const union = (a: readonly string[], b: readonly string[]) => [...new Set([...a, ...b])];
+const union = <T>(a: readonly T[], b: readonly T[]) => [...new Set([...a, ...b])];
 const withChat = (c: Partial<P['chat']>) => (p: P) => ({ ...p, chat: { ...p.chat, ...c } });
 const chatAtLeast = (k: 'chats' | 'best', n: number) => (p: P) =>
   withChat({ [k]: Math.max(p.chat[k], n) })(p);
-/** Met words are only counted by the ranks, so a seed pads the list with placeholder ids. */
+/** The deck ids of word chapters 1 to `n`, in path order. */
+const deckIds = (n: number) => WORD_CHAPTERS.slice(0, n).flatMap((c) => c.words.map((w) => w.deck));
+/** The first `n` real words of the path, met (the finale's page and each pass read real ids). */
 const withMetWords = (n: number) => (p: P) => ({
   ...p,
-  words: {
-    ...p.words,
-    met: union(
-      p.words.met,
-      Array.from({ length: n }, (_, i) => `seed:${i}`),
-    ),
-  },
+  words: { ...p.words, met: union(p.words.met, deckIds(WORD_CHAPTERS.length).slice(0, n)) },
+});
+const withChapterMet = (wc: number) => (p: P) => ({
+  ...p,
+  words: { ...p.words, met: union(p.words.met, deckIds(wc)) },
 });
 const slate = (n: number): Check => ({
   done: (p) => slateLetters(n).every((id) => p.written.includes(id)),
@@ -331,10 +331,13 @@ function build(): { steps: Built[]; chapters: RoadChapter[] } {
           beat: r.milestones[r.milestones.length - 1],
           done: passed,
           // As the last pass does in play (`applyWordSession`): the path ends done on its last chapter.
-          complete: (p) =>
-            wc >= WORD_CHAPTERS.length
+          // A pass means every word of its chapter, and of those before, was met (allMet).
+          complete: (q) => {
+            const p = withChapterMet(wc)(q);
+            return wc >= WORD_CHAPTERS.length
               ? { ...p, words: { ...p.words, done: true, chapter: Math.max(p.words.chapter, wc) } }
-              : { ...p, words: { ...p.words, chapter: Math.max(p.words.chapter, wc + 1) } },
+              : { ...p, words: { ...p.words, chapter: Math.max(p.words.chapter, wc + 1) } };
+          },
           open: (p) => wordsOpen(p) && !p.words.done && p.words.chapter === wc,
           tomorrow: (p, today) =>
             p.words.chapter === wc && p.words.streak >= 1 && p.words.passDay === today,
@@ -351,7 +354,7 @@ function build(): { steps: Built[]; chapters: RoadChapter[] } {
           done: (p) => p.words.trials.includes(r.number),
           complete: (p) => ({
             ...p,
-            words: { ...p.words, trials: [...new Set([...p.words.trials, r.number])] },
+            words: { ...p.words, trials: union(p.words.trials, [r.number]) },
           }),
           open: (p) => wordsOpen(p) && passed(p),
         });
