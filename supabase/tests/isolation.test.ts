@@ -130,6 +130,9 @@ const CALLABLE: Record<string, string> = {
     'admins only (aal2); posts the message to all, plain text, logged',
   'admin_clear_announcement()': 'admins only (aal2); ends the current messages, logged',
   'admin_overview()': 'admins only (aal2); counts, no names',
+  'admin_players()': 'admins only (aal2); the player list, no typed text (#850)',
+  'admin_player_progress(p_id uuid)':
+    'admins only (aal2); one player’s road states, same whitelist (#850)',
   'admin_progress()': 'admins only (aal2); each road’s state without typed text, no ids (#847)',
   'admin_usage()': 'admins only (aal2); money and limits, no names',
   'admin_log(p_action text, p_target uuid, p_note text)': 'admins only (aal2); appends one log row',

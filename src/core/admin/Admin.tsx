@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isAdmin, TABS } from './gate.ts';
 import { Errors } from './Errors.tsx';
 import { Message } from './Message.tsx';
+import { Players } from './Players.tsx';
 import { Log } from './Log.tsx';
 import { Requests } from './Requests.tsx';
 import { Stats } from './Stats.tsx';
@@ -64,6 +65,8 @@ function AdminTabs() {
             <Requests />
           ) : name === 'Stats' ? (
             <Stats />
+          ) : name === 'Players' ? (
+            <Players />
           ) : name === 'Errors' ? (
             <Errors />
           ) : name === 'Message' ? (
