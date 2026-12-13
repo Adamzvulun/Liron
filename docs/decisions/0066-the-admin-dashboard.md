@@ -1,0 +1,44 @@
+# 0066 — The admin dashboard: a second account, two-factor, and every admin act checked and logged by the server
+
+- **Status:** Proposed (2026-12-13: Adam's answers are in; he gives the go before building).
+- **Date:** 2026-12-13
+- **Research:** [admin-dashboard-2026-12-13.md](../research/admin-dashboard-2026-12-13.md) (Adam's answers, what the code has, the outside facts).
+- **Builds on:** [0016](0016-invite-only-password-login.md) (sign-ups off), [0052](0052-invite-links.md) (invite links), [0058](0058-our-own-error-log.md) (the error log), [0060](0060-a-landing-page.md) (the request form), [0062](0062-backups-and-mail.md) (Resend as Supabase's mail). **Amends 0062:** "invites stay links" becomes "links from friends, and an email when the keeper accepts a request" (Adam, 2026-12-13).
+
+## Context
+Adam runs Waymark from the Supabase dashboard: he reads `testing_requests` in the Table Editor and invites by hand, reads `error_log` there, and has no view of how players are doing. To check a step himself he has to reach it on his own learning account. He asked for an admin dashboard with stats, accepting requests (which then email the person), and jumping to any step, from a separate admin account that also plays.
+
+The repo is public and the publishable key is in every browser, so anything the dashboard can do must be refused by the server to anyone else.
+
+## Options
+1. **Where the admin powers live**
+   - a. **An `admins` table read by a `security definer` `is_admin()`** (chosen). Supabase's own pattern; takes effect at once; the player can't touch it.
+   - b. A flag in `app_metadata`, read from the token. Also safe, but changes only at the next token refresh, and checking it in SQL and in `api/` is two code paths.
+   - c. A Custom Access Token Hook. More moving parts; its Free plan availability isn't confirmed; not needed for one admin.
+2. **Two-factor**
+   - a. **Required for every admin act: `is_admin()` is false unless the session is `aal2`** (chosen). One check, in one place. Free.
+   - b. Optional. Rejected: this account can delete players and email strangers.
+3. **Where the dashboard lives**
+   - a. **`/admin` in the same app** (chosen; Adam). Reuses sign-in, the design system and the deploy.
+   - b. A separate app. A second deploy and login for no gain; the server does the checking either way.
+4. **How an accepted person gets in**
+   - a. **`inviteUserByEmail` through Resend** (chosen; Adam). Supabase sends its own invite, which opens the existing "Choose a password" screen.
+   - b. `generateLink` and Adam sends the link. Free of Resend, but Adam asked for the email.
+5. **Jumping to a step**
+   - a. **A `complete(step, p)` beside every road rule's `done`, and `seedTo(n)`** (chosen). The account really is a player at step `n`, so what Adam checks is what a player sees. A test walks every step of both roads.
+   - b. An "everything open" switch that skips the road's rules. Less code, but a skipped rule is a state no player is ever in, so it tests something else.
+
+## Decision
+- **Admins:** `admins(user_id)` with RLS on and no policies; `is_admin()` (`security definer`, `stable`) is true only for a listed user whose `auth.jwt()->>'aal'` is `aal2`. Being listed is set by SQL on each project, never from the app.
+- **Every admin read and write** is an RPC that begins `if not is_admin() then raise` (or `api/admin.ts`, which checks the caller's token and calls `is_admin()` as them before using the secret key). Each write adds a row to `admin_actions(at, admin_id, action, target_id, note)`. No admin RPC returns friends' notes, recordings, pasted lyrics or anything from `auth` but the email and dates.
+- **`/admin`** is a route in `src/core/App.tsx`. A signed-in session that isn't `aal2` is asked for its code; a non-admin sees the usual lost page.
+- **Accept** emails the invite and deletes the request row; **Decline** deletes it. Each is logged. "Already a player" (422 `email_exists`) deletes the row and says so.
+- **The admin account plays.** The Test tab writes only its own `subject_progress` through the existing `save_subject_state`, so no server change is needed to jump; practices take an admin-only `level` in their deep link.
+- **Adam's learning account is untouched** and isn't an admin.
+
+## Consequences
+- **Adam's setup** (no money): a Resend account, its DNS records on `waymarrk.com`, the SMTP fields on both Supabase projects, the invite template's words; an admin account per project with an authenticator app; `waymark-prod`'s Site URL (BACKLOG list 3).
+- **Data:** each accepted person's email address and the invite text pass through Resend (US), as ADR 0062 accepted for reset emails. The landing page and Settings say that the keeper sees progress and activity, never private content.
+- **Lost phone:** no recovery codes for app users. Enroll a second authenticator; failing that, a factor is removed with the secret key (`auth.admin.mfa.deleteFactor`), a step for RUNNING.md.
+- **Every new road step needs a `complete`,** or the walk-every-step test fails. That is the point.
+- **Undoing it:** drop the `/admin` route and the admin RPCs; `admins` and `admin_actions` can stay empty. Invites fall back to links.
