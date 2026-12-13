@@ -73,7 +73,11 @@ describe('our own sentences (#164)', () => {
   const words = WORD_CHAPTERS.flatMap((c) => c.words).filter((w) => !w.deck.startsWith('mak:'));
 
   it('only for path words the deck has no sentence for', () => {
-    const lacking = new Set(words.filter((w) => !w.sentence).map((w) => w.deck));
+    const lacking = new Set(
+      WORD_CHAPTERS.flatMap((c) => c.words)
+        .filter((w) => !w.sentence)
+        .map((w) => w.deck),
+    );
     expect(OWN_SENTENCES.size).toBeGreaterThan(0);
     for (const word of OWN_SENTENCES.keys()) expect(lacking.has(word), word).toBe(true);
   });
@@ -93,6 +97,17 @@ describe('our own sentences (#164)', () => {
     expect(welcome?.written).toMatchObject({ latin: 'šúkran! — 3áfwan.' });
     expect(welcome?.written?.hebrew).toMatch(/[א-ת]/);
     expect(all.filter((w) => w.written)).toHaveLength(OWN_SENTENCES.size);
+  });
+
+  it('give a Maknuune word its sentence too (#818)', () => {
+    const all = coreWordsFrom(deck(), OWN_SENTENCES).flat();
+    const people = all.find((w) => w.deck === 'mak:33748');
+    expect(people?.written).toMatchObject({ latin: 'fī ktīr nās hān.' });
+    expect(
+      coreWordsFrom(deck())
+        .flat()
+        .find((w) => w.deck === 'mak:33748')?.written,
+    ).toBeUndefined();
   });
 
   it('load on demand, and without them no word is written (#137)', async () => {
