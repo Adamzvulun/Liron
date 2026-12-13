@@ -1,6 +1,8 @@
 // Instant Recognition (#32): one character plays, you press it before the lamp goes out.
 // Pure rules here (picking, points, the summary); the screen is Recognition.tsx.
 
+import { comboBonus } from '../../../core/progress/combo.ts';
+
 /** Length of a round, in seconds. */
 export const ROUND_SECONDS = 60;
 /** Time to answer after the sound ends, in milliseconds. */
@@ -52,6 +54,8 @@ export interface RoundSummary {
   avgMs: number;
   /** Per character: average reaction time of right answers, and right / tries. */
   byChar: Map<string, { avgMs: number; right: number; tries: number }>;
+  /** XP from runs of right answers (#822, as in the Caravanserai's sessions). */
+  comboXp: number;
 }
 
 export function summarize(attempts: readonly Attempt[]): RoundSummary {
@@ -77,6 +81,7 @@ export function summarize(attempts: readonly Attempt[]): RoundSummary {
     answered: attempts.length,
     avgMs: right ? Math.round(rightMs / right) : 0,
     byChar,
+    comboXp: comboBonus(attempts.map((a) => a.right)),
   };
 }
 

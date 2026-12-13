@@ -83,6 +83,13 @@ a:not([class]) {
   }
 }
 
+/* The combo mark (ComboMark), in every subject. */
+.combo-mark {
+  color: #2f6b1e;
+  font-weight: 800;
+  font-size: 0.9em;
+}
+
 /* A number and its unit stay together ("+50 XP"). */
 .nowrap {
   white-space: nowrap;

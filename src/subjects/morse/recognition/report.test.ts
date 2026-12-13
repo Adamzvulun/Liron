@@ -36,8 +36,14 @@ describe('saving an Instant Recognition round', () => {
     );
   });
 
-  it('pays about 10 XP for 25 right answers', () => {
-    expect(xpForRound(summarize(Array.from({ length: 25 }, () => at('K', 'K', 400))))).toBe(10);
+  it('pays about 10 XP for 25 right answers, plus 2 XP a combo up to 3 (#822)', () => {
+    const right = (n: number) => Array.from({ length: n }, () => at('K', 'K', 400));
+    // 25 in a row: 10 for the answers and 3 combos (the cap, not 5) at 2 XP each.
+    expect(xpForRound(summarize(right(25)))).toBe(16);
+    // 4 right, a miss, 5 right: the miss starts the run over, so one combo.
+    expect(xpForRound(summarize([...right(4), at('K', 'M', 400), ...right(5)]))).toBe(4 + 2);
+    // A round with no run of 5 pays no combo.
+    expect(xpForRound(summarize(right(4)))).toBe(2);
   });
 
   it('reports state, one rating per letter, XP and minutes in one save', async () => {
