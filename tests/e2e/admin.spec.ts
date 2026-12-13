@@ -45,3 +45,39 @@ test('an admin sees the tabs, moves with the arrow keys, and axe is clean', asyn
     .analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
 });
+
+test('the Errors tab lists the groups, opens a stack, and axe is clean', async ({ page }) => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_errors', (route) =>
+    route.fulfill({
+      json: [
+        {
+          message: 'Cannot read properties of undefined',
+          version: '1.4',
+          n: 5,
+          players: 2,
+          last_seen: '2027-03-05T10:00:00Z',
+          route: '/arabic/letters',
+          example_id: 42,
+        },
+      ],
+    }),
+  );
+  await page.route('**/rest/v1/rpc/admin_error_stack', (route) =>
+    route.fulfill({ json: 'TypeError: x\n    at render (app.js:1:1)' }),
+  );
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Errors' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Errors' });
+  await expect(panel).toContainText('Cannot read properties of undefined');
+  await expect(panel).toContainText('5 times · 2 players');
+  const show = panel.getByRole('button', { name: 'Show stack' });
+  await expect(show).toHaveAttribute('aria-expanded', 'false');
+  await show.click();
+  await expect(show).toHaveAttribute('aria-expanded', 'true');
+  await expect(panel.locator('pre')).toContainText('at render');
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
