@@ -28,10 +28,10 @@ function Chart({ days }: { days: Overview['days'] }) {
   const max = Math.max(1, ...days.map((d) => d.active));
   const step = W / days.length;
   const total = days.reduce((n, d) => n + d.active, 0);
-  const label = `Active players a day over the last ${days.length} days: most ${max}, ${total} player-days in all.`;
+  const label = `Active players a day over the last ${days.length} UTC days: most ${max}, ${total} player-days in all.`;
   return (
     <figure className="admin-stats__chart">
-      <figcaption>Active players a day, last {days.length} days</figcaption>
+      <figcaption>Active players a day, last {days.length} UTC days</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} preserveAspectRatio="none">
         <line x1="0" y1={H} x2={W} y2={H} className="admin-stats__axis" />
         {days.map((d, i) => {
@@ -84,6 +84,9 @@ export function StatsView({ data }: { data: Overview | null | 'error' }) {
           </div>
         ))}
       </dl>
+      <p className="admin-stats__note">
+        Days are UTC days; a window ends at the newest day any player is on.
+      </p>
       <Chart days={data.days} />
     </div>
   );

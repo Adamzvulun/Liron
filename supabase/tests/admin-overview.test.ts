@@ -85,16 +85,27 @@ describe('admin_overview', () => {
     });
   });
 
-  it('gives 30 days, oldest first, zero-filled', async () => {
+  it('gives 30 days, oldest first, zero-filled, ending at today + 1', async () => {
     const { days } = await overview(ADMIN, 'aal2');
     expect(days).toHaveLength(30);
     const today = (await db.query<{ d: string }>(`select (now() at time zone 'UTC')::date::text d`))
       .rows[0]?.d;
-    expect(days[29]).toEqual({ day: today, active: 2, minutes: 15 });
-    expect(days[24]).toMatchObject({ active: 1, minutes: 20 });
-    expect(days[9]).toMatchObject({ active: 1, minutes: 7 });
+    expect(days[28]).toEqual({ day: today, active: 2, minutes: 15 });
+    expect(days[29]).toMatchObject({ active: 0, minutes: 0 });
+    expect(days[23]).toMatchObject({ active: 1, minutes: 20 });
+    expect(days[8]).toMatchObject({ active: 1, minutes: 7 });
     expect(days.filter((d) => d.active === 0)).toHaveLength(27);
-    expect(days.every((d, i) => i === 0 || d.day > days[i - 1]?.day)).toBe(true);
+    expect(days.every((d, i) => i === 0 || (days[i - 1]?.day ?? '') < d.day)).toBe(true);
+  });
+
+  it('counts a player already on tomorrow’s date, in the tiles and the chart alike', async () => {
+    await db.exec(
+      `insert into daily_activity (user_id, day, minutes, xp)
+       values ('${id(3)}', (now() at time zone 'UTC')::date + 1, 4, 1)`,
+    );
+    const o = await overview(ADMIN, 'aal2');
+    expect(o).toMatchObject({ active_today: 3, active_7d: 3, active_30d: 3, minutes_7d: 39 });
+    expect(o.days[29]).toMatchObject({ active: 1, minutes: 4 });
   });
 
   it('is all zeros but still 30 days with no activity', async () => {
