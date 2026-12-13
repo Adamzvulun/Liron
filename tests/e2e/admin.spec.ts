@@ -96,6 +96,27 @@ test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ p
   expect(violations.map((v) => v.id)).toEqual([]);
 });
 
+test('the Stats tab shows the road tables, and axe is clean', async ({ page }) => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_overview', (route) => route.fulfill({ status: 500 }));
+  await page.route('**/rest/v1/rpc/admin_progress', (route) =>
+    route.fulfill({
+      json: [
+        { subject_id: 'morse', state: {}, last_day: '2020-01-01' },
+        { subject_id: 'morse', state: {}, last_day: '2020-01-02' },
+      ],
+    }),
+  );
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Stats' }).click();
+  const table = page.getByRole('table', { name: /Morse road/ });
+  await expect(table.getByRole('row', { name: /^\S.* 2 2$/ })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
+
 test('the Errors tab lists the groups, opens a stack, and axe is clean', async ({ page }) => {
   await asking(page, true);
   const asked: unknown[] = [];
