@@ -55,6 +55,18 @@ export interface RoadRules<P> {
   open(step: RoadStep, p: P): boolean;
   /** Open in principle, but not right now. */
   waiting(step: RoadStep, p: P, ctx: RoadContext): WaitReason | null;
+  /** A new progress in which this step is done, changing as little as it can (admin seeding). */
+  complete?(step: RoadStep, p: P): P;
+}
+
+/** Progress in which every step before `n` is done: the test account's jump to step `n`. */
+export function seedTo<P>(steps: readonly RoadStep[], rules: RoadRules<P>, n: number, start: P): P {
+  let p = start;
+  for (const step of steps.slice(0, n)) {
+    if (!rules.complete) throw new Error(`no complete rule: ${step.id}`);
+    p = rules.complete(step, p);
+  }
+  return p;
 }
 
 export interface Walk {
