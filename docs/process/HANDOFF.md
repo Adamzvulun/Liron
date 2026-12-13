@@ -1,6 +1,6 @@
 # Handoff for the next Claude session
 
-- **Latest:** 2026-12-12, **start at item 233**: v1.18.0 is live (#832), retro 12 applied, and Adam has a big plan to give the new session after its health check. Before it: item 232 (the work queue; a sonnet `/away` session works it down on `dev`), item 231 (Maknuune, sing-back, the token audit), 2026-12-09 items 226–230 (v1.16.0), 2026-12-06 items 220–222, 2026-11-28 item 204.
+- **Latest:** 2026-12-13, **start at item 234**: the admin dashboard is built on dev except what waits for Adam (#843, #844, #845, #851, #860, #861); PR #885 to merge; `/retro` due. Before it: item 233 (v1.18.0 live, retro 12), item 232 (the work queue; a sonnet `/away` session works it on `dev`), item 231 (Maknuune, sing-back, the token audit).
 - **Written:** 2026-11-03, during the overnight run; updated 2026-11-15 at the end of a session (items 54–59) and in the next session (items 60–64); updated 2026-11-04 (Arabic sprint, review fixes) and 2026-11-05 (the review's last items #120–#122; Adam's findings #123–#126, fixed in #128–#131), 2026-11-06 (the Groq check) and 2026-11-09 (E10: ADRs 0032–0034, #47, #46; that night E12 and E11). Adam told Claude to keep working through the plan, make the calls he'd make, research what needs researching, and keep working properly with git.
 - **Read first:** [STATUS](STATUS.md) for the full picture and the environment facts, then this file for what just happened and what's next.
 - **Starting prompt:** [next-session-prompt.md](next-session-prompt.md) is what Adam pastes to start the next session.
@@ -1045,6 +1045,14 @@
    - **Next, in order (Adam's OK):** measure the by-ear path (the eval with the lyrics withheld, about $1.50); an optional "paste the lyrics" box for a song LRCLIB lacks (this widens the spec's 2026-11-23 rule "the player pastes a link, and that's all": the box is optional, never asked for); research more lyrics sources and bring Adam the facts. **Never send lyrics to LRCLIB** (Adam: no).
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
+
+234. **2026-12-13: the admin dashboard built on dev; moved to a fresh session.** Adam: the dashboard ask, "Yes to all your recommendations, go research and plan", then "Also i want to have a button that jusr unlocks everything / Add that to the plan and then start working". Then his correction: "shouldnt you have opened a new session after 2 compactions? shouldnt you have made a report on whether token usage was actually improved?"
+   - **Built and merged into dev:** #839–#842, #846–#850, #852–#859 (role and two-factor, /admin page, request inbox, stats, progress, money and limits, errors, log, players, message to all, gifts and resets, practice at a level, Test tab with Unlock everything). Plan: `docs/research/admin-dashboard-2026-12-13.md`, ADR 0066.
+   - **Migrations:** 20270301–20270312 are on waymark-dev, read back from `schema_migrations`. Two parallel PRs merged out of date order broke DB migrate on dev; #883 renamed `admin_requests` to 20270312 (CI.md has the rule). waymark-prod gets them at release (#861), read back from it.
+   - **Correction** (PR #885, `improve:` 1ac6092): hand off at the second compaction, counted; transcript metrics measured at handoff. Measured: median context per step 152k (was 244k, −38%), main session still ~73% of tokens; this session ran 5 compactions.
+   - **Open PR:** #885 into dev (reviewed; layout fixes in). Squash-merge when CI is green.
+   - **Waits for Adam:** #844 (Resend), #845 (admin accounts with two-factor), the prod Site URL (#708), then #843 → #851 → #860, and #861 (release, after he tries /admin on dev).
+   - **Next step:** merge #885, then run `/retro` (23 tasks since retro 12; it only proposes). Then BACKLOG list 1, leaving the sonnet `/away` session's queue (epics #813/#825) to it unless `list_sessions` shows it ended.
 
 233. **2026-12-12: v1.18.0 live, retro 12 applied, moved to a fresh session for Adam's big plan.** Adam: "Tell me when it's live", then "run the retro tasks... after that, I want us to move to a new session. I have something big planned. Open it after you're done with the retro and check everything is working and there are no bugs, and then I tell it what I wanted to plan."
    - **Released:** v1.18.0 (#832, merge 1a5c819): `Release tags` and DB migrate passed, the live bundle reads 1.18.0, waymark-prod has `song_checks` (read-only check).
