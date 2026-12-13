@@ -66,10 +66,29 @@ test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ p
       },
     }),
   );
+  await page.route('**/rest/v1/rpc/admin_usage', (route) =>
+    route.fulfill({
+      json: {
+        songs_spent_micro: 2500000,
+        groq_used: 40,
+        groq_cap: 1500,
+        speech_at_cap: 1,
+        speech_cap: 100,
+        song_at_cap: 0,
+        song_cap: 30,
+        testing_requests: 2,
+        testing_cap: 50,
+        db_bytes: 104857600,
+        db_cap_bytes: 524288000,
+      },
+    }),
+  );
   await page.goto('/admin');
   await page.getByRole('tab', { name: 'Stats' }).click();
   const panel = page.getByRole('tabpanel', { name: 'Stats' });
   await expect(panel.getByText('1,234')).toBeVisible();
+  await expect(panel.getByRole('meter')).toHaveCount(4);
+  await expect(panel.getByRole('meter', { name: 'Database size' })).toBeVisible();
   await expect(panel.getByRole('img', { name: /Active players a day/ })).toBeVisible();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
