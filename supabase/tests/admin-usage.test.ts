@@ -49,6 +49,9 @@ beforeEach(async () => {
     ('${id(1)}', ${today}, 100), ('${id(2)}', ${today}, 40), ('${id(3)}', ${today} - 1, 99)`);
   await db.exec(`insert into song_checks (user_id, day, checks) values
     ('${id(1)}', ${today}, 30), ('${id(2)}', ${today}, 29), ('${id(3)}', ${today} - 1, 30)`);
+  // The shared Groq pool today (yesterday's and other kinds are not counted).
+  await db.exec(`insert into site_usage (kind, day, used) values
+    ('speech', ${today}, 120), ('speech', ${today} - 1, 900), ('partner', ${today}, 7)`);
   // This month's spend, and last month's, which is not counted.
   const month = `date_trunc('month', now() at time zone 'UTC')::date`;
   await db.exec(`insert into songs_budget (month, spent_micro) values
@@ -64,9 +67,8 @@ describe('admin_usage', () => {
     const u = await usage(ADMIN, 'aal2');
     expect(u).toMatchObject({
       songs_spent_micro: 2_500_000,
-      speech_checks: 140,
+      groq_used: 120,
       speech_at_cap: 1,
-      song_checks: 59,
       song_at_cap: 1,
       testing_requests: 2,
     });
@@ -74,7 +76,7 @@ describe('admin_usage', () => {
 
   it('answers the caps the database enforces, from the functions that enforce them', async () => {
     const u = await usage(ADMIN, 'aal2');
-    expect(u).toMatchObject({ speech_cap: 100, song_cap: 30, testing_cap: 50 });
+    expect(u).toMatchObject({ groq_cap: 1500, speech_cap: 100, song_cap: 30, testing_cap: 50 });
     // The sign-up cap is the one request_testing refuses at.
     expect(
       (
@@ -89,12 +91,12 @@ describe('admin_usage', () => {
 
   it('is zeros with nothing recorded, and refuses a sign-up at the cap', async () => {
     await db.exec('delete from speech_checks; delete from song_checks; delete from songs_budget');
+    await db.exec('delete from site_usage');
     await db.exec('delete from testing_requests');
     expect(await usage(ADMIN, 'aal2')).toMatchObject({
       songs_spent_micro: 0,
-      speech_checks: 0,
+      groq_used: 0,
       speech_at_cap: 0,
-      song_checks: 0,
       song_at_cap: 0,
       testing_requests: 0,
     });
@@ -104,6 +106,16 @@ describe('admin_usage', () => {
     );
     const r = await db.query<{ r: string }>(`select request_testing('z', 'z@x.com', null) r`);
     expect(r.rows[0]?.r).toBe('full');
+  });
+
+  it('still takes a sign-up at 49 in the last 24 hours', async () => {
+    await db.exec('delete from testing_requests');
+    await db.exec(
+      `insert into testing_requests (name, email, consented_at)
+       select 'n', 'n' || g || '@x.com', now() from generate_series(1, 49) g`,
+    );
+    const r = await db.query<{ r: string }>(`select request_testing('z', 'z@x.com', null) r`);
+    expect(r.rows[0]?.r).toBe('ok');
   });
 
   it('refuses a player and an admin on a first-factor session', async () => {

@@ -70,10 +70,10 @@ test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ p
     route.fulfill({
       json: {
         songs_spent_micro: 2500000,
-        speech_checks: 40,
+        groq_used: 40,
+        groq_cap: 1500,
         speech_at_cap: 1,
         speech_cap: 100,
-        song_checks: 3,
         song_at_cap: 0,
         song_cap: 30,
         testing_requests: 2,

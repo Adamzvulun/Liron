@@ -34,8 +34,8 @@ export function UsageView({ data }: { data: Usage | null | 'error' }) {
         </div>
       ))}
       <p className="admin-stats__note">
-        Players at the daily cap: {data.speech_at_cap} of {data.speech_cap} Say it checks,{' '}
-        {data.song_at_cap} of {data.song_cap} Sing it checks.
+        Players at their daily cap: {data.speech_at_cap} for Say it ({data.speech_cap} each),{' '}
+        {data.song_at_cap} for Sing it ({data.song_cap} each).
       </p>
     </section>
   );

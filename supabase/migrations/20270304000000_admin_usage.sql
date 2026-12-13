@@ -43,10 +43,11 @@ begin
   return json_build_object(
     'songs_spent_micro', (select coalesce(sum(spent_micro), 0) from public.songs_budget
                            where month = date_trunc('month', now() at time zone 'UTC')::date),
-    'speech_checks', (select coalesce(sum(checks), 0) from public.speech_checks where day = today),
+    -- Say it and Sing it share one Groq pool (take_site_share('speech')).
+    'groq_used', (select coalesce(sum(used), 0) from public.site_usage where kind = 'speech' and day = today),
+    'groq_cap', public.site_ceiling('speech'),
     'speech_at_cap', (select count(*) from public.speech_checks where day = today and checks >= speech_cap),
     'speech_cap', speech_cap,
-    'song_checks', (select coalesce(sum(checks), 0) from public.song_checks where day = today),
     'song_at_cap', (select count(*) from public.song_checks where day = today and checks >= song_cap),
     'song_cap', song_cap,
     'testing_requests', (select count(*) from public.testing_requests
