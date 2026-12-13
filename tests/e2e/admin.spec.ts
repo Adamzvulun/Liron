@@ -217,3 +217,28 @@ test('a decline of a row already gone refetches the list', async ({ page }) => {
   await expect(page.getByText('dana@example.com')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '1 waiting' })).toBeFocused();
 });
+
+test('the Log tab lists the actions, and axe is clean', async ({ page }) => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_actions_list', (route) =>
+    route.fulfill({
+      json: [
+        {
+          at: '2027-03-05T10:00:00Z',
+          action: 'decline_request',
+          note: 'domain example.com',
+          target_name: null,
+        },
+      ],
+    }),
+  );
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Log' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Log' });
+  await expect(panel).toContainText('decline_request');
+  await expect(panel).toContainText('domain example.com');
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
