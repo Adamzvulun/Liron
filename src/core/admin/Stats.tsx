@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../auth/supabase.ts';
+import { Progress } from './Progress.tsx';
 import { UsagePanel } from './Usage.tsx';
 
 export type Overview = {
@@ -107,5 +108,10 @@ export function Stats() {
       live = false;
     };
   }, []);
-  return <StatsView data={data} />;
+  return (
+    <>
+      <StatsView data={data} />
+      <Progress />
+    </>
+  );
 }

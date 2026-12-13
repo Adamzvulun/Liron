@@ -1,4 +1,8 @@
-import { isAdmin } from '../../core/admin/gate.ts';
+import {
+  adminFor,
+  doorApi as coreDoorApi,
+  withLevel as coreWithLevel,
+} from '../../core/admin/level.ts';
 import type { SubjectApi } from '../../core/subject.ts';
 import { MORSE_CHARS } from './code.ts';
 import { CHAPTERS } from './questline.ts';
@@ -30,42 +34,15 @@ export function atLevel(state: unknown, door: string, level: number): MorseProgr
   return { ...p, unlocked: end, trials };
 }
 
-/** Whether to show the level: the admin check, once and only if a level was asked for; no, an error or 3 s without an answer is false. */
-export function adminFor(
-  client: Parameters<typeof isAdmin>[0] | null,
-  level: number | undefined,
-  ms = 3000,
-): Promise<boolean> {
-  if (level === undefined || !client) return Promise.resolve(false);
-  const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms));
-  return Promise.race([isAdmin(client).catch(() => false), timeout]);
-}
+export { adminFor };
 
-/** The api whose loadState shows that level, but only once `admin` says yes (an error or no leaves it as saved). */
-export function withLevel(
-  api: SubjectApi,
-  door: string,
-  level: number,
-  admin: Promise<boolean>,
-): SubjectApi {
-  return {
-    ...api,
-    loadState: async () => {
-      const state = await api.loadState();
-      return (await admin.catch(() => false)) ? { ...atLevel(state, door, level) } : state;
-    },
-  };
-}
-
-/** The api a door gets: the plain one unless a level was asked for and the open view is that door. */
-export function doorApi(
+/** The generic helpers (src/core/admin/level.ts) with Morse's atLevel. */
+export const withLevel = (api: SubjectApi, door: string, level: number, admin: Promise<boolean>) =>
+  coreWithLevel(api, atLevel, door, level, admin);
+export const doorApi = (
   api: SubjectApi,
   door: string | null,
   view: string,
   level: number | undefined,
   admin: Promise<boolean>,
-): SubjectApi {
-  return level === undefined || door === null || door !== view
-    ? api
-    : withLevel(api, door, level, admin);
-}
+) => coreDoorApi(api, atLevel, door, view, level, admin);
