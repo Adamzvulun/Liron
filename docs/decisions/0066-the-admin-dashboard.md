@@ -10,7 +10,7 @@ Adam runs Waymark from the Supabase dashboard: he reads `testing_requests` in th
 
 The repo is public and the publishable key is in every browser, so anything the dashboard can do must be refused by the server to anyone else.
 
-## Options
+## Options considered
 1. **Where the admin powers live**
    - a. **An `admins` table read by a `security definer` `is_admin()`** (chosen). Supabase's own pattern; takes effect at once; the player can't touch it.
    - b. A flag in `app_metadata`, read from the token. Also safe, but changes only at the next token refresh, and checking it in SQL and in `api/` is two code paths.
@@ -29,16 +29,18 @@ The repo is public and the publishable key is in every browser, so anything the 
    - b. An "everything open" switch that skips the road's rules. Less code, but a skipped rule is a state no player is ever in, so it tests something else.
 
 ## Decision
-- **Admins:** `admins(user_id)` with RLS on and no policies; `is_admin()` (`security definer`, `stable`) is true only for a listed user whose `auth.jwt()->>'aal'` is `aal2`. Being listed is set by SQL on each project, never from the app.
-- **Every admin read and write** is an RPC that begins `if not is_admin() then raise` (or `api/admin.ts`, which checks the caller's token and calls `is_admin()` as them before using the secret key). Each write adds a row to `admin_actions(at, admin_id, action, target_id, note)`. No admin RPC returns friends' notes, recordings, pasted lyrics or anything from `auth` but the email and dates.
+- **Admins:** `admins(user_id)` with RLS on, no policies, and `revoke all` from `anon` and `authenticated` (as `testing_requests`); `is_admin()` (`security definer`, `stable`) is true only for a listed user whose `auth.jwt()->>'aal'` is `aal2`. Being listed is set by SQL on each project, never from the app, and only after the account has enrolled its authenticator. `is_admin()` and every admin RPC follow `is_content_licensee()`'s hardening: `set search_path = ''`, `revoke execute` from `public` and `anon`, `grant` to `authenticated`.
+- **Every admin read and write** is an RPC that begins `if not is_admin() then raise` (or `api/admin.ts`, which checks the caller's token and calls `is_admin()` as them before using the secret key). Each write adds a row to `admin_actions(at, admin_id, action, target_id, note)`: plain uuid columns with no foreign key, so deleting a player keeps the record of it; append-only (no update or delete grant); no email or token stored. No admin RPC returns friends' notes, recordings, pasted lyrics or anything from `auth` but the email and dates.
 - **`/admin`** is a route in `src/core/App.tsx`. A signed-in session that isn't `aal2` is asked for its code; a non-admin sees the usual lost page.
-- **Accept** emails the invite and deletes the request row; **Decline** deletes it. Each is logged. "Already a player" (422 `email_exists`) deletes the row and says so.
-- **The admin account plays.** The Test tab writes only its own `subject_progress` through the existing `save_subject_state`, so no server change is needed to jump; practices take an admin-only `level` in their deep link.
+- **Guards on what changes another player,** each enforced by the server and tested red with the guard off: an admin can't switch off, delete or reset themselves or any listed admin; switching access off (Supabase's ban) and deleting go through `api/admin.ts` with the secret key; gifts are a `security definer` RPC capped at 1,000 gold and 50 gems a call with a required note (a logged exception to [ADR 0029](0029-database-is-the-only-writer-of-rewards.md)'s "the database is the only writer of rewards": the database still writes it, on the keeper's word); the message to all is plain text, at most 280 characters, and expires.
+- **Accept** takes a request id, never an address: the server reads the email from the `testing_requests` row, and caps the body and the time like `api/join.ts`. It emails the invite and deletes the request row; **Decline** deletes it. Each is logged. "Already a player" (422 `email_exists`) deletes the row and says so.
+- **The admin account plays,** and is added to `content_licensees` by SQL like Adam's learning account, so the deck's steps and the licensee-only practices open for it. The Test tab writes only its own `subject_progress` through the existing `save_subject_state`, so no server change is needed to jump; practices take an admin-only `level` in their deep link.
 - **Adam's learning account is untouched** and isn't an admin.
 
 ## Consequences
-- **Adam's setup** (no money): a Resend account, its DNS records on `waymarrk.com`, the SMTP fields on both Supabase projects, the invite template's words; an admin account per project with an authenticator app; `waymark-prod`'s Site URL (BACKLOG list 3).
+- **Adam's setup** (no money): a Resend account, its DNS records on `waymarrk.com`, the SMTP fields on both Supabase projects, the invite template's words; an admin account per project with an authenticator app (enrolled before it is listed in `admins`, ideally on two devices), listed as a content licensee; `waymark-prod`'s Site URL (BACKLOG list 3).
 - **Data:** each accepted person's email address and the invite text pass through Resend (US), as ADR 0062 accepted for reset emails. The landing page and Settings say that the keeper sees progress and activity, never private content.
 - **Lost phone:** no recovery codes for app users. Enroll a second authenticator; failing that, a factor is removed with the secret key (`auth.admin.mfa.deleteFactor`), a step for RUNNING.md.
+- **Later (Adam, 2026-12-13, ordered not cut):** kill switches for songs and speech (#862), in [LATER](../process/LATER.md).
 - **Every new road step needs a `complete`,** or the walk-every-step test fails. That is the point.
 - **Undoing it:** drop the `/admin` route and the admin RPCs; `admins` and `admin_actions` can stay empty. Invites fall back to links.

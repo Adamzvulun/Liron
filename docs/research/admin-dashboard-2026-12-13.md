@@ -54,8 +54,7 @@ Read from the pages linked, through a summarizing fetch tool; "not verified" mar
 
 ## Later (ordered, not cut)
 
-- **Kill switches** for songs and speech (Adam, 2026-12-13: not in the first version).
-- A daily email summary to Adam (not asked; noted).
+- **Kill switches** for songs and speech (Adam, 2026-12-13: not in the first version): #862, in [LATER](../process/LATER.md).
 
 ## Epics and issues
 
