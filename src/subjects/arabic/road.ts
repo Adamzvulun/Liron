@@ -8,6 +8,7 @@ import {
   answer,
   HALL_DOOR,
   inSentence,
+  seedTo,
   stationOfDay,
   walk,
   withIntros,
@@ -25,7 +26,7 @@ import { WORD_CHAPTERS } from './core/wordChapters.ts';
 import { hearOpen } from './echo/hear.ts';
 import { PAIRS } from './echo/pairs.ts';
 import { LESSONS, LETTERS } from './letters.ts';
-import { parseProgress, wordsOpen, type ArabicProgress } from './progress.ts';
+import { NEW_PROGRESS, parseProgress, wordsOpen, type ArabicProgress } from './progress.ts';
 import { CHAPTER, REGULARS } from './questline.ts';
 import {
   ARABIC_RANKS,
@@ -71,6 +72,8 @@ type P = ArabicProgress;
 interface Check {
   done: (p: P) => boolean;
   open: (p: P) => boolean;
+  /** The smallest new progress that finishes the step, never lowering anything (admin seeding). */
+  complete: (p: P) => P;
   /** The step can't be finished today (a second pass needs a later day). */
   tomorrow?: (p: P, today: string) => boolean;
 }
@@ -78,23 +81,59 @@ interface Check {
 const slug = (id: string) => id.replace(/^road:/, '');
 const always = () => true;
 const guest = (p: P) => p.guest;
+const lettersTo = (n: number) => LETTERS.filter((l) => l.lesson <= n).map((l) => l.id);
 const lessonPassed = (n: number) => (p: P) => p.done || p.lesson > n;
 /** The slate's letters of lessons 1 to `n`: single letters only, as the slate teaches them. */
 const slateLetters = (n: number) =>
   LETTERS.filter((l) => l.lesson <= n && SLATE_IDS.includes(l.id)).map((l) => l.id);
+// Admin seeding: each helper returns NEW progress and only raises values or unions lists.
+const union = (a: readonly string[], b: readonly string[]) => [...new Set([...a, ...b])];
+const withChat = (c: Partial<P['chat']>) => (p: P) => ({ ...p, chat: { ...p.chat, ...c } });
+const chatAtLeast = (k: 'chats' | 'best', n: number) => (p: P) =>
+  withChat({ [k]: Math.max(p.chat[k], n) })(p);
+/** Met words are only counted by the ranks, so a seed pads the list with placeholder ids. */
+const withMetWords = (n: number) => (p: P) => ({
+  ...p,
+  words: {
+    ...p.words,
+    met: union(
+      p.words.met,
+      Array.from({ length: n }, (_, i) => `seed:${i}`),
+    ),
+  },
+});
 const slate = (n: number): Check => ({
   done: (p) => slateLetters(n).every((id) => p.written.includes(id)),
   // The slate offers the letters you've met.
   open: (p) => slateLetters(n).every((id) => p.met.includes(id)),
+  complete: (p) => ({ ...p, written: union(p.written, slateLetters(n)) }),
 });
-const phrases = (set: number): Check => ({ done: (p) => p.phraseSet > set, open: always });
+const phrases = (set: number): Check => ({
+  done: (p) => p.phraseSet > set,
+  open: always,
+  complete: (p) => ({ ...p, phraseSet: Math.max(p.phraseSet, set + 1) }),
+});
 const pair = (n: number): Check => {
   const id = PAIRS[n - 1]?.id ?? '';
-  return { done: (p) => p.echo.heard.includes(id), open: always };
+  return {
+    done: (p) => p.echo.heard.includes(id),
+    open: always,
+    complete: (p) => ({
+      ...p,
+      echo: {
+        ...p.echo,
+        heard: union(
+          p.echo.heard,
+          PAIRS.slice(0, n).map((x) => x.id),
+        ),
+      },
+    }),
+  };
 };
 const rank = (id: string): Check => ({
   done: (p) => p.ranks.includes(id),
   open: (p) => heldRanks(ARABIC_RANKS, arabicStanding(p)).some((r) => r.id === id),
+  complete: (p) => ({ ...p, ranks: union(p.ranks, [id]) }),
 });
 const metLetters = (p: P) => p.met.length > 0;
 
@@ -103,12 +142,24 @@ export const ARABIC_CHECKS: Record<string, Check> = {
   // The first letters met, not any first session: the coffee corner counts sessions too
   // (review, 2026-11-19). A save from before that, with coffee-corner sessions and no letter
   // met, sees this step undone once: true to what was done, and it stays done from then on.
-  'a-few-letters': { done: metLetters, open: always },
+  'a-few-letters': {
+    done: metLetters,
+    open: always,
+    complete: (p) => ({ ...p, sessions: Math.max(p.sessions, 1), met: union(p.met, lettersTo(1)) }),
+  },
   'at-the-door': phrases(1),
   'the-slate': slate(1),
-  'the-fountain': { done: (p) => p.only.listen >= 1, open: metLetters },
+  'the-fountain': {
+    done: (p) => p.only.listen >= 1,
+    open: metLetters,
+    complete: (p) => ({ ...p, only: { ...p.only, listen: Math.max(p.only.listen, 1) } }),
+  },
   'please-and-thanks': phrases(2),
-  'the-storyteller': { done: (p) => p.only.read >= 1, open: metLetters },
+  'the-storyteller': {
+    done: (p) => p.only.read >= 1,
+    open: metLetters,
+    complete: (p) => ({ ...p, only: { ...p.only, read: Math.max(p.only.read, 1) } }),
+  },
   'a-line-of-letters': slate(3),
   counting: phrases(3),
   'the-echo-well': pair(1),
@@ -118,8 +169,16 @@ export const ARABIC_CHECKS: Record<string, Check> = {
   'the-whole-slate': slate(LESSONS.length),
   'deeper-still': pair(4),
   'rank-guest': rank('guest'),
-  'innkeepers-table': { done: (p) => p.words.sessions >= 1, open: wordsOpen },
-  'sit-with-salim': { done: (p) => p.chat.chats >= 1, open: guest },
+  'innkeepers-table': {
+    done: (p) => p.words.sessions >= 1,
+    open: wordsOpen,
+    complete: (p) => ({ ...p, words: { ...p.words, sessions: Math.max(p.words.sessions, 1) } }),
+  },
+  'sit-with-salim': {
+    done: (p) => p.chat.chats >= 1,
+    open: guest,
+    complete: chatAtLeast('chats', 1),
+  },
   questions: phrases(4),
   'at-the-shop': phrases(5),
   'the-heavy-s': pair(5),
@@ -130,23 +189,64 @@ export const ARABIC_CHECKS: Record<string, Check> = {
   'which-way': phrases(8),
   'three-ways-to-say-it': pair(8),
   'today-and-tomorrow': phrases(9),
-  'in-hassans-voice': { done: (p) => p.echo.shadowed >= 5, open: always },
+  'in-hassans-voice': {
+    done: (p) => p.echo.shadowed >= 5,
+    open: always,
+    complete: (p) => ({ ...p, echo: { ...p.echo, shadowed: Math.max(p.echo.shadowed, 5) } }),
+  },
   'rank-traveler': rank('traveler'),
-  'three-lines': { done: (p) => p.chat.best >= LINES_FOR_XP, open: guest },
+  'three-lines': {
+    done: (p) => p.chat.best >= LINES_FOR_XP,
+    open: guest,
+    complete: chatAtLeast('best', LINES_FOR_XP),
+  },
   'rank-neighbor': rank('neighbor'),
-  'a-thousand-words': { done: (p) => p.words.met.length >= FRIEND_WORDS, open: wordsOpen },
-  'twenty-evenings': { done: (p) => p.chat.chats >= FRIEND_CHATS, open: guest },
+  'a-thousand-words': {
+    done: (p) => p.words.met.length >= FRIEND_WORDS,
+    open: wordsOpen,
+    complete: withMetWords(FRIEND_WORDS),
+  },
+  'twenty-evenings': {
+    done: (p) => p.chat.chats >= FRIEND_CHATS,
+    open: guest,
+    complete: chatAtLeast('chats', FRIEND_CHATS),
+  },
   'rank-friend': rank('friend'),
-  'two-thousand-words': { done: (p) => p.words.met.length >= LOCAL_WORDS, open: wordsOpen },
-  'a-whole-evening': { done: (p) => p.chat.best >= MAX_LINES, open: guest },
+  'two-thousand-words': {
+    done: (p) => p.words.met.length >= LOCAL_WORDS,
+    open: wordsOpen,
+    complete: withMetWords(LOCAL_WORDS),
+  },
+  'a-whole-evening': {
+    done: (p) => p.chat.best >= MAX_LINES,
+    open: guest,
+    complete: chatAtLeast('best', MAX_LINES),
+  },
   'rank-local': rank('local'),
   'five-old-friends': {
     done: (p) =>
       Object.values(p.chat.met).filter((n) => n >= OLD_FRIEND_CHATS).length >= STORY_FRIENDS,
     open: guest,
+    complete: (p) =>
+      withChat({
+        met: {
+          ...p.chat.met,
+          // The first regulars, by road chapter number, each an old friend.
+          ...Object.fromEntries(
+            REGULARS.slice(0, STORY_FRIENDS).map((r) => [
+              r.number,
+              Math.max(p.chat.met[r.number] ?? 0, OLD_FRIEND_CHATS),
+            ]),
+          ),
+        },
+      })(p),
   },
   'rank-storyteller': rank('storyteller'),
-  'stranger-at-the-gate': { done: finalePassed, open: finaleOpen },
+  'stranger-at-the-gate': {
+    done: finalePassed,
+    open: finaleOpen,
+    complete: (p) => ({ ...p, finale: true }),
+  },
 };
 
 /** The Long Road In's last chapter, after the last regular's (the finale stays at the end as regulars are added, #815). */
@@ -190,6 +290,15 @@ function build(): { steps: Built[]; chapters: RoadChapter[] } {
         invite: `Pass lesson ${lesson} at the scribe’s table.`,
         beat: CHAPTER.milestones[lesson - 1],
         done: lessonPassed(lesson),
+        // Passing a lesson moves you to the next, whose letters you then meet.
+        complete: (p) =>
+          lesson >= LESSONS.length
+            ? { ...p, done: true, met: union(p.met, lettersTo(lesson)) }
+            : {
+                ...p,
+                lesson: Math.max(p.lesson, lesson + 1),
+                met: union(p.met, lettersTo(lesson + 1)),
+              },
         open: (p) => !p.done && p.lesson === lesson,
         tomorrow: (p, today) => p.lesson === lesson && p.streak >= 1 && p.passDay === today,
       });
@@ -203,6 +312,7 @@ function build(): { steps: Built[]; chapters: RoadChapter[] } {
         invite: `Read ${inSentence(CHAPTER.trial.name)}.`,
         beat: CHAPTER.outro,
         done: guest,
+        complete: (p) => ({ ...p, guest: true }),
         open: (p) => p.done && !p.guest,
       });
     } else if (item.type === 'road-chapters') {
@@ -220,6 +330,11 @@ function build(): { steps: Built[]; chapters: RoadChapter[] } {
           invite: `Pass “${WORD_CHAPTERS[wc - 1]?.title ?? ''}” at the innkeeper’s table.`,
           beat: r.milestones[r.milestones.length - 1],
           done: passed,
+          // As the last pass does in play (`applyWordSession`): the path ends done on its last chapter.
+          complete: (p) =>
+            wc >= WORD_CHAPTERS.length
+              ? { ...p, words: { ...p.words, done: true, chapter: Math.max(p.words.chapter, wc) } }
+              : { ...p, words: { ...p.words, chapter: Math.max(p.words.chapter, wc + 1) } },
           open: (p) => wordsOpen(p) && !p.words.done && p.words.chapter === wc,
           tomorrow: (p, today) =>
             p.words.chapter === wc && p.words.streak >= 1 && p.words.passDay === today,
@@ -234,6 +349,10 @@ function build(): { steps: Built[]; chapters: RoadChapter[] } {
           invite: `Face ${inSentence(r.trial.name)}.`,
           beat: r.outro,
           done: (p) => p.words.trials.includes(r.number),
+          complete: (p) => ({
+            ...p,
+            words: { ...p.words, trials: [...new Set([...p.words.trials, r.number])] },
+          }),
           open: (p) => wordsOpen(p) && passed(p),
         });
       }
@@ -266,7 +385,7 @@ export const DECK_DOORS: ReadonlySet<string> = new Set([
 /** Does this step need the deck? */
 export const needsDeck = (s: RoadStep) => s.needs === 'deck' || DECK_DOORS.has(s.door);
 
-const rules: RoadRules<P> = {
+export const arabicRules: RoadRules<P> = {
   done: (s, p) => (s as Built).done(p),
   open: (s, p) => (s as Built).open(p),
   waiting(s, p, ctx): WaitReason | null {
@@ -276,10 +395,18 @@ const rules: RoadRules<P> = {
     if (s.needs === 'partner' && ctx.partner !== 'ready') return ctx.partner;
     return (s as Built).tomorrow?.(p, ctx.today) ? 'tomorrow' : null;
   },
+  complete: (s, p) => (s as Built).complete(p),
 };
 
+/**
+ * The saved state of a test account standing at step `n` (every step before it done), in the
+ * shape `parseProgress` reads; `ARABIC_ROAD.length` finishes the road (#856).
+ */
+export const arabicSeed = (n: number): unknown =>
+  JSON.parse(JSON.stringify(seedTo(ARABIC_ROAD, arabicRules, n, NEW_PROGRESS)));
+
 /** Is this step done? For tests and "the road so far". */
-export const arabicDone = (step: RoadStep, p: P) => rules.done(step, p);
+export const arabicDone = (step: RoadStep, p: P) => arabicRules.done(step, p);
 
 /** What the compass says when nothing in the courtyard can be done without the deck. */
 export const CLOSED_LINE = 'This account can’t read the deck yet: ask whoever invited you.';
@@ -362,7 +489,7 @@ function meanwhile(
 /** Where a player stands on The Long Road In, and the one thing to do now. */
 export function arabicRoad(state: unknown, ctx: RoadContext): RoadAnswer {
   const p = parseProgress(state);
-  const w = walk(ARABIC_ROAD, p, rules, ctx);
+  const w = walk(ARABIC_ROAD, p, arabicRules, ctx);
   return answer(QUESTLINE, ARABIC_ROAD, ARABIC_ROAD_CHAPTERS, w, () =>
     meanwhile(p, ctx, ARABIC_ROAD, w.position),
   );
