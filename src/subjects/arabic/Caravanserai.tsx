@@ -19,6 +19,8 @@ import { RoadGuide } from '../../core/road/NextStep.tsx';
 import type { RoadReading } from '../../core/road/roadHere.ts';
 import { ArabicText } from './ArabicText.tsx';
 import { localDay, parseProgress } from './progress.ts';
+import { adminFor, doorApi, parseLevel } from './level.ts';
+import { supabase } from '../../core/auth/supabase.ts';
 import { ARABIC_ROAD, arabicDone, arabicRoad } from './road.ts';
 import { useRoadFacts, type RoadFacts } from '../../core/road/facts.ts';
 import './arabic.css';
@@ -58,14 +60,24 @@ const VIEWS: readonly View[] = [
  * lesson, the fountain's listening, the storyteller's reading (#38–#41) and the Painted Sign
  * (#43), the slate's writing (#41), the coffee corner's phrases (#45) and the innkeeper's word
  * lessons (#160) with the regulars' trials (#161) and chats (E17). ?open=lesson (or listen, read, write, phrases,
- * words, trial, regular, echo, chat, gate) in the address goes straight there (for tests).
+ * words, trial, regular, echo, chat, gate) in the address goes straight there (for tests). For an
+ * admin, &level=<n> adds the lesson, word chapter, regular's chapter or echo pair to open at;
+ * anyone else's is ignored.
  */
 export function Caravanserai({ api }: { api: SubjectApi }) {
-  const [view, setView] = useState<View>(() => {
-    const open =
-      typeof location !== 'undefined' ? new URLSearchParams(location.search).get('open') : null;
-    return VIEWS.find((v) => v === open) ?? 'hall';
-  });
+  const [opening] = useState(() =>
+    typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('open'),
+  );
+  const [view, setView] = useState<View>(() => VIEWS.find((v) => v === opening) ?? 'hall');
+  // The admin check runs once, and only when a level is asked for; the doors wait for it.
+  const [asked] = useState(() =>
+    typeof location === 'undefined' ? undefined : parseLevel(location.search, opening),
+  );
+  const [admin] = useState(() => adminFor(supabase, asked));
+  const levelApi = useMemo(
+    () => doorApi(api, opening, view, asked, admin),
+    [api, asked, admin, opening, view],
+  );
   // Counts doors opened from a result screen, so the same door opens afresh.
   const [round, setRound] = useState(0);
   const loadState = useCallback(() => api.loadState(), [api]);
@@ -108,7 +120,7 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
         ) : view === 'phrases' ? (
           <CoffeeCorner api={api} />
         ) : view === 'echo' ? (
-          <EchoWell api={api} />
+          <EchoWell api={levelApi} />
         ) : view === 'chat' ? (
           <InnChat api={api} />
         ) : view === 'song' ? (
@@ -118,14 +130,14 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
         ) : view === 'words' || view === 'regular' ? (
           <WordLessons
             key={view}
-            api={api}
+            api={levelApi}
             trial={view === 'regular'}
             onChat={() => setView('chat')}
           />
         ) : (
           <ScriptLesson
             key={view}
-            api={api}
+            api={levelApi}
             only={view === 'listen' || view === 'read' ? view : undefined}
           />
         )}
