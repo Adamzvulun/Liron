@@ -18,6 +18,13 @@
 
 .admin__tab[aria-selected='true'] {
   box-shadow: inset 0 0 0 2px var(--brass);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.admin__tab:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
 }
 
 .admin__panel {
