@@ -66,10 +66,29 @@ test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ p
       },
     }),
   );
+  await page.route('**/rest/v1/rpc/admin_usage', (route) =>
+    route.fulfill({
+      json: {
+        songs_spent_micro: 2500000,
+        groq_used: 40,
+        groq_cap: 1500,
+        speech_at_cap: 1,
+        speech_cap: 100,
+        song_at_cap: 0,
+        song_cap: 30,
+        testing_requests: 2,
+        testing_cap: 50,
+        db_bytes: 104857600,
+        db_cap_bytes: 524288000,
+      },
+    }),
+  );
   await page.goto('/admin');
   await page.getByRole('tab', { name: 'Stats' }).click();
   const panel = page.getByRole('tabpanel', { name: 'Stats' });
   await expect(panel.getByText('1,234')).toBeVisible();
+  await expect(panel.getByRole('meter')).toHaveCount(4);
+  await expect(panel.getByRole('meter', { name: 'Database size' })).toBeVisible();
   await expect(panel.getByRole('img', { name: /Active players a day/ })).toBeVisible();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -92,6 +111,50 @@ test('the Stats tab shows the road tables, and axe is clean', async ({ page }) =
   await page.getByRole('tab', { name: 'Stats' }).click();
   const table = page.getByRole('table', { name: /Morse road/ });
   await expect(table.getByRole('row', { name: /^\S.* 2 2$/ })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
+
+test('the Errors tab lists the groups, opens a stack, and axe is clean', async ({ page }) => {
+  await asking(page, true);
+  const asked: unknown[] = [];
+  await page.route('**/rest/v1/rpc/admin_errors', (route) => {
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: [
+        {
+          message: 'Cannot read properties of undefined',
+          version: '1.4',
+          n: 5,
+          players: 2,
+          last_seen: '2027-03-05T10:00:00Z',
+          route: '/arabic/letters',
+          example_id: 42,
+        },
+      ],
+    });
+  });
+  await page.route('**/rest/v1/rpc/admin_error_stack', (route) =>
+    route.fulfill({ json: 'TypeError: x\n    at render (app.js:1:1)' }),
+  );
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Errors' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Errors' });
+  await expect(panel).toContainText('Cannot read properties of undefined');
+  await expect(panel).toContainText('5 times · 2 players');
+  const show = panel.getByRole('button', { name: 'Show stack' });
+  await expect(show).toHaveAttribute('aria-expanded', 'false');
+  await show.click();
+  await expect(show).toHaveAttribute('aria-expanded', 'true');
+  await expect(panel.locator('pre')).toContainText('at render');
+  // the window already chosen does nothing; the other one fetches again
+  await panel.getByRole('button', { name: '7 days' }).click();
+  await expect(panel).toContainText('5 times · 2 players');
+  await panel.getByRole('button', { name: '30 days' }).click();
+  await expect(panel).toContainText('5 times · 2 players');
+  expect(asked).toEqual([{ p_days: 7 }, { p_days: 30 }]);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
