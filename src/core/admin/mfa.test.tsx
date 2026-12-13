@@ -164,7 +164,7 @@ describe('the screens', () => {
         enrollment={{ factorId: 'n', qr: 'data:image/svg+xml;utf-8,<svg/>', secret: 'ABCD' }}
         busy={false}
         message={null}
-        onSubmit={() => {}}
+        onSubmit={async () => true}
       />,
     );
     expect(html).toMatch(/<img src="data:image[^>]*alt="QR code/);
@@ -173,7 +173,12 @@ describe('the screens', () => {
   });
   it('a wrong-code message is an alert', () => {
     const html = renderToStaticMarkup(
-      <CodeForm intro="x" busy={false} message="That code didn’t work." onSubmit={() => {}} />,
+      <CodeForm
+        intro="x"
+        busy={false}
+        message="That code didn’t work."
+        onSubmit={async () => true}
+      />,
     );
     expect(html).toContain('role="alert"');
   });
