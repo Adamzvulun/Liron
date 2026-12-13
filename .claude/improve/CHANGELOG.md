@@ -48,6 +48,7 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-12-13 | Adam's correction | a session outside the clone links `/home/user/.claude/agents` and registers the repo; /handoff starts a regular session (a one-shot scheduled task), not a child | 6d67635 | sessions that start without `reviewer` (W237 did; target 0) | |
 | 2026-12-13 | Adam's correction | Adam's open epic first; blockers read in the issue | b4297aa | no list-1 item worked while an epic Adam asked for has a buildable issue | |
 | 2026-12-13 | Adam's ask | each new session titled and tagged W<N>; it loads the repo's agents first | 6159ad9 | every session /handoff creates has a W<N> title | |
 | 2026-12-13 | Adam's correction | the team's agents, never a general-purpose stand-in; a missing type means a fresh session | 1e5fa0d, f0843af | no general-purpose agent doing a roster role in the transcripts | |
