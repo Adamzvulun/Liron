@@ -129,6 +129,10 @@ const CALLABLE: Record<string, string> = {
   'admin_post_announcement(p_text text, p_days integer)':
     'admins only (aal2); posts the message to all, plain text, logged',
   'admin_clear_announcement()': 'admins only (aal2); ends the current messages, logged',
+  'admin_reset_progress(p_player uuid, p_subject text)':
+    'admins only (aal2); clears one road’s state for a player who isn’t an admin, keeps XP, logged (#852)',
+  'admin_gift(p_player uuid, p_gold integer, p_gems integer, p_note text)':
+    'admins only (aal2); up to 1,000 gold and 50 gems a call, note required, logged (#852)',
   'admin_overview()': 'admins only (aal2); counts, no names',
   'admin_players()': 'admins only (aal2); the player list, no typed text (#850)',
   'admin_player_progress(p_id uuid)':
