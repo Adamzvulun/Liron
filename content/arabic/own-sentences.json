@@ -34319,7 +34319,7 @@
       "data": {
         "word": "mak:16162",
         "arabic": "أبوي بِشْتِغِل في شِرْكِة.",
-        "latin": "ábūy bištíɣil fi širka.",
+        "latin": "abūy bištíɣil fi šírka.",
         "english": "My father works at a company."
       }
     },
@@ -34330,7 +34330,7 @@
       "data": {
         "word": "mak:16449",
         "arabic": "عِنْدي شُغُل كْتير.",
-        "latin": "3índi šuɣul ktīr.",
+        "latin": "3índi šúɣul ktīr.",
         "english": "I have a lot of work."
       }
     },
@@ -34385,7 +34385,7 @@
       "data": {
         "word": "mak:15107",
         "arabic": "أنا هان مِن سَنِة.",
-        "latin": "ána hān min sana.",
+        "latin": "ána hān min sána.",
         "english": "I’ve been here for a year."
       }
     },
@@ -34418,7 +34418,7 @@
       "data": {
         "word": "mak:30423",
         "arabic": "شُفْتُه مَرَّة.",
-        "latin": "šúftu marra.",
+        "latin": "šúftu márra.",
         "english": "I saw him once."
       }
     },
@@ -34429,7 +34429,7 @@
       "data": {
         "word": "mak:6457",
         "arabic": "في حَفْلِة اليَوم.",
-        "latin": "fī ɧafla ilyōm.",
+        "latin": "fī ɧáfla ilyōm.",
         "english": "There’s a party today."
       }
     },
@@ -34439,9 +34439,9 @@
       "type": "own-sentence",
       "data": {
         "word": "mak:413",
-        "arabic": "بِدّي أكِل.",
-        "latin": "bíddi ʔakil.",
-        "english": "I want food."
+        "arabic": "الأَكِل طَيِّب.",
+        "latin": "ilʔákil ʈáyyib.",
+        "english": "The food is tasty."
       }
     },
     {
@@ -34462,7 +34462,7 @@
       "data": {
         "word": "mak:36009",
         "arabic": "الوَلَد في البِيت.",
-        "latin": "ilwalad fi lbīt.",
+        "latin": "ilwálad fi lbīt.",
         "english": "The boy is in the house."
       }
     },
@@ -34506,7 +34506,7 @@
       "data": {
         "word": "mak:17778",
         "arabic": "هاد الشُّغُل صَعِب.",
-        "latin": "hāda ššuɣul ʂa3ib.",
+        "latin": "hāda ššúɣul ʂá3ib.",
         "english": "This work is hard."
       }
     },
@@ -34538,8 +34538,8 @@
       "type": "own-sentence",
       "data": {
         "word": "mak:12401",
-        "arabic": "بِدّي أرْوَح عَ البِيت.",
-        "latin": "bíddi ʔarwaɧ 3a lbīt.",
+        "arabic": "بِدّي أرُوح عَ البِيت.",
+        "latin": "bíddi ʔarūɧ 3a lbīt.",
         "english": "I want to go home."
       }
     },
@@ -34550,7 +34550,7 @@
       "data": {
         "word": "mak:34665",
         "arabic": "هاد إشِي مُهِمّ.",
-        "latin": "hāda ʔiši muhimm.",
+        "latin": "hāda ʔiši muhímm.",
         "english": "This is important."
       }
     },
@@ -34561,7 +34561,7 @@
       "data": {
         "word": "mak:19160",
         "arabic": "في مَطْعَم هان.",
-        "latin": "fī maʈ3am hān.",
+        "latin": "fī máʈ3am hān.",
         "english": "There’s a restaurant here."
       }
     },
@@ -34572,7 +34572,7 @@
       "data": {
         "word": "mak:9461",
         "arabic": "إبْني في المَدْرَسِة.",
-        "latin": "íbni fi lmadrasa.",
+        "latin": "íbni fi lmádrasa.",
         "english": "My son is at school."
       }
     },
@@ -34583,7 +34583,7 @@
       "data": {
         "word": "mak:35638",
         "arabic": "الوَضِع كْتير صَعِب.",
-        "latin": "ilwaɖi3 ktīr ʂa3ib.",
+        "latin": "ilwáɖi3 ktīr ʂá3ib.",
         "english": "The situation is very hard."
       }
     },
@@ -34593,9 +34593,9 @@
       "type": "own-sentence",
       "data": {
         "word": "mak:6584",
-        "arabic": "الحُكُومِة في المَدِينِة.",
-        "latin": "ilɧukūma fi lmadīna.",
-        "english": "The government is in the city."
+        "arabic": "شو قَرَّرِت الحُكُومِة؟",
+        "latin": "šū ʔárrarat ilɧukūma?",
+        "english": "What did the government decide?"
       }
     },
     {
@@ -34638,7 +34638,7 @@
       "data": {
         "word": "mak:16719",
         "arabic": "في مُشْكِلِة في السَّيَّارَة.",
-        "latin": "fī muškila fi ssayyāra.",
+        "latin": "fī múškila fi ssayyāra.",
         "english": "There’s a problem with the car."
       }
     },
@@ -34648,8 +34648,8 @@
       "type": "own-sentence",
       "data": {
         "word": "mak:2116",
-        "arabic": "بَلَدي صْغِير.",
-        "latin": "baladi ʂɣīr.",
+        "arabic": "بَلَدي صْغِيرة.",
+        "latin": "báladi ʂɣīra.",
         "english": "My hometown is small."
       }
     },
@@ -34671,7 +34671,7 @@
       "data": {
         "word": "mak:13123",
         "arabic": "هاد الزَّلَمِة طَيِّب.",
-        "latin": "hāda zzalama ʈáyyib.",
+        "latin": "hāda zzálama ʈáyyib.",
         "english": "This man is nice."
       }
     },
@@ -34770,7 +34770,7 @@
       "data": {
         "word": "mak:17082",
         "arabic": "أنا هان مِن شَهَر.",
-        "latin": "ána hān min šahar.",
+        "latin": "ána hān min šáhar.",
         "english": "I’ve been here for a month."
       }
     },
@@ -34780,8 +34780,8 @@
       "type": "own-sentence",
       "data": {
         "word": "mak:812",
-        "arabic": "بِدّي أرْوَح عَ البَحَر.",
-        "latin": "bíddi ʔarwaɧ 3a lbaɧar.",
+        "arabic": "بِدّي أرُوح عَ البَحَر.",
+        "latin": "bíddi ʔarūɧ 3a lbáɧar.",
         "english": "I want to go to the sea."
       }
     },
@@ -34792,7 +34792,7 @@
       "data": {
         "word": "mak:18162",
         "arabic": "ما بَسْمَع الصَّوت.",
-        "latin": "ma basma3 ilʂōt.",
+        "latin": "ma básma3 iʂʂōt.",
         "english": "I can’t hear the sound."
       }
     },
@@ -34802,9 +34802,9 @@
       "type": "own-sentence",
       "data": {
         "word": "mak:6776",
-        "arabic": "المَحَلّ قْرِيب.",
-        "latin": "ilmaɧall ʔarīb.",
-        "english": "The shop is close."
+        "arabic": "المَحَلّ قَرِيب.",
+        "latin": "ilmaɧáll ʔarīb.",
+        "english": "The shop is nearby."
       }
     },
     {
@@ -34825,7 +34825,7 @@
       "data": {
         "word": "mak:35635",
         "arabic": "هاد المَوْضُوع مُهِمّ.",
-        "latin": "hāda lmawɖū3 muhimm.",
+        "latin": "hāda lmawɖū3 muhímm.",
         "english": "This subject is important."
       }
     },
@@ -34836,7 +34836,7 @@
       "data": {
         "word": "mak:21811",
         "arabic": "شو عِمِل أبوك؟",
-        "latin": "šū 3imil ábūk?",
+        "latin": "šū 3ímil abūk?",
         "english": "What did your father do?"
       }
     },
@@ -34858,7 +34858,7 @@
       "data": {
         "word": "mak:26910",
         "arabic": "بِدّي قَهْوِة.",
-        "latin": "bíddi ʔahwa.",
+        "latin": "bíddi ʔáhwa.",
         "english": "I want coffee."
       }
     },
@@ -34902,7 +34902,7 @@
       "data": {
         "word": "mak:19032",
         "arabic": "هاي طَرِيقَة مْنِيحِة.",
-        "latin": "hāy ʈarīqa mnīɧa.",
+        "latin": "hāy ʈarīʔa mnīɧa.",
         "english": "This is a good way."
       }
     },
@@ -34912,9 +34912,9 @@
       "type": "own-sentence",
       "data": {
         "word": "mak:1028",
-        "arabic": "هاد الزَّلَمِة بَدو.",
-        "latin": "hāda zzalama badu.",
-        "english": "This man is a Bedouin."
+        "arabic": "البَدو بِعِيشوا في الصَّحْرا.",
+        "latin": "ilbádu bi3īšu fi ʂʂáɧra.",
+        "english": "The Bedouin live in the desert."
       }
     },
     {
@@ -34924,7 +34924,7 @@
       "data": {
         "word": "mak:302",
         "arabic": "الأُسْتاذ مْنِيح كْتير.",
-        "latin": "ilʔustāđ mnīɧ ktīr.",
+        "latin": "ilʔustāz mnīɧ ktīr.",
         "english": "The teacher is very good."
       }
     },
@@ -34967,9 +34967,9 @@
       "type": "own-sentence",
       "data": {
         "word": "mak:7339",
-        "arabic": "الوَضِع الحالي صَعِب.",
-        "latin": "ilwaɖi3 ilɧāli ʂa3ib.",
-        "english": "The current situation is hard."
+        "arabic": "شو الوَضِع الحالي؟",
+        "latin": "šū ilwáɖi3 ilɧāli?",
+        "english": "What’s the current situation?"
       }
     },
     {
@@ -34989,9 +34989,9 @@
       "type": "own-sentence",
       "data": {
         "word": "mak:10338",
-        "arabic": "الدِّنْيا حِلْوة.",
-        "latin": "iddinya ɧílwa.",
-        "english": "Life is good."
+        "arabic": "الدِّنْيا مِش سَهْلِة.",
+        "latin": "iddinya miš sáhla.",
+        "english": "Life isn’t easy."
       }
     },
     {
@@ -35023,7 +35023,7 @@
       "data": {
         "word": "mak:17497",
         "arabic": "الصِّحَّة كْتير مُهِمّة.",
-        "latin": "ilʂiɧɧa ktīr muhimma.",
+        "latin": "iʂʂíɧɧa ktīr muhímma.",
         "english": "Health is very important."
       }
     },
@@ -35034,7 +35034,7 @@
       "data": {
         "word": "mak:25334",
         "arabic": "أنا قادِر أجي.",
-        "latin": "ána qādir ʔáji.",
+        "latin": "ána ʔādir ʔáji.",
         "english": "I can come."
       }
     },
@@ -35045,7 +35045,7 @@
       "data": {
         "word": "mak:2341",
         "arabic": "البِنِت في المَدْرَسِة.",
-        "latin": "ilbínit fi lmadrasa.",
+        "latin": "ilbínit fi lmádrasa.",
         "english": "The girl is at school."
       }
     },
@@ -35056,7 +35056,7 @@
       "data": {
         "word": "mak:16053",
         "arabic": "الشُّرْطَة في الشّارِع.",
-        "latin": "iššurʈa fi iššāri3.",
+        "latin": "iššúrʈa fi iššāri3.",
         "english": "The police are in the street."
       }
     },
@@ -35078,7 +35078,7 @@
       "data": {
         "word": "mak:16904",
         "arabic": "الشَّمِس حارّة اليَوم.",
-        "latin": "iššamis ɧārra ilyōm.",
+        "latin": "iššámis ɧārra ilyōm.",
         "english": "The sun is hot today."
       }
     },
@@ -35111,7 +35111,7 @@
       "data": {
         "word": "mak:4493",
         "arabic": "هاد المُجْتَمَع صْغِير.",
-        "latin": "hāda lmujtama3 ʂɣīr.",
+        "latin": "hāda lmújtama3 ʂɣīr.",
         "english": "This community is small."
       }
     },
@@ -35122,7 +35122,7 @@
       "data": {
         "word": "mak:7566",
         "arabic": "شو الخَبَر؟",
-        "latin": "šū ilxabar?",
+        "latin": "šū ilxábar?",
         "english": "What’s the news?"
       }
     },
@@ -35133,7 +35133,7 @@
       "data": {
         "word": "mak:17379",
         "arabic": "الصُّبِح بَشْرَب قَهْوِة.",
-        "latin": "iʂʂubiɧ bášrab ʔahwa.",
+        "latin": "iʂʂúbiɧ bášrab ʔáhwa.",
         "english": "In the morning I drink coffee."
       }
     },
@@ -35155,7 +35155,7 @@
       "data": {
         "word": "mak:19334",
         "arabic": "عِنْدي طَلَب.",
-        "latin": "3índi ʈalab.",
+        "latin": "3índi ʈálab.",
         "english": "I have a request."
       }
     }
