@@ -6,6 +6,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
 }
 
@@ -405,4 +406,44 @@
   padding: 8px 16px;
   border-radius: 10px;
   background: rgb(30 18 9 / 85%);
+}
+
+/* The admin's message to all (#853): a small card under the top bar. */
+.announce {
+  flex: 0 0 100%;
+  max-width: 440px;
+  margin-inline: auto;
+  pointer-events: auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--parchment);
+  color: var(--ink);
+}
+
+.announce__text {
+  flex: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.announce__close {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--parchment);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+}
+
+.announce__close:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
 }
