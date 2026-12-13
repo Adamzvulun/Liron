@@ -1,6 +1,6 @@
 # Handoff for the next Claude session
 
-- **Latest:** 2026-12-13, **start at item 234**: the admin dashboard is built on dev except what waits for Adam (#843, #844, #845, #851, #860, #861); PR #885 to merge; `/retro` due. Before it: item 233 (v1.18.0 live, retro 12), item 232 (the work queue; a sonnet `/away` session works it on `dev`), item 231 (Maknuune, sing-back, the token audit).
+- **Latest:** 2026-12-13, **start at item 235**: the queue's next steps after #818 (#819–#821, then epic #825); #885–#893 merged into dev; proposals #56 and #57 wait for Adam's yes. Before it: item 234 (the admin dashboard on dev), item 233 (v1.18.0 live, retro 12), item 232 (the work queue).
 - **Written:** 2026-11-03, during the overnight run; updated 2026-11-15 at the end of a session (items 54–59) and in the next session (items 60–64); updated 2026-11-04 (Arabic sprint, review fixes) and 2026-11-05 (the review's last items #120–#122; Adam's findings #123–#126, fixed in #128–#131), 2026-11-06 (the Groq check) and 2026-11-09 (E10: ADRs 0032–0034, #47, #46; that night E12 and E11). Adam told Claude to keep working through the plan, make the calls he'd make, research what needs researching, and keep working properly with git.
 - **Read first:** [STATUS](STATUS.md) for the full picture and the environment facts, then this file for what just happened and what's next.
 - **Starting prompt:** [next-session-prompt.md](next-session-prompt.md) is what Adam pastes to start the next session.
@@ -1045,6 +1045,16 @@
    - **Next, in order (Adam's OK):** measure the by-ear path (the eval with the lyrics withheld, about $1.50); an optional "paste the lyrics" box for a song LRCLIB lacks (this widens the spec's 2026-11-23 rule "the player pastes a link, and that's all": the box is optional, never asked for); research more lyrics sources and bring Adam the facts. **Never send lyrics to LRCLIB** (Adam: no).
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
+
+235. **2026-12-13: the queue worked down on dev; moved to a fresh session at the second compaction.** No typed message from Adam; the session ran from HANDOFF 234's brief.
+   - **Merged into dev:** #885 (the handoff rule), #886 + #888 (#817 regulars road:123–125; its migration re-dated to 20270313, read back from waymark-dev with trial-123..125 at daily_cap 1), #887 (#822 combos in Instant Recognition), #889 (#784 Gemini word times: no-go, unproven without hand-timed truth), #890 (#823, #824: two more forms to a woman, sourced and voiced; "see you later" parked, no open source), #892 (#818 our own sentences for Maknuune words 1–81), #893 (#891, found on the way: five Maknuune cards' Latin came from another form than their Arabic; a `caphi` override in `maknuune-senses.json`).
+   - **Retro 13** (7e21e68): proposals #55–#59; #56 (a migration date guard, after #883 and #888 repeated) and #57 wait for Adam's yes.
+   - **The sonnet `/away` session ended**, so its queue (epics #813, #825) is this line's.
+   - **Decisions as Adam would:** وظيفة's card keeps wađīfa (Maknuune writes the plain ظ as đ, as in موظف); 12401's card keeps Maknuune's ʔarwaɧ while its sentence uses أرُوح. Undo: a `caphi` entry in `scripts/content/maknuune-senses.json`.
+   - **Measured** (the 2026-12-13 handoff rule): median context per step 161k (152k last session, 244k before the rule), max 224k, 2 compactions.
+   - **Open PRs:** none.
+   - **Waits for Adam:** proposals #56, #57; HANDOFF 234's list (#844, #845, the prod Site URL, #843 → #851 → #860, #861).
+   - **Next step:** BACKLOG list 1 item 12.7: #819 (example sentences for the next Maknuune words, as #818 did: `content/arabic/own-sentences.json`, ids `own-sentence:mak:<id>`; give the builder the card Latin from `caphiToLatin` and the house stress rule, and expect a language review), then #820, #821, then epic #825 (#826–#829).
 
 234. **2026-12-13: the admin dashboard built on dev; moved to a fresh session.** Adam: the dashboard ask, "Yes to all your recommendations, go research and plan", then "Also i want to have a button that jusr unlocks everything / Add that to the plan and then start working". Then his correction: "shouldnt you have opened a new session after 2 compactions? shouldnt you have made a report on whether token usage was actually improved?"
    - **Built and merged into dev:** #839–#842, #846–#850, #852–#859 (role and two-factor, /admin page, request inbox, stats, progress, money and limits, errors, log, players, message to all, gifts and resets, practice at a level, Test tab with Unlock everything). Plan: `docs/research/admin-dashboard-2026-12-13.md`, ADR 0066.
