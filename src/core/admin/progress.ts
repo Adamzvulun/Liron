@@ -54,3 +54,15 @@ export function countRoads(rows: readonly ProgressRow[], today: string): RoadCou
     return { subject: r.subject, steps, finished };
   });
 }
+
+/** Where one player stands on each road: the step's title, 'Finished', or null when never started. */
+export function playerRoads(
+  rows: readonly ProgressRow[],
+): { subject: string; step: string | null }[] {
+  return ROADS.map((r) => {
+    const row = rows.find((x) => x.subject_id === r.subject);
+    if (!row) return { subject: r.subject, step: null };
+    const at = r.position(row.state);
+    return { subject: r.subject, step: at < 0 ? 'Finished' : (r.steps[at]?.title ?? null) };
+  });
+}
