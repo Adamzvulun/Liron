@@ -210,7 +210,7 @@ describe('our own phrase recordings (#769)', () => {
       items: { data: { own?: Record<string, { audio: string }> } }[];
     };
     const paths = pack.items.flatMap((i) => Object.values(i.data.own ?? {}).map((o) => o.audio));
-    expect(paths).toHaveLength(10);
+    expect(paths).toHaveLength(12);
     for (const p of paths) expect(existsSync(join(ROOT, 'public', p)), p).toBe(true);
   });
 });
@@ -228,7 +228,9 @@ describe('content/arabic/maknuune-words.json (CC BY-SA 4.0, ADR 0065)', () => {
     expect(f.license).toBe('CC BY-SA 4.0');
     expect(f.credit).toContain('Maknuune');
     expect(f.source).toMatch(/^https:\/\//);
-    expect(f.changes).toBe('filtered, ranked, reformatted');
+    expect(f.changes).toBe(
+      'filtered, ranked, reformatted; a few pronunciations corrected to their lemma',
+    );
   });
 
   it('matches its curation: no dropped spelling, and every picked word that ranks is the picked one', () => {
@@ -273,5 +275,19 @@ describe('content/arabic/maknuune-words.json (CC BY-SA 4.0, ADR 0065)', () => {
       expect(w.pos).toMatch(/^(NOUN|ADJ|NOUN_ACT|VERB):/);
       expect(w.caphi).not.toBe('');
     }
+  });
+});
+
+describe('our own sentences for Maknuune words (#818)', () => {
+  it('has one for each of the first 81 Maknuune words of the word path', async () => {
+    const { WORD_CHAPTERS } = await import('../src/subjects/arabic/core/wordChapters.ts');
+    const first = WORD_CHAPTERS.flatMap((c) => c.words)
+      .filter((w) => w.deck.startsWith('mak:'))
+      .slice(0, 81);
+    const own = pack('arabic/own-sentences.json').items.map(
+      (i) => (i.data as { word: string }).word,
+    );
+    expect(first).toHaveLength(81);
+    expect(first.filter((w) => !own.includes(w.deck)).map((w) => w.deck)).toEqual([]);
   });
 });

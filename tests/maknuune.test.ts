@@ -136,4 +136,13 @@ describe('maknuune function words and homographs', () => {
     expect(() => applySenses(chosen, cands, { pick: { كلب: 2 }, drop: [] })).toThrow(/كلب/);
     expect(() => applySenses(chosen, cands, { pick: {}, drop: ['قطر'] })).toThrow(/قطر/);
   });
+
+  it('replaces a pronunciation that gives another form than the lemma (#891)', () => {
+    const cands = [w(1, 'كلب'), w(2, 'بيت')];
+    const out = applySenses(cands, cands, { pick: {}, drop: [], caphi: { '2': 'b ee t' } });
+    expect(out.map((x) => x.caphi)).toEqual([cands[0]?.caphi, 'b ee t']);
+    expect(() => applySenses(cands, cands, { pick: {}, drop: [], caphi: { '9': 'x' } })).toThrow(
+      /9/,
+    );
+  });
 });

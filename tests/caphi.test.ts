@@ -13,6 +13,20 @@ describe('caphiToLatin (#777)', () => {
     for (const w of words) expect(caphiToLatin(w.caphi), w.lemma).toMatch(/^[^\s]+(, [^\s]+)?$/);
   });
 
+  it("gives the lemma's own form where the lexicon gave a plural or a feminine (#891)", () => {
+    const latin = (id: number) =>
+      caphiToLatin(
+        (maknuune.words as { id: number; caphi: string }[]).find((w) => w.id === id)?.caphi ?? '',
+      );
+    expect([19032, 35706, 6895, 2742, 17806].map(latin)).toEqual([
+      'ʈarīʔa',
+      'wađīfa',
+      'ʔaɧmar',
+      'ʔabyaɖ',
+      'ʂɣīr',
+    ]);
+  });
+
   it('throws on a symbol it does not know', () => {
     expect(() => caphiToLatin('w a zz')).toThrow(/Unknown CAPHI\+\+ symbol: zz/);
   });

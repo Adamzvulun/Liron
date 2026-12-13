@@ -34,7 +34,7 @@ Waymark is a game for one learner and a few friends. Each subject is a guild hal
 
 ### The Caravanserai · Palestinian Arabic
 
-**The Long Road In**, in 115 chapters and 275 steps.
+**The Long Road In**, in 126 chapters and 297 steps.
 - The script from nothing, written on the slate, with Hebrew as the bridge.
 - The echo well for sounds Hebrew lacks, plus shadowing and survival phrases with real recordings.
 - 3,390 words in sentences, reviewed just before you'd forget them.

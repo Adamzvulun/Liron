@@ -233,7 +233,7 @@ The story the existing lamps already tell, and that these chapters finish: **the
 - *Epilogue:* She sends two letters, her own. The far voice answers with two of its own. Then both of them slow down, for your sake, and make room on the frequency. “Well?” she says, without turning around. “The band’s open. Somebody will be calling.”
 - *Reward:* the title **Keeper of the Hour** and a piece of gear earned no other way (the beacon lens, `beacon-lens`, held up in the hand: the avatar has no neck slot). *Built 2026-11-17 ([ADR 0047](../decisions/0047-the-two-finales.md)); the title was first written as Keeper of the Beacon, which Beacon Relit already gives for the five trials.* The epilogue's last line is the door into the daily loop (§6): the Radio Room has someone calling every day.
 
-## 5. The Long Road In (Caravanserai): 115 chapters, 275 steps
+## 5. The Long Road In (Caravanserai): 126 chapters, 297 steps
 
 ### Chapter 1: The Stranger at the Gate
 
@@ -300,7 +300,7 @@ Each chapter is **Pass** then **Trial**, as above. Three chapters carry more:
 
 The chats those ranks count come from the meanwhile rule (§6): on the waiting day of every chapter, the compass offers a talk with that chapter's regular. A player who takes about two of every three offers has twenty chats by chapter 35.
 
-### Chapter 115, the finale: The Stranger at the Gate (Phase 4)
+### Chapter 126, the finale: The Stranger at the Gate (Phase 4)
 
 It carries the first chapter's title on purpose.
 
@@ -448,7 +448,7 @@ Buttons: **Climb the Signal Tower** (goes straight to step 1, the first lesson) 
 5. *Each waiting reason* gives the wording in §6 and the right meanwhile, with a fixed date.
 6. *The meanwhile is never empty* for a finished road on 30 consecutive dates, and never the same station twice running.
 7. *Every door a step names exists* in the hall's door list.
-8. *Counts.* The Silent Beacon has 75 steps in 10 chapters and The Long Road In has 275 in 115 (both finales built 2026-11-17). If content changes the count, this test is updated on purpose, in the same commit.
+8. *Counts.* The Silent Beacon has 75 steps in 10 chapters and The Long Road In has 297 in 126 (both finales built 2026-11-17). If content changes the count, this test is updated on purpose, in the same commit.
 9. *Browser:* a new account reaches its first lesson in two taps; every result screen's first button lands on the compass step's door; at 320 pixels the compass line doesn't wrap past two lines; it is reachable by keyboard and announced as a navigation landmark.
 
 **What not to build:** no saved road position; no locking of anything open today; no per-step rewards (XP and gold stay where they are; a step is direction, not payment); no map screen beyond "the road so far".

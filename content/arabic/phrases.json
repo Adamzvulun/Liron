@@ -82,6 +82,7 @@
           "pcav:4757",
           "pcav:4758",
           "pcav:4756",
+          "own:tfaddali",
           "pcav:4759",
           "own:asfe",
           "pcav:4754",
@@ -91,7 +92,7 @@
         ],
         "glosses": {
           "pcav:4754": "Excuse me (to a man)",
-          "pcav:4756": "Here you are! / Go ahead!",
+          "pcav:4756": "Here you are! / Go ahead! (to a man)",
           "pcav:4818": "God give you strength! (thanks for your effort, to a man)",
           "pcav:4819": "God keep you well! (the reply, to a man)"
         },
@@ -110,6 +111,12 @@
             "latin": "āsfe",
             "meaning": "Sorry (said by a woman)",
             "audio": "/audio/phrases/asfe.mp3"
+          },
+          "own:tfaddali": {
+            "arabic": "تفضّلي",
+            "latin": "tfáɖɖali",
+            "meaning": "Here you are! / Go ahead! (to a woman)",
+            "audio": "/audio/phrases/tfaddali.mp3"
           }
         }
       }
@@ -180,6 +187,7 @@
           "pcav:2897",
           "pcav:2153",
           "pcav:2194",
+          "own:biddik-kis",
           "pcav:2165",
           "pcav:2210",
           "pcav:2904"
@@ -190,6 +198,14 @@
           "pcav:2194": "Would you like a bag? (to a man)",
           "pcav:2210": "Excuse me, the bill please",
           "pcav:2904": "Could you break this bill, please? (to a man)"
+        },
+        "own": {
+          "own:biddik-kis": {
+            "arabic": "بدِّك كيس؟",
+            "latin": "bíddik kīs?",
+            "meaning": "Would you like a bag? (to a woman)",
+            "audio": "/audio/phrases/biddik-kis.mp3"
+          }
         }
       }
     },

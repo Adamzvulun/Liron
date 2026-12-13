@@ -70,8 +70,8 @@ describe('the regulars past chapter 10 (#163, #205)', () => {
     expect(s).toMatchObject({ regular: { number: 22, who: 'Khalid the trader' }, lit: 0 });
     expect(REGULARS[33]).toMatchObject({ number: 35, who: 'The innkeeper' });
     expect(REGULARS[REGULARS.length - 1]).toMatchObject({
-      number: 122,
-      who: 'Mazen, who keeps bees and is always late',
+      number: 125,
+      who: 'Sabri, who is coming home after twenty years',
     });
   });
 

@@ -1,4 +1,5 @@
 import { Xp } from '../../../core/player/Xp.tsx';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { MorsePlayer } from '../player.ts';
@@ -29,6 +30,20 @@ const roundSeconds = () =>
     : ROUND_SECONDS;
 
 type Phase = 'ready' | 'playing' | 'done';
+
+/** The last answer, shown until the next letter plays. */
+interface Feedback {
+  right: boolean;
+  char: string;
+  ms: number;
+  /** Whether each earlier answer in the round was right, for the combo mark. */
+  before: boolean[];
+}
+
+/** A live region for the combo mark (#822): it is there from the start, so the mark is announced. */
+export function ComboLine({ feedback }: { feedback: Feedback | null }) {
+  return <div aria-live="polite">{feedback?.right && <ComboMark before={feedback.before} />}</div>;
+}
 
 export function Recognition({ api }: { api: SubjectApi }) {
   const [progress, setProgress] = useState<MorseProgress | null>(null);
@@ -157,9 +172,7 @@ function Round({
   onDone: (attempts: Attempt[]) => void;
 }) {
   const [current, setCurrent] = useState<Current | null>(null);
-  const [feedback, setFeedback] = useState<{ right: boolean; char: string; ms: number } | null>(
-    null,
-  );
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [score, setScore] = useState(0);
   const [left, setLeft] = useState(seconds);
   /** Set once the round starts; the letter keys call it. */
@@ -213,7 +226,12 @@ function Round({
           : Math.max(prev ?? 0, FUSE_MS),
       );
       setScore((s) => s + pointsFor(attempt));
-      setFeedback({ right: attempt.right, char, ms });
+      setFeedback({
+        right: attempt.right,
+        char,
+        ms,
+        before: attempts.slice(0, -1).map((a) => a.right),
+      });
       setCurrent(null);
       if (!attempt.right) void player.play(char, { charWpm });
       pause = window.setTimeout(
@@ -293,6 +311,7 @@ function Round({
               ? 'Which letter?'
               : ' '}
         </p>
+        <ComboLine feedback={feedback} />
       </div>
       <div className="lesson__pad" aria-label="Letter keys">
         {chars.map((c) => (
