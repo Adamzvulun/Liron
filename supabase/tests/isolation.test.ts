@@ -83,6 +83,7 @@ const SHARED_TABLES = [
   'achievements',
   'admin_actions',
   'admins',
+  'announcements',
   'chest_drops',
   'chest_sources',
   'content_items',
@@ -126,6 +127,9 @@ const CALLABLE: Record<string, string> = {
   'admin_actions_list(p_limit integer)':
     'admins only (aal2); the action log with the target’s name, no ids',
   'admin_listed()': 'whether the caller is on the admin list; about themself only (#841)',
+  'admin_post_announcement(p_text text, p_days integer)':
+    'admins only (aal2); posts the message to all, plain text, logged',
+  'admin_clear_announcement()': 'admins only (aal2); ends the current messages, logged',
   'admin_overview()': 'admins only (aal2); counts, no names',
   'admin_players()': 'admins only (aal2); the player list, no typed text (#850)',
   'admin_player_progress(p_id uuid)':
@@ -394,8 +398,12 @@ describe('two players, one database (task 2.4, #325)', () => {
        from pg_policies where schemaname = 'public'`,
     )) as { tablename: string; policyname: string; rule: string }[];
     expect(policies.length).toBeGreaterThan(0);
+    // The admin's message to all (#853) is for every signed-in player, and only while current.
     const loose = policies.filter(
-      (p) => !/auth\.uid\(\)/.test(p.rule) && !/is_content_licensee\(\)/.test(p.rule),
+      (p) =>
+        !/auth\.uid\(\)/.test(p.rule) &&
+        !/is_content_licensee\(\)/.test(p.rule) &&
+        p.policyname !== 'announcements_current',
     );
     expect(loose).toEqual([]);
   });

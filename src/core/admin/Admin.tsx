@@ -3,6 +3,7 @@ import { TABS } from './gate.ts';
 import { adminStep, type MfaClient, type Step } from './mfa.ts';
 import { MfaStep } from './MfaStep.tsx';
 import { Errors } from './Errors.tsx';
+import { Message } from './Message.tsx';
 import { Players } from './Players.tsx';
 import { Log } from './Log.tsx';
 import { Requests } from './Requests.tsx';
@@ -69,6 +70,8 @@ function AdminTabs() {
             <Players />
           ) : name === 'Errors' ? (
             <Errors />
+          ) : name === 'Message' ? (
+            <Message />
           ) : name === 'Log' ? (
             <Log active={i === at} />
           ) : (
