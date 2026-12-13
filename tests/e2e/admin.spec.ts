@@ -263,6 +263,10 @@ test('the Message tab posts, asks before clearing, and axe is clean', async ({ p
   expect(calls).toEqual(['admin_post_announcement {"p_text":"Maintenance tonight","p_days":7}']);
   await panel.getByRole('button', { name: 'Clear' }).click();
   await expect(panel.getByText('Clear the message for everyone?')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Keep' })).toBeFocused();
+  await panel.getByRole('button', { name: 'Keep' }).click();
+  await expect(panel.getByRole('button', { name: 'Clear' })).toBeFocused();
+  await panel.getByRole('button', { name: 'Clear' }).click();
   expect(calls).toHaveLength(1);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

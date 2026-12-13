@@ -114,6 +114,7 @@ test.describe('the message to all players (#853)', () => {
     expect(violations.map((v) => v.id)).toEqual([]);
     await card.getByRole('button', { name: 'Close message' }).click();
     await expect(card).toHaveCount(0);
+    await expect(page.locator('body')).not.toBeFocused();
     await page.reload();
     await expect(page.getByRole('img', { name: 'Your character' })).toBeAttached();
     await expect(card).toHaveCount(0);

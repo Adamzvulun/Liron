@@ -45,4 +45,5 @@ The repo is public and the publishable key is in every browser, so anything the 
 - **Lost phone:** no recovery codes for app users. Enroll a second authenticator; failing that, a factor is removed with the secret key (`auth.admin.mfa.deleteFactor`), a step for RUNNING.md.
 - **Later (Adam, 2026-12-13, ordered not cut):** kill switches for songs and speech (#862), in [LATER](../process/LATER.md).
 - **Every new road step needs a `complete`,** or the walk-every-step test fails. That is the point.
+- **The message to all** shows on the square on a player’s next load; a post or a clear doesn’t reach a page already open.
 - **Undoing it:** drop the `/admin` route and the admin RPCs; `admins` and `admin_actions` can stay empty. Invites fall back to links.

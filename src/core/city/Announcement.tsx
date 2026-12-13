@@ -51,6 +51,8 @@ export function Announcement({ client }: { client: Pick<SupabaseClient, 'from'> 
       /* private mode: it will show again next visit */
     }
     setMessage(null);
+    // The card unmounts with focus on it: hand focus to the top bar's first control.
+    document.querySelector<HTMLElement>('.lobby__top a, .lobby__top button')?.focus();
   };
   return <AnnouncementCard message={message} onClose={close} />;
 }

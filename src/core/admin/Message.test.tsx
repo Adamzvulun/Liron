@@ -31,6 +31,16 @@ describe('the Message panel', () => {
     expect(draw({ text: 'hi', days: '31' })).toMatch(/disabled/);
     expect(draw({ text: 'hi', days: '0' })).toMatch(/disabled/);
   });
+  it('disables Post for 281 characters, blank text and a fractional day count', () => {
+    expect(draw({ text: 'x'.repeat(280) })).not.toMatch(/disabled/);
+    expect(draw({ text: 'x'.repeat(281) })).toMatch(/<button[^>]*disabled[^>]*>Post/);
+    expect(draw({ text: '   ' })).toMatch(/<button[^>]*disabled[^>]*>Post/);
+    expect(draw({ text: 'hi', days: '1.5' })).toMatch(/<button[^>]*disabled[^>]*>Post/);
+  });
+  it('announces the count only near the limit', () => {
+    expect(draw({ text: 'x'.repeat(259) })).not.toContain('role="status"');
+    expect(draw({ text: 'x'.repeat(260) })).toContain('role="status"');
+  });
   it('asks before clearing', () => {
     expect(draw()).not.toContain('Yes, clear');
     expect(draw({ asking: true })).toContain('Yes, clear');

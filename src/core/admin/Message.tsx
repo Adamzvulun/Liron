@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../auth/supabase.ts';
 import { send } from './messageApi.ts';
@@ -36,7 +36,12 @@ export function MessageView({
   onClear: () => void;
 }) {
   const used = text.trim().length;
-  const ok = used >= 1 && used <= MAX_TEXT && Number(days) >= 1 && Number(days) <= MAX_DAYS;
+  const ok =
+    used >= 1 &&
+    used <= MAX_TEXT &&
+    Number.isInteger(Number(days)) &&
+    Number(days) >= 1 &&
+    Number(days) <= MAX_DAYS;
   return (
     <>
       <p>One plain-text message to every player, shown on the square until it expires.</p>
@@ -52,7 +57,7 @@ export function MessageView({
           onChange={(e) => onText(e.target.value)}
         />
       </p>
-      <p id="msg-count">
+      <p id="msg-count" role={used >= 260 ? 'status' : undefined}>
         {used} of {MAX_TEXT} characters
       </p>
       <p>
@@ -73,15 +78,15 @@ export function MessageView({
         {asking ? (
           <>
             <span role="status">Clear the message for everyone?</span>{' '}
-            <button type="button" className="admin__tab" onClick={onClear}>
+            <button id="msg-yes" type="button" className="admin__tab" onClick={onClear}>
               Yes, clear
             </button>{' '}
-            <button type="button" className="admin__tab" onClick={() => onAsk(false)}>
+            <button id="msg-keep" type="button" className="admin__tab" onClick={() => onAsk(false)}>
               Keep
             </button>
           </>
         ) : (
-          <button type="button" className="admin__tab" onClick={() => onAsk(true)}>
+          <button id="msg-clear" type="button" className="admin__tab" onClick={() => onAsk(true)}>
             Clear
           </button>
         )}
@@ -97,10 +102,20 @@ export function Message({ client = supabase }: { client?: Client | null }) {
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState(false);
+  // Clear and its confirm swap places, so focus follows: to Keep, and back to Clear.
+  const [focus, setFocus] = useState<string | null>(null);
+  useEffect(() => {
+    if (focus) document.getElementById(focus)?.focus();
+  }, [focus, asking]);
+  const ask = (yes: boolean) => {
+    setAsking(yes);
+    setFocus(yes ? 'msg-keep' : 'msg-clear');
+  };
   const run = (fn: string, args: Record<string, unknown> | undefined, done: Note) => {
     if (!client || busy) return; // a double tap sends once
     setBusy(true);
     setAsking(false);
+    setFocus('msg-clear');
     send(client, fn, args)
       .then(() => {
         setNote(done);
@@ -120,7 +135,7 @@ export function Message({ client = supabase }: { client?: Client | null }) {
       onPost={() =>
         run('admin_post_announcement', { p_text: text, p_days: Number(days) }, 'posted')
       }
-      onAsk={setAsking}
+      onAsk={ask}
       onClear={() => run('admin_clear_announcement', undefined, 'cleared')}
     />
   );
