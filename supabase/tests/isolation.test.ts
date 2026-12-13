@@ -126,6 +126,9 @@ const CALLABLE: Record<string, string> = {
   'admin_actions_list(p_limit integer)':
     'admins only (aal2); the action log with the target’s name, no ids',
   'admin_overview()': 'admins only (aal2); counts, no names',
+  'admin_players()': 'admins only (aal2); the player list, no typed text (#850)',
+  'admin_player_progress(p_id uuid)':
+    'admins only (aal2); one player’s road states, same whitelist (#850)',
   'admin_progress()': 'admins only (aal2); each road’s state without typed text, no ids (#847)',
   'admin_usage()': 'admins only (aal2); money and limits, no names',
   'admin_log(p_action text, p_target uuid, p_note text)': 'admins only (aal2); appends one log row',
