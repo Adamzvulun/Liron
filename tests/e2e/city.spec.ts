@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
@@ -94,5 +95,40 @@ test.describe('the city square (#24)', () => {
     await page.goto('/');
     await page.getByText('Adam', { exact: true }).waitFor();
     await expect(page.getByRole('navigation', { name: 'Places' })).toHaveCount(0);
+  });
+});
+
+test.describe('the message to all players (#853)', () => {
+  test('shows as a card, stays closed once closed, and axe is clean', async ({ page }) => {
+    await signedIn(page);
+    await page.route('**/rest/v1/announcements*', (route) =>
+      route.fulfill({ json: [{ id: 7, text: 'Maintenance tonight <b>at nine</b>' }] }),
+    );
+    await page.goto('/');
+    const card = page.getByRole('complementary', { name: 'A message from Waymark' });
+    await expect(card).toContainText('Maintenance tonight <b>at nine</b>');
+    await page.screenshot({ path: process.env.ANNOUNCE_SHOT ?? 'test-results/announce.png' });
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+    await card.getByRole('button', { name: 'Close message' }).click();
+    await expect(card).toHaveCount(0);
+    await expect(page.locator('body')).not.toBeFocused();
+    await page.reload();
+    await expect(page.getByRole('img', { name: 'Your character' })).toBeAttached();
+    await expect(card).toHaveCount(0);
+  });
+
+  test('a failed load shows nothing and the square still works', async ({ page }) => {
+    await signedIn(page);
+    await page.route('**/rest/v1/announcements*', (route) =>
+      route.fulfill({ status: 500, json: { message: 'boom' } }),
+    );
+    await page.goto('/');
+    await expect(page.getByRole('img', { name: 'Your character' })).toBeAttached();
+    await expect(page.getByRole('complementary', { name: 'A message from Waymark' })).toHaveCount(
+      0,
+    );
   });
 });
