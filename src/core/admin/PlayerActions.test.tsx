@@ -68,7 +68,7 @@ describe('refusalText', () => {
   it('maps the database refusals to clear text and keeps the rest generic', () => {
     expect(refusalText('player not found')).toContain('no wallet');
     expect(refusalText('no progress for that player and subject')).toContain('hasn’t started');
-    expect(refusalText("can't target an admin")).toContain('admin');
+    expect(refusalText('cannot target an admin')).toContain('admin');
     expect(refusalText('gold must be 0 to 1000 and gems 0 to 50, not both 0')).toContain('1,000');
     expect(refusalText('note must be 1 to 120 characters')).toContain('120');
     expect(refusalText('admins only')).toContain('two-factor');

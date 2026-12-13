@@ -5,7 +5,7 @@ export const MAX_NOTE = 120;
 const REFUSALS: [RegExp, string][] = [
   [/player not found/, 'That player has no wallet, so nothing was given.'],
   [/no progress for/, 'That player hasn’t started this road, so there’s nothing to reset.'],
-  [/can't target an admin/, 'You can’t do this to an admin, yourself included.'],
+  [/target an admin/, 'You can’t do this to an admin, yourself included.'],
   [/gold must be/, 'Gold must be 0 to 1,000 and gems 0 to 50, not both 0.'],
   [/note must be/, 'The note must be 1 to 120 characters.'],
   [/admins only/, 'Only an admin signed in with two-factor can do this.'],
