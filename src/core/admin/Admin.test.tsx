@@ -19,7 +19,7 @@ describe('the admin gate', () => {
   });
 
   it('true shows every tab with its panel, and not the lost page', () => {
-    const html = renderToStaticMarkup(<AdminView admin lost={LOST} />);
+    const html = renderToStaticMarkup(<AdminView step={{ kind: 'tabs' }} lost={LOST} />);
     for (const name of TABS) expect(html).toContain(`>${name}</button>`);
     expect(html).toContain('role="tablist"');
     expect(html.match(/role="tabpanel"/g)).toHaveLength(TABS.length);
@@ -27,13 +27,13 @@ describe('the admin gate', () => {
   });
 
   it('false (or an error, or signed out) shows the lost page and no tabs', () => {
-    const html = renderToStaticMarkup(<AdminView admin={false} lost={LOST} />);
+    const html = renderToStaticMarkup(<AdminView step={{ kind: 'lost' }} lost={LOST} />);
     expect(html).toContain('Lost?');
     expect(html).not.toContain('tablist');
   });
 
   it('shows neither while still asking', () => {
-    const html = renderToStaticMarkup(<AdminView admin={null} lost={LOST} />);
+    const html = renderToStaticMarkup(<AdminView step={null} lost={LOST} />);
     expect(html).not.toContain('Lost?');
     expect(html).not.toContain('tablist');
   });

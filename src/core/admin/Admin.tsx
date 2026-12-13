@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { isAdmin, TABS } from './gate.ts';
+import { TABS } from './gate.ts';
+import { adminStep, type MfaClient, type Step } from './mfa.ts';
+import { MfaStep } from './MfaStep.tsx';
 import { Errors } from './Errors.tsx';
 import { Log } from './Log.tsx';
 import { Requests } from './Requests.tsx';
@@ -77,28 +78,49 @@ function AdminTabs() {
 }
 
 /** null: still asking. */
-export function AdminView({ admin, lost }: { admin: boolean | null; lost: ReactNode }): ReactNode {
-  if (admin === null) return <p className="place__loading">Knocking at the door…</p>;
-  return admin ? <AdminTabs /> : lost;
+export function AdminView({
+  step,
+  lost,
+  client,
+  onStep,
+}: {
+  step: Step | null;
+  lost: ReactNode;
+  client?: MfaClient;
+  onStep?: () => void;
+}): ReactNode {
+  if (step === null) return <p className="place__loading">Knocking at the door…</p>;
+  if (step.kind === 'tabs') return <AdminTabs />;
+  if (step.kind === 'lost' || !client) return lost;
+  return (
+    <MfaStep
+      client={client}
+      factorId={step.kind === 'code' ? step.factorId : null}
+      onDone={onStep ?? (() => {})}
+    />
+  );
 }
 
-export function Admin({
-  client,
-  lost,
-}: {
-  client: Pick<SupabaseClient, 'rpc'> | null;
-  lost: ReactNode;
-}) {
-  const [admin, setAdmin] = useState<boolean | null>(client ? null : false);
+export function Admin({ client, lost }: { client: MfaClient | null; lost: ReactNode }) {
+  const [step, setStep] = useState<Step | null>(client ? null : { kind: 'lost' });
+  const [round, setRound] = useState(0);
   useEffect(() => {
     if (!client) return;
     let live = true;
-    isAdmin(client)
-      .catch(() => false)
-      .then((yes) => live && setAdmin(yes));
+    void adminStep(client).then((s) => live && setStep(s));
     return () => {
       live = false;
     };
-  }, [client]);
-  return <AdminView admin={admin} lost={lost} />;
+  }, [client, round]);
+  return (
+    <AdminView
+      step={step}
+      lost={lost}
+      client={client ?? undefined}
+      onStep={() => {
+        setStep(null);
+        setRound((n) => n + 1);
+      }}
+    />
+  );
 }

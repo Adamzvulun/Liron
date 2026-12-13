@@ -242,3 +242,84 @@ test('the Log tab lists the actions, and axe is clean', async ({ page }) => {
     .analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
 });
+
+// A JWT-shaped token: supabase-js reads the assurance level from the token's own claims.
+const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const jwt = (aal: string) =>
+  `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ aal, sub: 'u', exp: 4102444800 })}.c2ln`;
+
+const atAal1 = async (page: import('@playwright/test').Page, factors: object[]) => {
+  await asking(page, false);
+  // The stored session's user carries the factors that getAuthenticatorAssuranceLevel reads.
+  await page.addInitScript(
+    ([token, list]) => {
+      const key = 'sb-127-auth-token';
+      const s = JSON.parse(localStorage.getItem(key) ?? '{}');
+      s.access_token = token;
+      s.user.factors = list;
+      localStorage.setItem(key, JSON.stringify(s));
+    },
+    [jwt('aal1'), factors] as const,
+  );
+  await page.route('**/auth/v1/user', (route) =>
+    route.fulfill({
+      json: {
+        id: '00000000-0000-0000-0000-000000000001',
+        aud: 'authenticated',
+        email: 'adam@example.com',
+        factors,
+      },
+    }),
+  );
+};
+
+test('an admin with an authenticator is asked for the code; a wrong one says so, and axe is clean', async ({
+  page,
+}) => {
+  await atAal1(page, [{ id: 'f1', factor_type: 'totp', status: 'verified' }]);
+  await page.route('**/auth/v1/factors/f1/challenge', (route) =>
+    route.fulfill({ json: { id: 'c1', type: 'totp', expires_at: 4102444800 } }),
+  );
+  await page.route('**/auth/v1/factors/f1/verify', (route) =>
+    route.fulfill({ status: 400, json: { code: 'mfa_verification_failed', message: 'Invalid' } }),
+  );
+  await page.goto('/admin');
+  const input = page.getByLabel('6-digit code');
+  await expect(input).toHaveAttribute('autocomplete', 'one-time-code');
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await input.fill('123456');
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page.getByRole('alert')).toContainText('That code didn’t work');
+  await expect(input).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
+
+test('an account with no authenticator is shown the setup, and axe is clean', async ({ page }) => {
+  await atAal1(page, []);
+  await page.route('**/auth/v1/factors', (route) =>
+    route.fulfill({
+      json: {
+        id: 'n1',
+        type: 'totp',
+        totp: {
+          qr_code:
+            '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>',
+          secret: 'JBSWY3DPEHPK3PXP',
+          uri: 'otpauth://totp/x',
+        },
+      },
+    }),
+  );
+  await page.goto('/admin');
+  await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible();
+  await expect(page.getByText('JBSWY3DPEHPK3PXP')).toBeVisible();
+  await expect(page.getByText(/second authenticator on another device/)).toBeVisible();
+  await expect(page.getByLabel('6-digit code')).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
