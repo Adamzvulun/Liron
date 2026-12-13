@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { RequestsView } from './Requests.tsx';
-import { declineRequest, loadRequests, type Request } from './requests.ts';
+import { declineRequest, loadRequests, type SignUp } from './requests.ts';
 
-const ROWS: Request[] = [
+const ROWS: SignUp[] = [
   { id: 'a', name: 'Dana', email: 'd@x.com', learn: 'Arabic', created_at: '2027-03-02T10:00:00Z' },
   { id: 'b', name: 'Lee', email: 'l@x.com', learn: null, created_at: '2027-03-01T10:00:00Z' },
 ];

@@ -79,12 +79,15 @@ test('the Requests tab lists sign-ups, asks before declining, and axe is clean',
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
-  await page.getByRole('button', { name: 'Decline', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Decline Dana' }).click();
   await expect(page.getByText('Decline Dana?')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Yes, decline' })).toBeFocused();
   await page.getByRole('button', { name: 'Keep' }).click();
+  await expect(page.getByRole('button', { name: 'Decline Dana' })).toBeFocused();
   await expect(page.getByText('2 waiting')).toBeVisible();
-  await page.getByRole('button', { name: 'Decline', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Decline Dana' }).click();
   await page.getByRole('button', { name: 'Yes, decline' }).click();
   await expect(page.getByText('1 waiting')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '1 waiting' })).toBeFocused();
   await expect(page.getByText('dana@example.com')).toHaveCount(0);
 });

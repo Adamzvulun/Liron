@@ -90,6 +90,12 @@ describe('admin_decline_request', () => {
       { action: 'decline', target_id: null, note: 'first.example' },
     ]);
   });
+  it('logs an empty domain, not the address, for an email with no @', async () => {
+    await db.exec(`insert into testing_requests (id, name, email, consented_at)
+      values ('00000000-0000-0000-0000-0000000000c3', 'Odd', 'nodomain', now())`);
+    await decline(ADMIN, 'aal2', '00000000-0000-0000-0000-0000000000c3');
+    expect(await actions()).toEqual([{ action: 'decline', target_id: null, note: '' }]);
+  });
   it('refuses a player and an aal1 admin, and changes nothing', async () => {
     await expect(decline(PLAYER, 'aal2', R1)).rejects.toThrow(/admins only/);
     await expect(decline(ADMIN, 'aal1', R1)).rejects.toThrow(/admins only/);

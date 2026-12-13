@@ -56,7 +56,7 @@ function AdminTabs() {
           hidden={i !== at}
           className="admin__panel"
         >
-          {name === 'Requests' ? (
+          {name === TABS[0] ? (
             <Requests />
           ) : (
             <p>Nothing here yet: {name.toLowerCase()} is coming.</p>
