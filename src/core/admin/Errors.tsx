@@ -35,7 +35,11 @@ function Stack({ client, id }: { client: Client; id: number }) {
         className="admin__tab"
         aria-expanded={open}
         aria-controls={`error-stack-${id}`}
-        onClick={() => setOpen(!open)}
+        aria-describedby={`error-message-${id}`}
+        onClick={() => {
+          if (stack === 'error') setStack('loading'); // a failed load retries on the next click
+          setOpen(!open);
+        }}
       >
         Show stack
       </button>
@@ -63,7 +67,7 @@ export function ErrorList({ state, client }: { state: State; client: Client }) {
       {state.map((g) => (
         <li key={`${g.message}\n${g.version}`} className="admin__error">
           <p>
-            <strong>{g.message}</strong>
+            <strong id={`error-message-${g.example_id}`}>{g.message}</strong>
           </p>
           <p>
             Version {g.version} · {g.n} {g.n === 1 ? 'time' : 'times'} · {g.players}{' '}
@@ -105,6 +109,7 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
             className="admin__tab"
             aria-pressed={days === d}
             onClick={() => {
+              if (d === days) return; // same window: the effect would not rerun and loading would stick
               setState('loading');
               setDays(d);
             }}

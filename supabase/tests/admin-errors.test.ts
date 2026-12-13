@@ -98,7 +98,16 @@ describe('admin_errors', () => {
     await row(P1, 'fresh', '1.0', '/', '6');
     expect((await errors()).map((x) => x.message)).toEqual(['fresh']);
     expect((await errors('30')).map((x) => x.message).sort()).toEqual(['fresh', 'old']);
-    expect(Object.keys((await errors())[0] ?? {})).not.toContain('player_id');
+    const [all] = await as<Record<string, unknown>>(ADMIN, 'aal2', 'select * from admin_errors()');
+    expect(Object.keys(all ?? {}).sort()).toEqual([
+      'example_id',
+      'last_seen',
+      'message',
+      'n',
+      'players',
+      'route',
+      'version',
+    ]);
   });
   it('is empty with no rows, and refuses days outside 1 to 90', async () => {
     expect(await errors()).toEqual([]);

@@ -48,8 +48,10 @@ test('an admin sees the tabs, moves with the arrow keys, and axe is clean', asyn
 
 test('the Errors tab lists the groups, opens a stack, and axe is clean', async ({ page }) => {
   await asking(page, true);
-  await page.route('**/rest/v1/rpc/admin_errors', (route) =>
-    route.fulfill({
+  const asked: unknown[] = [];
+  await page.route('**/rest/v1/rpc/admin_errors', (route) => {
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({
       json: [
         {
           message: 'Cannot read properties of undefined',
@@ -61,8 +63,8 @@ test('the Errors tab lists the groups, opens a stack, and axe is clean', async (
           example_id: 42,
         },
       ],
-    }),
-  );
+    });
+  });
   await page.route('**/rest/v1/rpc/admin_error_stack', (route) =>
     route.fulfill({ json: 'TypeError: x\n    at render (app.js:1:1)' }),
   );
@@ -76,6 +78,12 @@ test('the Errors tab lists the groups, opens a stack, and axe is clean', async (
   await show.click();
   await expect(show).toHaveAttribute('aria-expanded', 'true');
   await expect(panel.locator('pre')).toContainText('at render');
+  // the window already chosen does nothing; the other one fetches again
+  await panel.getByRole('button', { name: '7 days' }).click();
+  await expect(panel).toContainText('5 times · 2 players');
+  await panel.getByRole('button', { name: '30 days' }).click();
+  await expect(panel).toContainText('5 times · 2 players');
+  expect(asked).toEqual([{ p_days: 7 }, { p_days: 30 }]);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
