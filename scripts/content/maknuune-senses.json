@@ -1,5 +1,5 @@
 {
-  "note": "Our own curation (#792): Maknuune ids and bare spellings only, no lexicon text. pick: the sense a Palestinian learner meets first; drop: spellings whose everyday use is a function word, modal, auxiliary or another word.",
+  "note": "Our own curation (#792): Maknuune ids and bare spellings only, no lexicon text. pick: the sense a Palestinian learner meets first; drop: spellings whose everyday use is a function word, modal, auxiliary or another word. caphi: a pronunciation that gives another form than the lemma (a plural, a feminine, or a sound the rest of our Latin writes otherwise), replaced by the lemma's own (#891).",
   "pick": {
     "سنة": 15107,
     "مرة": 30423,
@@ -87,5 +87,12 @@
     "قلب",
     "أخلص",
     "هادي"
-  ]
+  ],
+  "caphi": {
+    "19032": "t. a r ii Q a",
+    "35706": "w a Z ii f e",
+    "6895": "2 a 7 m a r",
+    "2742": "2 a b y a D.",
+    "17806": "s. gh ii r"
+  }
 }

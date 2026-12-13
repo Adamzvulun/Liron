@@ -228,7 +228,9 @@ describe('content/arabic/maknuune-words.json (CC BY-SA 4.0, ADR 0065)', () => {
     expect(f.license).toBe('CC BY-SA 4.0');
     expect(f.credit).toContain('Maknuune');
     expect(f.source).toMatch(/^https:\/\//);
-    expect(f.changes).toBe('filtered, ranked, reformatted');
+    expect(f.changes).toBe(
+      'filtered, ranked, reformatted; a few pronunciations corrected to their lemma',
+    );
   });
 
   it('matches its curation: no dropped spelling, and every picked word that ranks is the picked one', () => {
