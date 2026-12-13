@@ -33,7 +33,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 13. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
 ## 2. Claude thinks it needs Adam (one-word answers)
-- **Admin dashboard: building since Adam's go, 2026-12-13** (planned 2026-12-13: `docs/research/admin-dashboard-2026-12-13.md`, ADR 0066, epics #836–#838, issues #839–#861). On his go, build in this order: #839, #840, #841, #855, #856, #842, #846, #848, #849, #847, #850, #852, #854, #853, #857, #858, #859, #843 (after #844), #851, #860, #861.
+- **Admin dashboard: building since Adam's go, 2026-12-13** (planned 2026-12-13: `docs/research/admin-dashboard-2026-12-13.md`, ADR 0066, epics #836–#838, issues #839–#861). Built and on dev (2026-12-13): #839–#842, #846–#850, #853–#859. Left, in order: #852 (in review), #843 (after #844), #851 (after #843), #860, #861. The admin migrations (20270301–20270311) must be on waymark-dev and waymark-prod before release; read each back from its project.
 - Earlier: Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.
 
 ## 3. Only Adam can do these (workarounds tried)
