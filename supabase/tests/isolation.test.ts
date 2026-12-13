@@ -126,6 +126,7 @@ const CALLABLE: Record<string, string> = {
   'admin_actions_list(p_limit integer)':
     'admins only (aal2); the action log with the target’s name, no ids',
   'admin_overview()': 'admins only (aal2); counts, no names',
+  'admin_usage()': 'admins only (aal2); money and limits, no names',
   'admin_log(p_action text, p_target uuid, p_note text)': 'admins only (aal2); appends one log row',
   'admin_requests()': 'admins only (aal2); the testing sign-ups, newest first (#842)',
   'admin_decline_request(p_id uuid)':

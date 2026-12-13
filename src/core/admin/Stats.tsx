@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../auth/supabase.ts';
+import { UsagePanel } from './Usage.tsx';
 
 export type Overview = {
   players: number;
@@ -88,6 +89,7 @@ export function StatsView({ data }: { data: Overview | null | 'error' }) {
         Days are UTC days; a window ends at the newest day any player is on.
       </p>
       <Chart days={data.days} />
+      <UsagePanel />
     </div>
   );
 }
