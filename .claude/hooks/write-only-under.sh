@@ -4,7 +4,7 @@
 # Usage: write-only-under.sh <dir relative to the project> [--bash-read-only]
 # Exit 2 blocks the tool call; the reason on stderr goes back to the agent.
 dir=${1:?usage: write-only-under.sh <dir> [--bash-read-only]}
-root=${CLAUDE_PROJECT_DIR:-$(pwd)}
+root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)" # the repo, wherever the session started
 allowed=$(realpath -m "$root/$dir")
 input=$(cat)
 tool=$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)

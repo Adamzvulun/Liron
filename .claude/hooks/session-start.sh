@@ -6,7 +6,9 @@
 
 GRAPHIFY_SPEC='graphifyy[sql]==0.9.108' # pinned: two weeks old or more (ADR 0030)
 GRAPHIFY_VERSION='0.9.108'
-ROOT="${CLAUDE_PROJECT_DIR:-$(pwd)}"
+# The repo root from this script's real path, not $CLAUDE_PROJECT_DIR, which may not be the clone
+# (a safeguard; a session that started before the clone runs no hook at all, 2026-12-13).
+ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 LOG="$ROOT/graphify-out/session-start.log"
 cd "$ROOT" || exit 0
 mkdir -p graphify-out

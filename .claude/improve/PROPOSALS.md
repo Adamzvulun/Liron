@@ -1,76 +1,90 @@
-# Proposals: retro 12, 2026-12-12
+# Proposals: retro 13, 2026-12-13
 
-**Data:** 11 task rows since retro 11 (rows "#757 four odd videos" through "/handoff stall"). Thin: 6 of the 11 are inline work by the orchestrator, 3 are Adam's corrections of one command, and only 2 are builder calls. By the legend, 1 of 6 reviewed rows is first-pass (row "Retro 11 small proposals", and `3aa3ac77`, a "retro 11 review" fix, says it wasn't, so 0 of 6 if corrected). 8 of 11 had rework (0.73), 0 failed. Tokens known: about 564k, about 51k a task, down from ~115k, but a lower bound (two reviewers and all inline work uncounted) and half the rows are inline. The two haiku `claude-code-guide` calls of the token audit took 227k (40%). 2 of 11 Result cells are off the legend ("done", "pass"), against 10 of 10 before. The LOG is at 142 rows, under the 150 roll-up.
+**Data:** 24 task rows since retro 12 (rows "v1.18.0 release (#832)" through "Correction: no /handoff after two compactions"). 17 of them are the admin dashboard (#839–#859) built as one builder call, then a fix call, then a reviewer; 4 are the regulars road and the admin plan; 2 are Adam's corrections. 6 of 21 reviewed rows are first-pass (29%); 17 of 24 had rework (0.71); 0 failed. Subagent tokens: 3,275k over 23 rows (retro 12's own 133.5k excluded; a lower bound, the inline rows have no count), about 142k a task, up from ~51k, but retro 12's window was mostly inline. Builders 1,872k (57%) in 31 calls on 17 rows, 4 of 17 first-pass (24%, against 0 of 8 at retros 10–12), 13 of 17 rows with a second builder call; reviewers about 1,254k (38%); the admin plan's researcher and Explore calls 149k. The LOG is at 167 task rows: rolled up this run (see LOG.md's top).
 
-**Corrections from Adam since retro 11: 3, all on `/handoff`, each with its rule commit, none repeated word for word.**
-- Row "First /handoff": the new session was told to wait, and answered in about 20 lines. Rule `ca09670`.
-- Row "Sonnet /away session stopped at start": the new session started from an older cached clone and asked Adam about the missing sha. Rule `65eabb7`.
-- Row "/handoff stall": Adam found the stall, not Claude. Rule `04ad5032`; `f9d2f1db` is its review fix.
-The first two have one symptom, a new session that stops at the start, and each fix covered only the cause just seen. The third added a check by the sender. No handoff has run since, so none of the three is tested (#51 is the top proposal for that reason). `f9d2f1db` has no CHANGELOG row; retro 12 added it.
+**Scoreboard line (retro 13, also in CHANGELOG.md):** 24 tasks since retro 12; first-time pass 6 of 21 reviewed (29%); rework 0.71 (17 of 24); about 142k tokens per task (up from ~51k; a lower bound); prompt lines 301 (CLAUDE.md 106, agents 195; unchanged).
+
+**Corrections from Adam since retro 12: 2, each with its rule commit.**
+- Row "Adam: Don't ask me if you can run commands" (12-12): `f50583c2`. No repeat in 22 rows, but no row says a block happened either.
+- Row "Correction: no /handoff after two compactions" (12-13): `1ac6092`. **It is the same ask as 12-12's "do it yourself when relevant"** (HANDOFF 231; CLAUDE.md "Fresh sessions", `a50896e`): the first rule said "after about two compactions, run `/handoff` yourself", the session ran five without noticing, and Adam asked. The second rule says it again, still as a thing to remember. That is the top proposal (#55), the same class as retro 8's "a rule that relies on remembering needs a mechanical trigger" (`4b57048`).
+Neither correction row names a reviewer, and both rows are logged `rework`, not `unreviewed`. I read both diffs (`f50583c2`, `1ac6092`): neither weakens a test, a safety or escalation rule, or a permission.
 
 **Measured** (details in CHANGELOG.md):
-- **Better, thin data:** #46 (2 builder calls reported at 23 and 30 tool calls, 0 at the cap, against 3 of 9; 64k a builder row against 103k), #48 (0 stale-base lessons), #50 (2 of 11 rows off the legend, against 10 of 10), the shortened correction hook `2eb8b3a` (3 corrections, all logged with `Correction:` and a sha).
-- **Neutral, kept:** #47 (both builder rows had rework, none for the no-deck or shown-against-saved class), the reviewer's skill fix `2736c3c`, retro on sonnet `f8d2140` (this run is the check; the earlier sonnet retro cost 85k, the opus ones 97k to 127k).
-- **No data, kept:** the four `/handoff` rows (`ca09670`, `65eabb7`, `04ad5032`, `b05b9dc`), compaction at 300k, the skills removed, the sonnet `/away` trial (one task, #814, rework).
+- **Better, thin data:** #51 (the one handoff since, `ca1a866`, moved HANDOFF's "Latest" line to item 234 and its next step is a task; 0 correction rows about `/handoff`), #54 (CHANGELOG 53.2 KB to 47.8 KB, but 48.97 KB now: the file regrows, see #59).
+- **Neutral or no data, kept:** `1ac6092` (one session since, so the rule is untested), `f50583c2` (no asks in words logged), #52 (no builder row sent data to an outside service), the five other `/handoff` rows, compaction at 300k (measured 12-13: median context per step 152k against 244k, but the main session is still about 73% of all tokens), the removed skills.
+- **Not met:** #53 (rows #815 and #816, from the sonnet `/away` session by HANDOFF 232–233, don't name the model; likely the session started before #53 landed). The sonnet trial has three rows (#814, #815, #816): 1 first-pass, 2 rework (British words, a hard-coded "Chapter 115", unchecked character names), reviewers 76k, 98k and about 60k. Against Opus (about 20% first-pass, reviewers about 50k) that is no visible difference, and the sessions' own tokens aren't counted: **inconclusive; Adam's call, not a retro proposal.**
 - No change was worse, so nothing is reverted.
 
 **Not proposed:**
-- **Proposal #49** (`/improve` applies small diffs inline) still waits for Adam (BACKLOG list 3). The one `agent-architect` apply since (row "Retro 11 small proposals", 30k, 6 tool calls) was cheap, and the three correction rules were written inline as CLAUDE.md asks, so there is nothing new to add.
-- **British words (rubbish, mobile) in #814's content**, caught by the reviewer in one round. One word in one row isn't a pattern, and the spelling test's list (`tests/spelling.test.ts:9`) is code, not a prompt. Revisit if another British term slips through.
-- **The #814 review ran as `general-purpose`, not as `reviewer`** (row says so). One row, no cause recorded.
-- **`architect`, at 0 calls in 128 rows:** it is the second escalation step, and removing an escalation rule is a hard limit.
+- **A rule for parallel PRs** that touch the same files (`Admin.tsx`, `admin.css`, `isolation.test.ts`; two lessons, rows #842 and #859, plus about 15 "Merge dev" commits). It is the orchestrator's step 4, which is Adam's to change, and the merges cost no review round. Revisit if it costs one.
+- **`architect`, at 0 calls in 152 rows:** the second escalation step; removing it is a hard limit.
+- **The sonnet `/away` rows reviewed by `general-purpose`, not `reviewer` (3 of 3):** it followed the agent file each time, and no review was skipped. One cause, no harm seen.
+- **A reviewer for `improve:` commits made on Adam's correction (2 in this window):** I checked both myself. If the next retro finds one that crosses a limit, it is a proposal.
 
-## #51 `/handoff`: one prompt template, the duplicate clauses merged, and the HANDOFF "Latest" line moved with each handoff
+## #55 A hook counts the compactions and says "run /handoff" at the second
 
-**Class:** needs-Adam (a command). It is the retro's merge, and the answer to the three corrections.
+**Class:** needs-Adam (a hook).
 
-**Problem and evidence:** the command was one commit on 2026-12-12 (`a50896e`, 12 lines) and took three corrections and one review fix in about 90 minutes (`ca09670`, `65eabb7`, `04ad5032`, `f9d2f1db`). Step 3's `prompt` bullet is now one line of about 1,400 characters, and it says "never otherwise: Claude can't give itself `/away`", "never hand off into idle" and "within `/away`'s hard limits" in separate clauses. Each correction patched the symptom Adam saw. A second gap no correction has reached: `docs/process/HANDOFF.md` line 3 still says "Start at item 230", while items 231 and 232 exist, and item 231's "Next step: nothing queued... Wait for Adam's next ask" is the idle handoff the command now forbids. The brief names the item number, so the stall is avoided today, but a fresh session that starts from CLAUDE.md's "read HANDOFF" lands on a stale pointer. Step 2 never says to move that line.
+**Problem and evidence:** Adam corrected the same miss twice. 2026-12-12: "do it yourself when relevant" (HANDOFF 231), written as CLAUDE.md's "after about two compactions in one session ... run `/handoff` yourself". 2026-12-13: the session ran five compactions and he asked "shouldnt you have opened a new session after 2 compactions?" (row "Correction: no /handoff", `1ac6092`). Rewording the rule did not fix a failure of attention: a long session cannot notice what a summary hides. The measurement behind it: median context per step is 152k with the 300k compaction, against 244k before, yet the main session still uses about 73% of all tokens (81.9M of 112.5M). `.claude/settings.json` already runs `session-start.sh` on `compact` (its matcher is `startup|resume|clear|compact`), and the hook's output lands in the new context. So the trigger can be mechanical.
 
-**Change:** the same rules, the `prompt` split into its three parts and the next-step rule given its own bullet. Every clause is kept.
+**Change:** `session-start.sh` reads the event's JSON, counts "compact" starts per session, and prints a reminder from the second. `[ -t 0 ]` keeps a hand run (no stdin) from blocking. The counter files sit in `graphify-out/`, which is in `.gitignore`.
 
 ```diff
---- a/.claude/commands/handoff.md
-+++ b/.claude/commands/handoff.md
-@@ -7 +7 @@
--2. Write the next HANDOFF item (...): what was done, open PRs, decisions (...), what waits for Adam, and the exact next step. Bring STATUS and BACKLOG up to date. Commit and push.
-+2. Write the next HANDOFF item (...): what was done, open PRs, decisions (...), what waits for Adam, and the exact next step. Bring STATUS and BACKLOG up to date, and point the "Latest" line at the top of HANDOFF.md (line 3) at the new item. Commit and push.
-@@ -11 +11,2 @@
--   - `prompt`: start with the reply's length limit ("Reply to Adam in at most 6 lines, then start work"), then "Continue Waymark on branch <branch>. Run `git pull origin <branch>` first (...), then check the session-start line and that `git log -1` shows <sha>; if it still doesn't, fetch and find it yourself before asking Adam. Read docs/process/STATUS.md and HANDOFF item <N>, then <the next step>." For an `/away` run Adam started, the next step is: "read `.claude/commands/away.md` and follow it, with all its limits, as his go". Never otherwise: Claude can't give itself `/away`. **Never hand off into idle** (Adam, 2026-12-12): the next step is a task to start at once, never "wait for Adam"; if BACKLOG list 1 is empty, it is: top up list 1 with real work (CLAUDE.md, *Real work only*), then work it down, deciding as Adam would, within `/away`'s hard limits (no `main`, no money, nothing irreversible).
-+   - `prompt`, in this order: (1) "Reply to Adam in at most 6 lines, then start work." (2) "Continue Waymark on branch <branch>. Run `git pull origin <branch>` first (a new session can start from an older cached clone), then check the session-start line and that `git log -1` shows <sha>; if it still doesn't, fetch and find it yourself before asking Adam." (3) "Read docs/process/STATUS.md and HANDOFF item <N>, then <the next step>."
-+   - **The next step is a task to start at once, never "wait for Adam"** (Adam, 2026-12-12). For an `/away` run Adam started it is "read `.claude/commands/away.md` and follow it, with all its limits, as his go". Otherwise Claude can't give itself `/away`: the step is to work BACKLOG list 1 down in order, deciding as Adam would, within `/away`'s hard limits (no `main`, no money, nothing irreversible); if list 1 is empty, top it up with real work first (CLAUDE.md, *Real work only*).
+--- a/.claude/hooks/session-start.sh
++++ b/.claude/hooks/session-start.sh
+@@ -9,2 +9,4 @@
+ ROOT="${CLAUDE_PROJECT_DIR:-$(pwd)}"
+ LOG="$ROOT/graphify-out/session-start.log"
++# stdin is the event's JSON (source, session_id); there is none when the hook is run by hand.
++[ -t 0 ] || input=$(cat)
+@@ -80,1 +82,10 @@
+ # f. One status line.
++# g. Count compactions: "compact" is in this hook's matcher, so each one runs it again. From the
++# second, the reminder lands in the new context (CLAUDE.md, Fresh sessions).
++if printf '%s' "$input" | grep -q '"source": *"compact"'; then
++  sid=$(printf '%s' "$input" | grep -oE '"session_id": *"[^"]+"' | grep -oE '[^"]+"$' | tr -d '"')
++  cf="$ROOT/graphify-out/compactions-${sid:-unknown}"
++  n=$(( $(cat "$cf" 2>/dev/null || echo 0) + 1 )); echo "$n" >"$cf"
++  [ "$n" -ge 2 ] && echo "COMPACTION $n in this session: finish the step in hand, then run /handoff before any new work (CLAUDE.md, Fresh sessions)."
++fi
 ```
 
-(`(...)` stands for the unchanged text inside the line.) The apply also sets HANDOFF.md line 3 to the current item once, a docs edit for the orchestrator.
+The apply must test it by hand with a sample payload (`echo '{"source":"compact","session_id":"t1"}' | bash .claude/hooks/session-start.sh`, twice, then delete `graphify-out/compactions-t1`) and confirm the field names against the hooks documentation: the diff assumes `source` and `session_id`, which I did not verify here.
 
-**Expected effect:** the three parts of the brief can't be read as one clause, the next-step rule is stated once, and a fresh session finds the latest item by either route. +1 line, about -150 characters.
+**Expected effect:** the second compaction can't pass unnoticed, so a session ends with at most two. About +9 lines in a hook (not in the prompt-line count); CLAUDE.md's rule stays as it is.
 
-**Measure:** `Correction:` rows about `/handoff` (3 in this window; target 0); stalls Adam reports himself (target 0); scoreboard: average rework and first-time pass on the next handed-off session's rows.
+**Measure:** compactions per session at each `/handoff` (target at most 2, the first measure being the 5 of 2026-12-13); `Correction:` rows about handoff timing (2 in 2 days; target 0); scoreboard: tokens per task.
 
-## #52 The builder is told where privacy text lives, so a feature that sends data to a service updates every place
+## #56 The builder is told two admin-row findings: focus after an action, and a migration's version prefix
 
-**Class:** small (adds a project fact to a prompt).
+**Class:** small (adds two project facts to a prompt).
 
-**Problem and evidence:** the same review finding in two builder rows 14 days apart. Row 15.4 (2026-11-28): "privacy lines must name every outside service". Row #785 (2026-12-12): "The guidebook page is the privacy promise: a change to what goes out must update guide.json too, and each page holds at most five sentences". The review fix `3c3316ab` is the second case: it adds "singing goes to Groq" to `content/core/guide.json`, `SongReview.tsx` and `api/understood.ts`, and remakes `docs/game/guide-words.md`. `builder.md` line 24 already says "Privacy text names every outside service that gets data", and #4 (retro 3) put it there, but it doesn't say where that text is, so the rule was met in one place and missed in the others. A grep by the service's name finds them: `Groq` is in 10 files under `src/` and `content/`.
+**Problem and evidence:** review-fix commits that name focus: `9a4558a` (#842), `36e03b6` (#850), `3ee402c` (#853), `d9183ee` (#859), `7b94c4e` (#852), and earlier `a61e865` (#803): 6 in 10 days, each after a builder hand-back that a reviewer then sent back, across 5 of the 13 admin rework rows (the lessons say "None", see #57). `builder.md` has no line on focus; CLAUDE.md names WCAG 2.2 AA only. Separately, `458f76a` (row "Admin migration order fix") moved a migration because dev's migrate job refused one dated before an already-applied one, after parallel PRs merged out of order.
 
 **Change:**
 
 ```diff
 --- a/.claude/agents/builder.md
 +++ b/.claude/agents/builder.md
-@@ -24 +24 @@
--- Privacy text names every outside service that gets data, and exactly what each one gets.
-+- Privacy text names every outside service that gets data, and exactly what each one gets. When a feature sends data to a service, grep for the service's name and update every place that says what goes out: the guidebook page in `content/core/guide.json` (five sentences at most), the screen's own notice, and Settings → Services (LOG 15.4, #785).
+@@ -21 +21 @@
+-- No blue backgrounds. Visual work: screenshot with `docs/design/concept-v0/tools/render.js` or Playwright and look at it.
++- No blue backgrounds. Visual work: screenshot with `docs/design/concept-v0/tools/render.js` or Playwright and look at it. A control that changes the view, confirms or deletes puts focus on its trigger or the new view's heading, and the e2e checks where focus is (6 review fixes: #803, #842, #850, #852, #853, #859).
+@@ -22 +22 @@
+-- Migrations are forward-only, each with its own version prefix, with RLS and functions per the existing pattern. A new table also goes ...
++- Migrations are forward-only, each with a version prefix later than the newest on `dev` (parallel PRs merge in order, and `db push` refuses an earlier one: #883), with RLS and functions per the existing pattern. A new table also goes ...
 ```
 
-**Expected effect:** the builder finds the privacy places by grep before review, so a feature that sends data out doesn't take a round for a missed line. +0 lines (the same line, longer).
+(`...` stands for the unchanged rest of the line.)
 
-**Measure:** review-fix commits that add or fix privacy text after a builder hand-back (2 in 24 days, both on a builder row; target 0); first-time pass on builder rows (0 of 8 since retro 10).
+**Expected effect:** the builder meets the two findings before review, so an admin-style screen loses a round less often. +0 lines.
 
-## #53 LOG rows name the main session's model when it isn't the default, so the sonnet `/away` trial can be judged
+**Measure:** review-fix commits about focus after a builder hand-back (6; target 0); builder first-pass (4 of 17 here); a migrate job red for order (1; target 0).
 
-**Class:** small (clarifies a format).
+## #57 A `rework` row's lesson names what the review found, never "None"
 
-**Problem and evidence:** Adam's trial (`a50896e`, HANDOFF 231) asks the next retro to compare first-pass rate and tokens per task on sonnet with Opus (2 of 10 first-pass, about 115k a task) and to keep or go back. One sonnet `/away` task has run, #814, and its LOG row says only "inline; reviewer sonnet (general-purpose)". I found it was the sonnet run in HANDOFF 232 ("/away run, 2026-12-12 (sonnet): #814 done"), not in LOG. The log's Agents column names a model for subagents but never for the main session, so later sonnet rows can't be told from Opus ones and the retro can't make the call Adam asked it to make. Retro 12's reading: one row, rework (British words), the reviewer's 75.6k; no verdict.
+**Class:** small (clarifies a format in LOG.md).
+
+**Problem and evidence:** 8 of the 17 rework rows say "None" (rows #846, #849, #848, #857, #854, #850, #853, #852), and they are the rows with the most calls (up to 4 per row). A retro that must name causes had to read the git history of `Review fixes` commits instead; that found the focus pattern in #56, which the LOG alone hid. The legend's Lesson text asks only for "the agents' Lessons lines", and the builder's "None is fine" carries straight in.
 
 **Change:**
 
@@ -78,41 +92,68 @@ The first two have one symptom, a new session that stops at the start, and each 
 --- a/.claude/improve/LOG.md
 +++ b/.claude/improve/LOG.md
 @@ -5 +5 @@
--... Write the row once the last verdict is in, never with a placeholder. **Correction:** ...
-+... Write the row once the last verdict is in, never with a placeholder. **Model:** when the main session isn't on the default model (the sonnet `/away` trial, HANDOFF 231), write it in Agents (`inline, sonnet`), so the retro can compare it with the Opus rows. **Correction:** ...
+-... **Model:** when the main session ...
++... A `rework` row's lesson names what the review found (the class of finding: a state, a doc, a guard); "None" is for `first-pass` rows. **Model:** when the main session ...
 ```
 
-(`...` stands for the unchanged rest of line 5.)
+(`...` stands for the unchanged rest of the line.)
 
-**Expected effect:** after two or three sonnet `/away` runs the retro has rows to compare, and the trial gets its verdict instead of staying open. +0 lines.
+**Expected effect:** the next retro classifies every rework from the LOG, and a repeat shows up in the table before it shows up in git. +0 lines.
 
-**Measure:** rows from a sonnet session that name it (target all); then first-pass rate and tokens per task, sonnet against Opus, at the retro after three such rows.
+**Measure:** rework rows with the lesson "None" (8 of 17; target 0).
 
-## #54 Roll the retro 1–8 notes in CHANGELOG.md into a short summary
+## #58 `/handoff` carries the transcript measurement, and CLAUDE.md points to it
 
-**Class:** needs-Adam (not a prompt; it deletes the retro's own records). This is the retro's deletion.
+**Class:** needs-Adam (a command and the orchestrator's rules).
 
-**Problem and evidence:** CHANGELOG.md is 47 KB (124 lines) and LOG.md 53 KB, and every retro reads both whole: about 25k tokens before any proposal, on top of the retro's own work. Lines 37–51 are the notes of retros 1–8 (eight paragraphs, about 9 KB). The scoreboard table above them holds their numbers, and each applied change's row holds the shas and the verdict. The notes' content has been used: their findings became rules (retro 3's grep-the-other-places rule `aa8a155`, retro 7's checklist `3b31707`, retro 8's show-it-red rule `c504e09`). Nothing in retros 9–12 cites a figure from those notes. `git log -p` keeps them.
+**Problem and evidence:** CLAUDE.md's "Fresh sessions" says a change whose metric lives in the transcripts "is measured from them at the next `/handoff`", but `.claude/commands/handoff.md` has no such step (no match for "transcript" or "measure"). The command is what Claude reads when the moment comes, and an early lesson (2026-11-28) says the same: put a rule where its command lives, not only in a caller. The one measurement made so far (CHANGELOG row `62a238c`) was made after Adam asked for it, and the figures show why it matters: the 300k compaction cut the median context per step by 38%, but the share of the main session did not move.
 
-**Change:** delete lines 37–51 ("Retro 8 note" through "Retro 3 note" and the "Retro 1 note" and "Retro 2 note" paragraphs, which sit lines 47–49) and put one paragraph in their place. The notes for retros 9, 10, 11 and 12 stay.
+**Change:**
+
+```diff
+--- a/.claude/commands/handoff.md
++++ b/.claude/commands/handoff.md
+@@ -7 +7 @@
+-2. Write the next HANDOFF item (...): ... Bring STATUS and BACKLOG up to date, and point the "Latest" line ... Commit and push.
++2. Measure this session from its transcript: the compactions, the median context per step, and the main session's share of all tokens against its subagents'. Write the result into the CHANGELOG row of each change whose metric it is, and into the HANDOFF item. Then write the next HANDOFF item (...): ... Bring STATUS and BACKLOG up to date, and point the "Latest" line ... Commit and push.
+```
+
+```diff
+--- a/.claude/CLAUDE.md
++++ b/.claude/CLAUDE.md
+@@ -61 +61 @@
+-... A change whose metric lives in the transcripts (context per step, tokens) is measured from them at the next `/handoff`, its result written in its CHANGELOG row; a retro's "no data" doesn't close it (Adam, 2026-12-13).
++... A change whose metric lives in the transcripts is measured at each `/handoff` (its step 2) and the result written in its CHANGELOG row; a retro's "no data" doesn't close it (Adam, 2026-12-13).
+```
+
+(`...` and `(...)` stand for the unchanged text of those lines. The line number in CLAUDE.md is approximate: match on the text.)
+
+**Expected effect:** the measurement happens in the one place the handoff reads, once per session, and CLAUDE.md says it in fewer words. +1 line in the command, about -10 words in CLAUDE.md.
+
+**Measure:** CHANGELOG rows with a transcript metric that carry a measured result (target all); the handoff's measured line in each new HANDOFF item.
+
+## #59 Roll the retro 9–12 notes and the settled retro 1–8 changes in CHANGELOG.md into one paragraph
+
+**Class:** needs-Adam (it deletes the retro's own records). This is the retro's deletion.
+
+**Problem and evidence:** CHANGELOG.md is 48,974 bytes (120 lines) and LOG.md was 60 KB; every retro reads both whole. #54 cut the notes of retros 1–8 (53.2 KB to 47.8 KB) and the file is already back above that, because each retro adds a note of about 2 KB and each change a row of 0.3 to 1.5 KB. The notes of retros 9–12 (lines 22–38, about 9 KB) were used as their findings became rules (the show-it-red rule `c504e09`, the base-sha command `c7fcc07`, the `/handoff` merge `a0fbd47`); no retro since cites a figure from them. The rows of changes dated 2026-12-09 or earlier (lines 93–120, 28 rows, about 14 KB) are all measured at least once and kept; `git log --grep "^improve:"` gives each one's sha for a revert.
+
+**Change:** delete lines 22–38 (the "Retro 12 note" to "Retro 9 note" paragraphs and the blank lines between them) and lines 93–120 (the rows from "#24" to "#1"), and put two paragraphs in their place. The scoreboard table and the rows for 2026-12-10 and later stay.
 
 ```diff
 --- a/.claude/improve/CHANGELOG.md
 +++ b/.claude/improve/CHANGELOG.md
-@@ -37,15 +37,1 @@
--Retro 8 note: the 6 rework rows were 2 checks that passed without proving anything ...
--Retro 7 note: 7 of the 10 rework rows were inline work by the orchestrator plus one `reviewer` call ...
--Retro 6 note: pass rate is flat at 20–33% over five retros ...
--Retro 5 note: unreviewed rows: "ADR 0061" ...
--Retro 4 note: the 2 rows with no reviewer are the four design previews ...
--Retro 1 note: 2 rows is too few for a rate or a trend ...
--Retro 2 note: the three feature tasks are 73% of the tokens ...
--Retro 3 note: the pass rate counts only the 8 rows with a reviewer ...
-+Retros 1–8 (2026-11-28 to 2026-12-10), rolled up by retro 12: first-time pass 20% to 40% from retro 2 on, rework 0.4 to 0.82 a task, tokens per task 43k to 177k (the scoreboard has each figure). Recurring causes: a fact changed in one doc and not where others restate it (retros 3, 5, 6; the grep rule in CLAUDE.md), `api/` edge cases in inline work (retro 7; the Data and APIs checklist), a check that passed without proving anything (retro 8; the show-it-red rule). Their full notes are in this file's git history (`git log -p -- .claude/improve/CHANGELOG.md`).
+@@ -22,17 +22,1 @@
+-Retro 12 note: corrections: 3 since retro 11, all on `/handoff` ...
+-Retro 11 note: corrections: 0 since retro 10 ...
+-Retro 10 note: corrections: 1 since retro 9 ...
+-Retro 9 note: corrections: 0 since retro 8 ...
++Retros 9–12 (2026-12-10 to 12-12), rolled up by retro 13: pass rate 9% to 36%, rework 0.58 to 0.8 a task, builders 0 of 8 first-pass at the end, corrections 1 then 3 (all on `/handoff`), each with its rule in the same task. Recurring causes: stale docs and an ADR behind its own code (retros 9 and 10; the grep rules), a check that passed without proving anything (the show-it-red rule), builders out of turns (the hand-back-by-turn-30 rule). Full notes: `git log -p -- .claude/improve/CHANGELOG.md`.
+@@ -93,28 +77,1 @@
+-| 2026-12-09 | #24 | ... (the 28 rows from #24 to #1)
++| 2026-11-28 to 2026-12-09 | #1 to #26 and Adam's asks | the 28 rows are rolled up by retro 13; each was measured and kept. Still without a verdict beyond "no data": #14 (e2e never reuses a preview server) and #25 (the reviewer flags a rule-file edit outside `improve:`). Shas: `git log --grep "^improve:" --since 2026-11-28 --until 2026-12-10` | | |
 ```
 
-(Removed lines are listed by their first words; the apply deletes the eight paragraphs and the blank lines between them.)
+**Expected effect:** about 23 KB (nearly half the file, about 6k tokens) fewer on every retro read, and a file whose notes are the last two retros. About 40 lines fewer in `.claude/improve/` (not in the prompt-line count). Nothing is lost that git doesn't keep.
 
-**Expected effect:** about 9 KB (a fifth of the file, about 2k tokens) fewer on every retro read, and a file whose notes are the last three retros. about 13 lines fewer in `.claude/improve/` (not in the prompt-line count).
-
-**Measure:** retro tokens per run (not known for most runs; log it when it is); CHANGELOG.md size (47 KB; target under 40 KB); no later retro asks for a deleted figure.
+**Measure:** CHANGELOG.md size (48,974 bytes; target under 30 KB); retro tokens per run (log it when known); no later retro asks for a deleted figure.
