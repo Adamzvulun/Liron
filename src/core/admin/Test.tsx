@@ -84,7 +84,7 @@ export function TestView({
           <Confirm
             text={
               asking === 'all'
-                ? 'Finish every step of both roads?'
+                ? 'Finish every step of every road?'
                 : `Send ${s.place} back to the very start?`
             }
             onYes={() => onDo(asking === 'all' ? 'all' : 0)}
@@ -114,6 +114,7 @@ export function TestView({
         )}
       </p>
       <h2>Practice</h2>
+      <p>Finishing a practice run saves that level onto your own progress.</p>
       <p>
         <label>
           Door{' '}
@@ -236,6 +237,8 @@ export function Test({ client = supabase }: { client?: Pick<SupabaseClient, 'rpc
   const run = async (n: number | 'all') => {
     if (!client || !s || !Array.isArray(roads) || busy) return;
     setBusy(true);
+    // Back to the button that asked, once it is enabled again.
+    if (asking !== null) setFocus(buttonOf(asking));
     setAsking(null);
     setSaid(null);
     setFailed(null);

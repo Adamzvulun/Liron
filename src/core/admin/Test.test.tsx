@@ -55,7 +55,7 @@ describe('the Test tab view', () => {
   it('asks before each action', () => {
     expect(view({ asking: 1 })).toContain('Put MORSE at “Second lamp”?');
     expect(view({ asking: 'start' })).toContain('back to the very start?');
-    expect(view({ asking: 'all' })).toContain('Finish every step of both roads?');
+    expect(view({ asking: 'all' })).toContain('Finish every step of every road?');
     // The first step is asked about as index 0, not mistaken for "no question".
     expect(view({ asking: 0 })).toContain('Put MORSE at “First lamp”?');
   });
@@ -114,6 +114,11 @@ describe('saving', () => {
       .fn()
       .mockResolvedValueOnce({ error: null })
       .mockResolvedValueOnce({ error: { message: 'boom' } });
-    await expect(unlockAll({ rpc: bad }, ROADS)).rejects.toThrow('Couldn’t save arabic: boom');
+    await expect(unlockAll({ rpc: bad }, ROADS)).rejects.toThrow(
+      'Saved morse; Couldn’t save arabic: boom',
+    );
+    // Nothing saved before the failure: no "Saved" prefix.
+    const first = vi.fn().mockResolvedValue({ error: { message: 'boom' } });
+    await expect(unlockAll({ rpc: first }, ROADS)).rejects.toThrow(/^Couldn’t save morse: boom$/);
   });
 });

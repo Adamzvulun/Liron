@@ -26,9 +26,18 @@ export async function saveSeed(
 export const putAt = (client: Pick<SupabaseClient, 'rpc'>, s: TestSubject, n: number) =>
   saveSeed(client, s.id, s.road.seed(n));
 
-/** Every road finished, one after the other; the message names the road that failed. */
+/** Every road finished, one after the other; a failure says which were saved (a retry is safe). */
 export async function unlockAll(client: Pick<SupabaseClient, 'rpc'>, all: readonly TestSubject[]) {
-  for (const s of all) await putAt(client, s, s.road.steps.length);
+  const done: string[] = [];
+  for (const s of all) {
+    try {
+      await putAt(client, s, s.road.steps.length);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : 'Couldn’t save.';
+      throw new Error(done.length ? `Saved ${done.join(', ')}; ${why}` : why, { cause: e });
+    }
+    done.push(s.id);
+  }
 }
 
 /** The address of a door at a level, or null when that door takes no such level. */

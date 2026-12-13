@@ -337,6 +337,7 @@ test('the Test tab puts the admin at a step, asking first, for the signed-in use
   expect(calls).toHaveLength(0);
   await page.getByRole('button', { name: 'Yes, do it' }).click();
   await expect(page.getByRole('status').filter({ hasText: /^Done: you’re at/ })).toBeVisible();
+  await expect(page.locator('#test-put-3')).toBeFocused();
   expect(calls).toHaveLength(1);
   // Only a subject and a state: nothing names a player.
   expect(Object.keys(calls[0]?.args as object).sort()).toEqual(['p_state', 'p_subject']);
@@ -356,7 +357,7 @@ test('Back to the start saves a fresh state, and Keep saves nothing', async ({ p
   expect(states(calls).map((c) => [c.p_subject, c.p_state.runs])).toEqual([['morse', 0]]);
 });
 
-test('Unlock everything saves both roads, and a door shut before is open after', async ({
+test('Unlock everything saves every road, and a door shut before is open after', async ({
   page,
 }) => {
   const calls = await testTab(page);
@@ -385,4 +386,23 @@ test('the practice launcher links a door and level, and refuses one out of range
   );
   await page.getByLabel('Level').fill('999');
   await expect(page.getByRole('link', { name: 'Open the practice' })).toHaveCount(0);
+});
+
+test('a failed save shows an alert, and a retry works', async ({ page }) => {
+  const calls = await testTab(page);
+  let fail = true;
+  // Registered after the fake database's, so it answers first.
+  await page.route('**/rest/v1/rpc/save_subject_state', (route) =>
+    fail ? route.fulfill({ status: 500, json: { message: 'boom' } }) : route.fallback(),
+  );
+  await page.getByRole('button', { name: 'Back to the start' }).click();
+  await page.getByRole('button', { name: 'Yes, do it' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Couldn’t save morse' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back to the start' })).toBeFocused();
+  fail = false;
+  await page.getByRole('button', { name: 'Back to the start' }).click();
+  await page.getByRole('button', { name: 'Yes, do it' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'back at the start' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Couldn’t save' })).toHaveCount(0);
+  expect(calls.length).toBeGreaterThanOrEqual(2);
 });
