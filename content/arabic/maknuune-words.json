@@ -2,7 +2,7 @@
   "license": "CC BY-SA 4.0",
   "credit": "Dibas, Khairallah, Habash, Sadi, Sairafy, Sarabta, Ardah. “Maknuune: A Large Open Palestinian Arabic Lexicon.” WANLP 2022, pages 131–141. Word order from Levanti (guymorlan/levanti, https://huggingface.co/datasets/guymorlan/levanti, CC BY-SA 4.0), used for ranking only.",
   "source": "https://sites.google.com/nyu.edu/palestine-lexicon",
-  "changes": "filtered, ranked, reformatted",
+  "changes": "filtered, ranked, reformatted; a few pronunciations corrected to their lemma",
   "words": [
     {
       "id": 33748,
@@ -118,7 +118,7 @@
       "root": "ص.غ.ر",
       "gloss": "small",
       "pos": "ADJ:MS",
-      "caphi": "z. gh ii r"
+      "caphi": "s. gh ii r"
     },
     {
       "id": 30423,
@@ -523,7 +523,7 @@
       "root": "ط.ر.ق",
       "gloss": "method;procedure;methods;manners",
       "pos": "NOUN:P",
-      "caphi": "t. u r u Q"
+      "caphi": "t. a r ii Q a"
     },
     {
       "id": 1028,
@@ -1088,7 +1088,7 @@
       "root": "و.ظ.ف",
       "gloss": "job",
       "pos": "NOUN:P",
-      "caphi": "w a Z aa 2 i f",
+      "caphi": "w a Z ii f e",
       "example": "هياتهم معلنين عن وَظائِف جديدة عالموقع تبع الوكالة"
     },
     {
@@ -1994,7 +1994,7 @@
       "root": "ح.م.ر",
       "gloss": "red",
       "pos": "ADJ:FS",
-      "caphi": "7 a m r a",
+      "caphi": "2 a 7 m a r",
       "example": "عيني حَمْرا مش عارف أشوف فيها منيح."
     },
     {
@@ -2872,7 +2872,7 @@
       "root": "ب.ي.ض",
       "gloss": "white",
       "pos": "ADJ:FS",
-      "caphi": "b ee D. a"
+      "caphi": "2 a b y a D."
     },
     {
       "id": 20909,
