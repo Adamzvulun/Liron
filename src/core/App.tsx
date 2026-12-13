@@ -35,6 +35,7 @@ import {
 } from './milestone/milestone.ts';
 import { loadLedger, type LedgerSources } from './player/ledger.ts';
 import { firstPageClosed } from './player/firstPage.ts';
+import { ADMIN_PATH } from './admin/path.ts';
 import { GUIDEBOOK_PATH, GuideContext } from './guide/context.ts';
 import { cardSide, isForRoom, isInside, nextIntroduction } from './guide/introductions.ts';
 import { GUIDE_IDS, guideSeen } from './guide/seen.ts';
@@ -67,6 +68,7 @@ const PlaceCard = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ defaul
 const Guidebook = lazy(() =>
   import('./guide/Guidebook.tsx').then((m) => ({ default: m.Guidebook })),
 );
+const Admin = lazy(() => import('./admin/Admin.tsx').then((m) => ({ default: m.Admin })));
 const Introduce = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Introduce })));
 const FirstPage = lazy(() =>
   import('./player/FirstPage.tsx').then((m) => ({ default: m.FirstPage })),
@@ -810,6 +812,15 @@ function Lobby({ player }: { player: Player }) {
         </ErrorBoundary>
         {celebrations}
       </>
+    );
+  }
+  if (path === ADMIN_PATH) {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={null}>
+          <Admin client={supabase ?? null} lost={<Lost />} />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
   if (path !== '/') return <Lost />;
