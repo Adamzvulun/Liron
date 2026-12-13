@@ -1,0 +1,47 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from './fixtures.ts';
+import { signedIn } from './fake-supabase.ts';
+
+// The admin page (#840): the database's is_admin() decides (#839); the page asks nothing else.
+const asking = async (page: import('@playwright/test').Page, answer: boolean | 'error') => {
+  await signedIn(page);
+  // Registered after the fake database's, so it answers first.
+  await page.route('**/rest/v1/rpc/is_admin', (route) =>
+    answer === 'error'
+      ? route.fulfill({ status: 500, json: { message: 'boom' } })
+      : route.fulfill({ json: answer }),
+  );
+};
+
+test('a player who is not an admin sees the lost page', async ({ page }) => {
+  await asking(page, false);
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { name: 'Lost?' })).toBeVisible();
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+});
+
+test('a failed check also shows the lost page', async ({ page }) => {
+  await asking(page, 'error');
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { name: 'Lost?' })).toBeVisible();
+});
+
+test('an admin sees the tabs, moves with the arrow keys, and axe is clean', async ({ page }) => {
+  await asking(page, true);
+  await page.goto('/admin');
+  const tabs = page.getByRole('tab');
+  await expect(tabs).toHaveCount(7);
+  await expect(page.getByRole('tab', { name: 'Requests' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.getByRole('tab', { name: 'Requests' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Stats' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'Stats' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel')).toContainText('stats');
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
