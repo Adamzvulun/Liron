@@ -20,9 +20,8 @@ import { RoadGuide } from '../../core/road/NextStep.tsx';
 import { localDay } from '../../core/road/road.ts';
 import type { RoadReading } from '../../core/road/roadHere.ts';
 import { parseProgress } from './lesson/progress.ts';
-import { isAdmin } from '../../core/admin/gate.ts';
 import { supabase } from '../../core/auth/supabase.ts';
-import { parseLevel, withLevel } from './level.ts';
+import { adminFor, doorApi, parseLevel } from './level.ts';
 import { MORSE_ROAD, morseDone, morseRoad } from './road.ts';
 import './hall/hall.css';
 
@@ -72,16 +71,9 @@ export function TowerHall({ api }: { api: SubjectApi }) {
   const [asked] = useState(() =>
     typeof location === 'undefined' ? undefined : parseLevel(location.search, opening),
   );
-  const [admin] = useState(() =>
-    asked === undefined || !supabase
-      ? Promise.resolve(false)
-      : isAdmin(supabase).catch(() => false),
-  );
-  const doorApi = useMemo<SubjectApi>(
-    () =>
-      asked === undefined || opening === null || opening !== view
-        ? api
-        : withLevel(api, opening, asked, admin),
+  const [admin] = useState(() => adminFor(supabase, asked));
+  const levelApi = useMemo(
+    () => doorApi(api, opening, view, asked, admin),
     [api, asked, admin, opening, view],
   );
   const loadState = useCallback(() => api.loadState(), [api]);
@@ -114,19 +106,22 @@ export function TowerHall({ api }: { api: SubjectApi }) {
         ← Tower hall
       </button>
       <Fragment key={round}>
-        {view === 'koch' && <KochLesson api={doorApi} />}
-        {view === 'recognition' && <Recognition api={doorApi} />}
+        {view === 'koch' && <KochLesson api={levelApi} />}
+        {view === 'recognition' && <Recognition api={levelApi} />}
         {view === 'sending' && <SendDrill api={api} onWire={() => go('wire')} />}
         {view === 'lamp' && <SendDrill api={api} start="lamp" />}
         {view === 'wire' && <Wire api={api} />}
         {view === 'words' && (
-          <WordDrill api={doorApi} start={opening === 'rush' && round === 0 ? 'rush' : undefined} />
+          <WordDrill
+            api={levelApi}
+            start={opening === 'rush' && round === 0 ? 'rush' : undefined}
+          />
         )}
         {view === 'watch' && <WordDrill api={api} start="watch" />}
         {view === 'far' && <FarStation api={api} onRoom={() => setView('radio')} />}
         {view === 'radio' && <RadioRoom api={api} onFar={() => setView('far')} />}
         {view === 'beacon' && <FortyWinters api={api} onRoom={() => go('radio')} />}
-        {view === 'trial' && <Trial api={doorApi} onLeave={() => setView('hall')} />}
+        {view === 'trial' && <Trial api={levelApi} onLeave={() => setView('hall')} />}
       </Fragment>
     </RoadGuide>
   );
