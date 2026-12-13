@@ -45,3 +45,46 @@ test('an admin sees the tabs, moves with the arrow keys, and axe is clean', asyn
     .analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
 });
+
+test('the Requests tab lists sign-ups, asks before declining, and axe is clean', async ({
+  page,
+}) => {
+  await asking(page, true);
+  let rows = [
+    {
+      id: 'r1',
+      name: 'Dana',
+      email: 'dana@example.com',
+      learn: 'Arabic',
+      created_at: '2027-03-02T10:00:00Z',
+    },
+    {
+      id: 'r2',
+      name: 'Lee',
+      email: 'lee@example.com',
+      learn: null,
+      created_at: '2027-03-01T10:00:00Z',
+    },
+  ];
+  await page.route('**/rest/v1/rpc/admin_requests', (route) => route.fulfill({ json: rows }));
+  await page.route('**/rest/v1/rpc/admin_decline_request', (route) => {
+    const id = route.request().postDataJSON().p_id;
+    rows = rows.filter((r) => r.id !== id);
+    return route.fulfill({ status: 204, body: '' });
+  });
+  await page.goto('/admin');
+  await expect(page.getByText('2 waiting')).toBeVisible();
+  await expect(page.getByText('dana@example.com')).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await page.getByRole('button', { name: 'Decline', exact: true }).first().click();
+  await expect(page.getByText('Decline Dana?')).toBeVisible();
+  await page.getByRole('button', { name: 'Keep' }).click();
+  await expect(page.getByText('2 waiting')).toBeVisible();
+  await page.getByRole('button', { name: 'Decline', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Yes, decline' }).click();
+  await expect(page.getByText('1 waiting')).toBeVisible();
+  await expect(page.getByText('dana@example.com')).toHaveCount(0);
+});
