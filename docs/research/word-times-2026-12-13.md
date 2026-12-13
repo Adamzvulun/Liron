@@ -2,7 +2,7 @@
 
 **Question:** can Gemini, in the same kind of listen `api/song.ts` already makes, give each word's start time well enough to highlight a song word by word, karaoke style?
 
-**Answer: no-go for now.** The word times come back whole and in order, but they disagree with the line times we have by a median 0.40 s, which is no better than our line times themselves. Lines stay the unit we highlight. Adam said yes to this paid spike on 2026-12-12 (BACKLOG list 2), at about $0.10.
+**Answer: no-go for now.** The word times come back whole and in order, but they disagree with the line times we have by a median 0.40 s. That is unproven rather than shown bad: we have no word-level truth, and our line times carry about as much error as the gap. Without hand-timed truth the 0.2 s a word highlight needs can't be checked, so lines stay the unit we highlight. Adam said yes to this paid spike on 2026-12-12 (BACKLOG list 2), at about $0.10.
 
 ## What was run
 
@@ -25,7 +25,7 @@
 
 - **What works:** the shape is right. Every line comes back with its words in order, and nearly all fall inside the line.
 - **What doesn't:** the timing within a line isn't trustworthy. The first word, the one that should match best, is off by a median 0.40 s from our line start, and two songs of three are about 0.5 s off. Both sets of times carry error, so we can't tell which one is wrong. Either way, a highlight that moves 0.4–0.5 s off the voice reads as wrong. That is a stricter bar than for a line, which stays lit for several seconds.
-- **One song (0.10 s) agreed closely.** That song's listen was easy; the other two weren't. Word highlighting that works on some songs and drifts on others would undercut the line timing that players already trust.
+- **One song (0.10 s) agreed closely.** Two didn't, and we don't know why. Word highlighting that works on some songs and drifts on others would undercut the line timing that players already trust.
 
 ## Decision
 
