@@ -79,9 +79,12 @@ Maknuune is a word list, not a phrasebook. Forms found in citable sources:
 | Please / excuse me | `law samaHti` | Wikivoyage Jordanian | Jordanian |
 | I'm sorry (said by a woman) | `'ana assfeh` | Wikivoyage Jordanian | Jordanian |
 | Goodbye | `b-ḵātrek` | Wikibooks Levantine; Maknuune has the masculine `بْخَاطْرَك` | Levantine |
+| Here you are / go ahead | تفضّلي `tfaḍḍali`, the fem. sg. imperative, "mainly used to invite someone" | [Wiktionary تفضل](https://en.wiktionary.org/wiki/تفضل), CC BY-SA 4.0 | South Levantine |
+| Would you like a bag? | بدّك `bidd-ek` (2f of the pronoun table); بدّي `beddi` "I want" and كيس `kiis` "bag" | [Wikibooks Levantine Arabic/Personal pronouns](https://en.wikibooks.org/wiki/Levantine_Arabic/Personal_pronouns), CC BY-SA 3.0; Wikivoyage Jordanian | Levantine |
 
 - **Using these (#783, decided as Adam would):** each is a short everyday phrase, and short phrases aren't protected by copyright ([US Copyright Office, Circular 33](https://www.copyright.gov/circs/circ33.pdf): "words and short phrases"), so writing the same common phrase in our own spelling copies no protected text and carries no share-alike. The phrasebooks are named here as the sources we checked the forms against. Undo: if Adam prefers, credit Wikivoyage and Wikibooks in Settings' credits.
-- Not found in any verifiable source: "here you are" (تفضلي), "see you later", "would you like a bag?".
+- **The last two (#823, 2026-12-13):** تفضّلي is on Wiktionary as is. بدِّك كيس؟ is our own sentence from three sourced parts: the 2f بدّك, Wikivoyage's بدّي "I want" and its كيس "bag" ("Can I have a bag?").
+- Not found in any open source: "see you later" to a woman. Wiktionary has only شوفي, the imperative; a blog has بشوفِك بعدين, license unknown. It stays parked.
 - Palestinian sources to check against: Elihay's *Olive Tree Dictionary* (print), Yoda's *The Palestinian Arabic Grammar* (TUFS, 2015), PalWeb (content license not stated).
 
 ## 5. Alternatives
