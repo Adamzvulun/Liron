@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
 import { searchPlayers, type Player } from './players.ts';
 import { playerRoads, type ProgressRow } from './progress.ts';
 
 const NAMES: Record<string, string> = { morse: 'Morse road', arabic: 'Arabic road' };
-type Roads = ProgressRow[] | 'loading' | 'error';
+type Roads = Awaited<ReturnType<typeof playerRoads>> | 'loading' | 'error';
 
 /** The searchable list; `state` null is loading. */
 export function PlayerList({
@@ -91,7 +92,7 @@ export function PlayerPage({
         <p role="alert">Couldn’t load this player’s roads.</p>
       ) : (
         <ul>
-          {playerRoads(roads).map((r) => (
+          {roads.map((r) => (
             <li key={r.subject}>
               {NAMES[r.subject] ?? r.subject}: {r.step ?? 'not started'}
             </li>
@@ -122,10 +123,15 @@ export function Players() {
   useEffect(() => {
     if (!supabase || !id) return;
     let live = true;
-    void Promise.resolve(supabase.rpc('admin_player_progress', { p_id: id })).then(
-      ({ data, error }) => live && setRoads(error || !data ? 'error' : (data as ProgressRow[])),
-      () => live && setRoads('error'),
-    );
+    void Promise.resolve(supabase.rpc('admin_player_progress', { p_id: id }))
+      .then(({ data, error }) => {
+        if (error || !data) throw new Error('no roads');
+        return playerRoads(data as ProgressRow[], subjects);
+      })
+      .then(
+        (r) => live && setRoads(r),
+        () => live && setRoads('error'),
+      );
     return () => {
       live = false;
     };

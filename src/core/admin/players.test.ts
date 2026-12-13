@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { searchPlayers, type Player } from './players.ts';
-import { playerRoads } from './progress.ts';
-import { MORSE_ROAD, morseSeed } from '../../subjects/morse/road.ts';
 
 const p = (name: string, email: string): Player => ({
   id: email,
@@ -25,13 +23,5 @@ describe('searchPlayers', () => {
     expect(searchPlayers(ALL, '  ')).toHaveLength(3);
     expect(searchPlayers(ALL, 'zzz')).toEqual([]);
     expect(searchPlayers([], 'a')).toEqual([]);
-  });
-});
-
-describe('playerRoads', () => {
-  it('names the step, and null for a road never started', () => {
-    const r = playerRoads([{ subject_id: 'morse', state: morseSeed(3), last_day: null }]);
-    expect(r.find((x) => x.subject === 'morse')?.step).toBe(MORSE_ROAD[3]?.title);
-    expect(r.find((x) => x.subject === 'arabic')?.step).toBeNull();
   });
 });

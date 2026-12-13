@@ -40,7 +40,7 @@ describe('a player’s page', () => {
   const page = (roads: Parameters<typeof PlayerPage>[0]['roads']) =>
     renderToStaticMarkup(<PlayerPage player={P} roads={roads} onBack={() => {}} />);
   it('shows the facts and each road, loading and error included', () => {
-    const html = page([]);
+    const html = page([{ subject: 'morse', step: null }]);
     expect(html).toContain('Level 4 · 7 gold · 2 gems');
     expect(html).toContain('joined 2027-03-01');
     expect(html).toContain('Morse road: not started');

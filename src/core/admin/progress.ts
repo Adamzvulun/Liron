@@ -47,14 +47,17 @@ export async function countRoads(
   return Promise.all(counts);
 }
 
-/** Where one player stands on each road: the step's title, 'Finished', or null when never started. */
-export function playerRoads(
+/** Where one player stands on each subject's road: the step's title, 'Finished', or null when never started. */
+export async function playerRoads(
   rows: readonly ProgressRow[],
-): { subject: string; step: string | null }[] {
-  return ROADS.map((r) => {
-    const row = rows.find((x) => x.subject_id === r.subject);
-    if (!row) return { subject: r.subject, step: null };
-    const at = r.position(row.state);
-    return { subject: r.subject, step: at < 0 ? 'Finished' : (r.steps[at]?.title ?? null) };
-  });
+  list: readonly Pick<SubjectInfo, 'id' | 'road'>[],
+): Promise<{ subject: string; step: string | null }[]> {
+  return Promise.all(
+    list.map(async ({ id, road }) => {
+      const row = rows.find((x) => x.subject_id === id);
+      if (!row || !road) return { subject: id, step: null };
+      const { position } = await road(id === 'morse' ? restoreRadio(row.state) : row.state, CTX);
+      return { subject: id, step: position ? position.step.title : 'Finished' };
+    }),
+  );
 }
