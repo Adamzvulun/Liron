@@ -105,6 +105,11 @@ describe('verifyCode', () => {
     expect(mfa.challengeAndVerify).toHaveBeenCalledWith({ factorId: 'f1', code: '123456' });
     expect(refreshSession).toHaveBeenCalledTimes(1);
   });
+  it('a right code is still true when the refresh fails; adminStep decides', async () => {
+    const { client, refreshSession } = fake();
+    refreshSession.mockResolvedValueOnce({ data: {}, error: { message: 'x' } } as never);
+    expect(await verifyCode(client, 'f1', '123456')).toBe(true);
+  });
   it('a wrong code is false and does not refresh', async () => {
     const { client, refreshSession } = fake({ verifyError: true });
     expect(await verifyCode(client, 'f1', '123456')).toBe(false);
@@ -141,7 +146,12 @@ describe('the screens', () => {
   const LOST = <p>Lost?</p>;
   it('the code box has a label, numeric input and one-time-code', () => {
     const html = renderToStaticMarkup(
-      <AdminView step={{ kind: 'code', factorId: 'f' }} lost={LOST} client={fake().client} />,
+      <AdminView
+        step={{ kind: 'code', factorId: 'f' }}
+        lost={LOST}
+        client={fake().client}
+        onStep={() => {}}
+      />,
     );
     expect(html).toContain('6-digit code');
     expect(html).toContain('inputMode="numeric"');

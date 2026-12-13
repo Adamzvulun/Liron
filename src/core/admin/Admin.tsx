@@ -86,8 +86,8 @@ export function AdminView({
 }: {
   step: Step | null;
   lost: ReactNode;
-  client?: MfaClient;
-  onStep?: () => void;
+  client: MfaClient | null;
+  onStep: () => void;
 }): ReactNode {
   if (step === null) return <p className="place__loading">Knocking at the door…</p>;
   if (step.kind === 'tabs') return <AdminTabs />;
@@ -96,7 +96,7 @@ export function AdminView({
     <MfaStep
       client={client}
       factorId={step.kind === 'code' ? step.factorId : null}
-      onDone={onStep ?? (() => {})}
+      onDone={onStep}
     />
   );
 }
@@ -116,7 +116,7 @@ export function Admin({ client, lost }: { client: MfaClient | null; lost: ReactN
     <AdminView
       step={step}
       lost={lost}
-      client={client ?? undefined}
+      client={client}
       onStep={() => {
         setStep(null);
         setRound((n) => n + 1);

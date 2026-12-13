@@ -67,7 +67,7 @@ export async function startEnroll(client: MfaClient): Promise<Enrollment | null>
   }
 }
 
-/** True when the code was right and the session was refreshed to aal2; a malformed code isn't even sent. */
+/** True when the code was right (the session is then refreshed to aal2, best effort); a malformed code isn't even sent. */
 export async function verifyCode(
   client: MfaClient,
   factorId: string,
@@ -77,8 +77,9 @@ export async function verifyCode(
   try {
     const { error } = await client.auth.mfa.challengeAndVerify({ factorId, code });
     if (error) return false;
-    const { error: refreshError } = await client.auth.refreshSession();
-    return !refreshError;
+    // The code was right. If the refresh fails, adminStep re-checks and decides; it isn't a wrong code.
+    await client.auth.refreshSession();
+    return true;
   } catch {
     return false;
   }

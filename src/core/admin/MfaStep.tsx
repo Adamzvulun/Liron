@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { startEnroll, verifyCode, type Enrollment, type MfaClient } from './mfa.ts';
 
 const WRONG = 'That code didn’t work. Check the code in your app and try again.';
@@ -12,12 +12,17 @@ export function CodeForm({
   intro: string;
   busy: boolean;
   message: string | null;
-  onSubmit: (code: string) => void;
+  onSubmit: (code: string) => Promise<boolean | undefined>;
 }) {
   const [code, setCode] = useState('');
-  const submit = (e: FormEvent) => {
+  const input = useRef<HTMLInputElement>(null);
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    onSubmit(code.trim());
+    // A refused code leaves focus on the box with the digits selected, ready to retype.
+    if ((await onSubmit(code.trim())) === false) {
+      input.current?.focus();
+      input.current?.select();
+    }
   };
   return (
     <form className="auth__form" onSubmit={submit}>
@@ -25,6 +30,8 @@ export function CodeForm({
       <label className="auth__label">
         6-digit code
         <input
+          ref={input}
+          autoFocus
           className="auth__input"
           type="text"
           inputMode="numeric"
@@ -48,7 +55,7 @@ export function EnrollView(props: {
   enrollment: Enrollment | 'error' | null;
   busy: boolean;
   message: string | null;
-  onSubmit: (code: string) => void;
+  onSubmit: (code: string) => Promise<boolean | undefined>;
 }) {
   const { enrollment } = props;
   if (enrollment === null) return <p className="place__loading">Getting your code ready…</p>;
@@ -89,23 +96,24 @@ export function MfaStep({
   const [enrollment, setEnrollment] = useState<Enrollment | 'error' | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const started = useRef(false);
   useEffect(() => {
     if (factorId) return;
-    let live = true;
-    void startEnroll(client).then((e) => live && setEnrollment(e ?? 'error'));
-    return () => {
-      live = false;
-    };
+    // StrictMode runs this twice in development; a second enroll would remove the first's factor.
+    if (started.current) return;
+    started.current = true;
+    void startEnroll(client).then((e) => setEnrollment(e ?? 'error'));
   }, [client, factorId]);
   const id = factorId ?? (enrollment && enrollment !== 'error' ? enrollment.factorId : null);
   const submit = async (code: string) => {
-    if (busy || !id) return;
+    if (busy || !id) return true;
     setBusy(true);
     setMessage(null);
     const ok = await verifyCode(client, id, code);
     setBusy(false);
     if (ok) onDone();
     else setMessage(WRONG);
+    return ok;
   };
   return (
     <main className="place-screen admin" data-ground="cobble">

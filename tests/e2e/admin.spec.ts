@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures.ts';
-import { signedIn } from './fake-supabase.ts';
+import { fakeSession, signedIn } from './fake-supabase.ts';
 
 // The admin page (#840): the database's is_admin() decides (#839); the page asks nothing else.
 const asking = async (page: import('@playwright/test').Page, answer: boolean | 'error') => {
@@ -308,11 +308,12 @@ test('an admin with an authenticator is asked for the code; a wrong one says so,
   await page.goto('/admin');
   const input = page.getByLabel('6-digit code');
   await expect(input).toHaveAttribute('autocomplete', 'one-time-code');
+  await expect(input).toBeFocused();
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await input.fill('123456');
   await page.getByRole('button', { name: 'Verify' }).click();
   await expect(page.getByRole('alert')).toContainText('That code didn’t work');
-  await expect(input).toBeVisible();
+  await expect(input).toBeFocused();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -344,4 +345,26 @@ test('an account with no authenticator is shown the setup, and axe is clean', as
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
+});
+
+test('a right code opens the tabs', async ({ page }) => {
+  await atAal1(page, [{ id: 'f1', factor_type: 'totp', status: 'verified' }]);
+  let verified = false;
+  // Registered last, so it answers first: admin only once the code has passed.
+  await page.route('**/rest/v1/rpc/is_admin', (route) => route.fulfill({ json: verified }));
+  await page.route('**/auth/v1/factors/f1/challenge', (route) =>
+    route.fulfill({ json: { id: 'c1', type: 'totp', expires_at: 4102444800 } }),
+  );
+  await page.route('**/auth/v1/factors/f1/verify', (route) => {
+    verified = true;
+    return route.fulfill({ json: fakeSession() });
+  });
+  await page.route('**/auth/v1/token?grant_type=refresh_token', (route) =>
+    route.fulfill({ json: fakeSession() }),
+  );
+  await page.goto('/admin');
+  await page.getByLabel('6-digit code').fill('123456');
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page.getByRole('tablist')).toBeVisible();
+  await expect(page.getByLabel('6-digit code')).toHaveCount(0);
 });
