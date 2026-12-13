@@ -91,3 +91,35 @@ test('the Requests tab lists sign-ups, asks before declining, and axe is clean',
   await expect(page.getByRole('heading', { name: '1 waiting' })).toBeFocused();
   await expect(page.getByText('dana@example.com')).toHaveCount(0);
 });
+
+test('a decline of a row already gone refetches the list', async ({ page }) => {
+  await asking(page, true);
+  const dana = {
+    id: 'r1',
+    name: 'Dana',
+    email: 'dana@example.com',
+    learn: null,
+    created_at: '2027-03-02T10:00:00Z',
+  };
+  const lee = {
+    id: 'r2',
+    name: 'Lee',
+    email: 'lee@example.com',
+    learn: null,
+    created_at: '2027-03-01T10:00:00Z',
+  };
+  let calls = 0;
+  await page.route('**/rest/v1/rpc/admin_requests', (route) =>
+    route.fulfill({ json: calls++ === 0 ? [dana, lee] : [lee] }),
+  );
+  await page.route('**/rest/v1/rpc/admin_decline_request', (route) =>
+    route.fulfill({ status: 404, json: { code: 'P0002', message: 'no such request' } }),
+  );
+  await page.goto('/admin');
+  await expect(page.getByText('dana@example.com')).toBeVisible();
+  await page.getByRole('button', { name: 'Decline Dana' }).click();
+  await page.getByRole('button', { name: 'Yes, decline' }).click();
+  await expect(page.getByText('1 waiting')).toBeVisible();
+  await expect(page.getByText('dana@example.com')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '1 waiting' })).toBeFocused();
+});
