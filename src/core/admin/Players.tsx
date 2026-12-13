@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
-import { searchPlayers, type Player } from './players.ts';
+import { NAMES, searchPlayers, type Player } from './players.ts';
 import { PlayerActions } from './PlayerActions.tsx';
-import { NAMES } from './playerGift.ts';
 import { playerRoads, type ProgressRow } from './progress.ts';
 
 type Roads = Awaited<ReturnType<typeof playerRoads>> | 'loading' | 'error';

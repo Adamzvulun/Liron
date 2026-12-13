@@ -17,3 +17,5 @@ export function searchPlayers(players: readonly Player[], query: string): Player
   if (!q) return [...players];
   return players.filter((p) => `${p.name}\n${p.email}`.toLowerCase().includes(q));
 }
+
+export const NAMES: Record<string, string> = { morse: 'Morse road', arabic: 'Arabic road' };

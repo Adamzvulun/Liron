@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PlayerActionsView } from './PlayerActions.tsx';
-import { giftArgs } from './playerGift.ts';
+import { giftArgs, refusalText } from './playerGift.ts';
 
 const draw = (o: Partial<Parameters<typeof PlayerActionsView>[0]> = {}) =>
   renderToStaticMarkup(
@@ -61,5 +61,21 @@ describe('the player actions', () => {
     expect(html).toContain('>Keep<');
     expect(draw({ result: { ok: true, text: 'Done' } })).toContain('role="status">Done');
     expect(draw({ result: { ok: false, text: 'No' } })).toContain('role="alert">No');
+  });
+});
+
+describe('refusalText', () => {
+  it('maps the database refusals to clear text and keeps the rest generic', () => {
+    expect(refusalText('player not found')).toContain('no wallet');
+    expect(refusalText('no progress for that player and subject')).toContain('hasn’t started');
+    expect(refusalText("can't target an admin")).toContain('admin');
+    expect(refusalText('gold must be 0 to 1000 and gems 0 to 50, not both 0')).toContain('1,000');
+    expect(refusalText('note must be 1 to 120 characters')).toContain('120');
+    expect(refusalText('admins only')).toContain('two-factor');
+    expect(refusalText('boom')).toBe('Couldn’t do that. Try again later.');
+    expect(refusalText('')).toBe('Couldn’t do that. Try again later.');
+  });
+  it('always renders the status region, empty until there is a result', () => {
+    expect(draw()).toContain('<p role="status"></p>');
   });
 });

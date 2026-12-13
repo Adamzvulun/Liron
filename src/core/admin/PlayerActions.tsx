@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../auth/supabase.ts';
-import { MAX_GEMS, MAX_GOLD, MAX_NOTE, NAMES, giftArgs } from './playerGift.ts';
+import { MAX_GEMS, MAX_GOLD, MAX_NOTE, giftArgs, refusalText } from './playerGift.ts';
+import { NAMES } from './players.ts';
 import { send } from './messageApi.ts';
 
 type Client = Pick<SupabaseClient, 'rpc'>;
@@ -101,7 +102,8 @@ export function PlayerActionsView({
           Give
         </button>
       </p>
-      {result && <p role={result.ok ? 'status' : 'alert'}>{result.text}</p>}
+      <p role="status">{result?.ok ? result.text : ''}</p>
+      {result && !result.ok && <p role="alert">{result.text}</p>}
     </>
   );
 }
@@ -120,20 +122,23 @@ export function PlayerActions({
   const [result, setResult] = useState<Result>(null);
   const [busy, setBusy] = useState(false);
   // The road's button and its confirm swap places, so focus follows: to Keep, then back.
-  const [focus, setFocus] = useState<string | null>(null);
+  const [focus, setFocus] = useState<{ id: string } | null>(null);
   useEffect(() => {
-    if (focus) document.getElementById(focus)?.focus();
+    if (focus) document.getElementById(focus.id)?.focus();
   }, [focus, asking]);
   const args = giftArgs(player, form.gold, form.gems, form.note);
   const run = (fn: string, a: Record<string, unknown>, ok: string, after?: () => void) => {
     if (!client || busy) return; // a double tap sends once
     setBusy(true);
+    setResult(null);
     send(client, fn, a)
       .then(() => {
         setResult({ ok: true, text: ok });
         after?.();
       })
-      .catch(() => setResult({ ok: false, text: 'Couldn’t do that. Try again later.' }))
+      .catch((e: unknown) =>
+        setResult({ ok: false, text: refusalText(e instanceof Error ? e.message : '') }),
+      )
       .finally(() => setBusy(false));
   };
   return (
@@ -145,19 +150,20 @@ export function PlayerActions({
       result={result}
       onAsk={(s) => {
         setAsking(s);
-        setFocus(s ? 'reset-keep' : `reset-${asking}`);
+        setFocus({ id: s ? 'reset-keep' : `reset-${asking}` });
       }}
       onReset={(s) => {
         setAsking(null);
-        setFocus(`reset-${s}`);
+        setFocus({ id: `reset-${s}` });
         run('admin_reset_progress', { p_player: player, p_subject: s }, `Reset ${NAMES[s] ?? s}.`);
       }}
       onField={(f, v) => setForm((o) => ({ ...o, [f]: v }))}
       onGift={() =>
         args &&
-        run('admin_gift', args, `Gave ${args.p_gold} gold and ${args.p_gems} gems.`, () =>
-          setForm({ gold: '', gems: '', note: '' }),
-        )
+        run('admin_gift', args, `Gave ${args.p_gold} gold and ${args.p_gems} gems.`, () => {
+          setForm({ gold: '', gems: '', note: '' });
+          setFocus({ id: 'gift-gold' }); // Give is disabled again, so focus would be lost
+        })
       }
     />
   );

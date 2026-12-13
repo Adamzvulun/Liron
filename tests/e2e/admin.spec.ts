@@ -365,7 +365,10 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
     await page.route(`**/rest/v1/rpc/${fn}`, (route) => {
       calls.push(`${fn} ${route.request().postData() ?? ''}`);
       return fail
-        ? route.fulfill({ status: 400, json: { message: 'no progress' } })
+        ? route.fulfill({
+            status: 400,
+            json: { message: 'no progress for that player and subject' },
+          })
         : route.fulfill({ json: null });
     });
   }
@@ -394,6 +397,7 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
   expect(calls[1]).toBe(
     'admin_gift {"p_player":"2","p_gold":100,"p_gems":0,"p_note":"lost a day"}',
   );
+  await expect(panel.getByLabel(/^Gold/)).toBeFocused();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -402,5 +406,5 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
   await panel.getByLabel(/^Gems/).fill('2');
   await panel.getByLabel(/^Why/).fill('again');
   await panel.getByRole('button', { name: 'Give' }).click();
-  await expect(panel.getByRole('alert')).toContainText('Couldn’t do that');
+  await expect(panel.getByRole('alert')).toContainText('hasn’t started');
 });
