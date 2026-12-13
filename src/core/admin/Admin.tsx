@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isAdmin, TABS } from './gate.ts';
 import { Requests } from './Requests.tsx';
+import { Stats } from './Stats.tsx';
 import './admin.css';
 
 /** Tabs per the WAI-ARIA pattern: arrows, Home and End move; only the chosen tab is in the tab order. */
@@ -56,8 +57,10 @@ function AdminTabs() {
           hidden={i !== at}
           className="admin__panel"
         >
-          {name === TABS[0] ? (
+          {name === 'Requests' ? (
             <Requests />
+          ) : name === 'Stats' ? (
+            <Stats />
           ) : (
             <p>Nothing here yet: {name.toLowerCase()} is coming.</p>
           )}
