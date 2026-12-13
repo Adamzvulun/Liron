@@ -6,6 +6,7 @@ import { CodeForm, EnrollView } from './MfaStep.tsx';
 
 interface Setup {
   admin?: boolean;
+  listed?: boolean | 'error';
   levels?: { currentLevel: string; nextLevel: string } | 'error' | 'throw';
   verified?: string[];
   unverified?: string[];
@@ -39,7 +40,12 @@ function fake(o: Setup = {}) {
   };
   const refreshSession = vi.fn(async () => ({ data: {}, error: null }));
   const client = {
-    rpc: async () => ({ data: o.admin ?? false, error: null }),
+    rpc: async (fn: string) =>
+      fn === 'admin_listed'
+        ? o.listed === 'error'
+          ? { data: null, error: { message: 'x' } }
+          : { data: o.listed ?? true, error: null }
+        : { data: o.admin ?? false, error: null },
     auth: { mfa, refreshSession },
   };
   return { client: client as unknown as MfaClient, mfa, refreshSession };
@@ -72,6 +78,23 @@ describe('adminStep', () => {
   it('aal1 needing aal2 but no listed factor is lost, not a crash', async () => {
     const { client } = fake({ levels: { currentLevel: 'aal1', nextLevel: 'aal2' } });
     expect(await adminStep(client)).toEqual({ kind: 'lost' });
+  });
+});
+
+describe('an account that is not listed', () => {
+  it('never sees setup or the code box, and the factor check is not even made', async () => {
+    const levels = { currentLevel: 'aal1', nextLevel: 'aal1' };
+    for (const listed of [false, 'error'] as const) {
+      const none = fake({ listed, levels });
+      expect(await adminStep(none.client)).toEqual({ kind: 'lost' });
+      const has = fake({
+        listed,
+        levels: { currentLevel: 'aal1', nextLevel: 'aal2' },
+        verified: ['f1'],
+      });
+      expect(await adminStep(has.client)).toEqual({ kind: 'lost' });
+      expect(has.mfa.getAuthenticatorAssuranceLevel).not.toHaveBeenCalled();
+    }
   });
 });
 

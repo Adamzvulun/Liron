@@ -125,6 +125,7 @@ const CALLABLE: Record<string, string> = {
   'admin_error_stack(p_id bigint)': 'admins only (aal2); one error row’s stack',
   'admin_actions_list(p_limit integer)':
     'admins only (aal2); the action log with the target’s name, no ids',
+  'admin_listed()': 'whether the caller is on the admin list; about themself only (#841)',
   'admin_overview()': 'admins only (aal2); counts, no names',
   'admin_progress()': 'admins only (aal2); each road’s state without typed text, no ids (#847)',
   'admin_usage()': 'admins only (aal2); money and limits, no names',

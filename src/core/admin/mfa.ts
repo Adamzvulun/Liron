@@ -22,12 +22,14 @@ const LOST: Step = { kind: 'lost' };
 
 /**
  * The database decides (is_admin is true only at aal2); this only picks what to ask for when it
- * says no. Any error is the lost page, never a crash. A player with no factor is offered setup:
- * the server can't tell them from an unlisted admin, and it refuses every admin call anyway.
+ * says no. Any error is the lost page, never a crash. Setup and the code box are offered only to a listed admin (admin_listed).
  */
 export async function adminStep(client: MfaClient): Promise<Step> {
   try {
     if (await isAdmin(client)) return { kind: 'tabs' };
+    // Only a listed account is offered the code screens; everyone else sees the lost page.
+    const { data: listed, error: listError } = await client.rpc('admin_listed');
+    if (listError || listed !== true) return LOST;
     const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
     if (error || !data) return LOST;
     if (data.currentLevel === 'aal1' && data.nextLevel === 'aal2') {

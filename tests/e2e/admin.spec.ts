@@ -271,6 +271,7 @@ const jwt = (aal: string) =>
 
 const atAal1 = async (page: import('@playwright/test').Page, factors: object[]) => {
   await asking(page, false);
+  await page.route('**/rest/v1/rpc/admin_listed', (route) => route.fulfill({ json: true }));
   // The stored session's user carries the factors that getAuthenticatorAssuranceLevel reads.
   await page.addInitScript(
     ([token, list]) => {
