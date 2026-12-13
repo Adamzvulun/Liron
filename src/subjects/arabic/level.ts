@@ -9,7 +9,7 @@ import { REGULARS } from './questline.ts';
 export { adminFor };
 
 /** ?level=<n> (admin test player, #858): a script lesson, a word chapter, a regular (by word chapter) or an echo pair. The Painted Sign has one trial, so no level. */
-const MAX: Record<string, number> = {
+export const LEVEL_MAX: Record<string, number> = {
   lesson: LESSON_COUNT,
   words: WORD_CHAPTERS.length,
   regular: REGULARS.length,
@@ -21,7 +21,7 @@ export function parseLevel(search: string, door: string | null): number | undefi
   const raw = new URLSearchParams(search).get('level');
   if (raw === null || !/^\d+$/.test(raw) || door === null) return undefined;
   const n = Number(raw);
-  return n >= 1 && n <= (MAX[door] ?? 0) ? n : undefined;
+  return n >= 1 && n <= (LEVEL_MAX[door] ?? 0) ? n : undefined;
 }
 
 /** A saved state moved to that level, as each door reads it. A finished run saves the shown level, fine on the admin's test account. */

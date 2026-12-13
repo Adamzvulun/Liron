@@ -69,6 +69,7 @@ Its tests walk from the first step to the last, with one open next step at every
 
 - **Ranks:** `ranks.json`, plus `<id>/ranks.ts` for the standing (what counts toward each rank). The `RankUp` card sends `rank-<id>`.
 - **Ledger:** `ledger` in `SubjectInfo`, returning rows and a trend line (docs/game/ledger.md), with a capstone line that shows the distance to the finale.
+- **Admin Test tab:** the optional `testRoad` in `SubjectInfo` (#859) gives its steps, a serialized `seed(n)` and the highest `?level=` of each door. Without it, the subject is left out of the Test tab and of Unlock everything.
 - **Compass:** `road` in `SubjectInfo`. The platform only asks for it; it never reads a road itself.
 
 ## 9. Before the PR

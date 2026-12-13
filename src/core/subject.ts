@@ -65,6 +65,12 @@ export interface SubjectInfo {
    */
   road?: (state: unknown, ctx: RoadContext) => Promise<RoadAnswer>;
   /**
+   * What the admin's Test tab needs (#859): its road's steps, the saved state of an account
+   * standing at step n, and the highest `?level=` of each door that takes one. Async so it loads
+   * lazily. Never called for a player.
+   */
+  testRoad?: () => Promise<TestRoad>;
+  /**
    * Its block of the ledger in Your House (docs/game/ledger.md): what the learner has learned,
    * from its saved state and the cards the platform hands it. Async so it loads lazily.
    */
@@ -88,6 +94,16 @@ export interface SubjectInfo {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each subject has its own state
   Hall?: ComponentType<{ api: SubjectApi<any> }>;
+}
+
+/** A subject's road as the admin's Test tab uses it. */
+export interface TestRoad {
+  steps: readonly { id: string; title: string; chapter: number }[];
+  chapters: readonly { number: number; title: string }[];
+  /** The saved state (serialized, as the database holds it) with every step before `n` done. */
+  seed(n: number): unknown;
+  /** Door id to its highest level. */
+  levels: Readonly<Record<string, number>>;
 }
 
 /** What the milestone check asks of a subject (docs/game/milestone-check.md). */
