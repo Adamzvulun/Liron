@@ -2,6 +2,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { NEW_PROGRESS as NEW_ARABIC } from '../../src/subjects/arabic/progress.ts';
+import { NEW_PROGRESS as NEW_MORSE } from '../../src/subjects/morse/lesson/progress.ts';
 
 // admin_progress() (#847): each player's road state without typed text or ids, admins on aal2 only.
 const root = join(import.meta.dirname, '..');
@@ -137,6 +139,25 @@ describe('admin_progress', () => {
     const lower = r.rows.find((x) => x.subject_id === 'morse' && x.state.unlocked === 2)?.state;
     expect(lower).toMatchObject({ radio: { set: false, contacts: 1 } });
     expect(lower?.radio).not.toHaveProperty('call');
+  });
+
+  it('keeps every key of each saved-state schema, so a new key must join the whitelist', async () => {
+    for (const [subject, full] of [
+      ['morse', NEW_MORSE],
+      ['arabic', NEW_ARABIC],
+    ] as const) {
+      await db.exec(
+        `insert into subject_progress (user_id, subject_id, state) values ('${id(3)}', '${subject}', '${JSON.stringify(full).replace(/'/g, "''")}')`,
+      );
+    }
+    const r = await progress(ADMIN, 'aal2');
+    for (const [subject, full] of [
+      ['morse', NEW_MORSE],
+      ['arabic', NEW_ARABIC],
+    ] as const) {
+      const row = r.rows.find((x) => x.subject_id === subject && Object.keys(x.state).length > 5);
+      expect(Object.keys(row?.state ?? {}).sort(), subject).toEqual(Object.keys(full).sort());
+    }
   });
 
   it('refuses a player, an admin on a first-factor session, and anon', async () => {

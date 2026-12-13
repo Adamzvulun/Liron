@@ -6,7 +6,7 @@
 --
 -- Checked (parseProgress in src/subjects/arabic/progress.ts and src/subjects/morse/lesson/progress.ts):
 -- the state is a WHITELIST of each schema's top-level keys, so a key added to a saved state later
--- is not passed on. Two places hold text a player typed and are rebuilt:
+-- is not passed on: add it to the arrays below (admin-progress.test.ts fails until you do). Two places hold text a player typed and are rebuilt:
 --   arabic chat: name, told, tips -> kept: chats, best, met (counts and chapter numbers)
 --   morse radio: call, name, qth, log, notes, told -> kept: contacts, cleanFast, and set (are all
 --     three station fields valid, by the regexes of radioSchema; the page maps it back)
