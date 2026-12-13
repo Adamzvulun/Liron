@@ -123,6 +123,9 @@ const CALLABLE: Record<string, string> = {
   'claim_voice_line()': 'the caller’s allowance (10 a day) and the site’s ceiling (ADR 0064)',
   'admin_overview()': 'admins only (aal2); counts, no names',
   'admin_log(p_action text, p_target uuid, p_note text)': 'admins only (aal2); appends one log row',
+  'admin_requests()': 'admins only (aal2); the testing sign-ups, newest first (#842)',
+  'admin_decline_request(p_id uuid)':
+    'admins only (aal2); deletes one sign-up, logs its email’s domain (#842)',
   'current_streak()': 'the caller’s own streak',
   'is_admin()': 'whether the caller is an admin on a second-factor session',
   'is_content_licensee()': 'whether the caller is a licensee',

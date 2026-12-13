@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isAdmin, TABS } from './gate.ts';
+import { Requests } from './Requests.tsx';
 import { Stats } from './Stats.tsx';
 import './admin.css';
 
@@ -56,7 +57,13 @@ function AdminTabs() {
           hidden={i !== at}
           className="admin__panel"
         >
-          {name === 'Stats' ? <Stats /> : <p>Nothing here yet: {name.toLowerCase()} is coming.</p>}
+          {name === 'Requests' ? (
+            <Requests />
+          ) : name === 'Stats' ? (
+            <Stats />
+          ) : (
+            <p>Nothing here yet: {name.toLowerCase()} is coming.</p>
+          )}
         </section>
       ))}
     </main>

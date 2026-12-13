@@ -76,3 +76,81 @@ test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ p
     .analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
 });
+
+test('the Requests tab lists sign-ups, asks before declining, and axe is clean', async ({
+  page,
+}) => {
+  await asking(page, true);
+  let rows = [
+    {
+      id: 'r1',
+      name: 'Dana',
+      email: 'dana@example.com',
+      learn: 'Arabic',
+      created_at: '2027-03-02T10:00:00Z',
+    },
+    {
+      id: 'r2',
+      name: 'Lee',
+      email: 'lee@example.com',
+      learn: null,
+      created_at: '2027-03-01T10:00:00Z',
+    },
+  ];
+  await page.route('**/rest/v1/rpc/admin_requests', (route) => route.fulfill({ json: rows }));
+  await page.route('**/rest/v1/rpc/admin_decline_request', (route) => {
+    const id = route.request().postDataJSON().p_id;
+    rows = rows.filter((r) => r.id !== id);
+    return route.fulfill({ status: 204, body: '' });
+  });
+  await page.goto('/admin');
+  await expect(page.getByText('2 waiting')).toBeVisible();
+  await expect(page.getByText('dana@example.com')).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await page.getByRole('button', { name: 'Decline Dana' }).click();
+  await expect(page.getByText('Decline Dana?')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Yes, decline' })).toBeFocused();
+  await page.getByRole('button', { name: 'Keep' }).click();
+  await expect(page.getByRole('button', { name: 'Decline Dana' })).toBeFocused();
+  await expect(page.getByText('2 waiting')).toBeVisible();
+  await page.getByRole('button', { name: 'Decline Dana' }).click();
+  await page.getByRole('button', { name: 'Yes, decline' }).click();
+  await expect(page.getByText('1 waiting')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '1 waiting' })).toBeFocused();
+  await expect(page.getByText('dana@example.com')).toHaveCount(0);
+});
+
+test('a decline of a row already gone refetches the list', async ({ page }) => {
+  await asking(page, true);
+  const dana = {
+    id: 'r1',
+    name: 'Dana',
+    email: 'dana@example.com',
+    learn: null,
+    created_at: '2027-03-02T10:00:00Z',
+  };
+  const lee = {
+    id: 'r2',
+    name: 'Lee',
+    email: 'lee@example.com',
+    learn: null,
+    created_at: '2027-03-01T10:00:00Z',
+  };
+  let calls = 0;
+  await page.route('**/rest/v1/rpc/admin_requests', (route) =>
+    route.fulfill({ json: calls++ === 0 ? [dana, lee] : [lee] }),
+  );
+  await page.route('**/rest/v1/rpc/admin_decline_request', (route) =>
+    route.fulfill({ status: 404, json: { code: 'P0002', message: 'no such request' } }),
+  );
+  await page.goto('/admin');
+  await expect(page.getByText('dana@example.com')).toBeVisible();
+  await page.getByRole('button', { name: 'Decline Dana' }).click();
+  await page.getByRole('button', { name: 'Yes, decline' }).click();
+  await expect(page.getByText('1 waiting')).toBeVisible();
+  await expect(page.getByText('dana@example.com')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '1 waiting' })).toBeFocused();
+});
