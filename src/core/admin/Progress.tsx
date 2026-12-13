@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
 import { countRoads, type ProgressRow, type RoadCount } from './progress.ts';
 
@@ -53,13 +54,16 @@ export function Progress() {
     let live = true;
     supabase
       .rpc('admin_progress')
-      .then(({ data, error }) => {
-        if (!live) return;
-        setRoads(
+      .then(async ({ data, error }) => {
+        const roads =
           error || !data
             ? 'error'
-            : countRoads(data as ProgressRow[], new Date().toISOString().slice(0, 10)),
-        );
+            : await countRoads(
+                data as ProgressRow[],
+                new Date().toISOString().slice(0, 10),
+                subjects,
+              );
+        if (live) setRoads(roads);
       })
       .then(undefined, () => live && setRoads('error'));
     return () => {
