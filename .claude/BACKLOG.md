@@ -9,6 +9,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 
 ## 1. Needs nothing from Adam: Claude does these now
 Adam, 2026-12-10: work autonomously; a question that isn't major is decided as he would (CLAUDE.md, *Work autonomously*). In this order:
+0. **The admin dashboard, Adam's open epic (#836–#838), first** (Adam, 2026-12-13: "we haven't finished the admin"): #843 (Accept sends the invite: its own Depends on is #842, done; built and tested with fetch mocked, so it doesn't wait for Resend), then #851 (switch off, delete), then #860 (docs and the privacy line). #861, the release, waits on Adam trying /admin on dev; #862 is marked Later.
 1. **Odd song videos** (#757): done 2026-12-12, four videos, each failed as designed or played (song-karaoke.md).
 2. **Niche songs, the free part** (#654): done 2026-12-10. LRCLIB has synced lyrics in Arabic script for 56 songs by niche Palestinian singers: Amal Murkus 20, Rim Banna 13, Haya Zaatry 12, Sanaa Moussa 8 and Kamilya Jubran 3. Those songs take the cheaper path, where Gemini is given LRCLIB's lines. DAM, Shadi Al Bourini, Mira Awad and Le Trio Joubran had none. The paid listen is question 1 in list 2.
 3. **More Arabic words from an open dictionary** (#565): decided as Adam would: Maknuune (Palestinian, CC BY-SA), with its share-alike kept in its own content file and credited. Research note and ADR 0065 written; epic #774, issues #775–#781. #775 and #776 built (360 ranked words). Senses curated and the ranker fixed (#792); #777 (Latin), #778 (voices) and #779 (chapters 114–124) built; #780 (credit) and #781 (roots data) built; next #782 (the root screen).
@@ -27,12 +28,12 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
     4. #822 combos in Instant Recognition: done 2026-12-13 (#887)
     5. #784 the word-times spike: done 2026-12-13, no-go (#889)
     6. #823, #824 phrases to a woman: two sourced and voiced (2026-12-13); "see you later" parked, no open source
-    7. #818–#821 example sentences for the Maknuune words: #818 (words 1–81) done 2026-12-13 (#892); #891 found on the way (five cards' Latin didn't match the Arabic), done (#893); next #819
+    7. #818–#821 example sentences for the Maknuune words: #818 (words 1–81) done 2026-12-13 (#892); #891 found on the way (five cards' Latin didn't match the Arabic), done (#893); #819 written on branch `claude/mak-sentences-819`, not yet reviewed (two lines fail `tests/latin-agree.test.ts`: mak:24621, mak:35706), paused for item 0
     8. epic #825, Maknuune batch 2: #826–#829
 13. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
 ## 2. Claude thinks it needs Adam (one-word answers)
-- **Admin dashboard: building since Adam's go, 2026-12-13** (planned 2026-12-13: `docs/research/admin-dashboard-2026-12-13.md`, ADR 0066, epics #836–#838, issues #839–#861). Built and on dev (2026-12-13): #839–#842, #846–#850, #852–#859. Left, in order: #843 (after #844), #851 (after #843), #860, #861. The admin migrations (20270301–20270312) are on waymark-dev (read back 2026-12-13); waymark-prod gets them at release (#861), read back from it.
+- **Admin dashboard: building since Adam's go, 2026-12-13** (planned 2026-12-13: `docs/research/admin-dashboard-2026-12-13.md`, ADR 0066, epics #836–#838, issues #839–#861). Built and on dev (2026-12-13): #839–#842, #846–#850, #852–#859. Left: #843, #851, #860 moved to list 1, item 0 (2026-12-13); #861 after Adam tries /admin on dev. The admin migrations (20270301–20270312) are on waymark-dev (read back 2026-12-13); waymark-prod gets them at release (#861), read back from it.
 - Earlier: Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.
 
 ## 3. Only Adam can do these (workarounds tried)
