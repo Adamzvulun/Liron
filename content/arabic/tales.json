@@ -4047,18 +4047,18 @@
         "title": "Ihab’s long day",
         "lines": [
           {
-            "arabic": "المَحْكَمة الصُّبُح!",
-            "latin": "ilmaɧkame iʂʂúbuɧ!",
+            "arabic": "المَحْكَمة الصُّبِح!",
+            "latin": "ilmáɧkame iʂʂúbiɧ!",
             "english": "Court in the morning!"
           },
           {
-            "arabic": "كيلو سُكَّر مِن السّوبَرماركِت.",
-            "latin": "kīlo sukkar min issūbarmārkit.",
-            "english": "A kilo of sugar from the supermarket."
+            "arabic": "كيلو سُكَّر مِن الدُّكّان.",
+            "latin": "kīlo sukkar min iddukkān.",
+            "english": "A kilo of sugar from the shop."
           },
           {
-            "arabic": "الدُّكْتور كَريم كْتير.",
-            "latin": "idduktūr karīm ktīr.",
+            "arabic": "الطَّبيب كَريم كْتير.",
+            "latin": "iʈʈabīb karīm ktīr.",
             "english": "The doctor is very generous."
           },
           {
@@ -4079,8 +4079,8 @@
         "title": "Sabri’s flight home",
         "lines": [
           {
-            "arabic": "وَصَلْت المَطار بَعْد عِشْرين سَنة!",
-            "latin": "waʂalt ilmaʈār ba3d 3išrīn sane!",
+            "arabic": "وِصِلْت المَطار بَعْد عِشْرين سَنة!",
+            "latin": "wiʂilt ilmaʈār ba3d 3išrīn sane!",
             "english": "I reached the airport after twenty years!"
           },
           {
@@ -4094,7 +4094,7 @@
             "english": "I heard about an earthquake."
           },
           {
-            "arabic": "أنا مَبْسوط، رِجِعْت عَالبَيْت!",
+            "arabic": "أنا مَبْسوط، رْجِعْت عَالبَيْت!",
             "latin": "ána mabsūʈ, rji3t 3albēt!",
             "english": "I’m happy, I came home!"
           }

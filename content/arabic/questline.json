@@ -3234,12 +3234,12 @@
         ],
         "trial": {
           "name": "The Arrival Hall",
-          "text": "Sabri reads the signs in the arrival hall and you give the meaning of each word. Hear and read 30 of the chapter’s words at 90% or better.",
+          "text": "Sabri reads the signs in the arrival hall and you give the meaning of each word. Hear and read the chapter’s words at 90% or better.",
           "words": 30,
           "accuracy": 0.9,
           "xp": 50
         },
-        "outro": "He puts a drawing in your hand: “Twenty years, and the road was shorter than I feared. Come, eat at my mother’s.”"
+        "outro": "He presses an apple into your hand: “Twenty years, and the road was shorter than I feared. Come, eat at my mother’s.”"
       }
     }
   ]
