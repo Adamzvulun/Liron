@@ -41,7 +41,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The ledger: what you've learned, shown | ✅ v1.0 | 1.6 |
 | The milestone check: are the learner goals being met? | ✅ v1.8 | 13.3 |
 | Take your data, and leave (export and delete) | ✅ v1.8 | 10.2 |
-| A combo bonus inside activities | ✅ v1.18.0: letters and word sessions (provisional: +2 XP a run of 5, 3 a session); Morse and the games wait | #570, #787 |
+| A combo bonus inside activities | ✅ v1.18.0: letters and word sessions (provisional: +2 XP a run of 5, 3 a session); Instant Recognition on `dev` (#822); Koch runs never (marked at the end); the games wait | #570, #787, #822 |
 
 ## 4. Your house
 | Feature | Status | Where |
@@ -134,6 +134,6 @@ The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); 
   - **3.0.0, Voices** (Azure, paid): pronunciation scoring, scoring your singing, the last three forms to a woman, if no free voice passes (the regulars' voices, our own four phrases and six forms to a woman are built free on Gemini, ADR 0064, #783);
   - **4.0.0, More road** (a word source): more word chapters (the first 11 and the root explorer shipped in v1.18.0; batch 2 is epic #825);
   - **5.0.0, A third guild** (a subject);
-  - any time in 1.x: combos in Morse (#822; the Caravanserai's shipped in v1.18.0), the landing extras, pre-rendered scenery.
+  - any time in 1.x: the landing extras, pre-rendered scenery (combos in Instant Recognition are on `dev`, #822).
 
 Sources for the format: [Productboard, the feature hierarchy](https://academy.productboard.com/hierarchy-deep-dive); [Jeff Patton, story mapping](https://jpattonassociates.com/wp-content/uploads/2015/03/story_mapping.pdf).
