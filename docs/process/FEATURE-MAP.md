@@ -71,7 +71,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The regulars speak aloud | ✅ v1.17.0: Hear it at the inn, Gemini's free TTS, ADR 0064 | #342 |
 | Pronunciation scoring | 💤 same Azure call | #564 |
 | More word chapters past the deck | 💤 your call on a source | #565 |
-| Recordings for phrases the deck lacks: our own four, then six forms to a woman (v1.18.0), made once | ✅ | #566, #769, #783 |
+| Recordings for phrases the deck lacks: our own four, then eight forms to a woman (six in v1.18.0), made once | ✅ | #566, #769, #783, #823 |
 | A root explorer: "Roots" at the innkeeper’s table lists the met words that share a root, each playable | ✅ v1.18.0 | #569, #782 |
 | Songs: sing a kept line back, heard or not heard (no score) | ✅ v1.18.0 | #785 |
 | Songs: word-level timing | 💤 (Gemini's word times tried: unproven without hand-timed truth, #784) | #563, #784 |
@@ -131,7 +131,7 @@ The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); 
   - **1.16.0, songs:** released 2026-12-09 (15.6);
   - **2.0.0, the Fellowship opens:** a first real friend (3.7), then reset emails through Resend, a weekly league and backups (ADR 0062).
 - **Later** (by chapter):
-  - **3.0.0, Voices** (Azure, paid): pronunciation scoring, scoring your singing, the last three forms to a woman, if no free voice passes (the regulars' voices, our own four phrases and six forms to a woman are built free on Gemini, ADR 0064, #783);
+  - **3.0.0, Voices** (Azure, paid): pronunciation scoring, scoring your singing, the last form to a woman, if no free voice passes (the regulars' voices, our own four phrases and eight forms to a woman are built free on Gemini, ADR 0064, #783);
   - **4.0.0, More road** (a word source): more word chapters (the first 11 and the root explorer shipped in v1.18.0; batch 2 is epic #825);
   - **5.0.0, A third guild** (a subject);
   - any time in 1.x: the landing extras, pre-rendered scenery (combos in Instant Recognition are on `dev`, #822).

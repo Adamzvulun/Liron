@@ -26,6 +26,8 @@ const PHRASES = {
   'law-samahti': 'لو سمحتي',
   asfe: 'آسفة',
   bikhatrik: 'بخاطرِك',
+  tfaddali: 'تفضّلي',
+  'biddik-kis': 'بدِّك كيس',
 };
 const GROQ = 'https://api.groq.com/openai/v1/audio/transcriptions';
 

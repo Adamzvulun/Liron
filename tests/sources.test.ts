@@ -20,7 +20,7 @@ describe('raw sources', () => {
   // our own phrases, voiced from our own text and passed by Adam (#769, ADR 0064).
   // plus one voice per Maknuune word, made once and Whisper-checked (#778)
   const ownAudio =
-    /^public\/audio\/(phrases\/(salam|salam-reply|sabah-nur|inshallah|kif-halik|shu-ismik|min-wen-inti|law-samahti|asfe|bikhatrik)|words\/\d+)\.mp3$/;
+    /^public\/audio\/(phrases\/(salam|salam-reply|sabah-nur|inshallah|kif-halik|shu-ismik|min-wen-inti|law-samahti|asfe|bikhatrik|tfaddali|biddik-kis)|words\/\d+)\.mp3$/;
   it('the guard allows only our phrases and numbered word files', () => {
     expect(ownAudio.test('public/audio/words/33748.mp3')).toBe(true);
     for (const f of [
