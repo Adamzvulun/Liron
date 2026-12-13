@@ -99,3 +99,28 @@
   margin: 8px 0 0;
   font-size: 0.8rem;
 }
+
+.admin-progress {
+  margin-top: 18px;
+}
+
+.admin-progress__table {
+  width: 100%;
+  margin-bottom: 14px;
+  border-collapse: collapse;
+  background: var(--vellum);
+  border: 2px solid var(--ink);
+}
+
+.admin-progress__table caption {
+  text-align: left;
+  font-weight: 700;
+  padding: 4px 0;
+}
+
+.admin-progress__table th,
+.admin-progress__table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--ink);
+}

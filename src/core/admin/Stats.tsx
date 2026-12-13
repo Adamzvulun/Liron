@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../auth/supabase.ts';
+import { Progress } from './Progress.tsx';
 
 export type Overview = {
   players: number;
@@ -105,5 +106,10 @@ export function Stats() {
       live = false;
     };
   }, []);
-  return <StatsView data={data} />;
+  return (
+    <>
+      <StatsView data={data} />
+      <Progress />
+    </>
+  );
 }

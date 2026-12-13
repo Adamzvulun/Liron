@@ -122,6 +122,7 @@ const CALLABLE: Record<string, string> = {
   'claim_song_check()': 'the caller’s allowance (30 a day) and the site’s ceiling (#785)',
   'claim_voice_line()': 'the caller’s allowance (10 a day) and the site’s ceiling (ADR 0064)',
   'admin_overview()': 'admins only (aal2); counts, no names',
+  'admin_progress()': 'admins only (aal2); each road’s state without typed text, no ids (#847)',
   'admin_log(p_action text, p_target uuid, p_note text)': 'admins only (aal2); appends one log row',
   'admin_requests()': 'admins only (aal2); the testing sign-ups, newest first (#842)',
   'admin_decline_request(p_id uuid)':
