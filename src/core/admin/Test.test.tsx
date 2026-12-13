@@ -49,7 +49,7 @@ describe('the Test tab view', () => {
     for (const t of ['Dusk', 'Night', 'First lamp', 'Third lamp', 'Back to the start'])
       expect(html).toContain(t);
     expect(html).toContain('Unlock everything');
-    expect(html.match(/Put me here/g)).toHaveLength(3);
+    expect(html.match(/>Put me here</g)).toHaveLength(3);
     expect(html).toContain('aria-label="Put me here: Second lamp"');
   });
   it('asks before each action', () => {
