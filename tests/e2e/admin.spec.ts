@@ -739,3 +739,74 @@ test('a player’s page switches access off and deletes after the name is typed'
   await panel.getByRole('button', { name: 'Back to players' }).click();
   await expect(panel.getByText('No players yet.')).toBeVisible();
 });
+
+// The keeper's room (#911, ADR 0067): a sheet over the city, opened from the purse.
+const listed = async (page: import('@playwright/test').Page, answer: boolean | 'error') => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_listed', (route) =>
+    answer === 'error'
+      ? route.fulfill({ status: 500, json: { message: 'boom' } })
+      : route.fulfill({ json: answer }),
+  );
+};
+
+test('the purse has no keeper button for an account that is not listed, or when asking fails', async ({
+  page,
+}) => {
+  await listed(page, false);
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Keeper’s room' })).toHaveCount(0);
+  await page.unroute('**/rest/v1/rpc/admin_listed');
+  await page.route('**/rest/v1/rpc/admin_listed', (route) =>
+    route.fulfill({ status: 500, json: { message: 'boom' } }),
+  );
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Keeper’s room' })).toHaveCount(0);
+});
+
+test('a listed account opens the sheet from the purse, and closing returns to the square', async ({
+  page,
+}) => {
+  await listed(page, true);
+  await page.goto('/');
+  const button = page.getByRole('button', { name: 'Keeper’s room' });
+  await button.click();
+  const sheet = page.getByRole('dialog', { name: 'Keeper’s room' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('tab')).toHaveCount(7);
+  await expect(page.getByRole('button', { name: 'Close the keeper’s room' })).toBeFocused();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  // Tab stays inside the sheet.
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  }
+  await page.getByRole('button', { name: 'Close the keeper’s room' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await expect(page).toHaveURL(/\/$/);
+  // Escape closes it too.
+  await button.click();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect(button).toBeFocused();
+});
+
+test('/admin opens the city with the sheet open for a listed account, and closing goes home', async ({
+  page,
+}) => {
+  await listed(page, true);
+  await page.goto('/admin');
+  const sheet = page.getByRole('dialog', { name: 'Keeper’s room' });
+  await expect(sheet.getByRole('tab')).toHaveCount(7);
+  await page.getByRole('button', { name: 'Close the keeper’s room' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('button', { name: 'Keeper’s room' })).toBeFocused();
+});

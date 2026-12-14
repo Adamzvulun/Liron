@@ -38,6 +38,25 @@ export function GemIcon() {
   );
 }
 
+export function KeyIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="28"
+      height="28"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#ffd36b"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="8" cy="8" r="4.2" />
+      <path d="M11 11l9.5 9.5M16.5 16.5l2.5-2.5M13.8 13.8l2-2" />
+    </svg>
+  );
+}
+
 export function GearIcon() {
   return (
     <svg
