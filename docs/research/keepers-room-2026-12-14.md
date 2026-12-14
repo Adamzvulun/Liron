@@ -39,7 +39,7 @@ Each issue is about 30–60 minutes; its *Depends on* gives the order.
 - **#909 A separate keeper account**
   - #922 On dev (done 2026-12-14)
   - #923 On the live site (after the release)
-- **#861 Release v1.19.0:** waits for #907, #908 and #922 only if Adam picks b below.
+- **#861 Release v1.19.0:** waits for #907, #908 and #922: Adam picked b ("Go, no invites yet", 2026-12-14).
 
 ## Adam's call: the release and the two waiting requests
 Two people have waited on waymark-prod since 2026-12-11, and the live site has no dashboard until a release. Two ways:
