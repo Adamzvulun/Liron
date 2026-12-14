@@ -44,7 +44,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 - **The backups' restore drill** (#645): needs his age private key, which only he holds. One command: `scripts/backup-restore-check.sh`.
 - **Resend for the sign-up mails** (#567, ADR 0062): he signs up for the account; then Claude does the rest through the secure key form.
 - **A first real friend** (#332): only he can invite one.
-- **After the release:** delete the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from this environment's settings, (environment settings are his). The `api.vercel.com` and `api.supabase.com` secrets are his new tokens (2026-12-14): keep them.
+- **After the release:** delete the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from this environment's settings (environment settings are his). The `api.vercel.com` and `api.supabase.com` secrets are his new tokens (2026-12-14): keep them.
 
 ## Decisions while Adam was away (2026-12-12, /away)
 - **#784 parked, #785 built first** (superseded 2026-12-13: Gemini listens by URL, so the spike ran without a download; no-go, #889).
