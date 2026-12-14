@@ -292,33 +292,35 @@ function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
           )}
         </button>
       )}
-      <button
-        ref={gearButton}
-        type="button"
-        className="hud__gear"
-        aria-label="Settings"
-        aria-expanded={open === 'settings'}
-        aria-controls={settingsId}
-        onClick={() => toggle('settings')}
-      >
-        <GearIcon />
-      </button>
-      {actions.keeper && (
-        <>
-          <button
-            ref={keeperButton}
-            type="button"
-            className="hud__gear"
-            aria-label="Keeper’s room"
-            aria-haspopup="dialog"
-            aria-expanded={actions.keeper.open}
-            onClick={actions.keeper.onOpen}
-          >
-            <KeyIcon />
-          </button>
-          {actions.keeper.open && actions.keeper.sheet}
-        </>
-      )}
+      <div className="hud__tools">
+        {actions.keeper && (
+          <>
+            <button
+              ref={keeperButton}
+              type="button"
+              className="hud__gear hud__key"
+              aria-label="Keeper’s room"
+              aria-haspopup="dialog"
+              aria-expanded={actions.keeper.open}
+              onClick={actions.keeper.onOpen}
+            >
+              <KeyIcon />
+            </button>
+            {actions.keeper.open && actions.keeper.sheet}
+          </>
+        )}
+        <button
+          ref={gearButton}
+          type="button"
+          className="hud__gear"
+          aria-label="Settings"
+          aria-expanded={open === 'settings'}
+          aria-controls={settingsId}
+          onClick={() => toggle('settings')}
+        >
+          <GearIcon />
+        </button>
+      </div>
       {open === 'goal' && today && (
         <Popover id={goalId} title="Daily goal" within={purse} onClose={close}>
           <GoalPanel today={today} onGoalChange={actions.onGoalChange} />

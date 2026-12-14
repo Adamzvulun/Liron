@@ -167,6 +167,16 @@
   position: relative;
 }
 
+.hud__tools {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.city--pan .hud__tools {
+  gap: 6px;
+}
+
 .hud__gear {
   display: grid;
   place-items: center;

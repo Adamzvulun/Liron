@@ -772,6 +772,15 @@ test('a listed account opens the sheet from the purse, and closing returns to th
   await listed(page, true);
   await page.goto('/');
   const button = page.getByRole('button', { name: 'Keeper’s room' });
+  // Both reachable on a phone and a desktop: a trial click fails if something covers one.
+  await button.click({ trial: true });
+  await page.getByRole('button', { name: 'Settings' }).click({ trial: true });
+  // The key comes before the gear, as in the mockup.
+  const [key, gear] = await Promise.all([
+    button.boundingBox(),
+    page.getByRole('button', { name: 'Settings' }).boundingBox(),
+  ]);
+  expect(key && gear && key.x < gear.x).toBe(true);
   await button.click();
   const sheet = page.getByRole('dialog', { name: 'Keeper’s room' });
   await expect(sheet).toBeVisible();
