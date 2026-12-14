@@ -10,7 +10,8 @@ const FOCUSABLE =
 /**
  * The keeper's room (ADR 0067): a full-screen sheet over the city that hosts the admin steps.
  * Focus starts on the close button and stays inside; Escape and the button call onClose, and the
- * purse puts focus back on its button.
+ * purse puts focus back on its button. Not useDialogFocus: the admin tabs' roving tabindex=-1
+ * would count as its first or last stop.
  */
 export function KeeperSheet({
   client,
