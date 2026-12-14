@@ -48,7 +48,7 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
-| 2026-12-14 | Adam's correction | /handoff copies any message of Adam's not yet fully done, word for word, into the HANDOFF item and the new session's prompt, each part marked done or not | (this commit) | Adam's asks dropped across a handoff (target 0) | |
+| 2026-12-14 | Adam's correction | /handoff copies any message of Adam's not yet fully done, word for word, into the HANDOFF item and the new session's prompt, each part marked done or not | 294682a | Adam's asks dropped across a handoff (target 0) | |
 | 2026-12-14 | Adam's correction | a step Adam is told to do is checked against the code and the newest ADR first, never copied from an issue's note or a plan | 4c32199 (#898) | steps given to Adam that he has to question (target 0) | |
 | 2026-12-14 | Adam's ask | `docs/process/TO-PLAN.md`: ideas he drops off mid-work wait there, word for word, until he asks to plan them | 4c32199 (#898) | ideas Adam has to repeat (target 0) | |
 | 2026-12-13 | Adam's correction | sessions check their setup line, team and commands first and stop if one is missing; /handoff replaces a failed start (the race on prewarmed containers); the prompt carries only Adam's ask; Claude starts sessions by default, Adam's paste prompt in next-session-prompt.md; hooks find the repo from their own path (a safeguard only: a raced session runs no hook) | 08f286f, 6198322 | sessions working without the `Session setup:` line or `reviewer` (target 0); sessions doing work Adam didn't ask for (target 0) | |
