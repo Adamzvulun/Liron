@@ -1,9 +1,9 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { dateTicks, dayAt, readOut, shortDay, type Day } from './chart-math.ts';
+import { dateTicks, dayAt, stepDay, readOut, shortDay, type Day } from './chart-math.ts';
 
 const W = 320;
 const H = 140;
-const L = 30; // room left for the value axis
+const L = 40; // room left for the value axis
 const B = 20; // room below for the dates
 const T = 8;
 const PW = W - L - 4;
@@ -31,8 +31,7 @@ export function Chart({ title, days, kind, fmt, column }: Props) {
   const band = PW / n;
   const cx = (i: number) => L + band * (i + 0.5);
   const y = (v: number) => T + PH - (v / scale) * PH;
-  const total = days.reduce((s, d) => s + d.value, 0);
-  const label = `${title}, last ${n} UTC ${n === 1 ? 'day' : 'days'}: most ${fmt(max)}, ${total} in all.`;
+  const label = `${title}, last ${n} UTC ${n === 1 ? 'day' : 'days'}: most ${fmt(max)}, latest ${fmt((days[n - 1] as Day).value)}.`;
   const pts = days.map((d, i) => `${cx(i)},${y(d.value)}`);
   const at = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -40,11 +39,9 @@ export function Chart({ title, days, kind, fmt, column }: Props) {
     setPicked(dayAt(((e.clientX - r.left) / r.width) * W - L, PW, n));
   };
   const key = (e: KeyboardEvent) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (e.key === 'Home') setPicked(0);
-    else if (e.key === 'End') setPicked(n - 1);
-    else if (step) setPicked(Math.min(n - 1, Math.max(0, sel + step)));
-    else return;
+    const next = stepDay(e.key, sel, n);
+    if (next === null) return;
+    setPicked(next);
     e.preventDefault();
   };
   const chosen = days[sel] as Day;

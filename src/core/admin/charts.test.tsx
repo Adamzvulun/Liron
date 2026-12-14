@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { dateTicks, dayAt, readOut, shortDay } from './chart-math.ts';
+import { dateTicks, dayAt, readOut, stepDay, shortDay } from './chart-math.ts';
 import { Chart } from './charts.tsx';
 
 const mk = (n: number, f = (i: number) => i) =>
@@ -41,10 +41,24 @@ describe('the read-out', () => {
   });
 });
 
+describe('arrow keys', () => {
+  it('step, stop at both ends, jump with Home and End, and ignore other keys', () => {
+    expect(stepDay('ArrowLeft', 0, 7)).toBe(0);
+    expect(stepDay('ArrowLeft', 3, 7)).toBe(2);
+    expect(stepDay('ArrowRight', 6, 7)).toBe(6);
+    expect(stepDay('ArrowRight', 3, 7)).toBe(4);
+    expect(stepDay('Home', 3, 7)).toBe(0);
+    expect(stepDay('End', 3, 7)).toBe(6);
+    expect(stepDay('Tab', 3, 7)).toBeNull();
+  });
+});
+
 describe('the chart', () => {
   it('shows 0 and the max on the value axis and the last day read out', () => {
     const m = html(mk(7));
     expect(m).toContain('>6</text>');
+    expect(m).toContain('most 6 players, latest 6 players.');
+    expect(html(mk(2, () => 12000))).toContain('>12000</text>');
     expect(m).toContain('>0</text>');
     expect(m).toContain('Mar 7: 6 players');
     expect(m).toContain('>Mar 4</text>');

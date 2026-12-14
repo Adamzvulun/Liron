@@ -23,3 +23,12 @@ export function dayAt(x: number, width: number, n: number): number {
 export function readOut(d: Day, fmt: (n: number) => string): string {
   return `${shortDay(d.day)}: ${fmt(d.value)}`;
 }
+
+/** The day a key moves the read-out to, or null for a key it ignores. */
+export function stepDay(key: string, sel: number, n: number): number | null {
+  if (key === 'Home') return 0;
+  if (key === 'End') return n - 1;
+  if (key === 'ArrowLeft') return Math.min(n - 1, Math.max(0, sel - 1));
+  if (key === 'ArrowRight') return Math.min(n - 1, Math.max(0, sel + 1));
+  return null;
+}
