@@ -99,10 +99,8 @@ describe('admin_overview', () => {
   });
 
   it('counts joins and errors on their UTC day, zero on an empty day', async () => {
-    // beforeEach made all five accounts just now; move two back 3 days. Two errors 3 days ago, one today.
-    await db.exec(
-      `update auth.users set created_at = now() - interval '3 days' where id in ('${id(1)}', '${id(2)}')`,
-    );
+    // beforeEach put players 1 and 2 three days back and the rest 40; bring 3 and 4 to today. Two errors 3 days ago, one today.
+    await db.exec(`update profiles set created_at = now() where id in ('${id(3)}', '${id(4)}')`);
     const err = (n: number, ago: number, msg: string) =>
       db.exec(
         `insert into error_log (player_id, message, stack, route, version, user_agent, at)
@@ -112,7 +110,7 @@ describe('admin_overview', () => {
     await err(2, 3, 'b');
     await err(3, 0, 'c');
     const { days } = await overview(ADMIN, 'aal2');
-    expect(days[28]).toMatchObject({ joined: 3, errors: 1 }); // today: players 3, 4 and the admin
+    expect(days[28]).toMatchObject({ joined: 2, errors: 1 }); // today: players 3 and 4
     expect(days[25]).toMatchObject({ joined: 2, errors: 2 });
     expect(days[29]).toMatchObject({ joined: 0, errors: 0 });
     expect(days[10]).toMatchObject({ joined: 0, errors: 0 });

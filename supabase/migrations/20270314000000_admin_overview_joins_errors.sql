@@ -1,5 +1,5 @@
 -- Waymark: joins and errors a day in the admin overview (#915). Applies to dev on merge and to prod
--- on release. Each of the 30 UTC days gains `joined` (auth.users created that day) and `errors`
+-- on release. Each of the 30 UTC days gains `joined` (profiles created that day, as joined_7d) and `errors`
 -- (error_log rows that day); every other field, the is_admin() check and the grants stay as they were.
 
 create or replace function public.admin_overview() returns json
@@ -20,7 +20,7 @@ begin
     'days', (
       select json_agg(json_build_object('day', d.day, 'active', coalesce(a.active, 0),
                                          'minutes', coalesce(a.minutes, 0),
-                                         'joined', (select count(*) from auth.users u
+                                         'joined', (select count(*) from public.profiles u
                                                     where (u.created_at at time zone 'UTC')::date = d.day),
                                          'errors', (select count(*) from public.error_log e
                                                     where (e.at at time zone 'UTC')::date = d.day)) order by d.day)
