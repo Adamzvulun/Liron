@@ -4,11 +4,19 @@ import { supabase } from '../auth/supabase.ts';
 import { MAX_GEMS, MAX_GOLD, MAX_NOTE, giftArgs, refusalText } from './playerGift.ts';
 import { NAMES } from './players.ts';
 import { send } from './messageApi.ts';
+import { manageUser } from './requests.ts';
 
-type Client = Pick<SupabaseClient, 'rpc'>;
+type Client = Pick<SupabaseClient, 'rpc' | 'auth'>;
+/** What must be typed to delete: the player’s name, or “delete” when they have none. */
+const confirmWord = (name: string) => name || 'delete';
 type Result = { ok: boolean; text: string } | null;
 
 export function PlayerActionsView({
+  name,
+  deleting,
+  typed,
+  gone,
+  busy,
   roads,
   asking,
   gold,
@@ -20,7 +28,16 @@ export function PlayerActionsView({
   onReset,
   onField,
   onGift,
+  onAccess,
+  onDeleteAsk,
+  onTyped,
+  onDelete,
 }: {
+  name: string;
+  deleting: boolean;
+  typed: string;
+  gone: boolean;
+  busy: boolean;
   roads: readonly { subject: string }[];
   asking: string | null;
   gold: string;
@@ -32,7 +49,12 @@ export function PlayerActionsView({
   onReset: (subject: string) => void;
   onField: (f: 'gold' | 'gems' | 'note', v: string) => void;
   onGift: () => void;
+  onAccess: (on: boolean) => void;
+  onDeleteAsk: (asking: boolean) => void;
+  onTyped: (v: string) => void;
+  onDelete: () => void;
 }) {
+  if (gone) return <p role="status">{result?.text}</p>;
   return (
     <>
       <h3>Reset a road</h3>
@@ -68,6 +90,65 @@ export function PlayerActionsView({
           </li>
         ))}
       </ul>
+      <h3>Access and account</h3>
+      <p>
+        Switching access off signs the player out and stops them signing in until it is on again.
+      </p>
+      <p>
+        <button
+          type="button"
+          className="admin__tab"
+          disabled={busy}
+          onClick={() => onAccess(false)}
+        >
+          Switch off
+        </button>{' '}
+        <button type="button" className="admin__tab" disabled={busy} onClick={() => onAccess(true)}>
+          Switch on
+        </button>
+      </p>
+      {deleting ? (
+        <p>
+          <label htmlFor="delete-name">
+            Delete this account for good? Type {name ? 'the player’s name' : 'the word'},{' '}
+            {confirmWord(name)}, to confirm.
+          </label>{' '}
+          <input
+            id="delete-name"
+            type="text"
+            autoComplete="off"
+            value={typed}
+            onChange={(e) => onTyped(e.target.value)}
+          />{' '}
+          <button
+            type="button"
+            className="admin__tab"
+            disabled={busy || typed !== confirmWord(name)}
+            onClick={onDelete}
+          >
+            Yes, delete
+          </button>{' '}
+          <button
+            id="delete-keep"
+            type="button"
+            className="admin__tab"
+            onClick={() => onDeleteAsk(false)}
+          >
+            Keep
+          </button>
+        </p>
+      ) : (
+        <p>
+          <button
+            id="delete-ask"
+            type="button"
+            className="admin__tab"
+            onClick={() => onDeleteAsk(true)}
+          >
+            Delete account
+          </button>
+        </p>
+      )}
       <h3>Give gold or gems</h3>
       <p>
         <label htmlFor="gift-gold">Gold (0 to {MAX_GOLD})</label>{' '}
@@ -110,10 +191,12 @@ export function PlayerActionsView({
 
 export function PlayerActions({
   player,
+  name,
   roads,
   client = supabase,
 }: {
   player: string;
+  name: string;
   roads: readonly { subject: string }[];
   client?: Client | null;
 }) {
@@ -121,12 +204,42 @@ export function PlayerActions({
   const [form, setForm] = useState({ gold: '', gems: '', note: '' });
   const [result, setResult] = useState<Result>(null);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [gone, setGone] = useState(false);
   // The road's button and its confirm swap places, so focus follows: to Keep, then back.
   const [focus, setFocus] = useState<{ id: string } | null>(null);
   useEffect(() => {
     if (focus) document.getElementById(focus.id)?.focus();
   }, [focus, asking]);
   const args = giftArgs(player, form.gold, form.gems, form.note);
+  const manage = (action: 'ban' | 'unban' | 'delete', ok: string, after?: () => void) => {
+    if (!client || busy) return; // a double tap sends once
+    setBusy(true);
+    setResult(null);
+    client.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!data.session) throw new Error('signed out');
+        return manageUser(action, player, data.session.access_token);
+      })
+      .then(() => {
+        setResult({ ok: true, text: ok });
+        after?.();
+      })
+      .catch((e: unknown) => {
+        const text = e instanceof Error ? e.message : '';
+        setResult({
+          ok: false,
+          text: text.endsWith(' 403')
+            ? 'Couldn’t do that: this is an admin, or you.'
+            : text.endsWith(' 404')
+              ? 'That account no longer exists.'
+              : 'Couldn’t do that. Try again later.',
+        });
+      })
+      .finally(() => setBusy(false));
+  };
   const run = (fn: string, a: Record<string, unknown>, ok: string, after?: () => void) => {
     if (!client || busy) return; // a double tap sends once
     setBusy(true);
@@ -143,6 +256,11 @@ export function PlayerActions({
   };
   return (
     <PlayerActionsView
+      name={name}
+      deleting={deleting}
+      typed={typed}
+      gone={gone}
+      busy={busy}
       roads={roads}
       asking={asking}
       {...form}
@@ -157,6 +275,17 @@ export function PlayerActions({
         setFocus({ id: `reset-${s}` });
         run('admin_reset_progress', { p_player: player, p_subject: s }, `Reset ${NAMES[s] ?? s}.`);
       }}
+      onAccess={(on) => manage(on ? 'unban' : 'ban', on ? 'Access is on.' : 'Access is off.')}
+      onDeleteAsk={(a) => {
+        setDeleting(a);
+        setTyped('');
+        setFocus({ id: a ? 'delete-name' : 'delete-ask' });
+      }}
+      onTyped={setTyped}
+      onDelete={() =>
+        typed === confirmWord(name) &&
+        manage('delete', `Deleted ${name || 'the account'}.`, () => setGone(true))
+      }
       onField={(f, v) => setForm((o) => ({ ...o, [f]: v }))}
       onGift={() =>
         args &&

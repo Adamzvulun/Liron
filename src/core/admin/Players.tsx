@@ -113,7 +113,11 @@ export function PlayerPage({
           ))}
         </ul>
       )}
-      <PlayerActions player={player.id} roads={subjects.map((s) => ({ subject: s.id }))} />
+      <PlayerActions
+        player={player.id}
+        name={player.name}
+        roads={subjects.map((s) => ({ subject: s.id }))}
+      />
     </div>
   );
 }
