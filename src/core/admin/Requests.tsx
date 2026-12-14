@@ -50,7 +50,13 @@ export function RequestsView({
                   <h3>{r.name}</h3>
                   <p>{r.email}</p>
                   <p>
-                    Wants to learn <b>{r.learn ?? 'Didn’t say'}</b>
+                    {r.learn ? (
+                      <>
+                        Wants to learn <b>{r.learn}</b>
+                      </>
+                    ) : (
+                      'Didn’t say what they’d learn'
+                    )}
                   </p>
                   <p className="admin-card__meta">
                     Asked <time dateTime={r.created_at}>{r.created_at.slice(0, 10)}</time>

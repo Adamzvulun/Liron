@@ -28,7 +28,14 @@ describe('the Requests panel', () => {
   it('lists each request and counts them', () => {
     const html = draw(ROWS);
     expect(html).toContain('2 waiting');
-    for (const t of ['Dana', 'd@x.com', 'Arabic', '2027-03-02', 'Lee', 'Didn’t say']) {
+    for (const t of [
+      'Dana',
+      'd@x.com',
+      'Arabic',
+      '2027-03-02',
+      'Lee',
+      'Didn’t say what they’d learn',
+    ]) {
       expect(html).toContain(t);
     }
     expect(html).not.toContain('Yes, decline');
