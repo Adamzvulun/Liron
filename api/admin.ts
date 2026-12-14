@@ -48,7 +48,11 @@ const STATUS: Record<AdminFailure, number> = {
 };
 
 const MAX_BODY = 2_000;
-/** Each call to Supabase; five of them must add up to less than the function's 30 s. */
+/**
+ * Each call to Supabase; five of them must add up to less than the function's 30 s.
+ * shortcut: 5 s is unmeasured (Supabase sends the mail by SMTP before it answers; Resend #844
+ * isn't set up), so time one real Accept once #844 lands and set it from that.
+ */
 const TIMEOUT_MS = 5_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -44,8 +44,9 @@ describe('the Requests panel', () => {
         onDecline={() => {}}
       />,
     );
-    expect(html).toContain('Accept Dana');
+    expect(html).toContain('Accept Lee');
     expect(html).toContain('Sending…');
+    expect(html).not.toContain('Accept Dana');
     expect(html.match(/disabled=""/g)).toHaveLength(2);
   });
   it('acceptRequest sends only the id and the token, and reads already', async () => {

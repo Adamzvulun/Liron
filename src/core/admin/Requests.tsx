@@ -64,7 +64,7 @@ export function RequestsView({
                     id={`req-accept-${r.id}`}
                     type="button"
                     className="admin__tab"
-                    aria-label={`Accept ${r.name}`}
+                    aria-label={busy === r.id ? undefined : `Accept ${r.name}`}
                     disabled={busy === r.id}
                     onClick={() => onAccept?.(r.id)}
                   >
@@ -123,6 +123,7 @@ export function Requests({
     if (!client) return;
     setAsking(null);
     setFailed(false);
+    setNote(null);
     setFocus('req-heading');
     declineRequest(client, id)
       .then(() => setRows((r) => (Array.isArray(r) ? r.filter((x) => x.id !== id) : r)))
@@ -153,7 +154,10 @@ export function Requests({
         // Gone already (404): show what is really there.
         if (e instanceof Error && e.message.endsWith(' 404')) {
           loadRequests(client).then(setRows, () => setFailed(true));
-        } else setFailed(true);
+        } else {
+          setFailed(true);
+          setFocus(`req-accept-${id}`);
+        }
       })
       .finally(() => setBusy(null));
   };
