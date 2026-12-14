@@ -8,9 +8,8 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Token audit** (2026-12-12): done, PRs #811 and #812; the next `/away` is the sonnet trial (HANDOFF 231).
 
 ## 1. Needs nothing from Adam: Claude does these now
-- **Finish #844:** Resend is set up on both projects (Adam, 2026-12-14; password reset arrived). Left for Claude: the Invite template's words, one invite on dev to Adam's `+test` address, the note in RUNNING.md, and timing the 5 s invite timeout in `api/admin.ts` for real.
 Adam, 2026-12-10: work autonomously; a question that isn't major is decided as he would (CLAUDE.md, *Work autonomously*). In this order:
-0. **The admin dashboard, Adam's open epic (#836–#838), first** (Adam, 2026-12-13: "we haven't finished the admin"): #843 (Accept sends the invite: built 2026-12-14, `api/admin.ts`, tested with fetch mocked; its 5 s invite timeout is timed for real once Resend #844 is set up), then #851 (switch off, delete: built 2026-12-14), then #860 (docs and the privacy line: built 2026-12-14). #861, the release, waits on Adam trying /admin on dev; #862 is marked Later.
+0. **The admin dashboard, Adam's open epic (#836–#838), first** (Adam, 2026-12-13: "we haven't finished the admin"): #843 (Accept sends the invite: built 2026-12-14, `api/admin.ts`, tested with fetch mocked; its 5 s invite timeout is timed for real now that Resend is set up); **finish #844** (Resend set up on both projects by Adam, 2026-12-14, password reset arrived): the Invite template's words, one invite on dev to Adam's `+test` address, RUNNING.md's Email step 4 saying both projects are set, and the timeout timing), then #851 (switch off, delete: built 2026-12-14), then #860 (docs and the privacy line: built 2026-12-14). #861, the release, waits on Adam trying /admin on dev; #862 is marked Later.
 1. **Odd song videos** (#757): done 2026-12-12, four videos, each failed as designed or played (song-karaoke.md).
 2. **Niche songs, the free part** (#654): done 2026-12-10. LRCLIB has synced lyrics in Arabic script for 56 songs by niche Palestinian singers: Amal Murkus 20, Rim Banna 13, Haya Zaatry 12, Sanaa Moussa 8 and Kamilya Jubran 3. Those songs take the cheaper path, where Gemini is given LRCLIB's lines. DAM, Shadi Al Bourini, Mira Awad and Le Trio Joubran had none. The paid listen is question 1 in list 2.
 3. **More Arabic words from an open dictionary** (#565): decided as Adam would: Maknuune (Palestinian, CC BY-SA), with its share-alike kept in its own content file and credited. Research note and ADR 0065 written; epic #774, issues #775–#781. #775 and #776 built (360 ranked words). Senses curated and the ranker fixed (#792); #777 (Latin), #778 (voices) and #779 (chapters 114–124) built; #780 (credit) and #781 (roots data) built; next #782 (the root screen).
@@ -33,9 +32,10 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
     8. epic #825, Maknuune batch 2: #826–#829
 13. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
+14. **A picture beside our emails** (Adam, 2026-12-14: "looks bad"): research the options and their cost (a Google account for the sender address, BIMI), then bring him one recommendation.
+
 ## 2. Claude thinks it needs Adam (one-word answers)
 - **The sender name** reads `Waymarrk` on both projects (read back 2026-12-14); #844 asked for `Waymark`. Recommend: Waymark (Supabase → Authentication → Emails → SMTP Settings, sender name, on both).
-- **A picture beside our emails** (Adam, 2026-12-14: "looks bad"): research the options and their cost before proposing (a Google account for the sender address, BIMI), then ask.
 - **Admin dashboard: building since Adam's go, 2026-12-13** (planned 2026-12-13: `docs/research/admin-dashboard-2026-12-13.md`, ADR 0066, epics #836–#838, issues #839–#861). Built and on dev (2026-12-13): #839–#842, #846–#850, #852–#859. Left: #843, #851, #860 moved to list 1, item 0 (2026-12-13); #861 after Adam tries /admin on dev. The admin migrations (20270301–20270312) are on waymark-dev (read back 2026-12-13); waymark-prod gets them at release (#861), read back from it.
 - Earlier: Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.
 
@@ -72,7 +72,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 
 ## Done
 - **Resend read back** (#844, 2026-12-14): `waymark-dev` and `waymark-prod` both send via `smtp.resend.com:465` as `no-reply@waymarrk.com`. The "no requests waiting" on dev's /admin is expected: Friday's two requests are in `waymark-prod` (counted, 2026-12-11 the newest), and prod gets the dashboard with the release (#861).
-- **The bare domain and the sign-in addresses** (#708, Adam, 2026-12-14): waymarrk.com is Vercel's primary (`www` answers 308 to it, checked with curl). Read back from both projects: `waymark-prod` Site URL `https://waymarrk.com`, redirects localhost, `waymarrk.com/**`, `www.waymarrk.com/**`; `waymark-dev` Site URL `https://dev.waymarrk.com`, redirects localhost and `dev.waymarrk.com`. Resend (#844) is next.
+- **The bare domain and the sign-in addresses** (#708, Adam, 2026-12-14): waymarrk.com is Vercel's primary (`www` answers 308 to it, checked with curl). Read back from both projects: `waymark-prod` Site URL `https://waymarrk.com`, redirects localhost, `waymarrk.com/**`, `www.waymarrk.com/**`; `waymark-dev` Site URL `https://dev.waymarrk.com`, redirects localhost and `dev.waymarrk.com`.
 - **v1.17.0 released** (2026-12-10, #791): DB migrate, the Tarab upload and the tag passed; the live database has the new tables.
 - **Niche songs** (#654, 2026-12-10): 3 of 5 listened on dev (Amal Murkus with Tarab's words, Rim Banna and Haya Zaatry by ear); the other 2 hit the test account's daily limit and run tomorrow. LRCLIB had missed every mixed-script YouTube title: fixed (a second search by the title's Latin words), 5 of 5 found.
 - **Retro 9's #36, #37, #40 applied** (Adam's yes, 2026-12-10).
