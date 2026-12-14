@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { TABS } from './gate.ts';
+import { nextTab, TABS } from './gate.ts';
 import { adminStep, type MfaClient, type Step } from './mfa.ts';
 import { MfaStep } from './MfaStep.tsx';
 import { Errors } from './Errors.tsx';
@@ -11,21 +11,23 @@ import { Stats } from './Stats.tsx';
 import { Test } from './Test.tsx';
 import './admin.css';
 
-/** Tabs per the WAI-ARIA pattern: arrows, Home and End move; only the chosen tab is in the tab order. */
+const ICONS: Record<(typeof TABS)[number], string> = {
+  Home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+  People:
+    'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 010 7M18 14c2 .7 4 2.5 4 6',
+  Health: 'M12 21s-9-5.5-9-12a5 5 0 019-3 5 5 0 019 3c0 6.5-9 12-9 12zM6 12h3l2-3 2 5 1.5-2H18',
+  Tools: 'M14 6l4 4M3 21l9-9M12 12l-2-2 6-6 4 4-6 6-2-2',
+};
+
+/** Sections per the WAI-ARIA tabs pattern: arrows, Home and End move; only the chosen tab is in the tab order. A bar at the bottom on a phone, a rail at the side from 900 px (admin.css). */
 function AdminTabs() {
   const [at, setAt] = useState(0);
+  // Requests waiting, reported by the Requests panel's own load (no second fetch); null until it lands.
+  const [waiting, setWaiting] = useState<number | null>(null);
+  const badge = (name: string) => (name === 'People' && waiting ? waiting : 0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKey = (e: KeyboardEvent) => {
-    const to =
-      e.key === 'ArrowRight'
-        ? (at + 1) % TABS.length
-        : e.key === 'ArrowLeft'
-          ? (at + TABS.length - 1) % TABS.length
-          : e.key === 'Home'
-            ? 0
-            : e.key === 'End'
-              ? TABS.length - 1
-              : null;
+    const to = nextTab(e.key, at, TABS.length);
     if (to === null) return;
     e.preventDefault();
     setAt(to);
@@ -33,8 +35,8 @@ function AdminTabs() {
   };
   return (
     <main className="place-screen admin" data-ground="cobble">
-      <h1 className="place-screen__title">Admin</h1>
-      <div role="tablist" aria-label="Admin" className="admin__tabs" onKeyDown={onKey}>
+      <h1 className="visually-hidden">Admin</h1>
+      <div role="tablist" aria-label="Admin" className="admin__nav" onKeyDown={onKey}>
         {TABS.map((name, i) => (
           <button
             key={name}
@@ -47,10 +49,19 @@ function AdminTabs() {
             aria-selected={i === at}
             aria-controls={`admin-panel-${name}`}
             tabIndex={i === at ? 0 : -1}
-            className="admin__tab"
+            className="admin__navtab"
             onClick={() => setAt(i)}
           >
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="admin__icon">
+              <path d={ICONS[name]} />
+            </svg>
             {name}
+            {badge(name) > 0 && (
+              <span className="admin__badge">
+                {badge(name)}
+                <span className="visually-hidden"> waiting</span>
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -63,20 +74,21 @@ function AdminTabs() {
           hidden={i !== at}
           className="admin__panel"
         >
-          {name === 'Requests' ? (
-            <Requests />
-          ) : name === 'Stats' ? (
+          {name === 'Home' ? (
             <Stats />
-          ) : name === 'Players' ? (
-            <Players />
-          ) : name === 'Errors' ? (
+          ) : name === 'People' ? (
+            <>
+              <Requests onCount={setWaiting} />
+              <Players />
+            </>
+          ) : name === 'Health' ? (
             <Errors />
-          ) : name === 'Message' ? (
-            <Message />
-          ) : name === 'Test' ? (
-            <Test />
           ) : (
-            <Log active={i === at} />
+            <>
+              <Message />
+              <Test />
+              <Log active={i === at} />
+            </>
           )}
         </section>
       ))}

@@ -30,16 +30,17 @@ test('an admin sees the tabs, moves with the arrow keys, and axe is clean', asyn
   await asking(page, true);
   await page.goto('/admin');
   const tabs = page.getByRole('tab');
-  await expect(tabs).toHaveCount(7);
-  await expect(page.getByRole('tab', { name: 'Requests' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  await page.getByRole('tab', { name: 'Requests' }).focus();
+  await expect(tabs).toHaveCount(4);
+  await expect(page.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Home' }).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', { name: 'Stats' })).toBeFocused();
-  await expect(page.getByRole('tab', { name: 'Stats' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel', { name: 'Stats' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'People' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'People' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: 'People' })).toBeVisible();
+  await page.keyboard.press('End');
+  await expect(page.getByRole('tab', { name: 'Tools' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Home' })).toBeFocused();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -84,8 +85,8 @@ test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ p
     }),
   );
   await page.goto('/admin');
-  await page.getByRole('tab', { name: 'Stats' }).click();
-  const panel = page.getByRole('tabpanel', { name: 'Stats' });
+  await page.getByRole('tab', { name: 'Home' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Home' });
   await expect(panel.getByText('1,234')).toBeVisible();
   await expect(panel.getByRole('meter')).toHaveCount(4);
   await expect(panel.getByRole('meter', { name: 'Database size' })).toBeVisible();
@@ -108,7 +109,7 @@ test('the Stats tab shows the road tables, and axe is clean', async ({ page }) =
     }),
   );
   await page.goto('/admin');
-  await page.getByRole('tab', { name: 'Stats' }).click();
+  await page.getByRole('tab', { name: 'Home' }).click();
   const table = page.getByRole('table', { name: /Morse road/ });
   await expect(table.getByRole('row', { name: /^\S.* 2 2$/ })).toBeVisible();
   const { violations } = await new AxeBuilder({ page })
@@ -140,8 +141,8 @@ test('the Errors tab lists the groups, opens a stack, and axe is clean', async (
     route.fulfill({ json: 'TypeError: x\n    at render (app.js:1:1)' }),
   );
   await page.goto('/admin');
-  await page.getByRole('tab', { name: 'Errors' }).click();
-  const panel = page.getByRole('tabpanel', { name: 'Errors' });
+  await page.getByRole('tab', { name: 'Health' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Health' });
   await expect(panel).toContainText('Cannot read properties of undefined');
   await expect(panel).toContainText('5 times · 2 players');
   const show = panel.getByRole('button', { name: 'Show stack' });
@@ -188,7 +189,9 @@ test('the Requests tab lists sign-ups, asks before declining, and axe is clean',
     return route.fulfill({ status: 204, body: '' });
   });
   await page.goto('/admin');
-  await expect(page.getByText('2 waiting')).toBeVisible();
+  await page.getByRole('tab', { name: 'People' }).click();
+  await expect(page.getByRole('heading', { name: '2 waiting' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'People 2 waiting' })).toBeVisible();
   await expect(page.getByText('dana@example.com')).toBeVisible();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -199,11 +202,12 @@ test('the Requests tab lists sign-ups, asks before declining, and axe is clean',
   await expect(page.getByRole('button', { name: 'Yes, decline' })).toBeFocused();
   await page.getByRole('button', { name: 'Keep', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Decline Dana' })).toBeFocused();
-  await expect(page.getByText('2 waiting')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '2 waiting' })).toBeVisible();
   await page.getByRole('button', { name: 'Decline Dana' }).click();
   await page.getByRole('button', { name: 'Yes, decline' }).click();
-  await expect(page.getByText('1 waiting')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '1 waiting' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '1 waiting' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'People 1 waiting' })).toBeVisible();
   await expect(page.getByText('dana@example.com')).toHaveCount(0);
 });
 
@@ -231,10 +235,11 @@ test('a decline of a row already gone refetches the list', async ({ page }) => {
     route.fulfill({ status: 404, json: { code: 'P0002', message: 'no such request' } }),
   );
   await page.goto('/admin');
+  await page.getByRole('tab', { name: 'People' }).click();
   await expect(page.getByText('dana@example.com')).toBeVisible();
   await page.getByRole('button', { name: 'Decline Dana' }).click();
   await page.getByRole('button', { name: 'Yes, decline' }).click();
-  await expect(page.getByText('1 waiting')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '1 waiting' })).toBeVisible();
   await expect(page.getByText('dana@example.com')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '1 waiting' })).toBeFocused();
 });
@@ -261,7 +266,7 @@ test('the Players tab searches, opens a player’s roads, and axe is clean', asy
     return route.fulfill({ json: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }] });
   });
   await page.goto('/admin');
-  await page.getByRole('tab', { name: 'Players' }).click();
+  await page.getByRole('tab', { name: 'People' }).click();
   await page.getByRole('searchbox').fill('NOA@');
   await expect(page.getByRole('button', { name: 'Dana' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Noa' }).click();
@@ -293,8 +298,8 @@ test('the Log tab lists the actions, and axe is clean', async ({ page }) => {
     }),
   );
   await page.goto('/admin');
-  await page.getByRole('tab', { name: 'Log' }).click();
-  const panel = page.getByRole('tabpanel', { name: 'Log' });
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Tools' });
   await expect(panel).toContainText('decline_request');
   await expect(panel).toContainText('domain example.com');
   const { violations } = await new AxeBuilder({ page })
@@ -314,7 +319,7 @@ const testTab = async (page: import('@playwright/test').Page) => {
       calls.push({ rpc: 'save_subject_state', args: r.postDataJSON() });
   });
   await page.goto('/admin');
-  await page.getByRole('tab', { name: 'Test' }).click();
+  await page.getByRole('tab', { name: 'Tools' }).click();
   await expect(page.getByRole('button', { name: 'Unlock everything' })).toBeVisible();
   return calls;
 };
@@ -364,7 +369,7 @@ test('Unlock everything saves every road, and a door shut before is open after',
   await page.goto('/signal-tower?open=far');
   await expect(page.getByText('Opens once you’ve passed the Lamp Signal.')).toBeVisible();
   await page.goto('/admin');
-  await page.getByRole('tab', { name: 'Test' }).click();
+  await page.getByRole('tab', { name: 'Tools' }).click();
   await page.getByRole('button', { name: 'Unlock everything' }).click();
   await page.getByRole('button', { name: 'Yes, do it' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'every step' })).toBeVisible();
@@ -522,18 +527,18 @@ test('the Message tab posts, asks before clearing, and axe is clean', async ({ p
     });
   }
   await page.goto('/admin');
-  await page.getByRole('tab', { name: 'Message' }).click();
-  const panel = page.getByRole('tabpanel', { name: 'Message' });
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Tools' });
   await expect(panel.getByRole('button', { name: 'Post' })).toBeDisabled();
-  await panel.getByLabel('Message').fill('Maintenance tonight');
+  await panel.getByLabel('Message', { exact: true }).fill('Maintenance tonight');
   await expect(panel.getByText('19 of 280 characters')).toBeVisible();
   await panel.getByRole('button', { name: 'Post' }).click();
   await expect(panel.getByText('Posted.')).toBeVisible();
   expect(calls).toEqual(['admin_post_announcement {"p_text":"Maintenance tonight","p_days":7}']);
   await panel.getByRole('button', { name: 'Clear' }).click();
   await expect(panel.getByText('Clear the message for everyone?')).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Keep' })).toBeFocused();
-  await panel.getByRole('button', { name: 'Keep' }).click();
+  await expect(panel.getByRole('button', { name: 'Keep', exact: true })).toBeFocused();
+  await panel.getByRole('button', { name: 'Keep', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Clear' })).toBeFocused();
   await panel.getByRole('button', { name: 'Clear' }).click();
   expect(calls).toHaveLength(1);
@@ -582,13 +587,13 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
     });
   }
   await page.goto('/admin');
-  await page.getByRole('tab', { name: 'Players' }).click();
+  await page.getByRole('tab', { name: 'People' }).click();
   await page.getByRole('button', { name: 'Noa' }).click();
-  const panel = page.getByRole('tabpanel', { name: 'Players' });
+  const panel = page.getByRole('tabpanel', { name: 'People' });
   await panel.getByRole('button', { name: 'Reset Morse road' }).click();
   await expect(panel.getByText('Reset Morse road for this player?')).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Keep' })).toBeFocused();
-  await panel.getByRole('button', { name: 'Keep' }).click();
+  await expect(panel.getByRole('button', { name: 'Keep', exact: true })).toBeFocused();
+  await panel.getByRole('button', { name: 'Keep', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Reset Morse road' })).toBeFocused();
   expect(calls).toEqual([]);
   await panel.getByRole('button', { name: 'Reset Morse road' }).click();
@@ -615,7 +620,7 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
   await panel.getByLabel(/^Gems/).fill('2');
   await panel.getByLabel(/^Why/).fill('again');
   await panel.getByRole('button', { name: 'Give' }).click();
-  await expect(panel.getByRole('alert')).toContainText('hasn’t started');
+  await expect(panel.getByRole('alert').filter({ hasText: 'hasn’t started' })).toBeVisible();
 });
 
 test('Accept sends only the id, drops the row, and handles already, a failure and a gone row', async ({
@@ -652,7 +657,8 @@ test('Accept sends only the id, drops the row, and handles already, a failure an
     return route.fulfill({ json: { ok: true } });
   });
   await page.goto('/admin');
-  await expect(page.getByText('4 waiting')).toBeVisible();
+  await page.getByRole('tab', { name: 'People' }).click();
+  await expect(page.getByRole('heading', { name: '4 waiting' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Accept Dana' }).click();
   await expect(page.getByRole('heading', { name: '3 waiting' })).toBeFocused();
@@ -662,16 +668,16 @@ test('Accept sends only the id, drops the row, and handles already, a failure an
 
   await page.getByRole('button', { name: 'Accept Lee' }).click();
   await expect(page.getByText('Already a player')).toBeVisible();
-  await expect(page.getByText('2 waiting')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '2 waiting' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Accept Kim' }).click();
-  await expect(page.getByRole('alert')).toContainText('Couldn’t do that one');
+  await expect(page.getByRole('alert').filter({ hasText: 'Couldn’t do that one' })).toBeVisible();
   await expect(page.getByText('kim@example.com')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Accept Kim' })).toBeFocused();
 
   const before = loads;
   await page.getByRole('button', { name: 'Accept Sam' }).click();
-  await expect(page.getByText('1 waiting')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '1 waiting' })).toBeVisible();
   expect(loads).toBeGreaterThan(before);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -710,9 +716,9 @@ test('a player’s page switches access off and deletes after the name is typed'
     return route.fulfill({ json: { ok: true } });
   });
   await page.goto('/admin');
-  await page.getByRole('tab', { name: 'Players' }).click();
+  await page.getByRole('tab', { name: 'People' }).click();
   await page.getByRole('button', { name: 'Noa' }).click();
-  const panel = page.getByRole('tabpanel', { name: 'Players' });
+  const panel = page.getByRole('tabpanel', { name: 'People' });
   await panel.getByRole('button', { name: 'Switch off' }).click();
   await expect(panel.getByText('Access is off.')).toBeVisible();
   await expect(panel.getByText(/· Access off/)).toBeVisible();
@@ -784,7 +790,7 @@ test('a listed account opens the sheet from the purse, and closing returns to th
   await button.click();
   const sheet = page.getByRole('dialog', { name: 'Keeper’s room' });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('tab')).toHaveCount(7);
+  await expect(sheet.getByRole('tab')).toHaveCount(4);
   await expect(page.getByRole('button', { name: 'Close the keeper’s room' })).toBeFocused();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -813,7 +819,7 @@ test('/admin opens the city with the sheet open for a listed account, and closin
   await listed(page, true);
   await page.goto('/admin');
   const sheet = page.getByRole('dialog', { name: 'Keeper’s room' });
-  await expect(sheet.getByRole('tab')).toHaveCount(7);
+  await expect(sheet.getByRole('tab')).toHaveCount(4);
   await page.getByRole('button', { name: 'Close the keeper’s room' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
