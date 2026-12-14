@@ -4,7 +4,7 @@ Waymark is hosted on **Vercel's free Hobby plan**, connected to this GitHub repo
 
 | Branch | Vercel environment | Who sees it |
 |---|---|---|
-| `main` | **Production**: the live site, **https://www.waymarrk.com** (`waymarrk.com` redirects to it; the old https://waymark-phi.vercel.app still works) | Anyone with the link; the app requires login (#16) |
+| `main` | **Production**: the live site, **https://waymarrk.com** (`www.waymarrk.com` redirects to it, #708; the old https://waymark-phi.vercel.app still works) | Anyone with the link; the app requires login (#16) |
 | `dev` | **Preview**, at **https://dev.waymarrk.com** (the domain is assigned to the `dev` branch; the old branch URL https://waymark-git-dev-adamzvuluns-projects.vercel.app still works): the live dev site | Only people logged into the Vercel account (Deployment Protection) |
 | other branches | **Preview**, one URL per push, plus a stable per-branch URL. **None** for Claude's `claude/…` branches and `release/…` branches ([ADR 0057](../decisions/0057-fewer-deploys.md)) | Same as `dev` |
 
