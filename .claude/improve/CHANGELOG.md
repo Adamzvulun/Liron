@@ -48,7 +48,7 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
-| 2026-12-14 | Adam's correction | words a player reads describe Waymark as index.html does and use no team words (landing page and the like); writer and reviewer check both | b6e0fe2 | player-facing wording Adam has to correct (target 0) | |
+| 2026-12-14 | Adam's correction | words a player reads describe Waymark as index.html does and use no team words (landing page and the like); writer and reviewer check both | b6e0fe2, 2293197 | player-facing wording Adam has to correct (target 0) | |
 | 2026-12-14 | Adam's correction | /handoff copies any message of Adam's not yet fully done, word for word, into the HANDOFF item and the new session's prompt, each part marked done or not | 294682a | Adam's asks dropped across a handoff (target 0) | |
 | 2026-12-14 | Adam's correction | a step Adam is told to do is checked against the code and the newest ADR first, never copied from an issue's note or a plan | 4c32199 (#898) | steps given to Adam that he has to question (target 0) | |
 | 2026-12-14 | Adam's ask | `docs/process/TO-PLAN.md`: ideas he drops off mid-work wait there, word for word, until he asks to plan them | 4c32199 (#898) | ideas Adam has to repeat (target 0) | |
