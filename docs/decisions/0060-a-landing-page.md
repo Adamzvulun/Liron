@@ -43,9 +43,9 @@ Four things need deciding: how the page is built, how it sits in front of the ap
 
 **The form: option (a).**
 - A table `testing_requests`: a name (up to 80 characters), an email address (up to 254, unique, stored lowercase), an optional "what would you like to learn?" (up to 300), the consent time and the creation time. No IP address is stored.
-- Row-level security is on, with no policies, so no player can read or write it. Only `api/testing.ts` writes, with the server's secret key, in the pattern of `api/join.ts`. Adam reads the rows in Supabase's Table Editor.
+- Row-level security is on, with no policies, so no player can read or write it. Only `api/testing.ts` writes, with the server's secret key, in the pattern of `api/join.ts`. Adam reads the rows in Supabase's Table Editor. *Amended by [0066](0066-the-admin-dashboard.md): the dashboard's Requests tab reads them.*
 - Against abuse, with no CAPTCHA service: a hidden honeypot field, the body capped at 2 kB, input validated, the consent box required, and a table-wide cap of 50 new rows a day, checked in the database. A repeat email gets the same thank-you as a new one, so the form can't be used to check whether someone has signed up.
-- Kept only to invite people. A row is deleted on request, or once the person is invited or turned down (Adam does this in the Table Editor). The page says so in one line beside the button.
+- Kept only to invite people. A row is deleted on request, or once the person is invited or turned down (Adam does this in the Table Editor). *Amended by [0066](0066-the-admin-dashboard.md): Accept and Decline on the dashboard's Requests tab delete the row.* The page says so in one line beside the button.
 - No emails are sent, to Adam or to the person. That would need an email service: a separate question.
 
 **Analytics: Vercel Web Analytics, on the landing page only**, with no npm package. It's one deferred script tag, `/_vercel/insights/script.js`, served from our own origin, so the CSP doesn't change. The snippet's inline `window.va` queue stub is left out, since the page never calls `va()` and page views are counted without it. The app gets no analytics unless Adam asks. 16.5 checks on a preview deploy that the script is served ahead of the rewrite.
