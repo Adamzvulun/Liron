@@ -50,6 +50,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 
 - Docs are Markdown in git. If code and docs disagree, fix whichever one is wrong in the same PR. When a change alters a fact other docs restate (a status, version, rule, count, name), grep the repo for its old and new wording before review and fix every place, including the feature's row in `docs/process/FEATURE-MAP.md`, STATUS, PLAN and VERSIONS.
 - **American English** in everything a player sees: practice (not practise), traveler, color, gray, center. `tests/spelling.test.ts` checks the app and `content/`. Stored ids and keys (`hairColour`, the `grey` hair id) stay as saved profiles use them. Fix docs to American as you touch them (#126).
+- **Words a player reads are plain and true** (Adam, 2026-12-14). Waymark is described as the site does ("a learning hub that plays like a game", `index.html`), never as one subject or the city. No team words (landing page, dashboard, template, Site URL): name what a player sees, such as `waymarrk.com`. The writer and `reviewer` check every player-facing line against both.
 - Content (letters, words, Morse characters, lessons) is **data**, not code. It lives in `content/` once that exists.
 - Commits are small, written in the imperative mood, and reference an issue where one exists.
 - Don't pick a technology without an ADR.
