@@ -9,7 +9,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 
 ## 1. Needs nothing from Adam: Claude does these now
 Adam, 2026-12-10: work autonomously; a question that isn't major is decided as he would (CLAUDE.md, *Work autonomously*). In this order:
-0. **The keeper's room, Adam's open epic (#907–#909), first once he says go** (planned 2026-12-14: `docs/research/keepers-room-2026-12-14.md`, ADR 0067): the admin dashboard inside the game on both sites, designed, with graphs, on a separate account. Start with #910 (the mockup, for his OK), then in each issue's *Depends on* order. The dashboard's first build (#836–#838) is done; #861, the release, now waits for #907, #908 and #922.
+0. **The keeper's room, Adam's open epic (#907–#909), first once he says go** (planned 2026-12-14: `docs/research/keepers-room-2026-12-14.md`, ADR 0067): the admin dashboard inside the game on both sites, designed, with graphs, on a separate account. Start with #910 (the mockup, for his OK), then in each issue's *Depends on* order. The dashboard's first build (#836–#838) is done; whether #861 waits for it is Adam's call (list 2). Left from #844: time `api/admin.ts`'s 5 s invite timeout with one real Accept on dev.
 1. **Odd song videos** (#757): done 2026-12-12, four videos, each failed as designed or played (song-karaoke.md).
 2. **Niche songs, the free part** (#654): done 2026-12-10. LRCLIB has synced lyrics in Arabic script for 56 songs by niche Palestinian singers: Amal Murkus 20, Rim Banna 13, Haya Zaatry 12, Sanaa Moussa 8 and Kamilya Jubran 3. Those songs take the cheaper path, where Gemini is given LRCLIB's lines. DAM, Shadi Al Bourini, Mira Awad and Le Trio Joubran had none. The paid listen is question 1 in list 2.
 3. **More Arabic words from an open dictionary** (#565): decided as Adam would: Maknuune (Palestinian, CC BY-SA), with its share-alike kept in its own content file and credited. Research note and ADR 0065 written; epic #774, issues #775–#781. #775 and #776 built (360 ranked words). Senses curated and the ranker fixed (#792); #777 (Latin), #778 (voices) and #779 (chapters 114–124) built; #780 (credit) and #781 (roots data) built; next #782 (the root screen).
@@ -34,7 +34,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 
 
 ## 2. Claude thinks it needs Adam (one-word answers)
-- **The keeper's room plan** (2026-12-14, ADR 0067, #907–#923): go? Recommended: yes, starting with the mockup (#910). Also: send the invites to the two people waiting on the live site now, before the release? Recommended: yes (it emails them, through Resend).
+- **The keeper's room plan** (2026-12-14, ADR 0067, #907–#923): go? Recommended: yes, starting with the mockup (#910). And the release: v1.19.0 now with today's `/admin`, the room next (recommended, his friend gets in this week), or wait for the room? (plan doc, *Adam's call*).
 - Earlier: Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.
 
 ## 3. Only Adam can do these (workarounds tried)
