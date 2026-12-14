@@ -21,7 +21,7 @@ const dayTitle = (at: string) =>
 const timeOf = (at: string) =>
   new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-/** What the list draws for each state: a dated timeline, a heading per day. */
+/** What the list draws for each state: a dated timeline, a heading per day under Log. */
 export function LogList({ state }: { state: State }) {
   if (state === 'loading') return <p role="status">Loading the log…</p>;
   if (state === 'error') return <p role="alert">Couldn’t load the log. Try again in a moment.</p>;
@@ -31,9 +31,9 @@ export function LogList({ state }: { state: State }) {
       <p className="admin__hint">Showing the latest 100</p>
       {groupByDay(state).map((g) => (
         <section key={g.day} className="admin__day" aria-labelledby={`log-${g.day}`}>
-          <h2 id={`log-${g.day}`} className="admin__dayhead">
+          <h3 id={`log-${g.day}`} className="admin__dayhead">
             {dayTitle(g.at)}
-          </h2>
+          </h3>
           <ul className="admin__log">
             {g.entries.map((e, i) => (
               <li key={`${e.at}-${i}`} className="admin__entry">
@@ -71,5 +71,10 @@ export function Log({
     };
   }, [client, active]);
   if (!client) return <p role="alert">Couldn’t reach the database.</p>;
-  return <LogList state={state} />;
+  return (
+    <>
+      <h2 className="tool__head">Log</h2>
+      <LogList state={state} />
+    </>
+  );
 }

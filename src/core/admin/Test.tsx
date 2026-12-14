@@ -15,7 +15,7 @@ function Confirm({ text, onYes, onKeep }: { text: string; onYes: () => void; onK
   return (
     <>
       <span role="status">{text}</span>
-      <button id="test-yes" type="button" className="admin__tab admin__tab--go" onClick={onYes}>
+      <button id="test-yes" type="button" className="admin__tab" onClick={onYes}>
         Yes, do it
       </button>
       <button type="button" className="admin__tab" onClick={onKeep}>

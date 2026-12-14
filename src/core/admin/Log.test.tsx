@@ -34,10 +34,10 @@ describe('the log list', () => {
       e({ at: '2027-03-06T12:00:00Z', action: 'noon' }),
       e({ at: '2027-03-05T12:00:00Z', action: 'before' }),
     ]);
-    expect(html.match(/<h2/g)).toHaveLength(2);
+    expect(html.match(/<h3/g)).toHaveLength(2);
     expect(html.match(/<section/g)).toHaveLength(2);
     expect(html.indexOf('late')).toBeLessThan(html.indexOf('noon'));
-    expect(html.indexOf('noon')).toBeLessThan(html.indexOf('<h2', html.indexOf('noon')));
+    expect(html.indexOf('noon')).toBeLessThan(html.indexOf('<h3', html.indexOf('noon')));
   });
   it('groups only neighbors of one day, and keeps a single entry whole', () => {
     expect(groupByDay([])).toEqual([]);
