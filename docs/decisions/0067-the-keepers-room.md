@@ -1,6 +1,6 @@
 # 0067 — The keeper's room: the admin dashboard inside the game, designed, with graphs, on a separate account
 
-- **Status:** Proposed (2026-12-14, waiting for Adam's go).
+- **Status:** Accepted (2026-12-14: Adam's "Go", and "Build this look" for the mockup).
 - **Date:** 2026-12-14
 - **Plan:** [keepers-room-2026-12-14.md](../research/keepers-room-2026-12-14.md).
 - **Amends:** [0066](0066-the-admin-dashboard.md), Option 3 ("`/admin` in the same app") and its Decision's `/admin` line.

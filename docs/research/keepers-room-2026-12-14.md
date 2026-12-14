@@ -37,7 +37,7 @@ Each issue is about 30–60 minutes; its *Depends on* gives the order.
   - #920 Tools (after #913)
   - #921 The phone and accessibility pass, the docs and the cleanup (last: after #912, #916–#920)
 - **#909 A separate keeper account**
-  - #922 On dev (can start now; needs Adam's phone)
+  - #922 On dev (done 2026-12-14)
   - #923 On the live site (after the release)
 - **#861 Release v1.19.0:** waits for #907, #908 and #922 only if Adam picks b below.
 
