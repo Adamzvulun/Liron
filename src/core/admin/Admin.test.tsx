@@ -68,7 +68,7 @@ describe('the Stats panel', () => {
     expect(html).toContain('Minutes in 7 days');
     expect(html.match(/<rect /g)).toHaveLength(30);
     expect(html).toContain('role="img"');
-    expect(html.match(/<tr>/g)).toHaveLength(31);
+    expect(html.match(/<tr>/g)).toHaveLength(62); // two charts: a header and 30 days each
   });
   it('shows loading and error states', () => {
     expect(renderToStaticMarkup(<StatsView data={null} />)).toContain('Counting');

@@ -61,32 +61,79 @@
   font-weight: 700;
 }
 
-.admin-stats__chart {
+.admin-chart {
   margin: 14px 0 0;
-}
-
-.admin-stats__chart svg {
-  display: block;
-  width: 100%;
-  height: 120px;
+  padding: 10px 12px;
   background: var(--vellum);
+  color: var(--ink);
   border: 2px solid var(--ink);
   border-radius: var(--radius-card);
 }
 
-.admin-stats__chart rect {
-  fill: var(--wood);
+.admin-chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
 }
 
-.admin-stats__axis {
+.admin-chart__plot {
+  touch-action: pan-y;
+  border-radius: 6px;
+}
+
+.admin-chart__plot:focus-visible {
+  outline: 3px solid var(--guild-morse-ink);
+  outline-offset: 2px;
+}
+
+.admin-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.admin-chart text {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+
+.admin-chart__axis,
+.admin-chart__pick {
   stroke: var(--ink);
   stroke-width: 1;
 }
 
-.admin-stats__ends {
-  display: flex;
-  justify-content: space-between;
+.admin-chart__pick {
+  stroke-dasharray: 2 2;
+}
+
+.admin-chart__line {
+  fill: none;
+  stroke: var(--guild-morse-ink);
+  stroke-width: 2;
+}
+
+.admin-chart__area {
+  fill: var(--guild-morse-ink);
+  opacity: 0.18;
+}
+
+.admin-chart__bar {
+  fill: var(--wood);
+}
+
+.admin-chart__dot {
+  fill: var(--vellum);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.admin-chart__hint {
+  margin: 4px 0 0;
   font-size: 0.8rem;
+  text-align: right;
 }
 
 @media (min-width: 640px) {
