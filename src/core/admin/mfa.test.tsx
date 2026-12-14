@@ -158,7 +158,8 @@ describe('the screens', () => {
     expect(html).toContain('autoComplete="one-time-code"');
     expect(html).not.toContain('tablist');
   });
-  it('the code step is a sheet body, not a page, and onDone is what reloads to the sections', () => {
+  // That a right code calls onDone and the sheet then shows the sections is the e2e 'a right code opens the tabs'.
+  it('the code step is a sheet body, not a page, and the tabs step shows the sections', () => {
     const html = renderToStaticMarkup(
       <AdminView
         step={{ kind: 'code', factorId: 'f' }}
