@@ -92,8 +92,11 @@ export function RequestsView({
 
 export function Requests({
   client = supabase,
+  onCount,
 }: {
   client?: Pick<SupabaseClient, 'rpc' | 'auth'> | null;
+  /** Told how many are waiting each time the list is known (the keeper's People badge). */
+  onCount?: (n: number) => void;
 }) {
   const [rows, setRows] = useState<SignUp[] | null | 'error'>(null);
   const [asking, setAsking] = useState<string | null>(null);
@@ -112,6 +115,9 @@ export function Requests({
       live = false;
     };
   }, [client]);
+  useEffect(() => {
+    if (Array.isArray(rows)) onCount?.(rows.length);
+  }, [rows, onCount]);
   useEffect(() => {
     if (focus) document.getElementById(focus)?.focus();
   }, [focus, rows, asking]);
