@@ -8,6 +8,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **Token audit** (2026-12-12): done, PRs #811 and #812; the next `/away` is the sonnet trial (HANDOFF 231).
 
 ## 1. Needs nothing from Adam: Claude does these now
+- **Finish #844:** Resend is set up on both projects (Adam, 2026-12-14; password reset arrived). Left for Claude: the Invite template's words, one invite on dev to Adam's `+test` address, the note in RUNNING.md, and timing the 5 s invite timeout in `api/admin.ts` for real.
 Adam, 2026-12-10: work autonomously; a question that isn't major is decided as he would (CLAUDE.md, *Work autonomously*). In this order:
 0. **The admin dashboard, Adam's open epic (#836–#838), first** (Adam, 2026-12-13: "we haven't finished the admin"): #843 (Accept sends the invite: built 2026-12-14, `api/admin.ts`, tested with fetch mocked; its 5 s invite timeout is timed for real once Resend #844 is set up), then #851 (switch off, delete: built 2026-12-14), then #860 (docs and the privacy line: built 2026-12-14). #861, the release, waits on Adam trying /admin on dev; #862 is marked Later.
 1. **Odd song videos** (#757): done 2026-12-12, four videos, each failed as designed or played (song-karaoke.md).
@@ -33,11 +34,13 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 13. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
 ## 2. Claude thinks it needs Adam (one-word answers)
+- **The sender name** reads `Waymarrk` on both projects (read back 2026-12-14); #844 asked for `Waymark`. Recommend: Waymark (Supabase → Authentication → Emails → SMTP Settings, sender name, on both).
+- **A picture beside our emails** (Adam, 2026-12-14: "looks bad"): research the options and their cost before proposing (a Google account for the sender address, BIMI), then ask.
 - **Admin dashboard: building since Adam's go, 2026-12-13** (planned 2026-12-13: `docs/research/admin-dashboard-2026-12-13.md`, ADR 0066, epics #836–#838, issues #839–#861). Built and on dev (2026-12-13): #839–#842, #846–#850, #852–#859. Left: #843, #851, #860 moved to list 1, item 0 (2026-12-13); #861 after Adam tries /admin on dev. The admin migrations (20270301–20270312) are on waymark-dev (read back 2026-12-13); waymark-prod gets them at release (#861), read back from it.
 - Earlier: Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.
 
 ## 3. Only Adam can do these (workarounds tried)
-- **Resend for Supabase's mail** (#844, free) and **an admin account per site with an authenticator** (#845): the admin dashboard's invite email and sign-in.
+- **An admin account per site with an authenticator** (#845): the admin dashboard's sign-in. On dev first; prod has no `admins` table until the release (#861).
 - **Listen on the live site after v1.18.0** (his go came without listening, 2026-12-12; his ear; Whisper can't judge these; steps in `docs/process/releases/v1.18.0.md`, For Adam): the eight forms to a woman (#783, #823: تفضّلي and بدِّك كيس؟ are new and on dev only), **لو سمحتي first** (Whisper hears it as لو سمحت, so it may sound masculine), and a few Maknuune word voices with ح and ع (#778). A clip he rejects is re-voiced or dropped.
 - **The YouTube key** (#644, the video's description as a lyrics hint): Adam's OK came on 2026-12-10, but `gcloud` here holds no valid Google login (UNAUTHENTICATED), so it can't be done from here. His steps, about 3 minutes: in the songs' Google Cloud project, open APIs & Services, enable "YouTube Data API v3", then Credentials → Create credentials → API key → restrict it to that API. Paste it into Vercel as `YOUTUBE_API_KEY` (dev and production), then tell Claude.
 - **The backups' restore drill** (#645): needs his age private key, which only he holds. One command: `scripts/backup-restore-check.sh`.
@@ -68,6 +71,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 - **Not changed, by recorded decisions:** a model call that fails still spends the player's check or reply (ADR 0014, ADR 0036: "amend if outages ever eat a day's checks"). A `claim_invite` that times out leaves the link used: releasing it in the catch could free a link someone else just used. The epic adds it only "if the street still feels flat", which is Adam's judgment.
 
 ## Done
+- **Resend read back** (#844, 2026-12-14): `waymark-dev` and `waymark-prod` both send via `smtp.resend.com:465` as `no-reply@waymarrk.com`. The "no requests waiting" on dev's /admin is expected: Friday's two requests are in `waymark-prod` (counted, 2026-12-11 the newest), and prod gets the dashboard with the release (#861).
 - **The bare domain and the sign-in addresses** (#708, Adam, 2026-12-14): waymarrk.com is Vercel's primary (`www` answers 308 to it, checked with curl). Read back from both projects: `waymark-prod` Site URL `https://waymarrk.com`, redirects localhost, `waymarrk.com/**`, `www.waymarrk.com/**`; `waymark-dev` Site URL `https://dev.waymarrk.com`, redirects localhost and `dev.waymarrk.com`. Resend (#844) is next.
 - **v1.17.0 released** (2026-12-10, #791): DB migrate, the Tarab upload and the tag passed; the live database has the new tables.
 - **Niche songs** (#654, 2026-12-10): 3 of 5 listened on dev (Amal Murkus with Tarab's words, Rim Banna and Haya Zaatry by ear); the other 2 hit the test account's daily limit and run tomorrow. LRCLIB had missed every mixed-script YouTube title: fixed (a second search by the title's Latin words), 5 of 5 found.
