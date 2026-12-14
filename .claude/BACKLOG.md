@@ -3,7 +3,7 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- The admin dashboard's last issues (W237): PR #894 merged 2026-12-13; #843 merged (#895); #851 merged (#896); #860 in its PR. Then #861 waits on Adam.
+- The admin dashboard's last issues (W237): PR #894 merged 2026-12-13; #843 merged (#895); #851 merged (#896); #860 merged (#897). Done; #861 waits on Adam.
 
 - **Token audit** (2026-12-12): done, PRs #811 and #812; the next `/away` is the sonnet trial (HANDOFF 231).
 
