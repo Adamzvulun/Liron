@@ -10,7 +10,7 @@ export type Overview = {
   active_7d: number;
   active_30d: number;
   minutes_7d: number;
-  days: { day: string; active: number; minutes: number }[];
+  days: { day: string; active: number; minutes: number; joined: number; errors: number }[];
 };
 
 const TILES: [keyof Omit<Overview, 'days'>, string][] = [

@@ -38,7 +38,7 @@ type Overview = {
   active_7d: number;
   active_30d: number;
   minutes_7d: number;
-  days: { day: string; active: number; minutes: number }[];
+  days: { day: string; active: number; minutes: number; joined: number; errors: number }[];
 };
 
 beforeAll(async () => {
@@ -90,12 +90,32 @@ describe('admin_overview', () => {
     expect(days).toHaveLength(30);
     const today = (await db.query<{ d: string }>(`select (now() at time zone 'UTC')::date::text d`))
       .rows[0]?.d;
-    expect(days[28]).toEqual({ day: today, active: 2, minutes: 15 });
+    expect(days[28]).toMatchObject({ day: today, active: 2, minutes: 15 });
     expect(days[29]).toMatchObject({ active: 0, minutes: 0 });
     expect(days[23]).toMatchObject({ active: 1, minutes: 20 });
     expect(days[8]).toMatchObject({ active: 1, minutes: 7 });
     expect(days.filter((d) => d.active === 0)).toHaveLength(27);
     expect(days.every((d, i) => i === 0 || (days[i - 1]?.day ?? '') < d.day)).toBe(true);
+  });
+
+  it('counts joins and errors on their UTC day, zero on an empty day', async () => {
+    // beforeEach made all five accounts just now; move two back 3 days. Two errors 3 days ago, one today.
+    await db.exec(
+      `update auth.users set created_at = now() - interval '3 days' where id in ('${id(1)}', '${id(2)}')`,
+    );
+    const err = (n: number, ago: number, msg: string) =>
+      db.exec(
+        `insert into error_log (player_id, message, stack, route, version, user_agent, at)
+         values ('${id(n)}', '${msg}', '', '/', 'v', 'ua', now() - interval '${ago} days')`,
+      );
+    await err(1, 3, 'a');
+    await err(2, 3, 'b');
+    await err(3, 0, 'c');
+    const { days } = await overview(ADMIN, 'aal2');
+    expect(days[28]).toMatchObject({ joined: 3, errors: 1 }); // today: players 3, 4 and the admin
+    expect(days[25]).toMatchObject({ joined: 2, errors: 2 });
+    expect(days[29]).toMatchObject({ joined: 0, errors: 0 });
+    expect(days[10]).toMatchObject({ joined: 0, errors: 0 });
   });
 
   it('counts a player already on tomorrow’s date, in the tiles and the chart alike', async () => {
