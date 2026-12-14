@@ -30,4 +30,4 @@ Today `/admin` is its own page: a title, seven tabs in two rows on a phone, and 
 - A new migration adds joins a day and errors a day to `admin_overview` (backward compatible: new fields only).
 - A design mockup comes first and needs Adam's OK before the building issues start.
 - On dev, until the new account is listed, Adam's learning account stays admin, so he is never locked out.
-- **The release (#861):** recommended to go first with today's `/admin` and ship the room after (plan, *Adam's call*); if Adam prefers, it waits for this work.
+- **The release (#861):** waits for this work (Adam's option b, "Go, no invites yet", 2026-12-14; plan, *Adam's call*).

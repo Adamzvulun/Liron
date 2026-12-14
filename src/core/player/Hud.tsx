@@ -1,11 +1,19 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { Link } from '../Link.tsx';
 import { GUIDEBOOK_PATH } from '../guide/context.ts';
 import { DAILY_GOAL_CHOICES, levelProgress, titleForLevel } from '../progress/economy.ts';
 import { MAX_NAME_LENGTH } from '../progress/store.ts';
-import { CoinIcon, FlameIcon, GearIcon, GemIcon, HourglassIcon, ShieldIcon } from './icons.tsx';
+import {
+  CoinIcon,
+  FlameIcon,
+  GearIcon,
+  GemIcon,
+  HourglassIcon,
+  KeyIcon,
+  ShieldIcon,
+} from './icons.tsx';
 import type { SubjectInfo } from '../subject.ts';
 import type { PlayerState } from './player.ts';
 import type { CompassLine } from './compass.ts';
@@ -27,7 +35,16 @@ export interface SharingSource {
   set: (on: boolean) => Promise<boolean>;
 }
 
+/** The keeper's room (ADR 0067): given only to a listed account, so only it gets the button. */
+export interface KeeperRoom {
+  open: boolean;
+  onOpen: () => void;
+  /** The sheet, drawn while open; closing it puts focus back on the button. */
+  sheet: ReactNode;
+}
+
 export interface HudActions {
+  keeper?: KeeperRoom;
   /** Sets the daily goal; resolves false if it couldn't be saved. */
   onGoalChange: (minutes: number) => Promise<boolean>;
   /** Saves the player's name; resolves false if it couldn't be saved. */
@@ -210,6 +227,13 @@ function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
   const days = `${streak} ${streak === 1 ? 'day' : 'days'}`;
   const shields = today?.shields ?? 0;
   const held = shields ? `, ${shields} streak ${shields === 1 ? 'shield' : 'shields'}` : '';
+  const keeperButton = useRef<HTMLButtonElement>(null);
+  const keeperWas = useRef(false);
+  const keeperOpen = actions.keeper?.open ?? false;
+  useEffect(() => {
+    if (keeperWas.current && !keeperOpen) keeperButton.current?.focus();
+    keeperWas.current = keeperOpen;
+  }, [keeperOpen]);
   const toggle = (panel: Panel) => setOpen((o) => (o === panel ? null : panel));
   const close = (focusBack: boolean) => {
     if (focusBack) (open === 'goal' ? goalButton : gearButton).current?.focus();
@@ -268,17 +292,35 @@ function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
           )}
         </button>
       )}
-      <button
-        ref={gearButton}
-        type="button"
-        className="hud__gear"
-        aria-label="Settings"
-        aria-expanded={open === 'settings'}
-        aria-controls={settingsId}
-        onClick={() => toggle('settings')}
-      >
-        <GearIcon />
-      </button>
+      <div className="hud__tools">
+        {actions.keeper && (
+          <>
+            <button
+              ref={keeperButton}
+              type="button"
+              className="hud__gear hud__key"
+              aria-label="Keeper’s room"
+              aria-haspopup="dialog"
+              aria-expanded={actions.keeper.open}
+              onClick={actions.keeper.onOpen}
+            >
+              <KeyIcon />
+            </button>
+            {actions.keeper.open && actions.keeper.sheet}
+          </>
+        )}
+        <button
+          ref={gearButton}
+          type="button"
+          className="hud__gear"
+          aria-label="Settings"
+          aria-expanded={open === 'settings'}
+          aria-controls={settingsId}
+          onClick={() => toggle('settings')}
+        >
+          <GearIcon />
+        </button>
+      </div>
       {open === 'goal' && today && (
         <Popover id={goalId} title="Daily goal" within={purse} onClose={close}>
           <GoalPanel today={today} onGoalChange={actions.onGoalChange} />

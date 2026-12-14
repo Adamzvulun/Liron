@@ -37,6 +37,8 @@ import {
 import { loadLedger, type LedgerSources } from './player/ledger.ts';
 import { firstPageClosed } from './player/firstPage.ts';
 import { ADMIN_PATH } from './admin/path.ts';
+import { KeeperSheet } from './admin/KeeperSheet.tsx';
+import { useAdminListed } from './admin/keeper.ts';
 import { GUIDEBOOK_PATH, GuideContext } from './guide/context.ts';
 import { cardSide, isForRoom, isInside, nextIntroduction } from './guide/introductions.ts';
 import { GUIDE_IDS, guideSeen } from './guide/seen.ts';
@@ -335,6 +337,10 @@ function AuthGate() {
 function Lobby({ player }: { player: Player }) {
   const state = usePlayer(player);
   const path = usePath();
+  // Asked once a session (ADR 0067); /admin opens the sheet for a listed account only.
+  const listed = useAdminListed(supabase);
+  const [keeperOpened, setKeeperOpened] = useState(false);
+  const keeperOpen = listed === true && (keeperOpened || path === ADMIN_PATH);
   const [facts, setFacts] = useState<RoadFacts>(ASSUMED_FACTS);
   // Again on each move: a kept answer comes back at once, and one the site couldn't give is
   // asked once more (road/facts.ts).
@@ -815,7 +821,8 @@ function Lobby({ player }: { player: Player }) {
       </>
     );
   }
-  if (path === ADMIN_PATH) {
+  if (path === ADMIN_PATH && listed === null) return null;
+  if (path === ADMIN_PATH && !listed) {
     return (
       <ErrorBoundary>
         <Suspense fallback={null}>
@@ -824,7 +831,7 @@ function Lobby({ player }: { player: Player }) {
       </ErrorBoundary>
     );
   }
-  if (path !== '/') return <Lost />;
+  if (path !== '/' && path !== ADMIN_PATH) return <Lost />;
   return (
     <City
       subjects={subjects}
@@ -846,6 +853,24 @@ function Lobby({ player }: { player: Player }) {
     >
       <div className="lobby__top">
         <Hud
+          keeper={
+            listed
+              ? {
+                  open: keeperOpen,
+                  onOpen: () => setKeeperOpened(true),
+                  sheet: (
+                    <KeeperSheet
+                      client={supabase ?? null}
+                      lost={<Lost />}
+                      onClose={() => {
+                        setKeeperOpened(false);
+                        if (path === ADMIN_PATH) navigate('/');
+                      }}
+                    />
+                  ),
+                }
+              : undefined
+          }
           state={state}
           subjects={subjects}
           compass={compass}
