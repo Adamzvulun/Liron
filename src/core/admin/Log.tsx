@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../auth/supabase.ts';
+import { groupByDay } from './logDays.ts';
 
 export type LogEntry = {
   at: string;
@@ -10,26 +11,42 @@ export type LogEntry = {
 };
 type State = LogEntry[] | 'loading' | 'error';
 
-/** What the list draws for each state. */
+const dayTitle = (at: string) =>
+  new Date(at).toLocaleDateString([], {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+const timeOf = (at: string) =>
+  new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+/** What the list draws for each state: a dated timeline, a heading per day. */
 export function LogList({ state }: { state: State }) {
   if (state === 'loading') return <p role="status">Loading the log…</p>;
   if (state === 'error') return <p role="alert">Couldn’t load the log. Try again in a moment.</p>;
   if (state.length === 0) return <p>Nothing has been logged yet.</p>;
   return (
     <>
-      <p>Showing the latest 100</p>
-      <ul className="admin__log">
-        {state.map((e, i) => (
-          <li key={`${e.at}-${i}`} className="admin__entry">
-            <p>
-              <time dateTime={e.at}>{new Date(e.at).toLocaleString()}</time> ·{' '}
-              <strong>{e.action}</strong>
-            </p>
-            {e.target_name && <p>Player: {e.target_name}</p>}
-            {e.note && <p>{e.note}</p>}
-          </li>
-        ))}
-      </ul>
+      <p className="admin__hint">Showing the latest 100</p>
+      {groupByDay(state).map((g) => (
+        <section key={g.day} className="admin__day" aria-labelledby={`log-${g.day}`}>
+          <h2 id={`log-${g.day}`} className="admin__dayhead">
+            {dayTitle(g.at)}
+          </h2>
+          <ul className="admin__log">
+            {g.entries.map((e, i) => (
+              <li key={`${e.at}-${i}`} className="admin__entry">
+                <p>
+                  <time dateTime={e.at}>{timeOf(e.at)}</time> · <strong>{e.action}</strong>
+                </p>
+                {e.target_name && <p>Player: {e.target_name}</p>}
+                {e.note && <p>{e.note}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </>
   );
 }

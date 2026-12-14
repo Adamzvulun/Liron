@@ -14,10 +14,10 @@ const buttonOf = (a: Exclude<Asking, null>) =>
 function Confirm({ text, onYes, onKeep }: { text: string; onYes: () => void; onKeep: () => void }) {
   return (
     <>
-      <span role="status">{text}</span>{' '}
-      <button id="test-yes" type="button" className="admin__tab" onClick={onYes}>
+      <span role="status">{text}</span>
+      <button id="test-yes" type="button" className="admin__tab admin__tab--go" onClick={onYes}>
         Yes, do it
-      </button>{' '}
+      </button>
       <button type="button" className="admin__tab" onClick={onKeep}>
         Keep
       </button>
@@ -63,12 +63,12 @@ export function TestView({
   const href = practiceHref(s, door, Number(level));
   const max = s.road.levels[door];
   return (
-    <>
-      <p>
+    <div className="tool">
+      <p className="tool__lede">
         These buttons change <strong>your own</strong> saved progress, on this account only.
       </p>
-      <label>
-        Subject{' '}
+      <label className="tool__field">
+        Subject
         <select value={s.id} onChange={(e) => onAt(e.target.value)} disabled={busy}>
           {roads.map((r) => (
             <option key={r.id} value={r.id}>
@@ -79,7 +79,7 @@ export function TestView({
       </label>
       <div role="status">{said}</div>
       {failed && <p role="alert">{failed}</p>}
-      <p>
+      <div className="tool__actions">
         {asking === 'all' || asking === 'start' ? (
           <Confirm
             text={
@@ -100,7 +100,7 @@ export function TestView({
               onClick={() => onAsk('start')}
             >
               Back to the start
-            </button>{' '}
+            </button>
             <button
               id="test-all"
               type="button"
@@ -112,12 +112,12 @@ export function TestView({
             </button>
           </>
         )}
-      </p>
-      <h2>Practice</h2>
+      </div>
+      <h2 className="tool__head">Practice</h2>
       <p>Finishing a practice run saves that level onto your own progress.</p>
-      <p>
-        <label>
-          Door{' '}
+      <div className="tool__actions">
+        <label className="tool__field">
+          Door
           <select value={door} onChange={(e) => onDoor(e.target.value)}>
             {doors.map((d) => (
               <option key={d} value={d}>
@@ -125,9 +125,9 @@ export function TestView({
               </option>
             ))}
           </select>
-        </label>{' '}
-        <label>
-          Level{' '}
+        </label>
+        <label className="tool__field">
+          Level
           <input
             type="number"
             inputMode="numeric"
@@ -136,27 +136,27 @@ export function TestView({
             value={level}
             onChange={(e) => onLevel(e.target.value)}
           />
-        </label>{' '}
+        </label>
         {href ? (
-          <a href={href} className="admin__tab" style={{ display: 'inline-block' }}>
+          <a href={href} className="admin__tab admin__tab--go">
             Open the practice
           </a>
         ) : (
           <span>Pick a door and a level{max ? ` from 1 to ${max}` : ''}.</span>
         )}
-      </p>
-      <h2>Steps</h2>
+      </div>
+      <h2 className="tool__head">Steps</h2>
       {s.road.chapters.map((c) => (
-        <section key={c.number} aria-labelledby={`test-ch-${c.number}`}>
+        <section key={c.number} className="tool__chapter" aria-labelledby={`test-ch-${c.number}`}>
           <h3 id={`test-ch-${c.number}`}>
             {c.number}. {c.title}
           </h3>
-          <ol className="admin__list" style={{ listStyle: 'none', paddingInlineStart: 0 }}>
+          <ol className="tool__steps">
             {s.road.steps.flatMap((step, i) =>
               step.chapter === c.number
                 ? [
                     <li key={step.id}>
-                      {step.title}{' '}
+                      <span className="tool__step">{step.title}</span>
                       {asking === i ? (
                         <Confirm
                           text={`Put ${s.place} at “${step.title}”?`}
@@ -182,7 +182,7 @@ export function TestView({
           </ol>
         </section>
       ))}
-    </>
+    </div>
   );
 }
 

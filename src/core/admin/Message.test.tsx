@@ -41,6 +41,9 @@ describe('the Message panel', () => {
     expect(draw({ text: 'x'.repeat(259) })).not.toContain('role="status"');
     expect(draw({ text: 'x'.repeat(260) })).toContain('role="status"');
   });
+  it('makes Post the one brass button', () => {
+    expect(draw().match(/admin__tab--go/g)).toHaveLength(1);
+  });
   it('asks before clearing', () => {
     expect(draw()).not.toContain('Yes, clear');
     expect(draw({ asking: true })).toContain('Yes, clear');
