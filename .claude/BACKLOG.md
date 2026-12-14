@@ -9,7 +9,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 
 ## 1. Needs nothing from Adam: Claude does these now
 Adam, 2026-12-10: work autonomously; a question that isn't major is decided as he would (CLAUDE.md, *Work autonomously*). In this order:
-0. **The keeper's room, Adam's open epic (#907–#909), first once he says go** (planned 2026-12-14: `docs/research/keepers-room-2026-12-14.md`, ADR 0067): the admin dashboard inside the game on both sites, designed, with graphs, on a separate account. Start with #910 (the mockup, for his OK), then in each issue's *Depends on* order. The dashboard's first build (#836–#838) is done; whether #861 waits for it is Adam's call (list 2). Left from #844: time `api/admin.ts`'s 5 s invite timeout with one real Accept on dev.
+0. **The keeper's room, Adam's open epic (#907–#909), Adam said go and approved the mockup on 2026-12-14** (planned 2026-12-14: `docs/research/keepers-room-2026-12-14.md`, ADR 0067): the admin dashboard inside the game on both sites, designed, with graphs, on a separate account. Done: #910 (mockup, his OK), #915 (graph data), #922 (dev keeper account). Next: #911, then each issue's *Depends on* order, and #925 (one-tap switch). The dashboard's first build (#836–#838) is done; whether #861 waits for it is Adam's call (list 2). Left from #844: time `api/admin.ts`'s 5 s invite timeout with one real Accept on dev.
 1. **Odd song videos** (#757): done 2026-12-12, four videos, each failed as designed or played (song-karaoke.md).
 2. **Niche songs, the free part** (#654): done 2026-12-10. LRCLIB has synced lyrics in Arabic script for 56 songs by niche Palestinian singers: Amal Murkus 20, Rim Banna 13, Haya Zaatry 12, Sanaa Moussa 8 and Kamilya Jubran 3. Those songs take the cheaper path, where Gemini is given LRCLIB's lines. DAM, Shadi Al Bourini, Mira Awad and Le Trio Joubran had none. The paid listen is question 1 in list 2.
 3. **More Arabic words from an open dictionary** (#565): decided as Adam would: Maknuune (Palestinian, CC BY-SA), with its share-alike kept in its own content file and credited. Research note and ADR 0065 written; epic #774, issues #775–#781. #775 and #776 built (360 ranked words). Senses curated and the ranker fixed (#792); #777 (Latin), #778 (voices) and #779 (chapters 114–124) built; #780 (credit) and #781 (roots data) built; next #782 (the root screen).
@@ -34,11 +34,11 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 
 
 ## 2. Claude thinks it needs Adam (one-word answers)
-- **The keeper's room plan** (2026-12-14, ADR 0067, #907–#923): go? Recommended: yes, starting with the mockup (#910). And the release: v1.19.0 now with today's `/admin`, the room next (recommended, his friend gets in this week), or wait for the room? (plan doc, *Adam's call*).
+- **The release** (#861): v1.19.0 now with today's `/admin`, the room next (recommended, his friend gets in this week), or wait for the room? (plan doc, *Adam's call*).
 - Earlier: Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.
 
 ## 3. Only Adam can do these (workarounds tried)
-- **A separate keeper account on each site** (#922 dev, #923 live; replaces #845): on dev today his learning account is the admin (read back 2026-12-14). He picks the address, sets its password and enrolls the authenticator on two devices; Claude does the rest by API.
+- **A separate keeper account on each site** (#922 dev, #923 live; replaces #845): dev done 2026-12-14 (only his `+admin` Gmail is in `admins`, read back). Live: after the release, the same steps on waymark-prod.
 - **Listen on the live site after v1.18.0** (his go came without listening, 2026-12-12; his ear; Whisper can't judge these; steps in `docs/process/releases/v1.18.0.md`, For Adam): the eight forms to a woman (#783, #823: تفضّلي and بدِّك كيس؟ are new and on dev only), **لو سمحتي first** (Whisper hears it as لو سمحت, so it may sound masculine), and a few Maknuune word voices with ح and ع (#778). A clip he rejects is re-voiced or dropped.
 - **The backups' restore drill** (#645): needs his age private key, which only he holds. One command: `scripts/backup-restore-check.sh`.
 - **A first real friend** (#332, PLAN 3.7): after the release, accept a waiting request in `/admin` → Requests on waymarrk.com (two from 2026-12-11 wait on `waymark-prod`, counted 2026-12-14); Accept emails the invite. Gate 2.3: Adam tries FRIENDS.md once.

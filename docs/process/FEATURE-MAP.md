@@ -19,7 +19,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Sign in at `/login`, invite links, password reset by the keeper | ✅ | 2.3, v1.2, FRIENDS.md |
 | Reset emails that reach friends (Resend as Supabase's mail; invites stay links) | ✅ (#844, read back 2026-12-14) | 2.1, #567, [ADR 0062](../decisions/0062-backups-and-mail.md) |
 | Admin dashboard at `/admin`: admin role with two-factor, request inbox, stats, players, message, gifts, jump to any step and Unlock everything on a test account | ✅ on dev, not yet released (#861): role and two-factor, page, request inbox, stats, progress, money and limits, errors, log, players, message to all, practice at a level, Test tab with Unlock everything, gifts and resets (#839–#842, #846–#850, #852–#859); Accept sends the invite from `api/admin.ts` (#843); Switch off, Switch on and Delete account on a player’s page, never an admin or yourself (#851); docs, and the landing page’s and Settings’ line that the keeper sees progress and activity, never private content (#860) | Epics #836–#838, [ADR 0066](../decisions/0066-the-admin-dashboard.md) |
-| The keeper's room: the admin dashboard inside the game (a purse button only the admin sees), designed, with graphs; a separate keeper account on each site | ☐ planned 2026-12-14, waiting for Adam's go | Epics #907–#909, [ADR 0067](../decisions/0067-the-keepers-room.md) |
+| The keeper's room: the admin dashboard inside the game (a purse button only the admin sees), designed, with graphs; a separate keeper account on each site | ☐ being built on dev: Adam's go and mockup OK 2026-12-14; #910, #915, #922 done; build starts at #911 | Epics #907–#909, [ADR 0067](../decisions/0067-the-keepers-room.md) |
 
 ## 2. The city
 | Feature | Status | Where |
