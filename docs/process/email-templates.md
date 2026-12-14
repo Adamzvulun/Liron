@@ -2,7 +2,7 @@
 
 Supabase sends these through Resend ([RUNNING.md, Email](RUNNING.md#email)). The logo is the site's own `apple-touch-icon.png`, so it shows once a mail is opened; the picture beside the sender in the inbox list would need paid BIMI ([research](../research/email-sender-picture-2026-12-14.md)).
 
-Paste each into **both** projects (`waymark-dev`, `waymark-prod`): **Authentication → Emails → Templates**, pick the template, set the subject, then paste the body into the editor's source view and **Save**. Our Supabase key can't write auth settings (403), so this is done by hand. Links expire after an hour (`mailer_otp_exp` 3600 on both, read back 2026-12-14).
+Claude applies them to **both** projects (`waymark-dev`, `waymark-prod`) through the Supabase Management API (`PATCH /v1/projects/{ref}/config/auth`, fields `mailer_subjects_*` and `mailer_templates_*_content`) and reads each field back; applied 2026-12-14. After an edit here, apply it the same way. Links expire after an hour (`mailer_otp_exp` 3600 on both, read back 2026-12-14).
 
 ## Reset password
 

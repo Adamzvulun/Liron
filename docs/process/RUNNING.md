@@ -113,8 +113,8 @@ Supabase's own mail reaches only you, so a friend's "Send reset email" never arr
 3. **API Keys → Create:** sending access only, for that domain.
 4. In Supabase, for **`waymark-prod`** (and `waymark-dev` if you like): **Authentication → Emails → SMTP Settings → Enable custom SMTP**. Sender `no-reply@waymarrk.com`, name `Waymark`, host `smtp.resend.com`, port `465`, username `resend`, password the API key.
 5. Try it: on the live site's sign-in, **Forgot your password?** with your own email.
-6. **The templates:** paste our three (reset, invite, change email) into both projects, from [email-templates.md](email-templates.md).
-7. **DMARC** (free; helps mail reach inboxes, and comes first for any logo in the inbox list later): in Vercel, **Domains → waymarrk.com → DNS Records → Add**: name `_dmarc`, type `TXT`, value `v=DMARC1; p=none;`.
+6. **The templates:** our three (reset, invite, change email) from [email-templates.md](email-templates.md), in both projects. Claude sets them through the Supabase API and reads them back (done 2026-12-14).
+7. **DMARC** (free; helps mail reach inboxes, and comes first for any logo in the inbox list later): a Vercel DNS record, name `_dmarc`, type `TXT`, value `v=DMARC1; p=none;`. Claude added it through the Vercel API with the team token and read it back from Vercel and public DNS (2026-12-14).
 
 ## Reading the error log
 
