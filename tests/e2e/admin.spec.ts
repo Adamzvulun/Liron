@@ -454,7 +454,9 @@ test('an admin with an authenticator is asked for the code; a wrong one says so,
     route.fulfill({ status: 400, json: { code: 'mfa_verification_failed', message: 'Invalid' } }),
   );
   await page.goto('/admin');
-  const input = page.getByLabel('6-digit code');
+  // The step lives inside the keeper's sheet, not on a page of its own.
+  const sheet = page.getByRole('dialog', { name: 'Keeper’s room' });
+  const input = sheet.getByLabel('6-digit code');
   await expect(input).toHaveAttribute('autocomplete', 'one-time-code');
   await expect(input).toBeFocused();
   await expect(page.getByRole('tablist')).toHaveCount(0);
@@ -511,9 +513,11 @@ test('a right code opens the tabs', async ({ page }) => {
     route.fulfill({ json: fakeSession() }),
   );
   await page.goto('/admin');
-  await page.getByLabel('6-digit code').fill('123456');
-  await page.getByRole('button', { name: 'Verify' }).click();
-  await expect(page.getByRole('tablist')).toBeVisible();
+  const sheet = page.getByRole('dialog', { name: 'Keeper’s room' });
+  await sheet.getByLabel('6-digit code').fill('123456');
+  await sheet.getByRole('button', { name: 'Verify' }).click();
+  // Done reloads the same sheet to the sections.
+  await expect(sheet.getByRole('tab')).toHaveCount(4);
   await expect(page.getByLabel('6-digit code')).toHaveCount(0);
 });
 
