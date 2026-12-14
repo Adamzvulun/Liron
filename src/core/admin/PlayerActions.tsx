@@ -92,7 +92,8 @@ export function PlayerActionsView({
       </ul>
       <h3>Access and account</h3>
       <p>
-        Switching access off signs the player out and stops them signing in until it is on again.
+        Switching access off stops the player signing in until it is on again; a session already
+        open ends when its sign-in expires.
       </p>
       <p>
         <button
