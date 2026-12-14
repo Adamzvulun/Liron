@@ -32,7 +32,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
     8. epic #825, Maknuune batch 2: #826–#829
 13. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
-14. **A picture beside our emails** (Adam, 2026-12-14: "looks bad"): research the options and their cost (a Google account for the sender address, BIMI), then bring him one recommendation.
+14. **A picture beside our emails** (Adam, 2026-12-14: "looks bad"): researched (`docs/research/email-sender-picture-2026-12-14.md`); Adam chose the free fix, whose two steps are his (list 3). Paid BIMI not recommended.
 
 ## 2. Claude thinks it needs Adam (one-word answers)
 - **The sender name** reads `Waymarrk` on both projects (read back 2026-12-14); #844 asked for `Waymark`. Recommend: Waymark (Supabase → Authentication → Emails → SMTP Settings, sender name, on both).
@@ -40,6 +40,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 - Earlier: Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.
 
 ## 3. Only Adam can do these (workarounds tried)
+- **The free email fix** (Adam's go, 2026-12-14): paste the three templates from `docs/process/email-templates.md` into both projects, and add the DMARC record in Vercel (RUNNING.md, Email steps 6–7). Tried from here: Supabase refuses auth-setting writes (403, W237) and Vercel refuses our token on every path (403 "Not authorized", 2026-12-14). Claude reads both back once he says done.
 - **An admin account per site with an authenticator** (#845): the admin dashboard's sign-in. On dev first; prod has no `admins` table until the release (#861).
 - **Listen on the live site after v1.18.0** (his go came without listening, 2026-12-12; his ear; Whisper can't judge these; steps in `docs/process/releases/v1.18.0.md`, For Adam): the eight forms to a woman (#783, #823: تفضّلي and بدِّك كيس؟ are new and on dev only), **لو سمحتي first** (Whisper hears it as لو سمحت, so it may sound masculine), and a few Maknuune word voices with ح and ع (#778). A clip he rejects is re-voiced or dropped.
 - **The YouTube key** (#644, the video's description as a lyrics hint): Adam's OK came on 2026-12-10, but `gcloud` here holds no valid Google login (UNAUTHENTICATED), so it can't be done from here. His steps, about 3 minutes: in the songs' Google Cloud project, open APIs & Services, enable "YouTube Data API v3", then Credentials → Create credentials → API key → restrict it to that API. Paste it into Vercel as `YOUTUBE_API_KEY` (dev and production), then tell Claude.
