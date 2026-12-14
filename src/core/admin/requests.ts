@@ -34,3 +34,18 @@ export async function acceptRequest(
   const body = (await res.json().catch(() => ({}))) as { already?: unknown };
   return { already: body.already === true };
 }
+
+/** Switch a player's access off or on, or delete the account: our function holds the key. */
+export async function manageUser(
+  action: 'ban' | 'unban' | 'delete',
+  user: string,
+  access: string,
+  fetchFn: typeof fetch = (...a) => fetch(...a),
+): Promise<void> {
+  const res = await fetchFn('/api/admin', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, user }),
+  });
+  if (!res.ok) throw new Error(`${action}: ${res.status}`);
+}

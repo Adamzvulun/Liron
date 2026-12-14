@@ -678,3 +678,64 @@ test('Accept sends only the id, drops the row, and handles already, a failure an
     .analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
 });
+
+test('a player’s page switches access off and deletes after the name is typed', async ({
+  page,
+}) => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_players', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: '22222222-2222-2222-2222-222222222222',
+          name: 'Noa',
+          email: 'noa@x.com',
+          created_at: '2027-03-01T10:00:00Z',
+          last_day: null,
+          level: 3,
+          gold: 5,
+          gems: 1,
+          banned: false,
+        },
+      ],
+    }),
+  );
+  await page.route('**/rest/v1/rpc/admin_player_progress', (route) => route.fulfill({ json: [] }));
+  const sent: { auth: string | undefined; body: string }[] = [];
+  await page.route('**/api/admin', (route) => {
+    sent.push({
+      auth: route.request().headers()['authorization'],
+      body: route.request().postData() ?? '',
+    });
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Players' }).click();
+  await page.getByRole('button', { name: 'Noa' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Players' });
+  await panel.getByRole('button', { name: 'Switch off' }).click();
+  await expect(panel.getByText('Access is off.')).toBeVisible();
+  await expect(panel.getByText(/· Access off/)).toBeVisible();
+  expect(sent.map((s) => s.body)).toEqual([
+    '{"action":"ban","user":"22222222-2222-2222-2222-222222222222"}',
+  ]);
+  expect(sent[0]?.auth).toMatch(/^Bearer \S+/);
+  await panel.getByRole('button', { name: 'Delete account' }).click();
+  await expect(panel.getByLabel(/^Delete this account/)).toBeFocused();
+  const yes = panel.getByRole('button', { name: 'Yes, delete' });
+  await expect(yes).toBeDisabled();
+  await panel.getByLabel(/^Delete this account/).fill('Noa ');
+  await expect(yes).toBeDisabled();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await panel.getByLabel(/^Delete this account/).fill('Noa');
+  await yes.click();
+  await expect(panel.getByText('Deleted Noa.')).toBeVisible();
+  expect(sent).toHaveLength(2);
+  expect(sent[1]?.body).toBe('{"action":"delete","user":"22222222-2222-2222-2222-222222222222"}');
+  // Back on the list, the deleted player is gone without a reload.
+  await panel.getByRole('button', { name: 'Back to players' }).click();
+  await expect(panel.getByText('No players yet.')).toBeVisible();
+});

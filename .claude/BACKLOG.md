@@ -3,13 +3,13 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- The admin dashboard's last issues (W237): PR #894 merged 2026-12-13; #843 in its PR; then #851, #860.
+- The admin dashboard's last issues (W237): PR #894 merged 2026-12-13; #843 merged (#895); #851 in its PR; then #860.
 
 - **Token audit** (2026-12-12): done, PRs #811 and #812; the next `/away` is the sonnet trial (HANDOFF 231).
 
 ## 1. Needs nothing from Adam: Claude does these now
 Adam, 2026-12-10: work autonomously; a question that isn't major is decided as he would (CLAUDE.md, *Work autonomously*). In this order:
-0. **The admin dashboard, Adam's open epic (#836–#838), first** (Adam, 2026-12-13: "we haven't finished the admin"): #843 (Accept sends the invite: built 2026-12-14, `api/admin.ts`, tested with fetch mocked; its 5 s invite timeout is timed for real once Resend #844 is set up), then #851 (switch off, delete), then #860 (docs and the privacy line). #861, the release, waits on Adam trying /admin on dev; #862 is marked Later.
+0. **The admin dashboard, Adam's open epic (#836–#838), first** (Adam, 2026-12-13: "we haven't finished the admin"): #843 (Accept sends the invite: built 2026-12-14, `api/admin.ts`, tested with fetch mocked; its 5 s invite timeout is timed for real once Resend #844 is set up), then #851 (switch off, delete: built 2026-12-14), then #860 (docs and the privacy line). #861, the release, waits on Adam trying /admin on dev; #862 is marked Later.
 1. **Odd song videos** (#757): done 2026-12-12, four videos, each failed as designed or played (song-karaoke.md).
 2. **Niche songs, the free part** (#654): done 2026-12-10. LRCLIB has synced lyrics in Arabic script for 56 songs by niche Palestinian singers: Amal Murkus 20, Rim Banna 13, Haya Zaatry 12, Sanaa Moussa 8 and Kamilya Jubran 3. Those songs take the cheaper path, where Gemini is given LRCLIB's lines. DAM, Shadi Al Bourini, Mira Awad and Le Trio Joubran had none. The paid listen is question 1 in list 2.
 3. **More Arabic words from an open dictionary** (#565): decided as Adam would: Maknuune (Palestinian, CC BY-SA), with its share-alike kept in its own content file and credited. Research note and ADR 0065 written; epic #774, issues #775–#781. #775 and #776 built (360 ranked words). Senses curated and the ranker fixed (#792); #777 (Latin), #778 (voices) and #779 (chapters 114–124) built; #780 (credit) and #781 (roots data) built; next #782 (the root screen).

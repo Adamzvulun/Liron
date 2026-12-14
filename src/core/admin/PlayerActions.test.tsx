@@ -6,6 +6,11 @@ import { giftArgs, refusalText } from './playerGift.ts';
 const draw = (o: Partial<Parameters<typeof PlayerActionsView>[0]> = {}) =>
   renderToStaticMarkup(
     <PlayerActionsView
+      name="Noa"
+      deleting={false}
+      typed=""
+      gone={false}
+      busy={false}
       roads={[{ subject: 'morse' }]}
       asking={null}
       gold=""
@@ -17,6 +22,10 @@ const draw = (o: Partial<Parameters<typeof PlayerActionsView>[0]> = {}) =>
       onReset={() => {}}
       onField={() => {}}
       onGift={() => {}}
+      onAccess={() => {}}
+      onDeleteAsk={() => {}}
+      onTyped={() => {}}
+      onDelete={() => {}}
       {...o}
     />,
   );
@@ -61,6 +70,31 @@ describe('the player actions', () => {
     expect(html).toContain('>Keep<');
     expect(draw({ result: { ok: true, text: 'Done' } })).toContain('role="status">Done');
     expect(draw({ result: { ok: false, text: 'No' } })).toContain('role="alert">No');
+  });
+});
+
+describe('access and delete', () => {
+  it('offers Switch off, Switch on and Delete account, and busy turns the switches off', () => {
+    const html = draw();
+    for (const t of ['Switch off', 'Switch on', 'Delete account']) expect(html).toContain(t);
+    expect(draw({ busy: true })).toMatch(/<button[^>]*disabled[^>]*>Switch off/);
+  });
+  it('keeps Yes, delete disabled until the name is typed exactly', () => {
+    const yes = /<button[^>]*disabled[^>]*>Yes, delete/;
+    expect(draw({ deleting: true })).toMatch(yes);
+    expect(draw({ deleting: true })).toContain('for="delete-name"');
+    for (const typed of ['noa', 'Noa ', 'No']) expect(draw({ deleting: true, typed })).toMatch(yes);
+    expect(draw({ deleting: true, typed: 'Noa' })).not.toMatch(yes);
+    expect(draw({ deleting: true, typed: 'Noa', busy: true })).toMatch(yes);
+  });
+  it('asks for the word delete when the player has no name', () => {
+    const yes = /<button[^>]*disabled[^>]*>Yes, delete/;
+    expect(draw({ name: '', deleting: true, typed: '' })).toMatch(yes);
+    expect(draw({ name: '', deleting: true, typed: 'delete' })).not.toMatch(yes);
+  });
+  it('after a delete shows only the status line', () => {
+    const html = draw({ gone: true, result: { ok: true, text: 'Deleted Noa.' } });
+    expect(html).toBe('<p role="status">Deleted Noa.</p>');
   });
 });
 

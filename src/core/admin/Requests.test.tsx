@@ -1,7 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { RequestsView } from './Requests.tsx';
-import { acceptRequest, declineRequest, loadRequests, type SignUp } from './requests.ts';
+import {
+  acceptRequest,
+  declineRequest,
+  loadRequests,
+  manageUser,
+  type SignUp,
+} from './requests.ts';
 
 const ROWS: SignUp[] = [
   { id: 'a', name: 'Dana', email: 'd@x.com', learn: 'Arabic', created_at: '2027-03-02T10:00:00Z' },
@@ -77,5 +83,19 @@ describe('the Requests panel', () => {
     const bad = { rpc: async () => ({ data: null, error: { message: 'no' } }) } as never;
     await expect(loadRequests(bad)).rejects.toThrow('no');
     await expect(declineRequest(bad, 'a')).rejects.toThrow('no');
+  });
+});
+
+describe('manageUser', () => {
+  it('sends the action and the user with the token, and throws on an error', async () => {
+    const yes = vi.fn(async () => new Response('{}'));
+    await manageUser('ban', 'u1', 'tok', yes as never);
+    expect(yes).toHaveBeenCalledWith('/api/admin', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer tok', 'Content-Type': 'application/json' },
+      body: '{"action":"ban","user":"u1"}',
+    });
+    const no = vi.fn(async () => new Response('{}', { status: 403 }));
+    await expect(manageUser('delete', 'u1', 'tok', no as never)).rejects.toThrow('delete: 403');
   });
 });

@@ -159,7 +159,7 @@ describe('POST /api/admin accept (ADR 0066)', () => {
 
   it('refuses a bad id, a bad action, junk and a method other than POST', async () => {
     const { calls, fetchFn } = supabase(happy);
-    for (const b of [{ action: 'accept', id: 'x' }, { action: 'delete', id: ID }, [ID]])
+    for (const b of [{ action: 'accept', id: 'x' }, { action: 'frob', id: ID }, [ID]])
       expect((await handle(post(b), ENV, fetchFn)).status).toBe(400);
     expect((await handle(post('{nope', 'caller-token', true), ENV, fetchFn)).status).toBe(400);
     expect(
@@ -186,5 +186,121 @@ describe('POST /api/admin accept (ADR 0066)', () => {
     expect(
       (await handle(accept(), { ...ENV, SUPABASE_SECRET_KEY: undefined }, fetchFn)).status,
     ).toBe(503);
+  });
+});
+
+// Switch a player's access off and on, and delete an account (#851).
+const USER = '99999999-8888-7777-6666-555555555555';
+const ME = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+const mgmt = {
+  '/rest/v1/rpc/is_admin': ok(true),
+  '/auth/v1/user': ok({ id: ME }),
+  '/rest/v1/admins': ok([]),
+  [`/auth/v1/admin/users/${USER}`]: ok({ id: USER }),
+  '/rest/v1/rpc/admin_log': () => new Response(null, { status: 204 }),
+};
+
+describe('POST /api/admin ban, unban and delete (#851)', () => {
+  it.each([
+    ['ban', 'PUT', { ban_duration: '876000h' }],
+    ['unban', 'PUT', { ban_duration: 'none' }],
+    ['delete', 'DELETE', { should_soft_delete: false }],
+  ])('%s hits its endpoint once with the secret key, then logs', async (action, method, body) => {
+    const { calls, fetchFn } = supabase(mgmt);
+    const res = await handle(post({ action, user: USER }), ENV, fetchFn);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(names(calls)).toEqual([
+      'POST /rest/v1/rpc/is_admin',
+      'GET /auth/v1/user',
+      'GET /rest/v1/admins',
+      `${method} /auth/v1/admin/users/${USER}`,
+      'POST /rest/v1/rpc/admin_log',
+    ]);
+    // Who is asking comes from the caller's own token; the admins list needs the secret key.
+    expect(calls[1]?.headers.Authorization).toBe('Bearer caller-token');
+    expect(calls[2]?.headers.Authorization).toBe('Bearer sb_secret_test');
+    expect(calls[3]?.headers.Authorization).toBe('Bearer sb_secret_test');
+    expect(calls[3]?.body).toEqual(body);
+    expect(calls[4]?.headers.Authorization).toBe('Bearer caller-token');
+    expect(calls[4]?.body).toEqual({ p_action: action, p_target: USER, p_note: '' });
+  });
+
+  it.each(['ban', 'unban', 'delete'])(
+    '%s answers 403 to a non-admin, with no secret key',
+    async (action) => {
+      const { calls, fetchFn } = supabase({ ...mgmt, '/rest/v1/rpc/is_admin': ok(false) });
+      expect((await handle(post({ action, user: USER }), ENV, fetchFn)).status).toBe(403);
+      expect(names(calls)).toEqual(['POST /rest/v1/rpc/is_admin']);
+    },
+  );
+
+  it.each(['ban', 'unban', 'delete'])('%s refuses the caller themself', async (action) => {
+    const { calls, fetchFn } = supabase(mgmt);
+    const res = await handle(post({ action, user: ME }), ENV, fetchFn);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'protected' });
+    expect(names(calls).filter((c) => c.includes('admin/users'))).toEqual([]);
+  });
+
+  it.each(['ban', 'unban', 'delete'])('%s refuses any other listed admin', async (action) => {
+    const { calls, fetchFn } = supabase({
+      ...mgmt,
+      '/rest/v1/admins': ok([{ user_id: USER }]),
+    });
+    const res = await handle(post({ action, user: USER }), ENV, fetchFn);
+    expect(res.status).toBe(403);
+    expect(names(calls).filter((c) => c.includes('admin/users'))).toEqual([]);
+    expect(names(calls)).not.toContain('POST /rest/v1/rpc/admin_log');
+  });
+
+  it("refuses when the caller's own id cannot be read", async () => {
+    const { calls, fetchFn } = supabase({
+      ...mgmt,
+      '/auth/v1/user': () => new Response('x', { status: 401 }),
+    });
+    expect((await handle(post({ action: 'ban', user: USER }), ENV, fetchFn)).status).toBe(502);
+    expect(names(calls).filter((c) => c.includes('admin/users'))).toEqual([]);
+  });
+
+  it('refuses when the admins list cannot be read', async () => {
+    const { calls, fetchFn } = supabase({
+      ...mgmt,
+      '/rest/v1/admins': () => new Response('no', { status: 500 }),
+    });
+    expect((await handle(post({ action: 'delete', user: USER }), ENV, fetchFn)).status).toBe(502);
+    expect(names(calls).filter((c) => c.includes('admin/users'))).toEqual([]);
+  });
+
+  it('answers 404 for a missing user and logs nothing', async () => {
+    const { calls, fetchFn } = supabase({
+      ...mgmt,
+      [`/auth/v1/admin/users/${USER}`]: () =>
+        Response.json({ error_code: 'user_not_found' }, { status: 404 }),
+    });
+    for (const action of ['delete', 'ban']) {
+      const res = await handle(post({ action, user: USER }), ENV, fetchFn);
+      expect(res.status).toBe(404);
+    }
+    expect(names(calls)).not.toContain('POST /rest/v1/rpc/admin_log');
+  });
+
+  it('answers ok when the log fails after the action', async () => {
+    const { fetchFn } = supabase({
+      ...mgmt,
+      '/rest/v1/rpc/admin_log': () => new Response('x', { status: 500 }),
+    });
+    expect((await handle(post({ action: 'delete', user: USER }), ENV, fetchFn)).status).toBe(200);
+  });
+
+  it('refuses a bad uuid, or an id sent instead of user, before any call', async () => {
+    const { calls, fetchFn } = supabase(mgmt);
+    for (const b of [
+      { action: 'ban', user: 'x' },
+      { action: 'delete', id: USER },
+      { action: 'ban' },
+    ])
+      expect((await handle(post(b), ENV, fetchFn)).status).toBe(400);
+    expect(calls).toHaveLength(0);
   });
 });
