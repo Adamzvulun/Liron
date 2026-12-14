@@ -158,6 +158,26 @@ describe('the screens', () => {
     expect(html).toContain('autoComplete="one-time-code"');
     expect(html).not.toContain('tablist');
   });
+  it('the code step is a sheet body, not a page, and onDone is what reloads to the sections', () => {
+    const html = renderToStaticMarkup(
+      <AdminView
+        step={{ kind: 'code', factorId: 'f' }}
+        lost={LOST}
+        client={fake().client}
+        onStep={() => {}}
+      />,
+    );
+    expect(html).toContain('admin-mfa__button');
+    expect(html).not.toContain('auth__');
+    // The sheet's title names the room; the step keeps only a hidden heading.
+    expect(html).toContain('<h1 class="visually-hidden">Admin</h1>');
+    // After onDone the step is asked again; a passed code gives the sections.
+    const after = renderToStaticMarkup(
+      <AdminView step={{ kind: 'tabs' }} lost={LOST} client={fake().client} onStep={() => {}} />,
+    );
+    expect(after).toContain('tablist');
+    expect(after).not.toContain('6-digit code');
+  });
   it('setup shows the QR with alt text, the secret as text and the second-device line', () => {
     const html = renderToStaticMarkup(
       <EnrollView

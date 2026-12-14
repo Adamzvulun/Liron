@@ -25,14 +25,14 @@ export function CodeForm({
     }
   };
   return (
-    <form className="auth__form" onSubmit={submit}>
-      <p className="auth__text auth__text--tight">{intro}</p>
-      <label className="auth__label">
+    <form className="admin-mfa__form" onSubmit={submit}>
+      <p className="admin-mfa__text">{intro}</p>
+      <label className="admin-mfa__label">
         6-digit code
         <input
           ref={input}
           autoFocus
-          className="auth__input"
+          className="admin-mfa__input"
           type="text"
           inputMode="numeric"
           autoComplete="one-time-code"
@@ -43,10 +43,14 @@ export function CodeForm({
           onChange={(e) => setCode(e.target.value)}
         />
       </label>
-      <button className="auth__button" type="submit" disabled={busy}>
+      <button className="admin-mfa__button" type="submit" disabled={busy}>
         {busy ? 'Checking…' : 'Verify'}
       </button>
-      {message && <p role="alert">{message}</p>}
+      {message && (
+        <p role="alert" className="admin-mfa__alert">
+          {message}
+        </p>
+      )}
     </form>
   );
 }
@@ -68,6 +72,7 @@ export function EnrollView(props: {
         alt="QR code to scan with your authenticator app"
         width={200}
         height={200}
+        className="admin-mfa__qr"
       />
       <p>
         Can’t scan it? Type this key into your app: <code>{enrollment.secret}</code>
@@ -117,8 +122,8 @@ export function MfaStep({
   };
   return (
     <main className="place-screen admin" data-ground="cobble">
-      <h1 className="place-screen__title">Admin</h1>
-      <div className="admin__panel">
+      <h1 className="visually-hidden">Admin</h1>
+      <div className="admin__panel admin-mfa">
         {factorId ? (
           <CodeForm
             intro="Enter the 6-digit code from your authenticator app."
