@@ -23,6 +23,7 @@ Each issue is about 30–60 minutes; its *Depends on* gives the order.
 
 - **#907 The keeper's room inside the game**
   - #910 The mockup, for Adam's OK (first; the building waits for it)
+    - **Adam's OK, 2026-12-14** ("Build this look"): the mockups are in `docs/design/keepers-room/`. They draw Home, People, a player's page and Health; Tools is left to #920. In the account-switch mockup, the "Switch to Keeper" row in the learning account's Settings must show only on a device that has signed in to the keeper account, so other players never see it (#925 builds it).
   - #911 The purse button and the sheet (after #910)
   - #912 The two-factor step in the sheet (after #911)
   - #913 Four sections (after #911)

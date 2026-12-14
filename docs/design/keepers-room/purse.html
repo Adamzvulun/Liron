@@ -1,0 +1,169 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The purse with the keeper button</title><style>@font-face{font-family:'Alegreya Sans';font-weight:500;src:url('../../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2') format('woff2')}
+@font-face{font-family:'Alegreya Sans';font-weight:700;src:url('../../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2') format('woff2')}
+@font-face{font-family:'Alegreya Sans';font-weight:800;src:url('../../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-800-normal.woff2') format('woff2')}
+@font-face{font-family:'Cinzel';font-weight:700;src:url('../../../node_modules/@fontsource/cinzel/files/cinzel-latin-700-normal.woff2') format('woff2')}
+@font-face{font-family:'Cinzel';font-weight:900;src:url('../../../node_modules/@fontsource/cinzel/files/cinzel-latin-900-normal.woff2') format('woff2')}
+@font-face{font-family:'Waymark Figures';font-weight:700 900;src:url('../../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-800-normal.woff2') format('woff2');unicode-range:U+0030-0039}
+:root{--ink:#24160e;--parchment:#f3e2bc;--paper:#faf1da;--wood:#6b3f20;--brass:#e8a93a;--stone:#a6957f;--ember:#d9784f;--lamplight:#ffd36b;--vellum:#fbf1d8;
+--teal:#2e8fa3;--teal-ink:#1f6675;--terra:#c8553d;--ember-ink:#9a3f1f;--ok-ink:#2f6b3a;
+--font-display:'Waymark Figures','Cinzel',serif;--font-ui:'Alegreya Sans',system-ui,sans-serif}
+*{box-sizing:border-box}
+html{background:#2a1a10}
+body{margin:0;position:relative;overflow:hidden;font-family:var(--font-ui);font-variant-numeric:lining-nums;font-weight:500;font-size:18px;line-height:1.35;color:var(--vellum);background:#2a1a10}
+body.bd{overflow:visible;height:auto!important;background:radial-gradient(ellipse at 50% -10%,rgba(255,211,107,.16),transparent 60%),repeating-linear-gradient(90deg,transparent 0 94px,rgba(0,0,0,.3) 94px 96px),linear-gradient(#3a2416,#2a1a10)}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+h1,h2,h3,p{margin:0}
+/* scene: the city, dimmed */
+.scene{position:absolute;inset:0;width:100%;height:100%}
+.scrim{position:absolute;inset:0;background:rgba(20,12,6,.72)}
+.hudtop{position:absolute;left:12px;top:10px;right:12px;opacity:.55;filter:saturate(.7)}
+.hudtop.wideh{display:flex;justify-content:space-between;align-items:center;left:28px;right:28px;top:18px}
+.hudtop2{position:absolute;left:12px;right:12px;top:106px;opacity:1}
+/* HUD pieces, as src/core/player/player.css */
+.plate,.chip,.panel,.frame{border:3px solid var(--ink);background:linear-gradient(#4e3220,#2a170c);box-shadow:inset 0 0 0 2px #8a5a33,inset 0 3px 0 rgb(255 214 150/25%),0 4px 0 var(--ink),0 8px 14px rgb(30 12 4/40%);color:#f6e7c4}
+.player{display:flex;align-items:center;gap:12px}
+.portrait{flex:none;width:64px;height:64px;border:5px solid var(--ink);border-radius:50%;background:var(--teal);overflow:hidden;box-shadow:inset 0 0 0 4px var(--brass),0 4px 0 var(--ink)}
+.portrait svg{width:100%;height:100%;display:block}
+.plate{flex:1;min-width:0;padding:8px 16px;border-radius:14px}
+.who{display:flex;gap:8px;align-items:baseline;font-weight:800;font-size:20px}
+.lv{color:#e9cf9a;font-weight:600}
+.xp{display:flex;align-items:center;gap:10px}
+.bar{flex:1;height:14px;border:3px solid var(--ink);border-radius:10px;background:#4a3426;overflow:hidden}
+.fill{height:100%;background:linear-gradient(#ffd98a,var(--brass) 50%,#b07a2a);box-shadow:inset 0 2px 0 #fff0c0}
+.xpt{font-size:15px;font-weight:700;color:#e9cf9a;white-space:nowrap}
+.purse{display:flex;flex-wrap:wrap;align-items:center;gap:10px;position:relative}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:6px 16px;border-radius:999px;font-weight:800;font-size:20px;font-variant-numeric:tabular-nums lining-nums}
+.unit{font-weight:600;font-size:16px;margin-left:-4px}
+.gear,.keybtn{position:relative;display:grid;place-items:center;width:52px;height:52px;border:3px solid var(--ink);border-radius:14px;background:linear-gradient(#8a5a33,#4e2c16);box-shadow:inset 0 2px 0 rgb(255 214 150/45%),0 4px 0 var(--ink);padding:0}
+.keybtn{background:linear-gradient(#a06a2a,#5a3314)}
+.keybtn.open{background:linear-gradient(#4e2c16,#8a5a33);box-shadow:inset 0 2px 4px rgb(20 8 2/60%),0 2px 0 var(--ink);transform:translateY(2px)}
+.keybtn.focus{outline:3px solid var(--lamplight);outline-offset:3px}
+.badge{position:absolute;top:-9px;right:-9px;min-width:24px;height:24px;padding:0 6px;border:2.5px solid var(--ink);border-radius:999px;background:var(--ember-ink);color:#fff7e6;font-size:15px;font-weight:800;display:grid;place-items:center;line-height:1}
+.badge.sm{top:2px;right:calc(50% - 30px);min-width:20px;height:20px;font-size:13px}
+.badge.warn{background:var(--brass);color:var(--ink)}
+/* purse page */
+.board{padding:28px 40px}
+.doc{color:var(--vellum)}h1.doc{font-family:var(--font-display);font-weight:900;font-size:28px;color:var(--lamplight);margin-bottom:6px}
+p.doc{max-width:760px;margin-bottom:18px;color:#e9cf9a}
+h2.doc{font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:#e9cf9a;margin:16px 0 10px}
+.frame{padding:14px;border-radius:16px;width:fit-content;max-width:100%}
+.frame .plate{border-width:2px;box-shadow:none}
+.hudrow{display:flex;align-items:center;gap:24px;width:1150px}.hudrow .player{width:440px}.grow{flex:1}
+.states{display:flex;gap:40px}figure{margin:0;text-align:center;font-size:15px;color:#e9cf9a;width:150px}figure .keybtn{margin:6px auto 12px}
+/* the sheet */
+.sheet{position:absolute;display:flex;flex-direction:column;border:3px solid var(--ink);background:linear-gradient(#4e3220,#2a170c);box-shadow:inset 0 0 0 2px #8a5a33,inset 0 3px 0 rgb(255 214 150/25%),0 -6px 30px rgb(0 0 0/45%);overflow:hidden}
+.sheet.phone{left:0;right:0;bottom:0;top:84px;border-radius:22px 22px 0 0;border-bottom:0}
+.shead{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 8px 18px;border-bottom:2px solid rgb(138 90 51/70%);min-height:58px}
+h1{font-family:var(--font-display);font-weight:900;font-size:24px;letter-spacing:.06em;color:var(--lamplight);text-shadow:0 2px 0 var(--ink)}
+.x{width:48px;height:48px;display:grid;place-items:center;border:0;border-radius:50%;background:rgb(255 214 150/10%);color:#e9cf9a}
+.backl{display:flex;align-items:center;gap:4px;min-height:48px;text-decoration:none;color:var(--lamplight);font-weight:800;font-size:20px;margin-left:-8px}
+.body{flex:1;overflow:hidden;padding:12px;display:flex;flex-direction:column;gap:12px}
+.ph.full .body{overflow:visible}
+.tabbar{display:flex;border-top:3px solid var(--ink);background:linear-gradient(#3a2416,#24140a);box-shadow:inset 0 2px 0 rgb(255 214 150/18%);padding-bottom:6px}
+.navi{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;text-decoration:none;color:#c9b48e;font-weight:700;font-size:15px}
+.navi.on{color:var(--lamplight)}
+.navi.on::before{content:'';position:absolute;top:0;left:22%;right:22%;height:4px;border-radius:0 0 4px 4px;background:var(--lamplight)}
+/* cards: parchment on the wood, as the old admin and the game's notice boards */
+.card{background:linear-gradient(var(--parchment),#ecd6a8);color:var(--ink);border:3px solid var(--ink);border-radius:14px;box-shadow:inset 0 0 0 2px rgb(232 169 58/35%),0 3px 0 var(--ink);padding:12px 14px}
+.eyebrow{font-size:15px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#e9cf9a;margin:6px 4px 0}
+.card .eyebrow{color:var(--ember-ink);margin:0 0 6px}
+.eyebrow.gl{margin-top:8px}
+.needs .need{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 8px;margin:0 -8px;border-radius:10px;text-decoration:none;color:var(--ink)}
+.needs .need+.need{border-top:2px solid rgb(107 63 32/20%)}
+.need .count{flex:none;width:38px;height:38px;border:3px solid var(--ink);border-radius:50%;background:var(--brass);display:grid;place-items:center;font-family:var(--font-display);font-weight:900;font-size:21px}
+.need.err .count{background:var(--ember-ink);color:#fff7e6}
+.need .t{flex:1;display:flex;flex-direction:column}.need b{font-size:19px;font-weight:800}.need small{font-size:16px;color:#5a4430}
+.needs{border-color:var(--ink);box-shadow:inset 0 0 0 2px rgb(217 120 79/55%),0 3px 0 var(--ink)}
+.needs.row{display:grid;grid-template-columns:auto 1fr 1fr;gap:0 24px;align-items:center}.needs.row .eyebrow{margin:0}.needs.row .need+.need{border-top:0;border-left:2px solid rgb(107 63 32/20%);padding-left:20px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wd .tiles{grid-template-columns:repeat(4,1fr);gap:14px}
+.tile{display:flex;flex-direction:column;gap:2px;background:var(--paper);border:3px solid var(--ink);border-radius:14px;padding:10px 12px;color:var(--ink);box-shadow:0 3px 0 var(--ink)}
+.lab{font-size:16px;color:#5a4430;font-weight:700}
+.num{font-family:var(--font-display);font-weight:900;font-size:36px;line-height:1.1}
+.chg{font-size:16px;font-weight:800}.chg small{display:block;font-weight:500;font-size:15px;color:#5a4430}
+.chg.up{color:var(--ok-ink)}.chg.down{color:var(--ember-ink)}.chg.same{color:#5a4430}
+.chartcard{padding:12px 12px 8px}
+.chartcard header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px;flex-wrap:wrap}
+h3{font-size:19px;font-weight:800}
+.big{font-family:var(--font-display);font-weight:900;font-size:26px;line-height:1}.big span{font-family:var(--font-ui);font-weight:600;font-size:15px;color:#5a4430}
+.chart{display:block;overflow:visible}.chart .grid{stroke:#d3bd8f;stroke-width:1}.chart .base{stroke:#7a5a3a;stroke-width:1.5}
+.chart .ax{font-size:12px;fill:#4a3626;font-weight:700;font-family:var(--font-ui)}.chart .val{font-size:15px;font-weight:800;font-family:var(--font-ui)}
+.chart .tip{font-size:12px;fill:#f6e7c4;font-weight:600}.chart .tip.b{font-size:15px;font-weight:800;fill:var(--lamplight)}
+.foot{display:flex;justify-content:space-between;font-size:15px;color:#5a4430;margin-top:2px}.foot a{font-weight:700;color:var(--teal-ink)}
+.graphs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.spark .base{stroke:#7a5a3a;stroke-width:1.2}
+/* wide */
+.sheet.wide{left:80px;right:80px;top:100px;flex-direction:row;border-radius:22px}
+.rail{width:230px;flex:none;border-right:3px solid var(--ink);background:linear-gradient(#3a2416,#24140a);padding:18px 12px;display:flex;flex-direction:column;gap:14px;box-shadow:inset -2px 0 0 rgb(138 90 51/50%)}
+.rail h1{font-size:20px;padding:0 8px}
+.rail nav{display:flex;flex-direction:column;gap:6px}
+.rail .navi{flex-direction:row;justify-content:flex-start;gap:12px;min-height:52px;padding:0 14px;border-radius:12px;font-size:19px}
+.rail .navi.on{background:rgb(255 214 150/12%);box-shadow:inset 4px 0 0 var(--lamplight)}.rail .navi.on::before{display:none}
+.rail .badge.sm{position:static;margin-left:auto}
+.who2{margin-top:auto;font-size:16px;color:#c9b48e;padding:0 8px}.who2 b{color:var(--vellum);font-size:19px}.who2 a{display:inline-block;margin-top:6px;color:var(--lamplight)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.shead2{display:flex;align-items:center;gap:14px;padding:12px 16px 10px 24px;border-bottom:2px solid rgb(138 90 51/70%)}
+.shead2 h2{font-family:var(--font-display);font-weight:900;font-size:26px;color:var(--lamplight);letter-spacing:.06em;text-shadow:0 2px 0 var(--ink)}.stamp{flex:1;color:#c9b48e;font-size:16px}
+.wd .body{padding:18px 24px;gap:16px}
+/* people */
+.req .top,.phead .top{display:flex;gap:12px;align-items:center}.req h3,.phead h2{font-size:21px;font-weight:800}.req p,.phead p{font-size:17px}.meta{color:#5a4430;font-size:16px!important}
+.av{flex:none;width:50px;height:50px;border:3px solid var(--ink);border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff7e6;box-shadow:inset 0 0 0 2px rgb(255 255 255/22%)}
+.btns{display:flex;gap:10px;margin-top:10px}
+.btn{flex:1;min-height:48px;border:3px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink);font-weight:800;font-size:18px;box-shadow:0 3px 0 var(--ink);padding:0 14px}
+.btn.primary{background:linear-gradient(#ffd98a,var(--brass) 55%,#c28524)}
+.btn.sm{min-height:44px;font-size:17px}
+.btn.bad{background:var(--ember-ink);color:#fff7e6;margin-top:10px;width:100%}
+.btn.wide100{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px}
+.search{display:flex;flex-direction:column;gap:8px}
+.search input{min-height:48px;border:3px solid var(--ink);border-radius:12px;padding:0 14px;background:var(--paper);font:inherit;font-size:18px;color:var(--ink)}
+.search input::placeholder{color:#6b5640}
+.chips{display:flex;gap:8px}.pill{min-height:40px;padding:0 16px;border:3px solid var(--ink);border-radius:999px;background:rgb(255 214 150/10%);color:#e9cf9a;font-weight:800;font-size:16px}.pill.on{background:var(--lamplight);color:var(--ink)}
+.list{padding:0 14px}.prow{display:flex;align-items:center;gap:12px;min-height:66px;padding:8px 0;text-decoration:none;color:var(--ink)}.prow+.prow{border-top:2px solid rgb(107 63 32/20%)}
+.prow .av{width:44px;height:44px;font-size:16px}.prow .t,.act .t,.acct .t{flex:1;display:flex;flex-direction:column;min-width:0}.prow b,.act b,.acct b{font-size:19px;font-weight:800}.prow small,.act small,.acct small{font-size:16px;color:#5a4430;line-height:1.25}
+.when{font-size:16px;color:#5a4430;font-weight:700}.when.now{color:var(--ok-ink)}
+.mini{display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:2px solid rgb(107 63 32/20%);justify-content:space-between;font-size:15px;color:#5a4430}.mini span{display:flex;flex-direction:column;align-items:center;flex:1;text-align:center}.mini b{font-family:var(--font-display);font-size:24px;color:var(--ink)}
+.road{padding:8px 0}.road+.road{border-top:2px solid rgb(107 63 32/20%)}.rt{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px}.rt b{font-size:19px}.rt span{font-weight:800;font-size:17px;display:flex;align-items:center;gap:4px}.road small{font-size:16px;color:#5a4430}
+.meter{position:relative;height:18px;border:3px solid var(--ink);border-radius:10px;background:#d8c294;overflow:hidden}.meter i{display:block;height:100%;border-right:3px solid var(--ink)}.meter i[style*="width:0%"]{border-right:0}.meter i[style*="width:100%"]{border-right:0}
+.acts{padding:2px 14px}.act{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 0;border:0;background:none;text-align:left;color:var(--ink)}.act+.act{border-top:2px solid rgb(107 63 32/20%)}
+.ai{flex:none;width:42px;height:42px;border-radius:12px;border:3px solid var(--ink);background:var(--brass);display:grid;place-items:center}.ai.off{background:#d8c294}
+.danger{border:3px dashed var(--ember);border-radius:14px;background:rgb(154 63 31/22%);padding:12px 14px;color:var(--vellum)}.danger h2{display:flex;align-items:center;gap:8px;font-size:19px;font-weight:800;color:#ffb48f}.danger p{margin-top:4px;font-size:17px}
+/* health */
+.eg .et{display:flex;justify-content:space-between;align-items:center;gap:8px}.where{font-size:16px;color:#5a4430}
+.tag{padding:2px 10px;border:2.5px solid var(--ink);border-radius:999px;font-size:14px;font-weight:800;background:#d8c294}.tag.new{background:var(--brass)}
+.eb{display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px}.nums{display:flex;flex-direction:column;font-size:16px}.nums b{font-family:var(--font-display);font-size:22px}.nums small{font-size:15px;color:#5a4430}.nums span{display:inline}
+.eg .btns{margin-top:8px}
+.caps{display:flex;flex-direction:column;padding:4px 14px}.cap{padding:10px 0}.cap+.cap{border-top:2px solid rgb(107 63 32/20%)}.cap small{font-size:16px;color:#5a4430;display:block;margin-top:5px}
+.cap .meter i{background:var(--teal);}.cap.warn .meter i{background:repeating-linear-gradient(135deg,var(--brass) 0 8px,#c98c20 8px 16px)}.cap.warn .rt span{color:var(--ember-ink)}.cap.warn small b{color:var(--ember-ink)}
+.cap .meter em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.55}
+.legend{font-size:15px;color:#c9b48e;display:flex;align-items:center;gap:8px;padding-left:4px}.legend i{width:2px;height:14px;background:#c9b48e;display:inline-block}
+/* switch */
+.panel{position:absolute;left:12px;right:12px;top:172px;border-radius:14px;padding:14px 16px 18px;display:flex;flex-direction:column;gap:10px}
+.phead2{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid rgb(138 90 51/70%);padding-bottom:6px}.phead2 h2{font-family:var(--font-display);font-size:22px;font-weight:700;color:var(--lamplight)}.phead2 .x{width:40px;height:40px}
+.setrow{display:flex;justify-content:space-between;font-size:19px;min-height:36px;align-items:center}.setrow b{color:#e9cf9a}
+.sub{font-size:15px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#e9cf9a;margin-top:6px}
+.acct{display:flex;align-items:center;gap:12px;padding:8px 10px;border:3px solid var(--ink);border-radius:12px;background:rgb(0 0 0/22%)}.acct small{color:#c9b48e}.acct b{color:var(--vellum)}
+.acct .av{width:44px;height:44px;font-size:16px}.av.key{background:var(--wood);color:var(--lamplight)}
+.here{font-size:14px;font-weight:800;color:var(--ink);background:var(--lamplight);border:2.5px solid var(--ink);padding:1px 10px;border-radius:999px;white-space:nowrap}
+.acct.other{border-style:dashed;border-color:#8a5a33}
+.note{font-size:16px;color:#e9cf9a;line-height:1.3}.note b{color:var(--vellum)}
+.textbtn{align-self:flex-start;min-height:44px;border:0;background:none;color:var(--lamplight);font-weight:800;font-size:18px;text-decoration:underline;text-underline-offset:3px;padding:0}
+.panel .btn{border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--lamplight);outline-offset:2px}</style></head><body class="bd" style="width:1280px;height:760px"><div class="board">
+<h1 class="doc">The purse, with the keeper’s button beside the gear</h1>
+<p class="doc">A key in a brass button, the gear’s size and style. Only a listed keeper account sees it. The small number is requests waiting; it goes away at zero.</p>
+<h2 class="doc">On a phone (390)</h2><div class="frame" style="width:390px"><div class="player"><div class="portrait"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="25" r="11" fill="#e0b48a" stroke="#24160e" stroke-width="2.5"/><path d="M6 60c2-16 12-20 24-20s22 4 24 20z" fill="#c8553d" stroke="#24160e" stroke-width="2.5"/><path d="M19 22c0-9 5-12 11-12s11 4 11 12c-3-5-8-6-11-6s-8 1-11 6z" fill="#3a2418"/></svg></div>
+  <div class="plate"><div class="who"><span class="name">Keeper</span><span class="lv">Lv 9</span></div><div class="xp"><div class="bar"><div class="fill" style="width:58%"></div></div><span class="xpt">290 / 500 XP</span></div></div></div><div style="height:12px"></div><div class="purse">
+  <span class="chip"><svg width="24" height="24" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#e8a93a" stroke="#24160e" stroke-width="2.5"/><path d="M10 6v8" stroke="#24160e" stroke-width="2"/></svg>1,240</span><span class="chip"><svg width="24" height="24" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2L17 8L10 18L3 8Z" fill="#7fd1de" stroke="#24160e" stroke-width="2.2" stroke-linejoin="round"/></svg>36</span><span class="chip"><svg width="22" height="24" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 2C11 6 16 8 16 14a6 6 0 0 1-12 0c0-3 2-4 3-6 1 1 1 2 2 2 0-3-1-5 1-8z" fill="#f2a65a" stroke="#24160e" stroke-width="2" stroke-linejoin="round"/></svg>12<span class="unit"> days</span></span><span class="chip"><svg width="22" height="24" viewBox="0 0 20 22" aria-hidden="true"><path d="M4 2h12M4 20h12M5 2c0 6 5 6 5 9s-5 3-5 9M15 2c0 6-5 6-5 9s5 3 5 9" fill="none" stroke="#f6e7c4" stroke-width="2" stroke-linecap="round"/></svg>8/15<span class="unit"> min</span></span>
+  <button class="keybtn" aria-label="Keeper’s room: 2 requests waiting"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ffd36b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4.2"/><path d="M11 11l9.5 9.5M16.5 16.5l2.5-2.5M13.8 13.8l2-2"/></svg><b class="badge">2</b></button>
+  <button class="gear" aria-label="Settings"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f6e7c4" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button></div></div>
+<h2 class="doc">On a wide screen</h2><div class="frame"><div class="hudrow"><div class="player"><div class="portrait"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="25" r="11" fill="#e0b48a" stroke="#24160e" stroke-width="2.5"/><path d="M6 60c2-16 12-20 24-20s22 4 24 20z" fill="#c8553d" stroke="#24160e" stroke-width="2.5"/><path d="M19 22c0-9 5-12 11-12s11 4 11 12c-3-5-8-6-11-6s-8 1-11 6z" fill="#3a2418"/></svg></div>
+  <div class="plate"><div class="who"><span class="name">Keeper</span><span class="lv">Lv 9</span></div><div class="xp"><div class="bar"><div class="fill" style="width:58%"></div></div><span class="xpt">290 / 500 XP</span></div></div></div><div class="grow"></div><div class="purse">
+  <span class="chip"><svg width="24" height="24" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#e8a93a" stroke="#24160e" stroke-width="2.5"/><path d="M10 6v8" stroke="#24160e" stroke-width="2"/></svg>1,240</span><span class="chip"><svg width="24" height="24" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2L17 8L10 18L3 8Z" fill="#7fd1de" stroke="#24160e" stroke-width="2.2" stroke-linejoin="round"/></svg>36</span><span class="chip"><svg width="22" height="24" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 2C11 6 16 8 16 14a6 6 0 0 1-12 0c0-3 2-4 3-6 1 1 1 2 2 2 0-3-1-5 1-8z" fill="#f2a65a" stroke="#24160e" stroke-width="2" stroke-linejoin="round"/></svg>12<span class="unit"> days</span></span><span class="chip"><svg width="22" height="24" viewBox="0 0 20 22" aria-hidden="true"><path d="M4 2h12M4 20h12M5 2c0 6 5 6 5 9s-5 3-5 9M15 2c0 6-5 6-5 9s5 3 5 9" fill="none" stroke="#f6e7c4" stroke-width="2" stroke-linecap="round"/></svg>8/15<span class="unit"> min</span></span>
+  <button class="keybtn" aria-label="Keeper’s room: 2 requests waiting"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ffd36b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4.2"/><path d="M11 11l9.5 9.5M16.5 16.5l2.5-2.5M13.8 13.8l2-2"/></svg><b class="badge">2</b></button>
+  <button class="gear" aria-label="Settings"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f6e7c4" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button></div></div></div>
+<h2 class="doc">The button, close up</h2><div class="states">
+<figure><button class="keybtn"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ffd36b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4.2"/><path d="M11 11l9.5 9.5M16.5 16.5l2.5-2.5M13.8 13.8l2-2"/></svg></button><figcaption>Resting, nothing waiting</figcaption></figure>
+<figure><button class="keybtn"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ffd36b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4.2"/><path d="M11 11l9.5 9.5M16.5 16.5l2.5-2.5M13.8 13.8l2-2"/></svg><b class="badge">2</b></button><figcaption>Requests waiting</figcaption></figure>
+<figure><button class="keybtn open"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ffd36b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4.2"/><path d="M11 11l9.5 9.5M16.5 16.5l2.5-2.5M13.8 13.8l2-2"/></svg></button><figcaption>Sheet open (pressed in, like the gear)</figcaption></figure>
+<figure><button class="keybtn focus"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ffd36b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4.2"/><path d="M11 11l9.5 9.5M16.5 16.5l2.5-2.5M13.8 13.8l2-2"/></svg><b class="badge">2</b></button><figcaption>Keyboard focus</figcaption></figure></div></div></body></html>
