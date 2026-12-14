@@ -715,6 +715,7 @@ test('a player’s page switches access off and deletes after the name is typed'
   const panel = page.getByRole('tabpanel', { name: 'Players' });
   await panel.getByRole('button', { name: 'Switch off' }).click();
   await expect(panel.getByText('Access is off.')).toBeVisible();
+  await expect(panel.getByText(/· Access off/)).toBeVisible();
   expect(sent.map((s) => s.body)).toEqual([
     '{"action":"ban","user":"22222222-2222-2222-2222-222222222222"}',
   ]);
@@ -734,4 +735,7 @@ test('a player’s page switches access off and deletes after the name is typed'
   await expect(panel.getByText('Deleted Noa.')).toBeVisible();
   expect(sent).toHaveLength(2);
   expect(sent[1]?.body).toBe('{"action":"delete","user":"22222222-2222-2222-2222-222222222222"}');
+  // Back on the list, the deleted player is gone without a reload.
+  await panel.getByRole('button', { name: 'Back to players' }).click();
+  await expect(panel.getByText('No players yet.')).toBeVisible();
 });

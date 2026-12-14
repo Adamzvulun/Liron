@@ -195,11 +195,14 @@ export function PlayerActions({
   name,
   roads,
   client = supabase,
+  onManaged,
 }: {
   player: string;
   name: string;
   roads: readonly { subject: string }[];
   client?: Client | null;
+  /** Tells the page what changed, so its list and header stay true. */
+  onManaged?: (action: 'ban' | 'unban' | 'delete') => void;
 }) {
   const [asking, setAsking] = useState<string | null>(null);
   const [form, setForm] = useState({ gold: '', gems: '', note: '' });
@@ -227,6 +230,7 @@ export function PlayerActions({
       .then(() => {
         setResult({ ok: true, text: ok });
         after?.();
+        onManaged?.(action);
       })
       .catch((e: unknown) => {
         const text = e instanceof Error ? e.message : '';

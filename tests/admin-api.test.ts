@@ -217,6 +217,9 @@ describe('POST /api/admin ban, unban and delete (#851)', () => {
       `${method} /auth/v1/admin/users/${USER}`,
       'POST /rest/v1/rpc/admin_log',
     ]);
+    // Who is asking comes from the caller's own token; the admins list needs the secret key.
+    expect(calls[1]?.headers.Authorization).toBe('Bearer caller-token');
+    expect(calls[2]?.headers.Authorization).toBe('Bearer sb_secret_test');
     expect(calls[3]?.headers.Authorization).toBe('Bearer sb_secret_test');
     expect(calls[3]?.body).toEqual(body);
     expect(calls[4]?.headers.Authorization).toBe('Bearer caller-token');
@@ -249,6 +252,15 @@ describe('POST /api/admin ban, unban and delete (#851)', () => {
     expect(res.status).toBe(403);
     expect(names(calls).filter((c) => c.includes('admin/users'))).toEqual([]);
     expect(names(calls)).not.toContain('POST /rest/v1/rpc/admin_log');
+  });
+
+  it("refuses when the caller's own id cannot be read", async () => {
+    const { calls, fetchFn } = supabase({
+      ...mgmt,
+      '/auth/v1/user': () => new Response('x', { status: 401 }),
+    });
+    expect((await handle(post({ action: 'ban', user: USER }), ENV, fetchFn)).status).toBe(502);
+    expect(names(calls).filter((c) => c.includes('admin/users'))).toEqual([]);
   });
 
   it('refuses when the admins list cannot be read', async () => {

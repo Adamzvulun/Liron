@@ -77,10 +77,12 @@ export function PlayerPage({
   player,
   roads,
   onBack,
+  onManaged,
 }: {
   player: Player;
   roads: Roads;
   onBack: () => void;
+  onManaged?: (action: 'ban' | 'unban' | 'delete') => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -117,6 +119,7 @@ export function PlayerPage({
         player={player.id}
         name={player.name}
         roads={subjects.map((s) => ({ subject: s.id }))}
+        onManaged={onManaged}
       />
     </div>
   );
@@ -163,6 +166,18 @@ export function Players() {
       onBack={() => {
         setBack(true);
         setOpen(null);
+      }}
+      onManaged={(action) => {
+        // Keep the list true without a reload: a deleted player leaves it, a switch flips its flag.
+        const id = open.id;
+        if (action !== 'delete') setOpen({ ...open, banned: action === 'ban' });
+        setList((l) =>
+          Array.isArray(l)
+            ? action === 'delete'
+              ? l.filter((p) => p.id !== id)
+              : l.map((p) => (p.id === id ? { ...p, banned: action === 'ban' } : p))
+            : l,
+        );
       }}
     />
   ) : (
