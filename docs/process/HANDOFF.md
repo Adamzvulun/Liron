@@ -1,6 +1,6 @@
 # Handoff for the next Claude session
 
-- **Latest:** 2026-12-14, **start at item 237**: the admin dashboard built on dev (#843, #851, #860); the release #861 waits on Adam. Before it: item 236 (the session handoff fixed), item 235 (the Maknuune queue on dev).
+- **Latest:** 2026-12-14, **start at item 238**: the keeper's room planned (ADR 0067), its mockup approved and its graph data merged on dev; build #911 onward next. Before it: item 237 (the admin dashboard built on dev), item 236 (the session handoff fixed).
 - **Written:** 2026-11-03, during the overnight run; updated 2026-11-15 at the end of a session (items 54–59) and in the next session (items 60–64); updated 2026-11-04 (Arabic sprint, review fixes) and 2026-11-05 (the review's last items #120–#122; Adam's findings #123–#126, fixed in #128–#131), 2026-11-06 (the Groq check) and 2026-11-09 (E10: ADRs 0032–0034, #47, #46; that night E12 and E11). Adam told Claude to keep working through the plan, make the calls he'd make, research what needs researching, and keep working properly with git.
 - **Read first:** [STATUS](STATUS.md) for the full picture and the environment facts, then this file for what just happened and what's next.
 - **Starting prompt:** [next-session-prompt.md](next-session-prompt.md) is what Adam pastes to start the next session.
@@ -1045,6 +1045,18 @@
    - **Next, in order (Adam's OK):** measure the by-ear path (the eval with the lyrics withheld, about $1.50); an optional "paste the lyrics" box for a song LRCLIB lacks (this widens the spec's 2026-11-23 rule "the player pastes a link, and that's all": the box is optional, never asked for); research more lyrics sources and bring Adam the facts. **Never send lyrics to LRCLIB** (Adam: no).
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
+
+238. **2026-12-14 (session W238): email fixes, the keeper's room planned and started on dev; moved to a fresh session at the second compaction.** Adam's messages, word for word:
+   - "how do i do all the things your waiting on me for" (done: click-by-click steps; #567 closed, #906 filed).
+   - "ive seen the admin dashboard, remember what i told you to add to plan later ? do it now (the admin related stuff)" (done: planned, PR #924). His answers: "Both sites"; "not designed, no graphs. looks bad, Not like the game, Bad on my phone, Hard to find things, All of it"; "i forgot i wanted to make another seperate account for admin / we need to create a seperate one and also change that on dev".
+   - "Go, no invites yet / also is it possible for me to somehow just switch between the accounts without logging in and out everytime i would want to switch between my personal account and my admin acount?" (go: being built, not done; no invites: none sent to the two waiting live requests; switch: answered yes, filed #925, not built).
+   - "Gmail plus admin" then "done" (done: #922 closed).
+   - "Build this look" (not done: #910's mockup approved; the build of #911 onward has not started).
+   - **Merged into dev:** #905 (the free email fix: DMARC TXT on waymarrk.com, read back), #924 (the plan: ADR 0067, epics #907–#909, issues #910–#923), #926 (#915: `admin_overview()` days carry `joined` and `errors`), #927 (#910: mockups in `docs/design/keepers-room/`). No PR open.
+   - **Read back on waymark-dev:** `admins` holds only his `+admin` Gmail (confirmed, 1 verified factor); his learning account is a plain player (#922). Live (#923) waits for the release.
+   - **Waits for Adam:** the release question (#861): v1.19.0 now with today's `/admin` (recommended), or wait for the room. Don't invite the two waiting live requests until he says.
+   - **Measured:** median context per step 150k (161k last session), max 224k, 2 compactions.
+   - **Next step:** Adam's "Go" and "Build this look": build the keeper's room on dev in each issue's *Depends on* order, starting with #911 (the purse button and the sheet), then #912–#914, #916–#921, and #925. Each issue its own PR through `reviewer` and CI. Ask Adam the release question once more in the first report.
 
 237. **2026-12-14 (session W237): the admin dashboard built on dev (#843, #851, #860); moved to a fresh session at the second compaction.** Adam: re-review and merge #894, then build #843, #851 and #860 each as its own PR; "#861 (the release) waits for me". Later: his admin setup questions, a drop-off list for ideas, Resend and the Site URL, waymarrk.com as the main domain, then "resend is set up on both dev and prod ... the mail doesnt have a profile pic so it looks bad", three ideas for the to-plan list, and "the admin tab shows no access requests are waiting but i know its not true".
    - **Merged into dev:** #894 (the handoff fix), #895 (#843 Accept sends the invite, `api/admin.ts`), #896 (#851 switch a player off or on, delete an account), #897 (#860 RUNNING's dashboard section, ADR 0066 Accepted, the privacy line), #898 (no licensee step; `docs/process/TO-PLAN.md`), #899 (#708 waymarrk.com is primary), #900 (Adam's three to-plan ideas, the Resend read-back). No PR open.
