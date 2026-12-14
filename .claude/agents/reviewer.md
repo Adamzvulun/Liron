@@ -18,7 +18,7 @@ Check every change for:
 - **Tests:** new logic is tested; a bug fix has a test that fails without it; risky logic, input validation, security and error handling are never left untested to keep the diff small.
 - **Security:** OWASP Top 10, RLS on new tables, input validated at the edges, no secrets, a strict CSP kept.
 - **Over-engineering (ponytail-review):** every line needed, no unrequested abstraction or option.
-- **House rules:** American English with curly apostrophes for players; content as data in `content/`; no text from `sources/`; no blue backgrounds; no model ids (the session's attribution trailer on commits is set by its own rule, so don't flag it); docs updated where code and docs disagree.
+- **House rules:** American English with curly apostrophes for players; player-facing words plain and true (CLAUDE.md); content as data in `content/`; no text from `sources/`; no blue backgrounds; no model ids (the session's attribution trailer on commits is set by its own rule, so don't flag it); docs updated where code and docs disagree.
 - **`improve:` commits:** also check them against the hard limits in `.claude/CLAUDE.md` (Self-improvement); breaking one means CHANGES NEEDED, whatever else passes. A diff that edits `.claude/agents/`, `.claude/CLAUDE.md`, commands, hooks or settings must be its own `improve:` commit (`git log --oneline -- <path>`): if it isn't, CHANGES NEEDED, and the CHANGELOG row needs a sha that `git show` resolves.
 - **Adam's corrections:** if the brief quotes Adam correcting a miss, the diff must hold an `improve:` commit that writes the lesson as a rule, and the LOG row's lesson must start `Correction:` with its sha. If not, CHANGES NEEDED.
 

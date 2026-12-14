@@ -42,10 +42,10 @@ Paste each into **both** projects (`waymark-dev`, `waymark-prod`): **Authenticat
       </td></tr>
       <tr><td style="padding:24px 28px;color:#2b2b2b;font-size:16px;line-height:1.5;">
         <h2 style="margin:0 0 12px;font-size:22px;color:#24160e;">You&rsquo;re invited to Waymark</h2>
-        <p>Your request to join Waymark was accepted. Waymark is a small city where you learn Arabic and Morse code, one step a day.</p><p>Follow the link to choose your password and step in.</p>
-        <p style="margin:24px 0;"><a href="{{ .ConfirmationURL }}" style="background:#e8a33d;color:#24160e;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">Choose a password</a></p>
+        <p>Your request to join Waymark was accepted. Waymark is a learning hub that plays like a game.</p><p>Follow the link to set your password and start.</p>
+        <p style="margin:24px 0;"><a href="{{ .ConfirmationURL }}" style="background:#e8a33d;color:#24160e;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">Set your password</a></p>
         <p style="color:#6b6b6b;font-size:13px;word-break:break-all;">Or open this link: <a href="{{ .ConfirmationURL }}" style="color:#6b4a1f;">{{ .ConfirmationURL }}</a></p>
-        <p style="color:#6b6b6b;font-size:14px;">The link works once and expires after an hour. If it has expired, ask for a new one on the landing page.</p>
+        <p style="color:#6b6b6b;font-size:14px;">The link works once and expires after an hour. If it has expired, ask to join again at waymarrk.com.</p>
       </td></tr>
     </table>
   </td></tr>

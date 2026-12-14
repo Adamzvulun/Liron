@@ -25,7 +25,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 
 ## Rules for Claude (from Adam)
 
-- **Research before suggesting.** Verify facts, sources, licenses, prices, and feasibility *before* proposing something to Adam. Don't propose something and leave "to be verified" for later. If something truly can't be verified, say so clearly and up front. A step Adam is told to do is checked against the code and the newest ADR first, never copied from an issue's note or a plan (2026-12-14: a needless licensee step).
+- **Research before suggesting.** Verify facts, sources, licenses, prices, and feasibility *before* proposing something to Adam. Don't propose something and leave "to be verified" for later. If something truly can't be verified, say so clearly and up front. A step Adam is told to do is checked against the code and the newest ADR first, never copied from an issue's note or a plan (2026-12-14: a needless licensee step). It is written out in full: a direct link checked to load, then each click and field in order, never assuming he remembers where things are (2026-12-14).
 - **Be transparent.** Anything that costs money, shares data, or locks us in comes to Adam as an explicit question, never as a line buried in a doc.
 - **Ordering is not cutting.** Use the roadmap to decide *when* things are built. Never quietly drop features from the vision.
 - **Planning means planning, and a plan ends in epics and issues** (Adam, 2026-11-22 and 2026-12-10). When Adam asks to plan something, research, use the skills and write the docs, then split it into epics and issues of about 30–60 minutes each, so a later session can work through them for a couple of hours under `/away` without asking ([WORKFLOW](../docs/process/WORKFLOW.md#from-a-plan-to-a-queue)). Then stop and wait for his go before building.
@@ -50,6 +50,7 @@ See [`docs/process/WORKFLOW.md`](../docs/process/WORKFLOW.md). In short:
 
 - Docs are Markdown in git. If code and docs disagree, fix whichever one is wrong in the same PR. When a change alters a fact other docs restate (a status, version, rule, count, name), grep the repo for its old and new wording before review and fix every place, including the feature's row in `docs/process/FEATURE-MAP.md`, STATUS, PLAN and VERSIONS.
 - **American English** in everything a player sees: practice (not practise), traveler, color, gray, center. `tests/spelling.test.ts` checks the app and `content/`. Stored ids and keys (`hairColour`, the `grey` hair id) stay as saved profiles use them. Fix docs to American as you touch them (#126).
+- **Words a player reads are plain and true** (Adam, 2026-12-14). Waymark is described as the site does ("a learning hub that plays like a game", `index.html`), never as one subject, or only as a city. No team words (landing page, dashboard, template, Site URL): name what a player sees, such as `waymarrk.com`. The writer and `reviewer` check every player-facing line against both.
 - Content (letters, words, Morse characters, lessons) is **data**, not code. It lives in `content/` once that exists.
 - Commits are small, written in the imperative mood, and reference an issue where one exists.
 - Don't pick a technology without an ADR.
