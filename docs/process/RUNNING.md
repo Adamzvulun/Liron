@@ -130,7 +130,7 @@ Your own page in the live site, for you only ([ADR 0066](../decisions/0066-the-a
 **Setting up an admin account** (once per project, in this order):
 1. The account must exist (an invite link).
 2. In the Supabase SQL editor of that project, list it: `insert into public.admins (user_id) select id from auth.users where email = '<the email>';` It should say `INSERT 0 1`.
-3. Reload `/admin` and enroll the authenticator, ideally on two devices. Until it's enrolled, a password alone could enroll its own factor, so don't wait. Afterward check the user's factors in the Supabase dashboard.
+3. Reload `/admin` and enroll the authenticator, ideally on two devices. Until it's enrolled, a password alone could enroll its own factor, so don't wait. Afterward `auth.admin.mfa.listFactors({ userId })` (below) should show it verified.
 4. Then list it in `content_licensees` (the SQL in [SUPABASE](SUPABASE.md#adding-a-licensee)), so the deck's steps open for it.
 
 **Lost phone.** There are no recovery codes. If you enrolled a second authenticator, use it. If not, run this once with the project's secret key (`@supabase/supabase-js`, a client made with the secret key; the factor calls are marked experimental): `auth.admin.mfa.listFactors({ userId })` gives the factor's `id`, then `auth.admin.mfa.deleteFactor({ id, userId })` removes it. Deleting a verified factor signs the account out everywhere. Sign in, open `/admin` and enroll again at once: until you do, a password alone could enroll its own factor (ADR 0066, Consequences). *Untested on a live project.*
