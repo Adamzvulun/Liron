@@ -6,7 +6,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 - **Kept current by:** the orchestrator, whenever a feature changes status (with STATUS and PLAN). PLAN.md and the issues stay the source of truth for tasks.
 - **Last checked:** 2026-12-10 (the songs, landing extras and data budget rows), 2026-12-05 for the rest, against PLAN, VERSIONS (with ADR 0061), LATER, STATUS and the open issues.
 
-**Status:** ✅ live on www.waymarrk.com · 🧪 built, on `dev` only · 🌑 live but switched off · ⏳ waiting on Adam · 💤 parked (LATER.md) · ☐ not built
+**Status:** ✅ live on waymarrk.com · 🧪 built, on `dev` only · 🌑 live but switched off · ⏳ waiting on Adam · 💤 parked (LATER.md) · ☐ not built
 
 ## 1. The front door
 | Feature | Status | Where |
@@ -14,7 +14,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Landing page: the trail viewer, Nour walking it, what's different, "Why I built this", the questions | ✅ v1.14.0 | Phase 16, [ADR 0060](../decisions/0060-a-landing-page.md) |
 | Request an invitation (name, email, what you'd learn, consent) | ✅ v1.14.0 | 16.7 |
 | Visit counts without cookies (Vercel Web Analytics, landing page only) | ✅ v1.14.0 | 16.8 |
-| Own domain, www.waymarrk.com (dev: dev.waymarrk.com) | ✅ | HANDOFF 217 |
+| Own domain, waymarrk.com (`www` redirects; dev: dev.waymarrk.com) | ✅ | HANDOFF 217, #708 |
 | Landing extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap | ✅ the sound on tap is live (#701); the peek, parallax and a separate FAQ page closed unbuilt by Adam (2026-12-10) | 16.15, #597 |
 | Sign in at `/login`, invite links, password reset by the keeper | ✅ | 2.3, v1.2, FRIENDS.md |
 | Reset emails that reach friends (Resend as Supabase's mail; invites stay links) | ⏳ Adam's Resend setup | 2.1, #567, [ADR 0062](../decisions/0062-backups-and-mail.md) |
