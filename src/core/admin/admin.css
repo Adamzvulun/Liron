@@ -1,9 +1,3 @@
-.admin__tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .admin__tab {
   min-width: 44px;
   min-height: 44px;
@@ -14,12 +8,6 @@
   color: var(--ink);
   font: inherit;
   font-weight: 700;
-}
-
-.admin__tab[aria-selected='true'] {
-  box-shadow: inset 0 0 0 2px var(--brass);
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 
 .admin__tab:focus-visible {
