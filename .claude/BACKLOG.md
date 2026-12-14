@@ -38,10 +38,10 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 - Earlier: Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.
 
 ## 3. Only Adam can do these (workarounds tried)
-- **An admin account per site with an authenticator** (#845): on dev done by Adam (read back 2026-12-14: `admins` holds his account, one verified authenticator). Left: try `/admin` on dev, then his go for #861; after the release Claude lists his live account in prod's `admins` by API and he enrolls his authenticator at once.
+- **An admin account per site with an authenticator** (#845): on dev done by Adam (read back 2026-12-14: `admins` holds his account, one verified authenticator). Left: try `/admin` on dev, then his go for #861. After the release Claude runs RUNNING's step 2 (Setting up an admin account) on `waymark-prod` by SQL through the Management API for his existing live account and reads it back; he enrolls the authenticator at once, ideally on two devices.
 - **Listen on the live site after v1.18.0** (his go came without listening, 2026-12-12; his ear; Whisper can't judge these; steps in `docs/process/releases/v1.18.0.md`, For Adam): the eight forms to a woman (#783, #823: تفضّلي and بدِّك كيس؟ are new and on dev only), **لو سمحتي first** (Whisper hears it as لو سمحت, so it may sound masculine), and a few Maknuune word voices with ح and ع (#778). A clip he rejects is re-voiced or dropped.
 - **The backups' restore drill** (#645): needs his age private key, which only he holds. One command: `scripts/backup-restore-check.sh`.
-- **A first real friend** (#332): after the release, accept his friend's waiting request in `/admin` → Requests on waymarrk.com; that emails the invite.
+- **A first real friend** (#332, PLAN 3.7): after the release, accept a waiting request in `/admin` → Requests on waymarrk.com (two from 2026-12-11 wait on `waymark-prod`, counted 2026-12-14); Accept emails the invite. Gate 2.3: Adam tries FRIENDS.md once.
 - **After the release:** delete the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from this environment's settings (environment settings are his). The `api.vercel.com` and `api.supabase.com` secrets are his new tokens (2026-12-14): keep them.
 
 ## Decisions while Adam was away (2026-12-12, /away)
@@ -67,7 +67,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 - **Not changed, by recorded decisions:** a model call that fails still spends the player's check or reply (ADR 0014, ADR 0036: "amend if outages ever eat a day's checks"). A `claim_invite` that times out leaves the link used: releasing it in the catch could free a link someone else just used. The epic adds it only "if the street still feels flat", which is Adam's judgment.
 
 ## Done
-- **Resend** (#567 closed, 2026-12-14): done by #844 on the free plan. **The YouTube key** (#644) is off Adam's list: no code reads `YOUTUBE_API_KEY` and the description hint has no issue yet; it comes back when that hint is planned.
+- **Resend** (#567 closed, 2026-12-14): done by #844 on the free plan. **The YouTube key** (#644) waits for the hint it serves, filed as #906; Adam's key step comes with that build.
 - **The free email fix** (Adam, 2026-12-14): the three templates set on `waymark-dev` and `waymark-prod` through the Supabase API, every field read back; DMARC `v=DMARC1; p=none;` added in Vercel DNS, read back from Vercel and dns.google. Done with Adam's new tokens (Supabase: auth writes; Vercel: team-wide).
 - **A picture beside our emails** (Adam, 2026-12-14): researched (`docs/research/email-sender-picture-2026-12-14.md`); Adam chose the free fix; templates in `docs/process/email-templates.md`. Paid BIMI not recommended.
 - **The sender name** (#844, Adam, 2026-12-14): Adam changed it to `Waymark`; read back from both `waymark-dev` and `waymark-prod`: `smtp_sender_name` Waymark, from `no-reply@waymarrk.com`.
