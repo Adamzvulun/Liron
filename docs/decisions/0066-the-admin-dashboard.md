@@ -40,7 +40,7 @@ The repo is public and the publishable key is in every browser, so anything the 
 - **Adam's learning account is untouched** and isn't an admin.
 
 ## Consequences
-- **Adam's setup** (no money): a Resend account, its DNS records on `waymarrk.com`, the SMTP fields on both Supabase projects, the invite template's words; an admin account per project with an authenticator app (list the account in `admins`, then open `/admin` right away and enroll, ideally on two devices), listed as a content licensee; `waymark-prod`'s Site URL (BACKLOG list 3).
+- **Adam's setup** (no money): a Resend account, its DNS records on `waymarrk.com`, the SMTP fields on both Supabase projects, the invite template's words; an admin account per project with an authenticator app (list the account in `admins`, then open `/admin` right away and enroll, ideally on two devices); `waymark-prod`'s Site URL (BACKLOG list 3).
 - **Data:** each accepted person's email address and the invite text pass through Resend (US), as ADR 0062 accepted for reset emails. The landing page and Settings say that the keeper sees progress and activity, never private content.
 - **The enrolling window:** only a listed account is offered enrollment (`admin_listed`, #841), so between listing the account and enrolling, a password-only login to it could enroll its own factor. Keep the window short, and afterward check the factor list (Supabase dashboard → the user's MFA factors).
 - **What the keeper sees:** each player's name, email, join date, level, gold, gems, each road's step and last-active day; usage and error counts; error messages, routes and browsers. Never notes, recordings or pasted lyrics: the dashboard shows none of those. This is a promise, since as the Supabase owner he could read any table.
