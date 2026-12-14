@@ -3,18 +3,19 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- PR #885 (the compaction rule, Adam's correction 2026-12-13): merge when CI is green; then `/retro` (HANDOFF 234).
+- PR from `claude/compaction-rule` into dev (HANDOFF 236's docs and rules): review with `reviewer`, merge when green; then list 1 item 0.
 
 - **Token audit** (2026-12-12): done, PRs #811 and #812; the next `/away` is the sonnet trial (HANDOFF 231).
 
 ## 1. Needs nothing from Adam: Claude does these now
 Adam, 2026-12-10: work autonomously; a question that isn't major is decided as he would (CLAUDE.md, *Work autonomously*). In this order:
+0. **The admin dashboard, Adam's open epic (#836–#838), first** (Adam, 2026-12-13: "we haven't finished the admin"): #843 (Accept sends the invite: its own Depends on is #842, done; built and tested with fetch mocked, so it doesn't wait for Resend), then #851 (switch off, delete), then #860 (docs and the privacy line). #861, the release, waits on Adam trying /admin on dev; #862 is marked Later.
 1. **Odd song videos** (#757): done 2026-12-12, four videos, each failed as designed or played (song-karaoke.md).
 2. **Niche songs, the free part** (#654): done 2026-12-10. LRCLIB has synced lyrics in Arabic script for 56 songs by niche Palestinian singers: Amal Murkus 20, Rim Banna 13, Haya Zaatry 12, Sanaa Moussa 8 and Kamilya Jubran 3. Those songs take the cheaper path, where Gemini is given LRCLIB's lines. DAM, Shadi Al Bourini, Mira Awad and Le Trio Joubran had none. The paid listen is question 1 in list 2.
 3. **More Arabic words from an open dictionary** (#565): decided as Adam would: Maknuune (Palestinian, CC BY-SA), with its share-alike kept in its own content file and credited. Research note and ADR 0065 written; epic #774, issues #775–#781. #775 and #776 built (360 ranked words). Senses curated and the ranker fixed (#792); #777 (Latin), #778 (voices) and #779 (chapters 114–124) built; #780 (credit) and #781 (roots data) built; next #782 (the root screen).
 4. **A root explorer** (#569): Maknuune gives each word's root, which un-parks it after #565: #781 (data) and #782 (screen) built, 2026-12-10.
-5. **The forms to a woman** (#566): six built (#783, 2026-12-10); Adam listens on dev (list 3).
-6. **Word-level timing in songs** (#784): parked, see list 2.
+5. **The forms to a woman** (#566): six built (#783, 2026-12-10), two more (#823, #824, 2026-12-13); "see you later" has no open source, parked; Adam listens on dev (list 3).
+6. **Word-level timing in songs** (#784): spike done 2026-12-13, no-go (PR #889, `docs/research/word-times-2026-12-13.md`).
 7. **Scoring your singing by what's heard** (#785): done (2026-12-12), PR into dev. Sign-in only, as the songs are (no licence): provisional.
 8. **The phone's speed** (#137): measure the square under a throttled phone profile, measured 2026-12-10, no single safe fix (#786, docs/research/square-phone-perf-2026-12.md); the follow-up #806 is done (2026-12-12): the probe is kept, the startup is broken down, and the road after first draw gave no gain. Adam's feel on his phone stays the final check.
 9. **A combo bonus inside activities** (#570): a small, reversible version, built (#787, 2026-12-10; +2 XP a combo, 3 a session, provisional).
@@ -23,22 +24,21 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 12. **The queue from Adam's 2026-12-12 "find yourself more work"** (plan: `docs/research/next-work-2026-12-12.md`), in this order:
     1. #814 Maknuune chapters: titles, themes and the regulars' arc (epic #813): done 2026-12-12 (#831)
     2. #815 (road:115–118) done 2026-12-12 (#834)
-    3. #816 (road:119–122) done 2026-12-12 (PR into dev); next #817
-    2. #815, #816, #817 regulars road:115–125 with tales and trials
-    3. #822 combos in Instant Recognition
-    4. #784 the word-times spike (paid, about $0.10, Adam's yes)
-    5. #823, #824 three phrases to a woman: sources, then voices
-    6. #818–#821 example sentences for the Maknuune words
-    7. epic #825, Maknuune batch 2: #826–#829
+    3. #816 (road:119–122) done 2026-12-12; #817 (road:123–125) done 2026-12-13 (#886; its migration re-dated in #888)
+    4. #822 combos in Instant Recognition: done 2026-12-13 (#887)
+    5. #784 the word-times spike: done 2026-12-13, no-go (#889)
+    6. #823, #824 phrases to a woman: two sourced and voiced (2026-12-13); "see you later" parked, no open source
+    7. #818–#821 example sentences for the Maknuune words: #818 (words 1–81) done 2026-12-13 (#892); #891 found on the way (five cards' Latin didn't match the Arabic), done (#893); #819 written on branch `claude/mak-sentences-819`, not yet reviewed (two lines fail `tests/latin-agree.test.ts`: mak:24621, mak:35706), paused for item 0
+    8. epic #825, Maknuune batch 2: #826–#829
 13. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
 ## 2. Claude thinks it needs Adam (one-word answers)
-- **Admin dashboard: building since Adam's go, 2026-12-13** (planned 2026-12-13: `docs/research/admin-dashboard-2026-12-13.md`, ADR 0066, epics #836–#838, issues #839–#861). Built and on dev (2026-12-13): #839–#842, #846–#850, #852–#859. Left, in order: #843 (after #844), #851 (after #843), #860, #861. The admin migrations (20270301–20270312) are on waymark-dev (read back 2026-12-13); waymark-prod gets them at release (#861), read back from it.
+- **Admin dashboard: building since Adam's go, 2026-12-13** (planned 2026-12-13: `docs/research/admin-dashboard-2026-12-13.md`, ADR 0066, epics #836–#838, issues #839–#861). Built and on dev (2026-12-13): #839–#842, #846–#850, #852–#859. Left: #843, #851, #860 moved to list 1, item 0 (2026-12-13); #861 after Adam tries /admin on dev. The admin migrations (20270301–20270312) are on waymark-dev (read back 2026-12-13); waymark-prod gets them at release (#861), read back from it.
 - Earlier: Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.
 
 ## 3. Only Adam can do these (workarounds tried)
 - **Resend for Supabase's mail** (#844, free) and **an admin account per site with an authenticator** (#845): the admin dashboard's invite email and sign-in.
-- **Listen on the live site after v1.18.0** (his go came without listening, 2026-12-12; his ear; Whisper can't judge these; steps in `docs/process/releases/v1.18.0.md`, For Adam): the six forms to a woman (#783), **لو سمحتي first** (Whisper hears it as لو سمحت, so it may sound masculine), and a few Maknuune word voices with ح and ع (#778). A clip he rejects is re-voiced or dropped.
+- **Listen on the live site after v1.18.0** (his go came without listening, 2026-12-12; his ear; Whisper can't judge these; steps in `docs/process/releases/v1.18.0.md`, For Adam): the eight forms to a woman (#783, #823: تفضّلي and بدِّك كيس؟ are new and on dev only), **لو سمحتي first** (Whisper hears it as لو سمحت, so it may sound masculine), and a few Maknuune word voices with ح and ع (#778). A clip he rejects is re-voiced or dropped.
 - **The live site's sign-in addresses, and the bare domain** (#708, his yes 2026-12-10). Found while doing it: `waymark-prod`'s Site URL is still `https://waymark-phi.vercel.app` and its Redirect URLs hold only localhost (HANDOFF's domain item was applied to `waymark-dev` instead), so a password-reset mail from the live site lands players on the old address, signed out. Supabase refused the change from here (403: this session lacks `auth_config_write` on prod), and Vercel's API refuses domains (403). His steps, about 3 minutes: (1) Vercel → the project → Domains: make `waymarrk.com` the primary, so `www` redirects to it. (2) Supabase → `waymark-prod` → Authentication → URL Configuration: Site URL `https://waymarrk.com`; Redirect URLs add `https://waymarrk.com` and `https://www.waymarrk.com`. Undo: the old values above.
 - **The YouTube key** (#644, the video's description as a lyrics hint): Adam's OK came on 2026-12-10, but `gcloud` here holds no valid Google login (UNAUTHENTICATED), so it can't be done from here. His steps, about 3 minutes: in the songs' Google Cloud project, open APIs & Services, enable "YouTube Data API v3", then Credentials → Create credentials → API key → restrict it to that API. Paste it into Vercel as `YOUTUBE_API_KEY` (dev and production), then tell Claude.
 - **The backups' restore drill** (#645): needs his age private key, which only he holds. One command: `scripts/backup-restore-check.sh`.
@@ -47,7 +47,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 - **After the release:** delete the env vars `GEMINI_SONGS_API_KEY` and `SONGS_ANTHROPIC_API_KEY` from this environment's settings, and the `api.vercel.com` secret if still there (environment settings are his).
 
 ## Decisions while Adam was away (2026-12-12, /away)
-- **#784 parked, #785 built first:** #784's spike needs the song audio, which only a YouTube download gives (against YouTube's terms); #785 doesn't depend on it. Undo: run the spike once Adam says yes to a source.
+- **#784 parked, #785 built first** (superseded 2026-12-13: Gemini listens by URL, so the spike ran without a download; no-go, #889).
 - **#785's own cap: 30 sung checks a day**, a separate counter from Say it's 100, same Groq key (Groq's free tier is about 2,000 a day for the key). Provisional; one SQL function to change.
 - **#785 needs sign-in, not a licence**, matching the songs (api/song.ts checks sign-in only); anonymous guests are refused. Provisional; undo: add the licence check from claim_speech_check to claim_song_check.
 - **The two remaining niche songs** (Sanaa Moussa, Kamilya Jubran) ran on dev under Adam's 2026-12-10 OK: both heard, written and explained (about 20 s each). Five of five now.
