@@ -50,6 +50,8 @@ describe('the Stats panel', () => {
     day: `2027-03-${String(i + 1).padStart(2, '0')}`,
     active: i % 3,
     minutes: i,
+    joined: 0,
+    errors: 0,
   });
   const data = {
     players: 1234,
