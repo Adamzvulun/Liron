@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../auth/supabase.ts';
+import { Chart } from './charts.tsx';
 import { Progress } from './Progress.tsx';
 import { UsagePanel } from './Usage.tsx';
 
@@ -22,56 +23,6 @@ const TILES: [keyof Omit<Overview, 'days'>, string][] = [
   ['minutes_7d', 'Minutes in 7 days'],
 ];
 
-const W = 300;
-const H = 100;
-
-/** Plain SVG bars of active players a day (UTC days), with the numbers in a hidden table. */
-function Chart({ days }: { days: Overview['days'] }) {
-  const max = Math.max(1, ...days.map((d) => d.active));
-  const step = W / days.length;
-  const total = days.reduce((n, d) => n + d.active, 0);
-  const label = `Active players a day over the last ${days.length} UTC days: most ${max}, ${total} player-days in all.`;
-  return (
-    <figure className="admin-stats__chart">
-      <figcaption>Active players a day, last {days.length} UTC days</figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} preserveAspectRatio="none">
-        <line x1="0" y1={H} x2={W} y2={H} className="admin-stats__axis" />
-        {days.map((d, i) => {
-          const h = (d.active / max) * (H - 4);
-          return (
-            <rect key={d.day} x={i * step + 1} y={H - h} width={step - 2} height={h}>
-              <title>{`${d.day}: ${d.active} active, ${d.minutes} min`}</title>
-            </rect>
-          );
-        })}
-      </svg>
-      <div className="admin-stats__ends" aria-hidden="true">
-        <span>{days[0]?.day}</span>
-        <span>{days[days.length - 1]?.day}</span>
-      </div>
-      <table className="visually-hidden">
-        <caption>Active players and minutes by day</caption>
-        <thead>
-          <tr>
-            <th scope="col">Day</th>
-            <th scope="col">Active</th>
-            <th scope="col">Minutes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((d) => (
-            <tr key={d.day}>
-              <th scope="row">{d.day}</th>
-              <td>{d.active}</td>
-              <td>{d.minutes}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </figure>
-  );
-}
-
 /** null: loading; 'error': the call failed. */
 export function StatsView({ data }: { data: Overview | null | 'error' }) {
   if (data === null) return <p role="status">Counting…</p>;
@@ -89,7 +40,20 @@ export function StatsView({ data }: { data: Overview | null | 'error' }) {
       <p className="admin-stats__note">
         Days are UTC days; a window ends at the newest day any player is on.
       </p>
-      <Chart days={data.days} />
+      <Chart
+        title="Active players a day"
+        kind="area"
+        column="Active players"
+        fmt={(n) => `${n} ${n === 1 ? 'player' : 'players'}`}
+        days={data.days.map((d) => ({ day: d.day, value: d.active }))}
+      />
+      <Chart
+        title="Minutes played a day"
+        kind="bars"
+        column="Minutes"
+        fmt={(n) => `${n} ${n === 1 ? 'minute' : 'minutes'}`}
+        days={data.days.map((d) => ({ day: d.day, value: d.minutes }))}
+      />
       <UsagePanel />
     </div>
   );
