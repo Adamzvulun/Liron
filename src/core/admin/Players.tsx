@@ -56,15 +56,17 @@ export function PlayerList({
                 </span>
                 <button type="button" className="admin-card__open" onClick={() => onOpen(p)}>
                   <b>{p.name || '(no name)'}</b>
+                  <small>{p.email}</small>
                   <small>
-                    Level {p.level} · {p.banned ? 'Access off' : 'On'} · {p.last_day ?? 'never'}
+                    Level {p.level} · {p.banned ? 'Access off' : 'Access on'} ·{' '}
+                    {p.last_day ?? 'never'}
                   </small>
                 </button>
               </li>
             ))}
           </ul>
           <table className="admin-progress__table admin-players__table">
-            <caption>
+            <caption aria-live="polite">
               {shown.length} {shown.length === 1 ? 'player' : 'players'}
             </caption>
             <thead>

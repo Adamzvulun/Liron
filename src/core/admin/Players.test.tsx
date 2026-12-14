@@ -42,7 +42,7 @@ describe('the players’ cards', () => {
   it('open a player, with a labeled search, badge and facts', () => {
     const html = list([P]);
     expect(html).toContain('admin-players__cards');
-    expect(html).toContain('Level 4 · On · 2027-03-04');
+    expect(html).toContain('Level 4 · Access on · 2027-03-04');
     expect(html).toContain('>DA<');
     expect(html).toContain('Search by name or email</span>');
   });
