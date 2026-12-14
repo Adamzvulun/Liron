@@ -40,6 +40,9 @@ export function DangerZone({ source }: { source: AccountSource }) {
       <p className="danger__note" role="status">
         {note || 'One file with your progress, reviews, room and notes. Yours to keep.'}
       </p>
+      <p className="danger__note">
+        Adam, who runs Waymark, sees your progress and activity, never your private content.
+      </p>
       <button type="button" className="danger__delete" onClick={() => setAsking(true)}>
         Delete my account…
       </button>

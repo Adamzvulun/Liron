@@ -105,7 +105,7 @@ It needs `age` and a running Docker (on Windows, Docker Desktop with WSL or Git 
 
 ## Email
 
-Supabase's own mail reaches only you, so a friend's "Send reset email" never arrives. With Resend as Supabase's mail server it does ([ADR 0062](../decisions/0062-backups-and-mail.md)). Free up to 100 emails a day; Resend sees each address and email it sends. Invites stay links.
+Supabase's own mail reaches only you, so a friend's "Send reset email" never arrives. With Resend as Supabase's mail server it does ([ADR 0062](../decisions/0062-backups-and-mail.md)). Free up to 100 emails a day; Resend sees each address and email it sends. Friends' invites stay links; accepting a request on the dashboard emails one ([ADR 0066](../decisions/0066-the-admin-dashboard.md), below).
 
 **Once, to switch it on:**
 1. Make a free account at resend.com. **Domains → Add domain:** `waymarrk.com`.
@@ -116,11 +116,27 @@ Supabase's own mail reaches only you, so a friend's "Send reset email" never arr
 
 ## Reading the error log
 
-When a friend says something crashed: in the Supabase dashboard, **Table Editor → `error_log`**, newest first. Each row has the message, the first 10 stack lines, the route, the app version, the browser and the time. No form or page content is read, and quoted text in an error is blanked out. A player writes at most 20 rows a day, the same message once a day, and the newest 2,000 rows are kept; no player can read the table ([ADR 0058](../decisions/0058-our-own-error-log.md)). *Untested on a live project.*
+When a friend says something crashed: open **Errors** on the dashboard (below): the same rows, grouped by message. In the Supabase dashboard, **Table Editor → `error_log`** still shows the raw rows, newest first. Each row has the message, the first 10 stack lines, the route, the app version, the browser and the time. No form or page content is read, and quoted text in an error is blanked out. A player writes at most 20 rows a day, the same message once a day, and the newest 2,000 rows are kept; no player can read the table ([ADR 0058](../decisions/0058-our-own-error-log.md)). *Untested on a live project.*
+
+## The admin dashboard (`/admin`)
+
+Your own page in the live site, for you only ([ADR 0066](../decisions/0066-the-admin-dashboard.md)). It asks for your authenticator's code, and every act is refused by the server to anyone else and logged. Tabs:
+- **Requests:** people who asked to join on the landing page ([ADR 0060](../decisions/0060-a-landing-page.md)): name, email, what they'd like to learn, when they agreed. **Accept** emails them a Supabase invite (through Resend, so it needs the Email setup above, and the project's Site URL) and deletes the row. **Decline** deletes the row. Do one of the two once a person is invited or turned down, or when they ask: the page promises this. At most 50 new requests a day get in.
+- **Players:** search, then a player's page: their roads, **reset a road**, a gift (at most 1,000 gold and 50 gems, with a note), **Switch off** and **Switch on** their access, and **Delete account** (you type their name first). Never an admin or yourself.
+- **Errors:** the error log, grouped (see *Reading the error log*).
+- **Overview, Usage, Message, Test, Log:** how players are doing and what the game spends, a plain-text message to all (280 characters, it expires), jumping to any step and **Unlock everything** on your own account, and the record of everything you did here.
+
+**Setting up an admin account** (once per project, in this order):
+1. Sign in to the site with the account, and open `/admin`. It isn't listed yet, so it shows the usual lost page.
+2. In the Supabase SQL editor of that project, list it: `insert into public.admins (user_id) select id from auth.users where email = '<the email>';`
+3. Open `/admin` right away and enroll the authenticator, ideally on two devices. Until it's enrolled, a password alone could enroll its own factor, so don't wait. Afterward check the user's factors in the Supabase dashboard.
+4. Then list it in `content_licensees` (the SQL in [SUPABASE](SUPABASE.md#adding-a-licensee)), so the deck's steps open for it.
+
+**Lost phone.** There are no recovery codes. If you enrolled a second authenticator, use it. If not, remove the lost one with the secret key: in the Supabase dashboard, **Authentication → Users → the account**, remove its factor; or call `auth.admin.mfa.deleteFactor` with the secret key. Then sign in and enroll again. *Untested on a live project.*
 
 ## Testing sign-ups (Phase 16.7)
 
-People who ask to join on the landing page ([ADR 0060](../decisions/0060-a-landing-page.md)) are in the Supabase dashboard, **Table Editor → `testing_requests`** (name, email, what they'd like to learn, when they agreed). Nothing is emailed: invite them by hand. **Delete their row** once they're invited or turned down, or when they ask: the page promises this. At most 50 new requests a day get in. No player can read the table.
+Requests are read, accepted and declined on the dashboard's **Requests** tab (above). Nothing leaves the table by itself: **Decline or Accept deletes the row**, as the page promises. No player can read the table.
 
 ## Songs (Phase 15)
 
