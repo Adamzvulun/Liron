@@ -32,6 +32,8 @@ describe('the Requests panel', () => {
       expect(html).toContain(t);
     }
     expect(html).not.toContain('Yes, decline');
+    expect(html).toContain('Wants to learn <b>Arabic</b>');
+    expect(html.match(/<h3>/g)).toHaveLength(2);
   });
   it('asks before declining, for that row only', () => {
     const html = draw(ROWS, 'b');

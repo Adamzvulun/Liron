@@ -380,3 +380,131 @@
     margin-top: 0;
   }
 }
+
+/* People (#917): cards on a phone; the players' table from 900 px. */
+.admin-cards {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-card {
+  padding: 12px 14px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--parchment);
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.admin-card h3,
+.admin-card p {
+  margin: 0;
+}
+
+.admin-card__top,
+.admin-card--row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.admin-card__av {
+  display: grid;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--ember-ink);
+  color: var(--vellum);
+  font-weight: 800;
+}
+
+.admin-card__meta {
+  color: var(--ink);
+  opacity: 0.8;
+}
+
+.admin-card__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.admin-card__btns .admin__tab {
+  flex: 1;
+  min-height: 48px;
+}
+
+.admin-card__ask {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+
+.admin__tab--primary {
+  background: linear-gradient(#ffd98a, var(--brass) 55%, #c28524);
+}
+
+.admin-card__open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-card__open:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.admin-players__search input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: var(--vellum);
+  color: var(--ink);
+  font: inherit;
+}
+
+.admin-players__search input:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.admin-players__table {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .admin-players__cards {
+    display: none;
+  }
+
+  .admin-players__table {
+    display: table;
+  }
+
+  .admin-players__count {
+    display: none;
+  }
+
+  .admin-cards:not(.admin-players__cards) {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+}
