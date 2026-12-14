@@ -153,18 +153,11 @@
 }
 
 /* One row while it fits; a long-time player's chips (five-figure gold, shields) wrap rather
-   than push the settings button off the screen, which keeps its place at the row's end
-   (review, 2026-11-17). */
+   than push the settings button off the screen: the buttons end the row, wrapping with the
+   last chip (the keeper's key, when shown, comes first; #911). */
 .city--pan .hud__purse {
   flex-wrap: wrap;
   gap: 6px;
-  padding-right: 50px;
-}
-
-.city--pan .hud__purse > .hud__gear {
-  position: absolute;
-  top: 0;
-  right: 0;
 }
 
 .city--pan .hud__chip {
@@ -185,10 +178,6 @@
 
 .city--pan .hud__chip--goal {
   display: inline-flex;
-}
-
-.city--pan .hud__gear {
-  margin-left: auto;
 }
 
 /* The settings button keeps a whole thumb's 44px (WCAG 2.5.5), slim bar or not. */
