@@ -1,21 +1,29 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../auth/supabase.ts';
-import { declineRequest, loadRequests, type SignUp } from './requests.ts';
+import { acceptRequest, declineRequest, loadRequests, type SignUp } from './requests.ts';
 
 /** null: still loading; 'error': the load failed. */
 export function RequestsView({
   rows,
   asking,
   failed,
+  busy = null,
+  note = null,
   onAsk,
+  onAccept,
   onDecline,
 }: {
   rows: SignUp[] | null | 'error';
   asking: string | null;
   failed: boolean;
+  /** The row being accepted: its buttons are off until the answer comes. */
+  busy?: string | null;
+  /** A line about the last accept, such as that the address already had an account. */
+  note?: string | null;
   /** `back`: the row to hand focus to when asking is cancelled. */
   onAsk: (id: string | null, back?: string) => void;
+  onAccept?: (id: string) => void;
   onDecline: (id: string) => void;
 }) {
   if (rows === null) return <p className="place__loading">Loading requests…</p>;
@@ -25,7 +33,8 @@ export function RequestsView({
       <h2 id="req-heading" tabIndex={-1}>
         {rows.length} waiting
       </h2>
-      {failed && <p role="alert">Couldn’t decline that one. Try again.</p>}
+      {failed && <p role="alert">Couldn’t do that one. Try again.</p>}
+      {note && <p role="status">{note}</p>}
       {rows.length === 0 ? (
         <p>No one is waiting.</p>
       ) : (
@@ -50,15 +59,28 @@ export function RequestsView({
                   </button>
                 </>
               ) : (
-                <button
-                  id={`req-decline-${r.id}`}
-                  type="button"
-                  className="admin__tab"
-                  aria-label={`Decline ${r.name}`}
-                  onClick={() => onAsk(r.id)}
-                >
-                  Decline
-                </button>
+                <>
+                  <button
+                    id={`req-accept-${r.id}`}
+                    type="button"
+                    className="admin__tab"
+                    aria-label={busy === r.id ? undefined : `Accept ${r.name}`}
+                    disabled={busy === r.id}
+                    onClick={() => onAccept?.(r.id)}
+                  >
+                    {busy === r.id ? 'Sending…' : 'Accept'}
+                  </button>{' '}
+                  <button
+                    id={`req-decline-${r.id}`}
+                    type="button"
+                    className="admin__tab"
+                    aria-label={`Decline ${r.name}`}
+                    disabled={busy === r.id}
+                    onClick={() => onAsk(r.id)}
+                  >
+                    Decline
+                  </button>
+                </>
               )}
             </li>
           ))}
@@ -68,10 +90,16 @@ export function RequestsView({
   );
 }
 
-export function Requests({ client = supabase }: { client?: Pick<SupabaseClient, 'rpc'> | null }) {
+export function Requests({
+  client = supabase,
+}: {
+  client?: Pick<SupabaseClient, 'rpc' | 'auth'> | null;
+}) {
   const [rows, setRows] = useState<SignUp[] | null | 'error'>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   // The id to focus once the view has drawn: a clicked button unmounts, and focus must not fall to <body>.
   const [focus, setFocus] = useState<string | null>(null);
   useEffect(() => {
@@ -95,6 +123,7 @@ export function Requests({ client = supabase }: { client?: Pick<SupabaseClient, 
     if (!client) return;
     setAsking(null);
     setFailed(false);
+    setNote(null);
     setFocus('req-heading');
     declineRequest(client, id)
       .then(() => setRows((r) => (Array.isArray(r) ? r.filter((x) => x.id !== id) : r)))
@@ -105,12 +134,42 @@ export function Requests({ client = supabase }: { client?: Pick<SupabaseClient, 
         } else setFailed(true);
       });
   };
+  const accept = (id: string) => {
+    if (!client || busy) return;
+    setBusy(id);
+    setFailed(false);
+    setNote(null);
+    setFocus('req-heading');
+    client.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!data.session) throw new Error('signed out');
+        return acceptRequest(id, data.session.access_token);
+      })
+      .then(({ already }) => {
+        if (already) setNote('Already a player: no invite sent, and the request is cleared.');
+        setRows((r) => (Array.isArray(r) ? r.filter((x) => x.id !== id) : r));
+      })
+      .catch((e: unknown) => {
+        // Gone already (404): show what is really there.
+        if (e instanceof Error && e.message.endsWith(' 404')) {
+          loadRequests(client).then(setRows, () => setFailed(true));
+        } else {
+          setFailed(true);
+          setFocus(`req-accept-${id}`);
+        }
+      })
+      .finally(() => setBusy(null));
+  };
   return (
     <RequestsView
       rows={client ? rows : 'error'}
       asking={asking}
       failed={failed}
+      busy={busy}
+      note={note}
       onAsk={ask}
+      onAccept={accept}
       onDecline={decline}
     />
   );

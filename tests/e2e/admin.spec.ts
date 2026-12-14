@@ -617,3 +617,64 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
   await panel.getByRole('button', { name: 'Give' }).click();
   await expect(panel.getByRole('alert')).toContainText('hasn’t started');
 });
+
+test('Accept sends only the id, drops the row, and handles already, a failure and a gone row', async ({
+  page,
+}) => {
+  await asking(page, true);
+  const mk = (id: string, name: string) => ({
+    id,
+    name,
+    email: `${name.toLowerCase()}@example.com`,
+    learn: null,
+    created_at: '2027-03-01T10:00:00Z',
+  });
+  let rows = [mk('r1', 'Dana'), mk('r2', 'Lee'), mk('r3', 'Kim'), mk('r4', 'Sam')];
+  let loads = 0;
+  await page.route('**/rest/v1/rpc/admin_requests', (route) => {
+    loads += 1;
+    return route.fulfill({ json: rows });
+  });
+  const sent: { body: unknown; auth: string | undefined }[] = [];
+  await page.route('**/api/admin', (route) => {
+    const body = route.request().postDataJSON() as { id: string };
+    sent.push({ body, auth: route.request().headers().authorization });
+    if (body.id === 'r2') {
+      rows = rows.filter((r) => r.id !== 'r2');
+      return route.fulfill({ json: { already: true } });
+    }
+    if (body.id === 'r3') return route.fulfill({ status: 502, json: { error: 'failed' } });
+    if (body.id === 'r4') {
+      rows = rows.filter((r) => r.id !== 'r4');
+      return route.fulfill({ status: 404, json: { error: 'no-request' } });
+    }
+    rows = rows.filter((r) => r.id !== body.id);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto('/admin');
+  await expect(page.getByText('4 waiting')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Accept Dana' }).click();
+  await expect(page.getByRole('heading', { name: '3 waiting' })).toBeFocused();
+  await expect(page.getByText('dana@example.com')).toHaveCount(0);
+  expect(sent[0]?.body).toEqual({ action: 'accept', id: 'r1' });
+  expect(sent[0]?.auth).toMatch(/^Bearer \S+$/);
+
+  await page.getByRole('button', { name: 'Accept Lee' }).click();
+  await expect(page.getByText('Already a player')).toBeVisible();
+  await expect(page.getByText('2 waiting')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Accept Kim' }).click();
+  await expect(page.getByRole('alert')).toContainText('Couldn’t do that one');
+  await expect(page.getByText('kim@example.com')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Accept Kim' })).toBeFocused();
+
+  const before = loads;
+  await page.getByRole('button', { name: 'Accept Sam' }).click();
+  await expect(page.getByText('1 waiting')).toBeVisible();
+  expect(loads).toBeGreaterThan(before);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});

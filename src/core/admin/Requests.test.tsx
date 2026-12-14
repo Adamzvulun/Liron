@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RequestsView } from './Requests.tsx';
-import { declineRequest, loadRequests, type SignUp } from './requests.ts';
+import { acceptRequest, declineRequest, loadRequests, type SignUp } from './requests.ts';
 
 const ROWS: SignUp[] = [
   { id: 'a', name: 'Dana', email: 'd@x.com', learn: 'Arabic', created_at: '2027-03-02T10:00:00Z' },
@@ -32,6 +32,35 @@ describe('the Requests panel', () => {
     expect(html).toContain('Decline Lee?');
     expect(html).not.toContain('Decline Dana?');
     expect(html.match(/Yes, decline/g)).toHaveLength(1);
+  });
+  it('offers Accept beside Decline, and turns that row’s buttons off while it sends', () => {
+    const html = renderToStaticMarkup(
+      <RequestsView
+        rows={ROWS}
+        asking={null}
+        failed={false}
+        busy="a"
+        onAsk={() => {}}
+        onDecline={() => {}}
+      />,
+    );
+    expect(html).toContain('Accept Lee');
+    expect(html).toContain('Sending…');
+    expect(html).not.toContain('Accept Dana');
+    expect(html.match(/disabled=""/g)).toHaveLength(2);
+  });
+  it('acceptRequest sends only the id and the token, and reads already', async () => {
+    const fetchFn = vi.fn(async () => Response.json({ already: true }));
+    expect(await acceptRequest('a', 'tok', fetchFn as never)).toEqual({ already: true });
+    expect(fetchFn).toHaveBeenCalledWith('/api/admin', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer tok', 'Content-Type': 'application/json' },
+      body: '{"action":"accept","id":"a"}',
+    });
+    const no = vi.fn(async () => new Response('{}', { status: 403 }));
+    await expect(acceptRequest('a', 'tok', no as never)).rejects.toThrow('403');
+    const plain = vi.fn(async () => Response.json({ ok: true }));
+    expect(await acceptRequest('a', 'tok', plain as never)).toEqual({ already: false });
   });
   it('shows loading, empty and error states', () => {
     expect(draw(null)).toContain('Loading requests…');
