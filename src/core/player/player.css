@@ -225,7 +225,9 @@
   border-radius: var(--radius-card);
   animation: hud-drop 140ms ease-out;
   /* Settings is longer than a short screen: the panel scrolls inside itself, the page behind doesn't. */
+  max-height: calc(100vh - 128px);
   max-height: calc(100dvh - 128px);
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
