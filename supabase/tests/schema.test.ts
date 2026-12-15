@@ -1872,7 +1872,7 @@ describe('reward chests (ADR 0033, #48)', () => {
     expect(await rows(`select * from chest_sources order by id`)).toEqual(sources);
   });
 
-  it('a day with all 3 contracts done gives a wooden chest, once', async () => {
+  it('a day with all 3 contracts done gives the day’s chest, once', async () => {
     const t = await day();
     for (const [i, id] of ['habit-sessions', 'morse-runs', 'morse-run-90'].entries())
       await rows(
