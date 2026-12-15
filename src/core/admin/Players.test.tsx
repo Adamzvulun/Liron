@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PlayerList, PlayerPage } from './Players.tsx';
-import { initials, type Player } from './players.ts';
+import { dayText, initials, type Player } from './players.ts';
 
 const P: Player = {
   id: '1',
@@ -42,7 +42,7 @@ describe('the players’ cards', () => {
   it('open a player, with a labeled search, badge and facts', () => {
     const html = list([P]);
     expect(html).toContain('admin-players__cards');
-    expect(html).toContain('Level 4 · Access on · 2027-03-04');
+    expect(html).toContain('Level 4 · Access on · Mar 4, 2027');
     expect(html).toContain('>DA<');
     expect(html).toContain('Search by name or email</span>');
   });
@@ -53,14 +53,27 @@ describe('the players’ cards', () => {
   });
 });
 
+describe('dayText', () => {
+  it('reads a day or a timestamp in UTC, and a late-evening UTC stamp stays on its day', () => {
+    expect(dayText('2027-03-01')).toBe('Mar 1, 2027');
+    expect(dayText('2027-03-01T23:59:59Z')).toBe('Mar 1, 2027');
+  });
+});
+
 describe('a player’s page', () => {
   const page = (roads: Parameters<typeof PlayerPage>[0]['roads']) =>
     renderToStaticMarkup(<PlayerPage player={P} roads={roads} onBack={() => {}} />);
   it('shows the facts and each road, loading and error included', () => {
-    const html = page([{ subject: 'morse', step: null }]);
+    const html = page([{ subject: 'morse', step: null, done: 0, total: 0 }]);
+    expect(
+      renderToStaticMarkup(
+        <PlayerPage player={{ ...P, gold: 1240 }} roads={[]} onBack={() => {}} />,
+      ),
+    ).toContain('1,240 gold');
     expect(html).toContain('Level 4 · 7 gold · Gems: 2');
-    expect(html).toContain('joined 2027-03-01');
-    expect(html).toContain('Morse road: not started');
+    expect(html).toContain('joined Mar 1, 2027');
+    expect(html).toContain('last active Mar 4, 2027');
+    expect(html).toContain('Not started');
     expect(html).not.toContain('Access off');
     expect(
       renderToStaticMarkup(

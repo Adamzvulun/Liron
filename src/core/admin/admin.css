@@ -922,3 +922,167 @@
     margin: 0;
   }
 }
+
+/* A player's page (#918): header card, a bar per road, the actions, and the danger box. */
+.admin-head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.admin-head h2,
+.admin-head p {
+  margin: 0;
+}
+
+.admin-head h2:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.admin-head__stats {
+  grid-column: 1 / -1;
+  padding-top: 8px;
+  border-top: 2px solid rgb(36 22 14 / 25%);
+  font-weight: 700;
+}
+
+.admin-keeper__h {
+  margin: 16px 0 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.admin-roads__road {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-roads__bar {
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--vellum);
+  overflow: hidden;
+}
+
+.admin-roads__bar::-webkit-progress-bar {
+  background: var(--vellum);
+}
+
+.admin-roads__bar::-webkit-progress-value {
+  background: var(--ink);
+}
+
+.admin-roads__bar::-moz-progress-bar {
+  background: var(--ink);
+}
+
+.admin-roads__step {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.admin-act {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.admin-act h4 {
+  margin: 0;
+}
+
+.admin-act__fields {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-act__fields input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: var(--vellum);
+  color: var(--ink);
+  font: inherit;
+}
+
+.admin-act__fields input:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.admin-act__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-act__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.admin-act__row .admin__tab,
+.admin-act > .admin__tab,
+.admin-act__list .admin__tab {
+  min-height: 48px;
+}
+
+.admin-danger {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 3px dashed var(--ember-ink);
+  border-radius: var(--radius-card);
+  background: var(--vellum);
+  color: var(--ink);
+}
+
+.admin-danger h4,
+.admin-danger p {
+  margin: 0;
+}
+
+.admin-danger h4 {
+  color: var(--ember-ink);
+}
+
+.admin-danger__go {
+  min-height: 48px;
+  border-color: var(--ember-ink);
+  background: var(--ember-ink);
+  color: var(--vellum);
+}
+
+.admin-danger__go:disabled {
+  opacity: 0.6;
+}
+
+@media (min-width: 900px) {
+  .admin-head__stats {
+    grid-column: auto;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .admin-head {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .admin-roads {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+}
