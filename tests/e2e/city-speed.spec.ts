@@ -204,9 +204,12 @@ test.describe('the city square stays fast (#123)', () => {
       const stage = document.querySelector('.city__stage') as HTMLElement;
       return {
         // Nothing asks for a layer of its own…
-        layers: [...stage.querySelectorAll('*')]
-          .filter((el) => getComputedStyle(el).willChange !== 'auto')
-          .map((el) => el.getAttribute('class')),
+        // (a plaque's ::after glow too: missed until 2026-12-15, and it made each place a layer)
+        layers: [...stage.querySelectorAll('*')].flatMap((el) =>
+          [null, '::before', '::after']
+            .filter((pseudo) => getComputedStyle(el, pseudo).willChange !== 'auto')
+            .map((pseudo) => `${el.getAttribute('class')}${pseudo ?? ''}`),
+        ),
         // …and nothing moves, so nothing is drawn over a moving piece, which in Safari makes a
         // layer of everything above it, each the size of the stage.
         moving: stage
