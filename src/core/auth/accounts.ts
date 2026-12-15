@@ -130,8 +130,6 @@ export function switcher(
         const mine = await current();
         if (!mine) return NEEDS_SIGN_IN;
         if (!keep(mine, name(), o.userId)) return 'Couldn’t switch on this device. Try again.';
-        // Wiped before the new sign-in: it is only a cache, and the old page can't write to the new account.
-        await wipe().catch(() => {});
         let error: unknown = null;
         try {
           const r = await client.auth.setSession(o);
@@ -140,11 +138,14 @@ export function switcher(
           error = e;
         }
         if (!error) {
+          // Only after a switch that worked: a failed one keeps this account's cache. shortcut: the old
+          // page runs until the reload and could still fill the pack cache or resend a held report.
+          await wipe().catch(() => {});
           reload('/');
           return null;
         }
         // Only the service saying no ends the kept account; a network error (another class) or a throw keeps it.
-        const refused = isAuthApiError(error) && [400, 401].includes(error.status);
+        const refused = isAuthApiError(error) && [400, 401, 403].includes(error.status);
         if (refused) forgetOther();
         else store(o);
         // A failed refresh can end the session in use too: put it back.

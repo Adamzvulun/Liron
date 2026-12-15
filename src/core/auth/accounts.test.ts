@@ -16,7 +16,7 @@ const session = (id: string): Session =>
 function fake(
   start: Session | null,
   refuses = new Set<string>(),
-  fails: 'network' | 'throw' | null = null,
+  fails: 'network' | 'throw' | 'banned' | null = null,
 ) {
   let now = start;
   const setSession = vi.fn(async (t: { access_token: string; refresh_token: string }) => {
@@ -26,7 +26,9 @@ function fake(
       const error =
         fails === 'network'
           ? new AuthRetryableFetchError('offline', 0)
-          : new AuthApiError('refused', 400, 'refresh_token_not_found');
+          : fails === 'banned'
+            ? new AuthApiError('banned', 403, 'user_banned')
+            : new AuthApiError('refused', 400, 'refresh_token_not_found');
       return { data: { session: null, user: null }, error };
     }
     now = session(t.refresh_token.slice(2));
@@ -118,7 +120,15 @@ describe('switching accounts (#925)', () => {
     expect(readOther()).toBeNull();
     expect(c.now()?.user.id).toBe('A');
     expect(m.reload).not.toHaveBeenCalled();
+    expect(m.wipe).not.toHaveBeenCalled();
     expect(isSwitching()).toBe(false);
+  });
+
+  it('drops a kept account the service bars (403), so it doesn’t ask to try again forever', async () => {
+    const c = fake(session('A'), new Set(['r-B']), 'banned');
+    keptB();
+    expect(await make('A', c).s.switchTo()).toBe('That account needs you to sign in again.');
+    expect(readOther()).toBeNull();
   });
 
   it('forget removes the tokens', () => {
@@ -160,6 +170,7 @@ describe('switching accounts (#925)', () => {
       expect(readOther()).toMatchObject({ userId: 'B', refresh_token: 'r-B', from: 'A' });
       expect(c.now()?.user.id).toBe('A');
       expect(m.reload).not.toHaveBeenCalled();
+      expect(m.wipe).not.toHaveBeenCalled(); // a failed switch keeps this account's cache
       expect(isSwitching()).toBe(false);
     },
   );
