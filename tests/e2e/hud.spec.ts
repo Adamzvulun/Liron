@@ -141,6 +141,25 @@ test('settings change your name, and Escape closes them', async ({ page }) => {
   await expect(page.getByText('Adam Z', { exact: true })).toBeVisible();
 });
 
+test('a long Settings panel scrolls inside itself and stays on the screen', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const panel = page.getByRole('group', { name: 'Settings' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Sign out' })).toBeAttached();
+  const box = await panel.evaluate((e) => ({
+    bottom: e.getBoundingClientRect().bottom,
+    scrolls: e.scrollHeight > e.clientHeight,
+    vh: innerHeight,
+  }));
+  expect(box.scrolls).toBe(true);
+  expect(box.bottom).toBeLessThanOrEqual(box.vh);
+  // The foot of the panel can be reached.
+  await panel.getByRole('button', { name: 'Sign out' }).scrollIntoViewIfNeeded();
+  await expect(panel.getByRole('button', { name: 'Sign out' })).toBeInViewport();
+});
+
 test("the Notice Board lists today's contracts; the HUD says how many are done (#46)", async ({
   page,
 }) => {
