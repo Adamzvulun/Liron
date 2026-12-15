@@ -140,9 +140,11 @@
    hover anyway) it still crashed a second after the square appeared, once the pieces moved.
    The Signal Tower, which has far fewer, opened fine on the same phone. */
 @media (hover: none) {
-  .city__place,
-  .city__glow,
-  .city__plaque::after,
+  /* `.city` in front: the plaque's own rule comes later in this file and would win a tie
+     (2026-12-15: its five glow layers made each stage-sized place a layer again). */
+  .city .city__place,
+  .city .city__glow,
+  .city .city__plaque::after,
   .city .city__sprite {
     will-change: auto;
   }
