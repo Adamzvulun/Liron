@@ -616,10 +616,11 @@
   font-weight: 700;
 }
 
-/* A touch screen draws the square behind an open panel as nothing (2026-12-15). The square holds
-   six stage-sized pictures and Safari gives a page little memory: Settings opened over them,
-   shifted, and the tab died. Hidden, they are not drawn, and the panel is still the same place.
-   The panel doesn't slide in either: a moving piece makes what is over it a layer too. */
+/* A touch screen draws the square behind an open panel as nothing (2026-12-15). The square's
+   stage-sized pictures are a lot of memory for Safari: Settings opened over them, shifted, and
+   the tab died. Hidden, they are not drawn, and the panel stays where it is. This is a
+   hypothesis until a real iPhone confirms it. The panel doesn't slide in either: a moving
+   piece makes what is over it a layer too. */
 @media (hover: none) {
   .hud__panel {
     animation: none;
