@@ -48,6 +48,10 @@ describe('needs', () => {
     ]);
     expect(list[1]?.sub).toBe('2 kinds · newest 40 minutes ago');
   });
+  it('rounds before comparing, so 80.4% is not near a limit', () => {
+    expect(needs(0, [], { ...calm, groq_used: 1206 }, NOW)).toEqual([]);
+    expect(needs(0, [], { ...calm, groq_used: 1215 }, NOW)).toHaveLength(1);
+  });
   it('leaves a cap at exactly 80% out, and one request reads singular', () => {
     expect(needs(0, [], { ...calm, groq_used: 1200 }, NOW)).toEqual([]);
     expect(needs(1, [], calm, NOW)[0]?.title).toBe('Request waiting');
@@ -83,15 +87,17 @@ describe('HomeView', () => {
     minutes_7d: d.slice(-7).reduce((t, x) => t + x.minutes, 0),
     days: d,
   });
+  // 2027-03-30 is the slot after today, as admin_overview's last day is.
+  const TODAY = Date.parse('2027-03-29T12:00:00Z');
   const show = (o: Overview, extra = {}) =>
     renderToStaticMarkup(
       <HomeView
         data={o}
         waiting={0}
-        errors={null}
-        usage={null}
+        errors={[]}
+        usage={calm}
         go={() => {}}
-        now={NOW}
+        now={TODAY}
         {...extra}
       />,
     );
@@ -117,29 +123,52 @@ describe('HomeView', () => {
       errors: [group(3, '2027-03-20T11:20:00Z')],
     });
     expect(html).toContain('Requests waiting');
-    expect(html).toContain('Errors today');
+    expect(html).toContain('Errors in the last day');
     expect(html).not.toContain('Nothing needs you');
   });
+  const tile = (html: string, name: string) =>
+    html.match(new RegExp(`<dt>${name}</dt><dd>(.*?)</dd>`))?.[1] ?? '';
   it('shows a tile change up, down and none against the 7 days before', () => {
     const up = show(data(days((i) => ({ minutes: i >= 23 ? 10 : 5, joined: i >= 23 ? 2 : 0 }))));
-    expect(up).toContain('▲ Up 35 (100%)'); // minutes 70 vs 35
-    expect(up).toContain('▲ Up 14'); // new 14 vs 0
+    expect(tile(up, 'Minutes this week')).toContain('▲ Up 35 (100%)'); // 70 vs 35
+    expect(tile(up, 'New this week')).toContain('▲ Up 14'); // 14 vs 0
+    expect(tile(up, 'New this week')).toMatch(/^14/);
+    expect(tile(up, 'Players')).toContain('▲ Up 14 (41%)'); // 48 now, 34 before
     const down = show(data(days((i) => ({ minutes: i >= 23 ? 1 : 5 }))));
-    expect(down).toContain('▼ Down 28 (80%)');
+    expect(tile(down, 'Minutes this week')).toContain('▼ Down 28 (80%)');
     const none = show(data(days(() => ({ minutes: 4 }))));
-    expect(none).toContain('Same as last week');
+    expect(tile(none, 'Minutes this week')).toContain('Same as last week');
+  });
+  it('leaves an empty slot after today off, so this week has 7 real days', () => {
+    const o = data(days((i) => ({ minutes: i < 29 ? 10 : 0 })));
+    const html = show(o);
+    expect(tile(html, 'Minutes this week')).toMatch(/^70.*Same as last week/);
+    // a player ahead of UTC is already on the last slot: it stays
+    const busy = show(data(days((i) => ({ minutes: i < 29 ? 10 : 4 }))));
+    expect(tile(busy, 'Minutes this week')).toMatch(/^64.*Down 6/);
   });
   it('shows no change with fewer than 14 days, and the loading and error states', () => {
     expect(show(data(days(() => ({})).slice(0, 10)))).not.toContain('last week');
-    expect(
-      renderToStaticMarkup(
-        <HomeView data={null} waiting={0} errors={null} usage={null} go={() => {}} />,
-      ),
-    ).toContain('Counting');
-    expect(
-      renderToStaticMarkup(
-        <HomeView data="error" waiting={0} errors={null} usage={null} go={() => {}} />,
-      ),
-    ).toContain('role="alert"');
+    const bare = { waiting: 0, errors: [], usage: calm, go: () => {} };
+    expect(renderToStaticMarkup(<HomeView data={null} {...bare} now={NOW} />)).toContain(
+      'Counting',
+    );
+    expect(renderToStaticMarkup(<HomeView data="error" {...bare} now={NOW} />)).toContain(
+      'role="alert"',
+    );
+  });
+  it('says Checking while a source loads, and names what failed, never "Nothing needs you"', () => {
+    const d = data(days(() => ({})));
+    for (const extra of [{ waiting: null }, { errors: null }, { usage: null }]) {
+      const html = show(d, extra);
+      expect(html).toContain('Checking…');
+      expect(html).not.toContain('Nothing needs you');
+    }
+    const failed = show(d, { waiting: 'error', errors: 'error', usage: 'error' });
+    expect(failed).toContain('Couldn’t check requests.');
+    expect(failed).toContain('Couldn’t check errors.');
+    expect(failed).toContain('Couldn’t check limits.');
+    expect(failed).not.toContain('Nothing needs you');
+    expect(failed).not.toContain('Checking');
   });
 });

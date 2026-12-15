@@ -124,12 +124,6 @@
   text-align: right;
 }
 
-@media (min-width: 640px) {
-  .admin-stats__tiles {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
 .admin-stats__note {
   margin: 8px 0 0;
   font-size: 0.8rem;
@@ -847,12 +841,6 @@
 
 .admin-home__h {
   margin-top: 18px;
-}
-
-@media (min-width: 640px) {
-  .admin-stats__tiles {
-    grid-template-columns: repeat(4, 1fr);
-  }
 }
 
 .admin-need__n--wide {

@@ -1,4 +1,5 @@
 import type { ErrorGroup } from './Errors.tsx';
+import type { Overview } from './Home.tsx';
 import type { TABS } from './gate.ts';
 import { rows, type Usage } from './usage-rows.ts';
 
@@ -53,14 +54,14 @@ export function needs(
     out.push({
       key: 'errors',
       n: String(total),
-      title: total === 1 ? 'Error today' : 'Errors today',
+      title: total === 1 ? 'Error in the last day' : 'Errors in the last day',
       sub: `${errors.length} ${errors.length === 1 ? 'kind' : 'kinds'} · newest ${ago(newest, now)}`,
       tab: 'Health',
       tone: 'ember',
     });
   }
   for (const r of usage ? rows(usage) : [])
-    if (r.cap > 0 && r.value / r.cap > 0.8)
+    if (r.cap > 0 && Math.round((r.value / r.cap) * 100) > 80)
       out.push({
         key: r.label,
         n: `${Math.round((r.value / r.cap) * 100)}%`,
@@ -70,4 +71,18 @@ export function needs(
         tone: 'ember',
       });
   return out;
+}
+
+/** The last 7 real days and the 7 before them; null with fewer than 14 days. admin_overview ends at
+ *  tomorrow's UTC date (a player ahead of UTC may already be on it), so an empty slot after today is left off. */
+export function weeks(days: Overview['days'], now: number) {
+  const last = days.at(-1);
+  const empty =
+    last &&
+    last.day > new Date(now).toISOString().slice(0, 10) &&
+    !last.active &&
+    !last.minutes &&
+    !last.joined;
+  const real = empty ? days.slice(0, -1) : days;
+  return real.length < 14 ? null : { now: real.slice(-7), before: real.slice(-14, -7) };
 }

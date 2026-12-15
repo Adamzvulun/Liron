@@ -117,8 +117,8 @@ export function Requests({
   onCount,
 }: {
   client?: Pick<SupabaseClient, 'rpc' | 'auth'> | null;
-  /** Told how many are waiting each time the list is known (the keeper's People badge). */
-  onCount?: (n: number) => void;
+  /** Told how many are waiting each time the list is known, or 'error' when it failed (the keeper's People badge and Home). */
+  onCount?: (n: number | 'error') => void;
 }) {
   const [rows, setRows] = useState<SignUp[] | null | 'error'>(null);
   const [asking, setAsking] = useState<string | null>(null);
@@ -139,6 +139,7 @@ export function Requests({
   }, [client]);
   useEffect(() => {
     if (Array.isArray(rows)) onCount?.(rows.length);
+    else if (rows === 'error') onCount?.('error');
   }, [rows, onCount]);
   useEffect(() => {
     if (focus) document.getElementById(focus)?.focus();

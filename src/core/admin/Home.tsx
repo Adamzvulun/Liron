@@ -3,7 +3,7 @@ import { supabase } from '../auth/supabase.ts';
 import { Chart } from './charts.tsx';
 import type { ErrorGroup } from './Errors.tsx';
 import { Progress } from './Progress.tsx';
-import { change, needs } from './home-needs.ts';
+import { change, needs, weeks } from './home-needs.ts';
 import type { Usage } from './usage-rows.ts';
 import type { TABS } from './gate.ts';
 
@@ -22,11 +22,6 @@ type Tab = (typeof TABS)[number];
 
 const sum = (days: Day[], key: 'minutes' | 'joined') => days.reduce((t, d) => t + d[key], 0);
 
-/** The last 7 days and the 7 before them; null when the overview holds fewer than 14 days. */
-function weeks(days: Day[]) {
-  return days.length < 14 ? null : { now: days.slice(-7), before: days.slice(-14, -7) };
-}
-
 type Loaded<T> = T | null | 'error';
 
 /** The strip, the tiles and the graphs; null usage or errors (still loading, or failed) leave their lines out. */
@@ -39,36 +34,50 @@ export function HomeView({
   now,
 }: {
   data: Loaded<Overview>;
-  waiting: number;
-  errors: ErrorGroup[] | null;
-  usage: Usage | null;
+  waiting: Loaded<number>;
+  errors: Loaded<ErrorGroup[]>;
+  usage: Loaded<Usage>;
   go: (tab: Tab) => void;
-  now?: number;
+  now: number;
 }) {
   if (data === null) return <p role="status">Counting…</p>;
   if (data === 'error') return <p role="alert">Couldn’t load the numbers. Try again later.</p>;
-  const w = weeks(data.days);
+  const w = weeks(data.days, now);
   const tile = (name: string, value: number, before: number | null) => ({
     name,
     value,
     by: change(value, before),
   });
   const joined = w ? sum(w.now, 'joined') : data.joined_7d;
+  const minutes = w ? sum(w.now, 'minutes') : data.minutes_7d;
   const tiles = [
     tile('Players', data.players, w ? data.players - joined : null),
     // A count of different players can't be rebuilt from the days, so no change is shown for it.
     tile('Active this week', data.active_7d, null),
-    tile('Minutes this week', data.minutes_7d, w && sum(w.before, 'minutes')),
+    tile('Minutes this week', minutes, w && sum(w.before, 'minutes')),
     tile('New this week', joined, w && sum(w.before, 'joined')),
   ];
-  const list = needs(waiting, errors, usage, now);
+  const sources = [waiting, errors, usage];
+  const list = needs(
+    typeof waiting === 'number' ? waiting : 0,
+    Array.isArray(errors) ? errors : null,
+    typeof usage === 'object' ? usage : null,
+    now,
+  );
+  const failed = [
+    waiting === 'error' && 'requests',
+    errors === 'error' && 'errors',
+    usage === 'error' && 'limits',
+  ].filter(Boolean);
   const days = (key: keyof Day) => data.days.map((d) => ({ day: d.day, value: d[key] as number }));
   const plural = (one: string, many: string) => (n: number) => `${n} ${n === 1 ? one : many}`;
   return (
     <div className="admin-home">
       <section className="admin-need" aria-labelledby="admin-need-h">
         <h2 id="admin-need-h">Needs you</h2>
-        {list.length === 0 ? (
+        {sources.includes(null) && list.length === 0 ? (
+          <p role="status">Checking…</p>
+        ) : list.length === 0 && failed.length === 0 ? (
           <p>Nothing needs you right now.</p>
         ) : (
           <ul>
@@ -90,20 +99,27 @@ export function HomeView({
             ))}
           </ul>
         )}
+        {failed.map((f) => (
+          <p key={String(f)} role="alert">
+            Couldn’t check {f}.
+          </p>
+        ))}
       </section>
       <dl className="admin-stats__tiles">
         {tiles.map((t) => (
           <div key={t.name} className="admin-stats__tile">
             <dt>{t.name}</dt>
-            <dd>{t.value.toLocaleString('en-US')}</dd>
-            {t.by && (
-              <p
-                className={`admin-stats__by${t.by.startsWith('▼') ? ' admin-stats__by--down' : ''}`}
-              >
-                {t.by}
-                {t.by.startsWith('Same') ? '' : <span> vs last week</span>}
-              </p>
-            )}
+            <dd>
+              {t.value.toLocaleString('en-US')}
+              {t.by && (
+                <p
+                  className={`admin-stats__by${t.by.startsWith('▼') ? ' admin-stats__by--down' : ''}`}
+                >
+                  {t.by}
+                  {t.by.startsWith('Same') ? '' : <span> vs last week</span>}
+                </p>
+              )}
+            </dd>
           </div>
         ))}
       </dl>
@@ -163,19 +179,14 @@ function useRpc<T>(name: string, args?: object) {
   return data;
 }
 
-export function Home({ waiting, go }: { waiting: number; go: (tab: Tab) => void }) {
+export function Home({ waiting, go }: { waiting: Loaded<number>; go: (tab: Tab) => void }) {
+  const [now] = useState(Date.now);
   const data = useRpc<Overview>('admin_overview');
   const usage = useRpc<Usage>('admin_usage');
   const errors = useRpc<ErrorGroup[]>('admin_errors', { p_days: 1 });
   return (
     <>
-      <HomeView
-        data={data}
-        waiting={waiting}
-        errors={errors === 'error' ? null : errors}
-        usage={usage === 'error' ? null : usage}
-        go={go}
-      />
+      <HomeView data={data} waiting={waiting} errors={errors} usage={usage} go={go} now={now} />
       <Progress />
     </>
   );
