@@ -77,3 +77,20 @@ test('signing out leaves the other account kept', async ({ page }) => {
     await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.userId, KEPT),
   ).toBe(KEEPER_ID);
 });
+
+test('"Sign in to another account" keeps this one and opens sign-in', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Sign in to another account' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  const [current, kept] = await page.evaluate(
+    ([c, k]) => [localStorage.getItem(c), localStorage.getItem(k)],
+    [CURRENT, KEPT],
+  );
+  expect(current).toBeNull();
+  expect(JSON.parse(kept ?? 'null')).toMatchObject({
+    userId: fakeSession().user.id,
+    refresh_token: fakeSession().refresh_token,
+  });
+});
