@@ -57,135 +57,154 @@ export function PlayerActionsView({
   if (gone) return <p role="status">{result?.text}</p>;
   return (
     <>
-      <h3>Reset a road</h3>
-      <p>Clears where the player is on the road. Their XP stays.</p>
-      <ul>
-        {roads.map(({ subject }) => (
-          <li key={subject}>
-            {asking === subject ? (
-              <>
-                <span role="status">Reset {NAMES[subject] ?? subject} for this player?</span>{' '}
-                <button type="button" className="admin__tab" onClick={() => onReset(subject)}>
-                  Yes, reset
-                </button>{' '}
-                <button
-                  id="reset-keep"
-                  type="button"
-                  className="admin__tab"
-                  onClick={() => onAsk(null)}
-                >
-                  Keep
-                </button>
-              </>
-            ) : (
-              <button
-                id={`reset-${subject}`}
-                type="button"
-                className="admin__tab"
-                onClick={() => onAsk(subject)}
-              >
-                Reset {NAMES[subject] ?? subject}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      <h3>Access and account</h3>
-      <p>
-        Switching access off stops the player signing in until it is on again; a session already
-        open ends when its sign-in expires.
-      </p>
-      <p>
+      <h3 className="admin-keeper__h">Things you can do</h3>
+      <section className="admin-card admin-act" aria-labelledby="act-gift">
+        <h4 id="act-gift">Give gold or gems</h4>
+        <div className="admin-act__fields">
+          <label htmlFor="gift-gold">Gold (0 to {MAX_GOLD})</label>
+          <input
+            id="gift-gold"
+            type="number"
+            min={0}
+            max={MAX_GOLD}
+            value={gold}
+            onChange={(e) => onField('gold', e.target.value)}
+          />
+          <label htmlFor="gift-gems">Gems (0 to {MAX_GEMS})</label>
+          <input
+            id="gift-gems"
+            type="number"
+            min={0}
+            max={MAX_GEMS}
+            value={gems}
+            onChange={(e) => onField('gems', e.target.value)}
+          />
+          <label htmlFor="gift-note">Why (kept in the log)</label>
+          <input
+            id="gift-note"
+            type="text"
+            maxLength={MAX_NOTE}
+            value={note}
+            onChange={(e) => onField('note', e.target.value)}
+          />
+        </div>
         <button
           type="button"
-          className="admin__tab"
-          disabled={busy}
-          onClick={() => onAccess(false)}
+          className="admin__tab admin__tab--primary"
+          disabled={!valid}
+          onClick={onGift}
         >
-          Switch off
-        </button>{' '}
-        <button type="button" className="admin__tab" disabled={busy} onClick={() => onAccess(true)}>
-          Switch on
+          Give
         </button>
-      </p>
-      {deleting ? (
+        <p role="status">{result?.ok ? result.text : ''}</p>
+        {result && !result.ok && <p role="alert">{result.text}</p>}
+      </section>
+      <section className="admin-card admin-act" aria-labelledby="act-reset">
+        <h4 id="act-reset">Reset a road</h4>
+        <p>Clears where the player is on the road. Their XP stays.</p>
+        <ul className="admin-act__list">
+          {roads.map(({ subject }) => (
+            <li key={subject}>
+              {asking === subject ? (
+                <>
+                  <span role="status">Reset {NAMES[subject] ?? subject} for this player?</span>{' '}
+                  <button type="button" className="admin__tab" onClick={() => onReset(subject)}>
+                    Yes, reset
+                  </button>{' '}
+                  <button
+                    id="reset-keep"
+                    type="button"
+                    className="admin__tab"
+                    onClick={() => onAsk(null)}
+                  >
+                    Keep
+                  </button>
+                </>
+              ) : (
+                <button
+                  id={`reset-${subject}`}
+                  type="button"
+                  className="admin__tab"
+                  onClick={() => onAsk(subject)}
+                >
+                  Reset {NAMES[subject] ?? subject}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="admin-card admin-act" aria-labelledby="act-access">
+        <h4 id="act-access">Access and account</h4>
         <p>
-          <label htmlFor="delete-name">
-            Delete this account for good? Type {name ? 'the player’s name' : 'the word'},{' '}
-            {confirmWord(name)}, to confirm.
-          </label>{' '}
-          <input
-            id="delete-name"
-            type="text"
-            autoComplete="off"
-            value={typed}
-            onChange={(e) => onTyped(e.target.value)}
-          />{' '}
-          <button
-            type="button"
-            className="admin__tab"
-            disabled={busy || typed !== confirmWord(name)}
-            onClick={onDelete}
-          >
-            Yes, delete
-          </button>{' '}
-          <button
-            id="delete-keep"
-            type="button"
-            className="admin__tab"
-            onClick={() => onDeleteAsk(false)}
-          >
-            Keep
-          </button>
+          Switching access off stops the player signing in until it is on again; a session already
+          open ends when its sign-in expires.
         </p>
-      ) : (
-        <p>
+        <div className="admin-act__row">
+          <button
+            type="button"
+            className="admin__tab"
+            disabled={busy}
+            onClick={() => onAccess(false)}
+          >
+            Switch off
+          </button>
+          <button
+            type="button"
+            className="admin__tab"
+            disabled={busy}
+            onClick={() => onAccess(true)}
+          >
+            Switch on
+          </button>
+        </div>
+      </section>
+      <section className="admin-danger" aria-labelledby="act-danger">
+        <h4 id="act-danger">Danger</h4>
+        <p>Deleting a player removes their account and all their progress for good.</p>
+        {deleting ? (
+          <div className="admin-act__fields">
+            <label htmlFor="delete-name">
+              Delete this account for good? Type {name ? 'the player’s name' : 'the word'},{' '}
+              {confirmWord(name)}, to confirm.
+            </label>
+            <input
+              id="delete-name"
+              type="text"
+              autoComplete="off"
+              value={typed}
+              onChange={(e) => onTyped(e.target.value)}
+            />
+            <div className="admin-act__row">
+              <button
+                type="button"
+                className="admin__tab admin-danger__go"
+                disabled={busy || typed !== confirmWord(name)}
+                onClick={onDelete}
+              >
+                Yes, delete
+              </button>
+              <button
+                id="delete-keep"
+                type="button"
+                className="admin__tab"
+                onClick={() => onDeleteAsk(false)}
+              >
+                Keep
+              </button>
+            </div>
+          </div>
+        ) : (
           <button
             id="delete-ask"
             type="button"
-            className="admin__tab"
+            className="admin__tab admin-danger__go"
             onClick={() => onDeleteAsk(true)}
           >
             Delete account
           </button>
-        </p>
-      )}
-      <h3>Give gold or gems</h3>
-      <p>
-        <label htmlFor="gift-gold">Gold (0 to {MAX_GOLD})</label>{' '}
-        <input
-          id="gift-gold"
-          type="number"
-          min={0}
-          max={MAX_GOLD}
-          value={gold}
-          onChange={(e) => onField('gold', e.target.value)}
-        />{' '}
-        <label htmlFor="gift-gems">Gems (0 to {MAX_GEMS})</label>{' '}
-        <input
-          id="gift-gems"
-          type="number"
-          min={0}
-          max={MAX_GEMS}
-          value={gems}
-          onChange={(e) => onField('gems', e.target.value)}
-        />
-      </p>
-      <p>
-        <label htmlFor="gift-note">Why (kept in the log)</label>{' '}
-        <input
-          id="gift-note"
-          type="text"
-          maxLength={MAX_NOTE}
-          value={note}
-          onChange={(e) => onField('note', e.target.value)}
-        />{' '}
-        <button type="button" className="admin__tab" disabled={!valid} onClick={onGift}>
-          Give
-        </button>
-      </p>
-      <p role="status">{result?.ok ? result.text : ''}</p>
-      {result && !result.ok && <p role="alert">{result.text}</p>}
+        )}
+      </section>
     </>
   );
 }

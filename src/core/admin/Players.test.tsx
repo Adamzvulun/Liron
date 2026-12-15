@@ -57,10 +57,10 @@ describe('a player’s page', () => {
   const page = (roads: Parameters<typeof PlayerPage>[0]['roads']) =>
     renderToStaticMarkup(<PlayerPage player={P} roads={roads} onBack={() => {}} />);
   it('shows the facts and each road, loading and error included', () => {
-    const html = page([{ subject: 'morse', step: null }]);
+    const html = page([{ subject: 'morse', step: null, done: 0, total: 0 }]);
     expect(html).toContain('Level 4 · 7 gold · Gems: 2');
     expect(html).toContain('joined 2027-03-01');
-    expect(html).toContain('Morse road: not started');
+    expect(html).toContain('Not started');
     expect(html).not.toContain('Access off');
     expect(
       renderToStaticMarkup(

@@ -118,6 +118,14 @@ describe('playerRoads', () => {
     );
     expect(r.find((x) => x.subject === 'morse')?.step).toBe(MORSE_ROAD[3]?.title);
     expect(r.find((x) => x.subject === 'arabic')?.step).toBe('Finished');
+    expect(r.find((x) => x.subject === 'morse')).toMatchObject({
+      done: 3,
+      total: MORSE_ROAD.length,
+    });
+    expect(r.find((x) => x.subject === 'arabic')).toMatchObject({
+      done: ARABIC_ROAD.length,
+      total: ARABIC_ROAD.length,
+    });
     expect((await playerRoads([], SUBJECTS)).map((x) => x.step)).toEqual([null, null]);
   });
 });

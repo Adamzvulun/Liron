@@ -1,9 +1,43 @@
 import { useEffect, useState } from 'react';
 import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
+import { NAMES } from './players.ts';
 import { countRoads, type ProgressRow, type RoadCount } from './progress.ts';
 
-const NAMES: Record<string, string> = { morse: 'Morse road', arabic: 'Arabic road' };
+type PlayerRoad = { subject: string; step: string | null; done: number; total: number };
+
+/** One player's roads: a bar each, steps done of the road's steps (a road never started is empty). */
+export function PlayerRoads({ roads }: { roads: readonly PlayerRoad[] }) {
+  return (
+    <ul className="admin-cards admin-roads">
+      {roads.map((r) => {
+        const finished = r.step === 'Finished';
+        const pct = r.total ? Math.round((r.done / r.total) * 100) : 0;
+        return (
+          <li key={r.subject} className="admin-card admin-roads__road">
+            <div className="admin-usage__label">
+              <b id={`road-${r.subject}`}>{NAMES[r.subject] ?? r.subject}</b>
+              <span>{finished ? 'Done' : `${pct}%`}</span>
+            </div>
+            <progress
+              className="admin-roads__bar"
+              aria-labelledby={`road-${r.subject}`}
+              value={r.done}
+              max={r.total || 1}
+            />
+            <p className="admin-roads__step">
+              {r.step === null
+                ? 'Not started'
+                : finished
+                  ? `All ${r.total} steps done`
+                  : `${r.done} of ${r.total} steps done · now: ${r.step}`}
+            </p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 /** null: loading; 'error': the call failed. */
 export function ProgressView({ roads }: { roads: RoadCount[] | null | 'error' }) {
