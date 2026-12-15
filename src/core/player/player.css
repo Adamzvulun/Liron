@@ -224,6 +224,10 @@
   padding: 14px 16px 18px;
   border-radius: var(--radius-card);
   animation: hud-drop 140ms ease-out;
+  /* Settings is longer than a short screen: the panel scrolls inside itself, the page behind doesn't. */
+  max-height: calc(100dvh - 128px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 @keyframes hud-drop {
