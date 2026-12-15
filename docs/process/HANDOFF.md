@@ -1,6 +1,6 @@
 # Handoff for the next Claude session
 
-- **Latest:** 2026-12-15, **start at item 240**: the keeper's room built on dev (#911–#921, #925 one-tap switch); next #937, then Adam checks dev. Before it: item 239 (the room half built), item 238 (planned, mockup approved).
+- **Latest:** 2026-12-15, **start at item 241**: retro 14 merged (#944, #60 applied; #61–#63 wait for Adam); `/away` continues with #937. Before it: item 240 (the keeper's room built on dev), item 239 (the room half built).
 - **Written:** 2026-11-03, during the overnight run; updated 2026-11-15 at the end of a session (items 54–59) and in the next session (items 60–64); updated 2026-11-04 (Arabic sprint, review fixes) and 2026-11-05 (the review's last items #120–#122; Adam's findings #123–#126, fixed in #128–#131), 2026-11-06 (the Groq check) and 2026-11-09 (E10: ADRs 0032–0034, #47, #46; that night E12 and E11). Adam told Claude to keep working through the plan, make the calls he'd make, research what needs researching, and keep working properly with git.
 - **Read first:** [STATUS](STATUS.md) for the full picture and the environment facts, then this file for what just happened and what's next.
 - **Starting prompt:** [next-session-prompt.md](next-session-prompt.md) is what Adam pastes to start the next session.
@@ -1045,6 +1045,17 @@
    - **Next, in order (Adam's OK):** measure the by-ear path (the eval with the lyrics withheld, about $1.50); an optional "paste the lyrics" box for a song LRCLIB lacks (this widens the spec's 2026-11-23 rule "the player pastes a link, and that's all": the box is optional, never asked for); research more lyrics sources and bring Adam the facts. **Never send lyrics to LRCLIB** (Adam: no).
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
+
+241. **2026-12-15 (session W240, continued): retro 14 run, #60 applied, then `/away` handed on at the second compaction.** Adam's messages, word for word:
+   - "Yes" (to "Run /retro now?"): done. Retro 14 merged as #944 (merge commit).
+   - "Whatever you think isbest / /away": the proposals part is done (below). The `/away` part is **not done**: it goes to the next session as his go.
+   - **Decisions while Adam was away:**
+     - Which proposals: `/away` applies only small ones, so only #60 (builder told about pending or failed loads, focus after a view change, a migration prefix later than the newest on `dev`, `9b3176da`) was applied. Undo: `git revert 9b3176da`.
+     - #61 (`/retro` applies its small ones; a due retro runs at handoff) and #62 (roll up the old CHANGELOG): recommend yes, waiting for `/improve 61` and `/improve 62`.
+     - #63 (delete `agent-architect`): recommend no for now, since CLAUDE.md routes new and changed agents through it. Waiting for Adam.
+   - **Retro left undone:** the verdicts are not yet in the CHANGELOG table's cells (they are in PROPOSALS and the Retro 14 note); LOG.md holds 171 rows, over 150, so the next retro rolls it up first.
+   - **Measured:** 2 compactions (the trigger for this move).
+   - **Next step:** read `.claude/commands/away.md` and follow it, with all its limits, as Adam's go: #937 first (Health: mark an error fixed; Home: Happening or Quiet). The release (#861), #923 and invites wait for his word: don't ask.
 
 240. **2026-12-15 (session W240): the keeper's room built on dev.** No new messages from Adam; his open asks, word for word:
    - "Go, no invites yet / also is it possible for me to somehow just switch between the accounts without logging in and out everytime i would want to switch between my personal account and my admin acount?" (go: built on dev; no invites sent; switch: built, #925).
