@@ -616,15 +616,16 @@
   font-weight: 700;
 }
 
-/* A touch screen draws the panel without moving it (2026-12-15). In Safari a moving piece makes
-   everything drawn over it a layer too (see city.css), and the square already holds six
-   stage-sized pictures: Settings on an iPhone opened, shifted, and the tab died. */
+/* A touch screen draws the square behind an open panel as nothing (2026-12-15). The square holds
+   six stage-sized pictures and Safari gives a page little memory: Settings opened over them,
+   shifted, and the tab died. Hidden, they are not drawn, and the panel is still the same place.
+   The panel doesn't slide in either: a moving piece makes what is over it a layer too. */
 @media (hover: none) {
   .hud__panel {
     animation: none;
   }
-  .hud__gear[aria-expanded='true'] {
-    transform: none;
+  html:has(.hud__panel) .city__view {
+    visibility: hidden;
   }
 }
 
