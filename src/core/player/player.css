@@ -225,7 +225,7 @@
   border-radius: var(--radius-card);
   animation: hud-drop 140ms ease-out;
   /* Settings is longer than a short screen: the panel scrolls inside itself, the page behind doesn't.
-     svh, not dvh: it stays put as the phone's browser bar moves, so the panel never resizes while it scrolls. */
+     svh, not dvh: the panel's own height stays steady as the phone's browser bar moves. */
   max-height: calc(100vh - 128px);
   max-height: calc(100svh - 128px);
   overflow-x: hidden;
