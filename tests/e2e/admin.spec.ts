@@ -939,9 +939,11 @@ test('each section opens from the purse, axe is clean, and nothing spills sidewa
         if (await back.isVisible()) await back.click();
         await expect(sheet.getByText('2 players').filter({ visible: true }).first()).toBeVisible();
       }
-      if (name === 'Health')
-        await expect(sheet.getByText(unbroken, { exact: false }).first()).toBeVisible();
-      if (name === 'Tools') await expect(sheet.getByText(unbroken)).toBeVisible();
+      // Health and Tools stay mounted when hidden, so look only inside the open section.
+      if (name === 'Health' || name === 'Tools')
+        await expect(
+          sheet.getByRole('tabpanel', { name }).getByText(unbroken).first(),
+        ).toBeVisible();
       expect(await spills(), `${name} is wider than the screen`).toBe(false);
       if (withAxe) await clean();
     }
