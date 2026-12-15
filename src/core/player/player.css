@@ -1088,3 +1088,13 @@
 #hud-invite + .hud__fieldhint {
   margin: 4px 0 8px;
 }
+
+/* Settings as a page: the panel look, in the page's flow. */
+.hud__page {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin-top: 16px;
+  overflow: visible;
+  animation: none;
+}

@@ -3,6 +3,7 @@ import { Avatar } from '../avatar/Avatar.tsx';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { Link } from '../Link.tsx';
 import { GUIDEBOOK_PATH } from '../guide/context.ts';
+import { SETTINGS_PATH } from './path.ts';
 import { DAILY_GOAL_CHOICES, levelProgress, titleForLevel } from '../progress/economy.ts';
 import { MAX_NAME_LENGTH } from '../progress/store.ts';
 import {
@@ -213,19 +214,14 @@ function Portrait({ look }: { look: Look }) {
   );
 }
 
-/** The two panels the purse opens: the daily goal, or the settings. */
-type Panel = 'goal' | 'settings';
-
 function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
   const { wallet, today } = state;
   const gold = useCountUp(wallet?.gold);
   const gems = useCountUp(wallet?.gems);
-  const [open, setOpen] = useState<Panel | null>(null);
+  const [open, setOpen] = useState(false);
   const purse = useRef<HTMLDivElement>(null);
   const goalButton = useRef<HTMLButtonElement>(null);
-  const gearButton = useRef<HTMLButtonElement>(null);
   const goalId = useId();
-  const settingsId = useId();
   const streak = today?.streak ?? 0;
   const days = `${streak} ${streak === 1 ? 'day' : 'days'}`;
   const shields = today?.shields ?? 0;
@@ -237,10 +233,9 @@ function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
     if (keeperWas.current && !keeperOpen) keeperButton.current?.focus();
     keeperWas.current = keeperOpen;
   }, [keeperOpen]);
-  const toggle = (panel: Panel) => setOpen((o) => (o === panel ? null : panel));
   const close = (focusBack: boolean) => {
-    if (focusBack) (open === 'goal' ? goalButton : gearButton).current?.focus();
-    setOpen(null);
+    if (focusBack) goalButton.current?.focus();
+    setOpen(false);
   };
   return (
     <div className="hud__purse" ref={purse}>
@@ -280,9 +275,9 @@ function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
               ? `Daily goal done: ${today.minutes} of ${today.goalMinutes} minutes`
               : `Daily goal: ${today.minutes}/${today.goalMinutes} min`
           }
-          aria-expanded={open === 'goal'}
+          aria-expanded={open}
           aria-controls={goalId}
-          onClick={() => toggle('goal')}
+          onClick={() => setOpen((o) => !o)}
         >
           <HourglassIcon filled={today.minutes / today.goalMinutes} />
           {today.goalReached ? (
@@ -312,32 +307,13 @@ function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
             {actions.keeper.open && actions.keeper.sheet}
           </>
         )}
-        <button
-          ref={gearButton}
-          type="button"
-          className="hud__gear"
-          aria-label="Settings"
-          aria-expanded={open === 'settings'}
-          aria-controls={settingsId}
-          onClick={() => toggle('settings')}
-        >
+        <Link className="hud__gear" href={SETTINGS_PATH} aria-label="Settings">
           <GearIcon />
-        </button>
+        </Link>
       </div>
-      {open === 'goal' && today && (
+      {open && today && (
         <Popover id={goalId} title="Daily goal" within={purse} onClose={close}>
           <GoalPanel today={today} onGoalChange={actions.onGoalChange} />
-        </Popover>
-      )}
-      {open === 'settings' && (
-        <Popover id={settingsId} title="Settings" within={purse} onClose={close}>
-          <SettingsPanel
-            state={state}
-            {...actions}
-            onEditGoal={() => {
-              setOpen('goal');
-            }}
-          />
         </Popover>
       )}
     </div>
@@ -499,7 +475,27 @@ function GoalPanel({
   );
 }
 
-/** Settings: who you are, your daily goal (opened in its own panel), and signing out. */
+/** Settings, a page of its own (not an overlay on the square, which a phone can't hold): who you are, your daily goal, and signing out. */
+export function SettingsPage({ state, ...actions }: { state: PlayerState } & HudActions) {
+  const [goalOpen, setGoalOpen] = useState(false);
+  return (
+    <main className="place-screen" data-ground="cobble">
+      <Link className="place-screen__back" href="/">
+        ← Back to the square
+      </Link>
+      <h1 className="place-screen__title">Settings</h1>
+      <div className="hud__panel hud__page" role="group" aria-label="Settings">
+        <SettingsPanel state={state} {...actions} onEditGoal={() => setGoalOpen((o) => !o)} />
+        {goalOpen && state.today && (
+          <section className="hud__section" role="group" aria-label="Daily goal editor">
+            <GoalPanel today={state.today} onGoalChange={actions.onGoalChange} />
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}
+
 function SettingsPanel({
   state,
   onNameChange,

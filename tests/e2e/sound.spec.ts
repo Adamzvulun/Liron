@@ -38,7 +38,7 @@ test('nothing plays before the first tap; a tap then clicks', async ({ page }) =
   await page.locator('a.city__place').first().waitFor();
   await page.waitForTimeout(300);
   expect(await sound(page)).toEqual({ made: 0, tones: 0 });
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   await expect.poll(async () => (await sound(page)).tones).toBeGreaterThan(0);
   expect((await sound(page)).made).toBe(1);
 });
@@ -49,7 +49,7 @@ test('switching sound off stays off across a reload, and then nothing is made', 
   await countSound(page);
   await signedIn(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   const clicks = page.getByRole('switch', { name: 'Clicks and chimes' });
   const places = page.getByRole('switch', { name: 'Sounds of each place' });
   await expect(clicks).toBeChecked();
@@ -58,11 +58,11 @@ test('switching sound off stays off across a reload, and then nothing is made', 
   await expect(clicks).not.toBeChecked();
 
   await page.reload();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('switch', { name: 'Clicks and chimes' })).not.toBeChecked();
   // More taps and keys: still nothing.
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await page.getByRole('link', { name: 'Settings' }).first().click();
   await page.waitForTimeout(300);
   expect(await sound(page)).toEqual({ made: 0, tones: 0 });
 });

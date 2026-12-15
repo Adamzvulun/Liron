@@ -28,7 +28,7 @@ test('switches to the other account and back, and forgetting removes it', async 
     [KEPT, keeperToken, KEEPER_ID] as const,
   );
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   const toKeeper = page.getByRole('button', { name: 'Switch to Keeper' });
   await expect(toKeeper).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -42,15 +42,13 @@ test('switches to the other account and back, and forgetting removes it', async 
   await toKeeper.click();
   // The page starts afresh as the keeper; Adam is now the one kept.
   await expect.poll(who).toBe(KEEPER_ID);
-  await expect(page.getByRole('button', { name: 'Close settings' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   const back = page.getByRole('button', { name: 'Switch to Adam' });
   await expect(back).toBeVisible();
 
   await back.click();
   await expect.poll(who).toBe(fakeSession().user.id);
-  await expect(page.getByRole('button', { name: 'Close settings' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   // The fake database names every player Adam, so the keeper kept on the way back has his name.
   await expect(page.getByRole('button', { name: 'Switch to Adam' })).toBeVisible();
   await page.getByRole('button', { name: 'Forget Adam' }).click();
@@ -70,7 +68,7 @@ test('signing out leaves the other account kept', async ({ page }) => {
     [KEPT, keeperToken, KEEPER_ID] as const,
   );
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/welcome\//);
   expect(
@@ -81,7 +79,7 @@ test('signing out leaves the other account kept', async ({ page }) => {
 test('"Sign in to another account" keeps this one and opens sign-in', async ({ page }) => {
   await signedIn(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Sign in to another account' }).click();
   await expect(page).toHaveURL(/\/login/);
   const [current, kept] = await page.evaluate(

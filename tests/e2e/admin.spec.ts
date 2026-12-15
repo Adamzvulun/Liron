@@ -796,14 +796,14 @@ test('the purse has no keeper button for an account that is not listed, or when 
 }) => {
   await listed(page, false);
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Keeper’s room' })).toHaveCount(0);
   await page.unroute('**/rest/v1/rpc/admin_listed');
   await page.route('**/rest/v1/rpc/admin_listed', (route) =>
     route.fulfill({ status: 500, json: { message: 'boom' } }),
   );
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Keeper’s room' })).toHaveCount(0);
 });
 
@@ -815,11 +815,11 @@ test('a listed account opens the sheet from the purse, and closing returns to th
   const button = page.getByRole('button', { name: 'Keeper’s room' });
   // Both reachable on a phone and a desktop: a trial click fails if something covers one.
   await button.click({ trial: true });
-  await page.getByRole('button', { name: 'Settings' }).click({ trial: true });
+  await page.getByRole('link', { name: 'Settings' }).click({ trial: true });
   // The key comes before the gear, as in the mockup.
   const [key, gear] = await Promise.all([
     button.boundingBox(),
-    page.getByRole('button', { name: 'Settings' }).boundingBox(),
+    page.getByRole('link', { name: 'Settings' }).boundingBox(),
   ]);
   expect(key && gear && key.x < gear.x).toBe(true);
   await button.click();

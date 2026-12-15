@@ -119,7 +119,7 @@ test('a player changes their password in Settings (#324)', async ({ page }) => {
   await page.getByLabel('Email').fill('friend@example.com');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Change password' }).click();
   const fresh = page.getByLabel('New password', { exact: true });
   await expect(fresh).toHaveAccessibleDescription('At least 8 characters.');
@@ -142,7 +142,7 @@ test('a player changes their password in Settings (#324)', async ({ page }) => {
 test('signing out returns to the landing page and stays there after a reload', async ({ page }) => {
   await signedIn(page);
   await page.goto('/login');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   // Signing out starts the page afresh (App.tsx, report §4ay): wait for that load, or the
   // reload below can race it.
   const fresh = page.waitForEvent('load');

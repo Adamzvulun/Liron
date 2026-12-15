@@ -5,7 +5,7 @@ import { signedIn } from './fake-supabase.ts';
 test('Settings credit Maknuune and its license', async ({ page }) => {
   await signedIn(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   const credits = page.getByRole('region', { name: 'Credits' });
   await expect(credits.getByRole('link', { name: 'Maknuune' })).toBeVisible();
   await expect(credits.getByRole('link', { name: 'CC BY-SA 4.0' })).toBeVisible();
