@@ -18,4 +18,13 @@ export function searchPlayers(players: readonly Player[], query: string): Player
   return players.filter((p) => `${p.name}\n${p.email}`.toLowerCase().includes(q));
 }
 
+/** Up to two capitals for a card's badge; `?` when there is no name. */
+export function initials(name: string): string {
+  const w = name.trim().split(/\s+/).filter(Boolean);
+  const first = w[0] ?? '?';
+  return (
+    w.length > 1 ? first.charAt(0) + (w[w.length - 1] ?? '').charAt(0) : first.slice(0, 2)
+  ).toUpperCase();
+}
+
 export const NAMES: Record<string, string> = { morse: 'Morse road', arabic: 'Arabic road' };

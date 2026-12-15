@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PlayerList, PlayerPage } from './Players.tsx';
-import type { Player } from './players.ts';
+import { initials, type Player } from './players.ts';
 
 const P: Player = {
   id: '1',
@@ -35,6 +35,21 @@ describe('the players list', () => {
     expect(html).toContain('never');
     expect(list([{ ...P, banned: true }])).toContain('Access off');
     expect(html).toContain('1 player<');
+  });
+});
+
+describe('the players’ cards', () => {
+  it('open a player, with a labeled search, badge and facts', () => {
+    const html = list([P]);
+    expect(html).toContain('admin-players__cards');
+    expect(html).toContain('Level 4 · Access on · 2027-03-04');
+    expect(html).toContain('>DA<');
+    expect(html).toContain('Search by name or email</span>');
+  });
+  it('initials: two words, one word, none', () => {
+    expect(initials('dana lee ben')).toBe('DB');
+    expect(initials('Dana')).toBe('DA');
+    expect(initials('  ')).toBe('?');
   });
 });
 
