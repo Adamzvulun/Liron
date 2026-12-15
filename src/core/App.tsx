@@ -48,11 +48,12 @@ import { eventOn } from './events.ts';
 import { stepWatcher } from './player/stepsDone.ts';
 import { subjectApi } from './progress/subjectApi.ts';
 import { supabaseStore } from './progress/supabaseStore.ts';
+import { switcher } from './auth/accounts.ts';
 import { browserPackStore, cachedContent } from './content/packCache.ts';
 import { privatePackVersion, supabaseContent } from './content/privateContent.ts';
 import { functionPartner } from './partner.ts';
 import { supabaseFellowship, type FriendCard } from './fellowship/fellowship.ts';
-import { supabaseChallenges } from './fellowship/challenges.ts';
+import { supabaseChallenges, takeOn } from './fellowship/challenges.ts';
 import { giftProblem, supabaseTogether } from './fellowship/together.ts';
 import { supabaseWire } from './fellowship/wire.ts';
 import { supabaseLive } from './home/liveLink.ts';
@@ -329,13 +330,30 @@ function AuthGate() {
       return <SetPasswordScreen email={auth.session.user.email} onDone={passwordChosen} />;
     case 'signedIn':
       leaveJoin();
-      return player && <Lobby player={player} />;
+      return player && <Lobby player={player} userId={auth.session.user.id} />;
   }
 }
 
 // The city square (E4) with the HUD on top, or the screen of the place you entered (#25).
-function Lobby({ player }: { player: Player }) {
+function Lobby({ player, userId }: { player: Player; userId: string }) {
   const state = usePlayer(player);
+  const myName = state.profile?.displayName ?? '';
+  const switching = useMemo(
+    () =>
+      supabase
+        ? switcher(
+            supabase,
+            userId,
+            () => myName,
+            () => {
+              takeOn(null); // a challenge taken on belongs to the account that took it
+              return browserPackStore.clear();
+            },
+            (to) => window.location.assign(to),
+          )
+        : undefined,
+    [userId, myName],
+  );
   const path = usePath();
   // Asked once a session (ADR 0067); /admin opens the sheet for a listed account only.
   const listed = useAdminListed(supabase);
@@ -881,6 +899,7 @@ function Lobby({ player }: { player: Player }) {
           sharing={sharing}
           invites={invites}
           account={account}
+          switching={switching}
           onSignOut={() => {
             // AuthGate wipes the kept deck (#124) and starts the page afresh.
             void supabase?.auth.signOut({ scope: 'local' });

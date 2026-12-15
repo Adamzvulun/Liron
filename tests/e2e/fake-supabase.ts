@@ -11,12 +11,17 @@ import { ACHIEVEMENTS } from '../../src/core/achievements/achievements.ts';
 export const FAKE_SUPABASE_URL = 'http://127.0.0.1:54321';
 const STORAGE_KEY = 'sb-127-auth-token'; // supabase-js: `sb-${first part of the host}-auth-token`
 
+/** The id of the keeper's account in the fake sign-in service (#925). */
+export const KEEPER_ID = '00000000-0000-0000-0000-0000000000ee';
+
 export const PASSWORD = 'correct horse';
 
 export function fakeSession(id = '00000000-0000-0000-0000-000000000001') {
   const now = Math.floor(Date.now() / 1000);
+  // Shaped like a real token (the id in `sub`), so a session can be set again from it (#925).
+  const part = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
   return {
-    access_token: 'e2e-access-token',
+    access_token: `${part({ alg: 'HS256' })}.${part({ sub: id, exp: now + 3600 })}.c2ln`,
     refresh_token: 'e2e-refresh-token',
     token_type: 'bearer',
     expires_in: 3600,
@@ -269,7 +274,12 @@ export async function fakeSupabase(
     if (url.pathname === '/auth/v1/user') {
       // GET: supabase-js checks the token from an emailed link. PUT: the new password is saved.
       if (route.request().method() === 'PUT') passwordUpdates.push(route.request().postDataJSON());
-      return route.fulfill({ json: fakeSession(extras.me?.id).user });
+      // A JWT carries the user's id in `sub`: the other account kept on the device (#925).
+      const jwt = (route.request().headers()['authorization'] ?? '').split('.')[1];
+      const sub = jwt
+        ? (JSON.parse(Buffer.from(jwt, 'base64url').toString()) as { sub?: string }).sub
+        : undefined;
+      return route.fulfill({ json: fakeSession(sub ?? extras.me?.id).user });
     }
     if (url.pathname === '/auth/v1/logout') return route.fulfill({ status: 204 });
     if (url.pathname === '/auth/v1/recover') return route.fulfill({ json: {} });
