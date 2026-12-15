@@ -1053,7 +1053,7 @@
      - "Seen again" compares the newest log time with the mark time. `error_log` keeps one row per player, day and message, so a repeat from the same player on the same day isn't seen until the next day or another player (a `shortcut:` note in the migration).
    - **Also done:** #819 (Maknuune sentences for words 82–162, PR #948; two Latin fixes and a language review's fixes; `latin-agree` compares consonants only, so the `reviewer`'s language pass is what catches vowels and stress). Filed #947: four cards' Latin (35706, 24621, 18697, 4496) disagrees with their Arabic.
    - **Reviewer lessons:** run `supabase/tests/isolation.test.ts` for any migration that adds a table or function (it lists both); after a scripted edit, grep the file to confirm it landed (a status line was missing once).
-   - **Applies to:** dev on merge (ADR 0018); prod on release. Not read back from `waymark-dev` yet: the migration is applied by the pipeline on merge.
+   - **Applies to:** dev on merge (ADR 0018); prod on release. Read back 2026-12-15: `waymark-dev` has `error_fixed`, `admin_mark_error_fixed` and migration 20270317000000; `waymark-prod` does not (latest 20270217000000), as expected before the release.
    - **Next step:** #820 (words 163–243) as #819 did: builder for the sentences, then `reviewer` for the language pass, then #821, then #947 and epic #825. Adam checks the room on dev.
 
 241. **2026-12-15 (session W240, continued): retro 14 run, #60 applied, then `/away` handed on at the second compaction.** Adam's messages, word for word:
