@@ -278,16 +278,16 @@ describe('content/arabic/maknuune-words.json (CC BY-SA 4.0, ADR 0065)', () => {
   });
 });
 
-describe('our own sentences for Maknuune words (#818)', () => {
-  it('has one for each of the first 81 Maknuune words of the word path', async () => {
+describe('our own sentences for Maknuune words (#818, #819)', () => {
+  it('has one for each of the first 162 Maknuune words of the word path', async () => {
     const { WORD_CHAPTERS } = await import('../src/subjects/arabic/core/wordChapters.ts');
     const first = WORD_CHAPTERS.flatMap((c) => c.words)
       .filter((w) => w.deck.startsWith('mak:'))
-      .slice(0, 81);
+      .slice(0, 162);
     const own = pack('arabic/own-sentences.json').items.map(
       (i) => (i.data as { word: string }).word,
     );
-    expect(first).toHaveLength(81);
+    expect(first).toHaveLength(162);
     expect(first.filter((w) => !own.includes(w.deck)).map((w) => w.deck)).toEqual([]);
   });
 });
