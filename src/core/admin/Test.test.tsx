@@ -52,6 +52,11 @@ describe('the Test tab view', () => {
     expect(html.match(/>Put me here</g)).toHaveLength(3);
     expect(html).toContain('aria-label="Put me here: Second lamp"');
   });
+  it('draws each chapter as a card with a list of steps', () => {
+    const html = view();
+    expect(html.match(/class="tool__chapter"/g)).toHaveLength(2);
+    expect(html.match(/<ol class="tool__steps"/g)).toHaveLength(2);
+  });
   it('asks before each action', () => {
     expect(view({ asking: 1 })).toContain('Put MORSE at “Second lamp”?');
     expect(view({ asking: 'start' })).toContain('back to the very start?');

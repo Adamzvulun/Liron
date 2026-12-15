@@ -43,11 +43,12 @@ export function MessageView({
     Number(days) >= 1 &&
     Number(days) <= MAX_DAYS;
   return (
-    <>
-      <p>One plain-text message to every player, shown on the square until it expires.</p>
-      <p>
+    <div className="tool">
+      <p className="tool__lede">
+        One plain-text message to every player, shown on the square until it expires.
+      </p>
+      <div className="tool__field">
         <label htmlFor="msg-text">Message</label>
-        <br />
         <textarea
           id="msg-text"
           rows={4}
@@ -56,12 +57,12 @@ export function MessageView({
           aria-describedby="msg-count"
           onChange={(e) => onText(e.target.value)}
         />
-      </p>
-      <p id="msg-count" role={used >= 260 ? 'status' : undefined}>
+      </div>
+      <p id="msg-count" className="tool__count" role={used >= 260 ? 'status' : undefined}>
         {used} of {MAX_TEXT} characters
       </p>
-      <p>
-        <label htmlFor="msg-days">Days to show (1 to {MAX_DAYS})</label>{' '}
+      <div className="tool__field">
+        <label htmlFor="msg-days">Days to show (1 to {MAX_DAYS})</label>
         <input
           id="msg-days"
           type="number"
@@ -70,17 +71,17 @@ export function MessageView({
           value={days}
           onChange={(e) => onDays(e.target.value)}
         />
-      </p>
-      <p>
-        <button type="button" className="admin__tab" disabled={!ok} onClick={onPost}>
+      </div>
+      <div className="tool__actions">
+        <button type="button" className="admin__tab admin__tab--go" disabled={!ok} onClick={onPost}>
           Post
-        </button>{' '}
+        </button>
         {asking ? (
           <>
-            <span role="status">Clear the message for everyone?</span>{' '}
+            <span role="status">Clear the message for everyone?</span>
             <button id="msg-yes" type="button" className="admin__tab" onClick={onClear}>
               Yes, clear
-            </button>{' '}
+            </button>
             <button id="msg-keep" type="button" className="admin__tab" onClick={() => onAsk(false)}>
               Keep
             </button>
@@ -90,9 +91,9 @@ export function MessageView({
             Clear
           </button>
         )}
-      </p>
+      </div>
       {note && <p role={note === 'failed' ? 'alert' : 'status'}>{NOTES[note]}</p>}
-    </>
+    </div>
   );
 }
 

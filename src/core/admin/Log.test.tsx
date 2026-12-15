@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { LogList, type LogEntry } from './Log.tsx';
+import { groupByDay } from './logDays.ts';
 
 const e = (over: Partial<LogEntry>): LogEntry => ({
   at: '2027-03-05T10:00:00Z',
@@ -17,6 +18,7 @@ describe('the log list', () => {
     const html = draw([e({}), e({ action: 'second', target_name: null, note: null })]);
     expect(html.indexOf('decline_request')).toBeLessThan(html.indexOf('second'));
     expect(html).toContain('<time dateTime="2027-03-05T10:00:00Z"');
+    expect(html).not.toContain('2027-03-05T10:00:00Z</time>');
     expect(html).toContain('Player: Dana');
     expect(html).toContain('domain example.com');
     expect(html.match(/Player:/g)).toHaveLength(1);
@@ -25,5 +27,23 @@ describe('the log list', () => {
     expect(draw('loading')).toContain('Loading the log');
     expect(draw([])).toContain('Nothing has been logged');
     expect(draw('error')).toContain('Couldn’t load the log');
+  });
+  it('puts a heading over each day and the entries of that day under it, in order', () => {
+    const html = draw([
+      e({ at: '2027-03-06T12:30:00Z', action: 'late' }),
+      e({ at: '2027-03-06T12:00:00Z', action: 'noon' }),
+      e({ at: '2027-03-05T12:00:00Z', action: 'before' }),
+    ]);
+    expect(html.match(/<h3/g)).toHaveLength(2);
+    expect(html.match(/<section/g)).toHaveLength(2);
+    expect(html.indexOf('late')).toBeLessThan(html.indexOf('noon'));
+    expect(html.indexOf('noon')).toBeLessThan(html.indexOf('<h3', html.indexOf('noon')));
+  });
+  it('groups only neighbors of one day, and keeps a single entry whole', () => {
+    expect(groupByDay([])).toEqual([]);
+    const a = e({ at: '2027-03-05T12:00:00Z' });
+    const b = e({ at: '2027-03-06T12:00:00Z' });
+    expect(groupByDay([a, b, a]).map((g) => g.entries.length)).toEqual([1, 1, 1]);
+    expect(groupByDay([a, a]).map((g) => g.entries.length)).toEqual([2]);
   });
 });
