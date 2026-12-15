@@ -18,10 +18,12 @@ export function useStage(startX: number, fit: typeof stageFit = stageFit) {
     if (!el) return;
     const resize = () => {
       const pan = panning(el);
-      setView(
-        pan
-          ? { scale: el.clientHeight / STAGE.height, x: 0, y: 0, pan }
-          : { ...fit(el.clientWidth, el.clientHeight), pan },
+      const next = pan
+        ? { scale: el.clientHeight / STAGE.height, x: 0, y: 0, pan }
+        : { ...fit(el.clientWidth, el.clientHeight), pan };
+      // The same view again draws nothing new: a fresh object would redraw the whole stage on every resize note.
+      setView((v) =>
+        v.scale === next.scale && v.x === next.x && v.y === next.y && v.pan === next.pan ? v : next,
       );
     };
     resize();

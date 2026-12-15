@@ -130,7 +130,8 @@ test('settings change your name, and Escape closes them', async ({ page }) => {
   const gear = page.getByRole('button', { name: 'Settings' });
   await gear.click();
   const name = page.getByLabel('Your name');
-  await expect(name).toBeFocused();
+  // Not the name field: on a phone its focus opens the keyboard and moves the page.
+  await expect(page.getByRole('button', { name: 'Close settings' })).toBeFocused();
   await name.fill('  Adam   Z ');
   await name.press('Enter');
   await expect(page.getByText('Saved')).toBeVisible();
