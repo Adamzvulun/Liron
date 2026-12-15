@@ -1,17 +1,33 @@
-import type { Session } from '@supabase/supabase-js';
+import { AuthApiError, AuthRetryableFetchError, type Session } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetOther, isSwitching, NEEDS_SIGN_IN, readOther, switcher } from './accounts.ts';
+import {
+  forgetOther,
+  isSwitching,
+  NEEDS_SIGN_IN,
+  readOther,
+  switcher,
+  TRY_AGAIN,
+} from './accounts.ts';
 
 const session = (id: string): Session =>
   ({ access_token: `a-${id}`, refresh_token: `r-${id}`, user: { id } }) as Session;
 
 /** A client holding one session, like supabase-js: setSession replaces it, or fails and may end it. */
-function fake(start: Session | null, refuses = new Set<string>()) {
+function fake(
+  start: Session | null,
+  refuses = new Set<string>(),
+  fails: 'network' | 'throw' | null = null,
+) {
   let now = start;
   const setSession = vi.fn(async (t: { access_token: string; refresh_token: string }) => {
     if (refuses.has(t.refresh_token)) {
       now = null; // a refused refresh ends the session in use too
-      return { data: { session: null, user: null }, error: new Error('refused') };
+      if (fails === 'throw') throw new Error('boom');
+      const error =
+        fails === 'network'
+          ? new AuthRetryableFetchError('offline', 0)
+          : new AuthApiError('refused', 400, 'refresh_token_not_found');
+      return { data: { session: null, user: null }, error };
     }
     now = session(t.refresh_token.slice(2));
     return { data: { session: now, user: now.user }, error: null };
@@ -19,6 +35,18 @@ function fake(start: Session | null, refuses = new Set<string>()) {
   const client = { auth: { getSession: async () => ({ data: { session: now } }), setSession } };
   return { client: client as never, setSession, now: () => now };
 }
+
+const keptB = () =>
+  localStorage.setItem(
+    'waymark-other-account',
+    JSON.stringify({
+      userId: 'B',
+      name: 'Keeper',
+      access_token: 'a-B',
+      refresh_token: 'r-B',
+      from: 'A',
+    }),
+  );
 
 const make = (userId: string, c: ReturnType<typeof fake>, name = 'Noam') => {
   const wipe = vi.fn(async () => {});
@@ -120,5 +148,64 @@ describe('switching accounts (#925)', () => {
     expect(localStorage.getItem('other-key')).toBe('stays');
     expect(readOther()).toMatchObject({ userId: 'A', name: 'Noam' });
     expect(m.reload).toHaveBeenCalledWith('/login');
+  });
+
+  it.each(['network', 'throw'] as const)(
+    'a %s failure keeps the other account and puts yours back',
+    async (how) => {
+      const c = fake(session('A'), new Set(['r-B']), how);
+      keptB();
+      const m = make('A', c);
+      expect(await m.s.switchTo()).toBe(TRY_AGAIN);
+      expect(readOther()).toMatchObject({ userId: 'B', refresh_token: 'r-B', from: 'A' });
+      expect(c.now()?.user.id).toBe('A');
+      expect(m.reload).not.toHaveBeenCalled();
+      expect(isSwitching()).toBe(false);
+    },
+  );
+
+  it('a second tap while a switch runs does nothing', async () => {
+    const c = fake(session('A'));
+    keptB();
+    const m = make('A', c);
+    const first = m.s.switchTo();
+    expect(await m.s.switchTo()).toBeNull();
+    expect(await first).toBeNull();
+    expect(c.setSession).toHaveBeenCalledOnce();
+    expect(m.reload).toHaveBeenCalledOnce();
+  });
+
+  it('a third person signing in does not inherit the kept account', () => {
+    keptB();
+    make('C', fake(session('C')));
+    expect(readOther()).toBeNull();
+  });
+
+  it('the kept account and the one it was kept beside keep it, also after signing out and in', () => {
+    keptB();
+    make('A', fake(session('A')));
+    expect(readOther()?.userId).toBe('B');
+    make('B', fake(session('B')));
+    expect(readOther()?.userId).toBe('B');
+  });
+
+  it('an account kept to add another pairs with the first one that signs in', () => {
+    localStorage.setItem(
+      'waymark-other-account',
+      JSON.stringify({ userId: 'A', name: 'N', access_token: 'a', refresh_token: 'r' }),
+    );
+    make('B', fake(session('B')));
+    expect(readOther()?.from).toBe('B');
+    make('C', fake(session('C')));
+    expect(readOther()).toBeNull();
+  });
+
+  it('forgets a stale entry for the signed-in account', () => {
+    localStorage.setItem(
+      'waymark-other-account',
+      JSON.stringify({ userId: 'A', name: 'N', access_token: 'a', refresh_token: 'r', from: 'B' }),
+    );
+    expect(make('A', fake(session('A'))).s.other()).toBeNull();
+    expect(readOther()).toBeNull();
   });
 });

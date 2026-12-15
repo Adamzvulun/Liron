@@ -555,8 +555,9 @@ function SwitchRows({ switching }: { switching: Switcher }) {
     setBusy(true);
     setNote('');
     void run().then((m) => {
+      if (m === null) return; // the page is reloading: the button stays off
       setBusy(false);
-      if (m) setNote(m);
+      setNote(m);
       setOther(switching.other());
     });
   };

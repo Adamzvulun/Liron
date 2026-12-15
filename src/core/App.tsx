@@ -53,7 +53,7 @@ import { browserPackStore, cachedContent } from './content/packCache.ts';
 import { privatePackVersion, supabaseContent } from './content/privateContent.ts';
 import { functionPartner } from './partner.ts';
 import { supabaseFellowship, type FriendCard } from './fellowship/fellowship.ts';
-import { supabaseChallenges } from './fellowship/challenges.ts';
+import { supabaseChallenges, takeOn } from './fellowship/challenges.ts';
 import { giftProblem, supabaseTogether } from './fellowship/together.ts';
 import { supabaseWire } from './fellowship/wire.ts';
 import { supabaseLive } from './home/liveLink.ts';
@@ -345,7 +345,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             supabase,
             userId,
             () => myName,
-            () => browserPackStore.clear(),
+            () => {
+              takeOn(null); // a challenge taken on belongs to the account that took it
+              return browserPackStore.clear();
+            },
             (to) => window.location.assign(to),
           )
         : undefined,

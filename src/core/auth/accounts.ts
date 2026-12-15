@@ -1,4 +1,4 @@
-import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import { isAuthApiError, type Session, type SupabaseClient } from '@supabase/supabase-js';
 
 // One other account kept on this device (#925, ADR 0067): the learning account and the keeper's
 // account switch in a tap. It is kept in localStorage, where supabase-js keeps the current
@@ -6,12 +6,15 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 
 const KEY = 'waymark-other-account';
 export const NEEDS_SIGN_IN = 'That account needs you to sign in again.';
+export const TRY_AGAIN = 'Couldn’t switch right now. Try again.';
 
 export interface OtherAccount {
   userId: string;
   name: string;
   access_token: string;
   refresh_token: string;
+  /** The account that was signed in (or switched to) when this was kept; '' until one signs in. */
+  from: string;
 }
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v !== '';
@@ -27,6 +30,7 @@ export function readOther(): OtherAccount | null {
           name: typeof o.name === 'string' ? o.name : '',
           access_token: o.access_token,
           refresh_token: o.refresh_token,
+          from: typeof o.from === 'string' ? o.from : '',
         }
       : null;
   } catch {
@@ -43,19 +47,34 @@ export function forgetOther(): void {
   }
 }
 
-function keep(session: Session, name: string): boolean {
+function store(o: OtherAccount): boolean {
   try {
-    const o: OtherAccount = {
-      userId: session.user.id,
-      name,
-      access_token: session.access_token,
-      refresh_token: session.refresh_token,
-    };
     localStorage.setItem(KEY, JSON.stringify(o));
     return true;
   } catch {
     return false;
   }
+}
+
+const keep = (session: Session, name: string, from = '') =>
+  store({
+    userId: session.user.id,
+    name,
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+    from,
+  });
+
+/**
+ * Sign out keeps the other account for the next switch, so a third person signing in on this
+ * device must not inherit it: only the kept account and the one it was kept beside may be here.
+ */
+function claim(userId: string): void {
+  const o = readOther();
+  if (!o || o.userId === userId) return;
+  if (!o.from)
+    store({ ...o, from: userId }); // kept to add another: the first one in is its pair
+  else if (o.from !== userId) forgetOther();
 }
 
 /** Set while a switch runs, so the app doesn't treat the brief gap between accounts as signing out. */
@@ -86,6 +105,7 @@ export function switcher(
   wipe: () => Promise<unknown>,
   reload: (to: string) => void,
 ): Switcher {
+  claim(userId);
   const current = async () => (await client.auth.getSession()).data.session;
   const finish = async (to: string) => {
     await wipe().catch(() => {});
@@ -95,26 +115,43 @@ export function switcher(
   return {
     other() {
       const o = readOther();
+      if (o?.userId === userId) forgetOther(); // a stale entry for this very account
       return o && o.userId !== userId ? { name: o.name } : null;
     },
     async switchTo() {
+      if (busy) return null; // a second tap while one runs: the first decides
       const o = readOther();
-      if (!o || o.userId === userId) return NEEDS_SIGN_IN;
+      if (!o || o.userId === userId) {
+        if (o) forgetOther();
+        return NEEDS_SIGN_IN;
+      }
       busy = true;
       try {
         const mine = await current();
         if (!mine) return NEEDS_SIGN_IN;
-        if (!keep(mine, name())) return 'Couldn’t switch on this device. Try again.';
-        const { data, error } = await client.auth.setSession(o);
-        if (error || !data.session) {
-          forgetOther();
-          // A refused refresh can end the session in use too: put it back.
-          if (!(await current())) await client.auth.setSession(mine).catch(() => {});
-          return NEEDS_SIGN_IN;
+        if (!keep(mine, name(), o.userId)) return 'Couldn’t switch on this device. Try again.';
+        // Wiped before the new sign-in: it is only a cache, and the old page can't write to the new account.
+        await wipe().catch(() => {});
+        let error: unknown = null;
+        try {
+          const r = await client.auth.setSession(o);
+          error = r.error ?? (r.data.session ? null : new Error('no session'));
+        } catch (e) {
+          error = e;
         }
-        return await finish('/');
+        if (!error) {
+          reload('/');
+          return null;
+        }
+        // Only the service saying no ends the kept account; a network error (another class) or a throw keeps it.
+        const refused = isAuthApiError(error) && [400, 401].includes(error.status);
+        if (refused) forgetOther();
+        else store(o);
+        // A failed refresh can end the session in use too: put it back.
+        if (!(await current())) await client.auth.setSession(mine).catch(() => {});
+        return refused ? NEEDS_SIGN_IN : TRY_AGAIN;
       } catch {
-        return 'Couldn’t switch. Try again.';
+        return TRY_AGAIN;
       } finally {
         busy = false;
       }
