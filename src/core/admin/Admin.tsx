@@ -8,7 +8,7 @@ import { Message } from './Message.tsx';
 import { Players } from './Players.tsx';
 import { Log } from './Log.tsx';
 import { Requests } from './Requests.tsx';
-import { Stats } from './Stats.tsx';
+import { Home } from './Home.tsx';
 import { Test } from './Test.tsx';
 import './admin.css';
 
@@ -24,8 +24,8 @@ const ICONS: Record<(typeof TABS)[number], string> = {
 function AdminTabs() {
   const [at, setAt] = useState(0);
   // Requests waiting, reported by the Requests panel's own load (no second fetch); null until it lands.
-  const [waiting, setWaiting] = useState<number | null>(null);
-  const badge = (name: string) => (name === 'People' && waiting ? waiting : 0);
+  const [waiting, setWaiting] = useState<number | 'error' | null>(null);
+  const badge = (name: string) => (name === 'People' && typeof waiting === 'number' ? waiting : 0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKey = (e: KeyboardEvent) => {
     const to = nextTab(e.key, at, TABS.length);
@@ -76,7 +76,14 @@ function AdminTabs() {
           className="admin__panel"
         >
           {name === 'Home' ? (
-            <Stats />
+            <Home
+              waiting={waiting}
+              go={(t) => {
+                const to = TABS.indexOf(t);
+                setAt(to);
+                tabs.current[to]?.focus();
+              }}
+            />
           ) : name === 'People' ? (
             <>
               <Requests onCount={setWaiting} />

@@ -47,12 +47,14 @@ test('an admin sees the tabs, moves with the arrow keys, and axe is clean', asyn
   expect(violations.map((v) => v.id)).toEqual([]);
 });
 
-test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ page }) => {
+test('the Home tab shows the numbers and the graphs, and axe is clean', async ({ page }) => {
   await asking(page, true);
   const days = Array.from({ length: 30 }, (_, i) => ({
     day: `2027-03-${String(i + 1).padStart(2, '0')}`,
     active: i % 5,
     minutes: i * 3,
+    joined: i % 2,
+    errors: 0,
   }));
   await page.route('**/rest/v1/rpc/admin_overview', (route) =>
     route.fulfill({
@@ -88,6 +90,9 @@ test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ p
   await page.getByRole('tab', { name: 'Home' }).click();
   const panel = page.getByRole('tabpanel', { name: 'Home' });
   await expect(panel.getByText('1,234')).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Needs you' })).toBeVisible();
+  await expect(panel.getByRole('img', { name: /New players a day/ })).toBeVisible();
+  await expect(panel.getByRole('img', { name: /Errors a day/ })).toBeVisible();
   await expect(panel.getByRole('meter')).toHaveCount(0); // the limits live on Health now
   await expect(panel.getByRole('img', { name: /Active players a day/ })).toBeVisible();
   const { violations } = await new AxeBuilder({ page })
@@ -96,7 +101,7 @@ test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ p
   expect(violations.map((v) => v.id)).toEqual([]);
 });
 
-test('the Stats tab shows the road tables, and axe is clean', async ({ page }) => {
+test('the Home tab shows the road tables, and axe is clean', async ({ page }) => {
   await asking(page, true);
   await page.route('**/rest/v1/rpc/admin_overview', (route) => route.fulfill({ status: 500 }));
   await page.route('**/rest/v1/rpc/admin_progress', (route) =>
@@ -180,7 +185,8 @@ test('the Errors tab lists the groups, opens a stack, and axe is clean', async (
   await expect(panel).toContainText('5 times · 2 players');
   await panel.getByRole('button', { name: '30 days' }).click();
   await expect(panel).toContainText('5 times · 2 players');
-  expect(asked).toEqual([{ p_days: 7 }, { p_days: 30 }]);
+  // Home asks once for the last day; the Health panel's own asks follow.
+  expect(asked.slice(1)).toEqual([{ p_days: 7 }, { p_days: 30 }]);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -853,4 +859,40 @@ test('/admin opens the city with the sheet open for a listed account, and closin
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('button', { name: 'Keeper’s room' })).toBeFocused();
+});
+
+test('a Needs you item opens its section and moves focus to the tab', async ({ page }) => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_overview', (route) =>
+    route.fulfill({
+      json: {
+        players: 1,
+        joined_7d: 0,
+        active_today: 0,
+        active_7d: 0,
+        active_30d: 0,
+        minutes_7d: 0,
+        days: [],
+      },
+    }),
+  );
+  await page.route('**/rest/v1/rpc/admin_errors', (route) =>
+    route.fulfill({
+      json: [
+        {
+          message: 'boom',
+          version: '1',
+          n: 2,
+          players: 1,
+          last_seen: new Date().toISOString(),
+          route: '/',
+          example_id: 1,
+        },
+      ],
+    }),
+  );
+  await page.goto('/admin');
+  await page.getByRole('button', { name: /Errors in the last day/ }).click();
+  await expect(page.getByRole('tab', { name: 'Health' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Health' })).toBeFocused();
 });
