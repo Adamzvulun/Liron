@@ -57,6 +57,7 @@ describe('meterState', () => {
     expect(meterState(100, 100)).toEqual({ pct: 100, level: 'full', word: 'At the limit' });
     expect(meterState(1495, 1500)).toMatchObject({ pct: 99, level: 'warn' }); // 99.7% is not 100
     expect(meterState(120, 100)).toMatchObject({ pct: 120, level: 'full' });
+    expect(meterState(29, 100)).toMatchObject({ pct: 29 }); // (29 / 100) * 100 is 28.999…
   });
   it('does not divide by a zero cap', () => {
     expect(meterState(5, 0)).toEqual({ pct: 0, level: 'ok', word: '' });

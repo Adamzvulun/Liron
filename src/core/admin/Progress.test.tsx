@@ -55,6 +55,9 @@ describe('a player’s road bars', () => {
     expect(html).toContain('aria-describedby="road-step-morse"');
     expect(html).toContain('id="road-step-morse"');
   });
+  it('shows 29 of 100 as 29%, not a float-rounded 28%', () => {
+    expect(bars([{ subject: 'morse', step: 'Mid', done: 29, total: 100 }])).toContain('29%');
+  });
   it('shows a finished road as Done and a road never started as empty', () => {
     const done = bars([{ subject: 'morse', step: 'Finished', done: 4, total: 4 }]);
     expect(done).toContain('Done');
