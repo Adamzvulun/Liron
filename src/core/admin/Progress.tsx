@@ -12,7 +12,7 @@ export function PlayerRoads({ roads }: { roads: readonly PlayerRoad[] }) {
     <ul className="admin-cards admin-roads">
       {roads.map((r) => {
         const finished = r.step === 'Finished';
-        const pct = r.total ? Math.round((r.done / r.total) * 100) : 0;
+        const pct = r.total ? Math.floor((r.done / r.total) * 100) : 0;
         return (
           <li key={r.subject} className="admin-card admin-roads__road">
             <div className="admin-usage__label">
@@ -22,10 +22,11 @@ export function PlayerRoads({ roads }: { roads: readonly PlayerRoad[] }) {
             <progress
               className="admin-roads__bar"
               aria-labelledby={`road-${r.subject}`}
+              aria-describedby={`road-step-${r.subject}`}
               value={r.done}
               max={r.total || 1}
             />
-            <p className="admin-roads__step">
+            <p id={`road-step-${r.subject}`} className="admin-roads__step">
               {r.step === null
                 ? 'Not started'
                 : finished

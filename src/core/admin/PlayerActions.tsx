@@ -96,8 +96,6 @@ export function PlayerActionsView({
         >
           Give
         </button>
-        <p role="status">{result?.ok ? result.text : ''}</p>
-        {result && !result.ok && <p role="alert">{result.text}</p>}
       </section>
       <section className="admin-card admin-act" aria-labelledby="act-reset">
         <h4 id="act-reset">Reset a road</h4>
@@ -205,6 +203,8 @@ export function PlayerActionsView({
           </button>
         )}
       </section>
+      <p role="status">{result?.ok ? result.text : ''}</p>
+      {result && !result.ok && <p role="alert">{result.text}</p>}
     </>
   );
 }

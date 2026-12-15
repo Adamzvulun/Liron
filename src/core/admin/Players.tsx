@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
-import { initials, searchPlayers, type Player } from './players.ts';
+import { dayText, initials, searchPlayers, type Player } from './players.ts';
 import { PlayerRoads } from './Progress.tsx';
 import { PlayerActions } from './PlayerActions.tsx';
 import { playerRoads, type ProgressRow } from './progress.ts';
@@ -60,7 +60,7 @@ export function PlayerList({
                   <small>{p.email}</small>
                   <small>
                     Level {p.level} · {p.banned ? 'Access off' : 'Access on'} ·{' '}
-                    {p.last_day ?? 'never'}
+                    {p.last_day ? dayText(p.last_day) : 'never'}
                   </small>
                 </button>
               </li>
@@ -90,7 +90,7 @@ export function PlayerList({
                   <td>{p.email}</td>
                   <td>{p.level}</td>
                   <td>{p.banned ? 'Access off' : 'On'}</td>
-                  <td>{p.last_day ?? 'never'}</td>
+                  <td>{p.last_day ? dayText(p.last_day) : 'never'}</td>
                 </tr>
               ))}
             </tbody>
@@ -129,13 +129,13 @@ export function PlayerPage({
             {player.name || '(no name)'}
           </h2>
           <p>
-            {player.email} · joined {player.created_at.slice(0, 10)} · last active{' '}
-            {player.last_day ?? 'never'}
+            {player.email} · joined {dayText(player.created_at)} · last active{' '}
+            {player.last_day ? dayText(player.last_day) : 'never'}
             {player.banned && ' · Access off'}
           </p>
         </div>
         <p className="admin-head__stats">
-          Level {player.level} · {player.gold} gold · Gems: {player.gems}
+          Level {player.level} · {player.gold.toLocaleString('en-US')} gold · Gems: {player.gems}
         </p>
       </section>
       <h3 className="admin-keeper__h">Roads</h3>

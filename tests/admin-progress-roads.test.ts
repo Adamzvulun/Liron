@@ -126,6 +126,8 @@ describe('playerRoads', () => {
       done: ARABIC_ROAD.length,
       total: ARABIC_ROAD.length,
     });
+    const bare = await playerRoads([row('morse', morseSeed(3), null)], [{ id: 'morse' }]);
+    expect(bare).toEqual([{ subject: 'morse', step: null, done: 0, total: 0 }]);
     expect((await playerRoads([], SUBJECTS)).map((x) => x.step)).toEqual([null, null]);
   });
 });

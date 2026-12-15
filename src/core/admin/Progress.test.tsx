@@ -48,6 +48,13 @@ describe('a player’s road bars', () => {
     expect(html).toContain('25%');
     expect(html).toContain('1 of 4 steps done · now: Second lamp');
   });
+  it('never rounds an unfinished road up to 100%, and links the bar to its step line', () => {
+    const html = bars([{ subject: 'morse', step: 'Last', done: 199, total: 200 }]);
+    expect(html).toContain('99%');
+    expect(html).not.toContain('100%');
+    expect(html).toContain('aria-describedby="road-step-morse"');
+    expect(html).toContain('id="road-step-morse"');
+  });
   it('shows a finished road as Done and a road never started as empty', () => {
     const done = bars([{ subject: 'morse', step: 'Finished', done: 4, total: 4 }]);
     expect(done).toContain('Done');
