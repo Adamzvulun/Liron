@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Spark } from './charts.tsx';
 import { supabase } from '../auth/supabase.ts';
@@ -133,12 +133,19 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
   const [now] = useState(Date.now);
   const [fixing, setFixing] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const doneRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (done) doneRef.current?.focus(); // the card the focus was on is gone
+  }, [done]);
   const fix = (g: ErrorGroup) => {
     if (!client || fixing) return;
     setFixing(keyOf(g));
     setFailed(null);
+    setDone(null);
     void markFixed(client, g).then((ok) => {
       setFixing(null);
+      if (ok) setDone(g.message);
       if (ok) setState((s) => (Array.isArray(s) ? s.filter((x) => keyOf(x) !== keyOf(g)) : s));
       else setFailed(keyOf(g));
     });
