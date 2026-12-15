@@ -126,3 +126,21 @@ export function Chart({ title, days, kind, fmt, column }: Props) {
     </figure>
   );
 }
+
+/** A tiny line of counts, oldest first; the numbers are read out in its label. */
+export function Spark({ counts, title }: { counts: number[]; title: string }) {
+  const n = counts.length;
+  if (n < 2) return null;
+  const max = Math.max(1, ...counts);
+  const pts = counts.map((v, i) => `${(i / (n - 1)) * 100},${22 - (v / max) * 20}`).join(' ');
+  return (
+    <svg
+      viewBox="0 0 100 24"
+      className="admin-spark"
+      role="img"
+      aria-label={`${title}, last ${n} days, oldest first: ${counts.join(', ')}.`}
+    >
+      <polyline points={pts} />
+    </svg>
+  );
+}

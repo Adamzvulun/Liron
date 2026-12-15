@@ -132,6 +132,7 @@ test('the Errors tab lists the groups, opens a stack, and axe is clean', async (
           last_seen: '2027-03-05T10:00:00Z',
           route: '/arabic/letters',
           example_id: 42,
+          per_day: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 1, 1],
         },
       ],
     });
@@ -161,6 +162,8 @@ test('the Errors tab lists the groups, opens a stack, and axe is clean', async (
   const panel = page.getByRole('tabpanel', { name: 'Health' });
   await expect(panel).toContainText('Cannot read properties of undefined');
   await expect(panel).toContainText('5 times · 2 players');
+  await expect(panel).toContainText('1 today · 5 in 14 days');
+  await expect(panel.getByRole('img', { name: /last 14 days, oldest first/ })).toBeVisible();
   await expect(panel.getByRole('meter')).toHaveCount(4);
   await expect(panel.getByRole('meter', { name: 'Database size' })).toHaveAttribute(
     'aria-valuetext',
