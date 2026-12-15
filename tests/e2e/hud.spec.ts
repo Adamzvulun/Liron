@@ -46,16 +46,20 @@ test('the HUD shows the streak and today’s goal, and the goal can change', asy
     panel.getByRole('button', { name: '20 minutes a day', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  // Settings show the goal too, and lead to the same panel.
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(panel).toHaveCount(0);
-  const settings = page.getByRole('group', { name: 'Settings' });
-  await expect(settings.getByText('20 minutes a day')).toBeVisible();
-  await settings.getByRole('button', { name: 'Change', exact: true }).click();
-  await expect(panel.getByRole('button', { name: '20 minutes a day', exact: true })).toBeFocused();
+  // Escape closes the panel and puts focus back on the chip.
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Daily goal/ })).toBeFocused();
+  // Settings show the goal too, and let you change it there.
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  const settings = page.getByRole('group', { name: 'Settings' });
+  await expect(settings.getByText('20 minutes a day')).toBeVisible();
+  const editor = page.getByRole('group', { name: 'Daily goal editor' });
+  await expect(editor).toHaveCount(0);
+  await settings.getByRole('button', { name: 'Change', exact: true }).click();
+  await editor.getByRole('button', { name: '10 minutes a day', exact: true }).click();
+  await expect(editor.getByText('Saved: 10 minutes a day')).toBeVisible();
 });
 
 test('reaching the daily goal opens the chest and grows the streak', async ({ page }) => {
@@ -123,42 +127,36 @@ test('the compass says the next step of your road, and leads to its door', async
   await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
 });
 
-test('settings change your name, and Escape closes them', async ({ page }) => {
+test('settings are a page of their own: change your name, and go back to the square', async ({
+  page,
+}) => {
   const updates: unknown[] = [];
   await signedIn(page, updates);
   await page.goto('/');
-  const gear = page.getByRole('button', { name: 'Settings' });
+  const gear = page.getByRole('link', { name: 'Settings' });
   await gear.click();
   const name = page.getByLabel('Your name');
-  // Not the name field: on a phone its focus opens the keyboard and moves the page.
-  await expect(page.getByRole('button', { name: 'Close settings' })).toBeFocused();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeFocused();
+  // Nothing of the square is drawn behind it: that is what a phone couldn't hold.
+  await expect(page.locator('.city__view')).toHaveCount(0);
   await name.fill('  Adam   Z ');
   await name.press('Enter');
   await expect(page.getByText('Saved')).toBeVisible();
   expect(updates).toEqual([{ display_name: 'Adam Z' }]);
-  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Back to the square' }).click();
   await expect(page.getByLabel('Your name')).toHaveCount(0);
-  await expect(gear).toBeFocused();
+  await expect(page.locator('.city__view')).toBeVisible();
   await expect(page.getByText('Adam Z', { exact: true })).toBeVisible();
 });
 
-test('a long Settings panel scrolls inside itself and stays on the screen', async ({ page }) => {
+test('a long Settings page scrolls as a page and reaches Sign out', async ({ page }) => {
   await signedIn(page);
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
-  const panel = page.getByRole('group', { name: 'Settings' });
-  await expect(panel).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Sign out' })).toBeAttached();
-  const box = await panel.evaluate((e) => ({
-    bottom: e.getBoundingClientRect().bottom,
-    scrolls: e.scrollHeight > e.clientHeight,
-    vh: innerHeight,
-  }));
-  expect(box.scrolls).toBe(true);
-  expect(box.bottom).toBeLessThanOrEqual(box.vh);
-  // The foot of the panel can be reached.
-  await panel.getByRole('button', { name: 'Sign out' }).scrollIntoViewIfNeeded();
-  await expect(panel.getByRole('button', { name: 'Sign out' })).toBeInViewport();
+  await page.goto('/settings');
+  const signOut = page.getByRole('button', { name: 'Sign out' });
+  await signOut.scrollIntoViewIfNeeded();
+  await expect(signOut).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("the Notice Board lists today's contracts; the HUD says how many are done (#46)", async ({
@@ -285,7 +283,7 @@ test("a chest that won't open says so on the shelf and keeps the top bar (review
   await expect(shelf.getByRole('button', { name: 'Open' })).toBeEnabled();
   // Back on the square, without a reload, the top bar is still there.
   await page.getByRole('link', { name: 'Back to the square' }).click();
-  await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
 });
 
 test('closing a celebration from the keyboard puts focus back where it was (review, 2026-11-15)', async ({
@@ -364,7 +362,7 @@ test('on a phone, the settings button still takes a whole thumb (WCAG 2.5.5)', a
   test.skip(test.info().project.name !== 'phone', 'the slim top bar is the phone’s');
   await signedIn(page);
   await page.goto('/');
-  const gear = await page.getByRole('button', { name: 'Settings' }).boundingBox();
+  const gear = await page.getByRole('link', { name: 'Settings' }).boundingBox();
   expect(gear?.width).toBeGreaterThanOrEqual(44);
   expect(gear?.height).toBeGreaterThanOrEqual(44);
 });
@@ -385,7 +383,7 @@ test('on the narrowest phone, the top bar and the dock fit: chips on one line, t
   expect(await dock.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
   const bar = await page.locator('.lobby__top').boundingBox();
   expect((bar?.x ?? 999) + (bar?.width ?? 0)).toBeLessThanOrEqual(320);
-  const gear = await page.getByRole('button', { name: 'Settings' }).boundingBox();
+  const gear = await page.getByRole('link', { name: 'Settings' }).boundingBox();
   expect((gear?.x ?? 999) + (gear?.width ?? 0)).toBeLessThanOrEqual(320);
   for (const chip of await page.locator('.hud__chip').all()) {
     expect((await chip.boundingBox())?.height).toBeLessThan(40);
@@ -403,7 +401,7 @@ test('on the narrowest phone, a long-time player’s purse wraps and keeps the g
   });
   await page.goto('/');
   await expect(page.getByLabel('Gold: 99999')).toBeVisible();
-  const gear = await page.getByRole('button', { name: 'Settings' }).boundingBox();
+  const gear = await page.getByRole('link', { name: 'Settings' }).boundingBox();
   expect((gear?.x ?? 999) + (gear?.width ?? 0)).toBeLessThanOrEqual(320);
   for (const chip of await page.locator('.hud__chip').all()) {
     const box = await chip.boundingBox();
@@ -422,21 +420,20 @@ test('Settings say which services are switched on (#316)', async ({ page }) => {
     return route.fulfill({ json: answer });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   const settings = page.getByRole('group', { name: 'Settings' });
   // A site with no keys says so, for each service by the name its station uses.
   for (const name of ['Sit and talk', 'Say it', 'Radio operators', 'Regulars’ voices']) {
     await expect(settings.getByText(`${name}: not set up on this site`)).toBeVisible();
   }
-  // Closing and opening Settings doesn't ask again.
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  // Leaving and coming back doesn't ask again.
+  await page.getByRole('link', { name: 'Back to the square' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   await expect(settings.getByText('Sit and talk: not set up on this site')).toBeVisible();
   expect(asked).toBe(1);
 
   answer = { say: true, talk: true, radio: true, voice: true };
   await page.reload();
-  await page.getByRole('button', { name: 'Settings' }).click();
   await expect(settings.getByText('Sit and talk: ready')).toBeVisible();
   await expect(settings.getByText('Radio operators: ready')).toBeVisible();
   await expect(settings.getByText('Regulars’ voices: ready')).toBeVisible();
@@ -446,6 +443,6 @@ test('Settings say so when the services can’t be checked', async ({ page }) =>
   await signedIn(page);
   await page.route('**/api/services', (route) => route.fulfill({ status: 502, json: {} }));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByText('Couldn’t check right now.')).toBeVisible();
 });

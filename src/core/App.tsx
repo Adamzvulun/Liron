@@ -24,7 +24,7 @@ import { navigate, usePath } from './router.ts';
 import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
-import { Hud, QuestTracker } from './player/Hud.tsx';
+import { Hud, QuestTracker, SettingsPage } from './player/Hud.tsx';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
 import { cityErrands, useCompass, type CompassSources } from './player/compass.ts';
@@ -37,6 +37,7 @@ import {
 import { loadLedger, type LedgerSources } from './player/ledger.ts';
 import { firstPageClosed } from './player/firstPage.ts';
 import { ADMIN_PATH } from './admin/path.ts';
+import { SETTINGS_PATH } from './player/path.ts';
 import { KeeperSheet } from './admin/KeeperSheet.tsx';
 import { useAdminListed } from './admin/keeper.ts';
 import { GUIDEBOOK_PATH, GuideContext } from './guide/context.ts';
@@ -839,6 +840,28 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       </>
     );
   }
+  const hudActions = {
+    onGoalChange: player.setDailyGoal,
+    onNameChange: player.setDisplayName,
+    services,
+    onPasswordChange: changePassword,
+    sharing,
+    invites,
+    account,
+    switching,
+    onSignOut: () => {
+      // AuthGate wipes the kept deck (#124) and starts the page afresh.
+      void supabase?.auth.signOut({ scope: 'local' });
+    },
+  };
+  if (path === SETTINGS_PATH) {
+    return (
+      <>
+        <SettingsPage state={state} {...hudActions} />
+        {celebrations}
+      </>
+    );
+  }
   if (path === ADMIN_PATH && listed === null) return null;
   if (path === ADMIN_PATH && !listed) {
     return (
@@ -892,18 +915,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           state={state}
           subjects={subjects}
           compass={compass}
-          onGoalChange={player.setDailyGoal}
-          onNameChange={player.setDisplayName}
-          services={services}
-          onPasswordChange={changePassword}
-          sharing={sharing}
-          invites={invites}
-          account={account}
-          switching={switching}
-          onSignOut={() => {
-            // AuthGate wipes the kept deck (#124) and starts the page afresh.
-            void supabase?.auth.signOut({ scope: 'local' });
-          }}
+          {...hudActions}
         />
         <Announcement client={supabase ?? null} />
       </div>

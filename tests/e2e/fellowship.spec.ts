@@ -393,7 +393,7 @@ test.describe('the party feed and sharing (task 3.3)', () => {
     await expect(page.locator('.notice-board .hud__quests')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Word in the square' })).toHaveCount(0);
     await page.goto('/');
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
     await expect(page.getByRole('switch', { name: 'Clicks and chimes' })).toBeVisible();
     await expect(
       page.getByRole('switch', { name: 'Share my milestones with friends' }),
@@ -411,7 +411,7 @@ test.describe('the party feed and sharing (task 3.3)', () => {
       withFellowship({ friends: [friendCard(BASMA, 'Basma')] }),
     );
     await page.goto('/');
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
     const share = page.getByRole('switch', { name: 'Share my milestones with friends' });
     await expect(share).toBeChecked();
     await share.click();

@@ -150,7 +150,7 @@ test.describe('accessibility (ADR 0051)', () => {
   test('Settings', async ({ page }) => {
     await signedIn(page, [], [], MORSE, [], { invites: { inviter: true } });
     await page.goto('/');
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
     await page.getByRole('button', { name: 'Change password' }).click();
     await page.getByRole('button', { name: 'Create invite link' }).click();
     await expect(page.getByLabel('Invite link')).toBeVisible();

@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
     return route.fulfill({ json: null });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
 });
 
 test('Download my data saves one JSON file of the player’s own rows', async ({ page }) => {

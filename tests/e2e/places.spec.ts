@@ -108,7 +108,7 @@ test("a place that can't load says so, can try again, and the top bar stays (rev
     );
   await flaky('market_today');
   await flaky('my_achievements');
-  const settings = page.getByRole('button', { name: 'Settings' });
+  const settings = page.getByRole('link', { name: 'Settings' });
   const back = page.getByRole('link', { name: 'Back to the square' });
   for (const [path, failed, loaded] of [
     [

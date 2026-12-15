@@ -96,7 +96,7 @@ test('signing out wipes the deck kept in the browser (ADR 0011)', async ({ page 
   await expect.poll(keptPacks).toBeGreaterThan(0);
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   // A mark on this page: signing out starts the page afresh, so nothing of this account's
   // (unsaved progress, the deck in memory, the purse) is there for the next (review, 2026-11-15).
   await page.evaluate(() => ((window as unknown as { mark?: number }).mark = 1));
