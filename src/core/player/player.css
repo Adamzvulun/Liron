@@ -616,6 +616,18 @@
   font-weight: 700;
 }
 
+/* A touch screen draws the panel without moving it (2026-12-15). In Safari a moving piece makes
+   everything drawn over it a layer too (see city.css), and the square already holds six
+   stage-sized pictures: Settings on an iPhone opened, shifted, and the tab died. */
+@media (hover: none) {
+  .hud__panel {
+    animation: none;
+  }
+  .hud__gear[aria-expanded='true'] {
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hud__fill {
     transition: none;

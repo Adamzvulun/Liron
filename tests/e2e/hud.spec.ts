@@ -161,6 +161,22 @@ test('a long Settings panel scrolls inside itself and stays on the screen', asyn
   await expect(panel.getByRole('button', { name: 'Sign out' })).toBeInViewport();
 });
 
+test('on a touch screen the panels open without moving (Safari makes layers of what is over a moving piece)', async ({
+  page,
+}) => {
+  test.skip(!onPhone(), 'touch screens only');
+  await signedIn(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const panel = page.getByRole('group', { name: 'Settings' });
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveCSS('animation-name', 'none');
+  await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCSS(
+    'transform',
+    'none',
+  );
+});
+
 test("the Notice Board lists today's contracts; the HUD says how many are done (#46)", async ({
   page,
 }) => {
