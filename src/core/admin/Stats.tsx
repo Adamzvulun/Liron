@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../auth/supabase.ts';
 import { Chart } from './charts.tsx';
 import { Progress } from './Progress.tsx';
-import { UsagePanel } from './Usage.tsx';
 
 export type Overview = {
   players: number;
@@ -54,7 +53,6 @@ export function StatsView({ data }: { data: Overview | null | 'error' }) {
         fmt={(n) => `${n} ${n === 1 ? 'minute' : 'minutes'}`}
         days={data.days.map((d) => ({ day: d.day, value: d.minutes }))}
       />
-      <UsagePanel />
     </div>
   );
 }

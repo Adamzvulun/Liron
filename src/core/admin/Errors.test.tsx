@@ -27,6 +27,7 @@ describe('the error list', () => {
     expect(html).toContain('/play');
     expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain('<pre');
+    expect(html).toContain('class="admin__errors" aria-label="Error groups"');
   });
   it('says so when loading, empty or failed', () => {
     expect(draw('loading')).toContain('Loading errors');

@@ -65,7 +65,7 @@ export function ErrorList({ state, client }: { state: State; client: Client }) {
     return <p role="alert">Couldn’t load the errors. Try again in a moment.</p>;
   if (state.length === 0) return <p>No errors in this time. Nice.</p>;
   return (
-    <ul className="admin__errors">
+    <ul className="admin__errors" aria-label="Error groups">
       {state.map((g) => (
         <li key={`${g.message}\n${g.version}`} className="admin__error">
           <p>
@@ -103,6 +103,7 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
   if (!client) return <p role="alert">Couldn’t reach the database.</p>;
   return (
     <>
+      <h2>Errors</h2>
       <div role="group" aria-label="Time window">
         {[7, 30].map((d) => (
           <button
