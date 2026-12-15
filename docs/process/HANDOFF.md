@@ -1,6 +1,6 @@
 # Handoff for the next Claude session
 
-- **Latest:** 2026-12-15, **start at item 241**: retro 14 merged (#944, #60 applied; #61–#63 wait for Adam); `/away` continues with #937. Before it: item 240 (the keeper's room built on dev), item 239 (the room half built).
+- **Latest:** 2026-12-15, **start at item 242**: #937 built (mark an error fixed, Happening or Quiet); `/away` goes on with what is left in Next. Before it: item 241 (retro 14, #60 applied; #61–#63 wait for Adam), item 240 (the keeper's room built on dev), item 239 (the room half built).
 - **Written:** 2026-11-03, during the overnight run; updated 2026-11-15 at the end of a session (items 54–59) and in the next session (items 60–64); updated 2026-11-04 (Arabic sprint, review fixes) and 2026-11-05 (the review's last items #120–#122; Adam's findings #123–#126, fixed in #128–#131), 2026-11-06 (the Groq check) and 2026-11-09 (E10: ADRs 0032–0034, #47, #46; that night E12 and E11). Adam told Claude to keep working through the plan, make the calls he'd make, research what needs researching, and keep working properly with git.
 - **Read first:** [STATUS](STATUS.md) for the full picture and the environment facts, then this file for what just happened and what's next.
 - **Starting prompt:** [next-session-prompt.md](next-session-prompt.md) is what Adam pastes to start the next session.
@@ -1045,6 +1045,14 @@
    - **Next, in order (Adam's OK):** measure the by-ear path (the eval with the lyrics withheld, about $1.50); an optional "paste the lyrics" box for a song LRCLIB lacks (this widens the spec's 2026-11-23 rule "the player pastes a link, and that's all": the box is optional, never asked for); research more lyrics sources and bring Adam the facts. **Never send lyrics to LRCLIB** (Adam: no).
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
+
+242. **2026-12-15 (session W242, under `/away`): #937, mark an error fixed, and Happening or Quiet.** No new messages from Adam. Merged #945 (the handoff).
+   - **Built:** migration `20270317000000_admin_error_fixed.sql`: table `error_fixed` (no player access), `admin_mark_error_fixed(message, version)` (keeper only, logged as `error_fixed`), and `admin_errors` now leaves out a group marked fixed until it is seen after the mark. Health cards show a Happening (seen in 24 hours) or Quiet badge and a Mark as fixed button (`Errors.tsx`, `errorFixed.ts`). Tests: `supabase/tests/admin-errors.test.ts` (shown red with the filter off), `Errors.test.tsx`; screenshot looked at.
+   - **Decisions while Adam was away:**
+     - Home: its Needs-you list reads `admin_errors` too, so a fixed group leaves it with no Home change; the badge is on Health only (the issue's "Do" names only Health). Undo: add the badge to Home's list.
+     - "Seen again" compares the newest log time with the mark time. `error_log` keeps one row per player, day and message, so a repeat from the same player on the same day isn't seen until the next day or another player (a `shortcut:` note in the migration).
+   - **Applies to:** dev on merge (ADR 0018); prod on release. Not read back from `waymark-dev` yet: the migration is applied by the pipeline on merge.
+   - **Next step:** whatever is left in BACKLOG Next; Adam checks the room on dev.
 
 241. **2026-12-15 (session W240, continued): retro 14 run, #60 applied, then `/away` handed on at the second compaction.** Adam's messages, word for word:
    - "Yes" (to "Run /retro now?"): done. Retro 14 merged as #944 (merge commit).

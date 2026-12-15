@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Spark } from './charts.tsx';
 import { supabase } from '../auth/supabase.ts';
+import { isHappening, markFixed } from './errorFixed.ts';
 
 export type ErrorGroup = {
   message: string;
@@ -16,6 +17,8 @@ export type ErrorGroup = {
 };
 type Client = Pick<SupabaseClient, 'rpc'>;
 type State = ErrorGroup[] | 'loading' | 'error';
+
+const keyOf = (g: ErrorGroup) => `${g.message}\n${g.version}`;
 
 function Stack({ client, id }: { client: Client; id: number }) {
   const [open, setOpen] = useState(false);
@@ -61,8 +64,38 @@ function Stack({ client, id }: { client: Client; id: number }) {
   );
 }
 
+/** Says which group was marked fixed; focused after the mark because its card is gone. */
+export function DoneNote({
+  message,
+  noteRef,
+}: {
+  message: string | null;
+  noteRef?: React.Ref<HTMLParagraphElement>;
+}) {
+  return (
+    <p role="status" tabIndex={-1} ref={noteRef}>
+      {message ? `Marked “${message}” as fixed.` : ''}
+    </p>
+  );
+}
+
 /** What the list draws for each state; `client` is only used when a stack is opened. */
-export function ErrorList({ state, client }: { state: State; client: Client }) {
+export function ErrorList({
+  state,
+  client,
+  now,
+  fixing = null,
+  failed = null,
+  onFix = () => {},
+}: {
+  state: State;
+  client: Client;
+  now: number;
+  /** Key of the group being marked, and of one whose mark failed. */
+  fixing?: string | null;
+  failed?: string | null;
+  onFix?: (g: ErrorGroup) => void;
+}) {
   if (state === 'loading') return <p role="status">Loading errors…</p>;
   if (state === 'error')
     return <p role="alert">Couldn’t load the errors. Try again in a moment.</p>;
@@ -70,9 +103,10 @@ export function ErrorList({ state, client }: { state: State; client: Client }) {
   return (
     <ul className="admin__errors" aria-label="Error groups">
       {state.map((g) => (
-        <li key={`${g.message}\n${g.version}`} className="admin__error">
+        <li key={keyOf(g)} className="admin__error">
           <p>
-            <strong id={`error-message-${g.example_id}`}>{g.message}</strong>
+            <strong id={`error-message-${g.example_id}`}>{g.message}</strong>{' '}
+            <span className="admin__tag">{isHappening(g, now) ? 'Happening' : 'Quiet'}</span>
           </p>
           <p>
             Version {g.version} · {g.n} {g.n === 1 ? 'time' : 'times'} · {g.players}{' '}
@@ -91,7 +125,17 @@ export function ErrorList({ state, client }: { state: State; client: Client }) {
             Last seen <time dateTime={g.last_seen}>{new Date(g.last_seen).toLocaleString()}</time>{' '}
             on <code>{g.route}</code>
           </p>
-          <Stack client={client} id={g.example_id} />
+          <Stack client={client} id={g.example_id} />{' '}
+          <button
+            type="button"
+            className="admin__tab"
+            aria-describedby={`error-message-${g.example_id}`}
+            disabled={fixing === keyOf(g)}
+            onClick={() => onFix(g)}
+          >
+            Mark as fixed
+          </button>
+          {failed === keyOf(g) && <p role="alert">Couldn’t mark it fixed. Try again.</p>}
         </li>
       ))}
     </ul>
@@ -101,6 +145,26 @@ export function ErrorList({ state, client }: { state: State; client: Client }) {
 export function Errors({ client = supabase }: { client?: Client | null }) {
   const [days, setDays] = useState(7);
   const [state, setState] = useState<State>('loading');
+  const [now] = useState(Date.now);
+  const [fixing, setFixing] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const doneRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (done) doneRef.current?.focus(); // the card the focus was on is gone
+  }, [done]);
+  const fix = (g: ErrorGroup) => {
+    if (!client || fixing) return;
+    setFixing(keyOf(g));
+    setFailed(null);
+    setDone(null);
+    void markFixed(client, g).then((ok) => {
+      setFixing(null);
+      if (ok) setDone(g.message);
+      if (ok) setState((s) => (Array.isArray(s) ? s.filter((x) => keyOf(x) !== keyOf(g)) : s));
+      else setFailed(keyOf(g));
+    });
+  };
   useEffect(() => {
     if (!client) return;
     let live = true;
@@ -133,7 +197,15 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
           </button>
         ))}
       </div>
-      <ErrorList state={state} client={client} />
+      <DoneNote message={done} noteRef={doneRef} />
+      <ErrorList
+        state={state}
+        client={client}
+        now={now}
+        fixing={fixing}
+        failed={failed}
+        onFix={fix}
+      />
     </>
   );
 }

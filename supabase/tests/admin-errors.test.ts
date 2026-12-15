@@ -143,6 +143,37 @@ describe('admin_errors', () => {
   });
 });
 
+describe('admin_mark_error_fixed', () => {
+  const mark = (m = 'boom', v = '1.0', uid = ADMIN, aal = 'aal2', role = 'authenticated') =>
+    as(uid, aal, `select admin_mark_error_fixed('${m}', '${v}')`, role);
+  it('hides the group until it is seen again after the mark, and only that version', async () => {
+    await row(P1, 'boom', '1.0', '/', '2');
+    await row(P1, 'boom', '2.0', '/', '3');
+    await mark();
+    expect((await errors()).map((x) => [x.message, x.version])).toEqual([['boom', '2.0']]);
+    await db.exec(`update error_fixed set fixed_at = now() - interval '1 hour'`); // now() is fixed in a transaction
+    await row(P2, 'boom', '1.0', '/', '0'); // `at` is now, after the mark; P1's day row already exists
+    expect((await errors()).map((x) => x.version).sort()).toEqual(['1.0', '2.0']);
+    await mark(); // marked again: hidden again
+    expect((await errors()).map((x) => x.version)).toEqual(['2.0']);
+  });
+  it('is logged, and refuses an unknown group, a non-admin, an aal1 admin and a visitor', async () => {
+    await row(P1, 'boom', '1.0', '/', '0');
+    await mark();
+    const log = await db.query<{ action: string; note: string }>(
+      'select action, note from admin_actions',
+    );
+    expect(log.rows).toEqual([{ action: 'error_fixed', note: '1.0: boom' }]);
+    await expect(mark('nope')).rejects.toThrow(/no such error group/);
+    await expect(mark('boom', '1.0', P1)).rejects.toThrow(/admins only/);
+    await expect(mark('boom', '1.0', ADMIN, 'aal1')).rejects.toThrow(/admins only/);
+    await expect(mark('boom', '1.0', '', 'aal2', 'anon')).rejects.toThrow(/permission denied/);
+    await expect(as(ADMIN, 'aal2', 'select * from error_fixed')).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+});
+
 describe('admin_error_stack', () => {
   it('returns the stack, null for an unknown id, and refuses non-admins', async () => {
     await row(P1, 'boom', '1.0', '/', '0', 'at a\\nat b');
