@@ -202,6 +202,7 @@
 .hud__gear:focus-visible,
 .hud__quest:focus-visible,
 .hud__signout:focus-visible,
+.hud__switchbutton:focus-visible,
 .hud__chip--goal:focus-visible,
 .hud__close:focus-visible,
 .hud__textbutton:focus-visible,
@@ -441,6 +442,31 @@
 .hud__fieldstatus {
   font-size: 14px;
   color: #e9cf9a;
+}
+
+.hud__switch-account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.hud__switchbutton {
+  width: 100%;
+  min-height: 44px;
+  border: 2px solid var(--lamplight);
+  border-radius: 12px;
+  background: linear-gradient(#f3c85f, #c98f26);
+  color: #2a170c;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.hud__switchbutton:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 /* Signing out ends the session: set apart at the foot, quieter than the panel's own controls. */
