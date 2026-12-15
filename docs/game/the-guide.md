@@ -76,7 +76,7 @@ The first time the player opens a place (the Notice Board, the Market, Your Hous
 
 ### 3.5 The Guidebook
 
-- **Opened by:** tapping the Lamplighter on the square, or **Guidebook** in the Settings popover (always reachable, from any screen).
+- **Opened by:** tapping the Lamplighter on the square, or **Guidebook** in Settings (its own page) (always reachable, from any screen).
 - **What's in it:** a page for each place, each currency and number in the top bar (XP and levels, gold, gems, streak and shields, the daily goal), quests and contracts, chests, ranks and achievements, the Fellowship, the Arena, invites, and a page per guild with its stations. Plus **"Show me around again"**, which replays the welcome.
 - **Where the words live:** core pages in `content/core/guide.json`, guild pages in each subject's `guide.json`. Numbers (prices, the streak's 20 gold, shields' price) are read from the code that sets them (`economy.ts`), never typed into the text, so they can't drift.
 - **Shape:** a book in the city's style (a ledger-like page on a table), a list of chapters on the left or, on a phone, a list that opens one page at a time. Each page: a title, two to five sentences, and a **Take me there** button when it's a place.

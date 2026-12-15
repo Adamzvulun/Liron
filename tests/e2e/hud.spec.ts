@@ -46,6 +46,10 @@ test('the HUD shows the streak and today’s goal, and the goal can change', asy
     panel.getByRole('button', { name: '20 minutes a day', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Escape closes the panel and puts focus back on the chip.
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Daily goal/ })).toBeFocused();
   // Settings show the goal too, and let you change it there.
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page).toHaveURL(/\/settings$/);
@@ -133,6 +137,7 @@ test('settings are a page of their own: change your name, and go back to the squ
   await gear.click();
   const name = page.getByLabel('Your name');
   await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeFocused();
   // Nothing of the square is drawn behind it: that is what a phone couldn't hold.
   await expect(page.locator('.city__view')).toHaveCount(0);
   await name.fill('  Adam   Z ');

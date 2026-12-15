@@ -478,12 +478,17 @@ function GoalPanel({
 /** Settings, a page of its own (not an overlay on the square, which a phone can't hold): who you are, your daily goal, and signing out. */
 export function SettingsPage({ state, ...actions }: { state: PlayerState } & HudActions) {
   const [goalOpen, setGoalOpen] = useState(false);
+  // A new screen takes focus, as the place screens do; the gear that opened it is gone.
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
   return (
     <main className="place-screen" data-ground="cobble">
       <Link className="place-screen__back" href="/">
         ← Back to the square
       </Link>
-      <h1 className="place-screen__title">Settings</h1>
+      <h1 className="place-screen__title" tabIndex={-1} ref={title}>
+        Settings
+      </h1>
       <div className="hud__panel hud__page" role="group" aria-label="Settings">
         <SettingsPanel state={state} {...actions} onEditGoal={() => setGoalOpen((o) => !o)} />
         {goalOpen && state.today && (
