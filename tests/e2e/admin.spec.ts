@@ -47,12 +47,14 @@ test('an admin sees the tabs, moves with the arrow keys, and axe is clean', asyn
   expect(violations.map((v) => v.id)).toEqual([]);
 });
 
-test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ page }) => {
+test('the Home tab shows the numbers and the graphs, and axe is clean', async ({ page }) => {
   await asking(page, true);
   const days = Array.from({ length: 30 }, (_, i) => ({
     day: `2027-03-${String(i + 1).padStart(2, '0')}`,
     active: i % 5,
     minutes: i * 3,
+    joined: i % 2,
+    errors: 0,
   }));
   await page.route('**/rest/v1/rpc/admin_overview', (route) =>
     route.fulfill({
@@ -88,8 +90,9 @@ test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ p
   await page.getByRole('tab', { name: 'Home' }).click();
   const panel = page.getByRole('tabpanel', { name: 'Home' });
   await expect(panel.getByText('1,234')).toBeVisible();
-  await expect(panel.getByRole('meter')).toHaveCount(4);
-  await expect(panel.getByRole('meter', { name: 'Database size' })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Needs you' })).toBeVisible();
+  await expect(panel.getByRole('img', { name: /New players a day/ })).toBeVisible();
+  await expect(panel.getByRole('img', { name: /Errors a day/ })).toBeVisible();
   await expect(panel.getByRole('img', { name: /Active players a day/ })).toBeVisible();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -97,7 +100,7 @@ test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ p
   expect(violations.map((v) => v.id)).toEqual([]);
 });
 
-test('the Stats tab shows the road tables, and axe is clean', async ({ page }) => {
+test('the Home tab shows the road tables, and axe is clean', async ({ page }) => {
   await asking(page, true);
   await page.route('**/rest/v1/rpc/admin_overview', (route) => route.fulfill({ status: 500 }));
   await page.route('**/rest/v1/rpc/admin_progress', (route) =>

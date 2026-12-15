@@ -7,7 +7,7 @@ import { Message } from './Message.tsx';
 import { Players } from './Players.tsx';
 import { Log } from './Log.tsx';
 import { Requests } from './Requests.tsx';
-import { Stats } from './Stats.tsx';
+import { Home } from './Home.tsx';
 import { Test } from './Test.tsx';
 import './admin.css';
 
@@ -75,7 +75,7 @@ function AdminTabs() {
           className="admin__panel"
         >
           {name === 'Home' ? (
-            <Stats />
+            <Home waiting={waiting ?? 0} go={(t) => setAt(TABS.indexOf(t))} />
           ) : name === 'People' ? (
             <>
               <Requests onCount={setWaiting} />
