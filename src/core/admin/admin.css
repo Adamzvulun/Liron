@@ -666,6 +666,7 @@
 /* People (#917): cards on a phone; the players' table from 900 px. */
 .admin-cards {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin: 12px 0;
   padding: 0;
@@ -684,6 +685,7 @@
 .admin-card h3,
 .admin-card p {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .admin-card__top,
@@ -744,6 +746,7 @@
   color: inherit;
   font: inherit;
   text-align: left;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 

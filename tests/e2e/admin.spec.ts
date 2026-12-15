@@ -848,6 +848,116 @@ test('a listed account opens the sheet from the purse, and closing returns to th
   await expect(button).toBeFocused();
 });
 
+// The phone walk (#921): every section from the purse, axe on each, and nothing wider than the screen.
+test('each section opens from the purse, axe is clean, and nothing spills sideways', async ({
+  page,
+}) => {
+  await listed(page, true);
+  const who = (id: string, name: string, email: string) => ({
+    id,
+    name,
+    email,
+    created_at: '2027-03-01T10:00:00Z',
+    last_day: null,
+    level: 3,
+    gold: 5,
+    gems: 1,
+    banned: false,
+  });
+  const long = 'dana.with.a.very.long.address.that.never.breaks@example-domain-name.com';
+  await page.route('**/rest/v1/rpc/admin_players', (route) =>
+    route.fulfill({
+      json: [who('1', 'Dana Longname-Hyphenated', long), who('2', 'Noa', 'n@x.com')],
+    }),
+  );
+  await page.route('**/rest/v1/rpc/admin_player_progress', (route) => route.fulfill({ json: [] }));
+  await page.route('**/rest/v1/rpc/admin_requests', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'r1',
+          name: 'Dana Longname-Hyphenated',
+          email: long,
+          created_at: '2027-03-01T10:00:00Z',
+        },
+      ],
+    }),
+  );
+  // Unbroken strings in Health and Tools too, so the walk checks real rows there, not empty states.
+  const unbroken = 'somethingVeryLongIndeedThatNeverBreaksAnywhereInsideOneSingleWordOfText';
+  await page.route('**/rest/v1/rpc/admin_errors', (route) =>
+    route.fulfill({
+      json: [
+        {
+          message: `Cannot read properties of undefined (reading ${unbroken})`,
+          version: '1.4',
+          n: 5,
+          players: 2,
+          last_seen: '2027-03-05T10:00:00Z',
+          route: `/arabic/${unbroken}`,
+          example_id: 42,
+          per_day: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 1, 1],
+        },
+      ],
+    }),
+  );
+  await page.route('**/rest/v1/rpc/admin_actions_list', (route) =>
+    route.fulfill({
+      json: [
+        {
+          at: '2027-03-05T10:00:00Z',
+          action: 'decline_request',
+          note: unbroken,
+          target_name: null,
+        },
+      ],
+    }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Keeper’s room' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Keeper’s room' });
+  const spills = () =>
+    sheet.evaluate(
+      (el) =>
+        document.documentElement.scrollWidth > innerWidth ||
+        [...el.querySelectorAll('*')].some((e) => e.getBoundingClientRect().right > innerWidth + 1),
+    );
+  const clean = async () =>
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze()
+      ).violations.map((v) => v.id),
+    ).toEqual([]);
+  const walk = async (withAxe: boolean) => {
+    for (const name of ['Home', 'People', 'Health', 'Tools']) {
+      await sheet.getByRole('tab', { name }).click();
+      await expect(sheet.getByRole('tabpanel', { name })).toBeVisible();
+      if (name === 'People') {
+        const back = sheet.getByRole('button', { name: 'Back to players' });
+        if (await back.isVisible()) await back.click();
+        await expect(sheet.getByText('2 players').filter({ visible: true }).first()).toBeVisible();
+      }
+      // Health and Tools stay mounted when hidden, so look only inside the open section.
+      if (name === 'Health' || name === 'Tools')
+        await expect(
+          sheet.getByRole('tabpanel', { name }).getByText(unbroken).first(),
+        ).toBeVisible();
+      expect(await spills(), `${name} is wider than the screen`).toBe(false);
+      if (withAxe) await clean();
+    }
+    await sheet.getByRole('tab', { name: 'People' }).click();
+    await sheet.getByRole('button', { name: /^Dana/ }).filter({ visible: true }).click();
+    await expect(sheet.locator('#player-name')).toBeFocused();
+    expect(await spills(), 'a player’s page is wider than the screen').toBe(false);
+    if (withAxe) await clean();
+  };
+  await walk(true);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await walk(false);
+});
+
 test('/admin opens the city with the sheet open for a listed account, and closing goes home', async ({
   page,
 }) => {

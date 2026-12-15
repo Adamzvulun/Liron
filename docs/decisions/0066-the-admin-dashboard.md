@@ -48,4 +48,4 @@ The repo is public and the publishable key is in every browser, so anything the 
 - **Later (Adam, 2026-12-13, ordered not cut):** kill switches for songs and speech (#862), in [LATER](../process/LATER.md).
 - **Every new road step needs a `complete`,** or the walk-every-step test fails. That is the point.
 - **The message to all** shows on the square on a player’s next load; a post or a clear doesn’t reach a page already open.
-- **Undoing it:** drop the `/admin` route and the admin RPCs; `admins` and `admin_actions` can stay empty. Invites fall back to links.
+- **Undoing it:** drop the `/admin` route and the admin RPCs; `admins` and `admin_actions` can stay empty. Invites fall back to links. In the game, [0067](0067-the-keepers-room.md)'s *Undoing it* applies first: it removes the purse button and the sheet.
