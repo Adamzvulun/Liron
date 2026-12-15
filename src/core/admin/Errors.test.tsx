@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { ErrorList, type ErrorGroup } from './Errors.tsx';
+import { DoneNote, ErrorList, type ErrorGroup } from './Errors.tsx';
 import { isHappening, markFixed } from './errorFixed.ts';
 
 const client = { rpc: async () => ({ data: null, error: null }) } as never;
@@ -59,6 +59,17 @@ describe('the error list', () => {
     expect(draw([g({})])).not.toMatch(/disabled=""[^>]*>Mark as fixed/);
     expect(draw([g({})], { failed: key })).toContain('Couldn’t mark it fixed');
     expect(draw([g({})])).not.toContain('Couldn’t mark it fixed');
+  });
+});
+
+describe('the done note', () => {
+  it('names the fixed group in a focusable status line, and is empty before', () => {
+    expect(renderToStaticMarkup(<DoneNote message="boom" />)).toBe(
+      '<p role="status" tabindex="-1">Marked “boom” as fixed.</p>',
+    );
+    expect(renderToStaticMarkup(<DoneNote message={null} />)).toBe(
+      '<p role="status" tabindex="-1"></p>',
+    );
   });
 });
 

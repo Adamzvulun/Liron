@@ -64,6 +64,21 @@ function Stack({ client, id }: { client: Client; id: number }) {
   );
 }
 
+/** Says which group was marked fixed; focused after the mark because its card is gone. */
+export function DoneNote({
+  message,
+  noteRef,
+}: {
+  message: string | null;
+  noteRef?: React.Ref<HTMLParagraphElement>;
+}) {
+  return (
+    <p role="status" tabIndex={-1} ref={noteRef}>
+      {message ? `Marked “${message}” as fixed.` : ''}
+    </p>
+  );
+}
+
 /** What the list draws for each state; `client` is only used when a stack is opened. */
 export function ErrorList({
   state,
@@ -182,6 +197,7 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
           </button>
         ))}
       </div>
+      <DoneNote message={done} noteRef={doneRef} />
       <ErrorList
         state={state}
         client={client}
