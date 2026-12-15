@@ -34,6 +34,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 
 
 ## 2. Claude thinks it needs Adam (one-word answers)
+- **Retro 14 proposals** (2026-12-15, `.claude/improve/PROPOSALS.md`): #61 `/retro` applies its small ones and a due retro runs at handoff: **yes** (`/improve 61`). #62 roll up the old CHANGELOG: **yes** (`/improve 62`). #63 delete `agent-architect`: **no for now**.
 - Earlier: Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.
 
 ## 3. Only Adam can do these (workarounds tried)
