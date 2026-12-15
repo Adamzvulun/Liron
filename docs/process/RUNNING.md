@@ -105,7 +105,7 @@ It needs `age` and a running Docker (on Windows, Docker Desktop with WSL or Git 
 
 ## Email
 
-Supabase's own mail reaches only you, so a friend's "Send reset email" never arrives. With Resend as Supabase's mail server it does ([ADR 0062](../decisions/0062-backups-and-mail.md)). Free up to 100 emails a day; Resend sees each address and email it sends. Friends' invites stay links; accepting a request on the dashboard emails one ([ADR 0066](../decisions/0066-the-admin-dashboard.md), below).
+Supabase's own mail reaches only you, so a friend's "Send reset email" never arrives. With Resend as Supabase's mail server it does ([ADR 0062](../decisions/0062-backups-and-mail.md)). Free up to 100 emails a day; Resend sees each address and email it sends. Friends' invites stay links; accepting a request in the keeper’s room emails one ([ADR 0066](../decisions/0066-the-admin-dashboard.md), below).
 
 **Once, to switch it on:**
 1. Make a free account at resend.com. **Domains → Add domain:** `waymarrk.com`.
@@ -118,27 +118,28 @@ Supabase's own mail reaches only you, so a friend's "Send reset email" never arr
 
 ## Reading the error log
 
-When a friend says something crashed: open **Errors** on the dashboard (below): the same rows, grouped by message. In the Supabase dashboard, **Table Editor → `error_log`** still shows the raw rows, newest first. Each row has the message, the first 10 stack lines, the route, the app version, the browser and the time. No form or page content is read, and quoted text in an error is blanked out. A player writes at most 20 rows a day, the same message once a day, and the newest 2,000 rows are kept; no player can read the table ([ADR 0058](../decisions/0058-our-own-error-log.md)). *Untested on a live project.*
+When a friend says something crashed: open the keeper's room, **Health** (below): the same rows, grouped by message. In the Supabase dashboard, **Table Editor → `error_log`** still shows the raw rows, newest first. Each row has the message, the first 10 stack lines, the route, the app version, the browser and the time. No form or page content is read, and quoted text in an error is blanked out. A player writes at most 20 rows a day, the same message once a day, and the newest 2,000 rows are kept; no player can read the table ([ADR 0058](../decisions/0058-our-own-error-log.md)). *Untested on a live project.*
 
-## The admin dashboard (`/admin`)
+## The keeper's room
 
-Your own page in the live site, for you only ([ADR 0066](../decisions/0066-the-admin-dashboard.md)). It asks for your authenticator's code, and every act is refused by the server to anyone else and logged. Tabs:
-- **Requests:** people who asked to join on the landing page ([ADR 0060](../decisions/0060-a-landing-page.md)): name, email, what they'd like to learn, when they agreed. **Accept** emails them a Supabase invite (through Resend, so it needs the Email setup above, and the project's Site URL) and deletes the row. **Decline** deletes the row. Do one of the two once a person is invited or turned down, or when they ask: the page promises this. At most 50 new requests a day get in.
-- **Players:** search, then a player's page: their roads, **reset a road**, a gift (at most 1,000 gold and 50 gems, with a note), **Switch off** and **Switch on** their access, and **Delete account** (you type their name first). Never an admin or yourself.
-- **Errors:** the error log, grouped (see *Reading the error log*).
-- **Stats:** the numbers, progress and what the game spends.
-- **Message, Test, Log:** a plain-text message to all (280 characters, it expires), jumping to any step and **Unlock everything** on your own account, and the record of everything you did here.
+Your own room inside the game, for you only ([ADR 0066](../decisions/0066-the-admin-dashboard.md), moved into the game by [ADR 0067](../decisions/0067-the-keepers-room.md)). **To open it:** sign in with the keeper account and tap the key button at the top right, beside the settings gear (it's named "Keeper’s room"). A full-screen sheet opens over the city; **×** or Escape closes it and puts you back where you were. Players never see the button, and an address typed by anyone else (`/admin`) shows the lost page. For the keeper account, `/admin` opens the same sheet.
 
-**Setting up an admin account** (once per project, in this order):
+The first time, and after each sign-in, the sheet asks for your authenticator's 6-digit code before it shows anything. Every act is refused by the server to anyone else and logged. A bar along the bottom (a rail at the side on a wide screen) has four sections:
+- **Home:** what needs you right now (a tap jumps to the section), the numbers with their change, and four graphs of the last 30 days.
+- **People:** first the requests of people who asked to join on the landing page ([ADR 0060](../decisions/0060-a-landing-page.md)): name, email, what they'd like to learn, when they agreed. **Accept** emails them a Supabase invite (through Resend, so it needs the Email setup above, and the project's Site URL) and deletes the row. **Decline** deletes the row. Do one of the two once a person is invited or turned down, or when they ask: the page promises this. At most 50 new requests a day get in. Below: search, then a player's page: a bar for each road, **reset a road**, a gift (at most 1,000 gold and 50 gems, with a note), **Switch off** and **Switch on** their access, and **Delete account** (you type their name first). Never an admin or yourself.
+- **Health:** the error log, grouped (see *Reading the error log*), and what the game spends against its limits.
+- **Tools:** a plain-text message to all (280 characters, it expires), jumping to any step and **Unlock everything** on your own account (it saves onto the keeper account's progress, so that account also plays), and the log of everything you did here.
+
+**Setting up the keeper account** (once per project, in this order; use a separate account from the one you learn on, per ADR 0067):
 1. The account must exist (an invite link).
-2. In the Supabase SQL editor of that project, list it: `insert into public.admins (user_id) select id from auth.users where email = '<the email>';` It should say `INSERT 0 1`.
-3. Reload `/admin` and enroll the authenticator, ideally on two devices. Until it's enrolled, a password alone could enroll its own factor, so don't wait. Afterward `auth.admin.mfa.listFactors({ userId })` (below) should show it verified.
+2. In the Supabase SQL editor of that project, list it: `insert into public.admins (user_id) select id from auth.users where email = '<the email>';` It should say `INSERT 0 1`. (To retire an old keeper, delete its row from `admins` the same way.)
+3. Sign in with that account and tap the key button, then scan the code with your authenticator, ideally on two devices, and enter its 6-digit code. Until it's enrolled, a password alone could enroll its own factor, so don't wait. Afterward `auth.admin.mfa.listFactors({ userId })` (below) should show it verified.
 
-**Lost phone.** There are no recovery codes. If you enrolled a second authenticator, use it. If not, run this once with the project's secret key (`@supabase/supabase-js`, a client made with the secret key; the factor calls are marked experimental): `auth.admin.mfa.listFactors({ userId })` gives the factor's `id`, then `auth.admin.mfa.deleteFactor({ id, userId })` removes it. Deleting a verified factor signs the account out everywhere. Sign in, open `/admin` and enroll again at once: until you do, a password alone could enroll its own factor (ADR 0066, Consequences). *Untested on a live project.*
+**Lost phone.** There are no recovery codes. If you enrolled a second authenticator, use it. If not, run this once with the project's secret key (`@supabase/supabase-js`, a client made with the secret key; the factor calls are marked experimental): `auth.admin.mfa.listFactors({ userId })` gives the factor's `id`, then `auth.admin.mfa.deleteFactor({ id, userId })` removes it. Deleting a verified factor signs the account out everywhere. Sign in, tap the key button and enroll again at once: until you do, a password alone could enroll its own factor (ADR 0066, Consequences). *Untested on a live project.*
 
 ## Testing sign-ups (Phase 16.7)
 
-Requests are read, accepted and declined on the dashboard's **Requests** tab (above). Nothing leaves the table by itself: **Decline or Accept deletes the row**, as the page promises. No player can read the table.
+Requests are read, accepted and declined at the top of the keeper's room, **People** (above). Nothing leaves the table by itself: **Decline or Accept deletes the row**, as the page promises. No player can read the table.
 
 ## Songs (Phase 15)
 
