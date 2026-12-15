@@ -24,7 +24,7 @@ const sum = (days: Day[], key: 'minutes' | 'joined') => days.reduce((t, d) => t 
 
 type Loaded<T> = T | null | 'error';
 
-/** The strip, the tiles and the graphs; null usage or errors (still loading, or failed) leave their lines out. */
+/** The strip, the tiles and the graphs; a source still loading shows Checking…, and one that failed says so. */
 export function HomeView({
   data,
   waiting,
@@ -80,24 +80,26 @@ export function HomeView({
         ) : list.length === 0 && failed.length === 0 ? (
           <p>Nothing needs you right now.</p>
         ) : (
-          <ul>
-            {list.map((x) => (
-              <li key={x.key}>
-                <button type="button" onClick={() => go(x.tab)}>
-                  <span
-                    className={`admin-need__n admin-need__n--${x.tone}${x.n.length > 2 ? ' admin-need__n--wide' : ''}`}
-                  >
-                    {x.n}
-                  </span>
-                  <span className="admin-need__text">
-                    <strong>{x.title}</strong>
-                    <span>{x.sub}</span>
-                  </span>
-                  <span aria-hidden="true">›</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          list.length > 0 && (
+            <ul>
+              {list.map((x) => (
+                <li key={x.key}>
+                  <button type="button" onClick={() => go(x.tab)}>
+                    <span
+                      className={`admin-need__n admin-need__n--${x.tone}${x.n.length > 2 ? ' admin-need__n--wide' : ''}`}
+                    >
+                      {x.n}
+                    </span>
+                    <span className="admin-need__text">
+                      <strong>{x.title}</strong>
+                      <span>{x.sub}</span>
+                    </span>
+                    <span aria-hidden="true">›</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )
         )}
         {failed.map((f) => (
           <p key={String(f)} role="alert">
