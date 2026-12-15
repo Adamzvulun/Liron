@@ -429,7 +429,6 @@ test('Settings say which services are switched on (#316)', async ({ page }) => {
 
   answer = { say: true, talk: true, radio: true, voice: true };
   await page.reload();
-  await page.getByRole('link', { name: 'Settings' }).click();
   await expect(settings.getByText('Sit and talk: ready')).toBeVisible();
   await expect(settings.getByText('Radio operators: ready')).toBeVisible();
   await expect(settings.getByText('Regulars’ voices: ready')).toBeVisible();

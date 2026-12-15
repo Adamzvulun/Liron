@@ -26,9 +26,9 @@ export function DangerZone({ source }: { source: AccountSource }) {
   };
   return (
     <section className="danger" aria-labelledby="danger-head">
-      <h3 id="danger-head" className="danger__head">
+      <h2 id="danger-head" className="danger__head">
         Danger area
-      </h3>
+      </h2>
       <button
         type="button"
         className="hud__textbutton danger__keep"

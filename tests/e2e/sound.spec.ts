@@ -58,10 +58,9 @@ test('switching sound off stays off across a reload, and then nothing is made', 
   await expect(clicks).not.toBeChecked();
 
   await page.reload();
-  await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('switch', { name: 'Clicks and chimes' })).not.toBeChecked();
   // More taps and keys: still nothing.
-  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Back to the square' }).click();
   await page.getByRole('link', { name: 'Settings' }).first().click();
   await page.waitForTimeout(300);
   expect(await sound(page)).toEqual({ made: 0, tones: 0 });

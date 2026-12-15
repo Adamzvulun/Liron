@@ -599,9 +599,9 @@ function SwitchRows({ switching }: { switching: Switcher }) {
 function CreditsRows() {
   return (
     <section className="hud__section" aria-labelledby="hud-credits">
-      <h3 id="hud-credits" className="hud__rowlabel hud__serviceshead">
+      <h2 id="hud-credits" className="hud__rowlabel hud__serviceshead">
         Credits
-      </h3>
+      </h2>
       <p className="hud__service">
         The Arabic word path after chapter 113 uses{' '}
         <a
@@ -632,9 +632,9 @@ function SoundRows() {
   const sound = useSoundSettings();
   return (
     <section className="hud__section" aria-labelledby="hud-sound">
-      <h3 id="hud-sound" className="hud__rowlabel hud__serviceshead">
+      <h2 id="hud-sound" className="hud__rowlabel hud__serviceshead">
         Sound
-      </h3>
+      </h2>
       <label className="hud__switch">
         <input
           type="checkbox"
@@ -672,9 +672,9 @@ function SharingRow({ source }: { source: SharingSource }) {
   if (!state?.friends) return null;
   return (
     <section className="hud__section" aria-labelledby="hud-sharing">
-      <h3 id="hud-sharing" className="hud__rowlabel hud__serviceshead">
+      <h2 id="hud-sharing" className="hud__rowlabel hud__serviceshead">
         Fellowship
-      </h3>
+      </h2>
       <label className="hud__switch">
         <input
           type="checkbox"
@@ -716,9 +716,9 @@ function ServicesRows({ source }: { source: ServicesSource }) {
   }, [source]);
   return (
     <section className="hud__section" aria-labelledby="hud-services">
-      <h3 id="hud-services" className="hud__rowlabel hud__serviceshead">
+      <h2 id="hud-services" className="hud__rowlabel hud__serviceshead">
         Services
-      </h3>
+      </h2>
       {lines === null && <p className="hud__service">Checking…</p>}
       {lines === 'failed' && <p className="hud__service">Couldn’t check right now.</p>}
       {Array.isArray(lines) && (
@@ -799,9 +799,9 @@ function InviteRows({ source }: { source: InviteSource }) {
   };
   return (
     <section className="hud__section" aria-labelledby="hud-invite">
-      <h3 id="hud-invite" className="hud__rowlabel">
+      <h2 id="hud-invite" className="hud__rowlabel">
         Invite a friend
-      </h3>
+      </h2>
       {!ready && (
         <p className="hud__fieldhint">
           Invite links aren’t set up on this site yet: its server needs the Supabase secret key
