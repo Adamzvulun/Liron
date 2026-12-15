@@ -28,3 +28,12 @@ export function initials(name: string): string {
 }
 
 export const NAMES: Record<string, string> = { morse: 'Morse road', arabic: 'Arabic road' };
+
+/** 'Mar 1, 2027' from a day or an ISO timestamp, read in UTC. */
+export const dayText = (iso: string): string =>
+  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });

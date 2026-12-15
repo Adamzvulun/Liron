@@ -303,7 +303,7 @@ test('the Players tab searches, opens a player’s roads, and axe is clean', asy
   await page.getByRole('button', { name: 'Noa' }).click();
   await expect(page.getByText('Level 3 · 5 gold · Gems: 1')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Noa' })).toBeFocused();
-  await expect(page.getByText(/Morse road: /)).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: 'Morse road' })).toBeVisible();
   expect(asked).toEqual({ p_id: '2' });
   await page.getByRole('button', { name: 'Back to players' }).click();
   await expect(page.getByRole('searchbox')).toBeFocused();

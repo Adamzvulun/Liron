@@ -92,6 +92,18 @@ describe('access and delete', () => {
     expect(draw({ name: '', deleting: true, typed: '' })).toMatch(yes);
     expect(draw({ name: '', deleting: true, typed: 'delete' })).not.toMatch(yes);
   });
+  it('puts Delete account in its own danger box, apart from the other actions', () => {
+    const html = draw();
+    const danger = html.slice(html.indexOf('admin-danger"'));
+    expect(danger).toContain('Delete account');
+    expect(danger).not.toContain('Switch off');
+    expect(html.slice(0, html.indexOf('admin-danger"'))).not.toContain('Delete account');
+  });
+  it('shows the result after the danger box, not inside the gift card', () => {
+    const html = draw({ result: { ok: false, text: 'No' } });
+    expect(html.indexOf('role="alert"')).toBeGreaterThan(html.indexOf('admin-danger"'));
+    expect(html.indexOf('role="status"></p>')).toBeGreaterThan(html.indexOf('admin-danger"'));
+  });
   it('after a delete shows only the status line', () => {
     const html = draw({ gone: true, result: { ok: true, text: 'Deleted Noa.' } });
     expect(html).toBe('<p role="status">Deleted Noa.</p>');
