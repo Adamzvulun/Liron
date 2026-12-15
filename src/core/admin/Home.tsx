@@ -75,7 +75,11 @@ export function HomeView({
             {list.map((x) => (
               <li key={x.key}>
                 <button type="button" onClick={() => go(x.tab)}>
-                  <span className={`admin-need__n admin-need__n--${x.tone}`}>{x.n}</span>
+                  <span
+                    className={`admin-need__n admin-need__n--${x.tone}${x.n.length > 2 ? ' admin-need__n--wide' : ''}`}
+                  >
+                    {x.n}
+                  </span>
                   <span className="admin-need__text">
                     <strong>{x.title}</strong>
                     <span>{x.sub}</span>
@@ -107,34 +111,36 @@ export function HomeView({
         Days are UTC days; a window ends at the newest day any player is on.
       </p>
       <h2 className="admin-home__h">Last 30 days</h2>
-      <Chart
-        title="Active players a day"
-        kind="area"
-        column="Active players"
-        fmt={plural('player', 'players')}
-        days={days('active')}
-      />
-      <Chart
-        title="Minutes played a day"
-        kind="bars"
-        column="Minutes"
-        fmt={plural('minute', 'minutes')}
-        days={days('minutes')}
-      />
-      <Chart
-        title="New players a day"
-        kind="bars"
-        column="New players"
-        fmt={plural('player', 'players')}
-        days={days('joined')}
-      />
-      <Chart
-        title="Errors a day"
-        kind="bars"
-        column="Errors"
-        fmt={plural('error', 'errors')}
-        days={days('errors')}
-      />
+      <div className="admin-home__charts">
+        <Chart
+          title="Active players a day"
+          kind="area"
+          column="Active players"
+          fmt={plural('player', 'players')}
+          days={days('active')}
+        />
+        <Chart
+          title="Minutes played a day"
+          kind="bars"
+          column="Minutes"
+          fmt={plural('minute', 'minutes')}
+          days={days('minutes')}
+        />
+        <Chart
+          title="New players a day"
+          kind="bars"
+          column="New players"
+          fmt={plural('player', 'players')}
+          days={days('joined')}
+        />
+        <Chart
+          title="Errors a day"
+          kind="bars"
+          column="Errors"
+          fmt={plural('error', 'errors')}
+          days={days('errors')}
+        />
+      </div>
     </div>
   );
 }

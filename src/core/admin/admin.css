@@ -854,3 +854,36 @@
     grid-template-columns: repeat(4, 1fr);
   }
 }
+
+.admin-need__n--wide {
+  min-width: 52px;
+  font-size: 0.8rem;
+}
+
+/* Wide: the strip's lines side by side and the four graphs two by two, as in the mockup. */
+@media (min-width: 900px) {
+  .admin-need ul {
+    display: flex;
+    gap: 16px;
+  }
+
+  .admin-need li {
+    flex: 1;
+  }
+
+  .admin-need li + li {
+    border-top: 0;
+    border-left: 1px solid var(--ink);
+    padding-left: 16px;
+  }
+
+  .admin-home__charts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .admin-home__charts .admin-chart {
+    margin: 0;
+  }
+}
