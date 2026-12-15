@@ -337,20 +337,19 @@ function AuthGate() {
 // The city square (E4) with the HUD on top, or the screen of the place you entered (#25).
 function Lobby({ player, userId }: { player: Player; userId: string }) {
   const state = usePlayer(player);
-  const nameRef = useRef('');
-  nameRef.current = state.profile?.displayName ?? '';
+  const myName = state.profile?.displayName ?? '';
   const switching = useMemo(
     () =>
       supabase
         ? switcher(
             supabase,
             userId,
-            () => nameRef.current,
+            () => myName,
             () => browserPackStore.clear(),
             (to) => window.location.assign(to),
           )
         : undefined,
-    [userId],
+    [userId, myName],
   );
   const path = usePath();
   // Asked once a session (ADR 0067); /admin opens the sheet for a listed account only.
