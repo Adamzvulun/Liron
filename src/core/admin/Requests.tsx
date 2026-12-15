@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../auth/supabase.ts';
+import { initials } from './players.ts';
 import { acceptRequest, declineRequest, loadRequests, type SignUp } from './requests.ts';
 
 /** null: still loading; 'error': the load failed. */
@@ -38,14 +39,35 @@ export function RequestsView({
       {rows.length === 0 ? (
         <p>No one is waiting.</p>
       ) : (
-        <ul className="admin__list">
+        <ul className="admin-cards">
           {rows.map((r) => (
-            <li key={r.id}>
-              <strong>{r.name}</strong> · {r.email} · {r.learn ?? 'Didn’t say'} ·{' '}
-              <time dateTime={r.created_at}>{r.created_at.slice(0, 10)}</time>{' '}
+            <li key={r.id} className="admin-card">
+              <div className="admin-card__top">
+                <span className="admin-card__av" aria-hidden="true">
+                  {initials(r.name)}
+                </span>
+                <div>
+                  <h3>{r.name}</h3>
+                  <p>{r.email}</p>
+                  <p>
+                    {r.learn ? (
+                      <>
+                        Wants to learn <b>{r.learn}</b>
+                      </>
+                    ) : (
+                      'Didn’t say what they’d learn'
+                    )}
+                  </p>
+                  <p className="admin-card__meta">
+                    Asked <time dateTime={r.created_at}>{r.created_at.slice(0, 10)}</time>
+                  </p>
+                </div>
+              </div>
               {asking === r.id ? (
-                <>
-                  <span role="status">Decline {r.name}?</span>{' '}
+                <div className="admin-card__btns">
+                  <span role="status" className="admin-card__ask">
+                    Decline {r.name}?
+                  </span>
                   <button
                     id={`req-yes-${r.id}`}
                     type="button"
@@ -53,23 +75,23 @@ export function RequestsView({
                     onClick={() => onDecline(r.id)}
                   >
                     Yes, decline
-                  </button>{' '}
+                  </button>
                   <button type="button" className="admin__tab" onClick={() => onAsk(null, r.id)}>
                     Keep
                   </button>
-                </>
+                </div>
               ) : (
-                <>
+                <div className="admin-card__btns">
                   <button
                     id={`req-accept-${r.id}`}
                     type="button"
-                    className="admin__tab"
+                    className="admin__tab admin__tab--primary"
                     aria-label={busy === r.id ? undefined : `Accept ${r.name}`}
                     disabled={busy === r.id}
                     onClick={() => onAccept?.(r.id)}
                   >
                     {busy === r.id ? 'Sending…' : 'Accept'}
-                  </button>{' '}
+                  </button>
                   <button
                     id={`req-decline-${r.id}`}
                     type="button"
@@ -80,7 +102,7 @@ export function RequestsView({
                   >
                     Decline
                   </button>
-                </>
+                </div>
               )}
             </li>
           ))}

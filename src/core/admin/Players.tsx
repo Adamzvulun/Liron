@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
-import { NAMES, searchPlayers, type Player } from './players.ts';
+import { NAMES, initials, searchPlayers, type Player } from './players.ts';
 import { PlayerActions } from './PlayerActions.tsx';
 import { playerRoads, type ProgressRow } from './progress.ts';
 
@@ -31,42 +31,70 @@ export function PlayerList({
   const shown = searchPlayers(state, query);
   return (
     <div className="admin-players">
-      <label>
-        Search by name or email{' '}
-        <input ref={search} type="search" value={query} onChange={(e) => onQuery(e.target.value)} />
+      <label className="admin-players__search">
+        <span className="visually-hidden">Search by name or email</span>
+        <input
+          ref={search}
+          type="search"
+          placeholder="Search by name or email"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+        />
       </label>
       {shown.length === 0 ? (
         <p>{state.length === 0 ? 'No players yet.' : 'No player matches that.'}</p>
       ) : (
-        <table className="admin-progress__table">
-          <caption>
+        <>
+          <p className="admin-players__count" aria-live="polite">
             {shown.length} {shown.length === 1 ? 'player' : 'players'}
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Email</th>
-              <th scope="col">Level</th>
-              <th scope="col">Access</th>
-              <th scope="col">Last active</th>
-            </tr>
-          </thead>
-          <tbody>
+          </p>
+          <ul className="admin-cards admin-players__cards">
             {shown.map((p) => (
-              <tr key={p.id}>
-                <th scope="row">
-                  <button type="button" className="admin__link" onClick={() => onOpen(p)}>
-                    {p.name || '(no name)'}
-                  </button>
-                </th>
-                <td>{p.email}</td>
-                <td>{p.level}</td>
-                <td>{p.banned ? 'Access off' : 'On'}</td>
-                <td>{p.last_day ?? 'never'}</td>
-              </tr>
+              <li key={p.id} className="admin-card admin-card--row">
+                <span className="admin-card__av" aria-hidden="true">
+                  {initials(p.name)}
+                </span>
+                <button type="button" className="admin-card__open" onClick={() => onOpen(p)}>
+                  <b>{p.name || '(no name)'}</b>
+                  <small>{p.email}</small>
+                  <small>
+                    Level {p.level} · {p.banned ? 'Access off' : 'Access on'} ·{' '}
+                    {p.last_day ?? 'never'}
+                  </small>
+                </button>
+              </li>
             ))}
-          </tbody>
-        </table>
+          </ul>
+          <table className="admin-progress__table admin-players__table">
+            <caption aria-live="polite">
+              {shown.length} {shown.length === 1 ? 'player' : 'players'}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Email</th>
+                <th scope="col">Level</th>
+                <th scope="col">Access</th>
+                <th scope="col">Last active</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((p) => (
+                <tr key={p.id}>
+                  <th scope="row">
+                    <button type="button" className="admin__link" onClick={() => onOpen(p)}>
+                      {p.name || '(no name)'}
+                    </button>
+                  </th>
+                  <td>{p.email}</td>
+                  <td>{p.level}</td>
+                  <td>{p.banned ? 'Access off' : 'On'}</td>
+                  <td>{p.last_day ?? 'never'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
     </div>
   );
