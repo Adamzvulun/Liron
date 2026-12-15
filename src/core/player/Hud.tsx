@@ -347,7 +347,7 @@ function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
 /**
  * A panel that drops from the purse: a title and a close button over its content. Escape closes
  * it and puts focus back on the button that opened it; a press anywhere outside the purse closes
- * it too. It opens with focus on its `[data-autofocus]` element.
+ * it too. It opens with focus on its `[data-autofocus]` element, else its close button.
  */
 function Popover({
   id,
@@ -369,7 +369,12 @@ function Popover({
     closeRef.current = onClose;
   });
   useEffect(() => {
-    panel.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    // A text field never takes focus on its own: on a phone that opens the keyboard and shoves the page.
+    const p = panel.current;
+    (
+      p?.querySelector<HTMLElement>('[data-autofocus]') ??
+      p?.querySelector<HTMLElement>('.hud__close')
+    )?.focus();
   }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -989,7 +994,6 @@ function NameField({
           value={draft}
           maxLength={MAX_NAME_LENGTH}
           autoComplete="nickname"
-          data-autofocus
           onChange={(e) => {
             setDraft(e.target.value);
             setTyped(true);
