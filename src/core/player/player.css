@@ -224,9 +224,10 @@
   padding: 14px 16px 18px;
   border-radius: var(--radius-card);
   animation: hud-drop 140ms ease-out;
-  /* Settings is longer than a short screen: the panel scrolls inside itself, the page behind doesn't. */
+  /* Settings is longer than a short screen: the panel scrolls inside itself, the page behind doesn't.
+     svh, not dvh: the panel's own height stays steady as the phone's browser bar moves. */
   max-height: calc(100vh - 128px);
-  max-height: calc(100dvh - 128px);
+  max-height: calc(100svh - 128px);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
