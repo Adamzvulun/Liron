@@ -1,6 +1,6 @@
 # Handoff for the next Claude session
 
-- **Latest:** 2026-12-15, **start at item 239**: the keeper's room half built on dev (#911–#914, #917, #920); build #916 and #919 next. Before it: item 238 (the room planned and its mockup approved), item 237 (the admin dashboard built on dev).
+- **Latest:** 2026-12-15, **start at item 240**: the keeper's room built on dev (#911–#921, #925 one-tap switch); next #937, then Adam checks dev. Before it: item 239 (the room half built), item 238 (planned, mockup approved).
 - **Written:** 2026-11-03, during the overnight run; updated 2026-11-15 at the end of a session (items 54–59) and in the next session (items 60–64); updated 2026-11-04 (Arabic sprint, review fixes) and 2026-11-05 (the review's last items #120–#122; Adam's findings #123–#126, fixed in #128–#131), 2026-11-06 (the Groq check) and 2026-11-09 (E10: ADRs 0032–0034, #47, #46; that night E12 and E11). Adam told Claude to keep working through the plan, make the calls he'd make, research what needs researching, and keep working properly with git.
 - **Read first:** [STATUS](STATUS.md) for the full picture and the environment facts, then this file for what just happened and what's next.
 - **Starting prompt:** [next-session-prompt.md](next-session-prompt.md) is what Adam pastes to start the next session.
@@ -1045,6 +1045,16 @@
    - **Next, in order (Adam's OK):** measure the by-ear path (the eval with the lyrics withheld, about $1.50); an optional "paste the lyrics" box for a song LRCLIB lacks (this widens the spec's 2026-11-23 rule "the player pastes a link, and that's all": the box is optional, never asked for); research more lyrics sources and bring Adam the facts. **Never send lyrics to LRCLIB** (Adam: no).
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
+
+240. **2026-12-15 (session W240): the keeper's room built on dev.** No new messages from Adam; his open asks, word for word:
+   - "Go, no invites yet / also is it possible for me to somehow just switch between the accounts without logging in and out everytime i would want to switch between my personal account and my admin acount?" (go: built on dev; no invites sent; switch: built, #925).
+   - "Build this look" (built, except #937 below).
+   - **Merged into dev:** #936 (W239's handoff), #938 (#919 Health: error cards with a 14-day line, usage meters; migration `admin_errors.per_day`), #939 (#916 Home: Needs you, tiles with the week's change, four 30-day graphs), #940 (#918 a player's page; also fixed a percent that showed 28% for 29 of 100, in Health's meters too), #941 (#925 Switch to / Forget / Sign in to another account in Settings), #942 (#921 phone fit, axe on each section from the purse, RUNNING rewritten). No PR open.
+   - **#925's decisions:** sign out keeps the other account (the issue asks it); any third account signing in on that device clears it; a kept account is dropped only when the service refuses it (400/401/403), never offline. aal2 after a switch was read from auth-js's source, not tried live (RUNNING.md): if a refreshed token comes back aal1, the room asks for the code.
+   - **Filed:** #937, mark an error fixed and Happening or Quiet (in the approved mockup, no issue asked for it).
+   - **Waits for Adam:** nothing new. Adam checks the room and the switch on dev; the release (#861) and #923 (live keeper account) wait for his word: don't ask. No invites. `/retro` is due (39 tasks): suggest it only.
+   - **Measured:** 1 compaction; context per step not measured.
+   - **Next step:** #937 (Health: mark an error fixed; Home: Happening or Quiet), its own PR through `reviewer` and CI, with screenshots looked at.
 
 239. **2026-12-14/15 (session W239): the keeper's room half built on dev; moved to a fresh session at the second compaction.** Adam's messages, word for word:
    - "Wait / I already answered that in the previous session" (done: the release question isn't asked again; rule b173693).
