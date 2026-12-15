@@ -88,8 +88,7 @@ test('the Stats tab shows the numbers and a chart, and axe is clean', async ({ p
   await page.getByRole('tab', { name: 'Home' }).click();
   const panel = page.getByRole('tabpanel', { name: 'Home' });
   await expect(panel.getByText('1,234')).toBeVisible();
-  await expect(panel.getByRole('meter')).toHaveCount(4);
-  await expect(panel.getByRole('meter', { name: 'Database size' })).toBeVisible();
+  await expect(panel.getByRole('meter')).toHaveCount(0); // the limits live on Health now
   await expect(panel.getByRole('img', { name: /Active players a day/ })).toBeVisible();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -133,10 +132,28 @@ test('the Errors tab lists the groups, opens a stack, and axe is clean', async (
           last_seen: '2027-03-05T10:00:00Z',
           route: '/arabic/letters',
           example_id: 42,
+          per_day: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 1, 1],
         },
       ],
     });
   });
+  await page.route('**/rest/v1/rpc/admin_usage', (route) =>
+    route.fulfill({
+      json: {
+        songs_spent_micro: 2500000,
+        groq_used: 1500,
+        groq_cap: 1500,
+        speech_at_cap: 1,
+        speech_cap: 100,
+        song_at_cap: 0,
+        song_cap: 30,
+        testing_requests: 2,
+        testing_cap: 50,
+        db_bytes: 212 * 1024 * 1024,
+        db_cap_bytes: 500 * 1024 * 1024,
+      },
+    }),
+  );
   await page.route('**/rest/v1/rpc/admin_error_stack', (route) =>
     route.fulfill({ json: 'TypeError: x\n    at render (app.js:1:1)' }),
   );
@@ -145,6 +162,14 @@ test('the Errors tab lists the groups, opens a stack, and axe is clean', async (
   const panel = page.getByRole('tabpanel', { name: 'Health' });
   await expect(panel).toContainText('Cannot read properties of undefined');
   await expect(panel).toContainText('5 times · 2 players');
+  await expect(panel).toContainText('1 today · 5 in 14 days');
+  await expect(panel.getByRole('img', { name: /Last 14 days, oldest first/ })).toBeVisible();
+  await expect(panel.getByRole('meter')).toHaveCount(4);
+  await expect(panel.getByRole('meter', { name: 'Database size' })).toHaveAttribute(
+    'aria-valuetext',
+    '212 MB of 500 MB, 42% used',
+  );
+  await expect(panel).toContainText('At the limit');
   const show = panel.getByRole('button', { name: 'Show stack' });
   await expect(show).toHaveAttribute('aria-expanded', 'false');
   await show.click();

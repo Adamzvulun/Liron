@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { UsageView } from './Usage.tsx';
-import type { Usage } from './usage-rows.ts';
+import { meterState, type Usage } from './usage-rows.ts';
 
 const U: Usage = {
   songs_spent_micro: 2_500_000,
@@ -18,13 +18,13 @@ const U: Usage = {
 };
 
 describe('the usage panel', () => {
-  it('draws a labeled meter with value / cap for each limit', () => {
+  it('draws a labeled meter with value of cap for each limit', () => {
     const html = renderToStaticMarkup(<UsageView data={U} />);
     expect(html.match(/role="meter"/g)).toHaveLength(4);
-    expect(html).toContain('$2.50 / $8.00');
+    expect(html).toContain('$2.50 of $8.00');
     expect(html).toContain('Groq checks today (Say it and Sing it)');
-    expect(html).toContain('1,600 / 1,500');
-    expect(html).toContain('100 MB / 500 MB');
+    expect(html).toContain('1,600 of 1,500');
+    expect(html).toContain('100 MB of 500 MB');
     expect(html).toContain('2 for Sing it (30 each)');
   });
 
@@ -37,5 +37,28 @@ describe('the usage panel', () => {
   it('shows loading and error states', () => {
     expect(renderToStaticMarkup(<UsageView data={null} />)).toContain('role="status"');
     expect(renderToStaticMarkup(<UsageView data="error" />)).toContain('role="alert"');
+  });
+
+  it('reads each meter as a percent in words, with the 80% tick', () => {
+    const html = renderToStaticMarkup(<UsageView data={U} />);
+    expect(html).toContain('31% used');
+    expect(html).toContain('106% used. At the limit');
+    expect(html).toContain('admin-usage__meter--full');
+    expect(html).toContain('admin-usage__tick');
+    expect(html).toContain('The tick on each bar marks 80%.');
+  });
+});
+
+describe('meterState', () => {
+  it('is plain at 0 and at exactly 80%, amber just over, red at and past the cap', () => {
+    expect(meterState(0, 100)).toEqual({ pct: 0, level: 'ok', word: '' });
+    expect(meterState(80, 100)).toEqual({ pct: 80, level: 'ok', word: '' });
+    expect(meterState(81, 100)).toMatchObject({ level: 'warn', word: 'Getting full' });
+    expect(meterState(100, 100)).toEqual({ pct: 100, level: 'full', word: 'At the limit' });
+    expect(meterState(1495, 1500)).toMatchObject({ pct: 99, level: 'warn' }); // 99.7% is not 100
+    expect(meterState(120, 100)).toMatchObject({ pct: 120, level: 'full' });
+  });
+  it('does not divide by a zero cap', () => {
+    expect(meterState(5, 0)).toEqual({ pct: 0, level: 'ok', word: '' });
   });
 });
