@@ -1884,9 +1884,12 @@ describe('reward chests (ADR 0033, #48)', () => {
     await rows(`update daily_contracts set paid_gold = 20 where user_id = $1`, [ADAM]);
     await boardOpens();
     await boardOpens();
-    expect(await chests()).toEqual([
-      { kind: 'wooden', source: 'contracts', source_key: t, opened: false },
-    ]);
+    // In a world event's week (#336) the event's chest replaces the wooden one.
+    const [{ kind }] = (await rows(
+      `select coalesce((select chest from world_events where id = event_on($1::date)), 'wooden') as kind`,
+      [t],
+    )) as { kind: string }[];
+    expect(await chests()).toEqual([{ kind, source: 'contracts', source_key: t, opened: false }]);
   });
 
   it('each trial passed gives a brass chest, once', async () => {
