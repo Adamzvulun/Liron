@@ -34,7 +34,7 @@ describe('the error list', () => {
     const html = draw([g({ per_day: per })]);
     expect(html).toContain('<strong>2</strong> today');
     expect(html).toContain('<strong>9</strong> in 14 days');
-    expect(html).toContain('last 14 days, oldest first: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 2.');
+    expect(html).toContain('Last 14 days, oldest first: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 2.');
     expect(draw([g({})])).not.toContain('in 14 days'); // an older reply without the field
   });
   it('says so when loading, empty or failed', () => {

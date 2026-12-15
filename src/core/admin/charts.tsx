@@ -128,7 +128,7 @@ export function Chart({ title, days, kind, fmt, column }: Props) {
 }
 
 /** A tiny line of counts, oldest first; the numbers are read out in its label. */
-export function Spark({ counts, title }: { counts: number[]; title: string }) {
+export function Spark({ counts }: { counts: number[] }) {
   const n = counts.length;
   if (n < 2) return null;
   const max = Math.max(1, ...counts);
@@ -138,7 +138,7 @@ export function Spark({ counts, title }: { counts: number[]; title: string }) {
       viewBox="0 0 100 24"
       className="admin-spark"
       role="img"
-      aria-label={`${title}, last ${n} days, oldest first: ${counts.join(', ')}.`}
+      aria-label={`Last ${n} days, oldest first: ${counts.join(', ')}.`}
     >
       <polyline points={pts} />
     </svg>

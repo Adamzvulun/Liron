@@ -25,7 +25,7 @@ export function UsageView({ data }: { data: Usage | null | 'error' }) {
               aria-valuemin={0}
               aria-valuemax={r.cap}
               aria-valuenow={Math.min(r.value, r.cap)}
-              aria-valuetext={`${m.pct}% used${m.word && `. ${m.word}`}`}
+              aria-valuetext={`${r.show(r.value)} of ${r.show(r.cap)}, ${m.pct}% used${m.word && `. ${m.word}`}`}
               className={`admin-usage__meter admin-usage__meter--${m.level}`}
             >
               <div className="admin-usage__bar" style={{ width: `${Math.min(100, m.pct)}%` }} />

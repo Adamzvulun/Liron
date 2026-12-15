@@ -48,7 +48,7 @@ export const rows = (u: Usage): Row[] => [
 /** How full a limit is: whole percent used (not capped, so 120 reads as 120), and a word that
  *  carries the amber (over 80%) and red (at the cap) so color is never the only signal. */
 export function meterState(value: number, cap: number) {
-  const pct = cap > 0 ? Math.round((value / cap) * 100) : 0;
+  const pct = cap > 0 ? Math.floor((value / cap) * 100) : 0;
   const level = cap > 0 && value >= cap ? 'full' : cap > 0 && value / cap > 0.8 ? 'warn' : 'ok';
   const word = { ok: '', warn: 'Getting full', full: 'At the limit' }[level];
   return { pct, level, word } as const;

@@ -42,7 +42,7 @@ describe('the usage panel', () => {
   it('reads each meter as a percent in words, with the 80% tick', () => {
     const html = renderToStaticMarkup(<UsageView data={U} />);
     expect(html).toContain('31% used');
-    expect(html).toContain('107% used. At the limit');
+    expect(html).toContain('106% used. At the limit');
     expect(html).toContain('admin-usage__meter--full');
     expect(html).toContain('admin-usage__tick');
     expect(html).toContain('The tick on each bar marks 80%.');
@@ -55,6 +55,7 @@ describe('meterState', () => {
     expect(meterState(80, 100)).toEqual({ pct: 80, level: 'ok', word: '' });
     expect(meterState(81, 100)).toMatchObject({ level: 'warn', word: 'Getting full' });
     expect(meterState(100, 100)).toEqual({ pct: 100, level: 'full', word: 'At the limit' });
+    expect(meterState(1495, 1500)).toMatchObject({ pct: 99, level: 'warn' }); // 99.7% is not 100
     expect(meterState(120, 100)).toMatchObject({ pct: 120, level: 'full' });
   });
   it('does not divide by a zero cap', () => {

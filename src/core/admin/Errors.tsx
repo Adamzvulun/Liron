@@ -78,15 +78,15 @@ export function ErrorList({ state, client }: { state: State; client: Client }) {
             Version {g.version} · {g.n} {g.n === 1 ? 'time' : 'times'} · {g.players}{' '}
             {g.players === 1 ? 'player' : 'players'}
           </p>
-          {g.per_day && (
+          {g.per_day?.length ? (
             <div className="admin__error-days">
               <p>
                 <strong>{g.per_day.at(-1)}</strong> today ·{' '}
                 <strong>{g.per_day.reduce((a, b) => a + b, 0)}</strong> in 14 days
               </p>
-              <Spark counts={g.per_day} title={g.message} />
+              <Spark counts={g.per_day} />
             </div>
-          )}
+          ) : null}
           <p>
             Last seen <time dateTime={g.last_seen}>{new Date(g.last_seen).toLocaleString()}</time>{' '}
             on <code>{g.route}</code>

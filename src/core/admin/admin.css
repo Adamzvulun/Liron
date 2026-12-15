@@ -185,15 +185,12 @@
 }
 
 .admin-usage__meter {
+  position: relative;
   height: 14px;
   border: 2px solid var(--ink);
   border-radius: var(--radius-card);
   background: var(--vellum);
   overflow: hidden;
-}
-
-.admin-usage__meter {
-  position: relative;
 }
 
 .admin-usage__bar {
@@ -202,7 +199,7 @@
 }
 
 .admin-usage__meter--warn .admin-usage__bar {
-  background: #d9922b;
+  background: #b8730a;
 }
 
 .admin-usage__meter--full .admin-usage__bar {
@@ -255,13 +252,8 @@
   width: 110px;
   height: 26px;
   fill: none;
-  stroke: var(--ember-ink, #8c2f1b);
+  stroke: var(--ember-ink);
   stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-}
-
-.admin-spark polyline {
-  vector-effect: non-scaling-stroke;
 }
 
 .admin__stack {

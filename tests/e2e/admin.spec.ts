@@ -163,11 +163,11 @@ test('the Errors tab lists the groups, opens a stack, and axe is clean', async (
   await expect(panel).toContainText('Cannot read properties of undefined');
   await expect(panel).toContainText('5 times · 2 players');
   await expect(panel).toContainText('1 today · 5 in 14 days');
-  await expect(panel.getByRole('img', { name: /last 14 days, oldest first/ })).toBeVisible();
+  await expect(panel.getByRole('img', { name: /Last 14 days, oldest first/ })).toBeVisible();
   await expect(panel.getByRole('meter')).toHaveCount(4);
   await expect(panel.getByRole('meter', { name: 'Database size' })).toHaveAttribute(
     'aria-valuetext',
-    '42% used',
+    '212 MB of 500 MB, 42% used',
   );
   await expect(panel).toContainText('At the limit');
   const show = panel.getByRole('button', { name: 'Show stack' });
