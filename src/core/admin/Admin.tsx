@@ -3,6 +3,7 @@ import { nextTab, TABS } from './gate.ts';
 import { adminStep, type MfaClient, type Step } from './mfa.ts';
 import { MfaStep } from './MfaStep.tsx';
 import { Errors } from './Errors.tsx';
+import { UsagePanel } from './Usage.tsx';
 import { Message } from './Message.tsx';
 import { Players } from './Players.tsx';
 import { Log } from './Log.tsx';
@@ -89,7 +90,10 @@ function AdminTabs() {
               <Players />
             </>
           ) : name === 'Health' ? (
-            <Errors />
+            <>
+              <Errors />
+              <UsagePanel />
+            </>
           ) : (
             <>
               <Message />

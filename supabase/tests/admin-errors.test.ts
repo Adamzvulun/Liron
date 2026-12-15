@@ -73,6 +73,24 @@ beforeEach(async () => {
 afterEach(() => db.exec('rollback'));
 
 describe('admin_errors', () => {
+  it('gives 14 UTC days of counts, oldest first with zeros, whatever the window', async () => {
+    await row(P1, 'boom', '1.0', '/', '0');
+    await row(P2, 'boom', '1.0', '/', '0');
+    await row(P1, 'boom', '1.0', '/', '13');
+    await row(P1, 'boom', '1.0', '/', '14'); // past the line
+    await row(P1, 'boom', '2.0', '/', '1'); // other version: its own group
+    for (const days of ['1', '30']) {
+      const r = await as<{ version: string; per_day: number[] }>(
+        ADMIN,
+        'aal2',
+        `select version, per_day from admin_errors(${days}) where message = 'boom' order by version`,
+      );
+      const v1 = r[0]?.per_day ?? [];
+      expect(v1).toHaveLength(14);
+      expect([v1[0], v1[1], v1[12], v1[13]]).toEqual([1, 0, 0, 2]);
+      if (days === '30') expect(r[1]?.per_day.slice(-2)).toEqual([1, 0]);
+    }
+  });
   it('groups by message and version with counts, distinct players and the newest route first', async () => {
     await row(P1, 'boom', '1.0', '/old', '3');
     await row(P2, 'boom', '1.0', '/new', '1');
@@ -104,6 +122,7 @@ describe('admin_errors', () => {
       'last_seen',
       'message',
       'n',
+      'per_day',
       'players',
       'route',
       'version',

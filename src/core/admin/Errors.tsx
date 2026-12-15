@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { Spark } from './charts.tsx';
 import { supabase } from '../auth/supabase.ts';
 
 export type ErrorGroup = {
@@ -10,6 +11,8 @@ export type ErrorGroup = {
   last_seen: string;
   route: string;
   example_id: number;
+  /** Counts for the last 14 UTC days, oldest first. */
+  per_day?: number[];
 };
 type Client = Pick<SupabaseClient, 'rpc'>;
 type State = ErrorGroup[] | 'loading' | 'error';
@@ -65,7 +68,7 @@ export function ErrorList({ state, client }: { state: State; client: Client }) {
     return <p role="alert">Couldn’t load the errors. Try again in a moment.</p>;
   if (state.length === 0) return <p>No errors in this time. Nice.</p>;
   return (
-    <ul className="admin__errors">
+    <ul className="admin__errors" aria-label="Error groups">
       {state.map((g) => (
         <li key={`${g.message}\n${g.version}`} className="admin__error">
           <p>
@@ -75,6 +78,15 @@ export function ErrorList({ state, client }: { state: State; client: Client }) {
             Version {g.version} · {g.n} {g.n === 1 ? 'time' : 'times'} · {g.players}{' '}
             {g.players === 1 ? 'player' : 'players'}
           </p>
+          {g.per_day?.length ? (
+            <div className="admin__error-days">
+              <p>
+                <strong>{g.per_day.at(-1)}</strong> today ·{' '}
+                <strong>{g.per_day.reduce((a, b) => a + b, 0)}</strong> in 14 days
+              </p>
+              <Spark counts={g.per_day} />
+            </div>
+          ) : null}
           <p>
             Last seen <time dateTime={g.last_seen}>{new Date(g.last_seen).toLocaleString()}</time>{' '}
             on <code>{g.route}</code>
@@ -103,6 +115,7 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
   if (!client) return <p role="alert">Couldn’t reach the database.</p>;
   return (
     <>
+      <h2>Errors</h2>
       <div role="group" aria-label="Time window">
         {[7, 30].map((d) => (
           <button

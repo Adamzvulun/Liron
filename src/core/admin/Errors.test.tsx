@@ -27,6 +27,15 @@ describe('the error list', () => {
     expect(html).toContain('/play');
     expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain('<pre');
+    expect(html).toContain('class="admin__errors" aria-label="Error groups"');
+  });
+  it('shows today, the 14-day total and a line whose numbers are in its label', () => {
+    const per = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 2];
+    const html = draw([g({ per_day: per })]);
+    expect(html).toContain('<strong>2</strong> today');
+    expect(html).toContain('<strong>9</strong> in 14 days');
+    expect(html).toContain('Last 14 days, oldest first: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 2.');
+    expect(draw([g({})])).not.toContain('in 14 days'); // an older reply without the field
   });
   it('says so when loading, empty or failed', () => {
     expect(draw('loading')).toContain('Loading errors');

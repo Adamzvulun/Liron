@@ -167,6 +167,10 @@
   margin-bottom: 10px;
 }
 
+.admin-usage__label > :last-child {
+  white-space: nowrap;
+}
+
 .admin-usage__label {
   display: flex;
   justify-content: space-between;
@@ -175,6 +179,7 @@
 }
 
 .admin-usage__meter {
+  position: relative;
   height: 14px;
   border: 2px solid var(--ink);
   border-radius: var(--radius-card);
@@ -187,20 +192,62 @@
   background: var(--ink);
 }
 
+.admin-usage__meter--warn .admin-usage__bar {
+  background: #b8730a;
+}
+
+.admin-usage__meter--full .admin-usage__bar {
+  background: #b3261e;
+}
+
+.admin-usage__tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 80%;
+  width: 2px;
+  background: var(--brass);
+}
+
+.admin-usage__pct {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+}
+
 .admin__errors {
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
+  display: grid;
+  gap: 12px;
 }
 
 .admin__error {
-  padding: 10px 0;
-  border-top: 2px solid var(--ink);
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--vellum);
   overflow-wrap: anywhere;
 }
 
 .admin__error p {
   margin: 4px 0;
+}
+
+.admin__error-days {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-spark {
+  flex: 0 0 110px;
+  width: 110px;
+  height: 26px;
+  fill: none;
+  stroke: var(--ember-ink);
+  stroke-width: 1.5;
 }
 
 .admin__stack {
