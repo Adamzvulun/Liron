@@ -9,6 +9,7 @@ const PORT = 4173;
  * spec on both (ADR 0005). `tests/phone-specs.test.ts` keeps this list honest.
  */
 export const PHONE_SPECS = [
+  'admin',
   'arabic-script',
   'arabic-spell',
   'arabic-words',
