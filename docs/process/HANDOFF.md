@@ -1,6 +1,6 @@
 # Handoff for the next Claude session
 
-- **Latest:** 2026-12-14, **start at item 238**: the keeper's room planned (ADR 0067), its mockup approved and its graph data merged on dev; build #911 onward next. Before it: item 237 (the admin dashboard built on dev), item 236 (the session handoff fixed).
+- **Latest:** 2026-12-15, **start at item 239**: the keeper's room half built on dev (#911–#914, #917, #920); build #916 and #919 next. Before it: item 238 (the room planned and its mockup approved), item 237 (the admin dashboard built on dev).
 - **Written:** 2026-11-03, during the overnight run; updated 2026-11-15 at the end of a session (items 54–59) and in the next session (items 60–64); updated 2026-11-04 (Arabic sprint, review fixes) and 2026-11-05 (the review's last items #120–#122; Adam's findings #123–#126, fixed in #128–#131), 2026-11-06 (the Groq check) and 2026-11-09 (E10: ADRs 0032–0034, #47, #46; that night E12 and E11). Adam told Claude to keep working through the plan, make the calls he'd make, research what needs researching, and keep working properly with git.
 - **Read first:** [STATUS](STATUS.md) for the full picture and the environment facts, then this file for what just happened and what's next.
 - **Starting prompt:** [next-session-prompt.md](next-session-prompt.md) is what Adam pastes to start the next session.
@@ -1045,6 +1045,17 @@
    - **Next, in order (Adam's OK):** measure the by-ear path (the eval with the lyrics withheld, about $1.50); an optional "paste the lyrics" box for a song LRCLIB lacks (this widens the spec's 2026-11-23 rule "the player pastes a link, and that's all": the box is optional, never asked for); research more lyrics sources and bring Adam the facts. **Never send lyrics to LRCLIB** (Adam: no).
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
+
+239. **2026-12-14/15 (session W239): the keeper's room half built on dev; moved to a fresh session at the second compaction.** Adam's messages, word for word:
+   - "Wait / I already answered that in the previous session" (done: the release question isn't asked again; rule b173693).
+   - "Wait with the release / Continue" (done: no release; building went on).
+   - "set a reminder notification for youself for 0230 am so you can start working again by yourself after limit resets" (done: it fired at 02:30 Israel time and work resumed).
+   - Still open from W238: "Go, no invites yet / also is it possible for me to somehow just switch between the accounts ..." (go: being built, not done; no invites sent; switch: #925, not built) and "Build this look" (not done: half the issues are built).
+   - **Merged into dev:** #929 (#911 the key in the purse and the sheet), #930 (#914 charts), #931 (#913 the four sections), #932 (#912 the code step in the sheet), #933 (#917 People as cards), #935 (the reward-chest test failed in a world event's week; it now expects the event's chest), #934 (#920 Tools restyled, the log as a timeline). No PR open.
+   - **#916 (Home) and #919 (Health):** their builders stopped on the usage limit and wrote nothing. Start both fresh from dev.
+   - **Waits for Adam:** nothing new. The release (#861) waits for the room; no invites to the two waiting live requests until he says. `/retro` is due (34 tasks): suggest it only.
+   - **Measured:** median context per step 153k (150k last session), max 224k, 2 compactions.
+   - **Next step:** Adam's "Go" and "Build this look": build the rest of the keeper's room on dev in each issue's *Depends on* order: #916 Home and #919 Health (in parallel; mockups in `docs/design/keepers-room/`), then #918 (a player's page), #921 (phone and accessibility pass), #925 (one-tap account switch). Each its own PR through `reviewer` and CI, with screenshots looked at. Don't ask the release question.
 
 238. **2026-12-14 (session W238): email fixes, the keeper's room planned and started on dev; moved to a fresh session at the second compaction.** Adam's messages, word for word:
    - "how do i do all the things your waiting on me for" (done: click-by-click steps; #567 closed, #906 filed).
