@@ -28,7 +28,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
     4. #822 combos in Instant Recognition: done 2026-12-13 (#887)
     5. #784 the word-times spike: done 2026-12-13, no-go (#889)
     6. #823, #824 phrases to a woman: two sourced and voiced (2026-12-13); "see you later" parked, no open source
-    7. #818–#821 example sentences for the Maknuune words: #818 (words 1–81) done 2026-12-13 (#892); #891 found on the way (five cards' Latin didn't match the Arabic), done (#893); #819 written on branch `claude/mak-sentences-819`, not yet reviewed (two lines fail `tests/latin-agree.test.ts`: mak:24621, mak:35706), paused for item 0
+    7. #818–#821 example sentences for the Maknuune words: #818 (words 1–81) done 2026-12-13 (#892); #891 found on the way (five cards' Latin didn't match the Arabic), done (#893); #819 done 2026-12-15 (PR into dev; found card-Latin bugs, issue #947)
     8. epic #825, Maknuune batch 2: #826–#829
 13. **From 2026-12-21:** the dev tools' advisory fixes (#727). After the release: Lighthouse on the live site (#719).
 
