@@ -883,6 +883,36 @@ test('each section opens from the purse, axe is clean, and nothing spills sidewa
       ],
     }),
   );
+  // Unbroken strings in Health and Tools too, so the walk checks real rows there, not empty states.
+  const unbroken = 'somethingVeryLongIndeedThatNeverBreaksAnywhereInsideOneSingleWordOfText';
+  await page.route('**/rest/v1/rpc/admin_errors', (route) =>
+    route.fulfill({
+      json: [
+        {
+          message: `Cannot read properties of undefined (reading ${unbroken})`,
+          version: '1.4',
+          n: 5,
+          players: 2,
+          last_seen: '2027-03-05T10:00:00Z',
+          route: `/arabic/${unbroken}`,
+          example_id: 42,
+          per_day: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 1, 1],
+        },
+      ],
+    }),
+  );
+  await page.route('**/rest/v1/rpc/admin_actions_list', (route) =>
+    route.fulfill({
+      json: [
+        {
+          at: '2027-03-05T10:00:00Z',
+          action: 'decline_request',
+          note: unbroken,
+          target_name: null,
+        },
+      ],
+    }),
+  );
   await page.goto('/');
   await page.getByRole('button', { name: 'Keeper’s room' }).click();
   const sheet = page.getByRole('dialog', { name: 'Keeper’s room' });
@@ -909,6 +939,9 @@ test('each section opens from the purse, axe is clean, and nothing spills sidewa
         if (await back.isVisible()) await back.click();
         await expect(sheet.getByText('2 players').filter({ visible: true }).first()).toBeVisible();
       }
+      if (name === 'Health')
+        await expect(sheet.getByText(unbroken, { exact: false }).first()).toBeVisible();
+      if (name === 'Tools') await expect(sheet.getByText(unbroken)).toBeVisible();
       expect(await spills(), `${name} is wider than the screen`).toBe(false);
       if (withAxe) await clean();
     }
