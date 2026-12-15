@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isSwitching } from './accounts.ts';
 import { needsNewPassword } from './config.ts';
 import { supabase } from './supabase.ts';
 
@@ -25,6 +26,8 @@ export function useAuth(): [AuthState, () => void] {
 
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') wantsPassword.current = true;
+      // A refused switch ends the session for a moment before it is put back (accounts.ts).
+      if (event === 'SIGNED_OUT' && isSwitching()) return;
       apply(session);
     });
     void supabase.auth.getSession().then(({ data: { session } }) => apply(session));

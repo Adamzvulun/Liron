@@ -22,6 +22,7 @@ import { serviceLines, type ServicesSource } from '../services.ts';
 import { MIN_PASSWORD, passwordProblem } from '../auth/password.ts';
 import { PasswordField } from '../auth/PasswordField.tsx';
 import { InviteError, inviteLink, type InviteSource } from '../auth/invites.ts';
+import type { Switcher } from '../auth/accounts.ts';
 import { DangerZone, type AccountSource } from '../account/DangerZone.tsx';
 import { setSound, useSoundSettings } from '../sound/sound.ts';
 import { useCountUp } from './useCountUp.ts';
@@ -60,6 +61,8 @@ export interface HudActions {
   invites?: InviteSource;
   /** Downloading your data and deleting the account (#500); absent with no database. */
   account?: AccountSource;
+  /** Switching to the other account kept on this device (#925); absent with no database. */
+  switching?: Switcher;
 }
 
 /**
@@ -502,6 +505,7 @@ function SettingsPanel({
   sharing,
   invites,
   account,
+  switching,
 }: { state: PlayerState; onEditGoal: () => void } & HudActions) {
   return (
     <>
@@ -531,12 +535,62 @@ function SettingsPanel({
       <CreditsRows />
       <section className="hud__section" aria-label="Account">
         {onPasswordChange && <PasswordRows onPasswordChange={onPasswordChange} />}
+        {switching && <SwitchRows switching={switching} />}
         <button type="button" className="hud__signout" onClick={onSignOut}>
           Sign out
         </button>
       </section>
       {account && <DangerZone source={account} />}
     </>
+  );
+}
+
+/** Settings' "Switch to …" (#925): the other account kept here, or a way to keep this one and sign in to another. */
+function SwitchRows({ switching }: { switching: Switcher }) {
+  const [other, setOther] = useState(switching.other());
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = (run: () => Promise<string | null>) => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    void run().then((m) => {
+      if (m === null) return; // the page is reloading: the button stays off
+      setBusy(false);
+      setNote(m);
+      setOther(switching.other());
+    });
+  };
+  return (
+    <div className="hud__switch-account">
+      <button
+        type="button"
+        className="hud__switchbutton"
+        disabled={busy}
+        onClick={() => go(other ? switching.switchTo : switching.addAnother)}
+      >
+        {other ? `Switch to ${other.name || 'the other account'}` : 'Sign in to another account'}
+      </button>
+      <p className="hud__switchnote" role="status">
+        {note ||
+          (other
+            ? 'This account stays signed in here until you sign out of it.'
+            : 'This account stays signed in on this device. Sign in to the other one, then switch between them here.')}
+      </p>
+      {other && (
+        <button
+          type="button"
+          className="hud__textbutton"
+          onClick={() => {
+            switching.forget();
+            setOther(null);
+            setNote('');
+          }}
+        >
+          Forget {other.name || 'this account'}
+        </button>
+      )}
+    </div>
   );
 }
 
