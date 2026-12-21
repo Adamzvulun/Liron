@@ -51,6 +51,7 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-12-21 | Adam's ask | /handoff has one prompt template, the format Adam pasted by hand (where it stands, setup, reading list, what's next in order, waiting for him, rules), for both routes | 78fccda | new sessions that start on the wrong work or ask what the last one knew (target 0) | |
 | 2026-12-15 | #60 | builder.md names a pending or failed load, focus after a view change (a trial click, not `toBeVisible`), and a migration prefix later than the newest on `dev` (small, applied under `/away`) | 9b3176da | Builder first-pass (5 of 16; target higher); review fixes about a pending or failed state or focus after a builder hand-back (about 9 in 16; target 3 or fewer); DB migrate red for order (2; target 0) | |
 | 2026-12-14 | Adam's correction | a step for Adam is written out in full: a checked direct link, then each click and field | d10cb91 | steps Adam has to ask how to do (target 0) | |
 | 2026-12-14 | Adam's correction | words a player reads describe Waymark as index.html does and use no team words (landing page and the like); writer and reviewer check both | b6e0fe2, 2293197 | player-facing wording Adam has to correct (target 0) | |
