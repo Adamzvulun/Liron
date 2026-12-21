@@ -3,7 +3,11 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- **Plan the five items in [TO-PLAN](../docs/process/TO-PLAN.md)** (Adam, 2026-12-21: "plan all that", HANDOFF 243): Nour's introduction, Settings' clutter, the guidebook's look, the duplicate daily goal, a full QA, UX and UI check. Research, docs, epics and issues, then wait for his go.
+- **Adam's five items, planned 2026-12-21, waiting for his go** ([plan](../docs/research/guide-settings-qa-2026-12-21.md), [mockups](../docs/design/guide-settings-v0/README.md), ADR 0068 proposed). Build nothing before it. Then, in this order:
+    1. #961 meet Nour first: #962, #963
+    2. #964 Settings, and one home for the daily goal: #965 to #970
+    3. #971 the Guidebook: #972 to #977
+    4. #978 the full check: #979 to #985 (#984 is Adam's, on his iPhone)
 - The admin dashboard's last issues (W237): PR #894 merged 2026-12-13; #843 merged (#895); #851 merged (#896); #860 merged (#897). Done; #861 waits for the keeper's room (Adam's b, 2026-12-14).
 
 - **Token audit** (2026-12-12): done, PRs #811 and #812; the next `/away` is the sonnet trial (HANDOFF 231).
@@ -35,6 +39,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 
 
 ## 2. Claude thinks it needs Adam (one-word answers)
+- **The plan of 2026-12-21:** keep Settings a page: **yes**. The daily goal in the hourglass only: **yes**. Build the three looks in the mockups: **yes**. The full check after the builds: **yes**.
 - **Retro 15 proposals** (2026-12-21, `.claude/improve/PROPOSALS.md`): #64 `reviewer` fails a fix for a reported bug whose cause wasn't shown: **yes** (`/improve 64`). #65 builds done inline read `builder.md` first: **yes** (`/improve 65`). #67's hook comment (one stale line in `session-start.sh`): **yes**.
 - **Retro 14 proposals** (2026-12-15, `.claude/improve/PROPOSALS.md`): #61 applied. #62 roll up the old CHANGELOG: **yes** (`/improve 62`). #63 delete `agent-architect`: **no for now**.
 - Earlier: Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.

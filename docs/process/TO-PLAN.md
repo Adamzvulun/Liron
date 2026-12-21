@@ -8,8 +8,4 @@ Adam's drop-off list (2026-12-14): ideas he wants to talk through later, dropped
 
 ## Waiting
 
-- 2026-12-14: Nour presents himslef first in his own section instead of inside the first one - it is random and not intuitive to understand who that is and what he does
-- 2026-12-14: settings tab is too cluttered and not scrollable
-- 2026-12-21: guide book looks lacking, just text on brown background
-- 2026-12-21: duplicate set daily goal
-- 2026-12-21: also were due to run a full qa/ux/ui check on the site
+Nothing. The last five were planned on 2026-12-21: [the plan](../research/guide-settings-qa-2026-12-21.md).
