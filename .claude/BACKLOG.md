@@ -3,6 +3,7 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
+- **Plan the five items in [TO-PLAN](../docs/process/TO-PLAN.md)** (Adam, 2026-12-21: "plan all that", HANDOFF 243): Nour's introduction, Settings' clutter, the guidebook's look, the duplicate daily goal, a full QA, UX and UI check. Research, docs, epics and issues, then wait for his go.
 - The admin dashboard's last issues (W237): PR #894 merged 2026-12-13; #843 merged (#895); #851 merged (#896); #860 merged (#897). Done; #861 waits for the keeper's room (Adam's b, 2026-12-14).
 
 - **Token audit** (2026-12-12): done, PRs #811 and #812; the next `/away` is the sonnet trial (HANDOFF 231).
@@ -34,7 +35,8 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 
 
 ## 2. Claude thinks it needs Adam (one-word answers)
-- **Retro 14 proposals** (2026-12-15, `.claude/improve/PROPOSALS.md`): #61 `/retro` applies its small ones and a due retro runs at handoff: **yes** (`/improve 61`). #62 roll up the old CHANGELOG: **yes** (`/improve 62`). #63 delete `agent-architect`: **no for now**.
+- **Retro 15 proposals** (2026-12-21, `.claude/improve/PROPOSALS.md`): #64 `reviewer` fails a fix for a reported bug whose cause wasn't shown: **yes** (`/improve 64`). #65 builds done inline read `builder.md` first: **yes** (`/improve 65`). #67's hook comment (one stale line in `session-start.sh`): **yes**.
+- **Retro 14 proposals** (2026-12-15, `.claude/improve/PROPOSALS.md`): #61 applied. #62 roll up the old CHANGELOG: **yes** (`/improve 62`). #63 delete `agent-architect`: **no for now**.
 - Earlier: Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.
 
 ## 3. Only Adam can do these (workarounds tried)
@@ -73,19 +75,4 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 - **The sender name** (#844, Adam, 2026-12-14): Adam changed it to `Waymark`; read back from both `waymark-dev` and `waymark-prod`: `smtp_sender_name` Waymark, from `no-reply@waymarrk.com`.
 - **Resend read back** (#844, 2026-12-14): `waymark-dev` and `waymark-prod` both send via `smtp.resend.com:465` as `no-reply@waymarrk.com`. The "no requests waiting" on dev's /admin is expected: Friday's two requests are in `waymark-prod` (counted, 2026-12-11 the newest), and prod gets the dashboard with the release (#861).
 - **The bare domain and the sign-in addresses** (#708, Adam, 2026-12-14): waymarrk.com is Vercel's primary (`www` answers 308 to it, checked with curl). Read back from both projects: `waymark-prod` Site URL `https://waymarrk.com`, redirects localhost, `waymarrk.com/**`, `www.waymarrk.com/**`; `waymark-dev` Site URL `https://dev.waymarrk.com`, redirects localhost and `dev.waymarrk.com`.
-- **v1.17.0 released** (2026-12-10, #791): DB migrate, the Tarab upload and the tag passed; the live database has the new tables.
-- **Niche songs** (#654, 2026-12-10): 3 of 5 listened on dev (Amal Murkus with Tarab's words, Rim Banna and Haya Zaatry by ear); the other 2 hit the test account's daily limit and run tomorrow. LRCLIB had missed every mixed-script YouTube title: fixed (a second search by the title's Latin words), 5 of 5 found.
-- **Retro 9's #36, #37, #40 applied** (Adam's yes, 2026-12-10).
-- **The Tarab check** (2026-12-10): found Tarab never ran for songs heard by ear (its load started too late); fixed so it loads beside the listen, verified on dev with a real song.
-- **/away audits, 2026-12-10:** #706 (Listen distractors), #735 (api time limits), #736 (account, clean), #741 (deck upload order), #742 (milestone date); #701 sound on tap; #700 measured. Retro 8 with #32, #34 applied.
-- **Audits, batch 4** (2026-12-10): fellowship (#702: five unanswered asks no longer lock a player out), home (#703: a room that failed to load can't be saved over the real one), economy (#704: a missed day takes one shield; a paid contract is never re-picked). Three product questions filed for Adam.
-- **Batch 3** (2026-12-10): #692 and #693 (axe now checks every Caravanserai view with its content; the old checks of four of them saw only the no-deck message), #707 (`npm audit` on what ships, in CI; it found 10 dev-tool advisories, #727).
-- **Batch 2** (2026-12-10): #694 (the Tarab credit's e2e), #714 (STATUS and FEATURE-MAP fixed: v1.16.0 live, the songs work on dev, a Tarab row). Checked and closed as not real work: #698 (no songs live, so no shortcut's trigger can have fired), #681 (the in-memory test store) and 11 more test issues already covered end to end; epic #656 closed.
-- **Retro 7's #27 and #29 applied** (Adam's OK, 2026-12-10): one checklist for paid or time-limited `api/` work; `tester` deleted, its check list in CI.md (Locally). New rules: *A correction becomes a rule*, *Real work only*.
-- **The queue checked for busywork** (Adam, 2026-12-10: "actual, real work"): 11 issues closed as not needed (#674, #676, #680, #684, #685, #709, #710–#713, #716); #707 reopened narrowed, after the reviewer caught a wrong reason, each with its reason.
-- **Small issues, batch 1** (2026-12-10): #695 (Tarab upload checked after a release), #696 (how a song is made, in RUNNING), #697 (review cards read in pages; Spell counts every word), #691 (WCAG 2.2 AA in axe; the road button's target size). Retro 7 ran: #28 and #30 applied.
-- **Work split into 41 small issues** (#674–#714, Adam 2026-12-10); the Karaoke effect split merged (#715).
-- **Hydrogen first by ear** (#663, Adam left it to Claude): fewer wrong words on niche songs and better timing; Flash on a 429; the lyrics path stays on Flash.
-- **#663 measured** (about $1.70): audio-only not adopted; Hydrogen better on niche songs (Adam's call).
-- **A busy second listen gives the settle back** (#668): `release_settle`, only when Gemini was busy or timed out.
 - Older entries: see git history of this file.

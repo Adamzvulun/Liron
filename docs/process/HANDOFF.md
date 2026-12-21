@@ -1,6 +1,6 @@
 # Handoff for the next Claude session
 
-- **Latest:** 2026-12-15, **start at item 242**: #937 built (mark an error fixed, Happening or Quiet) and #819 built; `/away` goes on with #820, #821, then epic #825 (#826–#829). Before it: item 241 (retro 14, #60 applied; #61–#63 wait for Adam), item 240 (the keeper's room built on dev), item 239 (the room half built).
+- **Latest:** 2026-12-21, **start at item 243**: Adam's five things to plan (the plan comes first, no building). Before it, item 242: #937 built (mark an error fixed, Happening or Quiet) and #819 built; `/away` goes on with #820, #821, then epic #825 (#826–#829). Before it: item 241 (retro 14, #60 applied; #61–#63 wait for Adam), item 240 (the keeper's room built on dev), item 239 (the room half built).
 - **Written:** 2026-11-03, during the overnight run; updated 2026-11-15 at the end of a session (items 54–59) and in the next session (items 60–64); updated 2026-11-04 (Arabic sprint, review fixes) and 2026-11-05 (the review's last items #120–#122; Adam's findings #123–#126, fixed in #128–#131), 2026-11-06 (the Groq check) and 2026-11-09 (E10: ADRs 0032–0034, #47, #46; that night E12 and E11). Adam told Claude to keep working through the plan, make the calls he'd make, research what needs researching, and keep working properly with git.
 - **Read first:** [STATUS](STATUS.md) for the full picture and the environment facts, then this file for what just happened and what's next.
 - **Starting prompt:** [next-session-prompt.md](next-session-prompt.md) is what Adam pastes to start the next session.
@@ -1045,6 +1045,20 @@
    - **Next, in order (Adam's OK):** measure the by-ear path (the eval with the lyrics withheld, about $1.50); an optional "paste the lyrics" box for a song LRCLIB lacks (this widens the spec's 2026-11-23 rule "the player pastes a link, and that's all": the box is optional, never asked for); research more lyrics sources and bring Adam the facts. **Never send lyrics to LRCLIB** (Adam: no).
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
+
+243. **2026-12-21 (session W242, continued): the iPhone crash, the handoff format, and five things to plan.** Handed on at the second compaction. Adam's latest message, word for word:
+   > add to "to plan" -guide book looks lacking, just text on brown background / duplicate set daily goal
+   > also why does the setting open its own page now
+   > then start planning all of that, with the according research and how it should be done
+   > also were due to run a full qa/ux/ui check on the site
+   > plan all that
+   - **Done:** his lines are in [TO-PLAN](TO-PLAN.md); the settings question is answered (he asked for "its own tab, not an overlay" on 2026-12-15; the crash's main measured cause turned out to be the square, so a panel is possible again and the plan brings him that choice).
+   - **Not done, the next step:** plan all five items in TO-PLAN: Nour's introduction, Settings' clutter (its scrolling is fixed), the guidebook's look, the daily goal set in two places (the hourglass popover and Settings, both in `src/core/player/Hud.tsx`), and a full QA, UX and UI check of the site. Research, docs, then epics and issues of 30–60 minutes each (CLAUDE.md, *Planning means planning*). Then stop and wait for his go; build nothing.
+   - **Merged into `dev`, not live:** #953–#955 and #957 (Settings scrolls and is a page at `/settings`), #958 (the square's glow layers on touch: 14 layers to 4 at 390×664), #959 (`/handoff` writes the prompt in the format Adam pasted by hand).
+   - **Not verified:** the square on a real iPhone. Adam was asked on 2026-12-15 and 2026-12-21.
+   - **Still holds:** "Don't release, don't ask the release question, and send no invites." No older queue work (#820, #821, #825–#829, #947) unless he names it.
+   - **Waits for Adam:** release #861, the live keeper account #923, #844 (needs an invite), retro 14's #62 and #63, retro 15's #64, #65 and #67's hook comment (BACKLOG list 2).
+   - **Retro 15 run** (2026-12-21); its small proposals #66, #67 and #68 applied.
 
 242. **2026-12-15 (session W242, under `/away`): #937, mark an error fixed, and Happening or Quiet.** No new messages from Adam. Merged #945 (the handoff).
    - **Built:** migration `20270317000000_admin_error_fixed.sql`: table `error_fixed` (no player access), `admin_mark_error_fixed(message, version)` (keeper only, logged as `error_fixed`), and `admin_errors` now leaves out a group marked fixed until it is seen after the mark. Health cards show a Happening (seen in 24 hours) or Quiet badge and a Mark as fixed button (`Errors.tsx`, `errorFixed.ts`). Tests: `supabase/tests/admin-errors.test.ts` (shown red with the filter off), `Errors.test.tsx`; screenshot looked at.
