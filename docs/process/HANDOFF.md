@@ -1060,6 +1060,13 @@
    > dont dissapoint me
    > i trust you
 
+   Then, before W248 started, word for word:
+
+   > Maybe before we let the new session run on the plans, let it generate the 3 looks we talked about, but let me pick one before I go to sleep, and then if I like it, I'll confirm and then go to sleep and make it work.
+
+   > No, I don't like this prompt. Don't tell him to do just enough research. Don't tell him to be quick. I can wait a bit before I go to sleep. Make sure he does the proper research, doesn't skip over anything. Just the same prompt that you gave me before. Full research, full design, without skipping anything. Then I approve what I like, and then he continues with his tasks. Don't let time or hurry or token usage be above quality code and design.
+
+   - **So:** full research and three full designs first, then W248 stops until he approves a look; only then the rest, while he sleeps.
    - **New from him:** a look of the site's own, "less ai generated". He allows outside tools for design and modeling. Read as free ones only: money, shared data and lock-in still go to him as explicit questions.
    - **Read as:** he leaves the choices to Claude while he sleeps, so ADR 0069 and 0070 are planned as yes, provisional. The go to build is still his ("only planning").
 
