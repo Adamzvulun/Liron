@@ -131,3 +131,78 @@
 **Expected effect:** about 5 KB (about 1.3k tokens) fewer on every session start and every `/handoff`.
 
 **Measure:** BACKLOG.md size (16.2 KB; target under 12 KB); no later session asks for a deleted entry.
+
+# Still waiting from retro 14
+
+## #62 Roll the retro 9–12 notes and the settled #1–#26 rows in CHANGELOG.md into two paragraphs (retro 13's #59, carried)
+
+**Class:** needs-Adam (it deletes the retro's own records). This is the retro's deletion.
+
+**Problem and evidence:** CHANGELOG.md is 55,340 bytes (133 lines), up from 48,974 at retro 13 and above the 47.8 KB that retro 12's #54 reached; every retro reads it whole. The "Retro 12 note" to "Retro 9 note" paragraphs (about 9 KB) were used as their findings became rules; no retro since cites a figure from them. The 28 rows dated 2026-12-09 or earlier (rows "#24" down to "#1", about 14 KB) were each measured at least once and kept; `git log --grep "^improve:"` gives each sha for a revert. After retro 13's note, this retro's note and rows add about 3 KB more.
+
+**Change:** delete the four note paragraphs "Retro 12 note:", "Retro 11 note:", "Retro 10 note:", "Retro 9 note:" (and the blank lines between them), and the 28 table rows from `| 2026-12-09 | #24 |` to `| 2026-11-28 | #1 |`. Put these in their place (the scoreboard, the Retro 13 and 14 notes and the rows dated 2026-12-10 and later stay):
+
+```diff
+--- a/.claude/improve/CHANGELOG.md
++++ b/.claude/improve/CHANGELOG.md
+-Retro 12 note: ... Retro 11 note: ... Retro 10 note: ... Retro 9 note: ...   (4 paragraphs)
++Retros 9–12 (2026-12-10 to 12-12), rolled up by retro 14: pass rate 9% to 36%, rework 0.58 to 0.8 a task, builders 0 of 8 first-pass at the end, corrections 1 then 3 (all on `/handoff`), each with its rule in the same task. Recurring causes: stale docs and an ADR behind its own code (the grep rules), a check that passed without proving anything (the show-it-red rule), builders out of turns (the hand-back-by-turn-30 rule). Full notes: `git log -p -- .claude/improve/CHANGELOG.md`.
+-| 2026-12-09 | #24 | ... |     (the 28 rows from #24 to #1)
++| 2026-11-28 to 2026-12-09 | #1 to #26 and Adam's asks | the 28 rows are rolled up by retro 14; each was measured and kept. Still "no data" at their last verdict: #14 (e2e never reuses a preview server) and #25 (the reviewer flags a rule-file edit outside `improve:`). Shas: `git log --grep "^improve:" --since 2026-11-28 --until 2026-12-10` | | |
+```
+
+**Expected effect:** about 23 KB (about 6k tokens) fewer on every retro read, and a file whose notes are the last two retros. About 40 lines fewer in `.claude/improve/` (not in the prompt-line count). Nothing is lost that git doesn't keep.
+
+**Measure:** CHANGELOG.md size (55,340 bytes; target under 35 KB after this retro's additions); retro tokens per run (log it when known); no later retro asks for a deleted figure.
+
+## #63 Delete `agent-architect`: the orchestrator applies a proposal's diff and makes agents itself, with `reviewer` checking
+
+**Class:** needs-Adam (removes an agent and changes orchestrator rules). The team goes from 7 to 6, still inside the 6 to 10 range.
+
+**Problem and evidence:** CLAUDE.md says three times that `agent-architect` applies small proposals and makes agents (step 4, "Who queries", the Small bullet), and `/improve` step 4 says it. In practice it ran on 6 of the 192 rows, the last on 2026-12-12 (row "Retro 11 small proposals"); since 2026-12-10, 2 of 6 retro applications used it. The other 4, and all 13 or more rule commits since retro 13 (`1e5fa0d` to `d10cb91`), were written inline by the orchestrator, and row "Retro 9's small proposals" records why ("cheaper than agent-architect for one-line prompt edits"). It has made no agent since the roster was settled (0 new agents in the 192 rows; the deleted ones, `tester`, `scribe` and `scout`, were removed by retro proposals). So the rule is ignored in most cases, and 23 prompt lines plus an Opus agent description are loaded for a role nobody calls. Its checks are not lost: `reviewer` already checks every `improve:` commit against the hard limits.
+
+**Change:**
+
+```diff
+--- a/.claude/CLAUDE.md
++++ b/.claude/CLAUDE.md
+@@ -70 +70 @@
+-4. Carry it out, with independent tasks in parallel (at most about 4 at once). If no agent fits, have `agent-architect` make or change one first.
++4. Carry it out, with independent tasks in parallel (at most about 4 at once). If no agent fits, make or change one yourself (`.claude/agents/` and ROSTER, as an `improve:` commit that `reviewer` checks).
+@@ -87 +87 @@
+-- **Who queries:** the orchestrator, `architect`, `agent-architect`, `cleanup` and `reviewer` (...
++- **Who queries:** the orchestrator, `architect`, `cleanup` and `reviewer` (...
+@@ -94 +94 @@
+-  - **Small** (clarify a prompt, add a project fact, adjust a description): apply via `agent-architect`, then tell Adam in one line. Allowed under `/away`.
++  - **Small** (clarify a prompt, add a project fact, adjust a description): apply the proposal's exact diff yourself, then tell Adam in one line. Allowed under `/away`.
+```
+
+```diff
+--- a/.claude/commands/improve.md
++++ b/.claude/commands/improve.md
+@@ -10 +10 @@
+-4. Have `agent-architect` apply exactly the proposal's diff, nothing more.
++4. Apply exactly the proposal's diff yourself, nothing more.
+```
+
+```diff
+--- a/.claude/agents/ROSTER.md
++++ b/.claude/agents/ROSTER.md
+@@ -3 +3 @@
+-... Keep this file current: `agent-architect` updates it whenever an agent changes.
++... Keep this file current whenever an agent changes.
+@@ -14 +13,0 @@
+-| `agent-architect` | opus / medium | read + edit, Bash (`graphify` only) | `ponytail` | A new or changed agent when the roster has a gap |
+@@ -19 +18 @@
+-- **Long runners** (`architect`, `agent-architect`, `reviewer`, `builder`) carry ...
++- **Long runners** (`architect`, `reviewer`, `builder`) carry ...
+@@ -29 +28 @@
+-- The team is 7 agents (the range is 6–10); ...
++- The team is 6 agents (the range is 6–10); a new agent: frontmatter fields in exact camelCase (`name`, `description`, `model`, `effort`, `tools` least privilege, `skills`, `maxTurns`; `memory: project` only where it earns its cost), haiku for lookups, sonnet for routine and careful work, opus for architecture, every code-writing agent preloads `ponytail` and says it never cuts tests; ...
+```
+
+and delete `.claude/agents/agent-architect.md`. The apply must grep `.claude/`, `docs/` and `tests/` for `agent-architect` afterwards (FEATURE-MAP and the write-guard tests may name it; the current grep of `.claude/` finds only the lines above).
+
+**Expected effect:** about 23 fewer lines in `.claude/agents/` (195 to about 173), one fewer agent description in every session, and a rule that matches what happens.
+
+**Measure:** prompt lines (303 to about 281); `/improve` runs that need a different agent (target 0); `improve:` commits that go through `reviewer` (all, as now).
