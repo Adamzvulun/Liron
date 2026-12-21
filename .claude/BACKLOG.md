@@ -3,6 +3,7 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
+- **Plan the five items in [TO-PLAN](../docs/process/TO-PLAN.md)** (Adam, 2026-12-21: "plan all that", HANDOFF 243): Nour's introduction, Settings' clutter, the guidebook's look, the duplicate daily goal, a full QA, UX and UI check. Research, docs, epics and issues, then wait for his go.
 - The admin dashboard's last issues (W237): PR #894 merged 2026-12-13; #843 merged (#895); #851 merged (#896); #860 merged (#897). Done; #861 waits for the keeper's room (Adam's b, 2026-12-14).
 
 - **Token audit** (2026-12-12): done, PRs #811 and #812; the next `/away` is the sonnet trial (HANDOFF 231).
@@ -34,7 +35,8 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 
 
 ## 2. Claude thinks it needs Adam (one-word answers)
-- **Retro 14 proposals** (2026-12-15, `.claude/improve/PROPOSALS.md`): #61 `/retro` applies its small ones and a due retro runs at handoff: **yes** (`/improve 61`). #62 roll up the old CHANGELOG: **yes** (`/improve 62`). #63 delete `agent-architect`: **no for now**.
+- **Retro 15 proposals** (2026-12-21, `.claude/improve/PROPOSALS.md`): #64 `reviewer` fails a fix for a reported bug whose cause wasn't shown: **yes** (`/improve 64`). #65 builds done inline read `builder.md` first: **yes** (`/improve 65`). #67's hook comment (one stale line in `session-start.sh`): **yes**.
+- **Retro 14 proposals** (2026-12-15, `.claude/improve/PROPOSALS.md`): #61 applied. #62 roll up the old CHANGELOG: **yes** (`/improve 62`). #63 delete `agent-architect`: **no for now**.
 - Earlier: Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.
 
 ## 3. Only Adam can do these (workarounds tried)
