@@ -1,6 +1,6 @@
 # Nour, Settings and the Guidebook: mockups v0 (2026-12-21)
 
-**Status:** waiting for Adam's OK. The plan is [guide-settings-qa-2026-12-21.md](../../research/guide-settings-qa-2026-12-21.md).
+**Status:** approved by Adam (2026-12-21, "Yes to all"); not built yet, waiting for his go to build. The plan is [guide-settings-qa-2026-12-21.md](../../research/guide-settings-qa-2026-12-21.md).
 
 Drawn inside the real app, with its own paintings, fonts and colors, and a made-up player. They are pictures: nothing in them is built. `mock.css` holds the styles, as a starting point.
 
