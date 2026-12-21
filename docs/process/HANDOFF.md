@@ -1,6 +1,6 @@
 # Handoff for the next Claude session
 
-- **Latest:** 2026-12-21, **start at item 247**: the audit, Your House, the halls and the square are planned and filed; everything waits for Adam's go. Before it, item 246: the audit and Your House planned. Before it, item 245: Adam approved the plan of item 244 and asked for three more things to plan, with no building. Before it, item 244 (his five things planned), item 243 (the iPhone crash, the handoff format), item 242: #937 built (mark an error fixed, Happening or Quiet) and #819 built; `/away` goes on with #820, #821, then epic #825 (#826–#829). Before it: item 241 (retro 14, #60 applied; #61–#63 wait for Adam), item 240 (the keeper's room built on dev), item 239 (the room half built).
+- **Latest:** 2026-12-21, **start at item 248**: Adam sleeps, and planning goes on: a look of the site's own, then more to improve. Before it, item 247: the audit, Your House, the halls and the square are planned and filed; everything waits for Adam's go. Before it, item 246: the audit and Your House planned. Before it, item 245: Adam approved the plan of item 244 and asked for three more things to plan, with no building. Before it, item 244 (his five things planned), item 243 (the iPhone crash, the handoff format), item 242: #937 built (mark an error fixed, Happening or Quiet) and #819 built; `/away` goes on with #820, #821, then epic #825 (#826–#829). Before it: item 241 (retro 14, #60 applied; #61–#63 wait for Adam), item 240 (the keeper's room built on dev), item 239 (the room half built).
 - **Written:** 2026-11-03, during the overnight run; updated 2026-11-15 at the end of a session (items 54–59) and in the next session (items 60–64); updated 2026-11-04 (Arabic sprint, review fixes) and 2026-11-05 (the review's last items #120–#122; Adam's findings #123–#126, fixed in #128–#131), 2026-11-06 (the Groq check) and 2026-11-09 (E10: ADRs 0032–0034, #47, #46; that night E12 and E11). Adam told Claude to keep working through the plan, make the calls he'd make, research what needs researching, and keep working properly with git.
 - **Read first:** [STATUS](STATUS.md) for the full picture and the environment facts, then this file for what just happened and what's next.
 - **Starting prompt:** [next-session-prompt.md](next-session-prompt.md) is what Adam pastes to start the next session.
@@ -1045,6 +1045,23 @@
    - **Next, in order (Adam's OK):** measure the by-ear path (the eval with the lyrics withheld, about $1.50); an optional "paste the lyrics" box for a song LRCLIB lacks (this widens the spec's 2026-11-23 rule "the player pastes a link, and that's all": the box is optional, never asked for); research more lyrics sources and bring Adam the facts. **Never send lyrics to LRCLIB** (Adam: no).
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
+
+248. **2026-12-21 (end of W247): Adam goes to sleep; W248 plans on without him, planning only.** He starts it himself by pasting [the prompt](next-session-prompt.md). His words, whole (finishing W247 and the prompt are done, the rest is W248's):
+
+   > when you finish i want to go to sleep but i am sure there are more things to improve like the ones i told you about and i trust you can find and think of some more.
+   > tell me what to paste in the new session so youll be able to continue
+   > then i want to go to sleep and you continue only planning
+   > i want you to run until you are out of usage, without me, deal with everyything yourslef like you think i would
+   > one vision of mine is to make the sites are look less ai generated because now it looks very "claudy"
+   > so try searching how to convert out design to something unique that doesnt look vibecoded, you can and have my premission to use outside tools for design and modeling and whatever you want.
+   > maybe you can also plan that vision
+   > you have a lot to do
+   > good luck
+   > dont dissapoint me
+   > i trust you
+
+   - **New from him:** a look of the site's own, "less ai generated". He allows outside tools for design and modeling. Read as free ones only: money, shared data and lock-in still go to him as explicit questions.
+   - **Read as:** he leaves the choices to Claude while he sleeps, so ADR 0069 and 0070 are planned as yes, provisional. The go to build is still his ("only planning").
 
 247. **2026-12-21 (session W247): the halls, the square and all the issues are planned; everything waits for Adam's go.** Planning only: no app code changed. His words are in item 246.
    - **Done:** a layout for the Caravanserai, the Signal Tower and the square on a phone and on desktop, drawn with the app's own painters and looked at: [places-v1](../design/places-v1/README.md), and [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md) (Proposed): two rooms in each hall, words at their real size, one bar for the next step. "The lobby in general" is read as the square.

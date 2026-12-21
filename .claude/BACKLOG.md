@@ -3,6 +3,7 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
+- **Planning only, while Adam sleeps (2026-12-21, HANDOFF 248):** a look of the site's own, "less ai generated", then more to improve like what he named. Epics and issues, no building.
 - **Planned, not to be built until Adam says go** (2026-12-21; HANDOFF 247). The build order for everything: [the plan](../docs/research/home-places-quality-2026-12-21.md).
     1. #990 alone: an open tab breaks at a release; then #972 (approved): a false line on gems
     2. #987 a professional base, first part: #991 to #996

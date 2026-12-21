@@ -1,14 +1,46 @@
-# Prompt for the next Claude session (rewritten 2026-12-13, HANDOFF 236)
+# Prompt for the next Claude session (rewritten 2026-12-21, HANDOFF 248)
 
 Used when Adam starts the session himself: paste everything below the line as its first message. By default Claude starts the next session itself with `/handoff` (Adam, 2026-12-13), and `/handoff` rewrites this file only when Adam says he'll start one.
 
 ---
 
-Continue Waymark (repo Liron) as session **W237**. Reply to me in at most 6 lines before you start.
+We're continuing work on Waymark, my learning hub for Arabic and Morse (repo: Liron), as session W248. Everything I asked for so far is planned and filed, and nothing of it is built: the audit (#987), the halls and the square (#988), Your House (#989), and my earlier four epics (#961, #964, #971, #978), in one build order. I'm asleep: plan on without me. Reply in at most 6 lines before you start, then keep going; don't wait for an answer.
 
-1. First, title this session: get your own session id from `get_session` (claude-code-remote, called with no session id), then call `set_session_title` with that id and `W237 · Waymark: admin dashboard #843 → #851 → #860`, and `set_session_tags` (`session_ids` [that id], `add` `["waymark", "W237"]`). If those tools aren't there, tell me and I'll name it.
-2. Check your setup before anything else. All three must be true: a `Session setup:` line from the session-start hook is in your context; `reviewer` and `builder` are among the Agent tool's types; `/handoff` and `/away` are in your skills. If any is missing, the session started before the repo was cloned (a race on a prewarmed container): tell me exactly what's missing and do nothing else.
-3. In the repo (your working folder): `git fetch origin claude/compaction-rule && git switch claude/compaction-rule && git pull origin claude/compaction-rule`, then `git merge-base --is-ancestor bca156d HEAD` must succeed.
-4. Read `.claude/CLAUDE.md`, `docs/process/STATUS.md`, HANDOFF item 236 and `.claude/BACKLOG.md`, and follow them.
-5. Then do what I asked, and nothing else: the admin dashboard. First re-review PR #894 (`claude/compaction-rule` into dev) with `reviewer`, fix what it finds, and merge it once CI is green. Then build #843 (Accept sends the invite email), then #851, then #860, each as its own PR into dev, built by `builder`, reviewed by `reviewer`, the local checks passing, and merged only when CI is green. #861 (the release) waits for me.
-6. When it's time for a new session (CLAUDE.md, *Fresh sessions*), start it yourself with `/handoff`, until I say I'll start one myself.
+Before anything else:
+1. Get your own session id (`get_session` with no id), title the session `W248 · Waymark: a look of its own, and more to improve` (`set_session_title`) and tag it `waymark` and `W248` (`set_session_tags`).
+2. Check your setup: a `Session setup:` line from the session-start hook is in your context, `reviewer` and `builder` are among the Agent tool's types, and `/handoff` and `/away` are in your skills. If any is missing, tell me exactly what and do nothing else.
+3. In the repo (your working folder), run `git fetch origin dev` and `git checkout -B claude/plan-own-look origin/dev`; `docs/process/HANDOFF.md` must have an item 248. If it doesn't, W247's PR isn't merged yet: use `origin/claude/plan-home-and-quality` instead.
+4. Read `.claude/CLAUDE.md`, then `docs/process/STATUS.md` (including its environment facts), then `docs/process/HANDOFF.md` items 247 and 248, then `.claude/BACKLOG.md`. Follow them.
+
+My last message, word for word (parts 1 and 2, finishing and this prompt, are done; the rest is yours):
+> when you finish i want to go to sleep but i am sure there are more things to improve like the ones i told you about and i trust you can find and think of some more.
+> tell me what to paste in the new session so youll be able to continue
+> then i want to go to sleep and you continue only planning
+> i want you to run until you are out of usage, without me, deal with everyything yourslef like you think i would
+> one vision of mine is to make the sites are look less ai generated because now it looks very "claudy"
+> so try searching how to convert out design to something unique that doesnt look vibecoded, you can and have my premission to use outside tools for design and modeling and whatever you want.
+> maybe you can also plan that vision
+> you have a lot to do
+> good luck
+> dont dissapoint me
+> i trust you
+
+What's next, in order, all of it planning:
+1. **A look of its own (my vision: "less ai generated", not "claudy", not "vibecoded").** First look at the real site: screenshot every screen on a phone and a computer, and name exactly what makes it look generated (fonts, colors, cards, borders, glows, spacing, icons, the paintings, the words). Then research with sources: what people recognize as an AI look, and how sites and games with a strong look of their own got it. Work out two or three really different directions that fit Arabic, Morse and the traveler's city, mock up the same few screens in each on a phone and a computer, look at them, and pick one as you think I would, marked provisional. Write it as a proposed ADR and a plan, with the pictures in `docs/design/`, then epics and issues of 30–60 minutes.
+2. **Fit it to what is already planned.** Say which of the filed issues the new look changes or should come before, and put it in the one build order (`docs/research/home-places-quality-2026-12-21.md`), so nothing is built twice.
+3. **Find more to improve, like the things I told you about.** Use the site as a player would, in every place, on a phone and a computer: what is flat, cramped, confusing, dull or unfinished. Only real needs, each checked in the code, on the screen or in the docs and against the issues that exist. Plan each the same way.
+4. **Leave me a short report for the morning:** the pictures first, what you found, what you decided for me and how to undo it, and the few choices that are mine, each answerable in one word with your recommendation.
+
+Waiting for me (don't do these; don't ask again what I've answered):
+- the go to build anything, the approved epics included
+- ADR 0069 (Your House) and ADR 0070 (the halls): plan as if they are yes, provisional
+- whether the square stays up on my iPhone on dev; the release (#861), the live keeper account (#923) and #844; retro proposals #62 to #65 and #67's hook comment
+
+Rules:
+- Planning only: no change to the app's code. Throwaway mockup code stays out of the app.
+- Work until the usage runs out or there is no real planning left. Never invent work to fill the time. Decide what comes up as you think I would, take the option that can be undone, and log it in the HANDOFF item under "Decisions while Adam was away".
+- You may use outside tools for design and modeling. Free ones only: anything that costs money, needs an account in my name, shares players' or my data, or locks us in waits for me. Check the license of anything we would keep.
+- Don't release, don't ask the release question, and send no invites. Start no older queue work (#820, #821, #825–#829, #947).
+- Branch from `dev`, PRs into `dev`; merge once the reviewer passes and CI is green, never on a red check. Local checks before every PR: `docs/process/CI.md`, Locally. For the reviewer, save the issue texts to files and give it one epic at a time; it can't run `gh`.
+- Commit and push after each step, and keep STATUS, HANDOFF and BACKLOG current, so a cut-off loses nothing. If an action is refused, follow CLAUDE.md's refusal rule.
+- When it's time for a new session, start it yourself with `/handoff`, with this same message and these rules.
