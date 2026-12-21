@@ -3,7 +3,7 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- **Planning only, his newest ask (2026-12-21), no building:** an audit of the site against professional practice, Your House reworked (bigger, depth, real movement), and the Caravanserai, the Signal Tower and the lobby spaced out. His words and the list: HANDOFF 245. Pictures of now: [places-v0](../docs/design/places-v0/README.md).
+- **Planning only, his newest ask (2026-12-21), no building:** an audit of the site against professional practice, Your House reworked (bigger, depth, real movement), and the Caravanserai, the Signal Tower and the lobby spaced out. His words and what is left: HANDOFF 246. Done: the [audit](../docs/process/reviews/2026-12-21-professional-audit.md) and Your House ([ADR 0069](../docs/decisions/0069-your-house-seen-from-the-corner.md) proposed, [mockups](../docs/design/home-v1/README.md)). Left: the halls and the square ([pictures of now](../docs/design/places-v0/README.md)), then the issues and the report.
 - **Adam's five items, planned and approved 2026-12-21 ("Yes to all"), not to be built until he says go** ([plan](../docs/research/guide-settings-qa-2026-12-21.md), [mockups](../docs/design/guide-settings-v0/README.md), ADR 0068 accepted). Then, in this order:
     1. #961 meet Nour first: #962, #963
     2. #964 Settings, and one home for the daily goal: #965 to #970
