@@ -1046,6 +1046,17 @@
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
 
+249. **2026-12-21 (session W248): three redrawn samples of the square wait for Adam's pick. Planning only; no app code changed.** The prompt in item 248 still holds, with these messages of his on top, word for word, newest last:
+   > I didnt tell you to create a whole new design / I told you to make the make the current design look less vibecoded, unslop. / Make it look not generic / While keeping the design patterms and language, layout and functionality.
+
+   > Now you went to the other side / I mean rework the drawings and design. Create it anew but in the same spirit and concept, not same art style, new models and stuff, like you reworked the house type of stuff
+
+   > Thats too realistic / Should still be cartoony, just redrawn / Like the house we rebuilt before / Give me 3 different samples of what you think i mean and ill choose what i like
+
+   - **Done:** [three samples](../design/redrawn-v0/README.md), cartoon, new models, the square on a computer and a phone: A from the corner like Your House, B crooked storybook, C lamplit evening. Claude recommends A.
+   - **Dropped:** three whole new designs, a restyle of the panels only, and a realistic 3D miniature.
+   - **Next step:** Adam picks. Ask "After you approve, plan only, or also build?" Then draw the other screens in that style, write ADR 0071 (it may amend ADR 0025, no image files, and for C ADR 0006, outlines), plan it into the build order, and go on with the prompt's steps 2 to 4.
+
 248. **2026-12-21 (end of W247): W248 makes three looks, Adam picks one and goes to sleep, and it plans on without him. Planning only.** He starts it himself by pasting [the prompt](next-session-prompt.md). His words, whole (finishing W247 and the prompt are done, the rest is W248's):
 
    > when you finish i want to go to sleep but i am sure there are more things to improve like the ones i told you about and i trust you can find and think of some more.
