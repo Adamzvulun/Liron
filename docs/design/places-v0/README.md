@@ -1,6 +1,6 @@
 # Your House, the halls and the square: as they are now (2026-12-21)
 
-**Status:** the "before" pictures for a plan that isn't written yet (HANDOFF 245). Adam finds Your House flat, small and "too 2D", and the Caravanserai, the Signal Tower and the lobby "too cramped and messy".
+**Status:** the "before" pictures. The plans they led to: [the halls and the square](../places-v1/README.md) and [Your House](../home-v1/README.md). Adam finds Your House flat, small and "too 2D", and the Caravanserai, the Signal Tower and the lobby "too cramped and messy".
 
 Taken from the production build with a made-up player, at 1280 × 720 and 412 × 839 (Pixel 7).
 
