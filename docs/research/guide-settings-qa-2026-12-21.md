@@ -1,6 +1,6 @@
 # Nour, Settings, the daily goal, the Guidebook and the full check: plan (2026-12-21)
 
-**Status:** planned, waiting for Adam's go. Nothing here is built.
+**Status:** approved by Adam on 2026-12-21 ("Yes to all"), with every recommendation. Nothing is built yet: he asked for planning only, so the build waits for his go.
 
 **Adam's words** (TO-PLAN, 2026-12-14 and 2026-12-21):
 - "Nour presents himslef first in his own section instead of inside the first one - it is random and not intuitive to understand who that is and what he does"
