@@ -1,7 +1,7 @@
 ---
 description: Move the work to a fresh cloud session, so the context starts small again
 ---
-Adam's OK to move (2026-12-12): Claude runs this itself when CLAUDE.md's *Fresh sessions* trigger is met, and tells him in one line. **Claude starts the new session itself by default (Adam, 2026-12-13), until Adam says he'll start one;** then do steps 1–2, write the prompt (*The prompt*, below) into `docs/process/next-session-prompt.md` (with one more setup line, first: the session gets its own id from `get_session` with no id, then titles itself `W<N> · …` with `set_session_title` and tags itself with `set_session_tags`), push, and tell him it's ready to paste. Extra words, if any: $ARGUMENTS
+Adam's OK to move (2026-12-12): Claude runs this itself when CLAUDE.md's *Fresh sessions* trigger is met, and tells him in one line. **Claude starts the new session itself by default (Adam, 2026-12-13), until Adam says he'll start one;** then do steps 1–2, write the prompt (*The prompt*, below) into `docs/process/next-session-prompt.md` (with one more item at the top of its *Before anything else* list: the session gets its own id from `get_session` with no id, then titles itself `W<N> · …` with `set_session_title` and tags itself with `set_session_tags`), push, and tell him it's ready to paste. Extra words, if any: $ARGUMENTS
 
 1. Finish or park what is running: no merge-when-green or agent still going, the tree clean, and every commit pushed. Note the pushed sha.
 2. Write the next HANDOFF item (this is the move Adam's HANDOFF rule waits for): what was done, open PRs, decisions (copy in any "Decisions while Adam was away" list still only in BACKLOG), what waits for Adam, and the exact next step. Bring STATUS and BACKLOG up to date, and point the "Latest" line at the top of HANDOFF.md (line 3) at the new item. Commit and push.
@@ -18,7 +18,7 @@ Adam's OK to move (2026-12-12): Claude runs this itself when CLAUDE.md's *Fresh 
 
 ## The prompt
 
-One format whoever starts the session (Adam, 2026-12-21: the one he pasted by hand). Written in his voice, complete enough to act on without this chat; a section with nothing to say is left out. The repo is public and the prompt may be saved in it: no secrets or personal data.
+One format whoever starts the session (Adam, 2026-12-21: the one he pasted by hand). Written in his voice, complete enough to act on without this chat; an empty *My last message* or *Waiting for me* is left out, and if his ask is done, *What's next* says to report to him and wait. The repo is public and the prompt may be saved in it: no secrets or personal data.
 
 ```
 We're continuing work on Waymark, my learning hub for Arabic and Morse (repo: Liron), as session W<N>. <Where it stands, 2–4 sentences: what is live, what was just merged into dev, what is open or unverified.> Reply to me in at most 6 lines before you start.
