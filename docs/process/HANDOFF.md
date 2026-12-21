@@ -1,6 +1,6 @@
 # Handoff for the next Claude session
 
-- **Latest:** 2026-12-21, **start at item 248**: Adam sleeps, and planning goes on: a look of the site's own, then more to improve. Before it, item 247: the audit, Your House, the halls and the square are planned and filed; everything waits for Adam's go. Before it, item 246: the audit and Your House planned. Before it, item 245: Adam approved the plan of item 244 and asked for three more things to plan, with no building. Before it, item 244 (his five things planned), item 243 (the iPhone crash, the handoff format), item 242: #937 built (mark an error fixed, Happening or Quiet) and #819 built; `/away` goes on with #820, #821, then epic #825 (#826–#829). Before it: item 241 (retro 14, #60 applied; #61–#63 wait for Adam), item 240 (the keeper's room built on dev), item 239 (the room half built).
+- **Latest:** 2026-12-21, **start at item 248**: a look of the site's own: three looks first, and Adam picks one before he sleeps; then planning goes on without him. Before it, item 247: the audit, Your House, the halls and the square are planned and filed; everything waits for Adam's go. Before it, item 246: the audit and Your House planned. Before it, item 245: Adam approved the plan of item 244 and asked for three more things to plan, with no building. Before it, item 244 (his five things planned), item 243 (the iPhone crash, the handoff format), item 242: #937 built (mark an error fixed, Happening or Quiet) and #819 built; `/away` goes on with #820, #821, then epic #825 (#826–#829). Before it: item 241 (retro 14, #60 applied; #61–#63 wait for Adam), item 240 (the keeper's room built on dev), item 239 (the room half built).
 - **Written:** 2026-11-03, during the overnight run; updated 2026-11-15 at the end of a session (items 54–59) and in the next session (items 60–64); updated 2026-11-04 (Arabic sprint, review fixes) and 2026-11-05 (the review's last items #120–#122; Adam's findings #123–#126, fixed in #128–#131), 2026-11-06 (the Groq check) and 2026-11-09 (E10: ADRs 0032–0034, #47, #46; that night E12 and E11). Adam told Claude to keep working through the plan, make the calls he'd make, research what needs researching, and keep working properly with git.
 - **Read first:** [STATUS](STATUS.md) for the full picture and the environment facts, then this file for what just happened and what's next.
 - **Starting prompt:** [next-session-prompt.md](next-session-prompt.md) is what Adam pastes to start the next session.
@@ -1046,7 +1046,7 @@
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
 
-248. **2026-12-21 (end of W247): Adam goes to sleep; W248 plans on without him, planning only.** He starts it himself by pasting [the prompt](next-session-prompt.md). His words, whole (finishing W247 and the prompt are done, the rest is W248's):
+248. **2026-12-21 (end of W247): W248 makes three looks, Adam picks one and goes to sleep, and it plans on without him. Planning only.** He starts it himself by pasting [the prompt](next-session-prompt.md). His words, whole (finishing W247 and the prompt are done, the rest is W248's):
 
    > when you finish i want to go to sleep but i am sure there are more things to improve like the ones i told you about and i trust you can find and think of some more.
    > tell me what to paste in the new session so youll be able to continue
@@ -1060,6 +1060,13 @@
    > dont dissapoint me
    > i trust you
 
+   Then, before W248 started, word for word:
+
+   > Maybe before we let the new session run on the plans, let it generate the 3 looks we talked about, but let me pick one before I go to sleep, and then if I like it, I'll confirm and then go to sleep and make it work.
+
+   > No, I don't like this prompt. Don't tell him to do just enough research. Don't tell him to be quick. I can wait a bit before I go to sleep. Make sure he does the proper research, doesn't skip over anything. Just the same prompt that you gave me before. Full research, full design, without skipping anything. Then I approve what I like, and then he continues with his tasks. Don't let time or hurry or token usage be above quality code and design.
+
+   - **So:** full research and three full designs first, then W248 stops until he approves a look; only then the rest, while he sleeps. "Make it work" is read as going on with the planning; W248 asks him "plan only, or also build?" when it shows the looks.
    - **New from him:** a look of the site's own, "less ai generated". He allows outside tools for design and modeling. Read as free ones only: money, shared data and lock-in still go to him as explicit questions.
    - **Read as:** he leaves the choices to Claude while he sleeps, so ADR 0069 and 0070 are planned as yes, provisional. The go to build is still his ("only planning").
 

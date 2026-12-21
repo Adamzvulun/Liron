@@ -54,6 +54,7 @@ One entry per applied proposal, newest first. Each is its own commit `improve: <
 
 | Date | Proposal | Change | Commit | Metric expected to move | Verdict |
 |------|----------|--------|--------|-------------------------|---------|
+| 2026-12-21 | Adam's correction (a prompt said "be quick" and "just enough research") | CLAUDE.md: quality comes before speed and tokens | 4680c7f, 3f17a49 | prompts or briefs that ask for less than the full work (target 0) | |
 | 2026-12-21 | #68 | BACKLOG's finished 2026-12-10 entries deleted (small) | 98efd50 | BACKLOG.md size (16.2 KB; target under 12 KB) | pending |
 | 2026-12-21 | #67 | `/retro` commits each applied proposal alone; `/scoreboard` says a retro is due (small; the hook comment waits for Adam) | c4a49ee | commits that bundle a retro and a proposal (target 0); tasks since the last retro when it runs (11; target 15 or fewer) | pending |
 | 2026-12-21 | #66 | LOG legend: a reported bug is `rework` until the fix is confirmed; `passed` and `fixed-after-review` mapped (small) | 869c4bf | Result cells off the legend (7 of 11; target 2 or fewer) | pending |
