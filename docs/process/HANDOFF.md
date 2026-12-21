@@ -1049,7 +1049,7 @@
 247. **2026-12-21 (session W247): the halls, the square and all the issues are planned; everything waits for Adam's go.** Planning only: no app code changed. His words are in item 246.
    - **Done:** a layout for the Caravanserai, the Signal Tower and the square on a phone and on desktop, drawn with the app's own painters and looked at: [places-v1](../design/places-v1/README.md), and [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md) (Proposed): two rooms in each hall, words at their real size, one bar for the next step. "The lobby in general" is read as the square.
    - **Filed:** epics #987 (the audit's fixes), #988 (the halls and the square) and #989 (Your House), 40 issues, #990 to #1029, and [one plan](../research/home-places-quality-2026-12-21.md) with the build order that fits the approved epics. #962, #966, #967, #975 and #979 got one line each, marked "Added 2026-12-21".
-   - **Next step, only once he says go:** #990, alone. Then the plan's order. On his yes, set ADRs 0069 and 0070 to Accepted with what he chose.
+   - **Next step, only once he says go:** #990, alone, then #972, then the plan's order. On his yes, set ADRs 0069 and 0070 to Accepted with what he chose.
    - **Asked, waiting for him:** ADR 0070 yes or no; ADR 0069 yes or no; the build order, or the house first. My picks: yes, yes, the order as written.
    - **Still holds:** "Don't release, don't ask the release question, and send no invites." No older queue work (#820, #821, #825–#829, #947) unless he names it.
    - **Waits for Adam:** also whether the square stays up on his iPhone on dev; release #861, #923, #844; retro proposals #62, #63, #64, #65 and #67's hook comment. Don't ask again.

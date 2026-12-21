@@ -10,7 +10,7 @@ Adam, 2026-12-21: "space out the caravanserai, the signal tower, and the lobby i
 
 Two causes, both in the code:
 - **Every word is part of the picture.** The painting is 1,920 wide and shrinks to fit, and the signs, the story and the rank shrink with it. At 1280 px the smallest sign reads 7.3 px ([audit](../process/reviews/2026-12-21-professional-audit.md), finding 2).
-- **Everything is on one screen.** The Caravanserai has seven stations, the Tower five, and each adds a story card and a rank banner. On a phone nothing in the painting is named, so nine boxes repeat it below, 1,738 to 1,819 px down.
+- **Everything is on one screen.** The Caravanserai has seven stations, the Tower five, and each adds a story card and a rank banner. On a phone nothing in the painting is named, so boxes repeat it below: nine in the Caravanserai and seven in the Tower, on pages 1,819 and 1,738 px tall.
 
 ## Options considered
 1. **Tidy the one room.** Bigger signs, the story and the rank behind buttons. Cheapest. At a readable size seven signs still crowd the Caravanserai, and a phone still needs the list of boxes.

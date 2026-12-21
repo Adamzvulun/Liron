@@ -4,13 +4,13 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 
 ## In progress
 - **Planned, not to be built until Adam says go** (2026-12-21; HANDOFF 247). The build order for everything: [the plan](../docs/research/home-places-quality-2026-12-21.md).
-    1. #990 alone: an open tab breaks at a release
+    1. #990 alone: an open tab breaks at a release; then #972 (approved): a false line on gems
     2. #987 a professional base, first part: #991 to #996
     3. #964 Settings, and one home for the daily goal (approved, ADR 0068): #965 to #970
     4. #988 the halls and the square (ADR 0070, proposed): #1002 to #1013
     5. #961 meet Nour first (approved): #962, #963
     6. #989 Your House (ADR 0069, proposed): #1014 to #1029
-    7. #971 the Guidebook (approved): #972 to #977
+    7. #971 the Guidebook (approved): #973 to #977
     8. #987, the rest: #997 to #1001
     9. #978 the full check (approved): #979 to #985 (#984 is Adam's, on his iPhone)
 - The admin dashboard's last issues (W237): PR #894 merged 2026-12-13; #843 merged (#895); #851 merged (#896); #860 merged (#897). Done; #861 waits for the keeper's room (Adam's b, 2026-12-14).

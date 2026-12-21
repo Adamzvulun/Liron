@@ -13,13 +13,13 @@
 
 ## Build order, with the four epics already approved
 
-1. **#990** alone: an open tab breaks at every release, the next one included.
+1. **#990** alone: an open tab breaks at every release, the next one included. Then **#972** (approved), out of its epic's turn: the Guidebook tells players something false about gems today.
 2. **#991 to #996:** room in the startup script, then the sizes, the button, the panel and the way back. Every screen after this is built from them, so none is built twice.
 3. **#964, Settings** (approved): #965 to #970.
 4. **#988, the halls and the square:** #1002 to #1013.
 5. **#961, meet Nour first** (approved): #962, #963. Nour points at the line that says what to do next, and #1010 moves that line.
 6. **#989, Your House:** #1014 to #1029.
-7. **#971, the Guidebook** (approved): #972 to #977. It describes and pictures the places, so it comes after them.
+7. **#971, the Guidebook** (approved): #973 to #977. It describes and pictures the places, so it comes after them.
 8. **The rest of #987:** #997 to #1001.
 9. **#978, the full check** (approved): it walks the finished site.
 
@@ -32,7 +32,7 @@ Each issue is one PR of about 30–60 minutes, says when it is done, and names w
 - **#987 a professional base (the audit's fixes)**
   - #990 An open tab survives a release
   - #991 The startup script: load later what the square doesn't need (after #990)
-  - #992 The startup script: the database library's unused parts (after #991)
+  - #992 Research: can the database library's unused parts load later? (after #991)
   - #993 One scale for type, spacing and corners (after #990)
   - #994 One Button (after #993)
   - #995 One Panel, and the rest of the buttons (after #994)
@@ -41,7 +41,7 @@ Each issue is one PR of about 30–60 minutes, says when it is done, and names w
   - #998 High contrast mode shows what is on (after #995)
   - #999 Red only for problems (after #997)
   - #1000 The Arena's empty page says what to do (after #995)
-  - #1001 Small slips: titles, two links, one role and an emoji (after #996)
+  - #1001 Small slips: titles, small tap areas, one role and an emoji (after #996)
 - **#988 the halls and the square, with room to breathe**
   - #1002 The hall's frame: rooms, signs, the Next bar and panels (after #995, #996)
   - #1003 The Tower's ground floor, repainted (after #1002)
@@ -85,8 +85,8 @@ Measured on 2026-12-21 from a build's source map, before compression. The whole 
 |---|---|---|
 | React's DOM library | 207 | Yes |
 | Supabase: signing in | 100 | Yes |
-| Supabase: live connections | 58 | No: only once friends are there (#992) |
-| Supabase: files | 28 | No: only for media (#992) |
+| Supabase: live connections | 58 | No: only once friends are there (#992 finds out if it can wait) |
+| Supabase: files | 28 | No: only for media (#992, the same) |
 | Supabase: the rest | 30 | Yes, mostly |
 | The city's painter | 38 | Yes |
 | The figure's painter and looks | 44 | Yes |
