@@ -550,6 +550,19 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 - ☑ (not built) Hero parallax (#699): closed with Adam's OK (2026-12-10); reopen if the street ever feels flat.
 - ☑ (not built) A separate FAQ page (#722): Adam, 2026-12-10: no separate page; Nour's window keeps the FAQ.
 
+## The new look, and the epics around it (planned 2026-12-21 and 22)
+
+Adam, 2026-12-22: "Yes to all, continue building". The order, and what each issue waits for, is [the one build order](../research/the-new-look-2026-12-22.md#the-one-build-order); the issues hold the tasks. A box here is an epic, ticked when it closes. Listed in that order.
+
+### ☐ #987 · A professional base: the audit's fixes (first part, then the rest after the Guidebook)
+### ✅ #964 · Settings, tidied, and one home for the daily goal ([ADR 0068](../decisions/0068-settings-one-page-one-home.md))
+### ☐ #1033 · The new look: dark wood, and the city in pictures ([ADR 0071](../decisions/0071-the-city-in-pictures.md))
+### ☐ #988 · The halls and the square, with room to breathe ([ADR 0070](../decisions/0070-two-rooms-in-each-hall.md); built with #1033)
+### ☐ #961 · Meet Nour first
+### ☐ #989 · Your House, seen from the corner ([ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md))
+### ☐ #971 · The Guidebook, a real book
+### ☐ #978 · The full QA, UX and UI check
+
 ## Parked: ordered after everything above, each waiting on Adam
 
 All parked work is grouped in the epic [#308](https://github.com/Adamzvulun/Liron/issues/308).
@@ -557,7 +570,7 @@ All parked work is grouped in the epic [#308](https://github.com/Adamzvulun/Liro
 | Item | Why it waits | What un-parks it |
 |---|---|---|
 | **The regulars speak aloud** ✅ in v1.17.0 (#342, ADR 0064) | Built free on Gemini after Adam passed the sample voices (2026-12-10). | Nothing: Azure only if the free quota proves too small (Adam's call, money). |
-| More Arabic word chapters (#565) | The deck is used up. Maknuune is CC BY-SA, so anything built from it must be shared alike. | Adam's call on Maknuune or another source. |
+| More Arabic word chapters (#565) ✅ | Answered: the source is Maknuune ([ADR 0065](../decisions/0065-more-words-from-maknuune.md)), and chapters 114–124 are live. Adult and toilet words were skipped on purpose (Adam, 2026-11-15). | Nothing: batch 2 is epic #825. |
 | Recordings for the phrases the deck lacks (#566), the forms to a woman | No free, licensed source could be verified ([research](../research/phrase-audio-sources.md)); our own four phrases are built (#769). | A verified source for those forms. |
 | Pronunciation scoring (#564) | No free service does it (ADR 0013). Azure's does. | The Azure answer above. |
 
