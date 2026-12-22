@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as house from '../city/paintHouse.ts';
 import {
   FURNITURE_PIECES,
+  parseLayout,
   ROOF,
   ROOF_STARTER,
   STARTER,
@@ -19,6 +20,34 @@ const defs = new Map<string, PieceDef>(STARTER_PIECES.map((d) => [d.id, d]));
 const moved = (id: string, at: [number, number]): Layout => ({
   ...STARTER,
   pieces: STARTER.pieces.map((p) => (p.id === id ? { ...p, at } : p)),
+});
+
+describe('a piece in the bigger floor the database takes (#1016)', () => {
+  const chairAt = (at: [number, number]): Layout => ({
+    ...STARTER,
+    pieces: [...STARTER.pieces, { id: 'home-chair', at, facing: 'left' }],
+  });
+  const all = new Map<string, PieceDef>(
+    [...STARTER_PIECES, ...FURNITURE_PIECES].map((d) => [d.id, d]),
+  );
+
+  it('is read, and left out of today’s picture', () => {
+    for (const at of [
+      [13, 9],
+      [3, 9],
+      [3, 5],
+      [12, 0],
+    ] as [number, number][]) {
+      const layout = parseLayout(chairAt(at));
+      expect(layout).toEqual(chairAt(at));
+      expect(paintHome(chairAt(at), all)).toBe(paintHome(STARTER, all));
+      expect(homeLayers(chairAt(at), all)).toEqual(homeLayers(STARTER, all));
+    }
+  });
+
+  it('still draws one in the last square of today’s floor', () => {
+    expect(paintHome(chairAt([11, 4]), all)).not.toBe(paintHome(STARTER, all));
+  });
 });
 
 describe('the room on the stage (projection.ts)', () => {
