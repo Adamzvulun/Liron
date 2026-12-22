@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { everyRow } from '../../../tests/everyRow.ts';
 import * as house from '../city/paintHouse.ts';
 import items from '../../../content/core/items.json' with { type: 'json' };
 import {
@@ -32,17 +33,21 @@ describe('the furniture', () => {
     }
   });
 
-  for (const d of FURNITURE_PIECES)
-    it(`paints the ${d.name} as one finished piece, with no filters`, () => {
-      const painted = FURNITURE[d.id as keyof typeof FURNITURE];
-      const svg = painted.paint();
-      expect(svg).toBe(painted.paint());
-      expect(svg.length).toBeGreaterThan(200);
-      expect(svg).not.toMatch(/NaN|undefined|Infinity|filter|mix-blend/);
-      expect(closed(svg), 'every element closed').toBe(true);
-      // Floor pieces are painted left of the middle, so the side they show is the right one.
-      if ('origin' in painted) expect(painted.origin[0]).toBeLessThan(960);
-    });
+  it('paints each piece as one finished piece, with no filters', () =>
+    everyRow(
+      FURNITURE_PIECES,
+      (d) => d.id,
+      (d, id) => {
+        const painted = FURNITURE[d.id as keyof typeof FURNITURE];
+        const svg = painted.paint();
+        expect.soft(svg, id).toBe(painted.paint());
+        expect.soft(svg.length, id).toBeGreaterThan(200);
+        expect.soft(svg, id).not.toMatch(/NaN|undefined|Infinity|filter|mix-blend/);
+        expect.soft(closed(svg), `${id}: every element closed`).toBe(true);
+        // Floor pieces are painted left of the middle, so the side they show is the right one.
+        if ('origin' in painted) expect.soft(painted.origin[0], id).toBeLessThan(960);
+      },
+    ));
 
   it('carries each piece into the room, wherever it is placed', () => {
     const spots: Record<string, Layout['pieces'][number]> = {
