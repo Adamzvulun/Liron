@@ -1,6 +1,6 @@
 # The factory: how Adam and Claude work from here
 
-**Status: Adam's go, 2026-12-22 ("Yes to all 4"), with three additions: ideas dropped in at any time, strict order, and planning without him. Being built.**
+**Status: Adam's go, 2026-12-22 ("Yes to all 4"), with four additions: ideas dropped in at any time, strict order, planning without him, and hours of work across sessions that open by themselves. Being built.**
 
 Adam's ask (2026-12-22): "You are the lead project manager. You are going to build a software factory that you will manage with all the sub-agents, all the roles […] I'm going to tell you stuff to do. You are going to be responsible for the appropriate research, for the appropriate planning, for grilling me. […] Everything fully automated. […] I'm just tired of running after you, making sure you're doing the work. Research. How to do that, and then show me the plan. Also, all the stuff we currently have in the GitHub, figure out what we need, what we don't need. […] don't delete history."
 
@@ -27,7 +27,7 @@ Leaves: `architect` (never called in the first 152 logged tasks), `cleanup` (the
 
 ## The flow
 
-1. **Ask.** Adam says it in his own words, at any time, even mid-work. It is saved word for word at the end of one list, [ASKS.md](../process/ASKS.md), and the work in hand goes on.
+1. **Ask.** Adam says it in his own words, at any time, even mid-work. It is saved word for word as a GitHub issue labeled `ask` ([the list](https://github.com/Adamzvulun/Liron/issues?q=is%3Aissue+is%3Aopen+label%3Aask+sort%3Acreated-asc)), and the work in hand goes on.
 2. **Its turn.** Asks are taken oldest first; only Adam moves one up. An ask waiting on him is passed over and keeps its place.
 3. **Research and a one-page plan.** What the player will see, 5–10 checks that prove it, what is left out. Claude decides as Adam would, writes each choice down and goes on to building. "Grill me" brings 3–7 questions first, each with a recommendation; "plan only" stops here.
 4. **Build.** Issues, then the tester's journeys, then builders in parallel where their files don't overlap.
@@ -41,16 +41,24 @@ Claude stops Adam only for money, shared data, something that can't be undone, a
 | Guard | How | State |
 |---|---|---|
 | Claude can't build alone | A hook refuses the main session's edits to app code; builders pass | Tried in a throwaway project: works |
-| Claude can't stop while an ask has work it can do | A Stop hook reads `ASKS.md` | Tried: works. Claude Code lets a stop through after 8 refusals in a row. It must also allow waiting on a running agent: to build and test |
+| Claude can't stop while an ask has work it can do | A Stop hook reads the asks | Tried: works. Claude Code lets a stop through after 8 refusals in a row. It must also allow waiting on a running agent: to build and test |
 | Work resumes after a usage limit or a stall | An hourly wake-up while an ask is open, removed when none is | The scheduling tool exists; recovery from a limit is to be tested |
 | No merge without a review of that exact commit | The merge script asks for the reviewer's verdict, and the tester's for a change players see | To build |
 | No merge on a red check, no direct push to `main` or `dev` | GitHub's own branch rules (free; both branches are unprotected today) | Needs Adam's yes |
 
-The order of the asks is checked by a test, `tests/asks.test.ts`. The hook on edits also refuses the common shell ways of writing to app code, but it can't see every one.
+Which ask is in front is worked out by a script, `scripts/asks.sh`, not by memory. The hook on edits also refuses the common shell ways of writing to app code, but it can't see every one.
 
 ## Sessions
 
-One long session. Adam asked whether that hurts cost and quality. A growing chat does, so: it is condensed at 200,000 tokens (300,000 before), code is written, tested and reviewed by agents that start fresh with only their task, and the main session holds plans, not code. Measured here, moving sessions saved nothing: 152,000 tokens a step in a long session, 150,000–161,000 in the ones that moved. When it fills up it is condensed and carries on; the asks, the plan and the status live in the repo and are read again afterwards. No automatic handoffs and no chains. Starting a new session stays possible by hand.
+Adam, 2026-12-22: "The goal is that you can work autonomously for hours without my input. That means that you need to find a way to open new sessions. […] 300,000 tokens for auto compact is okay."
+
+- **The front desk** is the one chat Adam talks to. It saves asks, interviews him when he wants it, opens the work sessions, checks on them and reports. It never builds, so it stays light.
+- **A work session** starts fresh, takes the ask in front, plans it and runs the agents. Compaction stays at 300,000 tokens. After the second one it finishes the step in hand, pushes, writes the next step into the ask and tells the front desk, which opens the next.
+- **Why the front desk opens every one:** the platform lets sessions open each other at most 8 deep (read from the session's own record, `lineage.limit`). A chain runs out; that stopped W258 on 2026-12-22. Opened side by side from one place, they stay 1 deep.
+- **Nothing is retold.** A new session's prompt is always the same short text: which ask, and where to read. What it needs is in the ask, its issues and the code.
+- **An hourly check** at the front desk replaces a session that stopped or stalled.
+
+What broke before (11 of the 31 corrections): the chain's end, prompts retold by hand, Adam's message lost in the move, sessions that started without the repo's setup, and nobody watching. The setup check stays: a work session that lacks the hooks or the team says so and stops, and the front desk opens another.
 
 ## What stays, what is archived, what goes
 
@@ -59,7 +67,7 @@ Archived means moved to `docs/archive/`, still readable.
 | | Keep | Archive | Delete (stays in git history) |
 |---|---|---|---|
 | Rules | `CLAUDE.md`, from 3,279 words to about 900; safety, money and quality rules word for word in meaning | `improve/` | 11 commands, `references/`, the reminder hook, ROSTER |
-| Process docs | One-page STATUS, ASKS (takes over TO-PLAN), LATER, and the operations manuals (CI, RUNNING, DEPLOY, SUPABASE, FRIENDS, ADDING-A-SUBJECT, release notes), trimmed | HANDOFF, PLAN, ROADMAP, HISTORY, VERSIONS, WORKFLOW, FEATURE-MAP | BACKLOG (its live lines move to ASKS), `next-session-prompt.md` |
+| Process docs | One-page STATUS, LATER, and the operations manuals (CI, RUNNING, DEPLOY, SUPABASE, FRIENDS, ADDING-A-SUBJECT, release notes), trimmed | HANDOFF, PLAN, ROADMAP, HISTORY, VERSIONS, WORKFLOW, FEATURE-MAP | BACKLOG and TO-PLAN (their live lines become asks), `next-session-prompt.md` |
 | Skills | ponytail, graphify | | `typescript-pro`, `architecture-designer` |
 
 Target: about 20,000 live words in place of 134,600, and about 2,000 read at a start.
@@ -70,7 +78,7 @@ A correction from Adam becomes an automatic check in the same task, or one line 
 
 - **Automatic jobs:** all 7 stay. Each has a live purpose and its last runs passed.
 - **Issues:** 105 open. 73 are the new look and its checks: stay. Of the 32 older ones, 3 are epics whose parts are all done (#342, #522, #838): checked, then closed. 8 epics hold only one to four leftovers (#308, #719, #760, #813, #825, #836, #837, #909): the leftovers move to a `later` label and the epics close with a link. Nothing planned is dropped.
-- **Labels:** from 54 to 16: `track:*`, `type:*`, `prio:*`, `needs:adam`, `accessibility`, `later`.
+- **Labels:** from 54 to about 21: `track:*`, `type:*`, `prio:*`, `needs:adam`, `accessibility`, `later`, and the asks' own five.
 - **Branches:** 278 besides `dev`. 254 belong to merged pull requests: compared with what was merged, listed by name and commit in the archive, then deleted, and merged branches delete themselves from then on. The other 24 are looked at one by one; unfinished work stays.
 
 ## Building it
