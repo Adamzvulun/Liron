@@ -1,6 +1,6 @@
 # Handoff for the next Claude session
 
-- **Latest:** 2026-12-21, **start at item 248**: a look of the site's own: three looks first, and Adam picks one before he sleeps; then planning goes on without him. Before it, item 247: the audit, Your House, the halls and the square are planned and filed; everything waits for Adam's go. Before it, item 246: the audit and Your House planned. Before it, item 245: Adam approved the plan of item 244 and asked for three more things to plan, with no building. Before it, item 244 (his five things planned), item 243 (the iPhone crash, the handoff format), item 242: #937 built (mark an error fixed, Happening or Quiet) and #819 built; `/away` goes on with #820, #821, then epic #825 (#826–#829). Before it: item 241 (retro 14, #60 applied; #61–#63 wait for Adam), item 240 (the keeper's room built on dev), item 239 (the room half built).
+- **Latest:** 2026-12-22, **start at item 251**: every screen Adam named is drawn in the approved look; ADR 0071, the plan, the issues and the search for more to improve are next, without him. Before it, item 250: the four hall rooms are drawn in the approved look; their signs and panels, the other screens, ADR 0071 and the issues are next, without Adam. Before it, item 249: Adam approved the look (A, from the corner, open plaza), plan only; the other screens, ADR 0071, the plan and the issues are next, without him. Before it, item 248: three looks first, then planning without him. Before it, item 247: the audit, Your House, the halls and the square are planned and filed; everything waits for Adam's go. Before it, item 246: the audit and Your House planned. Before it, item 245: Adam approved the plan of item 244 and asked for three more things to plan, with no building. Before it, item 244 (his five things planned), item 243 (the iPhone crash, the handoff format), item 242: #937 built (mark an error fixed, Happening or Quiet) and #819 built; `/away` goes on with #820, #821, then epic #825 (#826–#829). Before it: item 241 (retro 14, #60 applied; #61–#63 wait for Adam), item 240 (the keeper's room built on dev), item 239 (the room half built).
 - **Written:** 2026-11-03, during the overnight run; updated 2026-11-15 at the end of a session (items 54–59) and in the next session (items 60–64); updated 2026-11-04 (Arabic sprint, review fixes) and 2026-11-05 (the review's last items #120–#122; Adam's findings #123–#126, fixed in #128–#131), 2026-11-06 (the Groq check) and 2026-11-09 (E10: ADRs 0032–0034, #47, #46; that night E12 and E11). Adam told Claude to keep working through the plan, make the calls he'd make, research what needs researching, and keep working properly with git.
 - **Read first:** [STATUS](STATUS.md) for the full picture and the environment facts, then this file for what just happened and what's next.
 - **Starting prompt:** [next-session-prompt.md](next-session-prompt.md) is what Adam pastes to start the next session.
@@ -1046,6 +1046,71 @@
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
 
+251. **2026-12-22 (session W251): every screen he named is drawn in the approved look; moved to a fresh session at the second compaction.** Planning only, no app code changed. No new ask from Adam: his only typed message was "Continue", after an interruption. **He has not picked the people yet** (W248 asks; if it comes, use it). His words in items 248 and 249 still hold; items (2) to (5) of item 249's *Next step* are all still to do.
+   - **Done:** the square, the Caravanserai's two rooms, the Tower's two rooms, Your House, the Market, a lesson, Settings and the front page, on a computer and a phone: [redrawn-v0, B1](../design/redrawn-v0/README.md), pictures in `docs/design/redrawn-v0/screens/`. All of item 250's faults in the rooms are fixed. Every picture was looked at; none is known to be weak.
+   - **To run it:** item 250's setup, then `node screens/shoot.cjs [names]` from `mockup/`. The pictures land in `out/` and the fonts in `screens/fonts/`, both outside git: a fresh container renders the rooms again (the README's last section names every picture; a missing one leaves a gap with no error) and copies Rakkas (Google Fonts, OFL 1.1) and Alegreya Sans and Noto Naskh Arabic (`node_modules/@fontsource`). ADR 0071 needs only the committed JPEGs and the sizes below, unless the memory is measured with full pictures.
+   - **Measured for ADR 0071** (AVIF at quality 60 / WebP at 80, without panels, in kB):
+
+     | Picture | Computer, 1920×1080 | Phone, 780×1688 |
+     |---|---|---|
+     | Square, no people | 196 / 275 | not drawn apart |
+     | Courtyard | 159 / 236 | 107 / 158 |
+     | Common room | 105 / 179 | 69 / 124 |
+     | Ground floor | 113 / 173 | 73 / 126 |
+     | Lamp room | 89 / 152 | 57 / 105 |
+     | Your House | 57 / 94 | 46 / 78 |
+     | Market | 127 / 179 | 66 / 96 |
+     | One ware | 6–12 / 9–19 | the same |
+
+     **Not measured:** memory. By arithmetic a decoded picture takes width × height × 4 bytes, about 8 MB (computer) or 5 MB (phone). Measure it at an iPhone's size in Chromium's phone project, with the layer tree, beside today's square (#958).
+   - **Next step:** (1) **ADR 0071**: how the look would ship. Pictures would amend ADR 0025 (no image files): say so openly. Cover the sizes above, measured memory, how a traveler dressed by the player, friends, lit places (lamps, milestones, windows at night) and movement would work, how a picture is redrawn when a place changes, and offline or slow loading; the startup script is 197.1 kB of a 199 kB limit. The figure style stays open. (2) The plan, then epics and issues of 30 to 60 minutes. (3) Fit them into [the one build order](../research/home-places-quality-2026-12-21.md) and say which filed issues change. (4) Look for more to improve as a player, starting with item 250's unchecked list. (5) `reviewer` one epic at a time, the docs PR into `dev`, merge on green, the morning report with the pictures first.
+   - **For ADR 0071, already true today:** on a touch screen the app turns its square into pictures in the browser on the first visit (`warmSquare` in `src/core/city/square.ts`, since v1.2.3). So a phone already holds pictures in memory; compare against that, not against plain SVG.
+   - **A test that broke by the date is fixed** (`supabase/tests/schema.test.ts`): it looks 50 days ahead, which from 2026-12-22 reaches World Radio Day. The game was right.
+   - **Decisions while Adam was away** (all only in the pictures):
+     - The top bar and panels are cream instead of dark wood. Undo: the board's color in `screens.css`.
+     - The Market's wares are drawn as things, not on a figure; five in a row on a computer, a list on a phone.
+     - Settings is in two columns on a computer.
+     - A lesson lies over the hall, dimmed and not blurred.
+     - In Your House the banner is gone, and the cupboard moved to the left wall so nothing hides the trophies.
+     - The front page's headline stands on a board in the drawn square, over the Arena; its sections lie along a brick path. The Arena has no sign there.
+   - **Retro 16** ran (10 tasks). Applied: #69 (`5e54a24`, the visual-work rule points at look A3), #71 (`fc71430`, old blocks out of BACKLOG). Undo: `git revert`. Waiting for his OK: #70 (a subagent looks through many pictures), #72 (end the sonnet `/away` trial), and #62 to #65 and #67's hook comment as before. **The docs PR must be merged with a merge commit.**
+   - **Waiting for Adam:** his pick of the people; the go to build; ADRs 0069 and 0070; the square on his iPhone on dev; the release (#861), the live keeper account (#923), #844; retro proposals that need his OK.
+
+250. **2026-12-22 (session W250): the four hall rooms drawn in the approved look, signs and panels not yet; moved to a fresh session at the second compaction.** Planning only, no app code changed, no new messages from Adam in this session. **W248 is asking him to pick the people (samples 1, 2 or 3) and passes his answer on; until then draw every screen without people and leave the figure style open in ADR 0071.** His words in items 248 and 249 still hold, and so does the order in item 249's *Next step*.
+   - **Done:** `docs/design/redrawn-v0/mockup/rooms.py` draws the courtyard, the common room, the Tower's ground floor and the lamp room, each laid out for a computer (1920×1080) and a phone (390×844 at 2×). Finished in item 251 ([B1](../design/redrawn-v0/README.md)). Layout from ADR 0070. Today's app was photographed in 108 pictures and looked through (the pictures were scratch, not kept).
+   - **To run it:** Python 3.13 with `bpy` 5.3.0, `numpy`, `scipy`, `OpenEXR`, `Pillow`, in a venv outside the repo. From `mockup/`: `rooms.py <court|common|ground|lamp> <w|p> 2`, then `draw.py <room>-<w|p> 2`; the picture and a `.json` with the stations' pixel positions land in `out/` (ignored by git). Both sizes of a room take about 25 s run side by side.
+   - **Faults still in the rooms:**
+     - Common room: black slivers on the arch's sill; the arch shows the courtyard small, without its gate.
+     - Ground floor: the wood floor shows above the round wall (raise the wall, or cover it as the other rooms are); on a computer the top two lamps and the gate touch the top edge, where the bar goes; on a phone the lowest lamps run off the right side.
+     - Lamp room: broken black lines where the walls meet above the beam; the Radio Room door is cut by the right edge at both sizes; the hanging bricks under the sills look stray.
+     - Courtyard: black bits where the ledges meet, lantern strings ending in mid-air, the fountain's bowl hard to read.
+     - Phone, all four: the stations sit between about 45% and 80% of the height and the floor below is empty. That space is for the Next bar and signs; check it once they are laid on.
+   - **Next step:** (1) fix those; (2) signs, names, room switch, rank and the Next bar as HTML text over the drawings (ADR 0070: titles 15 px or more, second lines 14, nothing under 12), with one cream board for every panel: `#F9E9C4`, ink outline `#3a2218` a little hand-drawn, corners cut like the signs' ends, a round badge in the place's color, flat buttons, Rakkas titles, Alegreya Sans body, no glow, gradient or text shadow; (3) Your House (ADR 0069), the Market, the front page, a lesson and Settings, at both sizes; then item 249's (2) to (5).
+   - **Seen in today's app, each still to be checked** in the code and against the filed issues before anything is planned: many phone cards leave half the screen empty (the fountain, coffee corner, storyteller, trials, Radio Room); the desktop Guidebook is mostly bare wood, and its line on "the top of the square" becomes untrue with ADR 0070's bottom bar; the Market's fifth ware sits alone on a second row and "Give to a friend" is faint; the Lessons card stands left with empty space beside it; the sending buttons touch each other; "Which letter?" said "up to lesson 3" at step 2 (maybe only test data). Already filed: the Arena (#1000), two back buttons (#996), the Codebook's emoji (#1001).
+   - **Decisions while Adam was away:** the rooms are three walls facing you, not a corner like the house, so ADR 0070's left-to-right layout stays; undo: turn the walls in `bay()`.
+
+249. **2026-12-22 (session W248): the look is approved: A, from the corner, with an open plaza. Plan only; no app code changed.** The prompt in item 248 still holds, with these messages of his on top, word for word, newest last:
+   > I didnt tell you to create a whole new design / I told you to make the make the current design look less vibecoded, unslop. / Make it look not generic / While keeping the design patterms and language, layout and functionality.
+
+   > Now you went to the other side / I mean rework the drawings and design. Create it anew but in the same spirit and concept, not same art style, new models and stuff, like you reworked the house type of stuff
+
+   > Thats too realistic / Should still be cartoony, just redrawn / Like the house we rebuilt before / Give me 3 different samples of what you think i mean and ill choose what i like
+
+   > A is the best / But i i think that we neeed apace out a little bit / Think about other games that have a public lobby / They have more space in the center for people to stand.
+
+   > Looks good, plan only / I dont like the signs tho and i think we should add some kind off routes the the areas you canc go to to indicate that
+
+   > Good / Now i noticed the character models are still to round and thats what i think makes them lookvibecoded, rwork them
+
+   > Im still not satisfied woth the people models / Create 3 different samples and ill pick again
+
+   - **Answered:** "plan only, or also build?" is **plan only**. Don't ask again; nothing is built until he says go.
+   - **Done:** [A3](../design/redrawn-v0/README.md), the approved look with new signs (post, badge, small board), brick paths to the six places you can enter, and new people. The signs and paths are good; **the people in A3 are refused**. W248 drew [three samples of the people](../design/redrawn-v0/README.md) (1 long lines, 2 big shapes, 3 sharp and moving) and waits for his pick; W250 plans the rest meanwhile, draws screens without people and fixes no figure style in ADR 0071.
+   - **Dropped:** looks B and C, three whole new designs, a restyle of the panels only, a realistic 3D miniature.
+   - **Next step, in this order:** (1) draw the other screens in this look as pictures (courtyard, tower hall, Your House, Market, front page, a lesson, Settings), with panels that match the cream signs; (2) ADR 0071, the look and how it ships: pictures would amend ADR 0025 (no image files), so measure size and iPhone memory, and say how a dressed traveler, friends, lit places and movement work; (3) the plan, then epics and issues of 30–60 minutes, placed in [the build order](../research/home-places-quality-2026-12-21.md) with the filed issues it changes or should come before; (4) steps 3 and 4 of the prompt: use the site as a player, plan real needs, and the morning report; (5) `reviewer`, one epic at a time, then the docs PR into `dev`.
+   - **Already found for the write-up:** what makes today's look generated: cream cards with Cinzel small caps, brown and terracotta, the same centered card everywhere, all-caps labels, middle dots, glows and pills, colored left bars, stock flat-front half-timbered houses, soft gradients, round dolls. Sources: codexdesign.io/guides/ai-ui-design-tells, falia.co/en/insights/web-design/spot-ai-built-website, 925studios.co, prg.sh, superdesign.dev. The plaza's sources are in the design README. An accessibility check of the trial panels found one real fault: the giver's name on the Notice Board has too little contrast.
+   - **Decisions while Adam was away:** no path to the empty plots.
+
 248. **2026-12-21 (end of W247): W248 makes three looks, Adam picks one and goes to sleep, and it plans on without him. Planning only.** He starts it himself by pasting [the prompt](next-session-prompt.md). His words, whole (finishing W247 and the prompt are done, the rest is W248's):
 
    > when you finish i want to go to sleep but i am sure there are more things to improve like the ones i told you about and i trust you can find and think of some more.
@@ -1236,7 +1301,7 @@
    - **Waiting for Adam:** BACKLOG lists 2 and 3 (proposal #49, #784's source, #564, his ear on the six phrases and some Maknuune voices, the prod Site URL and domain, the YouTube key, the restore drill, Resend, a first friend), and a release once he has listened on dev.
    - **Next step:** nothing queued that needs no Adam (BACKLOG list 1 is done; #646 waits on a failure, #727 from 2026-12-21). Wait for Adam's next ask.
    - **Decisions while Adam was away (2026-12-12, /away)**
-   - **#784 parked, #785 built first:** #784's spike needs the song audio, which only a YouTube download gives (against YouTube's terms); #785 doesn't depend on it. Undo: run the spike once Adam says yes to a source.
+   - **#784 parked, #785 built first** (superseded 2026-12-13: Gemini listens by URL, so the spike ran without a download; no-go, #889): #784's spike needs the song audio, which only a YouTube download gives (against YouTube's terms); #785 doesn't depend on it. Undo: run the spike once Adam says yes to a source.
    - **#785's own cap: 30 sung checks a day**, a separate counter from Say it's 100, same Groq key (Groq's free tier is about 2,000 a day for the key). Provisional; one SQL function to change.
    - **#785 needs sign-in, not a licence**, matching the songs (api/song.ts checks sign-in only); anonymous guests are refused. Provisional; undo: add the licence check from claim_speech_check to claim_song_check.
    - **The two remaining niche songs** (Sanaa Moussa, Kamilya Jubran) ran on dev under Adam's 2026-12-10 OK: both heard, written and explained (about 20 s each). Five of five now.
