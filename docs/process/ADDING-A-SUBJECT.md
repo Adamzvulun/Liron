@@ -74,7 +74,7 @@ Its tests walk from the first step to the last, with one open next step at every
 
 ## 9. Before the PR
 
-The usual checks ([CI](CI.md#locally)); GitHub runs the whole Playwright suite. Each hall gets an e2e spec for its first chapter, using `signedIn(page, …, state)` from `tests/e2e/fake-supabase.ts`.
+The usual checks ([CI](CI.md#locally)), and `tests/e2e/accessibility.spec.ts` with the new screens added to it: GitHub leaves that one out on a pull request into `dev`. Each hall gets an e2e spec for its first chapter, using `signedIn(page, …, state)` from `tests/e2e/fake-supabase.ts`.
 
 ## Known gaps: where `src/core/` still names the two halls
 
