@@ -37,7 +37,7 @@
 .words__list small {
   display: inline-block;
   margin-right: 6px;
-  font-size: 13px;
+  font-size: var(--text-xs);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -55,7 +55,7 @@
 .lesson__key--aux.words__send {
   width: auto;
   padding: 0 18px;
-  font-size: 20px;
+  font-size: var(--text-lg);
 }
 
 /* What to do next, once something is typed. */
@@ -113,7 +113,7 @@
   margin: 22px 0 4px;
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: 22px;
+  font-size: var(--text-xl);
 }
 
 .lesson__card .words__flash {
@@ -145,7 +145,7 @@
   background: var(--board-deep);
   color: var(--cream);
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: var(--text-lg);
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;

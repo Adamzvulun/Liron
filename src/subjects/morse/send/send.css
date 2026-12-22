@@ -68,7 +68,7 @@
 }
 
 .send__read-label {
-  font-size: 14px;
+  font-size: var(--text-sm);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -232,7 +232,7 @@ kbd {
   padding: 10px 14px;
   border-left: 6px solid var(--teal);
   background: var(--board-deep);
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 700;
 }
 
