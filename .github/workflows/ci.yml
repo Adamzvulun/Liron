@@ -1,8 +1,9 @@
 # CI for Waymark (issue #14): lint, typecheck, unit tests, build, Playwright.
-# Runs on every PR. Pushes don't run it: every PR already ran the full check on the same code
-# before it merged (dev since 2026-11-10; main since 2026-11-18, when a release PR and the push
-# of its merge each ran the same 20 minutes).
-# A PR that changes only docs/ or Markdown files skips the build and Playwright.
+# Runs on every PR, and as the checkpoint after each merge into dev (checkpoint.yml calls it): two
+# PRs that are each fine can break together. A push to main doesn't run it: the release PR just ran
+# everything on the same code (since 2026-11-18).
+# A PR into dev that changes nothing that can reach the app or its browser tests
+# (scripts/browser-scope.sh) skips the browser steps. A release PR and the checkpoint skip nothing.
 # While the repo was private (GitHub Free): $12 of compute a month included (2,000 minutes on x64
 # Linux at $0.006, 2,400 on arm64 at $0.005). Public (ADR 0054), standard runners, this arm64 one
 # included, are free.
@@ -12,15 +13,17 @@
 # `@timing` tests alone, and the specs the PR changed, five times each. Each job pays its own set-up, so the total minutes stay about what one
 # long job cost, while the wait is the longest job's. On a PR into `dev` the phone runs only the
 # specs that check the phone (PHONE_SPECS in playwright.config.ts); a release PR into `main`
-# runs every spec on both. Numbers in docs/process/CI.md.
+# and the checkpoint run every spec on both. Numbers in docs/process/CI.md.
 name: CI
 
 on:
   pull_request:
+  # The checkpoint, where github.event_name is the caller's `push`.
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -51,9 +54,14 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # The checkpoint again, fourteen hours ahead: a test that counts days in UTC fails there.
+      - if: github.event_name == 'push'
+        run: npm test
+        env:
+          TZ: Pacific/Kiritimati
       # The PR's new tests must fail on the old code (#1088). HEAD is GitHub's merge commit, and
       # its first parent the base it merged. A release PR's tests did this on their own PRs.
-      - if: github.base_ref != 'main'
+      - if: github.event_name == 'pull_request' && github.base_ref != 'main'
         run: |
           git rev-parse -q --verify 'HEAD^2' >/dev/null ||
             { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
@@ -80,7 +88,8 @@ jobs:
       - run: scripts/planted-bugs.sh
 
   # Calls that overlap, on a real Postgres (#1091, docs/process/CI.md). Its steps run when the pull
-  # request touches the database or the race tests; no job-level `if`, so it never ends skipped.
+  # request touches the database or the race tests, and at every checkpoint; no job-level `if`, so
+  # it never ends skipped.
   races:
     name: races
     runs-on: ubuntu-24.04-arm
@@ -101,12 +110,14 @@ jobs:
       # HEAD is GitHub's merge commit, and its first parent the base it merged.
       - id: scope
         run: |
-          git rev-parse -q --verify 'HEAD^2' >/dev/null ||
-            { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
-          # On its own line: a failure here must fail the step, not read as "nothing changed".
-          changed=$(git diff --name-only --no-renames 'HEAD^1' HEAD)
-          run=false
-          if echo "$changed" | grep -qE '^supabase/|^vitest\.races\.config\.ts$|^\.github/workflows/ci\.yml$|^package-lock\.json$'; then run=true; fi
+          run=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git rev-parse -q --verify 'HEAD^2' >/dev/null ||
+              { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
+            # On its own line: a failure here must fail the step, not read as "nothing changed".
+            changed=$(git diff --name-only --no-renames 'HEAD^1' HEAD)
+            echo "$changed" | grep -qE '^supabase/|^vitest\.races\.config\.ts$|^\.github/workflows/ci\.yml$|^package-lock\.json$' || run=false
+          fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "Run the races: $run"
       - if: steps.scope.outputs.run == 'true'
@@ -152,32 +163,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      # Docs only: every changed file is under docs/ or ends in .md. --no-renames lists a moved
-      # file's old path too, so moving code into docs/ still runs everything.
-      # For `changed specs`, "full" means there is something to repeat. A release PR into `main`
-      # has nothing: its specs were repeated on their own PRs into `dev`.
+      # Only a pull request into dev may skip: when scripts/browser-scope.sh says nothing in it can
+      # reach the app. For `changed specs`, "full" means there is something to repeat. A release PR
+      # and the checkpoint have nothing: those specs were repeated on their own PRs into dev.
       - id: scope
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
           PART: ${{ matrix.part }}
         run: |
           full=true
-          if [ -n "$BASE" ]; then
-            changed=$(git diff --name-only --no-renames "$BASE" HEAD)
-            if [ -n "$changed" ] && ! echo "$changed" | grep -qvE '^docs/|\.md$'; then full=false; fi
+          specs=''
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$GITHUB_BASE_REF" != main ]; then
+            # HEAD is GitHub's merge commit, and its first parent the base it merged:
+            # base.sha can lag behind, and dev's own specs would take the PR's places.
+            git rev-parse -q --verify 'HEAD^2' >/dev/null ||
+              { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
+            # Each on its own line: a failure must fail the step, not read as "none".
+            if [ "$PART" = 'changed specs' ]; then
+              list=$(bash scripts/changed-specs.sh 'HEAD^1')
+              specs=$(echo "$list" | xargs)
+            else
+              full=$(bash scripts/browser-scope.sh 'HEAD^1')
+            fi
           fi
           if [ "$PART" = 'changed specs' ]; then
             full=false
-            specs=''
-            if [ "$GITHUB_BASE_REF" != main ]; then
-              # On its own line: a failure here must fail the step, not read as "none".
-              # HEAD is GitHub's merge commit, and its first parent the base it merged:
-              # base.sha can lag behind, and dev's own specs would take the PR's places.
-              git rev-parse -q --verify 'HEAD^2' >/dev/null ||
-                { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
-              list=$(bash scripts/changed-specs.sh 'HEAD^1')
-              specs=$(echo "$list" | xargs)
-            fi
             if [ -n "$specs" ]; then full=true; fi
             echo "specs=$specs" >> "$GITHUB_OUTPUT"
             echo "Specs to repeat: ${specs:-none}"
@@ -215,7 +224,7 @@ jobs:
         run: npx playwright test ${{ matrix.args }}
         env:
           CI: true
-          PHONE_ALL: ${{ github.base_ref == 'main' && '1' || '' }}
+          PHONE_ALL: ${{ (github.base_ref == 'main' || github.event_name == 'push') && '1' || '' }}
       # The same projects as above (the config picks them). The @timing tests again alone on one
       # worker; a spec may have tests of only one kind, hence --pass-with-no-tests.
       - if: steps.scope.outputs.full == 'true' && matrix.part == 'changed specs'
@@ -242,7 +251,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     steps:
-      # Only success passes: no job is skipped on purpose (a docs-only PR skips steps, not jobs).
+      # Only success passes: no job is skipped on purpose (a PR that can't reach the app skips steps, not jobs).
       - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |

@@ -55,7 +55,7 @@ const errors = (days = '', uid = ADMIN, aal = 'aal2') =>
 const row = (p: string, msg: string, v: string, route: string, ago: string, stack = 's') =>
   db.exec(
     `insert into error_log (player_id, message, stack, route, version, user_agent, day, at)
-     values ('${p}', '${msg}', '${stack}', '${route}', '${v}', 'ua', current_date - ${ago}, now() - interval '${ago} days')`,
+     values ('${p}', '${msg}', '${stack}', '${route}', '${v}', 'ua', (now() at time zone 'utc')::date - ${ago}, now() - interval '${ago} days')`,
   );
 
 beforeAll(async () => {
