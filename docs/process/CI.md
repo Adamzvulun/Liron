@@ -58,7 +58,7 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 
 | What | Measured | Ceiling |
 |---|---|---|
-| Script downloaded on the first visit (gzipped) | 192.9 kB | 197 kB (plus 2%) |
+| Script downloaded on the first visit (gzipped) | 187.9 kB | 192 kB (plus 2%) |
 | The square is drawn and a place can be clicked, first visit | about 1.0 s | 3× the yardstick |
 | The same on a later visit (the code is cached) | about 0.7–0.8 s | 3× the yardstick |
 | Back to the square from a hall | about 0.6 s | 2.6× the yardstick |

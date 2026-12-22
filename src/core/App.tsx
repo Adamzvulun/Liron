@@ -26,7 +26,7 @@ import { navigate, usePath } from './router.ts';
 import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
-import { Hud, QuestTracker, SettingsPage } from './player/Hud.tsx';
+import { Hud, QuestTracker } from './player/Hud.tsx';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
 import { cityErrands, useCompass, type CompassSources } from './player/compass.ts';
@@ -88,6 +88,9 @@ const Welcome = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default:
 const PlaceCard = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.PlaceCard })));
 const Guidebook = lazy(() =>
   import('./guide/Guidebook.tsx').then((m) => ({ default: m.Guidebook })),
+);
+const SettingsPage = lazy(() =>
+  import('./player/Settings.tsx').then((m) => ({ default: m.SettingsPage })),
 );
 const Admin = lazy(() => import('./admin/Admin.tsx').then((m) => ({ default: m.Admin })));
 const Introduce = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Introduce })));
@@ -893,8 +896,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       </>
     );
   }
-  const hudActions = {
-    onGoalChange: player.setDailyGoal,
+  const settingsActions = {
     onNameChange: player.setDisplayName,
     services,
     onPasswordChange: changePassword,
@@ -910,7 +912,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (path === SETTINGS_PATH) {
     return (
       <>
-        <SettingsPage state={state} {...hudActions} />
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <SettingsPage state={state} {...settingsActions} />
+          </Suspense>
+        </ErrorBoundary>
         {celebrations}
       </>
     );
@@ -968,7 +974,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           state={state}
           subjects={subjects}
           compass={compass}
-          {...hudActions}
+          onGoalChange={player.setDailyGoal}
         />
         <Announcement client={supabase ?? null} />
       </div>
