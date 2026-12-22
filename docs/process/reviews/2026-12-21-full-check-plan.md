@@ -35,7 +35,7 @@ One file, `2026-…-full-check.md` in this folder, one row each: number, screen,
 
 - **Rating:** the session that walked rates each one; `reviewer` then rates the list without seeing those numbers. Where they differ by two or more, both numbers go to Adam. Two raters fall short of the three the research suggests, and both are Claude, so Adam's own look at the 3s and 4s is the third.
 - **Before filing:** search the open issues for the same thing. A bug is filed only once it has been made to happen twice.
-- **Fixes are not part of the check.** Changed by Adam on 2026-12-22 ("making sure nothing is clutterd or messy"): clear faults, clutter included, are filed, fixed and looked at again right after it (#978).
+- **Fixes are not part of the check.** Claude's decision on 2026-12-22, from Adam's words ("making sure nothing is clutterd or messy"; undo in HANDOFF 253): clear faults, clutter included, are filed, fixed and looked at again right after it (#978).
 
 ## Done when
 - Every screen in the list has a picture at each size and has been walked with all three questions.

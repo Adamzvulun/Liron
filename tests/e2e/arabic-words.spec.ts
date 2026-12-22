@@ -161,7 +161,7 @@ test.describe('Arabic word lessons (#160)', () => {
     await expect(page.locator('.road-next__done')).toBeVisible();
     const next = page.locator('.road-next__go');
     expect(
-      await next.evaluate((el: HTMLElement) => el.scrollHeight - el.offsetHeight),
+      await next.evaluate((el: HTMLElement) => el.scrollHeight - el.clientHeight),
     ).toBeLessThanOrEqual(0);
     const paint = (el: Element) => getComputedStyle(el).backgroundImage;
     expect(await next.evaluate(paint)).not.toBe(

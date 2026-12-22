@@ -166,11 +166,6 @@ button.road__next:focus-visible,
   text-align: left;
 }
 
-/* A line of its own in a row of buttons. In a column this basis would be a height. */
-.lesson__actions > .road-next__done {
-  flex-basis: 100%;
-}
-
 .road-next__kicker {
   margin: 0;
   font-size: 13px;
