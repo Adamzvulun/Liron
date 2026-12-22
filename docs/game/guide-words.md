@@ -62,7 +62,7 @@ The line at the top of the square always says the one thing to do next. Each gui
 
 ### The Notice Board
 
-Today’s quests and your daily goal are posted here. Once you’ve started a guild, each day brings three contracts, small tasks that pay gold; finish all three for a chest. Chests wait on the shelf until you open them.
+Today’s quests and your daily goal are posted here. Once you’ve practiced in a guild, each day brings three contracts, small tasks that pay gold; finish all three for a chest. Chests wait on the shelf until you open them.
 
 ### The Market
 
