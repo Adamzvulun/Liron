@@ -108,6 +108,10 @@ describe('the order of drawing', () => {
     expect(order(piece('b', 2, 3), piece('a', 2, 2))).toEqual(['a', 'b']);
   });
 
+  it('draws pieces of one depth, neither behind the other, the same way round', () => {
+    expect(order(piece('b', 3, 2), piece('a', 2, 3))).toEqual(['a', 'b']);
+  });
+
   it('has nothing to order in an empty room, and keeps a piece someone stands on', () => {
     expect(drawOrder([])).toEqual([]);
     expect(drawOrder([piece('chair', 2, 2), piece('sitter', 2, 2)])).toHaveLength(2);

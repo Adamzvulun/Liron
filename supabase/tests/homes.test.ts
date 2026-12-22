@@ -203,6 +203,19 @@ describe('the bigger house (#1016, ADR 0069)', () => {
     expect(await as(A, 'select my_home()')).toEqual(STARTER);
   });
 
+  it('still refuses a way that is cut off, with the new floor walled off too', async () => {
+    // The chest below the door and a chair beside it leave the door nowhere to go.
+    const layout = {
+      ...STARTER,
+      pieces: [
+        ...STARTER.pieces.map((p) => (p.id === 'home:chest' ? { ...p, at: [0, 5] } : p)),
+        { id: 'home-chair', at: [1, 4], facing: 'left' },
+      ],
+    };
+    expect(await refusal(A, layout)).toEqual({ why: 'cut-off', id: 'home:desk' });
+    expect(await as(A, 'select my_home()')).toEqual(STARTER);
+  });
+
   it('keeps the roof at 12 × 5', async () => {
     await db.query('update wallets set gems = $2 where user_id = $1', [A, ROOF_PRICE]);
     await as(A, 'select open_roof()');

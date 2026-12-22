@@ -61,13 +61,15 @@ const depth = ({ at, size }: Footprint) => at[0] + at[1] + (size[0] + size[1]) /
 /** The pieces in the order to draw them: what lies flat, then the rest, each back to front. */
 export function drawOrder<T extends Footprint>(pieces: readonly T[]): T[] {
   const todo = [...pieces].sort(
-    (a, b) => Number(!!b.flat) - Number(!!a.flat) || depth(a) - depth(b),
+    (a, b) =>
+      Number(!!b.flat) - Number(!!a.flat) ||
+      depth(a) - depth(b) ||
+      a.at[0] - b.at[0] ||
+      a.at[1] - b.at[1],
   );
   const out: T[] = [];
   while (todo.length) {
-    const next = todo.findIndex(
-      (a) => !todo.some((b) => !!b.flat === !!a.flat && behind(b, a) && b !== a),
-    );
+    const next = todo.findIndex((a) => !todo.some((b) => !!b.flat === !!a.flat && behind(b, a)));
     // -1 only if pieces that stand on each other made a ring: draw one anyway.
     out.push(...todo.splice(Math.max(0, next), 1));
   }

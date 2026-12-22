@@ -45,6 +45,15 @@ describe('a piece in the bigger floor the database takes (#1016)', () => {
     }
   });
 
+  it('is left out when only part of it sticks out', () => {
+    const without = STARTER.pieces.filter((p) => p.id !== 'home:desk');
+    const out: Layout = {
+      ...STARTER,
+      pieces: [...without, { id: 'home:desk', at: [11, 0], facing: 'left' }],
+    };
+    expect(paintHome(out, all)).toBe(paintHome({ ...STARTER, pieces: without }, all));
+  });
+
   it('still draws one in the last square of today’s floor', () => {
     expect(paintHome(chairAt([11, 4]), all)).not.toBe(paintHome(STARTER, all));
   });
