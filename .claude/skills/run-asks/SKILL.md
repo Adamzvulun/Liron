@@ -59,6 +59,6 @@ A scheduled task wakes the front desk every hour while an ask is open. On each w
 
 1. `scripts/asks.sh check` and `front`. The front ask has no session: open one.
 2. It has one: `get_session`. Working, or its newest event is under an hour old: do nothing and say nothing to Adam. Stopped, failed or silent: `send_message` it to go on from `Next`. If the next check finds it unchanged, archive nothing; tell it to stop, set `Session` to `none`, and open another.
-3. No ask is in line: delete the scheduled task. Saving a new ask starts it again.
+3. No ask is in line: delete the scheduled task (`delete_trigger`). Saving a new ask starts it again.
 
-The front desk is replaced the same way, when Adam opens a new chat and says so. It needs nothing but this skill and the asks.
+The front desk is replaced the same way, when Adam opens a new chat and says so. It needs nothing but this skill and the asks. It first deletes the old hourly check (`list_triggers`, `delete_trigger`) and schedules its own, because the check wakes the chat that made it.
