@@ -1,9 +1,9 @@
 # 0070 — Two rooms in each hall, and words that don't shrink with the painting
 
-- **Status:** Proposed (2026-12-21). Waits for Adam. Not built.
+- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Not built yet.
 - **Date:** 2026-12-21
 - **Look:** [places-v1](../design/places-v1/README.md).
-- **Would change:** how the halls and the square place their words. Keeps [0025](0025-city-painted-in-the-browser.md)'s painting in the browser.
+- **Changes:** how the halls and the square place their words. Keeps [0025](0025-city-painted-in-the-browser.md)'s painting in the browser.
 
 ## Context
 Adam, 2026-12-21: "space out the caravanserai, the signal tower, and the lobby in general. Everything looks too cramped and messy. Split it as needed."

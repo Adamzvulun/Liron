@@ -1,6 +1,6 @@
 # The audit's fixes, the halls and the square, and Your House: plan (2026-12-21)
 
-**Status:** proposed. Nothing is built, and nothing gets built until Adam says go.
+**Status:** approved by Adam on 2026-12-22 ("Yes to all").
 
 **Adam's words** (2026-12-21):
 > I want you, as the lead project manager, to go over, find things to improve, find things that are not up to conventional best practices. Plan also research and plan how to fix them. I want the site to be built professionally and look professional. Then, after that, I also want to rework the home, since it looks flat and I don't like how it looks right now. It needs to be bigger, and rework the movement. […] Also, space out the caravanserai, the signal tower, and the lobby in general. Everything looks too cramped and messy. Split it as needed.
@@ -8,8 +8,8 @@
 | Part | What is proposed | Look | Decision |
 |---|---|---|---|
 | The audit | 13 findings, each with a fix | [the audit](../process/reviews/2026-12-21-professional-audit.md) | None needed |
-| The halls and the square | Two rooms in each hall; words at their real size; one bar for the next step | [places-v1](../design/places-v1/README.md) | [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md), proposed |
-| Your House | Seen from the corner, 14 × 10 squares, a figure that walks | [home-v1](../design/home-v1/README.md) | [ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md), proposed |
+| The halls and the square | Two rooms in each hall; words at their real size; one bar for the next step | [places-v1](../design/places-v1/README.md) | [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md), accepted |
+| Your House | Seen from the corner, 14 × 10 squares, a figure that walks | [home-v1](../design/home-v1/README.md) | [ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md), accepted |
 
 ## Build order, with the four epics already approved
 
