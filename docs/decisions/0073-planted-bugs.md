@@ -10,12 +10,15 @@ AI agents write both the code and its tests, and a test can pass while checking 
 2. A coverage gate: says a line ran, not that anything checked it ([ADR 0030](0030-coverage-reports.md)).
 3. Planting bugs by hand only: already the rule for guards, but nobody repeats it.
 
+When to run it: only the files a PR changes, with a weekly run of all (the issue’s first plan), or every file on every PR.
+
 ## Decision
-Option 1, as a dev dependency at 10.1.1 (the newest release at least two weeks old with the Vitest 5 fix), on the pure rules for rewards and reviews, with a floor per file. No dashboard. How to run and read it: [CI.md](../process/CI.md#planted-bugs-the-tests-must-catch-1089-adr-0073).
+Option 1, as a dev dependency at 10.1.1 (the newest release at least two weeks old with the Vitest 5 fix), on the pure rules for rewards and reviews, with a floor per file. CI runs every listed file from scratch on every pull request. No dashboard. How to run and read it: [CI.md](../process/CI.md#planted-bugs-the-tests-must-catch-1089-adr-0073).
 
 ## Consequences
 - The runner is developed against Vitest 4.1. On 5.1.0 it was shown honest by hand (2026-12-22), except with its `testFiles` option, which falsely passes bugs in constants; we limit the tests with a Vitest config instead.
 - **Trap:** Stryker’s `testFiles` option (10.1.1) switches a bug in a constant on only after its file has loaded, so it always “survives”. Every run plants `GOLD_PER_XP = 1 * 5` and fails unless a test catches it (`scripts/planted-bugs.sh`).
+- Measured on 2026-12-22 (PR #1096’s first run, arm64): all 583 bugs in 56 seconds, the whole job 1 min 54 s with a cold cache. That is cheap enough to skip picking changed files, which is better than a weekly run of all and also covers a change in `content/`.
 - Screens, `api/` and SQL are not covered.
 
 ## What still survives (first full run with the tests written, 2026-12-22)

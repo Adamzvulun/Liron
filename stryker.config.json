@@ -4,8 +4,6 @@
   "testRunner": "vitest",
   "coverageAnalysis": "perTest",
   "concurrency": 2,
-  "incremental": true,
-  "incrementalFile": "reports/mutation/incremental.json",
   "reporters": ["clear-text", "progress", "html", "json"],
   "clearTextReporter": {
     "allowEmojis": false,

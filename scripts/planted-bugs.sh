@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # Planted bugs the tests must catch (#1089, docs/process/CI.md). Stryker plants one small bug at a
-# time in the files below and fails when too few make a test fail.
-#   scripts/planted-bugs.sh [base]   files changed since the branch left `base` (default origin/dev)
-#   scripts/planted-bugs.sh --all    every file in the list, from scratch
-#   add --list first to print the files without running
+# time in the files below and fails when too few make a test fail. No arguments: every listed file,
+# from scratch (about a minute).
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
+cd "$(dirname "$0")/.."
 
 # Each file and the lowest score it may have, in percent: just below what was measured (2026-12-22).
 # Raise a floor when tests improve; don't lower one without saying why.
@@ -19,55 +17,21 @@ RULES=(
   "src/core/player/market.ts 88"
   "src/core/player/ledger.ts 93"
 )
-# A change to what runs the check reruns every file.
-SETUP=(scripts/planted-bugs.sh stryker.config.json vitest.planted.config.ts)
-
-list=
-if [[ ${1:-} == --list ]]; then list=1; shift; fi
-
-extra=()
 files=()
-if [[ ${1:-} == --all ]]; then
-  for rule in "${RULES[@]}"; do files+=("${rule% *}"); done
-  extra=(--force)
-else
-  base=${1:-origin/dev}
-  # On their own lines, so a bad base stops the script instead of reading as "nothing changed".
-  changed=$(git diff --name-only --merge-base "$base")
-  new=$(git ls-files --others --exclude-standard)
-  changed+=$'\n'$new
-  setup=$(grep -xF -f <(printf '%s\n' "${SETUP[@]}") <<<"$changed" || true)
-  for rule in "${RULES[@]}"; do
-    file=${rule% *}
-    # A weakened or deleted test counts as a change to the file it tests.
-    if [[ -n $setup ]] || grep -qxF -e "$file" -e "${file%.ts}.test.ts" <<<"$changed"; then
-      files+=("$file")
-    fi
-  done
-fi
+for rule in "${RULES[@]}"; do files+=("${rule% *}"); done
 
-if ((${#files[@]} == 0)); then
-  echo "Planted bugs: none of the listed rule files changed, nothing to run."
-  exit 0
-fi
-if [[ $list ]]; then
-  printf '%s\n' "${files[@]}"
-  exit 0
-fi
-
-# One bug in a constant goes into every run and must be caught: a setup that switches bugs on only
-# after a file has loaded (Stryker's `testFiles`, ADR 0073) reports every constant as uncaught.
+# The canary: the bug planted in this constant must be caught. a setup that switches bugs on A setup
+# that switches bugs on only after a file has loaded (Stryker's `testFiles`, ADR 0073) reports every
+# constant as uncaught.
 canary=src/core/progress/economy.ts
 line=$(grep -n '^export const GOLD_PER_XP' "$canary" | cut -d: -f1) ||
   { echo "Planted bugs: GOLD_PER_XP is gone from $canary; point the canary at another constant." >&2; exit 1; }
-mutate=$(IFS=,; echo "${files[*]}")
-[[ " ${files[*]} " == *" $canary "* ]] || mutate+=",$canary:$line-$line"
 
 report=reports/mutation/mutation.json
 rm -f "$report"
-npx --no-install stryker run --mutate "$mutate" "${extra[@]}"
+npx --no-install stryker run --mutate "$(IFS=,; echo "${files[*]}")"
 
-# Stryker has one threshold for a whole run; a run of one file needs that file's own floor.
+# Stryker has one threshold for a whole run; each file needs its own floor.
 printf '%s\n' "${RULES[@]}" | node -e '
   const fs = require("node:fs");
   const [report, canary, line, ...files] = process.argv.slice(1);

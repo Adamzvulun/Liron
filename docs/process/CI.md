@@ -12,7 +12,7 @@
 | `browser (1 of 3)` to `browser (3 of 3)` | the browser tests except `@timing`, split in three (`--shard`, with `fullyParallel` so each part gets an even share; two parts until 2026-11-22) | skipped |
 | `browser (timing)` | the `@timing` tests alone on one worker | skipped |
 | `browser (changed specs)` | the spec files the PR added or changed, five times each, on their usual projects ([below](#no-hidden-retries-1087)); nothing to do when none changed, or on a release PR | skipped |
-| `planted bugs` (PRs into `dev`) | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in the rule files the PR changes | passes without installing anything |
+| `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in every listed rule file | runs |
 
 `node_modules` and Playwright's Chromium are cached by the lockfile's hash, so a job doesn't spend 40 s on `npm ci` or download the browser again.
 
@@ -54,14 +54,13 @@ Two locks. The first asks for the review and green checks, and works today. The 
 
 [StrykerJS](https://stryker-mutator.io/) puts one small bug at a time into the rules for rewards and reviews (`>` becomes `>=`, `+` becomes `-`, a table is emptied) and runs that file’s tests. A bug no test notices has “survived”.
 
-- **Run it:** `scripts/planted-bugs.sh` checks the rule files that changed since the branch left `origin/dev`, or whose test changed or was deleted (name another base as the argument). `scripts/planted-bugs.sh --all` checks every file, about 2 minutes on 2 workers. `--list` first prints the files without running.
-- **In CI:** the job `planted bugs` runs the script against `HEAD^1`, the base inside GitHub’s merge commit.
+- **Run it:** `scripts/planted-bugs.sh`, no arguments: every listed file, from scratch, so a change anywhere they read from (`content/` too) is checked.
+- **In CI:** the job `planted bugs` runs it on every pull request, docs-only and release ones too. Measured on 2026-12-22 (PR #1096’s first run, arm64): all 583 bugs in 56 seconds, the whole job 1 min 54 s with a cold cache, beside slower jobs.
 - **Which files:** the list at the top of the script, each with its floor. A new rule file joins that list and the `include` of `vitest.planted.config.ts`.
 - **Read it:** each file ends `ok` or `LOW` with its score, the share of planted bugs caught. Above that, each `[Survived]` shows the line before (`-`) and with the bug (`+`). `reports/mutation/index.html` shows them in the source (not in git).
 - **A survivor is either** a missing test (write one for what a player would notice) **or** a change that makes no difference, such as a fallback that can never be used. Don’t write a test for the second kind, and don’t lower a floor to get green.
 - **Only each file’s own test counts** (`vitest.planted.config.ts`), so a catch by some distant test doesn’t hide a gap. The database’s copy of the rules is not planted with bugs.
 - **The planted constant:** every run also plants `GOLD_PER_XP = 1 * 5` and fails if no test catches it. With Stryker’s `testFiles` option (10.1.1) every bug in a constant “survived”; don’t use it. If a score drops sharply after an upgrade, plant one survivor by hand and run its test.
-- A run of changed files may reuse earlier results (`reports/mutation/incremental.json`), which can miss a change in something the file imports. `--all` starts from scratch.
 
 ## The speed budget (#137, #315; set 2026-11-16)
 
