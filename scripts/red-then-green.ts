@@ -30,7 +30,10 @@ type Result = {
 };
 
 const PROOF = /^(src\/.*\.test\.tsx?|(supabase\/tests|tests)\/.*\.test\.ts)$/;
-const CODE = /^(src|api|scripts|supabase\/migrations)\/.*\.(ts|tsx|sql|sh|js)$/;
+// What tests lean on: the old code gets HEAD's copy.
+const HELPER = /^(supabase\/)?tests\/|(^|\/)__snapshots__\/|^src\/.*\.fixture\.tsx?$/;
+const CODE =
+  /^(src|api|scripts|public|welcome|supabase\/migrations|\.claude\/hooks)\/.*\.(ts|tsx|sql|sh|js)$/;
 const SPEC = /^tests\/e2e\/.*\.spec\.ts$/;
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -172,9 +175,11 @@ function vitest(tree: string, files: string[], out: string): Map<string, Result>
   return new Map(testResults.map((r) => [relative(tree, r.name), r]));
 }
 
-// `.resolves`, `.rejects` and their matchers throw a plain Error: the stack names them.
+// `.resolves`, `.rejects` and snapshots throw a plain Error: the stack or the message names them.
+// A missing snapshot reads like a wrong one, so the old code gets HEAD's snapshot files (HELPER).
 const isAssertion = (m: string) =>
   m.startsWith('AssertionError: ') ||
+  /^Error: Snapshot (`.*`|properties) mismatched/.test(m) ||
   (m.startsWith('Error: ') && /__VITEST_(RESOLVES|REJECTS)__/.test(m));
 
 const failed = (r: Result) => r.assertionResults.filter((a) => a.status === 'failed');
@@ -201,7 +206,7 @@ function compare(base: string, head: string, files: string[], changed: [string, 
     };
     for (const [status, file] of changed) {
       const inOld = join(trees.old, file);
-      if (PROOF.test(file) || /^(supabase\/)?tests\//.test(file)) {
+      if (PROOF.test(file) || HELPER.test(file)) {
         if (status === 'D') rmSync(inOld, { force: true });
         else cpSync(join(trees.head, file), inOld);
       } else if (status === 'D') continue;
@@ -237,7 +242,7 @@ function main(base: string, head: string) {
 
   const present = changed.filter(([status]) => status !== 'D').map(([, file]) => file);
   let proof = present.filter((f) => PROOF.test(f));
-  const code = changed.some(([, f]) => CODE.test(f) && !/\.test\.tsx?$/.test(f));
+  const code = changed.some(([, f]) => CODE.test(f) && !HELPER.test(f) && !/\.test\.tsx?$/.test(f));
   if (!proof.length && !code) return say('Nothing to prove: no code and no unit tests changed.');
 
   const message = git(
@@ -248,26 +253,40 @@ function main(base: string, head: string) {
     '--format=%B',
     `${base}..${head}`,
   );
-  const all = /^No behavior change:[ \t]*(\S.*)$/m.exec(message)?.[1];
-  if (all) return say(`No behavior change, says the commit: ${oneLine(all)}`, 'notice');
+  // Two wordings, one rule: a removal is a change of behavior, so it needs its own.
+  const all = /^(No behavior change|Removed):[ \t]*(\S.*)$/m.exec(message);
+  if (all) {
+    const more = proof.length > 5 ? ` and ${proof.length - 5} more` : '';
+    const unrun = proof.length
+      ? `Not run on the old code: ${proof.slice(0, 5).map(oneLine).join(', ')}${more}.`
+      : 'Code changed with no test.';
+    return say(
+      `${all[1]} (the whole pull request), says the commit: ${oneLine(String(all[2]))}. ${unrun}`,
+      'notice',
+    );
+  }
 
-  for (const [, file, why] of message.matchAll(/^No behavior change in (\S+):[ \t]*(\S.*)$/gm)) {
+  const one = /^(No behavior change|Removed) in (\S+):[ \t]*(\S.*)$/gm;
+  for (const [, label, file, why] of message.matchAll(one)) {
     if (!proof.includes(String(file))) continue;
-    say(`${file}: not run on the old code; no behavior change: ${oneLine(String(why))}`, 'notice');
+    say(
+      `${file}: not run on the old code. ${label}, says the commit: ${oneLine(String(why))}`,
+      'notice',
+    );
     proof = proof.filter((f) => f !== file);
   }
 
   const specs = present.some((f) => SPEC.test(f));
   if (!proof.length) {
-    if (lines.length || !code) return;
+    if (!code) return;
     if (specs)
       return say(
         'Code changed, with browser specs and no unit tests. The specs were not run on the old code.',
         'notice',
       );
     return say(
-      'Code changed and no test did. Add a test that fails without the change, or put ' +
-        '“No behavior change: <why>” in the newest commit message.',
+      'Code changed and no test proves it. Add a test that fails without the change, or put ' +
+        '“No behavior change: <why>”, or “Removed: <why>” for a removal, in the newest commit message.',
       'error',
     );
   }
@@ -293,11 +312,14 @@ function main(base: string, head: string) {
       const other = failed(old).length || old.status === 'failed';
       say(
         `${file}: none of ${count} tests failed on an assertion on the old code, so none proves ` +
-          `the change. Assert on what is new, or put “No behavior change in ${file}: <why>” in ` +
-          `the newest commit message.` +
+          'the change. Assert on the call, then on its value (that it exists proves little); for ' +
+          'a crash fix, expect(() => f()).not.toThrow(). Where there is nothing to prove, put ' +
+          `“No behavior change in ${file}: <why>”, or “Removed in ${file}: <why>”, in the ` +
+          'newest commit message.' +
           (other
-            ? ` It failed another way: ${firstFailure(old)}. Only a failed assertion counts: what ` +
-              'the old code lacks returns nothing there, so assert on the call before using its result.'
+            ? ` It failed another way: ${firstFailure(old)}. Only a failed assertion counts. If ` +
+              'the old code lacks what the test calls, it returns nothing there (for .resolves, ' +
+              'that needs async or a written Promise type).'
             : ''),
         'error',
       );

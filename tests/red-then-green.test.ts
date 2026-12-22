@@ -11,6 +11,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const script = resolve('scripts/red-then-green.ts');
 const SLOW = 120_000;
 const dirs: string[] = [];
+// Every git call is a minute later than the one before, so “the newest commit” means something.
+let clock = 1_800_000_000;
 afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
@@ -22,6 +24,7 @@ function repo(files: Record<string, string>) {
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
       cwd: dir,
       encoding: 'utf8',
+      env: { ...process.env, GIT_COMMITTER_DATE: `${(clock += 60)} +0000` },
     }).trim();
   const commit = (changes: Record<string, string>, message = 'x') => {
     for (const [file, text] of Object.entries(changes)) {
@@ -35,13 +38,14 @@ function repo(files: Record<string, string>) {
   git('init', '-q');
   symlinkSync(resolve('node_modules'), join(dir, 'node_modules'));
   const base = commit({ 'package.json': '{ "type": "module" }\n', ...files });
-  const run = () => {
+  const run = (from = base) => {
     const summary = join(mkdtempSync(join(tmpdir(), 'rtg-summary-')), 'summary.md');
     dirs.push(dirname(summary));
-    const { status, stdout } = spawnSync(process.execPath, [script, base, 'HEAD'], {
+    const { status, stdout } = spawnSync(process.execPath, [script, from, 'HEAD'], {
       cwd: dir,
       encoding: 'utf8',
-      env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
+      // As on CI, where vitest writes no snapshot that is missing.
+      env: { ...process.env, CI: 'true', GITHUB_STEP_SUMMARY: summary },
     });
     let md = '';
     try {
@@ -65,6 +69,7 @@ describe('the new tests against the old code', () => {
     const r = repo({
       'src/math.ts': 'export const add = (a: number, b: number) => a - b;\n',
       'src/private.ts': 'const secret = () => 1;\nexport const open = () => secret();\n',
+      'src/each.test.ts': test('', "it.each(['x'])('keeps %s', (x) => expect(x).toBe('x'));"),
     });
     r.commit({
       'src/math.ts':
@@ -119,6 +124,35 @@ describe('the new tests against the old code', () => {
         "it('is out', () => expect(secret()).toBe(1));",
       ),
       'src/broken.test.ts': test('', "it('is wrong', () => expect(1).toBe(2));"),
+      // A case added to an `it.each` that was already there is not listed as new.
+      'src/each.test.ts': test(
+        "import { add } from './math.ts';",
+        "it.each(['x', 'y'])('keeps %s', (x) => expect(x).toMatch(/x|y/));\n" +
+          "it('adds', () => expect(add(1, 1)).toBe(2));",
+      ),
+      // Test data beside the code is a helper: the old code gets it as it is.
+      'src/data.fixture.ts': 'export const two = { n: 2 };\n',
+      'src/fixture.test.ts': test(
+        "import { two } from './data.fixture.ts';\nimport { add } from './math.ts';",
+        "it('adds the data', () => expect(add(two.n, two.n)).toBe(4));",
+      ),
+      // A snapshot that doesn't match is a failed assertion; one the old code never had is not.
+      'src/snapwrong.test.ts': test(
+        "import { add } from './math.ts';",
+        "it('is four', () => expect(add(2, 2)).toMatchInlineSnapshot(`4`));",
+      ),
+      'src/snapnew.test.ts': test(
+        "import { open } from './private.ts';",
+        "it('is one', () => expect(open()).toMatchSnapshot());",
+      ),
+      'src/__snapshots__/snapnew.test.ts.snap':
+        '// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html\n\nexports[`is one 1`] = `1`;\n',
+      // Returns a promise without saying so: its stand-in returns nothing.
+      'src/soon.ts': 'export const soon = () => Promise.resolve(1);\n',
+      'src/soon.test.ts': test(
+        "import { soon } from './soon.ts';",
+        "it('comes soon', async () => { await expect(soon()).resolves.toBe(1); });",
+      ),
     });
     result = r.run();
     worktrees = r.git('worktree', 'list');
@@ -142,6 +176,29 @@ describe('the new tests against the old code', () => {
   it('counts neither an import error nor a TypeError, and says what happened', () => {
     expect(of(result.lines, 'src/import.test.ts')).toMatch(/^::error /);
     expect(of(result.lines, 'src/type.test.ts')).toMatch(/^::error .*another way: TypeError/);
+  });
+
+  it('copies test data to the old code instead of standing in for it', () => {
+    expect(of(result.lines, 'src/fixture.test.ts')).toMatch(/^src\/fixture\.test\.ts: 1 of 1 /);
+  });
+
+  it('counts a snapshot that doesn’t match, not one the old code never had', () => {
+    expect(of(result.lines, 'src/snapwrong.test.ts')).toMatch(/^src\/snapwrong\.test\.ts: 1 of 1 /);
+    expect(of(result.lines, 'src/snapnew.test.ts')).toMatch(/^::error .*none of 1 tests/);
+  });
+
+  it('lists no case of an `it.each` that was there before as new', () => {
+    expect(of(result.lines, 'src/each.test.ts')).toMatch(/^src\/each\.test\.ts: 1 of 3 /);
+    expect(of(result.lines, 'src/each.test.ts')).not.toContain('also passes');
+  });
+
+  it('says how to reach an assertion, without claiming why it wasn’t reached', () => {
+    const line = of(result.lines, 'src/soon.test.ts');
+    expect(line).toMatch(/another way: TypeError.*If the old code lacks/);
+    expect(line).toContain('then on its value');
+    expect(line).toContain('.not.toThrow()');
+    expect(line).toContain('written Promise type');
+    expect(line).toContain('“Removed in src/soon.test.ts: <why>”');
   });
 
   it('is red on a test that fails on the new code', () => {
@@ -177,6 +234,74 @@ describe('the way out, and when there is nothing to run', () => {
       const one = r.run();
       expect(one.status).toBe(0);
       expect(one.stdout).toMatch(/src\/a\.test\.ts: not run on the old code.*renamed/);
+    },
+    SLOW,
+  );
+
+  it(
+    'says a reason covers the whole pull request, and what it left unrun',
+    () => {
+      const r = repo(code);
+      r.commit({ 'src/a.ts': 'export const a = 2;\n' }, 'x\n\nNo behavior change: tidied');
+      expect(r.run().stdout).toMatch(/^::notice .*whole pull request.*tidied.*no test/);
+      const many = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => [`src/${n}.test.ts`, same]));
+      r.commit(many, 'y\n\nRemoved: the old page');
+      const out = r.run();
+      expect(out.status).toBe(0);
+      expect(out.stdout).toMatch(
+        /^::notice .*Removed \(the whole pull request\).*the old page.*src\/1\.test\.ts.*src\/5\.test\.ts and 2 more/,
+      );
+      expect(out.stdout).not.toContain('src/6.test.ts');
+    },
+    SLOW,
+  );
+
+  it(
+    'still wants a test for the code when one test file is excused',
+    () => {
+      for (const line of ['No behavior change in', 'Removed in']) {
+        const r = repo(code);
+        r.commit(
+          { 'src/a.ts': 'export const a = 2;\n', 'src/a.test.ts': same },
+          `x\n\n${line} src/a.test.ts: gone`,
+        );
+        const out = r.run();
+        expect(out.stdout).toMatch(/src\/a\.test\.ts: not run on the old code.*gone/);
+        expect(out.stdout).toMatch(/::error .*no test proves/);
+        expect(out.status).toBe(1);
+      }
+    },
+    SLOW,
+  );
+
+  it(
+    'counts the front page, the public scripts and the hooks as code, but not test data',
+    () => {
+      for (const file of ['public/first.js', 'welcome/tour.js', '.claude/hooks/guard.sh']) {
+        const r = repo(code);
+        r.commit({ [file]: '# looser\n' });
+        expect(r.run().stdout).toMatch(/^::error .*no test proves/);
+      }
+      const r = repo(code);
+      r.commit({ 'src/a.fixture.ts': 'export const b = 1;\n' });
+      expect(r.run().stdout).toMatch(/^Nothing to/);
+    },
+    SLOW,
+  );
+
+  it(
+    'reads the branch’s newest commit under a merge commit, as on CI',
+    () => {
+      const r = repo(code);
+      const main = r.git('branch', '--show-current');
+      r.git('checkout', '-qb', 'pr');
+      r.commit({ 'src/a.ts': 'export const a = 2;\n' }, 'x\n\nNo behavior change: from the branch');
+      r.git('checkout', '-q', main);
+      r.commit({ 'src/b.ts': 'export const b = 1;\n' }, 'y\n\nNo behavior change: from the base');
+      r.git('merge', '-q', '--no-ff', '--no-gpg-sign', 'pr', '-m', 'No behavior change: the merge');
+      const out = r.run('HEAD^1');
+      expect(out.status).toBe(0);
+      expect(out.stdout).toContain('from the branch');
     },
     SLOW,
   );
@@ -218,7 +343,7 @@ describe('the way out, and when there is nothing to run', () => {
       r.commit({ 'src/a.ts': 'export const a = 2;\n' });
       expect(r.run()).toMatchObject({
         status: 1,
-        stdout: expect.stringMatching(/^::error .*no test did/),
+        stdout: expect.stringMatching(/^::error .*no test proves/),
       });
       r.commit({ 'tests/e2e/a.spec.ts': '// a\n' });
       expect(r.run()).toMatchObject({
