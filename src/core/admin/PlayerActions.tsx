@@ -225,6 +225,8 @@ export function PlayerActions({
 }) {
   const [asking, setAsking] = useState<string | null>(null);
   const [form, setForm] = useState({ gold: '', gems: '', note: '' });
+  // One gift per key (the database checks): new when the form changes, so a retry can't pay twice.
+  const [key, setKey] = useState(() => crypto.randomUUID());
   const [result, setResult] = useState<Result>(null);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -310,13 +312,21 @@ export function PlayerActions({
         typed === confirmWord(name) &&
         manage('delete', `Deleted ${name || 'the account'}.`, () => setGone(true))
       }
-      onField={(f, v) => setForm((o) => ({ ...o, [f]: v }))}
+      onField={(f, v) => {
+        setForm((o) => ({ ...o, [f]: v }));
+        setKey(crypto.randomUUID());
+      }}
       onGift={() =>
         args &&
-        run('admin_gift', args, `Gave ${args.p_gold} gold and ${args.p_gems} gems.`, () => {
-          setForm({ gold: '', gems: '', note: '' });
-          setFocus({ id: 'gift-gold' }); // Give is disabled again, so focus would be lost
-        })
+        run(
+          'admin_gift',
+          { ...args, p_key: key },
+          `Gave ${args.p_gold} gold and ${args.p_gems} gems.`,
+          () => {
+            setForm({ gold: '', gems: '', note: '' });
+            setFocus({ id: 'gift-gold' }); // Give is disabled again, so focus would be lost
+          },
+        )
       }
     />
   );

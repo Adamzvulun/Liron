@@ -643,9 +643,16 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
   await expect(
     panel.getByRole('status').filter({ hasText: 'Gave 100 gold and 0 gems.' }),
   ).toBeVisible();
-  expect(calls[1]).toBe(
-    'admin_gift {"p_player":"2","p_gold":100,"p_gems":0,"p_note":"lost a day"}',
-  );
+  const sent = () =>
+    JSON.parse(calls.at(-1)?.replace('admin_gift ', '') ?? '') as { p_key: string };
+  const first = sent();
+  expect(first).toEqual({
+    p_player: '2',
+    p_gold: 100,
+    p_gems: 0,
+    p_note: 'lost a day',
+    p_key: expect.stringMatching(/^[0-9a-f-]{36}$/),
+  });
   await expect(panel.getByLabel(/^Gold/)).toBeFocused();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -656,6 +663,16 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
   await panel.getByLabel(/^Why/).fill('again');
   await panel.getByRole('button', { name: 'Give' }).click();
   await expect(panel.getByRole('alert').filter({ hasText: 'hasn’t started' })).toBeVisible();
+  // A second try of the same form keeps its key; a changed form gets a new one.
+  const failed = sent().p_key;
+  expect(failed).not.toBe(first.p_key);
+  await panel.getByRole('button', { name: 'Give' }).click();
+  await expect.poll(() => calls.length).toBe(4);
+  expect(sent().p_key).toBe(failed);
+  await panel.getByLabel(/^Gems/).fill('3');
+  await panel.getByRole('button', { name: 'Give' }).click();
+  await expect.poll(() => calls.length).toBe(5);
+  expect(sent().p_key).not.toBe(failed);
 });
 
 test('Accept sends only the id, drops the row, and handles already, a failure and a gone row', async ({

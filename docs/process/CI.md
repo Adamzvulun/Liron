@@ -13,6 +13,7 @@
 | `browser (timing)` | the `@timing` tests alone on one worker | skipped |
 | `browser (changed specs)` | the spec files the PR added or changed, five times each, on their usual projects ([below](#no-hidden-retries-1087)); nothing to do when none changed, or on a release PR | skipped |
 | `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in every listed rule file | runs |
+| `races` | the [race tests](#races-two-calls-at-once-1091-adr-0075) on a Postgres service, when the PR touches `supabase/`, `vitest.races.config.ts` or `ci.yml`; else its steps are skipped and it ends in `success` | skipped, unless under `supabase/` |
 | `all checks` | runs last, whatever happened before, and fails unless every job above ended in `success`; a new job goes into its `needs` (`tests/ci-all-checks.test.ts`) | runs |
 
 `node_modules` and Playwright's Chromium are cached by the lockfile's hash, so a job doesn't spend 40 s on `npm ci` or download the browser again.
@@ -72,6 +73,14 @@ Two locks. The first asks for the review and green checks, and works today. The 
 - **Only the tests listed in `vitest.planted.config.ts` run:** the rule files’ tests, and `src/core/srs/reviews.test.ts` with them. Any of them may catch a bug in any listed file; a test elsewhere in the app doesn’t count. The database’s copy of the rules is not planted with bugs.
 - **Nothing is left out quietly:** a score counts the bugs caught and missed. A bug that ends in an error (`RuntimeError`, `CompileError`) counts as missed, and `Ignored` (a `// Stryker disable` comment) fails the run. Both are printed as `no test result`.
 - **The planted constant:** every run also plants `GOLD_PER_XP = 1 * 5` and fails if no test catches it. With Stryker’s `testFiles` option (10.1.1) every bug in a constant “survived”; don’t use it. If a score drops sharply after an upgrade, plant one survivor by hand and run its test.
+
+## Races: two calls at once (#1091, [ADR 0075](../decisions/0075-race-tests.md))
+
+PGlite has one connection, so `supabase/races/` runs calls that overlap on a real Postgres. One test a race: A calls inside an open transaction (or is stopped half way by a trigger), B calls and is seen waiting for a lock, A goes on, and the test reads the result.
+
+- **Run it:** `RACES_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm run test:races`, against a Postgres you can throw away, as a superuser. The run makes its own database and drops it; the API roles stay on the server. `npm test` doesn't list these tests, and without the variable they fail, never skip.
+- **In CI:** the job `races` in `ci.yml` (Postgres 17, as the projects run), and `races.yml` every Monday.
+- **The red-then-green check doesn't run them** (it has no server). See a new one fail with its fix taken out, by hand, and say so in the PR. A change to the database still needs a unit test that proves it, or the `No behavior change` line.
 
 ## The speed budget (#137, #315; set 2026-11-16)
 
