@@ -3,6 +3,8 @@
 .song {
   width: min(100%, 760px);
   margin: 0 auto;
+  /* The video's least height asks for 355px of width: the column must not grow to it. */
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .song__top h2,
