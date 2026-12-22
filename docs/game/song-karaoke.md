@@ -100,7 +100,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 19. The system shall explain each distinct line once; repeated lines (75% of one test song, 28% of another) reuse the first explanation.
 20. Every Latin string shall pass through the scheme converter (ħ→ɧ, ʕ→3, ṣ→ʂ, ḍ→ɖ, ṭ→ʈ, ẓ→ʐ, ġ→ɣ, θ→ŧ, ð→đ, ʃ→š, ə→e and the like), and then the checker (the scheme's letters, spaces, hyphens and punctuation only). A line that still fails shall be shown without Latin, and asked again the next time that line is explained (after a fix or undo). Lines in another language (English, French) get no Latin.
 21. A line that holds a player's fix shall be explained by Claude or Groq only, never Gemini (ADR 0038).
-22. Claude's spend shall be counted in `songs_budget` each month. At 80% of the month's budget, explaining shall fall back to Gemini text, then Groq.
+22. Claude's spend shall be counted in `songs_budget` each month. Before each call the most it could cost (at least $0.72) is reserved there, and settled to the real cost after it; a call that may have been billed with no known cost keeps the reservation. At 80% of the month's budget, explaining shall fall back to Gemini text, then Groq.
 
 ## Non-functional
 
