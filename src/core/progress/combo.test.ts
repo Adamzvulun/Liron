@@ -27,6 +27,7 @@ describe('combo bonus (#787)', () => {
   it('marks a combo only on the answer that completes it, and not past the cap', () => {
     expect(comboAt(rights(3))).toBe(0);
     expect(comboAt(rights(4))).toBe(1);
+    expect(comboAt(rights(5))).toBe(0); // the 6th right answer: that combo was already marked
     expect(comboAt(rights(9))).toBe(2);
     expect(comboAt(rights(COMBO_RUN_X_CAP - 1))).toBe(COMBO_CAP);
     expect(comboAt(rights(COMBO_RUN_X_CAP + 4))).toBe(0); // a 4th combo pays nothing, so shows nothing

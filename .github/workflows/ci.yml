@@ -59,6 +59,26 @@ jobs:
             { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
           node scripts/red-then-green.ts 'HEAD^1' HEAD
 
+  # Planted bugs the tests must catch (#1089, docs/process/CI.md): every listed rule file, on every
+  # pull request. No job-level `if`: the job must end in success, never skipped.
+  planted:
+    name: planted bugs
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - id: modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+      - run: scripts/planted-bugs.sh
+
   browser:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: ${{ matrix.part == 'changed specs' && 60 || 15 }}
@@ -169,7 +189,7 @@ jobs:
   # new job needs no change to the rule: it goes into `needs` here (tests/ci-all-checks.test.ts).
   all-checks:
     name: all checks
-    needs: [check, browser]
+    needs: [check, planted, browser]
     # Even after a failure or a cancel: a skipped required check would count as passed.
     if: always()
     runs-on: ubuntu-24.04-arm

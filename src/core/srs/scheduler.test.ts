@@ -56,6 +56,11 @@ describe('scheduleReview', () => {
     expect(scheduleReview(broken, 'good', t0).due).toEqual(fresh.due);
   });
 
+  it('reads a card never reviewed, or one without a state, as new', () => {
+    expect(phaseOf({ state: 0 })).toBe('new');
+    expect(phaseOf({})).toBe('new');
+  });
+
   it('rejects unknown grades', () => {
     expect(() => scheduleReview(null, 'perfect' as never, t0)).toThrow(RangeError);
   });
