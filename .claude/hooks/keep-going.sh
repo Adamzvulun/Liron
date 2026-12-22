@@ -51,6 +51,6 @@ fi
 if [ -n "$work" ]; then
   echo "Ask #$n \"$title\" is next and nobody has it: claim it (\`scripts/asks.sh claim $n\`) and go on. If the front desk told you to stop, stop." >&2
 else
-  echo "Ask $n has no work session: if one is open (skill \`run-asks\`), send it there; only if there is none, open one. It is #$n, $title. Write its id in the Session line. Only the front desk does this; any other chat reports to it (or to Adam) and stops." >&2
+  echo "Ask $n has no work session: if one is open and hasn't said ready (skill \`run-asks\`), send it there; only if there is none, open one. It is #$n, $title. Write its id in the Session line. Only the front desk does this; any other chat reports to it (or to Adam) and stops." >&2
 fi
 exit 2
