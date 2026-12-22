@@ -19,11 +19,20 @@ const run = () =>
     encoding: 'utf8',
     env: { ...process.env, PATH: `${join(repo, 'bin')}:${process.env.PATH}` },
   });
+type Files = Record<
+  string,
+  { mutants: { status: string; location: { start: { line: number } } }[] }
+>;
+const ledger = 'src/core/player/ledger.ts';
+/** Gives the first `n` bugs in ledger.ts another status. */
+const mark = (status: string, n: number) => (files: Files) =>
+  files[ledger]?.mutants.slice(0, n).forEach((m) => (m.status = status));
+
 /**
  * The stand-in notes what it was asked and writes a report: every planted bug caught, except in
  * economy.ts, where `killed` of 100 are.
  */
-const fakeStryker = (killed: number, canary = 'Killed') => {
+const fakeStryker = (killed: number, canary = 'Killed', change: (f: Files) => void = () => {}) => {
   const file = (caught: number) => ({
     mutants: Array.from({ length: 100 }, (_, i) => ({
       status: i < caught ? 'Killed' : 'Survived',
@@ -35,6 +44,7 @@ const fakeStryker = (killed: number, canary = 'Killed') => {
   // The bug in the constant, on line 1.
   economy.mutants[0] = { status: canary, location: { start: { line: 1 } } };
   files['src/core/progress/economy.ts'] = economy;
+  change(files);
   write(
     'bin/npx',
     `#!/bin/sh\necho "$@" > asked\nmkdir -p reports/mutation\necho '${JSON.stringify({ files })}' > reports/mutation/mutation.json\n`,
@@ -73,4 +83,52 @@ describe('scripts/planted-bugs.sh', () => {
     expect(r.status).toBe(1);
     expect(r.stdout).toContain('was not caught');
   });
+
+  it('fails on an ignored bug, which would raise a score without a test', () => {
+    fakeStryker(100, 'Killed', mark('Ignored', 1));
+    const r = run();
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain(`not counted: Ignored at ${ledger}:2`);
+  });
+
+  it('allows one bug that errors, prints it, and fails on a second', () => {
+    fakeStryker(100, 'Killed', mark('RuntimeError', 1));
+    const one = run();
+    expect(one.status).toBe(0);
+    expect(one.stdout).toContain(`not counted: RuntimeError at ${ledger}:2`);
+    fakeStryker(100, 'Killed', (files) => {
+      mark('RuntimeError', 1)(files);
+      const second = files[ledger]?.mutants[1];
+      if (second) second.status = 'CompileError';
+    });
+    expect(run().status).toBe(1);
+  });
+
+  it('fails a listed file the report has no bugs for', () => {
+    fakeStryker(100, 'Killed', (files) => void (files[ledger] = { mutants: [] }));
+    const r = run();
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain(`LOW  ${ledger}: 0.00%`);
+  });
+
+  it('fails when no bug was planted on the canary line', () => {
+    fakeStryker(100, 'Killed', (files) => files['src/core/progress/economy.ts']?.mutants.shift());
+    const r = run();
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('was not caught');
+  });
+
+  it('never reads an older report when the run writes none', () => {
+    fakeStryker(100);
+    expect(run().status).toBe(0);
+    write('bin/npx', '#!/bin/sh\n', 0o755);
+    expect(run().status).not.toBe(0);
+  });
+});
+
+// The script sees an ignored bug in the report; these settings would leave it out on purpose.
+it('sets no option that leaves planted bugs out', () => {
+  const config = JSON.parse(readFileSync('stryker.config.json', 'utf8')) as object;
+  for (const key of ['ignorers', 'ignoreStatic', 'mutator', 'mutate'])
+    expect(config).not.toHaveProperty(key);
 });

@@ -10,5 +10,5 @@ test-results
 playwright-report
 # Written by art/draw.py
 src/assets/places/places.json
-reports
-.stryker-tmp
+/reports
+/.stryker-tmp

@@ -39,7 +39,18 @@ printf '%s\n' "${RULES[@]}" | node -e '
   const planted = (results[canary]?.mutants ?? []).filter((m) => m.location.start.line === +line);
   let failed = !planted.length || planted.some((m) => m.status !== "Killed");
   if (failed) console.log(`LOW  the bug planted in ${canary}:${line} was not caught: trust no score here`);
+  // A score counts only these four. Any other status would raise it without a test: `Ignored` (a
+  // "Stryker disable" comment or option) fails, and so does a second planted bug that errors. The one
+  // allowed: a Map entry emptied in market.ts, which crashes the file as it loads.
+  const counted = ["Killed", "Timeout", "Survived", "NoCoverage"];
+  let errors = 0;
   for (const file of files) {
+    for (const m of results[file]?.mutants ?? []) {
+      if (counted.includes(m.status)) continue;
+      console.log(`not counted: ${m.status} at ${file}:${m.location.start.line}`);
+      if (m.status === "RuntimeError" || m.status === "CompileError") errors++;
+      else failed = true;
+    }
     const all = (results[file]?.mutants ?? []).map((m) => m.status);
     const caught = all.filter((s) => s === "Killed" || s === "Timeout").length;
     const missed = all.filter((s) => s === "Survived" || s === "NoCoverage").length;
@@ -48,5 +59,6 @@ printf '%s\n' "${RULES[@]}" | node -e '
     failed ||= !ok;
     console.log(`${ok ? "ok  " : "LOW "} ${file}: ${score.toFixed(2)}% (floor ${floors.get(file)}%)`);
   }
-  process.exit(failed ? 1 : 0);
+  if (errors > 1) console.log(`LOW  ${errors} planted bugs ended in an error; 1 is allowed`);
+  process.exit(failed || errors > 1 ? 1 : 0);
 ' "$report" "$canary" "$line" "${files[@]}"
