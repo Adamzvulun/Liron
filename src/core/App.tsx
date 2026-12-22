@@ -898,7 +898,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   }
   const settingsActions = {
     onNameChange: player.setDisplayName,
-    services,
     onPasswordChange: changePassword,
     sharing,
     invites,
@@ -926,7 +925,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <ErrorBoundary>
         <Suspense fallback={null}>
-          <Admin client={supabase ?? null} lost={<Lost />} />
+          <Admin client={supabase ?? null} lost={<Lost />} services={services} />
         </Suspense>
       </ErrorBoundary>
     );
@@ -962,6 +961,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     <KeeperSheet
                       client={supabase ?? null}
                       lost={<Lost />}
+                      services={services}
                       onClose={() => {
                         setKeeperOpened(false);
                         if (path === ADMIN_PATH) navigate('/');

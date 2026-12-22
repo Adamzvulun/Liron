@@ -22,7 +22,7 @@ Open an issue from the **Monthly check** template (GitHub → Issues → New iss
    - **Groq:** console.groq.com → **Usage**. **Google AI Studio:** aistudio.google.com → your key's project → usage.
 
    *Untested: Claude can't reach these dashboards. The page names were current on 2026-11-17; they move.*
-3. **Settings → Services** on the live site. All three lines should say what you expect ("ready", or "not set up on this site" for a key you removed). *Untested until the release.*
+3. **The keeper's room → Health → Services** on the live site. All four lines should say what you expect ("ready", or "not set up on this site" for a key you removed). *Untested until the release.*
 4. **Play for ten minutes** on the live site. A broken thing goes in a **Bug** issue.
 
 ## Each year
@@ -58,7 +58,7 @@ Rotate a key once a year, or **at once** if it may have leaked (pasted in a chat
 
 After a rotation:
 
-1. Open **Settings → Services** on the site for the AI keys.
+1. Open **the keeper's room → Health → Services** on the site for the AI keys.
 2. Run **Actions → Keep alive → Run workflow** for the database secrets.
 3. Delete the old key at its provider.
 
