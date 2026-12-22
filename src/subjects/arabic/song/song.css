@@ -101,7 +101,6 @@
 }
 
 .song__bar .btn {
-  min-height: 44px;
   font-size: var(--text-md);
 }
 

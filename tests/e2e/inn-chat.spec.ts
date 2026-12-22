@@ -391,6 +391,10 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await page.goto('/caravanserai?open=chat');
     const who = page.locator('.arabic__chat-who button');
     await expect(who).toHaveCount(8);
+    // The name on one line, how well you know them on the next.
+    const name = await who.first().locator('strong').boundingBox();
+    const standing = await who.first().locator('.arabic__chat-standing').boundingBox();
+    expect(standing?.y).toBeGreaterThanOrEqual((name?.y ?? Infinity) + (name?.height ?? 0));
     await expect(page.getByText(/written by an AI \(Groq\)/)).toBeInViewport();
     await expect(page.getByRole('button', { name: /Salim the carter/ })).toHaveCount(0);
     await page.getByRole('button', { name: /Everyone else at the inn · 5/ }).click();

@@ -855,9 +855,12 @@
   list-style: none;
 }
 
+/* A block, not the button's flex row: the standing goes on a line below the name. */
 .arabic__chat-who button {
+  display: block;
   width: 100%;
   text-align: start;
+  text-wrap: wrap;
 }
 
 .arabic__chat-lines {

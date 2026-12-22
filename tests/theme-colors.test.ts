@@ -52,10 +52,15 @@ describe('the colors of the look', () => {
         expect(contrast(word, ground)).toBeGreaterThanOrEqual(4.5);
       });
 
-  it('the drawn board has the colors of its tokens', () => {
-    const drawn = readFileSync('src/core/art/board.svg', 'utf8')
+  it.each([
+    ['board', ['board', 'board-line', 'board-edge']],
+    ['button-main', ['gold', 'gold-ink']],
+    ['button-plain', ['plank', 'board-line', 'plank-edge']],
+    ['button-off', ['plank-off', 'board-line', 'plank-off-edge']],
+  ])('the drawn %s has the colors of its tokens', (file, tokens) => {
+    const drawn = readFileSync(`src/core/art/${file}.svg`, 'utf8')
       .toLowerCase()
       .match(/#\w{6}/g);
-    expect(drawn).toEqual([token('board'), token('board-line'), token('board-edge')]);
+    expect(drawn).toEqual(tokens.map(token));
   });
 });

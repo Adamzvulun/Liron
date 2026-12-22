@@ -59,15 +59,20 @@
 
 .btn:disabled,
 .btn[aria-disabled='true'] {
-  --btn-words: var(--cream-soft);
-
   cursor: default;
   transform: none;
+}
+
+/* Only words, on any ground, so they fade instead of turning cream. */
+.btn--quiet:disabled,
+.btn--quiet[aria-disabled='true'] {
+  opacity: 0.7;
 }
 
 .btn:disabled:not(.btn--quiet),
 .btn[aria-disabled='true']:not(.btn--quiet) {
   --btn-art: url('../art/button-off.svg');
+  --btn-words: var(--cream-soft);
 }
 
 /* High contrast paints words in the system's color, but leaves a drawn border as it is. */
