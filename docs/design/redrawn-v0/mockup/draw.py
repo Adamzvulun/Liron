@@ -48,4 +48,8 @@ if k=='C':
     for _ in range(46):
         x,y=r.uniform(0,1920),r.uniform(0,250)
         s=(np.abs(xx-x*u)+np.abs(yy-y*u)<r.uniform(1.6,3.4)*u)&bg&~np.any(cl,0); img[s]=h2('#FFE9B0')
+if name.startswith('wares'):   # things on their own: clear paper around them
+    al=np.maximum(~bg,A_[...,0]); big=Image.fromarray((np.dstack([np.clip(img,0,1),al])*255).astype('u1'),'RGBA'); w5=W//5
+    for i in range(5): t=big.crop((i*w5,0,(i+1)*w5,H)); t.crop(t.getbbox()).save(f'out/ware{i+1}.png')
+    big.save(f'out/{name}.png'); sys.exit()
 img=img*vg; save(img,f'out/{name}.png',ss)
