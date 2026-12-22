@@ -13,7 +13,8 @@ import { friendCard, signedIn } from './fake-supabase.ts';
 
 /**
  * The ceilings (CI.md has the table):
- * - The startup script: 172.9 kB gzipped on 2026-11-16 (1 kB = 1000 bytes), plus 15%.
+ * - The startup script: 192.9 kB gzipped on 2026-12-22 (1 kB = 1000 bytes; #991), plus 2%. It was
+ *   197.3; what else can load later is #966 (Settings) and #992 (the database library).
  * - Drawn and clickable, as multiples of the page's own yardstick (`yardstick()` below):
  *   1.9-2.2× over four runs on 2026-11-17 (best rounds 694-752 ms against 348-366 ms). Places
  *   are links, so the square can be clicked the moment it is drawn; both are still measured.
@@ -22,7 +23,7 @@ import { friendCard, signedIn } from './fake-supabase.ts';
  * would fail at random. The time ceilings are about a third above the slowest reading: they
  * catch a real slowdown (half as slow again as usual) and not the weather.
  */
-const STARTUP_KB = 199;
+const STARTUP_KB = 197;
 const DRAWN = 3;
 const CLICKABLE = 3;
 const RETURN = 2.6;

@@ -1,6 +1,6 @@
 // The link preview card (public/og-image.png): what WhatsApp, Messages and the like show under
 // an invite link. It is the sign-in screen's own painting, the city gate at dusk
-// (src/core/auth/Scenes.tsx), with the name and one line, at the 1200 × 630 the apps expect.
+// (src/core/auth/GateScene.tsx), with the name and one line, at the 1200 × 630 the apps expect.
 //
 //   node scripts/og-image.ts
 //
@@ -23,7 +23,7 @@ const vite = await createServer({
   logLevel: 'error',
 });
 // Loaded through Vite, which compiles the TSX this Node script can't.
-const { GateScene } = (await vite.ssrLoadModule('/src/core/auth/Scenes.tsx')) as {
+const { GateScene } = (await vite.ssrLoadModule('/src/core/auth/GateScene.tsx')) as {
   GateScene: ComponentType;
 };
 const gate = renderToStaticMarkup(createElement(GateScene));

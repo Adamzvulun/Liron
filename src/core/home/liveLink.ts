@@ -7,7 +7,8 @@
 
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { GONE_AFTER_MS, HERE_EVERY_MS } from '../fellowship/wire.ts';
-// Kept free of the house's content and React: the app makes the link at startup.
+// Kept free of the house's content and React: fellowship/liveLinks.ts loads this when a house is
+// first opened to friends (#991).
 import type { RoomId } from './layout.ts';
 import type { Cell } from './path.ts';
 import type { Pt } from './projection.ts';
