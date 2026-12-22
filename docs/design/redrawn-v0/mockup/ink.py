@@ -30,4 +30,4 @@ def warp(P,amp,s,seed):
     h,w=P['z'].shape; dy,dx=noise(h,w,s,seed)*amp,noise(h,w,s,seed+1)*amp; yy,xx=np.mgrid[0:h,0:w]; a=np.clip(np.rint(yy+dy),0,h-1).astype(int); b=np.clip(np.rint(xx+dx),0,w-1).astype(int); return {k:v[a,b] for k,v in P.items()}
 def blur(m,s,k=8):
     small=nd.zoom(m,1/k,order=1); g=nd.gaussian_filter(small,s/k); return nd.zoom(g,(m.shape[0]/g.shape[0],m.shape[1]/g.shape[1]),order=1)
-def save(img,f,ss=2): Image.fromarray((np.clip(img,0,1)*255+.5).astype('uint8')).resize((1920,1080),Image.LANCZOS).save(f)
+def save(img,f,ss=2): h,w=img.shape[:2]; Image.fromarray((np.clip(img,0,1)*255+.5).astype('uint8')).resize((w//ss,h//ss),Image.LANCZOS).save(f)

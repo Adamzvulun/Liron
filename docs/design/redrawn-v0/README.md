@@ -50,6 +50,11 @@ Today, for comparison:
 
 ![Today's square](today.jpg)
 
+## The halls, a first draft (B1)
+The Caravanserai's courtyard and common room, and the Tower's ground floor and lamp room, two rooms per hall as in [ADR 0070](../../decisions/0070-two-rooms-in-each-hall.md). Adam hasn't seen these. No signs, bars or panels are on them yet; the faults still to fix are in HANDOFF item 250.
+
+![Four rooms, each on a computer and a phone](B1-rooms-draft.jpg)
+
 ## Not settled yet
 - **The panels** are an earlier trial (flat wood, Rakkas lettering, OFL 1.1). They should come to match the cream signs.
 - **Signs moved** to stand by the paths, and the view shows no sky.
@@ -59,4 +64,4 @@ Today, for comparison:
 - **How it would ship is open.** The app paints in the browser with no image files ([ADR 0025](../../decisions/0025-city-painted-in-the-browser.md)); these are pictures, about 350 to 550 kB each as JPEG with the panels. The chosen look needs its own decision, with size and iPhone memory measured.
 
 ## How they were made
-`mockup/`: simple models in Blender's Python module (`bpy` 5.3.0), photographed as flat color, corners, depth and shadow, then inked and colored in Python. All shapes are our own. A3 is `D` in the scripts, `E` without friends; `people.py` holds the people and `sheet.py` their close-up (`S`). From `mockup/`, `scene.py D 2` then `draw.py D 2` write the picture into `out/`. Needs `bpy`, `numpy`, `scipy`, `OpenEXR` and `Pillow`. `app/run.sh <empty folder> "look [DE]"` then photographs it in a throwaway copy of the app, on a computer and a phone.
+`mockup/`: simple models in Blender's Python module (`bpy` 5.3.0), photographed as flat color, corners, depth and shadow, then inked and colored in Python. All shapes are our own. A3 is `D` in the scripts, `E` without friends; `people.py` holds the people and `sheet.py` their close-up (`S`). `rooms.py` holds the hall rooms (`rooms.py court w 2`, then `draw.py court-w 2`; `p` for the phone). From `mockup/`, `scene.py D 2` then `draw.py D 2` write the picture into `out/`. Needs `bpy`, `numpy`, `scipy`, `OpenEXR` and `Pillow`. `app/run.sh <empty folder> "look [DE]"` then photographs it in a throwaway copy of the app, on a computer and a phone.

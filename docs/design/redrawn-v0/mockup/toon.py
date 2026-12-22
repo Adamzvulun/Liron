@@ -1,8 +1,8 @@
 """Cartoon city kit: simple models as plain meshes, photographed as flat passes, inked and colored in ink.py."""
-import bpy, math, random, sys, numpy as np
+import bpy, math, os, random, sys, numpy as np
 from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
-R=math.radians; V=[];F=[];FC=[];FI=[];FL=[];FE=[];FS=[]; _t=[]; _id=[0]; rnd=random.Random(5); W=1920; H=1080
+R=math.radians; V=[];F=[];FC=[];FI=[];FL=[];FE=[];FS=[]; _t=[]; _id=[0]; rnd=random.Random(5); W,H=map(int,os.environ.get('SIZE','1920x1080').split('x'))
 def rgb(h): return h if not isinstance(h,str) else tuple(int(h[i:i+2],16)/255 for i in(1,3,5))
 def tint(c,k):
     c=rgb(c); return tuple(min(1,max(0,x*k)) for x in c)
@@ -200,7 +200,7 @@ class Cam:
         me.materials.append(m); vl.use_pass_normal=vl.use_pass_z=vl.use_pass_diffuse_direct=vl.use_pass_position=True
         l=bpy.data.lights.new('s','SUN'); l.energy=math.pi; l.angle=0; lo=bpy.data.objects.new('s',l); sc.collection.objects.link(lo); lo.rotation_euler=(-Vector(sunv)).to_track_quat('-Z','Y').to_euler()
         c=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',c); sc.collection.objects.link(co); sc.camera=co; c.clip_end=900; co.rotation_euler=(R(90-s.p),0,0)
-        if s.o: c.type='ORTHO'; c.ortho_scale=s.o; k=200; co.location=(0,-k*math.cos(R(s.p)),k*math.sin(R(s.p)))
+        if s.o: c.type='ORTHO'; c.sensor_fit='HORIZONTAL'; c.ortho_scale=s.o; k=200; co.location=(0,-k*math.cos(R(s.p)),k*math.sin(R(s.p)))
         else: c.lens=s.f*36/W; co.location=(0,0,s.h)
         r=sc.render; r.engine='CYCLES'; cy=sc.cycles; cy.device='CPU'; cy.samples=1; cy.use_denoising=False; cy.use_adaptive_sampling=False; cy.filter_width=.01; cy.max_bounces=0; r.film_transparent=True
         r.resolution_x=W*ss; r.resolution_y=H*ss

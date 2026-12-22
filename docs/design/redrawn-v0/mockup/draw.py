@@ -1,5 +1,5 @@
 import sys; from ink import *
-name,ss=sys.argv[1],int(sys.argv[2]); k='A' if name in 'DES' else name; P=load(f'out/{name}.exr'); H,W=P['z'].shape; u=ss
+name,ss=sys.argv[1],int(sys.argv[2]); room=len(name)>1; k='A' if room or name in 'DES' else name; P=load(f'out/{name}.exr'); H,W=P['z'].shape; u=ss
 if k=='B': P=warp(P,1.1*u,46*u,3)
 col,n,z,pos,em=P['c'].copy(),P['n'],P['z'],P['pos'],P['d'][...,2]; bg=z>1e4; e=(em>0)[...,None]
 sv=dict(A=(-.62,-.42,.66),B=(-.62,-.62,.55),C=(-.7,-.5,.5))[k]; sv=np.array(sv)/np.linalg.norm(sv); nl=(n*sv).sum(-1); lit=(P['l']>.35*np.maximum(nl,.02))&(nl>.02)
@@ -8,7 +8,7 @@ yy,xx=np.mgrid[0:H,0:W].astype('f'); fx,fy=xx/W,yy/H; up=n[...,2]
 if k=='A':
     t=np.where(nl>.62,1.04,np.where(nl>.35,1.0,np.where(nl>.02,.90,.80))); s=np.where(lit|(nl<=.02),1,.74); m=(t*s)[...,None]; shade=m+(1-m)*np.array([.10,.0,.10])*1; img=col*shade
     img*=1+.016*noise(H,W,160*u,4)[...,None]*(up>.9)[...,None]
-    hz=np.clip((.62-fy)/.62,0,1)[...,None]**1.5*(0 if name=='S' else .42); img=img*(1-hz)+np.array([.99,.87,.66])*hz; ink=h2('#2A1810'); wd=(1.55,1.05,.6)
+    hz=np.clip((.62-fy)/.62,0,1)[...,None]**1.5*(0 if room or name=='S' else .42); img=img*(1-hz)+np.array([.99,.87,.66])*hz; ink=h2('#2A1810'); wd=(1.55,1.05,.6)
     vg=1-.30*np.clip(np.hypot((fx-.52)/.75,(fy-.62)/.75)-.55,0,1)[...,None]
 if k=='B':
     # brush shading: two tones, the shadow leaning to plum, a brushed edge
@@ -36,10 +36,10 @@ if ink is not None:
     if k=='B':
         for m in cl: b|=m^nd.binary_erosion(m,iterations=1)
         v=np.clip(1+.38*noise(H,W,26*u,12),.6,1.7); fade=np.clip(1.15-(z-30)/160,.45,1); fade[bg]=.6
-    else: v=1; fade=1 if name=='S' else np.clip(.55+fy*.8,.5,1)
+    else: v=1; fade=1 if room or name=='S' else np.clip(.55+fy*.8,.5,1)
     A_=np.zeros((H,W),'f')
     for m,w in zip((a,b,c),wd): A_=np.maximum(A_,np.clip(w*u*v*fade-nd.distance_transform_edt(~m)+.5,0,1))
-    dd=(z*0 if name=='S' else np.clip((z-40)/140,0,.6) if k=='B' else np.clip((.5-fy),0,.5)*.9)[...,None]; ic=ink*(1-dd)+np.array([.55,.36,.28])*dd; A_=A_[...,None]; img=img*(1-A_)+ic*A_
+    dd=(z*0 if room or name=='S' else np.clip((z-40)/140,0,.6) if k=='B' else np.clip((.5-fy),0,.5)*.9)[...,None]; ic=ink*(1-dd)+np.array([.55,.36,.28])*dd; A_=A_[...,None]; img=img*(1-A_)+ic*A_
 # lamplight
 g=np.where(bg,0,np.clip(em,0,1.6)); G1=blur(g,14*u); G2=blur(g,70*u); amb=dict(A=(.30,.35),B=(.30,.35),C=(.85,1.5))[k]; g=(np.clip(G1*amb[0]+G2*amb[1],0,1))[...,None]; img=img+(1-img)*g*np.array([1,.62,.20])*.62
 if k=='C':
@@ -48,4 +48,4 @@ if k=='C':
     for _ in range(46):
         x,y=r.uniform(0,1920),r.uniform(0,250)
         s=(np.abs(xx-x*u)+np.abs(yy-y*u)<r.uniform(1.6,3.4)*u)&bg&~np.any(cl,0); img[s]=h2('#FFE9B0')
-img=img*vg; save(img,f'out/{name}.png')
+img=img*vg; save(img,f'out/{name}.png',ss)
