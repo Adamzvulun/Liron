@@ -1298,7 +1298,7 @@
    - **Waiting for Adam:** BACKLOG lists 2 and 3 (proposal #49, #784's source, #564, his ear on the six phrases and some Maknuune voices, the prod Site URL and domain, the YouTube key, the restore drill, Resend, a first friend), and a release once he has listened on dev.
    - **Next step:** nothing queued that needs no Adam (BACKLOG list 1 is done; #646 waits on a failure, #727 from 2026-12-21). Wait for Adam's next ask.
    - **Decisions while Adam was away (2026-12-12, /away)**
-   - **#784 parked, #785 built first:** #784's spike needs the song audio, which only a YouTube download gives (against YouTube's terms); #785 doesn't depend on it. Undo: run the spike once Adam says yes to a source.
+   - **#784 parked, #785 built first** (superseded 2026-12-13: Gemini listens by URL, so the spike ran without a download; no-go, #889): #784's spike needs the song audio, which only a YouTube download gives (against YouTube's terms); #785 doesn't depend on it. Undo: run the spike once Adam says yes to a source.
    - **#785's own cap: 30 sung checks a day**, a separate counter from Say it's 100, same Groq key (Groq's free tier is about 2,000 a day for the key). Provisional; one SQL function to change.
    - **#785 needs sign-in, not a licence**, matching the songs (api/song.ts checks sign-in only); anonymous guests are refused. Provisional; undo: add the licence check from claim_speech_check to claim_song_check.
    - **The two remaining niche songs** (Sanaa Moussa, Kamilya Jubran) ran on dev under Adam's 2026-12-10 OK: both heard, written and explained (about 20 s each). Five of five now.
