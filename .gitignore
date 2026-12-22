@@ -23,3 +23,6 @@ sources/**
 
 # graphify: rebuilt each session by .claude/hooks/session-start.sh (about 10 s)
 graphify-out/
+# art/: the drawing scripts' leftovers
+__pycache__/
+art/out/
