@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { everyRow } from '../../../tests/everyRow.ts';
+import { everyRow } from '../everyRow.fixture.ts';
 import { ARENA_STAGE, paintArena } from './paintArena.ts';
 import { BEACON_STAGE, paintBeacon } from './paintBeacon.ts';
 import * as house from './paintHouse.ts';

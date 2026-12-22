@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { everyRow } from '../../../tests/everyRow.ts';
+import { everyRow } from '../../core/everyRow.fixture.ts';
 import { seedTo, walk, type RoadContext } from '../../core/road/road.ts';
 import { OWN_SENTENCES } from './core/ownSentences.ts';
 import { WORD_CHAPTERS } from './core/wordChapters.ts';

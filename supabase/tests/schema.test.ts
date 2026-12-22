@@ -16,7 +16,7 @@ import { subjectApi } from '../../src/core/progress/subjectApi.ts';
 import { supabaseStore } from '../../src/core/progress/supabaseStore.ts';
 import { loadPrivatePack } from '../../src/core/content/privateContent.ts';
 import { standInClient } from './standInClient.ts';
-import { everyRow } from '../../tests/everyRow.ts';
+import { everyRow } from '../../src/core/everyRow.fixture.ts';
 
 // Runs the real migrations in PGlite (Postgres compiled to WebAssembly, in-process) on top of a
 // small stand-in for Supabase's auth schema, then checks row-level security as each role.

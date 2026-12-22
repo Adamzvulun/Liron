@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { everyRow } from '../../../tests/everyRow.ts';
+import { everyRow } from '../everyRow.fixture.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseStore } from './supabaseStore.ts';
 

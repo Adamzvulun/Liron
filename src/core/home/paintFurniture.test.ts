@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { everyRow } from '../../../tests/everyRow.ts';
+import { everyRow } from '../everyRow.fixture.ts';
 import * as house from '../city/paintHouse.ts';
 import items from '../../../content/core/items.json' with { type: 'json' };
 import {
