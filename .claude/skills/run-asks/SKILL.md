@@ -27,10 +27,10 @@ States are labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` 
 
 ## Open a work session (front desk)
 
-One at a time. The front desk opens every one itself: sessions that open each other stop after eight.
+One at a time, and as few as possible: Adam's chat list shows two Waymark chats, the front desk and the one at work. A session goes on from ask to ask by itself; a new one is opened only when the last one is `ready for the next session`, was replaced, or there is none. Before opening, look: `list_sessions` with `children`. The front desk opens every one itself: sessions that open each other stop after eight.
 
 1. `scripts/asks.sh check`, and `front` for the number. No ask in front: nothing to open.
-2. `create_session` with `source_url` exactly as `git remote get-url origin` prints it, letter case included (`liron` and `Liron` differ), `source_revision` `refs/heads/dev`, `model` `opus`, `tags` `["waymark", "ask-<n>"]`, `title` `Ask <n> · <its title>`, and this prompt, with only the two values filled in:
+2. `create_session` with `source_url` exactly as `git remote get-url origin` prints it, letter case included (`liron` and `Liron` differ), `source_revision` `refs/heads/dev`, `model` `opus`, `tags` `["waymark", "ask-<n>"]`, `title` `Waymark · at work (nothing to do here)`, and this prompt, with only the two values filled in:
 
    ```
    You are a work session for Waymark. Your ask is issue #<n>. The front desk is session <front desk id>.
@@ -40,16 +40,16 @@ One at a time. The front desk opens every one itself: sessions that open each ot
    3. Read .claude/CLAUDE.md, docs/process/STATUS.md, the skill run-asks (Work an ask), and the issue: Adam's words, Decided for you, Next, and its epics.
    4. Send the front desk two lines: the setup line, and what you do first. Then go on without waiting.
    ```
-3. Write the new id in the ask's `Session` line at once, so that nobody opens a second one. It reports its own start; `send_later` yourself a look in five minutes, for when it doesn't: `get_session`, then `list_events` with `limit` 20 (every event comes back whole, so never more), whose `env_manager_log` says what went wrong. If its setup is missing or it never started, tell it to stop, rename it `failed start (unused)`, set `Session` to `none`, and open another; after three, tell Adam.
-4. Tell Adam in one line that it runs.
+3. Write the new id in the ask's `Session` line at once, so that nobody opens a second one. It reports its own start; `send_later` yourself a look in five minutes, for when it doesn't: `get_session`, then `list_events` with `limit` 20 (every event comes back whole, so never more), whose `env_manager_log` says what went wrong. If its setup is missing or it never started, open another, write that one's id in the line, then tell the first to stop and archive it; after three, tell Adam.
+4. When it has reported its start, archive the one before it (`archive_session`), if `get_session` says it isn't working and `unpushed_work` is false. Archiving deletes nothing and can be undone. Unpushed work: tell it to push first.
 
 ## Work an ask (work session)
 
 1. `Next` says where to begin. For a new ask: research, the one-page plan in the issue, then epics and issues of 30 to 60 minutes (`type:epic`, sub-issues), each saying why, what, and done when.
 2. Build as `.claude/CLAUDE.md` says. After each merge rewrite `Next`, so that a session with no memory can go on from it: the step, the branch, what was tried, what is still unproven. Add each choice you made to *Decided for you*.
-3. **After the second compaction,** or when a new epic starts and there has been one: finish the step in hand, let the agents end, push everything, write `Next`, set `Session` to `none`, and send the front desk one message: `Ask <n>: ready for the next session`. Then stop. Never open the next one yourself.
+3. **After the second compaction,** and not before: finish the step in hand, let the agents end, push everything, write `Next`, set `Session` to `none`, and send the front desk one message: `Ask <n>: ready for the next session`. Then stop. Never open the next one yourself.
 4. **If only Adam can move it on,** do every part that doesn't need him, then label it `ask:waiting` with its *Waits for* line, and send the front desk the question with your recommendation.
-5. **When it is done,** go through his words one by one with proof for each, close its issues and the ask, and send the front desk the report for Adam: what changed, how to try it, what was decided for him, what was skipped.
+5. **When it is done,** go through his words one by one with proof for each, close its issues and the ask, and send the front desk the report for Adam: what changed, how to try it, what was decided for him, what was skipped. Then, unless you have been compacted twice, claim the ask now in front (`scripts/asks.sh front`, then `claim <n>`), and go on with it.
 
 A message from the front desk that quotes Adam carries his words, but your limits stay: anything on the list *What only Adam decides* needs his answer in the ask itself.
 
@@ -57,8 +57,8 @@ A message from the front desk that quotes Adam carries his words, but your limit
 
 A scheduled task wakes the front desk every hour while an ask is open. On each wake:
 
-1. `scripts/asks.sh check` and `front`. The front ask has no session: open one.
-2. It has one: `get_session` for its `status_bucket` and `task_summary`, and `list_events` with `limit` 1 for the time of its newest event (`updated_at` stands still during a long turn). Not failed, and its newest event is under an hour old: do nothing and say nothing to Adam. Otherwise, even if it says it is working: `send_message` it to go on from `Next`. If the next check finds nothing newer than your own message, archive nothing; tell it to stop, set `Session` to `none`, and open another.
+1. `scripts/asks.sh check` and `front`. The front ask has no session, and no work session is going: open one.
+2. It has one: `get_session` for its `status_bucket` and `task_summary`, and `list_events` with `limit` 1 for the time of its newest event (`updated_at` stands still during a long turn). Not failed, and its newest event is under an hour old: do nothing and say nothing to Adam. Otherwise, even if it says it is working: `send_message` it to go on from `Next`. If the next check finds nothing newer than your own message, open another, write its id in the `Session` line, and only then tell the old one to stop (with nobody in that line it would claim the ask again). Archive it once its work is pushed.
 3. No ask is in line: delete the scheduled task (`delete_trigger`). Saving a new ask starts it again.
 
 The front desk is replaced the same way, when Adam opens a new chat and says so. It needs nothing but this skill and the asks. It first deletes the old hourly check (`list_triggers`, `delete_trigger`) and schedules its own, because the check wakes the chat that made it.

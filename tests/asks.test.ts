@@ -305,15 +305,26 @@ describe('keep-going.sh', () => {
   });
 
   it('lets a finished work session stop', () => {
-    for (const issues of [theirs, [issue(4)]]) {
-      const repo = setup(issues);
-      repo.mark('role', 'work\n');
-      expect(repo.stop().status).toBe(0);
-    }
+    const other = setup(theirs);
+    other.mark('role', 'work\n');
+    expect(other.stop().status).toBe(0);
     // Still its own ask: the marker doesn't free it.
     const repo = setup(mine);
     repo.mark('role', 'work\n');
     expect(repo.stop().status).toBe(2);
+  });
+
+  it('sends a work session on to an ask nobody has, once, until compacted twice', () => {
+    const repo = setup([issue(4)]);
+    repo.mark('role', 'work\n');
+    repo.mark('compactions-s1', '1\n');
+    const out = repo.stop();
+    expect(out.status).toBe(2);
+    expect(out.stderr).toContain('Ask #4 "Title 4" is next and nobody has it');
+    expect(out.stderr).toContain('scripts/asks.sh claim 4');
+    expect(repo.stop({ stop_hook_active: true }).status).toBe(0);
+    repo.mark('compactions-s1', '2\n');
+    expect(repo.stop().status).toBe(0);
   });
 
   it('lets it stop with nothing in front, for a subagent, or while a task runs', () => {
