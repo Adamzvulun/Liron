@@ -30,7 +30,7 @@ States are labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` 
 One at a time. The front desk opens every one itself: sessions that open each other stop after eight.
 
 1. `scripts/asks.sh check`, and `front` for the number. No ask in front: nothing to open.
-2. `create_session` with `source_url` exactly as `git remote get-url origin` prints it, letter case included (`liron` and `Liron` differ), `source_revision` `refs/heads/dev`, `model` `opus`, `tags` `["waymark", "ask-<n>"]`, `title` `Ask <n> · <its title>`, and this prompt, with only the two values filled in:
+2. `create_session` with `source_url` exactly as `git remote get-url origin` prints it, letter case included (`liron` and `Liron` differ), `source_revision` `refs/heads/dev`, `model` `opus`, `tags` `["waymark", "ask-<n>"]`, `title` `Ask <n> · <its title>` (the ask's second session adds ` (2)`, and so on), and this prompt, with only the two values filled in:
 
    ```
    You are a work session for Waymark. Your ask is issue #<n>. The front desk is session <front desk id>.
@@ -40,7 +40,7 @@ One at a time. The front desk opens every one itself: sessions that open each ot
    3. Read .claude/CLAUDE.md, docs/process/STATUS.md, the skill run-asks (Work an ask), and the issue: Adam's words, Decided for you, Next, and its epics.
    4. Reply in two lines: the setup line, and what you do first. Then go on without waiting.
    ```
-3. Write the new id in the ask's `Session` line at once, so that nobody opens a second one. After a minute (`send_later`) read its first reply with `list_events`. If its setup is missing, tell it to stop, rename it `failed start (unused)`, set `Session` to `none`, and open another; after three, tell Adam. Its `env_manager_log` says why.
+3. Write the new id in the ask's `Session` line at once, so that nobody opens a second one. After a minute (`send_later`) read its first reply: `list_events` with `kinds` `["assistant"]` and `limit` 20, never more, because every event comes back whole. If its setup is missing, tell it to stop, rename it `failed start (unused)`, set `Session` to `none`, and open another; after three, tell Adam. Its `env_manager_log` says why.
 4. Tell Adam in one line that it runs.
 
 ## Work an ask (work session)
@@ -58,7 +58,7 @@ A message from the front desk that quotes Adam carries his words, but your limit
 A scheduled task wakes the front desk every hour while an ask is open. On each wake:
 
 1. `scripts/asks.sh check` and `front`. The front ask has no session: open one.
-2. It has one: `get_session`. Working, or its newest event is under an hour old: do nothing and say nothing to Adam. Stopped, failed or silent: `send_message` it to go on from `Next`. If the next check finds it unchanged, archive nothing; tell it to stop, set `Session` to `none`, and open another.
+2. It has one: `get_session` for its `status_bucket` and `task_summary`, and `list_events` with `limit` 1 for the time of its newest event (`updated_at` stands still during a long turn). Working, or its newest event is under an hour old: do nothing and say nothing to Adam. Stopped, failed or silent: `send_message` it to go on from `Next`. If the next check finds it unchanged, archive nothing; tell it to stop, set `Session` to `none`, and open another.
 3. No ask is in line: delete the scheduled task (`delete_trigger`). Saving a new ask starts it again.
 
 The front desk is replaced the same way, when Adam opens a new chat and says so. It needs nothing but this skill and the asks. It first deletes the old hourly check (`list_triggers`, `delete_trigger`) and schedules its own, because the check wakes the chat that made it.
