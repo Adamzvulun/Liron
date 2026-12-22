@@ -8,7 +8,8 @@
   font-display: swap;
 }
 
-/* The long vowels and dotted letters of our spelling (kān), fetched only when a title has one. */
+/* The long vowels of our spelling (kān), fetched only when a title has one. It has no ḥ, ṣ or ṭ:
+   those come from Alegreya Sans. */
 @font-face {
   font-family: 'Rakkas';
   src: url('@fontsource/rakkas/files/rakkas-latin-ext-400-normal.woff2') format('woff2');
