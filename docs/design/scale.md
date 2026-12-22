@@ -1,4 +1,4 @@
-# The scale: text sizes, spaces and corners
+# The scale: text sizes, spaces, corners and colors
 
 - **Status:** in use since 2026-12-22 (#993). The values are tokens in `src/core/theme.css`.
 - **Why:** the site had grown 61 text sizes, about 20 corners and 13 screen widths ([audit](../process/reviews/2026-12-21-professional-audit.md), finding 4), so no two screens matched.
@@ -34,8 +34,29 @@ New code takes every size from here. A screen that is rebuilt moves to it, and n
 
 ## Corners
 - `--radius-small`, 8 px: a field, a small box inside a panel.
-- `--radius-card`, 14 px: the cards there are today. The new look's boards have cut corners instead (#1038).
+- `--radius-card`, 14 px: the cards there are today. The new look's boards have cut corners instead (`.board`, below).
 - No pills. The ones left go when their screen changes. A circle (`50%`) is fine.
+
+## Titles
+Titles are in `var(--font-display)`: Rakkas, which has one weight. It is declared for every weight, so a browser never fakes a bold. Its digits and curly quotes come from Alegreya Sans, because Rakkas' own 11 reads as "ll" and its 0 as an O. An Arabic title stays in Noto Naskh Arabic (`lang="ar"`).
+
+## Colors and the dark wood board
+The look Adam approved ([ADR 0071](../decisions/0071-the-city-in-pictures.md)), as tokens since #1038. New and rebuilt screens use these; the older colors go when their screen changes.
+
+| Ground | Token | Words that may stand on it |
+|---|---|---|
+| Under the page | `--ground` | `--cream`, `--cream-soft`, `--cream-pale`, `--gold`, `--coral` |
+| Bars and panels | `--board` | the same |
+| A hollow in a board: a meter, a table | `--board-deep` | the same |
+| Buttons and signs | `--plank` | `--cream`, `--cream-soft`, `--cream-pale` |
+| A button that is off, a closed place | `--plank-off` | `--cream`, `--cream-soft` |
+| What to do next, and nothing else | `--gold` | `--gold-ink` |
+| Subjects and marks | `--teal`, `--red`, `--violet` | `--cream-pale` |
+
+- `--cream-soft` is for second lines. `--coral` says that something is wrong or missing, on dark wood only.
+- `--board-line`, `--board-edge`, `--board-dash`, `--plank-edge` and `--plank-off-edge` are for lines, never words.
+- `.board` draws the board: cut corners, a dark line and a lighter one inside it (`src/core/art/board.svg`, nine slices).
+- `tests/theme-colors.test.ts` holds every pair in the table to 4.5 to 1. Add a pair there before using it.
 
 ## Screen widths
 A media query can't read a token, so these two are written out:

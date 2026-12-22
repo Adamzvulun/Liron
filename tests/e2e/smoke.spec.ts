@@ -48,6 +48,6 @@ test('fonts load from our own site, not a third party', async ({ page }) => {
   // is requested yet and document.fonts.ready would resolve too early.
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.fonts.check('900 16px Cinzel'))).toBe(true);
+  expect(await page.evaluate(() => document.fonts.check('16px Rakkas'))).toBe(true);
   expect(external).toEqual([]);
 });
