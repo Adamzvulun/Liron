@@ -45,6 +45,7 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 
 ## 2. Claude thinks it needs Adam (one-word answers)
 - **The 2026-12-21 plan:** two rooms in each hall and the new square (ADR 0070): **yes**. Your House from the corner (ADR 0069): **yes**. The build order as written, or the house first: **as written**.
+- **Retro 16 proposals** (2026-12-22, `.claude/improve/PROPOSALS.md`): #70 a subagent looks through many pictures, so a drawing session doesn't fill up: **yes** (`/improve 70`). #72 end the trial of running `/away` on sonnet, which showed no difference: **yes** (`/improve 72`).
 - **Retro 15 proposals** (2026-12-21, `.claude/improve/PROPOSALS.md`): #64 `reviewer` fails a fix for a reported bug whose cause wasn't shown: **yes** (`/improve 64`). #65 builds done inline read `builder.md` first: **yes** (`/improve 65`). #67's hook comment (one stale line in `session-start.sh`): **yes**.
 - **Retro 14 proposals** (2026-12-15, `.claude/improve/PROPOSALS.md`): #61 applied. #62 roll up the old CHANGELOG: **yes** (`/improve 62`). #63 delete `agent-architect`: **no for now**.
 - Earlier: Adam, 2026-12-12, "Okay to all": #784 yes (the spike, queued), #564 stays no (recordings to Google need his outright yes), #342 nothing to do.

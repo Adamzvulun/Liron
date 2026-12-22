@@ -1365,14 +1365,16 @@ describe('daily contracts (ADR 0032)', () => {
       const ids = await board(d);
       // In a world event's days one of the two places is that event's own contract.
       const events = (
-        (await rows(`select id from contract_templates where event_id = event_on($1::date)`, [
-          addDays(day0, d),
-        ])) as { id: string }[]
+        (await rows(
+          `select id from contract_templates
+             where subject_id = 'morse' and event_id = event_on($1::date)`,
+          [addDays(day0, d)],
+        )) as { id: string }[]
       ).map((r) => r.id);
       const places = ids.slice(1);
       const masters = places.filter((id) => id.startsWith('morse-master-'));
       const event = places.filter((id) => events.includes(id));
-      expect(event.length, ids.join()).toBeLessThanOrEqual(1);
+      expect(event.length, ids.join()).toBe(events.length ? 1 : 0);
       expect(masters.length + event.length, ids.join()).toBe(2);
       for (const id of masters) seen.add(id);
     }
