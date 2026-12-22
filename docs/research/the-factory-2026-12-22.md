@@ -43,7 +43,7 @@ Claude stops Adam only for money, shared data, something that can't be undone, a
 | Claude can't build alone | A hook refuses the main session's edits to app code; builders pass | Tried in a throwaway project: works |
 | Claude can't stop while an ask has work it can do | A Stop hook reads `ASKS.md` | Tried: works. Claude Code lets a stop through after 8 refusals in a row. It must also allow waiting on a running agent: to build and test |
 | Work resumes after a usage limit or a stall | An hourly wake-up while an ask is open, removed when none is | The scheduling tool exists; recovery from a limit is to be tested |
-| No merge without a review of that exact commit | The merge script asks for the reviewer's verdict, and the tester's for a change players see | To build |
+| No merge without a review of that exact commit | The merge script asks for the reviewer's verdict, and the tester's for a change players see | Built ([CI](../process/CI.md)) |
 | No merge on a red check, no direct push to `main` or `dev` | GitHub's own branch rules (free; both branches are unprotected today) | Needs Adam's yes |
 
 The order of the asks is checked by a test, `tests/asks.test.ts`. The hook on edits also refuses the common shell ways of writing to app code, but it can't see every one.
