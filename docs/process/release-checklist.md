@@ -25,7 +25,7 @@ To start as a new player, use a second account, or ask Claude to reset yours on 
 
 - [ ] **One Koch lesson** (Lessons). Good: you can finish it, the sound and the answers keep pace, and the end shows what you earned.
 - [ ] **Keying with the tap pad** (Sending, #9). Hold and release. Good: the tone starts the moment your finger lands, with no lag you can feel.
-- [ ] **A Radio Room contact.** Open Settings first and read the Services line. If the radio is on, make one contact. Good: the other station answers in Morse and the contact ends with a log entry. If it is off, the Radio Room says so plainly.
+- [ ] **A Radio Room contact.** First open the keeper's room → Health → Services and read the Radio operators line. If the radio is on, make one contact. Good: the other station answers in Morse and the contact ends with a log entry. If it is off, the Radio Room says so plainly.
 
 ## 4. The Caravanserai (8 minutes)
 
