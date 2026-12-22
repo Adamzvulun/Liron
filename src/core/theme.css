@@ -32,15 +32,38 @@
   --font-arabic: 'Noto Naskh Arabic', serif;
   --font-hebrew: 'Noto Sans Hebrew', sans-serif;
 
-  --outline-ui: 3px solid var(--ink);
+  /* The scale (#993, docs/design/scale.md): new code takes its sizes from here. In rem, so words
+     grow with the reader's own text size; :root is 18px, so 18rem / 18 is 18px. */
+  --text-xs: calc(12rem / 18);
+  --text-sm: calc(14rem / 18);
+  --text-md: calc(16rem / 18);
+  --text-lg: 1rem;
+  --text-xl: calc(22rem / 18);
+  --text-2xl: calc(28rem / 18);
+  --text-3xl: 2rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius-small: 8px;
   --radius-card: 14px;
+
+  /* Screen widths can't be tokens: a media query doesn't read them. New code uses two:
+     phone (max-width: 599px) and wide (min-width: 900px). */
+
+  --outline-ui: 3px solid var(--ink);
 
   color-scheme: dark;
   font-family: var(--font-ui);
   /* Full-height figures: Alegreya's old-style 0 reads as an o ("o/3", a callsign's "CoC"). */
   font-variant-numeric: lining-nums;
   font-weight: 500;
-  font-size: 18px;
+  /* 18px at the browser's usual 16px, and more for a reader who asked for more. */
+  font-size: 112.5%;
   line-height: 1.4;
   color: var(--vellum);
   /* Under the page's ground (grounds.css), for the moment before it paints. */
