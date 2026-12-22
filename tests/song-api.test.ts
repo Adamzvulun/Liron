@@ -416,7 +416,7 @@ function world(w: World) {
       }
       if (!(spent < a.p_line && spent + a.p_micro <= a.p_budget)) return json(null);
       spent += a.p_micro;
-      return json('2026-12-01');
+      return json('2001-01-01');
     }
     // Once per song, like the SQL, until released.
     if (rpc === 'begin_settle') return json(!begun && (begun = true));
@@ -1282,7 +1282,7 @@ describe('handle', () => {
     await cut.call({ op: 'explain' });
     expect(cut.spent()).toBe(140);
     const settle = cut.f.mock.calls.find((c) => String(c[0]).includes('settle_song_spend'));
-    expect(JSON.parse(String(settle?.[1]?.body)).p_month).toBe('2026-12-01');
+    expect(JSON.parse(String(settle?.[1]?.body)).p_month).toBe('2001-01-01');
   });
 
   it('a spend that can’t be settled still saves the answer', async () => {
