@@ -1021,7 +1021,7 @@ function Lost() {
     <main className="place-screen" data-ground="cobble">
       <h1 className="place-screen__title">Lost?</h1>
       <WaymarkPost />
-      <p className="place-screen__soon">
+      <p className="place-screen__soon wood-board">
         There’s no such place in Waymark. <Link href="/">Back to the square</Link>
       </p>
     </main>

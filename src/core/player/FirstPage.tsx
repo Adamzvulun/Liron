@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import page from '../../../content/core/first-page.json' with { type: 'json' };
-import { Link } from '../Link.tsx';
+import { Button, ButtonLink } from '../ui/Button.tsx';
 import type { CompassLine } from './compass.ts';
 import { rememberFirstPageClosed } from './firstPage.ts';
 import { useDialogFocus } from './useDialogFocus.ts';
@@ -35,7 +35,7 @@ export function FirstPage({
   return (
     <div className="firstpage" role="presentation" onKeyDown={(e) => e.key === 'Escape' && close()}>
       <div
-        className="firstpage__card"
+        className="firstpage__card wood-board"
         role="dialog"
         aria-modal="true"
         aria-labelledby="firstpage-title"
@@ -49,17 +49,23 @@ export function FirstPage({
           </p>
         ))}
         <div className="firstpage__ways">
-          <Link ref={first} className="firstpage__go" href={main.href} onClick={close}>
+          <ButtonLink ref={first} className="firstpage__way" href={main.href} onClick={close}>
             {main.welcome ?? main.giver}
-          </Link>
+          </ButtonLink>
           {others.map((g) => (
-            <Link key={g.subject} className="firstpage__other" href={g.href} onClick={close}>
+            <ButtonLink
+              key={g.subject}
+              kind="plain"
+              className="firstpage__way"
+              href={g.href}
+              onClick={close}
+            >
               Or {lowerFirst(g.welcome ?? g.giver)}
-            </Link>
+            </ButtonLink>
           ))}
-          <button type="button" className="firstpage__later" onClick={close}>
+          <Button kind="quiet" onClick={close}>
             {words.later}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

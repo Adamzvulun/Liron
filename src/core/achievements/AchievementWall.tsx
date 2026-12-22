@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { GemIcon } from '../player/icons.tsx';
 import { earnedTitles, plaques, type MyAchievements } from './achievements.ts';
 import { Button } from '../ui/Button.tsx';
+import { Panel } from '../ui/Panel.tsx';
 import './achievements.css';
 
 /**
@@ -51,10 +52,7 @@ export function AchievementWall({
     setStatus((await onWear(t).catch(() => false)) ? 'idle' : 'failed');
   };
   return (
-    <section className="trophies" aria-labelledby="trophies-title">
-      <h2 id="trophies-title" className="trophies__heading">
-        Achievements
-      </h2>
+    <Panel title="Achievements" className="trophies">
       <p className="trophies__count" role="status">
         {mine ? (
           `${earned} of ${all.length} earned`
@@ -131,6 +129,6 @@ export function AchievementWall({
           </li>
         ))}
       </ul>
-    </section>
+    </Panel>
   );
 }
