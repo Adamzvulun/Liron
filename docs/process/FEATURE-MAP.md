@@ -4,7 +4,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 
 - **Why this format:** a feature map is the product's features grouped by area, each with a status. Product tools such as Productboard call it the feature hierarchy. The order here follows the player's path through the game, as in Jeff Patton's user story mapping, and **Now / Next / Later** at the end slices it by release.
 - **Kept current by:** the orchestrator, whenever a feature changes status (with STATUS and PLAN). PLAN.md and the issues stay the source of truth for tasks.
-- **Last checked:** 2026-12-10 (the songs, landing extras and data budget rows), 2026-12-05 for the rest, against PLAN, VERSIONS (with ADR 0061), LATER, STATUS and the open issues.
+- **Last checked:** 2026-12-22 (the new look’s rows), 2026-12-10 (the songs, landing extras and data budget rows), 2026-12-05 for the rest, against PLAN, VERSIONS (with ADR 0061), LATER, STATUS and the open issues.
 
 **Status:** ✅ live on waymarrk.com · 🧪 built, on `dev` only · 🌑 live but switched off · ⏳ waiting on Adam · 💤 parked (LATER.md) · ☐ not built
 
@@ -18,8 +18,8 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Landing extras: hero parallax, a separate FAQ page, a peek at the square, a sound on tap | ✅ the sound on tap is live (#701); the peek, parallax and a separate FAQ page closed unbuilt by Adam (2026-12-10) | 16.15, #597 |
 | Sign in at `/login`, invite links, password reset by the keeper | ✅ | 2.3, v1.2, FRIENDS.md |
 | Reset emails that reach friends (Resend as Supabase's mail; invites stay links) | ✅ (#844, read back 2026-12-14) | 2.1, #567, [ADR 0062](../decisions/0062-backups-and-mail.md) |
-| Admin dashboard (now the keeper’s room, below; `/admin` opens it for the keeper): admin role with two-factor, request inbox, stats, players, message, gifts, jump to any step and Unlock everything on a test account | ✅ on dev, not yet released (#861): role and two-factor, page, request inbox, stats, progress, money and limits, errors, log, players, message to all, practice at a level, Test tab with Unlock everything, gifts and resets (#839–#842, #846–#850, #852–#859); Accept sends the invite from `api/admin.ts` (#843); Switch off, Switch on and Delete account on a player’s page, never an admin or yourself (#851); docs, and the landing page’s and Settings’ line that the keeper sees progress and activity, never private content (#860) | Epics #836–#838, [ADR 0066](../decisions/0066-the-admin-dashboard.md) |
-| The keeper's room: the admin dashboard inside the game (a key button in the purse only the keeper sees; a sheet with Home, People, Health and Tools), designed, with graphs; a separate keeper account on each site | ☐ built on dev, the release (#861) to come: Adam's go and mockup OK 2026-12-14; the key and sheet, charts, the code step (#911–#915), Home (#916), People (#917), a player’s page (#918), Health (#919; mark an error fixed, Happening or Quiet, #937), Tools and the log (#920), switching between the keeper and learning accounts on one device (#925), the phone and accessibility walk with axe on each section, and RUNNING.md rewritten (#921) | Epics #907–#909, [ADR 0067](../decisions/0067-the-keepers-room.md) |
+| Admin dashboard (now the keeper’s room, below; `/admin` opens it for the keeper): admin role with two-factor, request inbox, stats, players, message, gifts, jump to any step and Unlock everything on a test account | 🧪 on dev, not yet released (#861): role and two-factor, page, request inbox, stats, progress, money and limits, errors, log, players, message to all, practice at a level, Test tab with Unlock everything, gifts and resets (#839–#842, #846–#850, #852–#859); Accept sends the invite from `api/admin.ts` (#843); Switch off, Switch on and Delete account on a player’s page, never an admin or yourself (#851); docs, and the landing page’s and Settings’ line that the keeper sees progress and activity, never private content (#860) | Epics #836–#838, [ADR 0066](../decisions/0066-the-admin-dashboard.md) |
+| The keeper's room: the admin dashboard inside the game (a key button in the purse only the keeper sees; a sheet with Home, People, Health and Tools), designed, with graphs; a separate keeper account on each site | 🧪 built on dev, the release (#861) to come: Adam's go and mockup OK 2026-12-14; the key and sheet, charts, the code step (#911–#915), Home (#916), People (#917), a player’s page (#918), Health (#919; mark an error fixed, Happening or Quiet, #937), Tools and the log (#920), switching between the keeper and learning accounts on one device (#925), the phone and accessibility walk with axe on each section, and RUNNING.md rewritten (#921) | Epics #907–#909, [ADR 0067](../decisions/0067-the-keepers-room.md) |
 
 ## 2. The city
 | Feature | Status | Where |
@@ -31,7 +31,10 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The Market: daily wares, furniture, wallpapers and floors | ✅ | E10, 7.8 |
 | The Notice Board: quests, daily contracts, chests, the party feed | ✅ | E10, 3.3 |
 | Empty plots for future guilds | ✅ (empty) | vision |
-| Pre-rendered scenery for a faster square on phones | 💤 | #137 |
+| The new look: dark wood, new lettering, one button, one panel, one way back | 🧪 dark wood, lettering, button, panel and way back on `dev`; some screens still light | #1033, #987, [scale.md](../design/scale.md) |
+| Places as pictures made by our own scripts, people still painted by the app (this replaces the pre-rendered scenery idea) | ☐ being built (#1036, #1037) | #1033, [ADR 0071](../decisions/0071-the-city-in-pictures.md) |
+| Two rooms in each hall, and signs that don't shrink with the painting | ☐ | #988, [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md) |
+| The Guidebook as a real book | ☐ | #971 |
 
 ## 3. You
 | Feature | Status | Where |
@@ -117,6 +120,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The keeper's handbook, the weekly keep-alive | ✅ | 4.7, 1.9 |
 | Fair shares of the free AI (daily allowances) | ✅ | 2.2, ADR 0041 |
 | Our own error log | ✅ v1.8 | 10.1 |
+| The full QA, UX and UI check of the finished site | ☐ after the new look | #978 |
 | CI: unit, browser and accessibility tests; the Arabic-Latin agreement check | ✅ | 13.1, CI.md |
 | The data budget: size report built; prod measured at 27 MB (2026-12-10); the retention ADR waits until the monthly report passes 300 MB | ✅ | 13.2, #516 |
 | Weekly encrypted backups of the live database | ✅ v1.16.0; running weekly since 2026-12-06 (first run green, 608 KB); a restore drill owed | 2.3, #568, [ADR 0062](../decisions/0062-backups-and-mail.md) |
@@ -125,8 +129,10 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 
 The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); each opens on one decision of Adam's.
 
-- **Now:** v1.18.0 (new words and their roots) is live; Adam listens to the six phrases and some Maknuune voices on the live site.
+- **Now:** v1.18.0 (new words and their roots) is live; Adam listens to the six phrases and some Maknuune voices on the live site. The new look is being built on `dev` ([build order](../research/the-new-look-2026-12-22.md#the-one-build-order)).
 - **Next:**
+  - **1.19.0, the keeper’s room:** built on `dev`, waits for Adam (#861);
+  - **then the new look,** as the next free 1.x numbers ([VERSIONS](VERSIONS.md#the-road-ahead-200-and-after-accepted-2026-12-05-adr-0061));
   - **1.18.0, new words and their roots:** released 2026-12-12 (#832);
   - **1.17.0, the regulars speak:** released 2026-12-10 (#791);
   - **1.16.0, songs:** released 2026-12-09 (15.6);
@@ -135,6 +141,6 @@ The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); 
   - **3.0.0, Voices** (Azure, paid): pronunciation scoring, scoring your singing, the last form to a woman, if no free voice passes (the regulars' voices, our own four phrases and eight forms to a woman are built free on Gemini, ADR 0064, #783);
   - **4.0.0, More road** (a word source): more word chapters (the first 11 and the root explorer shipped in v1.18.0; batch 2 is epic #825);
   - **5.0.0, A third guild** (a subject);
-  - any time in 1.x: the landing extras, pre-rendered scenery (combos in Instant Recognition are on `dev`, #822).
+  - any time in 1.x: combos in Instant Recognition are on `dev` (#822).
 
 Sources for the format: [Productboard, the feature hierarchy](https://academy.productboard.com/hierarchy-deep-dive); [Jeff Patton, story mapping](https://jpattonassociates.com/wp-content/uploads/2015/03/story_mapping.pdf).

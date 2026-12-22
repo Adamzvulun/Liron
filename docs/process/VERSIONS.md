@@ -254,6 +254,8 @@ The map above was drawn before [ADR 0049](../decisions/0049-one-zero-ships-what-
 
 | Version | Chapter | What's new in kind | Opens when | Inside it (Y releases) |
 |---|---|---|---|---|
+| **1.19.0** | (still 1.x) The keeper's room | The admin dashboard inside the game ([ADR 0066](../decisions/0066-the-admin-dashboard.md), [0067](../decisions/0067-the-keepers-room.md)) | Built on `dev`; waits for Adam ([#861](https://github.com/Adamzvulun/Liron/issues/861)) | Players see no new screen: only the keeper has the key |
+| **1.x, next free numbers** | (still 1.x) The new look | Dark wood, the city in pictures, Settings, meet Nour first, Your House from the corner, the Guidebook as a book | Being built (2026-12-22), down [the one build order](../research/the-new-look-2026-12-22.md#the-one-build-order) | Good moments to release: after Settings (#964), after the new look (#1033) and after Your House (#989). The full check (#978) comes last |
 | **1.18.0** | (still 1.x) New words, and their roots | Chapters past the deck, from Maknuune, with a root explorer | Released 2026-12-12 ([notes](releases/v1.18.0.md)) | The first batch of 4.0.0's more road, shipped as 1.x since it is more of the same kind |
 | **1.17.0** | (still 1.x) The regulars speak | The regulars read their lines aloud (*Hear it*), songs heard by ear get better | Released 2026-12-10 ([notes](releases/v1.17.0.md)) | Built free on Gemini ([ADR 0064](../decisions/0064-the-regulars-speak-aloud.md)); 3.0.0 keeps the paid voices |
 | **1.16.0** | (still 1.x) Songs | Learn lines from a song you paste | Released 2026-12-09 ([notes](releases/v1.16.0.md)) | Then 1.x stays open for small things: the combo bonus (#570, shipped in v1.18.0), pre-rendered scenery (#137) |

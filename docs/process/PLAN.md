@@ -550,6 +550,19 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 - ☑ (not built) Hero parallax (#699): closed with Adam's OK (2026-12-10); reopen if the street ever feels flat.
 - ☑ (not built) A separate FAQ page (#722): Adam, 2026-12-10: no separate page; Nour's window keeps the FAQ.
 
+## The new look, and the epics around it (planned 2026-12-21 and 22)
+
+Adam, 2026-12-22: "Yes to all, continue building". The order, and what each issue waits for, is [the one build order](../research/the-new-look-2026-12-22.md#the-one-build-order); the issues hold the tasks. A box here is an epic, ticked when it closes. Listed in that order.
+
+### ☐ #987 · A professional base: the audit's fixes (first part, then the rest after the Guidebook)
+### ☐ #964 · Settings, tidied, and one home for the daily goal ([ADR 0068](../decisions/0068-settings-one-page-one-home.md))
+### ☐ #1033 · The new look: dark wood, and the city in pictures ([ADR 0071](../decisions/0071-the-city-in-pictures.md))
+### ☐ #988 · The halls and the square, with room to breathe ([ADR 0070](../decisions/0070-two-rooms-in-each-hall.md); built with #1033)
+### ☐ #961 · Meet Nour first
+### ☐ #989 · Your House, seen from the corner ([ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md))
+### ☐ #971 · The Guidebook, a real book
+### ☐ #978 · The full QA, UX and UI check
+
 ## Parked: ordered after everything above, each waiting on Adam
 
 All parked work is grouped in the epic [#308](https://github.com/Adamzvulun/Liron/issues/308).
