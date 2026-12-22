@@ -25,7 +25,7 @@ const MAY_BE_LIGHT: Record<string, RegExp> = {
   'a brass pin, dot or rope':
     /^\.(notice-board \.hud__quest::before|ledger__place::before|together__rope > span)$/,
   'how full a meter is': /^\.hud__fill(--done)?$/,
-  'the square’s small signs (#1041)': /^\.city__(new|friend)/,
+  'the square’s small signs (#1041)': /^\.city__(new|friend)(?![a-z])/,
   'behind a face, a room or a color to pick':
     /^\.(fellowship__face|market__room|wardrobe__swatch--teal)$/,
 };
@@ -47,7 +47,10 @@ const BOARD = rgba(TOKENS.get('board') ?? '');
 
 function resolve(value: string): string {
   // A sheet's own variable may name its fallback: `var(--ledger-guild, var(--brass))` is brass.
-  const plain = value.replace(/var\(--[\w-]+,\s*(var\(--[\w-]+\)|#[0-9a-f]+)\)/gi, '$1');
+  const plain = value.replace(
+    /var\(--([\w-]+),\s*(var\(--[\w-]+\)|#[0-9a-f]+)\)/gi,
+    (_, name: string, fallback: string) => (TOKENS.has(name) ? `var(--${name})` : fallback),
+  );
   return plain.replace(/var\(--([\w-]+)\)/g, (_, name: string) => {
     const found = TOKENS.get(name);
     if (!found) throw new Error(`theme.css has no --${name}`);
@@ -120,6 +123,8 @@ describe('dark wood', () => {
   it('sees a light background however it is written, and only a light one', () => {
     for (const value of [
       'var(--parchment)',
+      'var(--parchment, #000)',
+      'var(--my-own, #fff)',
       '#fbf1d8',
       '#FFF',
       'white',

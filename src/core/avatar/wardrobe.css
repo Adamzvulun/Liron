@@ -131,6 +131,13 @@
   box-shadow: none;
 }
 
+/* High contrast paints over the colors: a double line says which one is chosen. */
+@media (forced-colors: active) {
+  .wardrobe__option:has(input:checked) {
+    border-style: double;
+  }
+}
+
 .wardrobe__option:has(input:checked) .wardrobe__label {
   color: var(--cream-pale);
 }

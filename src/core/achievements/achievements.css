@@ -58,6 +58,13 @@
   box-shadow: none;
 }
 
+/* High contrast paints over the colors: a double line says which one is chosen. */
+@media (forced-colors: active) {
+  .trophies__title:has(input:checked) {
+    border-style: double;
+  }
+}
+
 .trophies__title:has(input:focus-visible) {
   outline: 4px solid var(--lamplight);
   outline-offset: 2px;
