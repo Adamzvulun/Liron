@@ -62,19 +62,19 @@ The line at the top of the square always says the one thing to do next. Each gui
 
 ### The Notice Board
 
-Today’s quests and your daily goal are posted here. Each day brings three contracts, small tasks in the guilds that pay gold; finish all three for a chest. Chests wait on the shelf until you open them.
+Today’s quests and your daily goal are posted here. Once you’ve practiced in a guild, each day brings three contracts, small tasks that pay gold; finish all three for a chest. Chests wait on the shelf until you open them.
 
 ### The Market
 
-Five wares are set out each day, the same for everyone: gear for your traveler from 60 gold up, a dye, a streak shield, and something for your room: furniture, a wallpaper or a floor. You can also buy a ware as a gift for a friend.
+Five wares are set out each day, the same for everyone: gear for your traveler from 60 gold up, a dye, a streak shield, and something for your room: furniture, a wallpaper or a floor. You can also buy any of them but the shield as a gift for a friend.
 
 ### Your House
 
-Your own room: tap the floor or use the arrow keys to walk, and tap a piece to use it. The cupboard dresses your traveler, the desk keeps your ledger, the shelf your trophies, and the letterbox the Fellowship. Decorate moves anything in the room, turns a chair, and sets out the furniture, wallpapers and floors you own; Done keeps it, Cancel puts it all back, and each new thing you set out makes the room cozier for good. A room holds up to 20 pieces on the floor and 6 on the wall, and the way from the door must stay open; for 15 gems, stairs open a roof above it, a second room for your furniture. Friends can visit, walk around your room and leave a note in your letterbox (a few words of Arabic or Morse, one a day), but only you can change it; when you’re both home, you see each other walk.
+Your own room: tap the floor or use the arrow keys to walk, and tap a piece to use it. The cupboard dresses your traveler, the desk keeps your ledger, the shelf your trophies, and the letterbox the Fellowship. Decorate moves anything in the room, turns a chair, and sets out the furniture, wallpapers and floors you own; Done keeps it, Cancel puts it all back, and each new thing you set out makes the room cozier for good. A room holds up to 20 pieces on the floor and 6 on the wall, and the way from the door must stay open; for 15 gems, stairs open a roof above it, a second room for your furniture. Friends can visit, walk around your room and leave a note in your letterbox (a short ready-made line, one a day), but only you can change it; when you’re both home, you see each other walk.
 
 ### The Fellowship
 
-Friends you invite are here, with what they’ve been up to. Invite someone from Settings: they make their own account and are your friend at once. Friends stand in the square, and tapping one visits their house: their room as they arranged it.
+Your friends are here, with what they’ve been up to. Add one by typing their friend code, and you’re friends once they accept. If Settings shows Invite a friend, its link lets someone make their own account and be your friend at once. Friends stand in the square, and tapping one visits their house: their room as they arranged it.
 
 ### The Arena
 
@@ -86,7 +86,7 @@ Every lesson and drill earns XP, and XP raises your level. Reaching a level pays
 
 ### Gold and gems
 
-Gold buys gear, furniture and streak shields at the Market. Gems are rarer: one every 5th level, one in the daily chest on every 7th day of a streak, and some for achievements. Nothing costs gems yet.
+Gold buys gear, furniture and streak shields at the Market. Gems are rarer: one every 5th level, one in the daily chest on every 7th day of a streak, some for achievements, and now and then one in a chest. For 15 gems you can open the roof of your house, a second room.
 
 ### Your streak
 
@@ -98,7 +98,7 @@ Choose how many minutes to practice each day, from 5 to 60: tap the goal in the 
 
 ### Songs
 
-In the singer’s corner at the caravanserai, paste a YouTube link and the song is written down, timed and explained for you. What leaves Waymark: the song’s title and length go to LRCLIB to look for its lyrics. The video’s link, its title and its lyrics go to Google’s Gemini and Anthropic’s Claude, and to Groq, which explains lines as a backup and writes down a line you sing back. Never anything you typed goes, except a word you fix, which becomes part of the shared song. YouTube sees the video play, as it would on YouTube itself; songs are shared with every signed-in player: a song anyone has opened opens at once for everyone, and you can start 5 new songs a day.
+In the singer’s corner at the caravanserai, paste a YouTube link and the song is written down, timed and explained for you. What leaves Waymark: the song’s title and length go to LRCLIB to look for its lyrics. The video’s link, its title and its lyrics go to Google’s Gemini and Anthropic’s Claude, and to Groq, which explains lines as a backup and writes down a line you sing back. Nothing else you type goes, except a word you fix or lyrics you paste, which become part of the shared song. YouTube sees the video play, as it would on YouTube itself; songs are shared with every signed-in player: a song anyone has opened opens at once for everyone, and you can start 5 new songs a day.
 
 ### Ranks and achievements
 

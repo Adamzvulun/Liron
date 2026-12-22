@@ -170,8 +170,9 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
             and Anthropic’s Claude, which write the lines down and explain them, and the lyrics to
             Groq, which explains them as a backup. The words Gemini hears are matched against the
             Tarab lyrics dataset inside our own server, so nothing extra is sent anywhere. Nothing
-            you type goes out, except a word you fix. When you sing a line back, your recording goes
-            to Groq to be written down, the same as Say it.
+            else you type goes out, except a word you fix or lyrics you paste, which become part of
+            the shared song. When you sing a line back, your recording goes to Groq to be written
+            down, the same as Say it.
           </p>
         </form>
         <div className="lesson__card song__book">
