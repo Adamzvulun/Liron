@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { Button } from '../ui/Button.tsx';
 import { loadAnnouncement, type Message } from './loadAnnouncement.ts';
 
 const KEY = 'waymark.announcement.closed';
@@ -22,12 +23,12 @@ export function AnnouncementCard({
 }) {
   if (!message) return null;
   return (
-    <aside className="announce" aria-label="A message from Waymark">
+    <aside className="announce wood-board" aria-label="A message from Waymark">
       <p className="announce__text">{message.text}</p>
-      <button type="button" className="announce__close" onClick={onClose}>
+      <Button kind="plain" onClick={onClose}>
         Close
         <span className="visually-hidden"> message</span>
-      </button>
+      </Button>
     </aside>
   );
 }

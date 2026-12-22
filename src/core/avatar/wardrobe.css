@@ -57,42 +57,28 @@
   position: relative;
   margin: 4px 0 0;
   padding: 4px 18px;
-  border: var(--outline-ui);
-  border-radius: 10px;
-  background: linear-gradient(180deg, var(--parchment), #d9bf8a);
-  color: var(--ink);
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--plank);
+  color: var(--cream);
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-weight: 900;
   letter-spacing: 0.04em;
-  box-shadow: 0 4px 0 var(--ink);
+  box-shadow: inset 0 0 0 2px var(--plank-edge);
 }
 
+/* Look on one board, Gear on the next. */
 .wardrobe__options {
-  padding: 8px 20px 20px;
-  border: var(--outline-ui);
-  border-radius: var(--radius-card);
-  background: linear-gradient(180deg, var(--parchment), #e8d2a4);
-  color: var(--ink);
-  box-shadow: 0 5px 0 var(--ink);
-}
-
-.wardrobe__heading {
-  margin: 14px 0 4px;
-  font-family: var(--font-display);
-  font-variant-numeric: lining-nums;
-  font-weight: 900;
-  font-size: 24px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--wood);
+  display: grid;
+  gap: var(--space-4);
 }
 
 .wardrobe__choice {
+  min-width: 0; /* a fieldset is as wide as its widest word otherwise */
   margin: 0;
   padding: 8px 0 10px;
   border: 0;
-  border-top: 2px dashed rgba(107, 63, 32, 0.35);
+  border-top: 2px dashed var(--board-dash);
 }
 
 .wardrobe__choice legend {
@@ -117,10 +103,10 @@
   min-width: 72px;
   min-height: 44px;
   padding: 4px 6px;
-  border: 3px solid var(--ink);
-  border-radius: 12px;
-  background: linear-gradient(180deg, #fff6df, #ead3a3);
-  box-shadow: 0 3px 0 var(--ink);
+  border: 3px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--plank);
+  box-shadow: inset 0 0 0 2px var(--plank-edge);
   cursor: pointer;
   transition: transform 0.12s ease;
 }
@@ -140,14 +126,17 @@
 }
 
 .wardrobe__option:has(input:checked) {
-  background: linear-gradient(180deg, #ffe39a, var(--brass));
-  box-shadow:
-    0 3px 0 var(--ink),
-    0 0 0 3px var(--lamplight);
+  border-color: var(--cream);
+  background: var(--teal);
+  box-shadow: none;
+}
+
+.wardrobe__option:has(input:checked) .wardrobe__label {
+  color: var(--cream-pale);
 }
 
 .wardrobe__option:has(input:focus-visible) {
-  outline: 4px solid var(--guild-morse);
+  outline: 4px solid var(--lamplight);
   outline-offset: 2px;
 }
 
@@ -196,9 +185,9 @@
   gap: 8px;
   min-height: 40px;
   padding: 4px 12px;
-  border: 2px dashed rgba(42, 23, 12, 0.45);
-  border-radius: 999px;
-  color: #6b5640;
+  border: 2px dashed var(--board-dash);
+  border-radius: var(--radius-small);
+  color: var(--cream-soft);
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
@@ -224,7 +213,7 @@
 }
 
 .wardrobe__tofind summary:hover {
-  background: rgba(42, 23, 12, 0.06);
+  background: var(--board-deep);
 }
 
 .wardrobe__tofind summary:focus-visible {
@@ -241,9 +230,9 @@
 
 .wardrobe__locked {
   padding: 6px 10px;
-  border: 2px dashed rgba(42, 23, 12, 0.35);
-  border-radius: 10px;
-  color: #6b5640;
+  border: 2px dashed var(--board-dash);
+  border-radius: var(--radius-small);
+  color: var(--cream-soft);
   font-size: 14px;
   line-height: 1.2;
 }
@@ -252,7 +241,6 @@
   flex-shrink: 0;
   width: 14px;
   height: 17px;
-  color: #8a7258;
 }
 
 .wardrobe__earn {
@@ -267,34 +255,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-}
-
-.wardrobe__save,
-.wardrobe__undo {
-  min-height: 48px;
-  padding: 8px 20px;
-  border: var(--outline-ui);
-  border-radius: 12px;
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 4px 0 var(--ink);
-}
-
-.wardrobe__save {
-  background: linear-gradient(180deg, #ffe39a, var(--brass));
-  color: var(--ink);
-}
-
-.wardrobe__undo {
-  background: linear-gradient(180deg, #7a5a40, var(--wood));
-  color: var(--vellum);
-}
-
-.wardrobe__save:disabled,
-.wardrobe__undo:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .wardrobe__status {
@@ -337,17 +297,13 @@
     margin-bottom: 6px;
   }
 
-  .wardrobe__options {
-    padding: 4px 14px 14px;
-  }
-
   .wardrobe__actions {
     order: 1;
     position: sticky;
     bottom: 0;
     z-index: 1;
     padding: 10px 0 12px;
-    background: #2f1d12;
-    border-top: 3px solid var(--wood);
+    background: var(--ground);
+    border-top: 3px solid var(--board-edge);
   }
 }

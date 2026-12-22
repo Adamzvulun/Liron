@@ -28,7 +28,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
       <main className="place-screen" data-ground="cobble" role="alert">
         <h1 className="place-screen__title">Something went wrong on this screen</h1>
         <WaymarkPost lit={false} />
-        <p className="place-screen__soon">
+        <p className="place-screen__soon wood-board">
           Your saved progress is safe. <a href="/">Back to the square</a>{' '}
           <Button kind="plain" onClick={() => window.location.reload()}>
             Reload

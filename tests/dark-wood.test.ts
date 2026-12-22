@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // No cream boxes (#1051, ADR 0071): in the folders that have changed to dark wood, no background is
 // light, except what is listed here with its reason.
 
-const FOLDERS = ['src/subjects/morse', 'src/subjects/arabic'];
+const FOLDERS = ['src/subjects/morse', 'src/subjects/arabic', 'src/core'];
 const LIGHTEST = 0.4;
 
 /** What may stay light: the selectors a rule may have, per reason. */
@@ -15,22 +15,40 @@ const MAY_BE_LIGHT: Record<string, RegExp> = {
     /^\.(lesson__lamp|lesson__gate \.is-lit|ir__lamp(\.is-(right|wrong))?|send__knob|send__keying|wire__state--\w+ \.wire__lamp)$/,
   'paper: the pad you write a letter on': /^\.arabic__pad$/,
   'the halls’ own signs and cards (#1005, #1008)': /^\.(hall|tower|khan)__/,
+  'the keeper’s room, which no player sees': /^\.(admin|tool)(__|-)/,
+  'Settings (#967)':
+    /^\.hud__(field input|invitelink|switchbutton|switch input:(:after|checked)|goalchoice\[aria-pressed='true'\])$/,
+  'the Guidebook (#975)': /^\.guidebook__/,
+  'the house’s room (#989)':
+    /^\.(room__thing|room-(panel__close|cozy__ask)|decorate__|notes(__|$))/,
+  'paper pinned to a board': /^\.(notice-board \.hud__quest|notice-board__event|party-feed__slip)$/,
+  'a brass pin, dot or rope':
+    /^\.(notice-board \.hud__quest::before|ledger__place::before|together__rope > span)$/,
+  'how full a meter is': /^\.hud__fill(--done)?$/,
+  'the square’s small signs (#1041)': /^\.city__(new|friend)/,
+  'behind a face, a room or a color to pick':
+    /^\.(fellowship__face|market__room|wardrobe__swatch--teal)$/,
 };
 
 type Rgba = [r: number, g: number, b: number, alpha: number];
 
-const theme = readFileSync('src/core/theme.css', 'utf8');
+/** The tokens, with the pages' one lamplight, which `grounds.css` keeps beside its pictures. */
+const theme = ['theme', 'grounds']
+  .map((sheet) => readFileSync(`src/core/${sheet}.css`, 'utf8'))
+  .join('\n');
 const TOKENS = new Map(
   [...theme.matchAll(/^ {2}--([\w-]+):\s*([^;]+);/gm)].map((m) => [m[1] ?? '', m[2] ?? '']),
 );
 const NAMED: Record<string, string> = { white: '#ffffff', black: '#000000' };
 /** The words a background may hold that are not colors. Any other word is one, or a slip. */
 const NOT_COLORS =
-  /^(none|transparent|inherit|to|at|top|bottom|left|right|center|circle|ellipse|closest-side|cover|contain|(no-)?repeat|fixed|(linear|radial|conic|repeating-linear|repeating-radial)-gradient|rgba?|(deg|px|rem|em))$/;
+  /^(none|transparent|inherit|to|at|top|bottom|left|right|center|circle|ellipse|closest-side|cover|contain|(no-)?repeat|fixed|(repeating-)?(linear|radial|conic)-gradient|rgba?|(deg|px|rem|em))$/;
 const BOARD = rgba(TOKENS.get('board') ?? '');
 
 function resolve(value: string): string {
-  return value.replace(/var\(--([\w-]+)\)/g, (_, name: string) => {
+  // A sheet's own variable may name its fallback: `var(--ledger-guild, var(--brass))` is brass.
+  const plain = value.replace(/var\(--[\w-]+,\s*(var\(--[\w-]+\)|#[0-9a-f]+)\)/gi, '$1');
+  return plain.replace(/var\(--([\w-]+)\)/g, (_, name: string) => {
     const found = TOKENS.get(name);
     if (!found) throw new Error(`theme.css has no --${name}`);
     return resolve(found);

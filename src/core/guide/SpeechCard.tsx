@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
+import { Button } from '../ui/Button.tsx';
 import { NOUR, NOUR_LOOK } from './nour.ts';
 import type { Point } from './words.ts';
 import './guide.css';
@@ -47,7 +48,7 @@ export function SpeechCard({
   const last = at === lines.length - 1;
   return (
     <section
-      className={side === 'right' ? 'guide guide--right' : 'guide'}
+      className={`guide wood-board${side === 'right' ? ' guide--right' : ''}`}
       aria-label={`${NOUR}, the lamplighter`}
     >
       <Avatar look={NOUR_LOOK} view="portrait" className="guide__face" />
@@ -58,17 +59,11 @@ export function SpeechCard({
         </p>
         <div className="guide__buttons">
           {skip && !last && (
-            <button type="button" className="guide__skip" onClick={onDone}>
+            <Button kind="quiet" onClick={onDone}>
               {skip}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className="guide__next"
-            onClick={() => (last ? onDone() : setAt(at + 1))}
-          >
-            {last ? done : next}
-          </button>
+          <Button onClick={() => (last ? onDone() : setAt(at + 1))}>{last ? done : next}</Button>
         </div>
       </div>
     </section>

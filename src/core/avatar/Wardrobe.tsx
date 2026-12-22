@@ -1,4 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { Button } from '../ui/Button.tsx';
+import { Panel } from '../ui/Panel.tsx';
 import { Avatar } from './Avatar.tsx';
 import {
   BEARDS,
@@ -73,22 +75,12 @@ export function Wardrobe({
         </div>
 
         <div className="wardrobe__actions">
-          <button
-            type="button"
-            className="wardrobe__save"
-            disabled={!changed || status === 'saving'}
-            onClick={() => void save()}
-          >
+          <Button busy={status === 'saving'} disabled={!changed} onClick={() => void save()}>
             {status === 'saving' ? 'Saving…' : 'Save my look'}
-          </button>
-          <button
-            type="button"
-            className="wardrobe__undo"
-            disabled={!changed}
-            onClick={() => choose(saved)}
-          >
+          </Button>
+          <Button kind="plain" disabled={!changed} onClick={() => choose(saved)}>
             Undo changes
-          </button>
+          </Button>
           <p className="wardrobe__status" role="status">
             {status === 'saved' && 'Saved. The city sees your new look.'}
             {status === 'failed' && 'Couldn’t save your look. Try again.'}
@@ -97,192 +89,193 @@ export function Wardrobe({
       </div>
 
       <div className="wardrobe__options">
-        <h2 className="wardrobe__heading">Look</h2>
-        <Choice label="Build">
-          {BUILDS.map((b) => (
-            <Option
-              key={b.id}
-              group="build"
-              checked={look.build === b.id}
-              onChange={() => pick('build', b.id)}
-              label={b.label}
-            >
-              <Avatar
-                look={{ ...look, build: b.id, gear: {} }}
-                shadow={false}
-                width={52}
-                height={84}
-              />
-            </Option>
-          ))}
-        </Choice>
-        <Choice label="Skin">
-          {SKINS.map((s) => (
-            <Option
-              key={s.id}
-              group="skin"
-              checked={look.skin === s.id}
-              onChange={() => pick('skin', s.id)}
-              label={s.label}
-              swatch
-            >
-              <span
-                className="wardrobe__swatch"
-                style={{
-                  background: `radial-gradient(circle at 35% 30%, ${s.light}, ${s.mid} 60%, ${s.dark})`,
-                }}
-              />
-            </Option>
-          ))}
-        </Choice>
-        <Choice label="Face">
-          {FACES.map((f) => (
-            <Option
-              key={f.id}
-              group="face"
-              checked={look.face === f.id}
-              onChange={() => pick('face', f.id)}
-              label={f.label}
-            >
-              <Avatar look={{ ...look, face: f.id }} view="portrait" width={56} height={56} />
-            </Option>
-          ))}
-        </Choice>
-        <Choice label="Hair">
-          {HAIRS.map((h) => (
-            <Option
-              key={h.id}
-              group="hair"
-              checked={look.hair === h.id}
-              onChange={() => pick('hair', h.id)}
-              label={h.label}
-            >
-              <Avatar
-                look={{ ...look, hair: h.id, gear: { ...look.gear, head: undefined } }}
-                view="portrait"
-                width={56}
-                height={56}
-              />
-            </Option>
-          ))}
-        </Choice>
-        <Choice label="Hair color">
-          {HAIR_COLOURS.map((c) => (
-            <Option
-              key={c.id}
-              group="hairColour"
-              checked={look.hairColour === c.id}
-              onChange={() => pick('hairColour', c.id)}
-              label={c.label}
-              swatch
-            >
-              <span
-                className="wardrobe__swatch"
-                style={{ background: `linear-gradient(160deg, ${c.light}, ${c.dark})` }}
-              />
-            </Option>
-          ))}
-        </Choice>
-        <Choice label="Beard">
-          {BEARDS.map((b) => (
-            <Option
-              key={b.id}
-              group="beard"
-              checked={look.beard === b.id}
-              onChange={() => pick('beard', b.id)}
-              label={b.label}
-            >
-              <Avatar look={{ ...look, beard: b.id }} view="portrait" width={56} height={56} />
-            </Option>
-          ))}
-        </Choice>
-        <Choice label="Headscarf">
-          <Option
-            group="scarf"
-            checked={!look.scarf}
-            onChange={() => choose({ ...look, scarf: undefined })}
-            label="None"
-          >
-            <Avatar look={{ ...look, scarf: undefined }} view="portrait" width={56} height={56} />
-          </Option>
-          {SCARVES.map((c) => (
-            <Option
-              key={c.id}
-              group="scarf"
-              checked={look.scarf === c.id}
-              onChange={() => choose({ ...look, scarf: c.id })}
-              label={c.label}
-            >
-              <Avatar look={{ ...look, scarf: c.id }} view="portrait" width={56} height={56} />
-            </Option>
-          ))}
-        </Choice>
-
-        <h2 className="wardrobe__heading">Gear</h2>
-        {SLOTS.map((slot) => {
-          const items = GEAR.filter((g) => g.slot === slot.id);
-          return (
-            <Choice key={slot.id} label={slot.label}>
+        <Panel title="Look">
+          <Choice label="Build">
+            {BUILDS.map((b) => (
               <Option
-                group={`gear-${slot.id}`}
-                checked={!look.gear[slot.id]}
-                onChange={() => wear(slot.id)}
-                label={slot.id === 'pet' ? 'None' : 'Plain'}
-                wide
-              />
-              {items
-                .filter((item) => canWear(item, owned))
-                .map((item) => (
-                  <Option
-                    key={item.id}
-                    group={`gear-${slot.id}`}
-                    checked={look.gear[slot.id] === item.id}
-                    onChange={() => wear(slot.id, item.id)}
-                    label={item.name}
-                    wide
-                  />
-                ))}
-              <ToFind
-                items={items
-                  .filter((item) => !canWear(item, owned))
-                  .map((item) => ({ id: item.id, name: item.name, earn: item.earn ?? '' }))}
-              />
-            </Choice>
-          );
-        })}
-        <Choice label="Tunic dye">
-          <Option
-            group="dye"
-            checked={!look.dye}
-            onChange={() => dyeWith()}
-            label="Teal (undyed)"
-            swatch
-          >
-            <span className="wardrobe__swatch wardrobe__swatch--teal" />
-          </Option>
-          {DYES.filter((d) => owned.has(d.id)).map((d) => (
+                key={b.id}
+                group="build"
+                checked={look.build === b.id}
+                onChange={() => pick('build', b.id)}
+                label={b.label}
+              >
+                <Avatar
+                  look={{ ...look, build: b.id, gear: {} }}
+                  shadow={false}
+                  width={52}
+                  height={84}
+                />
+              </Option>
+            ))}
+          </Choice>
+          <Choice label="Skin">
+            {SKINS.map((s) => (
+              <Option
+                key={s.id}
+                group="skin"
+                checked={look.skin === s.id}
+                onChange={() => pick('skin', s.id)}
+                label={s.label}
+                swatch
+              >
+                <span
+                  className="wardrobe__swatch"
+                  style={{
+                    background: `radial-gradient(circle at 35% 30%, ${s.light}, ${s.mid} 60%, ${s.dark})`,
+                  }}
+                />
+              </Option>
+            ))}
+          </Choice>
+          <Choice label="Face">
+            {FACES.map((f) => (
+              <Option
+                key={f.id}
+                group="face"
+                checked={look.face === f.id}
+                onChange={() => pick('face', f.id)}
+                label={f.label}
+              >
+                <Avatar look={{ ...look, face: f.id }} view="portrait" width={56} height={56} />
+              </Option>
+            ))}
+          </Choice>
+          <Choice label="Hair">
+            {HAIRS.map((h) => (
+              <Option
+                key={h.id}
+                group="hair"
+                checked={look.hair === h.id}
+                onChange={() => pick('hair', h.id)}
+                label={h.label}
+              >
+                <Avatar
+                  look={{ ...look, hair: h.id, gear: { ...look.gear, head: undefined } }}
+                  view="portrait"
+                  width={56}
+                  height={56}
+                />
+              </Option>
+            ))}
+          </Choice>
+          <Choice label="Hair color">
+            {HAIR_COLOURS.map((c) => (
+              <Option
+                key={c.id}
+                group="hairColour"
+                checked={look.hairColour === c.id}
+                onChange={() => pick('hairColour', c.id)}
+                label={c.label}
+                swatch
+              >
+                <span
+                  className="wardrobe__swatch"
+                  style={{ background: `linear-gradient(160deg, ${c.light}, ${c.dark})` }}
+                />
+              </Option>
+            ))}
+          </Choice>
+          <Choice label="Beard">
+            {BEARDS.map((b) => (
+              <Option
+                key={b.id}
+                group="beard"
+                checked={look.beard === b.id}
+                onChange={() => pick('beard', b.id)}
+                label={b.label}
+              >
+                <Avatar look={{ ...look, beard: b.id }} view="portrait" width={56} height={56} />
+              </Option>
+            ))}
+          </Choice>
+          <Choice label="Headscarf">
             <Option
-              key={d.id}
+              group="scarf"
+              checked={!look.scarf}
+              onChange={() => choose({ ...look, scarf: undefined })}
+              label="None"
+            >
+              <Avatar look={{ ...look, scarf: undefined }} view="portrait" width={56} height={56} />
+            </Option>
+            {SCARVES.map((c) => (
+              <Option
+                key={c.id}
+                group="scarf"
+                checked={look.scarf === c.id}
+                onChange={() => choose({ ...look, scarf: c.id })}
+                label={c.label}
+              >
+                <Avatar look={{ ...look, scarf: c.id }} view="portrait" width={56} height={56} />
+              </Option>
+            ))}
+          </Choice>
+        </Panel>
+        <Panel title="Gear">
+          {SLOTS.map((slot) => {
+            const items = GEAR.filter((g) => g.slot === slot.id);
+            return (
+              <Choice key={slot.id} label={slot.label}>
+                <Option
+                  group={`gear-${slot.id}`}
+                  checked={!look.gear[slot.id]}
+                  onChange={() => wear(slot.id)}
+                  label={slot.id === 'pet' ? 'None' : 'Plain'}
+                  wide
+                />
+                {items
+                  .filter((item) => canWear(item, owned))
+                  .map((item) => (
+                    <Option
+                      key={item.id}
+                      group={`gear-${slot.id}`}
+                      checked={look.gear[slot.id] === item.id}
+                      onChange={() => wear(slot.id, item.id)}
+                      label={item.name}
+                      wide
+                    />
+                  ))}
+                <ToFind
+                  items={items
+                    .filter((item) => !canWear(item, owned))
+                    .map((item) => ({ id: item.id, name: item.name, earn: item.earn ?? '' }))}
+                />
+              </Choice>
+            );
+          })}
+          <Choice label="Tunic dye">
+            <Option
               group="dye"
-              checked={look.dye === d.id}
-              onChange={() => dyeWith(d.id)}
-              label={d.label}
+              checked={!look.dye}
+              onChange={() => dyeWith()}
+              label="Teal (undyed)"
               swatch
             >
-              <span
-                className="wardrobe__swatch"
-                style={{ background: `linear-gradient(160deg, ${d.light}, ${d.dark})` }}
-              />
+              <span className="wardrobe__swatch wardrobe__swatch--teal" />
             </Option>
-          ))}
-          <ToFind
-            items={DYES.filter((d) => !owned.has(d.id)).map((d) => ({
-              id: d.id,
-              name: d.label,
-              earn: 'From chests and the Market',
-            }))}
-          />
-        </Choice>
+            {DYES.filter((d) => owned.has(d.id)).map((d) => (
+              <Option
+                key={d.id}
+                group="dye"
+                checked={look.dye === d.id}
+                onChange={() => dyeWith(d.id)}
+                label={d.label}
+                swatch
+              >
+                <span
+                  className="wardrobe__swatch"
+                  style={{ background: `linear-gradient(160deg, ${d.light}, ${d.dark})` }}
+                />
+              </Option>
+            ))}
+            <ToFind
+              items={DYES.filter((d) => !owned.has(d.id)).map((d) => ({
+                id: d.id,
+                name: d.label,
+                earn: 'From chests and the Market',
+              }))}
+            />
+          </Choice>
+        </Panel>
       </div>
     </div>
   );

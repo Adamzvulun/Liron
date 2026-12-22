@@ -348,13 +348,8 @@
 
 .place-screen__soon {
   margin: 0;
-  padding: 20px 24px;
-  border: var(--outline-ui);
-  border-radius: var(--radius-card);
-  background: var(--parchment);
-  color: var(--ink);
+  padding: var(--space-3);
   font-size: 18px;
-  box-shadow: 0 5px 0 var(--ink);
 }
 
 /* While the sign-in is checked: it fades in only if the wait is long enough to notice. */
@@ -393,32 +388,11 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
-  border: 3px solid var(--ink);
-  border-radius: var(--radius-card);
-  background: var(--parchment);
-  color: var(--ink);
+  padding: 0 4px;
 }
 
 .announce__text {
   flex: 1;
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-.announce__close {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 6px 12px;
-  border: 3px solid var(--ink);
-  border-radius: var(--radius-card);
-  background: var(--parchment);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 700;
-}
-
-.announce__close:focus-visible {
-  outline: var(--outline-ui);
-  outline-offset: 2px;
 }

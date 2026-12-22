@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '../ui/Button.tsx';
 import { useGuide } from './context.ts';
 import './guide.css';
 
@@ -38,12 +39,12 @@ export function FirstVisit({
   }, [showing, guide, id]);
   if (!showing || !guide) return null;
   return (
-    <section ref={card} className="first-visit" aria-label={`About ${title}`}>
+    <section ref={card} className="first-visit wood-board" aria-label={`About ${title}`}>
       <p className="first-visit__title">{title}</p>
       <p className="first-visit__text">{text}</p>
       {speaker && <p className="first-visit__who">— {speaker}</p>}
-      <button
-        type="button"
+      <Button
+        kind="plain"
         className="first-visit__done"
         onClick={() => {
           setClosed(true);
@@ -51,7 +52,7 @@ export function FirstVisit({
         }}
       >
         Got it
-      </button>
+      </Button>
     </section>
   );
 }
