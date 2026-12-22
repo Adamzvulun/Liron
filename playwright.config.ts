@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4173;
+// Two checkouts at work at once each take a port of their own.
+const PORT = Number(process.env.E2E_PORT ?? 4173);
 
 /**
  * The specs that check how things look or work on a phone: each has phone-only steps or
