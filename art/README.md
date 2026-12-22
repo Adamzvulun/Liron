@@ -9,7 +9,7 @@ Python 3.13, in a venv outside the repo. Nothing here runs in CI ([CI.md](../doc
 
 ```bash
 python3.13 -m venv ~/.venvs/waymark-art
-~/.venvs/waymark-art/bin/pip install bpy==5.3.0 numpy scipy OpenEXR Pillow
+~/.venvs/waymark-art/bin/pip install bpy==5.3.0 numpy scipy OpenEXR "Pillow>=11.3"
 ```
 
 ## Redraw a place
