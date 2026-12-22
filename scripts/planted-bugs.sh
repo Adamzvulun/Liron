@@ -39,15 +39,15 @@ printf '%s\n' "${RULES[@]}" | node -e '
   const planted = (results[canary]?.mutants ?? []).filter((m) => m.location.start.line === +line);
   let failed = !planted.length || planted.some((m) => m.status !== "Killed");
   if (failed) console.log(`LOW  the bug planted in ${canary}:${line} was not caught: trust no score here`);
-  // Any status but these four is printed. A planted bug that errors counts as missed, and `Ignored`
-  // (a "Stryker disable" comment or option) fails: neither may raise a score without a test.
+  // Any status but these four is printed. A planted bug that errors counts as missed; `Ignored`
+  // (a "Stryker disable" comment or option) and any other status fail. None may raise a score.
   const counted = ["Killed", "Timeout", "Survived", "NoCoverage"];
   const errored = ["RuntimeError", "CompileError"];
   for (const file of files) {
     for (const m of results[file]?.mutants ?? []) {
       if (counted.includes(m.status)) continue;
       console.log(`no test result: ${m.status} at ${file}:${m.location.start.line}`);
-      if (m.status === "Ignored") failed = true;
+      if (!errored.includes(m.status)) failed = true;
     }
     const all = (results[file]?.mutants ?? []).map((m) => m.status);
     const caught = all.filter((s) => s === "Killed" || s === "Timeout").length;

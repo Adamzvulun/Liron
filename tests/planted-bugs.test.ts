@@ -85,10 +85,12 @@ describe('scripts/planted-bugs.sh', () => {
   });
 
   it('fails on an ignored bug, which would raise a score without a test', () => {
-    fakeStryker(100, 'Killed', mark('Ignored', 1));
-    const r = run();
-    expect(r.status).toBe(1);
-    expect(r.stdout).toContain(`no test result: Ignored at ${ledger}:2`);
+    for (const status of ['Ignored', 'Pending']) {
+      fakeStryker(100, 'Killed', mark(status, 1));
+      const r = run();
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain(`no test result: ${status} at ${ledger}:2`);
+    }
   });
 
   it('counts a bug that errors as missed, and prints it', () => {
