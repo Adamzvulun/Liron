@@ -341,5 +341,87 @@ def lamp():
     else: put(c,S,codebook=(500,740,18,1.35,lectern),sending=(985,820,-12,1.35,sending)); rr=(975,810,3.0)
     x,yy=c.G(*rr[:2]); round_rug(x,yy,rr[2],'#1F6E78','#2A8C96',GOLD)
     boards('#A9704A'); return c,SUN,S
+W_=toon.W
+U=.87   # one square of the house's grid (ADR 0069: 14 by 10 squares)
+def bed():
+    """4 squares wide on the wall side, headboard on +x"""
+    box(0,0,.1,3.3,2.2,.42,'#7A4A28'); [box(sx*1.5,sy*.98,0,.2,.2,.2,DARK) for sx in(-1,1) for sy in(-1,1)]
+    box(0,0,.5,3.2,2.1,.3,CREAM); box(-.5,0,.55,2.25,2.24,.33,TEAL)
+    for x in(-1.2,-.5,.2): box(x,0,.885,.03,2.1,.004,'#7CC3C6',0)
+    for y in(-.6,.05,.7): box(-.5,y,.885,2.1,.03,.004,'#7CC3C6',0)
+    box(1.12,0,.8,.62,1.6,.24,'#FFF8E6'); box(1.72,0,0,.18,2.4,1.75,WOOD); box(1.72,0,1.75,.3,2.6,.16,DARK); box(-1.7,0,0,.16,2.35,.95,WOOD); box(-1.7,0,.95,.26,2.45,.12,DARK)
+def shelf_case(w=2.3,h=2.5,d=.6,rows=4,seed=2):
+    q2=random.Random(seed); box(0,0,0,w,d,h,WOOD); plate(0,-d/2-.02,0,rect(0,.16,w-.26,h-.3),[],.06,'#3B2418',.8); box(0,0,h,w+.2,d+.16,.14,DARK); rh=(h-.3)/rows
+    for r in range(rows):
+        z=.16+r*rh; box(0,-d/2-.08,z,w-.2,.2,.08,DARK,.8); x=-w/2+.24
+        while x<w/2-.4:
+            bw=q2.uniform(.1,.17); bh=rh*q2.uniform(.55,.8)
+            if q2.random()<.86: box(x+bw/2,-d/2-.1,z+.08,bw,.16,bh,q2.choice((RED,TEAL,GOLD,'#7A5A9C','#6B9443',CREAM)),.6)
+            else: bw=.3
+            x+=bw+.015
+def cupboard():
+    box(0,0,.1,2.3,1.0,2.9,WOOD); box(0,0,0,2.4,1.1,.14,DARK); box(0,0,3.0,2.5,1.2,.18,DARK)
+    for sx in(-1,1):
+        plate(sx*.55,-.52,.3,rect(0,0,.98,2.55),[],.06,PALE,.9); plate(sx*.55,-.56,.45,rect(0,0,.7,.95),[],.04,WOOD,.7); plate(sx*.55,-.56,1.6,rect(0,0,.7,1.1),[],.04,WOOD,.7); ball(sx*.14,-.62,1.45,.07,GOLD,lw=.7)
+def chest(w=1.7,d=1.05):
+    box(0,0,0,w,d,.72,'#8A5530')
+    with at(0,0,.72): add([(sx*w/2,-d/2*math.cos(a),d*.38*math.sin(a)) for sx in(-1,1) for a in [math.pi*i/8 for i in range(9)]],[(i,9+i,10+i,1+i) for i in range(8)]+[tuple(range(9)),tuple(range(17,8,-1))],'#A5683A')
+    for x in(-w*.32,w*.32): box(x,0,0,.16,d+.05,.73,GOLD,.7); add([(x+t,-(d/2+.025)*math.cos(a),.72+(d*.38+.03)*math.sin(a)) for t in(-.08,.08) for a in [math.pi*i/8 for i in range(9)]],[(i,9+i,10+i,1+i) for i in range(8)],GOLD,.7)
+    box(0,-d/2-.04,.5,.26,.08,.32,GOLD,.8); disc(0,-d/2-.09,.66,.05,.02,'#3B2418',0)
+def low_table():
+    table(1.7,1.7,.42); cyl(0,0,.54,.5,.04,GOLD,n=36); lathe(-.1,.05,.58,[(.13,0),(.24,.16),(.2,.36),(.08,.5),(.12,.6)],TEAL,18,lw=.8); cup(.25,-.2,.58); cup(-.02,-.34,.58)
+def writing_desk():
+    table(2.2,1.0,.85); box(.45,-.46,.58,.9,.06,.25,PALE,.8); ball(.45,-.52,.7,.05,GOLD,lw=.6); book(-.15,-.05,.97,.8,.55,'#7A5A9C',4); candle(-.85,.25,.97,.28); FLAT(.75,.22,.97,[(.1,0),(.13,.05),(.1,.14),(.05,.16)],'#34489A',n=8,lw=.8); beam((.76,.22,1.1),(.95,.3,1.55),.035,CREAM,lw=.7)
+def plant():
+    lathe(0,0,0,[(.3,0),(.42,.5),(.47,.5),(.47,.6),(.36,.6)],'#C2703F',20); cyl(0,0,.52,.38,.04,'#4A3022',n=20,lw=.5)
+    for i in range(9):
+        a=R(40*i+10); L=.75+.25*(i%3); add([(0,0,.55),(L*.5*math.cos(a)-.16*math.sin(a),L*.5*math.sin(a)+.16*math.cos(a),1.0+.18*(i%2)),(L*math.cos(a),L*math.sin(a),.95+.35*(i%3)),(L*.5*math.cos(a)+.16*math.sin(a),L*.5*math.sin(a)-.16*math.cos(a),1.0+.18*(i%2))],[(0,1,2,3)],tint('#6B9443',(1,1.12,.88)[i%3]),.8)
+def trophies():
+    for z,l in((0,1.9),(.85,1.9)): box(0,-.18,z,l,.4,.1,DARK); [beam((s*l*.36,-.05,z-.28),(s*l*.36,-.32,z),.07,DARK) for s in(-1,1)]
+    lathe(-.6,-.18,.95,[(.13,0),(.05,.08),(.05,.18),(.17,.3),(.2,.5)],GOLD,16,lw=.8); [tube([(-.6+s*.18,-.18,1.4),(-.6+s*.3,-.18,1.34),(-.6+s*.15,-.18,1.24)],.025,GOLD,lw=.5) for s in(-1,1)]
+    disc(0,-.2,1.17,.17,.06,TEAL); disc(0,-.25,1.17,.09,.04,GOLD,.6); plate(.58,-.2,.95,[(-.2,.42),(-.2,.16),(0,0),(.2,.16),(.2,.42)],[],.07,RED); box(.58,-.25,1.03,.05,.03,.28,GOLD,0); box(.58,-.25,1.17,.28,.03,.05,GOLD,0)
+    x=-.8
+    for cc,h in((TEAL,.5),(RED,.42),(GOLD,.52),('#7A5A9C',.45)): box(x,-.18,.1,.13,.26,h,cc,.7); x+=.145
+    jug(.5,-.18,.1,TEAL,1.05)
+def house_room():
+    """Your House from the corner (ADR 0069): two walls, 14 by 10 squares"""
+    c=Cam(p=30,ortho=7.0 if P else 21.4); w,d,h=10*U,14*U,3.15; pl='#EFCB90'; S={}
+    # which floor point sits in the middle of the picture
+    mx,my,py=(5.7,6.6,960) if P else (5.0,7.0,625); X=(mx-my)*U*.7071; Y=(mx+my)*U*.7071; ox,oy=c.G(W_/2+(0 if P else -44),py); root=lambda:at(ox-X,oy-Y,0,45)
+    def spot(n,x,y,z=0): k=.7071; S[n]=[round(v) for v in c.px((ox-X+(x-y)*U*k,oy-Y+(x+y)*U*k,z))]
+    with root():
+        quad(-60,60,-60,60,-.5,'#3A2317',0); box(w/2,d/2,-.42,w+.3,d+.3,.4,'#6B4024')
+        for a in range(10):
+            y=-q.uniform(0,3)
+            while y<d:
+                L=q.uniform(2.4,4.2); y0,y1=max(0,y),min(d,y+L); 
+                if y1-y0>.05: quad(a*U+.012,(a+1)*U-.012,y0+.012,y1-.012,.0,tint('#B97B48',q.choice((1,1,.95,1.05,.9))),.5)
+                y+=L
+        # the left wall (y=d) and the right wall (x=w)
+        def wall(L,holes=(),name=''):
+            plate(0,.15,0,rect(0,-.02,L,h),list(holes),.3,pl,inside=tint(pl,.8)); box(0,-.03,0,L,.08,.8,'#8A5530',.8); box(0,-.07,.8,L,.16,.1,DARK,.8); box(0,.15,h-.02,L,.5,.24,DARK)
+            n=int(L/.6); [box(-L/2+L*(j+1)/(n+1),-.075,.1,.03,.02,.7,tint('#8A5530',.7),0) for j in range(n)]
+        with at(w/2,d,0): 
+            wall(w)
+            with at(.55,0,0): plate(0,-.1,0,arch(0,0,1.7,2.55,.1),[],.24,DARK); plate(0,-.2,0,arch(0,0,1.35,2.3,.1),[],.12,PALE); [box(x,-.27,.03,.035,.02,2.0,tint(WOOD,.7),0) for x in(-.34,0,.34)]; [box(-.12,-.28,z,1.0,.05,.12,'#3B2A20',.6) for z in(.5,1.6)]; ball(.48,-.33,1.1,.08,GOLD,lw=.8)
+            with at(2.35,-.1,1.5): box(0,-.12,0,.72,.3,.8,TEAL); box(0,-.12,.8,.84,.42,.12,tint(TEAL,.75)); box(0,-.28,.5,.46,.03,.07,'#2A1810',0); add([(-.2,-.285,.14),(.2,-.285,.14),(.2,-.285,.38),(-.2,-.285,.38)],[(0,1,2,3)],CREAM,.6); tube([(-.2,-.3,.38),(0,-.3,.24),(.2,-.3,.38)],.014,'#7A4A28',lw=0)
+        with at(w,d/2,0,-90):
+            xw=.2; win=arch(xw,1.05,1.75,1.75,.1); wall(d,[win])
+            plate(xw,.42,.6,rect(0,0,3.2,2.6),[],.02,'#A9DBE0',0,em=.12)
+            for x,hh,cc in((-.75,.85,'#C8453A'),(-.15,1.1,'#D0703A'),(.5,.8,'#2A8C96'),(1.0,1.0,'#C8453A')): plate(xw+x,.36+.01*hh,.6,[(-.45,0),(.45,0),(.45,hh*.75),(0,hh*.75+.5),(-.45,hh*.75)],[],.02,cc,.6); box(xw+x,.33,.6,.72,.02,hh*.72,'#F3E3BE',.5); box(xw+x,.31,.6+hh*.42,.17,.02,.26,'#FFC24D',.5,em=.5)
+            out=arch(xw,.95,2.0,1.98,.1); plate(0,-.04,0,out,[win],.16,DARK); box(xw,-.02,1.05,.08,.1,1.72,DARK,.7); box(xw,-.02,1.85,1.75,.1,.08,DARK,.7); box(xw,-.14,.9,2.3,.42,.13,DARK)
+            tube([(xw-1.55,-.24,2.86),(xw+1.55,-.24,2.86)],.05,GOLD); [ball(xw+s*1.6,-.24,2.86,.1,GOLD) for s in(-1,1)]
+            for s in(-1,1): plate(xw+s*1.12,-.24,0,[(-.32,2.86),(.32,2.86),(.32+(.0 if s>0 else -.12),1.75),(.32 if s>0 else .12,.98),(-.12 if s>0 else -.32,.98),(-.32+(.12 if s>0 else 0),1.75)][::-1],[],.12,RED); [box(xw+s*1.12+t,-.31,1.1,.025,.02,1.7,tint(RED,.75),0) for t in((.05,.2) if s>0 else (-.2,-.05))]
+            plate(-3.75,-.08,1.95,rect(0,0,1.35,.95),[],.08,DARK); plate(-3.75,-.13,2.03,rect(0,0,1.15,.79),[],.03,CREAM,.6); plate(-3.98,-.15,2.2,[(-.2,0),(.02,-.04),(.3,.05),(.26,.22),(.02,.3),(-.18,.2)],[],.01,'#A9C98A',.5); tube([(-4.12+.17*i,-.17,2.3+.13*math.sin(i*1.05)) for i in range(6)],.014,'#8A3A22',lw=0); box(-3.25,-.15,2.55,.05,.02,.2,RED,0,ry=45); box(-3.25,-.15,2.55,.05,.02,.2,RED,0,ry=-45)
+            with at(3.85,0,1.55): trophies()
+        def put_(n,x,y,rz,g,k=1):
+            spot(n,x,y)
+            with at(x*U,y*U,0,rz,k): g()
+        put_('bed',7.85,11.3,0,bed); put_('lantern',9.2,9.25,0,lambda:(table(.9,.9,.7),lantern(0,0,.82,1.3)))
+        put_('desk',9.15,6.75,-90,writing_desk); put_('stool',7.75,6.7,0,lambda:stool(0,0,.5,.36,RED)); put_('books',9.5,2.55,-90,lambda:shelf_case(2.3,1.05,.6,2))
+        put_('cupboard',1.6,13.2,0,cupboard); put_('chest',5.6,.95,0,chest); put_('cushion',2.4,9.6,0,lambda:cushion(0,0,.55,TEAL)); put_('plant',1.0,1.0,0,plant)
+        put_('rug',4.7,5.7,90,lambda:rug(0,0,2.35,1.7,'#A8382E','#2A6E78',GOLD)); put_('table',4.7,5.7,0,low_table)
+        spot('you',5.0,8.3); spot('door',5.6,13.6)
+    return c,SUN,S
 if __name__=='__main__':
     os.makedirs('out',exist_ok=True); k,s=sys.argv[1:3]; ss=int(sys.argv[3]) if len(sys.argv)>3 else 2; c,sv,S=globals()[k](); print(k,s,len(F),'faces'); json.dump(S,open(f'out/{k}-{s}.json','w')); c.shoot(f'out/{k}-{s}.exr',sv,ss)
