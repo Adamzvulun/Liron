@@ -41,6 +41,7 @@ Waiting for me (don't do these; don't ask again what I've answered):
 
 Rules:
 - <The limits I set that still hold, such as "Don't release; send no invites".>
+- You plan, brief, check and merge; `builder` builds every issue, and issues that don't depend on each other run at the same time (CLAUDE.md, *You plan, the agents build*). Name the agent for each task in *What's next*.
 - Branch from `dev`, PRs into `dev`; merge once the reviewer passes and CI is green, never on a red check. Local checks before every PR: `docs/process/CI.md`, Locally.
 - Ask me before anything that costs money, shares data or locks us in. If an action is refused, follow CLAUDE.md's refusal rule.
 - Keep STATUS, HANDOFF and BACKLOG current. When it's time for a new session, start it yourself with `/handoff`.
