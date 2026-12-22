@@ -128,10 +128,10 @@ describe('songs: who may read and write', () => {
            and p.proname in ('song_day', 'claim_song', 'save_song_lines', 'release_song', 'fail_song',
              'save_song_explained', 'fix_song_word', 'undo_song_fix', 'add_song_spend',
              'add_listen_try', 'begin_settle', 'record_song_paste', 'release_settle',
-             'add_tarab_download')`,
+             'add_tarab_download', 'reserve_song_spend', 'settle_song_spend')`,
       )
     ).rows.map((r) => r.f);
-    expect(new Set(fns).size).toBe(14);
+    expect(new Set(fns).size).toBe(16);
     for (const f of new Set(fns))
       for (const [role, ok] of [
         ['anon', false],
@@ -359,6 +359,27 @@ describe('saving lines and spend', () => {
     expect(await server('select add_song_spend(1500000)')).toBe(1500000);
     expect(await server('select add_song_spend(250000)')).toBe(1750000);
     await expect(server('select add_song_spend(-1)')).rejects.toThrow(/negative/);
+  });
+
+  it('reserves only under the line and within the budget, and settles in the reserved month', async () => {
+    const reserve = (micro: number) =>
+      server('select reserve_song_spend($1, 800, 1000)::text', [micro]);
+    await expect(reserve(1001)).resolves.toBeNull(); // past the budget
+    const month = await reserve(900);
+    expect(month).toMatch(/^\d{4}-\d\d-01$/);
+    await expect(reserve(1)).resolves.toBeNull(); // over the line
+    await expect(server('select settle_song_spend($1, 900, 40)', [month])).resolves.not.toThrow();
+    expect(await server('select add_song_spend(0)')).toBe(40);
+    // The month turned over meanwhile: the old month is settled, the new one untouched.
+    await db.exec(`update songs_budget set month = '2026-01-01'`);
+    await server(`select settle_song_spend('2026-01-01', 40, 10)`);
+    expect(await server('select add_song_spend(0)')).toBe(0);
+    expect((await db.query('select sum(spent_micro)::int as n from songs_budget')).rows).toEqual([
+      { n: 10 },
+    ]);
+    await expect(server('select settle_song_spend(now()::date, 0, -1)')).rejects.toThrow(
+      /negative/,
+    );
   });
 });
 
