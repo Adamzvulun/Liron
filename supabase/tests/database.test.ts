@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
@@ -12,7 +12,8 @@ const prepared = () => preparedDatabase(migrations, temp);
 
 beforeAll(() =>
   write(`create sequence public.s; select nextval('public.s');
-    create table public.t (at timestamptz);`),
+    create table public.t (at timestamptz);
+    create table public.built as select gen_random_uuid() id;`),
 );
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
@@ -28,6 +29,9 @@ describe('the prepared database', { timeout: 30_000 }, () => {
     const b = await prepared();
     await a.exec('insert into public.t values (now())');
     await expect(b.query('select * from public.t')).resolves.toMatchObject({ rows: [] });
+    // A copy of one build, not a build of its own: the id made while building is the same.
+    const built = async (db: typeof a) => (await db.query('select id from public.built')).rows;
+    await expect(built(b)).resolves.toEqual(await built(a));
     // Sequences start where they would have.
     await expect(b.query(`select nextval('public.s')::int n`)).resolves.toMatchObject({
       rows: [{ n: 2 }],
@@ -41,11 +45,26 @@ describe('the prepared database', { timeout: 30_000 }, () => {
     vi.useRealTimers();
   });
 
+  it('gives up on a lock nobody releases, and names it', async () => {
+    await prepared();
+    // As a builder that was killed leaves it: no dump, its lock still there.
+    for (const file of readdirSync(temp).filter((f) => /^[0-9a-f]{64}$/.test(f)))
+      renameSync(join(temp, file), join(temp, `${file}.lock`));
+    const now = vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValue(26_000);
+    await expect(prepared()).rejects.toThrow(/[0-9a-f]{64}\.lock is still held/);
+    now.mockRestore();
+    for (const file of readdirSync(temp).filter((f) => f.endsWith('.lock')))
+      rmSync(join(temp, file));
+  });
+
   it('is built again when a migration changes, and says which one is broken', async () => {
     write('create table public.later (x int);');
     const db = await prepared();
     await expect(db.query('select * from public.later')).resolves.toMatchObject({ rows: [] });
     write('create table public.broken (x nonsense);');
-    await expect(prepared()).rejects.toThrow('1.sql did not run: type "nonsense" does not exist');
+    const error = '1.sql did not run: type "nonsense" does not exist';
+    await expect(prepared()).rejects.toThrow(error);
+    // The failed build let go of its lock: asked again, it fails the same way instead of waiting.
+    await expect(prepared()).rejects.toThrow(error);
   });
 });

@@ -48,12 +48,16 @@ export async function preparedDatabase(
   // Named by everything that goes in, so a changed migration (watch mode) is never served the old one.
   const dump = join(folder, createHash('sha256').update(JSON.stringify(files)).digest('hex'));
   mkdirSync(folder, { recursive: true });
+  // Below hookTimeout, so a lock left by a killed builder is named rather than timed out on.
+  const until = performance.now() + 25_000;
   while (!existsSync(dump)) {
     try {
       // Test files run side by side: one builds, the others wait for it.
       writeFileSync(`${dump}.lock`, '', { flag: 'wx' });
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      if (performance.now() > until)
+        throw new Error(`Nothing was built in 25 s: ${dump}.lock is still held`, { cause: e });
       await setTimeout(50);
       continue;
     }
