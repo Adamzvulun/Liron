@@ -75,7 +75,7 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
 
   if (failed) {
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The tower’s records couldn’t be read. Check your connection and reload the page.
       </p>
     );
@@ -165,7 +165,7 @@ function Intro({
   onBegin: () => void;
 }) {
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">Trial · the Operator’s rank</p>
       <h2 className="lesson__title">The Far Station</h2>
       <p>
@@ -289,7 +289,7 @@ function Log({
   const fields = steps.flatMap((s) => (s.kind === 'hear' ? s.fields : []));
   const keys = steps.flatMap((s) => (s.kind === 'key' ? [s.text] : []));
   return (
-    <div className="lesson__card send__result">
+    <div className="lesson__card wood-board send__result">
       <p className={`lesson__pct${result.passed ? ' is-good' : ''}`}>
         {result.copied + result.keyed} / {result.copyTotal + result.keyTotal}
       </p>

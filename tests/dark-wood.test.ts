@@ -1,0 +1,124 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+// No cream boxes (#1051, ADR 0071): in the folders that have changed to dark wood, no background is
+// light, except what is listed here with its reason.
+
+const FOLDERS = ['src/subjects/morse'];
+const LIGHTEST = 0.4;
+
+/** What may stay light: the selectors a rule may have, per reason. */
+const MAY_BE_LIGHT: Record<string, RegExp> = {
+  'gold: what is next': /^\.lesson__key--aux\.words__send:enabled$/,
+  'a small light in a picture: a lamp, the brass knob':
+    /^\.(lesson__lamp|lesson__gate \.is-lit|ir__lamp(\.is-(right|wrong))?|send__knob|send__keying|wire__state--\w+ \.wire__lamp)$/,
+  'the hall’s own signs and cards (#1005)': /^\.(hall|tower)__/,
+};
+
+type Rgba = [r: number, g: number, b: number, alpha: number];
+
+const theme = readFileSync('src/core/theme.css', 'utf8');
+const TOKENS = new Map(
+  [...theme.matchAll(/^ {2}--([\w-]+):\s*([^;]+);/gm)].map((m) => [m[1] ?? '', m[2] ?? '']),
+);
+const NAMED: Record<string, string> = { white: '#ffffff', black: '#000000' };
+const BOARD = rgba(TOKENS.get('board') ?? '');
+
+function resolve(value: string): string {
+  return value.replace(/var\(--([\w-]+)\)/g, (_, name: string) => {
+    const found = TOKENS.get(name);
+    if (!found) throw new Error(`theme.css has no --${name}`);
+    return resolve(found);
+  });
+}
+
+function rgba(color: string): Rgba {
+  if (color.startsWith('#')) {
+    const hex = color.length < 6 ? color.replace(/[^#]/g, '$&$&') : color;
+    const [r = 0, g = 0, b = 0, a = 255] = (hex.slice(1).match(/../g) ?? []).map((c) =>
+      parseInt(c, 16),
+    );
+    return [r, g, b, a / 255];
+  }
+  const parts = [...color.matchAll(/([\d.]+)(%?)/g)].map((m) => Number(m[1]) / (m[2] ? 100 : 1));
+  return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, parts[3] ?? 1];
+}
+
+/** Relative luminance (WCAG 2.2) of a color as it looks on the board. */
+function luminance([r, g, b, alpha]: Rgba): number {
+  const [R = 0, G = 0, B = 0] = [r, g, b].map((v, i) => {
+    const c = (v * alpha + (BOARD[i] ?? 0) * (1 - alpha)) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+}
+
+const uncommented = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+
+/** The rules in a sheet with a light background: "selector: value". */
+function light(css: string): string[] {
+  const rules = uncommented(css).matchAll(/([^{}]+)\{([^{}]*)\}/g);
+  return [...rules].flatMap(([, selectors = '', body = '']) =>
+    [...body.matchAll(/(?<![\w-])background(?:-color|-image)?\s*:\s*([^;]+)/g)]
+      .map((m) => (m[1] ?? '').trim())
+      .filter((value) => {
+        const plain = resolve(value).replace(/\b(white|black)\b/g, (name) => NAMED[name] ?? name);
+        if (/\b(hsla?|oklch|oklab|lab|lch|color|color-mix)\(/.test(plain))
+          throw new Error(`write the color as hex, rgb() or a token: ${value}`);
+        const colors = plain.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) ?? [];
+        return colors.some((c) => luminance(rgba(c)) > LIGHTEST);
+      })
+      .flatMap((value) =>
+        selectors
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s) => !Object.values(MAY_BE_LIGHT).some((may) => may.test(s)))
+          .map((s) => `${s}: ${value}`),
+      ),
+  );
+}
+
+const sheets = FOLDERS.flatMap((folder) =>
+  readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.css'))
+    .map((file) => join(folder, file).replaceAll('\\', '/')),
+).sort();
+
+describe('dark wood', () => {
+  it('sees a light background however it is written, and only a light one', () => {
+    for (const value of [
+      'var(--parchment)',
+      '#fbf1d8',
+      '#FFF',
+      'white',
+      'rgb(255 255 255 / 80%)',
+      'rgba(243, 226, 188, 0.9)',
+      'linear-gradient(180deg, var(--board), #e8d2a4)',
+    ])
+      expect(light(`.card { color: red; background: ${value} }`), value).toHaveLength(1);
+    expect(light('@media (min-width: 1px) { .a, .b { background-color: #fff; } }')).toEqual([
+      '.a: #fff',
+      '.b: #fff',
+    ]);
+    for (const value of ['var(--plank)', '#43281a', 'none', 'rgb(255 255 255 / 12%)'])
+      expect(light(`.card { background: ${value} }`), value).toEqual([]);
+    expect(light('/* .a { background: #fff } */ .b { color: #fff }')).toEqual([]);
+  });
+
+  it.each(sheets)('%s has no light background', (file) => {
+    expect(light(readFileSync(file, 'utf8'))).toEqual([]);
+  });
+
+  it('lists only what is still there', () => {
+    const all = sheets.map((file) => uncommented(readFileSync(file, 'utf8'))).join('\n');
+    const selectors = [...all.matchAll(/([^{}]+)\{/g)].flatMap((m) =>
+      (m[1] ?? '').split(',').map((s) => s.trim()),
+    );
+    for (const [reason, may] of Object.entries(MAY_BE_LIGHT))
+      expect(
+        selectors.some((s) => may.test(s)),
+        reason,
+      ).toBe(true);
+  });
+});

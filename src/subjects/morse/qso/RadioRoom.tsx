@@ -38,6 +38,7 @@ import {
 import { FreeTurn, HearTurn, KeyTurn, type Copies as TurnCopies } from './Turns.tsx';
 import '../lesson/lesson.css';
 import '../send/send.css';
+import '../../../core/ui/panel.css';
 import './qso.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
@@ -105,7 +106,7 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar: () => void }
 
   if (failed) {
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The tower’s records couldn’t be read. Check your connection and reload the page.
       </p>
     );
@@ -220,7 +221,7 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar: () => void }
         </p>
       )}
       {!roomOpen(progress) ? (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">On the air</p>
           <h2 className="lesson__title">The Radio Room</h2>
           <p className="lesson__note">
@@ -238,7 +239,7 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar: () => void }
           }}
         />
       ) : stage.kind === 'contact' && stage.waiting ? (
-        <div className="lesson__card qso__card">
+        <div className="lesson__card wood-board qso__card">
           <p className="lesson__kicker">{stage.contact.op.name} · copying your news</p>
           <p className="qso__air" aria-live="polite">
             {stage.contact.op.name} copied “{stage.contact.yours}” and is keying an answer…
@@ -290,7 +291,7 @@ function Setup({
   const ok = name.trim() !== '' && qth.trim() !== '';
   return (
     <form
-      className="lesson__card qso__card"
+      className="lesson__card wood-board qso__card"
       onSubmit={(e) => {
         e.preventDefault();
         if (ok) onDone(name, qth);
@@ -364,7 +365,7 @@ function Room({
   const latest = radio.log.slice(-5).reverse();
   return (
     <>
-      <div className="lesson__card qso__room">
+      <div className="lesson__card wood-board qso__room">
         <p className="lesson__kicker">
           On the air · your call <strong>{radio.call}</strong> · {radio.name} in {radio.qth}
         </p>
@@ -373,8 +374,8 @@ function Room({
           {ops.length} operators are calling CQ today. Pick one and answer. Ask them for QRS if
           they’re too fast for you.
         </p>
-        <ul className="qso__ops">
-          {ops.map((op) => {
+        <ul className="panel__rows qso__ops">
+          {ops.map((op, i) => {
             const n = workedWith(radio, op.id);
             return (
               <li key={op.id} className="qso__op">
@@ -386,7 +387,11 @@ function Room({
                     {n ? `worked ${n === 1 ? 'once' : `${n} times`}` : 'new to you'}
                   </p>
                 </div>
-                <Button aria-label={`Answer ${op.name}`} onClick={() => onAnswer(op)}>
+                <Button
+                  kind={i ? 'plain' : 'main'}
+                  aria-label={`Answer ${op.name}`}
+                  onClick={() => onAnswer(op)}
+                >
                   Answer
                 </Button>
               </li>
@@ -405,7 +410,7 @@ function Room({
           each other.
         </p>
       </div>
-      <div className="lesson__card qso__logbook">
+      <div className="lesson__card wood-board qso__logbook">
         <p className="lesson__kicker">Your logbook</p>
         <p className="qso__count">
           <strong>{radio.contacts}</strong> {radio.contacts === 1 ? 'contact' : 'contacts'} logged
@@ -541,7 +546,7 @@ function Log({
   const fields = steps.flatMap((s) => (s.kind === 'hear' ? s.fields : []));
   const keys = steps.flatMap((s) => (s.kind === 'key' ? [s.text] : []));
   return (
-    <div className="lesson__card send__result">
+    <div className="lesson__card wood-board send__result">
       <p className={`lesson__pct${result.logged ? ' is-good' : ''}`}>
         {result.copied + result.keyed} / {result.copyTotal + result.keyTotal}
       </p>

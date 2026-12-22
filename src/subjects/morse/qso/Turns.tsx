@@ -67,7 +67,7 @@ export function HearTurn({
 
   return (
     <form
-      className="lesson__card qso__card"
+      className="lesson__card wood-board qso__card"
       onSubmit={(e) => {
         e.preventDefault();
         if (filled) onDone(copies);

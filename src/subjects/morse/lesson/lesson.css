@@ -1,5 +1,5 @@
-/* The Koch lesson (#31): parchment cards on the tower's night, lamps in lamplight, the Morse
-   guild's teal for progress. Sound first: letters are big, nothing shows dots or dashes. */
+/* The Koch lesson (#31): dark wood boards (#1051), lamps in lamplight, the Morse guild's teal
+   for progress. Sound first: letters are big, nothing shows dots or dashes. */
 
 .lesson {
   display: grid;
@@ -16,16 +16,14 @@
 
 .lesson__badge {
   padding: 4px 12px;
-  border: var(--outline-ui);
-  border-radius: 999px;
-  /* The darker teal: vellum on the bright one was 3.35:1, under AA for 18px text. */
-  background: var(--guild-morse-ink);
-  color: var(--vellum);
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--teal);
+  color: var(--cream-pale);
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
   letter-spacing: 0.06em;
-  box-shadow: 0 3px 0 var(--ink);
 }
 
 .lesson__letters {
@@ -39,52 +37,49 @@
   place-items: center;
   min-width: 28px;
   height: 28px;
-  border-radius: 6px;
-  /* A dark base under the lamplight, so the letters read over the light poster in the
-     painting behind them too (it showed through the old pale tint). */
-  background: rgba(31, 23, 17, 0.78);
-  box-shadow: inset 0 0 0 1px rgba(255, 211, 107, 0.4);
-  color: var(--lamplight);
+  border-radius: var(--radius-small);
+  background: var(--board);
+  box-shadow: inset 0 0 0 1px var(--board-edge);
+  color: var(--cream);
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
 }
 
 .lesson__letters .is-new {
-  background: var(--lamplight);
-  color: var(--ink);
+  background: var(--teal);
+  color: var(--cream-pale);
 }
 
 .lesson__speed {
+  width: fit-content;
   margin-left: auto;
-  color: var(--parchment);
-  opacity: 0.85;
+  /* On a computer it lands on the pale chart on the wall. */
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-small);
+  background: var(--board);
+  color: var(--cream-soft);
   font-size: 15px;
 }
 
 .lesson__loading {
   font-size: 18px;
   font-weight: 700;
-  color: var(--lamplight);
+  color: var(--cream);
 }
 
 .lesson__warning {
   margin: 0;
   padding: 10px 14px;
-  border: var(--outline-ui);
-  border-radius: 12px;
-  background: #f6c9b6;
-  color: var(--ink);
+  border: 2px solid var(--coral);
+  border-radius: var(--radius-small);
+  background: var(--board);
+  color: var(--coral);
   font-weight: 700;
 }
 
 .lesson__card {
-  padding: 20px 22px;
-  border: var(--outline-ui);
-  border-radius: var(--radius-card);
-  background: linear-gradient(180deg, var(--parchment), #e8d2a4);
-  color: var(--ink);
-  box-shadow: 0 5px 0 var(--ink);
+  padding: var(--space-2) var(--space-3);
 }
 
 .lesson__card p {
@@ -108,7 +103,7 @@
   font-weight: 900;
   font-size: 28px;
   letter-spacing: 0.03em;
-  color: var(--wood);
+  color: var(--cream);
 }
 
 .lesson__subtitle {
@@ -117,7 +112,7 @@
   font-variant-numeric: lining-nums;
   font-weight: 900;
   font-size: 18px;
-  color: var(--wood);
+  color: var(--cream);
 }
 
 .lesson__kicker {
@@ -125,12 +120,12 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-size: 14px !important;
-  color: #6b5640;
+  color: var(--cream-soft);
 }
 
 .lesson__note {
   font-weight: 700;
-  color: var(--guild-morse-ink);
+  color: var(--cream-soft);
 }
 
 /* A lamp: the letter glowing in lamplight. */
@@ -177,8 +172,7 @@
 
 .lesson__key:active,
 .lesson__choice:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--ink);
+  transform: translateY(2px);
 }
 
 .lesson__choices {
@@ -190,31 +184,33 @@
 .lesson__choice {
   width: 96px;
   height: 96px;
-  border: var(--outline-ui);
-  border-radius: 18px;
-  background: linear-gradient(180deg, #fff6df, #ead3a3);
-  color: var(--ink);
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--plank);
+  box-shadow: inset 0 0 0 2px var(--plank-edge);
+  color: var(--cream);
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
   font-size: 52px;
   cursor: pointer;
-  box-shadow: 0 4px 0 var(--ink);
 }
 
-.lesson__choice.is-right {
-  background: linear-gradient(180deg, #a9e3b0, #5fae6a);
+.lesson__choice.is-right,
+.lesson__choice.is-answer {
+  background: var(--green);
+  color: var(--cream-pale);
 }
 
 .lesson__choice.is-answer {
-  background: linear-gradient(180deg, #ffe39a, var(--lamplight));
-  outline: 4px solid var(--ember);
+  outline: 4px solid var(--cream);
 }
 
-/* The key you chose when it was wrong (UX review H4): marked, not only by colour. */
+/* The key you chose when it was wrong (UX review H4): marked, not only by color. */
 .lesson__choice.is-wrong {
   position: relative;
-  background: linear-gradient(180deg, #f2c3b6, #d9826c);
+  background: var(--red);
+  color: var(--cream-pale);
   animation: lesson-shake 0.3s;
 }
 
@@ -251,15 +247,15 @@
   height: 12px;
   margin-bottom: 14px;
   overflow: hidden;
-  border: 3px solid var(--ink);
-  border-radius: 999px;
-  background: #d9bf8a;
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
 }
 
 .lesson__progress span {
   display: block;
   height: 100%;
-  background: var(--guild-morse);
+  background: var(--teal);
 }
 
 .lesson__copied {
@@ -268,9 +264,9 @@
   gap: 6px 16px;
   min-height: 92px;
   padding: 12px 14px;
-  border: 3px dashed rgba(42, 23, 12, 0.35);
-  border-radius: 12px;
-  background: var(--vellum);
+  border: 2px dashed var(--board-dash);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
@@ -283,13 +279,13 @@
   font-size: 17px;
   font-weight: 600;
   letter-spacing: 0;
-  color: #74604a;
+  color: var(--cream-soft);
 }
 
 .lesson__keys {
   margin: 10px 0 0 !important;
   font-size: 15px !important;
-  color: #6b5640;
+  color: var(--cream-soft);
 }
 
 .lesson__pad {
@@ -300,16 +296,16 @@
 
 .lesson__key {
   min-height: 72px;
-  border: var(--outline-ui);
-  border-radius: 14px;
-  background: linear-gradient(180deg, #fff6df, #ead3a3);
-  color: var(--ink);
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--plank);
+  box-shadow: inset 0 0 0 2px var(--plank-edge);
+  color: var(--cream);
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
   font-size: 34px;
   cursor: pointer;
-  box-shadow: 0 4px 0 var(--ink);
   touch-action: manipulation;
 }
 
@@ -321,8 +317,7 @@
 }
 
 .lesson__key--aux {
-  background: linear-gradient(180deg, #7a5a40, var(--wood));
-  color: var(--vellum);
+  background: var(--board);
 }
 
 /* The result */
@@ -347,11 +342,11 @@
   font-weight: 900;
   font-size: 76px !important;
   line-height: 1.1;
-  color: var(--ember-ink);
+  color: var(--coral);
 }
 
 .lesson__pct.is-good {
-  color: var(--guild-morse-ink);
+  color: var(--cream);
 }
 
 .lesson__gate {
@@ -365,7 +360,7 @@
   height: 30px;
   border: 3px solid var(--ink);
   border-radius: 50%;
-  background: #b9a37f;
+  background: var(--board-deep);
 }
 
 .lesson__gate .is-lit {
@@ -392,9 +387,9 @@
   min-width: 26px;
   padding: 2px 2px 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   background: none;
-  color: var(--ink);
+  color: var(--cream);
   font: inherit;
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
@@ -404,8 +399,8 @@
 }
 
 .lesson__cell.is-miss {
-  background: rgba(217, 120, 79, 0.28);
-  color: #9a3a1c;
+  background: var(--red);
+  color: var(--cream-pale);
   cursor: pointer;
 }
 
@@ -413,7 +408,6 @@
   font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 700;
-  color: #6b5640;
 }
 
 .lesson__bars {
@@ -441,15 +435,15 @@
 .lesson__bar {
   height: 14px;
   overflow: hidden;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: #d9bf8a;
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
 }
 
 .lesson__bar span {
   display: block;
   height: 100%;
-  background: var(--guild-morse);
+  background: var(--teal);
 }
 
 .lesson__bar-pct {
@@ -463,7 +457,6 @@
 
   .lesson__speed {
     margin-left: 0;
-    flex-basis: 100%;
   }
 
   .lesson__lamp {
@@ -473,7 +466,7 @@
   }
 
   .lesson__card {
-    padding: 16px;
+    padding: var(--space-1);
   }
 
   .lesson__pad {

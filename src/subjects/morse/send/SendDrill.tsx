@@ -96,7 +96,7 @@ export function SendDrill({
 
   if (failed) {
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The tower’s records couldn’t be read. Check your connection and reload the page.
       </p>
     );
@@ -179,7 +179,7 @@ export function SendDrill({
         </p>
       )}
       {stage.kind === 'intro' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The telegraph table · straight key</p>
           <h2 className="lesson__title">Send with your own hand</h2>
           <p>
@@ -370,7 +370,7 @@ export function Keying({
 
   let i = 0;
   return (
-    <div className="lesson__card send__desk">
+    <div className="lesson__card wood-board send__desk">
       <p className="lesson__kicker">
         {onEdge ? 'Your key' : free ? 'Key your own words' : 'Key this'}
       </p>
@@ -543,7 +543,7 @@ function Result({
 }) {
   const { text, decoded, score, fist, xp, words } = stage;
   return (
-    <div className="lesson__card send__result">
+    <div className="lesson__card wood-board send__result">
       <p className={`lesson__pct${score.accuracy >= 0.9 ? ' is-good' : ''}`}>
         {Math.round(score.accuracy * 100)}%
       </p>
@@ -613,7 +613,7 @@ function LampIntro({
   onPractice: () => void;
 }) {
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">Trial · the Keyer’s rank</p>
       <h2 className="lesson__title">The Lamp Signal</h2>
       <p>
@@ -649,7 +649,7 @@ function LampResultCard({
 }) {
   const { text, decoded, result, xp } = stage;
   return (
-    <div className="lesson__card send__result">
+    <div className="lesson__card wood-board send__result">
       <p className={`lesson__pct${result.passed ? ' is-good' : ''}`}>
         {result.right} / {result.total}
       </p>

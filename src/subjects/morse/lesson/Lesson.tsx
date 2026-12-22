@@ -70,7 +70,7 @@ export function KochLesson({ api }: { api: SubjectApi }) {
 
   if (failed) {
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The tower’s records couldn’t be read. Check your connection and reload the page.
       </p>
     );
@@ -229,7 +229,7 @@ function StartCard({
   // While a trial holds the gate, runs are practice; promising a lamp misled (review, 2026-11-15).
   if (trial) {
     return (
-      <div className="lesson__card lesson__start">
+      <div className="lesson__card wood-board lesson__start">
         <h2 className="lesson__title">Practice your letters</h2>
         <p>
           The next lamp waits behind the trial, <strong>{trial}</strong>, in the tower hall. Runs
@@ -241,7 +241,7 @@ function StartCard({
   }
   if (allLit) {
     return (
-      <div className="lesson__card lesson__start">
+      <div className="lesson__card wood-board lesson__start">
         <h2 className="lesson__title">Keep your ear sharp</h2>
         <p>
           Every lamp in the tower is lit. Runs here keep all {MORSE_CHARS.length} characters fresh,
@@ -252,7 +252,7 @@ function StartCard({
     );
   }
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <div className="lesson__lamps" aria-hidden="true">
         {newChars.map((c) => (
           <span key={c} className="lesson__lamp lesson__lamp--small">
@@ -305,7 +305,7 @@ function Meet({
 
   if (step === 'listen') {
     return (
-      <div className="lesson__card lesson__meet">
+      <div className="lesson__card wood-board lesson__meet">
         <p className="lesson__kicker">New sound</p>
         <span className="lesson__lamp" aria-live="polite">
           {char}
@@ -366,7 +366,7 @@ function Drill({
   };
 
   return (
-    <div className="lesson__card lesson__meet">
+    <div className="lesson__card wood-board lesson__meet">
       <p className="lesson__kicker">
         Which one was it? {trial + 1} / {MEET_TRIALS}
       </p>
@@ -490,7 +490,7 @@ export function Run({
 
   return (
     <div className="lesson__run">
-      <div className="lesson__card lesson__copy">
+      <div className="lesson__card wood-board lesson__copy">
         <div
           className="lesson__progress"
           role="progressbar"
@@ -580,7 +580,7 @@ function Result({
 
   return (
     <div className="lesson__result">
-      <div className="lesson__card lesson__score">
+      <div className="lesson__card wood-board lesson__score">
         <p className={`lesson__pct${score.accuracy >= 0.9 ? ' is-good' : ''}`}>{pct}%</p>
         <p className="lesson__kicker">
           {score.right} of {score.played} right
@@ -623,7 +623,7 @@ function Result({
         )}
       </div>
 
-      <div className="lesson__card lesson__review">
+      <div className="lesson__card wood-board lesson__review">
         <h3 className="lesson__subtitle">What played · what you copied</h3>
         <p className="lesson__keys">Tap a red letter to hear it again.</p>
         <div className="lesson__groups">

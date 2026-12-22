@@ -114,7 +114,7 @@ export function Rush({
 
   return (
     <div className="lesson__run">
-      <div className="lesson__card lesson__copy">
+      <div className="lesson__card wood-board lesson__copy">
         <p className="lesson__kicker">
           Call {calls.length + 1} of {size} · {current.wpm} wpm · score {score}
           {listening ? ' · listening…' : ' · type the call'}
@@ -191,7 +191,7 @@ export function RushSummaryCard({
 }) {
   const s = summarizeRush(calls);
   return (
-    <div className="lesson__card words__result">
+    <div className="lesson__card wood-board words__result">
       <p className="lesson__kicker">Rush finished</p>
       <p className="lesson__score">
         Score {s.score} · {s.right} of {calls.length} calls · <Xp>{xpForRush(s)}</Xp>

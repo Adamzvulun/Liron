@@ -23,7 +23,7 @@ export function Ask({
   const filled = message.questions.every((_, i) => answers[i]);
   return (
     <form
-      className="lesson__card qso__card"
+      className="lesson__card wood-board qso__card"
       onSubmit={(e) => {
         e.preventDefault();
         if (filled) onDone(answers);

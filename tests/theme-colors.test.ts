@@ -38,6 +38,7 @@ const WORDS: Record<string, string[]> = {
   gold: ['gold-ink'],
   teal: ['cream-pale'],
   red: ['cream-pale'],
+  green: ['cream-pale'],
   violet: ['cream-pale'],
   // The colors from before it, still on screens.
   parchment: ['ink', 'guild-morse-ink', 'guild-arabic-ink', 'ember-ink'],

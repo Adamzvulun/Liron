@@ -18,10 +18,10 @@
   gap: 10px;
   margin: 0 0 12px;
   padding: 10px 14px;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  background: var(--parchment);
-  color: var(--ink);
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--board);
+  color: var(--cream);
   font-weight: 800;
 }
 

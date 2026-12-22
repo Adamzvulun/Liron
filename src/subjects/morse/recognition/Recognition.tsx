@@ -94,7 +94,7 @@ export function Recognition({ api }: { api: SubjectApi }) {
 
   if (failed) {
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The tower’s records couldn’t be read. Check your connection and reload the page.
       </p>
     );
@@ -106,7 +106,7 @@ export function Recognition({ api }: { api: SubjectApi }) {
   return (
     <section className="lesson ir" aria-label="Instant Recognition">
       {phase === 'ready' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <span className="lesson__lamp lesson__lamp--small" aria-hidden="true">
             ⚡
           </span>
@@ -288,7 +288,7 @@ function Round({
           <strong>{left}</strong> s left
         </span>
       </div>
-      <div className="lesson__card ir__stage">
+      <div className="lesson__card wood-board ir__stage">
         <span
           key={current?.n ?? 'idle'}
           className={`ir__lamp${current ? ' is-burning' : ''}${feedback ? (feedback.right ? ' is-right' : ' is-wrong') : ''}`}
@@ -341,7 +341,7 @@ function Summary({
   );
   return (
     <div className="lesson__result">
-      <div className="lesson__card lesson__score">
+      <div className="lesson__card wood-board lesson__score">
         <p className="lesson__pct is-good">{summary.points}</p>
         <p className="lesson__kicker">points</p>
         {isBest && <p className="lesson__note">New personal best!</p>}
@@ -356,7 +356,7 @@ function Summary({
         <NextStep onHere={onAgain} />
         <Button onClick={onAgain}>Play again</Button>
       </div>
-      <div className="lesson__card lesson__review">
+      <div className="lesson__card wood-board lesson__review">
         <h3 className="lesson__subtitle">Slowest letters first</h3>
         <ul className="lesson__bars ir__bars">
           {slowest.map(([c, t]) => (
@@ -364,7 +364,6 @@ function Summary({
               <span className="lesson__bar-char">{c}</span>
               <span className="lesson__bar">
                 <span
-                  className="ir__speed"
                   style={{ width: `${t.right ? (100 * (FUSE_MS - t.avgMs)) / FUSE_MS : 0}%` }}
                 />
               </span>
