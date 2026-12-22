@@ -163,33 +163,43 @@ describe('two calls at once', () => {
     expect(b.waited).toBe(true);
   });
 
-  it('a board picked again beside the call that paid it keeps the paid contract', async () => {
+  it('a board picked again beside a payment keeps the paid contract', async () => {
     const uid = await player();
-    const a = await as(uid);
-    await a.query('select todays_contracts()'); // no subject started: one habit contract
-    const day = await today(uid);
-    await rows(`insert into daily_activity (user_id, day, minutes) values ($1, $2, 300)`, [
+    const b = await as(uid);
+    await b.query('select todays_contracts()'); // no subject started: one habit contract
+    await rows(`insert into subject_progress (user_id, subject_id, xp) values ($1, 'morse', 10)`, [
       uid,
-      day,
     ]);
-    await rows(
-      `insert into subject_events (user_id, day, subject_id, kind, count)
-       values ($1, $2, 'morse', 'session', 100)`,
-      [uid, day],
+    // A plain payment, with no wallet lock: only the delete’s own guard protects the row.
+    const a = await connect(url());
+    open.push(a);
+    const call = await overlap(
+      a,
+      [`update daily_contracts set paid_gold = 10, paid_at = now() where user_id = $1`, [uid]],
+      b,
+      ['select todays_contracts()'],
     );
-    const b = await overlap(a, ['select todays_contracts()'], await as(uid), undefined, () =>
-      rows(`insert into subject_progress (user_id, subject_id, xp) values ($1, 'morse', 10)`, [
-        uid,
-      ]),
+    expect(call.answer).toBe('ok');
+    expect(
+      await one(
+        `select count(*)::int from daily_contracts where user_id = $1 and paid_gold is not null`,
+        [uid],
+      ),
+    ).toBe(1);
+    expect(call.waited).toBe(true);
+  });
+
+  it('a new player’s board beside their first save keeps all 3 contracts', async () => {
+    const uid = await player();
+    const b = await overlap(
+      await as(uid),
+      [`select save_session('morse', gen_random_uuid(), null, '[]', '[]', 10, 1)`],
+      await as(uid),
+      ['select todays_contracts()'],
     );
     expect(b.answer).toBe('ok');
-    const paid = await rows<{ paid_gold: number }>(
-      `select paid_gold from daily_contracts where user_id = $1 and paid_gold is not null`,
-      [uid],
-    );
-    expect(paid).toHaveLength(1);
-    expect(await one(`select gold from wallets where user_id = $1`, [uid])).toBe(
-      paid[0]?.paid_gold,
+    expect(await one(`select count(*)::int from daily_contracts where user_id = $1`, [uid])).toBe(
+      3,
     );
     expect(b.waited).toBe(true);
   });
@@ -266,6 +276,19 @@ describe('two calls at once', () => {
     expect(b.answer).toBe("that's enough for today");
     expect(await one(`select count(*)::int from challenges where from_id = $1`, [me])).toBe(10);
     expect(b.waited).toBe(true);
+  });
+
+  it('two friends who queue behind one lock don’t deadlock each other', async () => {
+    const me = await player();
+    const { others, round } = await friends(me, 1);
+    const [low, high] = [me, others[0] as string].sort() as [string, string];
+    const key = `hashtextextended('challenge:' || $1::text, 0)`;
+    await rows(`select pg_advisory_lock(${key})`, [low]);
+    const first = await start(await as(low), ...challenged(low, high, round));
+    const second = await start(await as(high), ...challenged(high, low, round));
+    await rows(`select pg_advisory_unlock(${key})`, [low]);
+    expect([await first.result, await second.result]).toEqual(['ok', 'ok']);
+    expect(first.waited && second.waited).toBe(true);
   });
 
   it('a gift sent twice with one key pays once; another key pays again', async () => {
@@ -349,6 +372,20 @@ describe('calls that lock the same rows don’t deadlock', () => {
       'update on daily_contracts for each row',
       a,
       ['select todays_contracts()'],
+      await as(uid),
+      save,
+    );
+    expect(answers).toEqual(['ok', 'ok']);
+    expect(waited).toBe(true);
+  });
+
+  it('two saves of one subject, one with its state and one without', async () => {
+    const uid = await player();
+    const { waited, answers } = await paused(
+      'subject_progress',
+      'insert or update on subject_progress for each row',
+      await as(uid),
+      [`select save_session('morse', gen_random_uuid(), '{}', '[]', '[]', 10, 1)`],
       await as(uid),
       save,
     );

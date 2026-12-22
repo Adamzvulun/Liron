@@ -174,6 +174,9 @@ declare
   have integer;
   kept boolean;
 begin
+  -- Wallet first, before anything is read: a call that waited would delete and insert from old
+  -- reads, after a first save had already put the day's board there.
+  perform 1 from public.wallets where user_id = uid for update;
   started := array(
     select sp.subject_id from public.subject_progress sp
     where sp.user_id = uid
@@ -187,9 +190,6 @@ begin
     into have, kept
     from public.daily_contracts c join public.contract_templates t on t.id = c.template_id
     where c.user_id = uid and c.day = today;
-  -- Wallet before any board row is written or paid, as save_session takes them: the board and a
-  -- save can't deadlock. After the read above, so the delete below still needs its guard.
-  perform 1 from public.wallets where user_id = uid for update;
   if have > 0 and (have > 1 or kept or cardinality(started) = 0) then
     return;
   end if;
@@ -250,5 +250,113 @@ begin
     end if;
   end loop;
   return given;
+end;
+$$;
+
+create or replace function public.save_session(
+  p_subject text,
+  p_session uuid,
+  p_state jsonb,
+  p_reviews jsonb,
+  p_results jsonb,
+  p_xp integer,
+  p_minutes integer,
+  p_events jsonb default null
+) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  reviews jsonb := coalesce(p_reviews, '[]'::jsonb);
+  results jsonb := coalesce(p_results, '[]'::jsonb);
+  events jsonb := coalesce(p_events, '[]'::jsonb);
+  xp integer := coalesce(p_xp, 0);
+  minutes integer := coalesce(p_minutes, 0);
+  r jsonb;
+  fresh integer;
+  award jsonb := null;
+  today date;
+  n integer;
+  cap integer;
+  need text;
+  paid text[];
+begin
+  if uid is null then
+    raise exception 'not signed in' using errcode = '42501';
+  end if;
+  if p_session is null then
+    raise exception 'a session id is required' using errcode = '22023';
+  end if;
+  perform public.require_subject(p_subject);
+  if jsonb_typeof(reviews) <> 'array' or jsonb_typeof(results) <> 'array'
+     or jsonb_typeof(events) <> 'array' then
+    raise exception 'reviews, results and events must be JSON arrays' using errcode = '22023';
+  end if;
+  if jsonb_array_length(reviews) > 200 or jsonb_array_length(results) > 200
+     or jsonb_array_length(events) > 50 then
+    raise exception 'at most 200 reviews, 200 results and 50 events a session'
+      using errcode = '22023';
+  end if;
+
+  insert into public.saved_sessions (user_id, session_id, subject_id)
+    values (uid, p_session, p_subject)
+    on conflict do nothing;
+  get diagnostics fresh = row_count;
+  if fresh = 0 then
+    return jsonb_build_object('duplicate', true, 'award', null, 'contracts_paid', '[]'::jsonb);
+  end if;
+  -- Wallet before any row of the save: two saves of one player take turns, not each other's rows.
+  perform 1 from public.wallets where user_id = uid for update;
+
+  if p_state is not null then
+    perform public.save_subject_state(p_subject, p_state);
+  end if;
+  for r in select value from jsonb_array_elements(reviews) loop
+    perform public.record_review(
+      p_subject, r->>'item', (r->>'rating')::integer, (r->>'reviewed_at')::timestamptz,
+      (r->>'due')::timestamptz, (r->>'state')::integer, r->'card', r->'log');
+  end loop;
+  for r in select value from jsonb_array_elements(results) loop
+    perform public.record_result(
+      p_subject, r->>'skill', r->>'item', (r->>'score')::real, (r->>'rated_at')::timestamptz,
+      r->'learner', r->'item_rating');
+  end loop;
+
+  -- Events: the platform's `session`, then the subject's own, each up to its daily cap.
+  today := public.player_today();
+  insert into public.subject_events as e (user_id, day, subject_id, kind, count)
+    values (uid, today, p_subject, 'session', 1)
+    on conflict (user_id, day, subject_id, kind) do update set count = least(100, e.count + 1);
+  for r in
+    select x.value from jsonb_array_elements(events) with ordinality as x (value, i)
+    order by coalesce((substring(x.value->>'kind' from '^trial-([0-9]{1,6})$'))::integer, 0), x.i
+  loop
+    n := case when jsonb_typeof(r->'count') = 'number' then (r->>'count')::integer else 1 end;
+    select k.daily_cap, k.requires into cap, need from public.subject_event_kinds k
+      where k.subject_id = p_subject and k.kind = r->>'kind';
+    if cap is not null and n between 1 and 100
+       and (need is null or exists (
+         select 1 from public.subject_events e
+         where e.user_id = uid and e.subject_id = p_subject and e.kind = need)) then
+      insert into public.subject_events as e (user_id, day, subject_id, kind, count)
+        values (uid, today, p_subject, r->>'kind', least(cap, n))
+        on conflict (user_id, day, subject_id, kind)
+          do update set count = least(cap, e.count + excluded.count);
+    end if;
+    cap := null;
+    need := null;
+  end loop;
+
+  if xp > 0 or minutes > 0 then
+    award := public.record_progress(p_subject, xp, minutes);
+  end if;
+
+  -- Contracts last, so this session's minutes and events count.
+  perform public.pick_contracts(uid, today);
+  paid := public.claim_contracts(uid, today);
+  if award is not null and cardinality(paid) > 0 then
+    award := award || jsonb_build_object(
+      'gold', (select w.gold from public.wallets w where w.user_id = uid));
+  end if;
+  return jsonb_build_object('duplicate', false, 'award', award, 'contracts_paid', to_jsonb(paid));
 end;
 $$;

@@ -114,6 +114,19 @@ describe('admin_gift', () => {
     expect(await wallet(P1)).toMatchObject({ gold: 1011, gems: 52 });
     expect(await log()).toHaveLength(3);
   });
+  it('pays one key once and logs one row; without a key, as the live app sends, twice', async () => {
+    const keyed = (key: string | null) =>
+      call('select admin_gift($1, 100, 0, $2, $3)', [P1, 'bug', key], ADMIN, 'aal2');
+    const key = '00000000-0000-0000-0000-0000000000c1';
+    await expect(keyed(key)).resolves.toBeUndefined();
+    await expect(keyed(key)).resolves.toBeUndefined();
+    expect(await wallet(P1)).toMatchObject({ gold: 110 });
+    expect(await log()).toHaveLength(1);
+    await keyed(null);
+    await keyed(null);
+    expect(await wallet(P1)).toMatchObject({ gold: 310 });
+    expect(await log()).toHaveLength(3);
+  });
   it('refuses over the cap, negatives, both zero, nulls and a bad note, writing nothing', async () => {
     for (const [g, m] of [
       [1001, 0],
