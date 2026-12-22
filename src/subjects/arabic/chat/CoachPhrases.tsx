@@ -44,7 +44,7 @@ export function CoachPhrases({
 
   if (!tip)
     return (
-      <div className="lesson__card lesson__start">
+      <div className="lesson__card wood-board lesson__start">
         <p className="lesson__kicker">The Coach’s phrases · done</p>
         {saveFailed && (
           <p className="lesson__warning" role="alert">
@@ -62,7 +62,7 @@ export function CoachPhrases({
     );
 
   return (
-    <div className="lesson__card arabic__question">
+    <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
         The Coach’s phrases · {index + 1} of {tips.length}
       </p>

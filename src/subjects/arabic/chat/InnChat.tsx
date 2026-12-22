@@ -208,7 +208,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
 
   if (failed)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The innkeeper’s table couldn’t load. Check your connection and reload the page.
       </p>
     );
@@ -216,7 +216,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
   const regulars = regularsToTalkTo(progress);
   if (!regulars.length)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The regulars talk with guests of the house: pass the Painted Sign first.
       </p>
     );
@@ -302,7 +302,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
   if (stage.kind === 'pick')
     return (
       <section className="lesson arabic" aria-label="Sit and talk">
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The innkeeper’s table · sit and talk</p>
           <h2 className="lesson__title">Who will you sit with?</h2>
           <p>
@@ -411,7 +411,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
           Your chat couldn’t be saved. Check your connection and try again.
         </p>
       )}
-      <div className="lesson__card arabic__chat">
+      <div className="lesson__card wood-board arabic__chat">
         <p className="lesson__kicker">
           Sit and talk · {s.regular.who} · {mine} of {MAX_LINES}
         </p>

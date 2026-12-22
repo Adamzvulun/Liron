@@ -89,7 +89,7 @@ export function HearIt({
   if (!card) {
     const good = answered.filter((a) => a.meaning && a.order).length;
     return (
-      <div className="lesson__card lesson__start">
+      <div className="lesson__card wood-board lesson__start">
         <p className="lesson__kicker">Hear it · done</p>
         {saveFailed && (
           <p className="lesson__warning" role="alert">
@@ -198,7 +198,7 @@ function HearQuestion({
 
   if (broken)
     return (
-      <div className="lesson__card arabic__question">
+      <div className="lesson__card wood-board arabic__question">
         <p className="lesson__kicker">
           Hear it · {index + 1} of {count}
         </p>
@@ -210,7 +210,7 @@ function HearQuestion({
     );
 
   return (
-    <div className="lesson__card arabic__question echo__hearit">
+    <div className="lesson__card wood-board arabic__question echo__hearit">
       <p className="lesson__kicker">
         Hear it · {index + 1} of {count}
       </p>

@@ -30,12 +30,12 @@ test.describe('Arabic word lessons (#160)', () => {
     await expect(
       page.getByRole('button', { name: /The innkeeper’s table/ }).filter({ visible: true }),
     ).toHaveCount(0);
-    // Asked for by address, the shut table says so on a parchment card, not bare on the wall.
+    // Asked for by address, the shut table says so on a wooden board, not bare on the wall.
     await page.goto('/caravanserai?open=words');
     const shut = page.getByText(/opens once you’re a guest of the house/);
     await expect(shut).toBeVisible();
     await expect(shut).toHaveCSS('border-top-style', 'solid');
-    await expect(shut).not.toHaveCSS('background-image', 'none');
+    await expect(shut).not.toHaveCSS('border-image-source', 'none');
     // Centered like every other card, not against the back button's edge.
     const card = await shut.boundingBox();
     const width = page.viewportSize()?.width ?? 0;

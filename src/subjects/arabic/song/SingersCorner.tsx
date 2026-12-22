@@ -110,14 +110,14 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
 
   if (failed || !supabase)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The singer’s corner needs a connection. Check yours and reload the page.
       </p>
     );
   if (!progress) return <p className="arabic__loading">Tuning the oud…</p>;
   if (!songOpen(progress))
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The singer’s corner opens after chapter {SONG_CHAPTER} of the Long Road In.
       </p>
     );
@@ -146,7 +146,7 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
         />
       )}
       <section className="lesson arabic song" aria-label="Paste a song">
-        <form className="lesson__card song__paste" onSubmit={open}>
+        <form className="lesson__card wood-board song__paste" onSubmit={open}>
           <p className="lesson__kicker">The singer’s corner</p>
           <label>
             A YouTube link to a song in Arabic
@@ -176,7 +176,7 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
             down, the same as Say it.
           </p>
         </form>
-        <div className="lesson__card song__book">
+        <div className="lesson__card wood-board song__book">
           <h2 className="lesson__subtitle">Your songbook</h2>
           <Button kind="plain" onClick={() => setReviewing(true)}>
             Sing back your kept lines

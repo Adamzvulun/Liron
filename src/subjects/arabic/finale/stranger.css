@@ -38,9 +38,9 @@
   gap: 6px;
   min-height: 48px;
   padding: 6px 16px;
-  border: var(--outline-ui);
-  border-radius: 10px;
-  background: var(--vellum);
+  border: 2px solid var(--plank-edge);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
   font-family: var(--font-ui);
   font-size: 18px;
   font-weight: 700;
@@ -48,7 +48,8 @@
 }
 
 .stranger__choices label.is-picked {
-  background: var(--lamplight);
+  background: var(--plank);
+  border-color: var(--cream);
 }
 
 .finale__say {
@@ -72,12 +73,11 @@
   justify-content: space-between;
   gap: 12px;
   padding: 6px 10px;
-  border-left: 6px solid #3d7a3a;
-  border-radius: 8px;
-  background: rgb(255 255 255 / 35%);
+  border-left: 6px solid var(--green);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
 }
 
 .stranger__log li.is-wrong {
-  border-left-color: #a0281e;
-  background: rgb(160 40 30 / 12%);
+  border-left-color: var(--red);
 }

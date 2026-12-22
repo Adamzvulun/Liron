@@ -75,14 +75,14 @@ export function Slate({ api }: { api: SubjectApi }) {
 
   if (failed)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The inn’s ledger couldn’t be read. Check your connection and reload the page.
       </p>
     );
   if (!progress) return <p className="arabic__loading">Lighting the lamps…</p>;
   if (!letters.length)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         Meet your first letters at the scribe’s table, then come back to the slate.
       </p>
     );
@@ -91,7 +91,7 @@ export function Slate({ api }: { api: SubjectApi }) {
   if (practice === null && spellOpen(progress.met))
     return (
       <section className="lesson arabic" aria-label="The slate">
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The slate</p>
           <h2 className="lesson__subtitle">What will you write?</h2>
           <div className="lesson__actions">
@@ -156,7 +156,7 @@ export function Slate({ api }: { api: SubjectApi }) {
         </p>
       )}
       {!done && letter && (
-        <div className="lesson__card arabic__slate">
+        <div className="lesson__card wood-board arabic__slate">
           <p className="lesson__kicker">
             The slate · letter {index + 1} of {letters.length} ·{' '}
             {step === 'trace' ? 'trace it' : 'from memory'}
@@ -210,7 +210,7 @@ export function Slate({ api }: { api: SubjectApi }) {
         </div>
       )}
       {done && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The slate · done</p>
           <p className="arabic__pct">
             {attempts.filter((a) => a.score.passed).length} / {attempts.length}

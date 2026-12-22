@@ -152,14 +152,14 @@ export function WordLessons({
 
   if (failed)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The innkeeper’s table couldn’t load. Check your connection and reload the page.
       </p>
     );
   if (!progress || !chapters) return <p className="arabic__loading">Setting the table…</p>;
   if (!wordsOpen(progress))
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The innkeeper’s table opens once you’re a guest of the house: pass the Painted Sign first.
       </p>
     );
@@ -267,7 +267,7 @@ export function WordLessons({
         </p>
       )}
       {stage.kind === 'start' && trial && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           {road?.trialReady ? (
             <>
               <p className="lesson__kicker">The Long Road In · {road.regular.who}</p>
@@ -287,7 +287,7 @@ export function WordLessons({
         </div>
       )}
       {stage.kind === 'start' && !trial && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">
             The innkeeper’s table ·{' '}
             {w.done ? 'every chapter' : `chapter ${chapterNo} of\u00a0${WORD_CHAPTERS.length}`}
@@ -375,7 +375,7 @@ export function WordLessons({
             </Button>
           </GrammarCardView>
         ) : (
-          <div className="lesson__card lesson__start">
+          <div className="lesson__card wood-board lesson__start">
             <p className="lesson__kicker">The innkeeper’s table · grammar book</p>
             <h2 className="lesson__title" tabIndex={-1} ref={focusOnOpen}>
               Grammar book
@@ -401,7 +401,7 @@ export function WordLessons({
           </div>
         ))}
       {stage.kind === 'roots' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The innkeeper’s table · roots</p>
           <h2 className="lesson__title" tabIndex={-1} ref={focusOnOpen}>
             Roots
@@ -447,7 +447,7 @@ export function WordLessons({
             </Button>
           </TaleView>
         ) : (
-          <div className="lesson__card lesson__start">
+          <div className="lesson__card wood-board lesson__start">
             <p className="lesson__kicker">The innkeeper’s table · tales</p>
             <h2 className="lesson__title" tabIndex={-1} ref={focusOnOpen}>
               Tales at the table
@@ -507,7 +507,7 @@ export function WordLessons({
         />
       )}
       {stage.kind === 'result' && stage.trial && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">{stage.trial.trial.name}</p>
           <p className="arabic__pct">
             {stage.answers.filter((a) => a.right).length} / {stage.answers.length}
@@ -544,7 +544,7 @@ export function WordLessons({
         </div>
       )}
       {stage.kind === 'result' && !stage.trial && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The innkeeper’s table · done</p>
           <p className="arabic__pct">
             {stage.answers.filter((a) => a.right).length} / {stage.answers.length}
@@ -592,7 +592,7 @@ function GrammarCardView({
   children: ReactNode;
 }) {
   return (
-    <div className="lesson__card arabic__grammar">
+    <div className="lesson__card wood-board arabic__grammar">
       <p className="lesson__kicker">Grammar · chapter {card.chapter}</p>
       <h2 className="lesson__title">{card.title}</h2>
       {card.points.map((p) => (
@@ -738,7 +738,7 @@ function ShapeBadge({ word, pool }: { word: CoreWord; pool: readonly CoreWord[] 
 function TaleView({ tale, children }: { tale: Tale; children: ReactNode }) {
   const [english, setEnglish] = useState(false);
   return (
-    <div className="lesson__card arabic__question">
+    <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">Chapter {tale.chapter} · a tale</p>
       <h2 className="lesson__title">{tale.title}</h2>
       <ol className="arabic__tale">
@@ -836,7 +836,7 @@ function MeetWord({
     play(word.audio);
   }, [play, word.audio]);
   return (
-    <div className="lesson__card arabic__question">
+    <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
         New word · {index + 1} of {count}
       </p>
@@ -885,7 +885,7 @@ function Ask({
     if (kind !== 'listen') play(word.audio);
   };
   return (
-    <div className="lesson__card arabic__question">
+    <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
         {kind === 'listen' ? 'Listen' : kind === 'read' ? 'Read' : 'Recall'} · {index + 1} of{' '}
         {count}

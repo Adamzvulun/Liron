@@ -81,7 +81,7 @@ export function EchoWell({ api }: { api: SubjectApi }) {
 
   if (failed)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The well’s rope couldn’t be found. Check your connection and reload the page.
       </p>
     );
@@ -184,7 +184,7 @@ function PairLetters({ pair }: { pair: SoundPair }) {
 function Start({ progress, onStart }: { progress: ArabicProgress; onStart: () => void }) {
   const pair = currentPair(progress);
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">The echo well · Hear the difference</p>
       <h2 className="lesson__title">{pair ? pair.title : 'Every pair heard'}</h2>
       {pair ? (
@@ -220,7 +220,7 @@ function Start({ progress, onStart }: { progress: ArabicProgress; onStart: () =>
 
 function ShadowStart({ shadowed, onStart }: { shadowed: number; onStart: () => void }) {
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">The echo well · Shadowing</p>
       <h2 className="lesson__title">Speak along</h2>
       <p>
@@ -247,7 +247,7 @@ function HearStart({
 }) {
   const open = hearOpen(progress, pool);
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">The echo well · Hear it</p>
       <h2 className="lesson__title">Hear a sentence</h2>
       <p>
@@ -297,7 +297,7 @@ function Ask({
     picked === null ? '' : s === question.answer ? ' is-right' : s === picked ? ' is-wrong' : '';
 
   return (
-    <div className="lesson__card arabic__question">
+    <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
         {one ? 'Which one?' : 'Which sound?'} · {index + 1} of {count}
       </p>
@@ -374,7 +374,7 @@ function Result({
   const right = answers.filter((a) => a.right).length;
   const pair = currentPair(next);
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">Round done</p>
       <p className="arabic__pct">
         {right} / {answers.length}

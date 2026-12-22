@@ -99,7 +99,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
 
   if (failed)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The coffee corner couldn’t load. Check your connection and reload the page.
       </p>
     );
@@ -173,7 +173,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
         </p>
       )}
       {stage.kind === 'start' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">
             Coffee corner · {allDone ? 'every set' : `set ${setNo} of ${PHRASE_SETS.length}`}
           </p>
@@ -250,7 +250,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
         />
       )}
       {stage.kind === 'result' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Coffee corner · done</p>
           <p className="arabic__pct">
             {stage.right.length} / {stage.asked}
@@ -316,7 +316,7 @@ function MeetPhrase({
     play(phrase.audio);
   }, [play, phrase.audio]);
   return (
-    <div className="lesson__card arabic__meet">
+    <div className="lesson__card wood-board arabic__meet">
       <p className="lesson__kicker">
         Meet a phrase · {index + 1} of {count}
       </p>
@@ -348,7 +348,7 @@ function Understand({
     play(phrase.audio);
   }, [play, phrase.audio]);
   return (
-    <div className="lesson__card arabic__question">
+    <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
         Understand · {index + 1} of {count}
       </p>
@@ -406,7 +406,7 @@ function SayIt({
   onRated: (said: boolean, now: number) => void;
 }) {
   return (
-    <div className="lesson__card arabic__question">
+    <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
         Say it · {index + 1} of {count}
       </p>

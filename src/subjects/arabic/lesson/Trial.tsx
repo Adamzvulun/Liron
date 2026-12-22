@@ -48,7 +48,7 @@ export function Trial({ api }: { api: SubjectApi }) {
 
   if (failed)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The inn’s ledger couldn’t be read. Check your connection and reload the page.
       </p>
     );
@@ -57,7 +57,7 @@ export function Trial({ api }: { api: SubjectApi }) {
   // Reached by its address before every milestone is lit (code review, 2026-11-04).
   if (!progress.guest && !questStatus(progress).trialReady)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         Not yet: light all {CHAPTER.lessons} milestones on the road first.
       </p>
     );
@@ -104,7 +104,7 @@ export function Trial({ api }: { api: SubjectApi }) {
         </p>
       )}
       {stage.kind === 'start' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Trial · {CHAPTER.questline} · Chapter 1</p>
           <h2 className="lesson__title">{trial.name}</h2>
           <p>{trial.text}</p>
@@ -115,7 +115,7 @@ export function Trial({ api }: { api: SubjectApi }) {
         </div>
       )}
       {stage.kind === 'practice' && stage.questions.length === 0 && (
-        <p className="lesson__card">
+        <p className="lesson__card wood-board">
           No words are ready for this yet: the deck has none that use only the letters you’ve met.
           Meet the next letters first.
         </p>
@@ -136,7 +136,7 @@ export function Trial({ api }: { api: SubjectApi }) {
         />
       )}
       {stage.kind === 'result' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">{trial.name}</p>
           <p className="arabic__pct">{Math.round(scoreOf(stage.answers) * 100)}%</p>
           {stage.passed ? (

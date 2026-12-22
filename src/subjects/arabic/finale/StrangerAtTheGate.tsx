@@ -97,7 +97,7 @@ export function StrangerAtTheGate({
 
   if (failed)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The innkeeper’s book couldn’t be found. Check your connection and reload the page.
       </p>
     );
@@ -201,7 +201,7 @@ export function StrangerAtTheGate({
         </p>
       )}
       {stage.kind === 'intro' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The finale · the Long Road In</p>
           <h2 className="lesson__title">{FINALE_STORY.title}</h2>
           <p>{FINALE_STORY.intro}</p>
@@ -287,7 +287,7 @@ export function StrangerAtTheGate({
         />
       )}
       {stage.kind === 'missed' && (
-        <div className="lesson__card stranger__result">
+        <div className="lesson__card wood-board stranger__result">
           <p className="lesson__kicker">The table goes quiet</p>
           <h2 className="lesson__title">Not tonight</h2>
           <p>{FINALE_STORY.missed}</p>
@@ -310,7 +310,7 @@ function GuestBook({ page, onDone }: { page: PageLine[]; onDone: (answers: strin
   const filled = page.every((_, i) => answers[i]);
   return (
     <form
-      className="lesson__card stranger__card"
+      className="lesson__card wood-board stranger__card"
       onSubmit={(e) => {
         e.preventDefault();
         if (filled) onDone(answers);
@@ -365,7 +365,7 @@ function NameSlate({
 }) {
   const [score, setScore] = useState<TraceScore | null>(null);
   return (
-    <div className="lesson__card arabic__slate">
+    <div className="lesson__card wood-board arabic__slate">
       <p className="lesson__kicker">The slate · part 2 of 3</p>
       <p>{FINALE_STORY.slate}</p>
       <p className="finale__say">
@@ -438,7 +438,7 @@ function Story({
     if (el) el.scrollTop = el.scrollHeight;
   }, [turns.length, waiting]);
   return (
-    <div className="lesson__card arabic__chat">
+    <div className="lesson__card wood-board arabic__chat">
       <p className="lesson__kicker">
         Your story · part 3 of 3 · {mine} of {MAX_LINES}
       </p>
@@ -546,7 +546,7 @@ function Verdicts({ verdict }: { verdict: Verdict }) {
 function Finale({ xp, onTable }: { xp: number; onTable?: () => void }) {
   const picture = useMemo(() => pictureUrl('table', TABLE_STAGE, paintTable), []);
   return (
-    <div className="lesson__card finale__card">
+    <div className="lesson__card wood-board finale__card">
       <img className="finale__picture" src={picture} alt={FINALE_STORY.screen} />
       <p className="lesson__kicker">The Long Road In · the end of the road</p>
       <h2 className="lesson__title">{FINALE_STORY.title}</h2>
