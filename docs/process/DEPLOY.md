@@ -8,7 +8,7 @@ Waymark is hosted on **Vercel's free Hobby plan**, connected to this GitHub repo
 | `dev` | **Preview**, at **https://dev.waymarrk.com** (the domain is assigned to the `dev` branch; the old branch URL https://waymark-git-dev-adamzvuluns-projects.vercel.app still works): the live dev site | Only people logged into the Vercel account (Deployment Protection) |
 | other branches | **Preview**, one URL per push, plus a stable per-branch URL. **None** for Claude's `claude/…` branches and `release/…` branches ([ADR 0057](../decisions/0057-fewer-deploys.md)) | Same as `dev` |
 
-`vercel.json` pins the build: framework Vite, `npm ci`, `npm run build`, and **only `dist/` is published**, plus the functions in `api/` (Vercel builds each on its own, so they import nothing from `src/`). Every path except `/api/` falls back to `index.html`. That matters because the repo also holds `docs/` (with its spikes) and the copyrighted `sources/` (ADR 0011). Without a build, Vercel would serve the repo's files as they are. `package.json` pins Node `22.x`, the same as CI. Without that, Vercel would pick its newest Node.
+`vercel.json` pins the build: framework Vite, `npm ci`, `npm run build`, and **only `dist/` is published**, plus the functions in `api/` (Vercel builds each on its own, so they import nothing from `src/`). Every path except `/api/` and `/assets/` falls back to `index.html`; a missing file in `/assets/` gets its 404 from `api/missing.ts` (#990). That matters because the repo also holds `docs/` (with its spikes) and the copyrighted `sources/` (ADR 0011). Without a build, Vercel would serve the repo's files as they are. `package.json` pins Node `22.x`, the same as CI. Without that, Vercel would pick its newest Node.
 
 ## One-time setup (Adam, in the Vercel dashboard)
 Do this only **after `main` contains the app** (the first release, `v0.1.0`). Importing while `main` has no app would publish the raw repo files.
@@ -37,7 +37,7 @@ Set them in **Settings → Environment Variables**, never in git (`.env*` is git
 | `SONGS_CLAUDE_MONTHLY_USD`, `SONGS_GEMINI_MODELS`, `SONGS_GEMINI_BY_EAR_MODELS` | optional | optional | Songs: the game's own Claude budget in dollars (default 10; set it to the Console's cap, $10 since 2026-12-09, so the game falls back before the Console refuses; at 80% explaining falls back to Gemini, then Groq), and Gemini's model order, comma-separated (default `gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite`; songs heard by ear try `gemini-4-hydrogen` before that list, and `SONGS_GEMINI_BY_EAR_MODELS`, when set, replaces their whole order, #663; Google renames models often). |
 | `GEMINI_API_KEY` | ✓ | ✓ | The AI partner (E15, ADR 0036), in `api/partner.ts`: the Radio Room operators' news. Server-only, like the Groq key. A free AI Studio key; **don't attach a billing account** to its Cloud project (ADR 0036 keeps it on the free tier). The partner also uses `GROQ_API_KEY` as its backup and works with either key alone. Without both, operators keep their scripted lines. The regulars' voices (`api/voice.ts`) use it too; without it, Hear it isn't shown. |
 
-**The functions in `api/`** (each needs the two Supabase variables at run time, to check who is asking):
+**The functions in `api/`** (all but `api/missing.ts` need the two Supabase variables at run time, to check who is asking):
 
 | Function | What it does | Keys it uses | What it spends |
 |---|---|---|---|
@@ -55,6 +55,7 @@ After adding or removing a key, open **Settings → Services** on the site: it s
 ## Free-plan limits (checked 2026-11-02 on vercel.com/docs)
 - 100 deployments/day, 1 build at a time, 45 min per build.
 - 100 GB data transfer/month, 1,000,000 requests/month, 1,000,000 function invocations/month.
+- 12 functions per deployment; `api/` holds 9 (2026-12-22).
 - Going over doesn't bill on Hobby. Vercel says you usually wait until 30 days have passed before you can use that feature again.
 - Hobby is for personal, non-commercial use, which fits Waymark.
 
