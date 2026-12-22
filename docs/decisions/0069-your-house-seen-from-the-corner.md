@@ -1,6 +1,6 @@
 # 0069 — Your House seen from the corner, with a figure that walks
 
-- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Not built yet.
+- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Being built in `src/core/home/corner/`; not shown yet.
 - **Date:** 2026-12-21
 - **Look:** [home-v1](../design/home-v1/README.md), pictures and two clips.
 - **Replaces:** the *Perspective* choice and the room's size in [0055](0055-a-walkable-home-drawn-in-the-page.md). Keeps its *Drawing* and *Storing* choices.

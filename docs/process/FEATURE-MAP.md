@@ -57,7 +57,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Pieces that do things; notes at the letterbox; coziness; four facings | ✅ v1.5 | Phase 8 |
 | A second room under the roof, for gems | ✅ v1.6 | 8.4 |
 | Visiting a friend's room, and visiting together live | ✅ v1.4, v1.7 | 7.9, Phase 9 |
-| Your House, seen from the corner | ☐ the grid and saving a bigger room being built (#1014, #1016) | #989, [ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md) |
+| Your House, seen from the corner, 14 × 10 squares, with a figure that walks ([ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md)) | ☐ being built in `src/core/home/corner/`, not shown yet: the grid (#1014); saving takes the bigger floor (#1016) | #989 |
 
 ## 5. Caravanserai: Arabic (Palestinian)
 | Feature | Status | Where |

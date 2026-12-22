@@ -54,13 +54,13 @@ async function as(userId: string, sql: string, params: unknown[] = []): Promise<
   }
 }
 
-const save = (who: string, layout: unknown) =>
-  as(who, 'select save_home($1::jsonb)', [JSON.stringify(layout)]);
+const save = (who: string, layout: unknown, room = 'home') =>
+  as(who, 'select save_home($1::jsonb, $2)', [JSON.stringify(layout), room]);
 
 /** Why save_home refused, as layout.ts's Refusal. */
-async function refusal(who: string, layout: unknown): Promise<unknown> {
+async function refusal(who: string, layout: unknown, room = 'home'): Promise<unknown> {
   try {
-    await save(who, layout);
+    await save(who, layout, room);
   } catch (e) {
     const err = e as { message: string; detail?: string };
     expect(err.message).toBe('home refused');
@@ -138,7 +138,16 @@ describe('save_home refuses what checkLayout refuses (layouts.fixture.ts)', () =
       expect(await as(A, 'select my_home()')).toEqual(layout);
     });
 
-  for (const { name, layout, refusal: why } of BAD)
+  // The database's floor is already 14 × 10 (#1016) and the browser's 12 × 5 until #1029: these
+  // two are refused by the browser only until then.
+  const wider = ['off the edge of the floor', 'a chair that walls in the door'];
+  for (const { name, layout } of BAD.filter((b) => wider.includes(b.name)))
+    it(`saves ${name}, in the bigger house`, async () => {
+      await save(A, layout);
+      expect(await as(A, 'select my_home()')).toEqual(layout);
+    });
+
+  for (const { name, layout, refusal: why } of BAD.filter((b) => !wider.includes(b.name)))
     it(`refuses ${name}, and saves nothing`, async () => {
       expect(await refusal(A, layout)).toEqual(why);
       expect(await as(A, 'select my_home()')).toEqual(STARTER);
@@ -167,6 +176,57 @@ describe('save_home refuses what checkLayout refuses (layouts.fixture.ts)', () =
     await expect(
       db.query(`select save_home($1::jsonb)`, [JSON.stringify(STARTER)]),
     ).rejects.toThrow(/not signed in/);
+  });
+});
+
+describe('the bigger house (#1016, ADR 0069)', () => {
+  const pieceAt = (id: string, at: [number, number]) => ({
+    ...STARTER,
+    pieces: [...STARTER.pieces, { id, at, facing: 'left' }],
+  });
+
+  it('saves a piece in the far square', async () => {
+    const layout = pieceAt('home-chair', [13, 9]);
+    await save(A, layout);
+    expect(await as(A, 'select my_home()')).toEqual(layout);
+  });
+
+  it('refuses a piece past either edge, and saves nothing', async () => {
+    for (const at of [
+      [14, 0],
+      [0, 10],
+    ] as [number, number][])
+      expect(await refusal(A, pieceAt('home-chair', at))).toEqual({
+        why: 'off-floor',
+        id: 'home-chair',
+      });
+    expect(await as(A, 'select my_home()')).toEqual(STARTER);
+  });
+
+  it('still refuses a way that is cut off, with the new floor walled off too', async () => {
+    // The chest below the door and a chair beside it leave the door nowhere to go.
+    const layout = {
+      ...STARTER,
+      pieces: [
+        ...STARTER.pieces.map((p) => (p.id === 'home:chest' ? { ...p, at: [0, 5] } : p)),
+        { id: 'home-chair', at: [1, 4], facing: 'left' },
+      ],
+    };
+    expect(await refusal(A, layout)).toEqual({ why: 'cut-off', id: 'home:desk' });
+    expect(await as(A, 'select my_home()')).toEqual(STARTER);
+  });
+
+  it('keeps the roof at 12 × 5', async () => {
+    await db.query('update wallets set gems = $2 where user_id = $1', [A, ROOF_PRICE]);
+    await as(A, 'select open_roof()');
+    for (const at of [
+      [13, 9],
+      [12, 0],
+      [0, 5],
+    ] as [number, number][]) {
+      const layout = { ...ROOF_STARTER, pieces: [{ id: 'home-chair', at, facing: 'left' }] };
+      expect(await refusal(A, layout, 'roof')).toEqual({ why: 'off-floor', id: 'home-chair' });
+    }
   });
 });
 
