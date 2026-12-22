@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from '../Link.tsx';
+import { Button } from '../ui/Button.tsx';
+import { Panel } from '../ui/Panel.tsx';
 import { navigate } from '../router.ts';
 import { dayLabel } from './fellowship.ts';
 import {
@@ -63,7 +65,7 @@ export function Arena({ source, today }: { source: ChallengeSource; today: strin
   if (data.friends === 0 && data.challenges.length === 0) {
     return (
       <div className="arena">
-        <p className="arena__plaque">
+        <p className="arena__plaque wood-board">
           The Arena is for friends. Add one with your friend code in{' '}
           <Link href="/house#fellowship">Your House</Link>, then challenge them from the result of a
           callsign rush or a Codebook round.
@@ -102,79 +104,64 @@ export function Arena({ source, today }: { source: ChallengeSource; today: strin
         </p>
       )}
       {data.challenges.length === 0 && (
-        <p className="arena__plaque">
+        <p className="arena__plaque wood-board">
           No challenges yet. Finish a callsign rush or a Codebook round in the{' '}
           <Link href="/signal-tower">Signal Tower</Link>, and challenge a friend from its result.
         </p>
       )}
       {forYou.length > 0 && (
-        <section className="arena__section" aria-labelledby="arena-for-you">
-          <h2 id="arena-for-you" className="arena__heading">
-            For you
-          </h2>
-          <ul className="arena__list">
-            {forYou.map((c) => (
-              <li key={c.id} className="arena__bout arena__bout--call">
+        <Panel title="For you">
+          <ul className="panel__rows">
+            {forYou.map((c, i) => (
+              <li key={c.id}>
                 <p className="arena__line">
                   {c.from.name} challenges you to {ROUND_NAMES[c.kind]}:{' '}
                   <strong className="arena__number">{c.from.score}</strong>
                 </p>
-                <p className="arena__meta">
+                <p className="panel__note">
                   {dayLabel(c.sent, today)}
                   {taken?.id === c.id && ` · taken on: your next ${SHORT[c.kind]} answers it`}
                 </p>
                 <div className="arena__actions">
-                  <button
-                    type="button"
-                    className="arena__button"
-                    disabled={busy !== null}
+                  <Button
+                    kind={i === 0 ? 'main' : 'plain'}
+                    busy={busy !== null}
                     onClick={() => takeItOn(c)}
                   >
                     Take it on
-                  </button>
-                  <button
-                    type="button"
-                    className="arena__button arena__button--quiet"
-                    disabled={busy !== null}
-                    onClick={() => letGo(c)}
-                  >
+                  </Button>
+                  <Button kind="quiet" busy={busy !== null} onClick={() => letGo(c)}>
                     {busy === c.id ? 'Letting go…' : 'Let it go'}
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}
           </ul>
-        </section>
+        </Panel>
       )}
       {yours.length > 0 && (
-        <section className="arena__section" aria-labelledby="arena-yours">
-          <h2 id="arena-yours" className="arena__heading">
-            Yours
-          </h2>
-          <ul className="arena__list">
+        <Panel title="Yours">
+          <ul className="panel__rows">
             {yours.map((c) => (
-              <li key={c.id} className="arena__bout">
+              <li key={c.id}>
                 <p className="arena__line">
                   You challenged {c.to.name} to {ROUND_NAMES[c.kind]}:{' '}
                   <strong className="arena__number">{c.from.score}</strong>
                 </p>
-                <p className="arena__meta">{dayLabel(c.sent, today)} · waiting for an answer</p>
+                <p className="panel__note">{dayLabel(c.sent, today)} · waiting for an answer</p>
               </li>
             ))}
           </ul>
-        </section>
+        </Panel>
       )}
       {done.length > 0 && (
-        <section className="arena__section" aria-labelledby="arena-done">
-          <h2 id="arena-done" className="arena__heading">
-            Done
-          </h2>
-          <ul className="arena__list">
+        <Panel title="Done">
+          <ul className="panel__rows">
             {done.map((c) => (
               <Done key={c.id} c={c} today={today} />
             ))}
           </ul>
-        </section>
+        </Panel>
       )}
     </div>
   );
@@ -185,7 +172,7 @@ function Done({ c, today }: { c: Challenge; today: string }) {
   const other = c.mine ? c.to.name : 'you';
   if (c.state !== 'answered') {
     return (
-      <li className="arena__bout arena__bout--closed">
+      <li>
         <p className="arena__line">
           {c.mine ? 'Your' : `${sender}’s`} {SHORT[c.kind]} challenge to {other}:{' '}
           {c.state === 'declined'
@@ -194,7 +181,7 @@ function Done({ c, today }: { c: Challenge; today: string }) {
               : 'you let it go.'
             : 'no answer in time.'}
         </p>
-        <p className="arena__meta">{dayLabel(c.sent, today)}</p>
+        <p className="panel__note">{dayLabel(c.sent, today)}</p>
       </li>
     );
   }
@@ -205,8 +192,8 @@ function Done({ c, today }: { c: Challenge; today: string }) {
     { who: c.mine ? c.to.name : 'You', ...c.to },
   ];
   return (
-    <li className="arena__bout arena__bout--done">
-      <p className="arena__meta">
+    <li>
+      <p className="panel__note">
         {ROUND_NAMES[c.kind].replace(/^a /, '').replace(/^./, (l) => l.toUpperCase())} ·{' '}
         {dayLabel(c.sent, today)}
       </p>
@@ -219,7 +206,7 @@ function Done({ c, today }: { c: Challenge; today: string }) {
           </div>
         ))}
       </div>
-      {best && <p className="arena__meta arena__meta--warm">{best}</p>}
+      {best && <p className="panel__note">{best}</p>}
     </li>
   );
 }

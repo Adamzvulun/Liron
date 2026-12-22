@@ -65,6 +65,7 @@ import { functionServices } from './services.ts';
 import { ASSUMED_FACTS, readFacts, RoadFactsContext, type RoadFacts } from './road/facts.ts';
 import { functionSpeech } from './speech.ts';
 import { armSound, cue, setAmbient } from './sound/sound.ts';
+import { Button } from './ui/Button.tsx';
 import './App.css';
 
 // Signed out, or choosing a password: most visits need none of these screens (#991).
@@ -742,13 +743,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
               {(place === 'house' || place === 'market' || place === 'board') && state.error && (
                 <p className="place__loading" role="alert">
                   Your records couldn’t be read. Check your connection.{' '}
-                  <button
-                    type="button"
-                    className="place__retry"
-                    onClick={() => window.location.reload()}
-                  >
+                  <Button kind="plain" onClick={() => window.location.reload()}>
                     Reload
-                  </button>
+                  </Button>
                 </p>
               )}
               {Hall && api && (

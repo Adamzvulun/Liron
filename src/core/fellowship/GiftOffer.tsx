@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '../ui/Button.tsx';
 import { giftProblem } from './together.ts';
 import './together.css';
 
@@ -54,26 +55,26 @@ export function GiftOffer({
         <div className="gift__friends" role="group" aria-label={`Give ${name} to a friend`}>
           <p className="gift__ask">For {price} gold, to:</p>
           {giving.friends.map((f) => (
-            <button
+            <Button
               key={f.id}
-              type="button"
-              className="gift__friend"
-              disabled={busy || given.includes(f.id)}
+              kind="plain"
+              disabled={given.includes(f.id)}
+              busy={busy}
               onClick={() => give(f)}
             >
               {f.name}
-            </button>
+            </Button>
           ))}
         </div>
       ) : (
-        <button
-          type="button"
+        <Button
+          kind="quiet"
           className="gift__open"
           disabled={!affordable}
           onClick={() => setOpen(true)}
         >
           Give to a friend
-        </button>
+        </Button>
       )}
       <span className="market__said" role="status">
         {said ?? ''}

@@ -31,6 +31,23 @@ test.describe('the Market (#49)', () => {
     await expect(page.getByRole('radio', { name: 'Red tarboosh' })).toBeChecked();
   });
 
+  test('on a 320 px phone the words keep room and nothing spills (#995)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await signedIn(page, [], [], null, [], { gold: 130 });
+    await page.goto('/market');
+    await expect(page.getByRole('region', { name: 'Today’s wares' })).toBeVisible();
+    const words = page.locator('.market__words');
+    await expect(words).toHaveCount(5);
+    for (const each of await words.all()) {
+      const { width, spills } = await each.evaluate((el) => ({
+        width: el.clientWidth,
+        spills: el.scrollWidth > el.clientWidth,
+      }));
+      expect(width).toBeGreaterThan(110);
+      expect(spills).toBe(false);
+    }
+  });
+
   test('the stall stands in a painted bazaar lane (roadmap A3)', async ({ page }) => {
     await signedIn(page, [], [], null, [], { gold: 130 });
     await page.goto('/market');

@@ -3,6 +3,8 @@ import type { CompassLine } from './compass.ts';
 import { habitRows, type Ledger as LedgerData, type LedgerRow } from './ledger.ts';
 import { canDoPercent } from '../milestone/milestone.ts';
 import type { MilestoneRow } from '../progress/store.ts';
+import { Button } from '../ui/Button.tsx';
+import { Panel } from '../ui/Panel.tsx';
 import './ledger.css';
 
 /**
@@ -32,25 +34,22 @@ export function Ledger({
     load();
   }, [load]);
   return (
-    <section className="ledger" aria-labelledby="ledger-title">
-      <h2 id="ledger-title" className="ledger__heading">
-        Ledger
-      </h2>
+    <Panel title="Ledger" className="ledger">
       {!ledger ? (
         <p className="ledger__note" role="status">
           {failed ? (
             <>
               The ledger couldn’t be read.{' '}
-              <button type="button" className="place__retry" onClick={retry}>
+              <Button kind="plain" onClick={retry}>
                 Try again
-              </button>
+              </Button>
             </>
           ) : (
             'Opening the ledger…'
           )}
         </p>
       ) : (
-        <>
+        <div className="panel__rows">
           {ledger.blocks.map((b) => {
             const road = roads.find((r) => r.subject === b.subject)?.progress;
             return (
@@ -74,7 +73,7 @@ export function Ledger({
               </section>
             );
           })}
-          <section className="ledger__page ledger__page--habit" aria-label="Your habit">
+          <section className="ledger__page" aria-label="Your habit">
             <h3 className="ledger__place">Your habit</h3>
             {ledger.habit ? (
               <Rows rows={habitRows(ledger.habit)} />
@@ -86,9 +85,9 @@ export function Ledger({
             <p className="ledger__note">Your milestone checks couldn’t be read.</p>
           )}
           {check}
-        </>
+        </div>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -128,7 +127,7 @@ function Checks({ rows }: { rows: readonly MilestoneRow[] }) {
           <g key={r.day}>
             <circle cx={x(i)} cy={y(canDoPercent(r.answers))} r="4" fill="var(--ledger-guild)" />
             {r.probe !== null && (
-              <rect x={x(i) - 3.5} y={y(r.probe) - 3.5} width="7" height="7" fill="var(--ink)" />
+              <rect x={x(i) - 3.5} y={y(r.probe) - 3.5} width="7" height="7" fill="var(--cream)" />
             )}
           </g>
         ))}

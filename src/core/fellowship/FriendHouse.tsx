@@ -8,6 +8,7 @@ import { useGathering, type LiveApi } from '../home/live.ts';
 import { Room } from '../home/Room.tsx';
 import { Link } from '../Link.tsx';
 import { LeaveNote } from './Notes.tsx';
+import { Panel } from '../ui/Panel.tsx';
 import { FlameIcon } from '../player/icons.tsx';
 import {
   achievementNames,
@@ -156,23 +157,20 @@ export function FriendHouse({
 function Shelf({ card }: { card: FriendCard }) {
   const trophies = achievementNames(card.achievements);
   return (
-    <div className="friend-house">
-      <p className="friend-house__plate">
-        <span className="friend-house__name">{card.name}</span>
-        <span className="friend-house__line">
-          Level {card.level}
-          {card.title && <> · {card.title}</>}
-        </span>
-        <span className="friend-house__line">Their room: {coziness(card.cozy).tier.name}</span>
+    <Panel title={card.name} className="friend-house">
+      <p className="friend-house__line">
+        Level {card.level}
+        {card.title && <> · {card.title}</>}
       </p>
-      <section className="friend-house__shelf" aria-label="Trophies">
+      <p className="friend-house__line">Their room: {coziness(card.cozy).tier.name}</p>
+      <section aria-label="Trophies">
         <p className="friend-house__line">
           <span className="fellowship__flame">
             <FlameIcon />
           </span>{' '}
           {card.streak === 1 ? '1 day' : `${card.streak} days`} in a row
         </p>
-        <h2 className="friend-house__heading">Ranks</h2>
+        <h3 className="friend-house__heading">Ranks</h3>
         {card.ranks.length > 0 ? (
           <ul className="fellowship__ranks">
             {card.ranks.map((r) => (
@@ -182,7 +180,7 @@ function Shelf({ card }: { card: FriendCard }) {
         ) : (
           <p className="friend-house__note">No rank yet: the road is still ahead.</p>
         )}
-        <h2 className="friend-house__heading">Achievements</h2>
+        <h3 className="friend-house__heading">Achievements</h3>
         {trophies.length > 0 ? (
           <ul className="friend-house__trophies">
             {trophies.map((t) => (
@@ -193,6 +191,6 @@ function Shelf({ card }: { card: FriendCard }) {
           <p className="friend-house__note">None on the wall yet.</p>
         )}
       </section>
-    </div>
+    </Panel>
   );
 }

@@ -23,6 +23,7 @@ export const PHONE_SPECS = [
   'inn-chat',
   'ledger',
   'load-budget',
+  'market',
   'milestone-check',
   'morse-hall',
   'morse-send',

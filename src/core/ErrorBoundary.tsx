@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { WaymarkPost } from './auth/Scenes.tsx';
 import { reportError } from './errorReport.ts';
+import { Button } from './ui/Button.tsx';
 import { reloadIfStale } from './staleTab.ts';
 
 /**
@@ -29,9 +30,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
         <WaymarkPost lit={false} />
         <p className="place-screen__soon">
           Your saved progress is safe. <a href="/">Back to the square</a>{' '}
-          <button type="button" className="place__retry" onClick={() => window.location.reload()}>
+          <Button kind="plain" onClick={() => window.location.reload()}>
             Reload
-          </button>
+          </Button>
         </p>
       </main>
     );
@@ -64,9 +65,9 @@ export class PlaceBoundary extends Component<
     return (
       <p className="place__loading" role="alert">
         {this.props.what ?? 'This place'} couldn’t open. Your saved progress is safe.{' '}
-        <button type="button" className="place__retry" onClick={() => window.location.reload()}>
+        <Button kind="plain" onClick={() => window.location.reload()}>
           Reload
-        </button>
+        </Button>
       </p>
     );
   }
