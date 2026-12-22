@@ -85,6 +85,10 @@ function light(css: string): string[] {
   );
 }
 
+/** The lines of a screen that draw a lesson card with no board under it. */
+const bare = (tsx: string) =>
+  tsx.split('\n').filter((line) => /\blesson__card\b/.test(line) && !/\bwood-board\b/.test(line));
+
 const files = FOLDERS.flatMap((folder) =>
   readdirSync(folder, { recursive: true, encoding: 'utf8' }).map((file) =>
     join(folder, file).replaceAll('\\', '/'),
@@ -119,10 +123,14 @@ describe('dark wood', () => {
     expect(light(readFileSync(file, 'utf8'))).toEqual([]);
   });
 
+  it('sees a card with no board, however its class is written', () => {
+    for (const card of ['"lesson__card"', "{`lesson__card${on ? ' is-on' : ''}`}"])
+      expect(bare(`<p\n  className=${card}\n>`), card).toHaveLength(1);
+    expect(bare('<p className="lesson__card wood-board arabic__meet">')).toEqual([]);
+  });
+
   it.each(screens)('%s puts every card on a board', (file) => {
-    const cards =
-      readFileSync(file, 'utf8').match(/(["'`])[^"'`]*\blesson__card\b[^"'`]*\1/g) ?? [];
-    expect(cards.filter((card) => !card.includes('wood-board'))).toEqual([]);
+    expect(bare(readFileSync(file, 'utf8'))).toEqual([]);
   });
 
   it('lists only what is still there', () => {
