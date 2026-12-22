@@ -1046,7 +1046,7 @@
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
 
-256. **2026-12-22 (session W256): #995, one panel; moved to a fresh session at the second compaction.** Adam typed only "Continue"; his last message, in item 253, still holds.
+256. **2026-12-22 (session W256): #995, one panel, merged (PR #1067) and closed; moved to a fresh session at the second compaction.** Adam typed only "Continue"; his last message, in item 253, still holds.
    - **#995:** `src/core/ui/Panel.tsx`, the dark wood board as a panel and as a dialog ([scale.md](../design/scale.md#panels)). On it now: sign in, the Market, the Notice Board, the Fellowship and a friend's shelf, the Arena, the ledger, the chests, level up, the daily goal, rank up and the milestone check ([on a phone](../design/redrawn-v0/build/995-panels.jpg), [1280 px](../design/redrawn-v0/build/995-panels-1280.jpg)). `design-scale.test.ts` went down by 57 text sizes and 32 corners.
    - **Decided, with how to undo** (all of it: `git revert` the PR):
      - Gold is for one thing on a screen: the first chest to open, the first request, the first challenge. The others are wood. In the Market every price you can pay is gold, as in the approved picture. Undo: `kind` on those buttons.
@@ -1055,6 +1055,14 @@
      - Escape on a new rank puts it off until the hall opens again; nothing is saved or lost. Undo: `onClose` in `RankUp.tsx`.
      - When the button that opened a dialog is gone, the focus goes to the page's title. Undo: the last lines of `useDialogFocus.ts`.
      - Last week's place in the league is a line above its button, which says only "Collect 30 gold": the long button broke badly on a phone.
+   - **For #1051 to #1053, learned the hard way:**
+     - Look at 320 and 375 px too, not only 412 and 1280: the first Market left its words 20 px. Before rewriting a style sheet, list the old one's media queries and `overflow-wrap`; those are old fixes.
+     - Name browser specs by file (`tests/e2e/hud.spec.ts`): a bare `home` matches `/home/user` and runs everything. Stop a run by its own process id, or two runs share one server and neither counts.
+     - Run one unit suite at a time: `admin-progress-roads.test.ts` takes 2.9 of its 5 seconds by itself.
+     - The contrast check can't measure words over a gradient or under a CSS filter, so a move to flat wood shows old faults: use a real color.
+     - A spec that sets a phone width goes on `PHONE_SPECS`. For before and after pictures, take the "before" set first, in a git worktree of `origin/dev` with another port.
+     - Give the reviewer one area at a time: 46 files used up its 25 turns.
+   - **Sessions:** this one is the 6th in a chain of at most 8 that each started the next. W257 and W258 can still start; after that Adam starts one with a pasted prompt ([/handoff](../../.claude/commands/handoff.md)).
    - **Still light, for their own issues:** Settings (#967), the Guidebook (#975), the back links (#996), and the Morse listening part of the milestone check (#1051).
    - **Next step:** #1051, #1052, #1053, #996, then step 3 (#964, #965 to #970), and on down [the one build order](../research/the-new-look-2026-12-22.md#the-one-build-order). When step 3 is done, remind Adam in one line about the release (#861).
    - **Waiting for Adam:** as in items 253 and 255 (ADR 0072).
