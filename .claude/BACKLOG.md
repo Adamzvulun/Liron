@@ -3,9 +3,9 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- **The new look, everything Adam said go to** (2026-12-22, "Yes to all, continue building"; HANDOFF 253). Build in this order, his open work, ahead of list 1: [the new look](../docs/research/the-new-look-2026-12-22.md#the-one-build-order).
-    1. #1034 a squashed button; #990 an open tab breaks at a release; #972 (approved) a false line on gems
-    2. #987 a professional base, first part, in dark wood: #991 to #993, #1038, #994, #995, #1051 to #1053, #996
+- **The new look, everything Adam said go to** (2026-12-22, "Yes to all, continue building"; HANDOFF 253; so far HANDOFF 254). Build in this order, his open work, ahead of list 1: [the new look](../docs/research/the-new-look-2026-12-22.md#the-one-build-order).
+    1. Done 2026-12-22: #1034 a squashed button; #990 an open tab breaks at a release; #972 (approved) a false line on gems
+    2. #987 a professional base, first part, in dark wood: #991 (PR #1061); next #992, #993, #1038, #994, #995, #1051 to #1053, #996
     3. #964 Settings (approved, ADR 0068): #965 to #970
     4. #1033 the new look (ADR 0071) with #988 the halls and the square (ADR 0070): #1036, #1037, #1019, #1054, #1020 to #1022, #1039 to #1041, #1055, #1042, #1002 to #1013, #1048, #1049
     5. #961 meet Nour first (approved): #962, #963
