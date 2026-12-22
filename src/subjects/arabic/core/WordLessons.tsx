@@ -116,8 +116,10 @@ export function WordLessons({
         setDue(new Set(dueItems.map((d) => d.itemId)));
       },
       (e: unknown) => {
+        // Someone who has left may be in the middle of another lesson by now.
+        if (!live) return;
         reloadIfStale(e);
-        if (live) setFailed(true);
+        setFailed(true);
       },
     );
     return () => {

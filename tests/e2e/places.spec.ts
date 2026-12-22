@@ -1,4 +1,4 @@
-import { expect, expectCrash, test } from './fixtures.ts';
+import { expect, expectCrash, test, removedByRelease } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
 test.describe('places in the city (#25)', () => {
@@ -147,20 +147,22 @@ test("a place whose code won't download says so inside the place (review, 2026-1
   await expect(page.getByRole('link', { name: /^Caravanserai: / })).toBeVisible();
 });
 
-// A tab left open across a release (#990): the new release no longer has the old files.
-const gone = { status: 404, body: 'Not found' };
-
-test('a hall whose script a release removed opens after one reload (#990)', async ({ page }) => {
-  expectCrash();
-  await signedIn(page);
-  let asked = 0;
-  await page.route('**/assets/TowerHall-*.js', (route) =>
-    ++asked === 1 ? route.fulfill(gone) : route.continue(),
-  );
-  await page.goto('/signal-tower');
-  await expect(page.getByRole('heading', { name: 'Chapter 1: Embers' })).toBeVisible();
-  expect(asked).toBe(2);
-});
+// Inside a place the place's boundary asks for the reload, on a page of its own the outer one.
+for (const [path, file, heading] of [
+  ['/signal-tower', 'TowerHall', 'Chapter 1: Embers'],
+  ['/guidebook', 'Guidebook', 'Guidebook'],
+] as const) {
+  test(`${path} opens after one reload when a release removed its script (#990)`, async ({
+    page,
+  }) => {
+    expectCrash();
+    await signedIn(page);
+    const seen = await removedByRelease(page, `**/assets/${file}-*.js`);
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+    expect(seen.loads).toBe(2);
+  });
+}
 
 test('a script that stays missing reloads the page once, then says so (#990)', async ({ page }) => {
   expectCrash();
@@ -169,7 +171,9 @@ test('a script that stays missing reloads the page once, then says so (#990)', a
   page.on('request', (r) => {
     if (r.isNavigationRequest()) loads++;
   });
-  await page.route('**/assets/TowerHall-*.js', (route) => route.fulfill(gone));
+  await page.route('**/assets/TowerHall-*.js', (route) =>
+    route.fulfill({ status: 404, body: 'Not found' }),
+  );
   await page.goto('/signal-tower');
   await expect.poll(() => loads).toBe(2);
   await expect(page.getByRole('alert')).toContainText('This place couldn’t open');

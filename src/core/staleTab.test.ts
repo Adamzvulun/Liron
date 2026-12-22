@@ -73,29 +73,61 @@ it('stays when storage throws, since nothing would stop a loop', () => {
   expect(reload).not.toHaveBeenCalled();
 });
 
-it('keeps the page while a subject’s save is on its way or unsent, and not once it’s through', async () => {
+/** A subject's api whose saves fail while `line.up` is false, or wait on `line.wait`. */
+async function subject() {
   const { subjectApi } = await import('./progress/subjectApi.ts');
   const { memoryStore } = await import('./progress/store.ts');
   const base = memoryStore();
-  let online = false;
+  const line: { up: boolean; wait?: Promise<void> } = { up: true };
+  const go = async () => {
+    await line.wait;
+    if (!line.up) throw new Error('offline');
+  };
   const api = subjectApi<{ n: number }>(
     { id: 'morse' },
     {
       ...base,
-      saveSession: async (...args: Parameters<typeof base.saveSession>) => {
-        if (!online) throw new Error('offline');
-        return base.saveSession(...args);
-      },
+      saveState: async (...a) => (await go(), base.saveState(...a)),
+      saveSession: async (...a) => (await go(), base.saveSession(...a)),
     },
   );
-  const saving = api.saveSession({ state: { n: 1 } });
-  tab.reloadIfStale(missingFile());
-  await expect(saving).rejects.toThrow('offline');
-  tab.reloadIfStale(missingFile());
-  expect(reload).not.toHaveBeenCalled();
-  online = true;
-  await api.saveSession({ state: { n: 2 } });
-  await vi.advanceTimersByTimeAsync(0);
-  tab.reloadIfStale(missingFile());
-  expect(reload).toHaveBeenCalledTimes(1);
+  const tries = async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    tab.reloadIfStale(missingFile());
+    return reload.mock.calls.length;
+  };
+  return { api, line, tries };
+}
+
+it('keeps the page while a subject’s state is unsent, and not once it’s through', async () => {
+  const { api, line, tries } = await subject();
+  line.up = false;
+  await expect(api.saveState({ n: 1 })).rejects.toThrow('offline');
+  expect(await tries()).toBe(0);
+  line.up = true;
+  await api.saveState({ n: 2 });
+  expect(await tries()).toBe(1);
+});
+
+it('keeps the page while a session’s XP is held, and not once it’s through', async () => {
+  const { api, line, tries } = await subject();
+  line.up = false;
+  await expect(api.saveSession({ xp: 5 })).rejects.toThrow('offline');
+  expect(await tries()).toBe(0);
+  line.up = true;
+  await api.saveSession({ xp: 5 });
+  expect(await tries()).toBe(1);
+});
+
+it('keeps the page until the last of two overlapping saves is through', async () => {
+  const { api, line, tries } = await subject();
+  const first = api.saveState({ n: 1 });
+  let through = () => {};
+  line.wait = new Promise((done) => (through = done));
+  const second = api.saveState({ n: 2 });
+  await first;
+  expect(await tries()).toBe(0);
+  through();
+  await second;
+  expect(await tries()).toBe(1);
 });

@@ -132,8 +132,9 @@ export function StrangerAtTheGate({
         setStage({ kind: 'book', page, started });
       },
       (e: unknown) => {
+        if (!live.current) return;
         reloadIfStale(e);
-        if (live.current) setFailed(true);
+        setFailed(true);
       },
     );
   };
