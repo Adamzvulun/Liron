@@ -27,6 +27,7 @@ import {
   withTips,
 } from './innChat.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 
 // "Sit and talk" at the innkeeper's table (E17, ADR 0038): a short chat in Palestinian Arabic
 // with one of the regulars. Their lines are written live by api/partner.ts on Groq; when it
@@ -119,16 +120,14 @@ function HearIt({
       </p>
     );
   return (
-    <button
-      type="button"
-      className="lesson__plain"
+    <Button
+      kind="plain"
       aria-label={`Hear it, said by ${regular.who}`}
-      aria-busy={state === 'loading'}
-      aria-disabled={state === 'loading'}
+      busy={state === 'loading'}
       onClick={press}
     >
       {state === 'loading' ? '…' : 'Hear it'}
-    </button>
+    </Button>
   );
 }
 
@@ -327,32 +326,23 @@ export function InnChat({ api }: { api: SubjectApi }) {
           <ul className="arabic__chat-who">
             {(everyone ? newestFirst : newestFirst.slice(0, FIRST_SHOWN)).map((r) => (
               <li key={r.number}>
-                <button
-                  type="button"
-                  className="lesson__plain"
-                  disabled={!name.trim()}
-                  onClick={() => sit(r, Date.now())}
-                >
+                <Button kind="plain" disabled={!name.trim()} onClick={() => sit(r, Date.now())}>
                   <strong>{r.who}</strong> · {r.title}
                   <span className="arabic__chat-standing">{standingWith(progress, r)}</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
           {!everyone && newestFirst.length > FIRST_SHOWN && (
-            <button type="button" className="lesson__plain" onClick={() => setEveryone(true)}>
+            <Button kind="plain" onClick={() => setEveryone(true)}>
               Everyone else at the inn · {newestFirst.length - FIRST_SHOWN}
-            </button>
+            </Button>
           )}
           {practice.length > 0 && (
             <div className="lesson__actions">
-              <button
-                type="button"
-                className="lesson__go"
-                onClick={() => setStage({ kind: 'tips', tips: practice })}
-              >
+              <Button onClick={() => setStage({ kind: 'tips', tips: practice })}>
                 The Coach’s phrases · {practice.length}
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -499,26 +489,19 @@ export function InnChat({ api }: { api: SubjectApi }) {
             )}
             <div className="lesson__actions">
               {mine > 0 && (coach === 'idle' || coach === 'asking') && (
-                <button
-                  type="button"
-                  className="lesson__plain"
-                  disabled={coach === 'asking'}
-                  onClick={askCoach}
-                >
+                <Button kind="plain" busy={coach === 'asking'} onClick={askCoach}>
                   {coach === 'asking' ? 'The Coach is reading…' : 'Ask the Coach'}
-                </button>
+                </Button>
               )}
               <NextStep />
-              <button
-                type="button"
-                className="lesson__go"
+              <Button
                 onClick={() => {
                   open.current = null;
                   setStage({ kind: 'pick' });
                 }}
               >
                 Back to the table
-              </button>
+              </Button>
             </div>
           </>
         ) : (
@@ -531,9 +514,9 @@ export function InnChat({ api }: { api: SubjectApi }) {
               onSay={(text) => send(text, Date.now())}
             />
             <div className="lesson__actions">
-              <button type="button" className="lesson__plain" onClick={() => leave(Date.now())}>
+              <Button kind="plain" onClick={() => leave(Date.now())}>
                 Leave the table
-              </button>
+              </Button>
             </div>
           </>
         )}

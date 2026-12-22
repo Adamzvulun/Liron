@@ -10,6 +10,7 @@ import { reportSession, scoreOf, xpFor, type Answer } from './report.ts';
 import { Practice } from './ScriptLesson.tsx';
 import { useAudio } from './useAudio.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 
 type Stage =
@@ -110,9 +111,7 @@ export function Trial({ api }: { api: SubjectApi }) {
           {progress.guest && (
             <p className="arabic__note">You’re already a guest here. This run is practice.</p>
           )}
-          <button type="button" className="lesson__go" onClick={begin}>
-            Read the sign
-          </button>
+          <Button onClick={begin}>Read the sign</Button>
         </div>
       )}
       {stage.kind === 'practice' && stage.questions.length === 0 && (
@@ -158,11 +157,7 @@ export function Trial({ api }: { api: SubjectApi }) {
           )}
           <p className="arabic__xp">+{xpFor(stage.answers, stage.passed ? trial.xp : 0)} XP</p>
           <NextStep />
-          {!stage.passed && (
-            <button type="button" className="lesson__go" onClick={begin}>
-              Try again
-            </button>
-          )}
+          {!stage.passed && <Button onClick={begin}>Try again</Button>}
         </div>
       )}
     </section>

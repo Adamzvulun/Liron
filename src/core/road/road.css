@@ -187,16 +187,10 @@ button.road__next:focus-visible,
   line-height: 1.45;
 }
 
-.road-next__go {
-  max-width: 100%;
-  line-height: 1.25;
-  text-wrap: balance;
-}
-
-/* Only the way on is gold. Both classes, so it also wins over a subject's own button color. */
-.lesson__go.road-next__go ~ .lesson__go {
-  background: linear-gradient(180deg, #7a5a40, var(--wood));
-  color: var(--vellum);
+/* Only the way on is gold. */
+.road-next__go ~ .btn--main {
+  --btn-art: url('../art/button-plain.svg');
+  --btn-words: var(--cream);
 }
 
 /* Outside a row of buttons nothing sets a gap, so the way on keeps its own. */

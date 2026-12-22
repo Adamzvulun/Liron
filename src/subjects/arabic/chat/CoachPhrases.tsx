@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { ReviewGrade } from '../../../core/srs/grades.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import type { ArabicProgress } from '../progress.ts';
 import { lineInHebrew, type Glossary } from './innChat.ts';
 import { Glosses } from './Glosses.tsx';
@@ -55,9 +56,7 @@ export function CoachPhrases({
           way. They’ll come back when it’s time.
         </p>
         <div className="lesson__actions">
-          <button type="button" className="lesson__go" onClick={onDone}>
-            Back to the table
-          </button>
+          <Button onClick={onDone}>Back to the table</Button>
         </div>
       </div>
     );
@@ -83,19 +82,17 @@ export function CoachPhrases({
           <Glosses line={tip.better} glossary={glossary} />
           <p className="arabic__coach-why">{tip.why}</p>
           <div className="lesson__actions">
-            <button type="button" className="lesson__plain" onClick={() => grade('again')}>
+            <Button kind="plain" onClick={() => grade('again')}>
               Not yet
-            </button>
-            <button type="button" className="lesson__go" onClick={() => grade('good')}>
-              I had it
-            </button>
+            </Button>
+            <Button onClick={() => grade('good')}>I had it</Button>
           </div>
         </>
       ) : (
         <div className="lesson__actions">
-          <button type="button" className="lesson__go" autoFocus onClick={() => setOpen(true)}>
+          <Button autoFocus onClick={() => setOpen(true)}>
             Show
-          </button>
+          </Button>
         </div>
       )}
     </div>

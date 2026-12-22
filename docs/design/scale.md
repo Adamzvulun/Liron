@@ -58,6 +58,19 @@ The look Adam approved ([ADR 0071](../decisions/0071-the-city-in-pictures.md)), 
 - `.wood-board` draws the board: cut corners, a dark line and a lighter one inside it (`src/core/art/board.svg`, nine slices).
 - `tests/theme-colors.test.ts` holds every pair in the table to 4.5 to 1. Add a pair there before using it.
 
+## Buttons
+Every new button is `Button` in `src/core/ui/Button.tsx`, or `ButtonLink` when it leads to another screen (#994). It is flat, 46 px high, with the look's cut corners.
+
+| Kind | Looks like | Use it for |
+|---|---|---|
+| `main` (if you say nothing) | gold | what to do next, once on a screen |
+| `plain` | lighter wood | everything else |
+| `quiet` | only underlined words | leaving, skipping, a small extra |
+| `danger` | light red words on the dark board | deleting; on dark wood only |
+
+- `busy` is for a button that waits for an answer: it refuses presses, says so to a screen reader and keeps the keyboard's place. `disabled` is for one that can't be used yet.
+- After a session's "Next: …" button, a `main` one steps back to wood by itself (`road.css`).
+
 ## Screen widths
 A media query can't read a token, so these two are written out:
 - **phone:** `(max-width: 599px)`

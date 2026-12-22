@@ -32,6 +32,7 @@ import { useDeskAudio, type Audio } from './deskAudio.ts';
 import '../lesson/lesson.css';
 import './send.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 
 // The telegraph table (#35, #36, #37): key a short text with the space bar or the brass key,
 // hear it as you key, watch the tower read it, then see how clean your fist is.
@@ -189,27 +190,21 @@ export function SendDrill({
             Go at a pace you can keep clean: the tower learns your speed. Your letters:{' '}
             {letters.join(' ')}
           </p>
-          <button type="button" className="lesson__go" onClick={begin}>
-            Sit at the key
-          </button>
+          <Button onClick={begin}>Sit at the key</Button>
           {wordsReady && (
-            <button type="button" className="lesson__plain" onClick={beginWords}>
+            <Button kind="plain" onClick={beginWords}>
               Key {WORD_DRILL} words
-            </button>
+            </Button>
           )}
           {lampReady && (
-            <button
-              type="button"
-              className="lesson__plain"
-              onClick={() => setStage({ kind: 'lamp-intro' })}
-            >
+            <Button kind="plain" onClick={() => setStage({ kind: 'lamp-intro' })}>
               {lampPassed(progress) ? 'The Lamp Signal · passed' : 'Trial · The Lamp Signal'}
-            </button>
+            </Button>
           )}
           {hasFriend && onWire && (
-            <button type="button" className="lesson__plain" onClick={onWire}>
+            <Button kind="plain" onClick={onWire}>
               Key to a friend
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -439,9 +434,8 @@ export function Keying({
       </button>
       <div className="lesson__actions">
         {!free && (
-          <button
-            type="button"
-            className="lesson__plain"
+          <Button
+            kind="plain"
             onClick={() =>
               void audio()?.player.play(text, {
                 charWpm: Math.min(20, Math.max(8, Math.round(wpmFor(decoded.ditMs)))),
@@ -450,11 +444,10 @@ export function Keying({
             }
           >
             Hear it
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          className="lesson__plain"
+        <Button
+          kind="plain"
           onClick={() => {
             setMarks([]);
             // On the wire the clock runs on: the friend's playback is timed by it.
@@ -462,11 +455,11 @@ export function Keying({
           }}
         >
           {onEdge ? 'Clear' : 'Start over'}
-        </button>
+        </Button>
         {!onEdge && (
-          <button type="button" className="lesson__go" onClick={finishNow} disabled={!marks.length}>
+          <Button onClick={finishNow} disabled={!marks.length}>
             Done
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -601,9 +594,7 @@ function Result({
       <p className="lesson__note">+{xp} XP</p>
       <div className="lesson__actions">
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
-          Key another
-        </button>
+        <Button onClick={onAgain}>Key another</Button>
       </div>
     </div>
   );
@@ -632,18 +623,16 @@ function LampIntro({
       </p>
       {passed && <p className="lesson__note">Passed. You can send it again for practice.</p>}
       {ready ? (
-        <button type="button" className="lesson__go" onClick={onBegin}>
-          Work the lamp
-        </button>
+        <Button onClick={onBegin}>Work the lamp</Button>
       ) : (
         <p className="lesson__note">
           Opens once you’ve learned all {MORSE_CHARS.length} characters.
         </p>
       )}
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={onPractice}>
+        <Button kind="plain" onClick={onPractice}>
           Practice sending
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -684,13 +673,11 @@ function LampResultCard({
       </dl>
       <p className="lesson__note">+{xp} XP</p>
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={onPractice}>
+        <Button kind="plain" onClick={onPractice}>
           Practice sending
-        </button>
+        </Button>
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
-          {result.passed ? 'Send it again' : 'Try again'}
-        </button>
+        <Button onClick={onAgain}>{result.passed ? 'Send it again' : 'Try again'}</Button>
       </div>
     </div>
   );

@@ -100,10 +100,8 @@
   margin-bottom: 8px;
 }
 
-.song__bar .lesson__plain {
-  min-height: 44px;
-  padding: 6px 16px;
-  font-size: 16px;
+.song__bar .btn {
+  font-size: var(--text-md);
 }
 
 .song__nudge {
@@ -241,7 +239,8 @@
   list-style: none;
 }
 
-.song__book .lesson__plain {
+.song__book .btn {
+  justify-content: flex-start;
   width: 100%;
   text-align: start;
 }

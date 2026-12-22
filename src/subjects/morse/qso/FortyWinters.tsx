@@ -26,6 +26,7 @@ import '../lesson/lesson.css';
 import '../send/send.css';
 import './qso.css';
 import '../../../core/city/finale.css';
+import { Button } from '../../../core/ui/Button.tsx';
 import './finale.css';
 
 // Forty Winters (tasks 4.2 and 4.3; ADR 0047): the Silent Beacon's last step. Hear the far voice
@@ -176,9 +177,7 @@ function Intro({
       <p className="lesson__note">{FINALE_STORY.rules}</p>
       {passed && <p className="lesson__note">Passed. The far voice sends every night.</p>}
       {ready ? (
-        <button type="button" className="lesson__go" onClick={onBegin}>
-          Listen
-        </button>
+        <Button onClick={onBegin}>Listen</Button>
       ) : (
         <p className="lesson__note">Opens once you are a Ghost of the Ether.</p>
       )}
@@ -226,9 +225,9 @@ function Hear({
         {playing ? 'On the air… Listen. Don’t write.' : 'Quiet now.'}
       </p>
       <div className="lesson__actions">
-        <button type="button" className="lesson__go" disabled={playing} onClick={onHeard}>
+        <Button disabled={playing} onClick={onHeard}>
           I have it
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -273,9 +272,7 @@ function Missed({
       <p className="lesson__note">+{xp} XP</p>
       <div className="lesson__actions">
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
-          Listen again
-        </button>
+        <Button onClick={onAgain}>Listen again</Button>
       </div>
     </div>
   );
@@ -295,11 +292,7 @@ function Finale({ xp, onRoom }: { xp: number; onRoom?: () => void }) {
       </p>
       <p className="lesson__note">+{xp} XP</p>
       <div className="lesson__actions">
-        {onRoom && (
-          <button type="button" className="lesson__go" onClick={onRoom}>
-            Somebody is calling: the Radio Room
-          </button>
-        )}
+        {onRoom && <Button onClick={onRoom}>Somebody is calling: the Radio Room</Button>}
       </div>
     </div>
   );

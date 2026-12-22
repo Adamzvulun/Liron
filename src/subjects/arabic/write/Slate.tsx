@@ -6,6 +6,7 @@ import { seeded } from '../lesson/questions.ts';
 import { dilate, FREE_PASS, gridFrom, scoreTrace, TRACE_PASS, type TraceScore } from './trace.ts';
 import { drawGlyph, FONT, GRID, glyphGrid, PAD } from './glyph.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 import { Spell } from './Spell.tsx';
 import { spellOpen } from './spell.ts';
 
@@ -94,12 +95,8 @@ export function Slate({ api }: { api: SubjectApi }) {
           <p className="lesson__kicker">The slate</p>
           <h2 className="lesson__subtitle">What will you write?</h2>
           <div className="lesson__actions">
-            <button type="button" className="lesson__go" onClick={() => setPractice('trace')}>
-              Trace the letters
-            </button>
-            <button type="button" className="lesson__go" onClick={() => setPractice('spell')}>
-              Spell it
-            </button>
+            <Button onClick={() => setPractice('trace')}>Trace the letters</Button>
+            <Button onClick={() => setPractice('spell')}>Spell it</Button>
           </div>
         </div>
       </section>
@@ -205,9 +202,9 @@ export function Slate({ api }: { api: SubjectApi }) {
                       ? 'Some of the letter is missing.'
                       : 'Too much ink outside the letter.'}
               </p>
-              <button type="button" className="lesson__go" onClick={next} autoFocus>
+              <Button onClick={next} autoFocus>
                 Next
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -324,9 +321,8 @@ export function Pad({
         onPointerCancel={() => (drawing.current = null)}
       />
       <div className="lesson__actions">
-        <button
-          type="button"
-          className="lesson__plain"
+        <Button
+          kind="plain"
           onClick={() => {
             ink().getContext('2d')?.clearRect(0, 0, PAD, PAD);
             setInked(false);
@@ -335,11 +331,9 @@ export function Pad({
           }}
         >
           Clear
-        </button>
+        </Button>
         {!score && (
-          <button
-            type="button"
-            className="lesson__go"
+          <Button
             disabled={!inked}
             onClick={() => {
               const g = ink().getContext('2d');
@@ -347,7 +341,7 @@ export function Pad({
             }}
           >
             Check
-          </button>
+          </Button>
         )}
       </div>
     </div>

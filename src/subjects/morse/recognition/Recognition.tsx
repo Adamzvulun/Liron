@@ -17,6 +17,7 @@ import {
 import '../lesson/lesson.css';
 import './recognition.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 
 // Instant Recognition (#32): a character plays, you press it before the lamp goes out. Only
 // characters unlocked in the Koch lessons are used. Each round saves the personal best and each
@@ -116,9 +117,7 @@ export function Recognition({ api }: { api: SubjectApi }) {
           </p>
           <p className="lesson__note">Your letters: {chars.join(' ')}</p>
           {best > 0 && <p className="lesson__keys">Your best: {best} points</p>}
-          <button type="button" className="lesson__go" onClick={() => setPhase('playing')}>
-            Start round
-          </button>
+          <Button onClick={() => setPhase('playing')}>Start round</Button>
         </div>
       )}
       {saveFailed && (
@@ -355,9 +354,7 @@ function Summary({
           <Xp>{xp}</Xp>
         </p>
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
-          Play again
-        </button>
+        <Button onClick={onAgain}>Play again</Button>
       </div>
       <div className="lesson__card lesson__review">
         <h3 className="lesson__subtitle">Slowest letters first</h3>

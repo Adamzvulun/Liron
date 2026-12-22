@@ -17,6 +17,7 @@ import { Run } from './Lesson.tsx';
 import type { RunScore } from './score.ts';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 import { CHAPTERS } from '../questline.ts';
 
 // A chapter's trial (#34): with every lamp lit, copy the trial's characters (50) at its accuracy
@@ -98,16 +99,14 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
             {trial.chars} characters · {Math.round(trial.accuracy * 100)}% to pass ·{' '}
             <Xp>{trial.xp}</Xp>
           </p>
-          <button
-            type="button"
-            className="lesson__go"
+          <Button
             onClick={() => {
               void player.unlock();
               setStage({ kind: 'run' });
             }}
           >
             Face the trial
-          </button>
+          </Button>
         </div>
       )}
       {stage.kind === 'run' && (
@@ -141,9 +140,7 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
                   : 'a new chapter begins'}
               </p>
               <NextStep />
-              <button type="button" className="lesson__go" onClick={onLeave}>
-                Back to the tower hall
-              </button>
+              <Button onClick={onLeave}>Back to the tower hall</Button>
             </>
           ) : (
             <>
@@ -154,16 +151,10 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
               </p>
               <div className="lesson__actions">
                 <NextStep />
-                <button type="button" className="lesson__plain" onClick={onLeave}>
+                <Button kind="plain" onClick={onLeave}>
                   Back to the hall
-                </button>
-                <button
-                  type="button"
-                  className="lesson__go"
-                  onClick={() => setStage({ kind: 'run' })}
-                >
-                  Try again
-                </button>
+                </Button>
+                <Button onClick={() => setStage({ kind: 'run' })}>Try again</Button>
               </div>
             </>
           )}

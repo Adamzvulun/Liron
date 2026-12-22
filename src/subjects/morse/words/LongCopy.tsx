@@ -2,6 +2,7 @@ import { Xp } from '../../../core/player/Xp.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import { speedOf, type MorseProgress } from '../lesson/progress.ts';
 import { MorsePlayer } from '../player.ts';
 import { choicesFor } from '../qso/fortyWinters.ts';
@@ -80,9 +81,9 @@ export function LongCopy({
     onLeave();
   };
   const leaveButton = (
-    <button type="button" className="lesson__plain" onClick={leave}>
+    <Button kind="plain" onClick={leave}>
       Leave
-    </button>
+    </Button>
   );
 
   if (score !== null) {
@@ -101,9 +102,7 @@ export function LongCopy({
         )}
         <div className="lesson__actions">
           <NextStep onHere={onAgain} />
-          <button type="button" className="lesson__go" onClick={onAgain}>
-            Another line
-          </button>
+          <Button onClick={onAgain}>Another line</Button>
           {leaveButton}
         </div>
       </div>
@@ -128,14 +127,9 @@ export function LongCopy({
           />
         </label>
         <div className="lesson__actions">
-          <button
-            type="button"
-            className="lesson__go"
-            disabled={playing}
-            onClick={() => finish(copyScore(line.text, typed))}
-          >
+          <Button disabled={playing} onClick={() => finish(copyScore(line.text, typed))}>
             Done
-          </button>
+          </Button>
           {leaveButton}
         </div>
       </div>
@@ -154,9 +148,8 @@ export function LongCopy({
   return (
     <>
       {!again && !picked && (
-        <button
-          type="button"
-          className="lesson__plain"
+        <Button
+          kind="plain"
           onClick={() => {
             setAgain(true);
             setPlaying(true);
@@ -164,7 +157,7 @@ export function LongCopy({
           }}
         >
           Hear it again, for half credit
-        </button>
+        </Button>
       )}
       <Ask
         message={line}

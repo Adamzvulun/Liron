@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { supabase } from '../../../core/auth/supabase.ts';
 import { itemIdOf } from '../core/coreWords.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import { typesHebrew } from '../chat/innChat.ts';
 import { parseProgress, songOpen, SONG_CHAPTER, type ArabicProgress } from '../progress.ts';
 import { DECK, REVIEWS } from '../words.ts';
@@ -161,9 +162,9 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
               {PROBLEM_TEXT['bad-link']}
             </p>
           )}
-          <button type="submit" className="lesson__go" disabled={!text.trim()}>
+          <Button type="submit" disabled={!text.trim()}>
             Sing it
-          </button>
+          </Button>
           <p className="song__small">
             Said openly: the video plays in YouTube’s own player. The song’s title and length go to
             LRCLIB to look up its lyrics. The video’s link, title and lyrics go to Google’s Gemini
@@ -177,9 +178,9 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
         </form>
         <div className="lesson__card song__book">
           <h2 className="lesson__subtitle">Your songbook</h2>
-          <button type="button" className="lesson__plain" onClick={() => setReviewing(true)}>
+          <Button kind="plain" onClick={() => setReviewing(true)}>
             Sing back your kept lines
-          </button>
+          </Button>
           {book === 'failed' ? (
             <p>Your songbook needs a connection. Check yours and reload the page.</p>
           ) : !book?.length ? (
@@ -188,11 +189,11 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
             <ul>
               {book.map((s) => (
                 <li key={s.video}>
-                  <button type="button" className="lesson__plain" onClick={() => setVideo(s.video)}>
+                  <Button kind="plain" onClick={() => setVideo(s.video)}>
                     {s.state === 'ready'
                       ? `You know ${knownShare(s.lines, sets.known)}% of ${s.title}`
                       : s.title}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

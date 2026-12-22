@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import { SayLine } from './SayLine.tsx';
 import { cleanTyped, fromHebrew, MAX_TYPED } from './innChat.ts';
 
@@ -66,9 +67,9 @@ export function LineInput({
           autoComplete="off"
           onChange={(e) => setTyped(e.target.value)}
         />
-        <button type="submit" className="lesson__go" disabled={disabled || !line}>
+        <Button type="submit" disabled={disabled || !line}>
           Say it
-        </button>
+        </Button>
       </form>
       <SayLine api={api} disabled={disabled} onHeard={heard} />
       {hebrew ? (
