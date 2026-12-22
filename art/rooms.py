@@ -293,7 +293,6 @@ def ground():
             plate(0,-.04,0,arch(0,0,1.9,2.35,.1),[],.2,tint(st,.72)); plate(0,-.12,0,arch(0,0,1.45,2.05,.1),[],.1,'#FFC24D',em=.5)
             for x in(-.54,-.27,0,.27,.54): box(x,-.24,0,.08,.08,2.0-.9*x*x,'#3B2A20',.7)
             for z in(.55,1.35): box(0,-.27,z,1.45,.06,.09,'#3B2A20',.7)
-            S['gate']=1
         for i in range(8):
             t=(i+.4)/8; a=a0+(a1-a0)*t; z=top*t+1.95; q_=r-.55; X,Y=q_*math.cos(R(a)),q_*math.sin(R(a)); lit=i<5
             with at(X,Y,z,a-90): tube([(0,.55,.55),(0,.0,.62),(0,-.05,.4)],.035,'#3B2A20',lw=.6); cyl(0,-.05,.3,.12,.12,'#3B2A20',n=10,lw=.6)
@@ -488,4 +487,4 @@ def wares():
         with c.at(192+384*i,760,r,.95 if g is sofa else 1.15): g()
     return c,SUN,{}
 if __name__=='__main__':
-    os.makedirs('out',exist_ok=True); k,s=sys.argv[1:3]; ss=int(sys.argv[3]) if len(sys.argv)>3 else 2; c,sv,S=globals()[k](); print(k,s,len(F),'faces'); json.dump(S,open(f'out/{k}-{s}.json','w')); c.shoot(f'out/{k}-{s}.exr',sv,ss)
+    os.makedirs('out',exist_ok=True); k,s=sys.argv[1:3]; ss=float(sys.argv[3]) if len(sys.argv)>3 else 2; c,sv,S=globals()[k](); print(k,s,len(F),'faces'); json.dump(S,open(f'out/{k}-{s}.json','w')); c.shoot(f'out/{k}-{s}.exr',sv,ss)

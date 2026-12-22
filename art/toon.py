@@ -133,38 +133,6 @@ def bush(x,y,z,r,c='#5E8A3A',seed=1,k=9):
     q=random.Random(seed); i=newid(); ball(x,y,z+r*.3,r*.95,tint(c,.8),(1,.8,1),id=i,lw=.6)
     for a in range(34):
         t=q.uniform(0,6.283); e=q.uniform(-.1,1.4); ball(x+r*.95*math.cos(t)*math.cos(e),y+r*.8*math.sin(t)*math.cos(e),z+r*.3+r*.95*math.sin(e),r*q.uniform(.2,.3),tint(c,q.choice((1,1,1.1,.9))),(1.1,.9,.8),lw=.6)
-def person(x,y,z=0,rz=0,k=1,kind='trav',hs=1.0,turn=0):
-    """hs: head size against the body"""
-    L=kind if isinstance(kind,dict) else {}; nour=kind=='nour'; skin='#A5663E' if nour else '#F0B884'; coat='#34489A' if nour else '#2A8C96'; coat=L.get('coat',coat); skin=L.get('skin',skin); dark=tint(coat,.72); gold='#F0B13C'
-    with at(x,y,z,rz,k):
-        if nour:
-            lathe(0,0,.03,[(.44,0),(.46,.05),(.37,.55),(.29,.98),(.31,1.2),(.24,1.42),(.12,1.5)],coat,32,s=(1,.8,1)); lathe(0,0,.04,[(.455,0),(.465,.04),(.45,.13),(.44,.13)],gold,32,s=(1,.8,1),lw=.6)
-            box(0,-.31,.15,.09,.1,.88,gold,.5,rx=5); lathe(0,0,.98,[(.3,0),(.325,.05),(.31,.12)],gold,32,s=(1,.8,1),lw=.7)
-            for s in(-1,1): ball(s*.16,-.3,.07,.12,'#5A3520',(1,1.5,.65))
-        else:
-            for s in(-1,1): tube([(s*.15,0,.1),(s*.15,0,.62)],.12,'#4A5A8C',n=16); ball(s*.16,-.09,.1,.16,'#5A3520',(1,1.5,.75)); cyl(s*.15,0,.1,.15,.26,'#5A3520',r2=.165,n=20); cyl(s*.15,0,.32,.185,.09,'#8A5530',lw=.6,n=20)
-            lathe(0,0,.55,[(.4,0),(.33,.32),(.3,.45),(.33,.65),(.3,.82),(.13,.94)],coat,32,s=(1,.75,1)); lathe(0,0,.555,[(.405,0),(.41,.02),(.395,.09),(.38,.09)],gold,32,s=(1,.75,1),lw=.6)
-            lathe(0,0,.96,[(.315,0),(.335,.03),(.32,.12)],'#7A4A28',32,s=(1,.78,1),lw=.7); box(0,-.27,.97,.13,.05,.11,gold,.6)
-            tube([(-.27,-.12,1.42),(-.08,-.29,1.2),(.2,-.29,1.0),(.36,-.1,.86)],.04,'#7A4A28',lw=.6); box(.4,-.06,.6,.2,.36,.3,'#8A5530',rz=8); box(.41,-.07,.76,.23,.39,.15,'#A5683A',.7,rz=8)
-        for s in(-1,1):
-            a=(26 if (nour and s<0) else 10); X=s*.31; hx=X+s*math.sin(R(a))*.62; hz=1.34-math.cos(R(a))*.6; i=newid(); ball(X,0,1.33,.13,coat,id=i); tube([(X,0,1.33),((X+hx)/2+s*.03,0,(1.33+hz)/2),(hx,-.07,hz)],.12,coat,.105,n=16,id=i); cyl(hx,-.07,hz-.03,.125,.09,gold if nour else dark,lw=.6,n=16); ball(hx+s*.01,-.09,hz-.1,.105,skin)
-        cyl(0,0,1.44,.1,.14,skin,lw=.5,n=16); lathe(0,0,1.44,[(.17,0),(.2,.04),(.15,.12)],gold if nour else '#F3E3BE',28,s=(1,.85,1),lw=.7)
-        with at(0,-.02,1.52,turn,hs):
-            hi=newid(); ball(0,0,.42,.42,skin,(.95,.9,1),id=hi)
-            for s in(-1,1):
-                ball(s*.4,.02,.38,.085,skin,(.6,1,1.15)); ball(s*.145,-.355,.42,.05,'#2A1A12',(.85,.5,1.35),lw=0); ball(s*.13,-.385,.455,.016,'#FFFFFF',lw=0,em=1); ball(s*.25,-.32,.29,.07,mixc(skin,'#E2553F',.45),(1,.35,.65),lw=0)
-                tube([(s*.09,-.37,.575),(s*.16,-.36,.595),(s*.23,-.325,.545)],.02,'#8C8690' if nour else '#4A2A18',lw=0)
-            ball(0,-.405,.34,.055,tint(skin,.92),(1,.8,.8),lw=.35); tube(curve(lambda t:(-.1+.2*t,-.365-.02*math.sin(t*3.14),.235-.035*math.sin(t*3.14)),8),.014,'#5A2418',lw=0)
-            hc=L.get('hair','#C9C4CE' if nour else '#6A3D20'); h=newid()
-            ball(0,.05,.47,.455,hc,(1,.98,1),(-24,0,0),cut=.1,id=h); ball(0,.12,.4,.43,hc,(1,.85,1),id=h) 
-            if L.get('hat'): lathe(0,.03,.62,[(.62,0),(.6,.05),(.4,.1),(.36,.34),(.02,.44)],L['hat'],28)
-            elif L.get('bun'): ball(0,.22,.95,.2,hc,id=h)
-            elif nour: ball(0,.1,.98,.19,hc,(1.05,1,.85)); lathe(0,.09,.87,[(.13,0),(.17,.03),(.13,.07)],'#34489A',20,lw=.6)
-            else:
-                for a,b,c_,r,t in((-.27,-.25,.66,.15,30),(-.08,-.33,.72,.15,12),(.13,-.32,.73,.15,-10),(.3,-.2,.66,.14,-32)): ball(a,b,c_,r,hc,(1.25,.6,.62),(0,t,0),id=h)
-                tube([(.02,0,.9),(.06,-.03,1.02),(.14,-.04,1.05)],.05,hc,.01,id=h)
-        if nour:
-            tube([(-.66,-.16,0),(-.64,-.14,2.1)],.045,'#8A5530'); tube(curve(lambda t:(-.64-.17*(1-math.cos(t*3.4)),-.14,2.1+.22*math.sin(t*3.4)),10),.04,gold); lantern(-.97,-.14,1.5,1.0)
 def compass(x,y,r,rz=0):
     with at(x,y,0,rz):
         cyl(0,0,.0,r,.1,'#E9A93A',n=72); cyl(0,0,.09,r*.91,.03,'#F0D9A6',n=72,lw=.7)
@@ -203,7 +171,7 @@ class Cam:
         if s.o: c.type='ORTHO'; c.sensor_fit='HORIZONTAL'; c.ortho_scale=s.o; k=200; co.location=(0,-k*math.cos(R(s.p)),k*math.sin(R(s.p)))
         else: c.lens=s.f*36/W; co.location=(0,0,s.h)
         r=sc.render; r.engine='CYCLES'; cy=sc.cycles; cy.device='CPU'; cy.samples=1; cy.use_denoising=False; cy.use_adaptive_sampling=False; cy.filter_width=.01; cy.max_bounces=0; r.film_transparent=True
-        r.resolution_x=W*ss; r.resolution_y=H*ss
+        r.resolution_x=round(W*ss); r.resolution_y=round(H*ss)
         try: r.image_settings.media_type='MULTI_LAYER_IMAGE'
         except Exception: pass
         r.image_settings.file_format='OPEN_EXR_MULTILAYER'; r.image_settings.color_depth='32'; r.filepath=out; bpy.ops.render.render(write_still=True)

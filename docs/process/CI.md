@@ -74,7 +74,10 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 - **If it fails:** the log line `load budget: …` has every round's raw times. If one number rose and the yardstick didn't, something got slower: find what the PR added to the square or to the startup script. Don't raise a ceiling to get green without writing the reason here.
 - **CI runs two Playwright workers (2026-11-18).** The runner has 2 CPUs. On one worker the browser tests took 18 to 20 minutes of a 20 to 23 minute job. On two CPUs locally, two workers ran the rest in 9.6 to 9.7 minutes and the `@timing` tests alone took 2.5, clean twice with no retries, and three starved the tests that wait in real time (Forty Winters, the walk to a door). The `@timing` tests run alone: the two speed budgets, and Forty Winters, which keys Morse at 20 wpm and failed once in two runs beside another worker. The job had 20 minutes (since #370, `check` has 10 and each browser job 15). The first run on GitHub (#365, arm64, two workers) took 16 minutes in all: 10.5 for the suite and 2.5 for the `@timing` tests, nothing retried. At $0.005 a minute that is about $0.08 a run, against about $0.13 for 21 minutes at $0.006 before.
 
+**The pictures of the places are not built here or in CI.** `art/draw.py` is run by hand ([art/README](../../art/README.md)); CI never runs it, and only `tests/places-pictures.test.ts` checks that no picture is older than its scripts (ADR 0071).
+
 ## Locally
+
 The same steps are `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run e2e` (see the README).
 
 **The local checks before a PR, in order** (read the full output; never hide failures with `tail`; `npx vitest run` includes `supabase/tests`, and its PGlite suites time out at 4 workers here). CI runs the whole browser suite on every PR and is the merge gate (Adam, 2026-12-09):

@@ -1,7 +1,7 @@
 """python3 figs.py <folder>: each person of people.py as a flat SVG, straight from the model, no Blender render.
 Feet at (200,500) of a 760x580 box, 150 a unit. turn.py draws each part on its own instead, as an app that dresses and moves the figure would."""
 import sys, os, math, numpy as np, cv2
-import toon, people
+import people, toon
 from people import folk,YOU,NOUR,FOLK,BUILD,at
 U,SS=150,4; PITCH,LINE=(float(os.environ.get(k,d)) for k,d in(('PITCH',30),('LINE',1))); W,H,FX,FY=760,580,200,500; INK='#2A1810'; a=math.radians(PITCH)
 RT=np.array([1,0,0.]); UP=np.array([0,math.sin(a),math.cos(a)]); TO=np.array([0,-math.cos(a),math.sin(a)])   # right, up, toward the eye
