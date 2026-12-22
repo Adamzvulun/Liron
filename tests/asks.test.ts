@@ -297,7 +297,9 @@ describe('keep-going.sh', () => {
     for (const body of ['- **Next:** x\n', held('none')]) {
       const out = setup([issue(3, { body })]).stop();
       expect(out.status).toBe(2);
-      expect(out.stderr).toContain('Ask 3 has no work session: if one is open (skill `run-asks`)');
+      expect(out.stderr).toContain(
+        "Ask 3 has no work session: if one is open and hasn't said ready (skill `run-asks`)",
+      );
       expect(out.stderr).toContain('only if there is none, open one');
     }
   });
