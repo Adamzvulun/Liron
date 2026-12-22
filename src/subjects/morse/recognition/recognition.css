@@ -10,14 +10,13 @@
   justify-content: space-between;
   font-size: 20px;
   font-weight: 700;
-  color: var(--parchment);
+  color: var(--cream);
 }
 
 .ir__status strong {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-size: 26px;
-  color: var(--lamplight);
 }
 
 .ir__stage {
@@ -79,10 +78,6 @@
   min-height: 1.4em;
   font-size: 22px !important;
   font-weight: 800;
-}
-
-.ir__speed {
-  background: var(--lamplight) !important;
 }
 
 @media (max-width: 760px) {

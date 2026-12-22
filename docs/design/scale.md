@@ -52,10 +52,13 @@ The look Adam approved ([ADR 0071](../decisions/0071-the-city-in-pictures.md)), 
 | A button that is off, a closed place | `--plank-off` | `--cream`, `--cream-soft` |
 | What to do next, and nothing else | `--gold` | `--gold-ink` |
 | Subjects and marks | `--teal`, `--red`, `--violet` | `--cream-pale` |
+| A right answer, a wrong one | `--green`, `--red` | `--cream-pale` |
 
 - `--cream-soft` is for second lines. `--coral` says that something is wrong or missing, on dark wood only.
 - `--board-line`, `--board-edge`, `--board-dash`, `--plank-edge` and `--plank-off-edge` are for lines, never words.
 - `.wood-board` draws the board: cut corners, a dark line and a lighter one inside it (`src/core/art/board.svg`, nine slices).
+- A wrong answer is marked by more than its color: a ✕, or words beside it.
+- `tests/dark-wood.test.ts` fails on a light background in the folders that have changed (#1051). What may stay light is on its list, with the reason.
 - `tests/theme-colors.test.ts` holds every pair in the table to 4.5 to 1. Add a pair there before using it.
 
 ## Buttons

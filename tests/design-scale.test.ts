@@ -31,13 +31,12 @@ const LEFT: Record<string, [fonts: number, radii: number, pills: number]> = {
   'src/subjects/arabic/hall/khan.css': [23, 3, 0],
   'src/subjects/arabic/song/song.css': [5, 6, 1],
   'src/subjects/morse/hall/hall.css': [26, 3, 2],
-  'src/subjects/morse/lesson/lesson.css': [19, 9, 3],
+  'src/subjects/morse/lesson/lesson.css': [19, 0, 0],
   'src/subjects/morse/qso/finale.css': [1, 0, 0],
-  'src/subjects/morse/qso/qso.css': [5, 4, 0],
+  'src/subjects/morse/qso/qso.css': [5, 0, 0],
   'src/subjects/morse/recognition/recognition.css': [5, 0, 0],
-  'src/subjects/morse/send/send.css': [6, 4, 1],
-  'src/subjects/morse/wire/wire.css': [0, 1, 0],
-  'src/subjects/morse/words/words.css': [5, 3, 0],
+  'src/subjects/morse/send/send.css': [6, 1, 0],
+  'src/subjects/morse/words/words.css': [5, 0, 0],
 };
 
 /** The declarations in a sheet that set `property` (a pattern) to something `ok` doesn't allow. */

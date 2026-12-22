@@ -55,14 +55,18 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
 
   if (failed) {
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The tower’s records couldn’t be read. Check your connection and reload the page.
       </p>
     );
   }
   if (!progress) return <p className="lesson__loading">Lighting the lamps…</p>;
   if (!chapter) {
-    return <p className="lesson__card">No gate is closed right now. Light the next lamps first.</p>;
+    return (
+      <p className="lesson__card wood-board">
+        No gate is closed right now. Light the next lamps first.
+      </p>
+    );
   }
   const { trial } = chapter;
   const unlocked = unlockedChars(progress);
@@ -91,7 +95,7 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
         </p>
       )}
       {stage.kind === 'intro' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Chapter {chapter.number} · Trial</p>
           <h2 className="lesson__title">{trial.name}</h2>
           <p>{trial.text}</p>
@@ -121,7 +125,7 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
         />
       )}
       {stage.kind === 'result' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className={`lesson__pct${stage.passed ? ' is-good' : ''}`}>
             {Math.round(stage.score.accuracy * 100)}%
           </p>

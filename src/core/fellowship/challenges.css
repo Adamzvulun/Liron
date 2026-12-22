@@ -7,7 +7,7 @@
   justify-items: start;
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent);
+  border-top: 2px dashed var(--board-dash);
 }
 
 .challenge-offer p {
@@ -17,11 +17,11 @@
 }
 
 .challenge-offer__answered {
-  color: var(--wood);
+  color: var(--cream-soft);
 }
 
 .challenge-offer__problem {
-  color: #8a2b1b;
+  color: var(--coral);
 }
 
 .challenge-offer__friends {

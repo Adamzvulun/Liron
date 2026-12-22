@@ -88,7 +88,7 @@ export function LongCopy({
 
   if (score !== null) {
     return (
-      <div className="lesson__card words__result">
+      <div className="lesson__card wood-board words__result">
         <p className="lesson__kicker">The Long Copy · {speed.charWpm} wpm</p>
         <p className="lesson__score">
           {Math.round(score * 100)}% · <Xp>{xpForLong(score)}</Xp>
@@ -111,7 +111,7 @@ export function LongCopy({
 
   if (behind) {
     return (
-      <div className="lesson__card lesson__copy">
+      <div className="lesson__card wood-board lesson__copy">
         <p className="lesson__kicker" aria-live="polite">
           The Long Copy · {speed.charWpm} wpm, once · {playing ? 'copy one word behind' : 'finish'}
         </p>
@@ -138,7 +138,7 @@ export function LongCopy({
 
   if (playing)
     return (
-      <div className="lesson__card lesson__copy">
+      <div className="lesson__card wood-board lesson__copy">
         <p className="lesson__kicker">The Long Copy · {speed.charWpm} wpm · listening…</p>
         <p role="status">Listen to the whole line. Nothing shows until it ends.</p>
         <div className="lesson__actions">{leaveButton}</div>

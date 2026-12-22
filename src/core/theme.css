@@ -64,11 +64,12 @@
   --gold: #f0b13c; /* what is next, and nothing else */
   --teal: #1f7c86;
   --red: #b23a2e;
+  --green: #3f6e38; /* a right answer; --red is a wrong one */
   --violet: #6d4e90;
   /* Words on them: */
   --cream: #f9e9c4;
   --cream-soft: #e3cfa8; /* second lines */
-  --cream-pale: #fff6dc; /* on teal, red and violet */
+  --cream-pale: #fff6dc; /* on teal, red, green and violet */
   --gold-ink: #3a2218; /* on gold */
   --coral: #f4a184; /* a warning or a lack, on dark wood only */
 
@@ -161,7 +162,6 @@ a:not([class]) {
 
 /* The combo mark (ComboMark), in every subject. */
 .combo-mark {
-  color: #2f6b1e;
   font-weight: 800;
   font-size: 0.9em;
 }

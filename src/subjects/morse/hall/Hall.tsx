@@ -223,7 +223,7 @@ export function Hall({ api, onOpen }: { api: SubjectApi; onOpen: (door: HallDoor
 
   if (failed) {
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The tower’s records couldn’t be read. Check your connection and reload the page.
       </p>
     );

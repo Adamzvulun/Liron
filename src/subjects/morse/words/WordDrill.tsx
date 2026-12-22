@@ -232,7 +232,7 @@ export function WordDrill({
 
   if (failed) {
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The tower’s records couldn’t be read. Check your connection and reload the page.
       </p>
     );
@@ -290,7 +290,7 @@ export function WordDrill({
           {scored && <ChallengeOffer rounds={api.rounds} round={scored} />}
         </Summary>
       ) : (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <span className="lesson__lamp lesson__lamp--small" aria-hidden="true">
             📖
           </span>
@@ -483,7 +483,7 @@ function Copy({
 
   return (
     <div className="lesson__run">
-      <div className="lesson__card lesson__copy">
+      <div className="lesson__card wood-board lesson__copy">
         <p className="lesson__kicker">
           {watch && 'The Night Watch · '}
           Word {n + 1} of {words.length}
@@ -587,7 +587,7 @@ function Summary({
 }) {
   const right = attempts.filter(isRight).length;
   return (
-    <div className="lesson__card words__result">
+    <div className="lesson__card wood-board words__result">
       <p className="lesson__kicker">Round finished</p>
       <p className="lesson__score">
         {right} of {attempts.length} words · <Xp>{xpForWords(attempts)}</Xp>
@@ -626,7 +626,7 @@ function WatchIntro({
   onPractice: () => void;
 }) {
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">Trial · the Telegraphist’s rank</p>
       <h2 className="lesson__title">The Night Watch</h2>
       <p>
@@ -667,7 +667,7 @@ function WatchResultCard({
   onPractice: () => void;
 }) {
   return (
-    <div className="lesson__card words__result">
+    <div className="lesson__card wood-board words__result">
       <p className={`lesson__pct${result.passed ? ' is-good' : ''}`}>
         {result.right} / {result.total}
       </p>

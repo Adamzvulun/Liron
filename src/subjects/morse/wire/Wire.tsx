@@ -56,7 +56,7 @@ export function Wire({ api }: { api: SubjectApi }) {
 
   return (
     <section className="lesson wire" aria-label="The wire">
-      <div className="lesson__card lesson__start">
+      <div className="lesson__card wood-board lesson__start">
         <p className="lesson__kicker">The telegraph table · live</p>
         <h2 className="lesson__title">Key to a friend</h2>
         {friends.length === 0 ? (
@@ -71,9 +71,10 @@ export function Wire({ api }: { api: SubjectApi }) {
               key as it happens. Nothing is kept.
             </p>
             <div className="wire__friends">
-              {friends.map((f) => (
+              {friends.map((f, i) => (
                 <Button
                   key={f.id}
+                  kind={i ? 'plain' : 'main'}
                   onClick={() => {
                     // The tap that opens the line is the one that lets the browser make sound.
                     void audio()?.tone.unlock();
@@ -194,7 +195,7 @@ function Line({
         <span className="wire__lamp" aria-hidden="true" />
         {stateLine(state, friend.name)}
       </p>
-      <div className="lesson__card wire__theirs">
+      <div className="lesson__card wood-board wire__theirs">
         <p className="send__read" aria-live="polite">
           <span className="send__read-label">{friend.name} keys</span>
           <span className="send__read-text" data-testid="wire-heard">

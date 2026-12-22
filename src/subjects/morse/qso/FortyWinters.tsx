@@ -65,7 +65,7 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
 
   if (failed) {
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The tower’s records couldn’t be read. Check your connection and reload the page.
       </p>
     );
@@ -170,7 +170,7 @@ function Intro({
   onBegin: () => void;
 }) {
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">The finale · the Silent Beacon</p>
       <h2 className="lesson__title">{FINALE_STORY.title}</h2>
       <p>{FINALE_STORY.intro}</p>
@@ -219,7 +219,7 @@ function Hear({
     };
   }, [audio, message.text]);
   return (
-    <div className="lesson__card qso__card">
+    <div className="lesson__card wood-board qso__card">
       <p className="lesson__kicker">The far voice · {FINALE_WPM} wpm, once</p>
       <p className="qso__air" aria-live="polite">
         {playing ? 'On the air… Listen. Don’t write.' : 'Quiet now.'}
@@ -242,7 +242,7 @@ function Missed({
 }) {
   const { message, answers, result, xp } = stage;
   return (
-    <div className="lesson__card send__result">
+    <div className="lesson__card wood-board send__result">
       <p className="lesson__kicker">The far voice has signed off</p>
       <h2 className="lesson__title">Not tonight</h2>
       <p>{FINALE_STORY.missed}</p>
@@ -282,7 +282,7 @@ function Missed({
 function Finale({ xp, onRoom }: { xp: number; onRoom?: () => void }) {
   const picture = useMemo(() => pictureUrl('beacon', BEACON_STAGE, paintBeacon), []);
   return (
-    <div className="lesson__card finale__card">
+    <div className="lesson__card wood-board finale__card">
       <img className="finale__picture" src={picture} alt={FINALE_STORY.screen} />
       <p className="lesson__kicker">The Silent Beacon · the end of the road</p>
       <h2 className="lesson__title">{FINALE_STORY.title}</h2>
