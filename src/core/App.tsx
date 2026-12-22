@@ -70,8 +70,10 @@ import './App.css';
 // Signed out, or choosing a password: most visits need none of these screens (#991).
 type GateScreens = typeof import('./auth/AuthScreens.tsx');
 let gateScreens: GateScreens | null = null;
+let gateLoad: Promise<GateScreens> | null = null;
+// Asked for once: a second import() would pass over styles the first one failed to fetch.
 const loadGateScreens = () =>
-  import('./auth/AuthScreens.tsx').then((loaded) => (gateScreens = loaded));
+  (gateLoad ??= import('./auth/AuthScreens.tsx').then((loaded) => (gateScreens = loaded)));
 /** public/first.js found nobody signed in, and is fetching them already: have them ready for the form. */
 const nobodyIn = document.querySelector('link[data-sign-in]') !== null;
 if (nobodyIn) loadGateScreens().catch(() => {});

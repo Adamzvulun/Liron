@@ -218,3 +218,16 @@ test('the sign-in screens load beside the app when signed out, and not at all si
   await expect(early).toHaveCount(0);
   expect(asked.filter((path) => path.includes('AuthScreens'))).toEqual([]);
 });
+
+test('sign-in shows the error page, not a bare form, when only its styles are missing (#991)', async ({
+  page,
+}) => {
+  expectCrash();
+  await page.route('**/assets/AuthScreens-*.css', (route) =>
+    route.fulfill({ status: 404, body: 'Not found' }),
+  );
+  await page.goto('/login');
+  await expect(
+    page.getByRole('heading', { name: 'Something went wrong on this screen' }),
+  ).toBeVisible();
+});

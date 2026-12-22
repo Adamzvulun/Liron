@@ -552,7 +552,7 @@ function SettingsPanel({
         </button>
       </section>
       {account && (
-        <PlaceBoundary>
+        <PlaceBoundary what="This part">
           <Suspense fallback={null}>
             <DangerZone source={account} />
           </Suspense>

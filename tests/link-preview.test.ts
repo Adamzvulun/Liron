@@ -26,6 +26,13 @@ describe('link preview', () => {
     expect(png.length).toBeLessThan(300_000);
   });
 
+  it('the card’s script loads the gate from where it is', async () => {
+    const script = readFileSync(new URL('../scripts/og-image.ts', import.meta.url), 'utf8');
+    const file = /ssrLoadModule\('\/(.+?)'\)/.exec(script)?.[1];
+    const { GateScene } = (await import(`../${file}`)) as { GateScene?: unknown };
+    expect(GateScene).toBeTypeOf('function');
+  });
+
   it('the card’s address is whole on Vercel and relative elsewhere', () => {
     expect(siteUrl({ VERCEL_PROJECT_PRODUCTION_URL: 'waymark.example' })).toBe(
       'https://waymark.example',

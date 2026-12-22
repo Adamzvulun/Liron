@@ -43,7 +43,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
  * says so inside the place, with the way back still there, instead of replacing the whole app
  * (review, 2026-11-15). A failed load stays failed until the page reloads, so it offers that.
  */
-export class PlaceBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class PlaceBoundary extends Component<
+  { children: ReactNode; what?: string },
+  { failed: boolean }
+> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -60,7 +63,7 @@ export class PlaceBoundary extends Component<{ children: ReactNode }, { failed: 
     if (!this.state.failed) return this.props.children;
     return (
       <p className="place__loading" role="alert">
-        This place couldn’t open. Your saved progress is safe.{' '}
+        {this.props.what ?? 'This place'} couldn’t open. Your saved progress is safe.{' '}
         <button type="button" className="place__retry" onClick={() => window.location.reload()}>
           Reload
         </button>
