@@ -95,14 +95,20 @@
   cursor: pointer;
 }
 
+/* Tab scrolls to what takes the focus only; this brings the rest of its row, and the ring, with it. */
+.settings__press,
+.settings__switch {
+  scroll-margin-block: var(--space-6) calc(3 * var(--space-6));
+}
+
 .settings__press--danger {
   color: var(--coral);
 }
 
-/* The whole row is what you press. */
+/* The whole row is what you press; a little wider, so its focus ring clears the words. */
 .settings__press::after {
   position: absolute;
-  inset: 0;
+  inset: 0 calc(-1 * var(--space-2));
   content: '';
 }
 
@@ -212,8 +218,9 @@
   width: 100%;
 }
 
+/* Takes no room, but stays a live region: what lands in it later is still read out. */
 .settings__form .panel__note:empty {
-  display: none;
+  position: absolute;
 }
 
 .settings__field {

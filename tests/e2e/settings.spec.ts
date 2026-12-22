@@ -78,3 +78,34 @@ for (const width of [320, 412, 640, 1280])
     await expect(page.getByLabel('Invite link')).toBeVisible();
     expect(await wide()).toBeLessThanOrEqual(width);
   });
+
+test('Tab brings each row into view whole, on a short narrow phone (#970)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.getByRole('heading', { level: 1 }).focus();
+  const cut: string[] = [];
+  let stops = 0;
+  for (;;) {
+    await page.keyboard.press('Tab');
+    const row = await page.evaluate(() => {
+      const row = document.activeElement?.closest('.settings__row');
+      if (!row) return null;
+      const r = row.getBoundingClientRect();
+      return { name: row.textContent, whole: r.top >= 0 && r.bottom <= innerHeight };
+    });
+    if (!row) break;
+    stops++;
+    if (!row.whole) cut.push(row.name ?? '');
+  }
+  expect(cut).toEqual([]);
+  expect(stops).toBeGreaterThan(8);
+});
+
+test('an empty status line is still there to be read out when it fills (#970)', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Name', exact: true }).click();
+  const empty = page.locator('.settings__form [role="status"]:empty');
+  await expect(empty).toHaveCount(1);
+  // Hidden with display: none it would leave the accessibility tree, and "Saved" go unheard.
+  expect(await empty.evaluate((e) => getComputedStyle(e).display)).not.toBe('none');
+});
