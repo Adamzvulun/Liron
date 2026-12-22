@@ -29,7 +29,7 @@ States are labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` 
 One at a time. The front desk opens every one itself: sessions that open each other stop after eight.
 
 1. `scripts/asks.sh check`, and `front` for the number. No ask in front: nothing to open.
-2. `create_session` with `source_url` exactly as `git remote get-url origin` prints it, letter case included (`liron` and `Liron` differ), `source_revision` `refs/heads/dev`, `model` `claude-opus-5-6`, `tags` `["waymark", "ask-<n>"]`, `title` `Ask <n> · <its title>`, and this prompt, with only the two values filled in:
+2. `create_session` with `source_url` exactly as `git remote get-url origin` prints it, letter case included (`liron` and `Liron` differ), `source_revision` `refs/heads/dev`, `model` `opus`, `tags` `["waymark", "ask-<n>"]`, `title` `Ask <n> · <its title>`, and this prompt, with only the two values filled in:
 
    ```
    You are a work session for Waymark. Your ask is issue #<n>. The front desk is session <front desk id>.
@@ -39,7 +39,7 @@ One at a time. The front desk opens every one itself: sessions that open each ot
    3. Read .claude/CLAUDE.md, docs/process/STATUS.md, the skill run-asks (Work an ask), and the issue: Adam's words, Decided for you, Next, and its epics.
    4. Reply in two lines: the setup line, and what you do first. Then go on without waiting.
    ```
-3. After a minute (`send_later`) read its first reply with `list_events`. If its setup is missing, tell it to stop, rename it `failed start (unused)`, and open another; after three, tell Adam. Its `env_manager_log` says why.
+3. Write the new id in the ask's `Session` line at once, so that nobody opens a second one. After a minute (`send_later`) read its first reply with `list_events`. If its setup is missing, tell it to stop, rename it `failed start (unused)`, set `Session` to `none`, and open another; after three, tell Adam. Its `env_manager_log` says why.
 4. Tell Adam in one line that it runs.
 
 ## Work an ask (work session)
