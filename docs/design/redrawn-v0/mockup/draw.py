@@ -1,5 +1,5 @@
 import sys; from ink import *
-name,ss=sys.argv[1],int(sys.argv[2]); room=len(name)>1; k='A' if room or name in 'DES' else name; P=load(f'out/{name}.exr'); H,W=P['z'].shape; u=ss
+name,ss=sys.argv[1],int(sys.argv[2]); room=len(name)>1; k='A' if room or name in 'DEGS' else name; P=load(f'out/{name}.exr'); H,W=P['z'].shape; u=ss
 if k=='B': P=warp(P,1.1*u,46*u,3)
 col,n,z,pos,em=P['c'].copy(),P['n'],P['z'],P['pos'],P['d'][...,2]; bg=z>1e4; e=(em>0)[...,None]
 sv=dict(A=(-.62,-.42,.66),B=(-.62,-.62,.55),C=(-.7,-.5,.5))[k]; sv=np.array(sv)/np.linalg.norm(sv); nl=(n*sv).sum(-1); lit=(P['l']>.35*np.maximum(nl,.02))&(nl>.02)

@@ -92,7 +92,7 @@ def sign(c,cx,cy,w,base,col,icon,h=34):
         if icon=='fruit': disc(0,y0,m-.04,.2,.05,k,.6); ball(.08,y0-.03,m+.2,.08,'#8FB04E',(1.4,.4,.6),lw=.4)
         if icon=='flag': box(-.13,y0,m-.25,.05,.05,.5,k,.4); add([(-.1,y0-.03,m+.25),(-.1,y0-.03,m-.03),(.25,y0-.03,m+.11)],[(0,1,2)],k,.6)
 SIGNS=[(808,590,126,648,'#2A8C96','morse',38),(975,586,138,652,'#C2503A','cup',58),(412,884,116,940,'#D9902A','home',38),(428,1010,132,1062,'#7A5A9C','note',38),(1502,980,84,1038,'#C8453A','fruit',38),(545,468,96,524,'#8A5A3A','flag',34)]
-def D(friends=True):
+def D(friends=True,people=True):
     """A, spaced out: buildings around the rim, an open round plaza in the middle"""
     c=Cam(p=30,ortho=36); o=dict(warm,side=1,house=(4.3,4.3,2.3,2.2,2.3,.45),tower=(1.55,1.25,7.2,1.05),tprof=[(1.62,0),(.95,.95),(.1,2.7)],khan=(9.4,5.2,4.5,3.9,5.3,2.2,3.7),domes=(1.45,.8),rows=6)
     with c.at(312,775,45,1.0): house(o)
@@ -106,9 +106,10 @@ def D(friends=True):
     x,y=c.G(1010,845)
     with at(x,y): cyl(0,0,0,8.3,.05,'#CFA067',n=120); cyl(0,0,.05,7.75,.03,'#F1D6A2',n=120); cyl(0,0,.08,5.15,.02,'#DDB47C',n=100,lw=.6); cyl(0,0,.1,4.85,.02,'#F1D6A2',n=100,lw=.6)
     with at(0,0,.1): compass(x,y,2.1,0)
-    with c.at(1010,855,0,1.15): 
+    if people:
+     with c.at(1010,855,0,1.15): 
         with at(0,0,.24,15): folk(YOU,CUT)
-    with c.at(1140,812,0,1.07):
+     with c.at(1140,812,0,1.07):
         with at(0,0,.12,-20): folk(NOUR,CUT)
     if friends:
         for (px,py,r,_),l in zip(FRIENDS,FOLK):
@@ -140,6 +141,7 @@ def D(friends=True):
     for px,py,r in((0,1065,1.7),(1915,1060,1.8)): x,y=c.G(px,py); bush(x,y,0,r,seed=3)
     add([(-70,-40,0),(70,-40,0),(70,110,0),(-70,110,0)],[(0,1,2,3)],'#E2BF88',-1)
     return c,(-.62,-.42,.66)
+def G(): return D(False,False)
 def E(): return D(False)
 def B():
     """storybook: crooked, chunky, brush-inked"""

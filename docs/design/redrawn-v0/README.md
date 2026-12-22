@@ -1,6 +1,31 @@
 # The city redrawn: three samples (2026-12-21)
 
-**Status:** Adam approved **A, from the corner, with the open plaza** on 2026-12-22 ("Looks good, plan only"). He then asked for new signs, paths to the places and new people; **A3** below has all three. Nothing in the app changed, and nothing is built until he says go.
+**Status:** Adam approved **A, from the corner, with the open plaza** on 2026-12-22 ("Looks good, plan only"). He then asked for new signs, paths to the places and new people. The signs and paths in **A3** below are good ("Good"); its people are not, so there are **three samples of the people** to pick from. Nothing in the app changed, and nothing is built until he says go.
+
+## The people: three samples to pick from (2026-12-22)
+
+Adam, on the people in A3: "Im still not satisfied woth the people models / Create 3 different samples and ill pick again".
+
+The same six people in each: you, Nour, and Basma, Omar, Lina and Sam as example friends. The city, signs and paths are unchanged.
+
+| | Bodies | Faces | Feeling |
+|---|---|---|---|
+| **1. Long lines** | tall and narrow, small heads, long legs | the nose is part of the outline | a classic adventure comic |
+| **2. Big shapes** | short and wide, each person one bold block of cloth | small and square, a wedge nose | wooden toys, a poster |
+| **3. Sharp and moving** | straight cuts and points | angular, side on | an action cartoon, caught mid-step |
+
+![1, long lines](people/1-close.jpg)
+![2, big shapes](people/2-close.jpg)
+![3, sharp and moving](people/3-close.jpg)
+![1 in the square](people/1-square.jpg)
+![2 in the square](people/2-square.jpg)
+![3 in the square](people/3-square.jpg)
+![1, 2 and 3 on a phone](people/phones.jpg)
+
+- **All three are flat drawings (SVG), like the people in the app today.** The app can paint them itself, dress them in layers and move them, with no image files. The people in A3 were 3D models and would have needed pictures.
+- **Whichever he picks, every piece of clothing in the wardrobe has to be redrawn** for the new body.
+- **Claude's recommendation: 1.** It has the most room to show clothes, reads as grown people instead of dolls, and its thin line matches the houses.
+- Drawn by the scripts in `people/mockup/`: render the square without people (`scene.py G 2`, then `draw.py G 2` in `mockup/`), then `sheet.py <that picture>` and `shot.cjs <names>`.
 
 ## A3: the approved look, with new signs, paths and people (2026-12-22)
 
@@ -51,7 +76,7 @@ Today, for comparison:
 ![Today's square](today.jpg)
 
 ## The halls, a first draft (B1)
-The Caravanserai's courtyard and common room, and the Tower's ground floor and lamp room, two rooms per hall as in [ADR 0070](../../decisions/0070-two-rooms-in-each-hall.md). Adam hasn't seen these. No signs, bars or panels are on them yet; the faults still to fix are in HANDOFF item 250.
+The Caravanserai's courtyard and common room, and the Tower's ground floor and lamp room, two rooms per hall as in [ADR 0070](../../decisions/0070-two-rooms-in-each-hall.md). Adam hasn't seen these. They stand empty until he has picked the people. No signs, bars or panels are on them yet; the faults still to fix are in HANDOFF item 250.
 
 ![Four rooms, each on a computer and a phone](B1-rooms-draft.jpg)
 

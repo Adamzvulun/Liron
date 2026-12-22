@@ -207,13 +207,6 @@ def oud():
         box(0,-.12,1.15,.11,.09,.75,DARK,.8); beam((0,-.12,1.88),(0,.14,2.15),.12,DARK)
         for x in(-.03,0,.03): box(x,-.3,.3,.008,.01,1.5,CREAM,0)
     stool(1.15,.2,.5,.3,'#7A5A9C')
-KEEP=dict(coat='#C2503A',skin='#C98A5A',hair='#3A241A',wear='robe',hairdo='bun',pose=('open','hip'),wide=1.22,tall=.97,trim='#F6E6C4',sash='#FBEFD2',jaw=1.08)
-TALE=dict(coat='#7A5A9C',skin='#8A5534',hair='#CFCAD2',old=1,wear='robe',hat='wrap',hatc='#F0B13C',hairdo='crop',pose=('wave','cross'),wide=1.0,tall=1.0,nose=1.2)
-BARD=dict(coat='#2F7F92',skin='#E8AC78',hair='#2E1C16',hairdo='curls',wear='vest',legs='#5A3A4A',pose=('hip','hang'),tall=1.05)
-MAST=dict(coat='#3E5A78',skin='#F0B884',hair='#B9B2B8',old=1,wear='coat',hairdo='bun',pose=('cross','back'),tall=1.06,trim='#F0B13C',legs='#3A3448',nose=1.2)
-SELL=dict(coat='#6B7A3C',skin='#C98A5A',hair='#2E1C16',hairdo='crop',hat='wrap',hatc='#C8453A',wear='vest',pose=('open','hip'),wide=1.12,jaw=1.1)
-def who(o,x,y,rz=0,k=1.05):
-    with at(x,y,.02,rz,k): folk(o,CUT)
 def put(c,S,**f):
     for n,(px,py,rz,k,g) in f.items():
         S[n]=(px,py)
@@ -241,10 +234,8 @@ def common():
             if L>12 or 1:
                 for x in [(p+r)/2 for p,r in zip(X,X[1:])]: plate(x,-.07,2.0,rect(0,0,.8,1.5),[],.08,RED if i==1 else TEAL,.9); plate(x,-.12,2.12,rect(0,0,.56,1.26),[],.03,GOLD,.5); plate(x,-.14,2.22,rect(0,0,.42,1.06),[],.03,RED if i==1 else TEAL,.5); box(x,-.08,3.5,1.0,.08,.08,DARK,.7)
     with at(0,y): quad(-9,9,.35,9,.01,'#E6C48E',.8)
-    if P: put(c,S,inn=(185,890,20,1.05,innkeeper),singer=(610,900,0,1.1,oud),coffee=(190,1290,0,1.12,coffee),story=(595,1290,12,.95,storyteller)); rr=(395,1120,3.4); who_=[(KEEP,215,815,10),(BARD,560,810,-15),(TALE,640,1190,-15)]; hang=((250,430),(530,430))
-    else: put(c,S,inn=(660,630,20,1.12,innkeeper),singer=(1280,640,0,1.2,oud),coffee=(370,820,0,1.25,coffee),story=(1560,815,14,1.12,storyteller)); rr=(960,800,3.5); who_=[(KEEP,700,555,10),(BARD,1220,570,-15),(TALE,1590,725,-15)]; hang=((560,250),(1360,250),(300,400),(1620,400))
-    for o,px,py,r in who_:
-        with c.at(px,py,0,1.05): who(o,0,0,r)
+    if P: put(c,S,inn=(185,890,20,1.05,innkeeper),singer=(610,900,0,1.1,oud),coffee=(190,1290,0,1.12,coffee),story=(595,1290,12,.95,storyteller)); rr=(395,1120,3.4); hang=((250,430),(530,430))
+    else: put(c,S,inn=(660,630,20,1.12,innkeeper),singer=(1280,640,0,1.2,oud),coffee=(370,820,0,1.25,coffee),story=(1560,815,14,1.12,storyteller)); rr=(960,800,3.5); hang=((560,250),(1360,250),(300,400),(1620,400))
     x,yy=c.G(rr[0],rr[1]); round_rug(x,yy,rr[2],'#A8382E','#C8453A',GOLD)
     for px,py in hang: x,yy=c.G(px,py+230); hanging(x,yy,2.6 if P else 2.7,1.5)
     with at(0,0): pass
@@ -301,9 +292,8 @@ def ground():
         for a,z in ((150,1.8),(163,3.6)) if not P else (): 
             with at((r-.05)*math.cos(R(a)),(r-.05)*math.sin(R(a)),0,a-90): window(0,-.02,z,.7,1.3,'#FFC24D',DARK)
     S['lamps']=lamps; x,y=c.G(395,1130) if P else c.G(960,790); round_rug(x,y,2.6 if P else 2.9,'#1F6E78','#2A8C96',GOLD)
-    if P: put(c,S,lessons=(185,1290,18,1.05,desk),instant=(620,1290,0,1.1,signal)); g=(330,1080,-10)
-    else: put(c,S,lessons=(430,790,22,1.2,desk),instant=(1500,800,0,1.3,signal)); g=(690,700,-20)
-    with c.at(*g[:2],0,1.05): who(MAST,0,0,g[2]+30)
+    if P: put(c,S,lessons=(185,1290,18,1.05,desk),instant=(620,1290,0,1.1,signal))
+    else: put(c,S,lessons=(430,790,22,1.2,desk),instant=(1500,800,0,1.3,signal))
     boards('#A9704A'); return c,SUN,S
 def lectern():
     FLAT(0,0,0,[(.5,0),(.5,.12),(.16,.24),(.13,.95),(.2,1.05)],WOOD,n=8)
@@ -338,10 +328,9 @@ def lamp():
     with at(x,yy,0,0,1.0 if P else 1.15):
         FLAT(0,0,0,[(.95,0),(.95,.2),(.55,.3),(.5,1.0),(.8,1.1),(.8,1.25)],'#7A4A28',n=8); FLAT(0,0,1.25,[(.6,0),(.74,.4),(.74,1.1),(.6,1.5)],'#FFE08A',n=8,em=1.3); [FLAT(0,0,1.25+z,[(a,0),(a+.08,.05),(a,.1)],GOLD,n=8,lw=.8) for z,a in((0,.62),(.33,.73),(.68,.76),(1.03,.74),(1.4,.62))]; FLAT(0,0,2.75,[(.72,0),(.78,.1),(.3,.45),(.12,.6),(.1,.85)],TEAL,n=8)
         [beam((.72*math.cos(R(a)),.72*math.sin(R(a)),1.3),(.72*math.cos(R(a)),.72*math.sin(R(a)),2.75),.05,GOLD,lw=.6) for a in range(0,360,45)]
-    if P: put(c,S,codebook=(170,960,14,1.15,lectern),sending=(420,1290,-14,1.2,sending)); rr=(420,1260,2.7); g=(640,1175,-20)
-    else: put(c,S,codebook=(500,740,18,1.35,lectern),sending=(985,820,-12,1.35,sending)); rr=(975,810,3.0); g=(1260,745,-25)
+    if P: put(c,S,codebook=(170,960,14,1.15,lectern),sending=(420,1290,-14,1.2,sending)); rr=(420,1260,2.7)
+    else: put(c,S,codebook=(500,740,18,1.35,lectern),sending=(985,820,-12,1.35,sending)); rr=(975,810,3.0)
     x,yy=c.G(*rr[:2]); round_rug(x,yy,rr[2],'#1F6E78','#2A8C96',GOLD)
-    with c.at(*g[:2],0,1.05): who(MAST,0,0,g[2])
     boards('#A9704A'); return c,SUN,S
 if __name__=='__main__':
     os.makedirs('out',exist_ok=True); k,s=sys.argv[1:3]; ss=int(sys.argv[3]) if len(sys.argv)>3 else 2; c,sv,S=globals()[k](); print(k,s,len(F),'faces'); json.dump(S,open(f'out/{k}-{s}.json','w')); c.shoot(f'out/{k}-{s}.exr',sv,ss)
