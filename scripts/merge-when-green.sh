@@ -21,8 +21,33 @@ cd "$(dirname "$0")/.."
 git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base" \
   "+refs/heads/$head:refs/remotes/origin/$head" || { echo "NOT MERGED: couldn't fetch $base and $head"; exit 1; }
 scripts/verdict-ok.sh "$sha" "origin/$base"
-until [ "$(api '.total_count')" -gt 0 ] && [ "$(api '[.check_runs[]|select(.status!="completed")]|length')" = 0 ]; do sleep 20; done
-bad=$(api '[.check_runs[]|select(.conclusion!="success" and .conclusion!="skipped" and .conclusion!="neutral")|.name]|join(", ")')
-if [ -n "$bad" ]; then echo "NOT MERGED: red checks: $bad"; exit 1; fi
+# `all checks` needs the other jobs, so GitHub makes its run only once they are done: "every run
+# has finished" isn't enough, and it is waited for by name. Each poll judges one snapshot as a
+# whole, so a run made between two calls can't be half seen.
+idle=0
+while :; do
+  verdict=$(api 'if .total_count == 0 or any(.check_runs[]; .status != "completed") then "wait"
+    else [.check_runs[]
+        | select(if .name == "all checks" then .conclusion != "success"
+            else .conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral" end)
+        | .name] as $bad
+      | if ($bad | length) > 0 then "red: " + ($bad | join(", "))
+        elif any(.check_runs[]; .name == "all checks") then "green"
+        else "nogate" end
+    end') || verdict=wait
+  case $verdict in
+    green) break ;;
+    red:*) echo "NOT MERGED: red checks: ${verdict#red: }"; exit 1 ;;
+    nogate)
+      idle=$((idle + 1))
+      if [ "$idle" -ge 15 ]; then
+        echo "NOT MERGED: no 'all checks' run on $sha; if its CI ran before that job existed, merge $base into the branch"
+        exit 1
+      fi
+      ;;
+    *) idle=0 ;;
+  esac
+  sleep 20
+done
 gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method="$method" -f sha="$sha" \
   -f commit_title="$title" -f commit_message="$message" --jq '"merged: \(.merged)"'
