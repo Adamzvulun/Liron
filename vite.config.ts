@@ -28,6 +28,9 @@ export default defineConfig({
     },
   },
   test: {
+    // The database tests build every migration before their first test: 3 to 7 s, but over 10 (the
+    // default) on one slow CI runner (2026-12-22, #1059).
+    hookTimeout: 30_000,
     include: ['src/**/*.test.{ts,tsx}', 'supabase/tests/**/*.test.ts', 'tests/**/*.test.ts'],
     // `npm run coverage` (ADR 0030): a report to read, not a gate.
     coverage: {

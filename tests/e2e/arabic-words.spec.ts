@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from './fixtures.ts';
+import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts';
 import { deckWord, listenForAudio, played, signedIn, type SubjectCall } from './fake-supabase.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import mak from '../../content/arabic/maknuune-words.json' with { type: 'json' };
@@ -187,6 +187,54 @@ test.describe('Arabic word lessons (#160)', () => {
         .map((w) => `word:${w.deck}`)
         .sort(),
     );
+  });
+
+  test('a script missing in the middle of a lesson doesn’t reload the page (#990)', async ({
+    page,
+  }) => {
+    const calls: SubjectCall[] = [];
+    await signedIn(page, [], calls, GUEST, ROWS);
+    let missed = 0;
+    await page.route('**/assets/scheduler-*.js', (route) => {
+      missed++;
+      return route.fulfill({ status: 404, body: 'Not found' });
+    });
+    let loads = 0;
+    page.on('request', (r) => {
+      if (r.isNavigationRequest()) loads++;
+    });
+    await page.goto('/caravanserai?open=words&run=short');
+    await page.getByRole('button', { name: 'Start a session' }).click();
+    await page.getByRole('button', { name: 'Got it' }).click();
+    for (const name of ['Next word', 'Next word', 'Practice']) {
+      await page.getByRole('button', { name }).click();
+    }
+    for (let i = 0; i < 3; i++) {
+      await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+    }
+    await expect(page.getByText('The innkeeper’s table · done')).toBeVisible();
+    await expect.poll(() => calls.some((c) => c.rpc === 'save_subject_state')).toBe(true);
+    expect(missed).toBeGreaterThan(0);
+    expect(loads).toBe(1);
+  });
+
+  test('a table whose words a release moved opens after one reload (#990)', async ({ page }) => {
+    await signedIn(page, [], [], GUEST, ROWS);
+    const seen = await removedByRelease(page, '**/assets/ownSentences-*.js');
+    await page.goto('/caravanserai?open=words');
+    await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
+    expect(seen).toEqual({ loads: 2, missed: 1 });
+  });
+
+  test('a table left before its words went missing doesn’t reload the next screen (#990)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], GUEST, ROWS);
+    await leftBeforeTheMiss(page, '**/assets/ownSentences-*.js', {
+      open: () => page.goto('/caravanserai?open=words'),
+      leave: () => page.getByRole('button', { name: '← Courtyard' }).click(),
+    });
   });
 
   test('keep the grammar cards you have read in a book', async ({ page }) => {

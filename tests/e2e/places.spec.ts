@@ -1,4 +1,4 @@
-import { expect, expectCrash, test } from './fixtures.ts';
+import { expect, expectCrash, test, removedByRelease } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
 test.describe('places in the city (#25)', () => {
@@ -145,4 +145,39 @@ test("a place whose code won't download says so inside the place (review, 2026-1
   await expect(page.getByText('Something went wrong')).toHaveCount(0);
   await page.getByRole('link', { name: 'Back to the square' }).click();
   await expect(page.getByRole('link', { name: /^Caravanserai: / })).toBeVisible();
+});
+
+// Inside a place the place's boundary asks for the reload, on a page of its own the outer one.
+for (const [path, file, heading] of [
+  ['/signal-tower', 'TowerHall', 'Chapter 1: Embers'],
+  ['/guidebook', 'Guidebook', 'Guidebook'],
+] as const) {
+  test(`${path} opens after one reload when a release removed its script (#990)`, async ({
+    page,
+  }) => {
+    expectCrash();
+    await signedIn(page);
+    const seen = await removedByRelease(page, `**/assets/${file}-*.js`);
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+    expect(seen.loads).toBe(2);
+  });
+}
+
+test('a script that stays missing reloads the page once, then says so (#990)', async ({ page }) => {
+  expectCrash();
+  await signedIn(page);
+  let loads = 0;
+  page.on('request', (r) => {
+    if (r.isNavigationRequest()) loads++;
+  });
+  await page.route('**/assets/TowerHall-*.js', (route) =>
+    route.fulfill({ status: 404, body: 'Not found' }),
+  );
+  await page.goto('/signal-tower');
+  await expect.poll(() => loads).toBe(2);
+  await expect(page.getByRole('alert')).toContainText('This place couldn’t open');
+  // Its own Reload button is the only way on now: the page doesn't go round again.
+  await page.waitForTimeout(1000);
+  expect(loads).toBe(2);
 });

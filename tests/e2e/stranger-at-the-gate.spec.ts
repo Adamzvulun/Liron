@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts';
 import own from '../../content/arabic/own-sentences.json' with { type: 'json' };
 import questline from '../../content/arabic/questline.json' with { type: 'json' };
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
@@ -142,6 +142,32 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
       .first()
       .click();
     await expect(page.getByRole('button', { name: 'Go to the gate' })).toBeVisible();
+  });
+
+  test('a gate whose book a release moved is ready again after one reload (#990)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], storyteller);
+    const seen = await removedByRelease(page, '**/assets/ownSentences-*.js');
+    await page.goto('/caravanserai?open=gate');
+    await page.getByRole('button', { name: 'Go to the gate' }).click();
+    await expect.poll(() => seen.loads).toBe(2);
+    await page.getByRole('button', { name: 'Go to the gate' }).click();
+    await readBook(page);
+    expect(seen).toEqual({ loads: 2, missed: 1 });
+  });
+
+  test('a gate left before its book went missing doesn’t reload the courtyard (#990)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], storyteller);
+    await page.goto('/caravanserai?open=gate');
+    const go = page.getByRole('button', { name: 'Go to the gate' });
+    await go.waitFor();
+    await leftBeforeTheMiss(page, '**/assets/ownSentences-*.js', {
+      open: () => go.click(),
+      leave: () => page.getByRole('button', { name: '← Courtyard' }).click(),
+    });
   });
 
   test('read, write, tell: the finale, saved with its event', async ({ page }) => {

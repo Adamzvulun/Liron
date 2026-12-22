@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { reloadIfStale } from '../staleTab.ts';
 import type { MilestoneKit, SubjectApi, SubjectInfo } from '../subject.ts';
 import { ANSWERS, STATEMENTS } from './milestone.ts';
 import './milestone.css';
@@ -107,7 +108,18 @@ function Step({
   const [answers, setAnswers] = useState<(number | undefined)[]>([]);
   const [probing, setProbing] = useState(false);
   useEffect(() => {
-    void subject.info.milestone?.().then(setKit, () => setFailed(true));
+    let live = true;
+    void subject.info.milestone?.().then(
+      (kit) => live && setKit(kit),
+      (e: unknown) => {
+        if (!live) return;
+        reloadIfStale(e);
+        setFailed(true);
+      },
+    );
+    return () => {
+      live = false;
+    };
   }, [subject]);
   if (failed || (!kit && !subject.info.milestone))
     return (

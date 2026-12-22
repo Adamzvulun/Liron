@@ -41,6 +41,7 @@ import {
 import { reportWords, reportWordTrial, scoreOfWords, type WordAnswer } from './report.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { reloadIfStale } from '../../../core/staleTab.ts';
 import { NoDeck } from '../NoDeck.tsx';
 import { BINYAN } from './verbShapes.ts';
 import { taleOf, talesEarned, type Tale } from './tales.ts';
@@ -114,7 +115,12 @@ export function WordLessons({
         setGrammar(grammarFrom(pack.items, cards));
         setDue(new Set(dueItems.map((d) => d.itemId)));
       },
-      () => live && setFailed(true),
+      (e: unknown) => {
+        // Someone who has left may be in the middle of another lesson by now.
+        if (!live) return;
+        reloadIfStale(e);
+        setFailed(true);
+      },
     );
     return () => {
       live = false;
