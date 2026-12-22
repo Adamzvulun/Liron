@@ -153,6 +153,33 @@ describe('the new tests against the old code', () => {
         "import { soon } from './soon.ts';",
         "it('comes soon', async () => { await expect(soon()).resolves.toBe(1); });",
       ),
+      // Database tests and the helpers beside them.
+      'supabase/tests/helper.ts': 'export const two = 2;\n',
+      'supabase/tests/x.test.ts': test(
+        "import { add } from '../../src/math.ts';\nimport { two } from './helper.ts';",
+        "it('adds two', () => expect(add(two, two)).toBe(4));",
+      ),
+      // New JSON, a re-export, a default object and a default async function.
+      'src/data.json': '{ "n": 1 }\n',
+      'src/again.ts': "export { three as drei } from './fresh.ts';\n",
+      'src/object.ts': 'export default { n: 1 };\n',
+      'src/slow.ts': 'export default async function () { return 1; }\n',
+      'src/json.test.ts': test(
+        "import data from './data.json';",
+        "it('has data', () => expect(data).toEqual({ n: 1 }));",
+      ),
+      'src/again.test.ts': test(
+        "import { drei } from './again.ts';",
+        "it('is three again', () => expect(drei()).toBe(3));",
+      ),
+      'src/object.test.ts': test(
+        "import object from './object.ts';",
+        "it('is an object', () => expect(object).toEqual({ n: 1 }));",
+      ),
+      'src/slow.test.ts': test(
+        "import slow from './slow.ts';",
+        "it('comes slowly', async () => { await expect(slow()).resolves.toBe(1); });",
+      ),
     });
     result = r.run();
     worktrees = r.git('worktree', 'list');
@@ -180,6 +207,17 @@ describe('the new tests against the old code', () => {
 
   it('copies test data to the old code instead of standing in for it', () => {
     expect(of(result.lines, 'src/fixture.test.ts')).toMatch(/^src\/fixture\.test\.ts: 1 of 1 /);
+  });
+
+  it('runs a database test, with the helper beside it', () => {
+    expect(of(result.lines, 'supabase/tests/x.test.ts')).toMatch(
+      /^supabase\/tests\/x\.test\.ts: 1 of 1 /,
+    );
+  });
+
+  it('stands in for new JSON, a re-export and both kinds of default export', () => {
+    for (const name of ['json', 'again', 'object', 'slow'])
+      expect(of(result.lines, `src/${name}.test.ts`)).toMatch(/^src\/\w+\.test\.ts: 1 of 1 /);
   });
 
   it('counts a snapshot that doesn’t match, not one the old code never had', () => {
@@ -269,6 +307,8 @@ describe('the way out, and when there is nothing to run', () => {
         expect(out.stdout).toMatch(/src\/a\.test\.ts: not run on the old code.*gone/);
         expect(out.stdout).toMatch(/::error .*no test proves/);
         expect(out.status).toBe(1);
+        r.commit({ 'tests/e2e/a.spec.ts': '// a\n' }, `x\n\n${line} src/a.test.ts: gone`);
+        expect(r.run().stdout).toContain('no unit tests to run on the old code');
       }
     },
     SLOW,
@@ -302,6 +342,31 @@ describe('the way out, and when there is nothing to run', () => {
       const out = r.run('HEAD^1');
       expect(out.status).toBe(0);
       expect(out.stdout).toContain('from the branch');
+    },
+    SLOW,
+  );
+
+  it(
+    'compares a branch with where it left the base, however far the base has gone',
+    () => {
+      const r = repo(code);
+      const main = r.git('branch', '--show-current');
+      r.git('checkout', '-qb', 'pr');
+      const fixed = { 'src/a.ts': 'export const a = 2;\n' };
+      r.commit({
+        ...fixed,
+        'src/a.test.ts': test(
+          "import { a } from './a.ts';",
+          "it('is 2', () => expect(a).toBe(2));",
+        ),
+      });
+      r.git('checkout', '-q', main);
+      // The same fix, and more, reached the base since.
+      r.commit({ ...fixed, 'src/b.ts': 'export const b = 1;\n' });
+      r.git('checkout', '-q', 'pr');
+      const out = r.run(main);
+      expect(out.stdout).toMatch(/^src\/a\.test\.ts: 1 of 1 /);
+      expect(out.status).toBe(0);
     },
     SLOW,
   );

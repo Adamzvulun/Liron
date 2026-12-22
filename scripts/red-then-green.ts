@@ -128,11 +128,12 @@ function standIns(file: string, before: string, after: string) {
   return [...names(file, after).exported]
     .filter(([name]) => !old.exported.has(name))
     .map(([name, kind]) => {
-      if (name === 'default') return 'export default function () {}';
+      const async = kind === 'async' ? 'async ' : '';
+      if (name === 'default') return `export default ${async}function () {}`;
       if (old.local.has(name)) return `export { ${name} };`;
       if (kind === 'class') return `export class ${name} {}`;
       if (kind === 'const') return `export const ${name} = undefined;`;
-      return `export ${kind === 'async' ? 'async ' : ''}function ${name}() {}`;
+      return `export ${async}function ${name}() {}`;
     });
 }
 
@@ -235,6 +236,8 @@ function compare(base: string, head: string, files: string[], changed: [string, 
 
 function main(base: string, head: string) {
   process.chdir(git('rev-parse', '--show-toplevel').trim());
+  // Where the branch left the base: what the base gained since is not the branch’s change.
+  base = git('merge-base', base, head).trim();
   const parts = git('diff', '--name-status', '--no-renames', '-z', base, head, '--').split('\0');
   const changed: [string, string][] = [];
   for (let i = 0; i + 1 < parts.length; i += 2)
@@ -281,7 +284,8 @@ function main(base: string, head: string) {
     if (!code) return;
     if (specs)
       return say(
-        'Code changed, with browser specs and no unit tests. The specs were not run on the old code.',
+        'Code changed, with browser specs and no unit tests to run on the old code. ' +
+          'The specs were not run on the old code.',
         'notice',
       );
     return say(
