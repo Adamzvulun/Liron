@@ -1059,12 +1059,14 @@
 
    > Good / Now i noticed the character models are still to round and thats what i think makes them lookvibecoded, rwork them
 
+   > Im still not satisfied woth the people models / Create 3 different samples and ill pick again
+
    - **Answered:** "plan only, or also build?" is **plan only**. Don't ask again; nothing is built until he says go.
-   - **Done:** [A3](../design/redrawn-v0/README.md), the approved look with new signs (post, badge, small board), brick paths to the six places you can enter, and new people (cut shapes, an outline and a pose each). Sent to him; he hasn't answered on the new people. Don't wait for it: if he asks for a change, do that first.
+   - **Done:** [A3](../design/redrawn-v0/README.md), the approved look with new signs (post, badge, small board), brick paths to the six places you can enter, and new people. The signs and paths are good; **the people in A3 are refused**. W248 drew [three samples of the people](../design/redrawn-v0/README.md) (1 long lines, 2 big shapes, 3 sharp and moving) and waits for his pick; W250 plans the rest meanwhile, draws screens without people and fixes no figure style in ADR 0071.
    - **Dropped:** looks B and C, three whole new designs, a restyle of the panels only, a realistic 3D miniature.
    - **Next step, in this order:** (1) draw the other screens in this look as pictures (courtyard, tower hall, Your House, Market, front page, a lesson, Settings), with panels that match the cream signs; (2) ADR 0071, the look and how it ships: pictures would amend ADR 0025 (no image files), so measure size and iPhone memory, and say how a dressed traveler, friends, lit places and movement work; (3) the plan, then epics and issues of 30–60 minutes, placed in [the build order](../research/home-places-quality-2026-12-21.md) with the filed issues it changes or should come before; (4) steps 3 and 4 of the prompt: use the site as a player, plan real needs, and the morning report; (5) `reviewer`, one epic at a time, then the docs PR into `dev`.
    - **Already found for the write-up:** what makes today's look generated: cream cards with Cinzel small caps, brown and terracotta, the same centered card everywhere, all-caps labels, middle dots, glows and pills, colored left bars, stock flat-front half-timbered houses, soft gradients, round dolls. Sources: codexdesign.io/guides/ai-ui-design-tells, falia.co/en/insights/web-design/spot-ai-built-website, 925studios.co, prg.sh, superdesign.dev. The plaza's sources are in the design README. An accessibility check of the trial panels found one real fault: the giver's name on the Notice Board has too little contrast.
-   - **Decisions while Adam was away:** one body style for everyone rather than three samples to pick from, since he asked for a rework of an approved look (undo: `git revert` of the A3 commit). No path to the empty plots.
+   - **Decisions while Adam was away:** no path to the empty plots.
 
 248. **2026-12-21 (end of W247): W248 makes three looks, Adam picks one and goes to sleep, and it plans on without him. Planning only.** He starts it himself by pasting [the prompt](next-session-prompt.md). His words, whole (finishing W247 and the prompt are done, the rest is W248's):
 
