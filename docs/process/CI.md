@@ -41,6 +41,7 @@ The release PR for v1.1.0 (#371), which runs every spec on the phone too, took 7
 
 1. **Process rule (free, chosen):** a PR with a red check doesn't get merged. Claude never merges or asks to merge one. The red ✗ still shows on the PR.
    - **How Claude keeps it:** `scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>"`, run in the background. It waits until every check on that commit has finished, merges only if all are green (or skipped), and stops at once on a PR that conflicts with its base (CI never starts there). It came after #621 was merged with a red check (2026-12-05).
+   - **It also asks for a review of that exact commit** (`scripts/verdict-ok.sh`): the reviewer’s PASS, and the tester’s too when the PR changes what players see (`src/**/*.tsx`, `src/**/*.css`, `content/`, `public/`, `index.html`). Those agents end their report with `VERDICT: PASS <full sha>` or `VERDICT: CHANGES NEEDED <full sha>`, which the `record-verdict.sh` hook saves inside `.git/` on that machine. A PASS still counts after clean merges of the base branch, not after any other commit or a resolved conflict. There is no override.
 2. **A branch rule** (free now that the repo is public): GitHub itself refuses a red PR. Off until Adam turns it on ("maybe later", 2026-11-23); the steps are below.
 3. ~~GitHub Pro (paid)~~ and ~~make the repo public~~: no longer needed. The repo went public on 2026-11-22 ([ADR 0054](../decisions/0054-the-repo-goes-public.md)).
 
