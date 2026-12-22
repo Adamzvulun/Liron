@@ -29,6 +29,7 @@ import { PartnerError, type PartnerSource } from '../partner.ts';
 import { NO_ROUNDS, type RoundsApi } from '../fellowship/challenges.ts';
 import { NO_WIRE, type WireApi } from '../fellowship/wire.ts';
 import { SpeechError, type SpeechSource } from '../speech.ts';
+import { holdReloadWhile } from '../staleTab.ts';
 import { ContentPack, Media } from '../content/schema.ts';
 
 const MAX_XP = 10_000; // per call; the same limits are enforced again in the database
@@ -116,6 +117,7 @@ export function subjectApi<State extends object>(
   };
   // Saves still on their way; a load waits for them (see loadState).
   let saving: Promise<unknown> = Promise.resolve();
+  let onTheWay = false;
   // The state of a save that didn't reach the database (offline, say), until one does. A door
   // opened meanwhile builds on it, so its next save keeps it, as the warning promises, instead of
   // starting again from older saved state (review, 2026-11-15). Kept only while the page is open.
@@ -132,7 +134,11 @@ export function subjectApi<State extends object>(
     }
   };
   const settle = <T>(p: Promise<T>): Promise<T> => {
-    saving = Promise.allSettled([saving, p]);
+    const all = Promise.allSettled([saving, p]).then(() => {
+      if (saving === all) onTheWay = false;
+    });
+    saving = all;
+    onTheWay = true;
     return p;
   };
   /** A report that passed its checks, with its id and time fixed, so it can be sent again. */
@@ -150,6 +156,7 @@ export function subjectApi<State extends object>(
   // - The oldest are kept when there are too many: they hold the rewards that were lost first.
   // - Saves that start together share one resend, and a resend that hangs is given up on.
   let held: { report: Checked; refused: number }[] = [];
+  holdReloadWhile(() => onTheWay || unsaved !== null || held.length > 0);
   const HOLD_AT_MOST = 20;
   const TRIES = 3;
   const RESEND_WAIT_MS = 15_000;

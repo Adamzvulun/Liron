@@ -146,3 +146,34 @@ test("a place whose code won't download says so inside the place (review, 2026-1
   await page.getByRole('link', { name: 'Back to the square' }).click();
   await expect(page.getByRole('link', { name: /^Caravanserai: / })).toBeVisible();
 });
+
+// A tab left open across a release (#990): the new release no longer has the old files.
+const gone = { status: 404, body: 'Not found' };
+
+test('a hall whose script a release removed opens after one reload (#990)', async ({ page }) => {
+  expectCrash();
+  await signedIn(page);
+  let asked = 0;
+  await page.route('**/assets/TowerHall-*.js', (route) =>
+    ++asked === 1 ? route.fulfill(gone) : route.continue(),
+  );
+  await page.goto('/signal-tower');
+  await expect(page.getByRole('heading', { name: 'Chapter 1: Embers' })).toBeVisible();
+  expect(asked).toBe(2);
+});
+
+test('a script that stays missing reloads the page once, then says so (#990)', async ({ page }) => {
+  expectCrash();
+  await signedIn(page);
+  let loads = 0;
+  page.on('request', (r) => {
+    if (r.isNavigationRequest()) loads++;
+  });
+  await page.route('**/assets/TowerHall-*.js', (route) => route.fulfill(gone));
+  await page.goto('/signal-tower');
+  await expect.poll(() => loads).toBe(2);
+  await expect(page.getByRole('alert')).toContainText('This place couldn’t open');
+  // Its own Reload button is the only way on now: the page doesn't go round again.
+  await page.waitForTimeout(1000);
+  expect(loads).toBe(2);
+});

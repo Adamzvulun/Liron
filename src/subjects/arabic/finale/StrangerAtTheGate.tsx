@@ -4,6 +4,7 @@ import { PartnerError, type InnTurn, type Verdict } from '../../../core/partner.
 import { paintTable, TABLE_STAGE } from '../../../core/city/paintTable.ts';
 import { pictureUrl } from '../../../core/city/picture.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { reloadIfStale } from '../../../core/staleTab.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
 import { loadOwnSentences } from '../core/coreWords.ts';
 import { LineInput } from '../chat/LineInput.tsx';
@@ -130,7 +131,10 @@ export function StrangerAtTheGate({
         }
         setStage({ kind: 'book', page, started });
       },
-      () => live.current && setFailed(true),
+      (e: unknown) => {
+        reloadIfStale(e);
+        if (live.current) setFailed(true);
+      },
     );
   };
 
