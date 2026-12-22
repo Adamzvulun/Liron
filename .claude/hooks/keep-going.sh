@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stop hook. A front-desk session talks to Adam and starts one work session at a time; the asks
-# are GitHub issues (scripts/asks.sh). This keeps a work session going while its ask has work,
-# and the front desk from stopping while the ask in front has nobody.
+# are GitHub issues (scripts/asks.sh). This keeps a work session going while its ask has work
+# or the next one has nobody, and the front desk from stopping while the ask in front has nobody.
 # Exit 2 keeps the session going; the reason on stderr goes back to it.
 # No loop guard here: Claude Code itself lets a stop through after 8 refusals in a row.
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
@@ -20,11 +20,11 @@ title=$(jq -r .title <<<"$ask")
 next=$(jq -r .next <<<"$ask")
 session=$(jq -r .session <<<"$ask")
 state_dir="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/waymark-session"
+id=$(jq -r '.session_id // empty' <<<"$input")
+compactions=$(cat "$state_dir/compactions-${id//[^A-Za-z0-9_-]/}" 2>/dev/null)
+[[ $compactions =~ ^[0-9]+$ ]] || compactions=0
 
 if [ "$session" = "$me" ]; then
-  id=$(jq -r '.session_id // empty' <<<"$input")
-  compactions=$(cat "$state_dir/compactions-${id//[^A-Za-z0-9_-]/}" 2>/dev/null)
-  [[ $compactions =~ ^[0-9]+$ ]] || compactions=0
   {
     echo "Ask #$n still has work: $title"
     echo "If your setup is incomplete, tell the front desk and stop."
@@ -37,10 +37,20 @@ if [ "$session" = "$me" ]; then
   } >&2
   exit 2
 fi
-# A work session that no longer has the ask in front is finished.
-grep -qs work "$state_dir/role" && exit 0
-[ -z "$session" ] || exit 0 # the front desk is waiting on that session
-# This may be any chat, so it is said once: stop_hook_active means this hook has just said it.
-jq -e '.stop_hook_active == true' >/dev/null 2>&1 <<<"$input" && exit 0
-echo "Ask $n has no work session: start one (skill \`run-asks\`). It is #$n, $title. If you have just opened one, don't open another: write its id in the Session line. Only the front desk opens one. If you are a work session or another chat, report to the front desk (or to Adam) and stop." >&2
+[ -z "$session" ] || exit 0 # somebody has it: nothing to do for anyone else
+work=
+! grep -qs work "$state_dir/role" || work=1
+# A work session compacted twice is finished; the front desk opens the next.
+[ -z "$work" ] || [ "$compactions" -lt 2 ] || exit 0
+# Said once, so that a session told to stop can. A work session hears it once per ask: stop_hook_active
+# stays true through a turn this hook extended. Any other chat, or an unwritable mark, goes by that flag.
+[ -z "$work" ] || [ ! -e "$state_dir/told-$n" ] || exit 0
+if [ -z "$work" ] || ! touch "$state_dir/told-$n" 2>/dev/null; then
+  jq -e '.stop_hook_active == true' >/dev/null 2>&1 <<<"$input" && exit 0
+fi
+if [ -n "$work" ]; then
+  echo "Ask #$n \"$title\" is next and nobody has it: claim it (\`scripts/asks.sh claim $n\`) and go on. If the front desk told you to stop, stop." >&2
+else
+  echo "Ask $n has no work session: if one is open and hasn't said ready (skill \`run-asks\`), send it there; only if there is none, open one. It is #$n, $title. Write its id in the Session line. Only the front desk does this; any other chat reports to it (or to Adam) and stops." >&2
+fi
 exit 2
