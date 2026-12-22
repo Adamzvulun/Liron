@@ -34,7 +34,7 @@ New code takes every size from here. A screen that is rebuilt moves to it, and n
 
 ## Corners
 - `--radius-small`, 8 px: a field, a small box inside a panel.
-- `--radius-card`, 14 px: the cards there are today. The new look's boards have cut corners instead (`.board`, below).
+- `--radius-card`, 14 px: the cards there are today. The new look's boards have cut corners instead (`.wood-board`, below).
 - No pills. The ones left go when their screen changes. A circle (`50%`) is fine.
 
 ## Titles
@@ -55,7 +55,7 @@ The look Adam approved ([ADR 0071](../decisions/0071-the-city-in-pictures.md)), 
 
 - `--cream-soft` is for second lines. `--coral` says that something is wrong or missing, on dark wood only.
 - `--board-line`, `--board-edge`, `--board-dash`, `--plank-edge` and `--plank-off-edge` are for lines, never words.
-- `.board` draws the board: cut corners, a dark line and a lighter one inside it (`src/core/art/board.svg`, nine slices).
+- `.wood-board` draws the board: cut corners, a dark line and a lighter one inside it (`src/core/art/board.svg`, nine slices).
 - `tests/theme-colors.test.ts` holds every pair in the table to 4.5 to 1. Add a pair there before using it.
 
 ## Screen widths
