@@ -279,11 +279,12 @@ case "$*" in
 *mergeable_state*) echo clean ;;
 *base.ref*) echo dev ;;
 *head.ref*) echo feature ;;
-*'"all checks"'*)
-  n=$(cat "${calls}.seen" 2>/dev/null || echo 0); echo $((n + 1)) >"${calls}.seen"
-  [ "$n" -ge "$(cat "${calls}.after")" ] && echo 1 || echo 0 ;;
-*total_count*) echo 1 ;;
-*'!="completed"'*) echo 0 ;;
+*check-runs*)
+  # Each call sees the next snapshot (the last one stays), read with the script's own filter.
+  n=$(($(cat "${calls}.seen" 2>/dev/null || echo 0) + 1)); echo "$n" >"${calls}.seen"
+  while [ ! -f "${calls}.$n" ]; do n=$((n - 1)); done
+  for filter; do :; done
+  jq -r "$filter" "${calls}.$n" ;;
 */merge*) echo 'merged: true' ;;
 esac
 `,
@@ -292,17 +293,31 @@ esac
     // No real waiting between polls.
     put('.git/bin/sleep', '#!/bin/sh\n');
     chmodSync(join(repo, '.git', 'bin', 'sleep'), 0o755);
-    // How many times the script has asked for `all checks` before GitHub has made it.
-    const appearsAfter = (polls: number) => {
-      put('.git/gh-calls.after', String(polls));
-      rmSync(`${calls}.seen`, { force: true });
+    // What GitHub answers, poll by poll: each run's name and conclusion (null: not finished).
+    type Runs = Record<string, string | null>;
+    const done: Runs = { check: 'success', 'browser (timing)': 'skipped' };
+    const green: Runs = { ...done, 'all checks': 'success' };
+    const github = (...polls: Runs[]) => {
       rmSync(calls, { force: true });
+      rmSync(`${calls}.seen`, { force: true });
+      for (let n = 1; n <= 9; n++) rmSync(`${calls}.${n}`, { force: true });
+      polls.forEach((runs, i) => {
+        const check_runs = Object.entries(runs).map(([name, conclusion]) => ({
+          name,
+          conclusion,
+          status: conclusion ? 'completed' : 'queued',
+        }));
+        const snapshot = { total_count: check_runs.length, check_runs };
+        put(`.git/gh-calls.${i + 1}`, JSON.stringify(snapshot));
+      });
     };
-    appearsAfter(0);
+    github(green);
     const merge = () =>
       spawnSync(join(repo, 'scripts', 'merge-when-green.sh'), ['1', sha, 'squash', 'Title'], {
         env: { ...env, PATH: `${join(repo, '.git', 'bin')}:${process.env.PATH}` },
         encoding: 'utf8',
+        // A script that never stops waiting fails the test instead of hanging it.
+        timeout: 4000,
       }).stdout;
 
     expect(merge()).toContain('NOT MERGED: no reviewer PASS');
@@ -310,13 +325,21 @@ esac
     verdict(sha);
     expect(merge()).toContain('merged: true');
 
-    // Every run has finished, but `all checks` isn't made yet: it waits for it.
-    appearsAfter(3);
+    // Every run has finished, but `all checks` isn't made yet, then is queued: it waits for it.
+    const queued = { ...done, 'all checks': null };
+    github(done, done, queued, queued, green);
     expect(merge()).toContain('merged: true');
-    expect(readFileSync(`${calls}.seen`, 'utf8').trim()).toBe('4');
+
+    for (const conclusion of ['failure', 'skipped', 'neutral']) {
+      github({ ...done, 'all checks': conclusion });
+      expect(merge(), conclusion).toContain('NOT MERGED: red checks: all checks');
+      expect(readFileSync(calls, 'utf8')).not.toContain('/merge ');
+    }
+    github({ ...green, check: 'cancelled' });
+    expect(merge()).toContain('NOT MERGED: red checks: check');
 
     // A PR whose CI ran before the job existed: refused, with what to do, and nothing merged.
-    appearsAfter(1000);
+    github(done);
     expect(merge()).toContain("NOT MERGED: no 'all checks' run");
     expect(readFileSync(calls, 'utf8')).not.toContain('/merge ');
   });

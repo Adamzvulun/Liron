@@ -8,7 +8,7 @@ const ADD = 'Add the new job’s id to `needs` of `all-checks` in .github/workfl
 
 const yml = readFileSync('.github/workflows/ci.yml', 'utf8');
 // Each job's id and its lines: the two-space keys under `jobs:`.
-const parts = yml.slice(yml.indexOf('\njobs:\n')).split(/^ {2}([\w-]+):$/m);
+const parts = yml.slice(yml.indexOf('\njobs:\n')).split(/^ {2}([\w-]+):[ \t]*(?:#.*)?$/m);
 const jobs = new Map<string, string>();
 for (let i = 1; i < parts.length; i += 2) jobs.set(parts[i] ?? '', parts[i + 1] ?? '');
 const gate = jobs.get('all-checks') ?? '';
@@ -30,6 +30,12 @@ describe('the `all checks` job', () => {
 
   it('runs even after a failed or cancelled job', () => {
     expect(gate).toMatch(/^ {4}if: always\(\)$/m);
+  });
+
+  it('is given every needed job’s result, and no job hides a failure from it', () => {
+    expect(gate).toContain("RESULTS: ${{ join(needs.*.result, ' ') }}");
+    // Such a job reports success to `needs` while its own check is red.
+    expect(yml).not.toContain('continue-on-error');
   });
 
   it.each([
@@ -54,6 +60,6 @@ describe('the `all checks` job', () => {
     const made = [...jobs].flatMap(checkNames);
     expect(made).toContain('browser (timing)');
     for (const name of required) expect(made, `the rule asks for “${name}”`).toContain(name);
-    expect(required).toContain('all checks');
+    expect(required).toEqual(['all checks']);
   });
 });
