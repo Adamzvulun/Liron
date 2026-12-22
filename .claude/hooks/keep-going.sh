@@ -27,6 +27,7 @@ if [ "$session" = "$me" ]; then
   [[ $compactions =~ ^[0-9]+$ ]] || compactions=0
   {
     echo "Ask #$n still has work: $title"
+    echo "If your setup is incomplete, tell the front desk and stop."
     [ -z "$next" ] || echo "Next: $next"
     if [ "$compactions" -ge 2 ]; then
       echo "This session has been compacted $compactions times. Finish the step in hand, let the agents end, push everything, write Next so a session with no memory can go on from it, set Session to \`none\`, and send the front desk \`Ask $n: ready for the next session\`. Never open it yourself (skill \`run-asks\`)."

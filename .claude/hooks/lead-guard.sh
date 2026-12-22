@@ -148,13 +148,13 @@ tokens() {
 # A merge or a push to dev or main by one command of a chain. Words are matched, so a commit
 # message or a search that mentions one passes.
 check_merge() {
-  local cmd=${1##*/} a next='' method='' body='' path='' at=$dir branch ref
+  local cmd=${1##*/} a next='' method='' body='' mutation='' at=$dir branch ref
   local -a args=()
   shift
   case "$cmd" in
   gh)
     for a; do
-      case "$a" in *mergePullRequest* | *enablePullRequestAutoMerge* | *mergeBranch*) path=graphql ;; esac
+      case "$a" in *mergePullRequest* | *enablePullRequestAutoMerge* | *mergeBranch*) mutation=1 ;; esac
       case "$next" in
       method) method=$a next=''; continue ;;
       skip) next=''; continue ;;
@@ -171,7 +171,7 @@ check_merge() {
     done
     [[ ${args[0]-} != pr || ${args[1]-} != merge ]] || refuse "$merging"
     [ "${args[0]-}" = api ] || return 0
-    [ "$path" != graphql ] || refuse "$merging"
+    [[ ${args[1]-} != graphql || -z $mutation ]] || refuse "$merging"
     method=${method^^}
     [ -n "$method" ] || method=${body:+POST}
     for a in "${args[@]:1}"; do
@@ -195,7 +195,9 @@ check_merge() {
       elif [[ $a != -* ]]; then args+=("$a"); fi
     done
     [ "${args[0]-}" = push ] || return 0
-    branch=$(env -u GIT_DIR -u GIT_WORK_TREE git -C "${at:-.}" symbolic-ref --short -q HEAD 2>/dev/null)
+    # After a `cd` this can't follow, the branch is unknown and passes.
+    branch=
+    [ -z "$at" ] || branch=$(env -u GIT_DIR -u GIT_WORK_TREE git -C "$at" symbolic-ref --short -q HEAD 2>/dev/null)
     # No refspec pushes the current branch.
     [ "${#args[@]}" -gt 2 ] || args=(push "${args[1]-origin}" HEAD)
     for ref in "${args[@]:2}"; do

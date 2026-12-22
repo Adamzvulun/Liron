@@ -265,6 +265,7 @@ describe('keep-going.sh', () => {
       'ask:waiting',
       'close it with proof',
       'send the front desk',
+      'If your setup is incomplete, tell the front desk and stop.',
     ])
       expect(stderr).toContain(text);
     // Again on a repeat: Claude Code has its own limit.

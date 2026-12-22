@@ -35,7 +35,8 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-const guard = (input: string) => spawnSync(hook, [], { input, encoding: 'utf8' });
+const guard = (input: string, from?: string) =>
+  spawnSync(hook, [], { input, encoding: 'utf8', cwd: from });
 const call = (tool_name: string, tool_input: object, agent_type?: string) =>
   guard(JSON.stringify({ tool_name, tool_input, agent_type, cwd: repo })).status;
 const write = (path: string, agent?: string) => call('Write', { file_path: path }, agent);
@@ -200,6 +201,7 @@ describe('lead guard: merging only through the script', () => {
     'gh api repos/o/r/pulls/5',
     'gh api -X PUT repos/o/r/pulls/5/update-branch',
     'gh api -f title=x repos/o/r/pulls',
+    'gh api repos/o/r/issues/1/comments -f body="the guard refuses mergePullRequest"',
     'gh pr view 5',
     'git push -u origin claude/dev-tools',
     'git push origin dev:claude/copy',
@@ -222,6 +224,22 @@ describe('lead guard: merging only through the script', () => {
       for (const command of ['git push', 'git push origin', 'git push origin HEAD'])
         expect(bash(`cd ${other} && ${command}`), `${command} on ${branch}`).toBe(status);
     }
+  });
+
+  it('lets a push pass when it can’t tell the directory, even from a checkout on dev', () => {
+    execFileSync('git', ['-C', repo, 'symbolic-ref', 'HEAD', 'refs/heads/dev']);
+    expect(bash('git push -u origin HEAD')).toBe(2);
+    for (const command of [
+      'cd "$WT" && git push -u origin HEAD',
+      'cd ~/x && git push',
+      'git -C "$WT" push origin HEAD',
+      'git -C ~/x push',
+    ]) {
+      // The hook itself runs in a checkout on dev too: that branch mustn't stand in.
+      const input = { tool_name: 'Bash', tool_input: { command }, cwd: repo };
+      expect(guard(JSON.stringify(input), repo).status, command).toBe(0);
+    }
+    expect(bash('cd "$WT" && git push origin dev')).toBe(2);
   });
 
   it('refuses the merge tools', () => {
