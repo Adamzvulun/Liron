@@ -91,3 +91,16 @@
 .ir__bars li {
   grid-template-columns: 28px 1fr 76px;
 }
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  .ir__lamp.is-right {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .ir__lamp.is-wrong {
+    border-style: dashed;
+  }
+}

@@ -606,3 +606,17 @@ button.hall__door:active {
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  .hall__meter span {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .tower__dial button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
