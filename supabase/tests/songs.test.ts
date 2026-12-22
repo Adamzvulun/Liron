@@ -218,7 +218,9 @@ describe('claim_song', () => {
   });
 
   it('stops new songs past 7 hours of video a day, counting 10 minutes at most each', async () => {
-    await db.query(`insert into song_site_days (day, video_seconds) values (now()::date, 24700)`);
+    await db.query(
+      `insert into song_site_days (day, video_seconds) values ((now() at time zone 'utc')::date, 24700)`,
+    );
     expect(await claim(A, 1, 36000)).toBe('site-limit');
     expect(await db.query('select 1 from songs')).toMatchObject({ rows: [] });
     expect(await db.query('select 1 from songbook')).toMatchObject({ rows: [] });

@@ -55,6 +55,10 @@ export function titleForLevel(level: number): string {
   return TITLES.find(([min]) => level >= min)?.[1] ?? 'Wanderer';
 }
 
+/** At most this much counts a day, all subjects together (#731; the database's record_progress). */
+export const DAILY_XP_CAP = 3000;
+export const DAILY_MINUTES_CAP = 300;
+
 export const DEFAULT_DAILY_GOAL = 15;
 export const DAILY_GOAL_CHOICES = [5, 10, 15, 20, 30, 45, 60] as const;
 export const DAILY_CHEST_GOLD = 20;

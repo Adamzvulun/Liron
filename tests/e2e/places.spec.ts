@@ -66,6 +66,9 @@ test.describe('places in the city (#25)', () => {
     await signedIn(page);
     await page.goto('/');
     const arena = page.getByRole('link', { name: 'The Arena' });
+    // The page's first load is not part of the 5 seconds below (#1110): on a busy machine it
+    // took them all. The name is in the top bar, inside the square.
+    await page.getByText('Adam', { exact: true }).waitFor();
     // On a phone the sign is small on the scaled square; its tap area reaches past the drawn
     // sign, so a thumb just above or below it still finds it (WCAG 2.5.8, review 2026-11-15).
     // The phone's square pans, and the Arena starts off-screen. The square can rescale as the

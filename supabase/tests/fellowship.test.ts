@@ -874,7 +874,9 @@ describe('the weekly league (#571)', () => {
 
   it('counts Monday to today only, and gives your last week apart', async () => {
     await befriend(A, B);
-    const today = ((await rows(`select now()::date as d`))[0] as { d: Date | string }).d;
+    const today = (
+      (await rows(`select (now() at time zone 'utc')::date as d`))[0] as { d: Date | string }
+    ).d;
     const dow = (new Date(today).getUTCDay() + 6) % 7; // days since Monday
     await earn(A, 0, 5); // Monday
     if (dow > 0) await earn(A, dow, 7); // today

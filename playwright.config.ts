@@ -6,8 +6,9 @@ const PORT = Number(process.env.E2E_PORT ?? 4173);
 /**
  * The specs that check how things look or work on a phone: each has phone-only steps or
  * measures the screen. On a pull request into `dev`, CI runs only these on the phone, and every
- * spec on the desktop; a release PR into `main` (PHONE_ALL=1), and every local run, runs every
- * spec on both (ADR 0005). `tests/phone-specs.test.ts` keeps this list honest.
+ * spec on the desktop; a release PR into `main`, the checkpoint on `dev` (both PHONE_ALL=1) and
+ * every local run run every spec on both (ADR 0005). `tests/phone-specs.test.ts` keeps this list
+ * honest.
  */
 export const PHONE_SPECS = [
   'admin',
