@@ -1232,14 +1232,15 @@ export async function settleHeard(
     second.lines.map((l) => l.ar),
   );
   const settled = await askClaude(c, SETTLE_RULES, user, SETTLE_SCHEMA);
-  // No room for Claude after all: a later settle may try again, as after a busy listen.
-  return settled === NO_BUDGET ? ('busy' as const) : validateSettled(settled, heard);
+  if (settled !== NO_BUDGET) return validateSettled(settled, heard);
+  // The listen is paid: the settle comes back only if the next open will stop before paying again.
+  return (await claudeOn(c)) ? null : ('busy' as const);
 }
 
 /**
  * A second listen by the other model, then Claude settles the two transcripts word by word.
  * The first listen's times stay. begin_settle lets one settle run per song (release_settle
- * gives it back when the second listen was busy, or the budget had no room by then).
+ * gives it back when the second listen was busy, or the budget reached 80% during it).
  */
 async function settle(c: Ctx, video: string, attempt: number) {
   const key = c.env.GEMINI_SONGS_API_KEY;

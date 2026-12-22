@@ -384,6 +384,7 @@ const explainedFor = (n: number) => ({
 function world(w: World) {
   const calls: string[] = [];
   let spent = w.spent ?? 0;
+  let begun = false;
   const f = vi.fn<typeof fetch>(async (input, init) => {
     const url = String(input);
     const rpc = /\/rpc\/(\w+)/.exec(url)?.[1];
@@ -417,6 +418,9 @@ function world(w: World) {
       spent += a.p_micro;
       return json('2026-12-01');
     }
+    // Once per song, like the SQL, until released.
+    if (rpc === 'begin_settle') return json(!begun && (begun = true));
+    if (rpc === 'release_settle') begun = false;
     if (rpc === 'fix_song_word') return json('11111111-1111-1111-1111-111111111111');
     if (rpc) return new Response('null');
     if (url.includes('/rest/v1/songs?')) return json(w.song ? [w.song] : []);
@@ -446,7 +450,7 @@ function world(w: World) {
       env,
       f as unknown as typeof fetch,
     );
-  return { f, calls, call, spent: () => spent };
+  return { f, calls, call, spent: () => spent, fill: (n: number) => (spent = n) };
 }
 
 const READY = {
@@ -462,6 +466,11 @@ const READY = {
   explained: [],
   dialect: null,
 };
+const HEARD_A = gem({
+  singing: true,
+  arabic: true,
+  lines: [{ start: '00:01.0', end: '00:02.0', ar: A }],
+});
 const claudeSays = (o: unknown) => ({
   body: {
     stop_reason: 'end_turn',
@@ -1124,15 +1133,37 @@ describe('handle', () => {
     expect(spent.calls).toContain('generativelanguage.googleapis.com');
     expect(spent.calls).not.toContain('release_settle');
 
-    // Another call took the budget after the settle began: it waits for a later open too.
+    // Other calls filled the budget during the listen: the next open stops before paying.
     const full = world({
       song: READY,
-      gemini: () =>
-        gem({ singing: true, arabic: true, lines: [{ start: '00:01.0', end: '00:02.0', ar: A }] }),
-      rpc: { begin_settle: true, reserve_song_spend: null as unknown as object },
+      gemini: () => {
+        full.fill(9_000_000);
+        return HEARD_A;
+      },
     });
     await full.call({ op: 'settle' });
     expect(full.calls).toContain('release_settle');
+  });
+
+  it('a settle refused its reservation under 80% stays spent, so Gemini is paid once', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // The call's most doesn't fit a $3 budget at $2.35; or the database has no reservation yet.
+    const absent: World = { rpc: { reserve_song_spend: { status: 404, body: {} } } };
+    const cases: [World, Env][] = [
+      [{ spent: 2_350_000 }, { ...ENV, SONGS_CLAUDE_MONTHLY_USD: '3' }],
+      [absent, ENV],
+    ];
+    for (const [over, env] of cases) {
+      const w = world({ song: READY, gemini: () => HEARD_A, ...over });
+      await w.call({ op: 'settle' }, env);
+      await w.call({ op: 'settle' }, env);
+      expect(gemUrls(w)).toHaveLength(1);
+      expect(w.calls).not.toContain('api.anthropic.com');
+    }
+    const w = world({ song: READY, gemini: () => gem(explainedFor(2)), ...absent });
+    expect(await (await w.call({ op: 'explain' })).json()).toEqual({ state: 'ready', left: 0 });
+    expect(w.calls).not.toContain('api.anthropic.com');
+    log.mockRestore();
   });
 
   it('a paste that lands during a settle is kept', async () => {
@@ -1245,6 +1276,25 @@ describe('handle', () => {
     await w.call({ op: 'explain' });
     expect(w.calls).not.toContain('generativelanguage.googleapis.com');
     expect(w.spent()).toBe(140);
+    // Cut off, but billed: the real cost, settled in the month it was reserved in.
+    const answer = claudeSays(explainedFor(2)).body;
+    const cut = world({ song: READY, claude: { body: { ...answer, stop_reason: 'max_tokens' } } });
+    await cut.call({ op: 'explain' });
+    expect(cut.spent()).toBe(140);
+    const settle = cut.f.mock.calls.find((c) => String(c[0]).includes('settle_song_spend'));
+    expect(JSON.parse(String(settle?.[1]?.body)).p_month).toBe('2026-12-01');
+  });
+
+  it('a spend that can’t be settled still saves the answer', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const w = world({
+      song: READY,
+      claude: claudeSays(explainedFor(2)),
+      rpc: { settle_song_spend: { status: 500, body: {} } },
+    });
+    expect(await (await w.call({ op: 'explain' })).json()).toEqual({ state: 'ready', left: 0 });
+    expect(w.calls).toContain('save_song_explained');
+    log.mockRestore();
   });
 
   it('two calls at once can’t both use the last of the budget', async () => {
