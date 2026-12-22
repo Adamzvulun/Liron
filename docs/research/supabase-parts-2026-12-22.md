@@ -14,7 +14,7 @@ Three production builds of the same commit (`7a53fe3`), 1 kB = 1000 bytes:
 | `auth-js` and `postgrest-js` at startup, the rest when first needed | 559.1 kB | **166.6 kB** |
 | `supabase-js` kept, its other parts swapped for empty stand-ins by a build setting | 569.0 kB | 170.1 kB |
 
-- What loads later: the live connection, 16.6 kB, when a wire or a friend's house opens; file storage, 7.1 kB, when a private recording is first played.
+- What loads later: the live connection, 16.6 kB, when a wire or a friend's house opens; file storage, 7.1 kB, when a lesson with private recordings opens.
 - The third row is the most a build setting could save, because the stand-ins do nothing. Real ones would have to imitate the library's classes and be checked at each update, for a smaller gain.
 - The second build was tried in full: `wire.ts`, `liveLink.ts` and `privateContent.ts` used the late parts, and the login, switch-account, invite, wire, visiting-live, hear-it and arabic-words browser tests passed (110, desktop and phone, against the tests' fake server). They start from a session stored under today's name.
 - Not measured: the time saved on a phone, and the real servers. #1063 checks a kept sign-in and a recording on the dev site.
@@ -27,10 +27,10 @@ Read in the installed source (`supabase-js/src/SupabaseClient.ts`, `lib/fetch.ts
 - **Every data and file call:** `apikey`, and `Authorization` with the player's token, read through `auth.getSession()` just before the call, which renews a token that has run out. Signed out, the key stands in for the token.
 - **The live connection:** the address with `ws` for `http`, `params.apikey`, the token as a callback, and `setAuth()` again when the token is renewed or the player signs in or out. Without that an open wire is cut off when its token runs out.
 - **Defaults:** schema `public`; the data client's own retries, with no timeout. The header `X-Client-Info` only names the library in Supabase's logs, and can go.
-- **The type `SupabaseClient`:** 39 files name it, tests included. `auth`, `from` and `rpc` of the separate packages fit that type as they are (checked with `tsc`), so a narrow type of our own replaces it.
-- **No import of the whole library's code:** one `import { isAuthApiError } from '@supabase/supabase-js'` (today in `accounts.ts`) can bring parts back into the startup script. With the package gone from `package.json` it can't happen.
+- **The type `SupabaseClient`:** 39 files in `src/` name it, tests included. `auth`, `from` and `rpc` of the separate packages fit that type as they are (checked with `tsc`), so a narrow type of our own replaces it.
+- **No import of the whole library's code:** one `import { isAuthApiError } from '@supabase/supabase-js'` (today in `accounts.ts`) can bring parts back into the startup script. A lint rule on `src/` stops it. The package itself stays, as a development dependency: `scripts/content/upload-private.ts`, `scripts/tarab/pack.ts` and `supabase/tests/schema.test.ts` use it, and none of them reaches a player.
 
 ## Risks
 - About 40 lines of ours replace the library's glue. A change Supabase makes there (how a key is sent, say) becomes ours to follow. The four packages must be updated together, at one version.
-- The first private recording waits for 7 kB more. It already waits for a signed link from the server, so playing after a tap is no different on an iPhone.
+- The first lesson with private recordings waits for 7 kB more before its signed links are asked for. Playing after a tap is no different on an iPhone: the links are fetched before it.
 - An open tab may ask for a part that a release removed. #990's reload covers it, if #1063 calls it.

@@ -58,7 +58,7 @@ const CORNER =
   /^(var\(--radius-(small|card)\)|0|50%|inherit)(\s+(var\(--radius-(small|card)\)|0))*$/;
 const TEXT = /^(var\(--text-(xs|sm|md|lg|xl|2xl|3xl)\)|inherit)$/;
 /** The `font` shorthand sets a size too, unless it is only `inherit`. */
-const FONT = /^inherit$|(^|\s)var\(--text-(xs|sm|md|lg|xl|2xl|3xl)\)/;
+const FONT = /^inherit$|^([\w-]+\s+)*var\(--text-(xs|sm|md|lg|xl|2xl|3xl)\)/;
 
 function count(sheet: string): [number, number, number] {
   const css = sheet.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*!important/g, '');
@@ -67,7 +67,7 @@ function count(sheet: string): [number, number, number] {
     // A @font-face's `font-family` and `font-weight` don't match: only `font` and `font-size` do.
     raw(css, 'font-size', TEXT).length + raw(css, 'font', FONT).length,
     radii.length,
-    radii.filter((value) => /\b99+px/.test(value)).length,
+    radii.filter((value) => /\b(99+px|100(px|vmax|vw|vh|em|rem))/.test(value)).length,
   ];
 }
 
@@ -81,6 +81,9 @@ describe('the design scale', () => {
     expect(count('a { font-size: 15px; border-radius: 999px }')).toEqual([1, 1, 1]);
     expect(count('a { font: 700 1rem/1.4 var(--font-ui); border-top-left-radius: 6px; }')).toEqual([
       1, 1, 0,
+    ]);
+    expect(count('a { font: 700 15px / var(--text-sm) serif; border-radius: 100vmax }')).toEqual([
+      1, 1, 1,
     ]);
     expect(
       count(`/* font-size: 15px; */ a { font: inherit; font-size: var(--text-sm); font-weight: 700;
@@ -104,6 +107,15 @@ describe('the design scale', () => {
 
   it('grows with the reader’s own text size: the root is a share of it, not a fixed size', () => {
     expect(readFileSync('src/core/theme.css', 'utf8')).toMatch(/^ {2}font-size: 112\.5%;$/m);
+  });
+
+  it('keeps the scale in one place: no other sheet sets its tokens', () => {
+    const own = sheets.filter((file) =>
+      /--(text-(xs|sm|md|lg|xl|2xl|3xl)|radius-(small|card)|space-\d)\s*:/.test(
+        readFileSync(file, 'utf8'),
+      ),
+    );
+    expect(own).toEqual(['src/core/theme.css']);
   });
 
   it('lists only files that exist', () => {
