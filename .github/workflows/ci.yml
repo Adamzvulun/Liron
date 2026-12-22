@@ -8,8 +8,8 @@
 # included, are free.
 #
 # Fast (2026-11-18, Adam: "16 minutes is way too long"): jobs side by side instead of one
-# after another. `check` (lint, types, unit tests), the browser tests in three parts, and the
-# `@timing` tests alone. Each job pays its own set-up, so the total minutes stay about what one
+# after another. `check` (lint, types, unit tests), the browser tests in three parts, the
+# `@timing` tests alone, and the specs the PR changed, five times each. Each job pays its own set-up, so the total minutes stay about what one
 # long job cost, while the wait is the longest job's. On a PR into `dev` the phone runs only the
 # specs that check the phone (PHONE_SPECS in playwright.config.ts); a release PR into `main`
 # runs every spec on both. Numbers in docs/process/CI.md.
@@ -52,7 +52,7 @@ jobs:
 
   browser:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.part == 'changed specs' && 25 || 15 }}
     strategy:
       fail-fast: false
       matrix:
@@ -68,6 +68,9 @@ jobs:
           # They measure speed, and tests running beside them would slow the page they time.
           - part: timing
             args: --grep @timing --workers 1
+          # The specs this PR changed, five times each with no second try, so a test that
+          # only passes sometimes is seen before it merges (#1087). Nothing to do otherwise.
+          - part: changed specs
     name: browser (${{ matrix.part }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,14 +78,29 @@ jobs:
           fetch-depth: 0
       # Docs only: every changed file is under docs/ or ends in .md. --no-renames lists a moved
       # file's old path too, so moving code into docs/ still runs everything.
+      # For `changed specs`, "full" means there is something to repeat. A release PR into `main`
+      # has nothing: its specs were repeated on their own PRs into `dev`.
       - id: scope
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
+          PART: ${{ matrix.part }}
         run: |
           full=true
           if [ -n "$BASE" ]; then
             changed=$(git diff --name-only --no-renames "$BASE" HEAD)
             if [ -n "$changed" ] && ! echo "$changed" | grep -qvE '^docs/|\.md$'; then full=false; fi
+          fi
+          if [ "$PART" = 'changed specs' ]; then
+            full=false
+            specs=''
+            if [ "$GITHUB_BASE_REF" != main ]; then
+              # On its own line: a failure here must fail the step, not read as "none".
+              list=$(bash scripts/changed-specs.sh "$BASE")
+              specs=$(echo "$list" | xargs)
+            fi
+            if [ -n "$specs" ]; then full=true; fi
+            echo "specs=$specs" >> "$GITHUB_OUTPUT"
+            echo "Specs to repeat: ${specs:-none}"
           fi
           echo "full=$full" >> "$GITHUB_OUTPUT"
           echo "Full check: $full"
@@ -113,11 +131,20 @@ jobs:
         run: timeout -k 10 120 npx playwright install --with-deps chromium || npx playwright install chromium
       # Playwright builds the app first (with the fake Supabase address), so the build is checked
       # here too.
-      - if: steps.scope.outputs.full == 'true'
+      - if: steps.scope.outputs.full == 'true' && matrix.part != 'changed specs'
         run: npx playwright test ${{ matrix.args }}
         env:
           CI: true
           PHONE_ALL: ${{ github.base_ref == 'main' && '1' || '' }}
+      # The same projects as above (the config picks them). The @timing tests again alone on one
+      # worker; a spec may have tests of only one kind, hence --pass-with-no-tests.
+      - if: steps.scope.outputs.full == 'true' && matrix.part == 'changed specs'
+        run: |
+          npx playwright test $SPECS --grep-invert @timing --repeat-each 5 --retries 0 --pass-with-no-tests
+          npx playwright test $SPECS --grep @timing --workers 1 --repeat-each 5 --retries 0 --pass-with-no-tests
+        env:
+          CI: true
+          SPECS: ${{ steps.scope.outputs.specs }}
       - if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
