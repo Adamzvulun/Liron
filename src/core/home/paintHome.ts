@@ -97,6 +97,9 @@ function placed(layout: Layout, defs: ReadonlyMap<string, PieceDef>) {
       continue;
     }
     if (!('origin' in piece) || !piece.origin) continue;
+    // The database already takes a bigger floor (ADR 0069); past this one's edge the picture
+    // would be drawn huge or nowhere, so it waits for the room that holds it (#1029).
+    if (p.at[0] + def.size[0] > ROOM.cols || p.at[1] + def.size[1] > ROOM.rows) continue;
     const still = !!home && isFloor(home) && home.at[0] === p.at[0] && home.at[1] === p.at[1];
     const svg = wrap(art, still ? '' : moveFloor(piece.origin, p.at, def.size));
     if (def.place === 'rug') rugs.push(svg);
