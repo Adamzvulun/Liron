@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -38,14 +38,22 @@ function repo(files: Record<string, string>) {
   git('init', '-q');
   symlinkSync(resolve('node_modules'), join(dir, 'node_modules'));
   const base = commit({ 'package.json': '{ "type": "module" }\n', ...files });
-  const run = (from = base) => {
+  // Not spawnSync: the cases of the way out run side by side, each in its own repo.
+  const run = async (from = base) => {
     const summary = join(mkdtempSync(join(tmpdir(), 'rtg-summary-')), 'summary.md');
     dirs.push(dirname(summary));
-    const { status, stdout } = spawnSync(process.execPath, [script, from, 'HEAD'], {
-      cwd: dir,
-      encoding: 'utf8',
-      // As on CI, where vitest writes no snapshot that is missing.
-      env: { ...process.env, CI: 'true', GITHUB_STEP_SUMMARY: summary },
+    const { status, stdout } = await new Promise<{ status: unknown; stdout: string }>((done) => {
+      execFile(
+        process.execPath,
+        [script, from, 'HEAD'],
+        {
+          cwd: dir,
+          // As on CI, where vitest writes no snapshot that is missing.
+          env: { ...process.env, CI: 'true', GITHUB_STEP_SUMMARY: summary },
+        },
+        // The exit code, or what stopped it from having one: both are asserted on.
+        (error, stdout) => done({ status: error ? error.code : 0, stdout }),
+      );
     });
     let md = '';
     try {
@@ -63,9 +71,9 @@ const test = (imports: string, body: string) =>
 const of = (lines: string[], file: string) => lines.filter((l) => l.includes(file)).join('\n');
 
 describe('the new tests against the old code', () => {
-  let result: ReturnType<ReturnType<typeof repo>['run']>;
+  let result: Awaited<ReturnType<ReturnType<typeof repo>['run']>>;
   let worktrees = '';
-  beforeAll(() => {
+  beforeAll(async () => {
     const r = repo({
       'src/math.ts': 'export const add = (a: number, b: number) => a - b;\n',
       'src/private.ts': 'const secret = () => 1;\nexport const open = () => secret();\n',
@@ -181,7 +189,7 @@ describe('the new tests against the old code', () => {
         "it('comes slowly', async () => { await expect(slow()).resolves.toBe(1); });",
       ),
     });
-    result = r.run();
+    result = await r.run();
     worktrees = r.git('worktree', 'list');
   }, SLOW);
 
@@ -254,22 +262,22 @@ describe('the new tests against the old code', () => {
   });
 });
 
-describe('the way out, and when there is nothing to run', () => {
+describe.concurrent('the way out, and when there is nothing to run', () => {
   const code = { 'src/a.ts': 'export const a = 1;\n' };
   const same = test("import { a } from './a.ts';", "it('is a', () => expect(a).toBeDefined());");
 
   it(
     'takes a reason from the newest commit, for one file or all of them, and shows it',
-    () => {
+    async () => {
       const r = repo(code);
       r.commit({ 'src/a.test.ts': same }, 'x\n\nNo behavior change: only <b>moved</b> 100%');
-      const all = r.run();
+      const all = await r.run();
       expect(all.status).toBe(0);
       expect(all.stdout).toMatch(/^::notice .*only <b>moved<\/b> 100%25/);
       expect(all.md).toContain('\\<b\\>moved');
 
       r.commit({}, 'y\n\nNo behavior change in src/a.test.ts: renamed');
-      const one = r.run();
+      const one = await r.run();
       expect(one.status).toBe(0);
       expect(one.stdout).toMatch(/src\/a\.test\.ts: not run on the old code.*renamed/);
     },
@@ -278,13 +286,13 @@ describe('the way out, and when there is nothing to run', () => {
 
   it(
     'says a reason covers the whole pull request, and what it left unrun',
-    () => {
+    async () => {
       const r = repo(code);
       r.commit({ 'src/a.ts': 'export const a = 2;\n' }, 'x\n\nNo behavior change: tidied');
-      expect(r.run().stdout).toMatch(/^::notice .*whole pull request.*tidied.*no test/);
+      expect((await r.run()).stdout).toMatch(/^::notice .*whole pull request.*tidied.*no test/);
       const many = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => [`src/${n}.test.ts`, same]));
       r.commit(many, 'y\n\nRemoved: the old page');
-      const out = r.run();
+      const out = await r.run();
       expect(out.status).toBe(0);
       expect(out.stdout).toMatch(
         /^::notice .*Removed \(the whole pull request\).*the old page.*src\/1\.test\.ts.*src\/5\.test\.ts and 2 more/,
@@ -296,19 +304,19 @@ describe('the way out, and when there is nothing to run', () => {
 
   it(
     'still wants a test for the code when one test file is excused',
-    () => {
+    async () => {
       for (const line of ['No behavior change in', 'Removed in']) {
         const r = repo(code);
         r.commit(
           { 'src/a.ts': 'export const a = 2;\n', 'src/a.test.ts': same },
           `x\n\n${line} src/a.test.ts: gone`,
         );
-        const out = r.run();
+        const out = await r.run();
         expect(out.stdout).toMatch(/src\/a\.test\.ts: not run on the old code.*gone/);
         expect(out.stdout).toMatch(/::error .*no test proves/);
         expect(out.status).toBe(1);
         r.commit({ 'tests/e2e/a.spec.ts': '// a\n' }, `x\n\n${line} src/a.test.ts: gone`);
-        expect(r.run().stdout).toContain('no unit tests to run on the old code');
+        expect((await r.run()).stdout).toContain('no unit tests to run on the old code');
       }
     },
     SLOW,
@@ -316,22 +324,22 @@ describe('the way out, and when there is nothing to run', () => {
 
   it(
     'counts the front page, the public scripts and the hooks as code, but not test data',
-    () => {
+    async () => {
       for (const file of ['public/first.js', 'welcome/tour.js', '.claude/hooks/guard.sh']) {
         const r = repo(code);
         r.commit({ [file]: '# looser\n' });
-        expect(r.run().stdout).toMatch(/^::error .*no test proves/);
+        expect((await r.run()).stdout).toMatch(/^::error .*no test proves/);
       }
       const r = repo(code);
       r.commit({ 'src/a.fixture.ts': 'export const b = 1;\n' });
-      expect(r.run().stdout).toMatch(/^Nothing to/);
+      expect((await r.run()).stdout).toMatch(/^Nothing to/);
     },
     SLOW,
   );
 
   it(
     'reads the branch’s newest commit under a merge commit, as on CI',
-    () => {
+    async () => {
       const r = repo(code);
       const main = r.git('branch', '--show-current');
       r.git('checkout', '-qb', 'pr');
@@ -339,7 +347,7 @@ describe('the way out, and when there is nothing to run', () => {
       r.git('checkout', '-q', main);
       r.commit({ 'src/b.ts': 'export const b = 1;\n' }, 'y\n\nNo behavior change: from the base');
       r.git('merge', '-q', '--no-ff', '--no-gpg-sign', 'pr', '-m', 'No behavior change: the merge');
-      const out = r.run('HEAD^1');
+      const out = await r.run('HEAD^1');
       expect(out.status).toBe(0);
       expect(out.stdout).toContain('from the branch');
     },
@@ -348,7 +356,7 @@ describe('the way out, and when there is nothing to run', () => {
 
   it(
     'compares a branch with where it left the base, however far the base has gone',
-    () => {
+    async () => {
       const r = repo(code);
       const main = r.git('branch', '--show-current');
       r.git('checkout', '-qb', 'pr');
@@ -364,7 +372,7 @@ describe('the way out, and when there is nothing to run', () => {
       // The same fix, and more, reached the base since.
       r.commit({ ...fixed, 'src/b.ts': 'export const b = 1;\n' });
       r.git('checkout', '-q', 'pr');
-      const out = r.run(main);
+      const out = await r.run(main);
       expect(out.stdout).toMatch(/^src\/a\.test\.ts: 1 of 1 /);
       expect(out.status).toBe(0);
     },
@@ -373,11 +381,11 @@ describe('the way out, and when there is nothing to run', () => {
 
   it(
     'refuses an empty reason, and one in an older commit',
-    () => {
+    async () => {
       const r = repo(code);
       r.commit({ 'src/a.test.ts': same }, 'x\n\nNo behavior change: said too early');
       r.commit({}, 'y\n\nNo behavior change:   \n\nmore\nNo behavior change in src/a.test.ts:');
-      const out = r.run();
+      const out = await r.run();
       expect(out.status).toBe(1);
       expect(out.stdout).toMatch(/^::error .*none of 1 tests/);
     },
@@ -386,11 +394,11 @@ describe('the way out, and when there is nothing to run', () => {
 
   it(
     'is red when vitest or git fails, and still takes its checkouts away',
-    () => {
+    async () => {
       const r = repo(code);
       r.commit({ 'src/a.test.ts': same });
       rmSync(join(r.dir, 'node_modules'));
-      expect(r.run()).toMatchObject({
+      expect(await r.run()).toMatchObject({
         status: 1,
         stdout: expect.stringMatching(/^::error .*vitest wrote no results/),
       });
@@ -401,17 +409,20 @@ describe('the way out, and when there is nothing to run', () => {
 
   it(
     'is red for code with no test, and green with a note when only browser specs changed',
-    () => {
+    async () => {
       const r = repo(code);
       r.commit({ 'docs/x.md': 'x\n' });
-      expect(r.run()).toMatchObject({ status: 0, stdout: expect.stringMatching(/^Nothing to/) });
+      expect(await r.run()).toMatchObject({
+        status: 0,
+        stdout: expect.stringMatching(/^Nothing to/),
+      });
       r.commit({ 'src/a.ts': 'export const a = 2;\n' });
-      expect(r.run()).toMatchObject({
+      expect(await r.run()).toMatchObject({
         status: 1,
         stdout: expect.stringMatching(/^::error .*no test proves/),
       });
       r.commit({ 'tests/e2e/a.spec.ts': '// a\n' });
-      expect(r.run()).toMatchObject({
+      expect(await r.run()).toMatchObject({
         status: 0,
         stdout: expect.stringMatching(/not run on the old code/),
       });

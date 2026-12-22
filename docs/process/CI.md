@@ -124,4 +124,6 @@ The same steps are `npm run lint`, `npm run typecheck`, `npm test`, `npm run bui
 - Seen flaky once, cause not found: the last chest's Collect in `hud.spec.ts` (#646) and the load-budget `@timing` test (first seen with PR #544). If one fails again, make it a root-cause task, not a pass on rerun. (`arabic-words.spec.ts`, “sentence-long choices stack”, first seen with PR #538: its cause was rounds drawn from short words; the test now gives only sentences.)
 - A bug fix starts with a test that fails without the fix. Tests are deterministic and test behavior.
 
+**The database tests’ database (#1114).** A test file starts it with `preparedDatabase()` (`supabase/tests/database.ts`): the first file of a run builds it from the shim and the migrations, dumps it into a temp folder that goes with the run, and every other file loads its own copy, about five times faster than building. The dump is named by the hash of the SQL, so a changed migration is never served an old one, and watch mode reruns on a change to the SQL. `schema.test.ts` still builds from nothing, with a player who was there before the migrations.
+
 `npm run coverage` shows which lines the unit tests reach (summary in the terminal, HTML in `coverage/`). It is a report, not a CI step or a gate ([ADR 0030](../decisions/0030-coverage-reports.md)).

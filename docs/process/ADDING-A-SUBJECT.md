@@ -46,7 +46,7 @@ One migration per change, each with its own version prefix (`supabase/migrations
 - **Event kinds** (`subject_event_kinds`): every event the subject reports, with a daily cap. Any other kind is ignored. A numbered trial `trial-N` gets its `requires` (trial N−1) by itself.
 - **Contract templates** (`contract_templates`), as in `contracts.json`. Use `requires_kind` for a drill that opens late, and `tier: 1` for the master contracts after the finale (ADR 0048).
 - **Rank gear and achievements:** `items` with a `rank` or `trial` milestone, and `achievements` with an `events` condition. Both are mirrored in `content/core/items.json` and `achievements.json`. Each piece of gear needs its art in `src/core/avatar/paint.ts` and its name in `looks.ts`.
-- Test it with PGlite (`supabase/tests/`), against the shim (`supabase-shim.sql`).
+- Test it with PGlite (`supabase/tests/`): `preparedDatabase()` gives the migrations on the shim (`supabase-shim.sql`).
 
 ## 6. The road
 

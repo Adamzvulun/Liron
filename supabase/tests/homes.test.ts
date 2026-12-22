@@ -1,6 +1,4 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   FURNITURE_PIECES,
@@ -14,15 +12,10 @@ import {
 } from '../../src/core/home/layout.ts';
 import { heldOf, withHeld } from '../../src/core/home/cozy.ts';
 import { BAD, EXTRA, GOOD, ROOF_BAD, ROOF_GOOD } from '../../src/core/home/layouts.fixture.ts';
+import { preparedDatabase } from './database.ts';
 
 // Homes in the database (task 7.3, #438; docs/game/the-home.md R7 and R9, ADR 0055). save_home
 // must accept and refuse exactly what the browser's checkLayout does, on the same cases.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 const A = '00000000-0000-0000-0000-0000000000a1';
 const B = '00000000-0000-0000-0000-0000000000b2';
@@ -70,9 +63,7 @@ async function refusal(who: string, layout: unknown, room = 'home'): Promise<unk
 }
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
   for (const id of [A, B, C]) {
     await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${id}@x.com`]);
   }

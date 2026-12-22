@@ -1,18 +1,11 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { MY_TABLES, NOT_INCLUDED } from '../../src/core/account/account.ts';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { preparedDatabase } from './database.ts';
 
 // Two players, one database (task 2.4, #325; fellowship-build.md §6, tests 1 and 2). Every list
 // below is read from the database itself, so a new table or function can't slip past: it fails
 // here until someone looks at it and adds it on purpose.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 const A = '00000000-0000-0000-0000-0000000000a1';
 const B = '00000000-0000-0000-0000-0000000000b2';
@@ -333,9 +326,7 @@ async function seed(id: string) {
 }
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
   await db.query('insert into auth.users (id, email) values ($1, $2)', [T, 't@example.com']);
   for (const [id, email] of [
     [A, 'a@example.com'],

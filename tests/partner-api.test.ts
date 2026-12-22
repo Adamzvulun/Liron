@@ -231,12 +231,19 @@ describe('the partner prompt', () => {
       }
       return groqSays('FB ON UR NEW JOB');
     }) as typeof fetch;
-    const t = Date.now();
+    // The limit it asks for is checked below; here it runs out at once.
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockImplementation((ms) => real(ms === REPLY_GEMINI_MS ? 10 : ms));
     expect(await json(await handle(request(reply), ENV, fetchFn))).toEqual({
       status: 200,
       body: { text: 'FB ON UR NEW JOB', left: 39 },
     });
-    expect(Date.now() - t).toBeLessThan(REPLY_GEMINI_MS + 1500);
+    expect(timeout).toHaveBeenCalledWith(REPLY_GEMINI_MS);
+    timeout.mockRestore();
+    // A few seconds, not the other services’ longer limit.
+    expect(REPLY_GEMINI_MS).toBeLessThanOrEqual(3000);
     expect(calls).toHaveLength(3);
   }, 10_000);
 

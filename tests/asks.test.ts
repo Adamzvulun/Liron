@@ -64,6 +64,15 @@ esac`,
   // Stand-ins for session-start, so nothing is installed or built.
   fake('uv', 'echo 0.9.108');
   fake('graphify', 'echo 0.9.108');
+  // session-start looks once a second for its (fake, instant) build to end. The first 30 looks of a
+  // repo come fast; the rest take their second, so a slow machine still has the time it needs.
+  fake(
+    'sleep',
+    `[ "$1" = 1 ] || exec /bin/sleep "$@"
+echo >>"${dir}/slept"
+[ "$(wc -l <"${dir}/slept")" -gt 30 ] && exec /bin/sleep 1
+exec /bin/sleep 0.02`,
+  );
   if (issues) writeFileSync(join(dir, 'list.json'), JSON.stringify(issues));
 
   const env = (extra: Record<string, string> = {}) => ({

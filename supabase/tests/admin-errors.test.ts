@@ -1,15 +1,8 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { preparedDatabase } from './database.ts';
 
 // The admin Errors tab's two reads (#849): grouped counts and one stack, for aal2 admins only.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 const ADMIN = '00000000-0000-0000-0000-0000000000a1';
 const P1 = '00000000-0000-0000-0000-0000000000b1';
@@ -59,9 +52,7 @@ const row = (p: string, msg: string, v: string, route: string, ago: string, stac
   );
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
 });
 beforeEach(async () => {
   await db.exec('begin');
