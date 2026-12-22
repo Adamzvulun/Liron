@@ -1,5 +1,5 @@
 import { MORSE_CHARS } from '../../src/subjects/morse/code.ts';
-import { expect, removedByRelease, test } from './fixtures.ts';
+import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
 
 const ALL = MORSE_CHARS.map((c) => c.char);
@@ -26,6 +26,19 @@ test.describe('the milestone check (#517)', () => {
     await take.click();
     await expect(page.getByText('Signal Tower: can you?')).toBeVisible();
     expect(seen.loads).toBe(2);
+  });
+
+  test('a check left before its questions went missing doesn’t reload the room (#990)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], morse, [], { milestone: { checks: [], saved: [] } });
+    await page.goto('/house#ledger');
+    const take = page.getByRole('button', { name: 'Take the check' });
+    await take.waitFor();
+    await leftBeforeTheMiss(page, '**/assets/milestone-*.js', {
+      open: () => take.click(),
+      leave: () => page.getByText('← Back to the room').click(),
+    });
   });
 
   test('one check: six answers, a Long Copy probe, a saved row, a new point, no rating', async ({

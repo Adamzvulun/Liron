@@ -17,7 +17,7 @@
   - `navigate(to)` adds a history entry.
 - **`src/core/Link.tsx`:** a real `<a href>`, so new-tab and copy-link work as normal. A plain click changes screen without reloading.
 - **Addresses:** `/signal-tower`, `/caravanserai`, `/notice-board`, `/house` and `/market`, kept in `src/core/city/layout.ts`. Any other path shows a "Lost?" screen with a link home.
-- **Deep links on Vercel:** `vercel.json` rewrites every path but `api/` and `assets/` to `index.html` (a script an old tab asks for after a release must be a 404, not a page, #990), as [Vercel's Vite guide](https://vercel.com/docs/frameworks/frontend/vite) recommends. Static files are still served first. Vite's preview server, which the e2e tests use, does the same by default.
+- **Deep links on Vercel:** `vercel.json` rewrites paths to `index.html`, as [Vercel's Vite guide](https://vercel.com/docs/frameworks/frontend/vite) recommends. `api/` and `assets/` are left out: a script an old tab asks for after a release must be a 404, not a page (#990). Static files are still served first. Vite's preview server, which the e2e tests use, does the same by default.
 - **Focus:** a new screen moves focus to its title, so screen readers announce it.
 
 ## Consequences

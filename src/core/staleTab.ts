@@ -13,8 +13,8 @@ const missing = new WeakSet<object>();
 /** Says whether something would be lost by a reload now, one per subject (subjectApi.ts). */
 const unsent = new Set<() => boolean>();
 
-// shortcut: only subjects' saves hold it; the room's, the look's and a song's timing are sent the
-// moment they change. Register those too if one is ever lost to a reload.
+// shortcut: only subjects' saves hold it; the room, the look, the milestone row and a song's timing
+// don't. Register those too if one is ever lost to a reload.
 export function holdReloadWhile(busy: () => boolean): void {
   unsent.add(busy);
 }

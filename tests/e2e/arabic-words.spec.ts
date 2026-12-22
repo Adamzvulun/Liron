@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, removedByRelease, test } from './fixtures.ts';
+import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts';
 import { deckWord, listenForAudio, played, signedIn, type SubjectCall } from './fake-supabase.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import mak from '../../content/arabic/maknuune-words.json' with { type: 'json' };
@@ -231,21 +231,10 @@ test.describe('Arabic word lessons (#160)', () => {
     page,
   }) => {
     await signedIn(page, [], [], GUEST, ROWS);
-    let fail = () => {};
-    const seen = await removedByRelease(
-      page,
-      '**/assets/ownSentences-*.js',
-      new Promise((done) => (fail = done)),
-    );
-    const asked = page.waitForRequest('**/assets/ownSentences-*.js');
-    await page.goto('/caravanserai?open=words');
-    await asked;
-    await page.getByRole('button', { name: '← Courtyard' }).click();
-    fail();
-    await expect.poll(() => seen.missed).toBe(1);
-    // A reload would come within moments of the miss.
-    await page.waitForTimeout(500);
-    expect(seen.loads).toBe(1);
+    await leftBeforeTheMiss(page, '**/assets/ownSentences-*.js', {
+      open: () => page.goto('/caravanserai?open=words'),
+      leave: () => page.getByRole('button', { name: '← Courtyard' }).click(),
+    });
   });
 
   test('keep the grammar cards you have read in a book', async ({ page }) => {
