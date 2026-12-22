@@ -61,6 +61,18 @@ Two locks. The first asks for the review and green checks, and works today. The 
    - **It also asks for a review of that exact commit** (`scripts/verdict-ok.sh`): the reviewer’s PASS, and the tester’s too when the change is one players see (`src/**/*.tsx`, `src/**/*.css`, `content/`, `public/`, `welcome/`, `index.html`). Those agents end their report with `VERDICT: PASS <full sha>` or `VERDICT: CHANGES NEEDED <full sha>`, which the `record-verdict.sh` hook saves inside `.git/` on that machine. A PASS still counts after clean merges of the base branch, not after any other commit or a resolved conflict; a CHANGES NEEDED from either agent carries across them too. With several reviewers on one commit, one’s PASS never replaces another’s CHANGES NEEDED. There is no override. `lead-guard.sh` refuses, for every agent, merging any other way (`gh pr merge`, the merge API, the merge tools) and pushing to `dev` or `main`; it catches the usual forms, not every one.
 2. **GitHub's own rule** for `dev` and `main`: a pull request with a green `all checks` (so every CI job passed), no force pushes, no deletion, nobody exempt. Adam said yes on 2026-12-22; the rule is the file [checked-work-only.json](../../.github/rulesets/checked-work-only.json), and he imports it, because Claude's sessions may not change the repo's settings ([#1085](https://github.com/Adamzvulun/Liron/issues/1085) has the clicks). A new or renamed job changes nothing in the rule; renaming `all checks` does, or nothing can merge. A pull request whose CI ran before the job existed waits on the rule until CI runs again.
 
+## Random cases (#1090, [ADR 0074](../decisions/0074-random-cases.md))
+
+[fast-check](https://fast-check.dev/) makes up cases for the rules of rewards and reviews: any amounts, grades, days and gaps. The files are `*.random.test.ts`; `npx vitest run random` runs just them.
+
+- **On a pull request** they run in `npm test` with a fixed seed (`tests/random.ts`), so every run does the same cases.
+- **Weekly** (`.github/workflows/random-cases.yml`, Mondays, by hand, and when that file changes): a new seed and 20 times the cases. The job’s summary has the line that runs the same cases here.
+- **A failure** prints the seed, a path and the shortest failing case. `RANDOM_SEED` and `RANDOM_RUNS` (a multiplier) run it again. To run that one case alone: `RANDOM_SEED=<seed> RANDOM_PATH=<path> npx vitest run <file> -t '<test name>'`, with the run’s `RANDOM_RUNS` if it had one. A replayed case skips the “never reached” check.
+- **Each array is as long as its `maxLength` allows** (`tests/random.ts`): fast-check’s own default stops near 10.
+- **A new property** runs through `check` in `tests/random.ts`, not `fc.assert`: a failed `expect` then still counts for [red-then-green](#new-tests-fail-on-the-old-code-first-1088).
+- **Never narrow a generator** to get green. A real disagreement is a bug: fix it.
+- **A kind of case never reached** (a streak of 7, a chest opened twice) fails the test too: it would otherwise pass without having looked.
+
 ## Planted bugs the tests must catch (#1089, [ADR 0073](../decisions/0073-planted-bugs.md))
 
 [StrykerJS](https://stryker-mutator.io/) puts one small bug at a time into the rules for rewards and reviews (`>` becomes `>=`, `+` becomes `-`, a table is emptied) and runs the rules’ tests. A bug no test notices has “survived”.
