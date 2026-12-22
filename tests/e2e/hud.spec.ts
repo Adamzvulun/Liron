@@ -52,7 +52,7 @@ test('the HUD shows the streak and today’s goal, and the goal can change', asy
   await expect(page.getByRole('button', { name: /^Daily goal/ })).toBeFocused();
   // The hourglass is the goal's one home (ADR 0068): Settings has nothing to set it with.
   await page.getByRole('link', { name: 'Settings' }).click();
-  const settings = page.getByRole('group', { name: 'Settings' });
+  const settings = page.getByRole('region', { name: 'Settings' });
   await expect(settings.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expect(settings.getByText(/daily goal|minutes a day/i)).toHaveCount(0);
   await expect(settings.getByRole('button', { name: 'Change', exact: true })).toHaveCount(0);
@@ -134,6 +134,7 @@ test('settings are a page of their own: change your name, and go back to the squ
   const name = page.getByLabel('Your name');
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeFocused();
+  await page.getByRole('button', { name: 'Name', exact: true }).click();
   // Nothing of the square is drawn behind it: that is what a phone couldn't hold.
   await expect(page.locator('.city__view')).toHaveCount(0);
   await name.fill('  Adam   Z ');
@@ -449,7 +450,7 @@ test('Settings say which services are switched on (#316)', async ({ page }) => {
   });
   await page.goto('/');
   await page.getByRole('link', { name: 'Settings' }).click();
-  const settings = page.getByRole('group', { name: 'Settings' });
+  const settings = page.getByRole('region', { name: 'Settings' });
   // A site with no keys says so, for each service by the name its station uses.
   for (const name of ['Sit and talk', 'Say it', 'Radio operators', 'Regulars’ voices']) {
     await expect(settings.getByText(`${name}: not set up on this site`)).toBeVisible();

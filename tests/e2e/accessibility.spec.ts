@@ -151,7 +151,13 @@ test.describe('accessibility (ADR 0051)', () => {
     await signedIn(page, [], [], MORSE, [], { invites: { inviter: true } });
     await page.goto('/');
     await page.getByRole('link', { name: 'Settings' }).click();
-    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(page.getByRole('button', { name: 'Invite a friend' })).toBeVisible();
+    expect(await problems(page)).toEqual([]);
+    // Every row that opens, open at once: each stays open while the next one is pressed.
+    const closed = page.locator('main [aria-expanded="false"]');
+    const count = await closed.count();
+    expect(count).toBe(5); // Name, Invite a friend, Credits, Password, Another account
+    for (let left = count; left > 0; left--) await closed.first().click();
     await page.getByRole('button', { name: 'Create invite link' }).click();
     await expect(page.getByLabel('Invite link')).toBeVisible();
     expect(await problems(page)).toEqual([]);

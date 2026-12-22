@@ -30,6 +30,7 @@ export const PHONE_SPECS = [
   'no-deck',
   'one-way-back',
   'places',
+  'settings',
   'smoke',
   'song',
   'sound',

@@ -38,7 +38,7 @@ test('Download my data saves one JSON file of the player’s own rows', async ({
 test('deleting needs the password and the word, says it is final, then says goodbye', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Delete my account…' }).click();
+  await page.getByRole('button', { name: 'Delete my account' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
   await expect(dialog).toContainText('your progress, your room, your notes and chats');
   await expect(dialog).toContainText('no undo');
@@ -62,7 +62,7 @@ test('deleting needs the password and the word, says it is final, then says good
 });
 
 test('Keep my account closes the dialog and deletes nothing', async ({ page }) => {
-  await page.getByRole('button', { name: 'Delete my account…' }).click();
+  await page.getByRole('button', { name: 'Delete my account' }).click();
   await page.getByRole('button', { name: 'Keep my account' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(deleteCalls).toEqual([]);

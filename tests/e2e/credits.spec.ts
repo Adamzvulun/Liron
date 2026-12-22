@@ -6,8 +6,17 @@ test('Settings credit Maknuune and its license', async ({ page }) => {
   await signedIn(page);
   await page.goto('/');
   await page.getByRole('link', { name: 'Settings' }).click();
-  const credits = page.getByRole('region', { name: 'Credits' });
-  await expect(credits.getByRole('link', { name: 'Maknuune' })).toBeVisible();
-  await expect(credits.getByRole('link', { name: 'CC BY-SA 4.0' })).toBeVisible();
-  await expect(credits).toContainText('filtered, ranked and reformatted');
+  await page.getByRole('button', { name: 'Credits' }).click();
+  const credits = page.getByRole('main');
+  await expect(credits.getByRole('link', { name: 'Maknuune' })).toHaveAttribute(
+    'href',
+    'https://sites.google.com/nyu.edu/palestine-lexicon',
+  );
+  await expect(credits.getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute(
+    'href',
+    'https://creativecommons.org/licenses/by-sa/4.0/',
+  );
+  await expect(credits).toContainText(
+    'uses Maknuune, an open dictionary of Palestinian Arabic by Dibas, Khairallah, Habash, Sadi, Sairafy, Sarabta and Ardah (WANLP 2022), under CC BY-SA 4.0: filtered, ranked and reformatted',
+  );
 });

@@ -16,8 +16,8 @@ const MAY_BE_LIGHT: Record<string, RegExp> = {
   'paper: the pad you write a letter on': /^\.arabic__pad$/,
   'the halls’ own signs and cards (#1005, #1008)': /^\.(hall|tower|khan)__/,
   'the keeper’s room, which no player sees': /^\.(admin|tool)(__|-)/,
-  'Settings (#967)':
-    /^\.hud__(field input|invitelink|switchbutton|switch input:(:after|checked)|goalchoice\[aria-pressed='true'\])$/,
+  'the goal chosen, in the hourglass (#1041)': /^\.hud__goalchoice\[aria-pressed='true'\]$/,
+  'the block that slides in a switch': /^\.settings__switch::after$/,
   'the Guidebook (#975)': /^\.guidebook__/,
   'the house’s room (#989)': /^\.(room__thing|room-cozy__ask|decorate__|notes(__|$))/,
   'paper pinned to a board': /^\.(notice-board \.hud__quest|notice-board__event|party-feed__slip)$/,

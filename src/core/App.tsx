@@ -217,7 +217,7 @@ const VISIT = /^\/house\/visit\/([0-9a-f-]{36})\/?$/i;
 /** The Arena beyond the square (task 3.4): challenges between friends. */
 const ARENA = /^\/arena\/?$/;
 
-/** Settings' "Change password" (#324): null when saved, else what to tell the player. */
+/** Settings' Password row (#324): null when saved, else what to tell the player. */
 const changePassword = async (password: string): Promise<string | null> => {
   if (!supabase) return passwordRefused(undefined);
   try {
@@ -228,7 +228,7 @@ const changePassword = async (password: string): Promise<string | null> => {
   }
 };
 
-/** Settings' danger area (#500): your data as a file, and deleting the account. */
+/** Settings' last rows (#500): your data as a file, and deleting the account. */
 const account = supabase ? supabaseAccount(supabase) : undefined;
 
 /** Each subject's API, bound to its id and reporting awards to the player. */

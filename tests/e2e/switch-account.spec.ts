@@ -52,6 +52,8 @@ test('switches to the other account and back, and forgetting removes it', async 
   // The fake database names every player Adam, so the keeper kept on the way back has his name.
   await expect(page.getByRole('button', { name: 'Switch to Adam' })).toBeVisible();
   await page.getByRole('button', { name: 'Forget Adam' }).click();
+  // The keyboard goes on from the row that took its place.
+  await expect(page.getByRole('button', { name: 'Another account' })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Switch to Adam' })).toHaveCount(0);
   expect(await page.evaluate((k) => localStorage.getItem(k), KEPT)).toBeNull();
 });
@@ -80,6 +82,7 @@ test('"Sign in to another account" keeps this one and opens sign-in', async ({ p
   await signedIn(page);
   await page.goto('/');
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Another account' }).click();
   await page.getByRole('button', { name: 'Sign in to another account' }).click();
   await expect(page).toHaveURL(/\/login/);
   const [current, kept] = await page.evaluate(
