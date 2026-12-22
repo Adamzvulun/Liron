@@ -1071,6 +1071,7 @@
      - A lesson lies over the hall, dimmed and not blurred.
      - In Your House the banner is gone, and the cupboard moved to the left wall so nothing hides the trophies.
      - The front page's headline stands on a board in the drawn square, over the Arena; its sections lie along a brick path. The Arena has no sign there.
+   - **Retro 16** ran (10 tasks). Applied: #69 (`5e54a24`, the visual-work rule points at look A3), #71 (`fc71430`, old blocks out of BACKLOG). Undo: `git revert`. Waiting for his OK: #70 (a subagent looks through many pictures), #72 (end the sonnet `/away` trial), and #62 to #65 and #67's hook comment as before. **The docs PR must be merged with a merge commit.**
    - **Waiting for Adam:** his pick of the people; the go to build; ADRs 0069 and 0070; the square on his iPhone on dev; the release (#861), the live keeper account (#923), #844; retro proposals that need his OK.
 
 250. **2026-12-22 (session W250): the four hall rooms drawn in the approved look, signs and panels not yet; moved to a fresh session at the second compaction.** Planning only, no app code changed, no new messages from Adam in this session. **W248 is asking him to pick the people (samples 1, 2 or 3) and passes his answer on; until then draw every screen without people and leave the figure style open in ADR 0071.** His words in items 248 and 249 still hold, and so does the order in item 249's *Next step*.
