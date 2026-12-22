@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
+import { PlaceBoundary } from '../ErrorBoundary.tsx';
 import { Link } from '../Link.tsx';
 import { GUIDEBOOK_PATH } from '../guide/context.ts';
 import { SETTINGS_PATH } from './path.ts';
@@ -24,10 +25,14 @@ import { MIN_PASSWORD, passwordProblem } from '../auth/password.ts';
 import { PasswordField } from '../auth/PasswordField.tsx';
 import { InviteError, inviteLink, type InviteSource } from '../auth/invites.ts';
 import type { Switcher } from '../auth/accounts.ts';
-import { DangerZone, type AccountSource } from '../account/DangerZone.tsx';
+import type { AccountSource } from '../account/DangerZone.tsx';
 import { setSound, useSoundSettings } from '../sound/sound.ts';
 import { useCountUp } from './useCountUp.ts';
 import './player.css';
+
+const DangerZone = lazy(() =>
+  import('../account/DangerZone.tsx').then((m) => ({ default: m.DangerZone })),
+);
 
 /** Settings' sharing switch: shown only to a player with a friend (fellowship-build.md §6, 9). */
 export interface SharingSource {
@@ -546,7 +551,13 @@ function SettingsPanel({
           Sign out
         </button>
       </section>
-      {account && <DangerZone source={account} />}
+      {account && (
+        <PlaceBoundary>
+          <Suspense fallback={null}>
+            <DangerZone source={account} />
+          </Suspense>
+        </PlaceBoundary>
+      )}
     </>
   );
 }

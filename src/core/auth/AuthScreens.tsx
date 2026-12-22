@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { supabase } from './supabase.ts';
-import { GateScene } from './Scenes.tsx';
+import { GateScene } from './GateScene.tsx';
 import { MIN_PASSWORD, passwordProblem, passwordRefused } from './password.ts';
 import { PasswordField } from './PasswordField.tsx';
 import { signInRefused } from './signIn.ts';

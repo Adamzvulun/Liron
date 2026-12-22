@@ -1,3 +1,4 @@
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
@@ -13,6 +14,36 @@ const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { versio
 export const siteUrl = (env: Record<string, string | undefined> = process.env) =>
   env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '';
 
+/**
+ * Names the sign-in screens' built files on the first script's tag, so a signed-out visit can fetch
+ * them beside the app instead of after it (#991, public/first.js). Nothing on the dev server.
+ */
+const signInFiles: Plugin = {
+  name: 'sign-in-files',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, { bundle }) {
+      if (!bundle || !html.includes('src="/first.js"')) return html;
+      const chunks = Object.values(bundle).filter((f) => f.type === 'chunk');
+      const files = new Set<string>();
+      const add = (name: string) => {
+        const chunk = chunks.find((c) => c.fileName === name);
+        if (!chunk || chunk.isEntry || files.has(name)) return;
+        files.add(name);
+        chunk.viteMetadata?.importedCss.forEach((css) => files.add(css));
+        chunk.imports.forEach(add);
+      };
+      const screens = chunks.find((c) => c.facadeModuleId?.endsWith('/auth/AuthScreens.tsx'));
+      if (!screens) throw new Error('The sign-in screens have no file of their own');
+      add(screens.fileName);
+      return html.replace(
+        'src="/first.js"',
+        `src="/first.js" data-sign-in="${[...files].map((f) => `/${f}`).join(' ')}"`,
+      );
+    },
+  },
+};
+
 // A regular responsive website: no PWA plugin, no service worker (ADR 0005).
 export default defineConfig({
   // The error log says which release a crash came from (ADR 0058).
@@ -20,6 +51,7 @@ export default defineConfig({
   plugins: [
     react(),
     { name: 'site-url', transformIndexHtml: (html) => html.replaceAll('%SITE%', siteUrl()) },
+    signInFiles,
   ],
   build: {
     // The landing page (welcome/) is a second page beside the app: plain HTML, no React.

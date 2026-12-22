@@ -48,15 +48,6 @@ export const GONE_AFTER_MS = 16_000;
 /** How long a dropped line may take to come back before it's called lost. */
 export const LOST_AFTER_MS = 20_000;
 
-/** The wire for a player with no database: no friends, and no line. */
-export const NO_WIRE: WireApi = {
-  friends: async () => [],
-  open: (_friend, h) => {
-    queueMicrotask(() => h.onState('failed'));
-    return { key: () => {}, close: () => {} };
-  },
-};
-
 /**
  * Keeps the line's state from what the channel says and what the friend sends: pure timing, so
  * it can be tested without a network. `now` is ms on this side's clock.

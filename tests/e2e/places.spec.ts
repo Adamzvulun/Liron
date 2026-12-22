@@ -181,3 +181,40 @@ test('a script that stays missing reloads the page once, then says so (#990)', a
   await page.waitForTimeout(1000);
   expect(loads).toBe(2);
 });
+
+test('the error page needs no download: it shows when every later script is missing (#991)', async ({
+  page,
+}) => {
+  expectCrash();
+  // What index.html itself loads; everything the app asks for after that is gone.
+  const html = await (await page.request.get('/login')).text();
+  const startup = [...html.matchAll(/ (?:src|href)="(\/assets\/[^"]+\.js)"/g)].map((m) => m[1]);
+  expect(startup.length).toBeGreaterThan(0);
+  await page.route('**/assets/*.js', (route) =>
+    startup.includes(new URL(route.request().url()).pathname)
+      ? route.continue()
+      : route.fulfill({ status: 404, body: 'Not found' }),
+  );
+  await page.goto('/login');
+  await expect(
+    page.getByRole('heading', { name: 'Something went wrong on this screen' }),
+  ).toBeVisible();
+  await expect(page.locator('.scene--post')).toBeVisible();
+});
+
+test('the sign-in screens load beside the app when signed out, and not at all signed in (#991)', async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+  const early = page.locator('link[data-sign-in]');
+  await page.goto('/login');
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  expect(await early.count()).toBeGreaterThan(0);
+  asked.length = 0;
+  await signedIn(page);
+  await page.goto('/');
+  await expect(page.getByText('Adam', { exact: true })).toBeVisible();
+  await expect(early).toHaveCount(0);
+  expect(asked.filter((path) => path.includes('AuthScreens'))).toEqual([]);
+});
