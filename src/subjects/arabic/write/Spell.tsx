@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 import { ArabicKeys } from '../chat/LineInput.tsx';
 import { seeded } from '../lesson/questions.ts';
 import { useAudio } from '../lesson/useAudio.ts';
@@ -196,9 +197,9 @@ export function Spell({ api }: { api: SubjectApi }) {
             onChange={(e) => setTyped(e.target.value)}
           />
           {shown?.kind !== 'done' && (
-            <button type="submit" className="lesson__go" disabled={!typed.trim()}>
+            <Button type="submit" disabled={!typed.trim()}>
               Check
-            </button>
+            </Button>
           )}
         </form>
         <div className="arabic__feedback" aria-live="polite">
@@ -222,9 +223,9 @@ export function Spell({ api }: { api: SubjectApi }) {
                 {word.arabic}
               </p>
               {shown.tries === null && <Letters of={marks.yours} label="What you wrote" />}
-              <button type="button" className="lesson__go" onClick={next} autoFocus>
+              <Button onClick={next} autoFocus>
                 Next
-              </button>
+              </Button>
             </>
           )}
         </div>

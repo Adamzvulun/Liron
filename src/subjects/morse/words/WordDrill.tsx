@@ -51,6 +51,7 @@ import './words.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { ChallengeOffer } from '../../../core/fellowship/ChallengeOffer.tsx';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 
 // The Codebook (#154): head copy of whole words. A word plays once; you type it when the sound
 // has ended. AGN plays it again, once, for half credit. Q-codes, abbreviations and prosigns show
@@ -304,18 +305,13 @@ export function WordDrill({
                 {open.length} words open · a round is 10 words
                 {progress.words.best > 0 && ` · your best: ${progress.words.best} of 10`}
               </p>
-              <button
-                type="button"
-                className="lesson__go"
-                onClick={() => void start()}
-                disabled={starting}
-              >
+              <Button onClick={() => void start()} disabled={starting}>
                 {starting ? 'Opening…' : 'Start a round'}
-              </button>
+              </Button>
               {watchOpen(progress, MORSE_CHARS.length) && (
-                <button type="button" className="lesson__plain" onClick={() => setWatchIntro(true)}>
+                <Button kind="plain" onClick={() => setWatchIntro(true)}>
                   {watchPassed(progress) ? 'The Night Watch · passed' : 'Trial · The Night Watch'}
-                </button>
+                </Button>
               )}
               <h3 className="words__subtitle">Callsign rush</h3>
               {rushOpen(unlockedChars(progress)) ? (
@@ -326,9 +322,9 @@ export function WordDrill({
                     {progress.rush.best > 0 &&
                       ` Your best: ${progress.rush.best}, fastest ${progress.rush.topWpm} wpm.`}
                   </p>
-                  <button type="button" className="lesson__plain" onClick={startRush}>
+                  <Button kind="plain" onClick={startRush}>
                     Start the rush
-                  </button>
+                  </Button>
                 </>
               ) : (
                 <p className="lesson__note">
@@ -343,9 +339,9 @@ export function WordDrill({
                     ends, then three questions. From {COPY_BEHIND_WPM} wpm you type it one word
                     behind.
                   </p>
-                  <button type="button" className="lesson__plain" onClick={() => setLongLine(1)}>
+                  <Button kind="plain" onClick={() => setLongLine(1)}>
                     Start a Long Copy
-                  </button>
+                  </Button>
                 </>
               ) : (
                 <p className="lesson__note">
@@ -525,9 +521,9 @@ function Copy({
       </div>
       {answered ? (
         <div className="lesson__actions">
-          <button type="button" className="lesson__go" onClick={next}>
+          <Button onClick={next}>
             {n + 1 >= words.length ? (watch ? 'End the watch' : 'See the round') : 'Next word'}
-          </button>
+          </Button>
         </div>
       ) : (
         <>
@@ -609,9 +605,7 @@ function Summary({
       {children}
       <div className="lesson__actions">
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
-          Another round
-        </button>
+        <Button onClick={onAgain}>Another round</Button>
       </div>
     </div>
   );
@@ -642,18 +636,16 @@ function WatchIntro({
       </p>
       {passed && <p className="lesson__note">Passed. You can keep the watch again for practice.</p>}
       {ready ? (
-        <button type="button" className="lesson__go" onClick={onBegin}>
-          Keep the watch
-        </button>
+        <Button onClick={onBegin}>Keep the watch</Button>
       ) : (
         <p className="lesson__note">
           Opens once you’ve learned all {MORSE_CHARS.length} characters.
         </p>
       )}
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={onPractice}>
+        <Button kind="plain" onClick={onPractice}>
           Practice in the Codebook
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -695,13 +687,11 @@ function WatchResultCard({
       </ul>
       <p className="lesson__note">+{xp} XP</p>
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={onPractice}>
+        <Button kind="plain" onClick={onPractice}>
           Practice in the Codebook
-        </button>
+        </Button>
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
-          {result.passed ? 'Keep it again' : 'Try again'}
-        </button>
+        <Button onClick={onAgain}>{result.passed ? 'Keep it again' : 'Try again'}</Button>
       </div>
     </div>
   );

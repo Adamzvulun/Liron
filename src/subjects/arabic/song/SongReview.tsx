@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { SpeechError } from '../../../core/speech.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import { judge } from '../phrases/understood.ts';
 import { useRecorder } from '../phrases/useRecorder.ts';
 import { seeded } from '../lesson/questions.ts';
@@ -132,9 +133,8 @@ function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
   const recording = rec.state === 'recording';
   return (
     <div>
-      <button
-        type="button"
-        className="lesson__plain"
+      <Button
+        kind="plain"
         disabled={busy || rec.state === 'starting'}
         aria-pressed={recording}
         onClick={() => {
@@ -144,7 +144,7 @@ function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
         }}
       >
         {busy ? 'Listening…' : recording ? '■ Stop' : '🎙 Sing it'}
-      </button>
+      </Button>
       {rec.state === 'denied' && (
         <p className="song__small">The microphone is off for this site.</p>
       )}
@@ -272,9 +272,9 @@ function CardView({
           The player couldn’t play this video. You can still pick the missing word.
         </p>
       )}
-      <button type="button" className="lesson__plain" onClick={play} disabled={!ready}>
+      <Button kind="plain" onClick={play} disabled={!ready}>
         ▶ Hear the line
-      </button>
+      </Button>
       <p className="song__ar" lang="ar" dir="rtl">
         {card.words.map((w, i) => {
           const b = hidden.get(i);
@@ -329,9 +329,9 @@ function CardView({
                   : 'Not this time. Here is the line.'}
             </p>
             <SingCheck api={api} line={card.words.join(' ')} />
-            <button type="button" className="lesson__go" onClick={() => onDone(done)} autoFocus>
+            <Button onClick={() => onDone(done)} autoFocus>
               Next
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -342,9 +342,8 @@ function CardView({
           onKeyDown={(e) => e.key === 'Escape' && openConfirm(false)}
         >
           <p>Remove this line from your kept lines?</p>
-          <button
-            type="button"
-            className="lesson__plain"
+          <Button
+            kind="plain"
             disabled={removing}
             onClick={() => {
               setRemoving(true);
@@ -356,20 +355,15 @@ function CardView({
             autoFocus
           >
             Yes, remove it
-          </button>
-          <button type="button" className="lesson__plain" onClick={() => openConfirm(false)}>
+          </Button>
+          <Button kind="plain" onClick={() => openConfirm(false)}>
             Keep it
-          </button>
+          </Button>
         </div>
       ) : (
-        <button
-          type="button"
-          className="lesson__plain"
-          ref={removeButton}
-          onClick={() => openConfirm(true)}
-        >
+        <Button kind="plain" ref={removeButton} onClick={() => openConfirm(true)}>
           Remove this line
-        </button>
+        </Button>
       )}
       {removeFailed && (
         <p className="lesson__warning" role="alert">
@@ -487,9 +481,9 @@ export function SongReview({
             {!saveFailed && <p className="arabic__xp">+{right * XP_PER_CARD} XP</p>}
           </>
         )}
-        <button type="button" className="lesson__plain" onClick={onClose}>
+        <Button kind="plain" onClick={onClose}>
           Back to the songbook
-        </button>
+        </Button>
       </div>
     </section>
   );

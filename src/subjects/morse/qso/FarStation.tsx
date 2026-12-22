@@ -27,6 +27,7 @@ import '../lesson/lesson.css';
 import '../send/send.css';
 import './qso.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 
 // The Radio Room (#178): the Far Station, the Operator's trial. A whole contact, turn by turn:
 // hear the far station and copy it, answer with the key, and so on to its SK. The rules are in
@@ -178,9 +179,7 @@ function Intro({
       </p>
       {passed && <p className="lesson__note">Passed. Work another station whenever you like.</p>}
       {ready ? (
-        <button type="button" className="lesson__go" onClick={onBegin}>
-          Tune in
-        </button>
+        <Button onClick={onBegin}>Tune in</Button>
       ) : (
         <p className="lesson__note">Opens once you’ve passed the Lamp Signal.</p>
       )}
@@ -325,13 +324,11 @@ function Log({
       </ul>
       <p className="lesson__note">+{xp} XP</p>
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={onLeave}>
+        <Button kind="plain" onClick={onLeave}>
           The Radio Room
-        </button>
+        </Button>
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
-          {result.passed ? 'Work another station' : 'Try again'}
-        </button>
+        <Button onClick={onAgain}>{result.passed ? 'Work another station' : 'Try again'}</Button>
       </div>
     </div>
   );

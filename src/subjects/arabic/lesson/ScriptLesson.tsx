@@ -17,6 +17,7 @@ import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { LESSON_BONUS, reportSession, scoreOf, xpFor, type Answer } from './report.ts';
 import { useAudio } from './useAudio.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 
 type Stage =
@@ -319,9 +320,7 @@ function OnlyStart({
         Practice: {ONLY_COUNT} questions. It sharpens your letters but doesn’t pass a lesson.
       </p>
       {choices && <ChoicesToggle choices={choices} onChoices={onChoices} />}
-      <button type="button" className="lesson__go" onClick={onStart}>
-        Begin
-      </button>
+      <Button onClick={onStart}>Begin</Button>
     </div>
   );
 }
@@ -370,12 +369,10 @@ function Start({
         <ChoicesToggle choices={progress.knownChoices} onChoices={onChoices} />
       )}
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={onMeet}>
+        <Button kind="plain" onClick={onMeet}>
           Meet the letters again
-        </button>
-        <button type="button" className="lesson__go" onClick={onStart}>
-          Practice
-        </button>
+        </Button>
+        <Button onClick={onStart}>Practice</Button>
       </div>
     </div>
   );
@@ -473,9 +470,7 @@ function Meet({
           ))}
         </ul>
       )}
-      <button type="button" className="lesson__go" onClick={onNext}>
-        {index + 1 < count ? 'Next' : 'Start practice'}
-      </button>
+      <Button onClick={onNext}>{index + 1 < count ? 'Next' : 'Start practice'}</Button>
     </div>
   );
 }
@@ -557,9 +552,7 @@ function MeetMark({
           ))}
         </ul>
       )}
-      <button type="button" className="lesson__go" onClick={onNext}>
-        {index + 1 < count ? 'Next' : 'Start practice'}
-      </button>
+      <Button onClick={onNext}>{index + 1 < count ? 'Next' : 'Start practice'}</Button>
     </div>
   );
 }
@@ -671,16 +664,14 @@ export function Practice({
                 <p className="arabic__note">
                   No choices this time: say it out loud, then hear how it’s said.
                 </p>
-                <button
-                  type="button"
-                  className="lesson__go"
+                <Button
                   onClick={() => {
                     play(word.audio);
                     setHeardIt(true);
                   }}
                 >
                   ▶ Hear it
-                </button>
+                </Button>
               </>
             ) : (
               <>
@@ -692,12 +683,10 @@ export function Practice({
                   {word.meaning ? ` · ${word.meaning}` : ''}
                 </p>
                 <div className="lesson__actions" role="group" aria-label="Did you read it right?">
-                  <button type="button" className="lesson__plain" onClick={() => setPicked(1)}>
+                  <Button kind="plain" onClick={() => setPicked(1)}>
                     Not yet
-                  </button>
-                  <button type="button" className="lesson__go" onClick={() => setPicked(0)}>
-                    I read it right
-                  </button>
+                  </Button>
+                  <Button onClick={() => setPicked(0)}>I read it right</Button>
                 </div>
               </>
             )}
@@ -738,14 +727,9 @@ export function Practice({
             })}
           </div>
           {picked === null && (
-            <button
-              type="button"
-              className="lesson__go"
-              disabled={heard === null}
-              onClick={() => heard !== null && choose(heard)}
-            >
+            <Button disabled={heard === null} onClick={() => heard !== null && choose(heard)}>
               {heard === null ? 'Play the recordings' : `This one: ${heard + 1}`}
-            </button>
+            </Button>
           )}
         </>
       ) : (
@@ -813,9 +797,9 @@ export function Practice({
               Said here: <bdi lang="he">{spoken}</bdi>
             </p>
           )}
-          <button type="button" className="lesson__go" onClick={next} autoFocus>
+          <Button onClick={next} autoFocus>
             Next
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -872,9 +856,7 @@ function Result({
       )}
       <p className="arabic__xp">+{xpFor(answers, passed ? LESSON_BONUS : 0)} XP</p>
       <NextStep onHere={onAgain} />
-      <button type="button" className="lesson__go" onClick={onAgain}>
-        Practice again
-      </button>
+      <Button onClick={onAgain}>Practice again</Button>
     </div>
   );
 }

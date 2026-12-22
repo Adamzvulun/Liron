@@ -40,6 +40,7 @@ import '../lesson/lesson.css';
 import '../send/send.css';
 import './qso.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 
 // The Radio Room on the air (E16): after the Far Station, a few operators call CQ each day. Pick
 // one, work the contact turn by turn, and it goes in your logbook. Rules in onAir.ts, the band's
@@ -225,9 +226,7 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar: () => void }
           <p className="lesson__note">
             The operators come on the air once you’ve worked the Far Station.
           </p>
-          <button type="button" className="lesson__go" onClick={onFar}>
-            The Far Station
-          </button>
+          <Button onClick={onFar}>The Far Station</Button>
         </div>
       ) : !station || stage.kind === 'setup' ? (
         <Setup
@@ -336,13 +335,13 @@ function Setup({
       </label>
       <div className="lesson__actions">
         {onCancel && (
-          <button type="button" className="lesson__plain" onClick={onCancel}>
+          <Button kind="plain" onClick={onCancel}>
             Back
-          </button>
+          </Button>
         )}
-        <button type="submit" className="lesson__go" disabled={!ok}>
+        <Button type="submit" disabled={!ok}>
           {progress.radio.call ? 'Save' : 'Get my callsign'}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -387,14 +386,9 @@ function Room({
                     {n ? `worked ${n === 1 ? 'once' : `${n} times`}` : 'new to you'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="lesson__go"
-                  aria-label={`Answer ${op.name}`}
-                  onClick={() => onAnswer(op)}
-                >
+                <Button aria-label={`Answer ${op.name}`} onClick={() => onAnswer(op)}>
                   Answer
-                </button>
+                </Button>
               </li>
             );
           })}
@@ -428,12 +422,12 @@ function Room({
           </ul>
         )}
         <div className="lesson__actions">
-          <button type="button" className="lesson__plain" onClick={onRename}>
+          <Button kind="plain" onClick={onRename}>
             Change name or town
-          </button>
-          <button type="button" className="lesson__plain" onClick={onFar}>
+          </Button>
+          <Button kind="plain" onClick={onFar}>
             The Far Station (trial)
-          </button>
+          </Button>
         </div>
       </div>
     </>
@@ -607,13 +601,13 @@ function Log({
       )}
       <p className="lesson__note">+{result.logged ? RADIO_XP.logged : RADIO_XP.try} XP</p>
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={onLeave}>
+        <Button kind="plain" onClick={onLeave}>
           The Radio Room
-        </button>
+        </Button>
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
+        <Button onClick={onAgain}>
           {result.logged ? `Work ${contact.op.name} again` : 'Try again'}
-        </button>
+        </Button>
       </div>
     </div>
   );

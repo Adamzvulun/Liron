@@ -23,6 +23,7 @@ import { HEAR_MIN, hearable, hearOpen, hearPool, type HearSentence } from './hea
 import { Shadowing } from './Shadowing.tsx';
 import './echo.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 
 type Stage =
@@ -212,9 +213,7 @@ function Start({ progress, onStart }: { progress: ArabicProgress; onStart: () =>
           );
         })}
       </ol>
-      <button type="button" className="lesson__go" onClick={onStart}>
-        Listen
-      </button>
+      <Button onClick={onStart}>Listen</Button>
     </div>
   );
 }
@@ -232,9 +231,7 @@ function ShadowStart({ shadowed, onStart }: { shadowed: number; onStart: () => v
         Your recordings stay on this device.
         {shadowed > 0 ? ` Sentences shadowed so far: ${shadowed}.` : ''}
       </p>
-      <button type="button" className="lesson__go" onClick={onStart}>
-        Shadow sentences
-      </button>
+      <Button onClick={onStart}>Shadow sentences</Button>
     </div>
   );
 }
@@ -258,9 +255,7 @@ function HearStart({
         them.
       </p>
       {open ? (
-        <button type="button" className="lesson__go" onClick={onStart}>
-          Hear sentences
-        </button>
+        <Button onClick={onStart}>Hear sentences</Button>
       ) : (
         <p className="arabic__note" role="status">
           {progress.words.chapter <= 1
@@ -359,14 +354,9 @@ function Ask({
               ))}
             </p>
           )}
-          <button
-            type="button"
-            className="lesson__go"
-            onClick={() => onAnswered(picked === question.answer)}
-            autoFocus
-          >
+          <Button onClick={() => onAnswered(picked === question.answer)} autoFocus>
             Next
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -409,9 +399,7 @@ function Result({
       )}
       <p className="arabic__xp">+{xpOfRound(answers)} XP</p>
       <NextStep onHere={onAgain} />
-      <button type="button" className="lesson__go" onClick={onAgain}>
-        Another round
-      </button>
+      <Button onClick={onAgain}>Another round</Button>
     </div>
   );
 }

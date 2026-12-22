@@ -31,6 +31,7 @@ import {
   type Stranger,
 } from './stranger.ts';
 import '../../../core/city/finale.css';
+import { Button } from '../../../core/ui/Button.tsx';
 import './stranger.css';
 
 // The Stranger at the Gate (tasks 4.2 and 4.3; ADR 0047): the Long Road In's last chapter. Read
@@ -218,9 +219,7 @@ export function StrangerAtTheGate({
             </p>
           )}
           {finaleOpen(progress) ? (
-            <button type="button" className="lesson__go" onClick={begin}>
-              Go to the gate
-            </button>
+            <Button onClick={begin}>Go to the gate</Button>
           ) : (
             <p className="arabic__note">Opens once you are a Storyteller.</p>
           )}
@@ -297,9 +296,7 @@ export function StrangerAtTheGate({
           {stage.xp > 0 && <p className="arabic__xp">+{stage.xp} XP</p>}
           <div className="lesson__actions">
             <NextStep onHere={begin} />
-            <button type="button" className="lesson__go" onClick={begin}>
-              Try again
-            </button>
+            <Button onClick={begin}>Try again</Button>
           </div>
         </div>
       )}
@@ -349,9 +346,9 @@ function GuestBook({ page, onDone }: { page: PageLine[]; onDone: (answers: strin
         </fieldset>
       ))}
       <div className="lesson__actions">
-        <button type="submit" className="lesson__go" disabled={!filled}>
+        <Button type="submit" disabled={!filled}>
           Read it to them
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -399,14 +396,9 @@ function NameSlate({
               'The stranger tilts their head. That isn’t quite their name.'
             )}
           </p>
-          <button
-            type="button"
-            className="lesson__go"
-            onClick={() => onDone(score.passed)}
-            autoFocus
-          >
+          <Button onClick={() => onDone(score.passed)} autoFocus>
             {score.passed ? 'Write it in the book' : 'Try again'}
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -499,18 +491,10 @@ function Story({
                 isn't lost to one reply that didn't come (review, 2026-11-19). */}
             {/* Not after today's limit: the table's verdict would be refused the same way
                 (third review, 2026-11-19). */}
-            {mine >= STORY_LINES && !limited && (
-              <button type="button" className="lesson__go" onClick={onFinish}>
-                That’s my story
-              </button>
-            )}
-            <button
-              type="button"
-              className={mine >= STORY_LINES && !limited ? 'lesson__plain' : 'lesson__go'}
-              onClick={onLeave}
-            >
+            {mine >= STORY_LINES && !limited && <Button onClick={onFinish}>That’s my story</Button>}
+            <Button kind={mine >= STORY_LINES && !limited ? 'plain' : 'main'} onClick={onLeave}>
               Back to the gate
-            </button>
+            </Button>
           </div>
         </>
       ) : (
@@ -524,9 +508,9 @@ function Story({
           />
           <div className="lesson__actions">
             {mine >= STORY_LINES ? (
-              <button type="button" className="lesson__go" onClick={onFinish} disabled={waiting}>
+              <Button onClick={onFinish} busy={waiting}>
                 That’s my story
-              </button>
+              </Button>
             ) : (
               <p className="arabic__note">
                 Tell at least {STORY_LINES} lines; the table listens to {MAX_LINES}.
@@ -572,11 +556,7 @@ function Finale({ xp, onTable }: { xp: number; onTable?: () => void }) {
       </p>
       <p className="arabic__xp">+{xp} XP</p>
       <div className="lesson__actions">
-        {onTable && (
-          <button type="button" className="lesson__go" onClick={onTable}>
-            The table is never empty: sit and talk
-          </button>
-        )}
+        {onTable && <Button onClick={onTable}>The table is never empty: sit and talk</Button>}
       </div>
     </div>
   );

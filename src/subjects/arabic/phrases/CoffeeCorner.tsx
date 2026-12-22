@@ -16,6 +16,7 @@ import {
 import { Compare } from './Compare.tsx';
 import type { Heard } from '../../../core/speech.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 
 /** Due phrases from earlier sets mixed into a session. */
@@ -188,21 +189,14 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
             {reviews.length > 0 && ` ${reviews.length} earlier phrases are due for review too.`}
           </p>
           <div className="lesson__actions">
-            <button
-              type="button"
-              className={
-                phrases.every((p) => progress.phrasesMet.includes(p.id))
-                  ? 'lesson__plain'
-                  : 'lesson__go'
-              }
+            <Button
+              kind={phrases.every((p) => progress.phrasesMet.includes(p.id)) ? 'plain' : 'main'}
               onClick={() => setStage({ kind: 'meet', index: 0 })}
             >
               Meet the phrases
-            </button>
+            </Button>
             {phrases.every((p) => progress.phrasesMet.includes(p.id)) && (
-              <button type="button" className="lesson__go" onClick={() => begin(Date.now())}>
-                Practice
-              </button>
+              <Button onClick={() => begin(Date.now())}>Practice</Button>
             )}
           </div>
         </div>
@@ -274,9 +268,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
             +{coffeeXp(stage.right.length, stage.said.length, stage.passed)} XP
           </p>
           <NextStep onHere={() => setStage({ kind: 'start' })} />
-          <button type="button" className="lesson__go" onClick={() => setStage({ kind: 'start' })}>
-            Another round
-          </button>
+          <Button onClick={() => setStage({ kind: 'start' })}>Another round</Button>
         </div>
       )}
     </section>
@@ -330,9 +322,9 @@ function MeetPhrase({
       </p>
       <PhraseCard phrase={phrase} play={play} />
       <Compare audio={phrase.audio} target={phrase.arabic} play={play} />
-      <button type="button" className="lesson__go" onClick={() => onNext(Date.now())}>
+      <Button onClick={() => onNext(Date.now())}>
         {index + 1 < count ? 'Next' : 'Start practice'}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -389,14 +381,9 @@ function Understand({
               : `Not quite: it was “${phrase.meaning}${endsSentence(phrase.meaning) ? '' : '.'}”`}
           </p>
           <PhraseCard phrase={phrase} play={play} />
-          <button
-            type="button"
-            className="lesson__go"
-            onClick={() => onAnswered(picked === phrase.meaning)}
-            autoFocus
-          >
+          <Button onClick={() => onAnswered(picked === phrase.meaning)} autoFocus>
             Next
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -428,12 +415,10 @@ function SayIt({
       <Compare audio={phrase.audio} target={phrase.arabic} play={play} check={check} />
       <p className="arabic__note">Did yours sound like the speaker?</p>
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={() => onRated(false, Date.now())}>
+        <Button kind="plain" onClick={() => onRated(false, Date.now())}>
           Not yet
-        </button>
-        <button type="button" className="lesson__go" onClick={() => onRated(true, Date.now())}>
-          Close enough
-        </button>
+        </Button>
+        <Button onClick={() => onRated(true, Date.now())}>Close enough</Button>
       </div>
     </div>
   );

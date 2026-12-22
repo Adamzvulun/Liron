@@ -7,6 +7,7 @@ import {
   type RoundsApi,
   type ScoredRound,
 } from './challenges.ts';
+import { Button } from '../ui/Button.tsx';
 import './challenges.css';
 
 const PROBLEM: Record<ChallengeProblem, (name: string) => string> = {
@@ -85,21 +86,20 @@ export function ChallengeOffer({ rounds, round }: { rounds: RoundsApi; round: Sc
                 Who gets {ROUND_NAMES[round.kind]} to beat {round.score}?
               </p>
               {friends.map((f) => (
-                <button
+                <Button
                   key={f.id}
-                  type="button"
-                  className="lesson__plain"
+                  kind="plain"
                   disabled={sending !== null || sent.some((s) => s.id === f.id)}
                   onClick={() => send(f)}
                 >
                   {sending === f.id ? 'Sending…' : f.name}
-                </button>
+                </Button>
               ))}
             </div>
           ) : (
-            <button type="button" className="lesson__plain" onClick={() => setPicking(true)}>
+            <Button kind="plain" onClick={() => setPicking(true)}>
               Challenge a friend with this score
-            </button>
+            </Button>
           )}
         </>
       )}

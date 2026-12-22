@@ -42,6 +42,7 @@ import { reportWords, reportWordTrial, scoreOfWords, type WordAnswer } from './r
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { reloadIfStale } from '../../../core/staleTab.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 import { BINYAN } from './verbShapes.ts';
 import { taleOf, talesEarned, type Tale } from './tales.ts';
@@ -273,13 +274,7 @@ export function WordLessons({
               <h2 className="lesson__title">{road.regular.trial.name}</h2>
               <p>{road.regular.trial.text}</p>
               <div className="lesson__actions">
-                <button
-                  type="button"
-                  className="lesson__go"
-                  onClick={() => faceTrial(road.regular, Date.now())}
-                >
-                  Begin the trial
-                </button>
+                <Button onClick={() => faceTrial(road.regular, Date.now())}>Begin the trial</Button>
               </div>
             </>
           ) : (
@@ -318,61 +313,50 @@ export function WordLessons({
             </p>
           )}
           <div className="lesson__actions">
-            <button type="button" className="lesson__go" onClick={() => begin(Date.now())}>
-              Start a session
-            </button>
+            <Button onClick={() => begin(Date.now())}>Start a session</Button>
             {road?.trialReady && (
-              <button
-                type="button"
-                className="lesson__go"
-                onClick={() => faceTrial(road.regular, Date.now())}
-              >
+              <Button onClick={() => faceTrial(road.regular, Date.now())}>
                 Trial: {road.regular.trial.name}
-              </button>
+              </Button>
             )}
             {book.length > 0 && (
-              <button
-                type="button"
-                className="lesson__plain"
+              <Button
+                kind="plain"
                 onClick={() => setStage({ kind: 'book', open: null })}
                 autoFocus={stage.from === 'book'}
               >
                 Grammar book · {book.length}
-              </button>
+              </Button>
             )}
             {roots.length > 0 && (
-              <button
-                type="button"
-                className="lesson__plain"
+              <Button
+                kind="plain"
                 onClick={() => setStage({ kind: 'roots' })}
                 autoFocus={stage.from === 'roots'}
               >
                 Roots · {roots.length}
-              </button>
+              </Button>
             )}
             {tales.length > 0 && (
-              <button
-                type="button"
-                className="lesson__plain"
+              <Button
+                kind="plain"
                 onClick={() => setStage({ kind: 'tales', open: null })}
                 autoFocus={stage.from === 'tales'}
               >
                 Tales · {tales.length}
-              </button>
+              </Button>
             )}
             {onChat && (
-              <button type="button" className="lesson__plain" onClick={onChat}>
+              <Button kind="plain" onClick={onChat}>
                 Sit and talk
-              </button>
+              </Button>
             )}
           </div>
         </div>
       )}
       {stage.kind === 'card' && (
         <GrammarCardView card={stage.card} play={play}>
-          <button
-            type="button"
-            className="lesson__go"
+          <Button
             autoFocus
             onClick={() => {
               setProgress(withCardRead(progress, stage.card.id));
@@ -380,19 +364,15 @@ export function WordLessons({
             }}
           >
             Got it
-          </button>
+          </Button>
         </GrammarCardView>
       )}
       {stage.kind === 'book' &&
         (stage.open ? (
           <GrammarCardView card={stage.open} play={play}>
-            <button
-              type="button"
-              className="lesson__plain"
-              onClick={() => setStage({ kind: 'book', open: null })}
-            >
+            <Button kind="plain" onClick={() => setStage({ kind: 'book', open: null })}>
               Back to the book
-            </button>
+            </Button>
           </GrammarCardView>
         ) : (
           <div className="lesson__card lesson__start">
@@ -414,13 +394,9 @@ export function WordLessons({
               ))}
             </ul>
             <div className="lesson__actions">
-              <button
-                type="button"
-                className="lesson__plain"
-                onClick={() => setStage({ kind: 'start', from: 'book' })}
-              >
+              <Button kind="plain" onClick={() => setStage({ kind: 'start', from: 'book' })}>
                 Back to the table
-              </button>
+              </Button>
             </div>
           </div>
         ))}
@@ -457,26 +433,18 @@ export function WordLessons({
             ))}
           </ul>
           <div className="lesson__actions">
-            <button
-              type="button"
-              className="lesson__plain"
-              onClick={() => setStage({ kind: 'start', from: 'roots' })}
-            >
+            <Button kind="plain" onClick={() => setStage({ kind: 'start', from: 'roots' })}>
               Back to the table
-            </button>
+            </Button>
           </div>
         </div>
       )}
       {stage.kind === 'tales' &&
         (stage.open ? (
           <TaleView tale={stage.open}>
-            <button
-              type="button"
-              className="lesson__plain"
-              onClick={() => setStage({ kind: 'tales', open: null })}
-            >
+            <Button kind="plain" onClick={() => setStage({ kind: 'tales', open: null })}>
               Back to the tales
-            </button>
+            </Button>
           </TaleView>
         ) : (
           <div className="lesson__card lesson__start">
@@ -499,13 +467,9 @@ export function WordLessons({
               ))}
             </ul>
             <div className="lesson__actions">
-              <button
-                type="button"
-                className="lesson__plain"
-                onClick={() => setStage({ kind: 'start', from: 'tales' })}
-              >
+              <Button kind="plain" onClick={() => setStage({ kind: 'start', from: 'tales' })}>
                 Back to the table
-              </button>
+              </Button>
             </div>
           </div>
         ))}
@@ -562,25 +526,20 @@ export function WordLessons({
             +{wordXp(stage.answers, false) + (stage.passed ? stage.trial.trial.xp : 0)} XP
           </p>
           {stage.passed && taleOf(stage.trial.number) && (
-            <button
-              type="button"
-              className="lesson__plain"
+            <Button
+              kind="plain"
               onClick={() =>
                 setStage({ kind: 'tales', open: taleOf(stage.trial?.number ?? 0) ?? null })
               }
             >
               {stage.trial.who.split(' ')[0]}’s tale
-            </button>
+            </Button>
           )}
           <NextStep />
           {!stage.passed && (
-            <button
-              type="button"
-              className="lesson__go"
-              onClick={() => stage.trial && faceTrial(stage.trial, Date.now())}
-            >
+            <Button onClick={() => stage.trial && faceTrial(stage.trial, Date.now())}>
               Try again
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -615,9 +574,7 @@ export function WordLessons({
             ))}
           </ul>
           <NextStep onHere={() => setStage({ kind: 'start' })} />
-          <button type="button" className="lesson__go" onClick={() => setStage({ kind: 'start' })}>
-            Another session
-          </button>
+          <Button onClick={() => setStage({ kind: 'start' })}>Another session</Button>
         </div>
       )}
     </section>
@@ -800,9 +757,9 @@ function TaleView({ tale, children }: { tale: Tale; children: ReactNode }) {
       </ol>
       <p className="arabic__sentence-note">Our own tale · no recording</p>
       <div className="lesson__actions">
-        <button type="button" className="lesson__go" onClick={() => setEnglish((e) => !e)}>
+        <Button onClick={() => setEnglish((e) => !e)}>
           {english ? 'Hide the English' : 'Show the English'}
-        </button>
+        </Button>
         {children}
       </div>
     </div>
@@ -853,9 +810,9 @@ function SayWord({ word, play }: { word: CoreWord; play: (path: string) => void 
   const [open, setOpen] = useState(false);
   if (!open)
     return (
-      <button type="button" className="lesson__plain arabic__say" onClick={() => setOpen(true)}>
+      <Button kind="plain" className="arabic__say" onClick={() => setOpen(true)}>
         Say it yourself
-      </button>
+      </Button>
     );
   return <Compare audio={word.audio} target={word.arabic} play={play} />;
 }
@@ -886,9 +843,9 @@ function MeetWord({
       <WordCard word={word} play={play} pool={pool} />
       <Sentence word={word} play={play} />
       <div className="lesson__actions">
-        <button type="button" className="lesson__go" onClick={() => onNext(Date.now())} autoFocus>
+        <Button onClick={() => onNext(Date.now())} autoFocus>
           {index + 1 < count ? 'Next word' : 'Practice'}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -989,14 +946,9 @@ function Ask({
           {picked === question.answer && <ComboMark before={before} />}
           <WordCard word={word} play={play} pool={pool} />
           <SayWord key={word.deck} word={word} play={play} />
-          <button
-            type="button"
-            className="lesson__go"
-            onClick={() => onAnswered(picked === question.answer, Date.now())}
-            autoFocus
-          >
+          <Button onClick={() => onAnswered(picked === question.answer, Date.now())} autoFocus>
             Next
-          </button>
+          </Button>
         </div>
       )}
     </div>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from '../../../core/Link.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { WireLink, WireState } from '../../../core/fellowship/wire.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import { decode, START_DIT_MS, type Mark } from '../send/decoder.ts';
 import { useDeskAudio, type Audio } from '../send/deskAudio.ts';
 import { Keying, Strip } from '../send/SendDrill.tsx';
@@ -71,10 +72,8 @@ export function Wire({ api }: { api: SubjectApi }) {
             </p>
             <div className="wire__friends">
               {friends.map((f) => (
-                <button
+                <Button
                   key={f.id}
-                  type="button"
-                  className="lesson__go"
                   onClick={() => {
                     // The tap that opens the line is the one that lets the browser make sound.
                     void audio()?.tone.unlock();
@@ -82,7 +81,7 @@ export function Wire({ api }: { api: SubjectApi }) {
                   }}
                 >
                   Open a line to {f.name}
-                </button>
+                </Button>
               ))}
             </div>
           </>
@@ -215,14 +214,10 @@ function Line({
         readLabel="You key"
       />
       <div className="lesson__actions wire__actions">
-        {ended && (
-          <button type="button" className="lesson__go" onClick={onRetry}>
-            Try again
-          </button>
-        )}
-        <button type="button" className="lesson__plain" onClick={onHangUp}>
+        {ended && <Button onClick={onRetry}>Try again</Button>}
+        <Button kind="plain" onClick={onHangUp}>
           Hang up
-        </button>
+        </Button>
       </div>
     </section>
   );

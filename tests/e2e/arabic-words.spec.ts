@@ -163,7 +163,7 @@ test.describe('Arabic word lessons (#160)', () => {
     expect(
       await next.evaluate((el: HTMLElement) => el.scrollHeight - el.clientHeight),
     ).toBeLessThanOrEqual(0);
-    const paint = (el: Element) => getComputedStyle(el).backgroundImage;
+    const paint = (el: Element) => getComputedStyle(el).borderImageSource;
     expect(await next.evaluate(paint)).not.toBe(
       await page.getByRole('button', { name: 'Another session' }).evaluate(paint),
     );

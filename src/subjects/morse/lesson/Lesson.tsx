@@ -22,6 +22,7 @@ import { climb } from './ladder.ts';
 import { GATE_RUNS, scoreCopy, SKIP, type RunScore } from './score.ts';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 
 // The Koch receive lesson (#31): meet each new character, copy two-minute runs, and light the
 // next lamp after two runs in a row at 90% (docs/game/morse-lessons.md, ADR 0028). Progress is
@@ -234,9 +235,7 @@ function StartCard({
           The next lamp waits behind the trial, <strong>{trial}</strong>, in the tower hall. Runs
           here keep your ear sharp for it.
         </p>
-        <button type="button" className="lesson__go" onClick={onBegin}>
-          Begin
-        </button>
+        <Button onClick={onBegin}>Begin</Button>
       </div>
     );
   }
@@ -248,9 +247,7 @@ function StartCard({
           Every lamp in the tower is lit. Runs here keep all {MORSE_CHARS.length} characters fresh,
           at full speed.
         </p>
-        <button type="button" className="lesson__go" onClick={onBegin}>
-          Begin
-        </button>
+        <Button onClick={onBegin}>Begin</Button>
       </div>
     );
   }
@@ -275,9 +272,7 @@ function StartCard({
       ) : (
         gateDone > 0 && <p className="lesson__note">1 of 2 runs done. One more at 90%.</p>
       )}
-      <button type="button" className="lesson__go" onClick={onBegin}>
-        Begin
-      </button>
+      <Button onClick={onBegin}>Begin</Button>
     </div>
   );
 }
@@ -317,12 +312,10 @@ function Meet({
         </span>
         <p>This is {char}. Listen to its rhythm, don’t count it.</p>
         <div className="lesson__actions">
-          <button type="button" className="lesson__plain" onClick={() => void hear(char)}>
+          <Button kind="plain" onClick={() => void hear(char)}>
             Hear it again
-          </button>
-          <button type="button" className="lesson__go" onClick={onListened}>
-            I’ve got it
-          </button>
+          </Button>
+          <Button onClick={onListened}>I’ve got it</Button>
         </div>
       </div>
     );
@@ -396,9 +389,9 @@ function Drill({
             ? 'Right!'
             : ''}
       </p>
-      <button type="button" className="lesson__plain" onClick={() => void hear(answer)}>
+      <Button kind="plain" onClick={() => void hear(answer)}>
         Play again
-      </button>
+      </Button>
     </div>
   );
 }
@@ -609,11 +602,7 @@ function Result({
             <p className="lesson__title">
               {nextChar ? `Two in a row! ${nextChar} is next.` : 'Every letter is lit!'}
             </p>
-            {nextChar && (
-              <button type="button" className="lesson__go" onClick={onUnlock}>
-                Meet {nextChar}
-              </button>
-            )}
+            {nextChar && <Button onClick={onUnlock}>Meet {nextChar}</Button>}
           </>
         ) : (
           <>
@@ -629,9 +618,7 @@ function Result({
                       : 'Keep going: two runs in a row at 90% light the next lamp.'}
             </p>
             <NextStep onHere={onAgain} />
-            <button type="button" className="lesson__go" onClick={onAgain}>
-              Next run
-            </button>
+            <Button onClick={onAgain}>Next run</Button>
           </>
         )}
       </div>

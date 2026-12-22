@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { HALL_DOOR } from './road.ts';
 import { RoadHereContext, type RoadHere, type RoadReading } from './roadHere.ts';
+import { Button } from '../ui/Button.tsx';
 import './road.css';
 
 /** The hall's side: remembers what was done when a door was opened. */
@@ -120,13 +121,12 @@ export function NextStep({ onHere }: { onHere?: () => void }) {
           {s.beat && <p className="road-next__beat">{text(s.beat)}</p>}
         </div>
       ))}
-      <button
-        type="button"
-        className="lesson__go road-next__go"
+      <Button
+        className="road-next__go"
         onClick={() => (door === here.view && onHere ? onHere() : here.go(door))}
       >
         Next: {door === HALL_DOOR ? words : words.replace(/\.$/, '')}
-      </button>
+      </Button>
     </>
   );
 }

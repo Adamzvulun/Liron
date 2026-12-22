@@ -20,6 +20,7 @@ import {
 } from './shadow.ts';
 import { usePlayer } from './usePlayer.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 
 type Judged = { line: ShadowLine; judgement: Judgement };
@@ -99,9 +100,9 @@ export function Shadowing({
         <p className="arabic__xp">+{judged.length * XP_PER_SENTENCE} XP</p>
         <div className="lesson__actions">
           <NextStep />
-          <button type="button" className="lesson__plain" onClick={onLeave}>
+          <Button kind="plain" onClick={onLeave}>
             Back to the well
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -180,22 +181,21 @@ function ShadowCard({
       <p className="echo__latin">{line.latin}</p>
       <p className="arabic__note">{line.english}</p>
       <div className="arabic__compare">
-        <button
-          type="button"
-          className="lesson__plain"
+        <Button
+          kind="plain"
           disabled={shadowing}
           onClick={() => void player.play(line.audio, rate)}
         >
           ▶ Hear it{rate < 1 ? ' (slower)' : ''}
-        </button>
+        </Button>
         {shadowing ? (
-          <button type="button" className="lesson__go arabic__rec is-on" onClick={player.stop}>
+          <Button className="arabic__rec is-on" onClick={player.stop}>
             ■ Stop
-          </button>
+          </Button>
         ) : (
-          <button type="button" className="lesson__go arabic__rec" onClick={() => void shadow()}>
+          <Button className="arabic__rec" onClick={() => void shadow()}>
             ● Shadow at {pct(rate)}
-          </button>
+          </Button>
         )}
       </div>
       {shadowing && (
@@ -215,27 +215,18 @@ function ShadowCard({
       )}
       {rec.url && !shadowing && (
         <div className="arabic__compare" role="group" aria-label="Listen back">
-          <button
-            type="button"
-            className="lesson__plain"
-            onClick={() => void player.playMine(rec.url ?? '')}
-          >
+          <Button kind="plain" onClick={() => void player.playMine(rec.url ?? '')}>
             ▶ You
-          </button>
-          <button
-            type="button"
-            className="lesson__plain"
-            onClick={() => void player.play(line.audio, takeRate)}
-          >
+          </Button>
+          <Button kind="plain" onClick={() => void player.play(line.audio, takeRate)}>
             ▶ Speaker
-          </button>
-          <button
-            type="button"
-            className="lesson__plain"
+          </Button>
+          <Button
+            kind="plain"
             onClick={() => void player.together(line.audio, takeRate, rec.url ?? '')}
           >
             ▶ Together
-          </button>
+          </Button>
         </div>
       )}
       {rec.url && rec.blob && !shadowing && (
@@ -246,14 +237,13 @@ function ShadowCard({
           <p className="lesson__subtitle">How did it go?</p>
           <div className="lesson__actions" role="group" aria-label="How did it go?">
             {JUDGEMENTS.map((j) => (
-              <button
+              <Button
                 key={j.id}
-                type="button"
-                className={j.id === 'in-step' ? 'lesson__go' : 'lesson__plain'}
+                kind={j.id === 'in-step' ? 'main' : 'plain'}
                 onClick={() => onJudged(j.id)}
               >
                 {j.label}
-              </button>
+              </Button>
             ))}
           </div>
         </>

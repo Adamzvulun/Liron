@@ -8,6 +8,7 @@ import { seeded } from '../lesson/questions.ts';
 import { latinToHebrew } from '../phrases/hebrew.ts';
 import type { ArabicProgress } from '../progress.ts';
 import { shuffle } from '../core/coreWords.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import { hearCard, hearPool, markPlaced, pickSentences, type HearCard } from './hear.ts';
 import { reportHear } from './report.ts';
 import { SLOW_RATE, XP_PER_SENTENCE } from './shadow.ts';
@@ -108,9 +109,9 @@ export function HearIt({
         )}
         <div className="lesson__actions">
           <NextStep />
-          <button type="button" className="lesson__plain" onClick={onLeave}>
+          <Button kind="plain" onClick={onLeave}>
             Back to the well
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -202,9 +203,9 @@ function HearQuestion({
           Hear it · {index + 1} of {count}
         </p>
         <p role="alert">This one won’t play.</p>
-        <button type="button" className="lesson__go" onClick={() => onDone(null)} autoFocus>
+        <Button onClick={() => onDone(null)} autoFocus>
           Next
-        </button>
+        </Button>
       </div>
     );
 
@@ -308,17 +309,12 @@ function HearQuestion({
           </p>
           <p className="echo__latin">{line.latin}</p>
           <p className="arabic__note">{line.english}</p>
-          <button type="button" className="lesson__plain" onClick={() => hear(1)}>
+          <Button kind="plain" onClick={() => hear(1)}>
             ▶ Hear it again
-          </button>
-          <button
-            type="button"
-            className="lesson__go"
-            onClick={() => onDone({ meaning: meaningRight, order: orderRight })}
-            autoFocus
-          >
+          </Button>
+          <Button onClick={() => onDone({ meaning: meaningRight, order: orderRight })} autoFocus>
             Next
-          </button>
+          </Button>
         </div>
       )}
     </div>
