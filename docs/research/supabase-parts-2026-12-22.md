@@ -28,7 +28,7 @@ Read in the installed source (`supabase-js/src/SupabaseClient.ts`, `lib/fetch.ts
 - **The live connection:** the address with `ws` for `http`, `params.apikey`, the token as a callback, and `setAuth()` again when the token is renewed or the player signs in or out. Without that an open wire is cut off when its token runs out.
 - **Defaults:** schema `public`; the data client's own retries, with no timeout. The header `X-Client-Info` only names the library in Supabase's logs, and can go.
 - **The type `SupabaseClient`:** 39 files in `src/` name it, tests included. `auth`, `from` and `rpc` of the separate packages fit that type as they are (checked with `tsc`), so a narrow type of our own replaces it.
-- **No import of the whole library's code:** one `import { isAuthApiError } from '@supabase/supabase-js'` (today in `accounts.ts`) can bring parts back into the startup script. A lint rule on `src/` stops it. The package itself stays, as a development dependency: `scripts/content/upload-private.ts`, `scripts/tarab/pack.ts` and `supabase/tests/schema.test.ts` use it, and none of them reaches a player.
+- **No import of the whole library's code:** one `import { isAuthApiError } from '@supabase/supabase-js'` (today in `accounts.ts`) can bring parts back into the startup script. #1063 adds a lint rule on `src/` that stops it. The package itself stays, as a development dependency: `scripts/content/upload-private.ts`, `scripts/tarab/pack.ts` and `supabase/tests/schema.test.ts` use it, and none of them reaches a player.
 
 ## Risks
 - About 40 lines of ours replace the library's glue. A change Supabase makes there (how a key is sent, say) becomes ours to follow. The four packages must be updated together, at one version.
