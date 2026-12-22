@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from '../Link.tsx';
-import { Button } from '../ui/Button.tsx';
+import type { ReactNode } from 'react';
+import { Button, ButtonLink } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { navigate } from '../router.ts';
 import { dayLabel } from './fellowship.ts';
@@ -62,18 +62,6 @@ export function Arena({ source, today }: { source: ChallengeSource; today: strin
   const yours = data.challenges.filter((c) => c.mine && c.state === 'open');
   const done = data.challenges.filter((c) => c.state !== 'open');
 
-  if (data.friends === 0 && data.challenges.length === 0) {
-    return (
-      <div className="arena">
-        <p className="arena__plaque wood-board">
-          The Arena is for friends. Add one with your friend code in{' '}
-          <Link href="/house#fellowship">Your House</Link>, then challenge them from the result of a
-          callsign rush or a Codebook round.
-        </p>
-      </div>
-    );
-  }
-
   const takeItOn = (c: Challenge) => {
     takeOn({ id: c.id, kind: c.kind, name: c.from.name, theirs: c.from.score ?? 0 });
     navigate(ROUND_PATHS[c.kind]);
@@ -97,16 +85,10 @@ export function Arena({ source, today }: { source: ChallengeSource; today: strin
   };
 
   return (
-    <div className="arena">
+    <OrNothingYet challenges={data.challenges.length} friends={data.friends}>
       {problem && (
         <p className="arena__note" role="alert">
           That couldn’t be done. Try again in a moment.
-        </p>
-      )}
-      {data.challenges.length === 0 && (
-        <p className="arena__plaque wood-board">
-          No challenges yet. Finish a callsign rush or a Codebook round in the{' '}
-          <Link href="/signal-tower">Signal Tower</Link>, and challenge a friend from its result.
         </p>
       )}
       {forYou.length > 0 && (
@@ -163,6 +145,38 @@ export function Arena({ source, today }: { source: ChallengeSource; today: strin
           </ul>
         </Panel>
       )}
+    </OrNothingYet>
+  );
+}
+
+/** The Arena's boards, or, before the first challenge, what the place is and the way to one. */
+export function OrNothingYet({
+  challenges,
+  friends,
+  children,
+}: {
+  challenges: number;
+  friends: number;
+  children?: ReactNode;
+}) {
+  if (challenges > 0) return <div className="arena">{children}</div>;
+  return (
+    <div className="arena">
+      <div className="arena__empty wood-board">
+        {friends > 0 ? (
+          <>
+            <p>Finish a callsign rush or a Codebook round, then send a friend your score.</p>
+            <p>Nobody wins or loses: the two scores stand side by side.</p>
+            <ButtonLink href="/signal-tower?open=words">Start a challenge</ButtonLink>
+          </>
+        ) : (
+          <>
+            <p>Friends challenge each other here, and nobody wins or loses.</p>
+            <p>Add a friend with your friend code first.</p>
+            <ButtonLink href="/house#fellowship">Go to your Fellowship</ButtonLink>
+          </>
+        )}
+      </div>
     </div>
   );
 }

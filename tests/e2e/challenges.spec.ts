@@ -97,9 +97,17 @@ test.describe('the Arena', () => {
     await sign.click({ force: true });
     await expect(page).toHaveURL(/\/arena$/);
     await expect(page.getByRole('heading', { name: 'The Arena', level: 1 })).toBeVisible();
-    await expect(page.getByText(/The Arena is for friends\./)).toBeVisible();
-    await page.getByRole('link', { name: 'Your House' }).click();
+    await expect(page.getByText(/Friends challenge each other here/)).toBeVisible();
+    await page.getByRole('link', { name: 'Go to your Fellowship' }).click();
     await expect(page).toHaveURL(/\/house#fellowship$/);
+  });
+
+  test('with a friend and no challenges yet, one button starts one', async ({ page }) => {
+    const extras: Extras = { fellowship: { friends: [friendCard(BASMA, 'Basma')] } };
+    await signedIn(page, [], [], RUSH_READY, [], extras);
+    await page.goto('/arena');
+    await page.getByRole('link', { name: 'Start a challenge' }).click();
+    await expect(page.getByRole('button', { name: 'Start the rush' })).toBeVisible();
   });
 
   test('a challenge for you can be taken on: it opens the rush', async ({ page }) => {
