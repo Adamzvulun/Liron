@@ -54,7 +54,7 @@ Run each item through the orchestrator flow in `.claude/CLAUDE.md`: plan it, ask
 - The local checks (`docs/process/CI.md`, Locally) before every push.
 - One PR per item, so each can be undone on its own.
 - An agent that fails twice on the same task: log it, park the task under "Waiting for Adam", and move on.
-- Mind the budget. Do small work inline, and use subagents only where the roster says so.
+- Builders build, in parallel where the issues allow; you plan, check and merge (CLAUDE.md, You plan, the agents build).
 - Before each new item, update BACKLOG and HANDOFF and push. If the session is cut off, nothing is lost and the next `/away` picks up from there.
 - Stop only when:
   - nothing in the backlog can be done without Adam;
