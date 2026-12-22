@@ -25,17 +25,21 @@ describe('content/', () => {
     (f) => !/maknuune-(words|voiced|chapters)\.json$/.test(f),
   );
 
-  it('has content to check', () => {
-    expect(files.length).toBeGreaterThan(0);
+  it('is all valid public packs, each in the right folder', () => {
+    expect(files).not.toEqual([]);
+    for (const file of files) {
+      const row = relative(ROOT, file);
+      try {
+        const data = load(file);
+        expect.soft(checkPack(data, { public: true }), row).toEqual([]);
+        expect
+          .soft(relative(CONTENT, file).split(/[\\/]/)[0], row)
+          .toBe((data as { subject: string }).subject);
+      } catch (e) {
+        expect.soft(e, row).toBeUndefined(); // not JSON: name the file, check the rest
+      }
+    }
   });
-
-  for (const file of files) {
-    it(`${relative(ROOT, file)} is a valid public pack in the right folder`, () => {
-      const data = load(file);
-      expect(checkPack(data, { public: true })).toEqual([]);
-      expect(relative(CONTENT, file).split(/[\\/]/)[0]).toBe((data as { subject: string }).subject);
-    });
-  }
 });
 
 describe('checkPack', () => {
