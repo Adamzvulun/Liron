@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { ARABIC_ROAD, arabicRoad, arabicSeed } from '../src/subjects/arabic/road.ts';
-import { MORSE_ROAD, morseRoad, morseSeed } from '../src/subjects/morse/road.ts';
+import { ARABIC_ROAD, arabicRoad, arabicRules, arabicSeed } from '../src/subjects/arabic/road.ts';
+import { MORSE_ROAD, morseRoad, morseRules, morseSeed } from '../src/subjects/morse/road.ts';
+import { NEW_PROGRESS as ARABIC_NEW } from '../src/subjects/arabic/progress.ts';
+import { NEW_PROGRESS as MORSE_NEW } from '../src/subjects/morse/lesson/progress.ts';
 import {
   countRoads as countAll,
   playerRoads,
   type ProgressRow,
 } from '../src/core/admin/progress.ts';
-import type { RoadContext } from '../src/core/road/road.ts';
+import { seedTo, type RoadContext, type RoadRules, type RoadStep } from '../src/core/road/road.ts';
 
 // The registry's two roads, without the registry (it pulls in the pages).
 const SUBJECTS = [
@@ -94,14 +96,23 @@ describe('countRoads', () => {
     }
     return s;
   };
+  // The seed of every step, each made from the one before: seeding each from the start redid the
+  // same steps over and over (2.7 s for Arabic, over the 5 s limit on a busy machine).
+  const seeds = <P>(steps: readonly RoadStep[], rules: RoadRules<P>, start: P) => {
+    let p = start;
+    return [start, ...steps.map((step) => (p = seedTo([step], rules, 1, p)))].map(
+      (x) => JSON.parse(JSON.stringify(x)) as unknown,
+    );
+  };
   it.each([
-    ['morse', MORSE_ROAD.length, morseSeed],
-    ['arabic', ARABIC_ROAD.length, arabicSeed],
+    ['morse', () => seeds(MORSE_ROAD, morseRules, MORSE_NEW), morseSeed],
+    ['arabic', () => seeds(ARABIC_ROAD, arabicRules, ARABIC_NEW), arabicSeed],
   ])(
     'puts a %s state cut as the server cuts it at the same step as the full one',
-    async (subject, len, seed) => {
-      for (let n = 0; n <= len; n++) {
-        const full = seed(n);
+    async (subject, states, seed) => {
+      const all = states();
+      expect(all.at(-1)).toEqual(seed(all.length - 1));
+      for (const [n, full] of all.entries()) {
         const at = async (state: unknown) =>
           pick(await countRoads([row(subject, state, TODAY)], TODAY), subject);
         expect(await at(cut(subject, full)), `${subject} ${n}`).toEqual(await at(full));

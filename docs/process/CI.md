@@ -4,13 +4,14 @@
 
 `.github/workflows/release-tags.yml` runs on every push to `main` (and by hand), with `contents: write` only. It tags past releases from `scripts/tag-releases.sh`'s list, tags the `package.json` version at the pushed commit, and publishes a GitHub Release for each tag without one, from `docs/process/releases/<tag>.md`. Cloud Claude sessions can't write tags or releases, so CI does it. Re-running changes nothing that exists.
 
-`.github/workflows/ci.yml` runs on every pull request (branch flow: [ADR 0015](../decisions/0015-branches-and-environments.md)). Since 2026-11-18 it has four jobs that run side by side:
+`.github/workflows/ci.yml` runs on every pull request (branch flow: [ADR 0015](../decisions/0015-branches-and-environments.md)). Since 2026-11-18 its jobs run side by side:
 
 | Job | What | Docs-only PR |
 |---|---|---|
 | `check` | `npm audit` on what ships (a high or critical advisory fails it; [RUNNING](RUNNING.md#updating-dependencies)), lint, typecheck, unit and database tests | runs |
 | `browser (1 of 3)` to `browser (3 of 3)` | the browser tests except `@timing`, split in three (`--shard`, with `fullyParallel` so each part gets an even share; two parts until 2026-11-22) | skipped |
 | `browser (timing)` | the `@timing` tests alone on one worker | skipped |
+| `browser (changed specs)` | the spec files the PR added or changed, five times each, on their usual projects ([below](#no-hidden-retries-1087)); nothing to do when none changed, or on a release PR | skipped |
 
 `node_modules` and Playwright's Chromium are cached by the lockfile's hash, so a job doesn't spend 40 s on `npm ci` or download the browser again.
 
@@ -27,6 +28,12 @@
 **Measured (#370, the first run, 2026-11-18, every cache cold):** 6 minutes from start to the last job, against 16 before. `check` 2.2 min; `browser (1 of 2)` 6.0 (its tests 4.7, 160 passed); `browser (2 of 2)` 4.7 (tests 3.4); `browser (timing)` 3.4 (tests 2.0). Nothing retried. Billed: about 16 runner minutes, about $0.08 at $0.005, the same as the one long job. With warm caches each job saves about a minute of `npm ci` and the browser download. The split is uneven (the first half has the slow Morse specs): a third browser job would bring the wait to about 4.5 minutes for about a cent more a run. It was added once the repo went public and runs became free (2026-11-22).
 
 The release PR for v1.1.0 (#371), which runs every spec on the phone too, took 7.7 minutes, all green.
+
+## No hidden retries (#1087)
+- **A failed browser test is a failed run.** `playwright.config.ts` has `retries: 0`: until 2026-12-22 CI ran a failure once more and counted a pass, so a flaky test went unseen.
+- **A changed spec runs 5 times** (`--repeat-each 5`), its `@timing` tests apart on one worker, so a new or edited test that only passes sometimes fails on its own PR. A change to a helper (`fixtures.ts`, the fakes) repeats nothing.
+- **The cap is 6 spec files** (`scripts/changed-specs.sh`), the most changed (lines added plus deleted) first, counted against the base in GitHub's merge commit. Past it, the run stays green for the rest, which run once as usual, and says so: a warning on the PR's checks and in the job's summary names each file not repeated. The job stops at 60 minutes: six big specs (home, admin, hud, welcome, guide, inn-chat) on two projects, five times each, are estimated at 35 to 40 minutes, not yet measured on CI, and runs are free.
+- **A release PR repeats nothing:** its specs were repeated on their own PRs into `dev`.
 
 ## Cost
 - **Free since 2026-11-22: the repo is public** ([ADR 0054](../decisions/0054-the-repo-goes-public.md)). GitHub's standard hosted runners, the 2-core arm64 Linux one CI uses among them, cost nothing on a public repo.
@@ -81,7 +88,7 @@ The same steps are `npm run lint`, `npm run typecheck`, `npm test`, `npm run bui
 - **Release PRs into `main`** run everything: the list above, then `npm run e2e -- --trace off`.
 - Never run `playwright install`; Chromium is pre-installed.
 - Never call a red result a flake. Reproduce it, find the cause, and fix the cause (with `--trace on` only for the failing test).
-- Known intermittent, cause not found yet: `arabic-words.spec.ts:201` (phone choices stack, #538) and the load-budget `@timing` test (#544). If one fails again, make it a root-cause task, not a pass on rerun.
+- Seen flaky once, cause not found: the last chest's Collect in `hud.spec.ts` (#646) and the load-budget `@timing` test (first seen with PR #544). If one fails again, make it a root-cause task, not a pass on rerun. (`arabic-words.spec.ts`, “sentence-long choices stack”, first seen with PR #538: its cause was rounds drawn from short words; the test now gives only sentences.)
 - A bug fix starts with a test that fails without the fix. Tests are deterministic and test behavior.
 
 `npm run coverage` shows which lines the unit tests reach (summary in the terminal, HTML in `coverage/`). It is a report, not a CI step or a gate ([ADR 0030](../decisions/0030-coverage-reports.md)).
