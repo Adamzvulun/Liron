@@ -109,3 +109,19 @@ test('an empty status line is still there to be read out when it fills (#970)', 
   // Hidden with display: none it would leave the accessibility tree, and "Saved" go unheard.
   expect(await empty.evaluate((e) => getComputedStyle(e).display)).not.toBe('none');
 });
+
+test('the tab is named for Settings, and for the app again on the way out (#1001)', async ({
+  page,
+}) => {
+  await expect(page).toHaveTitle('Settings – Waymark');
+  await page.getByRole('link', { name: 'Back to the square' }).click();
+  await expect(page).toHaveTitle('Waymark');
+});
+
+test('the Credits links are big enough to tap (#1001)', async ({ page }) => {
+  await page.getByRole('button', { name: 'Credits', exact: true }).click();
+  for (const name of ['Maknuune', 'CC BY-SA 4.0']) {
+    const box = await page.getByRole('link', { name }).boundingBox();
+    expect(box?.height, name).toBeGreaterThanOrEqual(24);
+  }
+});

@@ -211,6 +211,8 @@
 
 .settings__part a {
   color: var(--cream);
+  /* At least 24 px to tap; on an inline link this moves no line. */
+  padding-block: var(--space-1);
 }
 
 .settings__form,

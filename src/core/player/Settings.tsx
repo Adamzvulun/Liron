@@ -56,6 +56,13 @@ export function SettingsPage({
   // A new screen takes focus, as the place screens do; the gear that opened it is gone.
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
+  // The tab and the history list name the page, not only the app.
+  useEffect(() => {
+    document.title = 'Settings – Waymark';
+    return () => {
+      document.title = 'Waymark';
+    };
+  }, []);
   const name = state.profile?.displayName ?? '';
   return (
     <main className="place-screen place-screen--wide" data-ground="wood">
