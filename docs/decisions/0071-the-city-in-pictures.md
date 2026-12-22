@@ -61,7 +61,7 @@ The approved people are cut 3D shapes, and they can still be SVG. A script turns
 - **Dressing:** legs, arms, body, head and each piece of clothing are drawn on their own and stacked, so a piece can be changed or dyed.
 - **Turning:** the back view comes from the same model turned around. The other two directions are mirrored, which also mirrors the side the light falls on.
 - **Moving:** arms and legs swing on their own points.
-- **Size:** 76 to 111 shapes a person in one piece, up to 129 in parts (today's figure is about 64), and 6 to 8 kB compressed for a dressed one. A piece's shapes are data the app loads when someone on the screen wears it, so the startup script doesn't grow.
+- **Size:** 76 to 111 shapes a person in one piece, up to 129 in parts (today's figure is about 64), and 6 to 8 kB compressed for a dressed one. A piece's shapes are data the app loads when someone on the screen wears it, so the startup script doesn't grow. Until a figure's shapes are there its place stays empty, then the whole figure shows.
 
 **What moves or changes sits on top as small pieces:**
 
@@ -76,7 +76,7 @@ The approved people are cut 3D shapes, and they can still be SVG. A script turns
 
 **Words are never in a picture.** Signs, names and buttons are page text in their place from the first paint (ADR 0070).
 
-**Slow or broken loading:** the page first shows the ground's color with every sign and link working, then the picture fades in. If it never comes, the page still works. The square's picture is asked for in the page's head. A hall's pictures are fetched when the square is idle, and not when the player's browser asks to save data.
+**Slow or broken loading:** the page first shows the ground's color with every sign and link working, then the picture fades in. If it never comes, the page still works. The square's picture is asked for as soon as the app knows a player is signed in. A hall's pictures are fetched when the square is idle, and not when the player's browser asks to save data.
 
 **The source lives in the repo, in `art/`:** the scripts, one command that draws a named place, and a list with each picture's size, its places' positions and a hash of the scripts that made it. A unit test compares the hashes, so a changed script with an old picture fails. That is the answer to 0025's "file to keep in step". CI never runs Blender.
 

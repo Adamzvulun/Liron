@@ -56,8 +56,8 @@ Each issue is one PR of about 30–60 minutes, says when it is done, and names w
 - #1049 The front page's pictures and Nour (after #1048, #1041, #1005, #1008)
 - #1050 The old painters go, and the docs say what is true (after all of these, #976 and #1029)
 - #1051 The Morse stations in dark wood (after #995)
-- #1052 The Arabic stations in dark wood (after #995)
-- #1053 The last cream boxes: wardrobe, trophies, road book, first page (after #995)
+- #1052 The Arabic stations in dark wood (after #1051)
+- #1053 The last cream boxes: wardrobe, trophies, road book, first page (after #1052)
 - #1054 The figure in the app: dressed, colored and moving (after #1019)
 - #1055 The old square goes, and the first visit gets a limit (after #1041)
 
@@ -77,9 +77,11 @@ Each has a line "Changed 2026-12-22", and its text says the new thing, not both.
 | #1019 to #1022 | The approved people, made as models by a script (after #1036), and earlier: before the square instead of with the house; they moved to #1033. The front view also serves the square, the cards and the mirror |
 | #976 | The Guidebook's pictures are cut from the places' own |
 | #979 | The full check starts after #1050 |
-| #988, #989 | Their lists say so |
+| #1005, #1008 | They call the picture helper of #1037, and measure the process's memory too |
+| #1023 | Waits for the figure in the app (#1054) |
+| #987, #988, #989 | Their lists say so |
 
-Nothing else filed changes: Settings (#964), Nour (#961), the walk, saving, decorating and visiting (#1016, #1023 to #1026) are about what things do, not how they are drawn.
+Nothing else filed changes: Settings (#964), Nour (#961), the walk, saving, decorating and visiting (#1016, #1024 to #1026) are about what things do, not how they are drawn. The walk below added findings to #997 and #1001.
 
 ## What the walk found
 

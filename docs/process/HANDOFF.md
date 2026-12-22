@@ -1051,7 +1051,7 @@
    - **Done:** every screen redone in dark wood, and the landing page is the old one with the new drawings: [redrawn-v0, B2](../design/redrawn-v0/README.md) (`fd61567b`). Sent to him.
    - **The people are A3's, the cut ones.** "The people you showed me in W251" was first taken as sample 1, long lines. Adam corrected it with a picture (`A3-people.jpg`): "I meant these people are what i approve of". Every screen was drawn again with them. They can still be painted by the app: `mockup/figs.py` turns the models into SVG, `turn.py` shows them dressed, turned and walking.
    - **[ADR 0071](../decisions/0071-the-city-in-pictures.md), proposed:** places become pictures made by our own scripts, people stay painted by the app. Memory, layers and sizes are measured in it.
-   - **The plan:** [the-new-look-2026-12-22.md](../research/the-new-look-2026-12-22.md), with the one build order. Filed: epic #1033 with #1035 to #1055, and #1034 (a bug, in #987). 22 filed issues changed to fit; the plan lists them.
+   - **The plan:** [the-new-look-2026-12-22.md](../research/the-new-look-2026-12-22.md), with the one build order. Filed: epic #1033 with #1035 to #1055, and #1034 (a bug, in #987). 29 filed issues changed to fit; the plan lists them.
    - **The site walked as a player:** 189 pictures, all looked at. One new bug (#1034, on the live site too), two findings added to #997 and #1001; the rest was already filed.
    - **Decisions while Adam was away:**
      - Pictures in one format, AVIF. Undo: add a second format in #1036 and #1037.
