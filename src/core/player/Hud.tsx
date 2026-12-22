@@ -490,9 +490,8 @@ function GoalPanel({
   );
 }
 
-/** Settings, a page of its own (not an overlay on the square, which a phone can't hold): who you are, your daily goal, and signing out. */
+/** Settings, a page of its own (not an overlay on the square, which a phone can't hold): who you are, and signing out. */
 export function SettingsPage({ state, ...actions }: { state: PlayerState } & HudActions) {
-  const [goalOpen, setGoalOpen] = useState(false);
   // A new screen takes focus, as the place screens do; the gear that opened it is gone.
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
@@ -503,12 +502,7 @@ export function SettingsPage({ state, ...actions }: { state: PlayerState } & Hud
         Settings
       </h1>
       <div className="hud__panel hud__page" role="group" aria-label="Settings">
-        <SettingsPanel state={state} {...actions} onEditGoal={() => setGoalOpen((o) => !o)} />
-        {goalOpen && state.today && (
-          <section className="hud__section" role="group" aria-label="Daily goal editor">
-            <GoalPanel today={state.today} onGoalChange={actions.onGoalChange} />
-          </section>
-        )}
+        <SettingsPanel state={state} {...actions} />
       </div>
     </main>
   );
@@ -518,28 +512,18 @@ function SettingsPanel({
   state,
   onNameChange,
   onSignOut,
-  onEditGoal,
   services,
   onPasswordChange,
   sharing,
   invites,
   account,
   switching,
-}: { state: PlayerState; onEditGoal: () => void } & HudActions) {
+}: { state: PlayerState } & HudActions) {
   return (
     <>
       <section className="hud__section" aria-label="Profile">
         <NameField name={state.profile?.displayName ?? ''} onNameChange={onNameChange} />
       </section>
-      {state.today && (
-        <section className="hud__section hud__goalrow" aria-label="Daily goal">
-          <span className="hud__rowlabel">Daily goal</span>
-          <span className="hud__rowvalue">{state.today.goalMinutes} minutes a day</span>
-          <button type="button" className="hud__textbutton" onClick={onEditGoal}>
-            Change
-          </button>
-        </section>
-      )}
       <section className="hud__section hud__goalrow" aria-label="Guidebook">
         <span className="hud__rowlabel">Guidebook</span>
         <span className="hud__rowvalue">What everything in the city is for</span>

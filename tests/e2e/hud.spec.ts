@@ -50,16 +50,12 @@ test('the HUD shows the streak and today’s goal, and the goal can change', asy
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Daily goal/ })).toBeFocused();
-  // Settings show the goal too, and let you change it there.
+  // The hourglass is the goal's one home (ADR 0068): Settings has nothing to set it with.
   await page.getByRole('link', { name: 'Settings' }).click();
-  await expect(page).toHaveURL(/\/settings$/);
   const settings = page.getByRole('group', { name: 'Settings' });
-  await expect(settings.getByText('20 minutes a day')).toBeVisible();
-  const editor = page.getByRole('group', { name: 'Daily goal editor' });
-  await expect(editor).toHaveCount(0);
-  await settings.getByRole('button', { name: 'Change', exact: true }).click();
-  await editor.getByRole('button', { name: '10 minutes a day', exact: true }).click();
-  await expect(editor.getByText('Saved: 10 minutes a day')).toBeVisible();
+  await expect(settings.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(settings.getByText(/daily goal|minutes a day/i)).toHaveCount(0);
+  await expect(settings.getByRole('button', { name: 'Change', exact: true })).toHaveCount(0);
 });
 
 test('reaching the daily goal opens the chest and grows the streak', async ({ page }) => {
