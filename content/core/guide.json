@@ -85,7 +85,7 @@
           {
             "id": "board",
             "title": "The Notice Board",
-            "text": "Today’s quests and your daily goal are posted here. Each day brings three contracts, small tasks in the guilds that pay gold; finish all three for a chest. Chests wait on the shelf until you open them.",
+            "text": "Today’s quests and your daily goal are posted here. Once you’ve started a guild, each day brings three contracts, small tasks that pay gold; finish all three for a chest. Chests wait on the shelf until you open them.",
             "place": "board"
           },
           {
@@ -97,13 +97,13 @@
           {
             "id": "house",
             "title": "Your House",
-            "text": "Your own room: tap the floor or use the arrow keys to walk, and tap a piece to use it. The cupboard dresses your traveler, the desk keeps your ledger, the shelf your trophies, and the letterbox the Fellowship. Decorate moves anything in the room, turns a chair, and sets out the furniture, wallpapers and floors you own; Done keeps it, Cancel puts it all back, and each new thing you set out makes the room cozier for good. A room holds up to {floorPieces} pieces on the floor and {wallPieces} on the wall, and the way from the door must stay open; for {roofPrice} gems, stairs open a roof above it, a second room for your furniture. Friends can visit, walk around your room and leave a note in your letterbox (a few words of Arabic or Morse, one a day), but only you can change it; when you’re both home, you see each other walk.",
+            "text": "Your own room: tap the floor or use the arrow keys to walk, and tap a piece to use it. The cupboard dresses your traveler, the desk keeps your ledger, the shelf your trophies, and the letterbox the Fellowship. Decorate moves anything in the room, turns a chair, and sets out the furniture, wallpapers and floors you own; Done keeps it, Cancel puts it all back, and each new thing you set out makes the room cozier for good. A room holds up to {floorPieces} pieces on the floor and {wallPieces} on the wall, and the way from the door must stay open; for {roofPrice} gems, stairs open a roof above it, a second room for your furniture. Friends can visit, walk around your room and leave a note in your letterbox (a short ready-made line, one a day), but only you can change it; when you’re both home, you see each other walk.",
             "place": "house"
           },
           {
             "id": "fellowship",
             "title": "The Fellowship",
-            "text": "Friends you invite are here, with what they’ve been up to. Invite someone from Settings: they make their own account and are your friend at once. Friends stand in the square, and tapping one visits their house: their room as they arranged it.",
+            "text": "Your friends are here, with what they’ve been up to. Add one by typing their friend code, and you’re friends once they accept. If Settings shows Invite a friend, its link lets someone make their own account and be your friend at once. Friends stand in the square, and tapping one visits their house: their room as they arranged it.",
             "place": "house"
           },
           {

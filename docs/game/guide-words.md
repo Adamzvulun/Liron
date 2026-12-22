@@ -62,7 +62,7 @@ The line at the top of the square always says the one thing to do next. Each gui
 
 ### The Notice Board
 
-Today’s quests and your daily goal are posted here. Each day brings three contracts, small tasks in the guilds that pay gold; finish all three for a chest. Chests wait on the shelf until you open them.
+Today’s quests and your daily goal are posted here. Once you’ve started a guild, each day brings three contracts, small tasks that pay gold; finish all three for a chest. Chests wait on the shelf until you open them.
 
 ### The Market
 
@@ -70,11 +70,11 @@ Five wares are set out each day, the same for everyone: gear for your traveler f
 
 ### Your House
 
-Your own room: tap the floor or use the arrow keys to walk, and tap a piece to use it. The cupboard dresses your traveler, the desk keeps your ledger, the shelf your trophies, and the letterbox the Fellowship. Decorate moves anything in the room, turns a chair, and sets out the furniture, wallpapers and floors you own; Done keeps it, Cancel puts it all back, and each new thing you set out makes the room cozier for good. A room holds up to 20 pieces on the floor and 6 on the wall, and the way from the door must stay open; for 15 gems, stairs open a roof above it, a second room for your furniture. Friends can visit, walk around your room and leave a note in your letterbox (a few words of Arabic or Morse, one a day), but only you can change it; when you’re both home, you see each other walk.
+Your own room: tap the floor or use the arrow keys to walk, and tap a piece to use it. The cupboard dresses your traveler, the desk keeps your ledger, the shelf your trophies, and the letterbox the Fellowship. Decorate moves anything in the room, turns a chair, and sets out the furniture, wallpapers and floors you own; Done keeps it, Cancel puts it all back, and each new thing you set out makes the room cozier for good. A room holds up to 20 pieces on the floor and 6 on the wall, and the way from the door must stay open; for 15 gems, stairs open a roof above it, a second room for your furniture. Friends can visit, walk around your room and leave a note in your letterbox (a short ready-made line, one a day), but only you can change it; when you’re both home, you see each other walk.
 
 ### The Fellowship
 
-Friends you invite are here, with what they’ve been up to. Invite someone from Settings: they make their own account and are your friend at once. Friends stand in the square, and tapping one visits their house: their room as they arranged it.
+Your friends are here, with what they’ve been up to. Add one by typing their friend code, and you’re friends once they accept. If Settings shows Invite a friend, its link lets someone make their own account and be your friend at once. Friends stand in the square, and tapping one visits their house: their room as they arranged it.
 
 ### The Arena
 
