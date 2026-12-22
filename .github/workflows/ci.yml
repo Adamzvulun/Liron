@@ -50,6 +50,42 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  # Planted bugs the tests must catch (#1089, docs/process/CI.md): the rule files a PR changes,
+  # or whose tests it changes. Into `dev` only: a release PR carries what passed there.
+  planted:
+    name: planted bugs
+    if: github.base_ref == 'dev'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # HEAD is GitHub's merge commit, so HEAD^1 is the base it was merged with
+      # (`pull_request.base.sha` can lag behind). Nothing to run skips the set-up.
+      - id: scope
+        run: |
+          git rev-parse --verify --quiet HEAD^2 >/dev/null || { echo "::error::HEAD is not a merge commit, so HEAD^1 is not the base"; exit 1; }
+          files=$(scripts/planted-bugs.sh --list HEAD^1)
+          echo "$files"
+          run=false
+          if echo "$files" | grep -q '^src/'; then run=true; fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - if: steps.scope.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - if: steps.scope.outputs.run == 'true'
+        id: modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.scope.outputs.run == 'true' && steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+      - if: steps.scope.outputs.run == 'true'
+        run: scripts/planted-bugs.sh HEAD^1
+
   browser:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15

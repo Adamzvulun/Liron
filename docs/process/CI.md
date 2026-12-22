@@ -4,13 +4,14 @@
 
 `.github/workflows/release-tags.yml` runs on every push to `main` (and by hand), with `contents: write` only. It tags past releases from `scripts/tag-releases.sh`'s list, tags the `package.json` version at the pushed commit, and publishes a GitHub Release for each tag without one, from `docs/process/releases/<tag>.md`. Cloud Claude sessions can't write tags or releases, so CI does it. Re-running changes nothing that exists.
 
-`.github/workflows/ci.yml` runs on every pull request (branch flow: [ADR 0015](../decisions/0015-branches-and-environments.md)). Since 2026-11-18 it has four jobs that run side by side:
+`.github/workflows/ci.yml` runs on every pull request (branch flow: [ADR 0015](../decisions/0015-branches-and-environments.md)). Since 2026-11-18 its jobs run side by side (five since 2026-12-22):
 
 | Job | What | Docs-only PR |
 |---|---|---|
 | `check` | `npm audit` on what ships (a high or critical advisory fails it; [RUNNING](RUNNING.md#updating-dependencies)), lint, typecheck, unit and database tests | runs |
 | `browser (1 of 3)` to `browser (3 of 3)` | the browser tests except `@timing`, split in three (`--shard`, with `fullyParallel` so each part gets an even share; two parts until 2026-11-22) | skipped |
 | `browser (timing)` | the `@timing` tests alone on one worker | skipped |
+| `planted bugs` (PRs into `dev`) | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in the rule files the PR changes | passes without installing anything |
 
 `node_modules` and Playwright's Chromium are cached by the lockfile's hash, so a job doesn't spend 40 s on `npm ci` or download the browser again.
 
@@ -49,6 +50,19 @@ The release PR for v1.1.0 (#371), which runs every spec on the phone too, took 7
 2. Branch name patterns: `main` and `dev`.
 3. Turn on **Require status checks to pass before merging**, and pick the check **`check`** (the CI job name). It only appears in the list after CI has run once.
 4. Optionally turn on **Require a pull request before merging**. Save.
+
+## Planted bugs the tests must catch (#1089, [ADR 0073](../decisions/0073-planted-bugs.md))
+
+[StrykerJS](https://stryker-mutator.io/) puts one small bug at a time into the rules for rewards and reviews (`>` becomes `>=`, `+` becomes `-`, a table is emptied) and runs that file’s tests. A bug no test notices has “survived”.
+
+- **Run it:** `scripts/planted-bugs.sh` checks the rule files that changed since the branch left `origin/dev`, or whose test changed or was deleted (name another base as the argument). `scripts/planted-bugs.sh --all` checks every file, about 2 minutes on 2 workers. `--list` first prints the files without running.
+- **In CI:** the job `planted bugs` runs the script against `HEAD^1`, the base inside GitHub’s merge commit.
+- **Which files:** the list at the top of the script, each with its floor. A new rule file joins that list and the `include` of `vitest.planted.config.ts`.
+- **Read it:** each file ends `ok` or `LOW` with its score, the share of planted bugs caught. Above that, each `[Survived]` shows the line before (`-`) and with the bug (`+`). `reports/mutation/index.html` shows them in the source (not in git).
+- **A survivor is either** a missing test (write one for what a player would notice) **or** a change that makes no difference, such as a fallback that can never be used. Don’t write a test for the second kind, and don’t lower a floor to get green.
+- **Only each file’s own test counts** (`vitest.planted.config.ts`), so a catch by some distant test doesn’t hide a gap. The database’s copy of the rules is not planted with bugs.
+- **The planted constant:** every run also plants `GOLD_PER_XP = 1 * 5` and fails if no test catches it. With Stryker’s `testFiles` option (10.1.1) every bug in a constant “survived”; don’t use it. If a score drops sharply after an upgrade, plant one survivor by hand and run its test.
+- A run of changed files may reuse earlier results (`reports/mutation/incremental.json`), which can miss a change in something the file imports. `--all` starts from scratch.
 
 ## The speed budget (#137, #315; set 2026-11-16)
 

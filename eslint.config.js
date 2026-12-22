@@ -8,7 +8,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 
 export default defineConfig([
   // Only the app is linted; docs/ (with its spikes) and sources/ are throwaway or reference material.
-  globalIgnores(['dist', 'docs', 'sources', '.claude']),
+  globalIgnores(['dist', 'reports', '.stryker-tmp', 'docs', 'sources', '.claude']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

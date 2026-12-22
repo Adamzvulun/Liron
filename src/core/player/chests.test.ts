@@ -59,6 +59,20 @@ describe('reward chests (ADR 0033)', () => {
     expect(shelf[3]).toMatchObject({ id: null, kind: 'wooden', seals: { done: 2, of: 3 } });
   });
 
+  it('names the hall whose trial was passed, and says when a milestone check gave the chest', () => {
+    const inn: SubjectInfo = { ...tower, id: 'inn', place: 'The Inn' };
+    const reasons = chestShelf(
+      [chest('trial', 'inn:2'), chest('trial', 'gone:1'), chest('milestone', 'first')],
+      null,
+      [tower, inn],
+    ).map((c) => c.reason);
+    expect(reasons).toEqual([
+      'The Inn: chapter 2 trial passed',
+      'A: chapter 1 trial passed',
+      'For your first milestone check',
+    ]);
+  });
+
   it('shows no locked chest for a board of one, picked before any subject (review, 2026-11-19)', () => {
     expect(chestShelf([], board([false]), [tower])).toEqual([]);
   });
@@ -73,6 +87,24 @@ describe('reward chests (ADR 0033)', () => {
   it('drops the locked chest once all three are done, and shows none without contracts', () => {
     expect(chestShelf([], board([true, true, true]), [])).toEqual([]);
     expect(chestShelf([], null, [])).toEqual([]);
+  });
+
+  it('says one gem, not “gems”, and gives each line its picture', () => {
+    const one = lootOf({
+      kind: 'brass',
+      gold: 50,
+      gems: 1,
+      item: 'cloak',
+      itemGold: 0,
+      shield: true,
+      shieldGold: 0,
+    });
+    expect(one.map((l) => [l.icon, l.text])).toEqual([
+      ['coin', '+50 gold'],
+      ['gem', '+1 gem'],
+      ['gear', 'Merchant cloak, new to wear'],
+      ['shield', 'A streak shield'],
+    ]);
   });
 
   it('lists what came out, with gear already owned and a third shield paid as gold', () => {

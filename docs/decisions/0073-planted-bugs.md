@@ -1,0 +1,32 @@
+# 0073. Planted bugs check the rules’ tests (StrykerJS)
+
+**Status:** accepted, 2026-12-22 ([#1089](https://github.com/Adamzvulun/Liron/issues/1089))
+
+## Context
+AI agents write both the code and its tests, and a test can pass while checking nothing. Adam asked for proof that the tests catch real faults. The research is in the factory plan (epic [#1081](https://github.com/Adamzvulun/Liron/issues/1081)).
+
+## Options
+1. StrykerJS with its vitest runner: free, Apache-2.0, plants bugs and requires a test to fail.
+2. A coverage gate: says a line ran, not that anything checked it ([ADR 0030](0030-coverage-reports.md)).
+3. Planting bugs by hand only: already the rule for guards, but nobody repeats it.
+
+## Decision
+Option 1, as a dev dependency at 10.1.1 (the newest release at least two weeks old with the Vitest 5 fix), on the pure rules for rewards and reviews, with a floor per file. No dashboard. How to run and read it: [CI.md](../process/CI.md#planted-bugs-the-tests-must-catch-1089-adr-0073).
+
+## Consequences
+- The runner is developed against Vitest 4.1. On 5.1.0 it was shown honest by hand (2026-12-22), except with its `testFiles` option, which falsely passes bugs in constants; we limit the tests with a Vitest config instead.
+- **Trap:** Stryker’s `testFiles` option (10.1.1) switches a bug in a constant on only after its file has loaded, so it always “survives”. Every run plants `GOLD_PER_XP = 1 * 5` and fails unless a test catches it (`scripts/planted-bugs.sh`).
+- Screens, `api/` and SQL are not covered.
+
+## What still survives (first full run with the tests written, 2026-12-22)
+63 planted bugs, counted from that run’s report:
+
+| Kind | Count | Where |
+|---|---|---|
+| No difference a player could see (a fallback never reached, a loop the formula never needs, content that equals its default, inputs that can’t happen) | 41 | economy 14, chests 10, market 6, grades 5, ledger 4, scheduler 2 |
+| Words a player reads, untested | 9 | ledger labels 4, the dye’s note 3, daily goal and contracts lines 2 |
+| List keys no player sees | 6 | chests |
+| Colors | 2 | quests |
+| Links (an emptied address would be a dead link) | 2 | quests |
+| Coin pictures on gear or a shield turned to gold | 2 | chests |
+| An error message only a developer sees | 1 | scheduler |
