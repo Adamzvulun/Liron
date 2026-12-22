@@ -1051,6 +1051,15 @@
    - **Done:** every screen redone in dark wood, and the landing page is the old one with the new drawings: [redrawn-v0, B2](../design/redrawn-v0/README.md) (`fd61567b`). Sent to him.
    - **The people are sample 1, long lines (provisional):** he named no number, and 1 was the recommended one. He was asked to say 2 or 3 if he meant another. Undo: swap the figures; nothing else depends on it.
    - **[ADR 0071](../decisions/0071-the-city-in-pictures.md), proposed:** places become pictures made by our own scripts, people stay painted by the app. Memory, layers and sizes are measured in it.
+   - **The plan:** [the-new-look-2026-12-22.md](../research/the-new-look-2026-12-22.md), with the one build order. Filed: epic #1033 with #1035 to #1050, and #1034 (a bug, in #987). 22 filed issues changed to fit; the plan lists them.
+   - **The site walked as a player:** 189 pictures, all looked at. One new bug (#1034, on the live site too), two findings added to #997 and #1001; the rest was already filed.
+   - **Decisions while Adam was away:**
+     - Pictures in one format, AVIF. Undo: add a second format in #1036 and #1037.
+     - A sign answers the mouse; buildings no longer lift or glow. Undo: a lit cut-out for each building in #1040.
+     - No switch hides the new look; it is built straight on `dev`. Undo: say so before step 4 of the build order.
+     - The people and clothes come before the square, not with the house. Undo: the order in the plan.
+     - The figure has two views, front and back at three-quarters; no straight front view.
+   - **Waiting for Adam:** the go to build; ADRs 0069, 0070 and 0071; the scripts' license (#1035); whether the people are sample 1; and as before the square on his iPhone on dev, the release (#861), the live keeper account (#923), #844, and retro proposals #62 to #65, #67's hook comment, #70 and #72.
 
 251. **2026-12-22 (session W251): every screen he named is drawn in the approved look; moved to a fresh session at the second compaction.** Planning only, no app code changed. No new ask from Adam: his only typed message was "Continue", after an interruption. **He has not picked the people yet** (W248 asks; if it comes, use it). His words in items 248 and 249 still hold; items (2) to (5) of item 249's *Next step* are all still to do.
    - **Done:** the square, the Caravanserai's two rooms, the Tower's two rooms, Your House, the Market, a lesson, Settings and the front page, on a computer and a phone: [redrawn-v0, B1](../design/redrawn-v0/README.md), pictures in `docs/design/redrawn-v0/screens/`. All of item 250's faults in the rooms are fixed. Every picture was looked at; none is known to be weak.

@@ -13,6 +13,8 @@
 
 ## Build order, with the four epics already approved
 
+**Replaced on 2026-12-22** by [the one build order](the-new-look-2026-12-22.md#the-one-build-order), which adds the new look. The list below is how it stood; the issues' own *Depends on* lines are the current ones.
+
 1. **#990** alone: an open tab breaks at every release, the next one included. Then **#972** (approved), out of its epic's turn: the Guidebook tells players something false about gems today.
 2. **#991 to #996:** room in the startup script, then the sizes, the button, the panel and the way back. Every screen after this is built from them, so none is built twice.
 3. **#964, Settings** (approved): #965 to #970.
