@@ -1,6 +1,6 @@
 # The factory: how Adam and Claude work from here
 
-**Status: proposed 2026-12-22, waiting for Adam's go. Nothing here is built yet.**
+**Status: Adam's go, 2026-12-22 ("Yes to all 4"), with three additions: ideas dropped in at any time, strict order, and planning without him. Being built.**
 
 Adam's ask (2026-12-22): "You are the lead project manager. You are going to build a software factory that you will manage with all the sub-agents, all the roles […] I'm going to tell you stuff to do. You are going to be responsible for the appropriate research, for the appropriate planning, for grilling me. […] Everything fully automated. […] I'm just tired of running after you, making sure you're doing the work. Research. How to do that, and then show me the plan. Also, all the stuff we currently have in the GitHub, figure out what we need, what we don't need. […] don't delete history."
 
@@ -27,14 +27,14 @@ Leaves: `architect` (never called in the first 152 logged tasks), `cleanup` (the
 
 ## The flow
 
-1. **Ask.** Adam says it in his own words. It is saved word for word in one file, `docs/process/ASKS.md`, as open.
-2. **Interview.** Claude researches first, then asks 3–7 questions in one go, each with a recommendation. Looks are shown as two or three samples. A small ask skips to step 4.
-3. **One-page plan.** What the player will see, 5–10 checks that prove it, what is left out. Adam says go.
+1. **Ask.** Adam says it in his own words, at any time, even mid-work. It is saved word for word at the end of one list, [ASKS.md](../process/ASKS.md), and the work in hand goes on.
+2. **Its turn.** Asks are taken oldest first; only Adam moves one up. An ask waiting on him is passed over and keeps its place.
+3. **Research and a one-page plan.** What the player will see, 5–10 checks that prove it, what is left out. Claude decides as Adam would, writes each choice down and goes on to building. "Grill me" brings 3–7 questions first, each with a recommendation; "plan only" stops here.
 4. **Build.** Issues, then the tester's journeys, then builders in parallel where their files don't overlap.
 5. **Check.** Automatic checks, then the reviewer, then the tester, then `dev`. A failure goes back to the builder without Adam.
 6. **Report.** What changed, with pictures and a link to try. The ask closes with proof. A release waits for Adam's word.
 
-After step 3 Claude stops Adam only for money, shared data, something that can't be undone, or two readings that lead to different products.
+Claude stops Adam only for money, shared data, something that can't be undone, a release, choosing a new look from samples, or two readings that lead to different products. Other work goes on meanwhile.
 
 ## What is enforced, not remembered
 
@@ -46,11 +46,11 @@ After step 3 Claude stops Adam only for money, shared data, something that can't
 | No merge without a review of that exact commit | The merge script asks for the reviewer's verdict, and the tester's for a change players see | To build |
 | No merge on a red check, no direct push to `main` or `dev` | GitHub's own branch rules (free; both branches are unprotected today) | Needs Adam's yes |
 
-The hook on edits doesn't see every shell command, so the merge script also checks that a builder made the change.
+The order of the asks is checked by a test, `tests/asks.test.ts`. The hook on edits also refuses the common shell ways of writing to app code, but it can't see every one.
 
 ## Sessions
 
-One long session. When it fills up it is condensed and carries on; the asks, the plan and the status live in the repo and are read again afterwards. No automatic handoffs and no chains. Starting a new session stays possible by hand.
+One long session. Adam asked whether that hurts cost and quality. A growing chat does, so: it is condensed at 200,000 tokens (300,000 before), code is written, tested and reviewed by agents that start fresh with only their task, and the main session holds plans, not code. Measured here, moving sessions saved nothing: 152,000 tokens a step in a long session, 150,000–161,000 in the ones that moved. When it fills up it is condensed and carries on; the asks, the plan and the status live in the repo and are read again afterwards. No automatic handoffs and no chains. Starting a new session stays possible by hand.
 
 ## What stays, what is archived, what goes
 
@@ -59,7 +59,7 @@ Archived means moved to `docs/archive/`, still readable.
 | | Keep | Archive | Delete (stays in git history) |
 |---|---|---|---|
 | Rules | `CLAUDE.md`, from 3,279 words to about 900; safety, money and quality rules word for word in meaning | `improve/` | 11 commands, `references/`, the reminder hook, ROSTER |
-| Process docs | One-page STATUS, ASKS, TO-PLAN with LATER, and the operations manuals (CI, RUNNING, DEPLOY, SUPABASE, FRIENDS, ADDING-A-SUBJECT, release notes), trimmed | HANDOFF, PLAN, ROADMAP, HISTORY, VERSIONS, WORKFLOW, FEATURE-MAP | BACKLOG (its live lines move to ASKS), `next-session-prompt.md` |
+| Process docs | One-page STATUS, ASKS (takes over TO-PLAN), LATER, and the operations manuals (CI, RUNNING, DEPLOY, SUPABASE, FRIENDS, ADDING-A-SUBJECT, release notes), trimmed | HANDOFF, PLAN, ROADMAP, HISTORY, VERSIONS, WORKFLOW, FEATURE-MAP | BACKLOG (its live lines move to ASKS), `next-session-prompt.md` |
 | Skills | ponytail, graphify | | `typescript-pro`, `architecture-designer` |
 
 Target: about 20,000 live words in place of 134,600, and about 2,000 read at a start.
@@ -81,7 +81,7 @@ Three pull requests, each reviewed: the guards with their tests; the rules, agen
 
 Four numbers, on the status page: corrections from Adam, faults found after a merge, time from ask to `dev`, and share of the plan's usage per ask. Looked at after the new look lands.
 
-## Adam's decisions
+## Adam's decisions (yes to all four, 2026-12-22)
 
 1. The team becomes five agents plus Claude (his rule says 6 to 10 agents). *Recommended: yes.*
 2. The improvement loop ends: retros, proposals, scoreboard (his rule from 2026-11-28). Its hard limits stay: tests, review and safety rules are never weakened. *Recommended: yes.*
