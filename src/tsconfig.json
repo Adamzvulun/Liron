@@ -23,5 +23,6 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["."]
+  // The test page of place-picture.spec.ts is browser code too.
+  "include": [".", "../tests/e2e/place-picture"]
 }

@@ -25,6 +25,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Feature | Status | Where |
 |---|---|---|
 | The painted square, with sound, small motion and day and night | ✅ | 4.6, Grounds |
+| The places drawn as pictures, shown with `srcset` and fetched ahead (ADR 0071); no screen uses them yet | 🚧 | #1036, #1037, #1033 |
 | World events by the calendar | ✅ | 4.4 |
 | Never lost: the compass line on every screen, a first page for a new player | ✅ | 1.3, the Road |
 | Nour the lamplighter: introductions, first-visit cards, the Guidebook | ✅ v1.3 | Phase 6 |
