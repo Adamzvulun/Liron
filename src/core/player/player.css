@@ -908,6 +908,11 @@
   color: var(--vellum);
 }
 
+/* Room to tap a link in the middle of a line (WCAG 2.5.8), without moving the lines. */
+.hud__service a {
+  padding-block: 4px;
+}
+
 .hud__service strong {
   font-weight: 800;
   color: #c9b48e;

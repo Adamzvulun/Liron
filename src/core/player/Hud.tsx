@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type CSSProperties,
 } from 'react';
+import { useTitle } from '../useTitle.ts';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { PlaceBoundary } from '../ErrorBoundary.tsx';
@@ -496,6 +497,7 @@ export function SettingsPage({ state, ...actions }: { state: PlayerState } & Hud
   // A new screen takes focus, as the place screens do; the gear that opened it is gone.
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
+  useTitle('Settings');
   return (
     <main className="place-screen" data-ground="cobble">
       <BackLink href="/">← Back to the square</BackLink>

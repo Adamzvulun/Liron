@@ -55,6 +55,7 @@ import { switcher } from './auth/accounts.ts';
 import { browserPackStore, cachedContent } from './content/packCache.ts';
 import { privatePackVersion, supabaseContent } from './content/privateContent.ts';
 import { functionPartner } from './partner.ts';
+import { useTitle } from './useTitle.ts';
 import { supabaseFellowship, type FriendCard } from './fellowship/fellowship.ts';
 import { supabaseChallenges, takeOn } from './fellowship/challenges.ts';
 import { giftProblem, supabaseTogether } from './fellowship/together.ts';
@@ -1011,12 +1012,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
 
 /** An address that isn't a place in Waymark. */
 function Lost() {
-  useEffect(() => {
-    document.title = 'Lost? – Waymark';
-    return () => {
-      document.title = 'Waymark';
-    };
-  }, []);
+  useTitle('Lost?');
   return (
     <main className="place-screen" data-ground="cobble">
       <h1 className="place-screen__title">Lost?</h1>

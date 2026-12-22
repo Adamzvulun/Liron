@@ -121,6 +121,7 @@ test.describe('invite links (ADR 0052)', () => {
     const sent = await joinApi(page, true);
     await page.goto(`/join#${CODE}`);
     await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+    await expect(page).toHaveTitle('Create your account – Waymark');
     await expect(page.getByText('You’ve been invited to Waymark.')).toBeVisible();
     await fill(page);
     await page.getByRole('button', { name: 'Create account' }).click();
