@@ -255,6 +255,17 @@ test('a dialog takes the focus, closes on Escape and gives the focus back (#995)
   await expect(page.getByRole('heading', { name: 'Notice Board', level: 1 })).toBeFocused();
 });
 
+test('on a 320 px phone a chest’s words keep room beside its picture (#995)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signedIn(page, [], [], null, [], {
+    chests: [{ id: 'c1', kind: 'brass', source: 'streak', source_key: '2026-11-02:7' }],
+  });
+  await page.goto('/notice-board');
+  const words = page.locator('.chests__text', { hasText: 'Brass chest' });
+  await expect(words).toBeVisible();
+  expect(await words.evaluate((el) => el.clientWidth)).toBeGreaterThan(110);
+});
+
 test('opening the last chest on the shelf still shows what it held (review, 2026-11-15)', async ({
   page,
 }) => {
