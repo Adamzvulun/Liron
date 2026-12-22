@@ -19,8 +19,8 @@ A second thing changes with it. Under ADR 0015 a release PR goes from `dev` stra
 1. **X (major) is a new chapter of Waymark**: something new in kind, not merely more. 1.0 is the solo game, 2.0 is friends, 3.0 is the endings, 4.0 is a third guild.
 2. **Y (minor) is a planned release inside a chapter**: a couple of features that are useful on their own.
 3. **Z (patch) is a fix to the live site**, as before: into `main` through a small PR, then merged back into `dev`.
-4. **The map lives in [`docs/process/VERSIONS.md`](../process/VERSIONS.md)**: each version's name, contents, finish line and what it waits on Adam for. PLAN.md keeps the tasks; VERSIONS.md decides the order they ship in.
-5. **A release is cut as a branch.** When a version's tasks are all in `dev`, a branch `release/vX.Y.0` is made from that commit and the release PR goes from it into `main`. Fixes Adam asks for go into `dev` first and are then brought to the release branch. After the merge the branch can be deleted.
+4. **The map lives in [`docs/archive/VERSIONS.md`](../archive/VERSIONS.md)**: each version's name, contents, finish line and what it waits on Adam for. PLAN.md keeps the tasks; VERSIONS.md decides the order they ship in.
+5. **A release is cut as a branch.** When a version's tasks are all in `dev`, a branch `release/vX.Y.0` is made from that commit and the release PR goes from it into `main`. Fixes Adam asks for go into `dev` first and are then brought to the release branch. After the merge the branch can be deleted. *(Since v1.15.0 the release PR comes from `dev` itself: [Releasing](../process/DEPLOY.md#releasing).)*
 6. **Adam still decides when**, merges every release, and creates the tag. A planned version is a plan, not a promise: he can ask for a release earlier with less in it, or hold one back.
 7. **Parked work gets a number only when it is un-parked**: the next free Y of the current chapter.
 

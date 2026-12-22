@@ -1,5 +1,7 @@
 # Proposals: retro 17, 2026-12-22
 
+> **Archived 2026-12-22.** Kept as history; not updated and not a source of rules. Now: [STATUS](../process/STATUS.md) and [the asks](https://github.com/Adamzvulun/Liron/issues?q=is%3Aissue+is%3Aopen+label%3Aask+sort%3Acreated-asc).
+
 **Data:** 10 task rows since retro 16 (LOG rows "W252" to "#1051"): 1 planning, 9 builds, all done inline, 0 `builder` calls. All 10 had a reviewer; 1 first-pass (#1034), 9 `rework`, 0 failed. Subagent tokens about 2,038k, all reviewers (a resumed call's last figure taken as its total; inline work is not counted). About 152k of review per build row, against about 55k a review at retros 14 and 15. Prompt lines 304.
 
 **Scoreboard line (also in CHANGELOG.md):** 10 tasks since retro 16 (223 in all); first-time pass 1 of 10 (10%); rework 0.9; about 204k a task (152k on build rows); prompt lines 304.

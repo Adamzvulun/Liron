@@ -27,7 +27,7 @@ Leaves: `architect` (never called in the first 152 logged tasks), `cleanup` (the
 
 ## The flow
 
-1. **Ask.** Adam says it in his own words, at any time, even mid-work. It is saved word for word at the end of one list, [ASKS.md](../process/ASKS.md), and the work in hand goes on.
+1. **Ask.** Adam says it in his own words, at any time, even mid-work. It is saved word for word at the end of one list, [the asks](https://github.com/Adamzvulun/Liron/issues?q=is%3Aissue+is%3Aopen+label%3Aask+sort%3Acreated-asc), and the work in hand goes on.
 2. **Its turn.** Asks are taken oldest first; only Adam moves one up. An ask waiting on him is passed over and keeps its place.
 3. **Research and a one-page plan.** What the player will see, 5–10 checks that prove it, what is left out. Claude decides as Adam would, writes each choice down and goes on to building. "Grill me" brings 3–7 questions first, each with a recommendation; "plan only" stops here.
 4. **Build.** Issues, then the tester's journeys, then builders in parallel where their files don't overlap.

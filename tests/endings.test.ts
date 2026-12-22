@@ -3,7 +3,7 @@ import { ARABIC_BEFORE_FINALE, endingsSql, MORSE_BEFORE_FINALE } from '../script
 import { morseRoad } from '../src/subjects/morse/road.ts';
 import { arabicRoad } from '../src/subjects/arabic/road.ts';
 
-// v3.0's prepared test account (VERSIONS.md): its saved progress stands one step before each
+// v3.0's prepared test account (docs/archive/VERSIONS.md): its saved progress stands one step before each
 // finale, so the compass on the dev site points straight at it.
 const ctx = { today: '2027-03-01', partner: 'ready' as const, licensee: true, due: 0 };
 

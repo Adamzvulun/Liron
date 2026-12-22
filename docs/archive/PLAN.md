@@ -1,5 +1,7 @@
 # The plan to "done"
 
+> **Archived 2026-12-22.** Kept as history; not updated and not a source of rules. Now: [STATUS](../process/STATUS.md) and [the asks](https://github.com/Adamzvulun/Liron/issues?q=is%3Aissue+is%3Aopen+label%3Aask+sort%3Acreated-asc).
+
 - **Written:** 2026-11-16, by Claude as manager, at Adam's request; revised the same day after his notes. **This file is the work order.** Whoever builds next (Claude as engineer) works through it top to bottom and ticks tasks off here. Each task is also a GitHub issue (the number is beside its title).
 - **"Done" has two levels** (Adam, 2026-11-16):
   - **v1.0.0** is Phase 1 without the ledger: a solo player is never lost, every screen is painted, and Adam has walked the checklist.
@@ -139,7 +141,7 @@ A pre-mortem, written before the work starts. Each line is a way the run fails a
 ### ☑ 1.7 (#315) · v1.0 · Give speed (#137) a finish line, then close it
 - **Do:** measure on the production build with the slowed-phone settings `tests/e2e/city-speed.spec.ts` already uses: first paint of the square, time until a place can be clicked, return to the square from a hall, and the gzipped startup script. Write a budget in `docs/process/CI.md` (today's numbers plus 15%, unless a number is plainly bad, in which case fix it first). Make the existing speed test fail above the budget. Do this **after 1.3 and 1.5**, since both add to the square.
 - **Done when:** the budget is written and tested; the report shows the numbers in plain words; #137 is closed with a link, or labelled `needs:adam` with one sentence saying what he should try.
-- **Done (2026-11-16):** the budget is in [CI.md](CI.md) and `tests/e2e/load-budget.spec.ts` enforces it. The time ceilings are wider than "plus 15%", and CI.md says why. #137 is labelled `needs:adam`: whether it *feels* fast is his to say.
+- **Done (2026-11-16):** the budget is in [CI.md](../process/CI.md) and `tests/e2e/load-budget.spec.ts` enforces it. The time ceilings are wider than "plus 15%", and CI.md says why. #137 is labelled `needs:adam`: whether it *feels* fast is his to say.
 
 ### ☑ 1.8 (#316) · v1.0 · A "what's switched on" line in Settings
 - **Why:** gap 6.
@@ -159,13 +161,13 @@ A pre-mortem, written before the work starts. Each line is a way the run fails a
 ### ☑ 1.11 (#319) · v1.0 · One last review pass
 - **Do:** with the `code-reviewer` and `secure-code-guardian` skills, review everything changed since the last review of each area (2026-11-15), plus `api/`, `vercel.json` headers and the migrations added since. Then a UX pass with fresh eyes over the whole road on a phone: play the first ten steps of each guild as a new player and write down every moment of doubt. Fix findings with tests.
 - **Done when:** the review file exists in `docs/process/reviews/`; no open finding of medium or higher; no moment of doubt left unanswered.
-- **Done (2026-11-17):** [reviews/2026-11-17-v1-review.md](reviews/2026-11-17-v1-review.md). Two mediums found and fixed (the phone's compass cut mid-word; a speed test that failed at random); two lows left for task 2.1, where they belong.
+- **Done (2026-11-17):** [reviews/2026-11-17-v1-review.md](../process/reviews/2026-11-17-v1-review.md). Two mediums found and fixed (the phone's compass cut mid-word; a speed test that failed at random); two lows left for task 2.1, where they belong.
 
 ### ☑ 1.12 (#320) · v1.0 · Adam's release checklist (closed by Adam on 2026-11-29: v1.0.0 and later releases shipped)
 - **Do:** write `docs/process/release-checklist.md`, a walk of about 45 minutes, each line a checkbox with what to do and what "good" looks like. It must cover: starting as a new player and following the compass for ten minutes without help; iPhone Safari and desktop; sound with the silent switch on and off; the microphone prompt and "Say it"; keying with the tap pad (does the tone lag?); one Koch lesson; one script lesson (#38, #39); one word session; the coffee corner; Sit and talk and a Radio Room contact (after reading 1.8's line); buying something; opening a chest; changing the avatar; sign out and in. End with "anything that annoyed you, and any moment you didn't know what to do".
 - **Then:** tell Adam it's ready. Fix what he reports, with tests. Close #9, #38 and #39 when he has ticked their lines.
 - **Done when:** Adam has walked it; every problem he found is fixed or filed with his agreement.
-- **Written (2026-11-17):** [release-checklist.md](release-checklist.md). Waiting for Adam's walk. **Grown the same day** to cover what 1.0.0 now carries (ADR 0049): the ledger, sound, one ending, and an optional friend.
+- **Written (2026-11-17):** [release-checklist.md](../process/release-checklist.md). Waiting for Adam's walk. **Grown the same day** to cover what 1.0.0 now carries (ADR 0049): the ledger, sound, one ending, and an optional friend.
 
 ### ☑ 1.13 (#321) · v1.0 · The release PR 🚧
 - **Do:** follow DEPLOY's "The first real release, v1.0.0" and the release steps in VERSIONS.md (cut `release/v1.0.0` from `dev`'s head: since ADR 0049, 1.0.0 carries everything up to 3.0). Open the PR from that branch into `main` titled `Release v1.0.0` with the release notes. Tell Adam the steps that are his: the Production keys, merging, his account on the live database (a fresh start, as he chose), the tag.
@@ -200,13 +202,13 @@ A pre-mortem, written before the work starts. Each line is a way the run fails a
 ### ☑ 2.3 (#324) · v2.0 · Sign-in for someone who isn't Adam
 - **Do:** "Change your password" in Settings. Rewrite the login screen's "Email me a link" so it doesn't promise what can't arrive: keep it working for Adam, and tell everyone else to ask whoever invited them. Write `docs/process/FRIENDS.md` for Adam: how to create a friend's account in the Supabase dashboard, hand over a password, reset one, add a licensee, and remove a friend and their data.
 - **Done when:** a player can change their password, with tests; the login copy is honest; FRIENDS.md exists, with any step that couldn't be tried marked "untested" and added to Adam's checklist.
-- **Done (2026-11-17):** Settings → **Change your password** (`src/core/auth/password.ts`, `Settings.tsx` `PasswordRows`; tests in `password.test.ts` and `tests/e2e/login.spec.ts`). The login screen no longer says "First time… Email me a link": it says "Forgot your password?", and its reply tells everyone but Adam to ask whoever invited them. [FRIENDS.md](FRIENDS.md) has every step, all marked untested, and they're on Adam's checklist in STATUS.md.
+- **Done (2026-11-17):** Settings → **Change your password** (`src/core/auth/password.ts`, `Settings.tsx` `PasswordRows`; tests in `password.test.ts` and `tests/e2e/login.spec.ts`). The login screen no longer says "First time… Email me a link": it says "Forgot your password?", and its reply tells everyone but Adam to ask whoever invited them. [FRIENDS.md](../process/FRIENDS.md) has every step, all marked untested, and they're on Adam's checklist in STATUS.md.
 
 ### ☑ 2.4 (#325) · v2.0 · Two players, one database
 - **Spec:** [fellowship-build.md](../game/fellowship-build.md) §6, tests 1 and 2 (every table and every granted function, read from the database so nothing new can be forgotten).
 - **Do:** a test pass with two fake players proving that neither can read or change anything of the other's: reviews, ratings, state, chats, memories, chests, purchases, allowances. Fix anything found. Check every server function for per-player limits.
 - **Done when:** the tests exist and pass; findings are fixed; the review file lists what was checked.
-- **Done (2026-11-17):** `supabase/tests/isolation.test.ts` (26 tests; every list read from the database), and the test stand-in now grants what Supabase grants by default, so a forgotten `revoke` fails. Review: [2026-11-17-two-players.md](reviews/2026-11-17-two-players.md). Nothing leaked.
+- **Done (2026-11-17):** `supabase/tests/isolation.test.ts` (26 tests; every list read from the database), and the test stand-in now grants what Supabase grants by default, so a forgotten `revoke` fails. Review: [2026-11-17-two-players.md](../process/reviews/2026-11-17-two-players.md). Nothing leaked.
 
 ---
 
@@ -250,7 +252,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 
 ### ☐ 3.7 (#332) · v2.0–2.4 · Release the Fellowship 🚧
 - **Since ADR 0049 (2026-11-17), the Fellowship ships inside 1.0.0**, hidden until a player has a friend. This task is now opening it to a first friend: 2.1's decision, the Realtime setting, and the try on two devices.
-- **Do:** the M5 retro (the [final retro](retros/final.md) covers the build; add what the first friend teaches), and the two-accounts-on-two-devices lines, which are in the release checklist's §6 as optional.
+- **Do:** the M5 retro (the [final retro](../process/retros/final.md) covers the build; add what the first friend teaches), and the two-accounts-on-two-devices lines, which are in the release checklist's §6 as optional.
 - **Done when:** it's live and Adam has added a first friend using FRIENDS.md.
 
 ---
@@ -301,7 +303,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☐ 4.5 (#337) · v4.0 · The guild-hall kit, and the third hall 🚧
 - **Do:** write `docs/process/ADDING-A-SUBJECT.md` from the subject contract (ADR 0019) and from how the two halls were actually built: the content packs, the road, the hall painting, the ranks, the contracts, the tests every subject must pass. Then prove it: ask Adam which subject fills the first empty plot, and build its smallest honest first chapter using only the kit. Fix the kit wherever the build had to step outside it.
 - **Done when:** the guide exists; a third hall stands on a plot with one playable chapter on its own road; nothing in `src/core/` had to learn the new subject's name. **Gate:** the choice of subject is Adam's; until he picks, the guide alone is the deliverable.
-- **Guide written (2026-11-17):** [ADDING-A-SUBJECT.md](ADDING-A-SUBJECT.md). Writing it found where `src/core/` still names the two halls (its last section): the third hall's build starts by fixing those, in one ADR. **Waiting on Adam:** which subject fills the first empty plot.
+- **Guide written (2026-11-17):** [ADDING-A-SUBJECT.md](../process/ADDING-A-SUBJECT.md). Writing it found where `src/core/` still names the two halls (its last section): the third hall's build starts by fixing those, in one ADR. **Waiting on Adam:** which subject fills the first empty plot.
 
 ### ☑ 4.6 (#338) · v1.2 · ✏️ The city sounds and moves
 - **Do:** sound made in the browser with Web Audio, like the Morse tones (no audio files, no licenses to clear): a soft click and chime language for buttons, rewards and level-ups, and an optional ambient bed per place. Small motion that answers the player: the avatar walking to a door, lamps lighting when a step is done. A sound switch in Settings, off respected everywhere, reduced motion respected everywhere.
@@ -311,7 +313,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 4.7 (#339) · v1.1 · The keeper's handbook
 - **Do:** `docs/process/RUNNING.md` for Adam: what to do each month and each year (dependency updates and how to run the checks, rotating keys, what the keep-alive's failure means, the free tiers' limits and where to read your usage, adding and removing friends, restoring a paused project, releasing). A monthly reminder issue template.
 - **Done when:** the handbook exists and each procedure in it has been followed once, or is marked "untested" with the reason.
-- **Written (2026-11-17):** [RUNNING.md](RUNNING.md) and the **Monthly check** issue template. Every procedure is marked untested so far: each needs Adam's dashboards or the release. The ticks come as he follows them.
+- **Written (2026-11-17):** [RUNNING.md](../process/RUNNING.md) and the **Monthly check** issue template. Every procedure is marked untested so far: each needs Adam's dashboards or the release. The ticks come as he follows them.
 
 ---
 
@@ -320,12 +322,12 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 ### ☑ 5.1 (#340) · v4.0 · The last sweep
 - **Do:** repeat the phone-and-desktop sweep over everything built in Phases 2–4 (the method is in HANDOFF items 54–82), and the "moment of doubt" walk from 1.11 over the whole road, endings included. Bring every doc in line with what exists. Empty the "open questions" list or mark each as Adam's standing choice. Write the final retro.
 - **Done when:** STATUS says the project is done, with what lives where and how to run it.
-- **Done (2026-11-17), for everything that exists:** every Phase 2–4 screen at 320 pixels and on desktop. It found and fixed two things: the Notice Board's quiet quest line, unreadable on parchment, and a long friend's name broken mid-word (a narrow portrait now gives it room, and the wire's buttons fill their row). The doubt walk is the road tests: one open next step from the first step to each finale and 30 days past it. The open questions are emptied or marked as Adam's, the [final retro](retros/final.md) is written, and STATUS says what's done, what lives where and how to run it. **When the third hall is built (4.5), repeat this sweep over it.**
+- **Done (2026-11-17), for everything that exists:** every Phase 2–4 screen at 320 pixels and on desktop. It found and fixed two things: the Notice Board's quiet quest line, unreadable on parchment, and a long friend's name broken mid-word (a narrow portrait now gives it room, and the wire's buttons fill their row). The doubt walk is the road tests: one open next step from the first step to each finale and 30 days past it. The open questions are emptied or marked as Adam's, the [final retro](../process/retros/final.md) is written, and STATUS says what's done, what lives where and how to run it. **When the third hall is built (4.5), repeat this sweep over it.**
 
 ### ☑ 5.2 (#341) · v4.0 · What stays open on purpose
 - **Do:** one file, `docs/process/LATER.md`, listing what is parked and why, each with what would un-park it. Per CLAUDE.md this is ordering, not cutting.
 - **Done when:** the file exists and the roadmap points to it.
-- **Done (2026-11-17):** [LATER.md](LATER.md), checked against the code that day; ROADMAP.md and economy.md point to it. Keep it current as items un-park.
+- **Done (2026-11-17):** [LATER.md](../process/LATER.md), checked against the code that day; ROADMAP.md and economy.md point to it. Keep it current as items un-park.
 
 ---
 
@@ -582,7 +584,7 @@ All parked work is grouped in the epic [#308](https://github.com/Adamzvulun/Liro
 | 1.13 ☑ | Set the Production keys, merge `Release v1.0.0`, sign in, tag | Being live (done) |
 | 2.1 | Decide what friends without the deck may learn | Friends learning Arabic |
 | 2.2 | Once: read the free numbers on console.groq.com/settings/limits and aistudio.google.com/rate-limit; if the inn's model allows under 200,000 tokens a day, tell Claude ([ADR 0041](../decisions/0041-fair-shares-of-the-free-ai.md)) | Nothing; the ceilings are set low to be safe |
-| 2.3 | Try [FRIENDS.md](FRIENDS.md) once on `waymark-dev`: make an account, reset its password by SQL, delete it | Trusting the steps before the first real friend |
+| 2.3 | Try [FRIENDS.md](../process/FRIENDS.md) once on `waymark-dev`: make an account, reset its password by SQL, delete it | Trusting the steps before the first real friend |
 | 3.7 | Merge the Fellowship release and add a first friend | Friends on the live site |
 | 4.5 | Pick the subject for the first empty plot | The third hall (the guide is written either way) |
 | 6.1 | Pick the Lamplighter's name from three, and approve the look | The guide's figure and portrait (6.2–6.3 go ahead meanwhile) |

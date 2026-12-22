@@ -1,5 +1,7 @@
 # Task log
 
+> **Archived 2026-12-22.** Kept as history; not updated and not a source of rules. Now: [STATUS](../process/STATUS.md) and [the asks](https://github.com/Adamzvulun/Liron/issues?q=is%3Aissue+is%3Aopen+label%3Aask+sort%3Acreated-asc).
+
 The orchestrator adds one row after every task (`.claude/CLAUDE.md`, Self-improvement). `retro` reads it, rolls the oldest rows into a summary past ~150, and adds a `**— retro N —**` row after each retro; the session-start line counts the task rows since the last one.
 
 **Result:** `first-pass` (reviewer passed first time, no commit fixed its findings, and for a bug Adam reported, he or a measurement confirmed the fix: until then `rework`; "passed" means `first-pass` and "fixed-after-review" means `rework`) · `rework` (needed fixes after review or verification) · `failed` (abandoned or escalated) · `unreviewed` (no reviewer ran: CLAUDE.md step 6 was skipped, and the retro lists each one). **Cost:** subagent tokens / tool calls, as the Agent tool reports them, every review round included; `inline` when the orchestrator did it alone. Write the row once the last verdict is in, never with a placeholder. **Model:** when the main session isn't on the default model, write it in Agents (`inline, sonnet`). **Correction:** when Adam corrected a miss, the lesson starts `Correction:` and names the sha of the `improve:` commit whose rule answers it (CLAUDE.md, *A correction becomes a rule*).
