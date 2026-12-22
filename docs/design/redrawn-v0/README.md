@@ -1,6 +1,6 @@
 # The city redrawn: three samples (2026-12-21)
 
-**Status:** Adam approved **A, from the corner, with the open plaza** on 2026-12-22 ("Looks good, plan only"). He then asked for new signs, paths to the places and new people. The signs and paths in **A3** below are good ("Good"). Its people he first questioned, and then approved with their picture on 2026-12-22 ("I meant these people are what i approve of"). **B2** below is that look on every screen, in dark wood; he has not said yes to it yet. Nothing in the app changed, and nothing is built until he says go.
+**Status:** Adam approved **A, from the corner, with the open plaza** on 2026-12-22 ("Looks good, plan only"). He then asked for new signs, paths to the places and new people. The signs and paths in **A3** below are good ("Good"). Its people he first questioned, and then approved with their picture on 2026-12-22 ("I meant these people are what i approve of"). **B2** below is that look on every screen, in dark wood, and he said yes to it the same day. The build started on his go of 2026-12-22 ("Yes to all").
 
 ## The people: three samples (2026-12-22, none taken)
 
@@ -45,7 +45,7 @@ Adam, on B1: "too much cream. I think removing the dark brown was a bad choice. 
 ![The landing page](screens/front.jpg)
 ![The landing page on a phone, top to bottom](screens/front-phone.jpg)
 
-**What stays:** every place and what it does, the cartoon spirit, each guild's color, and A3's drawing of the square with its small cream signs. The halls have the two rooms of [ADR 0070](../../decisions/0070-two-rooms-in-each-hall.md) and the house is [ADR 0069](../../decisions/0069-your-house-seen-from-the-corner.md)'s, both still proposed.
+**What stays:** every place and what it does, the cartoon spirit, each guild's color, and A3's drawing of the square with its small cream signs. The halls have the two rooms of [ADR 0070](../../decisions/0070-two-rooms-in-each-hall.md) and the house is [ADR 0069](../../decisions/0069-your-house-seen-from-the-corner.md)'s, both accepted.
 
 **The rules of the look:**
 - **Bars and panels are dark wood** with cream words, cut corners, a dark line and a lighter line inside it. Buttons and the signs inside a hall are a lighter wood. Titles are in Rakkas (OFL 1.1), text in Alegreya Sans as today. No glow, gradient, blur, pill or all-caps label.
@@ -86,7 +86,7 @@ Adam: "A is the best. But i i think that we neeed apace out a little bit. Think 
 - **An open round plaza**, about three times as wide as the compass circle it replaces. All eight friends the square shows at most (`FRIEND_SPOTS`) stand in it with room to spare, and on a phone they all fit in the first view.
 - **The buildings moved to its edge** and are drawn about a fifth smaller; the people stay the same size. Benches, lamps and plants sit on the rim.
 - **Why:** a lobby should hold the most players it can have ([Epic's lobby guide](https://dev.epicgames.com/documentation/fortnite-creative/building-pregame-lobbies-in-fortnite-creative)), and people like to stand and sit at the edges of a square ([Strong Towns on Jan Gehl](https://www.strongtowns.org/journal/2020/6/22/its-in-the-edges)). No source found gives sizes for a game lobby; the proportions are ours.
-- **The friends are examples.** The Quests panel still covers the right side on a computer; [ADR 0070](../../decisions/0070-two-rooms-in-each-hall.md) (proposed) already folds it into a bar.
+- **The friends are examples.** The Quests panel still covers the right side on a computer; [ADR 0070](../../decisions/0070-two-rooms-in-each-hall.md) (accepted) already folds it into a bar.
 
 ## The three samples
 
@@ -115,7 +115,7 @@ Today, for comparison:
 - **The traveler's clothes.** Players dress their traveler, so every hair, garment and hat in the app has to be modeled for the new body (#1019 to #1022); `mockup/people.py` shows only ten examples.
 - **Faint gray smudges** on the first three samples (gone in A2) are the current app's texture showing through the trial, not part of the drawings.
 - **Still pictures only.** Lit places are not drawn, and walking only as single steps.
-- **How it would ship** is [ADR 0071](../../decisions/0071-the-city-in-pictures.md), proposed: pictures for the places, SVG for the people.
+- **How it would ship** is [ADR 0071](../../decisions/0071-the-city-in-pictures.md), accepted: pictures for the places, SVG for the people.
 
 ## How they were made
 `mockup/`: simple models in Blender's Python module (`bpy` 5.3.0), photographed as flat color, corners, depth and shadow, then inked and colored in Python. All shapes are our own. A3 is `D` in the scripts, `E` without friends; `people.py` holds the people and `sheet.py` their close-up (`S`). `rooms.py` holds the hall rooms (`rooms.py court w 2`, then `draw.py court-w 2`; `p` for the phone). From `mockup/`, `scene.py D 2` then `draw.py D 2` write the picture into `out/`. The names, bars and panels are a web page over those pictures: `node screens/shoot.cjs [names]` photographs it at both sizes, once `out/` holds every picture: `rooms.py` then `draw.py` for `court`, `common`, `ground`, `lamp`, `house_room` and `market` (`w` and `p`) and `wares` (`w`), and `scene.py G 2` then `draw.py G 2` for the square (`4`, with `save(…,2)` in `draw.py`, for the sharper one shown here); a missing one leaves a gap with no error (its fonts, copied into `screens/fonts/`, are not in git). The people come from `figs.py`, one SVG each; `turn.py <file.svg>` draws one taken apart, turned and walking (both need `opencv-python` too), and the landing page from `node app/front.cjs <built app> out`, which lays `app/front.css` and the new pictures over the real page. Needs `bpy`, `numpy`, `scipy`, `OpenEXR` and `Pillow`. `app/run.sh <empty folder> "look [DE]"` then photographs it in a throwaway copy of the app, on a computer and a phone.

@@ -1,6 +1,6 @@
 # The new look, and what a walk through the site found: plan (2026-12-22)
 
-**Status:** proposed. Adam approved the redrawn city and its people (A3). The dark wood screens (B2) answer what he asked for on 2026-12-22 and wait for his yes. Nothing is built, and nothing gets built until he says go.
+**Status:** approved by Adam on 2026-12-22 ("Yes to all, continue building"), with every recommendation. The build follows the order below.
 
 **Adam's words:**
 > one vision of mine is to make the sites are look less ai generated because now it looks very "claudy" (2026-12-21)
@@ -9,7 +9,7 @@
 
 > I meant these people are what i approve of (2026-12-22, with [the picture of A3's people](../design/redrawn-v0/A3-people.jpg))
 
-**The pictures:** [redrawn-v0, B2](../design/redrawn-v0/README.md). **The decision:** [ADR 0071](../decisions/0071-the-city-in-pictures.md), proposed: places become pictures made by our own scripts, people stay painted by the app.
+**The pictures:** [redrawn-v0, B2](../design/redrawn-v0/README.md). **The decision:** [ADR 0071](../decisions/0071-the-city-in-pictures.md), accepted: places become pictures made by our own scripts, people stay painted by the app.
 
 ## The one build order
 
@@ -19,7 +19,7 @@ This replaces the order in [the 2026-12-21 plan](home-places-quality-2026-12-21.
 2. **#991 to #993, #1038, #994, #995, #1051 to #1053, #996:** room in the startup script, the sizes, then the dark wood and the lettering, then the one button, the one panel, the cream boxes that are left, and the one way back. The look comes before the button and the panel, so those are built once.
 3. **#964, Settings** (approved): #965 to #970.
 4. **#1033, the new look, with #988, the halls and the square:**
-   1. #1036, #1037: the drawing scripts, and a place shown as a picture. #1036 waits for Adam's answer in #1035.
+   1. #1036, #1037: the drawing scripts, and a place shown as a picture.
    2. #1019, #1054, #1020 to #1022, #1039: the people and all 49 things to wear, then everywhere at once.
    3. #1040, #1041, #1055, #1042: the square.
    4. #1002 to #1008: the two halls in two rooms each. #1009: the story opens by itself.
@@ -31,7 +31,7 @@ This replaces the order in [the 2026-12-21 plan](home-places-quality-2026-12-21.
 8. **#971, the Guidebook** (approved): #973 to #977. It shows the places, so it comes after them.
 9. **The rest of #987:** #997, #998, #999, #1001.
 10. **#1050:** the old painters go.
-11. **#978, the full check** (approved): it walks the finished site.
+11. **#978, the full check** (approved): it walks the finished site. Adam, 2026-12-22: "run the full checks again making sure nothing is clutterd or messy".
 
 **Good moments to release:** after step 3, after step 4 and after step 6. Between them `dev` works but shows two looks side by side. No switch hides the new look: every issue leaves a working site, and `main` stays as it is until a release. An urgent fix goes from `main` ([ADR 0015](../decisions/0015-branches-and-environments.md)). The release that is waiting now (#861) should go before step 4.
 
@@ -39,7 +39,7 @@ This replaces the order in [the 2026-12-21 plan](home-places-quality-2026-12-21.
 
 Each issue is one PR of about 30–60 minutes, says when it is done, and names what it waits for.
 
-- #1035 Adam: a license for the drawing scripts
+- #1035 Adam: a license for the drawing scripts (answered: GPL 3 or later)
 - #1036 The drawing scripts in one folder, with one command (after #1035)
 - #1037 A place shown as a picture (after #1036, #991)
 - #1038 Dark wood and the new lettering (after #993)
@@ -112,7 +112,7 @@ On 2026-12-22 every place was opened as a player: 88 screens on a phone and a co
 - **iPhone memory.** Chromium's numbers say the new square is lighter. Only a real iPhone proves it: Adam's ten minutes (#984) could move to right after #1041.
 - **A picture is a file that can fall behind.** The stale-picture test in #1036 answers it.
 
-## Adam's calls
+## Adam's calls (2026-12-22: yes to all)
 
 | Choice | Recommendation |
 |---|---|

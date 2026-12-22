@@ -156,6 +156,18 @@ test.describe('Arabic word lessons (#160)', () => {
     }
     await expect(page.getByText('The innkeeper’s table · done')).toBeVisible();
 
+    // The session finished a step of the road: its story line leaves the way on its full height
+    // (#1034), and only the way on is gold.
+    await expect(page.locator('.road-next__done')).toBeVisible();
+    const next = page.locator('.road-next__go');
+    expect(
+      await next.evaluate((el: HTMLElement) => el.scrollHeight - el.clientHeight),
+    ).toBeLessThanOrEqual(0);
+    const paint = (el: Element) => getComputedStyle(el).backgroundImage;
+    expect(await next.evaluate(paint)).not.toBe(
+      await page.getByRole('button', { name: 'Another session' }).evaluate(paint),
+    );
+
     await expect.poll(() => calls.some((c) => c.rpc === 'save_subject_state')).toBe(true);
     const saved = calls.find((c) => c.rpc === 'save_subject_state')?.args as {
       p_state: { words: { met: string[]; sessions: number; cards: string[] } };

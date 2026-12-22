@@ -1,9 +1,9 @@
 # 0071 — The city as pictures, its people still painted by the app
 
-- **Status:** Proposed (2026-12-22). Waits for Adam. Not built.
+- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Not built yet.
 - **Date:** 2026-12-22
-- **Look:** [redrawn-v0, B2](../design/redrawn-v0/README.md), Adam approved the redrawn city and its people ([A3](../design/redrawn-v0/README.md#a3-the-approved-look-with-new-signs-paths-and-people-2026-12-22)) on 2026-12-22. B2 puts every screen in the dark wood he asked for; he has not said yes to it as drawn.
-- **Would replace:** the main choice of [0025](0025-city-painted-in-the-browser.md), that the app paints the city itself, for places. People stay as 0025 has them. In [0069](0069-your-house-seen-from-the-corner.md) it replaces the painted SVG room and the line that cards and the mirror keep today's front view. In [0070](0070-two-rooms-in-each-hall.md) it replaces painting in the browser. The rest of both stands.
+- **Look:** [redrawn-v0, B2](../design/redrawn-v0/README.md), Adam approved the redrawn city and its people ([A3](../design/redrawn-v0/README.md#a3-the-approved-look-with-new-signs-paths-and-people-2026-12-22)) on 2026-12-22. B2 puts every screen in the dark wood he asked for, and he said yes to it as drawn the same day.
+- **Replaces:** the main choice of [0025](0025-city-painted-in-the-browser.md), that the app paints the city itself, for places. People stay as 0025 has them. In [0069](0069-your-house-seen-from-the-corner.md) it replaces the painted SVG room and the line that cards and the mirror keep today's front view. In [0070](0070-two-rooms-in-each-hall.md) it replaces painting in the browser. The rest of both stands.
 - **Plan:** [the-new-look-2026-12-22.md](../research/the-new-look-2026-12-22.md).
 
 ## Context
@@ -86,7 +86,7 @@ The approved people are cut 3D shapes, and they can still be SVG. A script turns
 
 ## Licenses, checked
 - **The pictures are ours.** Blender's license covers the program, "not the artwork you create with it" ([Blender's manual](https://docs.blender.org/manual/en/4.3/getting_started/about/license.html)).
-- **The scripts are not entirely ours to license.** Blender says published scripts that use its Python API must be shared under a GPL-compatible license ([Blender's license page](https://www.blender.org/about/license/)). This repo is public and has no license, so the drawing scripts need one: GPL 3 or later, on the drawing scripts only. They run apart from the app and never ship with it, so nothing else changes. **This is Adam's call,** because a license once given can't be taken back. The other way is to keep the scripts out of the public repo.
+- **The scripts are not entirely ours to license.** Blender says published scripts that use its Python API must be shared under a GPL-compatible license ([Blender's license page](https://www.blender.org/about/license/)). This repo is public and has no license, so the drawing scripts need one: GPL 3 or later, on the drawing scripts only. They run apart from the app and never ship with it, so nothing else changes. **Adam said yes on 2026-12-22** (#1035), knowing that a license once given can't be taken back.
 - Both pages refuse this container's reader, so the wording comes from search results of the official pages, not from the pages themselves.
 
 ## Consequences

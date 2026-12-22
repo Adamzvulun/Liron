@@ -558,7 +558,7 @@ export function WordLessons({
           {stage.passed && taleOf(stage.trial.number) && (
             <button
               type="button"
-              className="lesson__go"
+              className="lesson__plain"
               onClick={() =>
                 setStage({ kind: 'tales', open: taleOf(stage.trial?.number ?? 0) ?? null })
               }
