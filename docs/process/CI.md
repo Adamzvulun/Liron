@@ -4,27 +4,43 @@
 
 `.github/workflows/release-tags.yml` runs on every push to `main` (and by hand), with `contents: write` only. It tags past releases from `scripts/tag-releases.sh`'s list, tags the `package.json` version at the pushed commit, and publishes a GitHub Release for each tag without one, from `docs/process/releases/<tag>.md`. Cloud Claude sessions can't write tags or releases, so CI does it. Re-running changes nothing that exists.
 
-`.github/workflows/ci.yml` runs on every pull request (branch flow: [ADR 0015](../decisions/0015-branches-and-environments.md)). Since 2026-11-18 its jobs run side by side:
+`.github/workflows/ci.yml` runs on every pull request (branch flow: [ADR 0015](../decisions/0015-branches-and-environments.md)), and again at [the checkpoint](#the-checkpoint-on-dev-1109). Since 2026-11-18 its jobs run side by side:
 
-| Job | What | Docs-only PR |
+| Job | What | PR that [can’t reach the app](#what-skips-the-browser-1109) |
 |---|---|---|
 | `check` | `npm audit` on what ships (a high or critical advisory fails it; [RUNNING](RUNNING.md#updating-dependencies)), lint, typecheck, unit and database tests, then the PR's new tests on the old code ([below](#new-tests-fail-on-the-old-code-first-1088); not on a release PR) | runs |
 | `browser (1 of 3)` to `browser (3 of 3)` | the browser tests except `@timing`, split in three (`--shard`, with `fullyParallel` so each part gets an even share; two parts until 2026-11-22) | skipped |
 | `browser (timing)` | the `@timing` tests alone on one worker | skipped |
 | `browser (changed specs)` | the spec files the PR added or changed, five times each, on their usual projects ([below](#no-hidden-retries-1087)); nothing to do when none changed, or on a release PR | skipped |
 | `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in every listed rule file | runs |
-| `races` | the [race tests](#races-two-calls-at-once-1091-adr-0075) on a Postgres service, when the PR touches `supabase/`, `vitest.races.config.ts`, `ci.yml` or `package-lock.json`; else its steps are skipped and it ends in `success` | skipped, unless under `supabase/` |
+| `races` | the [race tests](#races-two-calls-at-once-1091-adr-0075) on a Postgres service, when the PR touches `supabase/`, `vitest.races.config.ts`, `ci.yml` or `package-lock.json`; else its steps are skipped and it ends in `success` | runs its steps only under the paths on the left |
 | `all checks` | runs last, whatever happened before, and fails unless every job above ended in `success`; a new job goes into its `needs` (`tests/ci-all-checks.test.ts`) | runs |
+
+“Skipped” means the job’s steps: every job still ends in `success`, so `all checks` passes.
+
+## What skips the browser (#1109)
+On a PR into `dev`, `scripts/browser-scope.sh` lists the files the PR changes (moved and deleted ones count) and skips the browser steps only when every one of them is on this list:
+- `docs/`, `.claude/` and Markdown files,
+- unit and database tests (`src/**/*.test.ts(x)`, `tests/*.test.ts`) and everything in `supabase/`,
+- shell scripts in `scripts/`.
+
+Anything else runs everything, and so does a Markdown file in `src/`, `public/` or `welcome/`, and a change to the two scripts the browser jobs run (`browser-scope.sh`, `changed-specs.sh`). A list that can’t be made fails the job. A release PR and the checkpoint skip nothing. Before adding to the list, check that neither the build, `playwright.config.ts` nor a spec reads it (`tests/when-what-runs.test.ts` checks their imports, not the files they open).
+
+## The checkpoint on `dev` (#1109)
+Two pull requests that are each fine can break together. So `.github/workflows/checkpoint.yml` runs on each push to `dev` and calls `ci.yml`: everything a release runs, on the phone and the computer (`PHONE_ALL=1`), and the unit tests a second time with `TZ=Pacific/Kiritimati` (14 hours ahead of UTC). Not the new tests on the old code, and no spec is repeated: those belong to pull requests.
+- **One runs, the newest waits.** A running checkpoint is never cancelled. A waiting one is cancelled when a newer merge arrives, and the newer one tests both.
+- **The result** is the job `checkpoint`. `scripts/merge-when-green.sh` reads the last finished one, after waiting for the PR’s own checks, and refuses every merge while it is red. A cancelled run is no result, none yet doesn’t block, and an answer it can’t read does.
+- **The way out:** the PR that repairs `dev` has a line in its text that starts `Fixes dev:`.
 
 `node_modules` and Playwright's Chromium are cached by the lockfile's hash, so a job doesn't spend 40 s on `npm ci` or download the browser again.
 
-**Where the caches live (2026-11-19).** A PR's run can read caches saved on its own merge ref, its base branch and the default branch (`dev`), never another PR's ([GitHub's docs](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)). CI runs only on PRs, so until then each new PR started cold: #372's four jobs each ran `npm ci` (40 s) and three downloaded Chromium (25 s), about 3.5 billed minutes a PR. `.github/workflows/warm-cache.yml` runs on each push to `dev`: when both caches are there it only looks them up (under a minute billed, about $0.005); when `package-lock.json` changed it builds them once, at `dev`'s scope, where every PR reads them. A cache nobody reads for 7 days is dropped; the next push to `dev` makes it again.
+**Where the caches live (2026-11-19).** A PR's run can read caches saved on its own merge ref, its base branch and the default branch (`dev`), never another PR's ([GitHub's docs](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)). CI ran only on PRs then, so until that day each new PR started cold: #372's four jobs each ran `npm ci` (40 s) and three downloaded Chromium (25 s), about 3.5 billed minutes a PR. `.github/workflows/warm-cache.yml` runs on each push to `dev`: when both caches are there it only looks them up (under a minute billed, about $0.005); when `package-lock.json` changed it builds them once, at `dev`'s scope, where every PR reads them. A cache nobody reads for 7 days is dropped; the next push to `dev` makes it again.
 
 **Measured (#374, the first PR after it):** `npm ci` skipped in all four jobs and Chromium restored, not downloaded. `check` 1.6 min (2.2 before), `browser (timing)` 2.7 (3.4), the halves 5.4 and 4.4; 5.5 minutes from start to the last job. The warming run itself took a minute when it had work to do. What's left of the browser step (20–30 s) is `--with-deps` adding system fonts: the game ships its own (Latin, Hebrew and Arabic), but tests that measure layout may lean on the system's symbol and emoji fallbacks, so it stays.
 
-**The phone on dev PRs (Adam, 2026-11-18: "16 minutes is way too long").** On a PR into `dev`, the phone project runs only the specs that check the phone: those with phone-only steps or that measure the screen (`PHONE_SPECS` in `playwright.config.ts`; `tests/phone-specs.test.ts` fails if a spec with phone-only steps is missing from it). Every other spec runs on the desktop. A release PR into `main` sets `PHONE_ALL=1` and runs every spec on both, so nothing reaches the live site without the whole phone suite ([ADR 0005](../decisions/0005-stack.md)). Local `npm run e2e` runs everything on both, as before.
+**The phone on dev PRs (Adam, 2026-11-18: "16 minutes is way too long").** On a PR into `dev`, the phone project runs only the specs that check the phone: those with phone-only steps or that measure the screen (`PHONE_SPECS` in `playwright.config.ts`; `tests/phone-specs.test.ts` fails if a spec with phone-only steps is missing from it). Every other spec runs on the desktop. A release PR into `main` and the checkpoint set `PHONE_ALL=1` and run every spec on both, so nothing reaches the live site without the whole phone suite ([ADR 0005](../decisions/0005-stack.md)). Local `npm run e2e` runs everything on both, as before.
 
-**Accessibility on releases ([ADR 0051](../decisions/0051-accessibility-checks-on-release.md)).** A release PR into `main` also runs `tests/e2e/accessibility.spec.ts`: axe-core checks every screen against WCAG 2.2 A and AA (2.1 until #691), on the desktop and the phone, and any problem fails the run. A PR into `dev` skips it. Local `npm run e2e` runs it too.
+**Accessibility on releases ([ADR 0051](../decisions/0051-accessibility-checks-on-release.md)).** A release PR into `main` (and the checkpoint) also runs `tests/e2e/accessibility.spec.ts`: axe-core checks every screen against WCAG 2.2 A and AA (2.1 until #691), on the desktop and the phone, and any problem fails the run. A PR into `dev` skips it. Local `npm run e2e` runs it too.
 
 **Why this costs about the same:** each job pays its own set-up (about a minute with the caches), but the browser tests are the same work split three ways, and the phone half of a dev PR is about a third smaller. The wait is the longest job's, not the sum.
 
@@ -50,14 +66,14 @@ A test that also passes without the change proves nothing. `check` runs `scripts
 ## Cost
 - **Free since 2026-11-22: the repo is public** ([ADR 0054](../decisions/0054-the-repo-goes-public.md)). GitHub's standard hosted runners, the 2-core arm64 Linux one CI uses among them, cost nothing on a public repo.
 - So the browser tests run in three parts instead of two (a shorter wait, no cost), and the old rule to push as rarely as possible is gone. Small PRs are fine.
-- Still kept, because they make CI faster: Chromium only, the phone suite in full only on release PRs, docs-only PRs skip the browser, and a newer push to the same branch cancels the older run.
+- Still kept, because they make CI faster: Chromium only, the phone suite in full only on release PRs and checkpoints, PRs that can't reach the app skip the browser, and a newer push to the same branch cancels the older run.
 - *Before (2026-11-02 to 2026-11-22, private):* GitHub Free gave $12 of Actions compute a month, about 2,400 arm64 minutes; a run cost about $0.08. On 2026-11-22 runs were refused ("recent account payments have failed or your spending limit needs to be increased"), which is why the repo went public.
 
 ## "A red check blocks merging"
 
 Two locks. The first asks for the review and green checks, and works today. The second is GitHub's, and is **not on until Adam imports it**: it can't ask for a review, but nobody gets round it.
 
-1. **The merge script** (`scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>"`, run in the background). It waits until every check on that commit has finished, merges only if all are green (or skipped; `all checks` itself must be green), waits for `all checks` by name (GitHub makes its run only after the other jobs; if none appears 5 minutes after the rest have finished, it stops: a pull request whose CI ran before #1085 has no such job, so merge the base into it to run CI again; until the next release has carried the job to `main`, a hotfix into `main` must bring the job along), and stops at once on a pull request that conflicts with its base (CI never starts there).
+1. **The merge script** (`scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>"`, run in the background). It waits until every check on that commit has finished, merges only if all are green (or skipped; `all checks` itself must be green), waits for `all checks` by name (GitHub makes its run only after the other jobs; if none appears 5 minutes after the rest have finished, it stops: a pull request whose CI ran before #1085 has no such job, so merge the base into it to run CI again; until the next release has carried the job to `main`, a hotfix into `main` must bring the job along), and stops at once on a pull request that conflicts with its base (CI never starts there). It also refuses while [the checkpoint on `dev`](#the-checkpoint-on-dev-1109) is red.
    - **It also asks for a review of that exact commit** (`scripts/verdict-ok.sh`): the reviewer’s PASS, and the tester’s too when the change is one players see (`src/**/*.tsx`, `src/**/*.css`, `content/`, `public/`, `welcome/`, `index.html`). Those agents end their report with `VERDICT: PASS <full sha>` or `VERDICT: CHANGES NEEDED <full sha>`, which the `record-verdict.sh` hook saves inside `.git/` on that machine. A PASS still counts after clean merges of the base branch, not after any other commit or a resolved conflict; a CHANGES NEEDED from either agent carries across them too. With several reviewers on one commit, one’s PASS never replaces another’s CHANGES NEEDED. There is no override. `lead-guard.sh` refuses, for every agent, merging any other way (`gh pr merge`, the merge API, the merge tools) and pushing to `dev` or `main`; it catches the usual forms, not every one.
 2. **GitHub's own rule** for `dev` and `main`: a pull request with a green `all checks` (so every CI job passed), no force pushes, no deletion, nobody exempt. Adam said yes on 2026-12-22; the rule is the file [checked-work-only.json](../../.github/rulesets/checked-work-only.json), and he imports it, because Claude's sessions may not change the repo's settings ([#1085](https://github.com/Adamzvulun/Liron/issues/1085) has the clicks). A new or renamed job changes nothing in the rule; renaming `all checks` does, or nothing can merge. A pull request whose CI ran before the job existed waits on the rule until CI runs again.
 
@@ -66,7 +82,7 @@ Two locks. The first asks for the review and green checks, and works today. The 
 [StrykerJS](https://stryker-mutator.io/) puts one small bug at a time into the rules for rewards and reviews (`>` becomes `>=`, `+` becomes `-`, a table is emptied) and runs the rules’ tests. A bug no test notices has “survived”.
 
 - **Run it:** `scripts/planted-bugs.sh`, no arguments: every listed file, from scratch, so a change anywhere they read from (`content/` too) is checked.
-- **In CI:** the job `planted bugs` runs it on every pull request, docs-only and release ones too. Measured on 2026-12-22 (PR #1096’s first run, arm64): all 583 bugs in 56 seconds, the whole job 1 min 54 s with a cold cache, beside slower jobs.
+- **In CI:** the job `planted bugs` runs it on every pull request, docs-only and release ones too, and at the checkpoint. Measured on 2026-12-22 (PR #1096’s first run, arm64): all 583 bugs in 56 seconds, the whole job 1 min 54 s with a cold cache, beside slower jobs.
 - **Which files:** the list at the top of the script, each with its floor. A new rule file joins that list and the `include` of `vitest.planted.config.ts`.
 - **Read it:** each file ends `ok` or `LOW` with its score, the share of planted bugs caught. Above that, each `[Survived]` shows the line before (`-`) and with the bug (`+`). `reports/mutation/index.html` shows them in the source (not in git).
 - **A survivor is either** a missing test (write one for what a player would notice) **or** a change that makes no difference, such as a fallback that can never be used. Don’t write a test for the second kind, and don’t lower a floor to get green.
@@ -79,7 +95,7 @@ Two locks. The first asks for the review and green checks, and works today. The 
 PGlite has one connection, so `supabase/races/` runs calls that overlap on a real Postgres. One test a race: A calls inside an open transaction (or is stopped half way by a trigger, or waits for a lock the test holds), B calls and is seen waiting for a lock, A goes on, and the test reads the result.
 
 - **Run it:** `RACES_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm run test:races`, against a Postgres you can throw away, as a superuser. The run makes its own database and drops it; the API roles stay on the server. `npm test` doesn't list these tests, and without the variable they fail, never skip.
-- **In CI:** the job `races` in `ci.yml` (Postgres 17, as the projects run), and `races.yml` every Monday.
+- **In CI:** the job `races` in `ci.yml` (Postgres 17, as the projects run; at every checkpoint too), and `races.yml` every Monday.
 - **The red-then-green check doesn't run them** (it has no server). See a new one fail with its fix taken out, by hand, and say so in the PR. A change to the database still needs a unit test that proves it, or the `No behavior change` line.
 
 ## The speed budget (#137, #315; set 2026-11-16)
@@ -117,7 +133,7 @@ The same steps are `npm run lint`, `npm run typecheck`, `npm test`, `npm run bui
 - **Code changes** add Playwright on what the change touches: `npx playwright test --only-changed=origin/dev --trace off` (changed spec files) plus the spec files for the area you changed (`npx playwright test tests/e2e/<area>*.spec.ts --trace off`). A change to the shell, routing or shared UI runs everything.
 - **A screen restyled** is also looked at at 320 and 375 px, and with larger browser text. Before rewriting a style sheet, list its media queries and `overflow-wrap` rules and keep them. Before changing a shared part's `display`, list the buttons with elements inside and look at each. Grep a new global class name in `welcome/` (the front page). A spec that sets a phone width goes on `PHONE_SPECS`.
 - One vitest run at a time (some suites are close to their timeout). For before-and-after pictures from a copied tree, compare the copy with the tree first.
-- **Docs-only changes** stop after vitest (the doc-link tests live there); CI skips the browser tests for them too.
+- **Docs-only changes** stop after vitest (the doc-link tests live there); CI skips the browser tests for them on a PR into `dev`.
 - **Release PRs into `main`** run everything: the list above, then `npm run e2e -- --trace off`.
 - Never run `playwright install`; Chromium is pre-installed.
 - Never call a red result a flake. Reproduce it, find the cause, and fix the cause (with `--trace on` only for the failing test).

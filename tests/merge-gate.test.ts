@@ -262,37 +262,9 @@ describe('merge gate', () => {
     expect(run(sha)).toEqual(expect.stringContaining('no tester PASS'));
   });
 
-  it('is asked by merge-when-green before it waits for CI', () => {
-    const sha = commit('docs/a.md');
-    for (const name of ['merge-when-green.sh', 'verdict-ok.sh']) {
-      mkdirSync(join(repo, 'scripts'), { recursive: true });
-      copyFileSync(join(root, 'scripts', name), join(repo, 'scripts', name));
-      chmodSync(join(repo, 'scripts', name), 0o755);
-    }
-    git('remote', 'add', 'origin', repo);
-    const calls = join(repo, '.git', 'gh-calls');
-    put(
-      '.git/bin/gh',
-      `#!/bin/sh
-echo "$*" >>"${calls}"
-case "$*" in
-*mergeable_state*) echo clean ;;
-*base.ref*) echo dev ;;
-*head.ref*) echo feature ;;
-*check-runs*)
-  # Each call sees the next snapshot (the last one stays), read with the script's own filter.
-  n=$(($(cat "${calls}.seen" 2>/dev/null || echo 0) + 1)); echo "$n" >"${calls}.seen"
-  while [ ! -f "${calls}.$n" ]; do n=$((n - 1)); done
-  for filter; do :; done
-  jq -r "$filter" "${calls}.$n" ;;
-*/merge*) echo 'merged: true' ;;
-esac
-`,
-    );
-    chmodSync(join(repo, '.git', 'bin', 'gh'), 0o755);
-    // No real waiting between polls.
-    put('.git/bin/sleep', '#!/bin/sh\n');
-    chmodSync(join(repo, '.git', 'bin', 'sleep'), 0o755);
+  describe('merge-when-green', () => {
+    let sha: string;
+    let calls: string;
     // What GitHub answers, poll by poll: each run's name and conclusion (null: not finished).
     type Runs = Record<string, string | null>;
     const done: Runs = { check: 'success', 'browser (timing)': 'skipped' };
@@ -311,7 +283,29 @@ esac
         put(`.git/gh-calls.${i + 1}`, JSON.stringify(snapshot));
       });
     };
-    github(green);
+    const answer = (name: string, value: object) =>
+      put(`.git/gh-calls.${name}`, JSON.stringify(value));
+    const says = (body: string | null) => answer('pull', { body });
+    /**
+     * The runs of pushes to dev, newest first: the run's conclusion (null: still running) and the
+     * `checkpoint` job's (none: the run never made it).
+     */
+    const checkpoints = (...runs: [run: string | null, job?: string][]) => {
+      const workflow_runs = runs.map(([conclusion], i) => ({
+        id: i + 1,
+        path: '.github/workflows/checkpoint.yml',
+        status: conclusion ? 'completed' : 'in_progress',
+        conclusion,
+      }));
+      // Another workflow's run on the same push is no checkpoint.
+      const other = { id: 99, path: '.github/workflows/warm-cache.yml', status: 'completed' };
+      answer('runs', { workflow_runs: [{ ...other, conclusion: 'failure' }, ...workflow_runs] });
+      runs.forEach(([, job], i) => {
+        const jobs = [{ name: 'full / check', conclusion: 'success' }];
+        if (job) jobs.push({ name: 'checkpoint', conclusion: job });
+        answer(`jobs-${i + 1}`, { jobs });
+      });
+    };
     const merge = () =>
       spawnSync(join(repo, 'scripts', 'merge-when-green.sh'), ['1', sha, 'squash', 'Title'], {
         env: { ...env, PATH: `${join(repo, '.git', 'bin')}:${process.env.PATH}` },
@@ -319,28 +313,127 @@ esac
         // A script that never stops waiting fails the test instead of hanging it.
         timeout: 4000,
       }).stdout;
+    const merged = () => / \S*\/merge /.test(readFileSync(calls, 'utf8'));
 
-    expect(merge()).toContain('NOT MERGED: no reviewer PASS');
-    expect(readFileSync(calls, 'utf8')).not.toContain('check-runs');
-    verdict(sha);
-    expect(merge()).toContain('merged: true');
+    beforeEach(() => {
+      sha = commit('docs/a.md');
+      for (const name of ['merge-when-green.sh', 'verdict-ok.sh']) {
+        mkdirSync(join(repo, 'scripts'), { recursive: true });
+        copyFileSync(join(root, 'scripts', name), join(repo, 'scripts', name));
+        chmodSync(join(repo, 'scripts', name), 0o755);
+      }
+      git('remote', 'add', 'origin', repo);
+      calls = join(repo, '.git', 'gh-calls');
+      put(
+        '.git/bin/gh',
+        `#!/bin/sh
+  echo "$*" >>"${calls}"
+  for filter; do :; done
+  case "$*" in
+  *mergeable_state*) echo clean ;;
+  *base.ref*) echo dev ;;
+  *head.ref*) echo feature ;;
+  *.body*) jq -r "$filter" "${calls}.pull" ;;
+  *actions/runs\\?*)
+    # As GitHub: status=completed leaves out what is still running.
+    case "$*" in *status=completed*) only='.workflow_runs |= map(select(.status == "completed"))' ;; *) only=. ;; esac
+    out=$(jq "$only" "${calls}.runs") || exit 1
+    [ -z "$out" ] || echo "$out" | jq -r "$filter" ;;
+  */jobs*)
+    id=\${2%/jobs}
+    jq -r "$filter" "${calls}.jobs-\${id##*/}" ;;
+  *check-runs*)
+    # Each call sees the next snapshot (the last one stays), read with the script's own filter.
+    n=$(($(cat "${calls}.seen" 2>/dev/null || echo 0) + 1)); echo "$n" >"${calls}.seen"
+    while [ ! -f "${calls}.$n" ]; do n=$((n - 1)); done
+    jq -r "$filter" "${calls}.$n" ;;
+  */merge*) echo 'merged: true' ;;
+  esac
+  `,
+      );
+      chmodSync(join(repo, '.git', 'bin', 'gh'), 0o755);
+      // No real waiting between polls.
+      put('.git/bin/sleep', '#!/bin/sh\n');
+      chmodSync(join(repo, '.git', 'bin', 'sleep'), 0o755);
+      github(green);
+      says(null);
+      checkpoints();
+    });
 
-    // Every run has finished, but `all checks` isn't made yet, then is queued: it waits for it.
-    const queued = { ...done, 'all checks': null };
-    github(done, done, queued, queued, green);
-    expect(merge()).toContain('merged: true');
+    it('is asked for a review before it waits for CI', () => {
+      expect(merge()).toContain('NOT MERGED: no reviewer PASS');
+      expect(readFileSync(calls, 'utf8')).not.toContain('check-runs');
+      verdict(sha);
+      expect(merge()).toContain('merged: true');
 
-    for (const conclusion of ['failure', 'skipped', 'neutral']) {
-      github({ ...done, 'all checks': conclusion });
-      expect(merge(), conclusion).toContain('NOT MERGED: red checks: all checks');
+      // Every run has finished, but `all checks` isn't made yet, then is queued: it waits for it.
+      const queued = { ...done, 'all checks': null };
+      github(done, done, queued, queued, green);
+      expect(merge()).toContain('merged: true');
+
+      for (const conclusion of ['failure', 'skipped', 'neutral']) {
+        github({ ...done, 'all checks': conclusion });
+        expect(merge(), conclusion).toContain('NOT MERGED: red checks: all checks');
+        expect(readFileSync(calls, 'utf8')).not.toContain('/merge ');
+      }
+      github({ ...green, check: 'cancelled' });
+      expect(merge()).toContain('NOT MERGED: red checks: check');
+
+      // A PR whose CI ran before the job existed: refused, with what to do, and nothing merged.
+      github(done);
+      expect(merge()).toContain("NOT MERGED: no 'all checks' run");
       expect(readFileSync(calls, 'utf8')).not.toContain('/merge ');
-    }
-    github({ ...green, check: 'cancelled' });
-    expect(merge()).toContain('NOT MERGED: red checks: check');
+    });
 
-    // A PR whose CI ran before the job existed: refused, with what to do, and nothing merged.
-    github(done);
-    expect(merge()).toContain("NOT MERGED: no 'all checks' run");
-    expect(readFileSync(calls, 'utf8')).not.toContain('/merge ');
+    it.each([
+      [
+        'the last one is green',
+        [
+          ['success', 'success'],
+          ['failure', 'failure'],
+        ],
+      ],
+      ['none has run yet', []],
+      ['one is still running after a green one', [[null], ['success', 'success']]],
+      ['a cancelled one follows a green one', [['cancelled'], ['success', 'success']]],
+    ] as const)('merges when %s', (_, runs) => {
+      verdict(sha);
+      checkpoints(...(runs as unknown as [string | null, string?][]));
+      expect(merge()).toContain('merged: true');
+      expect(readFileSync(calls, 'utf8')).toContain('actions/runs?branch=dev&event=push');
+    });
+
+    it.each([
+      [
+        'the last one is red',
+        [
+          ['failure', 'failure'],
+          ['success', 'success'],
+        ],
+      ],
+      ['one is still running after a red one', [[null], ['failure', 'failure']]],
+      ['a cancelled one follows a red one', [['cancelled'], ['failure', 'failure']]],
+      ['the last one never started its jobs', [['startup_failure'], ['success', 'success']]],
+    ] as const)('refuses when %s, unless the text says it fixes dev', (_, runs) => {
+      verdict(sha);
+      checkpoints(...(runs as unknown as [string | null, string?][]));
+      expect(merge()).toContain('NOT MERGED: the checkpoint on dev is red');
+      expect(merged()).toBe(false);
+      says('Why.\r\nThis is no line that Fixes dev: it');
+      expect(merge()).toContain('NOT MERGED: the checkpoint on dev is red');
+      says('Why.\r\nFixes dev: the two tests\r\n');
+      expect(merge()).toContain('merged: true');
+    });
+
+    it.each(['pull', 'runs', 'jobs-1'])('never takes an unreadable %s for green', (name) => {
+      verdict(sha);
+      checkpoints(['success', 'success']);
+      for (const text of ['not json', '', null]) {
+        if (text === null) rmSync(`${calls}.${name}`);
+        else put(`.git/gh-calls.${name}`, text);
+        expect(merge(), String(text)).toContain('NOT MERGED: couldn');
+        expect(merged()).toBe(false);
+      }
+    });
   });
 });

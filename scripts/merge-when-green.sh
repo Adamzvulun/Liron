@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Merges a PR whose head commit was passed by review (scripts/verdict-ok.sh), once every check
-# on it has finished green (docs/process/CI.md).
+# on it has finished green, and unless the last checkpoint on dev is red (docs/process/CI.md).
 # usage: scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>" ["<message>"]
 # Cloud sessions reach GitHub only through `gh api` REST. Run it in the background: it waits.
 set -euo pipefail
@@ -49,5 +49,33 @@ while :; do
   esac
   sleep 20
 done
+# The last finished checkpoint on dev (checkpoint.yml), asked for after the wait. None yet doesn't
+# block; an answer that can't be read does, hence the "read" each one must start with. The pull
+# request that repairs dev says so.
+unread() {
+  echo "NOT MERGED: couldn't read $1"
+  exit 1
+}
+body=$(gh api "repos/$repo/pulls/$pr" --jq '"read\n" + (.body // "")') && [[ $body == read* ]] ||
+  unread "the text of #$pr"
+if ! grep -q '^Fixes dev:' <<<"${body#read}"; then
+  runs=$(gh api "repos/$repo/actions/runs?branch=dev&event=push&status=completed&per_page=100" \
+    --jq '"read", (.workflow_runs[] | select(.path | startswith(".github/workflows/checkpoint.yml"))
+      | "\(.id):\(.conclusion)")') && [[ $runs == read* ]] || unread "the checkpoints on dev"
+  # Newest first; the first that has a result decides.
+  for run in ${runs#read}; do
+    job=$(gh api "repos/$repo/actions/runs/${run%:*}/jobs" \
+      --jq '"read:" + ([.jobs[] | select(.name == "checkpoint") | .conclusion][0] // "none")') &&
+      [[ $job == read:* ]] || unread "checkpoint run ${run%:*}"
+    case ${job#read:}/${run#*:} in
+      success/*) break ;;
+      failure/*) ;;
+      */cancelled | */skipped) continue ;;
+    esac
+    echo "NOT MERGED: the checkpoint on dev is red: https://github.com/$repo/actions/runs/${run%:*}"
+    echo "Fix dev first. The pull request that does says 'Fixes dev:' at the start of a line."
+    exit 1
+  done
+fi
 gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method="$method" -f sha="$sha" \
   -f commit_title="$title" -f commit_message="$message" --jq '"merged: \(.merged)"'
