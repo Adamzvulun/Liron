@@ -152,7 +152,7 @@ def arena(o,r=8.5,floors=3,hf=1.9):
         z=f*hf; rr=r-.12*f; cyl(0,0,z,rr,hf,s0,n=72); lathe(0,0,z+hf-.22,[(rr+.02,0),(rr+.22,0),(rr+.22,.22),(rr-.8,.28),(rr-.8,-1.2),(.01,-1.2)],tint(s0,1.07),72); n=26
         for i in range(n):
             a=360*(i+.5)/n; plate(rr*math.cos(R(a)),rr*math.sin(R(a)),z,arch(0,.25 if f else 0,1.0,1.35 if f else 1.45),[],.12,tint(s0,.6),.7,rz=a+90)
-    cyl(0,0,floors*hf-.02,r-1.6,.05,tint(s0,.55),n=60)
+    cyl(0,0,floors*hf-.02,r-1.6,.05,tint(s0,.86),n=60)
     for i in range(9): a=R(190+160*i/8); x,y,z=(r-.5)*math.cos(a),(r-.5)*math.sin(a),floors*hf; tube([(x,y,z),(x,y,z+1.7)],.07,o['beam']); add([(x,y,z+1.7),(x,y,z+1.0),(x+1.0,y,z+1.35)],[(0,1,2),(2,1,0)],['#D24A38','#2A8C96','#F0B13C'][i%3])
 def palm(h=5):
     for i in range(11): t=i/10; lathe(-.55*t*t+.15*t,0,h*t,[(.17-.03*t,0),(.25-.06*t,h/11)],'#A86E3C',14,lw=.7)

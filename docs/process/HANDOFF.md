@@ -1046,16 +1046,19 @@
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
 
-249. **2026-12-21 (session W248): three redrawn samples of the square wait for Adam's pick. Planning only; no app code changed.** The prompt in item 248 still holds, with these messages of his on top, word for word, newest last:
+249. **2026-12-21 (session W248): Adam picked look A, from the corner; the roomier version A2 waits for the last yes. Planning only; no app code changed.** The prompt in item 248 still holds, with these messages of his on top, word for word, newest last:
    > I didnt tell you to create a whole new design / I told you to make the make the current design look less vibecoded, unslop. / Make it look not generic / While keeping the design patterms and language, layout and functionality.
 
    > Now you went to the other side / I mean rework the drawings and design. Create it anew but in the same spirit and concept, not same art style, new models and stuff, like you reworked the house type of stuff
 
    > Thats too realistic / Should still be cartoony, just redrawn / Like the house we rebuilt before / Give me 3 different samples of what you think i mean and ill choose what i like
 
+   > A is the best / But i i think that we neeed apace out a little bit / Think about other games that have a public lobby / They have more space in the center for people to stand.
+
+   - **A2, drawn after that:** an open round plaza, the buildings on its edge, eight friends standing in it.
    - **Done:** [three samples](../design/redrawn-v0/README.md), cartoon, new models, the square on a computer and a phone: A from the corner like Your House, B crooked storybook, C lamplit evening. Claude recommends A.
    - **Dropped:** three whole new designs, a restyle of the panels only, and a realistic 3D miniature.
-   - **Next step:** Adam picks. Ask "After you approve, plan only, or also build?" Then draw the other screens in that style, write ADR 0071 (it may amend ADR 0025, no image files, and for C ADR 0006, outlines), plan it into the build order, and go on with the prompt's steps 2 to 4.
+   - **Next step:** Adam says yes to A2 or asks for a change. Ask "After you approve, plan only, or also build?" Then draw the other screens in that style, write ADR 0071 (it may amend ADR 0025, no image files, and for C ADR 0006, outlines), plan it into the build order, and go on with the prompt's steps 2 to 4.
 
 248. **2026-12-21 (end of W247): W248 makes three looks, Adam picks one and goes to sleep, and it plans on without him. Planning only.** He starts it himself by pasting [the prompt](next-session-prompt.md). His words, whole (finishing W247 and the prompt are done, the rest is W248's):
 

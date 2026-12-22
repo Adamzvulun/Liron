@@ -135,7 +135,7 @@ def bush(x,y,z,r,c='#5E8A3A',seed=1,k=9):
         t=q.uniform(0,6.283); e=q.uniform(-.1,1.4); ball(x+r*.95*math.cos(t)*math.cos(e),y+r*.8*math.sin(t)*math.cos(e),z+r*.3+r*.95*math.sin(e),r*q.uniform(.2,.3),tint(c,q.choice((1,1,1.1,.9))),(1.1,.9,.8),lw=.6)
 def person(x,y,z=0,rz=0,k=1,kind='trav',hs=1.0,turn=0):
     """hs: head size against the body"""
-    nour=kind=='nour'; skin='#A5663E' if nour else '#F0B884'; coat='#34489A' if nour else '#2A8C96'; dark=tint(coat,.72); gold='#F0B13C'
+    L=kind if isinstance(kind,dict) else {}; nour=kind=='nour'; skin='#A5663E' if nour else '#F0B884'; coat='#34489A' if nour else '#2A8C96'; coat=L.get('coat',coat); skin=L.get('skin',skin); dark=tint(coat,.72); gold='#F0B13C'
     with at(x,y,z,rz,k):
         if nour:
             lathe(0,0,.03,[(.44,0),(.46,.05),(.37,.55),(.29,.98),(.31,1.2),(.24,1.42),(.12,1.5)],coat,32,s=(1,.8,1)); lathe(0,0,.04,[(.455,0),(.465,.04),(.45,.13),(.44,.13)],gold,32,s=(1,.8,1),lw=.6)
@@ -155,9 +155,11 @@ def person(x,y,z=0,rz=0,k=1,kind='trav',hs=1.0,turn=0):
                 ball(s*.4,.02,.38,.085,skin,(.6,1,1.15)); ball(s*.145,-.355,.42,.05,'#2A1A12',(.85,.5,1.35),lw=0); ball(s*.13,-.385,.455,.016,'#FFFFFF',lw=0,em=1); ball(s*.25,-.32,.29,.07,mixc(skin,'#E2553F',.45),(1,.35,.65),lw=0)
                 tube([(s*.09,-.37,.575),(s*.16,-.36,.595),(s*.23,-.325,.545)],.02,'#8C8690' if nour else '#4A2A18',lw=0)
             ball(0,-.405,.34,.055,tint(skin,.92),(1,.8,.8),lw=.35); tube(curve(lambda t:(-.1+.2*t,-.365-.02*math.sin(t*3.14),.235-.035*math.sin(t*3.14)),8),.014,'#5A2418',lw=0)
-            hc='#C9C4CE' if nour else '#6A3D20'; h=newid()
+            hc=L.get('hair','#C9C4CE' if nour else '#6A3D20'); h=newid()
             ball(0,.05,.47,.455,hc,(1,.98,1),(-24,0,0),cut=.1,id=h); ball(0,.12,.4,.43,hc,(1,.85,1),id=h) 
-            if nour: ball(0,.1,.98,.19,hc,(1.05,1,.85)); lathe(0,.09,.87,[(.13,0),(.17,.03),(.13,.07)],'#34489A',20,lw=.6)
+            if L.get('hat'): lathe(0,.03,.62,[(.62,0),(.6,.05),(.4,.1),(.36,.34),(.02,.44)],L['hat'],28)
+            elif L.get('bun'): ball(0,.22,.95,.2,hc,id=h)
+            elif nour: ball(0,.1,.98,.19,hc,(1.05,1,.85)); lathe(0,.09,.87,[(.13,0),(.17,.03),(.13,.07)],'#34489A',20,lw=.6)
             else:
                 for a,b,c_,r,t in((-.27,-.25,.66,.15,30),(-.08,-.33,.72,.15,12),(.13,-.32,.73,.15,-10),(.3,-.2,.66,.14,-32)): ball(a,b,c_,r,hc,(1.25,.6,.62),(0,t,0),id=h)
                 tube([(.02,0,.9),(.06,-.03,1.02),(.14,-.04,1.05)],.05,hc,.01,id=h)

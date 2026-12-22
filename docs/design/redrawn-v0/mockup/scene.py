@@ -39,6 +39,61 @@ def A():
     for px,py,r in((0,1060,1.5),(1915,1050,1.6)): x,y=c.G(px,py); bush(x,y,0,r,seed=3)
     add([(-60,-30,0),(60,-30,0),(60,90,0),(-60,90,0)],[(0,1,2,3)],'#E2BF88',-1)
     return c,(-.62,-.42,.66)
+FRIENDS=[(778,780,40,dict(coat='#B8503C',skin='#C98A5A',hair='#2E1C16',bun=1)),(852,758,-40,dict(coat='#5F8A4A',skin='#F0B884',hair='#C98A3A')),(1245,790,38,dict(coat='#7A5A9C',skin='#8A5534',hair='#22161A')),(1322,790,-38,dict(coat='#D99A32',skin='#E8AC78',hair='#5A3018',hat='#8A5A30')),(692,930,30,dict(coat='#34699A',skin='#A5663E',hair='#2E1C16',hat='#C2503A')),(850,995,20,dict(coat='#C46A8A',skin='#F3C49A',hair='#8A3A22',bun=1)),(1160,1005,-25,dict(coat='#3F7F6A',skin='#C98A5A',hair='#3A241A')),(1300,985,-35,dict(coat='#8A5A3A',skin='#F0B884',hair='#D9B25A'))]
+def lamp(px,py,c):
+    with c.at(px,py): cyl(0,0,0,.2,.14,'#6E5A48',n=20); tube([(0,0,.1),(0,0,2.35)],.06,'#4A3326'); box(0,0,2.3,.8,.08,.08,'#4A3326'); lantern(-.36,0,1.72,.9); lantern(.36,0,1.72,.9)
+def bench(px,py,rz,c):
+    with c.at(px,py,rz):
+        for s in(-1,1): box(s*.8,0,0,.14,.5,.42,'#8E8274')
+        box(0,0,.42,2.1,.6,.12,'#A86E3C'); box(0,.3,.62,2.1,.09,.34,'#A86E3C')
+        for s in(-1,1): box(s*.8,.3,.5,.1,.08,.4,'#8A5530')
+def pot(px,py,c):
+    with c.at(px,py): lathe(0,0,0,[(.3,0),(.48,.5),(.52,.55)],'#C2703F',24)
+    x,y=c.G(px,py); bush(x,y,.45,.5,'#6B9443',int(px))
+def D(friends=True):
+    """A, spaced out: buildings around the rim, an open round plaza in the middle"""
+    c=Cam(p=30,ortho=36); o=dict(warm,side=1,house=(4.3,4.3,2.3,2.2,2.3,.45),tower=(1.55,1.25,7.2,1.05),tprof=[(1.62,0),(.95,.95),(.1,2.7)],khan=(9.4,5.2,4.5,3.9,5.3,2.2,3.7),domes=(1.45,.8),rows=6)
+    with c.at(312,775,45,1.0): house(o)
+    with c.at(668,560,0,.95): tower(o)
+    with c.at(1085,540,-45,.96): khan(o)
+    with c.at(505,850,45,1.05): board(o)
+    with c.at(1640,925,-45,1.05): stall(o,'#D24A38')
+    with c.at(1850,770,-45,1.0): stall(o,'#2A8C96',1,3.2)
+    with c.at(400,1030,45,.85): plot(o)
+    with c.at(1530,720,-45,.85): plot(o)
+    x,y=c.G(1010,845)
+    with at(x,y): cyl(0,0,0,8.3,.05,'#CFA067',n=120); cyl(0,0,.05,7.75,.03,'#F1D6A2',n=120); cyl(0,0,.08,5.15,.02,'#DDB47C',n=100,lw=.6); cyl(0,0,.1,4.85,.02,'#F1D6A2',n=100,lw=.6)
+    with at(0,0,.1): compass(x,y,2.1,0)
+    with c.at(1010,855,0,1.25): person(0,0,.24,15,1)
+    with c.at(1128,815,0,1.2): person(0,0,.12,-24,1,'nour')
+    if friends:
+        for px,py,r,l in FRIENDS:
+            with c.at(px,py,0,1.12): person(0,0,.1,r,1,l)
+    for a in((1462,800),(840,628),(1345,655)): lamp(*a,c)
+    bench(925,632,0,c); bench(616,945,62,c); bench(1440,900,-62,c)
+    for a in((1010,628),(1385,690)): pot(*a,c)
+    for px,py in((70,930),(1480,1000),(1430,1022)): x,y=c.G(px,py); barrel(x,y,1)
+    with c.at(1530,600,0,.85): palm(4.8)
+    with c.at(230,430,0,.66): arena(o,8.0,3)
+    for a in range(-24,25):
+        for b in range(-24,28):
+            X=(a-b)*3.1; Y=(a+b)*3.1+3; px,py=c.px((X,Y,0))
+            if not(-150<px<2070 and -160<py<1200): continue
+            bad=(px<560 and py>150) or (px<840 and py>300) or (px<1430 and py>235) or (px<1600 and py>500) or py>600
+            if bad or q.random()<.08:
+                if not bad:
+                    with at(X,Y+1): cypress(q.uniform(2.6,3.4))
+                continue
+            with at(X,Y,0,q.choice((45,-45)),q.uniform(.86,1)): cottage(o,q.choice(['#C8453A','#D0703A','#2A8C96','#7A5A9C','#C8453A','#D0703A']),q.uniform(2.7,3.2),q.uniform(2.8,3.3),q.uniform(1.9,3.2),q.uniform(1.4,1.8),q.random()<.25)
+    for i in range(190):
+        px,py=q.uniform(0,1920),q.uniform(480,1070)
+        if math.hypot((px-1010)/540,(py-845)/285)<1: continue
+        X,Y=c.G(px,py)
+        for k in range(q.choice((2,3,4))): slab(X+.84*k,Y+.5*(k%2),.4,.33,'#D9B27A',i*9+k)
+    for px,py,r in((0,1065,1.7),(1915,1060,1.8)): x,y=c.G(px,py); bush(x,y,0,r,seed=3)
+    add([(-70,-40,0),(70,-40,0),(70,110,0),(-70,110,0)],[(0,1,2,3)],'#E2BF88',-1)
+    return c,(-.62,-.42,.66)
+def E(): return D(False)
 def B():
     """storybook: crooked, chunky, brush-inked"""
     c=Cam(6.6,6.5,32); o=dict(warm,house=(4.1,4.2,2.2,2.5,3.7,.55),tower=(1.75,1.12,6.4,1.18),tprof=[(1.95,0),(1.15,.7),(.6,1.9),(.1,3.6)],khan=(9.0,5,4.3,4.2,5.4,2.75,4.3),domes=(1.75,.85),rows=6,tw=.8,sag=.22,onion=.32,domeh=1.35,pt=.45,doorh=2.05,plaster='#FBE7B6',roof='#D2452F',troof='#1F93A0',sand='#F2CD86',tstone='#CBB9A2',stone='#D8B98A',dome='#D2452F',tmarks=20)
