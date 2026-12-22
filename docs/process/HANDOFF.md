@@ -75,7 +75,7 @@
   - `send/` is the straight key: `decoder.ts`, `fist.ts`, `sidetone.ts`, `drill.ts`, `SendDrill.tsx`.
   - `TowerHall.tsx` switches between the hall and the activities. `?open=koch|recognition|trial|sending` opens one directly, for tests.
 - **The Groq check:**
-  - `api/understood.ts` is built by Vercel on its own, so it imports nothing from `src/`. `vercel.json` sends every path except `/api/` to `index.html`.
+  - `api/understood.ts` is built by Vercel on its own, so it imports nothing from `src/`. `vercel.json` sends every path except `/api/` and `/assets/` to `index.html`; a missing `/assets/` file gets its 404 from `api/missing.ts`.
   - The cap lives in the database (`claim_speech_check`, 100 per learner per UTC day, licensees only).
   - The compare is `src/subjects/arabic/phrases/understood.ts`. `tests/understood-spike.test.ts` holds it to the spike's native clips (30/30 sentences, at least 18/20 words). Before loosening or tightening it, re-check that none of the 91 phrases passes for another; use a scratchpad script with `buildLingualism`, and never commit deck text.
   - The e2e (`tests/e2e/understood.spec.ts`) uses Chromium's fake microphone and fakes `/api/understood`.
