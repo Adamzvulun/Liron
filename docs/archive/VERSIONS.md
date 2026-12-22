@@ -1,5 +1,7 @@
 # Versions: what ships when
 
+> **Archived 2026-12-22.** Kept as history; not updated and not a source of rules. Now: [STATUS](../process/STATUS.md) and [the asks](https://github.com/Adamzvulun/Liron/issues?q=is%3Aissue+is%3Aopen+label%3Aask+sort%3Acreated-asc).
+
 - **Written:** 2026-11-16, by Claude as manager, at Adam's request: "divide all the work into versions… so we can know which version to release, what it should contain, when it is considered done."
 - **How this fits with [PLAN.md](PLAN.md):** the plan says *how* each task is done and when a task is finished. This file says **which release each task ships in, and in what order the releases come**. Where the two disagree about order, this file wins. The numbering rule is [ADR 0040](../decisions/0040-versions-on-a-map.md).
 
@@ -152,65 +154,65 @@ A version is **done** when everything in its list is true *and* the release step
 The next release, per ADR 0049 §5 (a 1.Y after 1.0.0). It carries:
 
 1. **Friends read the deck** (task 2.1, [ADR 0050](../decisions/0050-friends-learn-from-the-deck.md)): every account is a licensee, with tests; FRIENDS.md and SUPABASE.md updated; no dead end for an account without a licence.
-2. **Everything for 3.7 (Release the Fellowship) that Claude can do:** the two lows from the [v1 review](reviews/2026-11-17-v1-review.md) left for 2.1, FRIENDS.md walked against the code, Adam's steps for the first friend written as one short list.
+2. **Everything for 3.7 (Release the Fellowship) that Claude can do:** the two lows from the [v1 review](../process/reviews/2026-11-17-v1-review.md) left for 2.1, FRIENDS.md walked against the code, Adam's steps for the first friend written as one short list.
 3. **Whatever Adam reports from the live site** (1.0.x fixes).
 
 **Done when:** the above is merged into `dev` with green CI; the release PR `release/v1.1.0` → `main` is open with its notes; Adam merges it and makes a first friend's account.
 
-**Built (2026-11-18):** all three, in `dev` ([release notes](releases/v1.1.0.md), HANDOFF item 114). **Released 2026-11-19** (#371), merged by Claude at Adam's word.
+**Built (2026-11-18):** all three, in `dev` ([release notes](../process/releases/v1.1.0.md), HANDOFF item 114). **Released 2026-11-19** (#371), merged by Claude at Adam's word.
 
 ### After it: v1.1.1 — Fixes from the code reviews
 
-Everything merged into `dev` since `release/v1.1.0` was cut: the 2026-11-19 reviews' fixes, the sign-in screens and axe on releases. Draft notes: [releases/v1.1.1.md](releases/v1.1.1.md). Released 2026-11-19 right after v1.1.0, merged by Claude at Adam's word ("Go ahead and merge both").
+Everything merged into `dev` since `release/v1.1.0` was cut: the 2026-11-19 reviews' fixes, the sign-in screens and axe on releases. Draft notes: [releases/v1.1.1.md](../process/releases/v1.1.1.md). Released 2026-11-19 right after v1.1.0, merged by Claude at Adam's word ("Go ahead and merge both").
 
 ### v1.2.0 — Invite links
 
-Adam sends a link from Settings; the friend makes their own account and is his friend at once ([ADR 0052](../decisions/0052-invite-links.md)). With the join page naming who sent it and a preview card for chat apps. Notes: [releases/v1.2.0.md](releases/v1.2.0.md). Released 2026-11-21 ([#395](https://github.com/Adamzvulun/Liron/pull/395)), merged by Claude at Adam's word.
+Adam sends a link from Settings; the friend makes their own account and is his friend at once ([ADR 0052](../decisions/0052-invite-links.md)). With the join page naming who sent it and a preview card for chat apps. Notes: [releases/v1.2.0.md](../process/releases/v1.2.0.md). Released 2026-11-21 ([#395](https://github.com/Adamzvulun/Liron/pull/395)), merged by Claude at Adam's word.
 
 ### v1.2.1 — The square on an iPhone
 
-Right after v1.2.0, Adam signed in on his iPhone and Safari crashed as the square opened ("A problem repeatedly occurred"); the Signal Tower opened fine. The fix drops the square's hover layers on touch screens. Notes: [releases/v1.2.1.md](releases/v1.2.1.md). Released 2026-11-21 ([#400](https://github.com/Adamzvulun/Liron/pull/400)). It only got halfway: the square then crashed a second after it showed.
+Right after v1.2.0, Adam signed in on his iPhone and Safari crashed as the square opened ("A problem repeatedly occurred"); the Signal Tower opened fine. The fix drops the square's hover layers on touch screens. Notes: [releases/v1.2.1.md](../process/releases/v1.2.1.md). Released 2026-11-21 ([#400](https://github.com/Adamzvulun/Liron/pull/400)). It only got halfway: the square then crashed a second after it showed.
 
 ### v1.2.2 — The square holds still on a touch screen
 
-On a touch screen the square's pieces don't move, so Safari draws it as one picture. Notes: [releases/v1.2.2.md](releases/v1.2.2.md). Released 2026-11-21 ([#402](https://github.com/Adamzvulun/Liron/pull/402)). It still reloaded on the iPhone.
+On a touch screen the square's pieces don't move, so Safari draws it as one picture. Notes: [releases/v1.2.2.md](../process/releases/v1.2.2.md). Released 2026-11-21 ([#402](https://github.com/Adamzvulun/Liron/pull/402)). It still reloaded on the iPhone.
 
 ### v1.2.3 — The square as pictures on a touch screen
 
-The painting's ~100 filtered shapes become a few SVG images on a touch screen, filtered once each. Notes: [releases/v1.2.3.md](releases/v1.2.3.md).
+The painting's ~100 filtered shapes become a few SVG images on a touch screen, filtered once each. Notes: [releases/v1.2.3.md](../process/releases/v1.2.3.md).
 
 ### v1.3.0 — Nour, the guide for new players
 
-Phase 6 (epic #405, [ADR 0053](../decisions/0053-a-guide-for-new-players.md)): Nour the lamplighter welcomes a newcomer in three lines, introduces one place at a time, each place and station says what it's for on a first visit, and the Guidebook explains every place and number. Notes: [releases/v1.3.0.md](releases/v1.3.0.md). Released 2026-11-22 ([#421](https://github.com/Adamzvulun/Liron/pull/421)), merged by Claude at Adam's word ("Continue to your next tasks. Same as weve worked before"). His read of the words (#413) follows; changes go in a later release.
+Phase 6 (epic #405, [ADR 0053](../decisions/0053-a-guide-for-new-players.md)): Nour the lamplighter welcomes a newcomer in three lines, introduces one place at a time, each place and station says what it's for on a first visit, and the Guidebook explains every place and number. Notes: [releases/v1.3.0.md](../process/releases/v1.3.0.md). Released 2026-11-22 ([#421](https://github.com/Adamzvulun/Liron/pull/421)), merged by Claude at Adam's word ("Continue to your next tasks. Same as weve worked before"). His read of the words (#413) follows; changes go in a later release.
 
 
 ### v1.3.1 — Nour, out of the way
 
-A fix release for v1.3.0's guide: Nour's card no longer hides the place Nour talks about (on a phone it sits under the top bar), and the eight fixes from a review of the guide's code. Notes: [releases/v1.3.1.md](releases/v1.3.1.md). Released 2026-11-22 ([#426](https://github.com/Adamzvulun/Liron/pull/426)), merged by Claude once its checks passed; the live bundle has the new card.
+A fix release for v1.3.0's guide: Nour's card no longer hides the place Nour talks about (on a phone it sits under the top bar), and the eight fixes from a review of the guide's code. Notes: [releases/v1.3.1.md](../process/releases/v1.3.1.md). Released 2026-11-22 ([#426](https://github.com/Adamzvulun/Liron/pull/426)), merged by Claude once its checks passed; the live bundle has the new card.
 
 ### v1.3.2 — In our own words
 
-A fix release: the 60 English meanings that were the deck's own sentences are our own translations of their Arabic now (report §4el). Notes: [releases/v1.3.2.md](releases/v1.3.2.md). Released 2026-11-23 ([#434](https://github.com/Adamzvulun/Liron/pull/434)), once Vercel's daily deploy limit had passed (HANDOFF 157).
+A fix release: the 60 English meanings that were the deck's own sentences are our own translations of their Arabic now (report §4el). Notes: [releases/v1.3.2.md](../process/releases/v1.3.2.md). Released 2026-11-23 ([#434](https://github.com/Adamzvulun/Liron/pull/434)), once Vercel's daily deploy limit had passed (HANDOFF 157).
 
 ### v1.4.0 — A home of your own
 
-Phase 7 (epic #435, [ADR 0055](../decisions/0055-a-walkable-home-drawn-in-the-page.md)): Your House becomes a room you walk in, sit in and decorate, with furniture, wallpapers and floors from the Market and chests, a banner for each guild's first rank, and visits to friends' rooms as they arranged them. New players start with an Arabic name. Notes: [releases/v1.4.0.md](releases/v1.4.0.md). Released 2026-11-23 ([#466](https://github.com/Adamzvulun/Liron/pull/466)); its five migrations applied to `waymark-prod`.
+Phase 7 (epic #435, [ADR 0055](../decisions/0055-a-walkable-home-drawn-in-the-page.md)): Your House becomes a room you walk in, sit in and decorate, with furniture, wallpapers and floors from the Market and chests, a banner for each guild's first rank, and visits to friends' rooms as they arranged them. New players start with an Arabic name. Notes: [releases/v1.4.0.md](../process/releases/v1.4.0.md). Released 2026-11-23 ([#466](https://github.com/Adamzvulun/Liron/pull/466)); its five migrations applied to `waymark-prod`.
 
 ### v1.5.0 — The home lived in
 
-Phase 8's first part (epic [#468](https://github.com/Adamzvulun/Liron/issues/468)): friends leave a note at your letterbox, a room's coziness only rises, and a chair turns four ways. Notes: [releases/v1.5.0.md](releases/v1.5.0.md). Released 2026-11-23 ([#478](https://github.com/Adamzvulun/Liron/pull/478)); its three migrations applied to `waymark-prod`.
+Phase 8's first part (epic [#468](https://github.com/Adamzvulun/Liron/issues/468)): friends leave a note at your letterbox, a room's coziness only rises, and a chair turns four ways. Notes: [releases/v1.5.0.md](../process/releases/v1.5.0.md). Released 2026-11-23 ([#478](https://github.com/Adamzvulun/Liron/pull/478)); its three migrations applied to `waymark-prod`.
 
 ### v1.6.0 — The roof
 
-A second room, the roof, opened with 15 gems (8.4, #472): its own layout, and friends can visit it too. Notes: [releases/v1.6.0.md](releases/v1.6.0.md). Released 2026-11-23 ([#480](https://github.com/Adamzvulun/Liron/pull/480)); its migration applied to `waymark-prod`.
+A second room, the roof, opened with 15 gems (8.4, #472): its own layout, and friends can visit it too. Notes: [releases/v1.6.0.md](../process/releases/v1.6.0.md). Released 2026-11-23 ([#480](https://github.com/Adamzvulun/Liron/pull/480)); its migration applied to `waymark-prod`.
 
 ### v1.7.0 — Visiting together
 
-Phase 9 (#482, [ADR 0056](../decisions/0056-visiting-together-live.md)): friends in one house see each other walk, sit and climb, live; and the last fade in reading Arabic, words read aloud with no choices (#487); pattern badges, verbs shaped like a binyan (#489); and the regulars' tales (#491). Notes: [releases/v1.7.0.md](releases/v1.7.0.md). One migration.
+Phase 9 (#482, [ADR 0056](../decisions/0056-visiting-together-live.md)): friends in one house see each other walk, sit and climb, live; and the last fade in reading Arabic, words read aloud with no choices (#487); pattern badges, verbs shaped like a binyan (#489); and the regulars' tales (#491). Notes: [releases/v1.7.0.md](../process/releases/v1.7.0.md). One migration.
 
 ### v1.8.0 — Safe for friends, and everything built since
 
-Phase 10 (#495): our own error log, take your data and leave, a dependency refresh. Like v1.0.0 ([ADR 0049](../decisions/0049-one-zero-ships-what-dev-holds.md)), it carries everything `dev` held on 2026-11-28 (Adam: "release"): the builds of v1.10.0 (Phase 12), v1.11.0 (Phase 13) and v1.12.0 (Phase 14), plus Phase 11's first task and Phase 15's first two, which players can't see yet. Notes: [releases/v1.8.0.md](releases/v1.8.0.md). Released 2026-11-28 ([#547](https://github.com/Adamzvulun/Liron/pull/547)), after v1.7.0 ([#485](https://github.com/Adamzvulun/Liron/pull/485)) the same day; six migrations applied to `waymark-prod`.
+Phase 10 (#495): our own error log, take your data and leave, a dependency refresh. Like v1.0.0 ([ADR 0049](../decisions/0049-one-zero-ships-what-dev-holds.md)), it carries everything `dev` held on 2026-11-28 (Adam: "release"): the builds of v1.10.0 (Phase 12), v1.11.0 (Phase 13) and v1.12.0 (Phase 14), plus Phase 11's first task and Phase 15's first two, which players can't see yet. Notes: [releases/v1.8.0.md](../process/releases/v1.8.0.md). Released 2026-11-28 ([#547](https://github.com/Adamzvulun/Liron/pull/547)), after v1.7.0 ([#485](https://github.com/Adamzvulun/Liron/pull/485)) the same day; six migrations applied to `waymark-prod`.
 
 ### v1.9.0 — Hearing the street *(planned; ships as v1.15.0)*
 
@@ -230,23 +232,23 @@ Phase 14 (#514): *Spell it* at the slate, and the inn on the Arabic keyboard ([a
 
 ### v1.14.0 — The front door *(released 2026-11-29, #606)*
 
-Phase 16 (#573): a landing page at `/` for signed-out visitors, with login at `/login`, the "Join the private testing" form and Vercel Web Analytics ([ADR 0060](../decisions/0060-a-landing-page.md)). It carries everything `dev` held on 2026-11-29 (Adam: "approved"), as v1.8.0 did: Phase 15's songs (15.1–15.5, 15.7) ship too, switched off until their keys are set. Numbered after v1.13.0 so v1.9.0 and v1.13.0 keep their planned phases (both retired in v1.15.0). Notes: [releases/v1.14.0.md](releases/v1.14.0.md).
+Phase 16 (#573): a landing page at `/` for signed-out visitors, with login at `/login`, the "Join the private testing" form and Vercel Web Analytics ([ADR 0060](../decisions/0060-a-landing-page.md)). It carries everything `dev` held on 2026-11-29 (Adam: "approved"), as v1.8.0 did: Phase 15's songs (15.1–15.5, 15.7) ship too, switched off until their keys are set. Numbered after v1.13.0 so v1.9.0 and v1.13.0 keep their planned phases (both retired in v1.15.0). Notes: [releases/v1.14.0.md](../process/releases/v1.14.0.md).
 
 ### v1.15.0 — Hearing the street *(released 2026-12-05, #613)*
 
-Phase 11 (#496), planned as v1.9.0. After v1.14.0, semantic versions can only go up, so the planned numbers below 1.14 are retired: each remaining phase ships as the next free number (Claude, 2026-12-05, with Adam's "you decide everything"). Notes: [releases/v1.15.0.md](releases/v1.15.0.md).
+Phase 11 (#496), planned as v1.9.0. After v1.14.0, semantic versions can only go up, so the planned numbers below 1.14 are retired: each remaining phase ships as the next free number (Claude, 2026-12-05, with Adam's "you decide everything"). Notes: [releases/v1.15.0.md](../process/releases/v1.15.0.md).
 
 ### v1.16.0 — The singer's corner *(released 2026-12-09)*
 
-Phase 15 (#522), planned as v1.13.0: paste a YouTube link and learn the song, line by line, in karaoke style ([song-karaoke.md](../game/song-karaoke.md), ADR 0059 Accepted). Its build shipped dark in v1.14.0; 15.6 switched it on, with everything `dev` held (the weekly league, the backups, the Signal Tower fix). Notes: [releases/v1.16.0.md](releases/v1.16.0.md).
+Phase 15 (#522), planned as v1.13.0: paste a YouTube link and learn the song, line by line, in karaoke style ([song-karaoke.md](../game/song-karaoke.md), ADR 0059 Accepted). Its build shipped dark in v1.14.0; 15.6 switched it on, with everything `dev` held (the weekly league, the backups, the Signal Tower fix). Notes: [releases/v1.16.0.md](../process/releases/v1.16.0.md).
 
 ### v1.17.0 — The regulars speak *(released 2026-12-10, #791)*
 
-Everything `dev` held on 2026-12-10: the regulars' voices with *Hear it* (#342, ADR 0064), our own four phrases with audio (#769), songs heard by ear (pasted lyrics, Tarab's words, LRCLIB for two-script titles, Hydrogen first) and the audits since v1.16.0. Notes: [releases/v1.17.0.md](releases/v1.17.0.md).
+Everything `dev` held on 2026-12-10: the regulars' voices with *Hear it* (#342, ADR 0064), our own four phrases with audio (#769), songs heard by ear (pasted lyrics, Tarab's words, LRCLIB for two-script titles, Hydrogen first) and the audits since v1.16.0. Notes: [releases/v1.17.0.md](../process/releases/v1.17.0.md).
 
 ### v1.18.0 — New words, and their roots *(released 2026-12-12, #832)*
 
-Everything `dev` held on 2026-12-12: the Maknuune chapters 114–124 with voices, credit and roots (epic #774), six phrases to a woman (#783), a combo bonus (#787), singing a kept line back (#785). Notes: [releases/v1.18.0.md](releases/v1.18.0.md).
+Everything `dev` held on 2026-12-12: the Maknuune chapters 114–124 with voices, credit and roots (epic #774), six phrases to a woman (#783), a combo bonus (#787), singing a kept line back (#785). Notes: [releases/v1.18.0.md](../process/releases/v1.18.0.md).
 
 ## The road ahead: 2.0.0 and after *(accepted 2026-12-05, [ADR 0061](../decisions/0061-the-road-past-one-x.md))*
 
@@ -256,15 +258,15 @@ The map above was drawn before [ADR 0049](../decisions/0049-one-zero-ships-what-
 |---|---|---|---|---|
 | **1.19.0** | (still 1.x) The keeper's room | The admin dashboard inside the game ([ADR 0066](../decisions/0066-the-admin-dashboard.md), [0067](../decisions/0067-the-keepers-room.md)) | Built on `dev`; waits for Adam ([#861](https://github.com/Adamzvulun/Liron/issues/861)) | Only the keeper sees the keeper's room. Cut from `dev`, it also carries what is there by then, including the new look's first steps |
 | **1.x, next free numbers** | (still 1.x) The new look | Dark wood, the city in pictures, Settings, meet Nour first, Your House from the corner, the Guidebook as a book | Being built (2026-12-22), down [the one build order](../research/the-new-look-2026-12-22.md#the-one-build-order) | Good moments to release: after Settings (#964), after the new look (#1033) and after Your House (#989). The full check (#978) comes last |
-| **1.18.0** | (still 1.x) New words, and their roots | Chapters past the deck, from Maknuune, with a root explorer | Released 2026-12-12 ([notes](releases/v1.18.0.md)) | The first batch of 4.0.0's more road, shipped as 1.x since it is more of the same kind |
-| **1.17.0** | (still 1.x) The regulars speak | The regulars read their lines aloud (*Hear it*), songs heard by ear get better | Released 2026-12-10 ([notes](releases/v1.17.0.md)) | Built free on Gemini ([ADR 0064](../decisions/0064-the-regulars-speak-aloud.md)); 3.0.0 keeps the paid voices |
-| **1.16.0** | (still 1.x) Songs | Learn lines from a song you paste | Released 2026-12-09 ([notes](releases/v1.16.0.md)) | Then 1.x stays open for small things: the combo bonus (#570, shipped in v1.18.0), pre-rendered scenery (#137) |
-| **2.0.0** | **The Fellowship opens** | Waymark stops being a game for one: a real friend plays beside Adam | Adam adds a first friend (3.7, #332), after trying [FRIENDS.md](FRIENDS.md) once (gate 2.3) | 2.1 reset emails through Resend (#567, ADR 0062; live 2026-12-14, #844); 2.2 a weekly league (#571); 2.3 weekly encrypted backups (#568, ADR 0062), since a friend's progress is data we keep for someone else |
+| **1.18.0** | (still 1.x) New words, and their roots | Chapters past the deck, from Maknuune, with a root explorer | Released 2026-12-12 ([notes](../process/releases/v1.18.0.md)) | The first batch of 4.0.0's more road, shipped as 1.x since it is more of the same kind |
+| **1.17.0** | (still 1.x) The regulars speak | The regulars read their lines aloud (*Hear it*), songs heard by ear get better | Released 2026-12-10 ([notes](../process/releases/v1.17.0.md)) | Built free on Gemini ([ADR 0064](../decisions/0064-the-regulars-speak-aloud.md)); 3.0.0 keeps the paid voices |
+| **1.16.0** | (still 1.x) Songs | Learn lines from a song you paste | Released 2026-12-09 ([notes](../process/releases/v1.16.0.md)) | Then 1.x stays open for small things: the combo bonus (#570, shipped in v1.18.0), pre-rendered scenery (#137) |
+| **2.0.0** | **The Fellowship opens** | Waymark stops being a game for one: a real friend plays beside Adam | Adam adds a first friend (3.7, #332), after trying [FRIENDS.md](../process/FRIENDS.md) once (gate 2.3) | 2.1 reset emails through Resend (#567, ADR 0062; live 2026-12-14, #844); 2.2 a weekly league (#571); 2.3 weekly encrypted backups (#568, ADR 0062), since a friend's progress is data we keep for someone else |
 | **3.0.0** | **Voices** | The city speaks, and judges how you speak | Adam's yes on Azure (#564; paid) | 3.1 the regulars speak aloud (moved: built free on Gemini, #342, ADR 0064); 3.2 pronunciation scoring; 3.3 scoring your singing (#563); recordings of the forms to a woman (#566; our own four phrases moved: built, #769) |
 | **4.0.0** | **More road** | The Arabic road goes past the deck | Answered (#565): Maknuune ([ADR 0065](../decisions/0065-more-words-from-maknuune.md)); chapters 114–124 are live, batch 2 is epic #825 | Plus the root explorer (#569) |
-| **5.0.0** | **A third guild** | A new subject in the empty plot | Adam's pick of subject (4.5, #337) | The build starts with [ADDING-A-SUBJECT.md](ADDING-A-SUBJECT.md)'s known gaps |
+| **5.0.0** | **A third guild** | A new subject in the empty plot | Adam's pick of subject (4.5, #337) | The build starts with [ADDING-A-SUBJECT.md](../process/ADDING-A-SUBJECT.md)'s known gaps |
 
 - **Order:** by what Adam unblocks first, not by number. A chapter that opens early simply takes the next free X.
 - **Why friends are 2.0:** it's the one change that alters who Waymark is for. It also raises the bar for data: someone else's progress lives in our database.
-- **Ordering, not cutting:** every parked item in [LATER.md](LATER.md) has a place above.
+- **Ordering, not cutting:** every parked item in [LATER.md](../process/LATER.md) has a place above.
 - **The old map above** is the record of 1.0–4.0 as first planned; this table is the order from here.

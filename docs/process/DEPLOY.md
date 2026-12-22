@@ -31,7 +31,7 @@ Set them in **Settings → Environment Variables**, never in git (`.env*` is git
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | `waymark-prod` project | `waymark-dev` project | #16, steps in [SUPABASE](SUPABASE.md). `VITE_` variables end up in the browser bundle. That's fine for the publishable key, which is designed to be public; Row Level Security guards the data. **Set them before merging the code that uses them**, or that deploy shows "Not set up yet". |
 | `GROQ_API_KEY` | ✓ | ✓ | The "understood" check (ADR 0014), in `api/understood.ts`. **No `VITE_` prefix**: server-only, never sent to the browser. Use separate keys for Production and Preview if you can. The function also reads the two Supabase variables above, at run time. |
 | `SUPABASE_SECRET_KEY` | `waymark-prod`'s | `waymark-dev`'s | Invite links ([ADR 0052](../decisions/0052-invite-links.md)), in `api/join.ts`: makes a friend's account. **Server-only, never `VITE_`.** It can do anything in its project, so it goes nowhere else. Supabase → Project Settings → API Keys. Without it, the join page says invites aren't set up. |
-| `GEMINI_SONGS_API_KEY` | ✓ | ✓ | Songs (Phase 15, [ADR 0059](../decisions/0059-songs-from-youtube.md)), in `api/song.ts`: Gemini listens to the YouTube link. **Paid**, from its own Google Cloud project with billing and a budget alert, so the songs never use the Radio Room's quota (HANDOFF 209 has the steps). Server-only. Without it, new songs can't be heard; songs already in the songbook still open. |
+| `GEMINI_SONGS_API_KEY` | ✓ | ✓ | Songs (Phase 15, [ADR 0059](../decisions/0059-songs-from-youtube.md)), in `api/song.ts`: Gemini listens to the YouTube link. **Paid**, from its own Google Cloud project with billing and a budget alert, so the songs never use the Radio Room's quota ([the old handoff](../archive/HANDOFF.md), item 209, has the steps). Server-only. Without it, new songs can't be heard; songs already in the songbook still open. |
 | `ANTHROPIC_API_KEY` | ✓ | ✓ | Songs, in `api/song.ts`: Claude explains each line and settles songs heard by ear. **Paid**; set a monthly spend limit in the Claude Console. Server-only. Without it, Gemini and then Groq explain. |
 | `ANTHROPIC_WORKSPACE_ID` | ✓ | ✓ | Songs: the Console workspace (`wrkspc_…`, Settings → Workspaces → ID) that a key scoped to the whole organization must name on each call; without it such a key is refused (logged as `song: Claude refused`). Not a secret. Leave it out for a key made inside a workspace. |
 | `SONGS_CLAUDE_MONTHLY_USD`, `SONGS_GEMINI_MODELS`, `SONGS_GEMINI_BY_EAR_MODELS` | optional | optional | Songs: the game's own Claude budget in dollars (default 10; set it to the Console's cap, $10 since 2026-12-09, so the game falls back before the Console refuses; at 80% explaining falls back to Gemini, then Groq), and Gemini's model order, comma-separated (default `gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite`; songs heard by ear try `gemini-4-hydrogen` before that list, and `SONGS_GEMINI_BY_EAR_MODELS`, when set, replaces their whole order, #663; Google renames models often). |
@@ -60,12 +60,21 @@ After adding or removing a key, open **Settings → Services** on the site: it s
 - Hobby is for personal, non-commercial use, which fits Waymark.
 
 ## Releasing
-See [ADR 0015](../decisions/0015-branches-and-environments.md) and [WORKFLOW](WORKFLOW.md):
-1. Check the dev site.
-2. Open a PR from `dev` into `main` titled `Release vX.Y.Z`, with a short list of changes.
-3. When CI is green, it is merged with a **merge commit** (who merges: `.claude/CLAUDE.md`, Standing OK).
-4. The `Release tags` workflow tags `main` with `vX.Y.Z` and publishes its GitHub Release ([CI](CI.md)).
-5. **Check the runs on `main`:** DB migrate green, then, while `waymark-prod` has no Tarab file, the `Tarab` workflow (ADR 0063). It starts by itself on the release that brings `scripts/tarab/` changes, after waiting for the bucket DB migrate makes; if it didn't run, run it by hand (Actions → Tarab → Run workflow, on `main`). Good: its log ends `Uploaded tarab/songs.json.gz.` and Supabase → `waymark-prod` → Storage → `tarab` holds the file. Without it, prod songs heard by ear simply go without Tarab's corrections.
+Branches: [ADR 0015](../decisions/0015-branches-and-environments.md). Releases come from `dev` when Adam asks for one; who merges is in `.claude/CLAUDE.md` (Standing OK).
+
+**The version number** ([ADR 0040](../decisions/0040-versions-on-a-map.md), [ADR 0061](../decisions/0061-the-road-past-one-x.md), which names the chapters): **X** is a new chapter, something a player meets for the first time; **Y** is a planned release inside it; **Z** is a fix to the live site. Parked work gets a number only when it is un-parked.
+
+**The steps, the same every time:**
+1. Every task of the release is merged into `dev` and its issue closed.
+2. The full local checks for a release pass on `dev` ([CI](CI.md), Locally), and Adam has had the dev site to check.
+3. `package.json` carries the version, and `docs/process/releases/vX.Y.Z.md` says what a player gets, in plain words, each claim checked against an ADR or the code. `tests/version.test.ts` fails until the version matches the newest notes. Grep all of `docs/`, ADRs included, case-insensitive, for the shipped features' old status words (🧪, "built on dev", "switched off", "planned"), and give the reviewer the claims with their sources and the grep's hits.
+4. Open a PR from `dev` into `main` titled `Release vX.Y.Z — Name`. CI runs everything on it: every spec on desktop and phone, and the accessibility checks.
+5. **Adam's part:** for an X.0, the [release checklist](release-checklist.md), extended for what's new; otherwise a short list of the new things only. Problems found now are fixed on `dev`, which the PR carries.
+6. When CI is green, it is merged with a **merge commit**. The `Release tags` workflow tags `main` with `vX.Y.Z` and publishes its GitHub Release ([CI](CI.md)).
+7. **Check the runs on `main`:** DB migrate green, then, while `waymark-prod` has no Tarab file, the `Tarab` workflow (ADR 0063). It starts by itself on the release that brings `scripts/tarab/` changes, after waiting for the bucket DB migrate makes; if it didn't run, run it by hand (Actions → Tarab → Run workflow, on `main`). Good: its log ends `Uploaded tarab/songs.json.gz.` and Supabase → `waymark-prod` → Storage → `tarab` holds the file. Without it, prod songs heard by ear simply go without Tarab's corrections.
+8. Adam signs in on the live site, and [STATUS](STATUS.md) says what is released.
+
+A problem found **after** the merge is a Z fix: into `main` through a small PR, then merged back into `dev`.
 
 ### The first real release, v1.0.0
 Done 2026-11-17; kept for its one-time steps.

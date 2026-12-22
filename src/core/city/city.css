@@ -297,7 +297,7 @@
   font-size: 13px;
 }
 
-/* It breathes only with a mouse: a touch screen's square holds still (HANDOFF item 143). */
+/* It breathes only with a mouse: a touch screen's square holds still (docs/archive/HANDOFF.md item 143). */
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .city__new {
     animation: city-new-glow 2.4s ease-in-out infinite;

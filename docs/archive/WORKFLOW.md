@@ -1,5 +1,7 @@
 # Workflow
 
+> **Archived 2026-12-22.** Kept as history; not updated and not a source of rules. Now: [STATUS](../process/STATUS.md) and [the asks](https://github.com/Adamzvulun/Liron/issues?q=is%3Aissue+is%3Aopen+label%3Aask+sort%3Acreated-asc).
+
 This adapts the discovery → planning → execution → retrospective lifecycle from the `jeffallan/claude-skills` workflow commands.
 GitHub replaces Jira, and `docs/` replaces Confluence.
 
