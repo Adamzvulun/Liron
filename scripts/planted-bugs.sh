@@ -14,7 +14,7 @@ RULES=(
   "src/core/srs/scheduler.ts 80"
   "src/core/player/chests.ts 83"
   "src/core/player/quests.ts 93"
-  "src/core/player/market.ts 88"
+  "src/core/player/market.ts 91"
   "src/core/player/ledger.ts 93"
 )
 files=()
@@ -39,26 +39,23 @@ printf '%s\n' "${RULES[@]}" | node -e '
   const planted = (results[canary]?.mutants ?? []).filter((m) => m.location.start.line === +line);
   let failed = !planted.length || planted.some((m) => m.status !== "Killed");
   if (failed) console.log(`LOW  the bug planted in ${canary}:${line} was not caught: trust no score here`);
-  // A score counts only these four. Any other status would raise it without a test: `Ignored` (a
-  // "Stryker disable" comment or option) fails, and so does a second planted bug that errors. The one
-  // allowed: a Map entry emptied in market.ts, which crashes the file as it loads.
+  // Any status but these four is printed. A planted bug that errors counts as missed, and `Ignored`
+  // (a "Stryker disable" comment or option) fails: neither may raise a score without a test.
   const counted = ["Killed", "Timeout", "Survived", "NoCoverage"];
-  let errors = 0;
+  const errored = ["RuntimeError", "CompileError"];
   for (const file of files) {
     for (const m of results[file]?.mutants ?? []) {
       if (counted.includes(m.status)) continue;
-      console.log(`not counted: ${m.status} at ${file}:${m.location.start.line}`);
-      if (m.status === "RuntimeError" || m.status === "CompileError") errors++;
-      else failed = true;
+      console.log(`no test result: ${m.status} at ${file}:${m.location.start.line}`);
+      if (m.status === "Ignored") failed = true;
     }
     const all = (results[file]?.mutants ?? []).map((m) => m.status);
     const caught = all.filter((s) => s === "Killed" || s === "Timeout").length;
-    const missed = all.filter((s) => s === "Survived" || s === "NoCoverage").length;
+    const missed = all.filter((s) => ["Survived", "NoCoverage", ...errored].includes(s)).length;
     const score = caught + missed ? (100 * caught) / (caught + missed) : 0;
     const ok = score >= Number(floors.get(file));
     failed ||= !ok;
     console.log(`${ok ? "ok  " : "LOW "} ${file}: ${score.toFixed(2)}% (floor ${floors.get(file)}%)`);
   }
-  if (errors > 1) console.log(`LOW  ${errors} planted bugs ended in an error; 1 is allowed`);
-  process.exit(failed || errors > 1 ? 1 : 0);
+  process.exit(failed ? 1 : 0);
 ' "$report" "$canary" "$line" "${files[@]}"

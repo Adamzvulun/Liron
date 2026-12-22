@@ -32,6 +32,12 @@ describe('the Market’s labels', () => {
     expect(wareNote(ware({ id: 'fennec', slot: 'pet', rarity: 'rare' }))).toBe('Rare · companion');
   });
 
+  it('says what a dye does', () => {
+    expect(wareNote(ware({ id: 'rose-dye', kind: 'color', slot: null }))).toBe(
+      'Dyes your traveler’s tunic.',
+    );
+  });
+
   it('names furniture, and says whether it stands in the room or hangs on the wall (#443)', () => {
     expect(wareName({ id: 'home-chair' })).toBe('Chair');
     expect(wareName({ id: 'home-desert' })).toBe('Desert picture');

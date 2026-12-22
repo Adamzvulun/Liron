@@ -88,20 +88,22 @@ describe('scripts/planted-bugs.sh', () => {
     fakeStryker(100, 'Killed', mark('Ignored', 1));
     const r = run();
     expect(r.status).toBe(1);
-    expect(r.stdout).toContain(`not counted: Ignored at ${ledger}:2`);
+    expect(r.stdout).toContain(`no test result: Ignored at ${ledger}:2`);
   });
 
-  it('allows one bug that errors, prints it, and fails on a second', () => {
-    fakeStryker(100, 'Killed', mark('RuntimeError', 1));
-    const one = run();
-    expect(one.status).toBe(0);
-    expect(one.stdout).toContain(`not counted: RuntimeError at ${ledger}:2`);
-    fakeStryker(100, 'Killed', (files) => {
-      mark('RuntimeError', 1)(files);
-      const second = files[ledger]?.mutants[1];
-      if (second) second.status = 'CompileError';
-    });
-    expect(run().status).toBe(1);
+  it('counts a bug that errors as missed, and prints it', () => {
+    // ledger.ts has a floor of 93: 7 errors leave it on the floor, 8 put it under.
+    for (const status of ['RuntimeError', 'CompileError']) {
+      fakeStryker(100, 'Killed', mark(status, 7));
+      const on = run();
+      expect(on.status).toBe(0);
+      expect(on.stdout).toContain(`no test result: ${status} at ${ledger}:2`);
+      expect(on.stdout).toContain(`ok   ${ledger}: 93.00%`);
+      fakeStryker(100, 'Killed', mark(status, 8));
+      const under = run();
+      expect(under.status).toBe(1);
+      expect(under.stdout).toContain(`LOW  ${ledger}: 92.00%`);
+    }
   });
 
   it('fails a listed file the report has no bugs for', () => {

@@ -32,20 +32,21 @@ From the reports of full runs on the reviewed code. “Before” is the first ru
 | `srs/scheduler.ts` | 80.00 | 15 | 12 | 3 | 80.00 | 80 |
 | `player/chests.ts` | 72.97 | 111 | 93 | 18 | 83.78 | 83 |
 | `player/quests.ts` | 89.36 | 94 | 88 | 6 | 93.62 | 93 |
-| `player/market.ts` | 85.19 | 82 | 72 | 9 | 88.89 | 88 |
+| `player/market.ts` | 84.15 | 82 | 75 | 7 | 91.46 | 91 |
 | `player/ledger.ts` | 88.10 | 126 | 118 | 8 | 93.65 | 93 |
-| **All** | | **583** | **519** | **63** | | |
+| **All** | | **583** | **522** | **61** | | |
 
-Caught includes 5 that timed out. The one bug in neither column ended in an error: it empties a `Map` entry in `market.ts`, which crashes the file as it loads. The script allows that one and no other, and no ignored bug.
+Caught includes 5 that timed out. A bug that ends in an error counts as missed, in every file, and an ignored one fails the run. Today one errors: it empties a `Map` entry in `market.ts`, which crashes the file as it loads.
 
 ## What still survives
-The 63 missed, from the same report:
+The 61 missed, from the same report:
 
 | Kind | Count | Where |
 |---|---|---|
 | No difference a player could see (a fallback never reached, a loop the formula never needs, content that equals its default, inputs that can’t happen) | 43 | economy 14, chests 12, market 6, grades 5, ledger 4, scheduler 2 |
-| Words a player reads, untested | 9 | ledger labels 4, the dye’s note 3, daily goal and contracts lines 2 |
+| Words a player reads, untested | 6 | ledger labels 4, daily goal and contracts lines 2 |
 | List keys no player sees | 6 | chests |
 | Colors | 2 | quests |
 | Links (an emptied address would be a dead link) | 2 | quests |
 | An error message only a developer sees | 1 | scheduler |
+| Ended in an error, so no test judged it | 1 | market |
