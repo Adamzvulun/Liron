@@ -63,3 +63,5 @@ Four things need deciding: how the page is built, how it sits in front of the ap
 - Undo: remove the redirect and `/login` goes back to `/`. The page and the table can stay or go on their own.
 
 **2026-12-10:** the first script is built (#748): `public/first.js`, a classic script in `index.html`'s head, sends a signed-out visit to `/` to `/welcome/` before the bundle runs (the browser may still start fetching it ahead). `App.tsx`'s redirect stays as the fallback.
+
+**2026-12-22:** the sign-in screens left the startup script (#991). On any other page a signed-out visit opens, `public/first.js` fetches them beside the app, so the form comes at nearly the same moment (1.79 s against 1.78 on a slowed phone); the build writes their file names on the script's tag (`vite.config.ts`).

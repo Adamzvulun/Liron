@@ -1,15 +1,17 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { subjects } from '../subjects/index.ts';
 import {
-  GoodbyeScreen,
-  JoinScreen,
-  LoginScreen,
-  NotConfiguredScreen,
-  SetPasswordScreen,
-} from './auth/AuthScreens.tsx';
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { subjects } from '../subjects/index.ts';
 import { GOODBYE_KEY, supabaseAccount } from './account/account.ts';
 import { inviteCode, supabaseInvites } from './auth/invites.ts';
-import { GateScene, WaymarkPost } from './auth/Scenes.tsx';
+import { WaymarkPost } from './auth/Scenes.tsx';
 import { missingConfig, supabase } from './auth/supabase.ts';
 import { useAuth } from './auth/useAuth.ts';
 import { passwordRefused } from './auth/password.ts';
@@ -56,8 +58,7 @@ import { functionPartner } from './partner.ts';
 import { supabaseFellowship, type FriendCard } from './fellowship/fellowship.ts';
 import { supabaseChallenges, takeOn } from './fellowship/challenges.ts';
 import { giftProblem, supabaseTogether } from './fellowship/together.ts';
-import { supabaseWire } from './fellowship/wire.ts';
-import { supabaseLive } from './home/liveLink.ts';
+import { laterLive, laterWire } from './fellowship/liveLinks.ts';
 import type { Giving } from './fellowship/GiftOffer.tsx';
 import type { Layout, RoomId } from './home/layout.ts';
 import { functionServices } from './services.ts';
@@ -65,6 +66,20 @@ import { ASSUMED_FACTS, readFacts, RoadFactsContext, type RoadFacts } from './ro
 import { functionSpeech } from './speech.ts';
 import { armSound, cue, setAmbient } from './sound/sound.ts';
 import './App.css';
+
+// Signed out, or choosing a password: most visits need none of these screens (#991).
+type GateScreens = typeof import('./auth/AuthScreens.tsx');
+let gateScreens: GateScreens | null = null;
+let gateLoad: Promise<GateScreens> | null = null;
+// Asked for once: a second import() would pass over styles the first one failed to fetch.
+const loadGateScreens = () =>
+  (gateLoad ??= import('./auth/AuthScreens.tsx').then((loaded) => (gateScreens = loaded)));
+/** public/first.js found nobody signed in, and is fetching them already: have them ready for the form. */
+const nobodyIn = document.querySelector('link[data-sign-in]') !== null;
+if (nobodyIn) loadGateScreens().catch(() => {});
+const GateScene = lazy(() =>
+  import('./auth/GateScene.tsx').then((m) => ({ default: m.GateScene })),
+);
 
 // The house, the market and the board load when you go there, not with the square (#137).
 const views = () => import('./placeViews.tsx');
@@ -153,7 +168,7 @@ const challenges =
 /** The wire (task 3.6): live Morse between two friends, over a private Realtime channel. */
 const wire =
   supabase && fellowship
-    ? supabaseWire(supabase, () =>
+    ? laterWire(supabase, () =>
         fellowship
           .cards()
           .then((cards) => cards.filter((c) => !c.me).map((c) => ({ id: c.id, name: c.name }))),
@@ -161,7 +176,7 @@ const wire =
     : null;
 
 /** Visiting together, live (task 9.1): friends in one house see each other walk. */
-const live = supabase && fellowship ? supabaseLive(supabase) : undefined;
+const live = supabase && fellowship ? laterLive(supabase) : undefined;
 /** You and your friends, for whoever comes by your house. */
 const company = fellowship ? () => fellowship.cards() : undefined;
 
@@ -256,7 +271,12 @@ const compassSources: CompassSources = {
 };
 
 export function App() {
-  if (!supabase) return <NotConfiguredScreen missing={missingConfig} />;
+  if (!supabase)
+    return (
+      <AtTheGate>
+        {({ NotConfiguredScreen }) => <NotConfiguredScreen missing={missingConfig} />}
+      </AtTheGate>
+    );
   return <AuthGate />;
 }
 
@@ -289,10 +309,34 @@ const toLanding = () =>
 function LoadingScene() {
   return (
     <div className="app__loading">
-      <GateScene open />
+      {/* On the way to the sign-in form it would only flash by, and hold the form up. */}
+      {!nobodyIn && (
+        <QuietBoundary>
+          <Suspense fallback={null}>
+            <GateScene open />
+          </Suspense>
+        </QuietBoundary>
+      )}
       <p role="status">Opening the gates…</p>
     </div>
   );
+}
+
+/**
+ * The sign-in screens, once their code is here. Not `lazy`: React keeps a Suspense fallback up for
+ * 300 ms at least, and the form would come that much later (measured in #991).
+ */
+function AtTheGate({ children }: { children: (screens: GateScreens) => ReactNode }) {
+  const [screens, setScreens] = useState(gateScreens);
+  useEffect(() => {
+    if (screens) return;
+    loadGateScreens().then(setScreens, (e: unknown) =>
+      setScreens(() => {
+        throw e; // while drawing, so the error page shows
+      }),
+    );
+  }, [screens]);
+  return screens ? children(screens) : <LoadingScene />;
 }
 
 function AuthGate() {
@@ -321,14 +365,26 @@ function AuthGate() {
       return <LoadingScene />;
     case 'signedOut':
       if (toLanding()) return <LoadingScene />;
-      if (invite && window.location.pathname !== '/') return <JoinScreen code={invite} />;
-      return goodbye ? (
-        <GoodbyeScreen onDone={() => window.location.assign('/')} />
-      ) : (
-        <LoginScreen />
+      return (
+        <AtTheGate>
+          {({ GoodbyeScreen, JoinScreen, LoginScreen }) => {
+            if (invite && window.location.pathname !== '/') return <JoinScreen code={invite} />;
+            return goodbye ? (
+              <GoodbyeScreen onDone={() => window.location.assign('/')} />
+            ) : (
+              <LoginScreen />
+            );
+          }}
+        </AtTheGate>
       );
     case 'setPassword':
-      return <SetPasswordScreen email={auth.session.user.email} onDone={passwordChosen} />;
+      return (
+        <AtTheGate>
+          {({ SetPasswordScreen }) => (
+            <SetPasswordScreen email={auth.session.user.email} onDone={passwordChosen} />
+          )}
+        </AtTheGate>
+      );
     case 'signedIn':
       leaveJoin();
       return player && <Lobby player={player} userId={auth.session.user.id} />;
