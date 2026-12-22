@@ -1,8 +1,10 @@
-# Branches and labels removed on 2026-12-22
+# Finished branches, and labels removed on 2026-12-22
 
 The record from before the tidy-up ([#1086](https://github.com/Adamzvulun/Liron/issues/1086)). GitHub keeps every pull request's commits, so any of them can be brought back: open the pull request, or `git fetch origin refs/pull/<number>/head`.
 
-## Branches removed (266)
+## Finished branches (266)
+
+Safe to delete, and not deleted yet: on 2026-12-22 the session wasn't allowed to.
 
 Checked on 2026-12-22 by comparing files with each branch's pull request: 134 rewritten branches differ only in the speech experiment's 51 files, 5 not at all. `own-sentences-4` to `-14` were closed one by one and reached `dev` together.
 

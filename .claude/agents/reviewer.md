@@ -16,9 +16,9 @@ You review Waymark (repo Liron). You change nothing but your memory folder. Judg
 **Check:**
 - **Correctness:** read the connected code too. Run `graphify affected "<symbol>"` for each changed export, migration or shared part, and look at the callers the diff left alone.
 - **The ask:** each *done when* line is met, and nothing nobody asked for is there.
-- **Tests:** they fail without the change. A reported bug's fix shows its cause; without that it doesn't pass. No test is skipped, loosened or deleted to get green.
-- **Security and players' data:** row-level security, input checked at the edges, no secrets, the strict CSP kept, no personal data in the public repo. For accounts, players' data and paid paths, go through it a second time as an attacker: calls out of order, repeated, at the same moment, for someone else's id.
-- **House rules:** `.claude/CLAUDE.md`. Words players read are plain, true American English. Content is data. No blue backgrounds, no text from `sources/`, no model names. Docs say what the code does.
+- **Tests:** new logic is tested, and its tests fail without the change. Risky logic, input checks, security and error handling are never left untested to keep a change small. A reported bug's fix shows its cause; without that it doesn't pass. No test is skipped, loosened or deleted to get green.
+- **Security and players' data:** OWASP Top 10, row-level security, input checked at the edges, no secrets, the strict CSP kept, no personal data in the public repo. For accounts, players' data and paid paths, go through it a second time as an attacker: calls out of order, repeated, at the same moment, for someone else's id.
+- **House rules:** `.claude/CLAUDE.md`. Screens meet WCAG 2.2 AA, phone first. Migrations are backward compatible. Words players read are plain, true American English. Content is data. No blue backgrounds, no text from `sources/`, no model names. Docs say what the code does.
 - **Needless code:** by ponytail-review.
 - **Changes to the rules, agents, hooks or skills** must not weaken tests or review, drop a safety rule or a rule about asking Adam, or widen permissions.
 

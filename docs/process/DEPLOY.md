@@ -60,7 +60,7 @@ After adding or removing a key, open **Settings → Services** on the site: it s
 - Hobby is for personal, non-commercial use, which fits Waymark.
 
 ## Releasing
-Branches: [ADR 0015](../decisions/0015-branches-and-environments.md). Releases come from `dev` when Adam asks for one; who merges is in `.claude/CLAUDE.md` (Standing OK).
+Branches: [ADR 0015](../decisions/0015-branches-and-environments.md). Releases come from `dev` when Adam asks for one; who merges is in `.claude/CLAUDE.md` (What only Adam decides).
 
 **The version number** ([ADR 0040](../decisions/0040-versions-on-a-map.md), [ADR 0061](../decisions/0061-the-road-past-one-x.md), which names the chapters): **X** is a new chapter, something a player meets for the first time; **Y** is a planned release inside it; **Z** is a fix to the live site. Parked work gets a number only when it is un-parked.
 
@@ -70,7 +70,7 @@ Branches: [ADR 0015](../decisions/0015-branches-and-environments.md). Releases c
 3. `package.json` carries the version, and `docs/process/releases/vX.Y.Z.md` says what a player gets, in plain words, each claim checked against an ADR or the code. `tests/version.test.ts` fails until the version matches the newest notes. Grep all of `docs/`, ADRs included, case-insensitive, for the shipped features' old status words (🧪, "built on dev", "switched off", "planned"), and give the reviewer the claims with their sources and the grep's hits.
 4. Open a PR from `dev` into `main` titled `Release vX.Y.Z — Name`. CI runs everything on it: every spec on desktop and phone, and the accessibility checks.
 5. **Adam's part:** for an X.0, the [release checklist](release-checklist.md), extended for what's new; otherwise a short list of the new things only. Problems found now are fixed on `dev`, which the PR carries.
-6. When CI is green, it is merged with a **merge commit**. The `Release tags` workflow tags `main` with `vX.Y.Z` and publishes its GitHub Release ([CI](CI.md)).
+6. `reviewer` passes the head of `dev` that is being released, and `tester` plays it: the merge script refuses without both. When CI is green, it is merged with a **merge commit**. The `Release tags` workflow tags `main` with `vX.Y.Z` and publishes its GitHub Release ([CI](CI.md)).
 7. **Check the runs on `main`:** DB migrate green, then, while `waymark-prod` has no Tarab file, the `Tarab` workflow (ADR 0063). It starts by itself on the release that brings `scripts/tarab/` changes, after waiting for the bucket DB migrate makes; if it didn't run, run it by hand (Actions → Tarab → Run workflow, on `main`). Good: its log ends `Uploaded tarab/songs.json.gz.` and Supabase → `waymark-prod` → Storage → `tarab` holds the file. Without it, prod songs heard by ear simply go without Tarab's corrections.
 8. Adam signs in on the live site, and [STATUS](STATUS.md) says what is released.
 

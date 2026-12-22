@@ -8,7 +8,7 @@ An ask is an open issue labeled `ask`, opened from Adam's account. `scripts/asks
 
 ## Save an ask (front desk)
 
-1. Create the issue before doing anything else (`gh api repos/{owner}/{repo}/issues`), titled in a few plain words:
+1. Create the issue before doing anything else (`gh api repos/{owner}/{repo}/issues -f title=… -F body=@<file> -f "labels[]=ask"`; without the label nobody sees it), titled in a few plain words:
 
    ```
    > <his words, all of them, exactly>
@@ -21,6 +21,7 @@ An ask is an open issue labeled `ask`, opened from Adam's account. `scripts/asks
    The repo is public: leave out personal data and secrets, and mark the gap `[left out: private]`.
 2. If his message adds to an open ask, quote it there, in the body, instead of opening a second one. If a work session has that ask, pass his words on with `send_message`, whole.
 3. Tell him its number and how many are before it. "Do this first" adds `ask:first`.
+4. If the hourly check isn't scheduled (`list_triggers`), schedule it: `create_trigger` with `name` `Waymark hourly check`, `cron_expression` `0 * * * *`, `initiation` `human_request`, and the `prompt` `Hourly check: do "The hourly check" in the skill run-asks.` It fires into this session.
 
 States are labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` (both need a line `- **Waits for:** …`). An answer from him takes `ask:waiting` off, and the ask is back in its place.
 

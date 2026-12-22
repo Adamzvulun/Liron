@@ -24,8 +24,9 @@ Both follow this file. The steps are in `.claude/skills/run-asks/SKILL.md`: read
 Ask him, as a clear question with a recommendation, and go on with other work meanwhile:
 - anything that costs money, shares data or locks us in; a new paid service or dependency;
 - anything irreversible: deleting or rewriting players' data, history, or work that isn't merged; production settings and keys;
+- permissions, tools, settings, CI rules, models, who is on the team, and any hook change that loosens a check. A new check that only tightens is yours to add;
 - a release to `main`. At his word Claude merges the green, reviewed release PR itself. No invites go out without his word;
-- a new look, chosen from two or three samples that differ in kind. What he approved stays: change only what he named. If his yes could mean more than one picture, ask which;
+- a new look, chosen from two or three samples that differ in kind. What he approved stays: change only what he named, and show any other big change of color or layout as a sample first. If his yes could mean more than one picture, ask which;
 - two readings of an ask that lead to different products, a change of scope, and a task that failed twice.
 
 A step he must do himself is checked against today's code and pages first, then written out in full: a direct link, then each click. Don't ask what he has already answered, or what you can find out.
@@ -53,28 +54,31 @@ A step he must do himself is checked against today's code and pages first, then 
 3. `builder` builds. The checks in [CI](../docs/process/CI.md#locally) pass.
 4. `reviewer` passes that exact commit; `tester` plays it if players see it.
 5. The PR into `dev` says `Closes #N`. `scripts/merge-when-green.sh` merges it; it refuses without the verdicts and green checks. Never work around it.
-6. Look at the result on the dev site, then update STATUS and the ask.
+6. Check in Vercel that the dev site took it, give Adam the link in your report, then update STATUS and the ask. Sessions can't open the dev site; the tester plays the same build locally.
+
+Nobody pushes to `dev` or `main` directly.
 
 ## Quality
 
 - **Quality comes before speed and tokens** (Adam). Never cut a corner, or tell an agent to.
+- **Industry standard,** whatever the task: do it the way it's done well in the field, and look it up when unsure. OWASP Top 10 for security, WCAG 2.2 AA and mobile first for screens. If you deviate, say why.
 - **Research before proposing.** Verify facts, prices and licenses first; say plainly what couldn't be verified.
 - **Real work only,** as small as fully solves it: check that a need is real before filing it.
 - **"Fixed" needs proof:** a test that failed before, or a measurement on the path the player took. A crash on a device we can't reach is measured before any fix. A setting on a live service is read back from the project it names.
 - **A technology needs an ADR** in `docs/decisions/`. Content is data in `content/`, not code.
-- **Players' words** are American English, plain and true. No team words. No blue backgrounds.
+- **Players' words** are American English, plain and true. No team words: name what a player sees, such as `waymarrk.com`. Waymark is "a learning hub that plays like a game", never one subject, or only a city. No blue backgrounds.
 - **Each fact lives in one place.** If code and docs disagree, fix the wrong one in the same PR.
 - The repo is public: no secrets, personal data, model names or text from `sources/`.
 
 ## When Adam corrects you
 
-Fix the case, then make it impossible to repeat, in the same task and without being asked: a test, a hook or a script if one can catch it; one line in the right file if not, taking a line out when you put one in. Its commit starts `improve:` and is reviewed like any other. Tell him in a line.
+Fix the case, then make it impossible to repeat, in the same task and without being asked: a test, a hook or a script if one can catch it; one line in the right file if not, taking a line out when you put one in. What needs his yes (above) is proposed instead. Its commit starts `improve:` and is reviewed like any other. Tell him in a line.
 
-**Never, whatever the reason:** weaken tests or review, remove a safety rule or a rule about asking Adam, widen permissions, or lower the bar to look better. Ponytail and graphify stay.
+**Never, whatever the reason:** weaken tests or review, remove a safety rule or a rule about asking Adam, widen permissions, lower the bar to look better, or change this list. Ponytail and graphify stay.
 
 ## When an action is refused
 
-Never get round a refusal by stealth. If a permission check stops it, finish everything else, then try the same call once more as the last action, so Adam's app can ask him. If GitHub or the proxy refuses it, use another route that is allowed, or give Adam one step to do.
+Never ask Adam in words whether you may run a command. Never get round a refusal by stealth. If a permission check stops it, don't try another way to the same thing: finish everything else, then try the same call once more as the last action, so Adam's app can ask him. If GitHub or the proxy refuses it outright, use another route that is allowed, or give Adam one step to do.
 
 ## Tools
 
