@@ -48,7 +48,11 @@ def arcade(w,h1,h2,o,n,skip=None,lit=(),seed=1):
         for k in(-1,0,1):
             for t in(-1,1): beam((x-.33,-.14,h1+.97+k*.27-.3*t),(x+.33,-.14,h1+.97+k*.27+.3*t),.05,DARK,.03,lw=0)
         box(x,-.14,h1+.2,1.15,.4,.12,DARK,.8); [box(x-.48+.16*j,-.3,h1+.3,.04,.04,.34,DARK,.4) for j in range(7)]; box(x,-.3,h1+.62,1.1,.07,.07,DARK,.7)
-    ledge(w+.1,h1+.2+h2,tint(s0,1.07),.62,.22); battlements(w,h1+.42+h2,s0)
+    ledge(w-.1,h1+.2+h2,tint(s0,1.07),.62,.22); battlements(w,h1+.42+h2,s0)
+def corners(c,base,B,h,col):
+    y=c.G(0,base)[1]
+    for s in(-1,1):
+        with at(s*B/2,y-.02,0,-22.5*s): box(0,0,0,.95,.95,h,tint(col,1.03)); box(0,0,h,1.2,1.2,.2,tint(col,1.08)); box(0,0,h+.2,.8,.8,.18,tint(col,1.03)); FLAT(0,0,h+.38,[(.42,0),(.02,.5)],'#C8453A',n=4,rot=(0,0,45)) 
 def gate(gw,gh,o,pw,ph,light='#FFDf9A'):
     """the big striped arch"""
     s0=mixc(o['sand'],'#FFFFFF',.12); pt=.3; plate(0,-.2,0,rect(0,0,pw,ph),[arch(0,.02,gw,gh,pt)],.9,s0,inside=mixc(s0,'#E08A4A',.5))
@@ -122,9 +126,10 @@ def scribe():
 def fountain(r=1.35,k=1):
     FLAT(0,0,0,[(r*1.16,0),(r*1.16,.14),(r*1.02,.14),(r*1.02,.56),(r*1.1,.56),(r*1.1,.7),(r*.9,.7),(r*.9,.4)],'#D9C3A0',n=8); cyl(0,0,.4,r*.9,.14,'#3FA3B0',n=8,smooth=False,lw=.8)
     for a in(.55,.35): lathe(0,0,.55,[(r*a,0),(r*a+.03,.0),(r*a+.03,.005)],'#A5DDE0',32,lw=0)
-    FLAT(0,0,.5,[(.24,0),(.17,.2),(.14,.85),(.2,.95)],'#CDB48C',n=8); FLAT(0,0,1.42,[(.18,0),(.58,.18),(.62,.26),(.54,.26)],'#D9C3A0',n=8); cyl(0,0,1.6,.52,.05,'#3FA3B0',n=8,smooth=False,lw=.6); FLAT(0,0,1.62,[(.09,0),(.12,.1),(.05,.3)],'#CDB48C',n=8)
-    for i in range(8):
-        a=R(45*i+22.5); tube(curve(lambda t:((.05+.85*r*.8*t)*math.cos(a),(.05+.85*r*.8*t)*math.sin(a),1.9+.75*t-2.05*t*t),9),.035,'#EAF8F4',.022,lw=.2,n=6)
+    FLAT(0,0,.5,[(.24,0),(.17,.2),(.14,.85),(.2,.95)],'#CDB48C',n=8); FLAT(0,0,1.42,[(.16,0),(.5,.12),(.66,.3),(.56,.3)],'#E6D2B0',n=8); cyl(0,0,1.73,.5,.03,'#3FA3B0',n=8,smooth=False,lw=.6); FLAT(0,0,1.62,[(.09,0),(.12,.1),(.05,.3)],'#CDB48C',n=8)
+    tube([(0,0,1.9),(0,0,2.3)],.05,'#EAF8F4',.03,lw=.5); ball(0,0,2.32,.1,'#EAF8F4',lw=.6)
+    for i in range(6):
+        a=R(60*i+30); tube(curve(lambda t:((.56+(r*.72-.56)*t**.6)*math.cos(a),(.56+(r*.72-.56)*t**.6)*math.sin(a),1.66-1.1*t*t),9),.05,'#EAF8F4',.075,lw=.5,n=8); lathe((r*.72)*math.cos(a),(r*.72)*math.sin(a),.55,[(.2,0),(.2,.012)],'#EAF8F4',16,lw=0)
     for i in range(8):
         a=R(45*i+22.5); ra=r*1.17
         with at(ra*math.cos(R(45*i+45))*.93,ra*math.sin(R(45*i+45))*.93,.24,45*i+135): add([(-.14,-.04,.14),(0,-.04,0),(.14,-.04,.14),(0,-.04,.28)],[(0,1,2,3)],TEAL,.6)
@@ -161,12 +166,14 @@ def court(c=None):
     for i,(px,py) in enumerate(M):
         with c.at(px,py): milestone(i<2)
     for i,p in enumerate(pots): X,Y=c.G(*p); planter(X,Y,.5,s=i+2)
-    y=c.G(0,base)[1]; z=h1+h2-.1; cs=(RED,TEAL,GOLD,'#7A5A9C'); w=2.8 if P else 4.2
-    for s in(-1,1): bunting((s*(1.4 if P else 1.9),y-.8,z),(s*(w+4.6),y-5.2,z),cs[::s],6 if not P else 5,.9)
+    y=c.G(0,base)[1]; z=h1+h2-.25; cs=(RED,TEAL,GOLD,'#7A5A9C'); w=2.8 if P else 4.2; corners(c,base,2*w,h1+h2+.55,o['sand'])
+    for s in(-1,1):
+        L=3.0 if P else 7.6; a=(s*(1.3 if P else 1.55),y-.75,z); b=(s*(w+L*.707-.25),y-L*.707-.25,z); bunting(a,b,cs[::s],4 if P else 7,.7 if P else 1.0)
+        for q_ in(a,b): ball(*q_,.09,DARK,lw=.7)
     tiles('#E6C48E','#E2BF88',5.6 if P else 8.4,y); roofs(c,5.6 if P else 8.4,y); return c,SUN,S
 def plaster(w,h,c,holes=(),dado='#8A5530',dh=.85,rail=DARK):
     """an indoor wall: plaster above, boards below"""
-    plate(0,.15,0,rect(0,0,w,h),list(holes),.3,c,inside=tint(c,.82)); 
+    plate(0,.15,0,rect(0,-.3,w,h+.3),list(holes),.3,c,inside=tint(c,.82)); 
     low=[a for a in holes if min(p[1] for p in a)<dh]
     xs=sorted([(min(p[0] for p in a),max(p[0] for p in a)) for a in low]); x=-w/2
     for a,b in xs+[(w/2,w/2)]:
@@ -174,7 +181,7 @@ def plaster(w,h,c,holes=(),dado='#8A5530',dh=.85,rail=DARK):
             box((x+a)/2,-.03,0,a-x,.08,dh,dado,.8); box((x+a)/2,-.06,dh,a-x,.16,.1,rail,.8); box((x+a)/2,-.06,0,a-x,.14,.12,rail,.8)
             n=int((a-x)/.55); [box(x+(a-x)*(j+1)/(n+1),-.075,.12,.03,.02,dh-.12,tint(dado,.7),0) for j in range(n)]
         x=b
-    box(0,.15,h,w+.1,.5,.2,rail); plate(0,.1,h+.2,rect(0,0,w,9),[],.1,'#5A3A26',.8)
+    box(0,.15,h,w+.1,.5,.2,rail); plate(0,.1,h+.2,rect(0,0,w+.2,9),[],.1,'#5A3A26',0)
 def pane(x,z,w,h,frame=DARK,sea=True,pt=.3,night=False):
     """a tall window with the sea outside"""
     a=arch(x,z,w,h,pt); plate(0,-.03,0,arch(x,z-.1,w+.26,h+.24,pt),[a],.16,frame); plate(0,.1,0,a,[],.02,'#A9DBE0',lw=.4,em=.12)
@@ -214,14 +221,16 @@ def put(c,S,**f):
 def common():
     """the Caravanserai's common room, with the courtyard through its arches"""
     B,L,base=(4.6,12,640) if P else (7.6,17,470); c=Cam(p=30,ortho=9.2 if P else 20); W=bay(c,base,B,L); y=c.G(0,base)[1]; h=5.6 if P else 5.0; wall='#EFCB90'; S={}
-    a=arch(0,.0,3.0,4.5,.3) if P else arch(0,0,4.6,4.4,.15)
+    a=arch(0,-.2,3.0,4.7,.3) if P else arch(0,-.2,4.6,4.6,.15)
     with W[0][1]:
         plaster(B,h,wall,[a])
-        out=arch(0,0,(3.0 if P else 4.6)+.5,(4.5 if P else 4.4)+.25,.3 if P else .15)[::-1]; inn=a[::-1]
+        out=arch(0,-.2,(3.0 if P else 4.6)+.5,(4.7 if P else 4.6)+.25,.3 if P else .15)[::-1]; inn=a[::-1]
         for i in range(1,len(out)-2,2):
             m,n,o_,d=out[i],out[min(i+2,len(out)-1)],inn[min(i+2,len(inn)-1)],inn[i]; add([(p[0],-.06,p[1]) for p in(m,d,o_,n)],[(0,1,2,3)],RED if (i//2)%2 else '#F7E2B4',.6)
-        with at(0,2.3,0,0,.8): fountain()
-        with at(0,4.9,0): arcade(12,2.7,2.3,warm,5,None,(0,2,4))
+        aw,sp=(3.0,2.45) if P else (4.6,1.65)
+        for t in(-1,1): [box(t*(aw/2+.125),-.05,sp*k/5,.25,.06,sp/5,RED if k%2 else '#F7E2B4',.6) for k in range(5)]
+        with at(-.75 if P else -1.3,1.5,.02,0,.42 if P else .52): fountain()
+        with at(0,3.1,.02,0,.62 if P else .7): arcade(14,2.7,2.3,warm,7,3,(1,5)); gate(2.0,3.0,warm,2.8,3.9)
     for i in(1,2):
         n=3 if P else 4; 
         with W[i][1]:
@@ -233,7 +242,7 @@ def common():
                 box(x,-.2,1.3,1.7,.4,.12,DARK,.8)
             if L>12 or 1:
                 for x in [(p+r)/2 for p,r in zip(X,X[1:])]: plate(x,-.07,2.0,rect(0,0,.8,1.5),[],.08,RED if i==1 else TEAL,.9); plate(x,-.12,2.12,rect(0,0,.56,1.26),[],.03,GOLD,.5); plate(x,-.14,2.22,rect(0,0,.42,1.06),[],.03,RED if i==1 else TEAL,.5); box(x,-.08,3.5,1.0,.08,.08,DARK,.7)
-    with at(0,y): quad(-9,9,.35,9,.01,'#E6C48E',.8)
+    with at(0,y): quad(-9,9,.2,9,.012,'#E6C48E',.8)
     if P: put(c,S,inn=(185,890,20,1.05,innkeeper),singer=(610,900,0,1.1,oud),coffee=(190,1290,0,1.12,coffee),story=(595,1290,12,.95,storyteller)); rr=(395,1120,3.4); hang=((250,430),(530,430))
     else: put(c,S,inn=(660,630,20,1.12,innkeeper),singer=(1280,640,0,1.2,oud),coffee=(370,820,0,1.25,coffee),story=(1560,815,14,1.12,storyteller)); rr=(960,800,3.5); hang=((560,250),(1360,250),(300,400),(1620,400))
     x,yy=c.G(rr[0],rr[1]); round_rug(x,yy,rr[2],'#A8382E','#C8453A',GOLD)
@@ -248,7 +257,7 @@ def drum(r,h,cc,a0=-5,a1=185,n=40,hole=None):
     for i in range(n): f.append((2*i,2*i+1,2*i+3,2*i+2))
     add(v,f,cc,1,0,True); q2=random.Random(8); used=[]
     for _ in range(420):
-        a=q2.uniform(a0+3,a1-3); z=q2.uniform(.3,h-.4)
+        a=q2.uniform(a0+3,a1-3); z=q2.uniform(.3,min(h,8)-.4)
         if any(abs(a-b)<8 and abs(z-d)<.75 for b,d in used): continue
         used.append((a,z))
         for da,dz in((0,0),(2.6,.3),(5.0,0))[:q2.choice((1,2,2,3))]: A=a+da; box((r-.03)*math.cos(R(A)),(r-.03)*math.sin(R(A)),z+dz,.62*q2.uniform(.8,1.1),.08,.25,tint(cc,.87),.45,rz=A+90)
@@ -268,8 +277,8 @@ def signal():
         box(0,.15,.5,.34,.34,.2,TEAL,.8); tube([(.5,.1,.2),(.78,.1,.15),(.78,.1,-.15),(.5,.1,-.2)],.045,GOLD,lw=.7)
 def ground():
     """the Signal Tower's ground floor: the stair and its letter lamps climb the round wall"""
-    c=Cam(p=30,ortho=9.2 if P else 18.6); r=6.4 if P else 9.4; cx,cy=(390,960) if P else (960,960); x0,y0=c.G(cx,cy); st='#BDB0A0'; S={}; lamps=[]; h=8.6 if P else 6.2
-    a0,a1,top=((42,104,4.1) if P else (28,112,3.5)); n=26
+    c=Cam(p=30,ortho=9.2 if P else 18.6); r=6.4 if P else 9.4; cx,cy=(390,985) if P else (960,1015); x0,y0=c.G(cx,cy); st='#BDB0A0'; S={}; lamps=[]; h=12.0
+    a0,a1,top=((50,106,3.9) if P else (28,112,3.1)); n=26
     with at(x0,y0):
         drum(r,h,st)
         for i in range(n):
@@ -285,7 +294,7 @@ def ground():
             for z in(.55,1.35): box(0,-.27,z,1.45,.06,.09,'#3B2A20',.7)
             S['gate']=1
         for i in range(8):
-            t=(i+.4)/8; a=a0+(a1-a0)*t; z=top*t+2.15; q_=r-.55; X,Y=q_*math.cos(R(a)),q_*math.sin(R(a)); lit=i<5
+            t=(i+.4)/8; a=a0+(a1-a0)*t; z=top*t+1.95; q_=r-.55; X,Y=q_*math.cos(R(a)),q_*math.sin(R(a)); lit=i<5
             with at(X,Y,z,a-90): tube([(0,.55,.55),(0,.0,.62),(0,-.05,.4)],.035,'#3B2A20',lw=.6); cyl(0,-.05,.3,.12,.12,'#3B2A20',n=10,lw=.6)
             with at(X,Y-.05,z): lathe(0,0,-.36,[(.01,0),(.24,.08),(.36,.36),(.24,.62),(.1,.68)],'#FFD36A' if lit else '#8C8078',12,em=.75 if lit else 0,smooth=False)
             p=c.px((x0+X,y0+Y-.05,z)); lamps.append((round(p[0]),round(p[1]),lit))
@@ -308,22 +317,22 @@ def radio():
     plate(0,-.02,0,arch(0,0,2.0,3.1,.1),[],.2,'#94897E'); plate(0,-.12,0,arch(0,0,1.5,2.75,.1),[],.12,'#8A5530'); [box(x,-.19,.02,.035,.03,2.4,DARK,0) for x in(-.4,0,.4)]
     for z in(.55,1.75): box(0,-.2,z,1.42,.06,.15,'#3B2A20',.7)
     box(.42,-.27,1.05,.4,.14,.36,GOLD); tube(curve(lambda t:(.42+.13*math.cos(math.pi*t),-.27,1.4+.2*math.sin(math.pi*t)),8),.035,'#8E8274',lw=.8); disc(.42,-.36,1.23,.05,.03,'#3B2A20',0)
-    plate(0,-.06,3.45,[(-.12,.1),(.08,.62),(.05,.36),(.2,.36),(-.02,-.14),(.02,.18),(-.12,.18)],[],.06,GOLD,.8)
+    disc(0,-.05,3.62,.42,.08,DARK,.9); disc(0,-.1,3.62,.34,.05,TEAL,.7); plate(0,-.16,3.42,[(-.12,.1),(.08,.62),(.05,.36),(.2,.36),(-.02,-.14),(.02,.18),(-.12,.18)],[],.06,GOLD,.8)
 def lamp():
     """the lamp room at the top of the tower"""
     B,L,base=(4.4,12,640) if P else (7.4,17,465); c=Cam(p=30,ortho=9.2 if P else 20); W=bay(c,base,B,L); y=c.G(0,base)[1]; h=5.6 if P else 5.0; st='#BDB0A0'; S={}
     for i,(w,t) in enumerate(W):
         with t:
             if i==0: X=[0] if P else [-1.85,1.85]
-            else: X=[-3.9,-1.2,1.5,4.2] if P else [-6.3,-3.2,-.1,3.0,6.1]
-            dr=None if i!=2 else (-3.9 if P else -.1)
+            else: X=[-4.45 if i==2 else -3.9,-1.2,1.5,4.2] if P else [-6.3,-3.2,-.1,3.0,6.1]
+            dr=None if i!=2 else (-4.45 if P else -3.2)
             ww=2.0 if i else (2.9 if P else 2.5); hs=[arch(x,1.25,ww,3.0,.1) for x in X if x!=dr]
-            plate(0,.15,0,rect(0,0,w,h),hs,.3,st,inside=tint(st,.8)); box(0,.15,h,w+.1,.5,.22,DARK); plate(0,.1,h+.2,rect(0,0,w,9),[],.1,'#5A4A44',.8); box(0,-.05,0,w,.14,.16,tint(st,.8),.8)
+            plate(0,.15,0,rect(0,0,w,h),hs,.3,st,inside=tint(st,.8)); box(0,.15,h,w+.1,.5,.22,DARK); plate(0,.1,h+.2,rect(0,0,w+.2,9),[],.1,'#5A4A44',0); box(0,-.05,0,w,.14,.16,tint(st,.8),.8)
             for x in X:
                 if x!=dr: pane(x,1.25,ww,3.0,'#7A4A28',pt=.1)
                 else:
                     with at(x,0,0): radio(); S['radio']=c.px(tuple(np.array(t.f(np.array([[x,0,0]]))[0])))
-            marks(w,1.1,tint(st,.87),5 if i else 3,i+3,-.02)
+            marks(w,h,tint(st,.87),16 if i else 5,i+3,-.02,lambda x_,z_,X=X,ww=ww:z_<.35 or any(abs(x_-x)<ww/2+.55 for x in X) and z_<4.7)
     x,yy=c.G(390,700) if P else c.G(960,540)
     with at(x,yy,0,0,1.0 if P else 1.15):
         FLAT(0,0,0,[(.95,0),(.95,.2),(.55,.3),(.5,1.0),(.8,1.1),(.8,1.25)],'#7A4A28',n=8); FLAT(0,0,1.25,[(.6,0),(.74,.4),(.74,1.1),(.6,1.5)],'#FFE08A',n=8,em=1.3); [FLAT(0,0,1.25+z,[(a,0),(a+.08,.05),(a,.1)],GOLD,n=8,lw=.8) for z,a in((0,.62),(.33,.73),(.68,.76),(1.03,.74),(1.4,.62))]; FLAT(0,0,2.75,[(.72,0),(.78,.1),(.3,.45),(.12,.6),(.1,.85)],TEAL,n=8)
