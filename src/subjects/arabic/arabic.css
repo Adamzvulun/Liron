@@ -621,7 +621,9 @@
 
 .arabic__choices.is-meanings .arabic__choice {
   min-height: 64px;
-  padding: 8px 26px; /* clear of the ✕ */
+  padding: 20px 8px; /* clear of the ✕ */
+  hyphens: auto; /* "granddaughter" on a small phone */
+  overflow-wrap: anywhere;
   font-family: var(--font-ui);
   font-size: 18px;
   font-weight: 800;
