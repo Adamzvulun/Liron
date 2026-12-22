@@ -34,6 +34,10 @@
   },
   "rewrites": [
     {
+      "source": "/assets/(.*)",
+      "destination": "/api/missing"
+    },
+    {
       "source": "/((?!api/|assets/).*)",
       "destination": "/index.html"
     }

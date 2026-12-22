@@ -48,6 +48,7 @@ Set them in **Settings → Environment Variables**, never in git (`.env*` is git
 | `api/join.ts` | Makes a friend's account from an invite link, and makes them the inviter's friend | `SUPABASE_SECRET_KEY` | Nothing: one link, one account |
 | `api/admin.ts` | Admin dashboard, Accept ([ADR 0066](../decisions/0066-the-admin-dashboard.md)): emails the invite to a request's address, which it reads from the row (never from the caller), and clears the row; also ban, unban and delete of a player (never the caller or a listed admin, #851) | `SUPABASE_SECRET_KEY`, and the caller must pass `is_admin()` | Nothing: only an admin with two-factor can call it; a repeat finds no row, a repeat ban or unban sets the same state, and a repeat delete answers 404 |
 | `api/services.ts` | Tells a signed-in player which of the above are switched on (#316): four true-or-false answers, never a key or anything about one | Reads whether the two keys exist | Nothing: no AI call. It asks Supabase whose token it was sent, and the browser keeps the answer for five minutes |
+| `api/missing.ts` | The 404 for a file under `/assets/` that a release removed, sent so the browser doesn't keep it for a year (#990) | None | Nothing; one of the month's function calls |
 
 After adding or removing a key, open **Settings → Services** on the site: it should say "ready" or "not set up on this site" for each line.
 
