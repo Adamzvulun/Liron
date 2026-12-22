@@ -1,4 +1,4 @@
-/* The one button (#994): flat, with the look's cut corners, drawn in nine slices like .board. */
+/* The one button (#994): flat, with the look's cut corners, drawn in nine slices like .wood-board. */
 .btn {
   display: inline-flex;
   align-items: center;
