@@ -33,9 +33,9 @@
 - **Done:** step 1 (#1034, #990, #972), step 2 (#991 to #996, #1038, #1051 to #1053) and, in step 3, #965 and #966.
 - **Being built now:** the rest of Settings (#967 to #970), the drawing scripts and the place shown as a picture (#1036, #1037), the house's grid and the saving of a bigger room (#1014, #1016), and three fixes (#998, #1000, #1001).
 - **Then, in this order:** epic #964 (Settings) is finished; #1033 (the city in pictures) with the halls (#988); #961 (meet Nour first); #989 (Your House); the other places; #971 (the Guidebook); the rest of #987 and #1050; and the full check, #978.
-- **Waiting for Adam:** the release [#861](https://github.com/Adamzvulun/Liron/issues/861) (v1.19.0, the keeper's dashboard), which the plan wants out before step 4; and #992's answer, 27 kB less to download ([ADR 0072](../decisions/0072-the-database-library-in-parts.md)).
-- **Still open from before:** a first real friend (#332); niche songs' links (#654); the video's description as a lyrics hint (#906); the restore drill (#645).
-- **Parked:** the third subject (#337), the release of the Fellowship (#332) and how the square feels on his phone (#137), in [LATER.md](LATER.md).
+- **Waiting for Adam:** the release [#861](https://github.com/Adamzvulun/Liron/issues/861) (v1.19.0, the keeper's dashboard), which the plan wants out before step 4 (cut from `dev`, it also carries the new look's first steps); and #992's answer, 27 kB less to download ([ADR 0072](../decisions/0072-the-database-library-in-parts.md)). The rest of his list is in [BACKLOG.md](../../.claude/BACKLOG.md), lists 2 and 3.
+- **Still open from before:** a first real friend (#332, after the release); niche songs' links (#654); the video's description as a lyrics hint (#906); the restore drill (#645).
+- **Parked:** the third subject (#337) and how the square feels on his phone (#137), in [LATER.md](LATER.md).
 
 **Claude's:** fixes for whatever Adam or a friend finds, and keeping these docs true.
 
@@ -115,9 +115,9 @@ The table is the first build (M0–M3). Later epics are listed in [PLAN.md](PLAN
 ## Open questions for Adam
 Emptied on 2026-11-17 (task 5.1): each is answered, or marked as his to settle. Answered ones are kept, struck, for the record.
 - ~~**The live site's progress**~~: Adam chose a fresh start (2026-11-16). Your dev-site progress stays on the dev site ([DEPLOY](DEPLOY.md#the-first-real-release-v100)).
-- **Adam's, new (2026-11-22): require a green CI to merge?** Now that the repo is public, GitHub Free can protect `dev` and `main` for free (Settings → Rules → Rulesets, requiring the CI checks), so GitHub itself blocks a red PR. **Claude recommends yes** (Adam, 2026-11-22: "Do what you think is best"): Settings → Rules → Rulesets → New branch ruleset, target `dev` and `main`, tick *Require status checks to pass* and add `check`, `browser (1 of 3)`, `browser (2 of 3)`, `browser (3 of 3)` and `browser (timing)`. Claude has no tool that changes repo settings. Until then the process rule stands: nothing red gets merged ([CI](CI.md#a-red-check-blocks-merging)). Every CI job reports on every PR, docs-only ones too, so all four can be required.
+- **Adam's, parked: require a green CI to merge?** He answered "maybe later" (2026-11-23), so don't raise it until he does. Until then nothing red gets merged ([CI](CI.md#a-red-check-blocks-merging), which has the steps).
 - **Adam's, standing:** check *Settings → Billing → Budgets*, so Actions can never bill you. Public repos' runs are free, so this matters only if the repo goes private again.
-- **Adam's, standing:** words past Maknuune's first chapters need his call on a source (#565). Listed in [LATER.md](LATER.md).
+- ~~**Adam's: a source for more words**~~ (#565): answered. It is Maknuune ([ADR 0065](../decisions/0065-more-words-from-maknuune.md)); chapters 114–124 are live, and batch 2 is epic #825.
 - **Adam's, standing:** `GROQ_API_KEY` on the dev site (Claude can't reach the dev site to check). Settings → Services says whether it's on (task 1.8); the key must be ticked for **Preview** in Vercel. Also: try the Morse sound on an iPhone after a phone call or a locked screen (`resumeOnGesture`, §4ax).
 - ~~**The words left out on purpose**~~ (report §4bc): Adam answered on 2026-11-15. The stepfamily and the national days are in (chapter 113); the adult, toilet and grim words are skipped for now.
 - ~~**The inn's character sheets**~~ (report §4at): done on 2026-11-15 (§4bd).

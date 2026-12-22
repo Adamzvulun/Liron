@@ -28,11 +28,12 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | World events by the calendar | ✅ | 4.4 |
 | Never lost: the compass line on every screen, a first page for a new player | ✅ | 1.3, the Road |
 | Nour the lamplighter: introductions, first-visit cards, the Guidebook | ✅ v1.3 | Phase 6 |
+| Meet Nour first | ☐ not started | #961 |
 | The Market: daily wares, furniture, wallpapers and floors | ✅ | E10, 7.8 |
 | The Notice Board: quests, daily contracts, chests, the party feed | ✅ | E10, 3.3 |
 | Empty plots for future guilds | ✅ (empty) | vision |
 | The new look: dark wood, new lettering, one button, one panel, one way back | 🧪 dark wood, lettering, button, panel and way back on `dev`; some screens still light | #1033, #987, [scale.md](../design/scale.md) |
-| Places as pictures made by our own scripts, people still painted by the app (this replaces the pre-rendered scenery idea) | ☐ being built (#1036, #1037) | #1033, [ADR 0071](../decisions/0071-the-city-in-pictures.md) |
+| Places as pictures made by our own scripts, people still painted by the app | ☐ being built (#1036, #1037) | #1033, [ADR 0071](../decisions/0071-the-city-in-pictures.md) |
 | Two rooms in each hall, and signs that don't shrink with the painting | ☐ | #988, [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md) |
 | The Guidebook as a real book | ☐ | #971 |
 
@@ -46,6 +47,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The milestone check: are the learner goals being met? | ✅ v1.8 | 13.3 |
 | Take your data, and leave (export and delete) | ✅ v1.8 | 10.2 |
 | A combo bonus inside activities | ✅ v1.18.0: letters and word sessions (provisional: +2 XP a run of 5, 3 a session); Instant Recognition on `dev` (#822); Koch runs never (marked at the end); the games wait | #570, #787, #822 |
+| Settings, tidied, and one home for the daily goal | 🧪 #965 and #966 on `dev`; #967 to #970 being built | #964, [ADR 0068](../decisions/0068-settings-one-page-one-home.md) |
 
 ## 4. Your house
 | Feature | Status | Where |
@@ -54,6 +56,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Pieces that do things; notes at the letterbox; coziness; four facings | ✅ v1.5 | Phase 8 |
 | A second room under the roof, for gems | ✅ v1.6 | 8.4 |
 | Visiting a friend's room, and visiting together live | ✅ v1.4, v1.7 | 7.9, Phase 9 |
+| Your House, seen from the corner | ☐ the grid and saving a bigger room being built (#1014, #1016) | #989, [ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md) |
 
 ## 5. Caravanserai: Arabic (Palestinian)
 | Feature | Status | Where |
@@ -74,7 +77,7 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | Songs: a song heard by ear takes the lyrics of the Tarab song it matches, with Tarab's credit | ✅ v1.17.0 | ADR 0063, #652 |
 | The regulars speak aloud | ✅ v1.17.0: Hear it at the inn, Gemini's free TTS, ADR 0064 | #342 |
 | Pronunciation scoring | 💤 same Azure call | #564 |
-| More word chapters past the deck | 💤 your call on a source | #565 |
+| More word chapters past the deck | ✅ v1.18.0: chapters 114–124; batch 2 not built | #565, #825, [ADR 0065](../decisions/0065-more-words-from-maknuune.md) |
 | Recordings for phrases the deck lacks: our own four, then eight forms to a woman (six in v1.18.0), made once | ✅ | #566, #769, #783, #823 |
 | A root explorer: "Roots" at the innkeeper’s table lists the met words that share a root, each playable | ✅ v1.18.0 | #569, #782 |
 | Songs: sing a kept line back, heard or not heard (no score) | ✅ v1.18.0 | #785 |
@@ -139,7 +142,7 @@ The chapters ahead follow [ADR 0061](../decisions/0061-the-road-past-one-x.md); 
   - **2.0.0, the Fellowship opens:** a first real friend (3.7), then reset emails through Resend, a weekly league and backups (ADR 0062).
 - **Later** (by chapter):
   - **3.0.0, Voices** (Azure, paid): pronunciation scoring, scoring your singing, the last form to a woman, if no free voice passes (the regulars' voices, our own four phrases and eight forms to a woman are built free on Gemini, ADR 0064, #783);
-  - **4.0.0, More road** (a word source): more word chapters (the first 11 and the root explorer shipped in v1.18.0; batch 2 is epic #825);
+  - **4.0.0, More road** (from Maknuune): more word chapters (the first 11 and the root explorer shipped in v1.18.0; batch 2 is epic #825);
   - **5.0.0, A third guild** (a subject);
   - any time in 1.x: combos in Instant Recognition are on `dev` (#822).
 

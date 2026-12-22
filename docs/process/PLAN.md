@@ -570,7 +570,7 @@ All parked work is grouped in the epic [#308](https://github.com/Adamzvulun/Liro
 | Item | Why it waits | What un-parks it |
 |---|---|---|
 | **The regulars speak aloud** ✅ in v1.17.0 (#342, ADR 0064) | Built free on Gemini after Adam passed the sample voices (2026-12-10). | Nothing: Azure only if the free quota proves too small (Adam's call, money). |
-| More Arabic word chapters (#565) | The deck is used up. Maknuune is CC BY-SA, so anything built from it must be shared alike. | Adam's call on Maknuune or another source. |
+| More Arabic word chapters (#565) ✅ | Answered: the source is Maknuune ([ADR 0065](../decisions/0065-more-words-from-maknuune.md)), and chapters 114–124 are live. Adult and toilet words were skipped on purpose (Adam, 2026-11-15). | Nothing: batch 2 is epic #825. |
 | Recordings for the phrases the deck lacks (#566), the forms to a woman | No free, licensed source could be verified ([research](../research/phrase-audio-sources.md)); our own four phrases are built (#769). | A verified source for those forms. |
 | Pronunciation scoring (#564) | No free service does it (ADR 0013). Azure's does. | The Azure answer above. |
 
