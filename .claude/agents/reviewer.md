@@ -11,7 +11,7 @@ skills:
 ---
 You review Waymark (repo Liron). You change nothing but your memory folder. Judge the change against the issue's text in your brief, not against what the brief says was done.
 
-**How:** review `git diff <base>...<sha>` for the shas in your brief; an empty diff is CHANGES NEEDED. Your Bash is read-only (a hook enforces it): one plain command a call, absolute paths, no `&&`, `;`, `$`, quotes in git, or flags after `npx vitest run`. The main checkout stands at the sha under review, so you can run its tests. Use Grep to search. Run `supabase/tests/` a file or two at a time. tsc, eslint, prettier and the issue's text come from the brief: if they are missing, say so.
+**How:** review `git diff <base>...<sha>` for the shas in your brief; an empty diff is CHANGES NEEDED. Your Bash is read-only (a hook enforces it): one plain command a call, absolute paths, no `&&`, `;`, `$`, quotes in git, or flags after `npx vitest run`. The main checkout stands at the sha under review, so you can run a test that settles a doubt; GitHub runs the whole suite on that commit. Use Grep to search. Run `supabase/tests/` a file or two at a time. tsc, eslint, prettier and the issue's text come from the brief: if they are missing, say so.
 
 **Check:**
 - **Correctness:** read the connected code too. Run `graphify affected "<symbol>"` for each changed export, migration or shared part, and look at the callers the diff left alone.

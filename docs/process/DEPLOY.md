@@ -66,7 +66,7 @@ Branches: [ADR 0015](../decisions/0015-branches-and-environments.md). Releases c
 
 **The steps, the same every time:**
 1. Every task of the release is merged into `dev` and its issue closed.
-2. The full local checks for a release pass on `dev` ([CI](CI.md), Locally), and Adam has had the dev site to check.
+2. [The checkpoint](CI.md#the-checkpoint-on-dev-1109) is green on that commit of `dev` (it runs everything a release runs), and Adam has had the dev site to check.
 3. `package.json` carries the version, and `docs/process/releases/vX.Y.Z.md` says what a player gets, in plain words, each claim checked against an ADR or the code. `tests/version.test.ts` fails until the version matches the newest notes. Grep all of `docs/`, ADRs included, case-insensitive, for the shipped features' old status words (🧪, "built on dev", "switched off", "planned"), and give the reviewer the claims with their sources and the grep's hits.
 4. Open a PR from `dev` into `main` titled `Release vX.Y.Z — Name`. CI runs everything on it: every spec on desktop and phone, and the accessibility checks.
 5. **Adam's part:** for an X.0, the [release checklist](release-checklist.md), extended for what's new; otherwise a short list of the new things only. Problems found now are fixed on `dev`, which the PR carries.
