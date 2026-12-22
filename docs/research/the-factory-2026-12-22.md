@@ -53,7 +53,7 @@ Which ask is in front is worked out by a script, `scripts/asks.sh`, not by memor
 Adam, 2026-12-22: "The goal is that you can work autonomously for hours without my input. That means that you need to find a way to open new sessions. […] 300,000 tokens for auto compact is okay."
 
 - **The front desk** is the one chat Adam talks to. It saves asks, interviews him when he wants it, opens the work sessions, checks on them and reports. It never builds, so it stays light.
-- **A work session** starts fresh, takes the ask in front, plans it and runs the agents. Compaction stays at 300,000 tokens. After the second one it finishes the step in hand, pushes, writes the next step into the ask and tells the front desk, which opens the next.
+- **A work session** starts fresh, takes the ask in front, plans it and runs the agents. Compaction stays at 300,000 tokens. After the second one it finishes the step in hand, pushes, writes the next step into the ask and tells the front desk, which opens the next and archives the finished one. Until then it goes on from ask to ask, so Adam's chat list shows two Waymark chats (#1102).
 - **Why the front desk opens every one:** the platform lets sessions open each other at most 8 deep (read from the session's own record, `lineage.limit`). A chain runs out; that stopped W258 on 2026-12-22. Opened side by side from one place, they stay 1 deep.
 - **Nothing is retold.** A new session's prompt is always the same short text: which ask, and where to read. What it needs is in the ask, its issues and the code.
 - **An hourly check** at the front desk replaces a session that stopped or stalled.
