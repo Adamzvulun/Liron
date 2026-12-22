@@ -42,18 +42,19 @@ describe('trial texts', () => {
     expect(all.length).toBeGreaterThan(10);
   });
 
-  it.each(all.map((t) => [t.name ?? t.text.slice(0, 30), t] as const))(
-    '%s says its own numbers',
-    (_, t) => {
+  it('each says its own numbers', () => {
+    expect(all).not.toEqual([]);
+    for (const t of all) {
+      const row = t.name ?? t.text.slice(0, 30);
       for (const [, pct] of t.text.matchAll(/(\d+)%/g)) {
-        expect(Number(pct)).toBe(Math.round(t.accuracy * 100));
+        expect.soft(Number(pct), row).toBe(Math.round(t.accuracy * 100));
       }
       const count = t.words ?? t.chars;
       for (const [, n] of t.text.matchAll(/(\d+) (?:of the chapter’s )?(?:words|characters)/g)) {
-        expect(Number(n)).toBe(count);
+        expect.soft(Number(n), row).toBe(count);
       }
-    },
-  );
+    }
+  });
 });
 
 interface Contract {
@@ -72,17 +73,25 @@ const contracts = jsonFiles(CONTENT)
   );
 
 describe('contract lines', () => {
-  it.each(contracts.map((c) => [c.id, c.data] as const))('%s says its own numbers', (_, c) => {
-    // "Finish 3 Koch runs": the count is the target.
-    for (const [, n] of c.text.matchAll(/(\d+)(?!\d|%)/g)) expect(Number(n)).toBe(c.target);
-    if (c.target > 1)
-      expect(c.text.includes(String(c.target)) || c.text.includes(WORDS[c.target] ?? '?')).toBe(
-        true,
-      );
-    // "Pass a Koch run at 90%": the score is the one its event is named for (run-90).
-    const pct = [...c.text.matchAll(/(\d+)%/g)].map((m) => m[1]);
-    const named = /-(\d+)$/.exec(c.kind ?? '')?.[1];
-    expect(pct).toEqual(named ? [named] : []);
+  it('each says its own numbers', () => {
+    expect(contracts).not.toEqual([]);
+    for (const { id, data: c } of contracts) {
+      try {
+        // "Finish 3 Koch runs": the count is the target.
+        for (const [, n] of c.text.matchAll(/(\d+)(?!\d|%)/g))
+          expect.soft(Number(n), id).toBe(c.target);
+        if (c.target > 1)
+          expect
+            .soft(c.text.includes(String(c.target)) || c.text.includes(WORDS[c.target] ?? '?'), id)
+            .toBe(true);
+        // "Pass a Koch run at 90%": the score is the one its event is named for (run-90).
+        const pct = [...c.text.matchAll(/(\d+)%/g)].map((m) => m[1]);
+        const named = /-(\d+)$/.exec(c.kind ?? '')?.[1];
+        expect.soft(pct, id).toEqual(named ? [named] : []);
+      } catch (e) {
+        expect.soft(e, id).toBeUndefined(); // a row that crashes is named, and the rest still run
+      }
+    }
   });
 });
 
@@ -111,12 +120,24 @@ const achievements = (
 ).items.map((i) => i.data);
 
 describe('achievement lines', () => {
-  it.each(achievements.map((a) => [a.name, a] as const))('%s says its own count', (_, a) => {
-    const { n, kinds } = a.condition;
-    // "Pass all five Silent Beacon trials": a list of events is all of them.
-    if (kinds) expect(kinds).toHaveLength(n);
-    if (n < 2) return;
-    const said = [n.toLocaleString('en-US'), ...(SAID[n] ?? [])];
-    expect(said.some((s) => new RegExp(`\\b${s}\\b`, 'i').test(a.text))).toBe(true);
+  it('each says its own count', () => {
+    expect(achievements).not.toEqual([]);
+    for (const a of achievements) {
+      try {
+        const { n, kinds } = a.condition;
+        // "Pass all five Silent Beacon trials": a list of events is all of them.
+        if (kinds) expect.soft(kinds, a.name).toHaveLength(n);
+        if (n < 2) continue;
+        const said = [n.toLocaleString('en-US'), ...(SAID[n] ?? [])];
+        expect
+          .soft(
+            said.some((s) => new RegExp(`\\b${s}\\b`, 'i').test(a.text)),
+            a.name,
+          )
+          .toBe(true);
+      } catch (e) {
+        expect.soft(e, a.name).toBeUndefined();
+      }
+    }
   });
 });
