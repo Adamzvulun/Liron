@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# PreToolUse hook for Write|Edit|MultiEdit|NotebookEdit|Bash|Agent: the main session leads and
+# doesn't build. It may edit docs and the team's own files; app code goes to an agent, and a
+# role runs as its own agent type. Subagents (agent_type set) pass.
+# Exit 2 blocks the tool call; the reason on stderr goes back to the session.
+#
+# The Bash check is a tripwire against habit, not a sandbox: it sees redirects, tee, sed -i,
+# perl -i, cp, mv and rm, and misses the rest (scripts, variables, find -delete). A false
+# refusal is worse than a miss here.
+refuse() { echo "blocked: $*" >&2; exit 2; }
+handoff="give it to builder (designer for pictures, tester for browser journeys)"
+
+input=$(cat)
+if ! tool=$(jq -er '.tool_name' <<<"$input" 2>/dev/null); then
+  # Unreadable call: fail closed only if it names an editing tool.
+  grep -qE '"(Write|Edit|MultiEdit|NotebookEdit)"' <<<"$input" &&
+    refuse "the lead guard couldn't read this tool call"
+  exit 0
+fi
+[ -z "$(jq -r '.agent_type // empty' <<<"$input")" ] || exit 0
+cwd=$(jq -r '.cwd // empty' <<<"$input")
+cwd=${cwd:-$PWD}
+
+# Sets rel to the path inside its Waymark checkout (any worktree). Fails outside one.
+inside() {
+  local real dir top
+  real=$(realpath -m -- "$1") || return 1
+  dir=$real
+  while [ ! -d "$dir" ]; do dir=${dir%/*}; dir=${dir:-/}; done
+  top=$(env -u GIT_DIR -u GIT_WORK_TREE git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || return 1
+  [ -f "$top/.claude/hooks/lead-guard.sh" ] || return 1
+  rel=${real#"$top"/}
+}
+
+# Bash: refuse a target that is app code. $dir follows the command's `cd`s.
+target() {
+  local path=$1
+  case "$path" in
+  '' | \$*) return ;; # a variable: unknown, let it pass
+  '~'/*) path=$HOME/${path#??} ;;
+  /*) ;;
+  *) [ -n "$dir" ] || return; path=$dir/$path ;;
+  esac
+  inside "$path" || return 0
+  case "$rel" in
+  src | src/* | api | api/* | supabase | supabase/* | content | content/* | tests | tests/* | \
+    scripts | scripts/* | art | art/* | public | public/* | welcome | welcome/* | \
+    index.html | package.json | package-lock.json | vite.config.ts | vercel.json | \
+    tsconfig.json | eslint.config.js | playwright.config.ts)
+    refuse "the main session doesn't write $rel; $handoff" ;;
+  esac
+}
+
+# One command of a chain: its words are in $words.
+check_command() {
+  set -- "${words[@]}"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+    *=* | sudo | env | command | nohup | time | then | do | else | if | while | '!' | '{') shift ;;
+    *) break ;;
+    esac
+  done
+  [ $# -gt 0 ] || return 0
+  local cmd=${1##*/} a inplace='' script='' next='' last='' dest=''
+  local -a args=()
+  shift
+  case "$cmd" in
+  cd)
+    case "${1-}" in
+    /*) dir=$1 ;;
+    '' | -* | *\$* | '~'*) dir='' ;;
+    *) [ -z "$dir" ] || dir=$dir/$1 ;;
+    esac
+    ;;
+  tee | rm | mv)
+    for a; do [[ $a == -* ]] || target "$a"; done
+    ;;
+  cp)
+    for a; do
+      if [ -n "$next" ]; then dest=$a; next=''
+      elif [[ $a == -t ]]; then next=1
+      elif [[ $a == --target-directory=* ]]; then dest=${a#*=}
+      elif [[ $a != -* ]]; then args+=("$a"); last=$a; fi
+    done
+    if [ -n "$dest" ]; then target "$dest"
+    elif [ "${#args[@]}" -gt 1 ]; then target "$last"; fi
+    ;;
+  sed | perl)
+    for a; do
+      if [ -n "$next" ]; then next=''; continue; fi
+      case "$a" in
+      --in-place*) inplace=1 ;;
+      --expression=* | --file=*) script=1 ;;
+      --*) ;;
+      -*)
+        [[ $a =~ ^-[a-zA-Z0-9]*i ]] && inplace=1
+        if [[ $cmd == sed && $a =~ ^-[a-zA-Z]*[ef]$ ]] || [[ $cmd == perl && $a =~ ^-[a-zA-Z0-9]*[eE]$ ]]; then
+          next=1 script=1
+        fi
+        ;;
+      *) args+=("$a") ;;
+      esac
+    done
+    [ -n "$inplace" ] || return 0
+    # Without -e or -f, the first plain argument is the script, not a file.
+    [ -n "$script" ] || args=("${args[@]:1}")
+    for a in "${args[@]}"; do target "$a"; done
+    ;;
+  esac
+}
+
+# Splits a command line, one token per line: W<tab>word, R (redirect to the next word),
+# I (the next word is input), S (next command). Quoted text stays one word; heredoc bodies go.
+tokens() {
+  LC_ALL=C awk '
+    end != "" { line = $0; sub(/^\t+/, "", line); if (line == end) end = ""; next }
+    {
+      s = s $0 "\n"
+      if (match($0, /(^|[^<])<<-?[ \t]*["\047\\]?[A-Za-z_][A-Za-z0-9_]*/)) {
+        end = substr($0, RSTART, RLENGTH); sub(/^.*<<-?[ \t]*["\047\\]?/, "", end)
+      }
+    }
+    function word() { if (has) { gsub(/[\n\t]/, " ", w); print "W\t" w }; w = ""; has = 0 }
+    END {
+      len = length(s)
+      for (i = 1; i <= len; i++) {
+        c = substr(s, i, 1); d = substr(s, i + 1, 1)
+        if (q != "") {
+          if (c == q) q = ""
+          else if (q == "\"" && c == "\\" && index("\"\\$`\n", d)) { if (d != "\n") w = w d; i++ }
+          else w = w c
+        } else if (c == "\047" || c == "\"") { q = c; has = 1 }
+        else if (c == "\\") { if (d != "\n") { w = w d; has = 1 }; i++ }
+        else if (c == " " || c == "\t") word()
+        else if (c == "#" && !has) { while (i < len && substr(s, i + 1, 1) != "\n") i++ }
+        else if (c == ">" || (c == "&" && d == ">")) {
+          if (w ~ /^[0-9]+$/) { w = ""; has = 0 }
+          word()
+          if (c == "&") i++
+          d = substr(s, i + 1, 1)
+          if (d == ">" || d == "|") i++
+          else if (d == "&") {
+            i++
+            # >&2 and >&- only copy or close a descriptor.
+            if (substr(s, i + 1, 1) ~ /[0-9-]/) { while (substr(s, i + 1, 1) ~ /[0-9-]/) i++; continue }
+          }
+          print "R"
+        }
+        else if (c == "<") { word(); while (substr(s, i + 1, 1) == "<") i++; print "I" }
+        else if (index(";&|()\n", c)) { word(); print "S" }
+        else { w = w c; has = 1 }
+      }
+      word(); print "S"
+    }'
+}
+
+case "$tool" in
+Agent)
+  type=$(jq -r '.tool_input.subagent_type // empty' <<<"$input")
+  case "$type" in
+  '' | general-purpose | claude | fork)
+    refuse "a role on the team runs as its own agent type, not '${type:-none given}' (builder, designer, tester, reviewer...)" ;;
+  esac
+  ;;
+Write | Edit | MultiEdit | NotebookEdit)
+  path=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' <<<"$input")
+  [ -n "$path" ] || refuse "no file path"
+  case "$path" in /*) ;; *) path=$cwd/$path ;; esac
+  inside "$path" || exit 0
+  case "$rel" in
+  docs/* | .claude/* | .github/README.md) exit 0 ;;
+  */*) ;;
+  *.md) exit 0 ;;
+  esac
+  refuse "the main session doesn't edit $rel; $handoff"
+  ;;
+Bash)
+  dir=$cwd
+  words=()
+  redirect=''
+  while IFS=$'\t' read -r kind value; do
+    case "$kind" in
+    W)
+      case "$redirect" in
+      R) target "$value" ;;
+      I) ;;
+      *) words+=("$value") ;;
+      esac
+      redirect=''
+      ;;
+    R | I) redirect=$kind ;;
+    S)
+      [ "${#words[@]}" -eq 0 ] || check_command
+      words=()
+      redirect=''
+      ;;
+    esac
+  done <<<"$(jq -r '.tool_input.command // empty' <<<"$input" | tokens)"
+  ;;
+esac
+exit 0

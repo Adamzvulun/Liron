@@ -190,9 +190,11 @@ Every Claude session, local or cloud, sets itself up from files in the repo. Not
   - installs graphify (the PyPI package `graphifyy[sql]`, pinned in the script) with `uv tool install`;
   - installs graphify's git hooks;
   - updates or builds the code graph in `graphify-out/` (about 15 s from nothing; gitignored);
-  - prints one line: graphify's version, the graph's age, whether ponytail is on, and `autoCompactWindow`.
+  - prints one line: graphify's version, the graph's age, whether ponytail is on, the open asks (counts and the one in front, `scripts/asks.sh`) and `autoCompactWindow`;
+  - after a compaction, counts it, and from the second says to move to a fresh session.
 
   A failed step is logged to `graphify-out/session-start.log` and the session goes on.
+- **Asks and guards** (tested by `tests/asks.test.ts` and `tests/lead-guard.test.ts`): Adam's asks are GitHub issues labeled `ask`, read by `scripts/asks.sh` (`list`, `front`, `check`, `claim <n>`). `.claude/hooks/lead-guard.sh` keeps the main session's edits to docs and the team's own files and refuses stand-in agent types; `.claude/hooks/keep-going.sh` stops a session from ending its turn while the ask in front has work it should do or hand on. Both are registered in `.claude/settings.json`.
 - **Also from graphify:**
   - its skill in `.claude/skills/graphify/`;
   - two PreToolUse hooks and a compact-time SessionStart hook (`graphify hook-guard`) in `.claude/settings.json`, which nudge Claude to ask the graph before grepping;
