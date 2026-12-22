@@ -279,6 +279,9 @@ case "$*" in
 *mergeable_state*) echo clean ;;
 *base.ref*) echo dev ;;
 *head.ref*) echo feature ;;
+*'"all checks"'*)
+  n=$(cat "${calls}.seen" 2>/dev/null || echo 0); echo $((n + 1)) >"${calls}.seen"
+  [ "$n" -ge "$(cat "${calls}.after")" ] && echo 1 || echo 0 ;;
 *total_count*) echo 1 ;;
 *'!="completed"'*) echo 0 ;;
 */merge*) echo 'merged: true' ;;
@@ -286,6 +289,16 @@ esac
 `,
     );
     chmodSync(join(repo, '.git', 'bin', 'gh'), 0o755);
+    // No real waiting between polls.
+    put('.git/bin/sleep', '#!/bin/sh\n');
+    chmodSync(join(repo, '.git', 'bin', 'sleep'), 0o755);
+    // How many times the script has asked for `all checks` before GitHub has made it.
+    const appearsAfter = (polls: number) => {
+      put('.git/gh-calls.after', String(polls));
+      rmSync(`${calls}.seen`, { force: true });
+      rmSync(calls, { force: true });
+    };
+    appearsAfter(0);
     const merge = () =>
       spawnSync(join(repo, 'scripts', 'merge-when-green.sh'), ['1', sha, 'squash', 'Title'], {
         env: { ...env, PATH: `${join(repo, '.git', 'bin')}:${process.env.PATH}` },
@@ -296,5 +309,15 @@ esac
     expect(readFileSync(calls, 'utf8')).not.toContain('check-runs');
     verdict(sha);
     expect(merge()).toContain('merged: true');
+
+    // Every run has finished, but `all checks` isn't made yet: it waits for it.
+    appearsAfter(3);
+    expect(merge()).toContain('merged: true');
+    expect(readFileSync(`${calls}.seen`, 'utf8').trim()).toBe('4');
+
+    // A PR whose CI ran before the job existed: refused, with what to do, and nothing merged.
+    appearsAfter(1000);
+    expect(merge()).toContain("NOT MERGED: no 'all checks' run");
+    expect(readFileSync(calls, 'utf8')).not.toContain('/merge ');
   });
 });

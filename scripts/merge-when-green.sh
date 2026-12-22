@@ -21,7 +21,22 @@ cd "$(dirname "$0")/.."
 git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base" \
   "+refs/heads/$head:refs/remotes/origin/$head" || { echo "NOT MERGED: couldn't fetch $base and $head"; exit 1; }
 scripts/verdict-ok.sh "$sha" "origin/$base"
-until [ "$(api '.total_count')" -gt 0 ] && [ "$(api '[.check_runs[]|select(.status!="completed")]|length')" = 0 ]; do sleep 20; done
+# `all checks` needs the other jobs, so GitHub makes its run only once they are done: "every run
+# has finished" isn't enough, and it is waited for by name.
+idle=0
+while :; do
+  if [ "$(api '.total_count')" -gt 0 ] && [ "$(api '[.check_runs[]|select(.status!="completed")]|length')" = 0 ]; then
+    [ "$(api '[.check_runs[]|select(.name=="all checks")]|length')" -gt 0 ] && break
+    idle=$((idle + 1))
+    if [ "$idle" -ge 15 ]; then
+      echo "NOT MERGED: no 'all checks' run on $sha; if its CI ran before that job existed, merge $base into the branch"
+      exit 1
+    fi
+  else
+    idle=0
+  fi
+  sleep 20
+done
 bad=$(api '[.check_runs[]|select(.conclusion!="success" and .conclusion!="skipped" and .conclusion!="neutral")|.name]|join(", ")')
 if [ -n "$bad" ]; then echo "NOT MERGED: red checks: $bad"; exit 1; fi
 gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method="$method" -f sha="$sha" \
