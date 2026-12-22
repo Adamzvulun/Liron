@@ -20,6 +20,9 @@
   font-weight: 400;
   line-height: 1.2;
   color: var(--cream);
+  /* It can be a friend's name, without a space to break at. */
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 h1.panel__title {
@@ -48,7 +51,6 @@ h1.panel__title {
 }
 
 .panel__input {
-  box-sizing: border-box;
   width: 100%;
   min-height: 46px;
   padding: var(--space-2) var(--space-3);
@@ -99,7 +101,6 @@ h1.panel__title {
   flex-direction: column;
   align-items: center;
   gap: var(--space-3);
-  box-sizing: border-box;
   width: min(100%, 420px);
   max-height: calc(100dvh - 2 * var(--space-4));
   overflow: auto;

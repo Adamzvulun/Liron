@@ -36,6 +36,35 @@ test.describe('Guild ranks (#174)', () => {
     ).toBeVisible();
   });
 
+  test('Escape puts the rank off without saving, but not while it saves (#995)', async ({
+    page,
+  }) => {
+    const sent = saves(page);
+    await signedIn(page, [], [], { lesson: 8, done: true, guest: true });
+    await page.goto('/caravanserai');
+    const card = page.getByRole('dialog', { name: 'Guest' });
+    await expect(card.getByRole('button', { name: 'Take the rank' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+    expect(sent).toHaveLength(0);
+
+    // Nothing is lost: it is back the next time the hall opens.
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/rpc/save_session', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.reload();
+    await page.getByRole('button', { name: 'Take the rank' }).click();
+    await expect(card.getByRole('button', { name: 'Saving…' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(card).toBeVisible();
+    answer();
+    await expect(card).toHaveCount(0);
+    expect(sent).toHaveLength(1);
+  });
+
   test('the Beacon’s Answer passed makes you a Listener', async ({ page }) => {
     const sent = saves(page);
     const koch = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X';

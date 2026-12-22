@@ -34,6 +34,21 @@
   color: var(--coral);
 }
 
+/* On a small phone "Open" goes under the words, level with them. */
+@media (max-width: 399px) {
+  .chests__item {
+    flex-wrap: wrap;
+  }
+
+  .chests__text {
+    flex-basis: 55%;
+  }
+
+  .chests__open {
+    margin-left: calc(72px + var(--space-3));
+  }
+}
+
 /* The drawing */
 .chest {
   overflow: visible;

@@ -102,6 +102,28 @@
   text-align: center;
 }
 
+/* On a small phone the price goes under the words, so they keep room for whole lines. */
+@media (max-width: 399px) {
+  .market__ware {
+    grid-template-columns: 80px minmax(0, 1fr);
+  }
+
+  .market__figure,
+  .market__room,
+  .market__shield {
+    grid-row: 1 / span 3;
+  }
+
+  .market__buy,
+  .market__owned {
+    justify-self: start;
+  }
+
+  .market__owned {
+    min-width: 0;
+  }
+}
+
 @media (min-width: 900px) {
   .market__wares {
     grid-template-columns: repeat(5, minmax(0, 1fr));
