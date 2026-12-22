@@ -95,7 +95,7 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
     };
   }, [api, only]);
 
-  if (failed) return <p className="lesson__card">{failed}</p>;
+  if (failed) return <p className="lesson__card wood-board">{failed}</p>;
   if (!progress || !words) return <p className="arabic__loading">Lighting the lamps…</p>;
   if (words.length === 0) return <NoDeck what="words" />;
 
@@ -110,7 +110,7 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
   const knownLesson = progress.done || metAll ? lesson.order : lesson.order - 1;
   if (only && knownLesson < 1) {
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         {ONLY_TEXT[only].place} waits for letters you’ve met. Meet the first ones at the scribe’s
         table first, then come back.
       </p>
@@ -227,7 +227,7 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
         />
       )}
       {stage?.kind === 'practice' && stage.questions.length === 0 && (
-        <p className="lesson__card">
+        <p className="lesson__card wood-board">
           No words are ready for this yet: the deck has none that use only the letters you’ve met.
           Meet the next letters first.
         </p>
@@ -310,7 +310,7 @@ function OnlyStart({
 }) {
   const t = ONLY_TEXT[only];
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">
         {t.place} · letters up to lesson {lesson}
       </p>
@@ -343,7 +343,7 @@ function Start({
   onChoices: (c: KnownChoices) => void;
 }) {
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">
         The scribe’s table · lesson {lesson} of {LESSONS.length}
       </p>
@@ -411,7 +411,7 @@ function Meet({
     return [...new Set([...readable, ...starts, ...words.filter(has)])].slice(0, 3);
   }, [words, letter, known]);
   return (
-    <div className="lesson__card arabic__meet">
+    <div className="lesson__card wood-board arabic__meet">
       <p className="lesson__kicker">
         Meet a letter · {index + 1} of {count}
       </p>
@@ -504,7 +504,7 @@ function MeetMark({
     return [...new Set([...readable, ...words.filter(has)])].slice(0, 3);
   }, [words, mark, known]);
   return (
-    <div className="lesson__card arabic__meet">
+    <div className="lesson__card wood-board arabic__meet">
       <p className="lesson__kicker">
         Meet a vowel mark · {index + 1} of {count}
       </p>
@@ -631,7 +631,7 @@ export function Practice({
     });
 
   return (
-    <div className="lesson__card arabic__question">
+    <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
         {listen ? 'Listen' : 'Read'} · {index + 1} of {count}
       </p>
@@ -824,7 +824,7 @@ function Result({
     ),
   ];
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">Session done</p>
       <p className="arabic__pct">{pct}%</p>
       <p>

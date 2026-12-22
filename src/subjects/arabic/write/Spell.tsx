@@ -89,7 +89,7 @@ export function Spell({ api }: { api: SubjectApi }) {
 
   if (failed)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The slate couldn’t be loaded. Check your connection and reload the page.
       </p>
     );
@@ -155,7 +155,7 @@ export function Spell({ api }: { api: SubjectApi }) {
             Your spelling couldn’t be saved. Check your connection and try again.
           </p>
         )}
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Spell it · done</p>
           <p className="arabic__pct">
             {right} / {round.length}
@@ -171,7 +171,7 @@ export function Spell({ api }: { api: SubjectApi }) {
   const marks = markLetters(word.arabic, typed);
   return (
     <section className="lesson arabic" aria-label="Spell it">
-      <div className="lesson__card arabic__slate">
+      <div className="lesson__card wood-board arabic__slate">
         <p className="lesson__kicker">
           Spell it · word {index + 1} of {round.length}
         </p>

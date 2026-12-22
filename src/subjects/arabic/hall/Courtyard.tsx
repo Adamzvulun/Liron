@@ -145,7 +145,7 @@ export function Courtyard({
   }, [api]);
   if (failed)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The inn’s ledger couldn’t be read. Check your connection and reload the page.
       </p>
     );

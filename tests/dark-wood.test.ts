@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // No cream boxes (#1051, ADR 0071): in the folders that have changed to dark wood, no background is
 // light, except what is listed here with its reason.
 
-const FOLDERS = ['src/subjects/morse'];
+const FOLDERS = ['src/subjects/morse', 'src/subjects/arabic'];
 const LIGHTEST = 0.4;
 
 /** What may stay light: the selectors a rule may have, per reason. */
@@ -13,7 +13,8 @@ const MAY_BE_LIGHT: Record<string, RegExp> = {
   'gold: what is next': /^\.lesson__key--aux\.words__send:enabled$/,
   'a small light in a picture: a lamp, the brass knob':
     /^\.(lesson__lamp|lesson__gate \.is-lit|ir__lamp(\.is-(right|wrong))?|send__knob|send__keying|wire__state--\w+ \.wire__lamp)$/,
-  'the hall’s own signs and cards (#1005)': /^\.(hall|tower)__/,
+  'paper: the pad you write a letter on': /^\.arabic__pad$/,
+  'the halls’ own signs and cards (#1005, #1008)': /^\.(hall|tower|khan)__/,
 };
 
 type Rgba = [r: number, g: number, b: number, alpha: number];

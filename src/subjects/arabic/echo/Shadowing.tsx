@@ -85,7 +85,7 @@ export function Shadowing({
   const line = lines[index];
   if (!line) {
     return (
-      <div className="lesson__card lesson__start">
+      <div className="lesson__card wood-board lesson__start">
         <p className="lesson__kicker">Shadowing · done</p>
         {saveFailed && (
           <p className="lesson__warning" role="alert">
@@ -170,7 +170,7 @@ function ShadowCard({
   };
 
   return (
-    <div className="lesson__card arabic__question echo__shadow">
+    <div className="lesson__card wood-board arabic__question echo__shadow">
       <p className="lesson__kicker">
         Shadowing · {index + 1} of {count}
       </p>

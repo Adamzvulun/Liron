@@ -446,7 +446,7 @@ export function SongReview({
   const right = all.filter((t) => t.every((x) => x !== null)).length;
   return (
     <section className="lesson arabic song" aria-label="Sing it back">
-      <div className="lesson__card">
+      <div className="lesson__card wood-board">
         <p className="lesson__kicker" ref={heading} tabIndex={-1}>
           Sing it back
           {Array.isArray(cards) && card && ` · line ${all.length + 1} of ${cards.length}`}

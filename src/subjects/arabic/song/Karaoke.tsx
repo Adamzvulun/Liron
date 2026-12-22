@@ -410,7 +410,7 @@ export function Karaoke({
 
   return (
     <section className="lesson arabic song" aria-label="The singer’s corner">
-      <div className="lesson__card song__top">
+      <div className="lesson__card wood-board song__top">
         <h2 className="lesson__title">{title || 'The singer’s corner'}</h2>
         {phase === 'asking' && <p className="arabic__note">The singer is finding this one…</p>}
         {phase === 'listening' && (
@@ -531,7 +531,7 @@ export function Karaoke({
       )}
 
       {lines.length > 0 && (
-        <div className="lesson__card song__lines">
+        <div className="lesson__card wood-board song__lines">
           <div className="song__bar">
             <Button kind="plain" onClick={() => setHideEnglish((h) => !h)}>
               {hideEnglish ? 'Show English' : 'Hide English'}
