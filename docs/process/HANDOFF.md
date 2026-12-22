@@ -1059,6 +1059,12 @@
      - Cinzel's package stays while the front page and the sharing picture use it; it goes with the front page's own issue.
      - #994 names only the gold `lesson__go`; the wooden `lesson__plain` moved with it, because the two stand side by side. Undo: `git revert` the PR.
    - **Next step:** #995, #1051, #1052, #1053, #996, and on down [the one build order](../research/the-new-look-2026-12-22.md#the-one-build-order). When step 3 is done, remind Adam in one line about the release (#861).
+   - **Read ahead for #995**, so it needn't be read again:
+     - The wood is there: `.wood-board` and `src/core/art/board.svg` (#1038), `Button` (#994), `useDialogFocus` (`src/core/player/useDialogFocus.ts`). LevelUp, GoalReached and ChestOpening each write their own Escape handler; RankUp has none, and must close on Escape once it uses the dialog panel, without losing the rank.
+     - Button classes still to move: `auth__button`, `fellowship__button`, `milestone__go` (also in `src/subjects/arabic/MilestoneProbe.tsx`), `levelup__go` (LevelUp, GoalReached, Chests), `rankup__go`, `arena__button`, `market__buy`, `together__collect`, `gift__*`, `chests__open`. `src/core/welcome/` has its own `.btn` and `.board` on a separate page.
+     - The Market's approved picture is `docs/design/redrawn-v0/screens/market.jpg`: one dark board, no box around each ware, dashed lines between them, the price as the button (gold only when you can pay). On a phone (`phones-2.jpg`) each ware is a row.
+     - A shared part that changes `display` breaks buttons with elements inside: list those first and look at each (the inn's list in #994).
+   - **Moved to a fresh session** at the second compaction (PR #1066 merged first).
    - **Waiting for Adam:** as in item 253, and ADR 0072.
 
 254. **2026-12-22 (session W254): the build has started: step 1 is done and step 2 has begun; moved to a fresh session at the second compaction.** No new message from Adam. His last one, in item 253, still holds: build down the order, then the full check.
