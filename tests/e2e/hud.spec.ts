@@ -234,6 +234,27 @@ test('chests wait on the Notice Board and open once, paying what they held (ADR 
   await expect(shelf).not.toContainText('Brass chest');
 });
 
+test('a dialog takes the focus, closes on Escape and gives the focus back (#995)', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], null, [], {
+    chests: [{ id: 'c1', kind: 'brass', source: 'streak', source_key: '2026-11-02:7' }],
+  });
+  await page.goto('/notice-board');
+  const open = page.getByRole('region', { name: 'Chests' }).getByRole('button', { name: 'Open' });
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const opened = page.getByRole('dialog', { name: 'Brass chest' });
+  await expect(opened.getByRole('button', { name: 'Collect' })).toBeFocused();
+  // A click on the words doesn't lose the keyboard.
+  await opened.getByText('Chest opened').click();
+  await page.keyboard.press('Escape');
+  await expect(opened).toHaveCount(0);
+  // The button that opened it went with its chest, so the page's title has the focus.
+  await expect(open).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Notice Board', level: 1 })).toBeFocused();
+});
+
 test('opening the last chest on the shelf still shows what it held (review, 2026-11-15)', async ({
   page,
 }) => {

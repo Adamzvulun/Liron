@@ -14,7 +14,7 @@ export function PasswordField({
   minLength,
   describedBy,
   className = 'auth__label',
-  inputClassName = 'auth__input',
+  inputClassName = 'panel__input',
 }: {
   label: string;
   value: string;

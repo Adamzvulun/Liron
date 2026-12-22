@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useDialogFocus } from './useDialogFocus.ts';
 import type { ChestContents } from '../progress/store.ts';
 import { chestName, lootOf, type Loot, type ShelfChest } from './chests.ts';
+import { Button } from '../ui/Button.tsx';
+import { DialogPanel, Panel } from '../ui/Panel.tsx';
 import { CoinIcon, GearIcon, GemIcon, ShieldIcon } from './icons.tsx';
 import './chests.css';
 
@@ -74,32 +75,29 @@ export function ChestShelf({
   const scene = opened && <ChestOpening contents={opened} onDone={() => setOpened(null)} />;
   if (!shelf.length) return scene || null;
   return (
-    <section className="chests" aria-labelledby="chests-title">
-      <h2 id="chests-title" className="hud__queststitle">
-        Chests
-      </h2>
-      <ul className="chests__shelf">
-        {shelf.map(({ id, ...c }) => (
+    <Panel title="Chests">
+      <ul className="panel__rows">
+        {shelf.map(({ id, ...c }, i) => (
           <li key={id ?? 'today'} className={`chests__item${id ? '' : ' is-locked'}`}>
             <ChestArt kind={c.kind} seals={c.seals} />
             <div className="chests__text">
               <span className="chests__name">{c.name}</span>
-              <span className="chests__reason">{c.reason}</span>
+              <span className="panel__note">{c.reason}</span>
               {c.seals && (
-                <span className="chests__seals">
+                <span className="panel__note">
                   {c.seals.done} of {c.seals.of} done
                 </span>
               )}
             </div>
             {id && (
-              <button
-                type="button"
+              <Button
+                kind={i === 0 ? 'main' : 'plain'}
                 className="chests__open"
-                disabled={opening !== null}
+                busy={opening !== null}
                 onClick={() => void open(id)}
               >
                 {opening === id ? 'Opening…' : 'Open'}
-              </button>
+              </Button>
             )}
           </li>
         ))}
@@ -110,7 +108,7 @@ export function ChestShelf({
         </p>
       )}
       {scene}
-    </section>
+    </Panel>
   );
 }
 
@@ -129,36 +127,26 @@ export function ChestOpening({
   contents: ChestContents;
   onDone: () => void;
 }) {
-  const button = useDialogFocus();
   return (
-    <div className="levelup" role="presentation" onKeyDown={(e) => e.key === 'Escape' && onDone()}>
-      <div className="levelup__rays" aria-hidden="true" />
-      <div
-        className="levelup__card chestopen"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="chest-title"
-      >
-        <p className="levelup__kicker">Chest opened</p>
-        <h2 id="chest-title" className="chestopen__title">
-          {chestName(contents.kind)}
-        </h2>
-        <ChestArt kind={contents.kind} open />
-        <ul className="levelup__rewards chestopen__loot" aria-label="Inside">
-          {lootOf(contents).map((l, i) => {
-            const Icon = ICONS[l.icon];
-            return (
-              <li key={l.key} className={`hud__chip chestopen__item chestopen__item--${i + 1}`}>
-                <Icon />
-                {l.text}
-              </li>
-            );
-          })}
-        </ul>
-        <button ref={button} type="button" className="levelup__go" onClick={onDone}>
-          Collect
-        </button>
-      </div>
-    </div>
+    <DialogPanel
+      rays
+      kicker="Chest opened"
+      title={chestName(contents.kind)}
+      go="Collect"
+      onClose={onDone}
+    >
+      <ChestArt kind={contents.kind} open />
+      <ul className="dialog__rewards chestopen__loot" aria-label="Inside">
+        {lootOf(contents).map((l, i) => {
+          const Icon = ICONS[l.icon];
+          return (
+            <li key={l.key} className={`chestopen__item chestopen__item--${i + 1}`}>
+              <Icon />
+              {l.text}
+            </li>
+          );
+        })}
+      </ul>
+    </DialogPanel>
   );
 }

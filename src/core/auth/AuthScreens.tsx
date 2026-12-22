@@ -1,4 +1,6 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { Button } from '../ui/Button.tsx';
+import { Panel } from '../ui/Panel.tsx';
 import { supabase } from './supabase.ts';
 import { GateScene } from './GateScene.tsx';
 import { MIN_PASSWORD, passwordProblem, passwordRefused } from './password.ts';
@@ -13,17 +15,15 @@ import {
 } from './invites.ts';
 import './auth.css';
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+/** The gates, and one panel in front of them. */
+function Gate({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="auth">
       <GateScene />
       <p className="auth__brand">Waymark</p>
-      <section className="auth__panel" aria-labelledby="auth-title">
-        <h1 id="auth-title" className="auth__title">
-          {title}
-        </h1>
+      <Panel as="h1" title={title} className="auth__panel">
         {children}
-      </section>
+      </Panel>
     </main>
   );
 }
@@ -31,15 +31,13 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 /** After an account is deleted (#500): a word of thanks, then the way back to the gates. */
 export function GoodbyeScreen({ onDone }: { onDone: () => void }) {
   return (
-    <Panel title="Goodbye">
+    <Gate title="Goodbye">
       <p className="auth__text">
         Your account and everything in it are gone. Thank you for the time you spent here, and safe
         travels.
       </p>
-      <button type="button" className="auth__button" onClick={onDone}>
-        Back to the gates
-      </button>
-    </Panel>
+      <Button onClick={onDone}>Back to the gates</Button>
+    </Gate>
   );
 }
 
@@ -94,7 +92,7 @@ export function LoginScreen() {
     <label className="auth__label">
       Email
       <input
-        className="auth__input"
+        className="panel__input"
         type="email"
         autoComplete="email"
         inputMode="email"
@@ -109,31 +107,26 @@ export function LoginScreen() {
 
   if (view === 'reset') {
     return (
-      <Panel title="Reset your password">
+      <Gate title="Reset your password">
         <form className="auth__form" onSubmit={sendLink}>
           <p className="auth__text auth__text--tight">
             Enter your email and we’ll send you a link to reset your password.
           </p>
           {emailField}
-          <button className="auth__button" type="submit" disabled={busy}>
+          <Button type="submit" busy={busy}>
             {busy ? 'Sending…' : 'Send reset email'}
-          </button>
+          </Button>
           {message && <Said message={message} />}
-          <button
-            className="auth__link"
-            type="button"
-            disabled={busy}
-            onClick={() => show('signin')}
-          >
+          <Button kind="quiet" busy={busy} onClick={() => show('signin')}>
             Back to sign in
-          </button>
+          </Button>
         </form>
-      </Panel>
+      </Gate>
     );
   }
 
   return (
-    <Panel title="Sign in">
+    <Gate title="Sign in">
       <form className="auth__form" onSubmit={signIn}>
         {emailField}
         <PasswordField
@@ -142,19 +135,19 @@ export function LoginScreen() {
           value={password}
           onChange={setPassword}
         />
-        <button className="auth__button" type="submit" disabled={busy}>
+        <Button type="submit" busy={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
-        </button>
+        </Button>
         {message && <Said message={message} />}
-        <button className="auth__link" type="button" disabled={busy} onClick={() => show('reset')}>
+        <Button kind="quiet" busy={busy} onClick={() => show('reset')}>
           Forgot your password?
-        </button>
-        <p className="auth__hint">
+        </Button>
+        <p className="panel__note">
           New here? Waymark is invite-only. Open the invite link you were sent, or sign in with the
           email and password you were given.
         </p>
       </form>
-    </Panel>
+    </Gate>
   );
 }
 
@@ -197,7 +190,7 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
   }
 
   return (
-    <Panel title="Set your password">
+    <Gate title="Set your password">
       <form className="auth__form" onSubmit={save}>
         {email && (
           <>
@@ -216,7 +209,7 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
           value={password}
           onChange={setPassword}
         />
-        <p id={hintId} className="auth__hint">
+        <p id={hintId} className="panel__note">
           At least {MIN_PASSWORD} characters.
         </p>
         <PasswordField
@@ -225,16 +218,16 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
           value={again}
           onChange={setAgain}
         />
-        <button className="auth__button" type="submit" disabled={busy}>
+        <Button type="submit" busy={busy}>
           {busy ? 'Saving…' : 'Save new password'}
-        </button>
+        </Button>
         {error && (
           <p className="auth__message auth__message--error" role="status">
             {error}
           </p>
         )}
       </form>
-    </Panel>
+    </Gate>
   );
 }
 
@@ -311,25 +304,23 @@ export function JoinScreen({ code }: { code: string }) {
 
   if (made) {
     return (
-      <Panel title="Your account is ready">
+      <Gate title="Your account is ready">
         <p className="auth__text">
           Sign in with <strong className="auth__email">{email.trim()}</strong> and the password you
           just chose.
         </p>
-        <button className="auth__button" type="button" onClick={toSignIn}>
-          Sign in
-        </button>
-      </Panel>
+        <Button onClick={toSignIn}>Sign in</Button>
+      </Gate>
     );
   }
 
   if (state === 'checking') {
     return (
-      <Panel title="Create your account">
+      <Gate title="Create your account">
         <p className="auth__text" role="status">
           Checking your invite…
         </p>
-      </Panel>
+      </Gate>
     );
   }
   if (state !== 'open') {
@@ -340,16 +331,16 @@ export function JoinScreen({ code }: { code: string }) {
           ? JOIN_PROBLEM['not-set-up']
           : 'Couldn’t check your invite. Check your connection and try again.';
     return (
-      <Panel title={state === 'closed' ? 'Invite link expired' : 'Create your account'}>
+      <Gate title={state === 'closed' ? 'Invite link expired' : 'Create your account'}>
         <p className="auth__text">{text}</p>
-        <button className="auth__link" type="button" onClick={toSignIn}>
+        <Button kind="quiet" onClick={toSignIn}>
           Go to sign in
-        </button>
-      </Panel>
+        </Button>
+      </Gate>
     );
   }
   return (
-    <Panel title="Create your account">
+    <Gate title="Create your account">
       <form className="auth__form" onSubmit={create}>
         <p className="auth__text auth__text--tight">
           {from ? (
@@ -363,7 +354,7 @@ export function JoinScreen({ code }: { code: string }) {
         <label className="auth__label">
           Email
           <input
-            className="auth__input"
+            className="panel__input"
             type="email"
             autoComplete="username"
             inputMode="email"
@@ -382,7 +373,7 @@ export function JoinScreen({ code }: { code: string }) {
           value={password}
           onChange={setPassword}
         />
-        <p id={hintId} className="auth__hint">
+        <p id={hintId} className="panel__note">
           At least {MIN_PASSWORD} characters.
         </p>
         <PasswordField
@@ -391,26 +382,26 @@ export function JoinScreen({ code }: { code: string }) {
           value={again}
           onChange={setAgain}
         />
-        <button className="auth__button" type="submit" disabled={busy}>
+        <Button type="submit" busy={busy}>
           {busy ? 'Creating account…' : 'Create account'}
-        </button>
+        </Button>
         {error && (
           <p className="auth__message auth__message--error" role="status">
             {error}
           </p>
         )}
-        <button className="auth__link" type="button" onClick={toSignIn}>
+        <Button kind="quiet" onClick={toSignIn}>
           {taken ? 'Sign in' : 'Already have an account? Sign in'}
-        </button>
+        </Button>
       </form>
-    </Panel>
+    </Gate>
   );
 }
 
 /** The build has no Supabase settings (e.g. a fresh local checkout without `.env.local`). */
 export function NotConfiguredScreen({ missing }: { missing: string[] }) {
   return (
-    <Panel title="Not set up yet">
+    <Gate title="Not set up yet">
       <p className="auth__text">This copy of Waymark has no login settings. Missing:</p>
       <ul className="auth__text">
         {missing.map((m) => (
@@ -420,6 +411,6 @@ export function NotConfiguredScreen({ missing }: { missing: string[] }) {
         ))}
       </ul>
       <p className="auth__text">See docs/process/SUPABASE.md.</p>
-    </Panel>
+    </Gate>
   );
 }

@@ -4,6 +4,8 @@ import { FurniturePicture } from '../home/FurniturePicture.tsx';
 import type { Look, SlotId } from '../avatar/looks.ts';
 import type { MarketStall, Ware } from '../progress/store.ts';
 import { Link } from '../Link.tsx';
+import { Button } from '../ui/Button.tsx';
+import { Panel } from '../ui/Panel.tsx';
 import { CoinIcon, ShieldIcon } from './icons.tsx';
 import { wareName, wareNote } from './market.ts';
 import { GiftOffer, type Giving } from '../fellowship/GiftOffer.tsx';
@@ -63,9 +65,9 @@ export function Market({
     return failed ? (
       <p className="place__loading" role="status">
         The stall couldn’t be set out.{' '}
-        <button type="button" className="place__retry" onClick={retry}>
+        <Button kind="plain" onClick={retry}>
           Try again
-        </button>
+        </Button>
       </p>
     ) : (
       <p className="place__loading">Setting out the wares…</p>
@@ -78,72 +80,77 @@ export function Market({
     setSaid({ id: w.id, text: problem ?? `${wareName(w)} is yours.`, ok: problem === null });
   };
   return (
-    <section className="market" aria-labelledby="market-title">
-      <h2 id="market-title" className="market__title">
-        Today’s wares
-      </h2>
-      <p className="market__lede">
-        Five wares a day. Gold only, earned by learning.
-        {gold !== null && (
+    <Panel
+      title="Today’s wares"
+      className="market"
+      aside={
+        gold !== null && (
           <span className="market__purse">
             <CoinIcon /> {gold.toLocaleString('en-US')} gold
           </span>
-        )}
-      </p>
+        )
+      }
+    >
+      <p className="panel__note">Five wares a day. Gold only, earned by learning.</p>
       <ul className="market__wares">
         {stall.wares.map((w) => {
           // The purse shown is the newest; the stall's flag may be from before it moved.
           const affordable = gold !== null ? gold >= w.price : w.affordable;
           return (
-            <li key={w.id} className={`market__ware market__ware--${w.rarity}`}>
+            <li key={w.id} className="market__ware">
               <WareArt ware={w} look={look} />
-              <span className="market__name">{wareName(w)}</span>
-              <span className="market__note">{wareNote(w)}</span>
+              <div className="market__words">
+                <span className="market__name">{wareName(w)}</span>
+                <span className="panel__note">{wareNote(w)}</span>
+              </div>
               {w.owned ? (
                 <span className="market__owned">
                   {w.kind === 'functional' ? 'You hold 2' : 'Yours'}
                 </span>
               ) : (
-                <button
-                  type="button"
+                <Button
                   className="market__buy"
-                  disabled={!affordable || buying !== null}
+                  busy={buying === w.id}
+                  disabled={!affordable || (buying !== null && buying !== w.id)}
                   aria-label={`Buy ${wareName(w)} for ${w.price} gold`}
                   onClick={() => void buy(w)}
                 >
-                  {buying === w.id ? 'Buying…' : `${w.price} gold`}
-                </button>
+                  <CoinIcon />
+                  {buying === w.id ? 'Buying…' : w.price}
+                </Button>
               )}
-              {!w.owned && !affordable && gold !== null && (
-                <span className="market__short">{w.price - gold} more gold</span>
-              )}
-              <span className="market__said" role="status">
-                {said?.id === w.id ? said.text : ''}
-              </span>
-              {giving && giving.friends.length > 0 && w.kind !== 'functional' && (
-                <GiftOffer
-                  item={w.id}
-                  name={wareName(w)}
-                  price={w.price}
-                  affordable={affordable}
-                  giving={giving}
-                />
-              )}
-              {said?.id === w.id && said.ok && (w.kind === 'furniture' || w.kind === 'style') && (
-                <Link className="market__try" href="/house">
-                  Place it in your room
-                </Link>
-              )}
-              {said?.id === w.id && said.ok && (w.kind === 'gear' || w.kind === 'color') && (
-                <Link className="market__try" href="/house#wardrobe">
-                  Try it on at your house
-                </Link>
-              )}
+              <div className="market__more">
+                {!w.owned && !affordable && gold !== null && (
+                  <span className="market__short">{w.price - gold} more gold</span>
+                )}
+                <span className="market__said" role="status">
+                  {said?.id === w.id ? said.text : ''}
+                </span>
+                {giving && giving.friends.length > 0 && w.kind !== 'functional' && (
+                  <GiftOffer
+                    item={w.id}
+                    name={wareName(w)}
+                    price={w.price}
+                    affordable={affordable}
+                    giving={giving}
+                  />
+                )}
+                {said?.id === w.id && said.ok && (w.kind === 'furniture' || w.kind === 'style') && (
+                  <Link className="market__try" href="/house">
+                    Place it in your room
+                  </Link>
+                )}
+                {said?.id === w.id && said.ok && (w.kind === 'gear' || w.kind === 'color') && (
+                  <Link className="market__try" href="/house#wardrobe">
+                    Try it on at your house
+                  </Link>
+                )}
+              </div>
             </li>
           );
         })}
       </ul>
-      <p className="market__dawn">New wares at dawn tomorrow.</p>
-    </section>
+      <p className="panel__note market__dawn">New wares at dawn tomorrow.</p>
+    </Panel>
   );
 }

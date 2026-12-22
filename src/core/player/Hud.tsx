@@ -1,4 +1,13 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type CSSProperties,
+} from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { PlaceBoundary } from '../ErrorBoundary.tsx';
@@ -1046,7 +1055,7 @@ export function QuestTracker({
   const shown = Math.min(today.minutes, today.goalMinutes);
   const note = shieldNote(today);
   return (
-    <section className="hud__quests" aria-labelledby="hud-quests">
+    <section className={`hud__quests${full ? ' wood-board' : ''}`} aria-labelledby="hud-quests">
       <div className="hud__questhead">
         <h2 id="hud-quests" className="hud__queststitle">
           Quests
@@ -1087,7 +1096,7 @@ export function QuestTracker({
               href={q.href}
               style={{ borderLeftColor: q.color }}
             >
-              <span className="hud__questgiver" style={{ color: q.color }}>
+              <span className="hud__questgiver" style={{ '--giver': q.color } as CSSProperties}>
                 {q.giver}
               </span>
               <span className="hud__questtext">

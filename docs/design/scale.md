@@ -71,6 +71,19 @@ Every new button is `Button` in `src/core/ui/Button.tsx`, or `ButtonLink` when i
 - `busy` is for a button that waits for an answer: it refuses presses, says so to a screen reader and keeps the keyboard's place. `disabled` is for one that can't be used yet.
 - After a session's "Next: …" button, a `main` one steps back to wood by itself (`road.css`).
 
+## Panels
+Every new panel is `Panel` in `src/core/ui/Panel.tsx` (#995): the `.wood-board`, its title in cream and the scale's spaces. `as` sets the heading's level, and `aside` puts something across from the title, such as your gold.
+
+| Inside it | Use it for |
+|---|---|
+| `panel__rows` | things one under the other, with a dashed line between them |
+| `panel__note` | a second line, or a word to the reader |
+| `panel__input` | a field to type in |
+
+`DialogPanel` is the same board opened over the page, with one gold button: a chest, a level, a rank, the daily goal. The focus goes to its button and back again (to the page's title when the button that opened it is gone), and Escape closes it. `rays` is the turning light behind a celebration.
+
+What is pinned to the Notice Board, or left as a note in a house, stays cream paper with ink words.
+
 ## Screen widths
 A media query can't read a token, so these two are written out:
 - **phone:** `(max-width: 599px)`

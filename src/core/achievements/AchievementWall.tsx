@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { GemIcon } from '../player/icons.tsx';
 import { earnedTitles, plaques, type MyAchievements } from './achievements.ts';
+import { Button } from '../ui/Button.tsx';
 import './achievements.css';
 
 /**
@@ -60,9 +61,9 @@ export function AchievementWall({
         ) : failed ? (
           <>
             The wall couldn’t be read.{' '}
-            <button type="button" className="place__retry" onClick={retry}>
+            <Button kind="plain" onClick={retry}>
               Try again
-            </button>
+            </Button>
           </>
         ) : (
           'Reading the wall…'

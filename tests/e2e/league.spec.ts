@@ -43,7 +43,7 @@ test.describe('the weekly league', () => {
     await page.goto('/notice-board');
     const board = page.getByRole('region', { name: 'This week’s league' });
     await expect(board).toContainText('top 3 earn 30 gold, the next 5 earn 20');
-    await board.getByRole('button', { name: 'Last week: 2nd place. Collect 30 gold' }).click();
+    await board.getByRole('button', { name: 'Collect 30 gold' }).click();
     await expect(board.getByText('Last week: 2nd place. Collected 30 gold.')).toBeVisible();
     await expect(board.getByRole('button')).toHaveCount(0);
     expect(extras.fellowship?.calls?.filter((c) => c.fn === 'collect_league_reward')).toHaveLength(

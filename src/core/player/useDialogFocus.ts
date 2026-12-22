@@ -32,7 +32,10 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     document.addEventListener('keydown', keepInside);
     return () => {
       document.removeEventListener('keydown', keepInside);
-      if (before?.isConnected) before.focus();
+      // The button that opened it may be gone with what it did (a chest opened, a round over):
+      // then the page's title, where a new page's focus starts too.
+      if (before?.isConnected && before !== document.body) before.focus();
+      else document.querySelector<HTMLElement>('h1[tabindex]')?.focus({ preventScroll: true });
     };
   }, []);
   return ref;
