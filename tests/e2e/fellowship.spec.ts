@@ -340,7 +340,7 @@ test.describe('a friend’s house (task 3.2)', () => {
     await page.goto(`/house/visit/${CHEN}`);
     await expect(page.getByText('This door is closed.')).toBeVisible();
     await expect(page.getByRole('link', { name: '← Back to your house' })).toBeVisible();
-    await expect(page.getByRole('link', { name: '← Back to the square' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^← / })).toHaveCount(1);
   });
 });
 

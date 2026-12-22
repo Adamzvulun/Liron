@@ -34,6 +34,11 @@
   --btn-words: var(--cream);
 }
 
+/* The way back (#996), a smaller sign than what there is to do. */
+.back {
+  font-size: var(--text-md);
+}
+
 .btn--danger {
   --btn-art: url('../art/board.svg');
   --btn-words: var(--coral);

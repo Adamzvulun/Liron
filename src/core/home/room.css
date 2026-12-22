@@ -156,16 +156,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  min-height: 44px;
   margin: 0 0 12px;
-  padding: 8px 16px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: var(--parchment);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
 }
 
 /* Decorate (§6): the grid over the light, and no panning under a held piece. */

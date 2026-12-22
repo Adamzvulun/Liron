@@ -497,20 +497,6 @@ button.hall__door:active {
   color: #d9c49a;
 }
 
-/* A sub-screen's way back to the hall. */
-.hall__back {
-  min-height: 44px;
-  margin-bottom: 12px;
-  padding: 6px 14px;
-  border: var(--outline-ui);
-  border-radius: 999px;
-  background: linear-gradient(180deg, #7a5a40, var(--wood));
-  color: var(--vellum);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-
 /* Too small to read in the room: the cards below say it instead. */
 .tower.is-compact .tower__plaque {
   display: none;

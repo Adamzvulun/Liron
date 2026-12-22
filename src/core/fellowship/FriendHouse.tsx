@@ -6,7 +6,6 @@ import { PanelDialog } from '../home/HouseRoom.tsx';
 import { parseLayout, STARTER, type Layout, type RoomId } from '../home/layout.ts';
 import { useGathering, type LiveApi } from '../home/live.ts';
 import { Room } from '../home/Room.tsx';
-import { Link } from '../Link.tsx';
 import { LeaveNote } from './Notes.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { FlameIcon } from '../player/icons.tsx';
@@ -85,11 +84,13 @@ export function FriendHouse({
   const elsewhere = host && host.room !== where;
   const title = card ? `${card.name}’s house` : 'A friend’s house';
   return (
-    <PlaceScreen place="house" wide title={title}>
+    <PlaceScreen
+      place="house"
+      wide
+      title={title}
+      back={{ href: '/house', to: 'Back to your house' }}
+    >
       {backdrop}
-      <Link className="friend-house__home" href="/house">
-        ← Back to your house
-      </Link>
       {(visit === 'loading' || (card && !look)) && (
         <p className="place__loading">Knocking at the door…</p>
       )}

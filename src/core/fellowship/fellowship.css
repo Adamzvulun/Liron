@@ -152,13 +152,6 @@
 }
 
 /* A friend's house (tasks 3.2 and 7.9): their shelf, a panel over their room. */
-.friend-house__home {
-  display: inline-block;
-  margin: 0 0 14px;
-  font-weight: 800;
-  color: var(--parchment);
-}
-
 .friend-house {
   max-width: 560px;
 }

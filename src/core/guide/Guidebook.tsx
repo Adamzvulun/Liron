@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '../Link.tsx';
+import { BackLink } from '../ui/BackLink.tsx';
 import { PLACE_PATHS } from '../city/layout.ts';
 import type { GuideChapter, SubjectInfo } from '../subject.ts';
 import { fill } from './numbers.ts';
@@ -89,9 +90,7 @@ export function Guidebook({
   }, [open]);
   return (
     <main className="place-screen place-screen--wide guidebook" data-ground="wood">
-      <Link className="place-screen__back" href="/">
-        ← Back to the square
-      </Link>
+      <BackLink href="/">← Back to the square</BackLink>
       <h1 className="place-screen__title">{GUIDEBOOK.title}</h1>
       <div className="guidebook__book" data-open={page ? 'page' : 'list'}>
         <nav className="guidebook__contents" aria-label="Pages">

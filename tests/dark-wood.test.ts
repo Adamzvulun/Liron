@@ -19,8 +19,7 @@ const MAY_BE_LIGHT: Record<string, RegExp> = {
   'Settings (#967)':
     /^\.hud__(field input|invitelink|switchbutton|switch input:(:after|checked)|goalchoice\[aria-pressed='true'\])$/,
   'the Guidebook (#975)': /^\.guidebook__/,
-  'the house’s room (#989)':
-    /^\.(room__thing|room-(panel__close|cozy__ask)|decorate__|notes(__|$))/,
+  'the house’s room (#989)': /^\.(room__thing|room-cozy__ask|decorate__|notes(__|$))/,
   'paper pinned to a board': /^\.(notice-board \.hud__quest|notice-board__event|party-feed__slip)$/,
   'a brass pin, dot or rope':
     /^\.(notice-board \.hud__quest::before|ledger__place::before|together__rope > span)$/,

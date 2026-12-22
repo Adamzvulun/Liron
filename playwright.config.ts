@@ -28,6 +28,7 @@ export const PHONE_SPECS = [
   'morse-hall',
   'morse-send',
   'no-deck',
+  'one-way-back',
   'places',
   'smoke',
   'song',
