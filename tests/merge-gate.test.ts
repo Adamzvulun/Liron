@@ -95,6 +95,26 @@ describe('record-verdict hook', () => {
     expect(read(a)?.[0]).toBe('PASS');
   });
 
+  it('lets no reviewer’s PASS replace another’s CHANGES NEEDED', () => {
+    const say = (agent_id: string, text: string) =>
+      record({ agent_id, last_assistant_message: `VERDICT: ${text} ${a}` });
+    const now = () => read(a)?.[0];
+    say('one', 'CHANGES NEEDED');
+    say('two', 'PASS');
+    expect(now()).toBe('CHANGES NEEDED');
+    say('one', 'PASS');
+    expect(now()).toBe('PASS');
+    say('two', 'PASS');
+    say('one', 'CHANGES NEEDED');
+    expect(now()).toBe('CHANGES NEEDED');
+    // Both object: each one's PASS answers only its own.
+    say('two', 'CHANGES NEEDED');
+    say('two', 'PASS');
+    expect(now()).toBe('CHANGES NEEDED');
+    say('one', 'PASS');
+    expect(now()).toBe('PASS');
+  });
+
   it('ignores the example in the brief and in other tool calls', () => {
     const brief = JSON.stringify({
       type: 'user',
@@ -159,6 +179,17 @@ describe('merge gate', () => {
     expect(run('c'.repeat(40))).toEqual(refused);
   });
 
+  it('keeps a tester’s refusal across a clean merge, needed or not', () => {
+    const sha = commit('docs/a.md');
+    verdict(sha, 'tester', 'CHANGES NEEDED');
+    onBase('docs/base.md');
+    const merged = mergeBase();
+    verdict(merged);
+    expect(run(merged)).toEqual(expect.stringContaining('the tester asked for changes'));
+    verdict(merged, 'tester');
+    expect(run(merged)).toBe('ok');
+  });
+
   it('refuses a new ordinary commit after the PASS', () => {
     verdict(commit('docs/a.md'));
     expect(run(commit('docs/b.md'))).toEqual(refused);
@@ -204,6 +235,7 @@ describe('merge gate', () => {
     'content/core/guide.json',
     'public/a b"é.png',
     'index.html',
+    'welcome/index.html',
   ])('needs the tester too for %s', (path) => {
     const sha = commit(path);
     verdict(sha);

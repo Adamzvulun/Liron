@@ -39,5 +39,7 @@ fi
 # A work session that no longer has the ask in front is finished.
 grep -qs work "$state_dir/role" && exit 0
 [ -z "$session" ] || exit 0 # the front desk is waiting on that session
-echo "Ask $n has no work session: start one (skill \`run-asks\`). It is #$n, $title. If you have just opened one, don't open another: write its id in the Session line." >&2
+# This may be any chat, so it is said once: stop_hook_active means this hook has just said it.
+jq -e '.stop_hook_active == true' >/dev/null 2>&1 <<<"$input" && exit 0
+echo "Ask $n has no work session: start one (skill \`run-asks\`). It is #$n, $title. If you have just opened one, don't open another: write its id in the Session line. Only the front desk opens one. If you are a work session or another chat, report to the front desk (or to Adam) and stop." >&2
 exit 2

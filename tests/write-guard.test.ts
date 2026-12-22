@@ -1,4 +1,6 @@
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -114,6 +116,49 @@ describe('agent guard', () => {
     expect(as('reviewer', 'Bash', { command: 'graphify update .' })).toBe(2);
     expect(as('reviewer', 'Bash', { command: 'git log --oneline -5' })).toBe(0);
     expect(as('reviewer', 'Bash', { command: 'npx vitest run tests/write-guard.test.ts' })).toBe(0);
+  });
+
+  it('refuses another repo, whose own git config could run programs', () => {
+    const foreign = mkdtempSync(join(tmpdir(), 'foreign-'));
+    spawnSync('git', ['init', '-q', foreign]);
+    for (const command of [
+      `git -C ${foreign} status`,
+      `npx vitest run --root ${foreign} a.test.ts`,
+    ])
+      expect(as('reviewer', 'Bash', { command }), command).toBe(2);
+    rmSync(foreign, { recursive: true, force: true });
+  });
+
+  it('lets the reviewer read and test a worktree of this repo, and nothing more', () => {
+    const run = (command: string) => as('reviewer', 'Bash', { command });
+    for (const command of [
+      `git -C ${root} log --oneline -5`,
+      `git -C ${root}/tests diff HEAD~1`,
+      `npx vitest run --root ${root} tests/write-guard.test.ts`,
+      `npx vitest run --root ${root} --maxWorkers=1 tests/a.test.ts tests/b.test.ts`,
+    ])
+      expect(run(command), command).toBe(0);
+    for (const command of [
+      `git -C ${root} push`,
+      `git -C ${root} -c core.pager=x log`,
+      `git -C ${root} -C /tmp log`,
+      `git -C ${root} log --output=x`,
+      'git -C /tmp status',
+      'git -C . status',
+      'git -C $HOME status',
+      'git -C /nowhere status',
+      `npx vitest run --root ${root} --config x.ts`,
+      `npx vitest run --root ${root} -u`,
+      `npx vitest run --root ${root} --maxWorkers=1 --update`,
+      `npx vitest run --root ${root} --maxWorkers=x`,
+      `npx vitest run --root ${root} --root /tmp`,
+      `npx vitest run --root=${root}`,
+      'npx vitest run --root /tmp tests/a.test.ts',
+      'npx vitest run --root . tests/a.test.ts',
+      'npx vitest run --root',
+      'npx vitest run --maxWorkers=1',
+    ])
+      expect(run(command), command).toBe(2);
   });
 
   it('leaves the main session and the other agents alone', () => {

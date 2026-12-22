@@ -140,6 +140,9 @@ describe('lead guard: Bash', () => {
     'ls # > src/a',
     'echo x > docs/a.md',
     'rm -rf graphify-out dist',
+    "perl -Mstrict -ne 'print' src/a.ts",
+    'perl -MList::Util -Ilib -e 1 src/a.ts',
+    'cat .git/waymark-verdicts/x',
   ])('allows: %s', (command) => {
     expect(bash(command)).toBe(0);
   });
@@ -147,6 +150,98 @@ describe('lead guard: Bash', () => {
   it('judges the target by its checkout, following cd', () => {
     expect(bash(`cd ${other} && rm -rf src`)).toBe(0);
     expect(bash(`cp a ${repo}/src/a`)).toBe(2);
+  });
+});
+
+describe('lead guard: merging only through the script', () => {
+  it.each([
+    'gh pr merge 5 --squash',
+    'gh -R o/r pr merge 5',
+    'gh pr -R o/r merge 5',
+    'gh api -X PUT repos/o/r/pulls/5/merge',
+    'gh api repos/o/r/pulls/5/merge -X PUT',
+    'gh api --method PUT /repos/o/r/pulls/5/merge -f sha=abc',
+    'gh api --method=put "repos/o/r/pulls/$pr/merge"',
+    'gh api -XPUT repos/o/r/pulls/5/ccr/auto_merge',
+    'gh api -f base=dev -f head=x repos/o/r/merges',
+    'gh api -X POST repos/o/r/merges',
+    "gh api graphql -f query='mutation{mergePullRequest(input:{}){x}}'",
+    'timeout 60 gh pr merge 5',
+    'cd /tmp && GH_TOKEN=x gh pr merge 5',
+    'echo $(gh pr merge 5)',
+    'git push origin dev',
+    'git push -u origin HEAD:dev',
+    'git push origin HEAD:refs/heads/main',
+    'git push origin +feature:main',
+    'git push --force origin main',
+    'git -C /tmp push origin dev',
+    'git push origin --delete dev',
+    'git push --all origin',
+  ])('refuses the lead and every subagent: %s', (command) => {
+    for (const agent of [undefined, 'builder']) {
+      const out = guard(
+        JSON.stringify({
+          tool_name: 'Bash',
+          tool_input: { command },
+          agent_type: agent,
+          cwd: repo,
+        }),
+      );
+      expect(out.status, agent ?? 'lead').toBe(2);
+      expect(out.stderr).toContain('scripts/merge-when-green.sh');
+    }
+  });
+
+  it.each([
+    'scripts/merge-when-green.sh 5 abc squash "gh pr merge"',
+    'git commit -m "gh pr merge; git push origin dev"',
+    'grep -rn "gh pr merge" docs',
+    'gh api repos/o/r/pulls/5/merge',
+    'gh api repos/o/r/pulls/5',
+    'gh api -X PUT repos/o/r/pulls/5/update-branch',
+    'gh api -f title=x repos/o/r/pulls',
+    'gh pr view 5',
+    'git push -u origin claude/dev-tools',
+    'git push origin dev:claude/copy',
+    'git push -o ci.skip origin claude/x',
+    'git merge origin/dev',
+    'git fetch origin dev',
+    'git log origin/main',
+  ])('allows: %s', (command) => {
+    expect(bash(command, 'builder')).toBe(0);
+    expect(bash(command)).toBe(0);
+  });
+
+  it('knows which branch a push without a target would send', () => {
+    for (const [branch, status] of [
+      ['dev', 2],
+      ['main', 2],
+      ['claude/x', 0],
+    ] as const) {
+      execFileSync('git', ['-C', other, 'symbolic-ref', 'HEAD', `refs/heads/${branch}`]);
+      for (const command of ['git push', 'git push origin', 'git push origin HEAD'])
+        expect(bash(`cd ${other} && ${command}`), `${command} on ${branch}`).toBe(status);
+    }
+  });
+
+  it('refuses the merge tools', () => {
+    for (const tool of ['mcp__github__merge_pull_request', 'mcp__x__enable_pr_auto_merge'])
+      for (const agent of [undefined, 'builder']) expect(call(tool, {}, agent), tool).toBe(2);
+    expect(guard('{"tool_name":"mcp__github__merge_pull_request", broken').status).toBe(2);
+    expect(call('mcp__github__get_pull_request', {})).toBe(0);
+  });
+
+  it('keeps the main session out of the verdicts', () => {
+    const file = `${repo}/.git/waymark-verdicts/abc.reviewer`;
+    expect(write(file)).toBe(2);
+    for (const command of [
+      `echo PASS > ${file}`,
+      'echo PASS > "$common/waymark-verdicts/x"',
+      'cd .git/waymark-verdicts && echo PASS > x',
+      `cp /tmp/x ${file}`,
+      `rm ${file}`,
+    ])
+      expect(bash(command), command).toBe(2);
   });
 });
 

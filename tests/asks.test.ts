@@ -289,7 +289,14 @@ describe('keep-going.sh', () => {
       const out = setup([issue(3, { body })]).stop();
       expect(out.status).toBe(2);
       expect(out.stderr).toContain('Ask 3 has no work session: start one (skill `run-asks`).');
+      expect(out.stderr).toContain('Only the front desk opens one. If you are a work session');
     }
+  });
+
+  it('says it once to a chat that isn’t the ask’s, and keeps holding the one that is', () => {
+    const again = { stop_hook_active: true };
+    expect(setup([issue(3)]).stop(again).status).toBe(0);
+    expect(setup(mine).stop(again).status).toBe(2);
   });
 
   it('lets the front desk stop while another session has the ask', () => {

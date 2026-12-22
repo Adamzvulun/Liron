@@ -23,31 +23,32 @@ clean_base_merge() {
 }
 
 # The newest verdict counts, looking back only across clean merges of the base.
-passed() {
+newest() {
   local commit=$sha found
   while true; do
     found=$(verdict "$commit" "$1")
-    if [ -n "$found" ]; then
-      [ "$found" = PASS ]
-      return
-    fi
-    clean_base_merge "$commit" >/dev/null || return 1
+    [ -z "$found" ] || break
+    clean_base_merge "$commit" >/dev/null || break
     commit=$(git rev-parse "$commit^1")
   done
+  echo "$found"
 }
 
+# A refusal from either one holds, whether or not this change needs that agent.
+reviewer=$(newest reviewer)
+tester=$(newest tester)
 for agent in reviewer tester; do
-  [ "$(verdict "$sha" "$agent")" != "CHANGES NEEDED" ] || refuse "the $agent asked for changes on $sha"
+  [ "${!agent}" != "CHANGES NEEDED" ] || refuse "the $agent asked for changes on $sha, or before a clean merge of the base"
 done
 needed=reviewer
 seen=0
 git diff --quiet --no-renames "$base...$sha" -- ':(top,glob)src/**/*.tsx' ':(top,glob)src/**/*.css' \
-  ':(top)content' ':(top)public' ':(top)index.html' || seen=$?
+  ':(top)content' ':(top)public' ':(top)welcome' ':(top)index.html' || seen=$?
 case $seen in
 0) ;;
 1) needed="reviewer tester" ;;
 *) refuse "couldn't compare $sha with $base" ;;
 esac
 for agent in $needed; do
-  passed "$agent" || refuse "no $agent PASS covers $sha"
+  [ "${!agent}" = PASS ] || refuse "no $agent PASS covers $sha"
 done

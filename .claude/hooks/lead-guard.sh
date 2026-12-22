@@ -3,21 +3,24 @@
 # doesn't build. It may edit docs and the team's own files; app code goes to an agent, and a
 # role runs as its own agent type. Subagents (agent_type set) pass.
 # Exit 2 blocks the tool call; the reason on stderr goes back to the session.
+# It also refuses, for every agent, a merge or a push to dev or main that skips
+# scripts/merge-when-green.sh.
 #
 # The Bash check is a tripwire against habit, not a sandbox: it sees redirects, tee, sed -i,
 # perl -i, cp, mv and rm, and misses the rest (scripts, variables, find -delete). A false
 # refusal is worse than a miss here.
 refuse() { echo "blocked: $*" >&2; exit 2; }
 handoff="give it to builder (designer for pictures, tester for browser journeys)"
+merging="merge only through scripts/merge-when-green.sh (it asks for the review and green checks); never push to dev or main"
+verdicts="only the record-verdict hook writes waymark-verdicts"
 
 input=$(cat)
 if ! tool=$(jq -er '.tool_name' <<<"$input" 2>/dev/null); then
   # Unreadable call: fail closed only if it names an editing tool.
-  grep -qE '"(Write|Edit|MultiEdit|NotebookEdit)"' <<<"$input" &&
+  grep -qE '"(Write|Edit|MultiEdit|NotebookEdit|mcp__[A-Za-z0-9_-]*(merge_pull_request|enable_pr_auto_merge))"' <<<"$input" &&
     refuse "the lead guard couldn't read this tool call"
   exit 0
 fi
-[ -z "$(jq -r '.agent_type // empty' <<<"$input")" ] || exit 0
 cwd=$(jq -r '.cwd // empty' <<<"$input")
 cwd=${cwd:-$PWD}
 
@@ -35,12 +38,14 @@ inside() {
 # Bash: refuse a target that is app code. $dir follows the command's `cd`s.
 target() {
   local path=$1
+  [[ $path != *waymark-verdicts* ]] || refuse "$verdicts"
   case "$path" in
   '' | \$*) return ;; # a variable: unknown, let it pass
   '~'/*) path=$HOME/${path#??} ;;
   /*) ;;
   *) [ -n "$dir" ] || return; path=$dir/$path ;;
   esac
+  [[ $(realpath -m -- "$path") != *waymark-verdicts* ]] || refuse "$verdicts"
   inside "$path" || return 0
   case "$rel" in
   src | src/* | api | api/* | supabase | supabase/* | content | content/* | tests | tests/* | \
@@ -51,27 +56,12 @@ target() {
   esac
 }
 
-# One command of a chain: its words are in $words.
-check_command() {
-  set -- "${words[@]}"
-  while [ $# -gt 0 ]; do
-    case "$1" in
-    *=* | sudo | env | command | nohup | time | then | do | else | if | while | '!' | '{') shift ;;
-    *) break ;;
-    esac
-  done
-  [ $# -gt 0 ] || return 0
+# A write by one command of a chain.
+check_write() {
   local cmd=${1##*/} a inplace='' script='' next='' last='' dest=''
   local -a args=()
   shift
   case "$cmd" in
-  cd)
-    case "${1-}" in
-    /*) dir=$1 ;;
-    '' | -* | *\$* | '~'*) dir='' ;;
-    *) [ -z "$dir" ] || dir=$dir/$1 ;;
-    esac
-    ;;
   tee | rm | mv)
     for a; do [[ $a == -* ]] || target "$a"; done
     ;;
@@ -92,6 +82,7 @@ check_command() {
       --in-place*) inplace=1 ;;
       --expression=* | --file=*) script=1 ;;
       --*) ;;
+      -M* | -m* | -I*) ;; # perl modules and include paths, whatever letters they hold
       -*)
         [[ $a =~ ^-[a-zA-Z0-9]*i ]] && inplace=1
         if [[ $cmd == sed && $a =~ ^-[a-zA-Z]*[ef]$ ]] || [[ $cmd == perl && $a =~ ^-[a-zA-Z0-9]*[eE]$ ]]; then
@@ -154,6 +145,119 @@ tokens() {
     }'
 }
 
+# A merge or a push to dev or main by one command of a chain. Words are matched, so a commit
+# message or a search that mentions one passes.
+check_merge() {
+  local cmd=${1##*/} a next='' method='' body='' path='' at=$dir branch ref
+  local -a args=()
+  shift
+  case "$cmd" in
+  gh)
+    for a; do
+      case "$a" in *mergePullRequest* | *enablePullRequestAutoMerge* | *mergeBranch*) path=graphql ;; esac
+      case "$next" in
+      method) method=$a next=''; continue ;;
+      skip) next=''; continue ;;
+      esac
+      case "$a" in
+      -X | --method) next=method ;;
+      -X* | --method=*) method=${a#--method=}; method=${method#-X}; method=${method#=} ;;
+      -f | -F | --field | --raw-field | --input) body=1 next=skip ;;
+      -f* | -F* | --field=* | --raw-field=* | --input=*) body=1 ;;
+      -R | --repo | -H | --header | -q | --jq | -t | --template) next=skip ;;
+      -*) ;;
+      *) args+=("$a") ;;
+      esac
+    done
+    [[ ${args[0]-} != pr || ${args[1]-} != merge ]] || refuse "$merging"
+    [ "${args[0]-}" = api ] || return 0
+    [ "$path" != graphql ] || refuse "$merging"
+    method=${method^^}
+    [ -n "$method" ] || method=${body:+POST}
+    for a in "${args[@]:1}"; do
+      a=${a%%\?*} a=${a%/}
+      case "$method $a" in
+      'PUT '*pulls/*/merge | 'PUT '*pulls/*/ccr/auto_merge | 'POST '*pulls/*/ccr/auto_merge | \
+        'POST '*repos/*/merges) refuse "$merging" ;;
+      esac
+    done
+    ;;
+  git)
+    for a; do
+      if [ "$next" = C ]; then
+        [[ $a == /* ]] && at=$a || at=$at/$a
+        next=''
+      elif [ -n "$next" ]; then next=''
+      elif [ "${#args[@]}" = 0 ] && [ "$a" = -C ]; then next=C
+      elif [ "${#args[@]}" = 0 ] && [ "$a" = -c ]; then next=skip
+      elif [[ $a == -o || $a == --push-option ]]; then next=skip
+      elif [[ ${args[0]-} == push && ($a == --all || $a == --mirror) ]]; then refuse "$merging"
+      elif [[ $a != -* ]]; then args+=("$a"); fi
+    done
+    [ "${args[0]-}" = push ] || return 0
+    branch=$(env -u GIT_DIR -u GIT_WORK_TREE git -C "${at:-.}" symbolic-ref --short -q HEAD 2>/dev/null)
+    # No refspec pushes the current branch.
+    [ "${#args[@]}" -gt 2 ] || args=(push "${args[1]-origin}" HEAD)
+    for ref in "${args[@]:2}"; do
+      ref=${ref##*:} ref=${ref#+} ref=${ref#refs/heads/}
+      [ "$ref" != HEAD ] || ref=$branch
+      [[ $ref != dev && $ref != main ]] || refuse "$merging"
+    done
+    ;;
+  esac
+}
+
+# Calls a check for each command of a chain, without its wrappers; $dir follows its `cd`s.
+each_command() {
+  local check=$1 kind value redirect=''
+  dir=$cwd
+  words=()
+  while IFS=$'\t' read -r kind value; do
+    case "$kind" in
+    W)
+      case "$redirect" in
+      R) [ "$check" != check_write ] || target "$value" ;;
+      I) ;;
+      *) words+=("$value") ;;
+      esac
+      redirect=''
+      ;;
+    R | I) redirect=$kind ;;
+    S)
+      set -- "${words[@]}"
+      words=()
+      redirect=''
+      while [ $# -gt 0 ]; do
+        case "$1" in
+        *=* | sudo | env | command | nohup | time | timeout | then | do | else | if | while | '!' | '{') shift ;;
+        [0-9]* | -k) shift ;; # timeout's own arguments
+        *) break ;;
+        esac
+      done
+      [ $# -gt 0 ] || continue
+      if [ "$1" = cd ]; then
+        case "${2-}" in
+        /*) dir=$2 ;;
+        '' | -* | *\$* | '~'*) dir='' ;;
+        *) [ -z "$dir" ] || dir=$dir/$2 ;;
+        esac
+      else
+        "$check" "$@"
+      fi
+      ;;
+    esac
+  done <<<"$split"
+}
+
+case "$tool" in
+mcp__*merge_pull_request | mcp__*enable_pr_auto_merge) refuse "$merging" ;;
+Bash)
+  split=$(jq -r '.tool_input.command // empty' <<<"$input" | tokens)
+  each_command check_merge
+  ;;
+esac
+[ -z "$(jq -r '.agent_type // empty' <<<"$input")" ] || exit 0
+
 case "$tool" in
 Agent)
   type=$(jq -r '.tool_input.subagent_type // empty' <<<"$input")
@@ -166,6 +270,7 @@ Write | Edit | MultiEdit | NotebookEdit)
   path=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' <<<"$input")
   [ -n "$path" ] || refuse "no file path"
   case "$path" in /*) ;; *) path=$cwd/$path ;; esac
+  [[ $(realpath -m -- "$path") != *waymark-verdicts* ]] || refuse "$verdicts"
   inside "$path" || exit 0
   case "$rel" in
   docs/* | .claude/* | .github/README.md) exit 0 ;;
@@ -174,28 +279,6 @@ Write | Edit | MultiEdit | NotebookEdit)
   esac
   refuse "the main session doesn't edit $rel; $handoff"
   ;;
-Bash)
-  dir=$cwd
-  words=()
-  redirect=''
-  while IFS=$'\t' read -r kind value; do
-    case "$kind" in
-    W)
-      case "$redirect" in
-      R) target "$value" ;;
-      I) ;;
-      *) words+=("$value") ;;
-      esac
-      redirect=''
-      ;;
-    R | I) redirect=$kind ;;
-    S)
-      [ "${#words[@]}" -eq 0 ] || check_command
-      words=()
-      redirect=''
-      ;;
-    esac
-  done <<<"$(jq -r '.tool_input.command // empty' <<<"$input" | tokens)"
-  ;;
+Bash) each_command check_write ;;
 esac
 exit 0
