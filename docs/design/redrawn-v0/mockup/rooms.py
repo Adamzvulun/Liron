@@ -301,8 +301,8 @@ def ground():
             p=c.px((x0+X,y0+Y-.05,z)); lamps.append((round(p[0]),round(p[1]),lit))
         for a,z in ((150,1.8),(163,3.6)) if not P else (): 
             with at((r-.05)*math.cos(R(a)),(r-.05)*math.sin(R(a)),0,a-90): window(0,-.02,z,.7,1.3,'#FFC24D',DARK)
-    S['lamps']=lamps; x,y=c.G(395,1130) if P else c.G(960,790); round_rug(x,y,2.6 if P else 2.9,'#1F6E78','#2A8C96',GOLD)
-    if P: put(c,S,lessons=(185,1290,18,1.05,desk),instant=(620,1290,0,1.1,signal))
+    S['lamps']=lamps; x,y=c.G(395,1075) if P else c.G(960,790); round_rug(x,y,2.6 if P else 2.9,'#1F6E78','#2A8C96',GOLD)
+    if P: put(c,S,lessons=(200,1255,18,1.3,desk),instant=(600,1255,0,1.3,signal))
     else: put(c,S,lessons=(430,790,22,1.2,desk),instant=(1500,800,0,1.3,signal))
     boards('#A9704A'); return c,SUN,S
 def lectern():
@@ -338,7 +338,7 @@ def lamp():
     with at(x,yy,0,0,1.0 if P else 1.15):
         FLAT(0,0,0,[(.95,0),(.95,.2),(.55,.3),(.5,1.0),(.8,1.1),(.8,1.25)],'#7A4A28',n=8); FLAT(0,0,1.25,[(.6,0),(.74,.4),(.74,1.1),(.6,1.5)],'#FFE08A',n=8,em=1.3); [FLAT(0,0,1.25+z,[(a,0),(a+.08,.05),(a,.1)],GOLD,n=8,lw=.8) for z,a in((0,.62),(.33,.73),(.68,.76),(1.03,.74),(1.4,.62))]; FLAT(0,0,2.75,[(.72,0),(.78,.1),(.3,.45),(.12,.6),(.1,.85)],TEAL,n=8)
         [beam((.72*math.cos(R(a)),.72*math.sin(R(a)),1.3),(.72*math.cos(R(a)),.72*math.sin(R(a)),2.75),.05,GOLD,lw=.6) for a in range(0,360,45)]
-    if P: put(c,S,codebook=(170,960,14,1.15,lectern),sending=(420,1290,-14,1.2,sending)); rr=(420,1260,2.7)
+    if P: put(c,S,codebook=(175,985,14,1.45,lectern),sending=(420,1300,-14,1.45,sending)); rr=(420,1265,3.1)
     else: put(c,S,codebook=(500,740,18,1.35,lectern),sending=(985,820,-12,1.35,sending)); rr=(975,810,3.0)
     x,yy=c.G(*rr[:2]); round_rug(x,yy,rr[2],'#1F6E78','#2A8C96',GOLD)
     boards('#A9704A'); return c,SUN,S
@@ -391,7 +391,7 @@ def house_room():
     mx,my,py=(5.7,6.6,960) if P else (5.0,7.0,625); X=(mx-my)*U*.7071; Y=(mx+my)*U*.7071; ox,oy=c.G(W_/2+(0 if P else -44),py); root=lambda:at(ox-X,oy-Y,0,45)
     def spot(n,x,y,z=0): k=.7071; S[n]=[round(v) for v in c.px((ox-X+(x-y)*U*k,oy-Y+(x+y)*U*k,z))]
     with root():
-        quad(-60,60,-60,60,-.5,'#3A2317',0); box(w/2,d/2,-.42,w+.3,d+.3,.4,'#6B4024')
+        quad(-160,160,-160,160,-30,'#3A2317',0); box(w/2,d/2,-.42,w+.3,d+.3,.4,'#6B4024')
         for a in range(10):
             y=-q.uniform(0,3)
             while y<d:

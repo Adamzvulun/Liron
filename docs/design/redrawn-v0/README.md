@@ -27,6 +27,32 @@ The same six people in each: you, Nour, and Basma, Omar, Lina and Sam as example
 - **Claude's recommendation: 1.** It has the most room to show clothes, reads as grown people instead of dolls, and its thin line matches the houses.
 - Drawn by the scripts in `people/mockup/`: render the square without people (`scene.py G 2`, then `draw.py G 2` in `mockup/`), then `sheet.py <that picture>` and `shot.cjs <names>`.
 
+## B1: the other screens in the approved look (2026-12-22)
+
+Drawn while Adam was away, for him to judge. **There are no people in them** until he has picked one of the three samples above. Nothing in the app changed.
+
+![Phones: the square, the Caravanserai's two rooms, the Signal Tower's two rooms](screens/phones-1.jpg)
+![Phones: Your House, the Market, a lesson, Settings, the front page](screens/phones-2.jpg)
+
+| On a computer | |
+|---|---|
+| ![The square](screens/square.jpg) | ![The Caravanserai's courtyard](screens/court.jpg) |
+| ![The Caravanserai's common room](screens/common.jpg) | ![The Signal Tower's ground floor](screens/ground.jpg) |
+| ![The Signal Tower's lamp room](screens/lamp.jpg) | ![Your House](screens/house.jpg) |
+| ![The Market](screens/market.jpg) | ![A lesson](screens/lesson.jpg) |
+| ![Settings](screens/settings.jpg) | ![The front page](screens/front.jpg) |
+
+**What stays:** every place and what it does, the cartoon spirit, each guild's color. The halls have the two rooms of [ADR 0070](../../decisions/0070-two-rooms-in-each-hall.md) and the house is [ADR 0069](../../decisions/0069-your-house-seen-from-the-corner.md)'s, both still proposed.
+
+**What is new:**
+- **One board for everything:** the cream sign with cut corners and an ink line, for signs, panels, buttons and bars. Titles are in Rakkas (OFL 1.1), text in Alegreya Sans as today. No glow, gradient, blur, pill or all-caps label. The board is plain CSS and small SVG files, so the app could use it as it is.
+- **Color means something:** gold is what to do next, the rest is the place's own color, red text is what you can't pay for yet.
+- **The bar at the top is cream** instead of dark wood, on every screen.
+- **The Market's wares** are drawn as things, not on a figure.
+- **Settings** has two columns on a computer, one on a phone.
+
+**Only examples:** the names, the note, the amounts, "Sea-blue sofa" as a ware, and the lesson's two words. Indigo dye costs 60 in the game; it shows 30 here so one price can be paid.
+
 ## A3: the approved look, with new signs, paths and people (2026-12-22)
 
 Adam: "I dont like the signs tho and i think we should add some kind off routes the the areas you canc go to to indicate that", then: "Good. Now i noticed the character models are still to round and thats what i think makes them lookvibecoded, rwork them".
@@ -75,18 +101,13 @@ Today, for comparison:
 
 ![Today's square](today.jpg)
 
-## The halls, a first draft (B1)
-The Caravanserai's courtyard and common room, and the Tower's ground floor and lamp room, two rooms per hall as in [ADR 0070](../../decisions/0070-two-rooms-in-each-hall.md). Adam hasn't seen these. They stand empty until he has picked the people. No signs, bars or panels are on them yet; the faults still to fix are in HANDOFF item 250.
-
-![Four rooms, each on a computer and a phone](B1-rooms-draft.jpg)
-
 ## Not settled yet
-- **The panels** are an earlier trial (flat wood, Rakkas lettering, OFL 1.1). They should come to match the cream signs.
+- **The panels in A3 and earlier** are an earlier trial (flat wood). B1's cream boards take their place.
 - **Signs moved** to stand by the paths, and the view shows no sky.
 - **The traveler's clothes.** Players dress their traveler, so every hair, skin, garment and hat in the app needs a cut version of the new body; `mockup/people.py` shows only ten examples.
 - **Faint gray smudges** on the first three samples (gone in A2) are the current app's texture showing through the trial, not part of the drawings.
 - **Still pictures only.** The figures are part of the picture here; lit places and walking are not drawn.
-- **How it would ship is open.** The app paints in the browser with no image files ([ADR 0025](../../decisions/0025-city-painted-in-the-browser.md)); these are pictures, about 350 to 550 kB each as JPEG with the panels. The chosen look needs its own decision, with size and iPhone memory measured.
+- **How it would ship is open.** The app paints in the browser with no image files ([ADR 0025](../../decisions/0025-city-painted-in-the-browser.md)); these are pictures, about 350 to 550 kB each as JPEG with the panels. The pictures alone, without panels, are 46 to 107 kB each for a phone (780×1688) and 57 to 196 kB for a computer (1920×1080) as AVIF at quality 60 (WebP at 80: 78 to 158 and 94 to 275 kB; measured 2026-12-22). The chosen look needs its own decision, ADR 0071, with iPhone memory measured.
 
 ## How they were made
-`mockup/`: simple models in Blender's Python module (`bpy` 5.3.0), photographed as flat color, corners, depth and shadow, then inked and colored in Python. All shapes are our own. A3 is `D` in the scripts, `E` without friends; `people.py` holds the people and `sheet.py` their close-up (`S`). `rooms.py` holds the hall rooms (`rooms.py court w 2`, then `draw.py court-w 2`; `p` for the phone). From `mockup/`, `scene.py D 2` then `draw.py D 2` write the picture into `out/`. Needs `bpy`, `numpy`, `scipy`, `OpenEXR` and `Pillow`. `app/run.sh <empty folder> "look [DE]"` then photographs it in a throwaway copy of the app, on a computer and a phone.
+`mockup/`: simple models in Blender's Python module (`bpy` 5.3.0), photographed as flat color, corners, depth and shadow, then inked and colored in Python. All shapes are our own. A3 is `D` in the scripts, `E` without friends; `people.py` holds the people and `sheet.py` their close-up (`S`). `rooms.py` holds the hall rooms (`rooms.py court w 2`, then `draw.py court-w 2`; `p` for the phone). From `mockup/`, `scene.py D 2` then `draw.py D 2` write the picture into `out/`. The names, bars and panels are a web page over those pictures: `node screens/shoot.cjs [names]` photographs it at both sizes (its fonts, copied into `screens/fonts/`, are not in git). Needs `bpy`, `numpy`, `scipy`, `OpenEXR` and `Pillow`. `app/run.sh <empty folder> "look [DE]"` then photographs it in a throwaway copy of the app, on a computer and a phone.
