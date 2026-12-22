@@ -84,6 +84,16 @@ describe('the changed specs', () => {
     expect(out.stderr).toMatch(/^::warning .*tests\/e2e\/a\.spec\.ts/);
   });
 
+  it('count deleted lines too: a spec that lost a wait is a changed spec', () => {
+    start();
+    write('tests/e2e/z.spec.ts', 20);
+    const base = commit();
+    write('tests/e2e/z.spec.ts', 2);
+    write('tests/e2e/a.spec.ts', 1);
+    commit();
+    expect(run(base, '1').stdout).toBe('tests/e2e/z.spec.ts\n');
+  });
+
   it('fail, rather than come back empty, when the base can’t be read', () => {
     start();
     expect(run('0000000000000000000000000000000000000000', '6').status).not.toBe(0);

@@ -32,7 +32,7 @@ The release PR for v1.1.0 (#371), which runs every spec on the phone too, took 7
 ## No hidden retries (#1087)
 - **A failed browser test is a failed run.** `playwright.config.ts` has `retries: 0`: until 2026-12-22 CI ran a failure once more and counted a pass, so a flaky test went unseen.
 - **A changed spec runs 5 times** (`--repeat-each 5`), its `@timing` tests apart on one worker, so a new or edited test that only passes sometimes fails on its own PR. A change to a helper (`fixtures.ts`, the fakes) repeats nothing.
-- **The cap is 6 spec files** (`scripts/changed-specs.sh`), the most changed first. Past it, the run stays green for the rest, which run once as usual, and says so: a warning on the PR's checks and in the job's summary names each file not repeated. The job stops at 25 minutes.
+- **The cap is 6 spec files** (`scripts/changed-specs.sh`), the most changed (lines added plus deleted) first, counted against the base in GitHub's merge commit. Past it, the run stays green for the rest, which run once as usual, and says so: a warning on the PR's checks and in the job's summary names each file not repeated. The job stops at 60 minutes: six big specs (home, admin, hud, welcome, guide, inn-chat) on two projects, five times each, are estimated at 35 to 40 minutes, not yet measured on CI, and runs are free.
 - **A release PR repeats nothing:** its specs were repeated on their own PRs into `dev`.
 
 ## Cost

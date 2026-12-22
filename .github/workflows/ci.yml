@@ -52,7 +52,7 @@ jobs:
 
   browser:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: ${{ matrix.part == 'changed specs' && 25 || 15 }}
+    timeout-minutes: ${{ matrix.part == 'changed specs' && 60 || 15 }}
     strategy:
       fail-fast: false
       matrix:
@@ -95,7 +95,11 @@ jobs:
             specs=''
             if [ "$GITHUB_BASE_REF" != main ]; then
               # On its own line: a failure here must fail the step, not read as "none".
-              list=$(bash scripts/changed-specs.sh "$BASE")
+              # HEAD is GitHub's merge commit, and its first parent the base it merged:
+              # base.sha can lag behind, and dev's own specs would take the PR's places.
+              git rev-parse -q --verify 'HEAD^2' >/dev/null ||
+                { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
+              list=$(bash scripts/changed-specs.sh 'HEAD^1')
               specs=$(echo "$list" | xargs)
             fi
             if [ -n "$specs" ]; then full=true; fi
