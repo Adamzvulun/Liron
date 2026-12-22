@@ -8,7 +8,7 @@
 # included, are free.
 #
 # Fast (2026-11-18, Adam: "16 minutes is way too long"): jobs side by side instead of one
-# after another. `check` (lint, types, unit tests), the browser tests in three parts, the
+# after another. `check` (lint, types, unit tests, and the new tests on the old code), the browser tests in three parts, the
 # `@timing` tests alone, and the specs the PR changed, five times each. Each job pays its own set-up, so the total minutes stay about what one
 # long job cost, while the wait is the longest job's. On a PR into `dev` the phone runs only the
 # specs that check the phone (PHONE_SPECS in playwright.config.ts); a release PR into `main`
@@ -30,9 +30,11 @@ jobs:
     # A standard runner: 2 CPUs and 8 GB, free on a public repo (and $0.005 a minute on a private
     # one, against $0.006 for x64). Playwright ships Chromium for arm64 Ubuntu 24.04.
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -49,6 +51,13 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # The PR's new tests must fail on the old code (#1088). HEAD is GitHub's merge commit, and
+      # its first parent the base it merged. A release PR's tests did this on their own PRs.
+      - if: github.base_ref != 'main'
+        run: |
+          git rev-parse -q --verify 'HEAD^2' >/dev/null ||
+            { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
+          node scripts/red-then-green.ts 'HEAD^1' HEAD
 
   # Planted bugs the tests must catch (#1089, docs/process/CI.md): every listed rule file, on every
   # pull request. No job-level `if`: the job must end in success, never skipped.
