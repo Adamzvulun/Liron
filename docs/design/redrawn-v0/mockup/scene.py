@@ -39,6 +39,7 @@ def A():
     for px,py,r in((0,1060,1.5),(1915,1050,1.6)): x,y=c.G(px,py); bush(x,y,0,r,seed=3)
     add([(-60,-30,0),(60,-30,0),(60,90,0),(-60,90,0)],[(0,1,2,3)],'#E2BF88',-1)
     return c,(-.62,-.42,.66)
+from people import folk,YOU,NOUR,FOLK,BUILD; CUT=BUILD['cut']
 FRIENDS=[(778,780,40,dict(coat='#B8503C',skin='#C98A5A',hair='#2E1C16',bun=1)),(852,758,-40,dict(coat='#5F8A4A',skin='#F0B884',hair='#C98A3A')),(1245,790,38,dict(coat='#7A5A9C',skin='#8A5534',hair='#22161A')),(1322,790,-38,dict(coat='#D99A32',skin='#E8AC78',hair='#5A3018',hat='#8A5A30')),(692,930,30,dict(coat='#34699A',skin='#A5663E',hair='#2E1C16',hat='#C2503A')),(850,995,20,dict(coat='#C46A8A',skin='#F3C49A',hair='#8A3A22',bun=1)),(1160,1005,-25,dict(coat='#3F7F6A',skin='#C98A5A',hair='#3A241A')),(1300,985,-35,dict(coat='#8A5A3A',skin='#F0B884',hair='#D9B25A'))]
 def lamp(px,py,c):
     with c.at(px,py): cyl(0,0,0,.2,.14,'#6E5A48',n=20); tube([(0,0,.1),(0,0,2.35)],.06,'#4A3326'); box(0,0,2.3,.8,.08,.08,'#4A3326'); lantern(-.36,0,1.72,.9); lantern(.36,0,1.72,.9)
@@ -50,29 +51,75 @@ def bench(px,py,rz,c):
 def pot(px,py,c):
     with c.at(px,py): lathe(0,0,0,[(.3,0),(.48,.5),(.52,.55)],'#C2703F',24)
     x,y=c.G(px,py); bush(x,y,.45,.5,'#6B9443',int(px))
+ROUTES=dict(tower=([(668,600),(690,640),(760,690)],'#2A8C96'),khan=([(1092,560),(1050,605),(1010,650)],'#C2503A'),house=([(345,812),(450,822),(610,800)],'#D99A32'),board=([(590,990),(640,978),(720,940)],'#7A5A9C'),market=([(1610,915),(1540,890),(1430,860)],'#C8453A'),arena=([(470,500),(560,600),(590,690),(700,745)],'#8A5A3A'))
+def near(px,py,m=46):
+    for pts,_ in ROUTES.values():
+        for (a,b),(d,e) in zip(pts,pts[1:]):
+            t=max(0,min(1,((px-a)*(d-a)+(py-b)*(e-b))/((d-a)**2+(e-b)**2)))
+            if math.hypot(px-a-t*(d-a),(py-b-t*(e-b))*1.6)<m: return True
+def route(c,pts,col,w=.62):
+    P=[Vector((*c.G(*p),0)) for p in pts]; L=[]
+    for i in range(len(P)-1):                       # a soft curve through the points
+        a,b,d,e=P[max(i-1,0)],P[i],P[i+1],P[min(i+2,len(P)-1)]
+        for k in range(12):
+            t=k/12; L.append(.5*((2*b)+(d-a)*t+(2*a-5*b+4*d-e)*t*t+(3*b-a-3*d+e)*t**3))
+    L.append(P[-1]); D=[0]
+    for a,b in zip(L,L[1:]): D.append(D[-1]+(b-a).length)
+    def at_(d):
+        i=max(j for j in range(len(D)) if D[j]<=d+1e-6); i=min(i,len(L)-2); v=(L[i+1]-L[i]).normalized(); return L[i]+v*(d-D[i]),Vector((-v.y,v.x,0))
+    def strip(d0,d1,s0,s1,z,cc,lw,id=None):
+        n=max(1,int((d1-d0)/.15)); v=[]; 
+        for k in range(n+1):
+            p,q_=at_(d0+(d1-d0)*k/n); v+=[tuple(p+q_*s0+Vector((0,0,z))),tuple(p+q_*s1+Vector((0,0,z)))]
+        add(v,[(2*k,2*k+1,2*k+3,2*k+2)[::-1] for k in range(n)],cc,lw,id=id)
+    T=D[-1]; strip(0,T,-w-.13,w+.13,.022,'#F0D6A4',1)
+    n=max(2,round(T/.62)); g=T/n
+    for k in range(n):
+        cuts=(-w,-.12+.1*(k%3),w) if k%2 else (-w,-w/3-.05,w/3+.08,w)
+        for a,b in zip(cuts,cuts[1:]): strip(k*g+.03,(k+1)*g-.03,a+.03,b-.03,.035,q.choice(('#D69A66','#CB8C5A','#DDA673','#D1935F')),.6)
+def disc(x,y,z,r,d,cc,lw=1): plate(x,y,0,[(r*math.cos(R(a)),z+r*math.sin(R(a))) for a in range(0,360,12)],[],d,cc,lw)
+def sign(c,cx,cy,w,base,col,icon,h=34):
+    """one post: a round emblem in the place's color, its name on a slim painted board below"""
+    u=36/1920; x,y=c.G(cx,base); W_=w*u; H_=h*u/.866; z=(base-cy)*u/.866-H_/2; m=z+H_+.43; e=.14
+    with at(x,y):
+        cyl(0,.1,0,.085,m,'#7A4A28',n=14); cyl(0,.1,0,.17,.12,'#8E8274',n=16)
+        plate(0,0,0,[(-W_/2,z),(W_/2,z),(W_/2+e,z+H_/2),(W_/2,z+H_),(-W_/2,z+H_),(-W_/2-e,z+H_/2)],[],.12,'#F9E9C4')
+        disc(0,0,m,.5,.14,'#F9E9C4'); disc(0,-.09,m,.41,.06,col,.7); k='#FFF6DC'; y0=-.15
+        if icon=='morse': disc(-.17,y0,m,.09,.04,k,.5); box(.1,y0,m-.08,.28,.05,.16,k,.5)
+        if icon=='cup': tube(curve(lambda t:(.14+.13*math.sin(t*3.14),y0,m+.1-.2*t),8),.032,k,lw=.5); plate(-.03,y0,0,[(-.13,m-.18),(.13,m-.18),(.19,m+.15),(-.19,m+.15)],[],.05,k,.6)
+        if icon=='home': plate(0,y0,0,[(-.16,m-.2),(.16,m-.2),(.16,m+.02),(.24,m+.02),(0,m+.25),(-.24,m+.02),(-.16,m+.02)],[],.05,k,.6)
+        if icon=='note': plate(0,y0,0,rect(0,m-.22,.34,.42),[],.04,k,.6); disc(0,y0-.04,m+.13,.05,.03,col,.4); box(0,y0-.03,m-.04,.2,.03,.03,col,.3); box(0,y0-.03,m-.13,.2,.03,.03,col,.3)
+        if icon=='fruit': disc(0,y0,m-.04,.2,.05,k,.6); ball(.08,y0-.03,m+.2,.08,'#8FB04E',(1.4,.4,.6),lw=.4)
+        if icon=='flag': box(-.13,y0,m-.25,.05,.05,.5,k,.4); add([(-.1,y0-.03,m+.25),(-.1,y0-.03,m-.03),(.25,y0-.03,m+.11)],[(0,1,2)],k,.6)
+SIGNS=[(808,590,126,648,'#2A8C96','morse',38),(975,586,138,652,'#C2503A','cup',58),(412,884,116,940,'#D9902A','home',38),(428,1010,132,1062,'#7A5A9C','note',38),(1502,980,84,1038,'#C8453A','fruit',38),(545,468,96,524,'#8A5A3A','flag',34)]
 def D(friends=True):
     """A, spaced out: buildings around the rim, an open round plaza in the middle"""
     c=Cam(p=30,ortho=36); o=dict(warm,side=1,house=(4.3,4.3,2.3,2.2,2.3,.45),tower=(1.55,1.25,7.2,1.05),tprof=[(1.62,0),(.95,.95),(.1,2.7)],khan=(9.4,5.2,4.5,3.9,5.3,2.2,3.7),domes=(1.45,.8),rows=6)
     with c.at(312,775,45,1.0): house(o)
     with c.at(668,560,0,.95): tower(o)
-    with c.at(1085,540,-45,.96): khan(o)
-    with c.at(505,850,45,1.05): board(o)
+    with c.at(1125,540,-45,.96): khan(o)
+    with c.at(560,1000,45,1.05): board(o)
     with c.at(1640,925,-45,1.05): stall(o,'#D24A38')
     with c.at(1850,770,-45,1.0): stall(o,'#2A8C96',1,3.2)
-    with c.at(400,1030,45,.85): plot(o)
+    with c.at(225,1040,45,.85): plot(o)
     with c.at(1530,720,-45,.85): plot(o)
     x,y=c.G(1010,845)
     with at(x,y): cyl(0,0,0,8.3,.05,'#CFA067',n=120); cyl(0,0,.05,7.75,.03,'#F1D6A2',n=120); cyl(0,0,.08,5.15,.02,'#DDB47C',n=100,lw=.6); cyl(0,0,.1,4.85,.02,'#F1D6A2',n=100,lw=.6)
     with at(0,0,.1): compass(x,y,2.1,0)
-    with c.at(1010,855,0,1.25): person(0,0,.24,15,1)
-    with c.at(1128,815,0,1.2): person(0,0,.12,-24,1,'nour')
+    with c.at(1010,855,0,1.15): 
+        with at(0,0,.24,15): folk(YOU,CUT)
+    with c.at(1140,812,0,1.07):
+        with at(0,0,.12,-20): folk(NOUR,CUT)
     if friends:
-        for px,py,r,l in FRIENDS:
-            with c.at(px,py,0,1.12): person(0,0,.1,r,1,l)
-    for a in((1462,800),(840,628),(1345,655)): lamp(*a,c)
-    bench(925,632,0,c); bench(616,945,62,c); bench(1440,900,-62,c)
-    for a in((1010,628),(1385,690)): pot(*a,c)
-    for px,py in((70,930),(1480,1000),(1430,1022)): x,y=c.G(px,py); barrel(x,y,1)
+        for (px,py,r,_),l in zip(FRIENDS,FOLK):
+            with c.at(px,py,0,1.03):
+                with at(0,0,.1,r*.7): folk(l,CUT)
+    for a in((1462,770),(1372,670)): lamp(*a,c)
+    for p,cc in ROUTES.values(): route(c,p,cc)
+    for a in SIGNS: sign(c,*a)
+    bench(712,1040,50,c); bench(1392,985,-52,c)
+    for a in((1195,640),(1400,700)): pot(*a,c)
+    for px,py in((80,935),(1800,990),(1752,1012)): x,y=c.G(px,py); barrel(x,y,1)
     with c.at(1530,600,0,.85): palm(4.8)
     with c.at(230,430,0,.66): arena(o,8.0,3)
     for a in range(-24,25):
@@ -87,7 +134,7 @@ def D(friends=True):
             with at(X,Y,0,q.choice((45,-45)),q.uniform(.86,1)): cottage(o,q.choice(['#C8453A','#D0703A','#2A8C96','#7A5A9C','#C8453A','#D0703A']),q.uniform(2.7,3.2),q.uniform(2.8,3.3),q.uniform(1.9,3.2),q.uniform(1.4,1.8),q.random()<.25)
     for i in range(190):
         px,py=q.uniform(0,1920),q.uniform(480,1070)
-        if math.hypot((px-1010)/540,(py-845)/285)<1: continue
+        if math.hypot((px-1010)/540,(py-845)/285)<1 or near(px,py) or near(px+45,py): continue
         X,Y=c.G(px,py)
         for k in range(q.choice((2,3,4))): slab(X+.84*k,Y+.5*(k%2),.4,.33,'#D9B27A',i*9+k)
     for px,py,r in((0,1065,1.7),(1915,1060,1.8)): x,y=c.G(px,py); bush(x,y,0,r,seed=3)

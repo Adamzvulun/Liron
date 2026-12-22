@@ -1,6 +1,6 @@
 # Handoff for the next Claude session
 
-- **Latest:** 2026-12-21, **start at item 248**: a look of the site's own: three looks first, and Adam picks one before he sleeps; then planning goes on without him. Before it, item 247: the audit, Your House, the halls and the square are planned and filed; everything waits for Adam's go. Before it, item 246: the audit and Your House planned. Before it, item 245: Adam approved the plan of item 244 and asked for three more things to plan, with no building. Before it, item 244 (his five things planned), item 243 (the iPhone crash, the handoff format), item 242: #937 built (mark an error fixed, Happening or Quiet) and #819 built; `/away` goes on with #820, #821, then epic #825 (#826–#829). Before it: item 241 (retro 14, #60 applied; #61–#63 wait for Adam), item 240 (the keeper's room built on dev), item 239 (the room half built).
+- **Latest:** 2026-12-22, **start at item 249**: Adam approved the look (A, from the corner, open plaza), plan only; the other screens, ADR 0071, the plan and the issues are next, without him. Before it, item 248: three looks first, then planning without him. Before it, item 247: the audit, Your House, the halls and the square are planned and filed; everything waits for Adam's go. Before it, item 246: the audit and Your House planned. Before it, item 245: Adam approved the plan of item 244 and asked for three more things to plan, with no building. Before it, item 244 (his five things planned), item 243 (the iPhone crash, the handoff format), item 242: #937 built (mark an error fixed, Happening or Quiet) and #819 built; `/away` goes on with #820, #821, then epic #825 (#826–#829). Before it: item 241 (retro 14, #60 applied; #61–#63 wait for Adam), item 240 (the keeper's room built on dev), item 239 (the room half built).
 - **Written:** 2026-11-03, during the overnight run; updated 2026-11-15 at the end of a session (items 54–59) and in the next session (items 60–64); updated 2026-11-04 (Arabic sprint, review fixes) and 2026-11-05 (the review's last items #120–#122; Adam's findings #123–#126, fixed in #128–#131), 2026-11-06 (the Groq check) and 2026-11-09 (E10: ADRs 0032–0034, #47, #46; that night E12 and E11). Adam told Claude to keep working through the plan, make the calls he'd make, research what needs researching, and keep working properly with git.
 - **Read first:** [STATUS](STATUS.md) for the full picture and the environment facts, then this file for what just happened and what's next.
 - **Starting prompt:** [next-session-prompt.md](next-session-prompt.md) is what Adam pastes to start the next session.
@@ -1046,7 +1046,7 @@
    - **Vercel:** `SONGS_CLAUDE_MONTHLY_USD` defaults to 10 (`api/song.ts`), which matches Claude's new $10 cap, so Adam need not set it.
 
 
-249. **2026-12-21 (session W248): Adam picked look A, from the corner; the roomier version A2 waits for the last yes. Planning only; no app code changed.** The prompt in item 248 still holds, with these messages of his on top, word for word, newest last:
+249. **2026-12-22 (session W248): the look is approved: A, from the corner, with an open plaza. Plan only; no app code changed.** The prompt in item 248 still holds, with these messages of his on top, word for word, newest last:
    > I didnt tell you to create a whole new design / I told you to make the make the current design look less vibecoded, unslop. / Make it look not generic / While keeping the design patterms and language, layout and functionality.
 
    > Now you went to the other side / I mean rework the drawings and design. Create it anew but in the same spirit and concept, not same art style, new models and stuff, like you reworked the house type of stuff
@@ -1055,10 +1055,16 @@
 
    > A is the best / But i i think that we neeed apace out a little bit / Think about other games that have a public lobby / They have more space in the center for people to stand.
 
-   - **A2, drawn after that:** an open round plaza, the buildings on its edge, eight friends standing in it.
-   - **Done:** [three samples](../design/redrawn-v0/README.md), cartoon, new models, the square on a computer and a phone: A from the corner like Your House, B crooked storybook, C lamplit evening. Claude recommends A.
-   - **Dropped:** three whole new designs, a restyle of the panels only, and a realistic 3D miniature.
-   - **Next step:** Adam says yes to A2 or asks for a change. Ask "After you approve, plan only, or also build?" Then draw the other screens in that style, write ADR 0071 (it may amend ADR 0025, no image files, and for C ADR 0006, outlines), plan it into the build order, and go on with the prompt's steps 2 to 4.
+   > Looks good, plan only / I dont like the signs tho and i think we should add some kind off routes the the areas you canc go to to indicate that
+
+   > Good / Now i noticed the character models are still to round and thats what i think makes them lookvibecoded, rwork them
+
+   - **Answered:** "plan only, or also build?" is **plan only**. Don't ask again; nothing is built until he says go.
+   - **Done:** [A3](../design/redrawn-v0/README.md), the approved look with new signs (post, badge, small board), brick paths to the six places you can enter, and new people (cut shapes, an outline and a pose each). Sent to him; he hasn't answered on the new people. Don't wait for it: if he asks for a change, do that first.
+   - **Dropped:** looks B and C, three whole new designs, a restyle of the panels only, a realistic 3D miniature.
+   - **Next step, in this order:** (1) draw the other screens in this look as pictures (courtyard, tower hall, Your House, Market, front page, a lesson, Settings), with panels that match the cream signs; (2) ADR 0071, the look and how it ships: pictures would amend ADR 0025 (no image files), so measure size and iPhone memory, and say how a dressed traveler, friends, lit places and movement work; (3) the plan, then epics and issues of 30–60 minutes, placed in [the build order](../research/home-places-quality-2026-12-21.md) with the filed issues it changes or should come before; (4) steps 3 and 4 of the prompt: use the site as a player, plan real needs, and the morning report; (5) `reviewer`, one epic at a time, then the docs PR into `dev`.
+   - **Already found for the write-up:** what makes today's look generated: cream cards with Cinzel small caps, brown and terracotta, the same centered card everywhere, all-caps labels, middle dots, glows and pills, colored left bars, stock flat-front half-timbered houses, soft gradients, round dolls. Sources: codexdesign.io/guides/ai-ui-design-tells, falia.co/en/insights/web-design/spot-ai-built-website, 925studios.co, prg.sh, superdesign.dev. The plaza's sources are in the design README. An accessibility check of the trial panels found one real fault: the giver's name on the Notice Board has too little contrast.
+   - **Decisions while Adam was away:** one body style for everyone rather than three samples to pick from, since he asked for a rework of an approved look (undo: `git revert` of the A3 commit). No path to the empty plots.
 
 248. **2026-12-21 (end of W247): W248 makes three looks, Adam picks one and goes to sleep, and it plans on without him. Planning only.** He starts it himself by pasting [the prompt](next-session-prompt.md). His words, whole (finishing W247 and the prompt are done, the rest is W248's):
 

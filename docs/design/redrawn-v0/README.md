@@ -1,15 +1,28 @@
 # The city redrawn: three samples (2026-12-21)
 
-**Status:** Adam picked **A** and asked for more room; **A2** below is that version and waits for the last yes. Nothing in the app changed.
+**Status:** Adam approved **A, from the corner, with the open plaza** on 2026-12-22 ("Looks good, plan only"). He then asked for new signs, paths to the places and new people; **A3** below has all three. Nothing in the app changed, and nothing is built until he says go.
+
+## A3: the approved look, with new signs, paths and people (2026-12-22)
+
+Adam: "I dont like the signs tho and i think we should add some kind off routes the the areas you canc go to to indicate that", then: "Good. Now i noticed the character models are still to round and thats what i think makes them lookvibecoded, rwork them".
+
+![The people, close up](A3-people.jpg)
+![The square with eight friends](A3-friends.jpg)
+![Only you and Nour](A3-quiet.jpg)
+![On a phone, with friends and without](A3-phones.jpg)
+![The whole square without the panels](A3-whole.jpg)
+
+- **People are cut, not blown up.** No ball heads, ball hands or tube arms: every part is a faceted shape with flat sides. The heads are smaller and the legs longer, the faces have a jaw, a nose and brows, and the pink cheek dots are gone.
+- **You can tell each one by the outline alone:** a braid, a brimmed hat, a wrapped scarf, a robe, a vest, a wide or a narrow build, and a pose each (hand on hip, waving, arms folded) instead of ten copies of one doll. You keep the teal coat; Nour keeps the blue robe, gray hair and lantern.
+- **One sign for every place:** a post, a round badge in the place's color with its picture, and a small cream board with its name. The names are real text laid over the drawing.
+- **Brick paths** run from the plaza to the six places you can enter. The two empty plots have none, so a path always means "you can go here".
+
 
 ## A2: A with an open plaza (2026-12-22)
 
 Adam: "A is the best. But i i think that we neeed apace out a little bit. Think about other games that have a public lobby. They have more space in the center for people to stand."
 
 ![A2 with eight friends in the square](A2-friends.jpg)
-![A2 with only you and Nour](A2-quiet.jpg)
-![A2 on a phone, with friends and without](A2-phones.jpg)
-![A2, the whole square without the panels](A2-whole.jpg)
 
 - **An open round plaza**, about three times as wide as the compass circle it replaces. All eight friends the square shows at most (`FRIEND_SPOTS`) stand in it with room to spare, and on a phone they all fit in the first view.
 - **The buildings moved to its edge** and are drawn about a fifth smaller; the people stay the same size. Benches, lamps and plants sit on the rim.
@@ -38,11 +51,12 @@ Today, for comparison:
 ![Today's square](today.jpg)
 
 ## Not settled yet
-- **The panels and signs** are an earlier trial (flat wood, Rakkas lettering, OFL 1.1), the same in all three. They follow whichever sample wins.
-- **A moves some signs** (the Caravanserai's, the Signal Tower's) to sit under the turned buildings, and shows no sky.
+- **The panels** are an earlier trial (flat wood, Rakkas lettering, OFL 1.1). They should come to match the cream signs.
+- **Signs moved** to stand by the paths, and the view shows no sky.
+- **The traveler's clothes.** Players dress their traveler, so every hair, skin, garment and hat in the app needs a cut version of the new body; `mockup/people.py` shows only ten examples.
 - **Faint gray smudges** on the first three samples (gone in A2) are the current app's texture showing through the trial, not part of the drawings.
-- **Still pictures only.** The figures are part of the picture here; the traveler's clothes, friends, lit places and walking are not drawn.
+- **Still pictures only.** The figures are part of the picture here; lit places and walking are not drawn.
 - **How it would ship is open.** The app paints in the browser with no image files ([ADR 0025](../../decisions/0025-city-painted-in-the-browser.md)); these are pictures, about 350 to 550 kB each as JPEG with the panels. The chosen look needs its own decision, with size and iPhone memory measured.
 
 ## How they were made
-`mockup/`: simple models in Blender's Python module (`bpy` 5.3.0), photographed as flat color, corners, depth and shadow, then inked and colored in Python. All shapes are our own. A2 is `D` in the scripts, `E` without friends. `scene.py A 2` writes the passes and `draw.py A 2` the picture, both into `mockup/out/`. Needs `bpy`, `numpy`, `scipy`, `OpenEXR` and `Pillow`.
+`mockup/`: simple models in Blender's Python module (`bpy` 5.3.0), photographed as flat color, corners, depth and shadow, then inked and colored in Python. All shapes are our own. A3 is `D` in the scripts, `E` without friends; `people.py` holds the people and `sheet.py` their close-up (`S`). From `mockup/`, `scene.py D 2` then `draw.py D 2` write the picture into `out/`. Needs `bpy`, `numpy`, `scipy`, `OpenEXR` and `Pillow`. `app/run.sh <empty folder> "look [DE]"` then photographs it in a throwaway copy of the app, on a computer and a phone.

@@ -3,7 +3,7 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- **Planning only (2026-12-21, HANDOFF 249):** a look of the site's own, "less ai generated": Adam picked look A, and its roomier version A2 (`docs/design/redrawn-v0/`) waits for the last yes; then planning goes on without him: more to improve like what he named. Epics and issues, no building.
+- **Planning only (2026-12-21, HANDOFF 249):** a look of the site's own, "less ai generated": Adam approved look A, from the corner, with an open plaza (`docs/design/redrawn-v0/`, A3), plan only. Next, without him: the other screens in this look, ADR 0071, the plan, then more to improve like what he named. Epics and issues, no building.
 - **Planned, not to be built until Adam says go** (2026-12-21; HANDOFF 247). The build order for everything: [the plan](../docs/research/home-places-quality-2026-12-21.md).
     1. #990 alone: an open tab breaks at a release; then #972 (approved): a false line on gems
     2. #987 a professional base, first part: #991 to #996
