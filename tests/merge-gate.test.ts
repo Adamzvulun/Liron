@@ -287,22 +287,29 @@ describe('merge gate', () => {
       put(`.git/gh-calls.${name}`, JSON.stringify(value));
     const says = (body: string | null) => answer('pull', { body });
     /**
-     * The runs of pushes to dev, newest first: the run's conclusion (null: still running) and the
-     * `checkpoint` job's (none: the run never made it).
+     * The runs of pushes to dev, newest first: the run's conclusion (null: still going) and its
+     * `checkpoint` job's (none: the run never made it). `check`: another job of the same try.
+     * `first`: the checkpoint job of an earlier try, when this is a re-run.
      */
-    const checkpoints = (...runs: [run: string | null, job?: string][]) => {
-      const workflow_runs = runs.map(([conclusion], i) => ({
+    type Run = [run: string | null, job?: string, more?: { check?: string; first?: string }];
+    const checkpoints = (...runs: Run[]) => {
+      const workflow_runs = runs.map(([conclusion, , more], i) => ({
         id: i + 1,
         path: '.github/workflows/checkpoint.yml',
-        status: conclusion ? 'completed' : 'in_progress',
+        status: conclusion ? 'completed' : 'queued',
         conclusion,
+        run_attempt: more?.first ? 2 : 1,
       }));
       // Another workflow's run on the same push is no checkpoint.
       const other = { id: 99, path: '.github/workflows/warm-cache.yml', status: 'completed' };
-      answer('runs', { workflow_runs: [{ ...other, conclusion: 'failure' }, ...workflow_runs] });
-      runs.forEach(([, job], i) => {
-        const jobs = [{ name: 'full / check', conclusion: 'success' }];
-        if (job) jobs.push({ name: 'checkpoint', conclusion: job });
+      answer('runs', {
+        workflow_runs: [{ ...other, conclusion: 'failure', run_attempt: 1 }, ...workflow_runs],
+      });
+      runs.forEach(([, job, more], i) => {
+        const run_attempt = more?.first ? 2 : 1;
+        const jobs = [{ name: 'full / check', conclusion: more?.check ?? 'success', run_attempt }];
+        if (job) jobs.push({ name: 'checkpoint', conclusion: job, run_attempt });
+        if (more?.first) jobs.push({ name: 'checkpoint', conclusion: more.first, run_attempt: 1 });
         answer(`jobs-${i + 1}`, { jobs });
       });
     };
@@ -335,14 +342,17 @@ describe('merge gate', () => {
   *head.ref*) echo feature ;;
   *.body*) jq -r "$filter" "${calls}.pull" ;;
   *actions/runs\\?*)
-    # As GitHub: status=completed leaves out what is still running.
-    case "$*" in *status=completed*) only='.workflow_runs |= map(select(.status == "completed"))' ;; *) only=. ;; esac
-    out=$(jq "$only" "${calls}.runs") || exit 1
-    [ -z "$out" ] || echo "$out" | jq -r "$filter" ;;
-  */jobs*)
-    id=\${2%/jobs}
-    jq -r "$filter" "${calls}.jobs-\${id##*/}" ;;
-  *check-runs*)
+  # As GitHub: status=completed leaves out what is still running.
+  case "$*" in *status=completed*) only='.workflow_runs |= map(select(.status == "completed"))' ;; *) only=. ;; esac
+  out=$(jq "$only" "${calls}.runs") || exit 1
+  [ -z "$out" ] || echo "$out" | jq -r "$filter" ;;
+*/jobs*)
+  # As GitHub: only the last try's jobs, unless filter=all.
+  id=\${2%%/jobs*}
+  case "$2" in *filter=all*) only=. ;; *) only='(.jobs | map(.run_attempt) | max) as $last | .jobs |= map(select(.run_attempt == $last))' ;; esac
+  out=$(jq "$only" "${calls}.jobs-\${id##*/}") || exit 1
+  [ -z "$out" ] || echo "$out" | jq -r "$filter" ;;
+*check-runs*)
     # Each call sees the next snapshot (the last one stays), read with the script's own filter.
     n=$(($(cat "${calls}.seen" 2>/dev/null || echo 0) + 1)); echo "$n" >"${calls}.seen"
     while [ ! -f "${calls}.$n" ]; do n=$((n - 1)); done
@@ -396,9 +406,10 @@ describe('merge gate', () => {
       ['none has run yet', []],
       ['one is still running after a green one', [[null], ['success', 'success']]],
       ['a cancelled one follows a green one', [['cancelled'], ['success', 'success']]],
+      ['a red one was re-run and is green', [['success', 'success', { first: 'failure' }]]],
     ] as const)('merges when %s', (_, runs) => {
       verdict(sha);
-      checkpoints(...(runs as unknown as [string | null, string?][]));
+      checkpoints(...(runs as unknown as Run[]));
       expect(merge()).toContain('merged: true');
       expect(readFileSync(calls, 'utf8')).toContain('actions/runs?branch=dev&event=push');
     });
@@ -414,15 +425,50 @@ describe('merge gate', () => {
       ['one is still running after a red one', [[null], ['failure', 'failure']]],
       ['a cancelled one follows a red one', [['cancelled'], ['failure', 'failure']]],
       ['the last one never started its jobs', [['startup_failure'], ['success', 'success']]],
+      [
+        'a red one is being re-run',
+        [
+          [null, undefined, { first: 'failure' }],
+          ['success', 'success'],
+        ],
+      ],
+      [
+        'one was cancelled by hand after a job failed',
+        [
+          ['cancelled', undefined, { check: 'failure' }],
+          ['success', 'success'],
+        ],
+      ],
+      [
+        'the re-run of a red one was cancelled',
+        [
+          ['cancelled', undefined, { first: 'failure' }],
+          ['success', 'success'],
+        ],
+      ],
     ] as const)('refuses when %s, unless the text says it fixes dev', (_, runs) => {
       verdict(sha);
-      checkpoints(...(runs as unknown as [string | null, string?][]));
+      checkpoints(...(runs as unknown as Run[]));
       expect(merge()).toContain('NOT MERGED: the checkpoint on dev is red');
+      expect(merge()).toContain('see docs/process/CI.md');
       expect(merged()).toBe(false);
       says('Why.\r\nThis is no line that Fixes dev: it');
       expect(merge()).toContain('NOT MERGED: the checkpoint on dev is red');
       says('Why.\r\nFixes dev: the two tests\r\n');
       expect(merge()).toContain('merged: true');
+    });
+
+    it('reads a page of 100 checks, and never takes a longer list for green', () => {
+      verdict(sha);
+      const check_runs = Array.from({ length: 100 }, (_, i) => ({
+        name: i ? `job ${i}` : 'all checks',
+        conclusion: 'success',
+        status: 'completed',
+      }));
+      put('.git/gh-calls.1', JSON.stringify({ total_count: 101, check_runs }));
+      expect(merge()).toContain(`NOT MERGED: ${sha} has 101 checks`);
+      expect(merged()).toBe(false);
+      expect(readFileSync(calls, 'utf8')).toContain('check-runs?per_page=100');
     });
 
     it.each(['pull', 'runs', 'jobs-1'])('never takes an unreadable %s for green', (name) => {

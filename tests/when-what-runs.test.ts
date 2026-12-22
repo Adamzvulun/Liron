@@ -56,6 +56,21 @@ const pull = (change: () => void) => {
 const scope = (base = 'HEAD^1') =>
   spawnSync('bash', [script, base], { cwd: dir, encoding: 'utf8' });
 
+/** What a file imports or, a page, loads that the list would skip. */
+const skippedLoads = (file: string, text: string) => {
+  const found = file.endsWith('.html')
+    ? // A page's own paths, from the root or from where it is; not another site's.
+      text.matchAll(/(?:src|href)="(?![a-z]+:|\/\/|%|#)([^"?#]+)/g)
+    : text.matchAll(/(?:from |import\(|import |url\()['"](\.\.?\/[^'"?]+)/g);
+  return [...found].flatMap(([, path = '']) => {
+    const from = path.startsWith('/') ? `.${path}` : join(dirname(file), path);
+    const target = relative('.', resolve(from));
+    return /^(docs|\.claude|supabase)\/|\.md$|\.sh$|\.test(\.tsx?)?$/.test(target)
+      ? [`${file} loads ${target}`]
+      : [];
+  });
+};
+
 describe('which changes can reach the app', () => {
   const full = (...files: string[]) => {
     pull(() => files.forEach((file) => write(file)));
@@ -118,24 +133,27 @@ describe('which changes can reach the app', () => {
     expect([failed.status === 0, failed.stdout]).toEqual([false, '']);
   });
 
-  it('skips nothing that the app, the specs or the configs import', () => {
-    const skipped: string[] = [];
+  it('skips nothing that the app, the specs, the configs or the pages load', () => {
     const sources = globSync([
       'src/**/*.{ts,tsx,css}',
-      'tests/e2e/**/*.ts',
+      'tests/e2e/**/*.{ts,html}',
       '*.config.ts',
+      'index.html',
       'welcome/*.*',
     ]).filter((f) => !/\.test\.tsx?$/.test(f));
     expect(sources.length).toBeGreaterThan(100);
-    for (const file of sources)
-      for (const [, path = ''] of read(file).matchAll(
-        /(?:from |import\(|import |url\()['"](\.\.?\/[^'"?]+)/g,
-      )) {
-        const target = relative('.', resolve(dirname(file), path));
-        if (/^(docs|\.claude|supabase)\/|\.md$|\.sh$|\.test(\.tsx?)?$/.test(target))
-          skipped.push(`${file} imports ${target}`);
-      }
-    expect(skipped).toEqual([]);
+    expect(sources).toContain('index.html');
+    expect(sources.flatMap((f) => skippedLoads(f, read(f)))).toEqual([]);
+  });
+
+  it('sees what a page loads by src and href', () => {
+    const html = '<a href="/docs/a.md">a</a><script src="../scripts/x.sh"></script>';
+    expect(skippedLoads('welcome/index.html', html)).toEqual([
+      'welcome/index.html loads docs/a.md',
+      'welcome/index.html loads scripts/x.sh',
+    ]);
+    const fine = '<script src="/src/main.tsx"></script><a href="https://x.test/a.md">x</a>';
+    expect(skippedLoads('index.html', fine)).toEqual([]);
   });
 });
 
@@ -170,6 +188,21 @@ describe('the scope steps of ci.yml', () => {
     commit();
     expect(step('browser', 'push', '', 'changed specs')).toBe('specs=\nfull=false\n');
     expect(step('races', 'push', '')).toBe('run=true\n');
+  });
+
+  it('repeats the specs a pull request into dev changed, and none into main', () => {
+    pull(() => write('tests/e2e/a.spec.ts'));
+    const specs = (base: string) => step('browser', 'pull_request', base, 'changed specs');
+    expect(specs('dev')).toBe('specs=tests/e2e/a.spec.ts\nfull=true\n');
+    expect(specs('main')).toBe('specs=\nfull=false\n');
+  });
+
+  it.each([
+    ['supabase/x.sql', 'run=true\n'],
+    ['docs/a.md', 'run=false\n'],
+  ])('runs the races of a pull request that changes %s: %j', (file, out) => {
+    pull(() => write(file));
+    expect(step('races', 'pull_request', 'dev')).toBe(out);
   });
 
   it('fails on a pull request whose merge commit isn’t there', () => {

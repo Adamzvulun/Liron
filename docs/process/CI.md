@@ -29,8 +29,9 @@ Anything else runs everything, and so does a Markdown file in `src/`, `public/` 
 ## The checkpoint on `dev` (#1109)
 Two pull requests that are each fine can break together. So `.github/workflows/checkpoint.yml` runs on each push to `dev` and calls `ci.yml`: everything a release runs, on the phone and the computer (`PHONE_ALL=1`), and the unit tests a second time with `TZ=Pacific/Kiritimati` (14 hours ahead of UTC). Not the new tests on the old code, and no spec is repeated: those belong to pull requests.
 - **One runs, the newest waits.** A running checkpoint is never cancelled. A waiting one is cancelled when a newer merge arrives, and the newer one tests both.
-- **The result** is the job `checkpoint`. `scripts/merge-when-green.sh` reads the last finished one, after waiting for the PR’s own checks, and refuses every merge while it is red. A cancelled run is no result, none yet doesn’t block, and an answer it can’t read does.
+- **The result** is the job `checkpoint`. `scripts/merge-when-green.sh` reads the last finished one, after waiting for the PR’s own checks, and refuses every merge while it is red, a red one that is being re-run among them. A cancelled run with no failed job is no result, none yet doesn’t block, and an answer it can’t read does.
 - **The way out:** the PR that repairs `dev` has a line in its text that starts `Fixes dev:`.
+- **GitHub failed and no test did** (a runner or a download, not an assertion): Adam opens the link the script prints and clicks **Re-run failed jobs** (sessions get a 403 on a re-run). Or the next reviewed PR says `Fixes dev: GitHub failed, <run link>`, and its own checkpoint decides. A release PR from the red commit itself shows its failed checks, so it needs the re-run or a newer `dev`.
 
 `node_modules` and Playwright's Chromium are cached by the lockfile's hash, so a job doesn't spend 40 s on `npm ci` or download the browser again.
 
@@ -66,7 +67,7 @@ A test that also passes without the change proves nothing. `check` runs `scripts
 ## Cost
 - **Free since 2026-11-22: the repo is public** ([ADR 0054](../decisions/0054-the-repo-goes-public.md)). GitHub's standard hosted runners, the 2-core arm64 Linux one CI uses among them, cost nothing on a public repo.
 - So the browser tests run in three parts instead of two (a shorter wait, no cost), and the old rule to push as rarely as possible is gone. Small PRs are fine.
-- Still kept, because they make CI faster: Chromium only, the phone suite in full only on release PRs and checkpoints, PRs that can't reach the app skip the browser, and a newer push to the same branch cancels the older run.
+- Still kept, because they make CI faster: Chromium only, the phone suite in full only on release PRs and checkpoints, PRs that can't reach the app skip the browser, and a newer push to a pull request cancels its older run (a checkpoint on `dev` is never cancelled halfway).
 - *Before (2026-11-02 to 2026-11-22, private):* GitHub Free gave $12 of Actions compute a month, about 2,400 arm64 minutes; a run cost about $0.08. On 2026-11-22 runs were refused ("recent account payments have failed or your spending limit needs to be increased"), which is why the repo went public.
 
 ## "A red check blocks merging"
