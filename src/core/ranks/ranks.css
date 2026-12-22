@@ -66,7 +66,7 @@
   color: var(--ember-ink);
 }
 .rankup__go {
-  min-width: 12rem;
+  min-width: min(12rem, 100%);
   padding: 12px 22px;
   border: var(--outline-ui);
   border-radius: 12px;
