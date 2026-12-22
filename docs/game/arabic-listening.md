@@ -1,7 +1,7 @@
 # Hearing the street: sentence listening in the echo well (Phase 11)
 
 - **Status:** Built (2026-11-29); the list has 325 sentences. Research: [next-work-2026-11-23.md](../research/next-work-2026-11-23.md) §2.
-- **Epic:** Phase 11 in [PLAN.md](../process/PLAN.md).
+- **Epic:** Phase 11 in [PLAN.md](../archive/PLAN.md).
 
 ## Why
 

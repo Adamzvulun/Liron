@@ -1,6 +1,6 @@
 # The Road: one linear story for each guild
 
-- **Status:** design, decided (2026-11-16). Written by Claude as manager for [PLAN](../process/PLAN.md) task 1.2 (#310). It is the spec for tasks 1.3 (#311) and 1.4 (#312), and it fixes the story for 4.1 (#333) and 4.2 (#334). Nothing here is built yet.
+- **Status:** design, decided (2026-11-16). Written by Claude as manager for [PLAN](../archive/PLAN.md) task 1.2 (#310). It is the spec for tasks 1.3 (#311) and 1.4 (#312), and it fixes the story for 4.1 (#333) and 4.2 (#334). Nothing here is built yet.
 - **Adam's ask (2026-11-16):** "a complete storyline, so the user always knows where to go. There is always pointers to what to do next, and the user doesn't feel lost… the story is progressional and linear."
 - **Checked against the code, not the docs:** `content/*/questline.json`, `content/*/ranks.json`, `src/subjects/*/ranks.ts`, both halls' station lists, and every unlock function (`wordsOpen`, `rushOpen`, `lampOpen`, `watchOpen`, `farOpen`, `roomOpen`, `regularsToTalkTo`).
 

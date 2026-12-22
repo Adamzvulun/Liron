@@ -35,20 +35,12 @@ The release PR for v1.1.0 (#371), which runs every spec on the phone too, took 7
 - *Before (2026-11-02 to 2026-11-22, private):* GitHub Free gave $12 of Actions compute a month, about 2,400 arm64 minutes; a run cost about $0.08. On 2026-11-22 runs were refused ("recent account payments have failed or your spending limit needs to be increased"), which is why the repo went public.
 
 ## "A red check blocks merging"
-**Now possible for free (2026-11-22):** on a public repo, GitHub Free can protect branches and run rulesets, so `dev` and `main` could require a green CI before merging. That's Adam's choice (STATUS, open questions); until then the process rule below stands. *While the repo was private:* GitHub's plan page lists **protected branches for private repositories as a GitHub Pro feature** (paid). Rulesets are described for Team and Enterprise. GitHub Free for personal accounts doesn't list either for private repos. So on Free, GitHub itself **can't** block merging on a red check in this repo.
 
-**Decided (Adam, 2026-11-02): option 1, the process rule.**
+Two locks. The first asks for the review and green checks, and works today. The second is GitHub's, and is **not on until Adam imports it**: it can't ask for a review, but nobody gets round it.
 
-1. **Process rule (free, chosen):** a PR with a red check doesn't get merged. Claude never merges or asks to merge one. The red ✗ still shows on the PR.
-   - **How Claude keeps it:** `scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>"`, run in the background. It waits until every check on that commit has finished, merges only if all are green (or skipped), and stops at once on a PR that conflicts with its base (CI never starts there). It came after #621 was merged with a red check (2026-12-05).
-2. **A branch rule** (free now that the repo is public): GitHub itself refuses a red PR. Off until Adam turns it on ("maybe later", 2026-11-23); the steps are below.
-3. ~~GitHub Pro (paid)~~ and ~~make the repo public~~: no longer needed. The repo went public on 2026-11-22 ([ADR 0054](../decisions/0054-the-repo-goes-public.md)).
-
-### Steps, if Adam turns the rule on
-1. GitHub → the repo → **Settings → Branches → Add branch protection rule** (or **Settings → Rules → Rulesets → New branch ruleset**).
-2. Branch name patterns: `main` and `dev`.
-3. Turn on **Require status checks to pass before merging**, and pick the check **`check`** (the CI job name). It only appears in the list after CI has run once.
-4. Optionally turn on **Require a pull request before merging**. Save.
+1. **The merge script** (`scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>"`, run in the background). It waits until every check on that commit has finished, merges only if all are green (or skipped), and stops at once on a pull request that conflicts with its base (CI never starts there).
+   - **It also asks for a review of that exact commit** (`scripts/verdict-ok.sh`): the reviewer’s PASS, and the tester’s too when the change is one players see (`src/**/*.tsx`, `src/**/*.css`, `content/`, `public/`, `welcome/`, `index.html`). Those agents end their report with `VERDICT: PASS <full sha>` or `VERDICT: CHANGES NEEDED <full sha>`, which the `record-verdict.sh` hook saves inside `.git/` on that machine. A PASS still counts after clean merges of the base branch, not after any other commit or a resolved conflict; a CHANGES NEEDED from either agent carries across them too. With several reviewers on one commit, one’s PASS never replaces another’s CHANGES NEEDED. There is no override. `lead-guard.sh` refuses, for every agent, merging any other way (`gh pr merge`, the merge API, the merge tools) and pushing to `dev` or `main`; it catches the usual forms, not every one.
+2. **GitHub's own rule** for `dev` and `main`: a pull request with green `check`, `browser (1 of 3)` to `(3 of 3)` and `browser (timing)`, no force pushes, no deletion, nobody exempt. Adam said yes on 2026-12-22; the rule is the file [checked-work-only.json](../../.github/rulesets/checked-work-only.json), and he imports it, because Claude's sessions may not change the repo's settings ([#1085](https://github.com/Adamzvulun/Liron/issues/1085) has the clicks). Renaming one of those jobs in `ci.yml` means changing the rule too, or nothing can merge.
 
 ## The speed budget (#137, #315; set 2026-11-16)
 

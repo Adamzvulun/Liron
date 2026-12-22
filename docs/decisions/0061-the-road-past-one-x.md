@@ -24,7 +24,7 @@ Option 3. X still means something a player meets for the first time:
 | 5.0.0 | A third guild | Adam's pick of subject |
 
 - Chapters open in the order Adam unblocks them; one that opens early takes the next free X.
-- Each chapter's Y releases and details are in [VERSIONS.md](../process/VERSIONS.md), "The road ahead".
+- Each chapter's Y releases and details are in [VERSIONS.md](../archive/VERSIONS.md), "The road ahead".
 
 ## Consequences
 - The version number means something again. 2.0.0 marks the day Waymark stops being a game for one.

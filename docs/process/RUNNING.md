@@ -160,7 +160,7 @@ What the server allows, and where to look:
 - **A bad word fix.** Any player can undo it in the corner. The history is in `song_fixes`.
 - **The real cost per song** (the eval, 2026-12-09, 8 songs of 2½ to 5 minutes, the run that passed #525): a listen on `gemini-3.8-flash` costs **$0.027** on average ($0.020–0.032; about 14–28K video tokens in, 2–4K out with its thinking), and Claude's explaining **$0.096 a song**. So a new song costs about **$0.12**, once (about $0.03 when explaining falls back to Gemini). Flash's price doubles on 2027-01-01 (about $0.15 a song then). Gemini's monthly cap is $5 (AI Studio → Spend) and Claude's $10 (the Console, raised 2026-12-09): about 100 new songs a month before Claude's cap, after which explaining falls back to Gemini.
 - **Songs heard by ear** (no LRCLIB lyrics; the eval with `SONG_EVAL_BY_EAR=1`, 2026-12-09, #642): about 12–17% of words differ (song by song 4–25%; two songs score 35% because their lyrics write English words in Latin letters), median start 0.41 s, 79% of lines within 1 s. The settle (a second listen, then Claude) barely moved it on the two songs measured both ways (10.7% → 10.2%, 35.3% → 36.8%). With LRCLIB's lyrics it's 0.9% and 94–96%, so pasted lyrics (#643, the `paste` op of `api/song.ts`) are the way to fix a song LRCLIB lacks.
-- **Running the eval** (`scripts/song-eval.ts`): the 8 songs' ids are kept out of git; the last list is in HANDOFF 228's session report. A song belongs in the set only if LRCLIB's timing fits its upload: pick an upload whose YouTube title matches LRCLIB's record, and drop one whose lines are all off by the same amount or drift (that's the reference, not the listen). `SONG_EVAL_OUT=<file>` keeps the listens to replay the scoring for free. A run with Claude costs about $1.
+- **Running the eval** (`scripts/song-eval.ts`): the 8 songs' ids are kept out of git; the last list is in the session report of item 228 in [the old handoff](../archive/HANDOFF.md). A song belongs in the set only if LRCLIB's timing fits its upload: pick an upload whose YouTube title matches LRCLIB's record, and drop one whose lines are all off by the same amount or drift (that's the reference, not the listen). `SONG_EVAL_OUT=<file>` keeps the listens to replay the scoring for free. A run with Claude costs about $1.
 - **Claude refusing.** Vercel → the project → Logs, search `song: Claude refused`: the status and the API's reason. Explaining still works meanwhile, on Gemini. "Not scoped to a workspace" means `ANTHROPIC_WORKSPACE_ID` is missing ([DEPLOY](DEPLOY.md)).
 
 ## Tarab (ADR 0063)
@@ -190,16 +190,18 @@ Every Claude session, local or cloud, sets itself up from files in the repo. Not
   - installs graphify (the PyPI package `graphifyy[sql]`, pinned in the script) with `uv tool install`;
   - installs graphify's git hooks;
   - updates or builds the code graph in `graphify-out/` (about 15 s from nothing; gitignored);
-  - prints one line: graphify's version, the graph's age, whether ponytail is on, and `autoCompactWindow`.
+  - prints one line: graphify's version, the graph's age, whether ponytail is on, the open asks (counts and the one in front, `scripts/asks.sh`) and `autoCompactWindow`;
+  - after a compaction, counts it, and from the second says to move to a fresh session.
 
   A failed step is logged to `graphify-out/session-start.log` and the session goes on.
+- **Asks and guards** (tested by `tests/asks.test.ts` and `tests/lead-guard.test.ts`): Adam's asks are GitHub issues labeled `ask`, read by `scripts/asks.sh` (`list`, `front`, `check`, `claim <n>`). `.claude/hooks/lead-guard.sh` keeps the main session's edits to docs and the team's own files, refuses stand-in agent types, and refuses every agent a merge or a push to `dev` or `main` outside `scripts/merge-when-green.sh`; `.claude/hooks/keep-going.sh` stops a session from ending its turn while the ask in front has work it should do or hand on. Both are registered in `.claude/settings.json`.
 - **Also from graphify:**
   - its skill in `.claude/skills/graphify/`;
   - two PreToolUse hooks and a compact-time SessionStart hook (`graphify hook-guard`) in `.claude/settings.json`, which nudge Claude to ask the graph before grepping;
   - `.gitattributes` (a merge rule for the graph file).
-- **Compaction:** `"autoCompactWindow": 300000` in `.claude/settings.json`, and in the long-running agents' frontmatter. Lowered from 450000 on 2026-12-12 (Adam): the main session re-sent a median 244k tokens a step, about 70% of all usage; 300000 compacts sooner without forgetting as often as 200000 would.
+- **Compaction:** `"autoCompactWindow": 300000` in `.claude/settings.json`. Lowered from 450000 on 2026-12-12 (Adam): the main session re-sent a median 244k tokens a step, about 70% of all usage; 300000 compacts sooner without forgetting as often as 200000 would.
 - **Upgrading graphify:** change the version in the script. It must be at least two weeks old (ADR 0030).
 - **Removing it:**
   1. Delete the `.claude/hooks/session-start.sh` entry and the three `hook-guard` entries from `.claude/settings.json`.
-  2. Delete the script, `.claude/skills/graphify/`, the `.gitattributes` line, the graph section in `.claude/CLAUDE.md` and the graph lines in the agents and ROSTER.
+  2. Delete the script, `.claude/skills/graphify/`, the `.gitattributes` line, the graph section in `.claude/CLAUDE.md` and the graph lines in the agents.
   3. Run `graphify hook uninstall` and `uv tool uninstall graphifyy` in any session that had it.

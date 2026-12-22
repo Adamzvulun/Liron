@@ -3,7 +3,7 @@
 - **Status:** Released in v1.16.0 (2026-12-09). Code: `src/subjects/arabic/song/` and `api/song.ts`.
 - **Research:** [song-karaoke-2026-11-23.md](../research/song-karaoke-2026-11-23.md). Part 2 has the tests on real songs. Part 3 covers songs no one has written down, and Claude.
 - **Decision:** [ADR 0059](../decisions/0059-songs-from-youtube.md), Accepted.
-- **Epic:** Phase 15 in [PLAN.md](../process/PLAN.md), after Phase 14.
+- **Epic:** Phase 15 in [PLAN.md](../archive/PLAN.md), after Phase 14.
 
 ## Why
 
