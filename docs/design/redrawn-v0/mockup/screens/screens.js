@@ -8,7 +8,7 @@ const badge=(i,c)=>`<span class="badge" style="--c:var(--${c})">${I[i]}</span>`,
 const coin=L('<circle cx="12" cy="12" r="9" fill="#F0B13C" stroke="#1F110A"/><path d="M12 8v8" stroke="#1F110A"/>','class="coin"'),gem=L('<path d="M7 4h10l4 6-9 11L3 10z" fill="#58B4C4" stroke="#1F110A"/><path d="M3 10h18" stroke="#1F110A"/>'),fire=L('<path d="M12 2q7 7 7 12a7 7 0 01-14 0q0-3 3-6 1 3 2 3 2-3 2-9z" fill="#E0653A" stroke="#1F110A"/>'),sand=L('<path d="M6 3h12M6 21h12M7 3q0 6 5 9-5 3-5 9M17 3q0 6-5 9 5 3 5 9"/>'),back=L('<path d="M14 5l-7 7 7 7"/>'),gear=L('<circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.300 5.300L8 8M16 16l2.700 2.700M18.700 5.300L16 8M8 16l-2.700 2.700"/>'),play=L('<path d="M8 5l11 7-11 7z" fill="currentColor"/>');
 // a drawing fills the screen; returns picture pixels -> screen pixels
 const draw=(f,iw,ih,s=Math.max(W/iw,H/ih),x=(W-iw*s)/2,y=(H-ih*s)/2)=>{scene.innerHTML=`<img src="../out/${f}.png" style="left:${x}px;top:${y}px;width:${iw*s}px">`;const g=(a,b)=>[x+a*s,y+b*s];g.s=s;return g};
-// a person of sample 1 with the feet at picture pixels a,b; k is the size, f=-1 looks left
+// a person of figs.py with the feet at picture pixels a,b; k is the size, f=-1 looks left
 const who=(g,n,a,b,k,f=1)=>{const[x,y]=g(a,b);scene.insertAdjacentHTML('beforeend',`<img class="who" src="../out/${n}.svg" style="width:${760*k*g.s}px;left:${x-200*k*g.s}px;top:${y-500*k*g.s}px;transform-origin:${200/7.6}% 50%;transform:scaleX(${f})">`)};
 const room=n=>ph?draw(n+'-p',780,1688):draw(n+'-w',1920,1080);
 const sign=(x,y,t,s='',k='',ic='',c='teal')=>{const e=document.createElement('div');e.className='sign b sm '+k;e.style.cssText=`left:${x}px;top:${y}px`;e.innerHTML=(ic?badge(ic,c):'')+`<b>${t}</b>${s?`<small>${s}</small>`:''}`;scene.append(e);const r=e.getBoundingClientRect(),m=5;if(r.left<m)e.style.left=x+m-r.left+'px';if(r.right>W-m)e.style.left=x-(r.right-W+m)+'px'};
@@ -22,7 +22,7 @@ const names=(f,s)=>[['Signal Tower',808,570,'',142],['Caravanserai',975,556,'<sp
 if(at==='square'){
  document.body.classList.add('onsq');
  const s=ph?(H-60)/1080:Math.max(W/1920,H/1080),f=ph?draw('G',1920,1080,s,W/2-965*s,0):draw('G',1920,1080);
- for(const[n,x,y,d]of[['basma',778,790,1],['lina',1258,792,-1],['nour',1150,822,-1],['you',1010,858,1],['omar',668,892,1],['sam',1322,900,-1]]){who(f,n,x,y,n==='you'?.335:.31,d);if(n==='you'||n==='nour')continue;const[a,b]=f(x,y+22);const e=document.createElement('div');e.className='sign b sm name tag';e.style.cssText=`left:${a}px;top:${b-10}px`;e.innerHTML=`<b>${n[0].toUpperCase()+n.slice(1)}</b>`;scene.append(e)}
+ for(const[n,x,y,d]of[['basma',778,790,1],['lina',1258,792,-1],['nour',1150,822,-1],['you',1010,858,1],['omar',668,892,1],['sam',1322,900,-1]]){who(f,n,x,y,n==='you'?.41:n==='nour'?.38:.367,d);if(n==='you'||n==='nour')continue;const[a,b]=f(x,y+22);const e=document.createElement('div');e.className='sign b sm name tag';e.style.cssText=`left:${a}px;top:${b-10}px`;e.innerHTML=`<b>${n[0].toUpperCase()+n.slice(1)}</b>`;scene.append(e)}
  names(f,s);
  const chips=`<span class="plate b sm chips"><span>${coin}31</span><span>${gem}2</span><span>${fire}2 days</span><span>${sand}6 of 15 min</span></span>`;
  ui.innerHTML=`<div class="top"><span class="plate b sm">${badge('person','teal')}<span>Adam, Wanderer<span style="display:flex;gap:8px;align-items:center;font-size:15px"><span class="bar"><i style="width:38%"></i></span>Level 3</span></span></span><span class="sp"></span>${ph?'':chips}<span class="btn plain sq">${gear}</span></div>${ph?`<div class="top row2">${chips}</div>`:''}
@@ -35,13 +35,13 @@ const T={court:[['scribe','The scribe’s table','Lesson 1: <span lang="ar">ا �
  ground:[['lessons','Lessons','Lesson 11: add W','now','morse'],['instant','Instant Recognition','Name it before it fades','','bolt']],
  lamp:[['codebook','Codebook','Copy whole words','','book'],['sending','Sending','Key letters by hand','','key'],['radio','Radio Room','Opens at step 60','shut','radio']]};
 if(T[at]){
- const f=room(at),kh=at==='court'||at==='common',c=kh?'red':'teal',pos=S[at+(ph?'_p':'')];who(f,'you',...{court:[985,800,.5],common:[960,850,.5],ground:[960,820,.5],lamp:[1370,830,.5,-1],court_p:[395,1180,.44],common_p:[400,1110,.44],ground_p:[395,1080,.44],lamp_p:[640,1190,.44]}[at+(ph?'_p':'')]);
+ const f=room(at),kh=at==='court'||at==='common',c=kh?'red':'teal',pos=S[at+(ph?'_p':'')];who(f,'you',...{court:[985,800,.6],common:[960,850,.6],ground:[960,820,.6],lamp:[1370,830,.6,-1],court_p:[395,1180,.53],common_p:[400,1110,.53],ground_p:[395,1080,.53],lamp_p:[640,1190,.53]}[at+(ph?'_p':'')]);
  for(const[k,t,s,m,ic]of T[at]){const[x,y]=f(...pos[k]);sign(x,y+(k==='radio'?0:below)-(ph?6:0),t,s,m,ic,m==='shut'?'brown':c)}
  ui.innerHTML=top_(kh?'Stranger':'Initiate',c)+sw(kh?['Courtyard','Common room']:['Ground floor','Lamp room'],at==='common'||at==='lamp'?1:0,c,kh?1:0)+(kh?next('cup','red','Chapter 1: The Stranger at the Gate','Learn the greetings at the coffee corner.'):next('morse','teal','Chapter 2: The Upper Stair','Add W to the letters you know.'));
 }
 if(at==='house'){
  const f=ph?draw('house_room-p',780,1688):draw('house_room-w',1920,1080);
- who(f,'you',...(ph?[210,1140,.42]:[735,762,.44]));
+ who(f,'you',...(ph?[210,1140,.5]:[735,762,.53]));
  const N=ph?[['Letterbox',40,505],['Desk',560,790],['Table',400,1090],['Cupboard',-60,0]]:[['Cupboard',400,500],['Door',560,410],['Letterbox',690,272],['Bed',830,470],['Desk',1190,540],['Trophies',1445,545]];
  for(const[t,x,y]of N){const[a,b]=f(x,y);if(x>0)sign(a,b,t,'','name')}
  ui.innerHTML=`<div class="top"><span class="btn plain">${back}Square</span><span class="sp"></span><span class="btn plain">Decorate</span></div><div class="next b">${badge('note','violet')}<div><p>Your letterbox</p><strong>Basma left you a note.</strong></div><span class="btn">Read it</span></div>`;

@@ -1,8 +1,10 @@
 # The city redrawn: three samples (2026-12-21)
 
-**Status:** Adam approved **A, from the corner, with the open plaza** on 2026-12-22 ("Looks good, plan only"). He then asked for new signs, paths to the places and new people. The signs and paths in **A3** below are good ("Good"); its people were refused, and he approved the redrawn ones (sample 1, see B2). **B2** below is the look on every screen. Nothing in the app changed, and nothing is built until he says go.
+**Status:** Adam approved **A, from the corner, with the open plaza** on 2026-12-22 ("Looks good, plan only"). He then asked for new signs, paths to the places and new people. The signs and paths in **A3** below are good ("Good"). Its people he first questioned, and then approved with their picture on 2026-12-22 ("I meant these people are what i approve of"). **B2** below is that look on every screen, in dark wood; he has not said yes to it yet. Nothing in the app changed, and nothing is built until he says go.
 
-## The people: three samples (2026-12-22, approved: 1)
+## The people: three samples (2026-12-22, none taken)
+
+**Adam chose A3's people instead**, the cut ones: [the picture](A3-people.jpg). These three stay only as a record.
 
 Adam, on the people in A3: "Im still not satisfied woth the people models / Create 3 different samples and ill pick again".
 
@@ -22,9 +24,7 @@ The same six people in each: you, Nour, and Basma, Omar, Lina and Sam as example
 ![3 in the square](people/3-square.jpg)
 ![1, 2 and 3 on a phone](people/phones.jpg)
 
-- **All three are flat drawings (SVG), like the people in the app today.** The app can paint them itself, dress them in layers and move them, with no image files. The people in A3 were 3D models and would have needed pictures.
-- **Every piece of clothing in the wardrobe has to be redrawn** for the new body.
-- **Claude's recommendation: 1.** It has the most room to show clothes, reads as grown people instead of dolls, and its thin line matches the houses.
+- **All three are flat drawings (SVG), like the people in the app today.** A3's people can be that too (see B2).
 - Drawn by the scripts in `people/mockup/`: render the square without people (`scene.py G 2`, then `draw.py G 2` in `mockup/`), then `sheet.py <that picture>` and `shot.cjs <names>`.
 
 ## B2: every screen, in dark wood again (2026-12-22)
@@ -52,8 +52,10 @@ Adam, on B1: "too much cream. I think removing the dark brown was a bad choice. 
 - **Cream is for two things only:** the small signs on the square, and paper (the landing page's letter and pinned notes).
 - **Gold is what to do next.** The rest is the place's own color. Light red text is a price you can't pay yet, or deleting your account.
 - **The landing page is today's page**, `welcome/`: same order, same words, same trail, letter, notice board and arched questions. New are the four pictures, the lettering, the flat boards, and Nour.
-- **The people are sample 1, long lines.** Adam's words name no number; 1 was the recommended one, so it is taken as his pick until he says otherwise. Swapping it changes only the figures.
+- **The people are A3's**, the ones Adam approved. They are the same models, turned into flat shapes (SVG) by a script, so the app can paint, dress, dye, turn and move them with no picture files.
 - **Settings** has two columns on a computer, one on a phone. **The Market's wares** are drawn as things, not on a figure.
+
+![One person taken apart: other clothes, the back, four directions, walking](people/turn.jpg)
 
 **Only examples:** the names, the note, the amounts, "Sea-blue sofa" as a ware, and the lesson's two words. Indigo dye costs 60 in the game; it shows 30 here so one price can be paid.
 
@@ -110,10 +112,10 @@ Today, for comparison:
 ## Not settled yet
 - **The panels in A3 and earlier** are an earlier trial (flat wood). B2's boards take their place.
 - **Signs moved** to stand by the paths, and the view shows no sky.
-- **The traveler's clothes.** Players dress their traveler, so every hair, skin, garment and hat in the app needs a cut version of the new body; `mockup/people.py` shows only ten examples.
+- **The traveler's clothes.** Players dress their traveler, so every hair, garment and hat in the app has to be modeled for the new body (#1019 to #1022); `mockup/people.py` shows only ten examples.
 - **Faint gray smudges** on the first three samples (gone in A2) are the current app's texture showing through the trial, not part of the drawings.
-- **Still pictures only.** The figures are part of the picture here; lit places and walking are not drawn.
+- **Still pictures only.** Lit places are not drawn, and walking only as single steps.
 - **How it would ship** is [ADR 0071](../../decisions/0071-the-city-in-pictures.md), proposed: pictures for the places, SVG for the people.
 
 ## How they were made
-`mockup/`: simple models in Blender's Python module (`bpy` 5.3.0), photographed as flat color, corners, depth and shadow, then inked and colored in Python. All shapes are our own. A3 is `D` in the scripts, `E` without friends; `people.py` holds the people and `sheet.py` their close-up (`S`). `rooms.py` holds the hall rooms (`rooms.py court w 2`, then `draw.py court-w 2`; `p` for the phone). From `mockup/`, `scene.py D 2` then `draw.py D 2` write the picture into `out/`. The names, bars and panels are a web page over those pictures: `node screens/shoot.cjs [names]` photographs it at both sizes, once `out/` holds every picture: `rooms.py` then `draw.py` for `court`, `common`, `ground`, `lamp`, `house_room` and `market` (`w` and `p`) and `wares` (`w`), and `scene.py G 2` then `draw.py G 2` for the square (`4`, with `save(…,2)` in `draw.py`, for the sharper one shown here); a missing one leaves a gap with no error (its fonts, copied into `screens/fonts/`, are not in git). The people come from `people/mockup/figs.py out` (each alone, as SVG), and the landing page from `node app/front.cjs <built app> out`, which lays `app/front.css` and the new pictures over the real page. Needs `bpy`, `numpy`, `scipy`, `OpenEXR` and `Pillow`. `app/run.sh <empty folder> "look [DE]"` then photographs it in a throwaway copy of the app, on a computer and a phone.
+`mockup/`: simple models in Blender's Python module (`bpy` 5.3.0), photographed as flat color, corners, depth and shadow, then inked and colored in Python. All shapes are our own. A3 is `D` in the scripts, `E` without friends; `people.py` holds the people and `sheet.py` their close-up (`S`). `rooms.py` holds the hall rooms (`rooms.py court w 2`, then `draw.py court-w 2`; `p` for the phone). From `mockup/`, `scene.py D 2` then `draw.py D 2` write the picture into `out/`. The names, bars and panels are a web page over those pictures: `node screens/shoot.cjs [names]` photographs it at both sizes, once `out/` holds every picture: `rooms.py` then `draw.py` for `court`, `common`, `ground`, `lamp`, `house_room` and `market` (`w` and `p`) and `wares` (`w`), and `scene.py G 2` then `draw.py G 2` for the square (`4`, with `save(…,2)` in `draw.py`, for the sharper one shown here); a missing one leaves a gap with no error (its fonts, copied into `screens/fonts/`, are not in git). The people come from `figs.py`, one SVG each; `turn.py <file.svg>` draws one taken apart, turned and walking (both need `opencv-python` too), and the landing page from `node app/front.cjs <built app> out`, which lays `app/front.css` and the new pictures over the real page. Needs `bpy`, `numpy`, `scipy`, `OpenEXR` and `Pillow`. `app/run.sh <empty folder> "look [DE]"` then photographs it in a throwaway copy of the app, on a computer and a phone.
