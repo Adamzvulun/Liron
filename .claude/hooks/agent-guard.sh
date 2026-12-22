@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PreToolUse hook from .claude/settings.json: picks the write guard for the subagent that made the call.
 # Agent-frontmatter hooks don't run in sessions without the workspace trust dialog (cloud, -p),
-# but settings hooks do, and their input names the subagent in agent_type (HANDOFF 208).
+# but settings hooks do, and their input names the subagent in agent_type (docs/archive/HANDOFF.md, 208).
 # Calls from the main session and other agents pass through.
 script=$(dirname "$0")/write-only-under.sh
 input=$(cat)
@@ -14,9 +14,8 @@ if ! agent=$(jq -r '.agent_type // empty' <<<"$input" 2>/dev/null); then
   exit 0
 fi
 case "$agent" in
-reviewer | cleanup) args=(".claude/agent-memory/$agent" --bash-read-only) ;;
+reviewer) args=(.claude/agent-memory/reviewer --bash-read-only) ;;
 researcher) args=(.claude/agent-memory/researcher) ;;
-retro) args=(.claude/improve --bash-read-only) ;;
 *) exit 0 ;;
 esac
 exec "$script" "${args[@]}" <<<"$input"

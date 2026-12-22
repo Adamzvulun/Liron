@@ -42,4 +42,4 @@ See [new-player-guides.md](../research/new-player-guides.md). In short:
 
 - Recorded in [ADR 0053](../decisions/0053-a-guide-for-new-players.md) (Accepted).
 - Specified in [the-guide.md](../game/the-guide.md).
-- Planned as Phase 6 of [PLAN](../process/PLAN.md), epic #405.
+- Planned as Phase 6 of [PLAN](../archive/PLAN.md), epic #405.

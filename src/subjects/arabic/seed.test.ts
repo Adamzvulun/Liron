@@ -41,13 +41,19 @@ describe('seeding the Arabic road (#856)', () => {
   });
 
   it('a seeded word pass has met every word of its chapter and those before', () => {
-    for (const [n, step] of ARABIC_ROAD.entries()) {
+    // One step at a time from the state before: seeding every pass from the start redid the
+    // same steps hundreds of times (2.9 s of the 5 s limit; now well under it).
+    let p = NEW_PROGRESS;
+    let wc = 0;
+    for (const step of ARABIC_ROAD) {
+      p = seedTo([step], arabicRules, 1, p);
       if (!step.id.startsWith('pass:')) continue;
-      const wc = ARABIC_ROAD.slice(0, n + 1).filter((s) => s.id.startsWith('pass:')).length;
-      const met = new Set(seed(n + 1).words.met);
+      wc++;
+      const met = new Set(p.words.met);
       for (const c of WORD_CHAPTERS.slice(0, wc))
         for (const w of c.words) expect(met.has(w.deck), `${step.id} ${w.deck}`).toBe(true);
     }
+    expect(p).toEqual(seed(ARABIC_ROAD.length));
   });
 
   it('the finished road has met words for the finale’s page', () => {

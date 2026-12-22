@@ -4,13 +4,14 @@
 
 `.github/workflows/release-tags.yml` runs on every push to `main` (and by hand), with `contents: write` only. It tags past releases from `scripts/tag-releases.sh`'s list, tags the `package.json` version at the pushed commit, and publishes a GitHub Release for each tag without one, from `docs/process/releases/<tag>.md`. Cloud Claude sessions can't write tags or releases, so CI does it. Re-running changes nothing that exists.
 
-`.github/workflows/ci.yml` runs on every pull request (branch flow: [ADR 0015](../decisions/0015-branches-and-environments.md)). Since 2026-11-18 its jobs run side by side (five since 2026-12-22):
+`.github/workflows/ci.yml` runs on every pull request (branch flow: [ADR 0015](../decisions/0015-branches-and-environments.md)). Since 2026-11-18 its jobs run side by side:
 
 | Job | What | Docs-only PR |
 |---|---|---|
 | `check` | `npm audit` on what ships (a high or critical advisory fails it; [RUNNING](RUNNING.md#updating-dependencies)), lint, typecheck, unit and database tests | runs |
 | `browser (1 of 3)` to `browser (3 of 3)` | the browser tests except `@timing`, split in three (`--shard`, with `fullyParallel` so each part gets an even share; two parts until 2026-11-22) | skipped |
 | `browser (timing)` | the `@timing` tests alone on one worker | skipped |
+| `browser (changed specs)` | the spec files the PR added or changed, five times each, on their usual projects ([below](#no-hidden-retries-1087)); nothing to do when none changed, or on a release PR | skipped |
 | `planted bugs` (PRs into `dev`) | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in the rule files the PR changes | passes without installing anything |
 
 `node_modules` and Playwright's Chromium are cached by the lockfile's hash, so a job doesn't spend 40 s on `npm ci` or download the browser again.
@@ -29,6 +30,12 @@
 
 The release PR for v1.1.0 (#371), which runs every spec on the phone too, took 7.7 minutes, all green.
 
+## No hidden retries (#1087)
+- **A failed browser test is a failed run.** `playwright.config.ts` has `retries: 0`: until 2026-12-22 CI ran a failure once more and counted a pass, so a flaky test went unseen.
+- **A changed spec runs 5 times** (`--repeat-each 5`), its `@timing` tests apart on one worker, so a new or edited test that only passes sometimes fails on its own PR. A change to a helper (`fixtures.ts`, the fakes) repeats nothing.
+- **The cap is 6 spec files** (`scripts/changed-specs.sh`), the most changed (lines added plus deleted) first, counted against the base in GitHub's merge commit. Past it, the run stays green for the rest, which run once as usual, and says so: a warning on the PR's checks and in the job's summary names each file not repeated. The job stops at 60 minutes: six big specs (home, admin, hud, welcome, guide, inn-chat) on two projects, five times each, are estimated at 35 to 40 minutes, not yet measured on CI, and runs are free.
+- **A release PR repeats nothing:** its specs were repeated on their own PRs into `dev`.
+
 ## Cost
 - **Free since 2026-11-22: the repo is public** ([ADR 0054](../decisions/0054-the-repo-goes-public.md)). GitHub's standard hosted runners, the 2-core arm64 Linux one CI uses among them, cost nothing on a public repo.
 - So the browser tests run in three parts instead of two (a shorter wait, no cost), and the old rule to push as rarely as possible is gone. Small PRs are fine.
@@ -36,20 +43,12 @@ The release PR for v1.1.0 (#371), which runs every spec on the phone too, took 7
 - *Before (2026-11-02 to 2026-11-22, private):* GitHub Free gave $12 of Actions compute a month, about 2,400 arm64 minutes; a run cost about $0.08. On 2026-11-22 runs were refused ("recent account payments have failed or your spending limit needs to be increased"), which is why the repo went public.
 
 ## "A red check blocks merging"
-**Now possible for free (2026-11-22):** on a public repo, GitHub Free can protect branches and run rulesets, so `dev` and `main` could require a green CI before merging. That's Adam's choice (STATUS, open questions); until then the process rule below stands. *While the repo was private:* GitHub's plan page lists **protected branches for private repositories as a GitHub Pro feature** (paid). Rulesets are described for Team and Enterprise. GitHub Free for personal accounts doesn't list either for private repos. So on Free, GitHub itself **can't** block merging on a red check in this repo.
 
-**Decided (Adam, 2026-11-02): option 1, the process rule.**
+Two locks. The first asks for the review and green checks, and works today. The second is GitHub's, and is **not on until Adam imports it**: it can't ask for a review, but nobody gets round it.
 
-1. **Process rule (free, chosen):** a PR with a red check doesn't get merged. Claude never merges or asks to merge one. The red ✗ still shows on the PR.
-   - **How Claude keeps it:** `scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>"`, run in the background. It waits until every check on that commit has finished, merges only if all are green (or skipped), and stops at once on a PR that conflicts with its base (CI never starts there). It came after #621 was merged with a red check (2026-12-05).
-2. **A branch rule** (free now that the repo is public): GitHub itself refuses a red PR. Off until Adam turns it on ("maybe later", 2026-11-23); the steps are below.
-3. ~~GitHub Pro (paid)~~ and ~~make the repo public~~: no longer needed. The repo went public on 2026-11-22 ([ADR 0054](../decisions/0054-the-repo-goes-public.md)).
-
-### Steps, if Adam turns the rule on
-1. GitHub → the repo → **Settings → Branches → Add branch protection rule** (or **Settings → Rules → Rulesets → New branch ruleset**).
-2. Branch name patterns: `main` and `dev`.
-3. Turn on **Require status checks to pass before merging**, and pick the check **`check`** (the CI job name). It only appears in the list after CI has run once.
-4. Optionally turn on **Require a pull request before merging**. Save.
+1. **The merge script** (`scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>"`, run in the background). It waits until every check on that commit has finished, merges only if all are green (or skipped), and stops at once on a pull request that conflicts with its base (CI never starts there).
+   - **It also asks for a review of that exact commit** (`scripts/verdict-ok.sh`): the reviewer’s PASS, and the tester’s too when the change is one players see (`src/**/*.tsx`, `src/**/*.css`, `content/`, `public/`, `welcome/`, `index.html`). Those agents end their report with `VERDICT: PASS <full sha>` or `VERDICT: CHANGES NEEDED <full sha>`, which the `record-verdict.sh` hook saves inside `.git/` on that machine. A PASS still counts after clean merges of the base branch, not after any other commit or a resolved conflict; a CHANGES NEEDED from either agent carries across them too. With several reviewers on one commit, one’s PASS never replaces another’s CHANGES NEEDED. There is no override. `lead-guard.sh` refuses, for every agent, merging any other way (`gh pr merge`, the merge API, the merge tools) and pushing to `dev` or `main`; it catches the usual forms, not every one.
+2. **GitHub's own rule** for `dev` and `main`: a pull request with green `check`, `browser (1 of 3)` to `(3 of 3)` and `browser (timing)`, no force pushes, no deletion, nobody exempt. Adam said yes on 2026-12-22; the rule is the file [checked-work-only.json](../../.github/rulesets/checked-work-only.json), and he imports it, because Claude's sessions may not change the repo's settings ([#1085](https://github.com/Adamzvulun/Liron/issues/1085) has the clicks). Renaming one of those jobs in `ci.yml` means changing the rule too, or nothing can merge.
 
 ## Planted bugs the tests must catch (#1089, [ADR 0073](../decisions/0073-planted-bugs.md))
 
@@ -103,7 +102,7 @@ The same steps are `npm run lint`, `npm run typecheck`, `npm test`, `npm run bui
 - **Release PRs into `main`** run everything: the list above, then `npm run e2e -- --trace off`.
 - Never run `playwright install`; Chromium is pre-installed.
 - Never call a red result a flake. Reproduce it, find the cause, and fix the cause (with `--trace on` only for the failing test).
-- Known intermittent, cause not found yet: `arabic-words.spec.ts:201` (phone choices stack, #538) and the load-budget `@timing` test (#544). If one fails again, make it a root-cause task, not a pass on rerun.
+- Seen flaky once, cause not found: the last chest's Collect in `hud.spec.ts` (#646) and the load-budget `@timing` test (first seen with PR #544). If one fails again, make it a root-cause task, not a pass on rerun. (`arabic-words.spec.ts`, “sentence-long choices stack”, first seen with PR #538: its cause was rounds drawn from short words; the test now gives only sentences.)
 - A bug fix starts with a test that fails without the fix. Tests are deterministic and test behavior.
 
 `npm run coverage` shows which lines the unit tests reach (summary in the terminal, HTML in `coverage/`). It is a report, not a CI step or a gate ([ADR 0030](../decisions/0030-coverage-reports.md)).

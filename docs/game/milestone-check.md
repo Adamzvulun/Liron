@@ -1,7 +1,7 @@
 # The milestone check: learning against your own goals (13.3)
 
 - **Status:** Built (2026-11-27, #517). Research: [next-work-2026-11-23.md](../research/next-work-2026-11-23.md), Part 2, A3.
-- **Epic:** Phase 13 in [PLAN.md](../process/PLAN.md).
+- **Epic:** Phase 13 in [PLAN.md](../archive/PLAN.md).
 
 ## Why
 

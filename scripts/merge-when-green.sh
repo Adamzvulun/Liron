@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Merges a PR once every check on its head commit has finished green (docs/process/CI.md).
+# Merges a PR whose head commit was passed by review (scripts/verdict-ok.sh), once every check
+# on it has finished green (docs/process/CI.md).
 # usage: scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>" ["<message>"]
 # Cloud sessions reach GitHub only through `gh api` REST. Run it in the background: it waits.
 set -euo pipefail
@@ -13,6 +14,13 @@ for _ in 1 2 3 4 5 6; do
   sleep 10
 done
 if [ "$state" = dirty ]; then echo "NOT MERGED: #$pr conflicts with its base; merge the base in first"; exit 1; fi
+# No merge without a review of this exact commit.
+base=$(gh api "repos/$repo/pulls/$pr" --jq .base.ref)
+head=$(gh api "repos/$repo/pulls/$pr" --jq .head.ref)
+cd "$(dirname "$0")/.."
+git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base" \
+  "+refs/heads/$head:refs/remotes/origin/$head" || { echo "NOT MERGED: couldn't fetch $base and $head"; exit 1; }
+scripts/verdict-ok.sh "$sha" "origin/$base"
 until [ "$(api '.total_count')" -gt 0 ] && [ "$(api '[.check_runs[]|select(.status!="completed")]|length')" = 0 ]; do sleep 20; done
 bad=$(api '[.check_runs[]|select(.conclusion!="success" and .conclusion!="skipped" and .conclusion!="neutral")|.name]|join(", ")')
 if [ -n "$bad" ]; then echo "NOT MERGED: red checks: $bad"; exit 1; fi
