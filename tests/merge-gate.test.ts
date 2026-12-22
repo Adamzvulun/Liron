@@ -308,8 +308,10 @@ describe('merge gate', () => {
       runs.forEach(([, job, more], i) => {
         const run_attempt = more?.first ? 2 : 1;
         const jobs = [{ name: 'full / check', conclusion: more?.check ?? 'success', run_attempt }];
+        // The old try first, so that taking the first `checkpoint` in the list would read it.
+        if (more?.first)
+          jobs.unshift({ name: 'checkpoint', conclusion: more.first, run_attempt: 1 });
         if (job) jobs.push({ name: 'checkpoint', conclusion: job, run_attempt });
-        if (more?.first) jobs.push({ name: 'checkpoint', conclusion: more.first, run_attempt: 1 });
         answer(`jobs-${i + 1}`, { jobs });
       });
     };

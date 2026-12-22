@@ -2,19 +2,13 @@
 // case and the days passing. PGlite reads the time from JavaScript's Date, so the SQL lives through
 // those days with nothing replaced. now() stands still inside a transaction, so nothing here is
 // rolled back: every statement commits, and no two cases share a player.
-import { PGlite } from '@electric-sql/pglite';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import fc from 'fast-check';
 import { vi } from 'vitest';
+import { preparedDatabase } from './database.ts';
 
 export async function migratedDatabase() {
-  const db = new PGlite();
-  const read = (...path: string[]) => readFileSync(join(import.meta.dirname, ...path), 'utf8');
-  await db.exec(read('supabase-shim.sql'));
-  for (const file of readdirSync(join(import.meta.dirname, '..', 'migrations')).sort())
-    if (file.endsWith('.sql')) await db.exec(read('..', 'migrations', file));
+  const db = await preparedDatabase();
   // A chest's id decides what it holds: made from whose it is and what earned it, not random, so
   // the same case holds the same chests.
   await db.exec(`
