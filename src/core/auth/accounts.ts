@@ -83,6 +83,9 @@ export const isSwitching = () => busy;
 
 export type AccountClient = Pick<SupabaseClient, 'auth'>;
 
+/** Clients whose page is reloading to leave an account: until it does, it still shows that one. */
+const left = new WeakSet<AccountClient>();
+
 export interface Switcher {
   /** The kept account when it isn't the one signed in now. */
   other(): { name: string } | null;
@@ -112,17 +115,21 @@ export function switcher(
     reload(to);
     return null;
   };
+  // An entry for this very account is stale, unless we are leaving it: then it is the one to keep.
+  const forgetStale = () => {
+    if (!busy && !left.has(client)) forgetOther();
+  };
   return {
     other() {
       const o = readOther();
-      if (o?.userId === userId) forgetOther(); // a stale entry for this very account
+      if (o?.userId === userId) forgetStale();
       return o && o.userId !== userId ? { name: o.name } : null;
     },
     async switchTo() {
       if (busy) return null; // a second tap while one runs: the first decides
       const o = readOther();
       if (!o || o.userId === userId) {
-        if (o) forgetOther();
+        if (o) forgetStale();
         return NEEDS_SIGN_IN;
       }
       busy = true;
@@ -140,9 +147,8 @@ export function switcher(
         if (!error) {
           // Only after a switch that worked: a failed one keeps this account's cache. shortcut: the old
           // page runs until the reload and could still fill the pack cache or resend a held report.
-          await wipe().catch(() => {});
-          reload('/');
-          return null;
+          left.add(client);
+          return await finish('/');
         }
         // Only the service saying no ends the kept account; a network error (another class) or a throw keeps it.
         const refused = isAuthApiError(error) && [400, 401, 403].includes(error.status);
@@ -170,6 +176,7 @@ export function switcher(
       } catch {
         return 'Couldn’t switch on this device. Try again.';
       }
+      left.add(client);
       return finish('/login');
     },
     forget: forgetOther,
