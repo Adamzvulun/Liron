@@ -2,7 +2,7 @@
 # Photographs a throwaway copy of the app with the trial panels and the drawn square. The app itself is never touched.
 # bash run.sh <empty work dir> [test name, e.g. "look D"] ; the pictures land in <work dir>/shots.
 # It needs ../out/D.png and E.png (the square with its people), drawn by scene.py and draw.py as they were at commit
-# a160ec5, before they moved to art/ without the people: git show a160ec5:docs/design/redrawn-v0/mockup/scene.py
+# 31535c49, before they moved to art/ without the people: git show 31535c49:docs/design/redrawn-v0/mockup/scene.py
 set -euo pipefail
 export KIT="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(git -C "$KIT" rev-parse --show-toplevel)"
 W="$(mkdir -p "$1" && cd "$1" && pwd)"; [ -z "$(ls -A "$W")" ] || { echo "$W is not empty"; exit 1; }
