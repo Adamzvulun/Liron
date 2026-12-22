@@ -66,7 +66,7 @@ Today’s quests and your daily goal are posted here. Each day brings three cont
 
 ### The Market
 
-Five wares are set out each day, the same for everyone: gear for your traveler from 60 gold up, a dye, a streak shield, and something for your room: furniture, a wallpaper or a floor. You can also buy a ware as a gift for a friend.
+Five wares are set out each day, the same for everyone: gear for your traveler from 60 gold up, a dye, a streak shield, and something for your room: furniture, a wallpaper or a floor. You can also buy any of them but the shield as a gift for a friend.
 
 ### Your House
 
@@ -86,7 +86,7 @@ Every lesson and drill earns XP, and XP raises your level. Reaching a level pays
 
 ### Gold and gems
 
-Gold buys gear, furniture and streak shields at the Market. Gems are rarer: one every 5th level, one in the daily chest on every 7th day of a streak, and some for achievements. Nothing costs gems yet.
+Gold buys gear, furniture and streak shields at the Market. Gems are rarer: one every 5th level, one in the daily chest on every 7th day of a streak, some for achievements, and now and then one in a chest. For 15 gems you can open the roof of your house, a second room.
 
 ### Your streak
 
@@ -98,7 +98,7 @@ Choose how many minutes to practice each day, from 5 to 60: tap the goal in the 
 
 ### Songs
 
-In the singer’s corner at the caravanserai, paste a YouTube link and the song is written down, timed and explained for you. What leaves Waymark: the song’s title and length go to LRCLIB to look for its lyrics. The video’s link, its title and its lyrics go to Google’s Gemini and Anthropic’s Claude, and to Groq, which explains lines as a backup and writes down a line you sing back. Never anything you typed goes, except a word you fix, which becomes part of the shared song. YouTube sees the video play, as it would on YouTube itself; songs are shared with every signed-in player: a song anyone has opened opens at once for everyone, and you can start 5 new songs a day.
+In the singer’s corner at the caravanserai, paste a YouTube link and the song is written down, timed and explained for you. What leaves Waymark: the song’s title and length go to LRCLIB to look for its lyrics. The video’s link, its title and its lyrics go to Google’s Gemini and Anthropic’s Claude, and to Groq, which explains lines as a backup and writes down a line you sing back. Nothing else you type goes, except a word you fix or lyrics you paste, which become part of the shared song. YouTube sees the video play, as it would on YouTube itself; songs are shared with every signed-in player: a song anyone has opened opens at once for everyone, and you can start 5 new songs a day.
 
 ### Ranks and achievements
 

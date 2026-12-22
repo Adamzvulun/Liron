@@ -41,7 +41,7 @@ A song LRCLIB lacks is heard by ear, with about 12–17% of its words wrong (#64
 Option 1.
 - When a song is heard by ear, take its heard words. Find the Tarab song that holds the largest share of them. If that share is at least 0.5, pass that song's verses to the existing `snapToHint` as the hint. Below 0.5, do nothing.
 - A corrected song is saved with a new source, `tarab` (a migration widens the `source` check). The settle, which rewrites every unfixed line of a `heard` song from two by-ear listens, then leaves it alone. Players can still fix words and paste lyrics (the paste accepts `heard` and `tarab`), and a paste still wins over Tarab.
-- Pasted lyrics and players' fixes are never sent anywhere. The match runs only inside our function.
+- Pasted lyrics and players' fixes are never sent to Tarab: the match runs only inside our function. Once saved, they are lines of the shared song, and are explained like the rest: a pasted line by Claude, Gemini or Groq, a player's fix by Claude or Groq only (`explainBatch` in `api/song.ts`; clarified 2026-12-22, #972).
 
 **For Adam to confirm, plainly:** with this design, a line that Tarab corrects shows Tarab's wording to players, the same way LRCLIB's wording shows today. Only lines the singer was heard singing are corrected, and Tarab's full text is never shown as a lyrics sheet. If "internal" meant that no Tarab word may ever reach the screen, the design would have to change. Tarab could then only flag doubtful words, which helps much less.
 

@@ -44,6 +44,7 @@ describe('the Guidebook', () => {
     expect(fill(page('streak').text)).toContain(`costs ${NUMBERS.shieldPrice} gold`);
     expect(NUMBERS.shieldPrice).toBeGreaterThan(0);
     expect(fill(page('market').text)).toContain(`from ${NUMBERS.cheapestWare} gold`);
+    expect(fill(page('gold').text)).toContain(`${NUMBERS.roofPrice} gems`);
   });
 
   it('covers the home: walking, its four pieces, decorating, the caps and visits (#445)', () => {
