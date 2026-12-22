@@ -80,6 +80,8 @@ The same steps are `npm run lint`, `npm run typecheck`, `npm test`, `npm run bui
 **The local checks before a PR, in order** (read the full output; never hide failures with `tail`; `npx vitest run` includes `supabase/tests`, and its PGlite suites time out at 4 workers here). CI runs the whole browser suite on every PR and is the merge gate (Adam, 2026-12-09):
 `pkill -f "vite preview"; npx tsc -b; npx eslint .; npx prettier --check .; npx vitest run --maxWorkers=2; TZ=UTC npx vitest run --maxWorkers=2`
 - **Code changes** add Playwright on what the change touches: `npx playwright test --only-changed=origin/dev --trace off` (changed spec files) plus the spec files for the area you changed (`npx playwright test tests/e2e/<area>*.spec.ts --trace off`). A change to the shell, routing or shared UI runs everything.
+- **A screen restyled** is also looked at at 320 and 375 px, and with larger browser text. Before rewriting a style sheet, list its media queries and `overflow-wrap` rules and keep them. Before changing a shared part's `display`, list the buttons with elements inside and look at each. Grep a new global class name in `welcome/` (the front page). A spec that sets a phone width goes on `PHONE_SPECS`.
+- One vitest run at a time (some suites are close to their timeout). For before-and-after pictures from a copied tree, compare the copy with the tree first.
 - **Docs-only changes** stop after vitest (the doc-link tests live there); CI skips the browser tests for them too.
 - **Release PRs into `main`** run everything: the list above, then `npm run e2e -- --trace off`.
 - Never run `playwright install`; Chromium is pre-installed.
