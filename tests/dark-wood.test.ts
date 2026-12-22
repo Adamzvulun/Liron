@@ -23,6 +23,9 @@ const TOKENS = new Map(
   [...theme.matchAll(/^ {2}--([\w-]+):\s*([^;]+);/gm)].map((m) => [m[1] ?? '', m[2] ?? '']),
 );
 const NAMED: Record<string, string> = { white: '#ffffff', black: '#000000' };
+/** The words a background may hold that are not colors. Any other word is one, or a slip. */
+const NOT_COLORS =
+  /^(none|transparent|inherit|to|at|top|bottom|left|right|center|circle|ellipse|closest-side|cover|contain|(no-)?repeat|fixed|(linear|radial|conic|repeating-linear|repeating-radial)-gradient|rgba?|(deg|px|rem|em))$/;
 const BOARD = rgba(TOKENS.get('board') ?? '');
 
 function resolve(value: string): string {
@@ -66,6 +69,9 @@ function light(css: string): string[] {
         const plain = resolve(value).replace(/\b(white|black)\b/g, (name) => NAMED[name] ?? name);
         if (/\b(hsla?|oklch|oklab|lab|lch|color|color-mix)\(/.test(plain))
           throw new Error(`write the color as hex, rgb() or a token: ${value}`);
+        const words = plain.replace(/url\([^)]*\)|#[0-9a-f]+/gi, '').match(/[a-z][a-z-]*/gi) ?? [];
+        const unknown = words.find((word) => !NOT_COLORS.test(word));
+        if (unknown) throw new Error(`write the color as hex, rgb() or a token: ${unknown}`);
         const colors = plain.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) ?? [];
         return colors.some((c) => luminance(rgba(c)) > LIGHTEST);
       })
@@ -79,11 +85,13 @@ function light(css: string): string[] {
   );
 }
 
-const sheets = FOLDERS.flatMap((folder) =>
-  readdirSync(folder, { recursive: true, encoding: 'utf8' })
-    .filter((file) => file.endsWith('.css'))
-    .map((file) => join(folder, file).replaceAll('\\', '/')),
+const files = FOLDERS.flatMap((folder) =>
+  readdirSync(folder, { recursive: true, encoding: 'utf8' }).map((file) =>
+    join(folder, file).replaceAll('\\', '/'),
+  ),
 ).sort();
+const sheets = files.filter((file) => file.endsWith('.css'));
+const screens = files.filter((file) => file.endsWith('.tsx') && !file.endsWith('.test.tsx'));
 
 describe('dark wood', () => {
   it('sees a light background however it is written, and only a light one', () => {
@@ -103,11 +111,18 @@ describe('dark wood', () => {
     ]);
     for (const value of ['var(--plank)', '#43281a', 'none', 'rgb(255 255 255 / 12%)'])
       expect(light(`.card { background: ${value} }`), value).toEqual([]);
+    expect(() => light('.card { background: wheat }')).toThrow('wheat');
     expect(light('/* .a { background: #fff } */ .b { color: #fff }')).toEqual([]);
   });
 
   it.each(sheets)('%s has no light background', (file) => {
     expect(light(readFileSync(file, 'utf8'))).toEqual([]);
+  });
+
+  it.each(screens)('%s puts every card on a board', (file) => {
+    const cards =
+      readFileSync(file, 'utf8').match(/(["'`])[^"'`]*\blesson__card\b[^"'`]*\1/g) ?? [];
+    expect(cards.filter((card) => !card.includes('wood-board'))).toEqual([]);
   });
 
   it('lists only what is still there', () => {
