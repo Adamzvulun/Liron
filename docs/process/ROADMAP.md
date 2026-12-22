@@ -1,6 +1,6 @@
 # Roadmap: Waymark
 
-- **Status:** v1 (2026-11-01). M1–M2 are GitHub issues (#1–#49); M3+ stay here until M2 is nearly done. **Where we are (2026-11-15):** M0–M3 are done; M4's epics are built (E15's first slices, E16, E17); M5 is proposed (ADR 0039). v1.0.0 is being polished. Current state: [STATUS.md](STATUS.md). **From 2026-11-16 the releases are mapped in [VERSIONS.md](VERSIONS.md)** (1.0 to 4.0) and the tasks are in [PLAN.md](PLAN.md); the milestones below are the history. Retros: [M1](retros/M1.md), [M2](retros/M2.md), [M3](retros/M3.md), [M4](retros/M4.md).
+- **Status:** v1 (2026-11-01). M1–M2 are GitHub issues (#1–#49); M3+ stay here until M2 is nearly done. **Where we are (2026-11-15):** M0–M3 are done; M4's epics are built (E15's first slices, E16, E17); M5 is proposed (ADR 0039). v1.0.0 is being polished. **Since then (2026-12-22):** M5 and more are live (v1.18.0), and the new look is being built on `dev` (epics #964, #971, #978, #1033 and others, [build order](../research/the-new-look-2026-12-22.md#the-one-build-order)). Current state: [STATUS.md](STATUS.md). **From 2026-11-16 the releases are mapped in [VERSIONS.md](VERSIONS.md)** (1.0 to 4.0) and the tasks are in [PLAN.md](PLAN.md); the milestones below are the history. Retros: [M1](retros/M1.md), [M2](retros/M2.md), [M3](retros/M3.md), [M4](retros/M4.md).
 - **Inputs:** [vision](../vision.md), ADRs 0002–0010, discovery 02–04.
 - **Rhythm:** milestones are goal-based, not date-based. Retros go in `retros/`.
 
