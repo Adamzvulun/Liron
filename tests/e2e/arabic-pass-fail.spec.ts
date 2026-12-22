@@ -77,8 +77,14 @@ async function session(page: Page, right: boolean) {
     expect(index, `"${want}" among ${labels.join(', ')}`).toBeGreaterThanOrEqual(0);
     await buttons.nth(index).click();
     if (right) await expect(page.getByText('Right!')).toBeVisible();
-    // A miss names the right answer in words, not only by color.
-    else await expect(page.locator('.arabic__bad')).toHaveText(`Not quite: it was ${want}.`);
+    else {
+      // A miss names the right answer in words and marks the wrong one, not only by color.
+      await expect(page.locator('.arabic__bad')).toHaveText(`Not quite: it was ${want}.`);
+      const mark = await buttons
+        .nth(index)
+        .evaluate((el) => getComputedStyle(el, '::after').content);
+      expect(mark).toBe('"✕"');
+    }
     await nthPlayed(page, first + i);
     await page.getByRole('button', { name: 'Next' }).click();
   }

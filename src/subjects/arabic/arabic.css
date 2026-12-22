@@ -405,7 +405,8 @@
   line-height: 1;
 }
 
-/* The slate (#41): paper to write on, so it stays light. A square pad, a faint guide letter, ink that doesn't scroll the page. */
+/* The slate (#41): a square pad, a faint guide letter, ink that doesn't scroll the page. The pad is
+   paper, so it stays light. */
 .arabic__slate {
   display: flex;
   flex-direction: column;
@@ -620,7 +621,7 @@
 
 .arabic__choices.is-meanings .arabic__choice {
   min-height: 64px;
-  padding: 8px 12px;
+  padding: 8px 26px; /* clear of the ✕ */
   font-family: var(--font-ui);
   font-size: 18px;
   font-weight: 800;
@@ -701,6 +702,11 @@
   font-weight: 700;
   border-left: 6px solid var(--green);
   background: var(--board-deep);
+}
+
+.arabic__words li::before {
+  content: '';
+  flex: 0 0 1em;
 }
 
 .arabic__words li.is-wrong {

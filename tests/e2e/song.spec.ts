@@ -494,12 +494,6 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   await page.screenshot({
     path: process.env.SONG_SHOT ?? test.info().outputPath('song-review.png'),
   });
-  // On a small phone the video narrows with its card, and the page never slides sideways.
-  await page.setViewportSize({ width: 320, height: 640 });
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-    .toBeLessThanOrEqual(320);
-  expect((await page.locator('.song__video').boundingBox())?.height).toBeGreaterThanOrEqual(200);
   // The doubted word is shown marked, never the missing one.
   await expect(page.getByText('Some words may be wrong.')).toBeVisible();
   await expect(line.locator('.is-doubt')).toContainText('وشمس (unsure)');
@@ -535,6 +529,14 @@ test('a kept line comes back as a card: the line plays from the video, one word 
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
+  // On a small phone the video narrows with its card, and the page never slides sideways.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(320);
+  // YouTube's player needs 200 by 200.
+  const video = await page.locator('.song__video').boundingBox();
+  expect(Math.min(video?.width ?? 0, video?.height ?? 0)).toBeGreaterThanOrEqual(200);
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByText('Lines sung back right.')).toBeVisible();
   await expect
