@@ -215,18 +215,11 @@
   padding: 0;
 }
 
-.place-screen:has(> .place-scene) > .place-screen__back {
+.place-screen:has(> .place-scene) > .back {
   position: absolute;
   z-index: 2;
   top: 12px;
   left: 12px;
-  padding: 4px 16px;
-  border: var(--outline-ui);
-  border-radius: 999px;
-  background: linear-gradient(180deg, #7a5a40, var(--wood));
-  box-shadow: 0 4px 0 var(--ink);
-  color: var(--vellum);
-  text-decoration: none;
 }
 
 .place-screen:has(> .place-scene) > .place-screen__title,
@@ -248,9 +241,8 @@
     padding-top: 12px;
   }
 
-  /* The two ways back share a row: to the square, and to the hall. */
-  .place-screen:has(> .hall-backdrop) > .place-screen__back {
-    margin-right: 14px;
+  .place-screen:has(> .hall-backdrop) > .back {
+    margin-bottom: 12px;
   }
 
   .place-screen:has(> .hall-backdrop) > .place-screen__title,
@@ -317,14 +309,6 @@
 .hall-backdrop[data-hall='inn']::after,
 .hall-backdrop[data-hall='desk']::after {
   background: linear-gradient(180deg, rgb(30 18 9 / 35%) 0%, rgb(20 12 6 / 62%) 100%);
-}
-
-.place-screen__back {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 700;
-  color: var(--parchment);
 }
 
 .place-screen__title {

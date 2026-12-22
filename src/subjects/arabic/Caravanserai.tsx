@@ -3,6 +3,7 @@ import { FirstVisit } from '../../core/guide/FirstVisit.tsx';
 import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { SubjectApi } from '../../core/subject.ts';
 import { HallBackdrop } from '../../core/city/HallBackdrop.tsx';
+import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Courtyard, type CourtyardDoor } from './hall/Courtyard.tsx';
 import { KHAN_STAGE, wholeCourtyard } from './hall/paintKhan.ts';
 import { INN_TABLE_STAGE, paintInnTable } from './hall/paintInnTable.ts';
@@ -87,6 +88,7 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
   }, []);
   const facts = useRoadFacts();
   const readRoad = useMemo(() => roadReader(facts), [facts]);
+  const toHall = useCallback(() => setView('hall'), []);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
@@ -109,9 +111,7 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
       ) : (
         <HallBackdrop id="khan" {...KHAN_STAGE} paint={wholeCourtyard} />
       )}
-      <button type="button" className="arabic__back" onClick={() => setView('hall')}>
-        ← Courtyard
-      </button>
+      <StepBack to="Courtyard" onBack={toHall} />
       <Fragment key={round}>
         {view === 'trial' ? (
           <Trial api={api} />

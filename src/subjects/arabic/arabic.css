@@ -7,7 +7,7 @@
 }
 
 .arabic .lesson__card,
-.arabic__back ~ .lesson__card {
+:is([data-hall='khan'], [data-hall='inn']) ~ .lesson__card {
   width: min(100%, 760px);
   padding: var(--space-2) var(--space-3);
 }
@@ -18,7 +18,7 @@
 }
 
 /* A station's early word (locked, unreadable, no deck) stands outside its section: a card too. */
-.arabic__back ~ p.lesson__card {
+:is([data-hall='khan'], [data-hall='inn']) ~ p.lesson__card {
   margin: 0 auto;
   font-size: 18px;
 }
@@ -59,21 +59,6 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
-}
-
-.arabic__back {
-  justify-self: start;
-  min-height: 44px;
-  padding: 10px 26px;
-  border: var(--outline-ui);
-  border-radius: 12px;
-  background: linear-gradient(180deg, #7a5a40, var(--wood));
-  color: var(--vellum);
-  font: inherit;
-  font-size: 17px;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 4px 0 var(--ink);
 }
 
 .arabic .lesson__warning {

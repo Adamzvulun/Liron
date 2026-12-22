@@ -12,6 +12,7 @@ import { Avatar } from '../avatar/Avatar.tsx';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { PlaceBoundary } from '../ErrorBoundary.tsx';
 import { Link } from '../Link.tsx';
+import { BackLink } from '../ui/BackLink.tsx';
 import { GUIDEBOOK_PATH } from '../guide/context.ts';
 import { SETTINGS_PATH } from './path.ts';
 import { DAILY_GOAL_CHOICES, levelProgress, titleForLevel } from '../progress/economy.ts';
@@ -497,9 +498,7 @@ export function SettingsPage({ state, ...actions }: { state: PlayerState } & Hud
   useEffect(() => title.current?.focus(), []);
   return (
     <main className="place-screen" data-ground="cobble">
-      <Link className="place-screen__back" href="/">
-        ← Back to the square
-      </Link>
+      <BackLink href="/">← Back to the square</BackLink>
       <h1 className="place-screen__title" tabIndex={-1} ref={title}>
         Settings
       </h1>

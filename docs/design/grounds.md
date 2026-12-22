@@ -27,7 +27,7 @@ Painted with CSS gradients only: no images, no SVG files, nothing to download. E
 
 The lamplight is the same in all four: `radial-gradient(ellipse at 50% -10%, rgba(255, 211, 107, 0.16), transparent 60%)`. It is what makes four materials read as one city.
 
-**Text straight on a ground** (loading lines, the "Back to the square" link) is `--vellum` or `--lamplight`. All four bases are dark enough for 4.5:1 with both; check with the method in HANDOFF item 82 anyway.
+**Text straight on a ground** (loading lines) is `--vellum` or `--lamplight`. All four bases are dark enough for 4.5:1 with both; check with the method in HANDOFF item 82 anyway.
 
 `--night` and `--dusk` stay as tokens only if a painting still uses them. Nothing outside a painter may use them as a background (a lint-style unit test over the CSS files can assert that).
 

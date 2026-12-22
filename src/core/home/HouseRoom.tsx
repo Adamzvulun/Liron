@@ -6,6 +6,7 @@ import { coziness, withHeld } from './cozy.ts';
 import { Decorate } from './Decorate.tsx';
 import { useGathering, type LiveApi } from './live.ts';
 import { Room, type Guest } from './Room.tsx';
+import { BackLink } from '../ui/BackLink.tsx';
 
 export type Panel = (typeof PANELS)[number];
 
@@ -325,9 +326,9 @@ export function PanelDialog({
       }}
     >
       <div className="room-panel__sheet">
-        <button ref={close} type="button" className="room-panel__close" onClick={onClose}>
+        <BackLink ref={close} className="room-panel__close" onClick={onClose}>
           ← Back to the room
-        </button>
+        </BackLink>
         {children}
       </div>
     </div>

@@ -3,6 +3,7 @@ import { FirstVisit } from '../../core/guide/FirstVisit.tsx';
 import { Fragment, useCallback, useMemo, useState } from 'react';
 import type { SubjectApi } from '../../core/subject.ts';
 import { HallBackdrop } from '../../core/city/HallBackdrop.tsx';
+import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { paintRadioRoom, RADIO_STAGE } from '../../core/city/paintRadioRoom.ts';
 import { Hall, type HallDoor } from './hall/Hall.tsx';
 import { TOWER_STAGE, wholeTower } from './hall/paintTower.ts';
@@ -81,6 +82,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
     setView(DOORS.find((d) => d === door) ?? 'hall');
     setRound((n) => n + 1);
   }, []);
+  const toHall = useCallback(() => setView('hall'), []);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
@@ -102,9 +104,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
       ) : (
         <HallBackdrop id="desk" {...LISTENING_DESK_STAGE} paint={paintListeningDesk} />
       )}
-      <button type="button" className="hall__back" onClick={() => setView('hall')}>
-        ← Tower hall
-      </button>
+      <StepBack to="Tower hall" onBack={toHall} />
       <Fragment key={round}>
         {view === 'koch' && <KochLesson api={levelApi} />}
         {view === 'recognition' && <Recognition api={levelApi} />}

@@ -71,6 +71,7 @@ Every new button is `Button` in `src/core/ui/Button.tsx`, or `ButtonLink` when i
 | `quiet` | only underlined words | leaving, skipping, a small extra |
 | `danger` | light red words on the dark board | deleting; on dark wood only |
 
+- **The way back** is `BackLink` (`src/core/ui/BackLink.tsx`, #996): a small `plain` sign, top left, one step up, and only one on a screen. `PlaceScreen` draws it; a hall's station puts `StepBack` inside, and the way back to the hall takes its place.
 - `busy` is for a button that waits for an answer: it refuses presses, says so to a screen reader and keeps the keyboard's place. `disabled` is for one that can't be used yet.
 - After a session's "Next: …" button, a `main` one steps back to wood by itself (`road.css`).
 
