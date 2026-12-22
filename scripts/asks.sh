@@ -87,6 +87,8 @@ claim)
       else . end
     | (.body // "") as $b
     | "(?<k>(^|\n)- \\*\\*Session:\\*\\*)[^\r\n]*" as $re
+    | ([$b | capture("(^|\n)- \\*\\*Session:\\*\\*[ \t]*(?<v>(session|cse)_[^ \t\r\n]*)").v][0] // "") as $has
+    | if $has != "" and ($has | sub("^cse_"; "session_")) != $me then error("\($has) has it") else . end
     | { body: (if $b | test($re) then $b | sub($re; "\(.k) \($me)")
                else $b + (if $b == "" or ($b | endswith("\n")) then "" else "\n" end)
                  + "- **Session:** \($me)\n" end),

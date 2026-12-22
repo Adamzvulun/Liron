@@ -42,11 +42,15 @@ work=
 ! grep -qs work "$state_dir/role" || work=1
 # A work session compacted twice is finished; the front desk opens the next.
 [ -z "$work" ] || [ "$compactions" -lt 2 ] || exit 0
-# This may be any chat, or one told to stop, so it is said once: stop_hook_active means this hook has just said it.
-jq -e '.stop_hook_active == true' >/dev/null 2>&1 <<<"$input" && exit 0
+# Said once, so that a session told to stop can. A work session hears it once per ask: stop_hook_active
+# stays true through a turn this hook extended. Any other chat, or an unwritable mark, goes by that flag.
+[ -z "$work" ] || [ ! -e "$state_dir/told-$n" ] || exit 0
+if [ -z "$work" ] || ! touch "$state_dir/told-$n" 2>/dev/null; then
+  jq -e '.stop_hook_active == true' >/dev/null 2>&1 <<<"$input" && exit 0
+fi
 if [ -n "$work" ]; then
   echo "Ask #$n \"$title\" is next and nobody has it: claim it (\`scripts/asks.sh claim $n\`) and go on. If the front desk told you to stop, stop." >&2
 else
-  echo "Ask $n has no work session: start one (skill \`run-asks\`). It is #$n, $title. If you have just opened one, don't open another: write its id in the Session line. Only the front desk opens one. If you are a work session or another chat, report to the front desk (or to Adam) and stop." >&2
+  echo "Ask $n has no work session: if one is open (skill \`run-asks\`), send it there; only if there is none, open one. It is #$n, $title. Write its id in the Session line. Only the front desk does this; any other chat reports to it (or to Adam) and stops." >&2
 fi
 exit 2
