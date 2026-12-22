@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { check, caseTimeout } from '../../tests/random.ts';
+import { check, caseTimeout, replaying } from '../../tests/random.ts';
 import {
   amounts,
   HOUR,
@@ -132,7 +132,7 @@ describe('the database’s gold, gems and shields', () => {
           startTime,
           fc.array(action, { minLength: 5, maxLength: 40 }),
           async (start, actions) => {
-            const user = await database.newPlayer(start);
+            const user = await database.newPlayer(start, actions);
             const sent: unknown[][] = [];
             const one = async <T>(sql: string, params: unknown[] = []) =>
               ((await database.rows<{ r: T }>(`select ${sql} as r`, params))[0] as { r: T }).r;
@@ -303,7 +303,7 @@ describe('the database’s gold, gems and shields', () => {
         ),
         25,
       );
-      expect(reached.missing(), JSON.stringify(reached.counts)).toEqual([]);
+      if (!replaying) expect(reached.missing(), JSON.stringify(reached.counts)).toEqual([]);
     },
     caseTimeout,
   );

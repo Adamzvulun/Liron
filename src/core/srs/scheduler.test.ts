@@ -56,6 +56,11 @@ describe('scheduleReview', () => {
     expect(scheduleReview(broken, 'good', t0).due).toEqual(fresh.due);
   });
 
+  it('keeps the history of a card holding a field FSRS doesn’t know', () => {
+    const card = { ...scheduleReview(null, 'good', t0).card, note: 'x' };
+    expect(scheduleReview(card, 'good', t0).card.reps).toBe(2);
+  });
+
   it('reads a card never reviewed, or one without a state, as new', () => {
     expect(phaseOf({ state: 0 })).toBe('new');
     expect(phaseOf({})).toBe('new');

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { memoryStore, type Award, type ProgressStore } from '../../src/core/progress/store.ts';
 import { supabaseStore } from '../../src/core/progress/supabaseStore.ts';
 import { scheduleReview, type ReviewGrade } from '../../src/core/srs/scheduler.ts';
-import { check, caseTimeout } from '../../tests/random.ts';
+import { check, caseTimeout, replaying } from '../../tests/random.ts';
 import {
   amounts,
   HOUR,
@@ -107,6 +107,7 @@ describe('the browser’s store and the database', () => {
     'goal',
     'streak7',
     'cap',
+    'minutesCap',
     'duplicate',
     'refused',
     'contract',
@@ -122,7 +123,7 @@ describe('the browser’s store and the database', () => {
           startTime,
           fc.array(action, { minLength: 1, maxLength: 25 }),
           async (start, actions) => {
-            const user = await database.newPlayer(start);
+            const user = await database.newPlayer(start, actions);
             const sql = supabaseStore(standInClient(database.rows));
             const mem = memoryStore();
             const sent: { id: string; session: Session }[] = [];
@@ -169,7 +170,14 @@ describe('the browser’s store and the database', () => {
               reached.hit('cap', m.xpEarned < asked);
             };
 
+            const minutesCapped = async (before: number, asked: number) =>
+              reached.hit(
+                'minutesCap',
+                before + asked > 300 && (await mem.today()).minutes === 300,
+              );
+
             const record = async (s: string, a: { xp: number; minutes: number }) => {
+              const before = (await mem.today()).minutes;
               const [d, m] = [
                 await outcome(sql.record(s, a.xp, a.minutes)),
                 await outcome(mem.record(s, a.xp, a.minutes)),
@@ -177,6 +185,7 @@ describe('the browser’s store and the database', () => {
               expect(d.refused, 'refused by the database').toBe(m.refused);
               reached.hit('refused', m.refused);
               await sameAward(d.value, m.value, a.xp);
+              if (m.value) await minutesCapped(before, a.minutes);
               await same();
             };
 
@@ -188,6 +197,7 @@ describe('the browser’s store and the database', () => {
                 cards.set(item, scheduled.card);
                 return { itemId: item, review: scheduled, reviewedAt };
               });
+              const before = (await mem.today()).minutes;
               const write = {
                 sessionId: id,
                 state: s.state,
@@ -206,6 +216,7 @@ describe('the browser’s store and the database', () => {
                 expect(d.value.duplicate).toBe(m.value.duplicate);
                 reached.hit('duplicate', m.value.duplicate);
                 await sameAward(d.value.award, m.value.award, s.amounts.xp);
+                if (m.value.award) await minutesCapped(before, s.amounts.minutes);
               }
               await same();
             };
@@ -247,7 +258,7 @@ describe('the browser’s store and the database', () => {
         ),
         20,
       );
-      expect(reached.missing(), JSON.stringify(reached.counts)).toEqual([]);
+      if (!replaying) expect(reached.missing(), JSON.stringify(reached.counts)).toEqual([]);
     },
     caseTimeout,
   );

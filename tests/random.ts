@@ -6,6 +6,13 @@ import { assert } from 'vitest';
 const { env } = (globalThis as unknown as { process: { env: Record<string, string | undefined> } })
   .process;
 
+// fast-check otherwise keeps every array near its shortest (2 * minLength + 10), whatever its
+// maxLength says: a streak would never pass 10 days.
+fc.configureGlobal({ defaultSizeToMaxWhenMaxSpecified: true });
+
+/** One failing case run again, by the path it printed: nothing else is expected to be reached. */
+export const replaying = Boolean(env.RANDOM_PATH);
+
 /** fast-check's settings for a property that runs `numRuns` cases on a pull request. */
 function cases(numRuns: number) {
   return {

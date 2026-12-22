@@ -39,11 +39,21 @@ export interface ScheduledReview {
 
 const toJson = (value: object): StoredCard => JSON.parse(JSON.stringify(value)) as StoredCard;
 
-/** A saved card is whole when everything in it but its two dates is a number. */
+/** FSRS's own number fields of a card. Anything else a stored card holds is left alone. */
+const NUMBERS = [
+  'stability',
+  'difficulty',
+  'elapsed_days',
+  'scheduled_days',
+  'learning_steps',
+  'reps',
+  'lapses',
+  'state',
+] as const;
+
+/** A scheduled card is whole when its numbers are numbers and it has a due date. */
 function isWhole(card: Card): boolean {
-  return Object.entries(toJson(card)).every(([key, value]) =>
-    key === 'due' || key === 'last_review' ? typeof value === 'string' : Number.isFinite(value),
-  );
+  return !Number.isNaN(card.due.getTime()) && NUMBERS.every((key) => Number.isFinite(card[key]));
 }
 
 /**

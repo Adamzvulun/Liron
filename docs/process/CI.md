@@ -66,7 +66,8 @@ Two locks. The first asks for the review and green checks, and works today. The 
 
 - **On a pull request** they run in `npm test` with a fixed seed (`tests/random.ts`), so every run does the same cases.
 - **Weekly** (`.github/workflows/random-cases.yml`, Mondays, by hand, and when that file changes): a new seed and 20 times the cases. The job’s summary has the line that runs the same cases here.
-- **A failure** prints the seed, a path and the shortest failing case. `RANDOM_SEED` and `RANDOM_RUNS` (a multiplier) run it again; `RANDOM_PATH`, with `-t` naming the one test, goes straight to that case.
+- **A failure** prints the seed, a path and the shortest failing case. `RANDOM_SEED` and `RANDOM_RUNS` (a multiplier) run it again. To run that one case alone: `RANDOM_SEED=<seed> RANDOM_PATH=<path> npx vitest run <file> -t '<test name>'`, with the run’s `RANDOM_RUNS` if it had one. A replayed case skips the “never reached” check.
+- **Each array is as long as its `maxLength` allows** (`tests/random.ts`): fast-check’s own default stops near 10.
 - **A new property** runs through `check` in `tests/random.ts`, not `fc.assert`: a failed `expect` then still counts for [red-then-green](#new-tests-fail-on-the-old-code-first-1088).
 - **Never narrow a generator** to get green. A real disagreement is a bug: fix it.
 - **A kind of case never reached** (a streak of 7, a chest opened twice) fails the test too: it would otherwise pass without having looked.

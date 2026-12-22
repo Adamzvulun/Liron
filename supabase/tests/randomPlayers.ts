@@ -3,6 +3,7 @@
 // those days with nothing replaced. now() stands still inside a transaction, so nothing here is
 // rolled back: every statement commits, and no two cases share a player.
 import { PGlite } from '@electric-sql/pglite';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
@@ -14,21 +15,32 @@ export async function migratedDatabase() {
   await db.exec(read('supabase-shim.sql'));
   for (const file of readdirSync(join(import.meta.dirname, '..', 'migrations')).sort())
     if (file.endsWith('.sql')) await db.exec(read('..', 'migrations', file));
-  // Chest ids decide what a chest holds: counted, not random, so a seed gives the same case.
+  // A chest's id decides what it holds: made from whose it is and what earned it, not random, so
+  // the same case holds the same chests.
   await db.exec(`
-    create sequence public.test_chest_ids;
-    grant usage on sequence public.test_chest_ids to authenticated;
-    alter table public.chests alter column id
-      set default md5(nextval('public.test_chest_ids')::text)::uuid;`);
+    create function public.test_chest_id() returns trigger language plpgsql as $$
+    begin
+      new.id := md5(new.user_id::text || ':' || new.source || ':' || new.source_key)::uuid;
+      return new;
+    end $$;
+    create trigger test_chest_id before insert on public.chests
+      for each row execute function public.test_chest_id();`);
   const rows = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
     (await db.query<T>(sql, params)).rows;
 
-  let players = 0;
-  /** A new account, signed in from here on (player_today and every function see it). */
-  async function newPlayer(start: Date) {
+  /**
+   * A new account, signed in from here on (player_today and every function see it). Its id comes
+   * from the case (it decides the contracts and chests), so one case replayed alone does the same.
+   */
+  async function newPlayer(start: Date, theCase: unknown) {
     vi.setSystemTime(start);
-    const id = `00000000-0000-4000-8000-${String(++players).padStart(12, '0')}`;
+    const id = createHash('md5')
+      .update(fc.stringify([start, theCase]))
+      .digest('hex')
+      .replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
     await db.exec('reset role');
+    // The same case can come twice; deleting an account takes all of its rows.
+    await db.query('delete from auth.users where id = $1', [id]);
     await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${id}@x.test`]);
     await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [id]);
     await db.exec('set role authenticated');
