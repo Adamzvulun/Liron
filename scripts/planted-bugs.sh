@@ -20,9 +20,8 @@ RULES=(
 files=()
 for rule in "${RULES[@]}"; do files+=("${rule% *}"); done
 
-# The canary: the bug planted in this constant must be caught. a setup that switches bugs on A setup
-# that switches bugs on only after a file has loaded (Stryker's `testFiles`, ADR 0073) reports every
-# constant as uncaught.
+# The canary: the bug planted in this constant must be caught. A setup that switches bugs on only
+# after a file has loaded (Stryker's `testFiles`, ADR 0073) reports every constant as uncaught.
 canary=src/core/progress/economy.ts
 line=$(grep -n '^export const GOLD_PER_XP' "$canary" | cut -d: -f1) ||
   { echo "Planted bugs: GOLD_PER_XP is gone from $canary; point the canary at another constant." >&2; exit 1; }
