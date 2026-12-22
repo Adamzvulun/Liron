@@ -3,17 +3,17 @@
 The orchestrator's short work list. **PLAN.md and the GitHub issues stay the source of truth** for the phases; this file points to them. "status" summarizes this file; "next" takes the top item of Next.
 
 ## In progress
-- **Planning only (2026-12-21, HANDOFF 251):** a look of the site's own, "less ai generated": Adam approved look A, from the corner, with an open plaza (`docs/design/redrawn-v0/`, A3), plan only. Every screen he named is drawn, without people (B1). The people of the city wait for his pick from three samples (W248 asks him). Next, without him: ADR 0071, the plan, then more to improve like what he named. Epics and issues, no building.
-- **Planned, not to be built until Adam says go** (2026-12-21; HANDOFF 247). The build order for everything: [the plan](../docs/research/home-places-quality-2026-12-21.md).
-    1. #990 alone: an open tab breaks at a release; then #972 (approved): a false line on gems
-    2. #987 a professional base, first part: #991 to #996
-    3. #964 Settings, and one home for the daily goal (approved, ADR 0068): #965 to #970
-    4. #988 the halls and the square (ADR 0070, proposed): #1002 to #1013
+- **Planned, not to be built until Adam says go** (2026-12-22; HANDOFF 252). The one build order: [the new look](../docs/research/the-new-look-2026-12-22.md#the-one-build-order).
+    1. #1034 a squashed button; #990 an open tab breaks at a release; #972 (approved) a false line on gems
+    2. #987 a professional base, first part, in dark wood: #991 to #993, #1038, #994, #995, #1051 to #1053, #996
+    3. #964 Settings (approved, ADR 0068): #965 to #970
+    4. #1033 the new look (ADR 0071, proposed) with #988 the halls and the square (ADR 0070, proposed): #1036, #1037, #1019, #1054, #1020 to #1022, #1039 to #1041, #1055, #1042, #1002 to #1013, #1048, #1049
     5. #961 meet Nour first (approved): #962, #963
-    6. #989 Your House (ADR 0069, proposed): #1014 to #1029
-    7. #971 the Guidebook (approved): #973 to #977
-    8. #987, the rest: #997 to #1001
-    9. #978 the full check (approved): #979 to #985 (#984 is Adam's, on his iPhone)
+    6. #989 Your House (ADR 0069, proposed): #1014 to #1018, #1023 to #1029
+    7. The other places: #1000, #1043 to #1047
+    8. #971 the Guidebook (approved): #973 to #977
+    9. #987, the rest: #997 to #999, #1001; then #1050 the old painters go
+    10. #978 the full check (approved): #979 to #985 (#984 is Adam's, on his iPhone)
 
 - **Token audit** (2026-12-12): done, PRs #811 and #812; the next `/away` is the sonnet trial (HANDOFF 231).
 
@@ -44,7 +44,8 @@ Adam, 2026-12-10: work autonomously; a question that isn't major is decided as h
 
 
 ## 2. Claude thinks it needs Adam (one-word answers)
-- **The 2026-12-21 plan:** two rooms in each hall and the new square (ADR 0070): **yes**. Your House from the corner (ADR 0069): **yes**. The build order as written, or the house first: **as written**.
+- **The new look** (2026-12-22): places as pictures (ADR 0071): **yes**. A GPL license on the drawing scripts only, which can't be taken back (#1035): **yes**. The dark wood screens as drawn (B2): **yes**. The build order: **yes**.
+- **The 2026-12-21 plan:** two rooms in each hall and the new square (ADR 0070): **yes**. Your House from the corner (ADR 0069): **yes**.
 - **Retro 16 proposals** (2026-12-22, `.claude/improve/PROPOSALS.md`): #70 a subagent looks through many pictures, so a drawing session doesn't fill up: **yes** (`/improve 70`). #72 end the trial of running `/away` on sonnet, which showed no difference: **yes** (`/improve 72`).
 - **Retro 15 proposals** (2026-12-21, `.claude/improve/PROPOSALS.md`): #64 `reviewer` fails a fix for a reported bug whose cause wasn't shown: **yes** (`/improve 64`). #65 builds done inline read `builder.md` first: **yes** (`/improve 65`). #67's hook comment (one stale line in `session-start.sh`): **yes**.
 - **Retro 14 proposals** (2026-12-15, `.claude/improve/PROPOSALS.md`): #61 applied. #62 roll up the old CHANGELOG: **yes** (`/improve 62`). #63 delete `agent-architect`: **no for now**.
