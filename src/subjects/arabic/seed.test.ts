@@ -10,6 +10,16 @@ import { ARABIC_ROAD, arabicDone, arabicRoad, arabicRules, arabicSeed } from './
 // nothing due. No special cases: a seed has streak 0, so no step waits for "tomorrow".
 const ctx: RoadContext = { today: '2026-11-16', partner: 'ready', licensee: true, due: 0 };
 const seed = (n: number) => seedTo(ARABIC_ROAD, arabicRules, n, NEW_PROGRESS);
+// The same, walked once: each seed is one step on from the one before. From the start every time
+// redid the same steps hundreds of times.
+const walked = [NEW_PROGRESS];
+const seedWalked = (n: number) => {
+  for (const step of ARABIC_ROAD.slice(walked.length - 1, n))
+    walked.push(seedTo([step], arabicRules, 1, walked.at(-1) ?? NEW_PROGRESS));
+  return walked[n] ?? NEW_PROGRESS;
+};
+// Where arabicSeed (seeded from the start) is held against the walked seed.
+const FROM_SCRATCH = [0, ARABIC_ROAD.length >> 1, ARABIC_ROAD.length - 1];
 
 describe('seeding the Arabic road (#856)', () => {
   // The word-count steps are done by the passes before them, as in play (chapter 34 meets 1,020
@@ -18,7 +28,7 @@ describe('seeding the Arabic road (#856)', () => {
   it.each(ARABIC_ROAD.map((s, n) => [n, s.id] as const))(
     'step %i (%s): you stand there, it is open, nothing from it on is done',
     (n, id) => {
-      const p = seed(n);
+      const p = seedWalked(n);
       const expected = COUNTED.includes(id) ? n + 1 : n;
       expect(walk(ARABIC_ROAD, p, arabicRules, ctx).position).toBe(expected);
       const step = ARABIC_ROAD[expected];
@@ -28,8 +38,10 @@ describe('seeding the Arabic road (#856)', () => {
       for (const later of ARABIC_ROAD.slice(n))
         expect(arabicDone(later, p) && !COUNTED.includes(later.id), later.id).toBe(false);
       // The seed survives the stored shape and the subject's own loader.
-      expect(parseProgress(arabicSeed(n))).toEqual(p);
-      expect(arabicRoad(arabicSeed(n), ctx).position?.index).toBe(expected);
+      const stored: unknown = JSON.parse(JSON.stringify(p));
+      if (FROM_SCRATCH.includes(n)) expect(arabicSeed(n)).toEqual(stored);
+      expect(parseProgress(stored)).toEqual(p);
+      expect(arabicRoad(stored, ctx).position?.index).toBe(expected);
     },
   );
 

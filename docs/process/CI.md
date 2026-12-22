@@ -29,7 +29,7 @@ Anything else runs everything, and so does a Markdown file in `src/`, `public/` 
 ## The checkpoint on `dev` (#1109)
 Two pull requests that are each fine can break together. So `.github/workflows/checkpoint.yml` runs on each push to `dev` and calls `ci.yml`: everything a release runs, on the phone and the computer (`PHONE_ALL=1`), and the unit tests a second time with `TZ=Pacific/Kiritimati` (14 hours ahead of UTC). Not the new tests on the old code, and no spec is repeated: those belong to pull requests.
 - **One runs, the newest waits.** A running checkpoint is never cancelled. A waiting one is cancelled when a newer merge arrives, and the newer one tests both.
-- **The result** is the job `checkpoint`. `scripts/merge-when-green.sh` reads the last finished one, after waiting for the PR’s own checks, and refuses every merge while it is red, a red one that is being re-run among them. A cancelled run with no failed job is no result, none yet doesn’t block, and an answer it can’t read does.
+- **The result** is the job `checkpoint`. `scripts/merge-when-green.sh` reads the last finished one, after waiting for the PR’s own checks, and refuses every merge while it is red, and while any re-run is still going, whatever the first try said (one older than the last green result aside). A cancelled run with no failed job is no result, none yet doesn’t block, and an answer it can’t read does.
 - **The way out:** the PR that repairs `dev` has a line in its text that starts `Fixes dev:`.
 - **GitHub failed and no test did** (a runner or a download, not an assertion): Adam opens the link the script prints and clicks **Re-run failed jobs** (sessions get a 403 on a re-run). Or the next reviewed PR says `Fixes dev: GitHub failed, <run link>`, and its own checkpoint decides. A release PR from the red commit itself shows its failed checks, so it needs the re-run or a newer `dev`.
 
@@ -152,5 +152,7 @@ The same steps are `npm run lint`, `npm run typecheck`, `npm test`, `npm run bui
 - Never call a red result a flake. Reproduce it, find the cause, and fix the cause (with `--trace on` only for the failing test).
 - Seen flaky once, cause not found: the last chest's Collect in `hud.spec.ts` (#646) and the load-budget `@timing` test (first seen with PR #544). If one fails again, make it a root-cause task, not a pass on rerun. (`arabic-words.spec.ts`, “sentence-long choices stack”, first seen with PR #538: its cause was rounds drawn from short words; the test now gives only sentences.)
 - A bug fix starts with a test that fails without the fix. Tests are deterministic and test behavior.
+
+**The database tests’ database (#1114).** A test file starts it with `preparedDatabase()` (`supabase/tests/database.ts`): the first file of a run builds it from the shim and the migrations, dumps it into a temp folder that goes with the run, and every other file loads its own copy, about five times faster than building. The dump is named by the hash of the SQL, so a changed migration is never served an old one, and watch mode reruns on a change to the SQL. `schema.test.ts` still builds from nothing, with a player who was there before the migrations.
 
 `npm run coverage` shows which lines the unit tests reach (summary in the terminal, HTML in `coverage/`). It is a report, not a CI step or a gate ([ADR 0030](../decisions/0030-coverage-reports.md)).
