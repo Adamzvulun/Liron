@@ -17,6 +17,12 @@ export function PlacePicture({ place }: { place: PlaceId }) {
         srcSet={srcSet}
         sizes={SIZES}
         alt=""
+        // The square is the first screen: its picture goes ahead of the rest.
+        fetchPriority={place === 'square' ? 'high' : 'auto'}
+        // Already here (back from a hall): shown at once, with no fade from the bare ground.
+        ref={(img) => {
+          if (img?.complete && img.naturalWidth) img.classList.add('place-picture--in');
+        }}
         onLoad={(e) => e.currentTarget.classList.add('place-picture--in')}
       />
     </picture>

@@ -150,11 +150,23 @@ export function roomScene(
   };
 }
 
-/** What is on the floor in the order to draw it, with the figure (`null`) on its square. */
-export function withFigure(standing: readonly Drawn[], on: Cell): (Drawn | null)[] {
-  const figure = { at: on, size: [1, 1] as const, flat: false };
-  return drawOrder<Footprint>([...standing, figure]).map((p) =>
-    p === figure ? null : (p as Drawn),
+/**
+ * What is on the floor in the order to draw it, with the figure (`null`) on its square, and its
+ * pet, if it has one, on the pet's: in front where they share one, unless it stands behind.
+ */
+export function withFigure(
+  standing: readonly Drawn[],
+  on: Cell,
+  petOn?: Cell,
+  petBehind = false,
+): (Drawn | 'pet' | null)[] {
+  const one = (at: Cell) => ({ at, size: [1, 1] as const, flat: false });
+  const figure = one(on);
+  const pet = petOn && one(petOn);
+  // `drawOrder` leaves two on one square as they are given.
+  const both = !pet ? [figure] : petBehind ? [pet, figure] : [figure, pet];
+  return drawOrder<Footprint>([...standing, ...both]).map((p) =>
+    p === figure ? null : p === pet ? 'pet' : (p as Drawn),
   );
 }
 

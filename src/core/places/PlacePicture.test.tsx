@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlacePicture } from './PlacePicture.tsx';
@@ -17,6 +18,25 @@ describe('a place shown as a picture (#1037)', () => {
     const html = renderToStaticMarkup(<PlacePicture place="square" />);
     expect(html).not.toContain('<source');
     expect(html).toMatch(/srcSet="[^" ]*square-1920[^" ]* 1920w, [^" ]*square-2560[^" ]* 2560w"/);
+  });
+
+  it('puts the square’s picture ahead of the rest, and no other', () => {
+    expect(renderToStaticMarkup(<PlacePicture place="square" />)).toContain('fetchPriority="high"');
+    expect(renderToStaticMarkup(<PlacePicture place="court" />)).toContain('fetchPriority="auto"');
+  });
+
+  it('shows a picture that is already here at once, and waits for one that isn’t', () => {
+    const [, img] = PlacePicture({ place: 'square' }).props.children as ReactElement<{
+      ref: (img: object | null) => void;
+    }>[];
+    const add = vi.fn();
+    img?.props.ref({ complete: false, naturalWidth: 0, classList: { add } });
+    // Done loading with no picture: it failed.
+    img?.props.ref({ complete: true, naturalWidth: 0, classList: { add } });
+    img?.props.ref(null);
+    expect(add).not.toHaveBeenCalled();
+    img?.props.ref({ complete: true, naturalWidth: 1920, classList: { add } });
+    expect(add).toHaveBeenCalledWith('place-picture--in');
   });
 
   it('knows its places', () => {
@@ -54,6 +74,11 @@ describe('fetching pictures ahead (#1037)', () => {
     vi.runAllTimers();
     expect(asked.map((i) => i.src ?? i.srcset)).toEqual([
       expect.stringMatching(/court-780/),
+      // The square's lit windows come with it.
+      expect.stringMatching(/square-lit-/),
+      expect.stringMatching(/square-lit-/),
+      expect.stringMatching(/square-lit-/),
+      expect.stringMatching(/square-lit-/),
       expect.stringMatching(/square-2560.* 2560w$/),
     ]);
   });

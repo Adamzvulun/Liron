@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { NOTES, noteById, type Note } from '../home/notes.ts';
 import { dayLabel, type FellowshipSource, type LetterNote } from './fellowship.ts';
+import { isSample } from './samples.ts';
+import { noteSaid } from './sampleWords.ts';
 import './fellowship.css';
 
 /** A note's words: the Arabic with its reading and meaning, the Morse letters and theirs. */
@@ -54,7 +56,7 @@ export function LeaveNote({
     source.leaveNote(friend, n.id).then(
       () => {
         setLeft(n.id);
-        setSaid(`Your note is in ${name}’s letterbox.`);
+        setSaid(noteSaid(friend, name, `Your note is in ${name}’s letterbox.`));
         setBusy(false);
       },
       () => {
@@ -68,8 +70,9 @@ export function LeaveNote({
   return (
     <div className="notes">
       <p className="notes__intro">
-        Leave {name} a note. They’ll find it in their letterbox. You can leave one a day; a new one
-        today takes the place of the last.
+        {isSample(friend)
+          ? `${name} is only a sample, so nothing you leave here is sent. Pick a note to try it.`
+          : `Leave ${name} a note. They’ll find it in their letterbox. You can leave one a day; a new one today takes the place of the last.`}
       </p>
       <ul className="notes__list">
         {NOTES.map((n) => (
@@ -87,7 +90,8 @@ export function LeaveNote({
         ))}
       </ul>
       <p className="notes__said" role="status">
-        {said || (today ? `Today you left ${name} a note: ${today.english}` : '')}
+        {said ||
+          (today ? noteSaid(friend, name, `Today you left ${name} a note: ${today.english}`) : '')}
       </p>
     </div>
   );
