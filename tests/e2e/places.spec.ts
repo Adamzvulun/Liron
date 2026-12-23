@@ -62,6 +62,27 @@ test.describe('places in the city (#25)', () => {
     await expect(page).toHaveURL(/\/caravanserai$/);
   });
 
+  test('the phone’s square holds still while the next step loads (#1127)', async ({ page }) => {
+    test.skip(test.info().project.name !== 'phone', 'the line is in the phone’s top bar only');
+    await signedIn(page);
+    let load = () => {};
+    const held = new Promise<void>((done) => (load = done));
+    await page.route('**/rest/v1/subject_progress*', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/');
+    await page.getByText('Adam', { exact: true }).waitFor();
+    const square = page.locator('.city__view');
+    const before = await square.boundingBox();
+    const next = page.getByRole('navigation', { name: 'Next on your road' });
+    await expect(next).toHaveCount(0);
+    load();
+    await expect(next).toBeVisible();
+    // A line that pushes the square down moves the signs from under a player’s thumb.
+    expect(await square.boundingBox()).toEqual(before);
+  });
+
   test('the Arena’s sign opens it; empty plots wait for new guilds', async ({ page }) => {
     await signedIn(page);
     await page.goto('/');

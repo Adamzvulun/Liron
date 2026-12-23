@@ -90,6 +90,8 @@
 .city--pan .hud__compass {
   display: block;
   min-width: 0;
+  /* One line's height, held before the line arrives (#1127). A two-line one still adds a little. */
+  min-height: 44px;
 }
 
 .city--pan .hud__compassline {

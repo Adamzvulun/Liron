@@ -69,7 +69,12 @@ export function Hud({
         Waymark
       </div>
       <Purse state={state} {...actions} />
-      {compass && compass.length > 0 && <Compass lines={compass} />}
+      {compass && compass.length > 0 ? (
+        <Compass lines={compass} />
+      ) : (
+        // Its room is kept while the guilds' roads load, so the phone's square doesn't move.
+        <div className="hud__compass" />
+      )}
       {today && (
         <QuestTracker
           today={today}
