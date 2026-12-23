@@ -353,6 +353,27 @@ test.describe('the Guidebook', () => {
     }
   });
 
+  test('the keyboard’s outline on the open tile stands clear of its gold ring', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'a phone marks no tile until a page is open');
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.goto('/guidebook');
+    const { entry } = book(page);
+    await page.getByRole('link', { name: '← Back to the square' }).focus();
+    await page.keyboard.press('Tab');
+    const tile = entry('Finding your way');
+    await expect(tile).toBeFocused();
+    await expect(tile).toHaveAttribute('aria-current', 'page');
+    const gap = await tile.evaluate((e) => {
+      const { outlineOffset, boxShadow } = getComputedStyle(e);
+      // Each shadow reads "color x y blur spread": the widest spread is the ring's edge.
+      const spreads = [...boxShadow.matchAll(/0px 0px 0px ([\d.]+)px/g)].map((m) => Number(m[1]));
+      return parseFloat(outlineOffset) - Math.max(...spreads);
+    });
+    expect(gap).toBeGreaterThanOrEqual(2);
+  });
+
   test('a page, the one after, the one before and back: the focus follows the player', async ({
     page,
   }, info) => {

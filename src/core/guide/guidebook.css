@@ -110,7 +110,7 @@
 
 .guidebook__tiles {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 6rem), 1fr));
-  gap: var(--space-3) var(--space-3);
+  gap: var(--space-3);
 }
 
 .guidebook__rows {
@@ -172,6 +172,11 @@
   outline-offset: 3px;
 }
 
+/* Clear of the open tile's ring, which is as dark as the outline. */
+.guidebook__tiles .guidebook__entry[aria-current='page']:focus-visible {
+  outline-offset: 7px;
+}
+
 .guidebook__tour,
 .guidebook__go {
   margin-top: var(--space-4);
@@ -184,9 +189,11 @@
   font-size: var(--text-md);
 }
 
+/* The words are held to a line's length; the facts' dividing lines run the full width. */
 .guidebook__page p,
 .guidebook__page dd,
-.guidebook__page li {
+.guidebook__page li > span {
+  display: block;
   max-width: 50ch;
   line-height: 1.45;
 }
@@ -307,5 +314,11 @@
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+  }
+
+  /* Opting out keeps the ring and the ink outline too: the fill says it, and focus is the system's. */
+  .guidebook ul .guidebook__entry[aria-current='page'] {
+    outline-color: CanvasText;
+    box-shadow: none;
   }
 }

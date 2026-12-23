@@ -112,7 +112,7 @@ export function Guidebook({
     to && (
       <Button
         kind="quiet"
-        className={`guidebook__${way.toLowerCase()}`}
+        className={way === 'After' ? 'guidebook__after' : undefined}
         aria-label={`${way}: ${to.title}`}
         onClick={() => open(to.id)}
       >
@@ -188,7 +188,7 @@ export function Guidebook({
             <h2 id="guidebook-page-title" tabIndex={-1}>
               {page.title}
             </h2>
-            <p className="guidebook__lede">{page.lede}</p>
+            <p>{page.lede}</p>
             {page.parts && page.parts.length > 0 && (
               <dl className="guidebook__parts">
                 {page.parts.map((p) => (
@@ -206,7 +206,9 @@ export function Guidebook({
                 </h3>
                 <ul className="guidebook__facts" aria-labelledby="guidebook-facts">
                   {page.facts.map((f) => (
-                    <li key={f}>{f}</li>
+                    <li key={f}>
+                      <span>{f}</span>
+                    </li>
                   ))}
                 </ul>
               </>
