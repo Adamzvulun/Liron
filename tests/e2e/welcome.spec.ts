@@ -588,13 +588,18 @@ test('a double click begun on the button does not untick the consent it lands on
   await form.getByLabel('Email', { exact: true }).fill('dana@example.com');
   await box.check();
   await form.getByRole('button').click();
-  // The second click of the pair, where the page has put the consent words under the pointer.
+  // The rest of the run, where the page has put the consent words under the pointer.
   const words = form.getByText(/I agree that Waymark may store the details/);
   await words.scrollIntoViewIfNeeded();
   await words.hover();
-  await page.mouse.down({ clickCount: 2 });
-  await page.mouse.up({ clickCount: 2 });
-  await expect(box).toBeChecked();
+  for (const clickCount of [2, 3, 4]) {
+    await page.mouse.down({ clickCount });
+    await page.mouse.up({ clickCount });
+    await expect(box, `after click ${clickCount}`).toBeChecked();
+  }
+  // A new click there is the visitor's own, and counts.
+  await words.click();
+  await expect(box).not.toBeChecked();
 });
 
 test('two fast clicks on the consent box itself both count (#1213)', async ({ page }) => {

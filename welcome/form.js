@@ -42,12 +42,12 @@ const checks = Object.entries(RULES).flatMap(([name, [passes, says]]) => {
   return [{ field, show, wrong: () => !passes(field.value) }];
 });
 
-// A double click on the button can find the consent box moved under its second click. Only then
-// is that click ignored: on the box itself, every click counts.
-let onButton = false; // where the last click landed
+// A double or triple click on the button can find the consent box moved under its later clicks. Only then
+// are those ignored: on the box itself, every click counts.
+let onButton = false; // whether the last run of clicks began on the button
 form?.addEventListener('click', (event) => {
   if (onButton && event.detail > 1 && event.target.closest('.check')) event.preventDefault();
-  onButton = Boolean(event.target.closest('button'));
+  if (event.detail < 2) onButton = Boolean(event.target.closest('button')); // a run keeps its start
 });
 
 form?.addEventListener('submit', async (event) => {
