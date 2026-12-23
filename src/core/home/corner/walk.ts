@@ -98,8 +98,11 @@ export interface Pose extends View {
   bob: number;
   /** A `transform` for the inner group of each `data-part`; the legs' allow for `bob`. */
   limbs: Record<LimbName, string>;
-  /** `hop`: stage px the pet is off the floor. `beside`: stage px right of its place. */
-  pet: View & { hop: number; beside: number };
+  /**
+   * `hop`: stage px the pet is off the floor. `beside`: stage px right of its place. `farther`:
+   * from the eye than the figure, so it is drawn first on a shared square.
+   */
+  pet: View & { hop: number; beside: number; farther: boolean };
   /** False: this is the rest pose, and frames may stop. */
   moving: boolean;
 }
@@ -384,8 +387,8 @@ export function pose({ route, s, v, stride, up }: Walk): Pose {
 
   const behind = view(along(route, s - PET));
   // The pet starts beside the figure. As the figure walks its first square, the pet hops from there
-  // to the middle of the square it leaves, then follows. By the way gone, which only grows (what is
-  // forgotten is further back than that square): the figure passing by later moves nothing.
+  // to the middle of the square it leaves, then follows. By the way gone, which grows as the figure
+  // walks; forgetting old way shortens it but leaves more than 2, so `setOff` stays 1.
   const setOff = Math.min(1, Math.max(0, (s - GROUND) / (1 - 2 * GROUND)));
   const aside = setOff < 1 ? HOP * Math.sin(Math.PI * setOff) ** 2 : 0;
 
@@ -403,7 +406,12 @@ export function pose({ route, s, v, stride, up }: Walk): Pose {
       armL: arm('armL', r),
       armR: arm('armR', l),
     },
-    pet: { ...behind, hop: Math.max(aside, hopAt(behind.at)), beside: BESIDE * (1 - setOff) },
+    pet: {
+      ...behind,
+      hop: Math.max(aside, hopAt(behind.at)),
+      beside: BESIDE * (1 - setOff),
+      farther: behind.at[0] + behind.at[1] < at[0] + at[1],
+    },
     moving,
   };
 }

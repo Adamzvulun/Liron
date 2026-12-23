@@ -481,6 +481,14 @@ describe('the walk', () => {
     }
   });
 
+  it('draws the pet behind early in a walk down the rows, in front in one up them', () => {
+    for (const [to, farther] of [
+      [[1, 4], true],
+      [[0, 3], false],
+    ] as [Cell, boolean][])
+      expect(posed(frames(from([0, 4], to))[20] as Walk).pet.farther).toBe(farther);
+  });
+
   it('turns the figure back past the pet without a jerk, standing or mid-walk', () => {
     const stood = frames(from([0, 4], [4, 4]));
     smoothPet([...stood, ...frames(go(stood.at(-1) as Walk, [0, 4]))]);

@@ -72,8 +72,7 @@ const drawnAs = ({ at, side, flip, pet, moving }: Pose) => ({
   petOn: [Math.round(pet.at[0]), Math.round(pet.at[1])] as const,
   facing: { side, flip },
   petFacing: { side: pet.side, flip: pet.flip },
-  // Farther from the eye than the figure: on a shared square it is drawn first.
-  petBehind: pet.at[0] + pet.at[1] < at[0] + at[1],
+  petBehind: pet.farther,
 });
 
 export function CornerRoom({
