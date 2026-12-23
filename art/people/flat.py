@@ -1,6 +1,7 @@
 """A model to flat shapes: what each part shows from the front and the back, as outlines with a color
 place and a strength of light. No Blender render. Imports toon.py, which imports bpy (art/LICENSE)."""
-import math, cv2, numpy as np, toon
+import math, numpy as np, toon
+from scipy.ndimage import binary_dilation
 from toon import at
 U,SS=150,4                                   # pixels a unit; and how much finer it looks than that
 W,H,FX,FY=560,640,280,540                    # the sheet it is measured on; the data's 0,0 is the ground between the feet
@@ -22,12 +23,37 @@ def built(view,draw,behind=None,**place):
         n=len(toon.F)
         if behind: behind()
     return (np.array(toon.V),[tuple(f) for f in toon.F],[c[0] for c in toon.FC],list(toon.FI),list(toon.FL),list(toon.FS),n),got
+STEP={(1,0):((0,1),(1,0),(0,-1)),(0,1):((-1,0),(0,1),(1,0)),(-1,0):((0,-1),(-1,0),(0,1)),(0,-1):((1,0),(0,-1),(-1,0))}   # right, ahead, left
+def loops(mask):
+    """the mask's outlines, holes too, as closed walks along its pixels' sides with the inside on the right"""
+    m=np.pad(mask,1); edges={}
+    for dy,dx,a,b in((-1,0,(0,0),(1,0)),(0,1,(1,0),(1,1)),(1,0,(1,1),(0,1)),(0,-1,(0,1),(0,0))):   # the four sides: which neighbor is outside, from, to
+        for y,x in zip(*np.nonzero(m&~np.roll(m,(-dy,-dx),(0,1)))): edges.setdefault((int(x)-1+a[0],int(y)-1+a[1]),[]).append((b[0]-a[0],b[1]-a[1]))
+    while edges:
+        p=start=next(iter(edges)); d=edges[p][0]; walk=[]
+        while True:
+            d=next(t for t in STEP[d] if t in edges.get(p,()))   # where two pixels meet at a corner, turn right
+            edges[p].remove(d)
+            if not edges[p]: del edges[p]
+            walk.append(p); p=(p[0]+d[0],p[1]+d[1])
+            if p==start: break
+        yield np.array(walk,float)
+def simplify(c,eps):
+    """Douglas and Peucker's: only the corners that keep a closed line within eps"""
+    far=int(((c-c[0])**2).sum(1).argmax()); c=np.vstack([c,c[:1]]); keep={0,far}; todo=[(0,far),(far,len(c)-1)]
+    while todo:
+        i,j=todo.pop()
+        if j-i<2: continue
+        a,b=c[i],c[j]; u=b-a; q=c[i+1:j]-a; t=np.clip(q@u/max(1e-9,u@u),0,1); far=np.hypot(*(q-t[:,None]*u).T); k=int(far.argmax())
+        if far[k]>eps: keep.add(i+1+k); todo+=[(i,i+1+k),(i+1+k,j)]
+    return c[sorted(keep)]
 def contours(mask,eps):
-    cs,_=cv2.findContours(mask.astype('u1'),cv2.RETR_CCOMP,cv2.CHAIN_APPROX_NONE); out=[]
-    for c in cs:
-        if cv2.contourArea(c)<6*SS: continue
-        c=cv2.approxPolyDP(c,eps*SS,True)[:,0]
-        if len(c)>2: out.append('M'+'L'.join(f'{x:g} {y:g}' for x,y in np.round((c+.5)/SS-(FX,FY),1)+0.)+'z')
+    out=[]
+    for c in loops(mask):
+        x,y=c.T
+        if abs(x@np.roll(y,1)-y@np.roll(x,1))/2<6*SS: continue
+        c=simplify((c+np.roll(c,-1,0))/2,eps*SS)   # the middles of the sides: a slant is a line, not stairs
+        if len(c)>2: out.append('M'+'L'.join(f'{x:g} {y:g}' for x,y in np.round(c/SS-(FX,FY),1)+0.)+'z')
     return ''.join(out)
 def shapes(model,only=None,without=()):
     """the model's shapes, back to front. `only`, `without`: ids to draw, or to leave out as if not there"""
@@ -50,7 +76,7 @@ def shapes(model,only=None,without=()):
     bare=[i for i in seen if FL[first[i]]<=.05]; under={}      # eyes, nose, mouth: no line of their own, so what they lie on is drawn whole beneath them
     shape('ink',1,OUTLINE,contours((ids>=0)&~np.isin(ids,bare),.35))
     for i in bare:
-        m=ids==i; r=ids[(cv2.dilate(m.astype('u1'),np.ones((5,5)))>0)&~m]; r=[x for x in r if x>=0 and x not in bare]
+        m=ids==i; r=ids[binary_dilation(m,np.ones((5,5)))&~m]; r=[x for x in r if x>=0 and x not in bare]
         if r: under.setdefault(max(set(r),key=r.count),[]).append(m)
     for i in [i for i in seen if i not in bare]+bare:          # one shape a strength of light; the first lies under the whole
         k=first[i]; m=ids==i; ts=sorted({int(t) for t in T[m]},key=lambda t:-(T[m]==t).sum()); whole=np.any([m]+under.get(i,[]),0)

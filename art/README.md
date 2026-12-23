@@ -1,4 +1,4 @@
-# The pictures of the places
+# The pictures of the places and the people
 
 These scripts draw the places of the city as pictures ([ADR 0071](../docs/decisions/0071-the-city-in-pictures.md); the look is [redrawn-v0, B2](../docs/design/redrawn-v0/README.md)). The app ships the pictures in `src/assets/places/`, never the scripts.
 
@@ -18,9 +18,24 @@ python3.13 -m venv ~/.venvs/waymark-art
 ```
 Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`. A room takes under a minute. It writes the place's AVIF files to `src/assets/places/` (1920 × 1080 and, for a phone, 780 × 1688; the square 1920 × 1080 and 2560 × 1440) and its entry in `places.json`: the color to show until the picture arrives, each picture's size, where its stations are in its pixels, and a hash of the scripts.
 
-**After any edit to an `art/*.py` file, redraw every place listed in `places.json`.** `tests/places-pictures.test.ts` compares the hashes and fails until you do.
+**After any edit to an `art/*.py` file, redraw every place listed in `places.json`** (and after one to `toon.py`, the people too, below). `tests/places-pictures.test.ts` compares the hashes and fails until you do.
 
 `art/draw.py wares` draws the Market's wares as cut-outs into `art/out/` (not in git). The app has no use for them yet.
+
+## The people's parts
+```bash
+~/.venvs/waymark-art/bin/python art/people/parts.py
+```
+This writes the people the app will paint as parts into `src/core/avatar/parts/` ([ADR 0071](../docs/decisions/0071-the-city-in-pictures.md); the look is [A3, the people](../docs/design/redrawn-v0/A3-people.jpg)). No Blender render: each model is turned into flat shapes directly. It takes about a minute, and fails if a view of a figure is over 160 shapes or 12 kB compressed. **After any edit to `art/people/*.py` or `art/toon.py`, run it again**; `tests/avatar-parts.test.ts` fails until you do.
+
+| File | What it holds |
+|---|---|
+| `slim.json`, `average.json`, `broad.json` | a build: the body, arms and legs from the front and the back, and the legs sitting |
+| `head.json` | the skull, faces, hairs, beards and headscarf |
+| `pole.json` | per build, Nour's lantern on its pole and the arm that holds it |
+| `index.json` | the color places, the four strengths of light, the order the parts are stacked in, and the scripts' hash |
+
+A shape is `{place, light, line, d}`: an SVG path, the color place that fills it, which strength of light multiplies that color, and the width of its ink line (0 for none; `open` marks bare lines). The point `0,0` is the ground between the feet. `turn` is the point a limb or head turns on. For sitting, the legs are `sit.legL` and `sit.legR`, and every other part moves by `sit.move`. A headscarf takes the place of the hair. `behind` is long hair behind the back.
 
 | Script | What it does |
 |---|---|
@@ -28,3 +43,4 @@ Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`. A room
 | `scene.py`, `rooms.py` | the square; the rooms |
 | `places.py`, `toon.py` | the buildings; the model kit and camera |
 | `ink.py` | inks and colors the render |
+| `people/model.py`, `people/flat.py`, `people/parts.py` | the people as models; a model to flat shapes; the command |

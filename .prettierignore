@@ -12,3 +12,5 @@ playwright-report
 src/assets/places/places.json
 /reports
 /.stryker-tmp
+# Written by art/people/parts.py
+src/core/avatar/parts
