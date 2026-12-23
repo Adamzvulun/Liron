@@ -932,10 +932,8 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
       await expect(page).toHaveURL(elsewhere);
     });
 
-  test('a link to a guild’s page waits for the guild’s chapter, then shows it', async ({
-    page,
-  }) => {
-    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+  /** The guilds' chapters on a slow line: they arrive when the test lets them. */
+  async function slowGuilds(page: Page) {
     let release = () => {};
     const line = new Promise<void>((resolve) => (release = resolve));
     let asked = 0;
@@ -944,11 +942,80 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
       await line;
       await route.continue();
     });
+    return { asked: () => asked, release: () => release() };
+  }
+  const coming = (page: Page) => page.getByRole('status').filter({ hasText: 'Opening the doors…' });
+
+  test('a link to a guild’s page waits for the guild’s chapter, then shows it', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    const slow = await slowGuilds(page);
     await page.goto(link('guild-morse'));
-    await expect.poll(() => asked).toBe(2);
-    await expect(page.getByRole('heading', { level: 1, name: 'Guidebook' })).toBeAttached();
-    release();
+    await expect.poll(slow.asked).toBe(2);
+    // It says the page is coming, in view, and no other page stands in for it.
+    await expect(coming(page)).toBeInViewport();
+    await expect(book(page).shown).toHaveCount(0);
+    slow.release();
     await onPage(page, 'guild-morse', 'The Signal Tower');
+    await expect(coming(page)).toHaveCount(0);
+    await expect(book(page).title('The Signal Tower')).not.toBeFocused();
+  });
+
+  test('scrolled down during the wait, the page still arrives with its top in view', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    const slow = await slowGuilds(page);
+    await page.goto(link('guild-morse'));
+    await expect.poll(slow.asked).toBe(2);
+    await book(page).entry('Your data, and leaving').scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    slow.release();
+    await expect(book(page).title('The Signal Tower')).toBeInViewport({ ratio: 1 });
+  });
+
+  test('a page chosen during the wait is one step: Back gives the contents', async ({
+    page,
+  }, info) => {
+    const phone = info.project.name === 'phone';
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    const elsewhere = 'http://elsewhere.test/';
+    await page.route(elsewhere, (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<title>A message</title>' }),
+    );
+    const slow = await slowGuilds(page);
+    await page.goto(elsewhere);
+    await page.goto(link('guild-morse'));
+    await expect.poll(slow.asked).toBe(2);
+    await book(page).entry('Songs').click();
+    await onPage(page, 'songs', 'Songs');
+    await backToContents(page, phone, 'Songs');
+    await page.goBack();
+    await expect(page).toHaveURL(elsewhere);
+    slow.release();
+  });
+
+  test('“Back to the square” from a page opened by its link leaves no extra step', async ({
+    page,
+  }, info) => {
+    const phone = info.project.name === 'phone';
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    const elsewhere = 'http://elsewhere.test/';
+    await page.route(elsewhere, (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<title>A message</title>' }),
+    );
+    await page.goto(elsewhere);
+    await page.goto(link('market'));
+    await onPage(page, 'market', 'The Market');
+    await page.getByRole('link', { name: '← Back to the square' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('a.city__place').first()).toBeVisible();
+    await page.goBack();
+    await atContents(page, phone);
+    await page.goBack();
+    await expect(page).toHaveURL(elsewhere);
   });
 
   test('a friend’s link, opened signed out, shows its page after signing in', async ({ page }) => {

@@ -10,6 +10,7 @@ import {
 import { Avatar } from '../avatar/Avatar.tsx';
 import { BackLink } from '../ui/BackLink.tsx';
 import { Button, ButtonLink } from '../ui/Button.tsx';
+import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { PLACE_PATHS } from '../city/layout.ts';
 import { navigate, useSearch } from '../router.ts';
 import type { GuideChapter, SubjectInfo } from '../subject.ts';
@@ -134,13 +135,28 @@ export function Guidebook({
     const frame = requestAnimationFrame(() => focus(`guidebook-entry-${last.current}`));
     return () => cancelAnimationFrame(frame);
   }, [reading]);
+  // A guild's page opened by its link, its chapter still on the way. What arrives shows its top,
+  // wherever the reader had scrolled to meanwhile.
+  const waiting = !!reading && !found;
+  const waited = useRef(false);
+  const article = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (waiting) waited.current = true;
+    else if (waited.current) {
+      waited.current = false;
+      if ((article.current?.getBoundingClientRect().top ?? 0) < 0)
+        article.current?.scrollIntoView();
+    }
+  }, [waiting]);
   // One step of history from the contents to a page, however many pages are turned there.
   const open = (id: string) => {
     if (id === current) return focus('guidebook-page-title');
-    navigate(
-      `${GUIDEBOOK_PATH}?page=${id}`,
-      reading ? { replace: true, state: window.history.state } : { state: { fromContents: true } },
-    );
+    const to = `${GUIDEBOOK_PATH}?page=${id}`;
+    const state = window.history.state as { fromContents?: boolean } | null;
+    if (found || state?.fromContents) return navigate(to, { replace: true, state });
+    // What the player saw was the contents, so they take this entry and the page is a new one.
+    if (asked) navigate(GUIDEBOOK_PATH, { replace: true });
+    navigate(to, { state: { fromContents: true } });
   };
   // Back to the contents, leaving no page behind for Back: a step back if the contents are
   // there, and if the page was opened by its link, the contents take its place.
@@ -235,8 +251,16 @@ export function Guidebook({
             </Button>
           </nav>
         </div>
+        {waiting && (
+          <div className="guidebook__leaf guidebook__page guidebook__waiting">
+            <PlaceWait of="code" className="guidebook__coming">
+              Opening the doors…
+            </PlaceWait>
+          </div>
+        )}
         {page && (
           <article
+            ref={article}
             className="guidebook__leaf guidebook__page"
             aria-labelledby="guidebook-page-title"
           >

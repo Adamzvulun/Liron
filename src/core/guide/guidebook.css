@@ -267,6 +267,12 @@
 }
 
 @media (max-width: 719px) {
+  /* Above the contents, where it is seen; clear of the ribbon. */
+  .guidebook__waiting {
+    order: -1;
+    padding-right: var(--space-6);
+  }
+
   /* The page has the book to itself; the title stays for screen readers. */
   .guidebook__book[data-open='page'] .guidebook__cover {
     position: absolute;
