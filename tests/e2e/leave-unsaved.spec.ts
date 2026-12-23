@@ -315,6 +315,7 @@ test('after a “Switch anyway” that couldn’t get through, the next press wa
   const auth = await arrive(page, switchTo, fail);
   await page.route('**/auth/v1/user', (route) => route.abort());
   await button(page, switchTo.press).click();
+  await expect(button(page, switchTo.anyway)).toBeVisible();
   await button(page, switchTo.anyway).press('Enter');
   await expect.poll(() => auth.length).toBeGreaterThan(0);
   await expect(button(page, switchTo.press)).toBeEnabled();
