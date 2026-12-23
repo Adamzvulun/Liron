@@ -1,0 +1,24 @@
+{
+  "states": [],
+  "views": {
+    "left": {
+      "file": "home-desert.left.avif",
+      "box": [
+        -27.5,
+        -43.75,
+        58.75,
+        89.375
+      ]
+    },
+    "right": {
+      "file": "home-desert.right.avif",
+      "box": [
+        -31.875,
+        -43.75,
+        58.75,
+        89.375
+      ]
+    }
+  },
+  "hash": "f09bb0b158621d7190acf4ae91b82a5366daf561e7efc30b43f9a9d20010705d"
+}
