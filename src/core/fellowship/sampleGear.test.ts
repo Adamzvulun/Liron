@@ -201,6 +201,29 @@ describe('the keeper’s sample gear (#1216)', () => {
     expect(player.getSnapshot().profile?.sample).toBeUndefined();
   });
 
+  it('a late read-back of an older save doesn’t cover a newer look', async () => {
+    const { store } = setup();
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    const read = store.profile.bind(store);
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    // The first read-back is read at once and answers last.
+    vi.spyOn(store, 'profile').mockImplementationOnce(async () => {
+      const early = await read();
+      await held;
+      return early;
+    });
+
+    const first = player.setAvatar({ ...DEFAULT_LOOK, gear: { back: 'satchel' } });
+    await vi.waitFor(() => expect(store.profile).toHaveBeenCalledTimes(1));
+    await player.setAvatar({ ...DEFAULT_LOOK, gear: { hand: 'staff' } });
+    release();
+    await first;
+
+    expect(player.getSnapshot().profile?.avatar.gear).toEqual({ hand: 'staff' });
+  });
+
   it('the player’s name plate knows a sample title once it is worn', async () => {
     const { store } = setup();
     const player = createPlayer(store, () => 'UTC');

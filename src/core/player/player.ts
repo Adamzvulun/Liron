@@ -75,6 +75,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
   // Loading the wallet and the contracts take tickets too: a purse read before a purchase must
   // not undo it (review, 2026-11-19). `newestGold` is the purse last shown.
   let purseTicket = 0;
+  // The newest save of the look: an older one's read-back, answering late, is dropped.
+  let lookTicket = 0;
   let purseShown = 0;
   let newestGold: number | null = null;
   const newerPurse = (ticket: number, gold: number) => {
@@ -338,6 +340,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     /** Saves the avatar's look (#29). Returns false, keeping the old look, if it couldn't. */
     async setAvatar(look: Look): Promise<boolean> {
       const before = state.profile;
+      const ticket = ++lookTicket;
       set({
         profile: {
           ...(before ?? { displayName: '', owned: [], title: '', guideSeen: [] }),
@@ -351,7 +354,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         if (before?.sample)
           try {
             const { avatar, sample } = await store.profile();
-            if (state.profile) set({ profile: { ...state.profile, avatar, sample } });
+            if (ticket === lookTicket && state.profile)
+              set({ profile: { ...state.profile, avatar, sample } });
           } catch (e) {
             console.warn('samples: the saved look couldn’t be read back', e);
           }
