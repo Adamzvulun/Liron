@@ -122,7 +122,11 @@ function Quests(props: {
           setOpen((o) => !o);
         }}
       >
-        {n} {n === 1 ? 'quest' : 'quests'}
+        {/* A sideways phone shows the number beside this list; the words stay its name. */}
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M3 5h3v3H3zm5 0h13v3H8zM3 10.5h3v3H3zm5 0h13v3H8zM3 16h3v3H3zm5 0h13v3H8z" />
+        </svg>
+        {n} <span className="square-quests__word">{n === 1 ? 'quest' : 'quests'}</span>
       </Button>
       {open && (
         <div className="square-quests__panel" id={id}>

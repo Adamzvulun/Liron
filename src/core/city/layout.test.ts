@@ -90,22 +90,23 @@ describe('where friends stand on a computer', () => {
   const meet = (a: Box, b: Box) =>
     a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
   // In the picture’s units: a name of 12 letters under the boots, and the figure as painted.
-  const names = WIDE_FRIEND_SPOTS.map((s) => box(s.x, 122, s.feetY + 4, s.feetY + 35));
-  const figures = WIDE_FRIEND_SPOTS.map((s) => box(s.x, 70, s.feetY - 135, s.feetY));
+  // Built inside each test, so that on code without the table a test fails on its own expect.
+  const names = () => WIDE_FRIEND_SPOTS.map((s) => box(s.x, 122, s.feetY + 4, s.feetY + 35));
+  const figures = () => WIDE_FRIEND_SPOTS.map((s) => box(s.x, 70, s.feetY - 135, s.feetY));
 
   it('has a spot for each friend', () => {
     expect(WIDE_FRIEND_SPOTS).toHaveLength(FRIEND_SPOTS.length);
   });
 
   it('keeps every name above the Next bar, which starts no higher than 850', () => {
-    expect(Math.max(...names.map((n) => n.bottom))).toBeLessThanOrEqual(850);
+    expect(Math.max(...names().map((n) => n.bottom))).toBeLessThanOrEqual(850);
   });
 
   it('keeps every name clear of the others, of you, of Nour and of whoever is painted later', () => {
     const you = box(AVATAR_SPOT.x, 70, AVATAR_SPOT.feetY - 155, AVATAR_SPOT.feetY);
     const nour = box(NOUR_SPOT.x, 70, NOUR_SPOT.feetY - 145, NOUR_SPOT.feetY);
-    const hidden = names.flatMap((name, i) =>
-      [...names.slice(i + 1), ...figures.slice(i + 1), you, nour]
+    const hidden = names().flatMap((name, i, all) =>
+      [...all.slice(i + 1), ...figures().slice(i + 1), you, nour]
         .filter((other) => meet(name, other))
         .map(() => i),
     );

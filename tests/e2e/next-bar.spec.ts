@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
@@ -508,6 +509,7 @@ for (const [width, height] of [
   [667, 375],
   [844, 390],
   [915, 412],
+  [740, 360],
   [700, 560],
   [900, 600],
 ] as const) {
@@ -619,6 +621,76 @@ for (const [width, height] of [
     await next.click();
     await expect(nour.getByRole('status')).toHaveText(/Every building/);
     await clearOf('.city__plaque');
+  });
+}
+
+/**
+ * Every line a road can put on the bar, from the roads themselves: each step’s, and the evening
+ * lines written in their source (a number or a name in one is taken at its longest).
+ */
+function stepLines() {
+  const lines = [...ARABIC_ROAD, ...MORSE_ROAD].map((step) => step.invite);
+  for (const subject of ['arabic', 'morse']) {
+    const source = readFileSync(`src/subjects/${subject}/road.ts`, 'utf8');
+    for (const m of source.matchAll(/(['`])(Tonight:.*?|This account.*?)\1/g)) {
+      lines.push(
+        String(m[2])
+          .replace('${n}', '99 reviews are')
+          .replace(/\$\{words\b.*?\}/, '9,999')
+          .replace(/\$\{.*?\}/g, '99'),
+      );
+    }
+  }
+  return lines;
+}
+
+for (const [width, height] of [
+  [640, 360],
+  [667, 375],
+  [740, 360],
+  [844, 390],
+  [915, 412],
+] as const) {
+  test(`at ${width}x${height} no step line lifts the bar onto a friend’s name`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the size is set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(
+      page,
+      { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
+      { fellowship: { friends: eightFriends() } },
+    );
+    await page.goto('/');
+    await expect(goIn(page)).toBeVisible();
+    await expect(page.locator('.city__friend-name')).toHaveCount(8);
+    await page.evaluate(() => document.fonts.ready);
+    const wrong = await page.evaluate(
+      (lines) => {
+        const bar = document.querySelector('.square-next') as HTMLElement;
+        const line = bar.querySelector('.hall-next__line') as HTMLElement;
+        const low = Math.max(
+          ...[...document.querySelectorAll('.city__friend-name')].map(
+            (t) => t.getBoundingClientRect().bottom,
+          ),
+        );
+        return lines.flatMap((text) => {
+          line.textContent = text;
+          const at = bar.getBoundingClientRect();
+          const over = Math.ceil(low - at.top);
+          const cut =
+            line.scrollWidth > line.clientWidth || at.bottom > innerHeight || at.right > innerWidth;
+          return over > 0 || cut ? [`${over} px over${cut ? ', cut' : ''}: ${text}`] : [];
+        });
+      },
+      await stepLines(),
+    );
+    expect(wrong).toEqual([]);
+    // What the low bar gives up on screen, a screen reader still hears.
+    await expect(bar(page)).toContainText('Signal Tower, chapter 1');
+    await expect(questsButton(page)).toHaveAccessibleName(/^\d+ quests?$/);
+    await thumbSized(questsButton(page));
+    await thumbSized(goIn(page));
   });
 }
 
