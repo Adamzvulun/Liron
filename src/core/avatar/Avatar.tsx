@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react';
-import { paintFigure } from './figure.ts';
+import { paintFigure, type FigureOptions } from './figure.ts';
 import type { Look } from './looks.ts';
 import { AVATAR_BOX } from './paint.ts';
 import { shapes, shapesOf, useShapes } from './shapes.ts';
@@ -27,6 +27,8 @@ export function Avatar({
   pole = false,
   pet = true,
   sit = false,
+  side,
+  flip,
 }: {
   look: Look;
   view?: keyof typeof VIEWS;
@@ -41,6 +43,9 @@ export function Avatar({
   pet?: boolean;
   /** Sitting down (the home, task 7.6). */
   sit?: boolean;
+  /** Seen from behind, or mirrored: walking in Your House from the corner (#1023). */
+  side?: FigureOptions['side'];
+  flip?: boolean;
 }) {
   const needs = shapesOf(look, pole);
   const settled = useShapes(needs);
@@ -54,10 +59,10 @@ export function Avatar({
   // The markup comes from our own shapes and validated look values, never from free text.
   const svg = useMemo(() => {
     const got = shown && shapes.figure(shown, pole);
-    return got ? paintFigure(shown, got, { shadow, pole, pet, sit }) : '';
+    return got ? paintFigure(shown, got, { side, flip, shadow, pole, pet, sit }) : '';
     // `full`: a piece that came late is painted though the look is the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, full, shadow, pole, pet, sit]);
+  }, [shown, full, shadow, pole, pet, sit, side, flip]);
 
   return (
     <svg

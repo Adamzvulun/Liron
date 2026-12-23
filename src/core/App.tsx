@@ -19,6 +19,7 @@ import { passwordRefused } from './auth/password.ts';
 import { City } from './city/City.tsx';
 import { fetchPicturesWhenIdle } from './places/pictures.ts';
 import { placeAt, residentsOf, type PlaceId } from './city/layout.ts';
+import type { Rounds } from './fellowship/Arena.tsx';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
 import { Link } from './Link.tsx';
@@ -226,12 +227,16 @@ const PLACES = new Map(subjects.map((s) => [s.id, `the ${s.place}`]));
 const VISIT = /^\/house\/visit\/([0-9a-f-]{36})\/?$/i;
 /** The Arena beyond the square (task 3.4): challenges between friends. */
 const ARENA = /^\/arena\/?$/;
-/** Whether any guild's challenge round is open to the player (#1000). */
-const canChallenge = async () => {
-  const open = await Promise.all(
-    subjects.map(async (s) => s.challenges?.(await apis.get(s.id)?.loadState())),
+/** Every guild's challenge rounds: whether each is open to the player, and if not why (#1170). */
+const challengeRounds = async (): Promise<Rounds> => {
+  const each = await Promise.all(
+    subjects.map(async (s) =>
+      Object.entries((await s.challenges?.(await apis.get(s.id)?.loadState())) ?? {}).map(
+        ([kind, locked]) => [kind, { locked, place: s.place }] as const,
+      ),
+    ),
   );
-  return open.includes(true);
+  return Object.fromEntries(each.flat());
 };
 
 /** Settings' Password row (#324): null when saved, else what to tell the player. */
@@ -738,7 +743,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
               }
             >
               <ArenaBackdrop />
-              <Arena source={challenges} today={today ?? localDay()} canPlay={canChallenge} />
+              <Arena source={challenges} today={today ?? localDay()} rounds={challengeRounds} />
             </Suspense>
           </PlaceBoundary>
         </PlaceScreen>
