@@ -82,18 +82,21 @@ describe('the design scale', () => {
     ).toEqual([0, 0, 0]);
   });
 
-  it.each(sheets)('%s has no more sizes of its own than before', (file) => {
-    const now = count(readFileSync(file, 'utf8'));
-    const listed = LEFT[file] ?? [0, 0, 0];
-    const what = '[font sizes, corner radii, pills]';
-    now.forEach((n, i) => {
-      expect(n, `${file} ${what}: use the scale in src/core/theme.css`).toBeLessThanOrEqual(
-        listed[i] ?? 0,
-      );
-    });
-    expect(now, `${file} ${what}: fewer than listed, well done: lower LEFT to match`).toEqual(
-      listed,
-    );
+  it('has no more sizes of its own than before, in any sheet', () => {
+    expect(sheets).not.toEqual([]);
+    for (const file of sheets) {
+      const now = count(readFileSync(file, 'utf8'));
+      const listed = LEFT[file] ?? [0, 0, 0];
+      const what = '[font sizes, corner radii, pills]';
+      now.forEach((n, i) => {
+        expect
+          .soft(n, `${file} ${what}: use the scale in src/core/theme.css`)
+          .toBeLessThanOrEqual(listed[i] ?? 0);
+      });
+      expect
+        .soft(now, `${file} ${what}: fewer than listed, well done: lower LEFT to match`)
+        .toEqual(listed);
+    }
   });
 
   it('grows with the reader’s own text size: the root is a share of it, not a fixed size', () => {

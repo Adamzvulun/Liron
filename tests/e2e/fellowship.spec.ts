@@ -143,6 +143,7 @@ test.describe('the Fellowship in Your House', () => {
   });
 
   test('fits a 320-pixel screen', async ({ page }) => {
+    test.skip(test.info().project.name !== 'phone', 'sets its own phone size; one run is enough');
     await page.setViewportSize({ width: 320, height: 700 });
     await signedIn(
       page,

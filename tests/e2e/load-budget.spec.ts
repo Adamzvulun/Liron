@@ -65,6 +65,7 @@ const yardstick = (page: Page) =>
   });
 
 test('the first visit downloads no more script than the budget', () => {
+  test.skip(test.info().project.name === 'phone', 'it reads files from dist; once is enough');
   const html = readFileSync('dist/index.html', 'utf8');
   const src = /<script type="module"[^>]* src="([^"]+)"/.exec(html)?.[1];
   if (!src) throw new Error('no startup script in dist/index.html');

@@ -216,7 +216,11 @@ function SwitchRows({ switching }: { switching: Switcher }) {
         <>
           <ActionRow
             title={`Switch to ${other.name || 'the other account'}`}
-            note={note || 'This account stays signed in here until you sign out of it'}
+            note={
+              busy
+                ? 'Switching…'
+                : note || 'This account stays signed in here until you sign out of it'
+            }
             busy={busy}
             onClick={() => go(switching.switchTo)}
           />

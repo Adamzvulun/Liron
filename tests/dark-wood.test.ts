@@ -142,8 +142,15 @@ describe('dark wood', () => {
     expect(light('/* .a { background: #fff } */ .b { color: #fff }')).toEqual([]);
   });
 
-  it.each(sheets)('%s has no light background', (file) => {
-    expect(light(readFileSync(file, 'utf8'))).toEqual([]);
+  it('has no light background in any sheet', () => {
+    expect(sheets).not.toEqual([]);
+    for (const file of sheets) {
+      try {
+        expect.soft(light(readFileSync(file, 'utf8')), file).toEqual([]);
+      } catch (e) {
+        expect.soft(e, file).toBeUndefined(); // a color `light` can't read: name the sheet, go on
+      }
+    }
   });
 
   it('sees a card with no board, however its class is written', () => {
@@ -152,8 +159,9 @@ describe('dark wood', () => {
     expect(bare('<p className="lesson__card wood-board arabic__meet">')).toEqual([]);
   });
 
-  it.each(screens)('%s puts every card on a board', (file) => {
-    expect(bare(readFileSync(file, 'utf8'))).toEqual([]);
+  it('puts every card on a board, on every screen', () => {
+    expect(screens).not.toEqual([]);
+    for (const file of screens) expect.soft(bare(readFileSync(file, 'utf8')), file).toEqual([]);
   });
 
   it('lists only what is still there', () => {

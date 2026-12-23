@@ -1,16 +1,9 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { levelForXp } from '../../src/core/progress/economy.ts';
+import { preparedDatabase } from './database.ts';
 
 // admin_players() and admin_player_progress() (#850): the list and one player's roads, admins on aal2 only.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 const id = (n: number) => `00000000-0000-0000-0000-0000000000${n.toString(16).padStart(2, '0')}`;
 const ADMIN = id(0xa1);
@@ -62,9 +55,7 @@ const roads = (uid: string | null, aal: string, of: string, role?: string) =>
 
 const XPS = [0, 19, 20, 139, 140, 2090, 50490];
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
 });
 beforeEach(async () => {
   await db.exec('begin');

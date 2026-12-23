@@ -1,7 +1,7 @@
 # Writing words: *Spell it* at the slate (Phase 14)
 
 - **Status:** *Spell it* at the slate built (14.1, #519); the inn keyboard (EARS 6) built (14.2, #520). Planned 2026-11-23. Research: [next-work-2026-11-23.md](../research/next-work-2026-11-23.md), Part 2, A4.
-- **Epic:** Phase 14 in [PLAN.md](../process/PLAN.md).
+- **Epic:** Phase 14 in [PLAN.md](../archive/PLAN.md).
 
 ## Why
 

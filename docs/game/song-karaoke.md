@@ -3,7 +3,7 @@
 - **Status:** Released in v1.16.0 (2026-12-09). Code: `src/subjects/arabic/song/` and `api/song.ts`.
 - **Research:** [song-karaoke-2026-11-23.md](../research/song-karaoke-2026-11-23.md). Part 2 has the tests on real songs. Part 3 covers songs no one has written down, and Claude.
 - **Decision:** [ADR 0059](../decisions/0059-songs-from-youtube.md), Accepted.
-- **Epic:** Phase 15 in [PLAN.md](../process/PLAN.md), after Phase 14.
+- **Epic:** Phase 15 in [PLAN.md](../archive/PLAN.md), after Phase 14.
 
 ## Why
 
@@ -100,7 +100,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 19. The system shall explain each distinct line once; repeated lines (75% of one test song, 28% of another) reuse the first explanation.
 20. Every Latin string shall pass through the scheme converter (ħ→ɧ, ʕ→3, ṣ→ʂ, ḍ→ɖ, ṭ→ʈ, ẓ→ʐ, ġ→ɣ, θ→ŧ, ð→đ, ʃ→š, ə→e and the like), and then the checker (the scheme's letters, spaces, hyphens and punctuation only). A line that still fails shall be shown without Latin, and asked again the next time that line is explained (after a fix or undo). Lines in another language (English, French) get no Latin.
 21. A line that holds a player's fix shall be explained by Claude or Groq only, never Gemini (ADR 0038).
-22. Claude's spend shall be counted in `songs_budget` each month. At 80% of the month's budget, explaining shall fall back to Gemini text, then Groq.
+22. Claude's spend shall be counted in `songs_budget` each month. Before each call the most it could cost (at least $0.72) is reserved there, and settled to the real cost after it; a call that may have been billed with no known cost keeps the reservation. Claude is also skipped when the call’s maximum doesn’t fit in what is left of the budget, or can’t be reserved. At 80% of the month's budget, explaining shall fall back to Gemini text, then Groq.
 
 ## Non-functional
 
@@ -217,7 +217,7 @@ A song heard by ear (no LRCLIB lyrics) is matched to the Tarab lyrics dataset (C
   - `explain`: Claude, with Gemini text and Groq as backups;
   - `fix`: a player's word fix, saved with history;
   - the limits claimed in Supabase.
-- [x] Migration (15.3a, `20270130000000_songs.sql`; also `begin_settle()`, once per song (`release_settle()` gives it back when the second listen was busy or timed out, #668), and `add_listen_try()`, which fails a song as *unheard* after 4 unusable listens; a listen Gemini refuses (a 4xx other than 429, or a blocked answer with no text) counts as unusable, #653):
+- [x] Migration (15.3a, `20270130000000_songs.sql`; also `begin_settle()`, once per song (`release_settle()` gives it back when the second listen was busy or timed out, #668, or when Claude got no reservation and the month had reached 80% by then; any other paid listen keeps it used), and `add_listen_try()`, which fails a song as *unheard* after 4 unusable listens; a listen Gemini refuses (a 4xx other than 429, or a blocked answer with no text) counts as unusable, #653):
   - `songs`: shared, read by signed-in players, written only through `security definer` functions the server calls;
   - `songbook` and `songbook_lines`: own rows, RLS;
   - `claim_song()`: 5 a day per player, and 7 hours of video a day game-wide.

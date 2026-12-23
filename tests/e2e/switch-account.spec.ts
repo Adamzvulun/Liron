@@ -39,7 +39,16 @@ test('switches to the other account and back, and forgetting removes it', async 
       .evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.user?.id, CURRENT)
       .catch(() => null);
 
+  // Held, so the row can be read while the switch runs.
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/auth/v1/user', async (route) => {
+    await held;
+    await route.fallback();
+  });
   await toKeeper.click();
+  await expect(toKeeper).toHaveAccessibleDescription('Switching…');
+  answer();
   // The page starts afresh as the keeper; Adam is now the one kept.
   await expect.poll(who).toBe(KEEPER_ID);
   await page.getByRole('link', { name: 'Settings', exact: true }).click();

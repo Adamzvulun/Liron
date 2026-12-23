@@ -66,12 +66,18 @@ describe('The Stranger at the Gate (tasks 4.2 and 4.3)', () => {
     expect(readVerdict(JSON.stringify(yes))).toEqual(yes);
     expect(readVerdict('{"understood":true}')).toBeNull();
     expect(readVerdict('not json')).toBeNull();
+    for (const part of Object.keys(yes))
+      expect.soft(readVerdict(JSON.stringify({ ...yes, [part]: 1 })), part).toBeNull();
   });
 
   it('passes on all three parts and enough lines of yours', () => {
     expect(storyPassed(yes, lines(STORY_LINES))).toBe(true);
     expect(storyPassed(yes, lines(STORY_LINES - 1))).toBe(false);
-    expect(storyPassed({ ...yes, keptGoing: false }, lines(8))).toBe(false);
+    for (const part of ['understood', 'answered', 'keptGoing'] as const)
+      expect.soft(storyPassed({ ...yes, [part]: false }, lines(8)), part).toBe(false);
+    // Only your own lines count.
+    const theirs = lines(8).map((t) => ({ ...t, who: 'them' as const }));
+    expect(storyPassed(yes, theirs)).toBe(false);
   });
 
   it('opens for a Storyteller only', () => {
@@ -86,6 +92,7 @@ describe('The Stranger at the Gate (tasks 4.2 and 4.3)', () => {
     expect(after.finale).toBe(true);
     expect(saveSession.mock.calls[0]?.[0]).toMatchObject({
       xp: 120,
+      minutes: 10,
       events: [{ kind: 'trial-stranger-at-the-gate' }],
     });
     await reportFinale(api, after, true, 600);

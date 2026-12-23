@@ -138,7 +138,8 @@ Dependencies are pinned to exact versions (`.npmrc` has `save-exact=true`). `@pl
 | [`supabase/`](../supabase/) | Database migrations and their tests |
 | [`tests/`](../tests/) | Checks on content, docs and the API; the browser tests are in `tests/e2e/` |
 | [`scripts/`](../scripts/) | Content builders and evals. Its `tsconfig.json` covers everything that runs in Node, and `src/tsconfig.json` covers the app |
-| [`docs/process/`](../docs/process/) | Current status ([`STATUS.md`](../docs/process/STATUS.md)), the plan ([`PLAN.md`](../docs/process/PLAN.md)) and the version map ([`VERSIONS.md`](../docs/process/VERSIONS.md)), how we work ([`WORKFLOW.md`](../docs/process/WORKFLOW.md)), deploying ([`DEPLOY.md`](../docs/process/DEPLOY.md)), release notes ([`releases/`](../docs/process/releases/)), the history and retros |
+| [`docs/process/`](../docs/process/) | Current status ([`STATUS.md`](../docs/process/STATUS.md)), what Adam asked for ([the asks](https://github.com/Adamzvulun/Liron/issues?q=is%3Aissue+is%3Aopen+label%3Aask+sort%3Acreated-asc)), what is parked ([`LATER.md`](../docs/process/LATER.md)), deploying and releasing ([`DEPLOY.md`](../docs/process/DEPLOY.md)), release notes ([`releases/`](../docs/process/releases/)), retros |
+| [`docs/archive/`](../docs/archive/) | History: the old plan, roadmap, version map and handoffs |
 | [`docs/vision.md`](../docs/vision.md) | North star: what we are building |
 | [`docs/game/`](../docs/game/) | Game rules and numbers: [economy](../docs/game/economy.md), [the Road](../docs/game/the-road.md) (both stories, step by step) and [the tale](../docs/game/the-tale.md) |
 | [`docs/decisions/`](../docs/decisions/) | Architecture and product decision records (ADRs) |

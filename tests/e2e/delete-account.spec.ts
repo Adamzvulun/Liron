@@ -65,5 +65,6 @@ test('Keep my account closes the dialog and deletes nothing', async ({ page }) =
   await page.getByRole('button', { name: 'Delete my account' }).click();
   await page.getByRole('button', { name: 'Keep my account' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete my account' })).toBeFocused();
   expect(deleteCalls).toEqual([]);
 });

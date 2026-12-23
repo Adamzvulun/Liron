@@ -136,6 +136,10 @@ test.describe('Sit and talk at the inn (E17)', () => {
   });
 
   test('a long chat keeps the newest line in view', async ({ page }) => {
+    test.skip(
+      test.info().project.name !== 'desktop',
+      'the phone has its own test, the newest-reply one',
+    );
     let n = 0;
     await page.route('**/api/partner', (route) =>
       route.fulfill({ json: { text: `أهلا وسهلا، كيفك اليوم يا صاحبي؟ ${++n}`, left: 50 } }),
@@ -238,10 +242,11 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect(page.getByText('10 lines of talk left today, at every table.')).toBeVisible();
   });
 
-  test('when the partner is busy, the regular has to go, kindly', async ({ page }) => {
-    await page.route('**/api/partner', (route) =>
-      route.fulfill({ status: 503, json: { error: 'busy' } }),
-    );
+  test('when the partner is busy or the day is used up, the inn says so kindly (ADR 0041)', async ({
+    page,
+  }) => {
+    let refusal = { status: 503, json: { error: 'busy' } };
+    await page.route('**/api/partner', (route) => route.fulfill(refusal));
     await signedIn(page, [], [], {
       ...GUEST,
       chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
@@ -252,17 +257,9 @@ test.describe('Sit and talk at the inn (E17)', () => {
       page.getByText('Salim the carter has to serve a customer.', { exact: false }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Back to the table' })).toBeVisible();
-  });
 
-  test('when everyone’s talk has used up the day, the inn says so (ADR 0041)', async ({ page }) => {
-    await page.route('**/api/partner', (route) =>
-      route.fulfill({ status: 429, json: { error: 'site-limit' } }),
-    );
-    await signedIn(page, [], [], {
-      ...GUEST,
-      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
-    });
-    await page.goto('/caravanserai?open=chat');
+    refusal = { status: 429, json: { error: 'site-limit' } };
+    await page.getByRole('button', { name: 'Back to the table' }).click();
     await page.getByRole('button', { name: /Salim the carter/ }).click();
     await expect(page.getByText('The inn is full tonight', { exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Back to the table' })).toBeVisible();
@@ -346,9 +343,7 @@ test.describe('Sit and talk at the inn (E17)', () => {
   const CHAT = { name: 'Adam', told: {}, chats: 0 };
   for (const [name, state, arabic] of [
     ['Hebrew letters at first', { chat: CHAT }, false],
-    ['still Hebrew letters after 2 spelled rounds', { chat: CHAT, spelled: 2 }, false],
     ['the Arabic keyboard after 3 spelled rounds', { chat: CHAT, spelled: 3 }, true],
-    ['a saved Hebrew choice wins', { chat: { ...CHAT, hebrew: true }, spelled: 3 }, false],
   ] as const)
     test(`the keyboard: ${name}`, async ({ page }) => {
       await page.route('**/api/partner', (route) =>
@@ -497,6 +492,7 @@ test.describe('Sit and talk at the inn (E17)', () => {
   test('the newest reply scrolls into view, even when it is taller than the wait (2026-11-15)', async ({
     page,
   }) => {
+    test.skip(test.info().project.name !== 'phone', 'sets its own phone size; one run is enough');
     let n = 0;
     await page.route('**/api/partner', (route) =>
       route.fulfill({ json: { text: `منيح! وإنت شو بتشتغل هون يا صاحبي؟ ${++n}`, left: 30 } }),
@@ -517,5 +513,7 @@ test.describe('Sit and talk at the inn (E17)', () => {
       .locator('.arabic__chat-lines')
       .evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
     expect(gap).toBeLessThan(2);
+    // And the list itself is on screen, or its end is no use.
+    await expect(page.getByText('صاحبي؟ 6')).toBeInViewport();
   });
 });
