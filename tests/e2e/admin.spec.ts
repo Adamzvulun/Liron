@@ -382,8 +382,21 @@ test('the Test tab puts the admin at a step, asking first, for the signed-in use
   expect(states(calls)[0]?.p_state.runs).toBeGreaterThanOrEqual(1);
 });
 
-test('Back to the start saves a fresh state, and Keep saves nothing', async ({ page }) => {
+test('the launcher refuses a level out of range; Back to the start saves a fresh state, and Keep saves nothing', async ({
+  page,
+}) => {
   const calls = await testTab(page);
+  await test.step('the practice launcher links a door and level, and refuses one out of range', async () => {
+    await page.getByLabel('Door').selectOption('koch');
+    await page.getByLabel('Level').fill('3');
+    await expect(page.getByRole('link', { name: 'Open the practice' })).toHaveAttribute(
+      'href',
+      '/signal-tower?open=koch&level=3',
+    );
+    await page.getByLabel('Level').fill('999');
+    await expect(page.getByRole('link', { name: 'Open the practice' })).toHaveCount(0);
+  });
+  // Keep saves nothing.
   await page.getByRole('button', { name: 'Back to the start' }).click();
   await page.getByRole('button', { name: 'Keep', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Back to the start' })).toBeFocused();
@@ -409,20 +422,6 @@ test('Unlock everything saves every road, and a door shut before is open after',
   await page.goto('/signal-tower?open=far');
   await expect(page.getByRole('heading', { name: 'The Far Station' })).toBeVisible();
   await expect(page.getByText('Opens once you’ve passed the Lamp Signal.')).toHaveCount(0);
-});
-
-test('the practice launcher links a door and level, and refuses one out of range', async ({
-  page,
-}) => {
-  await testTab(page);
-  await page.getByLabel('Door').selectOption('koch');
-  await page.getByLabel('Level').fill('3');
-  await expect(page.getByRole('link', { name: 'Open the practice' })).toHaveAttribute(
-    'href',
-    '/signal-tower?open=koch&level=3',
-  );
-  await page.getByLabel('Level').fill('999');
-  await expect(page.getByRole('link', { name: 'Open the practice' })).toHaveCount(0);
 });
 
 test('a failed save shows an alert, and a retry works', async ({ page }) => {
@@ -870,6 +869,9 @@ test('a listed account opens the sheet from the purse, and closing returns to th
 test('each section opens from the purse, axe is clean, and nothing spills sideways', async ({
   page,
 }) => {
+  // Long by design: five axe scans of the sheet (about 3 s each) and two walks. Alone it takes
+  // about 18 s, too near the 30 s limit on a loaded machine.
+  test.slow();
   await listed(page, true);
   const who = (id: string, name: string, email: string) => ({
     id,

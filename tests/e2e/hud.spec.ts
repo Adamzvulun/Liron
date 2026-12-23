@@ -386,15 +386,6 @@ test('a phone held sideways sees the square, not the quests over it (2026-11-15)
   await expect(page.getByRole('link', { name: /Notice Board/ })).toBeVisible();
 });
 
-test('on a phone, the settings button still takes a whole thumb (WCAG 2.5.5)', async ({ page }) => {
-  test.skip(test.info().project.name !== 'phone', 'the slim top bar is the phone’s');
-  await signedIn(page);
-  await page.goto('/');
-  const gear = await page.getByRole('link', { name: 'Settings' }).boundingBox();
-  expect(gear?.width).toBeGreaterThanOrEqual(44);
-  expect(gear?.height).toBeGreaterThanOrEqual(44);
-});
-
 test('on the narrowest phone, the top bar and the dock fit: chips on one line, the gear and Market on screen', async ({
   page,
 }) => {
@@ -413,6 +404,9 @@ test('on the narrowest phone, the top bar and the dock fit: chips on one line, t
   expect((bar?.x ?? 999) + (bar?.width ?? 0)).toBeLessThanOrEqual(320);
   const gear = await page.getByRole('link', { name: 'Settings' }).boundingBox();
   expect((gear?.x ?? 999) + (gear?.width ?? 0)).toBeLessThanOrEqual(320);
+  // A whole thumb, even here (WCAG 2.5.5).
+  expect(gear?.width).toBeGreaterThanOrEqual(44);
+  expect(gear?.height).toBeGreaterThanOrEqual(44);
   for (const chip of await page.locator('.hud__chip').all()) {
     expect((await chip.boundingBox())?.height).toBeLessThan(40);
   }
