@@ -25,6 +25,15 @@ export default defineConfig([
     // the app does not lean on a package it is not built with.
     files: ['src/**/*.{ts,tsx}'],
     rules: {
+      // The rule below doesn't see `import()`.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'ImportExpression[source.value=/^@supabase\\u002Fsupabase-js(\\u002F|$)/]',
+          message:
+            'Import from the part: @supabase/auth-js, postgrest-js, realtime-js or storage-js.',
+        },
+      ],
       'no-restricted-imports': [
         'error',
         {

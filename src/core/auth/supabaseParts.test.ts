@@ -115,3 +115,17 @@ it('asks again for a live part that didn’t load, and tells the stale-tab reloa
   // Told of the sign-in as it stands (signed out here), so an open line never keeps an old one.
   await vi.waitFor(() => expect(setAuth).toHaveBeenCalledWith(undefined));
 });
+
+// A dropped wire's key presses are posted over HTTP by realtime-js: that way out is guarded too.
+it('posts nothing over HTTP from the live part once the page is another account’s', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.stubGlobal('window', { location: { assign: vi.fn() } });
+  stored.set(NAME, JSON.stringify(session(0)));
+  await open();
+  const live = await db.live();
+  await live.setAuth();
+  const { isPageAccount } = await import('./pageAccount.ts');
+  isPageAccount('someone-else');
+  await live.channel('wire:a:b').send({ type: 'broadcast', event: 'key', payload: {} });
+  expect(fetched).not.toHaveBeenCalled();
+});
