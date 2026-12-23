@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { fakeSession, signedIn, type SubjectCall } from './fake-supabase.ts';
 
@@ -652,7 +653,8 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
     p_note: 'lost a day',
     p_key: expect.stringMatching(/^[0-9a-f-]{36}$/),
   });
-  await expect(panel.getByLabel(/^Gold/)).toBeFocused();
+  // Focus stays on what was pressed, so nothing scrolls the answer away.
+  await expect(panel.getByRole('button', { name: 'Give' })).toBeFocused();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -1025,3 +1027,339 @@ test('a Needs you item opens its section and moves focus to the tab', async ({ p
   await expect(page.getByRole('tab', { name: 'Health' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tab', { name: 'Health' })).toBeFocused();
 });
+
+// What the keeper sees of a gift (#1107): the answer beside Give, and a Give that shows whether
+// it can be pressed.
+const atNoa = async (page: Page) => {
+  await listed(page, true);
+  await page.route('**/rest/v1/rpc/admin_players', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: '2',
+          name: 'Noa',
+          email: 'noa@x.com',
+          created_at: '2027-03-01T10:00:00Z',
+          last_day: null,
+          level: 3,
+          gold: 5,
+          gems: 1,
+          banned: false,
+        },
+      ],
+    }),
+  );
+  await page.route('**/rest/v1/rpc/admin_player_progress', (route) => route.fulfill({ json: [] }));
+  // No sign-ups, so the only alert on the screen can be the gift's.
+  await page.route('**/rest/v1/rpc/admin_requests', (route) => route.fulfill({ json: [] }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Keeper’s room' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Keeper’s room' });
+  await sheet.getByRole('tab', { name: 'People' }).click();
+  await sheet.getByRole('button', { name: 'Noa' }).click();
+  const card = sheet.getByRole('region', { name: 'Give gold or gems' });
+  return {
+    sheet,
+    card,
+    give: card.getByRole('button'),
+    gold: card.getByLabel(/^Gold/),
+    why: card.getByLabel(/^Why/),
+  };
+};
+
+/** The gifts sent, by key; `answer` is what the database does with each, counted from 0. */
+const gifts = async (page: Page, answer: (route: Route, n: number) => Promise<unknown>) => {
+  const keys: string[] = [];
+  await page.route('**/rest/v1/rpc/admin_gift', (route) => {
+    keys.push((route.request().postDataJSON() as { p_key: string }).p_key);
+    return answer(route, keys.length - 1);
+  });
+  return keys;
+};
+const given = (route: Route) => route.fulfill({ json: null });
+const refused = (route: Route) =>
+  route.fulfill({ status: 400, json: { message: 'player not found' } });
+const lost = (route: Route) => route.abort('connectionreset');
+
+/** The keeper has Give in the middle of the screen, and presses it. */
+const press = async (give: Locator) => {
+  await give.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await give.click();
+};
+
+/** Without scrolling, the message is whole on the screen and next to Give. */
+const besideGive = async (message: Locator, give: Locator) => {
+  await expect(message).toBeInViewport({ ratio: 1 });
+  await expect(give).toBeInViewport({ ratio: 1 });
+  const [m, g] = await Promise.all([message.boundingBox(), give.boundingBox()]);
+  if (!m || !g) throw new Error('nothing to measure');
+  const gap = Math.max(0, m.y - (g.y + g.height), g.y - (m.y + m.height));
+  expect(gap, 'pixels between Give and its message').toBeLessThanOrEqual(96);
+};
+
+// A screen reader reads an alert as it appears, but a status only if it was on the page before
+// its words were: mark those there now.
+const markLive = (page: Page) =>
+  page
+    .locator('[role="status"], [aria-live="polite"], [aria-live="assertive"]')
+    .evaluateAll((els) => els.forEach((el) => el.setAttribute('data-was-there', '')));
+const readOut = (message: Locator) =>
+  message.evaluate((el) => !!el.closest('[role="alert"], [data-was-there]'));
+
+/** What tells two looks of a button apart without color: fading, edge, shadow, art and words. */
+const look = (button: Locator) =>
+  button.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return JSON.stringify([
+      s.opacity,
+      s.filter,
+      s.borderTopStyle,
+      s.borderTopWidth,
+      s.boxShadow === 'none',
+      s.borderImageSource,
+      s.textDecorationLine,
+      el.textContent,
+    ]);
+  });
+
+test('a gift that works says so beside Give, read out, and is gone on the way back', async ({
+  page,
+}) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  await gifts(page, given);
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await markLive(page);
+  await press(give);
+  await expect(gold).toHaveValue('');
+  const done = sheet.getByText('Gave 100 gold and 0 gems.');
+  await expect(done).toBeVisible();
+  await besideGive(done, give);
+  expect(await readOut(done), 'a screen reader hears it').toBe(true);
+  await sheet.getByRole('button', { name: 'Back to players' }).click();
+  await sheet.getByRole('button', { name: 'Noa' }).click();
+  await expect(give).toBeVisible();
+  await expect(sheet.getByText('Gave 100 gold')).toHaveCount(0);
+});
+
+test('a refused gift says why beside Give, and the next answer takes its place', async ({
+  page,
+}) => {
+  const { sheet, card, give, gold, why } = await atNoa(page);
+  await gifts(page, (route, n) => (n === 0 ? refused(route) : given(route)));
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await press(give);
+  const no = sheet.getByRole('alert');
+  await expect(no).toContainText('no wallet');
+  await besideGive(no, give);
+  await expect(gold).toHaveValue('100');
+  await expect(why).toHaveValue('lost a day');
+  // Whatever Give did while sending, a keyboard player is still in the card.
+  expect(await card.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await press(give);
+  await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+  await expect(sheet.getByText(/no wallet/)).toHaveCount(0);
+});
+
+test('a gift whose answer is lost says so beside Give', async ({ page }) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  await gifts(page, lost);
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await press(give);
+  const no = sheet.getByRole('alert');
+  await expect(no).not.toBeEmpty();
+  await besideGive(no, give);
+  await expect(gold).toHaveValue('100');
+});
+
+// Held since #1105: the same key, so the database pays once.
+test('pressing Give again after a lost answer sends the same gift', async ({ page }) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  const keys = await gifts(page, (route, n) => (n < 2 ? lost(route) : given(route)));
+  await gold.fill('100');
+  await why.fill('lost a day');
+  for (let sent = 1; sent <= 2; sent++) {
+    await press(give);
+    await expect.poll(() => keys.length).toBe(sent);
+    await expect(sheet.getByRole('alert')).toBeVisible();
+  }
+  await press(give);
+  await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+  expect(keys).toEqual([keys[0], keys[0], keys[0]]);
+});
+
+test('a Give that can’t be pressed doesn’t look like one that can', async ({ page }) => {
+  const { give, gold, why } = await atNoa(page);
+  await expect(give).toBeDisabled();
+  const off = await look(give);
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await expect(give).toBeEnabled();
+  await expect.poll(() => look(give), 'ready, against not ready').not.toBe(off);
+});
+
+test('while a gift with no answer is on its way, Give looks busy and sends no other', async ({
+  page,
+}) => {
+  const { give, gold, why } = await atNoa(page);
+  const keys = await gifts(page, () => new Promise(() => {}));
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await expect(give).toBeEnabled();
+  const ready = await look(give);
+  await press(give);
+  await page.mouse.move(0, 0);
+  await expect.poll(() => keys.length).toBe(1);
+  await expect.poll(() => look(give), 'sending, against ready').not.toBe(ready);
+  await give.click({ force: true });
+  expect(keys).toHaveLength(1);
+});
+
+test('what is typed while a gift is on its way is still there when it arrives', async ({
+  page,
+}) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  let answer = () => {};
+  const answered = new Promise<void>((done) => (answer = done));
+  const keys = await gifts(page, async (route) => {
+    await answered;
+    return given(route);
+  });
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await press(give);
+  await expect.poll(() => keys.length).toBe(1);
+  await why.fill('the next one');
+  answer();
+  await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+  await expect(why).toHaveValue('the next one');
+  // What was sent is cleared, so it can't go out a second time.
+  await expect(gold).toHaveValue('');
+});
+
+test('a gift that never answers is given up, and giving it again sends the same gift', async ({
+  page,
+}) => {
+  // The time limit, shortened so the test needn't sit it out.
+  await page.addInitScript(() => {
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = (ms) => real(ms === 20_000 ? 1_000 : ms);
+  });
+  const { sheet, give, gold, why } = await atNoa(page);
+  const keys = await gifts(page, (route, n) => (n === 0 ? new Promise(() => {}) : given(route)));
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await press(give);
+  await expect(sheet.getByRole('alert')).toContainText('may or may not have gone through');
+  // Changed and changed back is still the same gift.
+  await why.fill('something else');
+  await why.fill('lost a day');
+  await press(give);
+  await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+  expect(keys).toEqual([keys[0], keys[0]]);
+});
+
+const anyway = (route: Route) => route.fulfill({ json: null });
+const again = async (give: Locator, keys: string[], sent: number) => {
+  await press(give);
+  await expect.poll(() => keys.length).toBe(sent);
+};
+
+test('a lost gift keeps its key after another gift in between', async ({ page }) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  const keys = await gifts(page, (route, n) => (n === 0 ? lost(route) : anyway(route)));
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await again(give, keys, 1);
+  await expect(sheet.getByRole('alert')).toBeVisible();
+  await why.fill('another');
+  await again(give, keys, 2);
+  await expect(why).toHaveValue('');
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await again(give, keys, 3);
+  expect(keys[1]).not.toBe(keys[0]);
+  expect(keys[2]).toBe(keys[0]);
+});
+
+test('a gift with no answer yet keeps its key when the player’s page is left', async ({ page }) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  const keys = await gifts(page, (route, n) => (n === 0 ? new Promise(() => {}) : anyway(route)));
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await again(give, keys, 1);
+  await sheet.getByRole('button', { name: 'Back to players' }).click();
+  await sheet.getByRole('button', { name: 'Noa' }).click();
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await again(give, keys, 2);
+  expect(keys[1]).toBe(keys[0]);
+});
+
+test('while a gift is on its way, Yes, reset waits, and focus stays where the keeper went', async ({
+  page,
+}) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  let answer = () => {};
+  const answered = new Promise<void>((done) => (answer = done));
+  let resets = 0;
+  await page.route('**/rest/v1/rpc/admin_reset_progress', (route) => {
+    resets++;
+    return anyway(route);
+  });
+  const keys = await gifts(page, async (route) => {
+    await answered;
+    return anyway(route);
+  });
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await again(give, keys, 1);
+  await sheet.getByRole('button', { name: 'Reset Morse road' }).click();
+  const yes = sheet.getByRole('button', { name: 'Yes, reset' });
+  await expect(yes).toBeDisabled();
+  await yes.click({ force: true });
+  await expect(yes).toBeVisible();
+  expect(resets).toBe(0);
+  answer();
+  await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+  await expect(yes).toBeFocused();
+  await yes.click();
+  await expect.poll(() => resets).toBe(1);
+});
+
+// From the bottom edge of what scrolls, where the answer has no room until the screen moves.
+for (const short of [false, true])
+  for (const [how, answer, says] of [
+    ['works', anyway, 'Gave 100 gold and 0 gems.'],
+    ['is lost', lost, /Couldn’t confirm the gift/],
+  ] as const)
+    test(`a gift that ${how} brings its answer into view${short ? ' on a short screen' : ''}`, async ({
+      page,
+    }) => {
+      if (short) await page.setViewportSize({ width: 839, height: 412 });
+      const { sheet, give, gold, why } = await atNoa(page);
+      await gifts(page, answer);
+      await gold.fill('100');
+      await why.fill('lost a day');
+      await give.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+      await give.click();
+      const message = sheet.getByText(says);
+      await expect(message).toBeInViewport({ ratio: 1 });
+      // Whole on the screen, and nothing over it: the tab bar too.
+      const clear = await message.evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        return [b.top + 2, b.bottom - 2].every((y) =>
+          el.contains(document.elementFromPoint(b.left + 4, y)),
+        );
+      });
+      expect(clear, 'nothing covers the answer').toBe(true);
+      await expect(give).toBeFocused();
+      // Which gift, in case the next one is already typed.
+      await expect(message).toContainText('100 gold and 0 gems');
+    });
