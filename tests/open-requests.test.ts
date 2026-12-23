@@ -19,7 +19,6 @@ describe('the report on a failed browser test', () => {
   it('names what has no answer yet, by method, path and time, and nothing else', async () => {
     const { page, on, request } = fakePage(async () => ['  waiting: .arena__note "Opening…"']);
     watchRequests(page);
-    watchRequests(page); // a second watch keeps the first one's requests
     const answered = request('http://x.test/rest/v1/done');
     const failed = request('http://x.test/rest/v1/failed');
     on.request?.(answered);
@@ -28,15 +27,17 @@ describe('the report on a failed browser test', () => {
     on.request?.(request('data:text/plain,secret'));
     on.requestfinished?.(answered);
     on.requestfailed?.(failed);
+    watchRequests(page); // a second watch keeps what the first one has
     const report = await openReport('the arena');
     expect(report).toMatch(/POST \/rest\/v1\/rpc\/my_challenges \d+\.\d s/);
     expect(report).toContain('unanswered requests: 2');
     expect(report).toContain('POST data:');
     expect(report).toContain('.arena__note "Opening…"');
-    expect(report).not.toMatch(/secret|done|failed\//);
+    expect(report).not.toMatch(/secret|done|v1\/failed/);
   });
 
-  it('still names the requests of a page that is stuck or gone wrong', async () => {
+  // The test's own limit is under the report's usual 3 s, so the one passed in has to count.
+  it('still names the requests of a page stuck or gone wrong', { timeout: 1000 }, async () => {
     const stuck = fakePage(() => new Promise(() => {}));
     const broken = fakePage(() => Promise.reject(new Error('gone')));
     for (const { page, on, request } of [stuck, broken]) {
