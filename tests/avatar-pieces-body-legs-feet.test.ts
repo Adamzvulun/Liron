@@ -1,7 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BUILDS, GEAR } from '../src/core/avatar/looks';
+import tunic from '../src/core/avatar/pieces/tunic.json';
+import average from '../src/core/avatar/parts/average.json';
+import broad from '../src/core/avatar/parts/broad.json';
+import slim from '../src/core/avatar/parts/slim.json';
+import head from '../src/core/avatar/parts/head.json';
+import { paintFigure, type FigureShapes } from '../src/core/avatar/figure';
+import { BUILDS, DYES, GEAR, type Look } from '../src/core/avatar/looks';
 import { PAINTED_GEAR } from '../src/core/avatar/paint';
 
 // The clothes, trousers and footwear of the new people (#1020), from both sides and sitting.
@@ -29,6 +35,31 @@ const drawn = (layers: Layers | undefined) =>
     .filter(([, shapes]) => shapes?.length)
     .map(([part]) => part)
     .sort();
+
+/** A path's closed rings of points. */
+const rings = (d: string) =>
+  d
+    .split('M')
+    .filter(Boolean)
+    .map((ring) =>
+      ring
+        .replace('z', '')
+        .split('L')
+        .map((p) => p.split(' ').map(Number) as [number, number]),
+    );
+/** The nonzero winding rule, as the browser fills a path. */
+function inside(shape: [number, number][][], x: number, y: number) {
+  let winding = 0;
+  for (const ring of shape)
+    ring.forEach(([ax, ay], i) => {
+      const [bx, by] = ring[(i + 1) % ring.length] ?? [ax, ay];
+      if (ay <= y !== by <= y && x < ax + ((y - ay) / (by - ay)) * (bx - ax))
+        winding += by > ay ? 1 : -1;
+    });
+  return winding !== 0;
+}
+/** The share of a belt or sash that must stay in sight. */
+const SHOWS = 0.5;
 
 describe('clothes, legs and feet of the new people (#1020)', () => {
   it('covers the 16 pieces', () => {
@@ -67,6 +98,47 @@ describe('clothes, legs and feet of the new people (#1020)', () => {
       } else {
         expect(drawn(sit), `${at} sitting`).toEqual(['body']);
       }
+    }
+  });
+
+  it('takes the player’s dye on the tunic', () => {
+    const look: Look = {
+      build: 'slim',
+      skin: 'sand',
+      face: 'cheerful',
+      hair: 'crop',
+      hairColour: 'brown',
+      beard: 'none',
+      gear: { torso: 'tunic' },
+      dye: 'rose-dye',
+    };
+    const shapes = { body: slim, head, pieces: { tunic } } as unknown as FigureShapes;
+    const rose = DYES.find((d) => d.id === 'rose-dye')?.mid.toLowerCase() ?? '';
+    expect(paintFigure(look, shapes)).toContain(`fill="${rose}"`);
+    for (const place of ['tunic_cloth', 'tunic_dark', 'tunic_hem'] as const)
+      expect(tunic.places[place].of, place).toBe('dye');
+  });
+
+  // Sitting, the skirt and the thighs come up in front of the body: the waist has to stay in sight.
+  const bodies = { slim, average, broad };
+  it.each([
+    ['tunic', 'tunic_belt'],
+    ['robe', 'robe_sash'],
+  ])('shows the %s’s %s on a sitting figure, on every build', (id, belt) => {
+    for (const { id: build } of BUILDS) {
+      const sit = views(id, build).sit as Record<string, { place: string; d: string }[]>;
+      const waist = (sit.body ?? []).filter((s) => s.place === belt).map((s) => rings(s.d));
+      const legs = bodies[build].sit;
+      const over = [...legs.legL, ...legs.legR, ...(sit.legR ?? [])].map((s) => rings(s.d));
+      let all = 0;
+      let seen = 0;
+      for (let x = -80.5; x < 80; x += 2)
+        for (let y = -180.5; y < 0; y += 2)
+          if (waist.some((shape) => inside(shape, x, y))) {
+            all++;
+            if (!over.some((shape) => inside(shape, x, y))) seen++;
+          }
+      expect(seen / all, `${id} ${build}`).toBeGreaterThan(SHOWS);
     }
   });
 });

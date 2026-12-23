@@ -36,13 +36,14 @@ def view(v,draw,behind=None,creases=False): return squeeze(_p.view(v,draw,behind
 GOLD=dict(wear_gold=dict(color='#F0B13C'))
 HEM=LEG-.06                                        # where the plain shirt ends
 LAP=dict(x=0,y=BACK,z=SEAT-LEG)
+LIFT=.1                                            # sitting, a belt is worn this much higher, clear of the thighs
 
 def pieces(build):
     """one set of shapes a build: build(w) returns front, back and sit"""
     return {k:build(w) for k,w in m.BUILDS.items()}
-def parts(draws,behind=None,creases=True):
+def parts(draws,behind=None):
     """front and back of {part: what draws it}"""
-    return {v:{p:view(v,d,behind,creases) for p,d in draws.items()} for v in('front','back')}
+    return {v:{p:view(v,d,behind,True) for p,d in draws.items()} for v in('front','back')}
 
 # ---- the body
 def rings(w,g=.014): return [(HEM,.275*w+g+.006,.205+g+.006),(up(.25),.265*w+g,.2+g),(up(.7),.34*w+g,.21+g),(up(.93),.29*w+g,.17+g),(TOP+.01,.135,.135)]
@@ -69,7 +70,7 @@ def hoop(w,z0,z1,c,lw=.7,grow=.012,flare=0,hem=HEM):
     """a strip all the way round: a belt, a hem's trim"""
     def half(z): return at_height(z,w,1) if z>=HEM or not flare else flare*w+(rings(w)[0][1]-flare*w)*(z-hem)/(HEM-hem)
     loft([(z,half(z)+grow,depth(z,w,flare,hem)+grow) for z in(z0,z1)],c,lw)
-def stud(w,x,z,r,c,flare=0,hem=HEM,id=None,side=-1): box(x,side*(depth(z,w,flare,hem)+.012),z-r,2*r,.025,2*r,m.place(c),.5,id=id)
+def stud(w,x,z,r,c,id=None): box(x,-(depth(z,w)+.012),z-r,2*r,.025,2*r,m.place(c),.5,id=id)
 
 def arm_points(s,w):
     """as model.arm, hanging"""
@@ -86,8 +87,8 @@ def sleeves(w,c,cuff,more=None):
         return draw,lambda:limb([h-d*.02,h+d*.09,h+d*.17],[.062,.08,.045],'skin',flat=.75)
     for n,s in(('armL',-1),('armR',1)): out[n]=one(s)
     return {v:{n:view(v,d,b) for n,(d,b) in out.items()} for v in('front','back')}
-def merged(*all):
-    return {v:{k:s for a in all for k,s in a[v].items()} for v in('front','back')}
+def together(*sets):
+    return {v:{k:s for one in sets for k,s in one[v].items()} for v in('front','back')}
 
 def seated_torso(w):
     with m.at(**LAP): m.torso(w)
@@ -102,9 +103,11 @@ def lap(w,c,hem=None,trim=None):
     """the skirt of a sitting wearer: over both thighs, and down from the knees to its hem"""
     def draw():
         i=newid(); hw=.33*w
-        limb([(0,BACK+.02,SEAT+.02),(0,.03,SEAT+.05),(0,-.12 if hem else .02,SEAT+.02)],[hw,hw,hw*.96],c,id=i,flat=.44)
+        # the thighs, as wide as the sirwal's, the widest trousers
+        for t in(-1,1): limb(sitting_leg(t,w)[0],[.152*w,.162*w,.142*w],c,id=i)
+        limb([(0,BACK-.06,SEAT),(0,.03,SEAT+.01),(0,-.12 if hem else .02,SEAT)],[hw,hw,hw*.96],c,id=i,flat=.09/hw)
         if hem:
-            loft([(hem,hw*1.14,.1,0,-.08),(SEAT+.06,hw*.98,.1,0,-.06)],c,id=i)
+            loft([(hem,hw*1.14,.1,0,-.08),(SEAT+.04,hw*.98,.1,0,-.06)],c,id=i)
             if trim: loft([(hem-.005,hw*1.15+.008,.11,0,-.08),(hem+.06,hw*1.13+.008,.11,0,-.079)],trim,.6)
     def behind():
         seated_torso(w)
@@ -147,7 +150,7 @@ def footwear(draw):
             out['sit'][n]=view('front',lambda:draw(s,w,sitting_leg(s,w)[2],True),lambda:seated_torso(w))
         return out
     return pieces(one)
-def foot(x,c,g=.012,top=.24,id=None,lw=1):
+def foot(x,c,g=.012,top=.24,id=None):
     """model.shoe, grown"""
     rs=[(0,.105,.2,-.07),(.09,.11,.2,-.065),(.17,.1,.125,-.005),(.24,.1,.105,0)]
-    loft([(min(z,top),w+g,d+g,x,y) for z,w,d,y in rs if z<=top+.07],c,lw,id=id)
+    loft([(min(z,top),w+g,d+g,x,y) for z,w,d,y in rs if z<=top+.07],c,id=id)

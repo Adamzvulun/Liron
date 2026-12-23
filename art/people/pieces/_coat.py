@@ -12,9 +12,8 @@ def coat(cloth,dark,spark=None):
         for t in(.28,.47,.66): stud(w,.085,up(t),.032,'wear_gold',id=i)
         if spark:
             j=newid()
-            for a,b in(((-.14,up(.62)),(-.22,up(.57))),((-.22,up(.57)),(-.14,up(.57))),((-.14,up(.57)),(-.23,up(.43)))):
-                (x0,z0),(x1,z1)=sorted((a,b),key=lambda p:p[1]); z1=max(z1,z0+.03)
-                band(w,z0,z1,spark,x0*w,x1*w,half=.022,lw=0,id=j)
+            for z0,z1,x0,x1,half in((up(.55),up(.68),-.155,-.235,.032),(up(.52),up(.57),-.18,-.18,.055),(up(.37),up(.54),-.11,-.205,.032)):
+                band(w,z0,z1,spark,x0*w,x1*w,half=half,id=j)
     def one(w):
         def body():
             upper(w,LOW,FLARE); k=dict(flare=FLARE,hem=LOW)
@@ -23,7 +22,7 @@ def coat(cloth,dark,spark=None):
             hoop(w,LOW,LOW+.07,'wear_gold',.6,**k)
         def shoulder(s,w):
             a,mid,e,h,d=arm_points(s,w); limb([a+(mid-a)*.25,a+(mid-a)*.8],[.118,.132],'wear_gold',.6)
-        out=merged(parts(dict(body=body),neck),sleeves(w,cloth,'wear_gold',shoulder))
+        out=together(parts(dict(body=body),neck),sleeves(w,cloth,'wear_gold',shoulder))
         out['sit']=dict(body=sitting_body(lambda:upper(w)),legR=lap(w,cloth,LOW-.04,'wear_gold'))
         return out
     return pieces(one)
