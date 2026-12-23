@@ -6,11 +6,9 @@ import { friendCard, signedIn } from './fake-supabase.ts';
 // Small life on the square (#1042): on a computer the Tower's lamp and the lit windows breathe
 // and smoke rises. A touch screen (the phone project) and reduced motion hold still.
 //
-// For the builder, the two things this spec needs named:
-// - a glow is an animated <img> of the building's cut-out (square-lit-<place>.avif, #1040), or
-//   an animated element around one;
-// - each animated puff of smoke carries data-smoke.
-// Each is hidden from readers (alt="" or aria-hidden) and takes no pointer.
+// The spec relies on this: a glow is an animated <img> of the building's cut-out
+// (square-lit-<place>.avif, #1040), each puff of smoke carries data-smoke, and each is hidden
+// from readers and takes no pointer.
 
 const LIT = ['caravanserai', 'house', 'market', 'tower'];
 const FRIENDS = ['Basma', 'Chen', 'Dalia', 'Emil'];
@@ -177,6 +175,8 @@ test.describe('the square on a touch screen (#1042)', () => {
   test('nothing moves, the lit picture is there, and no layer or picture is added', async ({
     page,
   }) => {
+    const asked: string[] = [];
+    page.on('request', (r) => asked.push(r.url()));
     await openSquare(page);
     await page.waitForLoadState('networkidle');
     expect(await life(page)).toEqual([]);
@@ -194,6 +194,7 @@ test.describe('the square on a touch screen (#1042)', () => {
     });
     // One picture, already drawn lit (ADR 0071): the cut-outs wait for a road step.
     expect({ layers, pictures }).toEqual({ layers: [], pictures: 1 });
+    expect(asked.filter((u) => u.includes('square-lit'))).toEqual([]);
   });
 });
 
@@ -262,4 +263,51 @@ test('no cut-out is asked for before the square’s picture is there', async ({ 
   expect(asked.filter((u) => u.includes('square-lit'))).toEqual([]);
   arrive();
   await expect.poll(() => asked.filter((u) => u.includes('square-lit')).length).toBe(4);
+});
+
+test('the switch in Settings stills the square, after a reload too, and starts it again', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'phone', 'a touch screen has no switch: tested above');
+  await openSquare(page);
+  await expect.poll(() => glowing(page)).toEqual(LIT);
+  const press = async () => {
+    await page.getByRole('link', { name: 'Settings' }).click();
+    const row = page.getByRole('switch', { name: 'Movement on the square' });
+    await row.focus();
+    await page.keyboard.press('Space');
+    await expect(row).toBeFocused();
+    await page.getByRole('link', { name: 'Back to the square' }).click();
+    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+  };
+  await press();
+  await expect(page.locator('.square-life')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+  await expect(page.locator('.square-life')).toHaveCount(0);
+  await press();
+  await expect.poll(() => glowing(page)).toEqual(LIT);
+});
+
+test('there is no switch where nothing can move', async ({ page }, info) => {
+  if (info.project.name !== 'phone') await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openSquare(page);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('switch', { name: 'Sounds of each place' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Movement on the square' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Sound', exact: true })).toBeVisible();
+});
+
+test('a picture being swapped for its larger file does not blink the life off', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'phone', 'a touch screen holds still');
+  await openSquare(page);
+  await expect.poll(() => glowing(page)).toEqual(LIT);
+  await page.evaluate(() => {
+    const img = document.querySelector('.city__stage .place-picture img');
+    Object.defineProperty(img, 'complete', { get: () => false });
+  });
+  await tab(page, 'hidden'); // draws the life again while the picture says it isn't there
+  await expect(page.locator('.square-life--paused')).toHaveCount(1);
 });

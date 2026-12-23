@@ -148,20 +148,25 @@ test.describe('the city square stays fast (#123)', () => {
       return {
         // Each moving piece was a layer of its own, and in Safari everything drawn over one
         // becomes a layer too: that crashed an iPhone (2026-11-21).
-        moving: [
-          ...new Set(
-            stage
-              .getAnimations({ subtree: true })
-              .filter((a) => a instanceof CSSAnimation)
-              .flatMap((a) =>
-                (a.effect as KeyframeEffect).getKeyframes().flatMap((frame) =>
-                  Object.keys(frame)
-                    .filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k))
-                    .map((k) => `${(a as CSSAnimation).animationName} ${k}`),
+        // Counted by what moves: one puff too many, or a friend that smokes, fails.
+        moving: stage
+          .getAnimations({ subtree: true })
+          .filter((a) => a instanceof CSSAnimation)
+          .flatMap((a) => {
+            const effect = a.effect as KeyframeEffect;
+            const props = effect
+              .getKeyframes()
+              .flatMap((frame) =>
+                Object.keys(frame).filter(
+                  (k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k),
                 ),
-              ),
-          ),
-        ].sort(),
+              );
+            const who = effect.target?.getAttribute('class');
+            return [...new Set(props)].map(
+              (k) => `${who} ${(a as CSSAnimation).animationName} ${k}`,
+            );
+          })
+          .reduce<Record<string, number>>((n, key) => ({ ...n, [key]: (n[key] ?? 0) + 1 }), {}),
         layers: all.flatMap((el) =>
           [null, '::before', '::after']
             .filter((pseudo) => getComputedStyle(el, pseudo).willChange !== 'auto')
@@ -180,9 +185,14 @@ test.describe('the city square stays fast (#123)', () => {
       };
     });
     expect(report).toEqual({
+      // Three puffs for the one chimney.
       moving: mouse
-        ? ['square-glow opacity', 'square-smoke opacity', 'square-smoke transform']
-        : [],
+        ? {
+            'square-life__glow square-glow opacity': 4,
+            'square-life__puff square-smoke opacity': 3,
+            'square-life__puff square-smoke transform': 3,
+          }
+        : {},
       layers: [],
       blended: 0,
       filtered: 0,

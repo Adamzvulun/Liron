@@ -1,17 +1,11 @@
 // Small life on the square (#1042): the lit windows breathe and smoke rises, by CSS alone and
-// only with a mouse. A touch screen holds still and fetches nothing: layers crashed an iPhone.
+// only with a mouse, and
+// while its switch in Settings is on. A touch screen holds still and fetches nothing: layers crashed an iPhone.
 import { useState, useSyncExternalStore } from 'react';
 import { fileUrl } from '../places/pictures.ts';
 import { SQUARE } from './layout.ts';
+import { useLively, useMovement } from './movement.ts';
 import './square-life.css';
-
-const LIVELY = '(hover: hover) and (prefers-reduced-motion: no-preference)';
-
-function onLively(changed: () => void) {
-  const query = window.matchMedia?.(LIVELY);
-  query?.addEventListener('change', changed);
-  return () => query?.removeEventListener('change', changed);
-}
 
 /** A picture's load says nothing to its parents, so it is heard on the way down. */
 function onPicture(changed: () => void) {
@@ -53,19 +47,19 @@ const CLOUD =
 
 /** Its own component, so a change of screen or tab draws this again and never the square. */
 export function SquareLife() {
-  const lively = useSyncExternalStore(
-    onLively,
-    () => !!window.matchMedia?.(LIVELY).matches,
-    () => false,
-  );
-  // Nothing is asked for before the square's own picture is there.
-  const ready = useSyncExternalStore(onPicture, arrived, () => false);
+  const lively = useLively();
+  const on = useMovement();
+  // Nothing is asked for before the square's own picture is there. Once it has been, the life
+  // stays: a browser swapping in the larger file must not blink it off.
+  const there = useSyncExternalStore(onPicture, arrived, () => false);
+  const [ready, setReady] = useState(false);
+  if (there && !ready) setReady(true);
   const hidden = useSyncExternalStore(
     onTab,
     () => document.visibilityState === 'hidden',
     () => false,
   );
-  if (!lively || !ready) return null;
+  if (!lively || !on || !ready) return null;
   return (
     <div className={`square-life${hidden ? ' square-life--paused' : ''}`} aria-hidden="true">
       {Object.values(SQUARE.places).map(

@@ -1,6 +1,5 @@
 /* Small life on the square (#1042): opacity and transform only. The stage takes no taps from it. */
-.square-life,
-.square-life * {
+.square-life {
   pointer-events: none;
 }
 
