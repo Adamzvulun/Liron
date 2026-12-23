@@ -45,6 +45,8 @@ Titles are in `var(--font-display)`: Rakkas, which has one weight. It is declare
 
 In a lesson station, titles and buttons with long names have a ceiling that follows the screen’s width (`--title-fit` in `src/core/theme.css`, then `--title-2xl`, `--title-xl` and `--title-button`), so a long word stands whole; only large text on a small phone reaches it (#1186).
 
+A long Arabic word shrinks to fit its place: `FitWord` (`src/subjects/arabic/ArabicText.tsx`) measures it, and it gets smaller only where it would not fit (#1208).
+
 ## Colors and the dark wood board
 The look Adam approved ([ADR 0071](../decisions/0071-the-city-in-pictures.md)), as tokens since #1038. New and rebuilt screens use these; the older colors go when their screen changes.
 

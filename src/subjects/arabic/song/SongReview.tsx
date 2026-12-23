@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { FitWord } from '../ArabicText.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { SpeechError } from '../../../core/speech.ts';
 import { Button } from '../../../core/ui/Button.tsx';
@@ -310,7 +311,7 @@ function CardView({
               disabled={wrong.includes(c)}
               onClick={() => answer(c)}
             >
-              {c}
+              <FitWord>{c}</FitWord>
             </button>
           ))}
         </div>

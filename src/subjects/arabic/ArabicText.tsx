@@ -1,3 +1,35 @@
+import { useLayoutEffect, useRef } from 'react';
+
+const FIT_FONT = '700 100px "Noto Naskh Arabic"';
+
+/**
+ * Arabic that shrinks where its widest word wouldn't fit (#1208): large text on a small phone.
+ * CSS can't know how wide a word is, so it is measured here, in em; arabic.css does the sizing.
+ */
+export function FitWord({ children }: { children: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const pen = document.createElement('canvas').getContext('2d');
+    if (!pen) return;
+    const measure = () => {
+      pen.font = FIT_FONT;
+      const widest = Math.max(...children.split(/\s+/).map((w) => pen.measureText(w).width));
+      ref.current?.style.setProperty('--em', String(widest / 100));
+    };
+    measure();
+    // Again once the font is here: before that, the fallback font was measured.
+    document.fonts
+      .load(FIT_FONT, children)
+      .then(measure)
+      .catch((error: unknown) => console.warn('The Arabic font did not load', error));
+  }, [children]);
+  return (
+    <span ref={ref} className="arabic__fit">
+      {children}
+    </span>
+  );
+}
+
 /** English story text with each Arabic run isolated (bdi), so punctuation stays on its side. */
 export function ArabicText({ text }: { text: string }) {
   return (

@@ -128,7 +128,7 @@ async function fits(page: Page, step: string, about = /./, hyphenates = ':not(*)
       for (const label of document.querySelectorAll('.lesson__bar-pct'))
         if (label.scrollWidth > label.clientWidth) found.push(`spills: ${label.textContent}`);
       for (const box of document.querySelectorAll(
-        '[class*="__choice"]:is(button), .lesson__title, .lesson__subtitle, .arabic__phrase > :not(button)',
+        '[class*="__choice"]:is(button), .lesson__title, .lesson__subtitle, .arabic__phrase > :not(button), .arabic__word',
       )) {
         if (box.scrollWidth > box.clientWidth) found.push(`spills: ${box.textContent}`);
         const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
@@ -318,6 +318,52 @@ test('the coffee corner’s long phrases fit at 200% text (#1186)', async ({ pag
   await expect(page.getByText('Say it · 1 of 15')).toBeVisible();
   expect(seen).toContain('Goodbye (to a woman)');
   expect(seen).toContain('And upon you peace (the reply)');
+});
+
+// The widest words of the lexicon (content/arabic/maknuune-words.json) in the app's Arabic font,
+// and the widest one our own lines write, standing in for a longer word of the private deck.
+const WIDE = ['فَلَسْطِينِي', 'مُسْتَشْفَى', 'المايْكْروْويْف', 'مُوسِيقَى', 'شَخْصِيِّة', 'مُسَاعَدِة', 'مُسْتَقْبَل', 'مَوْضُوع'];
+
+test('the widest words fit as the big word and as answers at 200% text (#1208)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const rows = wordRows.map((row, i) => ({
+    ...row,
+    data: { ...row.data, arabic: WIDE[i] ?? '' },
+  }));
+  const state = { ...guestState, words: { chapter: 1, cards: ['grammar:no-is'] } };
+  // A session is shuffled by the clock: this time has the widest word among the answers.
+  await page.clock.setFixedTime(new Date('2026-12-23T10:00:01Z'));
+  await signedIn(page, [], [], state, rows);
+  await page.goto('/caravanserai?open=words');
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  // At the usual text size nothing shrinks: 34 px (--arabic-phrase).
+  const big = page
+    .locator('.arabic__phrase-ar')
+    .getByText(/\S/)
+    .or(page.locator('.arabic__phrase-ar'));
+  await expect(big.last()).toHaveCSS('font-size', '34px');
+  await doubled(page);
+  const seen = new Set<string>();
+  const answers = new Set<string>();
+  const next = page.getByRole('button', { name: /^(Next word|Practice|Next)$/ });
+  const choices = page.getByRole('group', { name: 'Choices' });
+  const done = page.getByRole('button', { name: 'Another session' });
+  for (let i = 1; i <= 40; i++) {
+    await expect(next.or(choices.getByRole('button').first()).or(done).first()).toBeVisible();
+    await fits(page, `step ${i}`);
+    if (await done.isVisible()) break;
+    if (await next.isVisible()) await next.click();
+    else {
+      seen.add((await page.locator('.lesson__kicker').textContent())?.split(' ')[0] ?? '');
+      for (const word of await choices.getByRole('button').allTextContents()) answers.add(word);
+      await choices.getByRole('button').first().click();
+    }
+  }
+  await expect(done).toBeVisible();
+  expect([...seen]).toEqual(expect.arrayContaining(['Read', 'Recall']));
+  expect([...answers]).toEqual(expect.arrayContaining(WIDE.slice(2, 3)));
 });
 
 const morseDone = { unlocked: 24, met: [...'KMURESNAPTLWI.JZ=FOY,VG5'], trials: [1, 2] };
