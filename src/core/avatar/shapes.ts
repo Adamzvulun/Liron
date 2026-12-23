@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { reportError } from '../errorReport.ts';
 import type { Body, FigureShapes, Head, Piece, Pole } from './figure.ts';
 import type { Look } from './looks.ts';
@@ -7,18 +8,24 @@ import type { Look } from './looks.ts';
 
 export type Sources = Record<string, () => Promise<unknown>>;
 
-const PIECES = import.meta.glob<unknown>('./pieces/*.json', { import: 'default' });
+// Fetched as data, never `import()`ed: some browsers remember a failed import until the page reloads.
+const FILES = import.meta.glob<string>(
+  ['./parts/*.json', '!./parts/index.json', './pieces/*.json'],
+  { query: '?url', import: 'default', eager: true },
+);
 
-const SOURCES: Sources = {
-  slim: () => import('./parts/slim.json').then((m) => m.default),
-  average: () => import('./parts/average.json').then((m) => m.default),
-  broad: () => import('./parts/broad.json').then((m) => m.default),
-  head: () => import('./parts/head.json').then((m) => m.default),
-  pole: () => import('./parts/pole.json').then((m) => m.default),
-  ...Object.fromEntries(
-    Object.entries(PIECES).map(([path, load]) => [path.slice('./pieces/'.length, -5), load]),
-  ),
-};
+async function fetchShape(url: string): Promise<unknown> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${response.status} for ${url}`);
+  return response.json();
+}
+
+const SOURCES: Sources = Object.fromEntries(
+  Object.entries(FILES).map(([path, url]) => [
+    path.slice(path.lastIndexOf('/') + 1, -'.json'.length),
+    () => fetchShape(url),
+  ]),
+);
 
 /** What one figure needs, by name. */
 export const shapesOf = (look: Look, pole = false) => [
@@ -76,3 +83,39 @@ export function shapeStore(sources: Sources) {
 }
 
 export const shapes = shapeStore(SOURCES);
+
+/** The first wait before a failed file is asked for again, and the longest. */
+const RETRY_MS = 2000;
+const RETRY_MOST_MS = 30_000;
+
+/**
+ * Loads these shapes while something on the screen needs them, trying again after a failure,
+ * later each time. True once they are all here, or have been tried.
+ */
+export function useShapes(needs: string[]): boolean {
+  const key = needs.join(' ');
+  // A new object each time, so the same key tried again still draws again.
+  const [tried, setTried] = useState({ key: '' });
+
+  useEffect(() => {
+    let here = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let wait = RETRY_MS;
+    const keys = key.split(' ');
+    const go = () =>
+      void shapes.load(keys).then(() => {
+        if (!here) return;
+        setTried({ key });
+        if (shapes.ready(keys)) return;
+        timer = setTimeout(go, wait);
+        wait = Math.min(wait * 2, RETRY_MOST_MS);
+      });
+    go();
+    return () => {
+      here = false;
+      clearTimeout(timer);
+    };
+  }, [key]);
+
+  return shapes.ready(needs) || tried.key === key;
+}
