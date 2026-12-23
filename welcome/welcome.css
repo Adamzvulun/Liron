@@ -1031,6 +1031,15 @@ details p {
     padding-inline: 6px;
   }
 
+  .window {
+    padding-inline: 8px;
+  }
+
+  /* The headline's words each fit a line, so none is cut in two. */
+  h1 {
+    hyphens: manual;
+  }
+
   .diff dl > div {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1044,10 +1053,11 @@ details p {
     rotate: 0deg;
   }
 
+  /* A thinner frame makes the room: the tail of a J reaches left of its own place. */
   .sign {
     min-width: 0;
-    padding: 0;
-    border-width: 14px 8px;
+    padding: 0 0.17em;
+    border-width: 14px 4px;
   }
 }
 
@@ -1056,6 +1066,14 @@ details p {
 @media (forced-colors: active) {
   .btn {
     border: 2px solid ButtonBorder;
+  }
+
+  /* The system's colors replace the faded gold, so waiting is said in its "not now" gray. The
+     filter goes too: it would dim the focus ring. */
+  .btn[aria-disabled='true'] {
+    color: GrayText;
+    border-color: GrayText;
+    filter: none;
   }
 
   .signin {
@@ -1166,6 +1184,8 @@ details p {
     border: 0;
     box-shadow: none;
     background: none;
+    /* The form's paper ends with the form, not where the notes beside it do. */
+    align-items: start;
   }
 
   /* A border, not an outline: an outline leaves a stray line on the page before. */
@@ -1201,5 +1221,39 @@ details p {
   details p,
   .foot {
     color: #000;
+  }
+}
+
+/* Paper wide enough for the headline beside the pictures: one under another they would be pages
+   tall, and the headline would be centered beside them. Two by two keeps them with it. */
+@media print and (min-width: 861px) {
+  .panes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Such paper is short: the room around the first screen and between stops, and the line kept
+     for the form's answer, would push the pictures and the foot of the form to later pages. */
+  .bar {
+    padding-block: 0 8px;
+  }
+
+  .hero {
+    padding-block: 8px 16px;
+  }
+
+  .leg {
+    padding-block: 14px;
+  }
+
+  .leg__head {
+    margin-top: 0;
+  }
+
+  .leg__body {
+    margin-top: 16px;
+  }
+
+  #join-status {
+    min-height: 0;
   }
 }

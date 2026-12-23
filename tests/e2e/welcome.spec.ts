@@ -193,6 +193,68 @@ test('with text at 200%, nothing scrolls sideways at 320 or 375 px and the form 
   }
 });
 
+for (const { size, widths } of [
+  { size: 32, widths: [320, 375, 412] },
+  { size: 20, widths: [320, 375] },
+]) {
+  test(`with ${size} px text, no letter on a signboard reaches onto its frame (#1180)`, async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name !== 'phone', 'sets its own narrow sizes; one run is enough');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.enable');
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: size } });
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // no signboard mid-swing
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/welcome/');
+      await page.evaluate(() => document.fonts.ready);
+      const onFrame = await page.locator('.sign').evaluateAll((signs) =>
+        signs.flatMap((sign) => {
+          const style = getComputedStyle(sign);
+          const range = document.createRange();
+          range.selectNodeContents(sign);
+          // The ink of a letter can reach left of the letter's own place, as the tail of a J does.
+          const ctx = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+          ctx.font = `${style.fontSize} ${style.fontFamily}`;
+          const tail = ctx.measureText(sign.textContent?.[0] ?? '').actualBoundingBoxLeft;
+          const ink = range.getBoundingClientRect().left - tail;
+          // The drawn frame fills about the outer half of the border.
+          const frame = sign.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) / 2;
+          return ink >= frame ? [] : [`${sign.textContent}: ${Math.round(frame - ink)} px`];
+        }),
+      );
+      expect.soft(onFrame, `on the frame at ${width} px`).toEqual([]);
+    }
+  });
+}
+
+test('with text at 200%, “every” and “Headphones” are not cut in two at 320 px (#1180)', async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== 'phone', 'sets its own narrow size; one run is enough');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.enable');
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/welcome/');
+  await page.evaluate(() => document.fonts.ready);
+  await page.getByRole('button', { name: 'Open all' }).click();
+  for (const [where, word] of [
+    ['h1', 'every'],
+    ['details p', 'Headphones'],
+  ] as const) {
+    const lines = await page.locator(where, { hasText: word }).evaluate((el, word) => {
+      const node = el.firstChild as Text;
+      const range = document.createRange();
+      range.setStart(node, node.data.indexOf(word));
+      range.setEnd(node, node.data.indexOf(word) + word.length);
+      return range.getClientRects().length;
+    }, word);
+    expect.soft(lines, `lines that “${word}” is on`).toBe(1);
+  }
+});
+
 test('with text at 200%, the skip link shows nothing until it has focus (#1180)', async ({
   page,
 }) => {
@@ -504,22 +566,27 @@ function readPdf(pdf: Buffer) {
     return kids ? refs(kids[1]).flatMap(pagesUnder) : [object];
   };
   const pages = pagesUnder(/\/Type \/Catalog\s+\/Pages (\d+) 0 R/.exec(text)?.[1]);
+  const pageOf = (url: string) =>
+    1 +
+    pages.findIndex((page) =>
+      refs(/\/Annots \[([^\]]*)\]/.exec(page)?.[1]).some((id) =>
+        objects.get(id)?.includes(`(${url})`),
+      ),
+    );
   return {
+    pages: pages.length,
+    pageOf,
     pictures: [...text.matchAll(/\/Subtype \/Image\s+\/Width (\d+)\s+\/Height (\d+)/g)]
       .filter((m) => Number(m[1]) >= 1000)
       .map((m) => `${m[1]}x${m[2]}`),
-    pageOf: (url: string) =>
-      1 +
-      pages.findIndex((page) =>
-        refs(/\/Annots \[([^\]]*)\]/.exec(page)?.[1]).some((id) =>
-          objects.get(id)?.includes(`(${url})`),
-        ),
-      ),
   };
 }
 
-for (const format of ['A4', 'Letter']) {
-  test(`printed on ${format}: the form is on one page and all four pictures print (#1180)`, async ({
+for (const { format, landscape } of ['A4', 'Letter'].flatMap((format) =>
+  [false, true].map((landscape) => ({ format, landscape })),
+)) {
+  const paper = `${format}${landscape ? ' landscape' : ''}`;
+  test(`printed on ${paper}: the form is on one page and all four pictures print (#1180)`, async ({
     page,
   }) => {
     test.skip(test.info().project.name !== 'desktop', 'paper is one size; one run is enough');
@@ -534,10 +601,26 @@ for (const format of ['A4', 'Letter']) {
         Object.assign(mark.style, { position: 'absolute', left: '0', width: '4px', height: '4px' });
         mark.style.setProperty(end, '0');
       }
+      // And one in the headline and in each picture's caption.
+      document.querySelectorAll('h1, .pane figcaption').forEach((el, i) => {
+        const mark = el.appendChild(document.createElement('a'));
+        mark.href = `https://mark.invalid/hero-${i}`;
+        mark.textContent = '.';
+      });
     });
     // As the print dialog has it: backgrounds off, narrow margins.
     const margin = { top: '1cm', bottom: '1cm', left: '1cm', right: '1cm' };
-    const printed = readPdf(await page.pdf({ format, margin }));
+    const printed = readPdf(await page.pdf({ format, landscape, margin }));
+    if (landscape) {
+      // As many as it took before the front page had these print rules.
+      expect.soft(printed.pages, 'pages').toBeLessThanOrEqual(6);
+      expect
+        .soft(
+          [0, 1, 2, 3, 4].map((i) => printed.pageOf(`https://mark.invalid/hero-${i}`)),
+          'the pages of the headline and the four pictures',
+        )
+        .toEqual([1, 1, 1, 1, 1]);
+    }
     const first = printed.pageOf('https://mark.invalid/top');
     expect(first, 'the page the form starts on').toBeGreaterThan(0);
     expect
@@ -754,4 +837,32 @@ test('in high contrast the tabs have no side bars, and the chosen one is marked'
     });
   expect(await edges('Signal Tower')).toEqual(['0px', '0px', 'none']);
   expect(await edges('The square')).toEqual(['3px', '3px', 'none']);
+});
+
+test('in high contrast the button looks different while its request is on the way (#1180)', async ({
+  page,
+}) => {
+  await page.route('**/api/testing', () => {}); // never answered
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/welcome/');
+  const form = page.locator('form#join-form');
+  const button = form.getByRole('button');
+  const look = () =>
+    button.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { words: s.color, edge: s.borderTopColor, filter: s.filter };
+    });
+  await form.getByLabel('Name', { exact: true }).fill('Dana');
+  await form.getByLabel('Email', { exact: true }).fill('dana@example.com');
+  await form.getByLabel(/I agree that Waymark may store the details/).check();
+  await button.focus();
+  const idle = await look();
+  await button.press('Enter');
+  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  await page.mouse.move(0, 0);
+  const sending = await look();
+  expect.soft(sending.words, 'the words').not.toBe(idle.words);
+  expect.soft(sending.edge, 'the edge').not.toBe(idle.edge);
+  // A filter would dim the focus ring too.
+  expect(sending.filter).toBe('none');
 });
