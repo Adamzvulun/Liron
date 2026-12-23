@@ -383,10 +383,11 @@ export function pose({ route, s, v, stride, up }: Walk): Pose {
   };
 
   const behind = view(along(route, s - PET));
-  // Until it has set off, the pet stands beside the figure's first place; its first hop takes it
-  // onto its way. By its own way gone, which only grows (what is forgotten is behind it): the
-  // figure passing by later moves nothing.
-  const setOff = Math.min(1, Math.max(0, (s - PET - GROUND) / (1 - 2 * GROUND)));
+  // The pet starts beside the figure. As the figure walks its first square, the pet hops from there
+  // to the middle of the square it leaves, then follows. By the way gone, which only grows (what is
+  // forgotten is further back than that square): the figure passing by later moves nothing.
+  const setOff = Math.min(1, Math.max(0, (s - GROUND) / (1 - 2 * GROUND)));
+  const aside = setOff < 1 ? HOP * Math.sin(Math.PI * setOff) ** 2 : 0;
 
   // Foot 0 is the boot on the screen's left, so a turn, which mirrors the art, leaves the standing
   // boot where it was.
@@ -402,7 +403,7 @@ export function pose({ route, s, v, stride, up }: Walk): Pose {
       armL: arm('armL', r),
       armR: arm('armR', l),
     },
-    pet: { ...behind, hop: hopAt(behind.at), beside: BESIDE * (1 - setOff) },
+    pet: { ...behind, hop: Math.max(aside, hopAt(behind.at)), beside: BESIDE * (1 - setOff) },
     moving,
   };
 }
