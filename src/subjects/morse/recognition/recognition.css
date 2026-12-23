@@ -96,7 +96,9 @@
 @media (forced-colors: active) {
   /* No painted wall or glow: the lamp stands on the system's own ground. */
   .ir__stage.wood-board {
-    border-image-source: none; /* the shorthand is emptied by the build */
+    border: 2px solid CanvasText; /* drops the picture too */
+    /* The 12px the frame gave up, so nothing inside moves. */
+    padding: calc(var(--space-2) + 12px) calc(var(--space-3) + 12px);
     background: Canvas;
   }
 

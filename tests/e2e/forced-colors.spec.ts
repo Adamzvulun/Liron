@@ -82,10 +82,6 @@ const stands = (what: string, a: Rgb, b: Rgb) => {
   expect.soft(r, `${what}: ${a} on ${b}`).toBeGreaterThanOrEqual(3);
 };
 
-const picture = async (el: Locator, name: string) => {
-  if (process.env.SHOTS) await el.screenshot({ path: `${process.env.SHOTS}-${name}.png` });
-};
-
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} scheme`, () => {
     test.beforeEach(({ page }) =>
@@ -109,7 +105,6 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto('/house#trophies');
       const bar = page.getByRole('progressbar', { name: 'Chest Hunter: 5 of 10' });
       await expect(bar).toBeVisible();
-      await picture(bar, `trophy-${scheme}`);
       stands(`${scheme} trophy bar`, await at(bar, 0.2), await at(bar, 0.8));
     });
 
@@ -143,7 +138,6 @@ for (const scheme of ['light', 'dark'] as const) {
       await bar.evaluate((e) =>
         e.setAttribute('value', String((e as HTMLProgressElement).max / 2)),
       );
-      await picture(bar, `road-${scheme}`);
       const fill = await at(bar, 0.2);
       stands(`${scheme} road bar`, fill, await at(bar, 0.8));
       expect(
@@ -227,7 +221,6 @@ for (const scheme of ['light', 'dark'] as const) {
       const gauge = page.locator('.send__gauge', { has: page.locator('.send__you.is-fine') });
       const first = gauge.first();
       await expect(first).toBeVisible();
-      await picture(page.locator('.send__gauges'), `gauges-${scheme}`);
       const good = first.locator('.send__fine');
       const dot = first.locator('.send__you');
       await expect(first.locator('.send__ideal')).toHaveCSS('border-left-width', '3px');
@@ -249,7 +242,7 @@ for (const scheme of ['light', 'dark'] as const) {
       ).toBe('dotted');
     });
 
-    test(`the Guidebook’s open page stands out (${scheme})`, async ({ page }) => {
+    test(`the Guidebook’s open page stands out (${scheme})`, async ({ page, isMobile }) => {
       await signedIn(page);
       await page.goto('/guidebook');
       const entries = page.locator('.guidebook__entry');
@@ -258,6 +251,8 @@ for (const scheme of ['light', 'dark'] as const) {
       const current = page.locator('.guidebook__entry[aria-current="page"]');
       await expect(current).toHaveCount(1);
       expect(await background(current)).toBe(await highlight(page));
+      // A phone hides the list behind the open page: there is no mark to look at.
+      if (isMobile) return;
       stands(
         `${scheme} guidebook page`,
         await ground(current),
@@ -307,6 +302,12 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Start round' }).click();
       const lamp = page.locator('.ir__lamp');
       await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+      // The fuse's animation sets a glow of its own, which must not show either.
+      // Read once: a retry would wait for the fuse to end, when nothing is left to fail.
+      expect(await lamp.evaluate((e) => [e.className, getComputedStyle(e).boxShadow])).toEqual([
+        'ir__lamp is-burning',
+        'none',
+      ]);
       // Unanswered, the lamp stays put, so each look is set by hand: the fuse would dim it.
       const set = (name: string) => lamp.evaluate((e, n) => e.setAttribute('class', n), name);
       await set('ir__lamp');
