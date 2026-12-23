@@ -1,8 +1,8 @@
 // A panel over a room of Your House (§5), and the room's coziness line: both views use them.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useDialogFocus } from '../player/useDialogFocus.ts';
 import { BackLink } from '../ui/BackLink.tsx';
-import { coziness } from './cozy.ts';
+import { coziness, toSetOut } from './cozy.ts';
 import './panels.css';
 
 /** A panel over the room, its focus kept inside and given back when it closes. */
@@ -16,6 +16,7 @@ export function PanelDialog({
   children: ReactNode;
 }) {
   const close = useDialogFocus();
+  const [opened] = useState(() => performance.now());
   return (
     <div
       className="room-panel"
@@ -23,10 +24,11 @@ export function PanelDialog({
       aria-modal="true"
       aria-label={title}
       // The second press of a double tap on the piece that opened this, landing on nothing
-      // pressable, keeps the focus on the way back.
+      // pressable, keeps the focus on the way back. Only just after opening: later, a double
+      // click selects text, such as the friend code.
       onMouseDown={(e) => {
-        if (e.detail > 1 && !(e.target as Element).closest('button, a, input, select, label'))
-          e.preventDefault();
+        if (e.detail < 2 || e.timeStamp - opened >= 500) return;
+        if (!(e.target as Element).closest('button, a, input, select, label')) e.preventDefault();
       }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
@@ -48,11 +50,7 @@ export function Cozy({ n }: { n: number }) {
   return (
     <p className="room-cozy__line">
       Coziness: <strong>{tier.name}</strong>
-      {next && (
-        <span className="room-cozy__next">
-          {` · ${next.more} more new ${next.more === 1 ? 'thing' : 'things'} to set out for ${next.tier.name}`}
-        </span>
-      )}
+      {next && <span className="room-cozy__next">{` · ${toSetOut(next)}`}</span>}
     </p>
   );
 }
