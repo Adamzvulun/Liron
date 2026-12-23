@@ -1,4 +1,4 @@
-import index from './parts/index.json';
+import index from './parts/index.json' with { type: 'json' };
 import { DYES, HAIR_COLOURS, SCARVES, SKINS, type HAIRS, type Look, type SlotId } from './looks.ts';
 
 // Stacks the parts art/people/ wrote into one traveler, as SVG markup (#1054): flat shapes in the
@@ -59,6 +59,8 @@ export type Piece = {
   places?: Record<string, Place>;
   /** A hat: the hair worn under it, by the hair worn; one that isn't listed stays as it is. */
   hair?: Partial<Record<HairId, HairId>>;
+  /** The bare figure's shapes this piece hides whole (art/people/pieces/_covers.py): by their place in each list. */
+  covers?: Partial<Record<Look['build'], Partial<Record<Side | 'sit', Record<string, number[]>>>>>;
 } & (Views | Record<Look['build'], Views>);
 
 export interface FigureShapes {
@@ -162,6 +164,24 @@ const painter = (look: Look, places: Record<string, Place> = {}) => {
 const stand = (art: string, flip: boolean) =>
   `<g transform="${STAND}" stroke-linejoin="round" stroke-linecap="round">${flip ? `<g transform="scale(-1 1)">${art}</g>` : art}</g>`;
 
+/**
+ * Which side of the screen the pet stands on: 1 is the viewer's right. It takes the empty hand's
+ * side, so it never covers what is held: most things are held on the right, a staff and flags on
+ * the left, and from the back the hands change sides.
+ */
+export function petSide(
+  held: Piece | undefined,
+  build: Look['build'],
+  side: Side = 'front',
+): 1 | -1 {
+  if (!held) return 1;
+  const empty = viewsOf(held, build).front.armR ? -1 : 1;
+  return side === 'back' ? (-empty as 1 | -1) : empty;
+}
+
+/** A piece's shapes in one layer, under its gear id, so the page can tell what is worn. */
+const wear = (id: string, art: string, move = '') => `<g data-wear="${id}"${move}>${art}</g>`;
+
 /** A pet on its own, where the person would stand (Your House walks it apart), or ''. */
 export function paintPet(
   look: Look,
@@ -170,7 +190,7 @@ export function paintPet(
 ): string {
   if (!piece) return '';
   const art = painter(look, piece.places)(viewsOf(piece, look.build)[side].top);
-  return art && stand(art, flip);
+  return art && stand(wear(look.gear.pet ?? '', art), flip);
 }
 
 export function paintFigure(
@@ -192,9 +212,21 @@ export function paintFigure(
   const worn = SLOTS.flatMap((slot) => {
     const id = look.gear[slot];
     const piece = id ? pieces[id] : undefined;
-    if (!piece || (slot === 'pet' && !pet) || (slot === 'hand' && pole)) return [];
-    return [{ slot, views: viewsOf(piece, look.build), paint: painter(look, piece.places) }];
+    if (!id || !piece || (slot === 'pet' && !pet) || (slot === 'hand' && pole)) return [];
+    const covers = piece.covers?.[look.build]?.[sitting ? 'sit' : side];
+    const views = viewsOf(piece, look.build);
+    return [{ id, slot, views, covers, paint: painter(look, piece.places) }];
   });
+  // What a worn piece hides whole isn't drawn at all.
+  const bare = (key: string, shapes: Shape[] = []) => {
+    const gone = new Set(worn.flatMap((w) => w.covers?.[key] ?? []));
+    return gone.size ? shapes.filter((_, i) => !gone.has(i)) : shapes;
+  };
+  const beside = petSide(
+    worn.find((w) => w.slot === 'hand') && pieces[look.gear.hand ?? ''],
+    look.build,
+    side,
+  );
 
   // Each piece in its own colors, so two that name a color alike don't change each other's.
   const paint = painter(look);
@@ -204,29 +236,46 @@ export function paintFigure(
   const onHead = look.scarf ? head.scarf : head.hairs[hair];
   const base: Partial<Record<string, Shape[]>> = {
     behind: !look.scarf && side === 'front' ? head.hairs[hair]?.behind : undefined,
-    body: body.body[side],
+    body: bare('body', body.body[side]),
     head: [
-      ...head.skull[side],
-      ...(head.beards[look.beard]?.[side] ?? []),
-      ...(head.faces[look.face]?.[side] ?? []),
-      ...(onHead?.[side] ?? []),
+      ...bare('skull', head.skull[side]),
+      ...bare(`beards.${look.beard}`, head.beards[look.beard]?.[side]),
+      ...bare(`faces.${look.face}`, head.faces[look.face]?.[side]),
+      ...bare(look.scarf ? 'scarf' : `hairs.${hair}`, onHead?.[side]),
     ],
     pole: held?.pole,
   };
   const points: Partial<Record<string, Point>> = { head: head.turn[side] };
   for (const limb of ['legL', 'legR', 'armL', 'armR'] as const) {
     const part = limb === 'armL' && held ? held.armL : body[limb][side];
-    base[limb] = part.shapes;
+    // The arm that holds the pole wears no piece, so nothing hides it.
+    base[limb] = held && limb === 'armL' ? part.shapes : bare(limb, part.shapes);
     points[limb] = part.turn;
   }
-  if (sitting) Object.assign(base, { legL: body.sit.legL, legR: body.sit.legR });
+  if (sitting)
+    Object.assign(base, { legL: bare('legL', body.sit.legL), legR: bare('legR', body.sit.legR) });
+
+  // The pole arm is drawn in a shirt; it takes the cloth and trim of the sleeve it stands in for.
+  const torso = held && look.gear.torso ? pieces[look.gear.torso] : undefined;
+  const sleeve = torso && viewsOf(torso, look.build).front.armL;
+  const cloth = sleeve?.find((s) => s.place !== 'ink' && !s.place.startsWith('wear_'))?.place;
+  const trim = sleeve?.find((s) => s.place.startsWith('wear_'))?.place ?? cloth;
+  const dressedArm =
+    cloth && trim && torso?.places?.[cloth]
+      ? painter(look, {
+          shirt: torso.places[cloth],
+          cuff: torso.places[trim] ?? torso.places[cloth],
+        })
+      : paint;
 
   const [dx = 0, dy = 0] = body.sit.move;
   const layers = layersOf(sitting ? 'sit' : held ? 'pole' : side).map((name) => {
     const leg = name === 'legL' || name === 'legR';
     const moved = sitting && !leg;
-    let art = paint(base[name]);
-    for (const { slot, views, paint: dress } of worn) {
+    // The hanging arm's sleeves would be painted over the arm that holds the pole.
+    const poleArm = !!held && name === 'armL';
+    let art = (poleArm ? dressedArm : paint)(base[name]);
+    for (const { id, slot, views, paint: dress } of poleArm ? [] : worn) {
       const own = sitting ? views.sit?.[name] : undefined;
       // Sitting legs are another shape altogether: a standing one is never laid over them.
       const shapes = own ?? (sitting && leg ? undefined : views[side][name]);
@@ -234,15 +283,16 @@ export function paintFigure(
       const drawn = dress(shapes);
       // What is drawn for sitting is already in its place; a pet stands on the ground beside you.
       const pet = slot === 'pet';
-      const x = (pet ? PET_BESIDE : 0) - (moved && (own || pet) ? dx : 0);
+      const x = (pet ? beside * PET_BESIDE : 0) - (moved && (own || pet) ? dx : 0);
       const y = moved && (own || pet) ? -dy : 0;
-      art += x || y ? `<g transform="translate(${x} ${y})">${drawn}</g>` : drawn;
+      art += wear(id, drawn, x || y ? ` transform="translate(${x} ${y})"` : '');
     }
     if (!art) return '';
     const point = points[name];
     if (point) {
       const [px, py] = point;
-      const turn = turns[name as LimbName | 'head'] ?? 0;
+      // Seen from behind, a part is on the other side, so the same turn goes the other way.
+      const turn = (turns[name as LimbName | 'head'] ?? 0) * (side === 'back' ? -1 : 1);
       // Attributes, not styles (the site's `style-src` blocks those). The point stays on the part,
       // so the app can turn the inner group without painting again.
       art = `<g data-part="${name}" data-turn="${px} ${py}"><g transform="rotate(${turn} ${px} ${py})">${art}</g></g>`;

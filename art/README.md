@@ -38,13 +38,31 @@ Your House from the corner has its own command, which takes no name and draws th
 
 Run it after any edit to `art/ink.py`, `art/toon.py` or `art/corner/draw.py`; `tests/corner-pictures.test.ts` fails until you do. A new wallpaper or floor in `content/core/home.json` needs its colors there first.
 
+### A piece of furniture
+One new file, `art/corner/pieces/<id>.py`, the id as in `content/core/home.json` with `:` as `-` (`home-chest.py`, `home-window-seat.py`). Nothing lists the pieces: the app finds them by name. Then:
+
+```bash
+~/.venvs/waymark-art/bin/python art/corner/pieces/_make.py home-chest   # no name: every piece
+```
+
+It writes the pictures and `<id>.json` (the size it was drawn at, each picture's box from its anchor, and a floor piece's shadow) into `src/assets/corner/pieces/`. Run `npx vitest run tests/corner-furniture-pictures.test.ts` (it fails for a piece in `home.json` that has no pictures), and look at it at `/house?view=corner`. `home-chest.py` and `home-lantern.py` are simple examples.
+
+The file holds `piece(state=None)`, which draws the model with `toon.py`, and only for a piece with a second picture `STATES`, such as `('lit',)`: `piece` is then also called with each one. A piece has one state at most that the app shows at a time. Size, place and turns are read from `home.json`, never repeated here.
+
+- **Units:** a square of the floor is `U` = 0.87 (`_models.py`).
+- **A floor piece** is modeled around the middle of its footprint, on the floor (z = 0), its front toward -y (the room), `size[0]` squares along x and `size[1]` along y. In the room's first view +x runs down-right on the screen and the front faces down-left. `_make.py` turns it for each of its `turns` (only square pieces and `away` keep their squares).
+- **A wall piece** is modeled around the middle of the slots it covers: the wall is the plane y = 0, the piece sticks out toward -y, +x runs right along the wall and z = 0 is the height a slot hangs at. `_make.py` draws it on both walls.
+- A floor picture stays within its squares, give or take 10 stage units; a picture is at most 12 kB (quality 60, 1.6 pixels to a stage unit). Shadows are not in the picture: the app draws them.
+
+Scripts named `_*.py` there are shared by every piece. **After an edit to them, to `art/ink.py`, to `art/toon.py` or to a piece, run `_make.py` again**; the test fails until you do. Don't import `rooms.py`: copy the model into the piece.
+
 `art/draw.py wares` draws the Market's wares as cut-outs into `art/out/` (not in git). The app has no use for them yet.
 
 ## The people's parts
 ```bash
 ~/.venvs/waymark-art/bin/python art/people/parts.py
 ```
-This writes the people the app will paint as parts into `src/core/avatar/parts/` ([ADR 0071](../docs/decisions/0071-the-city-in-pictures.md); the look is [A3, the people](../docs/design/redrawn-v0/A3-people.jpg)). No Blender render: each model is turned into flat shapes directly. It takes about a minute, and fails if a view of a figure is over 160 shapes or 12 kB compressed. **After any edit to `art/people/*.py` or `art/toon.py`, run it again**; `tests/avatar-parts.test.ts` fails until you do.
+This writes the people the app paints as parts into `src/core/avatar/parts/` ([ADR 0071](../docs/decisions/0071-the-city-in-pictures.md); the look is [A3, the people](../docs/design/redrawn-v0/A3-people.jpg)). No Blender render: each model is turned into flat shapes directly. It takes about a minute, and fails if a view of a figure is over 160 shapes or 12 kB compressed. **After any edit to `art/people/*.py` or `art/toon.py`, run it again**; `tests/avatar-parts.test.ts` fails until you do.
 
 | File | What it holds |
 |---|---|
@@ -85,7 +103,7 @@ The legs, arms and head turn, and what a piece draws on them turns with them; `f
 
 A pet is modeled at `0,0` like a person and draws in `top` only; `figure.ts` moves it beside the person, and `paintPet` draws it alone. It stands 100 of the data’s pixels to the side and the box ends at about 143, so keep it about 85 pixels wide (0.55 model units), centered on `0,0`.
 
-Colors of its own are `PLACES` in the script, written as in `model.py`, each `color` as `#rrggbb`; a name is the piece's own. `of='dye'` takes the player's dye, with `color` for none; only the tunic is dyed, as today. Scripts named `_*.py` in `pieces/` are shared by pieces. **After an edit to them, to `art/people/*.py` or to `art/toon.py`, run `_make.py` for every piece again.**
+Colors of its own are `PLACES` in the script, written as in `model.py`, each `color` as `#rrggbb`; a name is the piece's own. `of='dye'` takes the player's dye, with `color` for none; only the tunic is dyed, as today. `_make.py` also writes `covers`: which of the bare figure's shapes the piece hides whole, so the app leaves them out (`pieces/_covers.py`). Scripts named `_*.py` in `pieces/` are shared by pieces. **After an edit to them, to `art/people/*.py` or to `art/toon.py`, run `_make.py` for every piece again.**
 
 | Script | What it does |
 |---|---|
@@ -97,5 +115,6 @@ Colors of its own are `PLACES` in the script, written as in `model.py`, each `co
 | `places.py`, `toon.py` | the buildings; the model kit and camera |
 | `ink.py` | inks and colors the render |
 | `corner/draw.py` | the command for Your House from the corner |
+| `corner/pieces/_make.py` | the command for its furniture |
 | `lit.py` | cuts out what lights up: on the square, the courtyard's gate and milestones, the Tower's gate and lamps, and its lamp room's door, spark and light |
 | `people/model.py`, `people/flat.py`, `people/parts.py` | the people as models; a model to flat shapes; the command |
