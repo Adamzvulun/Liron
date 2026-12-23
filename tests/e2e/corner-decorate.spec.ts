@@ -404,6 +404,9 @@ test.describe('the way in and back', () => {
       await enter(page);
       await focusKept(page);
       await expect(page.getByText(PREVIEW).first()).toBeVisible();
+      await expect(
+        page.getByText('This is a preview: changes here aren’t saved yet.', { exact: true }),
+      ).toBeVisible();
       await expect(region(page).getByRole('heading', { name: 'In the tray' })).toBeVisible();
       // While decorating the room is for moving things, not using them.
       await expect(button(page, 'In this room')).toBeHidden();
@@ -454,6 +457,26 @@ test.describe('the way in and back', () => {
     await page.reload();
     await furnished(page, STARTER);
     await expect(editing(page)).toHaveCount(0);
+    await stands(page, 'home:chest', [9, 3]);
+    expect(sent).toEqual([]);
+  });
+
+  test('Done keeps the changed room on screen until you leave', async ({ page, isMobile }) => {
+    const sent = saves(page);
+    await decorate(page);
+    await lift(page, isMobile, STARTER, 'home:chest');
+    await tapCell(page, isMobile, [6, 7]);
+    await button(page, 'Done').click();
+    await expect(diamonds(page)).toHaveCount(0);
+    await stands(page, 'home:chest', [6, 6]);
+    // Still there on looking in again, and after a Cancel of that look.
+    await enter(page);
+    await button(page, 'Cancel').click();
+    await stands(page, 'home:chest', [6, 6]);
+    await page.getByRole('link', { name: '← Back to your house' }).click();
+    await expect(page.locator('.room__stage')).toBeVisible();
+    await page.goBack();
+    await furnished(page, STARTER);
     await stands(page, 'home:chest', [9, 3]);
     expect(sent).toEqual([]);
   });
@@ -601,6 +624,19 @@ test.describe('by tap', () => {
     await hangs(page, 'home:lantern', 0);
   });
 
+  test('a wall piece fresh from the tray, tapped out on the floor, says to move it first', async ({
+    page,
+    isMobile,
+  }) => {
+    await decorate(page, BARE);
+    await button(page, 'Pick up the clock').click();
+    await tapCell(page, isMobile, [6, 7]);
+    await expect(
+      said(page, 'Move the clock first: tap a cell, or use the arrow keys.'),
+    ).toBeVisible();
+    await expect(button(page, 'Put it back')).toBeVisible();
+  });
+
   test('picks up by the drawing, the front one first, and a rug by its square', async ({
     page,
     isMobile,
@@ -656,7 +692,7 @@ test.describe('by tap', () => {
   });
 
   test('a wallpaper you own shows, and Cancel takes it down again', async ({ page }) => {
-    await decorate(page);
+    await decorate(page, STARTER, { owned: [...OWNED, 'wallpaper-zellige'] });
     const walls = (name: string) => scene(page).locator(`image[href*="walls-${name}"]`);
     await page.getByLabel('Wallpaper').selectOption({ label: 'Zellige tiles' });
     await expect(walls('zellige')).toBeVisible();

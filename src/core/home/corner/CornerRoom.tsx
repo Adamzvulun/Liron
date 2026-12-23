@@ -20,7 +20,7 @@ import { shapes, shapesOf } from '../../avatar/shapes.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
-import { blockedCells, parseLayout, ROOM, STARTER, type Layout } from '../layout.ts';
+import { blockedCells, parseLayout, ROOM, STARTER, type Layout, type RoomId } from '../layout.ts';
 import { Cozy, PanelDialog } from '../panels.tsx';
 import { coziness } from '../cozy.ts';
 import { isPanel, TITLES, usePanels, type Panel } from '../usePanels.ts';
@@ -55,6 +55,8 @@ import {
 } from './walk.ts';
 import { besideIn, seatOn, SIT_DROP, standsFor } from './use.ts';
 import { artOf, pieceAt } from './hit.ts';
+import { CornerDecorate } from './CornerDecorate.tsx';
+import { useCornerDecorate } from './useCornerDecorate.ts';
 import './corner-room.css';
 
 /** Puts the middle of the avatar box's ground at the group's own 0,0. */
@@ -79,14 +81,17 @@ export function CornerRoom({
   onLoad,
   look,
   panels = {},
+  owned = [],
   onHeld,
   onNotes,
   onTrophies,
   trophies = false,
 }: {
-  onLoad: (where: 'home') => Promise<unknown>;
+  onLoad: (where: RoomId) => Promise<unknown>;
   look: Look;
   panels?: Partial<Record<Panel, ReactNode>>;
+  /** The item ids the player owns, for the furniture they may place. */
+  owned?: readonly string[];
   /** What the room has ever held, for its coziness; without it, none is shown. */
   onHeld?: () => Promise<string[]>;
   /** Friends' notes: any one puts mail in the letterbox. */
@@ -241,6 +246,12 @@ export function CornerRoom({
     frame.current = requestAnimationFrame(step);
   };
 
+  const {
+    elsewhere,
+    decorating,
+    setDecorating,
+    button: decorateButton,
+  } = useCornerDecorate(onLoad);
   useEffect(() => {
     show();
     run();
@@ -256,7 +267,7 @@ export function CornerRoom({
     };
     // `show`, `run` and `stop` read refs alone, so those of the first render with a room serve.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout]);
+  }, [layout, decorating]);
 
   const [lit, setLit] = useState(true);
   const { open, openPanel, closePanel } = usePanels(panels);
@@ -354,6 +365,24 @@ export function CornerRoom({
       live = false;
     };
   }, [look, layout]);
+
+  /** Decorate takes the room's place: a walk under way ends first, with nothing left to do. */
+  const startDecorating = () => {
+    stop();
+    then.current = null;
+    walk.current = arrive(walk.current);
+    setListed(false);
+    setDecorating(true);
+  };
+  /** The changed room stays on screen until you leave; furniture may stand where you stood. */
+  const decorated = (room: Layout) => {
+    setLayout(room);
+    walk.current = standing(ROOM.door);
+    turned.current = null;
+    sit(null);
+    setTo(ROOM.door);
+    setDecorating(false);
+  };
 
   const tap = (e: MouseEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -463,6 +492,17 @@ export function CornerRoom({
   const shadows = scene?.standing
     .flatMap((p) => (p.shadow && pictures[p.href] ? [p.shadow] : []))
     .join('');
+
+  if (layout && decorating && elsewhere)
+    return (
+      <CornerDecorate
+        layout={layout}
+        owned={owned}
+        elsewhere={elsewhere}
+        onDone={decorated}
+        onCancel={() => setDecorating(false)}
+      />
+    );
 
   return (
     <>
@@ -590,7 +630,7 @@ export function CornerRoom({
             <p className="place__loading corner__failed" role="alert">
               {lost
                 ? 'The room’s pictures couldn’t be loaded.'
-                : 'Your room couldn’t be read, so this one is plain.'}{' '}
+                : 'Your room couldn’t be read, so this one is plain and can’t be decorated now.'}{' '}
               Check your connection.{' '}
               <Button kind="plain" onClick={() => window.location.reload()}>
                 Reload
@@ -603,6 +643,18 @@ export function CornerRoom({
               if (e.key === 'Escape' && listed) closeList();
             }}
           >
+            {/* Not over a room that isn’t yours, or isn’t all there. */}
+            {layout && elsewhere && !unread && !lost && (
+              <Button
+                ref={decorateButton}
+                kind="plain"
+                onClick={(e) => {
+                  if (e.detail < 2) startDecorating();
+                }}
+              >
+                Decorate
+              </Button>
+            )}
             <Button
               ref={listButton}
               kind="plain"
