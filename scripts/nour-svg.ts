@@ -4,21 +4,28 @@
 //   node scripts/nour-svg.ts
 //
 // Run it again when Nour's look or the painter changes; tests/nour-svg.test.ts says when.
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { paintFigure, type FigureShapes } from '../src/core/avatar/figure.ts';
 import { AVATAR_BOX } from '../src/core/avatar/paint.ts';
 import head from '../src/core/avatar/parts/head.json' with { type: 'json' };
 import pole from '../src/core/avatar/parts/pole.json' with { type: 'json' };
-import slim from '../src/core/avatar/parts/slim.json' with { type: 'json' };
-import robe from '../src/core/avatar/pieces/robe.json' with { type: 'json' };
 import { NOUR_LOOK } from '../src/core/guide/nour.ts';
+
+const read = (path: string) =>
+  JSON.parse(readFileSync(new URL(`../src/core/avatar/${path}.json`, import.meta.url), 'utf8'));
 
 export const nourSvg = () =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${AVATAR_BOX.width} ${AVATAR_BOX.height + 10}">${paintFigure(
     NOUR_LOOK,
-    // Nour is slim, in the robe: change these with NOUR_LOOK.
-    { body: slim, head, pole, pieces: { robe } } as unknown as FigureShapes,
+    {
+      body: read(`parts/${NOUR_LOOK.build}`),
+      head,
+      pole,
+      pieces: Object.fromEntries(
+        Object.values(NOUR_LOOK.gear).map((id) => [id, read(`pieces/${id}`)]),
+      ),
+    } as unknown as FigureShapes,
     { pole: true, pet: false },
   )}</svg>\n`;
 

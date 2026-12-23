@@ -63,7 +63,7 @@ export const SCARVES = [
 ] as const;
 export type ScarfId = (typeof SCARVES)[number]['id'];
 
-/** Gear slots (ADR 0006), and the companion pet, who sits at your feet. */
+/** Gear slots (ADR 0006), and the companion pet, who sits beside you. */
 export const SLOTS = [
   { id: 'head', label: 'Head' },
   { id: 'torso', label: 'Torso' },

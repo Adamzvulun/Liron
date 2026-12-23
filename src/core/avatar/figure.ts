@@ -99,7 +99,7 @@ const SLOTS: readonly SlotId[] = ['legs', 'feet', 'torso', 'back', 'hand', 'head
 const STAND = 'translate(100 300) scale(.7)';
 
 /** A pet's place beside the person, in the data's pixels: it is modeled at `0,0` like them. */
-export const PET_BESIDE = 100;
+const PET_BESIDE = 100;
 
 const INK = index.places.ink.color;
 

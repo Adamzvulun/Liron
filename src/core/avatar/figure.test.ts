@@ -276,6 +276,17 @@ describe('the figure (#1054)', () => {
     expect(paint({ gear }, { side: 'back' }, { tunic })).toContain(behind);
   });
 
+  it('draws each headscarf over long hair, in its own color', () => {
+    const hair = [...head.hairs.long.front, ...head.hairs.long.behind];
+    const drawn = SCARVES.map(({ id }) => {
+      const svg = paint({ hair: 'long', scarf: id });
+      expect(svg).toContain(first(head.scarf.front).d);
+      for (const { d } of hair) expect(svg).not.toContain(d);
+      return svg;
+    });
+    expect(new Set(drawn).size).toBe(SCARVES.length);
+  });
+
   it('paints a saved look whose pieces have no shapes yet', () => {
     whole(paint({ gear: { torso: 'robe', head: 'kufi', pet: 'sand-cat' } }));
   });

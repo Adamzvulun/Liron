@@ -57,7 +57,7 @@ def covers(piece):
                 for key,base in lists:
                     got=hidden(base,over)
                     if got: found[key]=got
-            part('body',[('body',body['body'][side])],('under','body','over'))
+            part('body',[('body',body['body'][side])],('body','over'))             # not `under`: it is painted before the body
             for limb in('legL','legR','armL','armR'):
                 part(limb,[(limb,body['sit'][limb] if sit and limb[0]=='l' else body[limb][side]['shapes'])],(limb,))
             part('head',[('skull',head['skull'][side]),('scarf',head['scarf'][side]),
