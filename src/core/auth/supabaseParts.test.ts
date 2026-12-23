@@ -102,9 +102,16 @@ it('asks again for file storage that didn’t load, and never reloads a lesson f
 });
 
 it('asks again for a live part that didn’t load, and tells the stale-tab reload', async () => {
-  failsOnce('@supabase/realtime-js', { RealtimeClient: Object });
+  const setAuth = vi.fn();
+  failsOnce('@supabase/realtime-js', {
+    RealtimeClient: vi.fn(function () {
+      return { setAuth };
+    }),
+  });
   await open();
   await expect(db.live()).rejects.toThrow();
   expect(reload).toHaveBeenCalledOnce();
   await expect(db.live()).resolves.toBeDefined();
+  // Told of the sign-in as it stands (signed out here), so an open line never keeps an old one.
+  await vi.waitFor(() => expect(setAuth).toHaveBeenCalledWith(undefined));
 });
