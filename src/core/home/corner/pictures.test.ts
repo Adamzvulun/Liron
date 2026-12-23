@@ -81,11 +81,21 @@ describe('the furniture in the corner view (#1017)', () => {
   it('draws the figure behind a piece or in front of it by its square', () => {
     const { standing } = roomScene(room({ id: 'home:chest', at: [4, 4], facing: 'left' }));
     const order = (col: number, row: number) =>
-      withFigure(standing, [col, row]).map((p: Drawn | null) => p?.id ?? 'you');
+      withFigure(standing, [col, row]).map((p) => (p === null ? 'you' : (p as Drawn).id));
     expect(order(4, 3)).toEqual(['you', 'home:chest']);
     expect(order(3, 5)).toEqual(['you', 'home:chest']);
     expect(order(4, 6)).toEqual(['home:chest', 'you']);
     expect(order(6, 4)).toEqual(['home:chest', 'you']);
+  });
+
+  it('draws the pet by its own square, and in front of the figure on a shared one', () => {
+    const { standing } = roomScene(room({ id: 'home:chest', at: [4, 4], facing: 'left' }));
+    const order = (pet: [number, number]) =>
+      withFigure(standing, [4, 6], pet).map((p) =>
+        p === null ? 'you' : p === 'pet' ? 'pet' : p.id,
+      );
+    expect(order([4, 3])).toEqual(['pet', 'home:chest', 'you']);
+    expect(order([4, 6])).toEqual(['home:chest', 'you', 'pet']);
   });
 
   it('keeps the figure off what stands on the floor, but not off a rug', () => {
