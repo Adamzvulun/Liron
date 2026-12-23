@@ -157,6 +157,11 @@ h1.panel__title {
   gap: var(--space-2);
 }
 
+/* Its picture keeps its size when the line beside it wraps. */
+.dialog__rewards li svg {
+  flex: none;
+}
+
 .dialog__foot {
   position: sticky;
   /* Down over the board's padding, so no words show under the button. */
@@ -168,10 +173,32 @@ h1.panel__title {
   margin-bottom: calc(-1 * var(--space-4));
   padding: var(--space-2) 0 var(--space-4);
   background: var(--board);
-  /* An edge while more lies below, gone at the end; no edge where nothing scrolls, or the browser
-     can't tell. `!important`: it's a state, not motion, so reduced motion keeps it. */
+}
+
+/* An edge over a stuck strip while more lies below, gone at the end; no edge where nothing
+   scrolls, or the browser can't tell. The last 9 px hide only blank space. `!important`: it's a
+   state, not motion, so reduced motion keeps it. */
+.dialog__foot,
+.firstpage__foot {
   animation: dialog-more linear !important;
   animation-timeline: scroll() !important;
+  animation-range: 0 calc(100% - 9px) !important;
+}
+
+/* The first page's button is not last, so how far the page can still scroll says nothing. It is
+   stuck over words while the buttons after it are still more than 11 px below the screen. */
+.firstpage__card {
+  timeline-scope: --firstpage-ways;
+}
+
+.firstpage__ways {
+  view-timeline: --firstpage-ways;
+}
+
+.firstpage__foot {
+  animation-fill-mode: backwards !important;
+  animation-timeline: --firstpage-ways !important;
+  animation-range: entry -12px entry -11px !important;
 }
 
 @keyframes dialog-more {
@@ -182,6 +209,22 @@ h1.panel__title {
 
   100% {
     box-shadow: none;
+  }
+}
+
+/* High contrast draws no shadow: a line instead, taking no room. */
+@media (forced-colors: active) {
+  .dialog__foot,
+  .firstpage__foot {
+    border-top: 0 solid CanvasText;
+  }
+
+  @keyframes dialog-more {
+    0%,
+    99% {
+      padding-top: calc(var(--space-2) - 2px);
+      border-top-width: 2px;
+    }
   }
 }
 
