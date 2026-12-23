@@ -22,6 +22,8 @@ const SECONDS = TICK / 1000;
 const ROUND = 0.3;
 /** How far behind the pet keeps, in squares of the way. */
 const PET = 1;
+/** Stage px a pet stands beside a figure on the same square, as `paintFigure` has it. */
+const BESIDE = 100 * UNIT;
 /** Stage px the pet hops, once from each square to the next. */
 export const HOP = 12;
 /** How near a square's middle, in squares, the pet is on the ground; it rests that near (a turn). */
@@ -96,8 +98,8 @@ export interface Pose extends View {
   bob: number;
   /** A `transform` for the inner group of each `data-part`; the legs' allow for `bob`. */
   limbs: Record<LimbName, string>;
-  /** `hop`: stage px the pet is off the floor. */
-  pet: View & { hop: number };
+  /** `hop`: stage px the pet is off the floor. `beside`: stage px right of its place. */
+  pet: View & { hop: number; beside: number };
   /** False: this is the rest pose, and frames may stop. */
   moving: boolean;
 }
@@ -381,6 +383,10 @@ export function pose({ route, s, v, stride, up }: Walk): Pose {
   };
 
   const behind = view(along(route, s - PET));
+  // Until it has set off, the pet stands beside the figure's first place; its first hop takes it
+  // onto its way. By its own way gone, which only grows (what is forgotten is behind it): the
+  // figure passing by later moves nothing.
+  const setOff = Math.min(1, Math.max(0, (s - PET - GROUND) / (1 - 2 * GROUND)));
 
   // Foot 0 is the boot on the screen's left, so a turn, which mirrors the art, leaves the standing
   // boot where it was.
@@ -396,7 +402,7 @@ export function pose({ route, s, v, stride, up }: Walk): Pose {
       armL: arm('armL', r),
       armR: arm('armR', l),
     },
-    pet: { ...behind, hop: hopAt(behind.at) },
+    pet: { ...behind, hop: hopAt(behind.at), beside: BESIDE * (1 - setOff) },
     moving,
   };
 }

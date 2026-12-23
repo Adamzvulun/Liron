@@ -19,6 +19,7 @@ import { AVATAR_BOX } from '../../avatar/paint.ts';
 import { shapes, shapesOf } from '../../avatar/shapes.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
+import { PlaceWait } from '../../ui/PlaceWait.tsx';
 import { blockedCells, parseLayout, ROOM, STARTER, type Layout } from '../layout.ts';
 import { Cozy, PanelDialog } from '../panels.tsx';
 import { coziness } from '../cozy.ts';
@@ -58,8 +59,6 @@ import './corner-room.css';
 
 /** Puts the middle of the avatar box's ground at the group's own 0,0. */
 const STOOD = `translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE}) scale(${FIGURE})`;
-/** A pet's place beside a figure on the same square, as `paintFigure` has it. */
-const BESIDE = 100 * UNIT;
 /** The lamp's light, across. */
 const POOL = 520;
 
@@ -147,6 +146,7 @@ export function CornerRoom({
   const figure = useRef<SVGGElement>(null);
   const pet = useRef<SVGGElement>(null);
   const shadow = useRef<SVGEllipseElement>(null);
+  const petShadow = useRef<SVGEllipseElement>(null);
   const walk = useRef<Walk>(standing(ROOM.door));
   const frame = useRef(0);
   // The square you are on, or walking to.
@@ -202,10 +202,12 @@ export function CornerRoom({
           .querySelector(`[data-part="${part}"] > g`)
           ?.setAttribute('transform', transform);
     const [px, py] = floorPoint(p.pet.at[0] + 0.5, p.pet.at[1] + 0.5);
-    // Where the pet hasn't fallen behind yet, it sits beside, not under.
-    const near = Math.max(0, 1 - 2 * Math.hypot(p.pet.at[0] - p.at[0], p.pet.at[1] - p.at[1]));
-    // The hop lifts the pet alone: its place in the room is the floor under it.
-    pet.current?.setAttribute('transform', `translate(${px + near * BESIDE} ${py - p.pet.hop})`);
+    // The hop lifts the pet alone: its shadow stays on the floor under it.
+    pet.current?.setAttribute('transform', `translate(${px + p.pet.beside} ${py - p.pet.hop})`);
+    petShadow.current?.setAttribute(
+      'transform',
+      `translate(${px + p.pet.beside} ${py}) scale(${UNIT})`,
+    );
     const next = drawnAs(turned.current && !p.moving ? { ...p, ...faceTo(turned.current) } : p);
     const key = JSON.stringify(next);
     if (key !== last.current) {
@@ -476,11 +478,6 @@ export function CornerRoom({
           tabIndex={0}
           onKeyDown={key}
         >
-          {!ready && (
-            <p className="place__loading corner__loading" role="status">
-              Opening the doors…
-            </p>
-          )}
           {scene && (
             <svg
               ref={svg}
@@ -527,6 +524,19 @@ export function CornerRoom({
                 fill="#2a1810"
                 fillOpacity={0.3}
               />
+              {petId && (
+                <ellipse
+                  ref={petShadow}
+                  data-pet-shadow=""
+                  visibility={shown && petArt ? undefined : 'hidden'}
+                  cx={4}
+                  cy={4}
+                  rx={38}
+                  ry={9}
+                  fill="#2a1810"
+                  fillOpacity={0.3}
+                />
+              )}
               {order.map((p) => {
                 if (p === 'pet')
                   return (
@@ -564,6 +574,13 @@ export function CornerRoom({
             </svg>
           )}
         </div>
+        {/* Outside the room: a busy group holds back what its live regions say. */}
+        {/* The alert has its own way to reload, and would cover this one. */}
+        {!ready && !lost && !unread && (
+          <PlaceWait of="answer" className="place__loading corner__loading">
+            Opening the doors…
+          </PlaceWait>
+        )}
         {/* Laid out only while a failure’s line shows: then all of this is under the room. */}
         <div className="corner__foot">
           {(lost || unread) && (

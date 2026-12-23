@@ -68,6 +68,7 @@ import { ASSUMED_FACTS, readFacts, RoadFactsContext, type RoadFacts } from './ro
 import { functionSpeech } from './speech.ts';
 import { armSound, cue, setAmbient } from './sound/sound.ts';
 import { Button } from './ui/Button.tsx';
+import { PlaceWait } from './ui/PlaceWait.tsx';
 import './App.css';
 
 // Signed out, or choosing a password: most visits need none of these screens (#991).
@@ -698,7 +699,13 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       <>
         {/* A friend's house and the Arena load their code too (review, 2026-11-19). */}
         <PlaceBoundary key={visiting}>
-          <Suspense fallback={<p className="place__loading">Knocking at the door…</p>}>
+          <Suspense
+            fallback={
+              <PlaceWait of="code" className="place__loading">
+                Knocking at the door…
+              </PlaceWait>
+            }
+          >
             <FriendHouse
               id={visiting}
               source={fellowship}
@@ -724,7 +731,13 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             </QuietBoundary>
           </GuideContext.Provider>
           <PlaceBoundary key="arena">
-            <Suspense fallback={<p className="place__loading">Opening the gates…</p>}>
+            <Suspense
+              fallback={
+                <PlaceWait of="code" className="place__loading">
+                  Opening the gates…
+                </PlaceWait>
+              }
+            >
               <ArenaBackdrop />
               <Arena source={challenges} today={today ?? localDay()} canPlay={canChallenge} />
             </Suspense>
@@ -787,11 +800,15 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     (state.profile || !state.error) &&
     new URLSearchParams(query).get('view') === 'corner'
   ) {
-    const opening = <p className="place__loading">Opening the doors…</p>;
+    const opening = (of: 'code' | 'answer') => (
+      <PlaceWait key={of} of={of} className="place__loading">
+        Opening the doors…
+      </PlaceWait>
+    );
     return (
       <>
         <PlaceBoundary key="corner">
-          <Suspense fallback={opening}>
+          <Suspense fallback={opening('code')}>
             {state.profile ? (
               <GuideContext.Provider value={memory}>
                 <CornerRoom
@@ -805,7 +822,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                 />
               </GuideContext.Provider>
             ) : (
-              opening
+              opening('answer')
             )}
           </Suspense>
         </PlaceBoundary>
@@ -854,6 +871,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   <BoardBackdrop />
                 </Suspense>
               )}
+              {place === 'board' && !state.today && !state.error && (
+                <PlaceWait of="answer" className="place__loading" quiet>
+                  Reading the notices…
+                </PlaceWait>
+              )}
               {place === 'board' && state.today && (
                 <div className="hud notice-board">
                   {event && (
@@ -868,7 +890,13 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     contracts={state.contracts}
                     full
                   />
-                  <Suspense fallback={null}>
+                  <Suspense
+                    fallback={
+                      <PlaceWait of="code" className="place__loading" quiet>
+                        Reading the notices…
+                      </PlaceWait>
+                    }
+                  >
                     <ChestShelf
                       shelf={chestShelf(state.chests, state.contracts, subjects, event?.chest)}
                       onOpen={openChest}
@@ -886,8 +914,19 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   <MarketBackdrop />
                 </Suspense>
               )}
+              {place === 'market' && !state.profile && !state.error && (
+                <PlaceWait of="answer" className="place__loading" quiet>
+                  Setting out the wares…
+                </PlaceWait>
+              )}
               {place === 'market' && state.profile && (
-                <Suspense fallback={<p className="place__loading">Setting out the wares…</p>}>
+                <Suspense
+                  fallback={
+                    <PlaceWait of="code" className="place__loading">
+                      Setting out the wares…
+                    </PlaceWait>
+                  }
+                >
                   <Market
                     stall={state.market}
                     look={state.profile.avatar}
@@ -903,8 +942,19 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   <HouseBackdrop />
                 </Suspense>
               )}
+              {place === 'house' && !state.profile && !state.error && (
+                <PlaceWait of="answer" className="place__loading" quiet>
+                  Opening the doors…
+                </PlaceWait>
+              )}
               {place === 'house' && state.profile && (
-                <Suspense fallback={<p className="place__loading">Opening the doors…</p>}>
+                <Suspense
+                  fallback={
+                    <PlaceWait of="code" className="place__loading">
+                      Opening the doors…
+                    </PlaceWait>
+                  }
+                >
                   <HouseRoom
                     onLoad={readHome}
                     onSave={saveHome}

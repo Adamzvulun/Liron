@@ -126,8 +126,9 @@ describe('the walk', () => {
     expect(longest).toBeGreaterThan(80);
   });
 
-  // Stage px at most that a turn, which mirrors the art, shifts a boot. Measured: average 9.4,
-  // slim 9.2, broad 10.2.
+  // A turn mirrors the art, which shifts the boot standing on the floor: measured 8.9 stage px on
+  // the average build, 8.7 slim, 10.1 broad. The boot in the air moves more, up to about 11, 11 and
+  // 12 over many random ways. The limit holds both boots, on the two walks here.
   it.each<[string, Parts, number]>([
     ['average', average, 9.5],
     ['slim', slim, 9.5],
@@ -420,6 +421,75 @@ describe('the walk', () => {
     }
     // The way behind is forgotten, not kept walk after walk.
     expect(walk.route.cells.length).toBeLessThan(30);
+  });
+
+  // The pet across the screen. Its way is the figure's, so no faster than top speed (5.5 squares a
+  // second) along the floor, plus, in its first hop, the 52.5 px it stood beside over 0.7 of a square.
+  const across = floorPoint(1, 0)[0] - floorPoint(0, 0)[0];
+  const petX = (walk: Walk) => {
+    const { at, beside } = posed(walk).pet;
+    return floorPoint(at[0] + 0.5, at[1] + 0.5)[0] + beside;
+  };
+  const most = 5.5 * 0.004 * (Math.abs(across) + 52.5 / 0.7) + 0.05;
+  /** Every 4 ms, and at each new way: no jerk, and across the screen only as it goes or hops. */
+  function smoothPet(all: Walk[]) {
+    for (let i = 1; i < all.length; i++) {
+      const [a, b] = [posed(all[i - 1] as Walk).pet, posed(all[i] as Walk).pet];
+      const dx = Math.abs(petX(all[i] as Walk) - petX(all[i - 1] as Walk));
+      expect(dx).toBeLessThan(most);
+      if (dx > 0.01 && a.at[0] === b.at[0] && a.at[1] === b.at[1]) expect.fail('a flat slide');
+      expect(b.beside).toBeLessThanOrEqual(a.beside);
+      if (b.beside !== a.beside) expect(Math.max(a.hop, b.hop)).toBeGreaterThan(0);
+    }
+  }
+  /** `ms` of the way, then a new one to `to`, and what came before. */
+  const turnAfter = (all: Walk[], ms: number, to: Cell) => {
+    let walk = all.at(-1) as Walk;
+    for (let t = 0; t < ms && posed(walk).moving; t += 4) all.push((walk = advance(walk, 4)));
+    all.push(go(walk, to));
+    return all;
+  };
+
+  it.each<Cell>([
+    [5, 4],
+    [0, 9],
+    [1, 4],
+    [4, 2],
+  ])('starts the pet beside the figure and hops it off, on the way to %i,%i', (x, y) => {
+    const all = frames(from([0, 4], [x, y]));
+    expect(posed(all[0] as Walk).pet.beside).toBeCloseTo(52.5);
+    smoothPet(all);
+    // It has set off unless the way was one square, which leaves it where it stood.
+    const gone = Math.abs(x) + Math.abs(y - 4) > 1;
+    expect(posed(all.at(-1) as Walk).pet.beside).toBeCloseTo(gone ? 0 : 52.5);
+  });
+
+  it('turns the figure back past the pet without a jerk, standing or mid-walk', () => {
+    const stood = frames(from([0, 4], [4, 4]));
+    smoothPet([...stood, ...frames(go(stood.at(-1) as Walk, [0, 4]))]);
+    for (let ms = 0; ms <= 900; ms += 60) {
+      const all = turnAfter([from([0, 4], [5, 4])], ms, [0, 4]);
+      smoothPet([...all, ...frames(all.at(-1) as Walk)]);
+    }
+  });
+
+  it('keeps the pet smooth through many quick new ways', () => {
+    const all = [from([0, 4], [1, 4])];
+    for (const [i, to] of (
+      [
+        [0, 4],
+        [3, 4],
+        [0, 4],
+        [4, 6],
+        [0, 0],
+        [6, 6],
+        [1, 4],
+        [13, 9],
+        [0, 4],
+      ] as Cell[]
+    ).entries())
+      turnAfter(all, 40 + 90 * (i % 4), to);
+    smoothPet([...all, ...frames(all.at(-1) as Walk)]);
   });
 
   it('hops the pet from square to square as it goes, and not while it stays', () => {

@@ -104,6 +104,8 @@ test('a pet starts beside the figure and ends a square behind it', async ({ page
   await tap(page, 3, 4);
   await stopped(page);
   await expect.poll(() => feet(pet(page))).toEqual(middle(2, 4));
+  // Its shadow is on the floor under it.
+  expect(await feet(scene(page).locator('[data-pet-shadow]'))).toEqual(middle(2, 4));
 });
 
 test('a hidden tab draws no frames, and coming back doesn’t leap', async ({ page }) => {
