@@ -83,6 +83,88 @@
   pointer-events: none;
 }
 
+/* Seen from behind, a sitter's legs are under the seat. */
+.corner__scene [data-behind] [data-part^='leg'] {
+  display: none;
+}
+
+/* "In this room", top right under the title, and its list. */
+.corner__things {
+  position: absolute;
+  z-index: 1;
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  right: max(12px, env(safe-area-inset-right));
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.corner__things > * {
+  pointer-events: auto;
+}
+
+.corner__list {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-2);
+  background: var(--ground);
+  border: 2px solid var(--ink);
+}
+
+.corner__list ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.corner__list .btn {
+  width: 100%;
+}
+
+/* The bottom: the line a piece says, the coziness and the gold button. Bottom left on a wide
+   screen, under the front left wall, where it covers no corner of the room. Taps beside the
+   button go through to the floor. */
+.corner__bar {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: min(18rem, calc(100% - 24px));
+  pointer-events: none;
+}
+
+.corner__bar .btn {
+  pointer-events: auto;
+}
+
+.corner__bar p {
+  margin: 0;
+  padding: 4px 12px;
+  background: var(--ground);
+}
+
+.corner__bar p:empty {
+  display: none;
+}
+
+@media (max-width: 899px), (max-height: 500px) {
+  .corner__bar {
+    right: max(12px, env(safe-area-inset-right));
+    align-items: center;
+    max-width: none;
+    text-align: center;
+  }
+}
+
 /* As in the halls: on a phone the title is left to screen readers, and the way back names the
    house. A phone held sideways is wide but short, so it counts too. */
 @media (max-width: 640px), (max-height: 500px) {
@@ -93,5 +175,10 @@
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
+  }
+
+  /* The title is out of sight, so the list's button takes its place. */
+  .corner__things {
+    top: max(12px, env(safe-area-inset-top));
   }
 }

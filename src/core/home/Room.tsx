@@ -21,11 +21,9 @@ import {
   blockedCells,
   byTheWindow,
   cellsOf,
-  FURNITURE_PIECES,
   isFloor,
   ROOMS,
   slotsOf,
-  STARTER_PIECES,
   standCells,
   type Does,
   type Layout,
@@ -37,15 +35,12 @@ import { decorOverlay, homeLayers, type HomeView } from './paintHome.ts';
 import type { Seat, Standing } from './live.ts';
 import { cellKey, findPath, type Cell } from './path.ts';
 import { avatarScale, cellAt, cellFeet, floorPoint, type Pt } from './projection.ts';
+import { DEFS, faced, OPEN_AFTER_MS, STEPS, thingName, USES } from './uses.ts';
 import './room.css';
 
 const STAGE = { width: 1920, height: 1080 } as const;
 /** About 4 cells a second (§4). */
 export const STEP_MS = 250;
-const DEFS: ReadonlyMap<string, PieceDef> = new Map(
-  [...STARTER_PIECES, ...FURNITURE_PIECES].map((d) => [d.id, d]),
-);
-
 /** The whole room in view, letterboxed: the room is a box on the page, not the window. */
 const contain = (width: number, height: number) => {
   const scale = Math.min(width / STAGE.width, height / STAGE.height);
@@ -56,17 +51,6 @@ const contain = (width: number, height: number) => {
   };
 };
 
-/** What using a piece does, for the list "In this room" (§5). */
-const USES: Record<Does, string> = {
-  wardrobe: 'open the wardrobe',
-  trophies: 'see your trophies',
-  ledger: 'read your ledger',
-  fellowship: 'open the Fellowship',
-  sit: 'sit down',
-  light: 'light or put out',
-  look: 'look',
-};
-
 /** The same in a friend's room, where only their shelf opens (§8). */
 const VISITING: Record<Does, string> = {
   ...USES,
@@ -74,17 +58,6 @@ const VISITING: Record<Does, string> = {
   trophies: 'see their trophies',
   ledger: 'look',
   fellowship: 'leave a note',
-};
-
-const STEPS: Record<string, Cell> = {
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  w: [0, -1],
-  s: [0, 1],
-  a: [-1, 0],
-  d: [1, 0],
 };
 
 const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -128,7 +101,7 @@ const figureAt = (at: Cell, seat: Seat | null, mine: Cell) =>
     : { transform: placeAt(at, same(at, mine) ? 70 : 0), zIndex: standingZ(at[1]) };
 
 /** The longest walk before a piece opens: farther than this, it opens as you set off (§12). */
-const OPEN_AFTER_STEPS = Math.floor(2000 / STEP_MS);
+const OPEN_AFTER_STEPS = Math.floor(OPEN_AFTER_MS / STEP_MS);
 
 /** A place pressed in the room while decorating: a floor cell, or a slot on the back wall. */
 export type Spot = { cell: Cell } | { slot: number };
@@ -324,20 +297,15 @@ export function Room({
   };
 
   /** The piece you face, or failing that one you stand by, to use with Enter (§4). */
-  const faced = (): string | null => {
-    const [x, y] = here.current;
-    const [dx, dy] = facing.current;
-    const ahead = blocked.get(cellKey([x + dx, y + dy]));
-    if (ahead) return ahead;
-    const by = layout.pieces.filter((p) => {
-      const def = DEFS.get(p.id);
-      return (
-        def && def.place !== 'rug' && standCells(p, def, ROOM, blocked).some((c) => same(c, [x, y]))
-      );
-    });
-    const hanging = by.find((p) => !isFloor(p));
-    return (dy < 0 && hanging ? hanging.id : by[0]?.id) ?? null;
-  };
+  const facedPiece = (): string | null =>
+    faced(
+      layout.pieces,
+      blocked,
+      here.current,
+      facing.current,
+      (p, def) => standCells(p, def, ROOM, blocked).some((c) => same(c, here.current)),
+      (p) => facing.current[1] < 0 && !isFloor(p),
+    );
 
   /** The wall slot at a stage point, if any. */
   const slotAt = (x: number, y: number): number | null => {
@@ -417,7 +385,7 @@ export function Room({
     }
     if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
-      const id = !walking && faced();
+      const id = !walking && facedPiece();
       if (id) walkToPiece(id);
       return;
     }
@@ -627,8 +595,7 @@ export function Room({
                     if (!walkToPiece(id)) tell('Can’t get there.');
                   }}
                 >
-                  {def.name.charAt(0).toUpperCase() + def.name.slice(1)}:{' '}
-                  {host ? VISITING[def.does] : USES[def.does]}
+                  {thingName(def, host ? VISITING : USES)}
                 </button>
               </li>
             ))}

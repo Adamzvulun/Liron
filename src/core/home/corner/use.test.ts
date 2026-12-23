@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import {
+  FURNITURE_PIECES,
+  STARTER,
+  STARTER_PIECES,
+  type Facing,
+  type Layout,
+  type PieceDef,
+  type Placed,
+} from '../layout.ts';
+import type { Cell } from '../path.ts';
+import { thingName } from '../uses.ts';
+import { floorPoint } from './grid.ts';
+import { besideIn, seatOn } from './use.ts';
+
+const def = (id: string) => DEFS.get(id) as PieceDef;
+const DEFS = new Map([...STARTER_PIECES, ...FURNITURE_PIECES].map((d) => [d.id, d]));
+const UP: Cell = [0, -1];
+const room = (...pieces: Placed[]): Layout => ({ ...STARTER, pieces });
+/** The button’s words from a square, looking a way; null for no button. */
+const words = (layout: Layout, here: Cell, dir: Cell) => {
+  const def = DEFS.get(besideIn(layout, here, dir) ?? '');
+  return def ? thingName(def) : null;
+};
+const floor = (id: string, col: number, row: number, facing: Facing = 'right'): Placed => ({
+  id,
+  at: [col, row],
+  facing,
+});
+
+describe('the gold button’s words', () => {
+  it.each([
+    ['home:bed', 'Bed: sit down'],
+    ['home:desk', 'Desk: read your ledger'],
+    ['home:cupboard', 'Cupboard: open the wardrobe'],
+    ['home:chest', 'Travel chest: look'],
+    ['home-chair', 'Chair: sit down'],
+    ['home-bench', 'Bench: sit down'],
+    ['home-table', 'Table: look'],
+    ['home-plant', 'Plant: look'],
+    ['home-bookcase', 'Bookcase: look'],
+    ['home-cushion', 'Cushion: sit down'],
+    ['home-stove', 'Stove: look'],
+    ['home-window-seat', 'Window seat: sit down'],
+  ])('%s, from the square to its left', (id, expected) => {
+    expect(words(room(floor(id, 4, 3)), [3, 3], [1, 0])).toBe(expected);
+  });
+
+  it.each([
+    ['home:lantern', 'Lantern: light or put out'],
+    ['home:picture', 'Picture: look'],
+    ['home:shelf', 'Shelf: see your trophies'],
+    ['home:letterbox', 'Letterbox: open the Fellowship'],
+    ['home-clock', 'Clock: look'],
+    ['home-desert', 'Desert picture: look'],
+    ['home-harbor', 'Harbor picture: look'],
+    ['home-banner-signal', 'Signalers’ banner: look'],
+    ['home-banner-crossing', 'Crossing banner: look'],
+  ])('%s, under it on either wall', (id, expected) => {
+    expect(words(room({ id, slot: 0 }), [0, 2], [-1, 0])).toBe(expected);
+    expect(words(room({ id, slot: 3 }), [9, 0], UP)).toBe(expected);
+  });
+
+  it('is nothing beside nothing, and by a rug', () => {
+    expect(words(STARTER, [0, 6], [1, 0])).toBeNull();
+    expect(words(room(floor('home:rug', 4, 3)), [3, 3], [1, 0])).toBeNull();
+    expect(words(room(), [0, 0], UP)).toBeNull();
+  });
+
+  it('names the one you face of two, and the wall you face over the floor beside you', () => {
+    const two = room(floor('home:cupboard', 7, 1), floor('home:chest', 5, 3));
+    expect(words(two, [6, 2], [1, 0])).toBe('Cupboard: open the wardrobe');
+    expect(words(two, [6, 2], [0, 1])).toBe('Travel chest: look');
+    const corner = room(floor('home:cupboard', 11, 0), { id: 'home:shelf', slot: 3 });
+    expect(words(corner, [10, 0], UP)).toBe('Shelf: see your trophies');
+  });
+});
+
+describe('where a sitter is', () => {
+  const chair = def('home-chair');
+  it.each([
+    ['right', [0, 1]],
+    ['to-right', [1, 0]],
+    ['away', [0, -1]],
+    ['to-left', [-1, 0]],
+  ] as const)('looks the way a chair saved %s faces', (facing, dir) => {
+    expect(seatOn(floor('home-chair', 2, 2, facing), chair)?.dir).toEqual(dir);
+  });
+
+  it('faces the room on a seat whose saved turn has no picture', () => {
+    expect(seatOn(floor('home-bench', 1, 2, 'away'), def('home-bench'))?.dir).toEqual([0, 1]);
+  });
+
+  it('is between the sides of the seat, and there is none on what you can’t sit on', () => {
+    const x = seatOn(floor('home:bed', 0, 0), def('home:bed'))?.feet[0];
+    expect(x).toBeGreaterThan(floorPoint(0, 4)[0]);
+    expect(x).toBeLessThan(floorPoint(3, 0)[0]);
+    expect(seatOn(floor('home:desk', 0, 0), def('home:desk'))).toBeNull();
+    expect(seatOn({ id: 'home:shelf', slot: 3 }, def('home:shelf'))).toBeNull();
+  });
+});

@@ -619,7 +619,7 @@ test.describe('the gold button', () => {
     ] as const) {
       await page.setViewportSize({ width, height });
       await open(page);
-      await goTo(page, STARTER, [10, 2]);
+      await goTo(page, STARTER, [10, 1]);
       await expect(gold(page)).toHaveText('Cupboard: open the wardrobe');
       for (const button of [gold(page), listButton(page)]) {
         await expect(button).toBeInViewport({ ratio: 1 });
@@ -648,7 +648,7 @@ test.describe('the gold button', () => {
     await open(page, STARTER, {
       fellowship: {
         friends: [friendCard(BASMA, 'Basma')],
-        notes: [{ id: 1, from: BASMA, name: 'Basma', note: 'note:tea', day: '2026-11-02' }],
+        notes: [{ id: 1, from: BASMA, name: 'Basma', note: 'tea', day: '2026-11-02' }],
       },
     });
     await goTo(page, STARTER, [10, 2]);
@@ -728,7 +728,7 @@ test.describe('notes, trophies and coziness', () => {
     await open(page, STARTER, {
       fellowship: {
         friends: [friendCard(BASMA, 'Basma')],
-        notes: [{ id: 1, from: BASMA, name: 'Basma', note: 'note:tea', day: '2026-11-02' }],
+        notes: [{ id: 1, from: BASMA, name: 'Basma', note: 'tea', day: '2026-11-02' }],
       },
     });
     await expect(piece(page, 'home:letterbox')).toHaveAttribute('data-state', 'mail');
@@ -781,12 +781,12 @@ test.describe('notes, trophies and coziness', () => {
 
 test.describe('walking, as today’s room has it', () => {
   test('says so when a square can’t be reached, and stays put', async ({ page, isMobile }) => {
-    // The desk, the cupboard and a chair close square 10,0 in.
-    const layout = room(...MUST, at('home-chair', 10, 1, 'left'));
+    // A chair and a cushion close the back corner, 0,0, in: a square nothing is drawn over.
+    const layout = room(...MUST, at('home-chair', 1, 0, 'left'), at('home-cushion', 0, 1));
     await open(page, layout);
-    if (isMobile) await goTo(page, layout, [8, 2]);
+    if (isMobile) await goTo(page, layout, [2, 3]);
     const from = (await scene(page).getAttribute('data-at')) ?? '';
-    await tapFloor(page, [10, 0]);
+    await tapFloor(page, [0, 0]);
     await expect(said(page, 'Can’t get there.')).toBeVisible();
     await expect(scene(page)).toHaveAttribute('data-at', from);
   });

@@ -160,11 +160,16 @@ function along(route: Route, s: number): { at: Pt; dir: Pt } {
 
 // The art's front faces down and right, its back up and left (art/people/model.py's `VIEWS`);
 // mirrored, they are the two directions along the rows.
-const view = ({ at, dir }: { at: Pt; dir: Pt }): View => ({
-  at,
-  side: dir[0] + dir[1] > 0 ? 'front' : 'back',
-  flip: dir[1] !== 0,
+export const faceTo = ([x, y]: Pt): Pick<View, 'side' | 'flip'> => ({
+  side: x + y > 0 ? 'front' : 'back',
+  flip: y !== 0,
 });
+/** The grid direction a figure facing so looks. */
+export const facedDir = ({ side, flip }: Pick<View, 'side' | 'flip'>): Cell => {
+  const ahead = side === 'front' ? 1 : -1;
+  return flip ? [0, ahead] : [ahead, 0];
+};
+const view = ({ at, dir }: { at: Pt; dir: Pt }): View => ({ at, ...faceTo(dir) });
 
 /** Standing on `cell`, nowhere come from. */
 export const standing = (cell: Cell): Walk => ({
