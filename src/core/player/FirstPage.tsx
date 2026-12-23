@@ -4,6 +4,7 @@ import { Button, ButtonLink } from '../ui/Button.tsx';
 import type { CompassLine } from './compass.ts';
 import { rememberFirstPageClosed } from './firstPage.ts';
 import { useDialogFocus } from './useDialogFocus.ts';
+import '../ui/panel.css';
 import './firstPage.css';
 
 const Words = z.object({
@@ -48,10 +49,12 @@ export function FirstPage({
             {p}
           </p>
         ))}
-        <div className="firstpage__ways">
+        <div className="firstpage__foot">
           <ButtonLink ref={first} className="firstpage__way" href={main.href} onClick={close}>
             {main.welcome ?? main.giver}
           </ButtonLink>
+        </div>
+        <div className="firstpage__ways">
           {others.map((g) => (
             <ButtonLink
               key={g.subject}

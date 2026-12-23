@@ -29,12 +29,22 @@
   line-height: 1.5;
 }
 
+/* The main button, stuck to the bottom of a short screen: it takes the focus on opening, and
+   below the fold the browser would scroll past the title to show it (#1221). */
+.firstpage__foot {
+  position: sticky;
+  bottom: -16px; /* down over the screen's padding */
+  margin-top: 12px;
+  padding: var(--space-2) 0;
+  background: var(--board);
+}
+
 .firstpage__ways {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  margin-top: 20px;
+  margin-top: 2px;
 }
 
 .firstpage__way {

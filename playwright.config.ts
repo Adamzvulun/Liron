@@ -21,6 +21,7 @@ export const PHONE_SPECS = [
   'corner-room',
   'dialogs-short',
   'fellowship',
+  'first-page-short',
   'forced-colors',
   'grounds',
   'guide',
