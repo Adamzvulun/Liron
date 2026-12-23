@@ -52,7 +52,7 @@ import { eventOn } from './events.ts';
 import { stepWatcher } from './player/stepsDone.ts';
 import { subjectApi } from './progress/subjectApi.ts';
 import { supabaseStore } from './progress/supabaseStore.ts';
-import { endKept, switcher } from './auth/accounts.ts';
+import { endKept, savePassword, switcher } from './auth/accounts.ts';
 import { browserPackStore, cachedContent } from './content/packCache.ts';
 import { privatePackVersion, supabaseContent } from './content/privateContent.ts';
 import { functionPartner } from './partner.ts';
@@ -223,7 +223,7 @@ const ARENA = /^\/arena\/?$/;
 const changePassword = async (password: string): Promise<string | null> => {
   if (!supabase) return passwordRefused(undefined);
   try {
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error } = await savePassword(supabase, password);
     return error ? passwordRefused(error.code) : null;
   } catch {
     return passwordRefused(undefined);

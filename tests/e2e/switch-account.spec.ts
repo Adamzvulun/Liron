@@ -149,7 +149,7 @@ const held = (page: Page) =>
   );
 
 /** Signed in as Adam, with the keeper kept: seeded once a tab, so a switch isn't undone. */
-const besideKeeper = async (page: Page) => {
+const besideKeeper = async (page: Page, token = keeperToken) => {
   await signedIn(page);
   await page.addInitScript(
     ([key, token, id]) => {
@@ -160,9 +160,17 @@ const besideKeeper = async (page: Page) => {
       );
       sessionStorage.setItem('kept-seeded', '1');
     },
-    [KEPT, keeperToken, KEEPER_ID] as const,
+    [KEPT, token, KEEPER_ID] as const,
   );
 };
+
+/** The keeper's token once its hour is up, as a kept one usually is. */
+const runOut = () => {
+  const [head, , sig] = keeperToken.split('.');
+  const old = Buffer.from(JSON.stringify({ sub: KEEPER_ID, exp: 1 })).toString('base64url');
+  return `${head}.${old}.${sig}`;
+};
+const REFRESH = /\/auth\/v1\/token\?grant_type=refresh_token/;
 
 /**
  * A slow network: the sign-in service doesn't answer the switch until `answer()`, or gives up on
@@ -851,21 +859,8 @@ test('a switch in a second tab gives up while the first gets no answer', async (
 test('switches to an account whose kept token has run out, keeping the new one', async ({
   page,
 }) => {
-  const [head, , sig] = keeperToken.split('.');
-  const old = Buffer.from(JSON.stringify({ sub: KEEPER_ID, exp: 1 })).toString('base64url');
-  await signedIn(page);
-  await page.addInitScript(
-    ([key, token, id]) => {
-      if (sessionStorage.getItem('kept-seeded')) return;
-      localStorage.setItem(
-        key,
-        JSON.stringify({ userId: id, name: 'Keeper', access_token: token, refresh_token: 'r' }),
-      );
-      sessionStorage.setItem('kept-seeded', '1');
-    },
-    [KEPT, `${head}.${old}.${sig}`, KEEPER_ID] as const,
-  );
-  await page.route(/\/auth\/v1\/token\?grant_type=refresh_token/, (route) =>
+  await besideKeeper(page, runOut());
+  await page.route(REFRESH, (route) =>
     route.fulfill({ json: { ...fakeSession(KEEPER_ID), refresh_token: 'r-new' } }),
   );
   await page.goto('/');
@@ -878,3 +873,107 @@ test('switches to an account whose kept token has run out, keeping the new one',
       .catch(() => null); // the page is reloading
   await expect.poll(token).toBe('r-new');
 });
+
+// The exchange stores the new tokens by another path in auth-js than the check of a live one.
+test('a switch with a run-out token, answered after Forget in a second tab, is dropped', async ({
+  page,
+}) => {
+  await besideKeeper(page, runOut());
+  const other = await secondTab(page, (tab) => besideKeeper(tab, runOut()));
+  await page.goto('/');
+  let asked = false;
+  let answer = () => {};
+  const slow = new Promise<void>((done) => (answer = done));
+  await page.route(REFRESH, async (route) => {
+    asked = true;
+    await slow;
+    await route.fulfill({ json: { ...fakeSession(KEEPER_ID), refresh_token: 'r-new' } });
+  });
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Switch to Keeper' }).click();
+  await expect.poll(() => asked).toBe(true);
+  const ended = endsAtService(page);
+  await forgetThere(other);
+  await page.bringToFront();
+  answer();
+  await expect.poll(() => ended).toEqual([['local', KEEPER_ID]]);
+  await expect.poll(() => held(page).catch(() => null)).toEqual([ADAM, null]);
+});
+
+// The refusal takes Adam's session away, and putting it back is a request that can stall too.
+test('a sign-in put back very late isn’t written over someone else', async ({ page }) => {
+  await besideKeeper(page);
+  const other = await secondTab(page, besideKeeper);
+  await page.goto('/');
+  let puttingBack = false;
+  let answer = () => {};
+  const slow = new Promise<void>((done) => (answer = done));
+  await page.route('**/auth/v1/user', async (route) => {
+    const token = route.request().headers().authorization?.split('.')[1] ?? '';
+    if (JSON.parse(Buffer.from(token, 'base64url').toString() || '{}').sub === KEEPER_ID)
+      return route.fulfill({
+        status: 403,
+        json: { error_code: 'session_not_found', msg: 'Session not found' },
+      });
+    puttingBack = true;
+    await slow;
+    await route.fallback();
+  });
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Switch to Keeper' }).click();
+  await expect.poll(() => puttingBack).toBe(true);
+  // The second tab hears that Adam's session is gone, and after its wait shows nobody.
+  await expect(other).toHaveURL(/\/welcome\//, { timeout: 15_000 });
+  await other.goto('/login');
+  await signsIn(other, NOAM);
+  await page.bringToFront();
+  answer();
+  await page.waitForTimeout(1500); // nothing on a screen tells that the answer has been dealt with
+  await expect.poll(() => held(page).catch(() => null)).toEqual([NOAM, null]);
+});
+
+// A password save ends by storing the session it began with: late, that undid the switch (#1191).
+for (const [then, leave, after] of [
+  ['a switch', 'Switch to Keeper', [KEEPER_ID, ADAM]],
+  ['Sign out', 'Sign out', [null, KEEPER_ID]],
+] as const) {
+  test(`a password saved very late doesn’t undo ${then}`, async ({ page }) => {
+    await besideKeeper(page);
+    const other = await secondTab(page, besideKeeper);
+    await page.goto('/');
+    let asked = false;
+    let answer = () => {};
+    const slow = new Promise<void>((done) => (answer = done));
+    await page.route('**/auth/v1/user', async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      asked = true;
+      await slow;
+      await route.fallback();
+    });
+    // The next page is slow to come, so this one still runs when the answer arrives.
+    let arrive = () => {};
+    const next = new Promise<void>((done) => (arrive = done));
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Password', exact: true }).click();
+    await page.getByLabel('New password', { exact: true }).fill('a long new password');
+    await page.getByLabel('Confirm password', { exact: true }).fill('a long new password');
+    await page.getByRole('button', { name: 'Save new password' }).click();
+    await expect.poll(() => asked).toBe(true);
+    let leaving = false;
+    await page.route(/:\d+\/$/, async (route) => {
+      leaving = true;
+      await next;
+      await route.fallback();
+    });
+    await page.getByRole('button', { name: leave }).click();
+    const onDevice = () => held(other).catch(() => null); // that tab may be starting afresh
+    await expect.poll(onDevice).toEqual(after);
+    await expect.poll(() => leaving).toBe(true);
+    const answered = page.waitForResponse((r) => r.request().method() === 'PUT');
+    answer();
+    await answered;
+    await other.waitForTimeout(1000); // a write would have landed by now
+    await expect.poll(onDevice).toEqual(after);
+    arrive();
+  });
+}

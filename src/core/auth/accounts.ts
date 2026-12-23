@@ -127,9 +127,10 @@ export type AccountClient = Pick<SupabaseClient, 'auth'>;
 const left = new WeakSet<AccountClient>();
 
 /** Where supabase-js keeps the signed-in session. */
+const SESSION_KEY = /^sb-.+-auth-token$/;
 const sessionKeys = () =>
   Array.from({ length: localStorage.length }, (_, n) => localStorage.key(n) ?? '').filter((k) =>
-    /^sb-.+-auth-token$/.test(k),
+    SESSION_KEY.test(k),
   );
 
 const onDevice = (): Session | null => {
@@ -144,7 +145,33 @@ const onDevice = (): Session | null => {
  */
 let guard: ((next: Session | null) => boolean) | null = null;
 
-/** The sign-in client's storage: localStorage, behind `guard`. */
+/** The accounts whose password is being saved, one entry a save. */
+const saves = new Set<{ of: string }>();
+/** The account a failed switch is putting back, over nobody: its save doesn't stand in the way. */
+let restoring = '';
+const stale = (id: string) =>
+  id !== restoring && [...saves].some((s) => s.of === id) && onDevice()?.user.id !== id;
+class DeviceMoved extends Error {}
+
+/**
+ * Saves a new password. auth-js ends by storing the session it began with, so an answer that comes
+ * after a Switch or a Sign out, in any tab, stores nothing (#1191). The password is saved anyway.
+ */
+export async function savePassword(client: AccountClient, password: string) {
+  const save = { of: onDevice()?.user.id ?? '' };
+  saves.add(save);
+  try {
+    return await client.auth.updateUser({ password });
+  } catch (e) {
+    if (!(e instanceof DeviceMoved)) throw e;
+    console.error('Waymark: password saved for an account no longer signed in here', e);
+    return { error: null };
+  } finally {
+    saves.delete(save);
+  }
+}
+
+/** The sign-in client's storage: localStorage, behind `guard` and the password saves. */
 export function deviceStorage() {
   try {
     localStorage.setItem(`${KEY}-probe`, '');
@@ -152,16 +179,18 @@ export function deviceStorage() {
   } catch {
     return undefined; // storage blocked: supabase-js then keeps the session in memory
   }
-  const isSession = (k: string) => /^sb-.+-auth-token$/.test(k);
   return {
     getItem: (k: string) => localStorage.getItem(k),
     setItem(k: string, v: string) {
-      if (guard && isSession(k) && !guard(JSON.parse(v) as Session))
-        throw new Error('The sign-in on this device changed');
+      if (SESSION_KEY.test(k)) {
+        const next = JSON.parse(v) as Session;
+        if ((guard && !guard(next)) || stale(next.user?.id ?? ''))
+          throw new DeviceMoved('The sign-in on this device changed');
+      }
       localStorage.setItem(k, v);
     },
     removeItem(k: string) {
-      if (guard && isSession(k) && !guard(null)) return;
+      if (guard && SESSION_KEY.test(k) && !guard(null)) return;
       localStorage.removeItem(k);
     },
   };
@@ -298,7 +327,8 @@ export function switcher(
             guard = null;
           }
           if (dropped) {
-            await end(client, dropped);
+            // Not while that account is the one in here: it may be this very sign-in, stored meanwhile.
+            if (onDevice()?.user.id !== o.userId) await end(client, dropped);
             if (readOther()?.refresh_token === o.refresh_token) forgetOther();
             return isBehind(client, userId) ? await finish('/') : NEEDS_SIGN_IN;
           }
@@ -328,14 +358,19 @@ export function switcher(
           // service won't take back one that a tab really signed out.
           if (!(await signedIn()) && (ours || (unknown && !aside))) {
             guard = () => [undefined, userId].includes(onDevice()?.user.id);
+            restoring = userId;
             await client.auth
               .setSession(mine)
               .catch((e: unknown) => console.error('Waymark: putting the sign-in back failed', e))
-              .finally(() => (guard = null));
+              .finally(() => {
+                guard = null;
+                restoring = '';
+              });
           }
           const now = await signedIn();
           const slot = readOther();
-          if (slot?.userId === o.userId) {
+          // Only the entry this switch was for: a newer sign-in of that account may be kept by now.
+          if (slot?.refresh_token === o.refresh_token) {
             if (refused) forgetOther();
             else store(o); // without the mark
           }

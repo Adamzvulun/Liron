@@ -13,6 +13,7 @@ import {
   isSwitching,
   NEEDS_SIGN_IN,
   readOther,
+  savePassword,
   switched,
   switcher,
   TRY_AGAIN,
@@ -351,6 +352,14 @@ describe('switching accounts (#925)', () => {
     });
     return { c, m };
   };
+  /** The other account signs in afresh and is kept again, while nobody is left in. */
+  const keptAnew = (c: ReturnType<typeof fake>) => {
+    localStorage.setItem(
+      'waymark-other-account',
+      JSON.stringify({ userId: 'B', name: 'Keeper', access_token: 'a-B2', refresh_token: 'r-B2' }),
+    );
+    c.become(null);
+  };
   /** The other tab's "Sign in to another account": it keeps A anew, with nobody beside it yet. */
   const setAside = () =>
     localStorage.setItem(
@@ -362,6 +371,15 @@ describe('switching accounts (#925)', () => {
     ['the network failing', 'network'],
     ['the token refused', null],
   ] as const)('a failed switch, with %s', (_, how) => {
+    it('leaves alone a newer sign-in of the other account, kept meanwhile (#1179)', async () => {
+      const { m } = failing(how, (c) => {
+        endKept('A');
+        keptAnew(c);
+      });
+      await m.s.switchTo();
+      expect(readOther()).toMatchObject({ userId: 'B', refresh_token: 'r-B2' });
+    });
+
     it('leaves alone an account another tab set aside, and doesn’t sign it back in', async () => {
       const { c, m } = failing(how, setAside);
       expect(await m.s.switchTo()).toBeNull();
@@ -510,6 +528,95 @@ describe('switching accounts (#925)', () => {
     expect(readOther()).toMatchObject({ userId: 'B', refresh_token: 'r-B' });
     log.mockRestore();
     vi.useRealTimers();
+  });
+
+  const DEVICE = 'sb-127-auth-token';
+  const onThisDevice = (s: Session) => localStorage.setItem(DEVICE, JSON.stringify(s));
+  /**
+   * A switch from A to B whose setSession stores as supabase-js does, through `deviceStorage`,
+   * after `meanwhile` has happened on the device.
+   */
+  const storing = (meanwhile: () => void) => {
+    onThisDevice(session('A'));
+    keptB();
+    const c = fake(session('A'));
+    const answer = c.setSession.getMockImplementation() as NonNullable<
+      ReturnType<typeof c.setSession.getMockImplementation>
+    >;
+    c.setSession.mockImplementationOnce(async (t) => {
+      meanwhile();
+      deviceStorage()?.setItem(DEVICE, JSON.stringify(session('B')));
+      return answer(t);
+    });
+    const signOut = vi.fn(async () => ({ error: null }));
+    Object.assign((c.client as { auth: object }).auth, { admin: { signOut } });
+    return { m: make('A', c), signOut };
+  };
+
+  it('keeps the tokens this account was given while the switch waited', async () => {
+    const { m } = storing(() => onThisDevice({ ...session('A'), refresh_token: 'r-A-new' }));
+    expect(await m.s.switchTo()).toBeNull();
+    expect(readOther()).toMatchObject({ userId: 'A', refresh_token: 'r-A-new' });
+  });
+
+  // Without the browser's locks two tabs can switch at once: the other one's is the same sign-in.
+  it('doesn’t end the sign-in of the account that is now in on the device (#1179)', async () => {
+    const { m, signOut } = storing(() => onThisDevice(session('B')));
+    expect(await m.s.switchTo()).toBeNull();
+    expect(signOut).not.toHaveBeenCalled();
+    expect(m.reload).toHaveBeenCalledWith('/');
+  });
+
+  /** A password save whose answer doesn't come until `answer()`, stored as auth-js does it. */
+  const slowSave = (c: ReturnType<typeof fake>) => {
+    let answer = () => {};
+    const slow = new Promise<void>((done) => (answer = done));
+    Object.assign((c.client as { auth: object }).auth, {
+      updateUser: async () => {
+        await slow;
+        deviceStorage()?.setItem(DEVICE, JSON.stringify(session('A')));
+        return { error: null };
+      },
+    });
+    return { done: savePassword(c.client, 'new password'), answer };
+  };
+
+  it.each([
+    ['another account is in', () => onThisDevice(session('B')), session('B')],
+    ['nobody is in', () => localStorage.removeItem(DEVICE), null],
+  ])('a password saved after %s stores nothing (#1191)', async (_, meanwhile, then) => {
+    onThisDevice(session('A'));
+    const save = slowSave(fake(session('A')));
+    meanwhile();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    save.answer();
+    await expect(save.done).resolves.toEqual({ error: null }); // the password was saved
+    expect(JSON.parse(localStorage.getItem(DEVICE) ?? 'null')).toEqual(then);
+    log.mockRestore();
+  });
+
+  it('a password save on its way doesn’t stop a refused switch putting this account back', async () => {
+    onThisDevice(session('A'));
+    keptB();
+    const c = fake(session('A'));
+    const save = slowSave(c);
+    c.setSession
+      .mockImplementationOnce(async () => {
+        deviceStorage()?.removeItem(DEVICE);
+        c.become(null);
+        return { data: { session: null, user: null }, error: new AuthSessionMissingError() };
+      })
+      .mockImplementationOnce(async () => {
+        deviceStorage()?.setItem(DEVICE, JSON.stringify(session('A')));
+        c.become(session('A'));
+        return { data: { session: session('A'), user: session('A').user }, error: null };
+      });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await make('A', c).s.switchTo()).toBe(NEEDS_SIGN_IN);
+    expect(localStorage.getItem(DEVICE)).toContain('r-A');
+    save.answer();
+    await save.done;
+    log.mockRestore();
   });
 
   it('leaves supabase-js its own fallback when storage is blocked', () => {
