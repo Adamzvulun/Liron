@@ -119,7 +119,8 @@ for (const [width, height] of [
     const dialog = page.getByRole('dialog', { name: 'Guest' });
     const go = dialog.getByRole('button', { name: 'Take the rank' });
     await expect(go).toBeFocused();
-    // Opened and still: then a bare click, since locator.click may scroll the card itself.
+    // Opened and still: then a bare press, since locator.click may scroll the card itself. Held
+    // down, because the release hands the focus back by itself (#1194).
     await dialog.evaluate((d) =>
       Promise.all(
         d
@@ -129,10 +130,14 @@ for (const [width, height] of [
       ),
     );
     const box = await dialog.getByRole('heading', { name: 'Guest' }).boundingBox();
-    await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + 10);
+    await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + 10);
+    await page.mouse.down();
     await expect(go).not.toBeFocused();
     expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0);
     await page.keyboard.press('Tab');
+    await expect(go).toBeFocused();
+    expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0);
+    await page.mouse.up();
     await expect(go).toBeFocused();
     expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0);
   });
