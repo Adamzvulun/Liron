@@ -14,6 +14,7 @@ import {
   type Extras,
 } from './fake-supabase.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
+import guide from '../../content/core/guide.json' with { type: 'json' };
 import { ACHIEVEMENTS } from '../../src/core/achievements/achievements.ts';
 import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
@@ -87,6 +88,44 @@ export const VIEWS = [
     // The gate's button, not its title: the title shows on the locked gate too.
     ready: 'Go to the gate',
   },
+];
+
+/** The addresses accessibility.spec.ts opens one by one. */
+export const SCREENS = [
+  '/',
+  '/signal-tower',
+  '/caravanserai',
+  '/notice-board',
+  '/house',
+  '/house#wardrobe',
+  '/house#trophies',
+  '/house#ledger',
+  '/house#fellowship',
+  '/house?view=corner',
+  '/market',
+  '/arena',
+  '/guidebook',
+  '/nowhere',
+  '/signal-tower?open=koch',
+  '/signal-tower?open=sending',
+  '/signal-tower?open=words',
+  '/signal-tower?open=lamp',
+  '/signal-tower?open=watch',
+  '/signal-tower?open=rush',
+  '/signal-tower?open=radio',
+  '/signal-tower?open=far',
+  '/signal-tower?open=wire',
+  '/signal-tower?open=beacon',
+  '/signal-tower?open=trial',
+];
+
+/** Every Guidebook page: the platform's from content, and one for each guild. */
+const GUIDE_PAGES: [id: string, title: string][] = [
+  ...guide.items.flatMap((item) =>
+    (item.data.chapters ?? []).map((c): [string, string] => [c.id, c.title]),
+  ),
+  ['guild-morse', 'The Signal Tower'],
+  ['guild-arabic', 'The Caravanserai'],
 ];
 
 // Morse players along the road, as each station's own spec seeds them.
@@ -258,6 +297,24 @@ const CHALLENGED: Seed = {
   },
 };
 
+const guidePage =
+  (id: string, title: string): Open =>
+  async (page) => {
+    await player(page);
+    await page.goto(`/guidebook?page=${id}`);
+    await expect(
+      page.getByRole('article').getByRole('heading', { name: title, exact: true }),
+    ).toBeVisible();
+  };
+
+const corner =
+  (seed: Seed): Open =>
+  async (page) => {
+    await player(page, structuredClone(seed));
+    await page.goto('/house?view=corner');
+    await expect(page.locator('.corner__scene')).toHaveAttribute('data-at', '0,4');
+  };
+
 const settings =
   (every: boolean): Open =>
   async (page) => {
@@ -384,15 +441,33 @@ const table: [name: string, open: Open][] = [
   // The square, a new player's first visit, one mid-road, one near the end.
   ['square-first-page', at('/', 'Look around the square first', NEW)],
   ['square-nour-welcome', at('/', /Nour/, NEW, 'Look around the square first')],
+  [
+    'square-nour-card',
+    at('/', 'Nour, the lamplighter', { state: { unlocked: 3, runs: 2 }, guideSeen: [] }),
+  ],
   ['square', at('/', /Signal Tower/)],
+  [
+    'square-friends',
+    at('/', /^Chen$/, {
+      fellowship: {
+        friends: ['Basma', 'Chen', 'A friend with a long name', 'Dana'].map((name, i) =>
+          friendCard(`00000000-0000-0000-0000-0000000000b${i + 2}`, name),
+        ),
+      },
+    }),
+  ],
   ['square-done', at('/', /Signal Tower/, DONE)],
-  ['square-chest', at('/', /chest/i, { chests: chest })],
+  // Not every size says a chest is waiting on the square (none on a phone on its side), so ready is the square itself.
+  ['square-chest', at('/', /Signal Tower/, { chests: chest })],
 
   // The places.
   ['notice-board', at('/notice-board', /contract/i)],
+  ['notice-board-chest', at('/notice-board', /chest/i, { chests: chest })],
   ['notice-board-done', at('/notice-board', /contract/i, DONE)],
   ['house', at('/house', /Decorate/, ROOM)],
   ['house-new', at('/house', /Decorate/, { state: null, fellowship: {} })],
+  ['corner', corner(ROOM)],
+  ['corner-new', corner({ state: null, fellowship: {} })],
   ['house-decorate', at('/house', /Put away|Done/, ROOM, 'Decorate', 'Pick up the plant')],
   ['house-roof-offer', at('/house', /Open the roof/, { gems: 4 }, 'The roof…')],
   ['roof', at('/house#roof', /Decorate/, { roof: ROOF_STARTER })],
@@ -421,8 +496,19 @@ const table: [name: string, open: Open][] = [
   ['market-rich', at('/market', /Market/, DONE)],
   ['arena', at('/arena', /challenge/i)],
   ['arena-challenged', at('/arena', /Basma/, CHALLENGED)],
+  [
+    'arena-challenge-locked',
+    at('/arena', /Gatekeeper/, {
+      state: { unlocked: 9, met: [...'KMURESNAP'], trials: [] },
+      fellowship: {
+        ...CHALLENGED.fellowship,
+        challenges: CHALLENGED.fellowship?.challenges?.map((c) => ({ ...c, kind: 'words' })),
+      },
+    }),
+  ],
   ['arena-empty', at('/arena', /friend/i, { fellowship: {} })],
   ['guidebook', at('/guidebook', /Guidebook/)],
+  ...GUIDE_PAGES.map(([id, title]): [string, Open] => [`guidebook-${id}`, guidePage(id, title)]),
   ['settings', settings(false)],
   ['settings-all-open', settings(true)],
   ['lost', at('/nowhere', /Lost/)],
@@ -566,5 +652,6 @@ export const NOT_REACHED = [
   'Settings’ delete-account and switch-account steps; keeper confirmations, sign-in code and setup',
   'Form errors (wrong password, taken email, refused gift), and the crash screens',
   'Offline and failed states of the stations, the Guidebook, Settings, the keeper and signed out',
+  'The square’s Next bar (#1218) and sitting down in the corner room (#1239): not built yet',
   'Safari, a real phone and its keyboard',
 ];

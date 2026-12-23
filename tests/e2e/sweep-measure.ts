@@ -66,6 +66,8 @@ export async function bigText(page: Page) {
 /**
  * A full-page picture. Where a panel scrolls on its own, the window is made taller for the
  * picture, or everything below its fold would never be looked at; then put back to be measured.
+ * What is sized by the window's height stretches in that one, so the first screen as a player
+ * sees it is kept too, as `<name>-first.png`.
  */
 export async function picture(page: Page, size: Size, path: string) {
   const more = await page.evaluate(() =>
@@ -77,8 +79,10 @@ export async function picture(page: Page, size: Size, path: string) {
     ),
   );
   const tall = more > 4;
-  if (tall)
+  if (tall) {
+    await page.screenshot({ path: path.replace(/\.png$/, '-first.png'), animations: 'disabled' });
     await page.setViewportSize({ width: size.width, height: Math.min(size.height + more, 6000) });
+  }
   await page.screenshot({ path, fullPage: true, animations: 'disabled' });
   if (!tall) return;
   await sizeTo(page, size);
