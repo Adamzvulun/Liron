@@ -481,6 +481,14 @@ h1 {
   font-size: 1.08rem;
 }
 
+/* Three across leave large text no room for a word, as at 861 px with text at twice its size. em
+   here is the reader's own text size. One across on phones, below. */
+@media (max-width: 34em) {
+  .diff dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Join: the notice board, with notes pinned to it. */
 .board {
   display: grid;
@@ -569,8 +577,11 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-/* 44 px to tap, without moving the lines. */
+/* On a line of its own, so its 44 px to tap, and their focus ring, reach over no words. */
 .sheet a[href^='mailto:'] {
+  display: block;
+  width: fit-content;
+  margin-top: 4px;
   padding-block: 14px;
 }
 
@@ -609,6 +620,22 @@ textarea {
 
 textarea {
   resize: vertical;
+}
+
+/* A field the server would refuse says so under itself (form.js). */
+.field [aria-invalid] {
+  border-color: var(--wax);
+}
+
+.field__error {
+  display: block;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--wax);
+}
+
+.field__error:not(:empty) {
+  margin-top: 4px;
 }
 
 .check {
@@ -1043,7 +1070,8 @@ details p {
     padding-inline: 8px;
   }
 
-  /* The headline's and the signboards' words each fit a line, so none is cut in two. */
+  /* From 320 px up, with text up to twice its size, every word of the headline and the signboards
+     fits a line, so none is cut in two. Narrower, a long one such as “Questions” still breaks. */
   h1,
   .sign {
     hyphens: manual;
@@ -1189,6 +1217,30 @@ details p {
     break-inside: avoid;
   }
 
+  /* Paper is not tapped. */
+  .sheet a[href^='mailto:'] {
+    margin-top: 0;
+    padding-block: 0;
+  }
+
+  /* Room between stops and the line kept for the form's answer would leave a page too short for
+     the form with its heading, at large text or on wide, short paper. */
+  .leg {
+    padding-block: 8px;
+  }
+
+  .leg__head {
+    margin-top: 0;
+  }
+
+  .leg__body {
+    margin-top: 10px;
+  }
+
+  #join-status {
+    min-height: 0;
+  }
+
   /* A heading goes to the next page with what it heads, and the board's frame, which would be
      left empty behind the form, stays off the paper. */
   .leg__head {
@@ -1247,29 +1299,13 @@ details p {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* Such paper is short: the room around the first screen and between stops, and the line kept
-     for the form's answer, would push the pictures and the foot of the form to later pages. */
+  /* Such paper is short: the room around the first screen would push the pictures to later
+     pages. */
   .bar {
     padding-block: 0 8px;
   }
 
   .hero {
     padding-block: 8px 16px;
-  }
-
-  .leg {
-    padding-block: 14px;
-  }
-
-  .leg__head {
-    margin-top: 0;
-  }
-
-  .leg__body {
-    margin-top: 16px;
-  }
-
-  #join-status {
-    min-height: 0;
   }
 }
