@@ -1,15 +1,15 @@
 import { asOwner } from '../auth/accounts.ts';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { isAdmin } from './gate.ts';
 
 /** What the /admin page shows: the tabs, the lost page, the code box, or the first-time setup. */
 export type Step =
   { kind: 'tabs' } | { kind: 'lost' } | { kind: 'code'; factorId: string } | { kind: 'enroll' };
 
-export type MfaClient = Pick<SupabaseClient, 'rpc'> & {
-  auth: Pick<SupabaseClient['auth'], 'refreshSession'> & {
+export type MfaClient = Pick<Db, 'rpc'> & {
+  auth: Pick<Db['auth'], 'refreshSession'> & {
     mfa: Pick<
-      SupabaseClient['auth']['mfa'],
+      Db['auth']['mfa'],
       | 'getAuthenticatorAssuranceLevel'
       | 'listFactors'
       | 'enroll'
