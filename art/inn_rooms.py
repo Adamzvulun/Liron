@@ -19,29 +19,31 @@ def doors(gw,gh):
 def court(opened=False):
     """the Caravanserai's courtyard"""
     if P:
-        c=Cam(p=30,ortho=9.2); base=650; o=warm; y=c.G(0,base)[1]; W=bay(c,base,5.6,12); h1,h2=3.0,2.6
-        with W[0][1]: arcade(5.6,h1,h2,o,3,1,(0,)); gate(1.9,3.5,o,2.7,4.9); opened or doors(1.9,3.5)
+        c=Cam(p=30,ortho=9.2); base=652; o=warm; y=c.G(0,base)[1]; W=bay(c,base,5.6,12); h1,h2=3.0,2.6
+        with W[0][1]: arcade(5.6,h1,h2,o,3,1,(0,)); gate(1.9,3.35,o,2.7,4.9); opened or doors(1.9,3.35)
         for i in(1,2):
             with W[i][1]: arcade(12,h1,h2,o,6,None,(0,3) if i==1 else (4,1))
-        path(c,[(390,660),(410,800),(425,960),(420,1120),(380,1300),(440,1500),(400,1760)],.62)
-        stations=dict(slate=(163,764,22,1,slate),fountain=(622,764,0,.8,fountain),scribe=(182,1089,-18,.82,scribe),well=(600,1089,-20,.68,well))
-        M=[(484,1018),(430,1028),(376,1018),(262,701),(318,701),(374,701),(430,701),(486,701)]; pots=[(30,760),(752,745),(40,1330),(745,1345)]; k=.72; gy=446; gk=(1.9,3.5)
+        path(c,[(390,662),(388,740),(368,860),(415,1010),(452,1130),(395,1310),(440,1500),(410,1760)],.62)
+        stations=dict(slate=(146,766,22,1.05,slate),fountain=(658,722,0,.93,fountain),scribe=(150,1090,-18,.9,scribe),well=(655,1090,-20,1,well)); low=dict(well=22,fountain=5)
+        M=[(494,1042),(362,1041),(472,996),(340,994),(452,950),(330,718),(450,673),(336,672)]; pots=[(28,705),(752,700),(100,1456),(655,1464)]; k=.52; gy=444; gk=(1.9,3.35)
     else:
         c=Cam(p=30,ortho=20); base=470; o=warm; y=c.G(0,base)[1]; W=bay(c,base,8.4,17); h1,h2=2.7,2.3
         with W[0][1]: arcade(8.4,h1,h2,o,3,1,(0,2)); gate(2.3,3.9,o,3.2,5.0); opened or doors(2.3,3.9)
         for i in(1,2):
             with W[i][1]: arcade(17,h1,h2,o,7,None,(1,4) if i==1 else (5,2))
-        path(c,[(960,480),(985,590),(940,720),(970,880),(960,1010),(900,1200)],.8)
-        stations=dict(slate=(640,490,22,1.12,slate),fountain=(1265,608,0,1.12,fountain),scribe=(395,769,26,1.12,scribe),well=(1590,769,-20,1.12,well))
-        M=[(1065,885),(860,865),(850,768),(1055,775),(875,665),(1050,665),(860,545),(1065,545)]; pots=[(560,500),(1370,500),(60,770),(1870,790),(1290,960),(660,960)]; k=.95; gy=310; gk=(2.3,3.9)
+        path(c,[(960,480),(985,590),(900,720),(1010,880),(960,1010),(900,1200)],.8)
+        stations=dict(slate=(640,540,22,1.12,slate),fountain=(1265,608,0,1.12,fountain),scribe=(308,769,26,1.05,scribe),well=(1590,769,-20,1.12,well)); low={}
+        M=[(1112,905),(880,872),(1045,810),(812,776),(1035,695),(856,640),(1058,592),(862,540)]; pots=[(560,500),(1370,500),(60,770),(1870,790),(1290,960),(660,960)]; k=.95; gy=310; gk=(2.3,3.9)
     S={}; boxes={}
-    for n,(px,py,rz,sk,g) in stations.items(): S[n]=(px,py); framed(c,boxes,n,px,py,rz,sk,g)
+    for n,(px,py,rz,sk,g) in stations.items(): S[n]=(px,py); framed(c,boxes,n,px,py+low.get(n,0),rz,sk,g)
     for i,(px,py) in enumerate(M,1):
         framed(c,boxes,f'milestone{i}',px,py,0,k,lambda:milestone(opened and i==1))   # only the first: `open` would carry any other lamp beside the gate
         S[f'milestone{i}']=c.px((*c.G(px,py),.56*k))   # its lamp: where the cut-out is centered
     S['gate']=(960 if not P else 390,gy)               # where a trial's sign hangs
     S['doorway']=c.px((0,y-.35,gk[1]/2))               # the middle of the two leaves
-    for i,p in enumerate(pots): X,Y=c.G(*p); planter(X,Y,.5,s=i+2)
+    for i,p in enumerate(pots):
+        pot={}; framed(c,pot,0,*p,0,1,lambda:planter(0,0,.5,s=i+2)); x0,y0,x1,y1=pot[0]
+        for n,b in boxes.items(): assert x1<b[0] or x0>b[2] or y1<b[1] or y0>b[3] or y1<b[3],f'the planter at {p} stands in front of {n}'
     z=h1+h2-.25; cs=(RED,TEAL,GOLD,'#7A5A9C'); w=2.8 if P else 4.2; corners(c,base,2*w,h1+h2+.55,o['sand'])
     for s in(-1,1):
         L=3.0 if P else 7.6; a=(s*(1.3 if P else 1.55),y-.75,z); b=(s*(w+L*.707-.25),y-L*.707-.25,z); bunting(a,b,cs[::s],4 if P else 7,.7 if P else 1.0)
