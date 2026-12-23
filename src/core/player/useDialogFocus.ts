@@ -6,28 +6,18 @@ const FOCUSABLE =
 const MODAL = '[aria-modal="true"]';
 
 /**
- * The dialog painted on top: the one found at its own middle. Page order won't do, since z-index
- * decides too (a rank card is painted over the road book that follows it).
+ * The dialog on top: the last in the page, where celebrations come (App.tsx). One painted over a
+ * dialog that follows it would break this: the Keeper's sheet over the first page, which App.tsx
+ * therefore keeps closed until the sheet is.
  */
-function topDialog() {
-  const all = [...document.querySelectorAll(MODAL)];
-  const middle = (from: number, to: number, end: number) =>
-    (Math.max(from, 0) + Math.min(to, end)) / 2;
-  const painted = all.findLast((dialog) => {
-    const r = dialog.getBoundingClientRect();
-    const x = middle(r.left, r.right, window.innerWidth);
-    return dialog.contains(
-      document.elementFromPoint(x, middle(r.top, r.bottom, window.innerHeight)),
-    );
-  });
-  return painted ?? all.at(-1);
-}
+const topDialog = () => [...document.querySelectorAll(MODAL)].at(-1);
 
 /**
  * A dialog's focus: its main button takes focus when it opens, Tab and Shift+Tab stay inside
  * the dialog while it's open (the page behind takes no focus), and focus goes back to where it
  * was when it closes, so a keyboard or screen-reader player isn't dropped at the top of the page
- * or behind the overlay (review, 2026-11-15). With two open, only the one on top does this.
+ * or behind the overlay (review, 2026-11-15). With two open, only the one on top takes and holds
+ * the focus.
  * Attach the returned ref to the button, inside the `aria-modal` element.
  */
 export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
