@@ -1,10 +1,7 @@
 // Inside the Signal Tower (#33): the painted room behind the hall, in the city's painted style
 // (ADR 0006, ADR 0025): one warm light source per lamp, ink outlines, gradients everywhere.
-// Painted in the browser like the city, deterministic, at 1920×1080. The hall itself is two
+// Painted in the browser (ADR 0025), deterministic, at 1920×1080. The hall itself is two
 // pictures (ADR 0070); this painting is what stands behind a trial.
-//
-// The small helpers below mirror the city painter's (src/core/city/painter.js); that file is a
-// verbatim port of the approved concept tool, so it isn't split up here.
 
 export const TOWER_STAGE = { width: 1920, height: 1080 } as const;
 
