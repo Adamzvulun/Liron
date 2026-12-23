@@ -85,20 +85,30 @@
   line-height: 1.5;
 }
 
-.guidebook__stations {
+.guidebook__parts {
   margin: 0 0 14px;
 }
 
-.guidebook__stations div {
+.guidebook__parts div {
   margin-bottom: 8px;
 }
 
-.guidebook__stations dt {
+.guidebook__parts dt {
   font-weight: 800;
 }
 
-.guidebook__stations dd {
+.guidebook__parts dd {
   margin: 0;
+  line-height: 1.45;
+}
+
+.guidebook__facts {
+  margin: 0 0 14px;
+  padding-left: 20px;
+}
+
+.guidebook__facts li {
+  margin-bottom: 6px;
   line-height: 1.45;
 }
 
