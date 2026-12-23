@@ -126,8 +126,9 @@ describe('the walk', () => {
     expect(longest).toBeGreaterThan(80);
   });
 
-  // Stage px at most that a turn, which mirrors the art, shifts a boot. Measured: average 9.4,
-  // slim 9.2, broad 10.2.
+  // A turn mirrors the art, which shifts the boot standing on the floor: measured 8.9 stage px on
+  // the average build, 8.7 slim, 10.1 broad. The boot in the air moves more, up to about 11, 11 and
+  // 12 over many random ways. The limit holds both boots, on the two walks here.
   it.each<[string, Parts, number]>([
     ['average', average, 9.5],
     ['slim', slim, 9.5],
