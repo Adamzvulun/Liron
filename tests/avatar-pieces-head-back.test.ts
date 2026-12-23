@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BUILDS, GEAR, HAIRS } from '../src/core/avatar/looks';
-import { PAINTED_GEAR } from '../src/core/avatar/paint';
 
 // The pieces for the head and the back (#1021): each one a player can own has both views.
 const written = join(import.meta.dirname, '../src/core/avatar/pieces');
@@ -13,7 +12,7 @@ const read = (id: string) => {
   const file = join(written, `${id}.json`);
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Piece) : undefined;
 };
-const mine = GEAR.filter((g) => ['head', 'back'].includes(g.slot) && PAINTED_GEAR.includes(g.id));
+const mine = GEAR.filter((g) => ['head', 'back'].includes(g.slot));
 
 describe('the pieces for the head and the back (#1021)', () => {
   it.each(mine.map((g) => g.id))('%s has a front and a back, on every build', (id) => {
