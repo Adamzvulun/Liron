@@ -1,4 +1,4 @@
-import { useId, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useDialogFocus } from '../player/useDialogFocus.ts';
 import { Button } from './Button.tsx';
 import './panel.css';
@@ -48,6 +48,7 @@ export function DialogPanel({
   busy = false,
   onClose,
   rays = false,
+  settle = false,
   children,
 }: {
   /** The small line above the title. */
@@ -62,10 +63,22 @@ export function DialogPanel({
   onClose: () => void;
   /** Light turning behind the board, for a celebration. */
   rays?: boolean;
+  /**
+   * For a panel a press opens: a tap or click on the button in its first moment does nothing, so the
+   * second of a double tap doesn't shut it. Keys work at once.
+   */
+  settle?: boolean;
   children?: ReactNode;
 }) {
   const id = useId();
   const button = useDialogFocus();
+  const [opened] = useState(() => performance.now());
+  const board = useRef<HTMLDivElement>(null);
+  // Focusing the button scrolls a long panel down to it; after that (so this effect comes second),
+  // back to the top. The button stays in sight there (panel.css).
+  useEffect(() => {
+    if (board.current) board.current.scrollTop = 0;
+  }, []);
   return (
     <div
       className="dialog"
@@ -78,6 +91,7 @@ export function DialogPanel({
     >
       {rays && <div className="dialog__rays" aria-hidden="true" />}
       <div
+        ref={board}
         className="dialog__board wood-board"
         role="dialog"
         aria-modal="true"
@@ -88,9 +102,20 @@ export function DialogPanel({
           {title}
         </h2>
         {children}
-        <Button ref={button} className="dialog__go" busy={busy} onClick={onGo ?? onClose}>
-          {go}
-        </Button>
+        {/* Stays in sight under a long text, so the panel opens at its top with the focus here. */}
+        <div className="dialog__foot">
+          <Button
+            ref={button}
+            className="dialog__go"
+            busy={busy}
+            onClick={(e) => {
+              if (settle && e.detail > 0 && e.timeStamp - opened < 400) return;
+              (onGo ?? onClose)();
+            }}
+          >
+            {go}
+          </Button>
+        </div>
       </div>
     </div>
   );
