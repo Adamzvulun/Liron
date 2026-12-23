@@ -1,0 +1,572 @@
+import { readFileSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { floorPoint } from '../../src/core/home/corner/grid.ts';
+import { seatOn } from '../../src/core/home/corner/use.ts';
+import { wallPoint, WALL_PLACES } from '../../src/core/home/corner/walls.ts';
+import {
+  FURNITURE_PIECES,
+  ROOF_STARTER,
+  type Facing,
+  type Layout,
+  type Placed,
+} from '../../src/core/home/layout.ts';
+import type { Cell } from '../../src/core/home/path.ts';
+import { expect, test } from './fixtures.ts';
+import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
+
+// The roof seen from the corner (#1027), at /house?view=corner#roof: what home.spec.ts checks of
+// today's roof (#472), and walking and sitting on its own 12 × 5 squares. The walk, the pet, the
+// panels and the seats themselves are corner-walk's and corner-use's; friends live on the roof are
+// visiting-live's; decorating up there comes with the second half.
+
+const BASMA = '00000000-0000-0000-0000-0000000000b2';
+const CARIM = '00000000-0000-0000-0000-0000000000c3';
+const OWNED = FURNITURE_PIECES.map((d) => d.id);
+
+const at = (id: string, col: number, row: number, facing: Facing = 'right'): Placed => ({
+  id,
+  at: [col, row],
+  facing,
+});
+const roofWith = (...pieces: Placed[]): Layout => ({ ...ROOF_STARTER, pieces });
+/** Furniture to the roof's far edges, turned and not, and on its walls. */
+const FULL = roofWith(
+  at('home-chair', 2, 2),
+  at('home-cushion', 11, 4),
+  at('home-bench', 4, 0),
+  at('home-window-seat', 8, 0, 'away'),
+  at('home-table', 5, 2),
+  at('home-plant', 11, 0, 'to-left'),
+  at('home-kilim', 8, 2),
+  { id: 'home-clock', slot: 0 },
+  { id: 'home-harbor', slot: 5 },
+);
+
+const scene = (page: Page) => page.locator('.corner__scene');
+const figure = (page: Page) => scene(page).locator('g[data-facing]:not([data-friend])');
+const piece = (page: Page, id: string) => scene(page).locator(`image[data-piece="${id}"]`);
+const roof = (page: Page, whose = 'Your') =>
+  page.getByRole('group', { name: new RegExp(`^${whose} roof, seen from the corner`) });
+const room = (page: Page, whose = 'Your') =>
+  page.getByRole('group', { name: new RegExp(`^${whose} room, seen from the corner`) });
+const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const list = (page: Page) => page.getByRole('navigation', { name: 'In this room' });
+const ask = (page: Page) => page.getByRole('group', { name: 'Open the roof' });
+const said = (page: Page, line: string) => page.getByRole('status').filter({ hasText: line });
+const cozy = (page: Page) => page.locator('p', { hasText: /^Coziness:/ });
+
+/** A place is all in: its own group, its pictures, and the figure. */
+async function arrivedIn(
+  page: Page,
+  where: 'home' | 'roof',
+  group = where === 'roof' ? roof : room,
+) {
+  await expect(group(page)).toBeVisible({ timeout: 10_000 });
+  await expect(scene(page)).toHaveAttribute('data-room', where);
+  await expect(page.locator('.corner__loading')).toHaveCount(0);
+  await expect(figure(page).locator('[data-part="legL"]')).toBeAttached();
+}
+
+async function open(page: Page, extras: Extras = {}, hash = '') {
+  await signedIn(page, [], [], null, [], { owned: OWNED, ...extras });
+  await page.goto(`/house?view=corner${hash}`);
+}
+/** Starts on an open roof. */
+async function openRoof(page: Page, layout: Layout = ROOF_STARTER, extras: Extras = {}) {
+  await open(page, { roof: layout, ...extras }, '#roof');
+  await arrivedIn(page, 'roof');
+  await expect(scene(page).locator('image[data-piece]')).toHaveCount(layout.pieces.length);
+}
+
+const stopped = (page: Page) =>
+  expect(scene(page)).not.toHaveAttribute('data-walking', /.*/, { timeout: 10_000 });
+
+const middle = ([col, row]: Cell) => floorPoint(col + 0.5, row + 0.5);
+const standsAt = (page: Page, cell: Cell) => {
+  const [x, y] = middle(cell);
+  return expect(figure(page)).toHaveAttribute('transform', `translate(${x} ${y})`);
+};
+
+/** The screen point of a point of the stage, through the view as it stands. */
+const onScreen = (page: Page, point: readonly [number, number]) =>
+  scene(page).evaluate((svg: SVGSVGElement, [x, y]) => {
+    const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM() as DOMMatrix);
+    return [p.x, p.y] as const;
+  }, point);
+/** A tap on a square of the grid, on the roof or off it. */
+async function tapSquare(page: Page, cell: Cell) {
+  await page.mouse.click(...(await onScreen(page, middle(cell))));
+}
+
+/** Keeps the console: nothing may be said there that a developer would have to explain. */
+function consoleNoise(page: Page) {
+  const seen: string[] = [];
+  page.on('pageerror', (e) => seen.push(e.message));
+  page.on('console', (m) => {
+    // The fake server has no `admin_listed`, so every screen logs that one 404.
+    if (m.location().url.includes('/rpc/admin_listed')) return;
+    if (m.type() === 'error' || m.type() === 'warning') seen.push(m.text());
+  });
+  return seen;
+}
+
+test.describe('up there and back', () => {
+  test('the stairs go up and down, again and again, each time to the new heading', async ({
+    page,
+  }) => {
+    const noise = consoleNoise(page);
+    await open(page, { roof: ROOF_STARTER });
+    await arrivedIn(page, 'home');
+    await expect(button(page, 'The roof…')).toHaveCount(0);
+    // Walk away from the door first: the roof starts at its own way in all the same.
+    await room(page).press('ArrowRight');
+    await expect(scene(page)).toHaveAttribute('data-at', '1,4');
+    for (const press of ['click', 'Enter'] as const) {
+      if (press === 'click') await button(page, 'Up to the roof').click();
+      else await button(page, 'Up to the roof').press('Enter');
+      await arrivedIn(page, 'roof');
+      await expect(heading(page, 'Your roof')).toBeFocused();
+      await expect(scene(page)).toHaveAttribute('data-at', '0,4');
+      await standsAt(page, [0, 4]);
+      await expect(scene(page).locator('image[href*="/roof-"]')).toBeVisible();
+      await expect(scene(page).locator('image[href*="walls-"]')).toHaveCount(0);
+      await expect(button(page, 'Up to the roof')).toHaveCount(0);
+      // Decorating up there is the second half (#1027): the room's must not be offered here.
+      await expect(button(page, 'Decorate')).toHaveCount(0);
+      if (press === 'click') await button(page, 'Down to your room').click();
+      else await button(page, 'Down to your room').press('Enter');
+      await arrivedIn(page, 'home');
+      await expect(heading(page, 'Your House')).toBeFocused();
+      await expect(scene(page).locator('image[href*="/roof-"]')).toHaveCount(0);
+      await expect(button(page, 'Down to your room')).toHaveCount(0);
+      await expect(button(page, 'Decorate')).toBeVisible();
+    }
+    // A hurried second tap doesn't take you straight down again.
+    await button(page, 'Up to the roof').dblclick();
+    await arrivedIn(page, 'roof');
+    await page.waitForTimeout(500);
+    await expect(scene(page)).toHaveAttribute('data-room', 'roof');
+    expect(noise).toEqual([]);
+  });
+
+  test('a link to the roof opens on it', async ({ page }) => {
+    await openRoof(page);
+    await expect(heading(page, 'Your roof')).toBeFocused();
+    await standsAt(page, [0, 4]);
+    await expect(button(page, 'Down to your room')).toBeVisible();
+  });
+
+  test('a link to a roof not opened yet shows the room, which offers it', async ({ page }) => {
+    await open(page, { gems: 20 }, '#roof');
+    await arrivedIn(page, 'home');
+    await expect(button(page, 'The roof…')).toBeVisible();
+    await expect(button(page, 'Up to the roof')).toHaveCount(0);
+    await expect(ask(page)).toHaveCount(0);
+  });
+
+  test('climbing from a chair, or in the middle of a walk, leaves both behind', async ({
+    page,
+  }) => {
+    const home: Layout = {
+      v: 1,
+      wallpaper: 'plaster',
+      floor: 'planks',
+      pieces: [at('home-chair', 2, 4), at('home-cushion', 9, 8)],
+    };
+    await open(page, { home, roof: ROOF_STARTER });
+    await arrivedIn(page, 'home');
+    await button(page, 'In this room').click();
+    await list(page).getByRole('button', { name: 'Chair: sit down' }).click();
+    await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
+    for (const from of ['the chair', 'a walk']) {
+      await test.step(from, async () => {
+        if (from === 'a walk') {
+          await button(page, 'In this room').click();
+          await list(page).getByRole('button', { name: 'Cushion: sit down' }).click();
+          await expect(scene(page)).toHaveAttribute('data-walking', /.*/);
+        }
+        await button(page, 'Up to the roof').click();
+        await arrivedIn(page, 'roof');
+        // Longer than the walk left behind would have taken to end and sit.
+        await page.waitForTimeout(1_000);
+        await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+        await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/);
+        await standsAt(page, [0, 4]);
+        await button(page, 'Down to your room').click();
+        await arrivedIn(page, 'home');
+        await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+      });
+    }
+  });
+});
+
+test.describe('opening the roof', () => {
+  test('opens once for 15 gems, from the room, and stays open', async ({ page }) => {
+    await open(page, { gems: 20 });
+    await arrivedIn(page, 'home');
+    let asked = 0;
+    page.on('request', (r) => {
+      if (r.url().includes('/rpc/open_roof')) asked++;
+    });
+    await button(page, 'The roof…').click();
+    await expect(ask(page)).toContainText(
+      'Stairs lead up to a flat roof over the city, a second room to set out what you own.',
+    );
+    await expect(ask(page)).toContainText('It opens for 15 gems, once; you have 20.');
+    await button(page, 'Open the roof for 15 gems').dblclick();
+    await arrivedIn(page, 'roof');
+    await expect(heading(page, 'Your roof')).toBeFocused();
+    await expect(said(page, 'The roof is yours. Decorate it with anything you own.')).toBeVisible();
+    await expect(ask(page)).toHaveCount(0);
+    expect(asked).toBe(1);
+    await button(page, 'Down to your room').click();
+    await arrivedIn(page, 'home');
+    await expect(button(page, 'The roof…')).toHaveCount(0);
+    await button(page, 'Up to the roof').click();
+    await arrivedIn(page, 'roof');
+    await expect(said(page, 'The roof is yours.')).toHaveCount(0);
+    await page.goto('/house?view=corner');
+    await arrivedIn(page, 'home');
+    await expect(button(page, 'Up to the roof')).toBeVisible();
+    await expect(button(page, 'The roof…')).toHaveCount(0);
+  });
+
+  test('waits, with how many gems are missing, and Not now closes the offer', async ({ page }) => {
+    await open(page, { gems: 2 });
+    await arrivedIn(page, 'home');
+    for (let again = 0; again < 2; again++) {
+      await button(page, 'The roof…').click();
+      await expect(ask(page)).toContainText('It opens for 15 gems, once; you have 2.');
+      await expect(button(page, 'Open the roof for 15 gems')).toBeDisabled();
+      await expect(ask(page)).toContainText(
+        '13 more gems to go. Achievements and chests give gems.',
+      );
+      await button(page, 'Not now').click();
+      await expect(ask(page)).toHaveCount(0);
+      await expect(page.locator('body')).not.toBeFocused();
+    }
+    await expect(scene(page)).toHaveAttribute('data-room', 'home');
+  });
+
+  for (const [what, line, fail] of [
+    ['the gems were spent elsewhere', 'Not enough gems yet.', '**/rest/v1/rpc/open_roof'],
+    [
+      'the new roof can’t be read',
+      'Couldn’t open the roof. Try again in a moment.',
+      '**/rest/v1/rpc/my_home',
+    ],
+  ] as const)
+    test(`when ${what}, it says so and you stay in the room`, async ({ page }) => {
+      await open(page, { gems: 20 });
+      await arrivedIn(page, 'home');
+      // Registered after the fake server's routes, so it answers first.
+      await page.route(fail, (route) =>
+        fail.endsWith('open_roof')
+          ? route.fulfill({ status: 400, json: { message: 'too few gems' } })
+          : route.fulfill({ status: 500, json: { message: 'boom' } }),
+      );
+      await button(page, 'The roof…').click();
+      await button(page, 'Open the roof for 15 gems').click();
+      await expect(said(page, line)).toBeVisible();
+      await expect(ask(page)).toHaveCount(0);
+      await expect(scene(page)).toHaveAttribute('data-room', 'home');
+      await expect(button(page, 'The roof…')).toBeVisible();
+    });
+});
+
+test.describe('walking on the roof', () => {
+  test('a tap walks there, on a phone too', async ({ page }) => {
+    await openRoof(page);
+    for (const cell of [
+      [2, 2],
+      [3, 3],
+      [5, 2],
+    ] as const) {
+      await tapSquare(page, cell);
+      await expect(scene(page)).toHaveAttribute('data-at', cell.join(','));
+      await stopped(page);
+      await standsAt(page, cell);
+    }
+  });
+
+  test('the keys stop at the roof’s own edges, 12 by 5', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openRoof(page);
+    for (const [key, times, end] of [
+      ['ArrowDown', 2, [0, 4]],
+      ['ArrowLeft', 2, [0, 4]],
+      ['ArrowRight', 14, [11, 4]],
+      ['ArrowDown', 2, [11, 4]],
+      ['ArrowUp', 6, [11, 0]],
+      ['ArrowRight', 2, [11, 0]],
+      ['ArrowLeft', 14, [0, 0]],
+      ['ArrowUp', 2, [0, 0]],
+    ] as const) {
+      for (let i = 0; i < times; i++) await roof(page).press(key);
+      await expect(scene(page)).toHaveAttribute('data-at', end.join(','));
+      await standsAt(page, end);
+      // The view goes with the figure to each edge.
+      await expect(figure(page)).toBeInViewport({ ratio: 1 });
+    }
+  });
+
+  test('a tap off the roof does nothing, though the room has squares there', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openRoof(page);
+    const nothing = async (off: Cell, here: Cell) => {
+      await tapSquare(page, off);
+      await page.waitForTimeout(300);
+      await expect(scene(page)).toHaveAttribute('data-at', here.join(','));
+      await standsAt(page, here);
+      await expect(said(page, 'Can’t get there.')).toHaveCount(0);
+    };
+    await nothing([2, 6], [0, 4]);
+    for (let i = 0; i < 11; i++) await roof(page).press('ArrowRight');
+    for (let i = 0; i < 2; i++) await roof(page).press('ArrowUp');
+    await nothing([12, 2], [11, 2]);
+  });
+
+  test('with reduced motion a tap is there at once', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openRoof(page);
+    await tapSquare(page, [3, 3]);
+    // Read once, without waiting: a walk would still be on its way.
+    expect(await scene(page).getAttribute('data-walking')).toBeNull();
+    const [x, y] = middle([3, 3]);
+    expect(await figure(page).getAttribute('transform')).toBe(`translate(${x} ${y})`);
+  });
+});
+
+test.describe('what is up there', () => {
+  test('every piece is on its square or its wall place', async ({ page }) => {
+    await openRoof(page, FULL);
+    for (const p of FULL.pieces) {
+      const { views } = JSON.parse(
+        readFileSync(`src/assets/corner/pieces/${p.id}.json`, 'utf8'),
+      ) as { views: Record<string, { box: number[] }> };
+      const onFloor = 'at' in p;
+      const anchor = onFloor ? floorPoint(...p.at) : wallPoint(p.slot);
+      const way = onFloor
+        ? views[p.facing]
+          ? p.facing
+          : 'room'
+        : (WALL_PLACES[p.slot]?.wall ?? '');
+      const [x = 0, y = 0, w = 0, h = 0] = views[way]?.box ?? [];
+      await expect(piece(page, p.id)).toBeVisible();
+      const drawn = await piece(page, p.id).evaluate((el: SVGImageElement) => {
+        const b = el.getBBox();
+        return [b.x, b.y, b.width, b.height];
+      });
+      const want = [(anchor?.[0] ?? NaN) + x, (anchor?.[1] ?? NaN) + y, w, h];
+      for (const [i, n] of drawn.entries()) expect(n, p.id).toBeCloseTo(want[i] ?? NaN, 0);
+    }
+  });
+
+  test('a chair is sat on by tap and from “In this room”, and got up from', async ({ page }) => {
+    const chair = at('home-chair', 2, 2);
+    await openRoof(page, roofWith(chair));
+    const def = FURNITURE_PIECES.find((d) => d.id === 'home-chair');
+    const seat = def && seatOn(chair, def);
+    const sitting = async () => {
+      await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
+      await stopped(page);
+      await expect(figure(page)).toHaveAttribute(
+        'transform',
+        `translate(${seat?.feet[0]} ${seat?.feet[1]})`,
+      );
+    };
+    await tapSquare(page, [2, 2]);
+    await sitting();
+    await tapSquare(page, [1, 4]);
+    await stopped(page);
+    await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+    await standsAt(page, [1, 4]);
+    await button(page, 'In this room').click();
+    await expect(list(page).getByRole('button')).toHaveText(['Chair: sit down']);
+    await list(page).getByRole('button', { name: 'Chair: sit down' }).click();
+    await sitting();
+  });
+
+  // As today's room, which lists nothing when there is nothing to use.
+  test('a bare roof offers nothing to use', async ({ page }) => {
+    await openRoof(page);
+    await expect(button(page, 'Down to your room')).toBeVisible();
+    await expect(button(page, 'In this room')).toHaveCount(0);
+    await expect(page.locator('.corner .btn--main')).toHaveCount(0);
+  });
+
+  test('the coziness is the house’s, up there as downstairs', async ({ page }) => {
+    await open(page, { roof: ROOF_STARTER, held: OWNED.slice(0, 3) });
+    await arrivedIn(page, 'home');
+    await expect(cozy(page)).toHaveText(/^Coziness: /);
+    const line = (await cozy(page).textContent()) ?? '';
+    await button(page, 'Up to the roof').click();
+    await arrivedIn(page, 'roof');
+    await expect(cozy(page)).toHaveText(line);
+  });
+
+  test('a picture that fails to load is said, and the way down still works', async ({ page }) => {
+    await page.route(/\/assets\/roof-[\w-]+\.avif$/, (route) => route.abort());
+    await open(page, { roof: roofWith(at('home-chair', 2, 2)) }, '#roof');
+    await expect(page.getByRole('alert')).toContainText('pictures couldn’t be loaded.');
+    await expect(scene(page)).toHaveAttribute('data-room', 'roof');
+    await expect(button(page, 'Reload')).toBeVisible();
+    // Nothing stands in the sky.
+    await expect(piece(page, 'home-chair')).toBeHidden();
+    await button(page, 'Down to your room').click();
+    await arrivedIn(page, 'home');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+});
+
+test.describe('screens', () => {
+  test('a very wide screen shows no bare strip beside the picture', async ({ page }, info) => {
+    const { box } = JSON.parse(readFileSync('src/assets/corner/roof.json', 'utf8')) as {
+      box: [number, number, number, number];
+    };
+    const [bx, by, bw, bh] = box;
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openRoof(page);
+    // Turned to the size after it opened; 915 × 350 is a phone on its side under the browser's bars.
+    for (const [width, height] of [
+      [915, 350],
+      [844, 320],
+      [2560, 900],
+      [412, 839],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      // To each corner of the roof, where the view stops at the picture's edges.
+      for (const [key, times] of [
+        ['ArrowUp', 4],
+        ['ArrowRight', 11],
+        ['ArrowDown', 4],
+        ['ArrowLeft', 11],
+      ] as const) {
+        for (let i = 0; i < times; i++) await roof(page).press(key);
+        // What of the stage the screen's own edges show.
+        await expect
+          .poll(
+            () =>
+              scene(page).evaluate(
+                (svg: SVGSVGElement, [bx, by, bw, bh]) => {
+                  const back = (svg.getScreenCTM() as DOMMatrix).inverse();
+                  const a = new DOMPoint(0, 0).matrixTransform(back);
+                  const b = new DOMPoint(innerWidth, innerHeight).matrixTransform(back);
+                  return Math.max(bx - a.x, by - a.y, b.x - bx - bw, b.y - by - bh);
+                },
+                [bx, by, bw, bh] as const,
+              ),
+            { message: `stage units past the picture at ${width}x${height}` },
+          )
+          .toBeLessThan(1);
+        await expect(figure(page)).toBeInViewport({ ratio: 1 });
+      }
+      // For looking at: SHOTS=<folder>.
+      if (process.env.SHOTS)
+        await page.screenshot({
+          path: `${process.env.SHOTS}/${info.project.name}-roof-${width}x${height}.png`,
+        });
+    }
+  });
+
+  test('a small phone, upright and sideways, has every button in reach', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'a phone’s screens');
+    const reach = async (name: string) => {
+      const b = button(page, name);
+      await b.scrollIntoViewIfNeeded();
+      await expect(b).toBeInViewport({ ratio: 1 });
+      expect((await b.boundingBox())?.height, name).toBeGreaterThanOrEqual(44);
+      await b.click({ trial: true });
+    };
+    const clearOfFigure = async (name: string) => {
+      const a = await button(page, name).boundingBox();
+      const b = await figure(page).boundingBox();
+      if (!a || !b) throw new Error('no box');
+      const over =
+        Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+        Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+      expect(over, `“${name}” over the figure, in px²`).toBe(0);
+    };
+    await open(page, { gems: 20 });
+    for (const [width, height] of [
+      [360, 640],
+      [640, 360],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.reload();
+      await arrivedIn(page, 'home');
+      await reach('The roof…');
+      await clearOfFigure('The roof…');
+      await button(page, 'The roof…').click();
+      await reach('Open the roof for 15 gems');
+      await reach('Not now');
+      await button(page, 'Not now').click();
+    }
+    await button(page, 'The roof…').click();
+    await button(page, 'Open the roof for 15 gems').click();
+    await arrivedIn(page, 'roof');
+    for (const [width, height] of [
+      [360, 640],
+      [640, 360],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await reach('Down to your room');
+      await clearOfFigure('Down to your room');
+      await expect(page.getByRole('link', { name: '← Back to your house' })).toBeInViewport({
+        ratio: 1,
+      });
+    }
+  });
+
+  test('passes axe, with the offer open and on the roof', async ({ page }) => {
+    const check = async (what: string) => {
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(
+        violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`)),
+        what,
+      ).toEqual([]);
+    };
+    await open(page, { gems: 20 });
+    await arrivedIn(page, 'home');
+    await button(page, 'The roof…').click();
+    await check('the offer');
+    await button(page, 'Open the roof for 15 gems').click();
+    await arrivedIn(page, 'roof');
+    await check('the roof');
+  });
+});
+
+test('a friend’s roof is seen from the corner too, when they have one', async ({ page }) => {
+  await signedIn(page, [], [], null, [], {
+    fellowship: {
+      friends: [friendCard(BASMA, 'Basma'), friendCard(CARIM, 'Carim')],
+      roofs: { [BASMA]: roofWith(at('home-chair', 6, 2, 'away')), [CARIM]: null },
+    },
+  });
+  // No roof, no stairs.
+  await page.goto(`/house/visit/${CARIM}?view=corner`);
+  await arrivedIn(page, 'home', (p) => room(p, 'Carim’s'));
+  await expect(button(page, 'Up to their roof')).toHaveCount(0);
+
+  await page.goto(`/house/visit/${BASMA}?view=corner`);
+  await arrivedIn(page, 'home', (p) => room(p, 'Basma’s'));
+  for (let again = 0; again < 2; again++) {
+    await button(page, 'Up to their roof').click();
+    await arrivedIn(page, 'roof', (p) => roof(p, 'Basma’s'));
+    await expect(heading(page, 'Basma’s roof')).toBeFocused();
+    await expect(scene(page)).toHaveAttribute('data-at', '0,4');
+    await expect(piece(page, 'home-chair')).toBeVisible();
+    await expect(button(page, 'Decorate')).toHaveCount(0);
+    await button(page, 'Down to their room').click();
+    await arrivedIn(page, 'home', (p) => room(p, 'Basma’s'));
+    await expect(heading(page, 'Basma’s house')).toBeFocused();
+    await expect(piece(page, 'home-chair')).toHaveCount(0);
+  }
+});

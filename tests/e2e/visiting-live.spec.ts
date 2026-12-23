@@ -12,7 +12,7 @@ import { friendCard, signedIn } from './fake-supabase.ts';
 // in the database (fellowship.test.ts, "the wire").
 //
 // Each journey runs on today's view and on the corner view (#1026, `?view=corner`), and on one of
-// each. Only the roof's own journeys stay on today's: the corner view has no roof until #1027.
+// each. The corner roof's own (#1027) are at the end.
 //
 // The corner view says who is where as today's room does: `data-host` and `data-guests` on
 // `.corner__scene`. A friend's figure is a `g[data-friend="<name>"]` drawn like your own: its
@@ -21,7 +21,7 @@ import { friendCard, signedIn } from './fake-supabase.ts';
 const ADAM = '00000000-0000-0000-0000-000000000001';
 const BASMA = '00000000-0000-0000-0000-0000000000b2';
 
-async function pair(browser: Browser, layout?: Layout) {
+async function pair(browser: Browser, layout?: Layout, roof: Layout = ROOF_STARTER) {
   const relay = wireRelay();
   const guest = await (await browser.newContext()).newPage();
   const host = await (await browser.newContext()).newPage();
@@ -30,14 +30,14 @@ async function pair(browser: Browser, layout?: Layout) {
   await signedIn(guest, [], [], null, [], {
     fellowship: {
       friends: [friendCard(BASMA, 'Basma')],
-      roofs: { [BASMA]: ROOF_STARTER },
+      roofs: { [BASMA]: roof },
       ...(layout && { homes: { [BASMA]: layout } }),
     },
   });
   await signedIn(host, [], [], null, [], {
     me: { id: BASMA, name: 'Basma' },
     fellowship: { friends: [friendCard(ADAM, 'Adam')] },
-    roof: ROOF_STARTER,
+    roof,
     ...(layout && { home: layout }),
   });
   return { relay, guest, host };
@@ -616,6 +616,141 @@ test.describe('a friend in the corner room (#1026)', () => {
     await expect(guest.getByRole('alert')).toContainText('The room’s pictures couldn’t be loaded.');
     await expect(guest.getByRole('button', { name: 'Reload' })).toBeVisible();
     await expect(guest.getByText('Basma is home.')).toBeVisible({ timeout: 10_000 });
+    await guest.context().close();
+    await host.context().close();
+  });
+});
+
+// The roof seen from the corner (#1027): 12 × 5, and only who is on it is seen on it.
+const roofOf = (page: Page, whose: 'Your' | 'Basma’s') =>
+  page.getByRole('group', { name: new RegExp(`^${whose} roof, seen from the corner`) });
+/** Up or down the stairs, and there: the room's picture is in. */
+async function climb(page: Page, name: string, to: 'home' | 'roof') {
+  await page.getByRole('button', { name, exact: true }).click();
+  await expect(scene(page, 'corner')).toHaveAttribute('data-room', to, { timeout: 10_000 });
+  await expect(page.locator('.corner__loading')).toHaveCount(0);
+}
+/** A roof with a chair by the way in, turned away. */
+const ROOF_CHAIR: Layout = {
+  ...ROOF_STARTER,
+  pieces: [{ id: 'home-chair', at: [3, 3], facing: 'away' }],
+};
+
+test.describe('a friend on the corner view’s roof (#1027)', () => {
+  test('is seen walking there, only by who is up there too', async ({ browser }) => {
+    test.setTimeout(60_000);
+    const { relay, guest, host } = await pair(browser);
+    await home(host, 'corner');
+    await visit(guest, 'corner');
+    await expect(guest.getByText('Basma is home.')).toBeVisible({ timeout: 10_000 });
+
+    await climb(host, 'Up to the roof', 'roof');
+    await expect(guest.getByText('Basma is home, up on the roof.')).toBeVisible();
+    await expect(scene(guest, 'corner')).not.toHaveAttribute('data-host', /.+/);
+    await expect(friend(guest, 'corner', 'Basma')).toHaveCount(0);
+    await expect(host.getByText('Adam is down in your room.')).toBeVisible();
+    await expect(scene(host, 'corner')).not.toHaveAttribute('data-guests', /.+/);
+    await expect(friend(host, 'corner', 'Adam')).toHaveCount(0);
+
+    await climb(guest, 'Up to their roof', 'roof');
+    await expect(guest.getByText('Basma is home.')).toBeVisible();
+    await expect(host.getByText('Adam is here.')).toBeVisible();
+    await expect(scene(guest, 'corner')).toHaveAttribute('data-host', 'live:0,4');
+    await expect(scene(host, 'corner')).toHaveAttribute('data-guests', 'Adam:0,4');
+    await press(roofOf(host, 'Your'), 'ArrowRight', 2);
+    await expect(scene(guest, 'corner')).toHaveAttribute('data-host', 'live:2,4');
+    await expect
+      .poll(() => numbers(friend(guest, 'corner', 'Basma')), { timeout: 10_000 })
+      .toEqual([...middle([2, 4])]);
+    await press(roofOf(guest, 'Basma’s'), 'ArrowRight');
+    await expect(scene(host, 'corner')).toHaveAttribute('data-guests', 'Adam:1,4');
+    await expect
+      .poll(() => numbers(friend(host, 'corner', 'Adam')), { timeout: 10_000 })
+      .toEqual([...middle([1, 4])]);
+    expect(relay.sent.some((m) => (m.payload as { r?: string }).r === 'roof')).toBe(true);
+
+    await climb(guest, 'Down to their room', 'home');
+    await expect(guest.getByText('Basma is home, up on the roof.')).toBeVisible();
+    await expect(friend(guest, 'corner', 'Basma')).toHaveCount(0);
+    await expect(host.getByText('Adam is down in your room.')).toBeVisible();
+    await expect(friend(host, 'corner', 'Adam')).toHaveCount(0);
+    await climb(host, 'Down to your room', 'home');
+    await expect(guest.getByText('Basma is home.')).toBeVisible();
+    await expect(host.getByText('Adam is here.')).toBeVisible();
+    await expect(friend(host, 'corner', 'Adam')).toHaveCount(1);
+    await guest.context().close();
+    await host.context().close();
+  });
+
+  for (const hostView of VIEWS)
+    test(`host on ${named(hostView)}, guest on the corner view: each sees the other sit on the roof`, async ({
+      browser,
+    }) => {
+      test.setTimeout(60_000);
+      const { guest, host } = await pair(browser, undefined, ROOF_CHAIR);
+      await home(host, hostView);
+      await visit(guest, 'corner');
+      if (hostView === 'corner') await climb(host, 'Up to the roof', 'roof');
+      else await host.getByRole('button', { name: 'Up to the roof' }).click();
+      await climb(guest, 'Up to their roof', 'roof');
+      await expect(guest.getByText('Basma is home.')).toBeVisible({ timeout: 10_000 });
+      await sit(host, hostView);
+      // The chair is in front of her on the guest’s screen before he takes it too.
+      await expect(friend(guest, 'corner', 'Basma').locator('[data-part="legL"]')).toBeHidden({
+        timeout: 10_000,
+      });
+      await sit(guest, 'corner');
+      const mine = await drawn(me(guest, 'corner'));
+      expect(mine.facing).toBe('back true');
+      await expect
+        .poll(() => drawn(friend(guest, 'corner', 'Basma')), { timeout: 10_000 })
+        .toEqual(mine);
+      if (hostView === 'corner')
+        await expect
+          .poll(() => drawn(friend(host, 'corner', 'Adam')), { timeout: 10_000 })
+          .toEqual(await drawn(me(host, 'corner')));
+      else await expect(friend(host, 'today', 'Adam')).toBeVisible();
+      await guest.context().close();
+      await host.context().close();
+    });
+
+  test('a seat said to be off the roof leaves them standing on their square', async ({
+    browser,
+  }) => {
+    test.setTimeout(45_000);
+    const { relay, guest, host } = await pair(browser, undefined, ROOF_CHAIR);
+    const topic = `visit:${ADAM}:${BASMA}`;
+    await visit(guest, 'corner');
+    await climb(guest, 'Up to their roof', 'roof');
+    await expect
+      .poll(() => relay.sent.filter((m) => m.topic.endsWith(topic)).length)
+      .toBeGreaterThan(0);
+    const [x, y] = todaysFloorPoint(3.5, 2.7);
+    // Squares the room has and the roof hasn't: past its rows, then past its columns.
+    for (const [c, q] of [
+      [
+        [2, 4],
+        [3, 7],
+      ],
+      [
+        [3, 2],
+        [13, 2],
+      ],
+    ] as const) {
+      relay.say(topic, 'here', {
+        h: BASMA,
+        r: 'roof',
+        c,
+        s: [Math.round(x), Math.round(y), 2],
+        q,
+        f: [0, 1],
+      });
+      await expect(scene(guest, 'corner')).toHaveAttribute('data-host', `live:${c.join(',')}`);
+      await expect
+        .poll(() => numbers(friend(guest, 'corner', 'Basma')), { timeout: 10_000 })
+        .toEqual([...middle(c)]);
+      await expect(friend(guest, 'corner', 'Basma').locator('[data-part="legL"]')).toBeVisible();
+    }
     await guest.context().close();
     await host.context().close();
   });
