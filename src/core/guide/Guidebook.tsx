@@ -73,7 +73,9 @@ export function Guidebook({
   /** "Show me around again": back to the square, and the welcome once more. */
   onTour: () => void;
 }) {
-  const [guilds, setGuilds] = useState<{ subject: SubjectInfo; chapter: GuideChapter }[]>([]);
+  const [guilds, setGuilds] = useState<{ subject: SubjectInfo; chapter: GuideChapter }[] | null>(
+    null,
+  );
   useEffect(() => {
     let live = true;
     void Promise.all(
@@ -94,7 +96,7 @@ export function Guidebook({
       live = false;
     };
   }, [subjects]);
-  const pages = pagesOf(guilds);
+  const pages = pagesOf(guilds ?? []);
   // What the player chose, and where the focus goes for it. Nothing chosen takes no focus.
   const [view, setView] = useState<{ id: string | null; focus?: string }>({ id: null });
   const wide = useSyncExternalStore(watchWide, isWide);
@@ -218,7 +220,12 @@ export function Guidebook({
                 {GUIDEBOOK.go}
               </ButtonLink>
             )}
-            <nav className="guidebook__turn" aria-label="Before and after">
+            {/* Until the guilds' pages are in, the neighbors aren't known: the room waits. */}
+            <nav
+              className="guidebook__turn"
+              aria-label="Before and after"
+              data-loading={!guilds || undefined}
+            >
               {turn(pages[at - 1], 'Before')}
               {turn(pages[at + 1], 'After')}
             </nav>

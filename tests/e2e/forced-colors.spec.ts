@@ -251,6 +251,9 @@ for (const scheme of ['light', 'dark'] as const) {
       const current = page.locator('.guidebook__entry[aria-current="page"]');
       await expect(current).toHaveCount(1);
       expect(await background(current)).toBe(await highlight(page));
+      // The ribbon loses its color here and would read as an open box.
+      const ribbon = page.locator('.guidebook__book');
+      expect(await ribbon.evaluate((e) => getComputedStyle(e, '::after').display)).toBe('none');
       // A phone hides the list behind the open page: there is no mark to look at.
       if (isMobile) return;
       stands(

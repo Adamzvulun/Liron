@@ -466,6 +466,30 @@ test.describe('the Guidebook', () => {
     }
   });
 
+  test('no link to turn the page until every guild’s chapter is in, its room kept', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    let release = () => {};
+    const line = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/assets/guide-*.js', async (route) => {
+      await line;
+      await route.continue();
+    });
+    await page.goto('/guidebook');
+    const { entry, title, turn } = book(page);
+    await entry('The Arena').click();
+    await expect(title('The Arena')).toBeVisible();
+    // Before the guilds are in, "after" would name a page past them.
+    await expect(turn.getByRole('button')).toHaveCount(0);
+    const room = async () => (await turn.boundingBox())?.height;
+    const before = await room();
+    expect(before).toBeGreaterThanOrEqual(44);
+    release();
+    await expect(turn.getByRole('button', { name: 'After: The Signal Tower' })).toBeVisible();
+    expect(await room()).toBe(before);
+  });
+
   test('a guild’s chapter that won’t download is left out, heading and all', async ({ page }) => {
     await signedIn(page, [], [], { unlocked: 3, runs: 2 });
     let missed = 0;
