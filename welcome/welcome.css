@@ -638,7 +638,7 @@ textarea {
   resize: vertical;
 }
 
-/* A field the server would refuse says so under itself (form.js). */
+/* A field the server would refuse says so under itself (welcome-form.js). */
 .field [aria-invalid] {
   border-color: var(--wax);
 }

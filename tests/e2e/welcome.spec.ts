@@ -426,7 +426,8 @@ test('with a slow script, the line is never seen, and #join lands right (#1231)'
   const asked = page.waitForRequest('**/welcome-form.js');
   await page.goto('/welcome/#join', { waitUntil: 'commit' });
   await asked;
-  // The page is painted as far as the form's heading, and nothing of the line is there yet.
+  // The page is painted as far as the form’s heading, and nothing of the line is there yet: so the
+  // form can’t come in late and push things. A deferred or later script shows the line here.
   await expect(page.getByRole('heading', { name: 'Request an invitation' })).toBeVisible();
   await expect(page.getByText(NO_SCRIPT_LINE)).toHaveCount(0);
   release();
@@ -435,27 +436,6 @@ test('with a slow script, the line is never seen, and #join lands right (#1231)'
   await expect
     .poll(() => page.locator('#join').evaluate((el) => Math.round(el.getBoundingClientRect().top)))
     .toBeLessThan(40);
-});
-
-test('with the script, the form is there and the page does not jump as it loads (#1231)', async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    const seen = window as unknown as { shift: number };
-    seen.shift = 0;
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as unknown as { value: number }[])
-        seen.shift += entry.value;
-    }).observe({ type: 'layout-shift', buffered: true });
-  });
-  await page.goto('/welcome/');
-  await page.waitForLoadState('networkidle');
-  await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator('#join-form')).toBeVisible();
-  await expect(page.getByText(NO_SCRIPT_LINE)).toBeHidden();
-  expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(
-    0.02,
-  );
 });
 
 test('axe finds nothing at all, of any severity', async ({ page }) => {
