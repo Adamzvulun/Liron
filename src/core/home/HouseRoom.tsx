@@ -7,6 +7,7 @@ import { Decorate } from './Decorate.tsx';
 import { useGathering, type LiveApi } from './live.ts';
 import { Room, type Guest } from './Room.tsx';
 import { BackLink } from '../ui/BackLink.tsx';
+import { PlaceWait } from '../ui/PlaceWait.tsx';
 
 export type Panel = (typeof PANELS)[number];
 
@@ -228,7 +229,12 @@ export function HouseRoom({
           }}
         />
       ) : (
-        <div className="room room--loading" aria-busy="true" />
+        <>
+          <div className="room room--loading" aria-busy="true" />
+          <PlaceWait of="answer" className="place__loading" quiet>
+            Opening the doors…
+          </PlaceWait>
+        </>
       )}
       {shown && onSave && !decorating && (
         <div className="room-cozy">

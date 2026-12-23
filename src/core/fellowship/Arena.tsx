@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from '../Link.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
+import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { navigate } from '../router.ts';
 import { dayLabel } from './fellowship.ts';
 import {
@@ -49,7 +50,13 @@ export function Arena({ source, today }: { source: ChallengeSource; today: strin
     };
   }, [source]);
 
-  if (data === null) return <p className="arena__note">Opening the gates…</p>;
+  if (data === null) {
+    return (
+      <PlaceWait of="answer" className="arena__note">
+        Opening the gates…
+      </PlaceWait>
+    );
+  }
   if (data === 'failed') {
     return (
       <p className="arena__note" role="alert">
