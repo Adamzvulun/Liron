@@ -269,7 +269,10 @@ export function City({
   const residents = residentsOf(subjects);
   return (
     <main className={`city${pan ? ' city--pan' : ''}`}>
-      <h1 className="visually-hidden">Waymark</h1>
+      {/* Focusable for a dialog that closes with nowhere to go back to (useDialogFocus). */}
+      <h1 className="visually-hidden" tabIndex={-1}>
+        Waymark
+      </h1>
       <div className="city__view" ref={ref}>
         {pan && (
           <div

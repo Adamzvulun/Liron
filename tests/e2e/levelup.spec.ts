@@ -1,13 +1,9 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
 
-// The level-up celebration (#19, ADR 0020) had unit tests but no browser test until 2026-11-15:
-// the fake database never levels up, so here one save does.
-test('a round that crosses a level shows the celebration, its new title and what it paid', async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  await signedIn(page);
+/** One Tower round, on a page already in the app, whose save crosses into level 5. */
+async function roundThatLevelsUp(page: Page) {
   await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session`, (route) =>
     route.fulfill({
       json: {
@@ -27,15 +23,32 @@ test('a round that crosses a level shows the celebration, its new title and what
       },
     }),
   );
-  await page.goto('/signal-tower?run=short');
   await page.getByRole('button', { name: /Instant Recognition/ }).click();
   await page.getByRole('button', { name: 'Start round' }).click();
   const keys = page.getByRole('group', { name: 'Letter keys' }).or(page.getByLabel('Letter keys'));
   await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
   await keys.getByRole('button', { name: 'K', exact: true }).click();
-
   const dialog = page.getByRole('dialog', { name: 'Level 5' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
+  return dialog;
+}
+
+/** A move made in the app, as its own links make it. */
+const go = (page: Page, to: string) =>
+  page.evaluate((path) => {
+    history.pushState(null, '', path);
+    dispatchEvent(new Event('wm:navigate'));
+  }, to);
+
+// The level-up celebration (#19, ADR 0020) had unit tests but no browser test until 2026-11-15:
+// the fake database never levels up, so here one save does.
+test('a round that crosses a level shows the celebration, its new title and what it paid', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await signedIn(page);
+  await page.goto('/signal-tower?run=short');
+  const dialog = await roundThatLevelsUp(page);
   await expect(dialog.getByText('Level up!')).toBeVisible();
   // Level 5 is a new title, with "an" before a vowel.
   await expect(dialog.getByText('You are now an Adventurer')).toBeVisible();
@@ -47,4 +60,46 @@ test('a round that crosses a level shows the celebration, its new title and what
   expect(overflow).toBe(0);
   await dialog.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+// The dialog stays while the page behind it changes (the browser's Back), and that page's title
+// took the focus from it (#1184).
+for (const [path, name] of [
+  ['/house', 'Your House'],
+  ['/market', 'Market'],
+] as const) {
+  test(`Back to ${name} under a level-up: focus stays in the dialog`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await signedIn(page);
+    await page.goto('/');
+    await go(page, path);
+    await expect(page.getByRole('heading', { level: 1, name })).toBeFocused();
+    await go(page, '/signal-tower?run=short');
+    const dialog = await roundThatLevelsUp(page);
+    await page.goBack();
+    const title = page.getByRole('heading', { level: 1, name });
+    await expect(title).toBeVisible();
+    const button = dialog.getByRole('button', { name: 'Continue' });
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(title).toBeFocused();
+  });
+}
+
+test('a level-up closed on the square leaves focus on its title', async ({ page }) => {
+  test.setTimeout(60_000);
+  await signedIn(page);
+  await page.goto('/signal-tower?run=short');
+  const dialog = await roundThatLevelsUp(page);
+  await go(page, '/');
+  const button = dialog.getByRole('button', { name: 'Continue' });
+  await expect(button).toBeFocused();
+  await button.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Waymark' })).toBeFocused();
 });
