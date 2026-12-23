@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../../../core/auth/db.ts';
 import { FitWord } from '../ArabicText.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { SpeechError } from '../../../core/speech.ts';
@@ -38,7 +38,7 @@ interface Card {
 type Row = Record<string, unknown>;
 
 /** The kept lines that are due, with their songs read now: a song that's gone is skipped. */
-async function loadCards(db: SupabaseClient, api: SubjectApi): Promise<Card[]> {
+async function loadCards(db: Db, api: SubjectApi): Promise<Card[]> {
   const kept = await db.from('songbook_lines').select('video_id,line').limit(200);
   if (kept.error) throw kept.error;
   const ids = (kept.data as { video_id: string; line: number }[]).map((k) =>
@@ -376,15 +376,7 @@ function CardView({
 }
 
 /** Review of the kept lines that are due (#527): each plays from its video, one word missing. */
-export function SongReview({
-  api,
-  db,
-  onClose,
-}: {
-  api: SubjectApi;
-  db: SupabaseClient;
-  onClose: () => void;
-}) {
+export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onClose: () => void }) {
   const [cards, setCards] = useState<Card[] | 'failed' | null>(null);
   const [all, setAll] = useState<Tries[][]>([]);
   const [saveFailed, setSaveFailed] = useState(false);

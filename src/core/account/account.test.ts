@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deviceStorage } from '../auth/accounts.ts';
 import { deleteAccount, deleteWordOk, MY_TABLES, readMyData } from './account.ts';
@@ -38,7 +38,7 @@ function fake(opts: { signIn?: { error: object | null }; rpc?: { error: object |
       signOut: vi.fn(() => Promise.resolve({})),
     },
   };
-  return { client: client as unknown as SupabaseClient, calls, raw: client };
+  return { client: client as unknown as Db, calls, raw: client };
 }
 
 describe('readMyData', () => {
@@ -103,7 +103,7 @@ describe('readMyData paging', () => {
         return query;
       },
       rpc: () => Promise.resolve({ data: null, error: null }),
-    } as unknown as SupabaseClient;
+    } as unknown as Db;
     const got = (await readMyData(client)).review_cards as typeof all;
     expect(got).toHaveLength(2500);
     expect(new Set(got.map((r) => r.item_id)).size).toBe(2500);
@@ -158,6 +158,19 @@ describe('deleteAccount', () => {
     const { client, raw } = fake();
     raw.auth.signOut.mockRejectedValueOnce(new Error('offline'));
     expect(await deleteAccount(client, 'pw')).toBeNull();
+  });
+
+  it('signs out though the browser refuses the goodbye note (#1210)', async () => {
+    vi.stubGlobal('sessionStorage', {
+      setItem: () => {
+        throw new Error('SecurityError');
+      },
+    });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { client, raw } = fake();
+    expect(await deleteAccount(client, 'pw')).toBeNull();
+    expect(raw.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    logged.mockRestore();
   });
 
   it('stays signed in when the database refuses', async () => {

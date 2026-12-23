@@ -335,7 +335,7 @@
               },
               {
                 "title": "Delete my account",
-                "text": "Removes your account, progress, reviews, room and notes for good. It asks for your password and the word DELETE first, and can’t be undone."
+                "text": "Removes your account, progress, reviews, room and notes for good, and any request to join the testing made with your email. It asks for your password and the word DELETE first, and can’t be undone."
               }
             ],
             "facts": [

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from './auth/db.ts';
 import { reportError } from './errorReport.ts';
 
 vi.stubGlobal('__APP_VERSION__', '9.9.9');
@@ -9,7 +9,7 @@ const fake = (session: object | null, rpc = vi.fn().mockResolvedValue({ error: n
   client: {
     auth: { getSession: async () => ({ data: { session } }) },
     rpc,
-  } as unknown as SupabaseClient,
+  } as unknown as Db,
 });
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
@@ -77,9 +77,7 @@ describe('reportError', () => {
     const { client } = fake({}, vi.fn().mockRejectedValue(new Error('down')));
     expect(() => reportError(new Error('failing call'), client)).not.toThrow();
     await settle();
-    expect(() =>
-      reportError('plain string', { auth: null } as unknown as SupabaseClient),
-    ).not.toThrow();
+    expect(() => reportError('plain string', { auth: null } as unknown as Db)).not.toThrow();
   });
 
   it('blanks quoted text in the message and the stack, and caps the stack’s first line', async () => {
