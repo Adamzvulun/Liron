@@ -245,6 +245,45 @@ test.describe('first-visit cards', () => {
   });
 });
 
+// The book's contents (#975), in the order it is read: page titles under their group.
+const CONTENTS = {
+  'The city': [
+    'Finding your way',
+    'The Notice Board',
+    'The Market',
+    'Your House',
+    'The Fellowship',
+    'The Arena',
+  ],
+  'The guilds': ['The Signal Tower', 'The Caravanserai'],
+  'What you earn': [
+    'XP and levels',
+    'Gold and gems',
+    'Your streak',
+    'The daily goal',
+    'Ranks and achievements',
+  ],
+  'Good to know': ['Songs', 'Your data, and leaving'],
+};
+const PAGES = Object.values(CONTENTS).flat();
+// An entry may say more than its title (#976), so only its start is held.
+const starts = (title: string) => new RegExp(`^${title}`);
+
+function book(page: import('@playwright/test').Page) {
+  const contents = page.getByRole('navigation', { name: 'Pages' });
+  const shown = page.getByRole('article');
+  return {
+    contents,
+    shown,
+    entry: (name: string) => contents.getByRole('button', { name }),
+    title: (name: string) => shown.getByRole('heading', { name, exact: true }),
+    // The links at the foot of a page: the one before and the one after.
+    turn: page.getByRole('navigation', { name: 'Before and after' }),
+    all: page.getByRole('button', { name: '← All pages' }),
+    keeper: page.getByText('Kept by Nour, the lamplighter'),
+  };
+}
+
 // The Guidebook (the-guide.md §3.5, R14–R17; #412).
 test.describe('the Guidebook', () => {
   test('opens from Settings, a page at a time, and Take me there goes to the place', async ({
@@ -296,6 +335,316 @@ test.describe('the Guidebook', () => {
     await expect(card.getByRole('status')).toHaveText(/I’m Nour; I light the lamps here/);
     await card.getByRole('button', { name: 'Skip' }).click();
     await expect(card).toHaveCount(0);
+  });
+
+  test('the contents: Nour keeps the book, and every page is under one of four headings', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.goto('/guidebook');
+    const { contents, keeper } = book(page);
+    await expect(page.getByRole('heading', { level: 1, name: 'Guidebook' })).toBeVisible();
+    await expect(keeper).toBeVisible();
+    await expect(contents.getByRole('heading')).toHaveText(Object.keys(CONTENTS));
+    for (const [group, titles] of Object.entries(CONTENTS)) {
+      await expect(contents.getByRole('list', { name: group }).getByRole('button')).toHaveText(
+        titles.map(starts),
+      );
+    }
+  });
+
+  test('the keyboard’s outline on the open tile stands clear of its gold ring', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'a phone marks no tile until a page is open');
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.goto('/guidebook');
+    const { entry } = book(page);
+    await page.getByRole('link', { name: '← Back to the square' }).focus();
+    await page.keyboard.press('Tab');
+    const tile = entry('Finding your way');
+    await expect(tile).toBeFocused();
+    await expect(tile).toHaveAttribute('aria-current', 'page');
+    const gap = await tile.evaluate((e) => {
+      const { outlineOffset, boxShadow } = getComputedStyle(e);
+      // Each shadow reads "color x y blur spread": the widest spread is the ring's edge.
+      const spreads = [...boxShadow.matchAll(/0px 0px 0px ([\d.]+)px/g)].map((m) => Number(m[1]));
+      return parseFloat(outlineOffset) - Math.max(...spreads);
+    });
+    expect(gap).toBeGreaterThanOrEqual(2);
+  });
+
+  test('a page, the one after, the one before and back: the focus follows the player', async ({
+    page,
+  }, info) => {
+    const phone = info.project.name === 'phone';
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.goto('/guidebook');
+    const { contents, shown, entry, title, turn, all, keeper } = book(page);
+    await expect(contents.getByRole('heading', { name: 'The guilds' })).toBeVisible();
+    // A phone opens at the contents; wide, the first page is there and has taken no focus.
+    if (phone) await expect(shown).toBeHidden();
+    else {
+      await expect(title('Finding your way')).toBeVisible();
+      await expect(title('Finding your way')).not.toBeFocused();
+    }
+    // The page's title has the focus and is on screen.
+    const reading = async (name: string) => {
+      await expect(title(name)).toBeFocused();
+      await expect(title(name)).toBeInViewport();
+    };
+    await entry('Your House').click();
+    await reading('Your House');
+    // On a phone the page has the book to itself.
+    if (phone) {
+      await expect(contents).toBeHidden();
+      await expect(keeper).toBeHidden();
+    }
+    await expect(turn.getByRole('button')).toHaveText([/The Market/, /The Fellowship/]);
+    await turn.getByRole('button', { name: 'After: The Fellowship' }).click();
+    await reading('The Fellowship');
+    await turn.getByRole('button', { name: 'Before: Your House' }).click();
+    await reading('Your House');
+    await turn.getByRole('button', { name: 'Before: The Market' }).click();
+    await reading('The Market');
+    if (phone) {
+      // Back at the contents, a keyboard player is on the entry of the page they were reading.
+      await all.focus();
+      await page.keyboard.press('Enter');
+      await expect(shown).toBeHidden();
+      await expect(entry('The Market')).toBeFocused();
+      await expect(entry('The Market')).toBeInViewport();
+      await page.keyboard.press('Enter');
+    } else {
+      // Wide, the contents never left, and they mark the page that is open.
+      await expect(all).toBeHidden();
+      await expect(entry('The Market')).toHaveAttribute('aria-current', 'page');
+      await entry('The Market').click();
+    }
+    // The same page asked for again: its title takes the focus again.
+    await reading('The Market');
+    // Out to the square and in again: the book starts over.
+    await page.getByRole('link', { name: '← Back to the square' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goBack();
+    await expect(keeper).toBeVisible();
+    if (phone) await expect(shown).toBeHidden();
+    else await expect(title('Finding your way')).toBeVisible();
+  });
+
+  test('“after” reads the whole book in the contents’ order, and both ends stop', async ({
+    page,
+  }, info) => {
+    const phone = info.project.name === 'phone';
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.goto('/guidebook');
+    const { contents, entry, title, turn, all } = book(page);
+    await expect(contents.getByRole('heading', { name: 'The guilds' })).toBeVisible();
+    await entry('Finding your way').click();
+    for (const [i, name] of PAGES.entries()) {
+      await expect(title(name)).toBeVisible();
+      if (i > 0) await expect(title(name)).toBeFocused();
+      const before = PAGES[i - 1];
+      const after = PAGES[i + 1];
+      // Nothing before the first page or after the last, not even a dead button.
+      await expect(turn.getByRole('button')).toHaveText(
+        [before, after].flatMap((t) => (t ? [new RegExp(t)] : [])),
+      );
+      if (before)
+        await expect(
+          turn.getByRole('button', { name: `Before: ${before}`, exact: true }),
+        ).toBeVisible();
+      if (!phone)
+        await expect(contents.locator('[aria-current="page"]')).toHaveText([starts(name)]);
+      if (after) await turn.getByRole('button', { name: `After: ${after}`, exact: true }).click();
+    }
+    // Finished: from the last page, back to the contents at its entry.
+    if (phone) {
+      await all.click();
+      await expect(entry('Your data, and leaving')).toBeFocused();
+      await expect(entry('Your data, and leaving')).toBeInViewport();
+    }
+  });
+
+  test('no link to turn the page until every guild’s chapter is in, its room kept', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    let release = () => {};
+    const line = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/assets/guide-*.js', async (route) => {
+      await line;
+      await route.continue();
+    });
+    await page.goto('/guidebook');
+    const { entry, title, turn } = book(page);
+    await entry('The Arena').click();
+    await expect(title('The Arena')).toBeVisible();
+    // Before the guilds are in, "after" would name a page past them.
+    await expect(turn.getByRole('button')).toHaveCount(0);
+    const room = async () => (await turn.boundingBox())?.height;
+    const before = await room();
+    expect(before).toBeGreaterThanOrEqual(44);
+    release();
+    await expect(turn.getByRole('button', { name: 'After: The Signal Tower' })).toBeVisible();
+    expect(await room()).toBe(before);
+  });
+
+  test('a guild’s chapter that won’t download is left out, heading and all', async ({ page }) => {
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    let missed = 0;
+    await page.route('**/assets/guide-*.js', (route) => {
+      missed++;
+      return route.abort();
+    });
+    await page.goto('/guidebook');
+    const { contents, entry, title, turn } = book(page);
+    // Both guilds’ downloads have failed; before that, the book looks the same while it loads.
+    await expect.poll(() => missed).toBe(2);
+    await expect(contents.getByRole('heading')).toHaveText(
+      Object.keys(CONTENTS).filter((g) => g !== 'The guilds'),
+    );
+    // The book is read straight past the missing pages.
+    await entry('The Arena').click();
+    await turn.getByRole('button', { name: 'After: XP and levels' }).click();
+    await expect(title('XP and levels')).toBeFocused();
+  });
+
+  test('one page at a time below 720 px, two side by side from 720 px', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'sets its own sizes; one run is enough');
+    await page.setViewportSize({ width: 719, height: 900 });
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.goto('/guidebook');
+    const { contents, shown, entry, title, all, keeper } = book(page);
+    await expect(contents.getByRole('heading', { name: 'The guilds' })).toBeVisible();
+    await expect(shown).toBeHidden();
+    // Widened at the contents, as when a phone is turned: the right-hand page is not left blank.
+    await page.setViewportSize({ width: 720, height: 900 });
+    await expect(title('Finding your way')).toBeVisible();
+    await entry('Your House').click();
+    const sideBySide = async () => {
+      await expect(contents).toBeVisible();
+      await expect(title('Your House')).toBeVisible();
+      await expect(all).toBeHidden();
+      const [left, right, name] = await Promise.all(
+        [contents, shown, page.getByRole('heading', { level: 1 })].map((l) => l.boundingBox()),
+      );
+      if (!left || !right || !name) throw new Error('not on screen');
+      expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+      expect(right.y).toBeLessThan(left.y + left.height);
+      // The book's title is on the left-hand page, not across the top of both.
+      expect(name.x + name.width).toBeLessThanOrEqual(right.x);
+    };
+    await sideBySide();
+    await page.setViewportSize({ width: 719, height: 900 });
+    await expect(title('Your House')).toBeVisible();
+    await expect(contents).toBeHidden();
+    await expect(keeper).toBeHidden();
+    await all.click();
+    await expect(contents).toBeVisible();
+    await expect(shown).toBeHidden();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await entry('Your House').click();
+    await sideBySide();
+  });
+
+  // What is wider than the screen, or than its own box.
+  const spills = (page: import('@playwright/test').Page) =>
+    page.evaluate(() => {
+      const edge = document.documentElement.clientWidth;
+      return {
+        sideways: document.documentElement.scrollWidth - edge,
+        cut: [...document.querySelectorAll('main :is(h1, h2, h3, h4, p, li, dt, dd, button, a)')]
+          .filter((e) => {
+            if (!e.checkVisibility()) return false;
+            const r = e.getBoundingClientRect();
+            const inside = e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1;
+            return r.right > edge + 0.5 || r.left < -0.5 || inside;
+          })
+          .map((e) => e.textContent),
+      };
+    });
+
+  for (const { width, large } of [
+    { width: 320, large: false },
+    { width: 412, large: false },
+    { width: 768, large: false },
+    { width: 1280, large: false },
+    { width: 320, large: true },
+  ])
+    test(`at ${width} px${large ? ' with 200% text' : ''} nothing scrolls sideways, on the contents or any page`, async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name !== 'desktop', 'sets its own sizes; one run is enough');
+      await page.setViewportSize({ width, height: 800 });
+      await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+      await page.goto('/guidebook');
+      const { contents, entry, title, turn, all } = book(page);
+      await expect(contents.getByRole('heading', { name: 'The guilds' })).toBeVisible();
+      if (large) {
+        const size = () => entry('Songs').evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+        const usual = await size();
+        // Twice the city's own 112.5%.
+        await page.addStyleTag({ content: ':root { font-size: 225%; }' });
+        expect(await size(), 'the book’s words grow with the player’s').toBeGreaterThan(
+          usual * 1.9,
+        );
+      }
+      expect(await spills(page), 'the contents').toEqual({ sideways: 0, cut: [] });
+      for (const name of PAGES) {
+        await entry(name).click();
+        await expect(title(name)).toBeVisible();
+        await expect(turn).toBeVisible();
+        expect(await spills(page), name).toEqual({ sideways: 0, cut: [] });
+        if (width < 720) await all.click();
+      }
+    });
+
+  test('at 1280 px no line of a page is longer than 75 characters', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the wide screen');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.goto('/guidebook');
+    const { contents, shown, entry, title, turn } = book(page);
+    await expect(contents.getByRole('heading', { name: 'The guilds' })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // The longest line as drawn: each character's box says which line it landed on.
+    const longest = () =>
+      shown.evaluate((article) => {
+        const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        let max = '';
+        let line = '';
+        let bottom = 0;
+        let block: Element | null = null;
+        for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text) {
+          let box = node.parentElement;
+          while (box && getComputedStyle(box).display === 'inline') box = box.parentElement;
+          for (let i = 0; i < node.length; i++) {
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            const r = range.getClientRects()[0];
+            if (!r?.width) continue;
+            if (box !== block || r.top + r.height / 2 > bottom) {
+              block = box;
+              line = '';
+              bottom = r.bottom;
+            }
+            line += node.data.charAt(i);
+            if (line.trim().length > max.length) max = line.trim();
+          }
+        }
+        return max;
+      });
+    for (const name of PAGES) {
+      await entry(name).click();
+      await expect(title(name)).toBeVisible();
+      await expect(turn).toBeVisible();
+      const line = await longest();
+      expect(line.length, `${name}: “${line}”`).toBeLessThanOrEqual(75);
+      // The measure sees real lines, not one letter each.
+      expect(line.length, name).toBeGreaterThan(20);
+    }
   });
 });
 
