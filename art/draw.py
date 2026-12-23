@@ -11,14 +11,16 @@ ART=Path(__file__).resolve().parent; OUT=ART.parent/'src/assets/places'
 # a place's name in the app, and the function that builds it, in rooms.py unless OWN names another
 # script (the square is scene.py's)
 ROOMS=dict(court='court',common='common',ground='ground',lamp='lamp',house='house_room',market='market',arena='stands',notices='notices',
-    radio='radio_room',beacon='beacon')
+    radio='radio_room',beacon='beacon',
+    desk='listening_desk',**{'inn-table':'inn_table','stranger-table':'stranger_table'})
 # the rooms that have a script of their own; the rest are rooms.py's
 OWN=dict(court='inn_rooms.py',common='inn_rooms.py',ground='tower_rooms.py',lamp='tower_rooms.py',market='market.py',arena='yards.py',notices='yards.py',
-    radio='radio.py',beacon='radio.py')
+    radio='radio.py',beacon='radio.py',
+    desk='close_ups.py',**{'inn-table':'close_ups.py','stranger-table':'close_ups.py'})
 # places drawn twice, as <room> and <room>_open, for what changes to be cut out of the difference
 CUTS=dict(court=gate_and_milestone,ground=gate_and_lamps,lamp=light_spark_and_door,beacon=beacon_light)
-# a place shown whole on a card has shapes of its own; the rest fill the screen
-SIZES=dict(beacon=(('w',1200,800),('p',640,800)))
+# a place shown whole on a card has sizes of its own; the rest are 1920 x 1080 and 780 x 1688
+SIZES={'beacon':(('w',1200,800),('p',640,800)),'stranger-table':(('w',1200,800),('p',640,640))}
 
 def scripts_hash():   # tests/places-pictures.test.ts does the same
     h=hashlib.sha256()

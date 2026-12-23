@@ -16,7 +16,7 @@ python3.13 -m venv ~/.venvs/waymark-art
 ```bash
 ~/.venvs/waymark-art/bin/python art/draw.py court
 ```
-Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`, `arena`, `notices` (the wall the Notice Board stands at), `radio`, `beacon`. A room takes under a minute (the courtyard, the Tower's two rooms and the beacon are drawn twice, shut and open). It writes the place's AVIF files to `src/assets/places/` (1920 × 1080 and, for a phone, 780 × 1688; the square 1920 × 1080 and 2560 × 1440; the beacon 1200 × 800 and 640 × 800) and its entry in `places.json`: the color to show until the picture arrives, each picture's size, where its stations are in its pixels, and a hash of the scripts.
+Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`, `arena`, `notices` (the wall the Notice Board stands at), `radio`, `beacon`, `inn-table`, `desk`, `stranger-table`. A room takes under a minute (the courtyard, the Tower's two rooms and the beacon are drawn twice, shut and open). It writes the place's AVIF files to `src/assets/places/` (1920 × 1080 and, for a phone, 780 × 1688; some places have sizes of their own: the square 1920 × 1080 and 2560 × 1440, the beacon 1200 × 800 and 640 × 800, the Stranger’s table 1200 × 800 and 640 × 640) and its entry in `places.json`: the color to show until the picture arrives, each picture's size, where its stations are in its pixels, and a hash of the scripts.
 
 The square's entry has no stations but a `stage`, everything the app lays over the picture, in pixels of a 1920 × 1080 stage whatever size is shown: each place's `outline` to tap (outlines can overlap: stack the links so the one that reaches lowest is on top), its name board (`sign`: center and size), the traveler's `path` from the compass to its door, its `lit` cut-out (a file and its box, faded in over the picture, which is already drawn lit), the two free `plots`, where `you`, `nour` and the `friends` (nearest first) stand, and the `bunting` strings (`from`, `to`, `sag`). Outlines, signs, paths and strings come from the scene; where people stand is as the approved picture has it (`scene.py`).
 
@@ -33,6 +33,8 @@ The Market (`market`) has no stations: only the wares' board lies over it, in th
 The Radio Room (`radio`) stands behind screens of words, so it has no stations and nothing in it changes. `boxes` covers its two pieces of furniture, `desk` and `chest`. On a computer the middle of the floor is bare from x 520 to 1490; on the wall over it, above y 270, hang the clock and the cards, the lightest things there.
 
 The beacon (`beacon`), the finale's picture, is the lamp room at night, seen closer, and is shown whole: 3:2, or 4:5 on a phone's narrow card. It is drawn with the great lamp dark, and the far beacon burning in both states. Its one cut-out, `light`, is the lamp burning, its beam over the sea and its light on the room. It is exactly as large as the picture and centered on it, so lay it at the same place and size and fade it in. `lamp` is the middle of the lamp's glass. `boxes` covers `lamp` and `guildmaster` (she, her chair and the desk; on a phone it ends beyond the picture's right edge).
+
+Three tables from close by (`close_ups.py`) have no stations, only their pictures. `inn-table` (the innkeeper's table) and `desk` (the listening desk) are 1920 × 1080 and 780 × 1688 and lie behind a lesson: fill the screen from the middle (`cover`), no blur and no tint, under one plain layer of `rgb(31 17 10 / 64%)` (`--board-line`). Under it `--cream` words keep 4.5 to 1 even on the lightest pixel; `--cream-soft` words need 70%, or a board of their own. What is worth seeing stands left and right of the middle on a computer, and above and below it on a phone. On the desk's chart and notepad are Morse signals, no letters: the chart starts with the first 15 in the lessons' order, the first two in red. `stranger-table`, for the finale's last card, is 1200 × 800 and, for a phone, 640 × 640: the card is about 300 pixels wide there, and the square makes the people half again as large. Show it whole, with no layer. Its people are A3's, so redraw it after an edit to `art/people/model.py` too: the hash doesn't cover that file.
 
 **After any edit to an `art/*.py` file, redraw every place listed in `places.json`** (and after one to `toon.py`, the people too, below). `tests/places-pictures.test.ts` compares the hashes and fails until you do.
 
@@ -102,6 +104,7 @@ Colors of its own are `PLACES` in the script, written as in `model.py`, each `co
 | `yards.py` | the Arena from inside and the Notice Board's wall |
 | `market.py` | the Market |
 | `radio.py` | the Radio Room, and the beacon with the Guildmaster |
+| `close_ups.py` | the innkeeper's table, the listening desk and the Stranger's table, from close by |
 | `places.py`, `toon.py` | the buildings; the model kit and camera |
 | `ink.py` | inks and colors the render |
 | `corner/draw.py` | the command for Your House from the corner |
