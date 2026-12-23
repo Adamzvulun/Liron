@@ -49,6 +49,16 @@ export function Wardrobe({
   const isSample = (id?: string) => !!id && samples.includes(id) && !ownedIds.includes(id);
   const wearsSample = [...Object.values(look.gear), look.dye].some(isSample);
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  // A piece that is no longer yours to wear (the samples were taken away while this was open)
+  // goes back to what is saved. Other choices stay, and so does the focus on them.
+  const stale = (id: string | undefined, kept?: string) =>
+    !!id && id !== kept && !owned.has(id) && !GEAR.some((g) => g.starter && g.id === id);
+  if (stale(look.dye, saved.dye) || SLOTS.some((s) => stale(look.gear[s.id], saved.gear[s.id]))) {
+    const gear = { ...look.gear };
+    for (const { id } of SLOTS) if (stale(gear[id], saved.gear[id])) gear[id] = saved.gear[id];
+    setLook({ ...look, gear, dye: stale(look.dye, saved.dye) ? saved.dye : look.dye });
+    setStatus('idle');
+  }
   // Compared by content: a reloaded look lists its gear in another order (review, 2026-11-19).
   const changed = lookKey(look) !== lookKey(saved);
   // The look being worn now: a save that answers after another change doesn't say "Saved".
@@ -65,7 +75,8 @@ export function Wardrobe({
   const wear = (slot: SlotId, item?: string) =>
     choose({ ...look, gear: { ...look.gear, [slot]: item } });
   const save = async () => {
-    const sent = look;
+    // Also set here: a look changed because samples went away wasn't chosen through `choose`.
+    const sent = (current.current = look);
     setStatus('saving');
     const ok = await onSave(sent);
     if (current.current === sent) setStatus(ok ? 'saved' : 'failed');

@@ -346,6 +346,15 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       });
       try {
         await store.setAvatar(look);
+        // With the keeper's samples, what was saved may not be what was picked: they may have
+        // gone meanwhile (#1216). Read back what the square should wear.
+        if (before?.sample)
+          try {
+            const { avatar, sample } = await store.profile();
+            if (state.profile) set({ profile: { ...state.profile, avatar, sample } });
+          } catch (e) {
+            console.warn('samples: the saved look couldn’t be read back', e);
+          }
         return true;
       } catch {
         set({ profile: before });

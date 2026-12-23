@@ -184,6 +184,23 @@ describe('the keeper’s sample gear (#1216)', () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it('the square wears no sample when the samples went away before the save', async () => {
+    const { store, turn } = setup();
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    turn(false);
+
+    await player.setAvatar(sampleLook);
+
+    // The starters picked are saved; the sample coat and cap are not worn.
+    expect(player.getSnapshot().profile?.avatar.gear).toEqual({
+      torso: 'tunic',
+      back: 'satchel',
+      hand: 'staff',
+    });
+    expect(player.getSnapshot().profile?.sample).toBeUndefined();
+  });
+
   it('the player’s name plate knows a sample title once it is worn', async () => {
     const { store } = setup();
     const player = createPlayer(store, () => 'UTC');

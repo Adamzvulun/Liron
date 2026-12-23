@@ -432,3 +432,24 @@ test('on the narrowest phone, a long-time player’s purse wraps and keeps the g
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
+
+for (const width of [360, 375]) {
+  test(`a long title takes a line of its own at ${width} px (#1216)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 760 });
+    await signedIn(page, undefined, [], null, [], { title: 'Keeper of the Beacon' });
+    await page.goto('/');
+    await expect(page.locator('.hud__xptext')).toHaveText(/^\d/);
+    await expect(page.locator('.hud__xptext')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.hud__gear')).toBeInViewport({ ratio: 1 });
+    const box = async (part: string) => {
+      const b = await page.locator(`.hud__${part}`).boundingBox();
+      if (!b) throw new Error(`no ${part}`);
+      return b;
+    };
+    const [name, level, title] = [await box('name'), await box('level'), await box('title')];
+    expect(level.y).toBeLessThan(name.y + name.height);
+    expect(title.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+    // One line of its own, not two.
+    expect(title.height).toBeLessThan(name.height * 1.5);
+  });
+}

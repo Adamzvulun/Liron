@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type CSSProperties,
+} from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { Link } from '../Link.tsx';
@@ -100,18 +108,19 @@ function PlayerPlate({
   name: string;
   /** The title worn (#177); '' shows the level's title. */
   title: string;
-  /** The title is one of the keeper's samples (#1216): marked, and allowed a second line. */
+  /** The title is one of the keeper's samples (#1216): marked. */
   sample?: boolean;
   look: Look;
   loaded: boolean;
 }) {
   const { level, into, needed } = levelProgress(xp ?? 0);
   const pct = Math.round((into / needed) * 100);
+  const plate = useFittedPlate();
   return (
     <div className="hud__player">
       <Portrait look={look} />
-      <div className="hud__plate">
-        <div className={`hud__who${sample ? ' hud__who--sample' : ''}`}>
+      <div className="hud__plate" ref={plate}>
+        <div className="hud__who">
           {name && <span className="hud__name">{name}</span>}
           <span className="hud__title">
             {sample ? `${title} (Sample)` : title || titleForLevel(level)}
@@ -134,6 +143,29 @@ function PlayerPlate({
       </div>
     </div>
   );
+}
+
+/**
+ * Gives the plate `hud__plate--stacked` when its one line doesn't fit (only a phone's styles use
+ * it). Measured, because it depends on the name, the title, the XP and the player's text size.
+ */
+function useFittedPlate() {
+  const ref = useRef<HTMLDivElement>(null);
+  const fit = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.classList.remove('hud__plate--stacked');
+    el.classList.toggle('hud__plate--stacked', el.scrollWidth > el.clientWidth);
+  };
+  useLayoutEffect(fit);
+  useEffect(() => {
+    // A turned phone, larger text or a font arriving late: nothing renders again for these.
+    const watch = new ResizeObserver(fit);
+    if (ref.current) watch.observe(ref.current);
+    void document.fonts.ready.then(fit);
+    return () => watch.disconnect();
+  }, []);
+  return ref;
 }
 
 /**

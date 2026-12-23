@@ -56,8 +56,12 @@ export function AchievementWall({
     <Panel title="Achievements" className="trophies">
       <p className="trophies__count" role="status">
         {mine ? (
-          `${earned} of ${all.length} earned` +
-          (samples.length ? `, ${samples.length} of them as samples` : '')
+          `${earned - samples.length} of ${all.length} earned` +
+          (samples.length === 0
+            ? ''
+            : samples.length === 1
+              ? '. The other one is shown as a sample.'
+              : `. The other ${samples.length} are shown as samples.`)
         ) : failed ? (
           <>
             The wall couldn’t be read.{' '}

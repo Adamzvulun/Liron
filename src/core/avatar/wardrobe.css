@@ -173,7 +173,8 @@
 
 .wardrobe__label {
   font-weight: 700;
-  font-size: 15px;
+  /* 15px, and it follows the player's text size, as the "Sample" tag under it does. */
+  font-size: 0.9375rem;
   line-height: 1.2;
 }
 

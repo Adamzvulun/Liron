@@ -146,7 +146,7 @@ test('a keeper tries on sample gear and a sample title, and none of it is ever s
   await page.goto('/');
   await page.goto('/house#trophies');
   const wall = page.getByRole('region', { name: 'Achievements' });
-  await expect(wall.getByText('25 of 25 earned, 24 of them as samples')).toBeVisible();
+  await expect(wall.getByText('1 of 25 earned. The other 24 are shown as samples.')).toBeVisible();
   await expect(wall.getByRole('listitem').filter({ hasText: 'Overspeed' })).toContainText(
     'Sample: not earned yet',
   );
@@ -172,6 +172,55 @@ test('a keeper tries on sample gear and a sample title, and none of it is ever s
   await expect(page.getByText(/^Sample$/)).toHaveCount(0);
   expect(sent.filter((s) => /tarboosh|rose-dye|Quick-Eared|set_title/.test(s))).toEqual([]);
 });
+
+for (const saved of [true, false]) {
+  test(`a Wardrobe left open drops ${saved ? 'saved' : 'unsaved'} samples taken away in another tab`, async ({
+    page,
+    context,
+  }) => {
+    const updates: unknown[] = [];
+    const extras: Extras = { owned: ['cloak'] };
+    await keeper(page, true, extras, updates);
+    await unlock(page);
+    await page.goto('/house#wardrobe');
+    await page.locator('label', { hasText: 'Merchant cloak' }).click();
+    await page.locator('label', { hasText: 'Red tarboosh' }).click();
+    await page.locator('label[title="Rose dye"]').click();
+    await page.locator('label', { hasText: 'Map scroll' }).click();
+    const save = page.getByRole('button', { name: 'Save my look' });
+    if (saved) {
+      await save.click();
+      await expect(page.getByRole('status').filter({ hasText: 'Samples aren’t' })).toBeVisible();
+      // The fake database doesn't keep a look: hand it back what was sent.
+      extras.avatar = (updates[0] as { avatar: unknown }).avatar;
+    }
+
+    const other = await context.newPage();
+    await keeper(other, true);
+    await other.goto('/admin');
+    await other.getByRole('tab', { name: 'Tools' }).click();
+    await other.getByRole('button', { name: 'Take the samples away' }).click();
+    await other.close();
+
+    await expect(page.getByText(/^Sample$/)).toHaveCount(0);
+    for (const name of ['Plain', 'Teal (undyed)'])
+      await expect(page.getByRole('radio', { name }).last()).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Teal (undyed)' })).toBeChecked();
+    for (const slot of ['head', 'hand'])
+      await expect(page.locator(`input[name="gear-${slot}"]`).first()).toBeChecked();
+    // A real choice not yet saved is still there.
+    await expect(page.getByRole('radio', { name: 'Merchant cloak' })).toBeChecked();
+    await expect(page.getByText('The city sees your new look.')).toHaveCount(0);
+    if (saved) await expect(save).toBeDisabled();
+    else {
+      await save.click();
+      await expect(page.getByText('The city sees your new look.')).toBeVisible();
+      expect(updates).toEqual([
+        { avatar: expect.objectContaining({ gear: { torso: 'tunic', back: 'cloak' } }) },
+      ]);
+    }
+  });
+}
 
 test('an ordinary player on the keeper’s browser gets no sample gear or title', async ({
   page,
