@@ -18,6 +18,7 @@
   --arabic-word-phone: calc(52rem / 18);
   --arabic-word: calc(64rem / 18);
   --arabic-hero: calc(84rem / 18);
+  --arabic-score: calc(56rem / 18); /* the score at the end, not Arabic */
   --arabic-run: 1.1em;
   --arabic-model: 1.6em;
   --arabic-spell: 2em;
@@ -361,7 +362,7 @@
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
-  font-size: var(--text-3xl) !important;
+  font-size: var(--arabic-score) !important;
   color: var(--cream);
 }
 

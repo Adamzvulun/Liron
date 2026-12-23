@@ -80,18 +80,25 @@ test.describe('Sending at the telegraph table (#35, #36, #37)', () => {
   });
 });
 
-test('Sending’s buttons have room between them on a phone (#997)', async ({ page }) => {
-  await page.setViewportSize({ width: 412, height: 839 });
-  // Every character learned: all three buttons are there.
-  await signedIn(page, [], [], { unlocked: 41 });
-  await page.goto('/signal-tower?open=sending');
-  const card = page.locator('.lesson__start');
-  await expect(card.getByRole('button', { name: 'Sit at the key' })).toBeVisible();
-  await expect(card.getByRole('button')).toHaveCount(3);
-  const boxes = [];
-  for (const button of await card.getByRole('button').all()) boxes.push(await button.boundingBox());
-  for (let i = 1; i < boxes.length; i++) {
-    const above = boxes[i - 1];
-    expect((boxes[i]?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0))).toBeGreaterThanOrEqual(8);
-  }
-});
+for (const [door, count] of [
+  ['sending', 3],
+  ['lamp', 2],
+  ['watch', 2],
+] as const)
+  test(`the ${door} card’s buttons have room between them on a phone (#997)`, async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 839 });
+    // Every character learned: all the buttons are there.
+    await signedIn(page, [], [], { unlocked: 41 });
+    await page.goto(`/signal-tower?open=${door}`);
+    const card = page.locator('.lesson__start');
+    await expect(card.getByRole('button')).toHaveCount(count);
+    const boxes = [];
+    for (const button of await card.getByRole('button').all())
+      boxes.push(await button.boundingBox());
+    for (let i = 1; i < boxes.length; i++) {
+      const above = boxes[i - 1];
+      expect((boxes[i]?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0))).toBeGreaterThanOrEqual(
+        8,
+      );
+    }
+  });
