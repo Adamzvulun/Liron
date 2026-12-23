@@ -211,3 +211,21 @@ test('a slow sign-in check says so instead of showing an empty screen', async ({
   await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
   await expect(page.getByText('Opening the gates…')).toHaveCount(0);
 });
+
+// A save that rejects (the sign-in can't be stored) must not leave the button busy (#1191).
+test('a new password that can’t be kept says so, and the button works again', async ({ page }) => {
+  await fakeSupabase(page, []);
+  await page.goto(`/${emailLinkFragment('invite')}`);
+  await expect(page.getByRole('heading', { name: 'Set your password' })).toBeVisible();
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await page.getByLabel('New password', { exact: true }).fill('a long new password');
+  await page.getByLabel('Confirm password', { exact: true }).fill('a long new password');
+  const save = page.getByRole('button', { name: 'Save new password' });
+  await save.click();
+  await expect(page.getByText('Couldn’t save the password. Try again.')).toBeVisible();
+  await expect(save).toBeEnabled();
+});

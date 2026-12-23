@@ -965,7 +965,8 @@ for (const [then, leave, after] of [
       await next;
       await route.fallback();
     });
-    await page.getByRole('button', { name: leave }).click();
+    // Not awaited yet: a click waits for the page load it starts, which only `arrive` lets through.
+    const left = page.getByRole('button', { name: leave }).click();
     const onDevice = () => held(other).catch(() => null); // that tab may be starting afresh
     await expect.poll(onDevice).toEqual(after);
     await expect.poll(() => leaving).toBe(true);
@@ -975,5 +976,6 @@ for (const [then, leave, after] of [
     await other.waitForTimeout(1000); // a write would have landed by now
     await expect.poll(onDevice).toEqual(after);
     arrive();
+    await left;
   });
 }

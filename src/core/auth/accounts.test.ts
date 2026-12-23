@@ -595,6 +595,21 @@ describe('switching accounts (#925)', () => {
     log.mockRestore();
   });
 
+  it('still saves a password when site data is blocked (#1191)', async () => {
+    vi.stubGlobal('localStorage', {
+      get length(): number {
+        throw new DOMException('no', 'SecurityError');
+      },
+    });
+    const updateUser = vi.fn(async () => ({ error: null }));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(savePassword({ auth: { updateUser } } as never, 'new password')).resolves.toEqual({
+      error: null,
+    });
+    expect(updateUser).toHaveBeenCalled();
+    log.mockRestore();
+  });
+
   it('a password save on its way doesn’t stop a refused switch putting this account back', async () => {
     onThisDevice(session('A'));
     keptB();

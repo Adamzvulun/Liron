@@ -183,7 +183,10 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
     }
     setBusy(true);
     setError(null);
-    const { error } = await savePassword(supabase, password);
+    const { error } = await savePassword(supabase, password).catch((e: unknown) => {
+      console.error('Waymark: saving the password failed', e);
+      return { error: { code: undefined } };
+    });
     setBusy(false);
     // A password Supabase refuses says why, as Settings does (review, 2026-11-19). Other
     // refusals keep this screen's own words: "sign out and in" means nothing on an invite link.

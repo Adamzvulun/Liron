@@ -145,7 +145,7 @@ const onDevice = (): Session | null => {
  */
 let guard: ((next: Session | null) => boolean) | null = null;
 
-/** The accounts whose password is being saved, one entry a save. */
+/** The accounts that calls in `asOwner` began with, one entry a call. */
 const saves = new Set<{ of: string }>();
 /** The account a failed switch is putting back, over nobody: its save doesn't stand in the way. */
 let restoring = '';
@@ -154,24 +154,37 @@ const stale = (id: string) =>
 class DeviceMoved extends Error {}
 
 /**
- * Saves a new password. auth-js ends by storing the session it began with, so an answer that comes
- * after a Switch or a Sign out, in any tab, stores nothing (#1191). The password is saved anyway.
+ * Runs a sign-in call that ends by storing a session of the account now in. Answered after a Switch
+ * or a Sign out, in any tab, it stores nothing and rejects (#1191).
  */
-export async function savePassword(client: AccountClient, password: string) {
-  const save = { of: onDevice()?.user.id ?? '' };
+export async function asOwner<T>(run: () => Promise<T>): Promise<T> {
+  let of = '';
+  try {
+    of = onDevice()?.user.id ?? '';
+  } catch (e) {
+    console.error('Waymark: the sign-in on this device can’t be read', e); // nothing to guard
+  }
+  const save = { of };
   saves.add(save);
   try {
-    return await client.auth.updateUser({ password });
-  } catch (e) {
-    if (!(e instanceof DeviceMoved)) throw e;
-    console.error('Waymark: password saved for an account no longer signed in here', e);
-    return { error: null };
+    return await run();
   } finally {
     saves.delete(save);
   }
 }
 
-/** The sign-in client's storage: localStorage, behind `guard` and the password saves. */
+/** Saves a new password, which stands even when the late answer's session is refused. */
+export async function savePassword(client: AccountClient, password: string) {
+  try {
+    return await asOwner(() => client.auth.updateUser({ password }));
+  } catch (e) {
+    if (!(e instanceof DeviceMoved)) throw e;
+    console.error('Waymark: password saved for an account no longer signed in here', e);
+    return { error: null };
+  }
+}
+
+/** The sign-in client's storage: localStorage, behind `guard` and `asOwner`. */
 export function deviceStorage() {
   try {
     localStorage.setItem(`${KEY}-probe`, '');
