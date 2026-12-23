@@ -226,8 +226,9 @@ for (const { size, widths } of [
         }),
       );
       expect.soft(onFrame, `on the frame at ${width} px`).toEqual([]);
-      // Every word on one line and on its board, in high contrast too.
-      for (const forcedColors of ['none', 'active'] as const) {
+      // Every word on one line and on its board, in high contrast too. Ordinary colors last, so the
+      // next width's frame check runs in them.
+      for (const forcedColors of ['active', 'none'] as const) {
         await page.emulateMedia({ forcedColors });
         const broken = await page.locator('.sign').evaluateAll((signs) =>
           signs.flatMap((sign) => {
