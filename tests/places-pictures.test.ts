@@ -32,6 +32,25 @@ function scriptsHash(id: string) {
   return hash.digest('hex');
 }
 
+// Read loosely, so that a missing place or cut-out fails on an assertion, not as a TypeError.
+const loose: Partial<
+  Record<
+    string,
+    {
+      pictures: {
+        width: number;
+        height: number;
+        cutouts?: Record<string, { width: number; height: number }>;
+      }[];
+    }
+  >
+> = places;
+const sizes = (id: string) => loose[id]?.pictures.map((p) => [p.width, p.height]);
+const SCREEN = [
+  [1920, 1080],
+  [780, 1688],
+];
+
 describe("the places' pictures (#1036)", () => {
   it('lists some', () => {
     expect(Object.keys(places)).toContain('court');
@@ -45,25 +64,6 @@ describe("the places' pictures (#1036)", () => {
       ['milestone', 'open'],
     ]);
   });
-
-  // Read loosely, so that a missing place or cut-out fails on an assertion, not as a TypeError.
-  const loose: Partial<
-    Record<
-      string,
-      {
-        pictures: {
-          width: number;
-          height: number;
-          cutouts?: Record<string, { width: number; height: number }>;
-        }[];
-      }
-    >
-  > = places;
-  const sizes = (id: string) => loose[id]?.pictures.map((p) => [p.width, p.height]);
-  const SCREEN = [
-    [1920, 1080],
-    [780, 1688],
-  ];
 
   it.each([
     ['market', SCREEN],
@@ -140,9 +140,17 @@ describe('how far a hall’s lamps and cut-outs reach', () => {
     if (way === 'side') return width / 2 / stage;
     return (height / 2 - clearArea(width).top) / (stage / ratio);
   };
-  const halls = Object.entries(places).filter(([, p]) =>
-    p.pictures.some((picture) => picture.height > picture.width),
+  // The hall's frame fills the window, so its rooms are screen-sized, as art/draw.py draws a place
+  // unless it names other sizes: those are scenes shown inside a page (ADR 0071).
+  const halls = Object.entries(places).filter(
+    ([id]) => JSON.stringify(sizes(id)) === JSON.stringify(SCREEN),
   );
+
+  it('checks the four rooms of the halls', () => {
+    expect(halls.map(([id]) => id)).toEqual(
+      expect.arrayContaining(['ground', 'lamp', 'court', 'common']),
+    );
+  });
 
   it.each(halls)('%s keeps within what the frame shows', (id, place) => {
     const past: string[] = [];
