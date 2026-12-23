@@ -67,6 +67,34 @@ test('switches to the other account and back, and forgetting removes it', async 
   expect(await page.evaluate((k) => localStorage.getItem(k), KEPT)).toBeNull();
 });
 
+test('a refused switch says why on the row in its place, which takes the keyboard', async ({
+  page,
+}) => {
+  await signedIn(page);
+  await page.addInitScript(
+    ([key, token, id]) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({ userId: id, name: 'Keeper', access_token: token, refresh_token: 'r' }),
+      );
+    },
+    [KEPT, keeperToken, KEEPER_ID] as const,
+  );
+  await page.route('**/auth/v1/user', (route) =>
+    route.request().headers().authorization === `Bearer ${keeperToken}`
+      ? route.fulfill({ status: 403, json: { code: 'bad_jwt', msg: 'refused' } })
+      : route.fallback(),
+  );
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Switch to Keeper' }).click();
+  const row = page.getByRole('button', { name: 'Another account' });
+  await expect(page.getByText('That account needs you to sign in again.')).toBeVisible();
+  // Focus reads the line out: it is the row's description.
+  await expect(row).toBeFocused();
+  await expect(row).toHaveAccessibleDescription('That account needs you to sign in again.');
+});
+
 test('signing out leaves the other account kept', async ({ page }) => {
   await signedIn(page);
   await page.addInitScript(

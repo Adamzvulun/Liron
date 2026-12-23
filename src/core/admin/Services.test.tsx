@@ -16,9 +16,13 @@ describe('the services in Health', () => {
   });
 
   it('says so while it checks and when the check fails', () => {
-    expect(renderToStaticMarkup(<ServicesView data={null} />)).toContain('role="status"');
+    const checking = renderToStaticMarkup(<ServicesView data={null} />);
+    expect(checking).toContain('role="status"');
+    // Under its own heading, or it reads as part of Usage above it.
+    expect(checking).toMatch(/<h2[^>]*>Services<\/h2>/);
     const failed = renderToStaticMarkup(<ServicesView data="error" />);
     expect(failed).toContain('role="alert"');
+    expect(failed).toMatch(/<h2[^>]*>Services<\/h2>/);
     expect(failed).not.toContain('<li>');
   });
 });

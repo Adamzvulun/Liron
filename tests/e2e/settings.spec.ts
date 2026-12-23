@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
 
@@ -124,4 +125,140 @@ test('the Credits links are big enough to tap (#1001)', async ({ page }) => {
     const box = await page.getByRole('link', { name }).boundingBox();
     expect(box?.height, name).toBeGreaterThanOrEqual(24);
   }
+});
+
+test('a press on the arrow of an open row closes it', async ({ page }) => {
+  const row = page.getByRole('button', { name: 'Password', exact: true });
+  await row.click();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  const arrow = await row.locator('..').locator('.settings__arrow').boundingBox();
+  if (!arrow) throw new Error('no arrow');
+  await page.mouse.click(arrow.x + arrow.width / 2, arrow.y + arrow.height / 2);
+  await expect(row).toHaveAttribute('aria-expanded', 'false');
+});
+
+/** Keeps the matching saves waiting until `answer`; while `fail` is on they then fail. */
+async function heldSaves(page: Page, url: string, method: string) {
+  const saves = { sent: 0, fail: true, answer: () => {} };
+  const held = new Promise<void>((done) => (saves.answer = done));
+  await page.route(url, async (route) => {
+    if (route.request().method() !== method) return route.fallback();
+    saves.sent++;
+    await held;
+    if (!saves.fail) return route.fallback();
+    return route.fulfill({ status: 500, json: { message: 'boom' } });
+  });
+  return saves;
+}
+
+test('a name that fails to save after its row closed says so there, until a save works', async ({
+  page,
+}) => {
+  const saves = await heldSaves(page, '**/rest/v1/profiles*', 'PATCH');
+  const row = page.getByRole('button', { name: 'Name', exact: true });
+  const field = page.getByLabel('Your name');
+  await row.click();
+  await field.fill('Zed');
+  await row.click(); // leaving the field saves, and the row closes
+  await expect.poll(() => saves.sent).toBe(1);
+  saves.answer();
+  const failed = 'Couldn’t save your name. Try again.';
+  await expect(row).toHaveAccessibleDescription(failed);
+  await expect(page.getByText(failed)).toBeVisible();
+
+  saves.fail = false;
+  await row.click();
+  await field.fill('Zee');
+  await field.press('Enter');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await row.click();
+  await expect(row).toHaveAccessibleDescription('Zee');
+  await expect(page.getByText(failed)).toHaveCount(0);
+});
+
+test('a password that fails to save after its row closed says so there, until one is saved', async ({
+  page,
+}) => {
+  const saves = await heldSaves(page, '**/auth/v1/user', 'PUT');
+  const row = page.getByRole('button', { name: 'Password', exact: true });
+  const send = async () => {
+    await page.getByLabel('New password', { exact: true }).fill('a long new password');
+    await page.getByLabel('Confirm password', { exact: true }).fill('a long new password');
+    await page.getByRole('button', { name: 'Save new password' }).click();
+  };
+  await row.click();
+  await send();
+  await expect.poll(() => saves.sent).toBe(1);
+  await row.click();
+  saves.answer();
+  const failed = 'Couldn’t change the password. Try again.';
+  await expect(row).toHaveAccessibleDescription(failed);
+  await expect(page.getByText(failed)).toBeVisible();
+  // Opened again it is said once, by the form's own line.
+  await row.click();
+  await expect(page.getByText(failed)).toHaveCount(1);
+
+  saves.fail = false;
+  await send();
+  await expect(page.getByText('Password changed.', { exact: false })).toBeVisible();
+  await row.click();
+  await expect(row).toHaveAccessibleDescription('');
+  await expect(page.getByText(failed)).toHaveCount(0);
+});
+
+test('a second tap while sharing saves is not taken: the switch ends on what is saved', async ({
+  page,
+}) => {
+  const saves = await heldSaves(page, '**/rest/v1/profiles*', 'PATCH');
+  const share = page.getByRole('switch', { name: 'Share my milestones' });
+  await share.click();
+  await expect(share).toHaveAttribute('aria-busy', 'true');
+  await share.click({ force: true }); // aria-disabled, so Playwright would wait
+  saves.answer();
+  await expect(page.getByText('Couldn’t save that. Try again.')).toBeVisible();
+  await expect(share).toBeChecked();
+  await expect(share).toBeFocused();
+  await expect(share).not.toHaveAttribute('aria-busy');
+  expect(saves.sent).toBe(1);
+});
+
+test('a sharing save whose answer is lost shows what the server holds', async ({ page }) => {
+  await page.route('**/rest/v1/profiles*', (route) => {
+    if (route.request().method() === 'PATCH') return route.fulfill({ status: 500, json: {} });
+    if (!route.request().url().includes('select=share_milestones')) return route.fallback();
+    return route.fulfill({ json: { share_milestones: false } });
+  });
+  const share = page.getByRole('switch', { name: 'Share my milestones' });
+  const read = page.waitForResponse((r) => r.url().includes('select=share_milestones'));
+  await share.click();
+  await read;
+  await expect(share).not.toHaveAttribute('aria-busy');
+  await expect(share).not.toBeChecked();
+  await expect(page.getByText('Couldn’t save that. Try again.')).toHaveCount(0);
+});
+
+test('a tapped row is not left underlined on a phone', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a mouse keeps its hover underline');
+  const row = page.getByRole('button', { name: 'Credits', exact: true });
+  await row.hover(); // a tap leaves the hover behind it
+  await expect(row).toHaveCSS('text-decoration-line', 'none');
+});
+
+test('at 320 px with 200% text no word of a switch’s title is broken', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.addStyleTag({
+    content: ':root { font-size: 225%; }' /* twice the city's own 112.5% */,
+  });
+  const broken = await page.locator('label.settings__press').evaluateAll((labels) =>
+    labels.flatMap((label) => {
+      const text = label.firstChild as Text;
+      return [...text.data.matchAll(/\S+/g)].flatMap((word) => {
+        const range = document.createRange();
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+        return range.getClientRects().length > 1 ? [word[0]] : [];
+      });
+    }),
+  );
+  expect(broken).toEqual([]);
 });

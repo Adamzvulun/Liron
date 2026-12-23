@@ -64,10 +64,13 @@ const Arrow = () => (
 export function OpenRow({
   title,
   note,
+  closedNote,
   children,
 }: {
   title: string;
   note?: ReactNode;
+  /** Takes the line's place while the row is closed: news of what was left running in it. */
+  closedNote?: string;
   children: ReactNode;
 }) {
   const id = useId();
@@ -85,7 +88,7 @@ export function OpenRow({
         >
           {title}
         </button>
-        <Rest id={`${id}-note`} note={note} mark={<Arrow />} />
+        <Rest id={`${id}-note`} note={(!open && closedNote) || note} mark={<Arrow />} />
       </div>
       {open && (
         <div id={`${id}-part`} className="settings__part">
@@ -147,11 +150,14 @@ export function SwitchRow({
   title,
   note,
   checked,
+  busy = false,
   onChange,
 }: {
   title: string;
   note?: ReactNode;
   checked: boolean;
+  /** Saving: it takes no press and keeps the keyboard's place. */
+  busy?: boolean;
   onChange: (on: boolean) => void;
 }) {
   const id = useId();
@@ -171,7 +177,8 @@ export function SwitchRow({
             role="switch"
             aria-describedby={`${id}-note`}
             checked={checked}
-            onChange={(e) => onChange(e.target.checked)}
+            {...(busy && { 'aria-busy': true, 'aria-disabled': true })}
+            onChange={(e) => !busy && onChange(e.target.checked)}
           />
         }
       />

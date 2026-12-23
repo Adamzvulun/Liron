@@ -3,18 +3,23 @@ import { serviceLines, type Services, type ServicesSource } from '../services.ts
 
 /** Which of the site's AI services have a key (#316): the keeper can act on it, a player can't (#969). */
 export function ServicesView({ data }: { data: Services | null | 'error' }) {
-  if (data === null) return <p role="status">Checking services…</p>;
-  if (data === 'error') return <p role="alert">Couldn’t check the services. Try again later.</p>;
   return (
-    <section aria-labelledby="admin-services-h">
+    // Usage's box above, so the two headings match.
+    <section className="admin-usage" aria-labelledby="admin-services-h">
       <h2 id="admin-services-h">Services</h2>
-      <ul className="admin-services">
-        {serviceLines(data).map((s) => (
-          <li key={s.name}>
-            {s.name}: {s.ready ? 'ready' : 'not set up on this site'}
-          </li>
-        ))}
-      </ul>
+      {data === null ? (
+        <p role="status">Checking services…</p>
+      ) : data === 'error' ? (
+        <p role="alert">Couldn’t check the services. Try again later.</p>
+      ) : (
+        <ul className="admin-services">
+          {serviceLines(data).map((s) => (
+            <li key={s.name}>
+              {s.name}: {s.ready ? 'ready' : 'not set up on this site'}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

@@ -64,6 +64,7 @@
 
 /* The title and its line on the left, the arrow or the switch on the right. */
 .settings__row {
+  container-type: inline-size;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -112,9 +113,12 @@
   content: '';
 }
 
-.settings__press:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+/* Only for a mouse: a phone keeps a tapped element hovered. */
+@media (hover: hover) {
+  .settings__press:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .settings__press:focus-visible {
@@ -150,6 +154,8 @@
   fill: none;
   stroke: currentColor;
   stroke-width: 3;
+  /* Turned, it paints above the row's press layer: the press must go through it. */
+  pointer-events: none;
 }
 
 .is-open > .settings__arrow {
@@ -183,6 +189,10 @@
   transition: transform 0.15s;
 }
 
+.settings__switch[aria-disabled='true'] {
+  cursor: wait;
+}
+
 .settings__switch:checked {
   background: var(--teal);
 }
@@ -194,6 +204,15 @@
 .settings__switch:focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
+}
+
+/* Large text on a narrow phone: the switch goes under its title, and words stay whole. */
+@container (max-width: 10em) {
+  .settings__switch {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
 }
 
 /* What a row opens. */

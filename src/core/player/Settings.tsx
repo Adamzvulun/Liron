@@ -71,9 +71,11 @@ export function SettingsPage({
         <div className="settings__columns">
           <div>
             <Group title="You" icon="person">
-              <OpenRow title="Name" note={state.profile && (name || 'Not set yet')}>
-                <NameField name={name} onNameChange={onNameChange} />
-              </OpenRow>
+              <NameRow
+                note={state.profile && (name || 'Not set yet')}
+                name={name}
+                onNameChange={onNameChange}
+              />
             </Group>
             <SoundGroup />
             <FriendsGroup sharing={sharing} invites={invites} />
@@ -90,11 +92,7 @@ export function SettingsPage({
               </OpenRow>
             </Group>
             <Group title="Account" icon="lock">
-              {onPasswordChange && (
-                <OpenRow title="Password">
-                  <PasswordForm onPasswordChange={onPasswordChange} />
-                </OpenRow>
-              )}
+              {onPasswordChange && <PasswordRow onPasswordChange={onPasswordChange} />}
               {switching && <SwitchRows switching={switching} />}
               <PlainRow
                 title="What Adam, who runs Waymark, can see"
@@ -108,6 +106,62 @@ export function SettingsPage({
         </div>
       </Panel>
     </main>
+  );
+}
+
+/**
+ * A save's failure is kept by its row, which outlives the part under it: closing the row doesn't
+ * lose the news. Only the latest try speaks.
+ */
+function useSaveFailure() {
+  const [failed, setFailed] = useState('');
+  const latest = useRef(0);
+  const attempt = async (save: () => Promise<string>) => {
+    const mine = ++latest.current;
+    setFailed('');
+    const said = await save();
+    if (mine === latest.current) setFailed(said);
+    return said;
+  };
+  return { failed, attempt, clear: () => setFailed('') };
+}
+
+function NameRow({
+  note,
+  name,
+  onNameChange,
+}: {
+  note: string | null;
+  name: string;
+  onNameChange: SettingsActions['onNameChange'];
+}) {
+  const { failed, attempt, clear } = useSaveFailure();
+  const save = async (draft: string) =>
+    !(await attempt(async () =>
+      (await onNameChange(draft)) ? '' : 'Couldn’t save your name. Try again.',
+    ));
+  return (
+    <OpenRow title="Name" note={note} closedNote={failed}>
+      <NameField name={name} failed={failed} onEdit={clear} onNameChange={save} />
+    </OpenRow>
+  );
+}
+
+function PasswordRow({
+  onPasswordChange,
+}: {
+  onPasswordChange: NonNullable<SettingsActions['onPasswordChange']>;
+}) {
+  const { failed, attempt } = useSaveFailure();
+  return (
+    <OpenRow title="Password" closedNote={failed}>
+      <PasswordForm
+        failed={failed}
+        onPasswordChange={(password) =>
+          attempt(async () => (await onPasswordChange(password)) ?? '')
+        }
+      />
+    </OpenRow>
   );
 }
 
@@ -135,6 +189,7 @@ function SoundGroup() {
 function FriendsGroup({ sharing, invites }: Pick<SettingsActions, 'sharing' | 'invites'>) {
   const [share, setShare] = useState<{ friends: boolean; on: boolean } | null>(null);
   const [problem, setProblem] = useState('');
+  const [saving, setSaving] = useState(false);
   const [mayInvite, setMayInvite] = useState(false);
   useEffect(() => {
     let live = true;
@@ -165,13 +220,19 @@ function FriendsGroup({ sharing, invites }: Pick<SettingsActions, 'sharing' | 'i
             'Ranks, trials, achievements and long streaks, on the Notice Board. Off removes them all.'
           }
           checked={share.on}
+          busy={saving}
           onChange={(on) => {
             setShare({ ...share, on });
             setProblem('');
-            void sharing.set(on).then((ok) => {
-              if (ok) return;
-              setShare({ ...share, on: !on });
-              setProblem('Couldn’t save that. Try again.');
+            setSaving(true);
+            void sharing.set(on).then(async (ok) => {
+              if (!ok) {
+                // Only the answer may be lost: ask what is held before saying it didn't save.
+                const held = (await sharing.load())?.on ?? !on;
+                setShare({ ...share, on: held });
+                if (held !== on) setProblem('Couldn’t save that. Try again.');
+              }
+              setSaving(false);
             });
           }}
         />
@@ -207,7 +268,9 @@ function SwitchRows({ switching }: { switching: Switcher }) {
       if (m === null) return; // the page is reloading: the button stays off
       setBusy(false);
       setNote(m);
-      setOther(switching.other());
+      const kept = switching.other();
+      setOther(kept);
+      if (other && !kept) setForgot(true);
     });
   };
   return (
@@ -236,11 +299,8 @@ function SwitchRows({ switching }: { switching: Switcher }) {
           />
         </>
       ) : (
-        <OpenRow title="Another account" note="Sign in to a second one on this device">
-          <p className="panel__note" role="status">
-            {note ||
-              'This account stays signed in on this device. Sign in to the other one, then switch between them here.'}
-          </p>
+        <OpenRow title="Another account" note={note || 'Sign in to a second one on this device'}>
+          <p className="panel__note">This account stays signed in. Switch between the two here.</p>
           <Button kind="plain" busy={busy} onClick={() => go(switching.addAnother)}>
             Sign in to another account
           </Button>
@@ -377,12 +437,7 @@ function Invite({ source }: { source: InviteSource }) {
           (docs/process/FRIENDS.md).
         </p>
       )}
-      {ready && (
-        <p className="panel__note">
-          Each link creates one account and works for 7 days. Whoever joins with it becomes your
-          friend.
-        </p>
-      )}
+      {ready && <p className="panel__note">Whoever joins with it becomes your friend.</p>}
       {link && (
         <input
           className="panel__input settings__link"
@@ -424,9 +479,12 @@ const takeFocus = (e: HTMLElement | null) => e?.focus();
 
 /** Changing the password (#324). Opening the row again starts over. */
 function PasswordForm({
+  failed,
   onPasswordChange,
 }: {
-  onPasswordChange: NonNullable<SettingsActions['onPasswordChange']>;
+  failed: string;
+  /** Resolves to '' when saved, else what to tell the player, which `failed` then holds. */
+  onPasswordChange: (password: string) => Promise<string>;
 }) {
   const hintId = useId();
   const [saved, setSaved] = useState(false);
@@ -451,11 +509,7 @@ function PasswordForm({
     setStatus('');
     const refused = await onPasswordChange(password);
     setBusy(false);
-    if (refused) {
-      setStatus(refused);
-      return;
-    }
-    setSaved(true);
+    if (!refused) setSaved(true);
   };
   return (
     <form
@@ -488,7 +542,7 @@ function PasswordForm({
         {busy ? 'Saving…' : 'Save new password'}
       </Button>
       <span className="panel__note" role="status">
-        {status}
+        {status || failed}
       </span>
     </form>
   );
@@ -496,9 +550,13 @@ function PasswordForm({
 
 function NameField({
   name,
+  failed,
+  onEdit,
   onNameChange,
 }: {
   name: string;
+  failed: string;
+  onEdit: () => void;
   onNameChange: SettingsActions['onNameChange'];
 }) {
   const [draft, setDraft] = useState(name);
@@ -513,7 +571,7 @@ function NameField({
   }
   const save = async () => {
     if (!typed || draft.trim() === name) return;
-    setStatus((await onNameChange(draft)) ? 'Saved' : 'Couldn’t save your name. Try again.');
+    setStatus((await onNameChange(draft)) ? 'Saved' : '');
   };
   return (
     <form
@@ -534,13 +592,14 @@ function NameField({
             setDraft(e.target.value);
             setTyped(true);
             setStatus('');
+            onEdit();
           }}
           onBlur={() => void save()}
         />
       </label>
       <span className="panel__note">Shown beside your portrait.</span>
       <span className="panel__note" role="status">
-        {status}
+        {failed || status}
       </span>
     </form>
   );
