@@ -2,6 +2,10 @@
   "states": [
     "trophies"
   ],
+  "size": [
+    3,
+    1
+  ],
   "views": {
     "left": {
       "file": "home-shelf.left.avif",
@@ -40,5 +44,5 @@
       ]
     }
   },
-  "hash": "2d7c46a4dcedadbd5d6951b312372a2e062148f1d233b539e4bbe9a7e3928f1b"
+  "hash": "70d286b72350b2a6a0912a3408492895077ebf0c541a46934ee55741a122eb77"
 }

@@ -462,6 +462,27 @@ test('the figure walks round a piece and never through it, and over a rug', asyn
   await expect.poll(() => inFront(page, 'home:rug')).toBe(true);
 });
 
+test('no piece shows before the walls and floor it stands against', async ({ page }) => {
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route('**/assets/walls-*.avif', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const fetched = new Set<string>();
+  page.on('requestfinished', (request) => {
+    const { pathname } = new URL(request.url());
+    if (/\/home[-.].*\.avif$/.test(pathname)) fetched.add(pathname);
+  });
+  await open(page, STARTER);
+  await expect(pieces(page)).toHaveCount(STARTER.pieces.length);
+  // Hidden pictures are still fetched, so they are there when the walls are.
+  await expect.poll(() => fetched.size).toBe(STARTER.pieces.length);
+  for (const { id } of STARTER.pieces) await expect(piece(page, id)).toBeHidden();
+  arrive();
+  for (const { id } of STARTER.pieces) await expect(piece(page, id)).toBeVisible();
+});
+
 test('a piece’s picture that fails is hidden and said, with a way to try again', async ({
   page,
 }) => {

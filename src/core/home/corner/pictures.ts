@@ -96,7 +96,8 @@ function drawn(p: Placed, states: Readonly<Record<string, string>>): Drawn | nul
   let way: string | undefined;
   if (isFloor(p)) {
     anchor = floorPoint(...p.at);
-    way = isTurn(p.facing) ? p.facing : 'room';
+    // A saved turn with no picture still blocks its squares, so it is drawn as `room`.
+    way = isTurn(p.facing) && views[p.facing] ? p.facing : 'room';
   } else {
     anchor = wallPoint(p.slot);
     way = WALL_PLACES[p.slot]?.wall;

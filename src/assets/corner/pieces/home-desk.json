@@ -1,5 +1,9 @@
 {
   "states": [],
+  "size": [
+    2,
+    1
+  ],
   "views": {
     "room": {
       "file": "home-desk.room.avif",
@@ -61,5 +65,5 @@
       ]
     }
   },
-  "hash": "413d18ebe9ca5ea6adedb918682a21e7556fb94d522be3af42789675aed8fe54"
+  "hash": "ff15b8fbecb59f209bcef7c76819fc8296dffcd5dafd7b5c7076a4d807ca4858"
 }

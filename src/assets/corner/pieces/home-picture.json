@@ -1,5 +1,9 @@
 {
   "states": [],
+  "size": [
+    1,
+    1
+  ],
   "views": {
     "left": {
       "file": "home-picture.left.avif",
@@ -20,5 +24,5 @@
       ]
     }
   },
-  "hash": "55040b0d623a613863d4493f2c66c88ada3f16c14d35f9051814d71b59cd3402"
+  "hash": "d0f59ac531f5fa1dc2d9f8d9eb448d686b6041c566c141e6addfc4aa74c97897"
 }

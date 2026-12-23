@@ -1,5 +1,9 @@
 {
   "states": [],
+  "size": [
+    1,
+    1
+  ],
   "views": {
     "room": {
       "file": "home-stove.room.avif",
@@ -69,5 +73,5 @@
       ]
     }
   },
-  "hash": "8650e6ba97c7124bf3dd6396684819753ff0a2d3b272bf914a3b82fc5fc6e2eb"
+  "hash": "1124698330cc3f046a82f944b25a5fa1d2101b9ad4e51dac07d61d36549941ea"
 }

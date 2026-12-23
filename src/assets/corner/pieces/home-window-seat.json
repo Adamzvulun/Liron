@@ -1,5 +1,9 @@
 {
   "states": [],
+  "size": [
+    3,
+    1
+  ],
   "views": {
     "room": {
       "file": "home-window-seat.room.avif",
@@ -160,5 +164,5 @@
       ]
     }
   },
-  "hash": "4649b74a02c08b0160d10cc7dcb31dd36600a7eca4e205d21f70ae9ee4b15c5b"
+  "hash": "377cb5a85d8b7eacc7cb881554f890894875c25030f96f640d40eae34589ce06"
 }

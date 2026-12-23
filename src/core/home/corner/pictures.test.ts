@@ -78,6 +78,11 @@ describe('the furniture in the corner view (#1017)', () => {
     expect([...scene.hung, ...scene.standing]).toEqual([]);
   });
 
+  it('draws a floor piece saved with a turn it has no picture for as it stands in the room', () => {
+    const [drawn] = roomScene(room({ id: 'home-bench', at: [2, 2], facing: 'away' })).standing;
+    expect(drawn?.href).toContain('home-bench.room');
+  });
+
   it('draws the figure behind a piece or in front of it by its square', () => {
     const { standing } = roomScene(room({ id: 'home:chest', at: [4, 4], facing: 'left' }));
     const order = (col: number, row: number) =>

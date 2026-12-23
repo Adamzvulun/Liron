@@ -2,6 +2,10 @@
   "states": [
     "mail"
   ],
+  "size": [
+    1,
+    1
+  ],
   "views": {
     "left": {
       "file": "home-letterbox.left.avif",
@@ -40,5 +44,5 @@
       ]
     }
   },
-  "hash": "00466435c81c03bee5e72d8d4ef6af070e9fbdebf4e741dcc429e611349e7e2b"
+  "hash": "c0dfd034f681aca903c92fbb93e4994eeadfbe522fcc95518dac2dccbbf6fd5f"
 }

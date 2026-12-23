@@ -1,5 +1,9 @@
 {
   "states": [],
+  "size": [
+    3,
+    4
+  ],
   "views": {
     "room": {
       "file": "home-bed.room.avif",
@@ -53,5 +57,5 @@
       ]
     }
   },
-  "hash": "5f6b66a6871edd7d59ce716f580a8b327f8996031551f159bd80a328a5bb695a"
+  "hash": "1c0995497f81e40fb3cbe06cb6d215864aa6c06d70073f99c8ae8b2433459da2"
 }

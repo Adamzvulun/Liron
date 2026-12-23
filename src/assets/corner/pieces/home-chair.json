@@ -1,5 +1,9 @@
 {
   "states": [],
+  "size": [
+    1,
+    1
+  ],
   "views": {
     "room": {
       "file": "home-chair.room.avif",
@@ -190,5 +194,5 @@
       ]
     }
   },
-  "hash": "63223bbe7583efb82ff053280e22c5f9180ae2227ec51f35f0d12856343f0a07"
+  "hash": "0cba7289096978e157cd722fe81d6dc57461613f14652dec29863516539f4067"
 }

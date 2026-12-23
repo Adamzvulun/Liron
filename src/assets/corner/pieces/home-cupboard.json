@@ -1,5 +1,9 @@
 {
   "states": [],
+  "size": [
+    1,
+    2
+  ],
   "views": {
     "room": {
       "file": "home-cupboard.room.avif",
@@ -45,5 +49,5 @@
       ]
     }
   },
-  "hash": "0d7fde2e36cc9e79be117130437fd5db6694c605979bfae85825820aa88695bd"
+  "hash": "0eaec71d91c1a8bb06add3492fa4cd10d06446b5c7ae618cb8876271c27c6321"
 }

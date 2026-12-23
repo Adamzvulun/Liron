@@ -258,6 +258,8 @@ export function CornerRoom({
       data-piece={id}
       data-state={state}
       {...picture(href)}
+      // Nothing hangs or stands on a room that isn't there.
+      {...(!shown && { visibility: 'hidden' })}
       x={x}
       y={y}
       width={width}

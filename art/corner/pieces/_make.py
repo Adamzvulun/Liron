@@ -66,7 +66,7 @@ def make(name):
     OUT.mkdir(parents=True,exist_ok=True)
     for old in OUT.glob(f'{name}.*.avif'): old.unlink()
     for file,img in shots.items(): img.save(OUT/file,quality=60); print(file,img.size,(OUT/file).stat().st_size)
-    (OUT/f'{name}.json').write_text(json.dumps(dict(states=states,views=views,hash=stamp),indent=2)+'\n')
+    (OUT/f'{name}.json').write_text(json.dumps(dict(states=states,size=data['size'],views=views,hash=stamp),indent=2)+'\n')
 
 if __name__=='__main__':
     if sys.argv[1:2]==['--render']: render(*sys.argv[2:])

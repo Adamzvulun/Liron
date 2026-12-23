@@ -41,7 +41,7 @@ One new file, `art/corner/pieces/<id>.py`, the id as in `content/core/home.json`
 ~/.venvs/waymark-art/bin/python art/corner/pieces/_make.py home-chest   # no name: every piece
 ```
 
-It writes the pictures and `<id>.json` (each picture's box from its anchor, and a floor piece's shadow) into `src/assets/corner/pieces/`. Run `npx vitest run tests/corner-furniture-pictures.test.ts` (it fails for a piece in `home.json` that has no pictures), and look at it at `/house?view=corner`. `home-chest.py` and `home-lantern.py` are simple examples.
+It writes the pictures and `<id>.json` (the size it was drawn at, each picture's box from its anchor, and a floor piece's shadow) into `src/assets/corner/pieces/`. Run `npx vitest run tests/corner-furniture-pictures.test.ts` (it fails for a piece in `home.json` that has no pictures), and look at it at `/house?view=corner`. `home-chest.py` and `home-lantern.py` are simple examples.
 
 The file holds `piece(state=None)`, which draws the model with `toon.py`, and only for a piece with a second picture `STATES`, such as `('lit',)`: `piece` is then also called with each one. A piece has one state at most that the app shows at a time. Size, place and turns are read from `home.json`, never repeated here.
 
