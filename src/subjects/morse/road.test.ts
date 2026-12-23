@@ -10,6 +10,7 @@ import {
   MORSE_ROAD_CHAPTERS,
   morseDone,
   morseRoad,
+  morseChallenges,
 } from './road.ts';
 import { PROSIGNS } from './words.ts';
 
@@ -215,5 +216,26 @@ describe('The Silent Beacon as a road', () => {
       why: 'contract',
       door: 'radio',
     });
+  });
+});
+
+describe('which rounds a friend’s challenge can be taken on in (#1170)', () => {
+  const at = (more: object) => morseChallenges({ ...NEW_PROGRESS, unlocked: 9, ...more });
+
+  it('the Codebook locked: both rounds name the Gatekeeper, the first lock', () => {
+    const why =
+      'The Codebook is locked. Pass the Gatekeeper, chapter I’s trial, in the Signal Tower, to open it.';
+    expect(at({ trials: [] })).toEqual({ words: why, rush: why });
+  });
+
+  it('no digit yet: only the rush is locked, by the first digit and its chapter', () => {
+    expect(at({ trials: [1] })).toEqual({
+      words: null,
+      rush: 'The rush opens with your first digit (5, in chapter 3): every callsign has one.',
+    });
+  });
+
+  it('with a digit both are open', () => {
+    expect(at({ trials: [1, 2], unlocked: 24 })).toEqual({ words: null, rush: null });
   });
 });
