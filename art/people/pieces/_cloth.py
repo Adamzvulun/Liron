@@ -56,11 +56,11 @@ def neck(): loft([(TOP-.05,.09,.09),(TOP+.12,.085,.085,0,-.01)],'neck',.6)
 def depth(z,w,flare=0,hem=HEM):
     if z>=HEM or not flare: return at_height(z,w,2)
     a,b=.23+(HEM-hem)*.1,rings(w)[0][2]; return a+(b-a)*(z-hem)/(HEM-hem)
-def band(w,z0,z1,c,x0=0,x1=None,half=.03,side=-1,lw=.6,flare=0,hem=HEM,id=None,half1=None):
-    """a strip lying on the garment's front (side -1) or back (1), from (x0, z0) up to (x1, z1)"""
+def band(w,z0,z1,c,x0=0,x1=None,half=.03,side=-1,lw=.6,flare=0,hem=HEM,id=None,half1=None,proud=0):
+    """a strip lying on the garment's front (side -1) or back (1), from (x0, z0) up to (x1, z1); proud lifts it off another strip lying there"""
     x1=x0 if x1 is None else x1; half1=half if half1 is None else half1
     zs=sorted({z0,z1,*(z for z in(HEM,up(.25),up(.7),up(.93)) if z0<z<z1)}); t=lambda z:(z-z0)/(z1-z0)
-    loft([(z,half+(half1-half)*t(z),.014,x0+(x1-x0)*t(z),side*(depth(z,w,flare,hem)+.004)) for z in zs],c,lw,id=id)
+    loft([(z,half+(half1-half)*t(z),.014,x0+(x1-x0)*t(z),side*(depth(z,w,flare,hem)+.004+proud)) for z in zs],c,lw,id=id)
 def hoop(w,z0,z1,c,lw=.7,grow=.012,flare=0,hem=HEM):
     """a strip all the way round: a belt, a hem's trim"""
     def half(z): return at_height(z,w,1) if z>=HEM or not flare else flare*w+(rings(w)[0][1]-flare*w)*(z-hem)/(HEM-hem)

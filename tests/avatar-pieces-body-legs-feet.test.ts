@@ -159,6 +159,19 @@ describe('clothes, legs and feet of the new people (#1020)', () => {
     expect(covered(far), 'far side').toBe(false);
   });
 
+  // Open down the front: the chest’s middle is left to whatever is worn under the shawl.
+  it.each([
+    ['front', [0, -170]],
+    ['sit', [2, -144]],
+  ] as const)('leaves the shawl open down the middle, %s, on every build', (view, [x, y]) => {
+    for (const { id: build } of BUILDS) {
+      const body = (views('shawl', build)[view]?.body ?? []) as { place: string; d: string }[];
+      expect(body.length, build).toBeGreaterThan(0);
+      const over = body.filter((s) => s.place.startsWith('shawl') && inside(rings(s.d), x, y));
+      expect(over, build).toEqual([]);
+    }
+  });
+
   it.each([false, true])('lays trousers, then boots, then the tunic (sitting: %s)', (sit) => {
     const ids = ['sirwal', 'boots', 'tunic'] as const;
     const pieces = Object.fromEntries(
