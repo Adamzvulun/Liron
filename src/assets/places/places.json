@@ -1,50 +1,414 @@
 {
-  "court": {
-    "ground": "#dab682",
-    "hash": "3df4c34b3c356379da4851157fa1f576fd23c8039006534ace71fdb6268b037a",
+  "common": {
+    "ground": "#b17544",
+    "hash": "0fd866a1f044d64943c80b5c41ebb22a3def71a5c3d396aadbbd3545143ddfe2",
     "pictures": [
       {
-        "file": "court-1920.avif",
+        "boxes": {
+          "coffee": [
+            151,
+            581,
+            530,
+            834
+          ],
+          "innkeeper": [
+            550,
+            533,
+            840,
+            754
+          ],
+          "singer": [
+            1200,
+            261,
+            1447,
+            578
+          ],
+          "storyteller": [
+            1314,
+            678,
+            1806,
+            853
+          ]
+        },
+        "file": "common-1920.avif",
         "height": 1080,
         "stations": {
-          "fountain": [
-            1265,
-            610
+          "coffee": [
+            348,
+            768
           ],
-          "scribe": [
-            395,
-            815
+          "innkeeper": [
+            695,
+            675
           ],
-          "slate": [
-            640,
-            575
+          "singer": [
+            1280,
+            546
           ],
-          "well": [
-            1590,
-            805
+          "storyteller": [
+            1560,
+            768
+          ],
+          "trial": [
+            660,
+            387
           ]
         },
         "width": 1920
       },
       {
+        "boxes": {
+          "coffee": [
+            62,
+            960,
+            317,
+            1129
+          ],
+          "innkeeper": [
+            92,
+            692,
+            308,
+            858
+          ],
+          "singer": [
+            534,
+            601,
+            706,
+            822
+          ],
+          "storyteller": [
+            426,
+            1026,
+            754,
+            1140
+          ]
+        },
+        "file": "common-780.avif",
+        "height": 1688,
+        "stations": {
+          "coffee": [
+            195,
+            1085
+          ],
+          "innkeeper": [
+            200,
+            799
+          ],
+          "singer": [
+            590,
+            800
+          ],
+          "storyteller": [
+            590,
+            1085
+          ],
+          "trial": [
+            200,
+            531
+          ]
+        },
+        "width": 780
+      }
+    ]
+  },
+  "court": {
+    "ground": "#d6b180",
+    "hash": "0fd866a1f044d64943c80b5c41ebb22a3def71a5c3d396aadbbd3545143ddfe2",
+    "pictures": [
+      {
+        "boxes": {
+          "fountain": [
+            1103,
+            381,
+            1427,
+            686
+          ],
+          "milestone1": [
+            1033,
+            810,
+            1097,
+            901
+          ],
+          "milestone2": [
+            828,
+            790,
+            892,
+            881
+          ],
+          "milestone3": [
+            818,
+            693,
+            882,
+            784
+          ],
+          "milestone4": [
+            1023,
+            700,
+            1087,
+            791
+          ],
+          "milestone5": [
+            843,
+            590,
+            907,
+            681
+          ],
+          "milestone6": [
+            1018,
+            590,
+            1082,
+            681
+          ],
+          "milestone7": [
+            828,
+            470,
+            892,
+            561
+          ],
+          "milestone8": [
+            1033,
+            470,
+            1097,
+            561
+          ],
+          "scribe": [
+            148,
+            619,
+            652,
+            873
+          ],
+          "slate": [
+            548,
+            265,
+            722,
+            500
+          ],
+          "well": [
+            1455,
+            504,
+            1725,
+            815
+          ]
+        },
+        "cutouts": {
+          "milestone": {
+            "file": "court-milestone-1920.avif",
+            "height": 72,
+            "width": 72
+          },
+          "open": {
+            "file": "court-open-1920.avif",
+            "height": 380,
+            "width": 300
+          }
+        },
+        "file": "court-1920.avif",
+        "height": 1080,
+        "stations": {
+          "doorway": [
+            960,
+            325
+          ],
+          "fountain": [
+            1265,
+            608
+          ],
+          "gate": [
+            960,
+            310
+          ],
+          "milestone1": [
+            1065,
+            841
+          ],
+          "milestone2": [
+            860,
+            821
+          ],
+          "milestone3": [
+            850,
+            724
+          ],
+          "milestone4": [
+            1055,
+            731
+          ],
+          "milestone5": [
+            875,
+            621
+          ],
+          "milestone6": [
+            1050,
+            621
+          ],
+          "milestone7": [
+            860,
+            501
+          ],
+          "milestone8": [
+            1065,
+            501
+          ],
+          "scribe": [
+            395,
+            769
+          ],
+          "slate": [
+            640,
+            490
+          ],
+          "well": [
+            1590,
+            769
+          ]
+        },
+        "width": 1920
+      },
+      {
+        "boxes": {
+          "fountain": [
+            500,
+            602,
+            704,
+            794
+          ],
+          "milestone1": [
+            453,
+            983,
+            495,
+            1044
+          ],
+          "milestone2": [
+            345,
+            983,
+            387,
+            1044
+          ],
+          "milestone3": [
+            345,
+            920,
+            387,
+            981
+          ],
+          "milestone4": [
+            399,
+            920,
+            441,
+            981
+          ],
+          "milestone5": [
+            453,
+            920,
+            495,
+            981
+          ],
+          "milestone6": [
+            447,
+            645,
+            489,
+            706
+          ],
+          "milestone7": [
+            369,
+            645,
+            411,
+            706
+          ],
+          "milestone8": [
+            291,
+            645,
+            333,
+            706
+          ],
+          "scribe": [
+            19,
+            987,
+            341,
+            1146
+          ],
+          "slate": [
+            103,
+            567,
+            239,
+            753
+          ],
+          "well": [
+            504,
+            902,
+            696,
+            1123
+          ]
+        },
+        "cutouts": {
+          "milestone": {
+            "file": "court-milestone-780.avif",
+            "height": 72,
+            "width": 72
+          },
+          "open": {
+            "file": "court-open-780.avif",
+            "height": 290,
+            "width": 210
+          }
+        },
         "file": "court-780.avif",
         "height": 1688,
         "stations": {
+          "doorway": [
+            390,
+            536
+          ],
           "fountain": [
-            590,
-            900
+            602,
+            745
+          ],
+          "gate": [
+            390,
+            446
+          ],
+          "milestone1": [
+            474,
+            1003
+          ],
+          "milestone2": [
+            366,
+            1003
+          ],
+          "milestone3": [
+            366,
+            940
+          ],
+          "milestone4": [
+            420,
+            940
+          ],
+          "milestone5": [
+            474,
+            940
+          ],
+          "milestone6": [
+            468,
+            665
+          ],
+          "milestone7": [
+            390,
+            665
+          ],
+          "milestone8": [
+            312,
+            665
           ],
           "scribe": [
-            200,
-            1290
+            182,
+            1085
           ],
           "slate": [
-            170,
-            880
+            175,
+            745
           ],
           "well": [
-            610,
-            1290
+            600,
+            1090
           ]
         },
         "width": 780
@@ -53,7 +417,7 @@
   },
   "square": {
     "ground": "#ceaa84",
-    "hash": "3df4c34b3c356379da4851157fa1f576fd23c8039006534ace71fdb6268b037a",
+    "hash": "0fd866a1f044d64943c80b5c41ebb22a3def71a5c3d396aadbbd3545143ddfe2",
     "pictures": [
       {
         "file": "square-1920.avif",

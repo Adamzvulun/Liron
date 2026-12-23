@@ -146,32 +146,6 @@ def milestone(lit,k=1):
     with at(k=k): plate(0,0,0,arch(0,0,.46,.86),[],.3,'#BDB0A0'); cyl(0,0,0,.38,.08,'#A89A88',n=8,smooth=False); disc(0,-.17,.56,.12,.05,'#FFD36A' if lit else '#7C7168',.7); 
 def path(c,pts,w=.72): route(c,pts,None,w)
 def planter(x,y,r=.5,c='#6B9443',s=1): lathe(x,y,0,[(r*.62,0),(r*.95,r),(r*1.05,r),(r*1.05,r*1.15),(r*.9,r*1.15)],'#C2703F',20); bush(x,y,r*.95,r,c,s)
-def court(c=None):
-    """the Caravanserai's courtyard"""
-    if P:
-        c=Cam(p=30,ortho=9.2); base=640; o=warm; y=c.G(0,base)[1]; W=bay(c,base,5.6,12); h1,h2=3.0,2.6
-        with W[0][1]: arcade(5.6,h1,h2,o,3,1,(0,)); gate(1.9,3.5,o,2.7,4.9)
-        for i in(1,2):
-            with W[i][1]: arcade(12,h1,h2,o,6,None,(0,3) if i==1 else (4,1))
-        path(c,[(390,650),(385,820),(370,1010),(450,1230),(430,1480),(410,1760)],.62)
-        S=dict(slate=(170,880),fountain=(590,900),scribe=(200,1290),well=(610,1290)); M=[(480,745),(290,960),(430,1120),(385,1400)]; pots=[(30,760),(752,745)]; k=1.12
-    else:
-        c=Cam(p=30,ortho=20); base=470; o=warm; W=bay(c,base,8.4,17); h1,h2=2.7,2.3
-        with W[0][1]: arcade(8.4,h1,h2,o,3,1,(0,2)); gate(2.3,3.9,o,3.2,5.0)
-        for i in(1,2):
-            with W[i][1]: arcade(17,h1,h2,o,7,None,(1,4) if i==1 else (5,2))
-        path(c,[(960,480),(985,590),(900,720),(1010,880),(960,1010),(900,1200)],.8)
-        S=dict(slate=(640,575),fountain=(1265,610),scribe=(395,815),well=(1590,805)); M=[(1050,545),(850,650),(1085,745),(850,850),(1115,945)]; pots=[(560,500),(1370,500),(60,770),(1870,790),(1290,960),(660,960)]; k=1.12
-    for n,(px,py) in S.items():
-        with c.at(px,py,dict(slate=22,fountain=0,scribe=-18 if P else 26,well=-20)[n],k): dict(slate=slate,fountain=fountain,scribe=scribe,well=well)[n]()
-    for i,(px,py) in enumerate(M):
-        with c.at(px,py): milestone(i<2)
-    for i,p in enumerate(pots): X,Y=c.G(*p); planter(X,Y,.5,s=i+2)
-    y=c.G(0,base)[1]; z=h1+h2-.25; cs=(RED,TEAL,GOLD,'#7A5A9C'); w=2.8 if P else 4.2; corners(c,base,2*w,h1+h2+.55,o['sand'])
-    for s in(-1,1):
-        L=3.0 if P else 7.6; a=(s*(1.3 if P else 1.55),y-.75,z); b=(s*(w+L*.707-.25),y-L*.707-.25,z); bunting(a,b,cs[::s],4 if P else 7,.7 if P else 1.0)
-        for q_ in(a,b): ball(*q_,.09,DARK,lw=.7)
-    tiles('#E6C48E','#E2BF88',5.6 if P else 8.4,y); roofs(c,5.6 if P else 8.4,y); return c,SUN,S
 def plaster(w,h,c,holes=(),dado='#8A5530',dh=.85,rail=DARK):
     """an indoor wall: plaster above, boards below"""
     plate(0,.15,0,rect(0,-.3,w,h+.3),list(holes),.3,c,inside=tint(c,.82)); 
@@ -219,38 +193,6 @@ def put(c,S,**f):
     for n,(px,py,rz,k,g) in f.items():
         S[n]=(px,py)
         with c.at(px,py,rz,k): g()
-def common():
-    """the Caravanserai's common room, with the courtyard through its arches"""
-    B,L,base=(4.6,12,640) if P else (7.6,17,470); c=Cam(p=30,ortho=9.2 if P else 20); W=bay(c,base,B,L); y=c.G(0,base)[1]; h=5.6 if P else 5.0; wall='#EFCB90'; S={}
-    a=arch(0,-.2,3.0,4.7,.3) if P else arch(0,-.2,4.6,4.6,.15)
-    with W[0][1]:
-        plaster(B,h,wall,[a])
-        out=arch(0,-.2,(3.0 if P else 4.6)+.5,(4.7 if P else 4.6)+.25,.3 if P else .15)[::-1]; inn=a[::-1]
-        for i in range(1,len(out)-2,2):
-            m,n,o_,d=out[i],out[min(i+2,len(out)-1)],inn[min(i+2,len(inn)-1)],inn[i]; add([(p[0],-.06,p[1]) for p in(m,d,o_,n)],[(0,1,2,3)],RED if (i//2)%2 else '#F7E2B4',.6)
-        aw,sp=(3.0,2.45) if P else (4.6,1.65)
-        for t in(-1,1): [box(t*(aw/2+.125),-.05,sp*k/5,.25,.06,sp/5,RED if k%2 else '#F7E2B4',.6) for k in range(5)]
-        with at(-.75 if P else -1.3,1.5,.02,0,.42 if P else .52): fountain()
-        with at(0,3.1,.02,0,.62 if P else .7): arcade(14,2.7,2.3,warm,7,3,(1,5)); gate(2.0,3.0,warm,2.8,3.9)
-    for i in(1,2):
-        n=3 if P else 4; 
-        with W[i][1]:
-            plaster(L,h,wall); X=[-L/2+L*(j+.5)/(n+1)+.3 for j in range(n+1)]
-            for x in X:
-                plate(x,-.04,1.5,arch(0,-.12,1.5,2.5,.3),[],.14,DARK); plate(x,-.1,1.5,arch(0,0,1.22,2.2,.3),[],.1,'#FFC24D',em=.55,lw=.7)
-                for k in range(-1,3):
-                    for t in(-1,1): beam((x-.6,-.18,2.2+k*.5-.4*t),(x+.6,-.18,2.2+k*.5+.4*t),.055,DARK,.03,lw=0) if -1<k<2 or k==0 else None
-                box(x,-.2,1.3,1.7,.4,.12,DARK,.8)
-            if L>12 or 1:
-                for x in [(p+r)/2 for p,r in zip(X,X[1:])]: plate(x,-.07,2.0,rect(0,0,.8,1.5),[],.08,RED if i==1 else TEAL,.9); plate(x,-.12,2.12,rect(0,0,.56,1.26),[],.03,GOLD,.5); plate(x,-.14,2.22,rect(0,0,.42,1.06),[],.03,RED if i==1 else TEAL,.5); box(x,-.08,3.5,1.0,.08,.08,DARK,.7)
-    with at(0,y): quad(-9,9,.2,9,.012,'#E6C48E',.8)
-    if P: put(c,S,inn=(185,890,20,1.05,innkeeper),singer=(610,900,0,1.1,oud),coffee=(190,1290,0,1.12,coffee),story=(595,1290,12,.95,storyteller)); rr=(395,1120,3.4); hang=((250,430),(530,430))
-    else: put(c,S,inn=(660,630,20,1.12,innkeeper),singer=(1280,640,0,1.2,oud),coffee=(370,820,0,1.25,coffee),story=(1560,815,14,1.12,storyteller)); rr=(960,800,3.5); hang=((560,250),(1360,250),(300,400),(1620,400))
-    x,yy=c.G(rr[0],rr[1]); round_rug(x,yy,rr[2],'#A8382E','#C8453A',GOLD)
-    for px,py in hang: x,yy=c.G(px,py+230); hanging(x,yy,2.6 if P else 2.7,1.5)
-    with at(0,0): pass
-    F0=len(F); boards('#B97B48'); 
-    return c,SUN,S
 def drum(r,h,cc,a0=-5,a1=185,n=40,hole=None):
     """the inside of a round stone wall"""
     v=[];f=[]
