@@ -39,6 +39,7 @@ export const PHONE_SPECS = [
   'place-picture',
   'place-waits',
   'places',
+  'reload-unsaved',
   'settings',
   'smoke',
   'song',

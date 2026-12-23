@@ -1,13 +1,13 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { WaymarkPost } from './auth/Scenes.tsx';
 import { reportError } from './errorReport.ts';
-import { Button } from './ui/Button.tsx';
+import { Reload } from './ui/Reload.tsx';
 import { reloadIfStale } from './staleTab.ts';
 
 /**
  * If a screen throws while drawing, show a way back instead of a blank page (2026-11-04 QA
- * review, B3). Progress is saved by each activity as it finishes, so reloading loses nothing
- * already saved.
+ * review, B3). Progress is saved by each activity as it finishes; a save that hasn't got through
+ * is said before anything leaves the page (#1224).
  */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -31,10 +31,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
         </h1>
         <WaymarkPost lit={false} />
         <p className="place-screen__soon wood-board">
-          Your saved progress is safe. <a href="/">Back to the square</a>{' '}
-          <Button kind="plain" onClick={() => window.location.reload()}>
-            Reload
-          </Button>
+          Your saved progress is safe.{' '}
+          <Reload
+            home
+            anyway
+            warning="Your last round isn’t saved yet. Reloading or going back to the square now would lose it."
+          />
         </p>
       </main>
     );
@@ -67,9 +69,7 @@ export class PlaceBoundary extends Component<
     return (
       <p className="place__loading" role="alert">
         {this.props.what ?? 'This place'} couldn’t open. Your saved progress is safe.{' '}
-        <Button kind="plain" onClick={() => window.location.reload()}>
-          Reload
-        </Button>
+        <Reload anyway />
       </p>
     );
   }

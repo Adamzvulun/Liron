@@ -6,7 +6,7 @@ import { Avatar } from '../../avatar/Avatar.tsx';
 import type { Look } from '../../avatar/looks.ts';
 import { AVATAR_BOX } from '../../avatar/paint.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
-import { Button } from '../../ui/Button.tsx';
+import { Reload } from '../../ui/Reload.tsx';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
 import { parseLayout, ROOM, STARTER, type Layout } from '../layout.ts';
 import { findPath, type Cell } from '../path.ts';
@@ -283,10 +283,7 @@ export function CornerRoom({
           {lost
             ? 'The room’s pictures couldn’t be loaded.'
             : 'Your room couldn’t be read, so this one is plain.'}{' '}
-          Check your connection.{' '}
-          <Button kind="plain" onClick={() => window.location.reload()}>
-            Reload
-          </Button>
+          Check your connection. <Reload />
         </p>
       )}
     </main>
