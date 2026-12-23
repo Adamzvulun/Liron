@@ -147,15 +147,26 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 
 ## Locally
 
-The same steps are `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run e2e` (see the README).
+**What runs when (#1101).** Nobody runs the same suite twice on one commit: a second run of the same tests proves nothing new.
 
-**The local checks before a PR, in order** (read the full output; never hide failures with `tail`; `npx vitest run` includes `supabase/tests`, and its PGlite suites time out at 4 workers here). CI runs the whole browser suite on every PR and is the merge gate (Adam, 2026-12-09):
-`pkill -f "vite preview"; npx tsc -b; npx eslint .; npx prettier --check .; npx vitest run --maxWorkers=2; TZ=UTC npx vitest run --maxWorkers=2`
-- **Code changes** add Playwright on what the change touches: `npx playwright test --only-changed=origin/dev --trace off` (changed spec files) plus the spec files for the area you changed (`npx playwright test tests/e2e/<area>*.spec.ts --trace off`). A change to the shell, routing or shared UI runs everything.
+| When | Who | What runs |
+|---|---|---|
+| While building | builder | the test files of the area |
+| Before the pull request | builder, once | lint, types, all unit and database tests once, and the browser specs of the area (more for shared UI, below) |
+| Review | reviewer | only a test that settles a doubt: GitHub runs the rest on that commit |
+| Players see the change | tester | the journeys and the specs near the change |
+| Pull request into `dev` | GitHub | everything but the accessibility checks and the phone half of most specs; no browser tests when [nothing can reach the app](#what-skips-the-browser-1109) |
+| After merges into `dev` | GitHub | [the checkpoint](#the-checkpoint-on-dev-1109): all of it, phone and computer, and the unit tests in a far time zone |
+| Release into `main` | GitHub | everything, phone and computer |
+
+The lead runs no suite again.
+
+**Before a pull request, in order** (read the full output; never hide failures with `tail`). Two workers, because the database tests time out at four here:
+`npx tsc -b; npx eslint .; npx prettier --check .; npx vitest run --maxWorkers=2`
+- **Code changes** add Playwright on what the change touches: `npx playwright test --only-changed=origin/dev --trace off` (changed spec files) plus the spec files for the area you changed (`npx playwright test tests/e2e/<area>*.spec.ts --trace off`). A change to the shell, routing or shared UI adds what GitHub leaves out on a pull request: `npx playwright test --project=phone --trace off`, then `npx playwright test tests/e2e/accessibility.spec.ts --project=desktop --trace off`. GitHub runs the rest.
 - **A screen restyled** is also looked at at 320 and 375 px, and with larger browser text. Before rewriting a style sheet, list its media queries and `overflow-wrap` rules and keep them. Before changing a shared part's `display`, list the buttons with elements inside and look at each. Grep a new global class name in `welcome/` (the front page). A spec that sets a phone width goes on `PHONE_SPECS`.
 - One vitest run at a time (some suites are close to their timeout). For before-and-after pictures from a copied tree, compare the copy with the tree first.
 - **Docs-only changes** stop after vitest (the doc-link tests live there); CI skips the browser tests for them on a PR into `dev`.
-- **Release PRs into `main`** run everything: the list above, then `npm run e2e -- --trace off`.
 - Never run `playwright install`; Chromium is pre-installed.
 - Never call a red result a flake. Reproduce it, find the cause, and fix the cause (with `--trace on` only for the failing test).
 - Seen flaky once, cause not found: the last chest's Collect in `hud.spec.ts` (#646) and the load-budget `@timing` test (first seen with PR #544). If one fails again, make it a root-cause task, not a pass on rerun. (`arabic-words.spec.ts`, “sentence-long choices stack”, first seen with PR #538: its cause was rounds drawn from short words; the test now gives only sentences.)

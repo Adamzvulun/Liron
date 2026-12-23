@@ -9,25 +9,26 @@ import { REGULARS } from '../src/subjects/arabic/questline.ts';
 const MAK = WORD_CHAPTERS.filter((c) => c.chapter >= FIRST_MAK_CHAPTER);
 
 describe('Maknuune chapters', () => {
-  it('has the chapters 114 and on', () => {
-    expect(MAK.length).toBeGreaterThanOrEqual(11);
+  it('has the chapters 114 and on, one title entry each, none stray', () => {
+    expect(MAK.length).toBe(11);
     expect(MAK[0]?.chapter).toBe(114);
-  });
-
-  it.each(MAK.map((c) => [c.chapter, c] as const))(
-    'chapter %i has its own title and theme',
-    (_n, c) => {
-      expect(c.title).not.toMatch(/Everyday Palestinian words/);
-      expect(c.title.length).toBeGreaterThan(5);
-      expect(c.theme).not.toMatch(/most-heard words in Palestinian speech/);
-      expect(c.theme.length).toBeGreaterThan(20);
-    },
-  );
-
-  it('has one title entry per chapter, none stray', () => {
     const nums = MAK.map((c) => c.chapter);
     expect(new Set(nums).size).toBe(nums.length);
-    expect(MAK.length).toBe(11);
+  });
+
+  it('gives every chapter its own title and theme', () => {
+    expect(MAK).not.toEqual([]);
+    for (const c of MAK) {
+      const row = `chapter ${c.chapter}`;
+      try {
+        expect.soft(c.title, row).not.toMatch(/Everyday Palestinian words/);
+        expect.soft(c.title.length, row).toBeGreaterThan(5);
+        expect.soft(c.theme, row).not.toMatch(/most-heard words in Palestinian speech/);
+        expect.soft(c.theme.length, row).toBeGreaterThan(20);
+      } catch (e) {
+        expect.soft(e, row).toBeUndefined();
+      }
+    }
   });
 
   it('gives no Maknuune chapter a title another chapter has', () => {
