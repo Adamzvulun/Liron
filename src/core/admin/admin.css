@@ -1110,3 +1110,35 @@
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   }
 }
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  /* As specific as the amber and red states, or they stay. */
+  .admin-usage__meter .admin-usage__bar {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  /* On the bar itself: its inner parts ignore it. The frame still takes the system's color. */
+  .admin-roads__bar {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  /* The track too: the site's own cream is too close to the fill in a dark scheme. */
+  .admin-roads__bar::-webkit-progress-bar {
+    background: Canvas;
+  }
+
+  .admin-roads__bar::-webkit-progress-value {
+    background: Highlight;
+  }
+
+  .admin-roads__bar::-moz-progress-bar {
+    background: Highlight;
+  }
+}

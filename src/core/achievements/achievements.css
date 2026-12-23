@@ -163,6 +163,29 @@
   background: var(--teal);
 }
 
+/* Windows high contrast (#998): after the rules it overrides. */
+@media (forced-colors: active) {
+  /* On the bar itself: its inner parts ignore it. The frame still takes the system's color. */
+  .trophies__progress progress {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  /* The track too: the site's own brown is too close to the fill in a light scheme. */
+  .trophies__progress progress::-webkit-progress-bar {
+    background: Canvas;
+  }
+
+  .trophies__progress progress::-webkit-progress-value {
+    background: Highlight;
+  }
+
+  .trophies__progress progress::-moz-progress-bar {
+    background: Highlight;
+  }
+}
+
 .trophies__reward {
   display: flex;
   flex-wrap: wrap;
