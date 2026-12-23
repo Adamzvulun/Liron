@@ -66,12 +66,13 @@ const title = (page: Page) => page.getByRole('heading', { level: 1 });
 /** Only the open Arena has this, for a player with no friends. */
 const arenaOpen = (page: Page) => page.getByText(/The Arena is for friends\./);
 
-/** Nothing more for 8 seconds (the clock also runs by itself), then the line and the button. */
+/** Nothing more at 5 seconds, then by 11 the line and the button. The clock also runs by itself,
+ * so the first step stays well short of 10 for a slow runner. */
 async function turnsLate(page: Page) {
-  await page.clock.runFor(8_000);
+  await page.clock.runFor(5_000);
   await expect(page.getByText(LATE)).toHaveCount(0);
   await expect(again(page)).toHaveCount(0);
-  await page.clock.runFor(3_000);
+  await page.clock.runFor(6_000);
   await expect(lateStatus(page)).toHaveCount(1);
   await expect(again(page)).toBeVisible();
 }
@@ -251,5 +252,28 @@ test.describe('a place that keeps you waiting (#1204)', () => {
       320,
     );
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
+  });
+
+  // The corner view is a fixed screen: its late box has to scroll by itself.
+  test('the corner view at 320 px with 200% text: the button and the way back are reachable', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const hold = await visit(page, '/house?view=corner', rpc('my_home'));
+    await expect(page.getByText('Opening the doors…')).toBeVisible();
+    await page.addStyleTag({ content: ':root { font-size: 225% !important; }' });
+    await turnsLate(page);
+    // The longest it gets: the line with the sentence about unsaved progress, as after a press.
+    await lateStatus(page).evaluate((el) =>
+      el.append(
+        ' Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish another round where you last played to save it.',
+      ),
+    );
+    await page.getByRole('link', { name: 'Back to your house' }).click({ trial: true });
+    await page.evaluate(() => Object.assign(window, { stayed: true }));
+    hold.open();
+    await again(page).click({ timeout: 5_000 });
+    await expect(page.locator('.corner__scene')).toBeVisible();
+    expect(await page.evaluate(() => 'stayed' in window)).toBe(false);
   });
 });

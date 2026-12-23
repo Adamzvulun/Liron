@@ -7,7 +7,7 @@ import { PlaceWait } from './PlaceWait.tsx';
 const hooks = vi.hoisted(() => ({
   values: [] as unknown[],
   at: 0,
-  effects: [] as (() => () => void)[],
+  effects: [] as (() => (() => void) | undefined)[],
 }));
 vi.mock('react', async (real) => ({
   ...(await real<typeof import('react')>()),
@@ -17,7 +17,7 @@ vi.mock('react', async (real) => ({
     return [hooks.values[i], (next: unknown) => (hooks.values[i] = next)];
   },
   useRef: () => ({ current: null }),
-  useEffect: (run: () => () => void) => hooks.effects.push(run),
+  useEffect: (run: () => (() => void) | undefined) => hooks.effects.push(run),
   useLayoutEffect: () => {},
 }));
 
@@ -28,6 +28,7 @@ holdReloadWhile(() => busy);
 let quiet = false;
 const draw = () => {
   hooks.at = 0;
+  hooks.effects = [];
   return PlaceWait({
     of: 'answer',
     className: 'arena__note',
@@ -82,15 +83,31 @@ describe('a place’s waiting line', () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
-  it('keeps the page while a save is on its way, and says why', () => {
+  it('keeps the page while a save is unsent, and says why and what to do', () => {
     after(10_000);
     busy = true;
     press();
     expect(reload).not.toHaveBeenCalled();
-    expect(html()).toContain('reloading now would lose it.</p>');
+    expect(html()).toContain(
+      'Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish another round where you last played to save it.</p>',
+    );
     busy = false;
     press();
     expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('drops that sentence once the save has gone through', () => {
+    after(10_000);
+    busy = true;
+    press();
+    draw();
+    hooks.effects[1]?.();
+    vi.advanceTimersByTime(3000);
+    expect(html()).toContain('isn’t all saved');
+    busy = false;
+    vi.advanceTimersByTime(1000);
+    expect(html()).not.toContain('isn’t all saved');
+    expect(html()).toContain('>Try again</button>');
   });
 
   it('can keep its words from the eye until it is late, where nothing showed before', () => {

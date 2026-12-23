@@ -48,8 +48,18 @@
   pointer-events: none;
 }
 
-.corner > .place-wait > button {
+/* Late, it takes the screen under the way back and scrolls: large text doesn't fit otherwise. */
+.corner > .place-wait:has(button) {
+  inset: 4rem 16px 0;
+  justify-content: safe center;
+  overflow-y: auto;
+  padding-block: var(--space-3);
   pointer-events: auto;
+}
+
+/* Or the flex column squeezes them instead of scrolling. */
+.corner > .place-wait > * {
+  flex-shrink: 0;
 }
 
 .corner__loading {

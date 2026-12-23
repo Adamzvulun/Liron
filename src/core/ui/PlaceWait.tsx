@@ -30,6 +30,14 @@ export function PlaceWait({
     const timer = setTimeout(() => setLate(true), LATE_AFTER_MS);
     return () => clearTimeout(timer);
   }, []);
+  // Nothing tells us when a save gets through, so while the sentence shows, look.
+  useEffect(() => {
+    if (!unsaved) return;
+    const look = setInterval(() => {
+      if (!unsentWork()) setUnsaved(false);
+    }, 1000);
+    return () => clearInterval(look);
+  }, [unsaved]);
   // The place opening takes the button away: a keyboard on it goes to the place's title, not nowhere.
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -51,7 +59,8 @@ export function PlaceWait({
       >
         {children}
         {late && ' This is taking longer than it should.'}
-        {unsaved && ' Your progress isn’t all saved yet, and reloading now would lose it.'}
+        {unsaved &&
+          ' Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish another round where you last played to save it.'}
       </p>
       {late && (
         <Button kind="plain" onClick={again}>
