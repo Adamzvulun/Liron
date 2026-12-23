@@ -1,8 +1,7 @@
 import type { ComponentType } from 'react';
-import type { RoundKind } from './fellowship/challenges.ts';
 import type { PartnerAsk, PartnerReply } from './partner.ts';
 import type { Heard } from './speech.ts';
-import type { RoundsApi } from './fellowship/challenges.ts';
+import type { RoundKind, RoundsApi } from './fellowship/challenges.ts';
 import type { WireApi } from './fellowship/wire.ts';
 import type { ReviewGrade, ReviewPhase } from './srs/scheduler.ts';
 import type { SkillRating } from './rating/ratings.ts';

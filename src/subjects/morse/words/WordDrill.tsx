@@ -240,7 +240,7 @@ export function WordDrill({
       </p>
     );
   }
-  if (!progress) return <p className="lesson__loading">Opening the codebook…</p>;
+  if (!progress) return <p className="lesson__loading">Opening the Codebook…</p>;
 
   const open = openWords(unlockedChars(progress));
 

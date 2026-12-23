@@ -137,7 +137,9 @@ export function Arena({
                   </p>
                   <p className="panel__note">
                     {dayLabel(c.sent, today)}
-                    {taken?.id === c.id && ` · taken on: your next ${SHORT[c.kind]} answers it`}
+                    {!round?.locked &&
+                      taken?.id === c.id &&
+                      ` · taken on: your next ${SHORT[c.kind]} answers it`}
                   </p>
                   {round?.locked && <p className="panel__note">{round.locked}</p>}
                   <div className="arena__actions">
