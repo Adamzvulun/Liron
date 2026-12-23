@@ -189,9 +189,11 @@ describe('the platform’s first-visit cards (#411)', () => {
 });
 
 describe('where Nour’s card goes on a wide screen', () => {
-  it('moves right only for the House, whose sign the card would cover', () => {
+  it('moves right for the two signs at the bottom left, which the card would cover', () => {
     expect(cardSide('house')).toBe('right');
-    for (const spot of ['tower', 'caravanserai', 'board', 'market', 'arena'] as const)
+    // The Notice Board stands beside the House on the square's picture (#1041).
+    expect(cardSide('board')).toBe('right');
+    for (const spot of ['tower', 'caravanserai', 'market', 'arena'] as const)
       expect(cardSide(spot)).toBe('left');
   });
 });

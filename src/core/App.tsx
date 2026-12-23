@@ -17,7 +17,7 @@ import { missingConfig, supabase } from './auth/supabase.ts';
 import { useAuth } from './auth/useAuth.ts';
 import { passwordRefused } from './auth/password.ts';
 import { City } from './city/City.tsx';
-import { warmSquare } from './city/square.ts';
+import { fetchPicturesWhenIdle } from './places/pictures.ts';
 import { placeAt, residentsOf } from './city/layout.ts';
 import type { PlaceId } from './city/painter.js';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
@@ -559,26 +559,20 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     });
     if (moved.length === 0) return;
     cue('step');
-    // After the square's first paint, so the lamps visibly light.
-    const on = setTimeout(() => setLit(moved), 0);
-    const off = setTimeout(() => setLit([]), 2000);
-    return () => {
-      clearTimeout(on);
-      clearTimeout(off);
-    };
+    // After the square's first paint, so the lamps visibly light. Not cancelled when the roads are
+    // read again: the step is told only once. Leaving sets its own timer later, so it wins.
+    setTimeout(() => setLit(moved), 0);
   }, [path, roads]);
-  // Away from the square, it is made ready once the page is idle, so the way back is quick
-  // (warmSquare; the speed budget's "back from a hall").
-  const away = path !== '/';
+  // Lit for 2 s, however often the roads are read meanwhile.
   useEffect(() => {
-    if (!away) return;
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(warmSquare, { timeout: 3000 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = setTimeout(warmSquare, 1500);
-    return () => clearTimeout(id);
-  }, [away]);
+    if (lit.length === 0) return;
+    const off = setTimeout(() => setLit([]), 2000);
+    return () => clearTimeout(off);
+  }, [lit]);
+  // Away from the square, its picture is asked for once the page is idle, so the way back is
+  // quick (the speed budget's "back from a hall").
+  const away = path !== '/';
+  useEffect(() => (away ? fetchPicturesWhenIdle(['square']) : undefined), [away]);
   // Friends in the square (task 3.3): read once the square is up, so they never slow its first
   // paint (task 1.7's budget), and again on each return to the square.
   const [friends, setFriends] = useState<FriendCard[]>([]);
