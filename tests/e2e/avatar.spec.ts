@@ -66,55 +66,48 @@ test.describe('the avatar in Your House (#28, #29)', () => {
     await expect(page.getByRole('radio', { name: 'Signaler’s headset' })).toHaveCount(0);
   });
 
-  test('gear you own can be worn and saved (ADR 0033)', async ({ page }) => {
+  test('gear, a companion and a dye you own can be worn and saved', async ({ page }) => {
     const updates: unknown[] = [];
-    await signedIn(page, updates, [], null, [], { owned: ['cloak'] });
+    const owned = ['cloak', 'sand-cat', 'indigo-dye', 'coat'];
+    await signedIn(page, updates, [], null, [], { owned });
     await page.goto('/house#wardrobe');
-    await page.locator('label', { hasText: 'Merchant cloak' }).click();
-    await expect(page.getByRole('radio', { name: 'Merchant cloak' })).toBeChecked();
-    await expect(page.getByText('Signaler’s headset (locked)')).toBeAttached();
-    await page.getByRole('button', { name: 'Save my look' }).click();
-    // The save is a request: wait for it rather than read the list at the click.
-    await expect
-      .poll(() => updates)
-      .toContainEqual({
-        avatar: expect.objectContaining({ gear: expect.objectContaining({ back: 'cloak' }) }),
-      });
-  });
-
-  test('a companion you own sits at your feet; the others say where they come from', async ({
-    page,
-  }) => {
-    const updates: unknown[] = [];
-    await signedIn(page, updates, [], null, [], { owned: ['sand-cat'] });
-    await page.goto('/house#wardrobe');
-    const row = page.getByRole('group', { name: 'Companion' });
-    await expect(row.getByRole('radio', { name: 'None' })).toBeChecked();
-    await row.getByText(/still to find$/).click();
-    await expect(row.getByText('Fennec fox (locked)')).toBeVisible();
-    await row.locator('label', { hasText: 'Sand cat' }).click();
-    await expect(row.getByRole('radio', { name: 'Sand cat' })).toBeChecked();
-    await page.getByRole('button', { name: 'Save my look' }).click();
-    await expect
-      .poll(() => updates)
-      .toContainEqual({
-        avatar: expect.objectContaining({ gear: expect.objectContaining({ pet: 'sand-cat' }) }),
-      });
-  });
-
-  test('a dye you own colors the tunic; others are locked (#49)', async ({ page }) => {
-    const updates: unknown[] = [];
-    await signedIn(page, updates, [], null, [], { owned: ['indigo-dye', 'coat'] });
-    await page.goto('/house#wardrobe');
-    await expect(page.getByText('Crimson dye (locked)')).toBeAttached();
-    await page.locator('label[title="Indigo dye"]').click();
-    await expect(page.getByRole('radio', { name: 'Indigo dye' })).toBeChecked();
-    await expect(page.getByText('Guildmaster’s coat (locked)')).toHaveCount(0);
-    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
-    await page.getByRole('button', { name: 'Save my look' }).click();
-    await expect
-      .poll(() => updates)
-      .toContainEqual({ avatar: expect.objectContaining({ dye: 'indigo-dye' }) });
+    await test.step('gear you own can be worn and saved (ADR 0033)', async () => {
+      await page.locator('label', { hasText: 'Merchant cloak' }).click();
+      await expect(page.getByRole('radio', { name: 'Merchant cloak' })).toBeChecked();
+      await expect(page.getByText('Signaler’s headset (locked)')).toBeAttached();
+      await page.getByRole('button', { name: 'Save my look' }).click();
+      // The save is a request: wait for it rather than read the list at the click.
+      await expect
+        .poll(() => updates)
+        .toContainEqual({
+          avatar: expect.objectContaining({ gear: expect.objectContaining({ back: 'cloak' }) }),
+        });
+    });
+    await test.step('a companion you own sits at your feet; the others say where they come from', async () => {
+      const row = page.getByRole('group', { name: 'Companion' });
+      await expect(row.getByRole('radio', { name: 'None' })).toBeChecked();
+      await row.getByText(/still to find$/).click();
+      await expect(row.getByText('Fennec fox (locked)')).toBeVisible();
+      await row.locator('label', { hasText: 'Sand cat' }).click();
+      await expect(row.getByRole('radio', { name: 'Sand cat' })).toBeChecked();
+      await page.getByRole('button', { name: 'Save my look' }).click();
+      await expect
+        .poll(() => updates)
+        .toContainEqual({
+          avatar: expect.objectContaining({ gear: expect.objectContaining({ pet: 'sand-cat' }) }),
+        });
+    });
+    await test.step('a dye you own colors the tunic; others are locked (#49)', async () => {
+      await expect(page.getByText('Crimson dye (locked)')).toBeAttached();
+      await page.locator('label[title="Indigo dye"]').click();
+      await expect(page.getByRole('radio', { name: 'Indigo dye' })).toBeChecked();
+      await expect(page.getByText('Guildmaster’s coat (locked)')).toHaveCount(0);
+      if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
+      await page.getByRole('button', { name: 'Save my look' }).click();
+      await expect
+        .poll(() => updates)
+        .toContainEqual({ avatar: expect.objectContaining({ dye: 'indigo-dye' }) });
+    });
   });
 
   test('undo puts the saved look back', async ({ page }) => {
