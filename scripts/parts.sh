@@ -47,8 +47,13 @@ prs() {
   local all
   all=$(pages "pulls?state=open&base=dev&") || return 1
   jq -c --arg owner "$owner" '[.[] | select((.user.login | ascii_downcase) == $owner)
-    | {number, draft, title, sha: .head.sha, ref: .head.ref}] | sort_by(.number)' <<<"$all"
+    | {number, draft, title, sha: .head.sha, ref: .head.ref,
+        closes: ([(.body // "") | scan("(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):? +#([0-9]+)")[0]
+          | tonumber] | unique)}] | sort_by(.number)' <<<"$all"
 }
+
+# Sourced (scripts/pulse.sh): the functions above only.
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
 cmd=${1:-} hours=${2:-2}
 case $cmd in
