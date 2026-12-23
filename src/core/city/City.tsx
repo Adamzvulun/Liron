@@ -26,7 +26,7 @@ import { useStage } from './useStage.ts';
 import type { Spot } from '../guide/introductions.ts';
 import { NOUR, NOUR_LOOK } from '../guide/nour.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
-import { fetchPicturesWhenIdle, fileUrl } from '../places/pictures.ts';
+import { fetchPicturesAhead, fileUrl } from '../places/pictures.ts';
 import './city.css';
 
 /** Short names for the phone's dock, where space is tight. */
@@ -183,8 +183,12 @@ export function City({
   // element's box, unlike innerHeight, holds while a phone's address bar or keyboard comes and goes.
   const [ref, { scale, x, y, pan }] = useStage(START_X, stageFit, document.documentElement);
   const residents = residentsOf(subjects);
-  // So a hall opens with its rooms already there.
-  useEffect(() => fetchPicturesWhenIdle(subjects.flatMap((s) => s.hallPlaces ?? [])), [subjects]);
+  // The pointer over a place's way in, a press or the keyboard's focus: its rooms are wanted now.
+  // Not fetched from the idle square: the first visit's load limit (ADR 0071).
+  const headingTo = (id: PlaceId) => {
+    const go = () => fetchPicturesAhead(residents.get(id)?.hallPlaces ?? []);
+    return { onPointerEnter: go, onPointerDown: go, onFocus: go };
+  };
   return (
     <main className={`city${pan ? ' city--pan' : ''}`}>
       {/* Focusable for a dialog that closes with nowhere to go back to (useDialogFocus). */}
@@ -228,6 +232,7 @@ export function City({
             return (
               <Link
                 key={id}
+                {...(id !== 'arena' && headingTo(id))}
                 href={id === 'arena' ? '/arena' : PLACE_PATHS[id]}
                 onClick={id === 'arena' ? undefined : walkTo(id, PLACE_PATHS[id])}
                 className={`city__place city__place--${id}`}
@@ -334,6 +339,7 @@ export function City({
           {DOCK.map((id) => (
             <Link
               key={id}
+              {...headingTo(id)}
               href={PLACE_PATHS[id]}
               className="city__dockitem"
               style={{ borderTopColor: residents.get(id)?.guildColor }}

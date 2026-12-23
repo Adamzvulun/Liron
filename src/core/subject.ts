@@ -100,7 +100,7 @@ export interface SubjectInfo {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each subject has its own state
   Hall?: ComponentType<{ api: SubjectApi<any> }>;
-  /** The pictures its hall's rooms are drawn on: the square fetches them when idle. */
+  /** The pictures its hall's rooms are drawn on: fetched as the player heads there. */
   hallPlaces?: readonly PictureId[];
 }
 

@@ -823,39 +823,133 @@ test.describe('the panels (#1005)', () => {
   });
 });
 
-test.describe('the pictures, asked for from the square (#1005)', () => {
+test.describe('the pictures, asked for on the way in (#1005)', () => {
+  /** Every request for a room's picture, a repeat counted again. */
   const rooms = (page: Page) => {
-    const asked = new Set<string>();
+    const asked: string[] = [];
     page.on('request', (r) => {
       // Not ground-lamp-*, a cut-out of the ground floor.
       const found = /\/(ground|lamp)-(1920|780)-[^/]*\.avif$/.exec(new URL(r.url()).pathname);
-      if (found) asked.add(`${found[1]}-${found[2]}`);
+      if (found) asked.push(`${found[1]}-${found[2]}`);
     });
     return () => [...asked].sort();
   };
   const size = () => (test.info().project.name === 'phone' ? '780' : '1920');
-
-  test('both rooms are fetched while the square is idle', async ({ page }) => {
-    const asked = rooms(page);
-    await signedIn(page);
-    await page.goto('/');
-    await expect.poll(asked).toEqual([`ground-${size()}`, `lamp-${size()}`]);
-  });
-
-  test('with save data on neither is, and the tower still shows its own', async ({ page }) => {
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, 'connection', { value: { saveData: true } });
-    });
-    const asked = rooms(page);
-    await signedIn(page);
+  const both = () => [`ground-${size()}`, `lamp-${size()}`];
+  const ROOMS = /\/(ground|lamp)-(1920|780)-[^/]*\.avif$/;
+  const tower = (page: Page) => page.getByRole('link', { name: /^Signal Tower/ }).first();
+  const idle = async (page: Page) => {
     await page.goto('/');
     await page.waitForLoadState('networkidle');
     // Past the helper's own longest wait for an idle moment (3 s).
     await page.waitForTimeout(3500);
+  };
+  const saveData = (page: Page) =>
+    page.addInitScript(() => {
+      Object.defineProperty(navigator, 'connection', { value: { saveData: true } });
+    });
+
+  test('none while the square sits idle; both once the tower is picked, each once', async ({
+    page,
+  }) => {
+    const asked = rooms(page);
+    await signedIn(page);
+    await idle(page);
     expect(asked()).toEqual([]);
     await page.getByRole('heading', { name: 'Signal Tower' }).click();
     await inRoom(page, 'Ground floor');
-    await expect.poll(asked).toContain(`ground-${size()}`);
+    await expect.poll(asked).toEqual(both());
+    await tab(page, 'Lamp room').click();
+    await inRoom(page, 'Lamp room');
+    await page.waitForLoadState('networkidle');
+    expect(asked()).toEqual(both());
+  });
+
+  for (const [how, head] of [
+    ['the pointer over', (page: Page) => tower(page).hover()],
+    ['the keyboard’s focus on', (page: Page) => tower(page).focus()],
+  ] as const)
+    test(`${how} the tower’s way in asks for both, once`, async ({ page }) => {
+      const asked = rooms(page);
+      await signedIn(page);
+      await idle(page);
+      await head(page);
+      await expect.poll(asked).toEqual(both());
+      await page.mouse.move(0, 0);
+      await head(page);
+      await page.waitForLoadState('networkidle');
+      expect(asked()).toEqual(both());
+      await expect(page).toHaveURL(/\/$/);
+    });
+
+  test('by its address, both come', async ({ page }) => {
+    const asked = rooms(page);
+    await arrive(page);
+    await expect.poll(asked).toEqual(both());
+  });
+
+  test('with save data nothing ahead, and the tower still shows its own', async ({ page }) => {
+    await saveData(page);
+    const asked = rooms(page);
+    await signedIn(page);
+    await idle(page);
+    await tower(page).hover();
+    await tower(page).focus();
+    await page.waitForLoadState('networkidle');
+    expect(asked()).toEqual([]);
+    await page.getByRole('heading', { name: 'Signal Tower' }).click();
+    await inRoom(page, 'Ground floor');
+    await expect.poll(asked).toEqual([`ground-${size()}`]);
+    await page.waitForLoadState('networkidle');
+    expect(asked()).toEqual([`ground-${size()}`]);
+  });
+
+  /** Where the switch, the signs and the bar are. */
+  const places = (page: Page) =>
+    page
+      .locator('.hall-switch, .hall-sign, .hall-next')
+      .evaluateAll((all) => all.map((el) => JSON.stringify(el.getBoundingClientRect())));
+  const cutOut = (page: Page) => page.locator('.hall-room img.hall-spot').first();
+
+  test('usable while the pictures are on the way, and nothing moves when they come', async ({
+    page,
+  }) => {
+    let arrive_: () => void = () => {};
+    const held = new Promise<void>((done) => (arrive_ = done));
+    await page.route(ROOMS, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await arrive(page, TRIAL);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(sign(page, 'Lessons')).toBeVisible();
+    await expect(go(page)).toBeEnabled();
+    // No lamp or gate floats on the bare ground.
+    await expect(cutOut(page)).toHaveCSS('opacity', '0');
+    const before = await places(page);
+    await tab(page, 'Lamp room').click();
+    await inRoom(page, 'Lamp room');
+    await tab(page, 'Ground floor').click();
+    await inRoom(page, 'Ground floor');
+    await sign(page, 'Lessons').click({ trial: true });
+    await go(page).click({ trial: true });
+    arrive_();
+    await expect(page.locator('.hall-room > .place-picture img')).toHaveCSS('opacity', '1');
+    await expect(cutOut(page)).toHaveCSS('opacity', '1');
+    expect(await places(page)).toEqual(before);
+  });
+
+  test('pictures that never come leave a working hall', async ({ page }) => {
+    await page.route(ROOMS, (route) => route.abort());
+    await arrive(page, TRIAL);
+    await expect(cutOut(page)).toHaveCSS('opacity', '0');
+    await expect(lamps(page)).toHaveAccessibleName(/lamps lit/);
+    await tab(page, 'Lamp room').click();
+    await inRoom(page, 'Lamp room');
+    await expect(room(page).getByRole('button')).toHaveCount(3);
+    await tab(page, 'Ground floor').click();
+    await sign(page, 'Lessons').click();
+    await expect(page.getByRole('tablist', { name: 'Rooms' })).toHaveCount(0);
   });
 });
 

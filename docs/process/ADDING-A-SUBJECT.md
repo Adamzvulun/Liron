@@ -62,7 +62,7 @@ Its tests walk from the first step to the last, with one open next step at every
 ## 7. The hall
 
 - `Hall` is the subject's screen inside its building, given its own `SubjectApi`. `?open=<door>` in the address opens a door directly (for tests). Every result screen ends with `NextStep`, so the player is never lost.
-- **A new hall is drawn with the frame** (`src/core/hall/`, [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md)). The Signal Tower is one (`morse/hall/Hall.tsx`); the Caravanserai moves to it in #1008. List the rooms’ places in `SubjectInfo`’s `hallPlaces`, so the square fetches their pictures when idle.
+- **A new hall is drawn with the frame** (`src/core/hall/`, [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md)). The Signal Tower is one (`morse/hall/Hall.tsx`); the Caravanserai moves to it in #1008. List the rooms’ places in `SubjectInfo`’s `hallPlaces`, so their pictures are fetched as the player heads there.
 
 ```tsx
 <HallFrame

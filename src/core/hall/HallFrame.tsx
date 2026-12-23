@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useId,
   useRef,
   useState,
@@ -9,7 +10,7 @@ import {
 } from 'react';
 import { nextTab } from '../admin/gate.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
-import type { PlaceId } from '../places/pictures.ts';
+import { fetchPicturesAhead, type PlaceId } from '../places/pictures.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { Button } from '../ui/Button.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
@@ -96,6 +97,9 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
   // the elements themselves; CSS order would not. React keeps the focus on a moved one.
   const flow = useMedia(FLOW);
   const stacked = useMedia(STACK) || flow;
+  // The other room's picture too, so the switch doesn't show bare ground.
+  const [roomPlaces] = useState(() => rooms.map((r) => r.place));
+  useEffect(() => fetchPicturesAhead(roomPlaces), [roomPlaces]);
   const at = Math.max(
     0,
     rooms.findIndex((r) => r.id === room),
