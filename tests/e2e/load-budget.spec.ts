@@ -7,9 +7,10 @@ import { friendCard, signedIn } from './fake-supabase.ts';
 // The speed budget (#137, #315; the numbers and how to read them are in docs/process/CI.md).
 // Five things a player feels, each with a ceiling: how soon the square is drawn, how soon a
 // place can be clicked, how fast the square comes back from a hall, how much script the first
-// load downloads and how much the first visit downloads in all. Times are taken on a phone-sized window with the CPU slowed 4×, like
-// the frame budget (city-speed.spec.ts), and compared with a fixed piece of work timed on the
-// same page in the same minutes, because a shared runner can be slow for a whole test.
+// load downloads and how much the first visit downloads in all. Times are taken on a phone-sized
+// window with the CPU slowed 4×, like the frame budget (city-speed.spec.ts), and compared with a
+// fixed piece of work timed on the same page in the same minutes, because a shared runner can be
+// slow for a whole test.
 
 /**
  * The ceilings (CI.md has the table):
@@ -79,6 +80,7 @@ const yardstick = (page: Page) =>
 test('the first visit downloads no more script than the budget', () => {
   test.skip(test.info().project.name === 'phone', 'it reads files from dist; once is enough');
   const html = readFileSync('dist/index.html', 'utf8');
+  expect(html).toMatch(/<script type="module"[^>]* src="/);
   const scripts = [
     ...html.matchAll(
       /<(?:script type="module"|link rel="modulepreload")[^>]* (?:src|href)="([^"]+)"/g,
