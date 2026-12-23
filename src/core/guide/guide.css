@@ -99,7 +99,7 @@
 
 /* A sideways phone has no room above the bar, so the bar steps aside while she rings the places:
    talking of the top bar she stands low, and ringing the buildings she stands over the top bar,
-   clear of the Arena's sign to the left. */
+   wide and short so no sign is under her (#1011). */
 :root:is([data-guide-point='top-bar'], [data-guide-point='places']) .city--short .square-next {
   visibility: hidden;
 }
@@ -109,9 +109,27 @@
 }
 
 :root[data-guide-point='places'] .city--short:has(.square-next) .guide {
-  top: 8px;
+  top: 4px;
   bottom: auto;
-  width: min(460px, 62%);
+  width: min(760px, calc(100% - 16px));
+}
+
+/* One row there: the buttons beside the words, not under them. */
+:root[data-guide-point='places'] .city--short .guide__body {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  column-gap: 8px;
+}
+
+:root[data-guide-point='places'] .city--short .guide__body > :not(.guide__buttons) {
+  grid-column: 1;
+  margin-block: 0;
+}
+
+:root[data-guide-point='places'] .city--short .guide__buttons {
+  grid-column: 2;
+  grid-row: 1 / span 2;
 }
 
 /* A phone keeps the card short, so the square shows above it. */

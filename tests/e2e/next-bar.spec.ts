@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
+import { friendCard, type Extras } from './fake-supabase.ts';
+import { box, player } from './square.ts';
 import { QUESTS_BUTTON } from './quests.ts';
 import { REGULARS } from '../../src/subjects/arabic/questline.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
@@ -32,32 +33,6 @@ const chapter = (n: number) => new RegExp(`chapter ${n}(?!\\d)`, 'i');
 const KEY_STEP = 'Key your first letters on the brass key.';
 const LAMP_STEP = 'Light the next lamp: learn R.';
 
-interface Seed {
-  /** Read each time it is asked, so a test can move the player on. */
-  morse?: object;
-  arabic?: object;
-  /** Subjects with saved progress, the one practiced last first. */
-  practiced?: string[];
-}
-
-/** A signed-in player with a saved state of their own in each hall. */
-async function player(page: Page, seed: Seed = {}, extras: Extras = {}) {
-  await signedIn(page, [], [], null, [], extras);
-  await page.route('**/rest/v1/subject_progress*', (route) => {
-    const id = new URL(route.request().url()).searchParams.get('subject_id')?.replace(/^eq\./, '');
-    if (!id) {
-      return route.fulfill({
-        json: (seed.practiced ?? []).map((subject_id) => ({ subject_id })),
-      });
-    }
-    const state = id === 'morse' ? seed.morse : seed.arabic;
-    if (!state) return route.fallback();
-    const row = { xp: 0, minutes: 0, state };
-    const single = route.request().headers()['accept']?.includes('vnd.pgrst.object');
-    return route.fulfill({ json: single ? row : [row] });
-  });
-}
-
 /** Something on every row: a chest, the milestone check and a shield that saved the streak. */
 const EVERYTHING: Extras = {
   chests: [{ id: 'c1', kind: 'brass', source: 'streak', source_key: '2026-11-02:7' }],
@@ -65,12 +40,6 @@ const EVERYTHING: Extras = {
   milestone: { checks: [], saved: [] },
   today: { streak_shields: 2, shielded_days: 1 },
 };
-
-async function box(locator: Locator) {
-  const b = await locator.boundingBox();
-  if (!b) throw new Error(`not on screen: ${locator.toString()}`);
-  return { ...b, right: b.x + b.width, bottom: b.y + b.height };
-}
 
 async function thumbSized(target: Locator) {
   const b = await box(target);
@@ -473,11 +442,14 @@ for (const [width, height] of [
         t.bottom > nour.y;
       expect(onFace, `${t.name} is over Nour’s face`).toBe(false);
     }
+    // A sign is its badge, board and post: the box around all three has bare ground beside the post.
     for (const sign of await page.locator('.city__plaque').all()) {
-      const s = await box(sign);
-      for (const t of placed.slice(1)) {
-        const hides = t.x < s.right && t.right > s.x && t.y < s.bottom && t.bottom > s.y;
-        expect(hides, `${t.name} is over ${await sign.textContent()}`).toBe(false);
+      for (const part of await sign.locator('.city__badge, .city__board, .city__post').all()) {
+        const s = await box(part);
+        for (const t of placed.slice(1)) {
+          const hides = t.x < s.right && t.right > s.x && t.y < s.bottom && t.bottom > s.y;
+          expect(hides, `${t.name} is over ${await sign.textContent()}`).toBe(false);
+        }
       }
     }
     // A name is on its own friend: centered on the figure, and no other friend’s feet are nearer.
@@ -537,10 +509,10 @@ for (const [width, height] of [
         const y = r.top + r.height / 2;
         const on = x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight;
         const top = on ? document.elementFromPoint(x, y) : null;
-        // The top bar lies over the Arena's sign here, with or without this bar (#1011).
+        // Over 500 px tall the old top bar may still lie over the Arena's sign (#1012).
         const hit =
           !!sign.closest('a')?.contains(top) ||
-          (sign.textContent === 'The Arena' && !!top?.closest('.hud'));
+          (innerHeight > 500 && sign.textContent === 'The Arena' && !!top?.closest('.hud'));
         return { name: sign.textContent, on, hit };
       }),
     );
@@ -551,7 +523,7 @@ for (const [width, height] of [
       const covered = s.x < under.right && s.right > under.x && s.bottom > under.y;
       expect(covered, `the bar covers ${await sign.textContent()}`).toBe(false);
     }
-    expect(signs.filter((s) => s.on).length).toBeGreaterThanOrEqual(5);
+    expect(signs.filter((s) => s.on)).toHaveLength(6);
     await thumbSized(goIn(page));
     await thumbSized(questsButton(page));
     const at = await box(bar(page));

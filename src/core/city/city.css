@@ -77,44 +77,130 @@
   cursor: pointer;
 }
 
-/* The name on the picture's blank board; above every outline. */
+/* A place's sign (#1011): a round badge, a cream board and a post, above every outline. It is
+   drawn in stage pixels and grows (--k) from its anchor: --mid and the post's foot from the
+   sign (layout.ts, SIGN_SPOTS). */
 .city__plaque {
   position: absolute;
   z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  width: max-content;
   margin: 0;
-  border-radius: 8px;
+  color: var(--gold-ink);
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 400;
-  font-size: 22px;
-  line-height: 1.1;
+  font-size: 27px;
+  line-height: 1;
   white-space: nowrap;
+  translate: -50% var(--drop);
+  scale: var(--k, 1);
+  transform-origin: calc(50% - var(--mid)) var(--from);
 }
 
-/* A sign is small on a phone's scaled square; an unseen margin keeps its tap area past the
-   24px WCAG 2.5.8 asks. */
-.city__plaque::after {
-  content: '';
-  position: absolute;
-  inset: -12px -6px;
+.city__badge {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: -9px;
+  border: 4px solid var(--gold-ink);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 4px var(--cream);
+  color: var(--cream-pale);
+}
+
+.city__badge svg {
+  width: 27px;
+  height: 27px;
+}
+
+.city__plaque--tower .city__badge {
+  background: var(--teal);
+}
+
+.city__plaque--caravanserai .city__badge,
+.city__plaque--market .city__badge {
+  background: var(--red);
+}
+
+.city__plaque--board .city__badge {
+  background: var(--violet);
+}
+
+.city__plaque--house .city__badge {
+  background: #d9902a;
+}
+
+.city__plaque--arena .city__badge {
+  background: #8a5a3a;
+}
+
+.city__board {
+  position: relative; /* over the badge's foot */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 7px;
+  border: 10px solid transparent;
+  border-image: url('../art/sign.svg') 28 fill / 10px;
+}
+
+/* What to do next, and nothing else, is gold. */
+.city__plaque--next .city__board {
+  border-image-source: url('../art/sign-gold.svg');
 }
 
 .city__plaque-sub {
+  color: #6b4a2e;
   font-family: var(--font-arabic);
-  font-size: 18px;
-  line-height: 1.1;
+  font-size: 21px;
+}
+
+.city__plaque--next .city__plaque-sub {
+  color: inherit;
+}
+
+.city__post {
+  width: 10px;
+  height: 32px;
+  border-inline: 2px solid var(--gold-ink);
+  background: #7a4a28;
 }
 
 /* A place under the mouse or in focus shows it on its sign (the building is part of the
    picture, so it neither lifts nor glows). */
-.city__place:hover .city__plaque,
-.city__place:focus-visible .city__plaque {
+.city__place:hover .city__board,
+.city__place:focus-visible .city__board,
+.city--tiny .city__place:focus-visible .city__badge {
   outline: 3px solid var(--ink);
   box-shadow: 0 0 0 8px var(--lamplight);
+}
+
+/* A cut sign on an upright phone; a keyboard still sees where it is. */
+.city__plaque[data-cut] {
+  visibility: hidden;
+}
+
+.city__place:focus-visible .city__plaque[data-cut] {
+  visibility: visible;
+}
+
+/* Half a phone's screen: the badges stay, with an unseen margin to 44 px. */
+.city--tiny :is(.city__board, .city__post) {
+  visibility: hidden;
+}
+
+.city--tiny .city__badge {
+  position: relative;
+}
+
+.city--tiny .city__badge::after {
+  content: '';
+  position: absolute;
+  inset: -20px;
 }
 
 /* A building's lit windows, when a step on its road was just done (task 4.6). */
@@ -150,6 +236,12 @@
   position: relative;
 }
 
+/* Beside the badge, over the board and not past its end, where the next sign may stand. */
+.city__plaque .city__new {
+  top: 16px;
+  right: 0;
+}
+
 .city__dockitem .city__new {
   top: -10px;
   right: -4px;
@@ -160,7 +252,7 @@
 /* It breathes only with a mouse: a touch screen's square holds still (HANDOFF item 143). */
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .city__new {
-    animation: city-new-glow 2.4s ease-in-out infinite;
+    animation: city-new-glow 2.4s ease-in-out 2; /* stops within 5 s (WCAG 2.2.2) */
   }
 }
 
@@ -188,15 +280,15 @@
   flex-direction: column;
 }
 
+/* The picture runs behind the top, which is as tall as what is in it: the purse and the keeper's
+   message never change the square's size (#1130). */
 .city--pan .city__overlay {
-  position: relative;
-  order: 0;
-  flex: none;
+  position: absolute;
+  inset: 0 0 auto;
 }
 
 .city--pan .city__view {
   position: relative;
-  order: 1;
   flex: 1;
   min-height: 0; /* else the sizer keeps the view from shrinking when the HUD loads */
   overflow-x: auto;
@@ -367,20 +459,25 @@
   overflow: visible;
 }
 
+/* At least 11 px on the screen (--kn) and never over 146 of the stage, so neighbors can't meet;
+   the whole name stays in the link's label. */
 .city__friend-name {
   position: absolute;
   z-index: 1; /* over Nour’s button, drawn later: a tap on a name goes to that name */
   left: 50%;
-  bottom: -24px; /* under the boots, which reach below the spot (figure.ts) */
+  top: calc(100% - 17px); /* under the boots, which reach below the spot (figure.ts) */
   translate: -50% 0;
-  max-width: 180px;
-  padding: 2px 10px;
+  scale: var(--kn, 1);
+  transform-origin: top center;
+  max-width: calc(146px / var(--kn, 1));
+  padding: 0 calc(8px / var(--kn, 1));
   border: 2px solid var(--ink);
   border-radius: 6px;
-  background: #f3dc9e;
+  background: var(--cream);
   color: var(--ink);
   font-weight: 800;
   font-size: 18px;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -202,3 +202,12 @@ export function cityErrands(player: { chests: number }): CompassLine[] {
     },
   ];
 }
+
+/** The hall the next step is in: the Next bar's badge and the square's gold sign. An errand has
+ * none. */
+export function nextBuilding(
+  compass: readonly CompassLine[],
+  subjects: readonly SubjectInfo[],
+): SubjectInfo['building'] {
+  return subjects.find((s) => s.id === compass[0]?.subject)?.building;
+}

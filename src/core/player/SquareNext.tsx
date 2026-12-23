@@ -3,19 +3,12 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import type { SubjectInfo } from '../subject.ts';
 import { Button, ButtonLink } from '../ui/Button.tsx';
+import { PLACE_ICONS } from '../ui/icons.ts';
 import { NextBar } from '../ui/NextBar.tsx';
-import type { CompassLine } from './compass.ts';
+import { nextBuilding, type CompassLine } from './compass.ts';
 import { QuestTracker } from './Hud.tsx';
 import type { PlayerState } from './player.ts';
 import { questRows } from './quests.ts';
-
-/** The badge's picture, by the building the guild is in. */
-const ICONS: Record<string, string> = {
-  tower: 'M3 10h4v4H3zM10 10h11v4H10z',
-  caravanserai:
-    'M4 8h12v1h2a3.5 3.5 0 010 7h-2.6A6 6 0 014 14zm12 3v3h2a1.5 1.5 0 000-3zM3 20h14v2H3z',
-};
-const FLAG = 'M5 2h2.4v20H5zM7.4 4l12 4.5-12 5z';
 
 export function SquareNext({
   today,
@@ -30,7 +23,7 @@ export function SquareNext({
 }) {
   // An errand is never the step: with no road loaded there is nowhere to Go.
   const main = compass[0]?.subject.startsWith('errand:') ? undefined : compass[0];
-  const building = subjects.find((s) => s.id === main?.subject)?.building;
+  const building = nextBuilding(compass, subjects);
   return (
     <NextBar
       className={`square-next${main ? ' is-in' : ''}`}
@@ -40,7 +33,7 @@ export function SquareNext({
       icon={
         main && (
           <svg viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd">
-            <path d={(building && ICONS[building]) || FLAG} />
+            <path d={PLACE_ICONS[building ?? 'arena']} />
           </svg>
         )
       }

@@ -31,7 +31,7 @@ import { Hud, QuestTracker } from './player/Hud.tsx';
 import { SquareNext } from './player/SquareNext.tsx';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
-import { cityErrands, useCompass, type CompassSources } from './player/compass.ts';
+import { cityErrands, nextBuilding, useCompass, type CompassSources } from './player/compass.ts';
 import {
   milestoneDue,
   milestoneErrand,
@@ -1045,6 +1045,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       event={event}
       friends={friends}
       fresh={intro?.spot}
+      next={nextBuilding(compass, subjects)}
       onNour={
         seen
           ? () => {

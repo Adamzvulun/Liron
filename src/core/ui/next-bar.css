@@ -133,7 +133,7 @@
   .city:not(.city--pan) .square-next {
     bottom: 4px;
     gap: var(--space-2);
-    width: 46vw;
+    width: min(46vw, 100vh); /* 100vh: very wide, low windows */
   }
 
   .city:not(.city--pan) .square-next .hall-next__words {
@@ -162,6 +162,7 @@
 /* A sideways phone (SHORT in city/layout.ts): the bar stays under the friends’ names with every road’s longest line. The
    step has the room; the chapter and the word “quests” are still read out. */
 .city.city--short .square-next {
+  width: max(46vw, 17rem);
   gap: var(--space-1);
   border-width: 6px;
   border-image-width: 6px;

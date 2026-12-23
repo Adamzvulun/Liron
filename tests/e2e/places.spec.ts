@@ -29,7 +29,8 @@ test.describe('places in the city (#25)', () => {
       await expect(page).toHaveTitle(`${title} – Waymark`);
     }
     await page.getByRole('link', { name: 'Back to the square' }).click();
-    await expect(page.getByRole('heading', { name: 'Your House' })).toBeVisible();
+    // Its sign may be out of an upright view, and then it hides (#1011): the place is there.
+    await expect(page.getByRole('link', { name: /^Your House: / })).toBeVisible();
     await expect(page).toHaveTitle('Waymark');
   });
 
@@ -124,18 +125,28 @@ test.describe('places in the city (#25)', () => {
     // The page's first load is not part of the 5 seconds below (#1110): on a busy machine it
     // took them all. The name is in the top bar, inside the square.
     await page.getByText('Adam', { exact: true }).waitFor();
-    // On a phone the sign is small on the scaled square; its tap area reaches past the drawn
-    // sign, so a thumb just above or below it still finds it (WCAG 2.5.8, review 2026-11-15).
+    // The sign itself is thumb sized (#1011): 44 px each way around its middle is the Arena's.
     // The phone's square pans, and the Arena starts off-screen. The square can rescale as the
     // top bar fills in, so scroll again on each try until the layout has settled.
     await expect
       .poll(async () => {
         await arena.scrollIntoViewIfNeeded();
         return arena.evaluate((el) => {
-          const r = (el.querySelector('h2') as HTMLElement).getBoundingClientRect();
+          const sign = el.querySelector('h2') as HTMLElement;
+          sign.scrollIntoView({ block: 'nearest', inline: 'center' });
+          const r = sign.getBoundingClientRect();
           const x = r.left + r.width / 2;
-          return [r.top - 3, r.bottom + 3].every((y) =>
-            el.contains(document.elementFromPoint(x, y)),
+          const y = r.top + r.height / 2;
+          return (
+            sign.checkVisibility({ visibilityProperty: true }) &&
+            r.width >= 44 &&
+            r.height >= 44 &&
+            [
+              [x, y - 21],
+              [x, y + 21],
+              [x - 21, y],
+              [x + 21, y],
+            ].every(([px = 0, py = 0]) => el.contains(document.elementFromPoint(px, py)))
           );
         });
       })

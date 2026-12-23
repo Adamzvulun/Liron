@@ -41,24 +41,9 @@ def route(c,pts,col,w=.62):
         cuts=(-w,-.12+.1*(k%3),w) if k%2 else (-w,-w/3-.05,w/3+.08,w)
         for a,b in zip(cuts,cuts[1:]): strip(k*g+.03,(k+1)*g-.03,a+.03,b-.03,.035,q.choice(('#D69A66','#CB8C5A','#DDA673','#D1935F')),.6)
 def disc(x,y,z,r,d,cc,lw=1): plate(x,y,0,[(r*math.cos(R(a)),z+r*math.sin(R(a))) for a in range(0,360,12)],[],d,cc,lw)
-def sign(c,cx,cy,w,base,col,icon,h=34):
-    """one post: a round emblem in the place's color, its name on a slim painted board below"""
-    u=36/1920; x,y=c.G(cx,base); W_=w*u; H_=h*u/.866; z=(base-cy)*u/.866-H_/2; m=z+H_+.43; e=.14
-    with at(x,y):
-        cyl(0,.1,0,.085,m,'#7A4A28',n=14); cyl(0,.1,0,.17,.12,'#8E8274',n=16)
-        plate(0,0,0,[(-W_/2,z),(W_/2,z),(W_/2+e,z+H_/2),(W_/2,z+H_),(-W_/2,z+H_),(-W_/2-e,z+H_/2)],[],.12,'#F9E9C4')
-        disc(0,0,m,.5,.14,'#F9E9C4'); disc(0,-.09,m,.41,.06,col,.7); k='#FFF6DC'; y0=-.15
-        if icon=='morse': disc(-.17,y0,m,.09,.04,k,.5); box(.1,y0,m-.08,.28,.05,.16,k,.5)
-        if icon=='cup': tube(curve(lambda t:(.14+.13*math.sin(t*3.14),y0,m+.1-.2*t),8),.032,k,lw=.5); plate(-.03,y0,0,[(-.13,m-.18),(.13,m-.18),(.19,m+.15),(-.19,m+.15)],[],.05,k,.6)
-        if icon=='home': plate(0,y0,0,[(-.16,m-.2),(.16,m-.2),(.16,m+.02),(.24,m+.02),(0,m+.25),(-.24,m+.02),(-.16,m+.02)],[],.05,k,.6)
-        if icon=='note': plate(0,y0,0,rect(0,m-.22,.34,.42),[],.04,k,.6); disc(0,y0-.04,m+.13,.05,.03,col,.4); box(0,y0-.03,m-.04,.2,.03,.03,col,.3); box(0,y0-.03,m-.13,.2,.03,.03,col,.3)
-        if icon=='fruit': disc(0,y0,m-.04,.2,.05,k,.6); ball(.08,y0-.03,m+.2,.08,'#8FB04E',(1.4,.4,.6),lw=.4)
-        if icon=='flag': box(-.13,y0,m-.25,.05,.05,.5,k,.4); add([(-.1,y0-.03,m+.25),(-.1,y0-.03,m-.03),(.25,y0-.03,m+.11)],[(0,1,2)],k,.6)
-SIGNS=[   # one for each of ROUTES, in the same order
-    (808,590,126,648,'#2A8C96','morse',38),(975,586,138,652,'#C2503A','cup',58),(412,884,116,940,'#D9902A','home',38),(428,1010,132,1062,'#7A5A9C','note',38),(1502,980,84,1038,'#C8453A','fruit',38),(545,468,96,524,'#8A5A3A','flag',34)]
 # where people stand, as the approved picture has them (A3): feet, friends nearest first
 YOU=(1010,858); NOUR=(1150,822)
-FRIENDS=[(778,782),(1248,788),(692,928),(1302,990),(848,757),(1322,795),(848,996),(1160,1010)]
+FRIENDS=[(905,770),(1262,770),(755,770),(1412,770),(700,1000),(1320,1000),(890,1000),(1130,1000)]
 def outline(c,v0):
     """the ring round everything modeled since vertex v0, cut to the stage"""
     p=np.array([c.px(v) for v in V[v0:]]); ring=p[ConvexHull(p).vertices]
@@ -71,9 +56,9 @@ def here(c,x,y,z):
 def square():
     """A, spaced out: buildings around the rim, an open round plaza in the middle, nobody in it"""
     c=Cam(p=30,ortho=36); o=dict(warm,side=1,house=(4.3,4.3,2.3,2.2,2.3,.45),tower=(1.55,1.25,7.2,1.05),tprof=[(1.62,0),(.95,.95),(.1,2.7)],khan=(9.4,5.2,4.5,3.9,5.3,2.2,3.7),domes=(1.45,.8),rows=6)
-    places={}; faces={}; plots=[]; ties={}
+    places={}; faces={}; plots=[]; ties={}; smoke=[]
     def mark(name,v0,f0): places[name]=dict(outline=outline(c,v0)); faces[name]=sorted(set(FI[f0:]))
-    with c.at(312,775,45,1.0): v,f=len(V),len(F); house(o); mark('house',v,f); ties['house']=here(c,0,0,6.9)
+    with c.at(312,775,45,1.0): v,f=len(V),len(F); smoke.append(here(c,*house(o))); mark('house',v,f); ties['house']=here(c,0,0,6.9)
     with c.at(668,560,0,.95): v,f=len(V),len(F); tower(o); mark('tower',v,f); ties['tower']=[here(c,-1.4,0,8.1),here(c,1.4,0,8.1)]
     with c.at(1125,540,-45,.96): v,f=len(V),len(F); khan(o); mark('caravanserai',v,f); ties['caravanserai']=[here(c,-1.95,-.8,5.5),here(c,4.7,0,4.7)]
     with c.at(560,1000,45,1.05): v,f=len(V),len(F); board(o); mark('board',v,f)
@@ -86,7 +71,6 @@ def square():
     with at(0,0,.1): compass(x,y,2.1,0)
     for a in((1462,770),(1372,670)): lamp(*a,c)
     for p,cc in ROUTES.values(): route(c,p,cc)
-    for a in SIGNS: sign(c,*a)
     bench(712,1040,50,c); bench(1392,985,-52,c)
     for a in((1195,640),(1400,700)): pot(*a,c)
     for px,py in((80,935),(1800,990),(1752,1012)): x,y=c.G(px,py); barrel(x,y,1)
@@ -110,12 +94,10 @@ def square():
     for px,py,r in((0,1065,1.7),(1915,1060,1.8)): x,y=c.G(px,py); bush(x,y,0,r,seed=3)
     add([(-70,-40,0),(70,-40,0),(70,110,0),(-70,110,0)],[(0,1,2,3)],'#E2BF88',-1)
     # what the app lays over the picture, in stage pixels (art/README.md)
-    for n,(cx,cy,w,*_,h) in zip(ROUTES,[a if len(a)==7 else (*a,34) for a in SIGNS]):
-        p=places['caravanserai' if n=='khan' else n]
-        p['sign']=dict(x=cx,y=cy,width=w+15,height=h)   # 15: the board's two points
-        p['path']=[list(YOU)]+[list(q_) for q_ in ROUTES[n][0][::-1]]
+    for n in ROUTES:
+        places['caravanserai' if n=='khan' else n]['path']=[list(YOU)]+[list(q_) for q_ in ROUTES[n][0][::-1]]
     strings=[(ties['house'],ties['tower'][0],36),(ties['tower'][1],ties['caravanserai'][0],44),(ties['caravanserai'][1],ties['market'],30)]
-    stage=dict(width=1920,height=1080,places=places,plots=plots,you=YOU,nour=NOUR,friends=FRIENDS,bunting=[{'from':a,'to':b,'sag':d} for a,b,d in strings])
+    stage=dict(width=1920,height=1080,places=places,plots=plots,you=YOU,nour=NOUR,friends=FRIENDS,smoke=smoke,bunting=[{'from':a,'to':b,'sag':d} for a,b,d in strings])
     return c,(-.62,-.42,.66),dict(stage=stage,faces=faces)
 if __name__=='__main__':
     os.makedirs('out',exist_ok=True); k,ss=sys.argv[1],float(sys.argv[2]); c,sv,S=globals()[k](); print(k,len(F),'faces'); json.dump(S,open(f'out/{k}.json','w')); c.shoot(f'out/{k}.exr',sv,ss)

@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { AVATAR_BOX } from '../avatar/paint.ts';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
@@ -20,7 +29,10 @@ import {
   PLACE_LABELS,
   PLACE_PATHS,
   PLAQUES,
+  SIGN_SPOTS,
+  nameScale,
   residentsOf,
+  signScale,
   SQUARE,
   STAGE,
   type PlaceId,
@@ -28,6 +40,7 @@ import {
 import { useStage } from './useStage.ts';
 import { useMedia } from '../useMedia.ts';
 import type { Spot } from '../guide/introductions.ts';
+import { PLACE_ICONS } from '../ui/icons.ts';
 import { NOUR, NOUR_LOOK } from '../guide/nour.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { fileUrl } from '../places/pictures.ts';
@@ -63,11 +76,11 @@ function NewMark() {
 type Point = readonly number[];
 const points = (ring: readonly Point[]) => ring.map((p) => p.join(',')).join(' ');
 
-/** The box around a place's outline and its sign, in stage pixels: what its link covers. */
+/** The box around a place's outline, in stage pixels: what its link covers. */
 function boxOf(id: Spot) {
-  const { outline, sign } = SQUARE.places[id];
-  const xs = [...outline.map((p) => p[0] ?? 0), sign.x - sign.width / 2, sign.x + sign.width / 2];
-  const ys = [...outline.map((p) => p[1] ?? 0), sign.y - sign.height / 2, sign.y + sign.height / 2];
+  const { outline } = SQUARE.places[id];
+  const xs = outline.map((p) => p[0] ?? 0);
+  const ys = outline.map((p) => p[1] ?? 0);
   const left = Math.min(...xs);
   const top = Math.min(...ys);
   return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
@@ -148,6 +161,7 @@ export function City({
   event = null,
   friends = [],
   fresh,
+  next,
   onNour,
 }: {
   subjects: readonly SubjectInfo[];
@@ -164,6 +178,8 @@ export function City({
   friends?: readonly { id: string; name: string; look: Look }[];
   /** The place Nour is introducing, which wears the new mark (the-guide.md §3.3, #410). */
   fresh?: Spot | undefined;
+  /** The hall the next step is in, whose sign is gold. */
+  next?: PlaceId | undefined;
   /** Tapping Nour, who stands by the compass (the-guide.md §2, #406); no Nour without it. */
   onNour?: (() => void) | undefined;
 }) {
@@ -199,9 +215,40 @@ export function City({
       if (document.activeElement === friend) heading.current?.focus();
     };
   }, []);
+  // The upright phone has no quests button (the dock has Quests): focus on it, or in its list,
+  // goes to the bar's Go rather than dropping to the page.
+  const city = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!pan || !document.activeElement?.closest('.square-quests')) return;
+    const go = city.current?.querySelector<HTMLElement>('.hall-next__go');
+    (go ?? heading.current)?.focus();
+  }, [pan]);
+  // Upright, a sign that isn't wholly in the view hides: the dock still names the place.
+  useEffect(() => {
+    const view = ref.current;
+    if (!pan || !view || typeof IntersectionObserver === 'undefined') return;
+    const signs = view.querySelectorAll('.city__plaque');
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) e.target.toggleAttribute('data-cut', e.intersectionRatio < 0.99);
+      },
+      { root: view, threshold: [0, 0.99] },
+    );
+    signs.forEach((sign) => seen.observe(sign));
+    return () => {
+      seen.disconnect();
+      signs.forEach((sign) => sign.removeAttribute('data-cut'));
+    };
+  }, [pan, ref]);
+  const signs = SIGN_SPOTS[pan || short ? 'small' : 'wide'];
+  const k = signScale(scale);
   const residents = residentsOf(subjects);
   return (
-    <main className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}`}>
+    <main
+      ref={city}
+      // Past twice its size a sign is its badge alone (half a phone's screen).
+      className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}${k > 2 ? ' city--tiny' : ''}`}
+    >
       {/* Focusable for a dialog that closes with nowhere to go back to (useDialogFocus). */}
       <h1 ref={heading} className="visually-hidden" tabIndex={-1}>
         Waymark
@@ -219,6 +266,7 @@ export function City({
             width: STAGE.width,
             height: STAGE.height,
             transform: `translate(${x}px, ${y}px) scale(${scale})`,
+            ...({ '--k': k, '--kn': nameScale(scale) } as CSSProperties),
           }}
         >
           <PlacePicture place="square" />
@@ -236,7 +284,8 @@ export function City({
             </svg>
           ))}
           {SPOTS.map((id) => {
-            const { outline, sign } = SQUARE.places[id];
+            const { outline } = SQUARE.places[id];
+            const sign = signs[id];
             const box = boxOf(id);
             const resident = id === 'arena' ? undefined : residents.get(id);
             const name = resident?.place ?? (id === 'arena' ? 'The Arena' : PLAQUES[id].title);
@@ -246,11 +295,8 @@ export function City({
                 href={id === 'arena' ? '/arena' : PLACE_PATHS[id]}
                 onClick={id === 'arena' ? undefined : walkTo(id, PLACE_PATHS[id])}
                 className={`city__place city__place--${id}`}
-                aria-label={
-                  id === 'arena'
-                    ? undefined
-                    : `${name}: ${resident?.tagline ?? PLACE_LABELS[id]}${fresh === id ? ', new' : ''}`
-                }
+                // Named here too: an upright phone hides a cut sign, words and all.
+                aria-label={`${id === 'arena' ? name : `${name}: ${resident?.tagline ?? PLACE_LABELS[id]}`}${fresh === id ? ', new' : ''}`}
                 style={box}
               >
                 {/* Fetched only when a road step lights it. */}
@@ -265,20 +311,36 @@ export function City({
                   <polygon points={points(outline)} />
                 </svg>
                 <h2
-                  className="city__plaque"
-                  style={{
-                    left: sign.x - sign.width / 2 - box.left,
-                    top: sign.y - sign.height / 2 - box.top,
-                    width: sign.width,
-                    height: sign.height,
-                  }}
+                  className={`city__plaque city__plaque--${id}${next === id ? ' city__plaque--next' : ''}`}
+                  style={
+                    {
+                      left: sign.x + sign.mid - box.left,
+                      top: sign.y + (sign.foot ?? 0) - box.top,
+                      '--mid': `${sign.mid}px`,
+                      '--drop': sign.foot === undefined ? '0px' : '-100%',
+                      '--from': sign.foot === undefined ? '0px' : `calc(100% - ${sign.foot}px)`,
+                    } as CSSProperties
+                  }
                 >
-                  {name}
-                  {id === 'caravanserai' && (
-                    <span className="city__plaque-sub" lang="ar" dir="rtl">
-                      الخان
-                    </span>
-                  )}
+                  <span className="city__badge">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      fillRule="evenodd"
+                      aria-hidden="true"
+                    >
+                      <path d={PLACE_ICONS[id]} />
+                    </svg>
+                  </span>
+                  <span className="city__board">
+                    {name}
+                    {id === 'caravanserai' && (
+                      <span className="city__plaque-sub" lang="ar" dir="rtl">
+                        الخان
+                      </span>
+                    )}
+                  </span>
+                  <span className="city__post" />
                   {fresh === id && <NewMark />}
                 </h2>
               </Link>

@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   AVATAR_SPOT,
+  FRIEND_SCALE,
   FRIEND_SPOTS,
   NOUR_SPOT,
   placeAt,
   stageFit,
   WIDE_FRIEND_SPOTS,
   SHORT_FRIEND_SPOTS,
+  nameScale,
+  SIGN_SPOTS,
+  signScale,
 } from './layout.ts';
 
 const visible = (w: number, h: number) => {
@@ -119,5 +123,143 @@ describe('where friends stand on a computer', () => {
     const spots = SHORT_FRIEND_SPOTS ?? [];
     expect(spots.filter((s) => s.x < AVATAR_SPOT.x)).toHaveLength(2);
     expect(spots.map((s) => s.feetY)).toEqual([770, 770, 770, 770]);
+  });
+});
+
+describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)', () => {
+  it('grows a sign only to keep its name at 14 px, and a friend’s name to keep 11', () => {
+    expect(signScale?.(1)).toBe(1);
+    expect(27 * 0.3 * signScale(0.3)).toBeCloseTo(14);
+    expect(nameScale(1)).toBe(1);
+    expect(18 * 0.3 * nameScale(0.3)).toBeCloseTo(11);
+  });
+
+  it('holds the table’s anchors', () => {
+    const at = (set: 'wide' | 'small') =>
+      Object.fromEntries(
+        Object.entries(SIGN_SPOTS?.[set] ?? {}).map(([id, s]) => [id, [s.x, s.y, s.mid, s.foot]]),
+      );
+    const shared = {
+      arena: [608, 405, -63, undefined],
+      tower: [808, 648, 0, 0],
+      caravanserai: [808, 650, 182, 0],
+    };
+    expect(at('wide')).toEqual({
+      ...shared,
+      house: [398, 924, 0, 0],
+      board: [398, 1050, 0, 0],
+      market: [1502, 1038, 0, 0],
+    });
+    expect(at('small')).toEqual({
+      ...shared,
+      house: [478, 897, -101, 0],
+      board: [558, 806, 0, 0],
+      market: [1490, 960, 52, 32],
+    });
+  });
+
+  it('stands the upright friends in two rows, the first four where a sideways phone seats them', () => {
+    expect(FRIEND_SPOTS.slice(0, 4)).toEqual(SHORT_FRIEND_SPOTS);
+    expect(FRIEND_SPOTS.map((s) => [s.x, s.feetY])).toEqual([
+      ...[905, 1262, 755, 1412].map((x) => [x, 770]),
+      ...[700, 1320, 890, 1130].map((x) => [x, 1000]),
+    ]);
+  });
+
+  // Each sign's width and height as the app draws it, in stage pixels (measured in Chromium).
+  const SIZES = {
+    arena: [146, 124],
+    tower: [175, 124],
+    caravanserai: [172, 145],
+    board: [177, 124],
+    house: [158, 124],
+    market: [115, 124],
+  } as const;
+  const UPRIGHT = [
+    [320, 568],
+    [360, 640],
+    [360, 800],
+    [390, 844],
+    [412, 839],
+    [412, 915],
+    [430, 932],
+    [768, 1024],
+  ];
+  const SIDEWAYS = [
+    [568, 320],
+    [640, 360],
+    [667, 320],
+    [740, 300],
+    [844, 340],
+    [844, 390],
+    [863, 360],
+    [932, 430],
+  ];
+  const COMPUTER = [
+    [900, 700],
+    [1024, 768],
+    [1280, 500],
+    [1280, 720],
+    [1280, 800],
+    [1366, 768],
+    [1920, 1080],
+  ];
+  const windows = [
+    // Upright, the view is the window less the bar and the dock.
+    ...UPRIGHT.map(([w = 0, h = 0]) => ({ w, h, scale: (h - 175) / 1080, mode: 'upright' })),
+    ...SIDEWAYS.map(([w = 0, h = 0]) => ({ w, h, scale: stageFit(w, h).scale, mode: 'sideways' })),
+    ...COMPUTER.map(([w = 0, h = 0]) => ({
+      w,
+      h,
+      scale: stageFit(w, h).scale,
+      mode: h <= 500 ? 'sideways' : 'computer',
+    })),
+  ];
+  type Box = { what: string; left: number; right: number; top: number; bottom: number };
+  const meet = (a: Box, b: Box) =>
+    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  /** A face in the drawing of a figure 200 × 330 with its feet at 300, at `size`. */
+  const figure = (what: string, x: number, feetY: number, size: number): Box => ({
+    what,
+    left: x - 40 * size,
+    right: x + 40 * size,
+    top: feetY - 267 * size,
+    bottom: feetY - 135 * size,
+  });
+
+  it.each(windows)('at $w × $h no sign meets another, or a face', ({ scale, mode }) => {
+    const k = signScale(scale);
+    const set = SIGN_SPOTS[mode === 'computer' ? 'wide' : 'small'];
+    // A sign is three boxes: its badge, its board and its post.
+    const signs = Object.entries(SIZES).map(([id, [width, height]]) => {
+      const { x, y, mid, foot } = set[id as keyof typeof SIZES];
+      const top = foot === undefined ? y : y + (foot - height) * k;
+      const part = (wide: number, from: number, to: number): Box => ({
+        what: id,
+        left: x + (mid - wide / 2) * k,
+        right: x + (mid + wide / 2) * k,
+        top: top + from * k,
+        bottom: top + to * k,
+      });
+      return [part(54, 0, 54), part(width, 45, height - 32), part(10, height - 32, height)];
+    });
+    const seats =
+      mode === 'upright'
+        ? FRIEND_SPOTS
+        : mode === 'sideways'
+          ? SHORT_FRIEND_SPOTS
+          : WIDE_FRIEND_SPOTS;
+    const faces = [
+      figure('you', AVATAR_SPOT.x, AVATAR_SPOT.feetY, AVATAR_SPOT.scale),
+      figure('Nour', NOUR_SPOT.x, NOUR_SPOT.feetY, NOUR_SPOT.scale),
+      ...seats.map((s, i) => figure(`friend ${i}`, s.x, s.feetY, FRIEND_SCALE)),
+    ];
+    const hits = (sign: Box[], o: Box) => sign.filter((part) => meet(part, o));
+    const met = signs.flatMap((sign, i) =>
+      [...signs.slice(i + 1).flat(), ...faces].flatMap((o) =>
+        hits(sign, o).map((part) => `${part.what}/${o.what}`),
+      ),
+    );
+    expect(met).toEqual([]);
   });
 });

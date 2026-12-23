@@ -44,12 +44,12 @@ describe("the square's stage (#1040)", () => {
     expect(Object.keys(found?.places ?? {}).sort()).toEqual([...ids].sort());
   });
 
-  it.each(ids)('%s has an outline, a sign spot and a path to its door', (id) => {
-    const { outline, sign, path } = stage.places[id];
+  // The signs are not in the picture: the app lays them over it (#1011, city/layout.ts).
+  it.each(ids)('%s has an outline, a path to its door and no painted sign', (id) => {
+    const { outline, path } = stage.places[id];
+    expect(stage.places[id]).not.toHaveProperty('sign');
     expect(outline.length).toBeGreaterThan(2);
     expect(outline.every(onStage)).toBe(true);
-    expect(onStage([sign.x, sign.y])).toBe(true);
-    expect(Math.min(sign.width, sign.height)).toBeGreaterThan(20);
     expect(path[0]).toEqual(stage.you);
     const door = path.at(-1) ?? [];
     expect(inside(door, outline) || away(door, outline) < 60).toBe(true);
