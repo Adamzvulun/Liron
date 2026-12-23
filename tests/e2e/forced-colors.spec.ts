@@ -298,12 +298,17 @@ for (const scheme of ['light', 'dark'] as const) {
 
     test(`a recognition answer’s lamp stands out (${scheme})`, async ({ page }) => {
       await signedIn(page);
+      await page.clock.install();
       await page.goto('/signal-tower?open=recognition&run=short');
-      await page.getByRole('button', { name: 'Start round' }).click();
+      const start = page.getByRole('button', { name: 'Start round' });
+      await expect(start).toBeVisible();
+      // The page's timers are held from here: no fuse or round ends while a slow machine looks.
+      await page.clock.pauseAt(Date.now() + 60_000);
+      await start.click();
       const lamp = page.locator('.ir__lamp');
       await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
       // The fuse's animation sets a glow of its own, which must not show either.
-      // Read once: a retry would wait for the fuse to end, when nothing is left to fail.
+      // With the fuse held, the lamp is still burning however late this reads it.
       expect(await lamp.evaluate((e) => [e.className, getComputedStyle(e).boxShadow])).toEqual([
         'ir__lamp is-burning',
         'none',

@@ -97,7 +97,7 @@
   /* No painted wall or glow: the lamp stands on the system's own ground. */
   .ir__stage.wood-board {
     border: 2px solid CanvasText; /* drops the picture too */
-    /* The 12px the frame gave up, so nothing inside moves. */
+    /* The 12px the frame gave up: nothing moves on a wide screen (a phone's card pads less). */
     padding: calc(var(--space-2) + 12px) calc(var(--space-3) + 12px);
     background: Canvas;
   }

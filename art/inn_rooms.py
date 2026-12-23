@@ -5,11 +5,14 @@ if __name__=='__main__': os.environ['SIZE']='1920x1080' if sys.argv[2]=='w' else
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from rooms import *
 
+def seen(c,boxes,name,g):
+    """draws, and boxes what that covers in the picture"""
+    n=len(V); g(); x,y=zip(*(c.px(v) for v in V[n:])); boxes[name]=[min(x),min(y),max(x),max(y)]
 def framed(c,boxes,name,px,py,rz,k,g):
-    """a station's thing on the floor, and the box of the picture it covers"""
-    n=len(V)
-    with c.at(px,py,rz,k): g()
-    x,y=zip(*(c.px(v) for v in V[n:])); boxes[name]=[min(x),min(y),max(x),max(y)]
+    """a station's thing on the floor, and its box"""
+    def placed():
+        with c.at(px,py,rz,k): g()
+    seen(c,boxes,name,placed)
 def doors(gw,gh):
     """the gate shut: two leaves filling the arch"""
     plate(0,-.35,0,arch(0,.02,gw,gh,.3),[],.1,'#8A5530')

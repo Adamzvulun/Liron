@@ -1,7 +1,7 @@
 {
   "common": {
     "ground": "#b17544",
-    "hash": "68b843fc2d9b893a0a8210ea68b75ecbb7ae81e198f4386577207997f3056db8",
+    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
     "pictures": [
       {
         "boxes": {
@@ -113,7 +113,7 @@
   },
   "court": {
     "ground": "#d6b280",
-    "hash": "68b843fc2d9b893a0a8210ea68b75ecbb7ae81e198f4386577207997f3056db8",
+    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
     "pictures": [
       {
         "boxes": {
@@ -415,9 +415,315 @@
       }
     ]
   },
+  "ground": {
+    "ground": "#9f7e77",
+    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
+    "pictures": [
+      {
+        "boxes": {
+          "gateway": [
+            410,
+            115,
+            593,
+            360
+          ],
+          "instant": [
+            1393,
+            450,
+            1593,
+            799
+          ],
+          "lamp1": [
+            1773,
+            676,
+            1845,
+            748
+          ],
+          "lamp2": [
+            1697,
+            567,
+            1769,
+            639
+          ],
+          "lamp3": [
+            1595,
+            466,
+            1667,
+            538
+          ],
+          "lamp4": [
+            1471,
+            375,
+            1543,
+            447
+          ],
+          "lamp5": [
+            1329,
+            297,
+            1401,
+            369
+          ],
+          "lamp6": [
+            1173,
+            232,
+            1245,
+            304
+          ],
+          "lamp7": [
+            1008,
+            182,
+            1080,
+            254
+          ],
+          "lamp8": [
+            841,
+            147,
+            913,
+            220
+          ],
+          "lamp9": [
+            677,
+            128,
+            749,
+            200
+          ],
+          "lessons": [
+            262,
+            580,
+            598,
+            847
+          ]
+        },
+        "cutouts": {
+          "lamp": {
+            "file": "ground-lamp-1920.avif",
+            "height": 78,
+            "width": 78
+          },
+          "lamp-dark": {
+            "file": "ground-lamp-dark-1920.avif",
+            "height": 220,
+            "width": 114
+          },
+          "open": {
+            "file": "ground-open-1920.avif",
+            "height": 300,
+            "width": 220
+          }
+        },
+        "file": "ground-1920.avif",
+        "height": 1080,
+        "stations": {
+          "gate": [
+            499,
+            330
+          ],
+          "gateway": [
+            499,
+            225
+          ],
+          "instant": [
+            1500,
+            770
+          ],
+          "lamp1": [
+            1809,
+            711
+          ],
+          "lamp2": [
+            1733,
+            602
+          ],
+          "lamp3": [
+            1631,
+            501
+          ],
+          "lamp4": [
+            1507,
+            410
+          ],
+          "lamp5": [
+            1365,
+            332
+          ],
+          "lamp6": [
+            1209,
+            267
+          ],
+          "lamp7": [
+            1044,
+            217
+          ],
+          "lamp8": [
+            877,
+            183
+          ],
+          "lamp9": [
+            713,
+            163
+          ],
+          "lessons": [
+            430,
+            770
+          ]
+        },
+        "width": 1920
+      },
+      {
+        "boxes": {
+          "gateway": [
+            83,
+            406,
+            236,
+            604
+          ],
+          "instant": [
+            512,
+            822,
+            677,
+            1109
+          ],
+          "lamp1": [
+            706,
+            785,
+            765,
+            844
+          ],
+          "lamp2": [
+            660,
+            729,
+            719,
+            788
+          ],
+          "lamp3": [
+            610,
+            677,
+            669,
+            736
+          ],
+          "lamp4": [
+            556,
+            627,
+            615,
+            686
+          ],
+          "lamp5": [
+            499,
+            581,
+            558,
+            640
+          ],
+          "lamp6": [
+            440,
+            539,
+            499,
+            598
+          ],
+          "lamp7": [
+            380,
+            500,
+            439,
+            559
+          ],
+          "lamp8": [
+            319,
+            465,
+            378,
+            524
+          ],
+          "lamp9": [
+            259,
+            433,
+            318,
+            493
+          ],
+          "lessons": [
+            51,
+            919,
+            349,
+            1154
+          ]
+        },
+        "cutouts": {
+          "lamp": {
+            "file": "ground-lamp-780.avif",
+            "height": 64,
+            "width": 64
+          },
+          "lamp-dark": {
+            "file": "ground-lamp-dark-780.avif",
+            "height": 166,
+            "width": 94
+          },
+          "open": {
+            "file": "ground-open-780.avif",
+            "height": 250,
+            "width": 184
+          }
+        },
+        "file": "ground-780.avif",
+        "height": 1688,
+        "stations": {
+          "gate": [
+            158,
+            582
+          ],
+          "gateway": [
+            158,
+            495
+          ],
+          "instant": [
+            600,
+            1085
+          ],
+          "lamp1": [
+            736,
+            814
+          ],
+          "lamp2": [
+            690,
+            758
+          ],
+          "lamp3": [
+            639,
+            706
+          ],
+          "lamp4": [
+            585,
+            656
+          ],
+          "lamp5": [
+            528,
+            610
+          ],
+          "lamp6": [
+            469,
+            568
+          ],
+          "lamp7": [
+            409,
+            529
+          ],
+          "lamp8": [
+            348,
+            494
+          ],
+          "lamp9": [
+            289,
+            462
+          ],
+          "lessons": [
+            200,
+            1085
+          ]
+        },
+        "width": 780
+      }
+    ]
+  },
   "square": {
     "ground": "#ceaa84",
-    "hash": "68b843fc2d9b893a0a8210ea68b75ecbb7ae81e198f4386577207997f3056db8",
+    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
     "pictures": [
       {
         "file": "square-1920.avif",
