@@ -214,14 +214,14 @@ h1 {
   display: grid;
 }
 
+.pane figure {
+  margin: 0;
+}
+
 .pane {
   grid-area: 1 / 1;
   opacity: 0;
   visibility: hidden;
-}
-
-.pane figure {
-  margin: 0;
 }
 
 .pane.is-on {
