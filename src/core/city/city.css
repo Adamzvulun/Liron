@@ -357,8 +357,8 @@
 }
 
 .city__nour:focus-visible {
-  outline: 3px solid var(--lamplight);
-  outline-offset: 4px;
+  outline: 3px solid var(--ink);
+  box-shadow: 0 0 0 8px var(--lamplight);
   border-radius: 12px;
 }
 

@@ -73,7 +73,7 @@ function boxOf(id: Spot) {
 const DOCK = Object.keys(PLAQUES) as PlaceId[];
 
 /** The places as drawn and as Tab visits them. Outlines can overlap, and the later one is on
- * top: the Arena goes first, under the House and the Tower. */
+ * top: the Arena goes first, under the House. */
 const SPOTS: Spot[] = ['arena', ...DOCK];
 
 /** A building's lit windows, cut out of the picture and faded in over it (a road step). */

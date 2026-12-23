@@ -208,6 +208,19 @@ test.describe('the city square (#24)', () => {
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
     await expect(sign).toHaveCSS('outline-style', 'solid');
+
+    // Nour stands on the light plaza: lamplight alone can’t be seen there, so the sign’s ring.
+    const ring = (el: Element) => {
+      const { outlineColor, outlineWidth, boxShadow } = getComputedStyle(el);
+      return { outlineColor, outlineWidth, boxShadow };
+    };
+    const want = await sign.evaluate(ring);
+    const nour = page.locator('button.city__nour');
+    await nour.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(nour).toBeFocused();
+    expect(await nour.evaluate(ring)).toEqual(want);
   });
 
   test('the square’s picture is asked for once, and shows', async ({ page }) => {
