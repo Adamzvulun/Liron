@@ -112,7 +112,7 @@ Button: **Request an invitation**
 
 Kept short at Adam's word (2026-11-29); the rest is in the questions (who sees what, taking your data).
 
-- We use your name and email address only to send your invitation, and we delete them once you’ve been invited or your request is declined. To have them deleted sooner, reply to the invitation or email adam.zvulun@gmail.com. (Adam chose this address on 2026-11-29. It’s a mailto link.)
+- We use your name and email address only to send your invitation, and we delete them once you’ve been invited or your request is declined. To have them deleted sooner, reply to the invitation or email adam.zvulun@gmail.com (Adam chose this address on 2026-11-29. It’s a mailto link, on a line of its own.)
 - There are no ads, your data is never sold, and visits to this page are counted without cookies.
 - Who can see your activity, and how to export your data, is covered in the questions below.
 

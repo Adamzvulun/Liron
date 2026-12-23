@@ -435,6 +435,7 @@ for (const { label, typed, fixed, says } of [
       const ok = name.trim() !== '' && email.includes('.');
       await route.fulfill({ status: ok ? 200 : 400, json: ok ? { ok } : { error: 'bad-request' } });
     });
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // the sheet lifts at once, not over time
     await page.goto('/welcome/');
     const form = page.locator('form#join-form');
     const field = form.getByLabel(label, { exact: true });
@@ -445,8 +446,12 @@ for (const { label, typed, fixed, says } of [
     await field.fill(typed);
     // The whole form on screen: a field that has to be scrolled to moves the button, as it should.
     await page.locator('.sheet--form').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await button.hover(); // the sheet lifts under the pointer, so measure it lifted
+    const y = (await button.boundingBox())?.y ?? 0;
     // A double tap: both land on the button, which the new words must not push away.
     await button.dblclick();
+    await expect(form.getByText(says)).toBeVisible();
+    expect((await button.boundingBox())?.y, 'where the button is').toBeCloseTo(y, 0);
 
     await expect(field).toHaveAccessibleDescription(says);
     await expect(form.getByText(says)).toBeVisible();
@@ -472,6 +477,37 @@ for (const { label, typed, fixed, says } of [
     expect(asked, 'requests sent').toBe(1);
   });
 }
+
+test('both fields refused after a success: each says why, the old answer goes, and nothing is sent (#1213)', async ({
+  page,
+}) => {
+  let asked = 0;
+  await page.route('**/api/testing', async (route) => {
+    asked++;
+    await route.fulfill({ status: 200, json: { ok: true } });
+  });
+  await page.goto('/welcome/');
+  const form = page.locator('form#join-form');
+  const name = form.getByLabel('Name', { exact: true });
+  const email = form.getByLabel('Email', { exact: true });
+  const fill = async (who: string, address: string) => {
+    await name.fill(who);
+    await email.fill(address);
+    await form.getByLabel(/I agree that Waymark may store the details/).check();
+    await form.getByRole('button').click();
+  };
+  await fill('Dana', 'dana@example.com');
+  await expect(form.getByRole('status')).toHaveText('Thank you! You’re on the list.');
+
+  await fill('   ', 'dana@example');
+  await expect(name).toHaveAccessibleDescription('Type your name. Spaces alone don’t count.');
+  await expect(email).toHaveAccessibleDescription(
+    'Finish the email address with its ending, such as name@example.com.',
+  );
+  await expect(name).toBeFocused();
+  await expect(form.getByRole('status')).toHaveText('');
+  expect(asked, 'requests sent').toBe(1);
+});
 
 for (const width of [320, 412]) {
   test(`at ${width} px the mail address stays clear of the lines around it and breaks only after the @ (#1213)`, async ({
