@@ -736,8 +736,28 @@ async function textAt(page: Page, percent: number) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-const sideways = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+/** What runs out: anything that scrolls sideways (the page, or a list with a scroll of its own),
+ * and fitted Arabic or what holds it past the edges of its card or bubble. */
+const spills = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    for (const el of document.querySelectorAll('*')) {
+      const scrolls =
+        el === document.documentElement || /auto|scroll/.test(getComputedStyle(el).overflowX);
+      if (scrolls && !el.matches('input, textarea') && el.scrollWidth > el.clientWidth)
+        out.push(`${el.className || el.tagName} scrolls ${el.scrollWidth - el.clientWidth}px`);
+    }
+    for (const fit of document.querySelectorAll('.arabic__fit')) {
+      for (let el: Element = fit; el.parentElement; el = el.parentElement) {
+        const box = el.parentElement.closest('.arabic__bubble, .lesson__card');
+        if (!box) break;
+        const [inner, outer] = [el.getBoundingClientRect(), box.getBoundingClientRect()];
+        if (inner.left < outer.left - 1 || inner.right > outer.right + 1)
+          out.push(`${el.className || el.tagName} is outside ${box.className}`);
+      }
+    }
+    return out;
+  });
 
 for (const percent of [150, 200])
   test(`each letter stays inside its key at ${percent}% text (#1217)`, async ({ page }) => {
@@ -769,7 +789,7 @@ for (const percent of [150, 200])
         });
       });
       expect.soft(out, `${width} px`).toEqual([]);
-      expect.soft(await sideways(page), `${width} px`).toBe(0);
+      expect.soft(await spills(page), `${width} px`).toEqual([]);
     }
   });
 
@@ -882,7 +902,7 @@ test('a long word in a sentence and in the done list fits at 200% text (#1217)',
     await expect(next.or(choices.first()).or(done).first()).toBeVisible();
     if (await page.locator('.arabic__sentence-ar').count()) {
       sentences++;
-      expect.soft(await sideways(page), `sentence, step ${i}`).toBe(0);
+      expect.soft(await spills(page), `sentence, step ${i}`).toEqual([]);
     }
     if (await done.isVisible()) break;
     if (await next.isVisible()) await next.click();
@@ -890,7 +910,7 @@ test('a long word in a sentence and in the done list fits at 200% text (#1217)',
   }
   expect(sentences).toBeGreaterThan(0);
   await expect(page.locator('.arabic__words')).toContainText(ENDLESS);
-  expect(await sideways(page), 'the done list').toBe(0);
+  expect(await spills(page), 'the done list').toEqual([]);
 });
 
 test('a tale fits at 200% text (#1217)', async ({ page }) => {
@@ -903,7 +923,7 @@ test('a tale fits at 200% text (#1217)', async ({ page }) => {
   await textAt(page, 200);
   await page.getByRole('button', { name: /Samira measures you/ }).click();
   await expect(page.getByText('Our own tale · no recording')).toBeVisible();
-  expect(await sideways(page)).toBe(0);
+  expect(await spills(page)).toEqual([]);
 });
 
 test('a long word in a chat line and in the Coach’s phrase fits at 200% text (#1217)', async ({
@@ -929,12 +949,86 @@ test('a long word in a chat line and in the Coach’s phrase fits at 200% text (
   await page.getByRole('button', { name: 'The Coach’s phrases · 1' }).click();
   await textAt(page, 200);
   await page.getByRole('button', { name: 'Show' }).click();
-  expect.soft(await sideways(page), 'the Coach’s phrase').toBe(0);
+  expect.soft(await spills(page), 'the Coach’s phrase').toEqual([]);
   await page.getByRole('button', { name: 'Not yet' }).click();
   await page.getByRole('button', { name: 'Back to the table' }).click();
   await page.getByRole('button', { name: /Salim the carter/ }).click();
   await expect(page.locator('.arabic__bubble')).toBeVisible();
-  expect.soft(await sideways(page), 'chat line').toBe(0);
+  expect.soft(await spills(page), 'chat line').toEqual([]);
+});
+
+/** A line of ordinary words, none of them long. */
+const WORDY = 'هاد بيت كبير وفيه شباك على البحر من زمان';
+
+for (const [width, percent] of [
+  [390, 100],
+  [320, 200],
+] as const)
+  test(`ordinary words wrap in a chat, at ${width} px and ${percent}% text (#1217)`, async ({
+    page,
+  }) => {
+    const tip = { said: WORDY, better: `${WORDY} كمان`, why: 'Formal.' };
+    await page.route('**/api/partner', (route) => {
+      const ask = route.request().postDataJSON() as { kind: string };
+      const text = ask.kind === 'inn-coach' ? JSON.stringify({ tips: [tip] }) : WORDY;
+      return route.fulfill({ json: { text, left: 40 } });
+    });
+    const id = tipId(tip.better);
+    await signedIn(
+      page,
+      [],
+      [],
+      {
+        ...guestState,
+        chat: { name: 'Adam', told: {}, chats: 1, hebrew: false, tips: [{ ...tip, id }] },
+      },
+      [pathWord(2, 'قهوة', 'coffee')],
+    );
+    await page.route('**/rest/v1/review_cards*', (route) =>
+      route.fulfill({ json: [{ item_id: id, due: '2026-01-01T00:00:00Z' }] }),
+    );
+    await page.setViewportSize({ width, height: 839 });
+    await page.goto('/caravanserai?open=chat');
+    await page.getByRole('button', { name: 'The Coach’s phrases · 1' }).click();
+    await textAt(page, percent);
+    await page.getByRole('button', { name: 'Show' }).click();
+    expect.soft(await spills(page), 'the Coach’s phrase').toEqual([]);
+    await page.getByRole('button', { name: 'Not yet' }).click();
+    await page.getByRole('button', { name: 'Back to the table' }).click();
+    await page.getByRole('button', { name: /Salim the carter/ }).click();
+    await expect(page.locator('.arabic__bubble')).toHaveCount(1);
+    await page.getByRole('textbox', { name: 'Your line, in Arabic' }).fill(WORDY);
+    await page.getByRole('button', { name: 'Say it' }).click();
+    await expect(page.locator('.arabic__bubble:not(.arabic__typing)')).toHaveCount(3);
+    expect.soft(await spills(page), 'chat lines').toEqual([]);
+    await page.locator('.arabic__bubble button').first().click();
+    expect.soft(await spills(page), 'with the Hebrew').toEqual([]);
+    await page.getByRole('button', { name: 'Leave the table' }).click();
+    await page.getByRole('button', { name: 'Ask the Coach' }).click();
+    await expect(page.getByLabel('The Coach')).toBeVisible();
+    expect.soft(await spills(page), 'the Coach').toEqual([]);
+  });
+
+test('a sentence of ordinary words wraps in a session and its done list at 200% text (#1217)', async ({
+  page,
+}) => {
+  const rows = wordRows.map((row) => ({ ...row, data: { ...row.data, arabic: WORDY } }));
+  await page.setViewportSize({ width: 320, height: 839 });
+  await signedIn(page, [], [], table, rows);
+  await page.goto('/caravanserai?open=words');
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  await textAt(page, 200);
+  const next = page.getByRole('button', { name: /^(Next word|Practice|Next)$/ });
+  const choices = page.getByRole('group', { name: 'Choices' }).getByRole('button');
+  const done = page.getByRole('button', { name: 'Another session' });
+  for (let i = 1; i <= 40; i++) {
+    await expect(next.or(choices.first()).or(done).first()).toBeVisible();
+    expect.soft(await spills(page), `step ${i}`).toEqual([]);
+    if (await done.isVisible()) break;
+    if (await next.isVisible()) await next.click();
+    else await choices.first().click();
+  }
+  await expect(done).toBeVisible();
 });
 
 test('long Hebrew answers stay in the card at 200% text (#1217)', async ({ page }) => {
@@ -949,7 +1043,7 @@ test('long Hebrew answers stay in the card at 200% text (#1217)', async ({ page 
   await page.getByRole('button', { name: 'Begin' }).click();
   await expect(page.getByRole('group', { name: 'Choices' })).toBeVisible();
   await textAt(page, 200);
-  expect(await sideways(page)).toBe(0);
+  expect(await spills(page)).toEqual([]);
 });
 
 /** Whether a button's words leave a mark on or outside its border: what goes when they do. */
