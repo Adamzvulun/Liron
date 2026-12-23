@@ -164,7 +164,11 @@ export function CornerDecorate({
       // The piece painted there, front one first; else what its square or button holds.
       const painted = pieceAt(drawn, x, y);
       const p = draft.pieces.find((q) => q.id === painted) ?? wall;
-      if (p) return lift(p, cell);
+      if (p) {
+        // A hanging piece’s button goes as it is picked up: the room takes the focus it had.
+        if (!isFloor(p)) e.currentTarget.focus({ preventScroll: true });
+        return lift(p, cell);
+      }
     }
     if (cell) press(cell);
   };

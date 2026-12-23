@@ -616,6 +616,8 @@ test.describe('by tap', () => {
     await lift(page, isMobile, STARTER, 'home:picture');
     await button(page, 'Store the picture').click();
     await lift(page, isMobile, STARTER, 'home:lantern');
+    // Its button on the wall is gone from under the finger: the focus is still on something.
+    await focusKept(page);
     // Out on the floor there is no wall above: it stays held.
     await tapCell(page, isMobile, [6, 7]);
     await expect(button(page, 'Put it back')).toBeVisible();
