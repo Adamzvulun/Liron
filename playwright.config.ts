@@ -36,6 +36,7 @@ export const PHONE_SPECS = [
   'smoke',
   'song',
   'sound',
+  'square-steady',
   'switch-account',
   'welcome',
   'wire',

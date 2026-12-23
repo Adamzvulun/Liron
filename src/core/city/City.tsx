@@ -12,6 +12,7 @@ import {
   FRIEND_SCALE,
   FRIEND_SPOTS,
   NOUR_SPOT,
+  stageFit,
   stepToward,
   WALK_MS,
   PLACE_LABELS,
@@ -262,7 +263,9 @@ export function City({
   useEffect(() => () => clearTimeout(walking.current), []);
   const [flat] = useState(touchScreen);
   const defs = city.defs + GLOW_FILTER;
-  const [ref, { scale, x, y, pan }] = useStage(START_X);
+  // The window picks the layout: the phone's bar and dock change the view's own height. The root
+  // element's box, unlike innerHeight, holds while a phone's address bar or keyboard comes and goes.
+  const [ref, { scale, x, y, pan }] = useStage(START_X, stageFit, document.documentElement);
   const residents = residentsOf(subjects);
   return (
     <main className={`city${pan ? ' city--pan' : ''}`}>
