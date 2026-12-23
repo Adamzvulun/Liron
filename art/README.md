@@ -16,9 +16,11 @@ python3.13 -m venv ~/.venvs/waymark-art
 ```bash
 ~/.venvs/waymark-art/bin/python art/draw.py court
 ```
-Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`. A room takes under a minute. It writes the place's AVIF files to `src/assets/places/` (1920 × 1080 and, for a phone, 780 × 1688; the square 1920 × 1080 and 2560 × 1440) and its entry in `places.json`: the color to show until the picture arrives, each picture's size, where its stations are in its pixels, and a hash of the scripts.
+Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`. A room takes under a minute (the courtyard is drawn twice, shut and open). It writes the place's AVIF files to `src/assets/places/` (1920 × 1080 and, for a phone, 780 × 1688; the square 1920 × 1080 and 2560 × 1440) and its entry in `places.json`: the color to show until the picture arrives, each picture's size, where its stations are in its pixels, and a hash of the scripts.
 
 The square's entry has no stations but a `stage`, everything the app lays over the picture, in pixels of a 1920 × 1080 stage whatever size is shown: each place's `outline` to tap (outlines can overlap: stack the links so the one that reaches lowest is on top), its name board (`sign`: center and size), the traveler's `path` from the compass to its door, its `lit` cut-out (a file and its box, faded in over the picture, which is already drawn lit), the two free `plots`, where `you`, `nour` and the `friends` (nearest first) stand, and the `bunting` strings (`from`, `to`, `sag`). Outlines, signs, paths and strings come from the scene; where people stand is as the approved picture has it (`scene.py`).
+
+The two rooms of the Caravanserai also give each picture `boxes` (what each thing covers, `[left, top, right, bottom]`, for the overlap test). The courtyard (`court`) is drawn with its gate shut and no milestone passed, and each picture has two `cutouts` (a file and its size in that picture's pixels), each centered on a named point: `milestone`, one file for all of `milestone1` (the nearest) to `milestone8`, and `open`, the open gate, on `doorway`. Lay the milestones over the open gate: on a phone its edge reaches the two stones beside it. `gate` is where a trial's or the finale's sign hangs; in `common`, `trial` is where a regular's does.
 
 **After any edit to an `art/*.py` file, redraw every place listed in `places.json`** (and after one to `toon.py`, the people too, below). `tests/places-pictures.test.ts` compares the hashes and fails until you do.
 
@@ -75,7 +77,7 @@ The parts, back to front in each view:
 
 The legs, arms and head turn, and what a piece draws on them turns with them; `far`, `under`, `over` and `top` don't. `behind` isn't seen from the back.
 
-A pet is modeled at `0,0` like a person and draws in `top` only; `figure.ts` moves it beside the person, and `paintPet` draws it alone.
+A pet is modeled at `0,0` like a person and draws in `top` only; `figure.ts` moves it beside the person, and `paintPet` draws it alone. It stands 100 of the data’s pixels to the side and the box ends at about 143, so keep it about 85 pixels wide (0.55 model units), centered on `0,0`.
 
 Colors of its own are `PLACES` in the script, written as in `model.py`, each `color` as `#rrggbb`; a name is the piece's own. `of='dye'` takes the player's dye, with `color` for none; only the tunic is dyed, as today. Scripts named `_*.py` in `pieces/` are shared by pieces. **After an edit to them, to `art/people/*.py` or to `art/toon.py`, run `_make.py` for every piece again.**
 
@@ -83,8 +85,9 @@ Colors of its own are `PLACES` in the script, written as in `model.py`, each `co
 |---|---|
 | `draw.py` | the command |
 | `scene.py`, `rooms.py` | the square; the rooms |
+| `inn_rooms.py` | the Caravanserai's two rooms |
 | `places.py`, `toon.py` | the buildings; the model kit and camera |
 | `ink.py` | inks and colors the render |
 | `corner/draw.py` | the command for Your House from the corner |
-| `lit.py` | cuts out what lights up on the square |
+| `lit.py` | cuts out what lights up: on the square, and the courtyard's gate and milestones |
 | `people/model.py`, `people/flat.py`, `people/parts.py` | the people as models; a model to flat shapes; the command |

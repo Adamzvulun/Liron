@@ -2,19 +2,21 @@
 # Stop hook. A front-desk session talks to Adam and starts one work session at a time; the asks
 # are GitHub issues (scripts/asks.sh). This keeps a work session going while its ask has work
 # or the next one has nobody, and the front desk from stopping while the ask in front has nobody.
+# A further work chat has a part instead of the ask (`asks.sh part`), and is kept on that.
 # Exit 2 keeps the session going; the reason on stderr goes back to it.
 # No loop guard here: Claude Code itself lets a stop through after 8 refusals in a row.
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 input=$(cat)
 # A subagent, a running background task (waiting on it is right) or unreadable input: let it stop.
-jq -e '(.agent_id // "") == "" and ([.background_tasks[]? | select(.status == "running")] == [])' \
+# The backup loop never ends, so it isn't waited on (`command` is there for shell tasks only).
+jq -e '(.agent_id // "") == "" and ([.background_tasks[]? | select(.status == "running")
+  | select((.command // "") | tostring | contains("backup-work.sh") | not)] == [])' \
   >/dev/null 2>&1 <<<"$input" || exit 0
 
 note() { echo "keep-going: $*; letting the session stop" >&2; exit 0; }
 [ -n "${CLAUDE_CODE_REMOTE_SESSION_ID:-}" ] || note "no session id"
 me="session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}"
 ask=$(bash "$root/scripts/asks.sh" front 2>/dev/null) || note "couldn't read the asks"
-[ -n "$ask" ] || exit 0
 n=$(jq -r .number <<<"$ask")
 title=$(jq -r .title <<<"$ask")
 next=$(jq -r .next <<<"$ask")
@@ -23,6 +25,28 @@ state_dir="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>
 id=$(jq -r '.session_id // empty' <<<"$input")
 compactions=$(cat "$state_dir/compactions-${id//[^A-Za-z0-9_-]/}" 2>/dev/null)
 [[ $compactions =~ ^[0-9]+$ ]] || compactions=0
+
+# A work session without the front ask may have a part: held on it, even with no ask in front.
+if [ "$session" != "$me" ] && grep -qs work "$state_dir/role"; then
+  if ! part=$(bash "$root/scripts/asks.sh" part 2>/dev/null); then
+    echo "keep-going: couldn't read the parts" >&2 # the holds below still stand
+  elif [ -n "$part" ]; then
+    p=$(jq -r .number <<<"$part")
+    next=$(jq -r .next <<<"$part")
+    {
+      echo "Part #$p still has work: $(jq -r .title <<<"$part")"
+      echo "If your setup is incomplete, tell the front desk and stop."
+      [ -z "$next" ] || echo "Next: $next"
+      if [ "$compactions" -ge 2 ]; then
+        echo "This session has been compacted $compactions times. Finish the step in hand, let the agents end, push everything, write Next so a session with no memory can go on from it, set Session to \`none\`, and send the front desk \`Part $p: ready for the next session\`. Never open it yourself (skill \`run-asks\`)."
+      else
+        echo "Do the next step. If every piece left waits for Adam, write what for in Next, set Session to \`none\` and tell the front desk; if it is done, close the part and tell the front desk (skill \`run-asks\`)."
+      fi
+    } >&2
+    exit 2
+  fi
+fi
+[ -n "$ask" ] || exit 0
 
 if [ "$session" = "$me" ]; then
   {

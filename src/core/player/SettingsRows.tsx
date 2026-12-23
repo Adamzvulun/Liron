@@ -65,12 +65,14 @@ export function OpenRow({
   title,
   note,
   closedNote,
+  onToggle,
   children,
 }: {
   title: string;
   note?: ReactNode;
   /** Takes the line's place while the row is closed: news of what was left running in it. */
   closedNote?: string;
+  onToggle?: (open: boolean) => void;
   children: ReactNode;
 }) {
   const id = useId();
@@ -84,7 +86,10 @@ export function OpenRow({
           aria-expanded={open}
           aria-controls={`${id}-part`}
           aria-describedby={`${id}-note`}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => {
+            setOpen(!open);
+            onToggle?.(!open);
+          }}
         >
           {title}
         </button>
