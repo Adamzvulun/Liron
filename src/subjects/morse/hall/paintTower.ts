@@ -28,7 +28,7 @@ export interface PaintedTower {
   defs: string;
   /** Walls, floor, stair, window, banner: everything behind the stations. */
   back: string;
-  /** Each station, separately so it can be a button. */
+  /** Each station on its own; `wholeTower` lays them together. */
   stations: Record<StationId, PaintedStation>;
   /** The gate at the top of the stair, shut. */
   gate: string;
@@ -65,15 +65,6 @@ export const FLIGHTS: readonly (readonly [number, number])[] = [
 ];
 /** How far the steps stand out from the wall. */
 const TREAD = 0.11;
-
-/** Where the stair climbs on screen: along the front edge of the treads, bottom to top. */
-export const STAIR: readonly (readonly [number, number])[] = FLIGHTS.slice(1).flatMap((b, i) => {
-  const a = FLIGHTS[i] ?? b;
-  return Array.from({ length: i === FLIGHTS.length - 2 ? 13 : 12 }, (_, k) => {
-    const t = k / 12;
-    return project(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 1 - TREAD / 2);
-  });
-});
 
 const GATE = { x: 960, y: 236 } as const;
 /** The scroll on the left wall. */

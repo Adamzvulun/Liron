@@ -1,6 +1,6 @@
 # 0070 — Two rooms in each hall, and words that don't shrink with the painting
 
-- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Not built yet.
+- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". The Signal Tower is built (#1005); the Caravanserai isn’t yet (#1008).
 - **Date:** 2026-12-21
 - **Look:** [places-v1](../design/places-v1/README.md).
 - **Changes:** how the halls and the square place their words. Keeps [0025](0025-city-painted-in-the-browser.md)'s painting in the browser.

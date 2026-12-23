@@ -119,7 +119,7 @@ test.describe('the Arena', () => {
     await expect(page.getByText(/pass the Gatekeeper/)).toBeVisible();
     await page.getByRole('link', { name: 'Go to the Signal Tower' }).click();
     await expect(page).toHaveURL(/\/signal-tower$/);
-    await expect(page.getByRole('button', { name: /the road so far/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /^Ground floor/ })).toBeVisible();
   });
 
   test('a challenge for you can be taken on: the next rush answers it', async ({ page }) => {

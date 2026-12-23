@@ -70,6 +70,8 @@ function RoadSoFar({
     <div
       className="road__veil"
       role="presentation"
+      // So a click on the book's words keeps focus in here, where Escape is heard.
+      tabIndex={-1}
       onKeyDown={(e) => {
         if (e.key !== 'Escape') return;
         e.stopPropagation(); // a dialog this one was opened from stays open

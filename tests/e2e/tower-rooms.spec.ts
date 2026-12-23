@@ -490,6 +490,29 @@ test.describe('the panels (#1005)', () => {
     await inRoom(page, 'Lamp room');
   });
 
+  for (const [hall, path] of [
+    ['the Signal Tower', '/signal-tower'],
+    ['the Caravanserai', '/caravanserai'],
+  ] as const)
+    test(`Escape shuts only the road so far after a click on its words, ${hall}`, async ({
+      page,
+    }) => {
+      await signedIn(page);
+      await page.goto(path);
+      const tower = path === '/signal-tower';
+      if (tower) await chapterButton(page).click();
+      const opener = page.getByRole('button', { name: /the road so far/ });
+      await opener.click();
+      const book = page.getByRole('dialog', { name: /the road so far$/ });
+      await book.getByText(/steps walked/).click();
+      await page.keyboard.press('Escape');
+      await expect(book).toHaveCount(0);
+      // The story it was opened from is still there, and the focus is back on what opened it.
+      if (tower)
+        await expect(page.getByRole('dialog', { name: 'Chapter 1: Embers' })).toBeVisible();
+      await expect(opener).toBeFocused();
+    });
+
   test('a locked sign says why, by click and by keyboard, and gives the focus back', async ({
     page,
   }) => {
