@@ -162,8 +162,8 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 
 The lead runs no suite again.
 
-**Before a pull request, in order** (read the full output; never hide failures with `tail`). Two workers, because the database tests time out at four here:
-`npx tsc -b; npx eslint .; npx prettier --check .; npx vitest run --changed origin/dev --maxWorkers=2`
+**Before a pull request, in order** (read the full output; never hide failures with `tail`). Two workers and one run at a time, because the database tests time out on a busier machine:
+`npx tsc -b; npx eslint .; npx prettier --check .; flock /tmp/waymark-vitest.lock npx vitest run --changed origin/dev --maxWorkers=2`
 - **The full unit and database run is GitHub's** (Adam, 2026-12-23): the `check` job of the pull request, with lint and types, in about a minute and a half. Nothing merges without it. Review and play start when it is green, so that nobody reads a commit that is about to change.
 - `--changed` follows imports only. Files that tests read from disk (content, styles, pictures, docs, SQL, scripts, workflows) bring none along: name their tests yourself (`grep -rl <file or folder> tests supabase/tests src --include=*.test.ts`).
 - **Code changes** add Playwright on what the change touches: `npx playwright test --only-changed=origin/dev --trace off` (changed spec files) plus the spec files for the area you changed (`npx playwright test tests/e2e/<area>*.spec.ts --trace off`). A change to the shell, routing or shared UI adds what GitHub leaves out on a pull request: `npx playwright test --project=phone --trace off`, then `npx playwright test tests/e2e/accessibility.spec.ts --project=desktop --trace off`. GitHub runs the rest.
