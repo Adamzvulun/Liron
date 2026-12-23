@@ -1,7 +1,25 @@
 {
+  "arena": {
+    "ground": "#dbbe90",
+    "hash": "23073b6fe9426319a76cfa9e2dfcfaa4a60fe82e11c476dfad69a29ec6c4ffec",
+    "pictures": [
+      {
+        "file": "arena-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "arena-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
   "common": {
     "ground": "#b17544",
-    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
+    "hash": "23073b6fe9426319a76cfa9e2dfcfaa4a60fe82e11c476dfad69a29ec6c4ffec",
     "pictures": [
       {
         "boxes": {
@@ -113,7 +131,7 @@
   },
   "court": {
     "ground": "#d6b280",
-    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
+    "hash": "23073b6fe9426319a76cfa9e2dfcfaa4a60fe82e11c476dfad69a29ec6c4ffec",
     "pictures": [
       {
         "boxes": {
@@ -417,7 +435,7 @@
   },
   "ground": {
     "ground": "#9f7e77",
-    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
+    "hash": "23073b6fe9426319a76cfa9e2dfcfaa4a60fe82e11c476dfad69a29ec6c4ffec",
     "pictures": [
       {
         "boxes": {
@@ -721,9 +739,27 @@
       }
     ]
   },
+  "notices": {
+    "ground": "#c0855e",
+    "hash": "23073b6fe9426319a76cfa9e2dfcfaa4a60fe82e11c476dfad69a29ec6c4ffec",
+    "pictures": [
+      {
+        "file": "notices-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "notices-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
   "square": {
     "ground": "#ceaa84",
-    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
+    "hash": "23073b6fe9426319a76cfa9e2dfcfaa4a60fe82e11c476dfad69a29ec6c4ffec",
     "pictures": [
       {
         "file": "square-1920.avif",

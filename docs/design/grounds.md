@@ -41,7 +41,7 @@ The lamplight is the same in all four: `radial-gradient(ellipse at 50% -10%, rgb
 | The square, where the window is wider or taller than the painting | The painting's own lowest and outermost colors continue: `ground--cobble` below and at the sides. Never the page. |
 | Signal Tower: under the painting on a phone, in a short window, and every station screen | `ground--stone`. The painting's floor meets it at a brass threshold line, so the cards below read as the next room down the stair. |
 | Caravanserai: the same places | `ground--earth`, meeting the painting at a worn stone step. |
-| Notice Board surround | `ground--wood`: the board hangs on a plank wall. |
+| The Notice Board and the Arena | Each place’s own daylight picture fills the window behind its boards (ADR 0071, #1046). |
 | Your House | `ground--wood` below a plaster band (`#c9b089` to `#b89c74`, top third) on wide screens; wood only on a phone. |
 | The Market | `ground--cobble`. |
 | Dialogs' backdrop (level-up, rank-up, chest) | Stays a dark scrim, but warm: `rgba(20, 12, 6, 0.72)`, not a blue-black. |
