@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { nextTab } from '../admin/gate.ts';
 import { HallFrame, type HallFrameProps } from './HallFrame.tsx';
-import { onScreen, signBox } from './layout.ts';
+import { onScreen, signBox, stageWidth } from './layout.ts';
 import { StationSign } from './StationSign.tsx';
 
 const station = (id: string, more = {}) => ({
@@ -99,8 +99,8 @@ describe('the hall’s frame (#1002)', () => {
     expect(buttons(html())).toContain('Go');
     expect(buttons(html({ next: { ...step, onGo: undefined } }))).not.toContain('Go');
     expect(html({ next: undefined })).not.toContain('hall-next');
-    // The chapter's name is a button only with a story behind it.
-    expect(buttons(html())).not.toContain('Chapter 1');
+    // The chapter's name is a button with or without a story: cut to one line, a press shows it.
+    expect(buttons(html())).toContain('Chapter 1');
     expect(buttons(html({ next: { ...step, story: 'Once.' } }))).toContain('Chapter 1');
   });
 });
@@ -113,6 +113,27 @@ describe('where the signs stand (#1002)', () => {
     expect(at.y).toBeCloseTo((769 * 2) / 3);
     // A tall screen takes the tall picture, its sides cut off.
     expect(onScreen('court', 'scribe', 360, 640).x).toBeCloseTo(180 + (150 / 780 - 0.5) * 360);
+  });
+
+  it('cuts a picture only as far as its farthest lamp allows', () => {
+    // 4:3: lamp1 of the ground floor, 0.4625 of the picture right of its middle, stays on screen.
+    expect(stageWidth(16 / 9, 1024, 768) * 0.4625).toBeLessThanOrEqual(512);
+    // A short phone: lamp9, 0.245 of the tall picture above its middle, stays under the switch.
+    const height = stageWidth(780 / 1688, 412, 640) / (780 / 1688);
+    expect(320 - 0.245 * height).toBeGreaterThanOrEqual(117 - 0.01);
+  });
+
+  it('never cuts a wide picture at top or bottom', () => {
+    // 2560 × 1080 is wider than the picture: it stops at the screen's height, not its width.
+    expect(stageWidth(16 / 9, 2560, 1080)).toBeCloseTo(1920);
+    // Narrower than the picture, and any tall screen: it covers.
+    expect(stageWidth(16 / 9, 1280, 720)).toBeCloseTo(1280);
+    expect(stageWidth(780 / 1688, 412, 839)).toBe(412);
+  });
+
+  it('narrows a wide picture’s signs on a low window, so neighbors stay apart', () => {
+    expect(signBox('common', 'coffee', 1366, 657).width).toBeCloseTo((657 * 16 * 0.168) / 9);
+    expect(signBox('common', 'coffee', 1920, 1080).width).toBe(230);
   });
 
   it('keeps a sign on the screen', () => {

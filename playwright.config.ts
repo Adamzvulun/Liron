@@ -21,6 +21,7 @@ export const PHONE_SPECS = [
   'fellowship',
   'grounds',
   'guide',
+  'hall-frame',
   'home',
   'hud',
   'inn-chat',
