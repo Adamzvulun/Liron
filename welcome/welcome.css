@@ -592,6 +592,22 @@ h1 {
   margin-top: 14px;
 }
 
+.form[hidden],
+.form:not([hidden]) ~ .noform {
+  display: none;
+}
+
+/* Where the form would be, when its script didn't bring it, on paper no taller than its words. */
+.sheet:has(> .form[hidden]) {
+  align-self: start;
+}
+
+.sheet .noform {
+  margin-top: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
 .form .field,
 .form .check,
 .form .actions {
@@ -622,7 +638,7 @@ textarea {
   resize: vertical;
 }
 
-/* A field the server would refuse says so under itself (form.js). */
+/* A field the server would refuse says so under itself (welcome-form.js). */
 .field [aria-invalid] {
   border-color: var(--wax);
 }
