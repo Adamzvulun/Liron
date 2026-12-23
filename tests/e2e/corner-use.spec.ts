@@ -1012,3 +1012,93 @@ test('tabbing out of “In this room” closes the list', async ({ page }) => {
   await expect(gold(page)).toBeFocused();
   await expect(list(page)).toBeHidden();
 });
+
+// The second tap of a double tap lands in the panel the first one opened (#1239 play).
+test('a panel ignores a press just as it opens, but not the keyboard’s', async ({ page }) => {
+  for (const address of ['/house?view=corner', '/house']) {
+    await signedIn(page, [], [], null, [], { owned: OWNED, home: STARTER });
+    await page.goto(address);
+    const open = () => page.getByRole('button', { name: 'Cupboard: open the wardrobe' }).click();
+    if (address.includes('corner')) await listButton(page).click();
+    await open();
+    const umber = page.getByRole('radio', { name: 'Umber' });
+    const save = page.getByRole('button', { name: 'Save my look' });
+    await page.locator('label[title="Umber"]').click();
+    await expect(umber).not.toBeChecked();
+    await expect(save).toBeDisabled();
+    await page.waitForTimeout(600);
+    await page.locator('label[title="Umber"]').click();
+    await expect(umber).toBeChecked();
+    await back(page, 'Wardrobe').click();
+    if (address.includes('corner')) await listButton(page).click();
+    await open();
+    await umber.press('Space');
+    await expect(umber).toBeChecked();
+  }
+});
+
+// A press on what moves when the list closes must still land (#1239 play).
+test('with the list open, one press on Reload reloads', async ({ page }) => {
+  await page.route(/\/assets\/.*\.avif$/, (r) => r.abort());
+  await signedIn(page, [], [], null, [], { home: STARTER });
+  await page.goto('/house?view=corner');
+  await expect(page.locator('.corner__failed')).toBeVisible();
+  await listButton(page).click();
+  const reloaded = page.waitForEvent('load', { timeout: 3000 });
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await reloaded;
+});
+
+// A walk to where you already stand is no walk: the gold button stays, and takes the focus back.
+test('the gold button has the focus again after its panel, straight after the list', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'no keyboard on the phone');
+  test.setTimeout(60_000);
+  const letterbox = ['Letterbox: open the Fellowship', 'Fellowship'] as const;
+  const cupboard = ['Cupboard: open the wardrobe', 'Wardrobe'] as const;
+  for (const things of [
+    [letterbox, cupboard],
+    [letterbox, ['Shelf: see your trophies', 'Trophies'] as const],
+    [cupboard, ['Desk: read your ledger', 'Ledger'] as const],
+  ]) {
+    await open(page);
+    for (const [thing, panel] of things) {
+      await pick(page, thing);
+      await expect(back(page, panel)).toBeFocused();
+      await page.keyboard.press('Escape');
+      await stopped(page);
+    }
+    const panel = things[1]?.[1] ?? 'Ledger';
+    await gold(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(back(page, panel)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(gold(page)).toBeFocused();
+  }
+});
+
+// The piece you went to and used is the one the gold button names, until you walk on (#1024).
+test('the gold button names what you used', async ({ page }) => {
+  await open(page);
+  for (const name of [
+    'Lantern: light or put out',
+    'Letterbox: open the Fellowship',
+    'Shelf: see your trophies',
+    'Desk: read your ledger',
+  ]) {
+    await pick(page, name);
+    await stopped(page);
+    if (!name.startsWith('Lantern')) {
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+    await expect(gold(page)).toHaveText(name);
+  }
+  await pick(page, 'Lantern: light or put out');
+  await stopped(page);
+  await walkGroup(page).press('ArrowDown');
+  await stopped(page);
+  await expect(gold(page).filter({ hasText: 'Lantern' })).toHaveCount(0);
+});
