@@ -1,0 +1,844 @@
+import { readFileSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { cellAt, COLS, floorPoint, ROWS } from '../../src/core/home/corner/grid.ts';
+import {
+  blockedCells,
+  FURNITURE_PIECES,
+  STARTER,
+  STARTER_PIECES,
+  STYLES,
+  type Facing,
+  type Layout,
+  type Placed,
+} from '../../src/core/home/layout.ts';
+import { cellKey, findPath, type Cell } from '../../src/core/home/path.ts';
+import { expect, test } from './fixtures.ts';
+import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
+
+// Using the room in Your House from the corner (#1024), at /house?view=corner: each thing
+// home.spec.ts checks of today's room. Left out: decorating (#442 tests, and "can't be decorated"
+// of a room that failed to load) for #1025; a friend's roof for #1026; the roof (#472) for #1027.
+
+const DEFS = new Map([...STARTER_PIECES, ...FURNITURE_PIECES].map((d) => [d.id, d]));
+const OWNED = FURNITURE_PIECES.map((d) => d.id);
+const BASMA = '00000000-0000-0000-0000-0000000000b2';
+const DOOR: Cell = [0, 4];
+
+const at = (id: string, col: number, row: number, facing: Facing = 'right'): Placed => ({
+  id,
+  at: [col, row],
+  facing,
+});
+const hung = (id: string, slot: number): Placed => ({ id, slot });
+const room = (...pieces: Placed[]): Layout => ({ ...STARTER, pieces });
+const WALL = [hung('home:lantern', 1), hung('home:letterbox', 2), hung('home:shelf', 3)];
+const MUST = [at('home:cupboard', 11, 0, 'left'), at('home:desk', 8, 0), ...WALL];
+
+const PANELS = [
+  ['home:cupboard', 'Cupboard: open the wardrobe', 'Wardrobe', 'Save my look'],
+  ['home:shelf', 'Shelf: see your trophies', 'Trophies', 'Achievements'],
+  ['home:desk', 'Desk: read your ledger', 'Ledger', 'Ledger'],
+  ['home:letterbox', 'Letterbox: open the Fellowship', 'Fellowship', 'Fellowship'],
+] as const;
+
+const scene = (page: Page) => page.locator('.corner__scene');
+const piece = (page: Page, id: string) => scene(page).locator(`image[data-piece="${id}"]`);
+/** The figure, as the walk (#1023) draws it: `data-facing` is its side and whether mirrored. */
+const figure = (page: Page) => scene(page).locator('g[data-facing]');
+const walkGroup = (page: Page) => page.getByRole('group', { name: /^Your room, seen/ });
+/** The one gold button: what the figure stands beside. */
+const gold = (page: Page) => page.locator('.corner .btn--main');
+const listButton = (page: Page) => page.getByRole('button', { name: 'In this room', exact: true });
+const list = (page: Page) => page.getByRole('navigation', { name: 'In this room' });
+const dialog = (page: Page, name: string) => page.getByRole('dialog', { name });
+const back = (page: Page, name: string) =>
+  dialog(page, name).getByRole('button', { name: 'Back to the room' });
+const said = (page: Page, line: string) => page.getByRole('status').filter({ hasText: line });
+const cozy = (page: Page) => page.locator('p', { hasText: /^Coziness:/ });
+
+/** The room is all in: every piece this build knows, and the figure. */
+async function furnished(page: Page, layout: Layout) {
+  await expect(scene(page).locator('image[data-piece]')).toHaveCount(
+    layout.pieces.filter((p) => DEFS.has(p.id)).length,
+  );
+  await expect(page.locator('.corner__loading')).toHaveCount(0);
+  for (const p of layout.pieces) if (DEFS.has(p.id)) await expect(piece(page, p.id)).toBeVisible();
+}
+
+async function open(page: Page, layout: Layout = STARTER, extras: Extras = {}, hash = '') {
+  await signedIn(page, [], [], null, [], { owned: OWNED, home: layout, ...extras });
+  await page.goto(`/house?view=corner${hash}`);
+  await furnished(page, layout);
+}
+
+/** The walk is over: the walk (#1023) keeps `data-walking` on the scene while it lasts. */
+const stopped = (page: Page) =>
+  expect(scene(page)).not.toHaveAttribute('data-walking', /.*/, { timeout: 10_000 });
+
+async function arrived(page: Page, [col, row]: Cell) {
+  await expect(scene(page)).toHaveAttribute('data-at', `${col},${row}`);
+  await stopped(page);
+}
+
+/** Walks to a square by arrow presses, round what stands: for getting there, on either screen. */
+async function goTo(page: Page, layout: Layout, to: Cell) {
+  await stopped(page);
+  const taken = blockedCells(layout, DEFS);
+  const free = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < COLS && y < ROWS && !taken.has(cellKey([x, y]));
+  let from = ((await scene(page).getAttribute('data-at')) ?? '').split(',').map(Number) as [
+    number,
+    number,
+  ];
+  for (const next of findPath(free, from, to) ?? []) {
+    const [dx, dy] = [next[0] - from[0], next[1] - from[1]];
+    const key = dx ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : dy > 0 ? 'ArrowDown' : 'ArrowUp';
+    await walkGroup(page).press(key);
+    from = [next[0], next[1]];
+  }
+  await arrived(page, to);
+}
+
+/** The screen point of a point of the stage, through the view as it stands. */
+const onScreen = (page: Page, point: readonly [number, number]) =>
+  scene(page).evaluate((svg: SVGSVGElement, [x, y]) => {
+    const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM() as DOMMatrix);
+    return [p.x, p.y] as const;
+  }, point);
+
+async function tapFloor(page: Page, [col, row]: Cell) {
+  await page.mouse.click(...(await onScreen(page, floorPoint(col + 0.5, row + 0.5))));
+}
+
+/**
+ * Where a player would put a finger on a piece: a painted point of its picture that nothing is
+ * drawn over, on screen; on its own squares if it can be, else (a wall piece) anywhere on it.
+ */
+async function pointOn(page: Page, layout: Layout, id: string): Promise<[number, number]> {
+  const spots = await scene(page).evaluate(async (svg: SVGSVGElement, id) => {
+    const all = await Promise.all(
+      [...svg.querySelectorAll<SVGImageElement>('image[data-piece]')].map(async (el) => {
+        const image = new Image();
+        image.src = el.getAttribute('href') ?? '';
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+        g.drawImage(image, 0, 0);
+        const data = g.getImageData(0, 0, canvas.width, canvas.height).data;
+        const box = el.getBBox();
+        const [kx, ky] = [box.width / canvas.width, box.height / canvas.height];
+        return { el, data, w: canvas.width, h: canvas.height, box, kx, ky };
+      }),
+    );
+    const i = all.findIndex((p) => p.el.getAttribute('data-piece') === id);
+    const own = all[i];
+    if (!own) return [];
+    const solid = (p: (typeof all)[number], x: number, y: number) =>
+      x >= 0 && x < p.w && y >= 0 && y < p.h && (p.data[(y * p.w + x) * 4 + 3] ?? 0) > 200;
+    const toStage = (svg.getScreenCTM() as DOMMatrix).inverse();
+    const out: { x: number; y: number; sx: number; sy: number }[] = [];
+    for (let py = 3; py < own.h; py += 5)
+      for (let px = 3; px < own.w; px += 5) {
+        if (!solid(own, px, py)) continue;
+        const s = new DOMPoint(own.box.x + px * own.kx, own.box.y + py * own.ky).matrixTransform(
+          own.el.getScreenCTM() as DOMMatrix,
+        );
+        const under = document.elementFromPoint(s.x, s.y);
+        if (!under || !svg.contains(under)) continue;
+        const covered = all.slice(i + 1).some((p) => {
+          const q = s.matrixTransform((p.el.getScreenCTM() as DOMMatrix).inverse());
+          return solid(p, Math.floor((q.x - p.box.x) / p.kx), Math.floor((q.y - p.box.y) / p.ky));
+        });
+        if (covered) continue;
+        const stage = s.matrixTransform(toStage);
+        out.push({ x: s.x, y: s.y, sx: stage.x, sy: stage.y });
+      }
+    return out;
+  }, id);
+  const placed = layout.pieces.find((p) => p.id === id);
+  const def = DEFS.get(id);
+  const mine = spots.filter((s) => {
+    const cell = cellAt(s.sx, s.sy);
+    if (!cell || !placed || !def || !('at' in placed)) return false;
+    const [c, r] = [cell[0] - placed.at[0], cell[1] - placed.at[1]];
+    return c >= 0 && r >= 0 && c < def.size[0] && r < def.size[1];
+  });
+  const from = mine.length ? mine : spots;
+  expect(from.length, `${id} is in view and can be tapped`).toBeGreaterThan(0);
+  const mx = from.reduce((sum, s) => sum + s.x, 0) / from.length;
+  const my = from.reduce((sum, s) => sum + s.y, 0) / from.length;
+  const best = from.reduce((a, b) =>
+    Math.hypot(a.x - mx, a.y - my) <= Math.hypot(b.x - mx, b.y - my) ? a : b,
+  );
+  return [best.x, best.y];
+}
+
+async function tapPiece(page: Page, layout: Layout, id: string) {
+  await page.mouse.click(...(await pointOn(page, layout, id)));
+}
+
+/** Opens "In this room" if it is closed, and picks a thing from it. */
+async function pick(page: Page, name: string) {
+  if (!(await list(page).isVisible())) await listButton(page).click();
+  await list(page).getByRole('button', { name, exact: true }).click();
+}
+
+/** Whether the lamp's light is painted. */
+const lit = (page: Page) =>
+  scene(page)
+    .locator('image[width="520"]')
+    .evaluateAll((all) =>
+      all.some((el) => {
+        const s = getComputedStyle(el);
+        return s.visibility !== 'hidden' && s.opacity !== '0';
+      }),
+    );
+
+test.describe('each piece that opens something', () => {
+  test('a tap walks there and opens it, and closing gives the room focus back', async ({
+    page,
+    isMobile,
+  }) => {
+    await open(page);
+    for (const [id, , name, inside] of PANELS) {
+      await test.step(name, async () => {
+        // A phone sees part of the room: go where the piece is in view.
+        if (isMobile) await goTo(page, STARTER, id === 'home:letterbox' ? DOOR : [10, 2]);
+        else await stopped(page);
+        await tapPiece(page, STARTER, id);
+        await expect(dialog(page, name).getByText(inside, { exact: true }).first()).toBeVisible();
+        await expect(back(page, name)).toBeFocused();
+        await back(page, name).click();
+        await expect(dialog(page, name)).toHaveCount(0);
+        await expect(walkGroup(page)).toBeFocused();
+      });
+    }
+  });
+
+  test('“In this room” lists what can be used, opens each, and gives focus back', async ({
+    page,
+  }) => {
+    await open(page);
+    await expect(list(page)).toBeHidden();
+    await listButton(page).click();
+    await expect(list(page).getByRole('button')).toHaveText([
+      'Bed: sit down',
+      'Desk: read your ledger',
+      'Cupboard: open the wardrobe',
+      'Lantern: light or put out',
+      'Letterbox: open the Fellowship',
+      'Shelf: see your trophies',
+    ]);
+    for (const [, button, name, inside] of PANELS) {
+      await test.step(name, async () => {
+        // Twice: the second time round is as good as the first.
+        for (let again = 0; again < 2; again++) {
+          await pick(page, button);
+          await expect(dialog(page, name).getByText(inside, { exact: true }).first()).toBeVisible();
+          await expect(back(page, name)).toBeFocused();
+          await page.keyboard.press('Escape');
+          await expect(dialog(page, name)).toHaveCount(0);
+          // Back where it was: the thing in the list, or the list's button if it closed.
+          const opener = (await list(page).isVisible())
+            ? list(page).getByRole('button', { name: button, exact: true })
+            : listButton(page);
+          await expect(opener).toBeFocused();
+        }
+      });
+    }
+  });
+
+  test('by keyboard: Enter uses what you stand by and face', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'no keyboard on the phone');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const layout = room(at('home:bed', 3, 0), ...MUST);
+    await open(page, layout);
+    await walkGroup(page).focus();
+    const use = async (name: string, ...keys: string[]) => {
+      for (const k of keys) await page.keyboard.press(k);
+      await page.keyboard.press('Enter');
+      await expect(back(page, name)).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(dialog(page, name)).toHaveCount(0);
+      await expect(walkGroup(page)).toBeFocused();
+    };
+    const ups = (n: number) => Array<string>(n).fill('ArrowUp');
+    await use('Fellowship', ...ups(4));
+    await use(
+      'Ledger',
+      ...Array<string>(4).fill('ArrowDown'),
+      ...Array<string>(8).fill('ArrowRight'),
+      ...ups(3),
+    );
+    // Along to the cupboard, then a press into it, to face it.
+    await use('Wardrobe', 'ArrowRight', 'ArrowRight', 'ArrowRight');
+    await expect(scene(page)).toHaveAttribute('data-at', '10,1');
+    // Up to the back wall, under the shelf: facing the wall, what hangs there wins.
+    await use('Trophies', 'ArrowUp');
+    await expect(scene(page)).toHaveAttribute('data-at', '10,0');
+  });
+
+  test('by keyboard: the list opens from its button too', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'no keyboard on the phone');
+    await open(page);
+    await listButton(page).press('Enter');
+    await list(page).getByRole('button', { name: 'Desk: read your ledger' }).press('Enter');
+    await expect(back(page, 'Ledger')).toBeFocused();
+    await back(page, 'Ledger').press('Enter');
+    await expect(dialog(page, 'Ledger')).toHaveCount(0);
+  });
+
+  test('a fast second tap opens one wardrobe, and it stays closed once closed', async ({
+    page,
+    isMobile,
+  }) => {
+    await open(page);
+    if (isMobile) await goTo(page, STARTER, [10, 2]);
+    const [x, y] = await pointOn(page, STARTER, 'home:cupboard');
+    await page.mouse.dblclick(x, y);
+    await expect(back(page, 'Wardrobe')).toBeFocused();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await back(page, 'Wardrobe').click();
+    await stopped(page);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('a tap elsewhere on the way changes your mind: nothing opens, nobody sits', async ({
+    page,
+  }) => {
+    const layout = room(at('home-chair', 2, 2), ...MUST);
+    await open(page, layout);
+    await tapPiece(page, layout, 'home:letterbox');
+    await tapFloor(page, [1, 4]);
+    await arrived(page, [1, 4]);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await tapPiece(page, layout, 'home-chair');
+    await tapFloor(page, DOOR);
+    await arrived(page, DOOR);
+    await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+  });
+
+  test('a link to the Fellowship opens the room with it open', async ({ page }) => {
+    await open(page, STARTER, {}, '#fellowship');
+    await expect(back(page, 'Fellowship')).toBeFocused();
+    await back(page, 'Fellowship').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('body')).not.toBeFocused();
+    await expect(listButton(page)).toBeVisible();
+  });
+
+  test('a room that can’t be read can still be used', async ({ page }) => {
+    await signedIn(page);
+    await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
+    await page.goto('/house?view=corner');
+    await expect(page.getByRole('alert')).toContainText('Your room couldn’t be read');
+    await furnished(page, STARTER);
+    await pick(page, 'Desk: read your ledger');
+    await expect(back(page, 'Ledger')).toBeFocused();
+  });
+});
+
+const chair = (facing: Facing) => room(at('home-chair', 2, 2, facing), ...MUST);
+/** Every piece whose `does` is `sit`, each way it can face, and the way the sitter looks. */
+const SEATS = [
+  { seat: 'bed', id: 'home:bed', name: 'Bed', layout: STARTER, faces: /^front (true|false)$/ },
+  {
+    seat: 'chair facing the room',
+    id: 'home-chair',
+    name: 'Chair',
+    layout: chair('left'),
+    faces: /^front true$/,
+  },
+  {
+    seat: 'chair turned right',
+    id: 'home-chair',
+    name: 'Chair',
+    layout: chair('to-right'),
+    faces: /^front false$/,
+  },
+  {
+    seat: 'chair facing the wall',
+    id: 'home-chair',
+    name: 'Chair',
+    layout: chair('away'),
+    faces: /^back true$/,
+  },
+  {
+    seat: 'chair turned left',
+    id: 'home-chair',
+    name: 'Chair',
+    layout: chair('to-left'),
+    faces: /^back false$/,
+  },
+  {
+    seat: 'bench',
+    id: 'home-bench',
+    name: 'Bench',
+    layout: room(at('home-bench', 1, 2), ...MUST),
+    faces: /^front true$/,
+  },
+  {
+    seat: 'cushion',
+    id: 'home-cushion',
+    name: 'Cushion',
+    layout: room(at('home-cushion', 2, 2), ...MUST),
+    faces: /^front (true|false)$/,
+  },
+  {
+    seat: 'window seat facing the room',
+    id: 'home-window-seat',
+    name: 'Window seat',
+    layout: room(at('home-window-seat', 1, 2), ...MUST),
+    faces: /^front true$/,
+  },
+  {
+    seat: 'window seat facing the wall',
+    id: 'home-window-seat',
+    name: 'Window seat',
+    layout: room(at('home-window-seat', 1, 2, 'away'), ...MUST),
+    faces: /^back true$/,
+  },
+];
+
+/** The figure is on the seat: between its left and right corners, and no lower than its front. */
+async function sitting(page: Page, layout: Layout, id: string, faces: RegExp) {
+  await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
+  await stopped(page);
+  await expect(figure(page)).toHaveAttribute('data-facing', faces);
+  const placed = layout.pieces.find((p) => p.id === id);
+  const [w, d] = DEFS.get(id)?.size ?? [0, 0];
+  if (!placed || !('at' in placed)) throw new Error(`${id} isn’t on the floor`);
+  const [col, row] = placed.at;
+  const feet = () =>
+    figure(page).evaluate((g: SVGGElement) => {
+      const r = g.getBoundingClientRect();
+      const svg = g.ownerSVGElement as SVGSVGElement;
+      const p = new DOMPoint(r.x + r.width / 2, r.bottom).matrixTransform(
+        (svg.getScreenCTM() as DOMMatrix).inverse(),
+      );
+      return { x: p.x, y: p.y };
+    });
+  await expect.poll(async () => (await feet()).x).toBeGreaterThan(floorPoint(col, row + d)[0]);
+  const { x, y } = await feet();
+  expect(x).toBeLessThan(floorPoint(col + w, row)[0]);
+  expect(y).toBeGreaterThan(floorPoint(col, row)[1] - 80);
+  expect(y).toBeLessThan(floorPoint(col + w, row + d)[1] + 20);
+}
+
+/** Up again, on the floor square that was asked for. */
+async function standingOn(page: Page, [col, row]: Cell) {
+  await arrived(page, [col, row]);
+  await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+  const [x, y] = floorPoint(col + 0.5, row + 0.5);
+  await expect(figure(page)).toHaveAttribute('transform', `translate(${x} ${y})`);
+}
+
+test.describe('sitting', () => {
+  for (const { seat, id, name, layout, faces } of SEATS) {
+    test(`${seat}: a tap sits you on it, and a tap on the floor gets you up`, async ({
+      page,
+    }, info) => {
+      await open(page, layout);
+      await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+      await tapPiece(page, layout, id);
+      await sitting(page, layout, id, faces);
+      // Seen from the front, the sitter is in front of the seat.
+      if (faces.source.startsWith('^front'))
+        expect(
+          await scene(page)
+            .locator('image[data-piece], g[data-facing]')
+            .evaluateAll((all, id) => {
+              const order = all.map((el) => el.getAttribute('data-piece') ?? 'figure');
+              return order.indexOf('figure') > order.indexOf(id);
+            }, id),
+        ).toBe(true);
+      // Pictures of each seat, to look at: SHOTS=<folder>.
+      if (process.env.SHOTS)
+        await page.screenshot({
+          path: `${process.env.SHOTS}/${info.project.name}-${seat.replaceAll(' ', '-')}.png`,
+        });
+      // A second tap on the seat changes nothing.
+      await tapPiece(page, layout, id);
+      await sitting(page, layout, id, faces);
+      await tapFloor(page, DOOR);
+      await standingOn(page, DOOR);
+      await pick(page, `${name}: sit down`);
+      await sitting(page, layout, id, faces);
+    });
+  }
+
+  test('by keyboard: Enter sits, and an arrow gets you up', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'no keyboard on the phone');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const layout = chair('left');
+    await open(page, layout);
+    await walkGroup(page).focus();
+    for (const k of ['ArrowUp', 'ArrowUp', 'ArrowRight', 'ArrowRight'])
+      await page.keyboard.press(k);
+    await page.keyboard.press('Enter');
+    await sitting(page, layout, 'home-chair', /^front true$/);
+    await page.keyboard.press('ArrowLeft');
+    await standingOn(page, [0, 2]);
+  });
+});
+
+test.describe('the lantern and looking', () => {
+  test('a tap puts the lantern out and lights it; after leaving or a reload it is lit', async ({
+    page,
+  }) => {
+    await open(page);
+    const lantern = piece(page, 'home:lantern');
+    await expect(lantern).toHaveAttribute('data-state', 'lit');
+    const out = async () => {
+      await expect(lantern).not.toHaveAttribute('data-state', 'lit');
+      await expect.poll(() => lit(page)).toBe(false);
+    };
+    const on = async () => {
+      await expect(lantern).toHaveAttribute('data-state', 'lit');
+      await expect.poll(() => lit(page)).toBe(true);
+    };
+    await tapPiece(page, STARTER, 'home:lantern');
+    await stopped(page);
+    await out();
+    await tapPiece(page, STARTER, 'home:lantern');
+    await stopped(page);
+    await on();
+    // Twice in a hurry, from the list: out, and lit again.
+    await pick(page, 'Lantern: light or put out');
+    await pick(page, 'Lantern: light or put out');
+    await stopped(page);
+    await on();
+    await pick(page, 'Lantern: light or put out');
+    await out();
+    await page.getByRole('link', { name: '← Back to your house' }).click();
+    await expect(page.locator('.room__stage')).toBeVisible();
+    await page.goBack();
+    await furnished(page, STARTER);
+    await on();
+    await pick(page, 'Lantern: light or put out');
+    await out();
+    await page.reload();
+    await furnished(page, STARTER);
+    await on();
+  });
+
+  test('a piece that opens nothing says its line, each time', async ({ page, isMobile }) => {
+    await open(page);
+    await tapPiece(page, STARTER, 'home:picture');
+    await expect(said(page, 'The harbor at dawn.')).toBeVisible();
+    if (isMobile) await goTo(page, STARTER, [7, 4]);
+    else await stopped(page);
+    await tapPiece(page, STARTER, 'home:chest');
+    await expect(said(page, 'Packed for the road, as always.')).toBeVisible();
+    await stopped(page);
+    await expect(gold(page)).toHaveText('Travel chest: look');
+    // Gone, then said again.
+    await expect(said(page, 'Packed for the road')).toHaveCount(0);
+    await gold(page).click();
+    await expect(said(page, 'Packed for the road, as always.')).toBeVisible();
+  });
+});
+
+test.describe('the gold button', () => {
+  const WORDS = room(
+    at('home:cupboard', 7, 1, 'left'),
+    at('home:desk', 3, 0),
+    at('home:chest', 5, 3),
+    at('home-chair', 2, 2),
+    hung('home:picture', 0),
+    ...WALL,
+  );
+
+  test('names what you stand beside, one of two by which you face, and nothing by nothing', async ({
+    page,
+  }) => {
+    await open(page, WORDS);
+    await expect(gold(page)).toHaveCount(0);
+    await tapFloor(page, [2, 3]);
+    await arrived(page, [2, 3]);
+    await expect(gold(page)).toHaveText('Chair: sit down');
+    for (const [square, words] of [
+      [[0, 2], 'Picture: look'],
+      [[0, 1], 'Lantern: light or put out'],
+      [[0, 0], 'Letterbox: open the Fellowship'],
+      [[3, 1], 'Desk: read your ledger'],
+      [[4, 3], 'Travel chest: look'],
+      [[10, 0], 'Shelf: see your trophies'],
+      [[6, 1], 'Cupboard: open the wardrobe'],
+    ] as const) {
+      await goTo(page, WORDS, square);
+      await expect(gold(page)).toHaveText(words);
+    }
+    // Between the cupboard and the chest: the one you press toward.
+    await goTo(page, WORDS, [6, 2]);
+    for (const [key, words] of [
+      ['ArrowRight', 'Cupboard: open the wardrobe'],
+      ['ArrowDown', 'Travel chest: look'],
+      ['ArrowRight', 'Cupboard: open the wardrobe'],
+    ] as const) {
+      await walkGroup(page).press(key);
+      await expect(gold(page)).toHaveText(words);
+      await expect(scene(page)).toHaveAttribute('data-at', '6,2');
+    }
+    await goTo(page, WORDS, DOOR);
+    await expect(gold(page)).toHaveCount(0);
+  });
+
+  test('does what it says, by tap and by keyboard, and keeps the focus', async ({ page }) => {
+    await open(page, WORDS);
+    await goTo(page, WORDS, [6, 1]);
+    for (const press of ['click', 'Enter'] as const) {
+      if (press === 'click') await gold(page).click();
+      else await gold(page).press('Enter');
+      await expect(back(page, 'Wardrobe')).toBeFocused();
+      await back(page, 'Wardrobe').click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(gold(page)).toBeFocused();
+    }
+    await gold(page).dblclick();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await back(page, 'Wardrobe').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await tapFloor(page, [6, 2]);
+    await goTo(page, WORDS, [2, 3]);
+    await gold(page).click();
+    await sitting(page, WORDS, 'home-chair', /^front true$/);
+  });
+
+  test('is in reach on a small phone, upright and sideways, and leaves the figure in sight', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'a phone’s screens');
+    for (const [width, height] of [
+      [360, 640],
+      [640, 360],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      await goTo(page, STARTER, [10, 2]);
+      await expect(gold(page)).toHaveText('Cupboard: open the wardrobe');
+      for (const button of [gold(page), listButton(page)]) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+        expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        await button.click({ trial: true });
+      }
+      const a = await gold(page).boundingBox();
+      const b = await figure(page).boundingBox();
+      if (!a || !b) throw new Error('no box');
+      const over =
+        Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+        Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+      expect(over, `the button over the figure at ${width}x${height}, in px²`).toBe(0);
+      await listButton(page).click();
+      for (const thing of await list(page).getByRole('button').all()) {
+        await thing.scrollIntoViewIfNeeded();
+        await expect(thing).toBeInViewport({ ratio: 1 });
+        await thing.click({ trial: true });
+      }
+    }
+  });
+
+  test('on a wide screen nothing covers a corner of the room', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'a wide screen');
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await open(page, STARTER, {
+      fellowship: {
+        friends: [friendCard(BASMA, 'Basma')],
+        notes: [{ id: 1, from: BASMA, name: 'Basma', note: 'note:tea', day: '2026-11-02' }],
+      },
+    });
+    await goTo(page, STARTER, [10, 2]);
+    await expect(gold(page)).toBeVisible();
+    await expect(cozy(page)).toBeVisible();
+    const { top } = JSON.parse(readFileSync('src/assets/corner/corner.json', 'utf8')) as {
+      top: number;
+    };
+    // Each corner of the floor and of the walls' tops, and a little way along from it.
+    const up = (col: number, row: number) => {
+      const [x, y] = floorPoint(col, row);
+      return [x, y - top] as const;
+    };
+    const spots = [
+      floorPoint(COLS, ROWS),
+      floorPoint(COLS - 1, ROWS),
+      floorPoint(COLS, ROWS - 1),
+      floorPoint(0, ROWS),
+      floorPoint(1, ROWS),
+      floorPoint(COLS, 0),
+      floorPoint(COLS, 1),
+      floorPoint(0, 0),
+      up(0, 0),
+      up(COLS, 0),
+      up(0, ROWS),
+    ];
+    const points = [];
+    for (const spot of spots) points.push(await onScreen(page, spot));
+    // Read from the boxes, so what lets taps through is counted too.
+    const covering = await page.evaluate((points) => {
+      const svg = document.querySelector('.corner__scene') as Element;
+      const drawn = [...document.body.querySelectorAll('*')].filter((el) => {
+        if (svg.contains(el) || el.contains(svg) || !el.checkVisibility()) return false;
+        const { width, height } = el.getBoundingClientRect();
+        const s = getComputedStyle(el);
+        return (
+          width > 1 &&
+          height > 1 &&
+          (/^(BUTTON|A|NAV)$/.test(el.tagName) ||
+            s.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+            [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+        );
+      });
+      return points.flatMap(([x, y], i) => {
+        if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return [`${i}: off screen`];
+        return drawn
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+          })
+          .map((el) => `${i}: ${el.outerHTML.slice(0, 80)}`);
+      });
+    }, points);
+    expect(covering).toEqual([]);
+  });
+});
+
+test.describe('notes, trophies and coziness', () => {
+  test('a new player has a plain letterbox and shelf, and is told they just moved in', async ({
+    page,
+  }) => {
+    await open(page);
+    await expect(cozy(page)).toHaveText(
+      'Coziness: Just moved in · 1 more new thing to set out for Settling in',
+    );
+    await page.waitForLoadState('networkidle');
+    await expect(piece(page, 'home:letterbox')).not.toHaveAttribute('data-state', /.*/);
+    await expect(piece(page, 'home:shelf')).not.toHaveAttribute('data-state', /.*/);
+    await pick(page, 'Letterbox: open the Fellowship');
+    await expect(dialog(page, 'Fellowship')).toContainText('No friends here yet.');
+    await page.keyboard.press('Escape');
+    await pick(page, 'Shelf: see your trophies');
+    await expect(dialog(page, 'Trophies')).toContainText('0 of 25 earned');
+  });
+
+  test('a note shows in the letterbox, and is there to read', async ({ page }) => {
+    await open(page, STARTER, {
+      fellowship: {
+        friends: [friendCard(BASMA, 'Basma')],
+        notes: [{ id: 1, from: BASMA, name: 'Basma', note: 'note:tea', day: '2026-11-02' }],
+      },
+    });
+    await expect(piece(page, 'home:letterbox')).toHaveAttribute('data-state', 'mail');
+    await expect(piece(page, 'home:letterbox')).toBeVisible();
+    await tapPiece(page, STARTER, 'home:letterbox');
+    await expect(dialog(page, 'Fellowship')).toContainText('The tea is very hot.');
+    await expect(dialog(page, 'Fellowship')).toContainText('Basma');
+    await back(page, 'Fellowship').click();
+    await expect(piece(page, 'home:letterbox')).toHaveAttribute('data-state', 'mail');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('a trophy shows on the shelf, and is there to see', async ({ page }) => {
+    await open(page, STARTER, { earned: ['first-light'] });
+    await expect(piece(page, 'home:shelf')).toHaveAttribute('data-state', 'trophies');
+    await expect(piece(page, 'home:shelf')).toBeVisible();
+    await pick(page, 'Shelf: see your trophies');
+    await expect(dialog(page, 'Trophies')).toContainText('1 of 25 earned');
+    await page.reload();
+    await furnished(page, STARTER);
+    await expect(piece(page, 'home:shelf')).toHaveAttribute('data-state', 'trophies');
+  });
+
+  test('a room that has held everything is at its coziest, with nothing more to do', async ({
+    page,
+  }) => {
+    const held = [...OWNED, ...STYLES.map((s) => s.id)].slice(0, 15);
+    await open(page, STARTER, { held });
+    await expect(cozy(page)).toHaveText('Coziness: Warm as fresh bread');
+  });
+
+  test('records that can’t be read leave the room plain and usable', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { earned: ['first-light'] });
+    await page.route(/\/rpc\/(my_notes|my_achievements|my_home_held)$/, (route) =>
+      route.fulfill({ status: 500, json: {} }),
+    );
+    await page.goto('/house?view=corner');
+    await furnished(page, STARTER);
+    await page.waitForLoadState('networkidle');
+    for (const id of ['home:letterbox', 'home:shelf'])
+      await expect(piece(page, id)).not.toHaveAttribute('data-state', /.*/);
+    await expect(cozy(page)).toHaveCount(0);
+    for (const [, button, name] of PANELS) {
+      await pick(page, button);
+      await expect(back(page, name)).toBeFocused();
+      await page.keyboard.press('Escape');
+    }
+  });
+});
+
+test.describe('walking, as today’s room has it', () => {
+  test('says so when a square can’t be reached, and stays put', async ({ page, isMobile }) => {
+    // The desk, the cupboard and a chair close square 10,0 in.
+    const layout = room(...MUST, at('home-chair', 10, 1, 'left'));
+    await open(page, layout);
+    if (isMobile) await goTo(page, layout, [8, 2]);
+    const from = (await scene(page).getAttribute('data-at')) ?? '';
+    await tapFloor(page, [10, 0]);
+    await expect(said(page, 'Can’t get there.')).toBeVisible();
+    await expect(scene(page)).toHaveAttribute('data-at', from);
+  });
+
+  test('WASD walks too, a square a press, and not into a piece', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'no keyboard on the phone');
+    await open(page);
+    await walkGroup(page).focus();
+    for (const k of ['d', 'd']) await page.keyboard.press(k);
+    await arrived(page, [2, 4]);
+    // The bed is right behind.
+    await page.keyboard.press('w');
+    await arrived(page, [2, 4]);
+    for (const k of ['a', 's']) await page.keyboard.press(k);
+    await arrived(page, [1, 5]);
+  });
+
+  test('a saved room it can’t read is the starter’s', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { home: { v: 9, nonsense: true } });
+    await page.goto('/house?view=corner');
+    await furnished(page, STARTER);
+    await arrived(page, DOOR);
+    await tapFloor(page, [1, 5]);
+    await arrived(page, [1, 5]);
+  });
+});
+
+test('axe finds nothing in the room, with the list open, or with each panel open', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const check = async (what: string) => {
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`)),
+      what,
+    ).toEqual([]);
+  };
+  await open(page);
+  await goTo(page, STARTER, [10, 2]);
+  await expect(gold(page)).toBeVisible();
+  await check('the room, with its gold button');
+  await listButton(page).click();
+  await expect(list(page)).toBeVisible();
+  await check('the list open');
+  for (const [, button, name, inside] of PANELS) {
+    await pick(page, button);
+    await expect(dialog(page, name).getByText(inside, { exact: true }).first()).toBeVisible();
+    await check(`${name} open`);
+    await page.keyboard.press('Escape');
+    await expect(dialog(page, name)).toHaveCount(0);
+  }
+});
