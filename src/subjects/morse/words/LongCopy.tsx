@@ -91,8 +91,7 @@ export function LongCopy({
       <div className="lesson__card wood-board words__result">
         <p className="lesson__kicker">The Long Copy · {speed.charWpm} wpm</p>
         <p className="lesson__score">
-          {Math.round(score * 100)}%<span className="round-xp"> · </span>
-          <Xp>{xpForLong(score)}</Xp>
+          {Math.round(score * 100)}%<Xp>{xpForLong(score)}</Xp>
         </p>
         <p className="words__played">{line.text}</p>
         {behind && <p className="lesson__note">You copied: {typed || 'nothing'}</p>}

@@ -17,9 +17,14 @@
   flex: none; /* the card's own basis would be a height here */
   position: relative;
   z-index: 3;
+  flex-wrap: wrap; /* large text on a narrow phone: the button goes under the words */
 }
 
 /* No XP beside a round that wasn't saved, on screen or read aloud. */
 :root:has(.page-notice--lost) :is(.arabic__xp, .round-xp) {
   display: none;
+}
+
+.page-notice .announce__text {
+  flex-basis: 10em;
 }
