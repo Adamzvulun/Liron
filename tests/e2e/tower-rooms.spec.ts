@@ -37,6 +37,8 @@ const DOT = /, your next step is here$/;
 
 const tab = (page: Page, name: Room) => page.getByRole('tab', { name: new RegExp(`^${name}`) });
 const room = (page: Page) => page.getByRole('tabpanel');
+// A panel ignores a press for 400 ms, so a double tap on its opener doesn’t shut it (Panel.tsx).
+const pastTheDoubleTap = (page: Page) => page.waitForTimeout(400);
 const sign = (page: Page, title: string) =>
   room(page).getByRole('button', { name: new RegExp(`^${title}\\b`) });
 const go = (page: Page) => page.getByRole('button', { name: 'Go', exact: true });
@@ -76,7 +78,7 @@ test.describe('the way in, the two rooms and the way back (#1005)', () => {
     await expect(tab(page, 'Lamp room')).not.toHaveAccessibleName(DOT);
     await expect(room(page).getByRole('button')).toHaveCount(2);
     await expect(sign(page, 'Lessons')).toHaveAccessibleName(
-      /Lesson 1 · Hear K and M.*your next step$/,
+      /Lesson 1\s· Hear K and M.*your next step$/,
     );
     await expect(sign(page, 'Instant Recognition')).toHaveAccessibleName(
       /Name the letter before the lamp fades/,
@@ -102,7 +104,7 @@ test.describe('the way in, the two rooms and the way back (#1005)', () => {
       await expect(tab(page, 'Ground floor')).toHaveAccessibleName(DOT);
       await expect(room(page).getByRole('button')).toHaveCount(3);
       await expect(sign(page, 'Codebook')).toHaveAccessibleName(
-        /Opens at step 11 · The Logbook’s Words.*not open yet$/,
+        /Opens at step 11\s· The Logbook’s Words.*not open yet$/,
       );
       await expect(sign(page, 'Sending')).toHaveAccessibleName(/Key letters with the straight key/);
       await expect(sign(page, 'Radio Room')).toContainText(lockedNote(null, 'far'));
@@ -259,6 +261,105 @@ for (const [width, height] of [
   });
 }
 
+test('a new player’s card is placed once: it doesn’t move when the hall has loaded', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await signedIn(page, [], [], null, [], { guideSeen: ['welcome'] });
+  // A slow line: the hall is still loading for a while.
+  await page.route('**/rest/v1/subject_progress?*', async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.fallback();
+  });
+  // Every place the card is ever seen at, frame by frame.
+  await page.addInitScript(() => {
+    const seen = new Set<number>();
+    Object.assign(window, { cardTops: seen });
+    const look = () => {
+      const card = document.querySelector('.first-visit');
+      if (card) seen.add(Math.round(card.getBoundingClientRect().top));
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto('/signal-tower');
+  await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'About The Signal Tower' })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(
+    await page.evaluate(() => [...(window as unknown as { cardTops: Set<number> }).cardTops]),
+  ).toEqual([124]);
+});
+
+// The scrolling layout: the card has its own room, so a sign with the focus is never behind it.
+for (const [width, height, text] of [
+  [640, 360, 16],
+  [360, 640, 32],
+] as const) {
+  test(`in the scrolling layout the card covers nothing tabbed to, ${width}x${height}, text ${text}px`, async ({
+    page,
+  }) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
+    await page.setViewportSize({ width, height });
+    await signedIn(page, [], [], TRIAL, [], { guideSeen: ['welcome'] });
+    await page.goto('/signal-tower');
+    const card = page.getByRole('region', { name: 'About The Signal Tower' });
+    await expect(card).toBeVisible();
+    const signs = await page.locator('.hall-sign').count();
+    expect(signs).toBe(3);
+    const reached = new Set<string>();
+    for (let i = 0; i < 20 && reached.size < signs; i++) {
+      await page.keyboard.press('Tab');
+      const at = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement;
+        if (!el.matches('.hall-sign')) return null;
+        const r = el.getBoundingClientRect();
+        const on = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return { name: el.textContent ?? '', clear: el.contains(on) };
+      });
+      if (!at) continue;
+      expect(at.clear, `${at.name} is uncovered`).toBe(true);
+      reached.add(at.name);
+    }
+    expect(reached.size).toBe(signs);
+    await expect(card).toBeVisible();
+  });
+}
+
+// What a sign says is seen, not only read out: short screens show the second line too.
+for (const [width, height] of [
+  [360, 640],
+  [390, 664],
+  [1366, 657],
+] as const) {
+  test(`every sign shows its second line at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await arrive(page, {
+      ...(morseSeed(56) as object),
+      recognition: { best: 23, rounds: 2 },
+    });
+    for (const [room, title, line] of [
+      ['Ground floor', 'Instant Recognition', 'Your best: 23'],
+      ['Lamp room', 'Codebook', 'Trial · The Night Watch'],
+      ['Lamp room', 'Sending', 'Trial · The Lamp Signal'],
+      ['Lamp room', 'Radio Room', 'Opens at step'],
+    ] as const) {
+      await tab(page, room).click();
+      const note = sign(page, title).locator('.hall-sign__note');
+      await expect(note).toContainText(line);
+      const box = await note.boundingBox();
+      expect(Math.min(box?.width ?? 0, box?.height ?? 0), title).toBeGreaterThan(12);
+    }
+  });
+}
+
+test('the gate’s line never starts a new line with its dot', async ({ page }) => {
+  await arrive(page, TRIAL);
+  const note = sign(page, 'Face The Gatekeeper').locator('.hall-sign__note');
+  expect(await note.textContent()).toBe('Trial\u00a0· Chapter\u00a01\u00a0· open the gate');
+});
+
 test.describe('trials, lamps and the end of the road (#1005)', () => {
   test('a waiting trial stands at the gate, downstairs, and opens', async ({ page }) => {
     await arrive(page, TRIAL);
@@ -282,7 +383,7 @@ test.describe('trials, lamps and the end of the road (#1005)', () => {
     expect(point(lit[0])).toEqual(stations.lamp2);
     expect(point(lit.at(-1))).toEqual(stations.lamp9);
     const gate = sign(page, 'Face The Gatekeeper');
-    await expect(gate).toHaveAccessibleName(/Trial · Chapter 1/);
+    await expect(gate).toHaveAccessibleName(/Trial\s· Chapter\s1/);
     // The gate stands open: its picture was fetched.
     await expect
       .poll(() =>
@@ -435,7 +536,10 @@ test.describe('the panels (#1005)', () => {
       await expect(panel).toContainText('letters at 20');
       await expect(dial(panel).getByRole('button')).toHaveText(['18', '20', 'Auto']);
       if (shut === 'Escape') await page.keyboard.press('Escape');
-      else await panel.getByRole('button', { name: 'Close' }).click();
+      else {
+        await pastTheDoubleTap(page);
+        await panel.getByRole('button', { name: 'Close' }).click();
+      }
       await expect(panel).toHaveCount(0);
       await expect(rankButton(page)).toBeFocused();
     }
@@ -579,6 +683,7 @@ test.describe('the panels (#1005)', () => {
       await expect(panel).toHaveCount(0);
       await expect(locked).toBeFocused();
       await locked.click();
+      await pastTheDoubleTap(page);
       await panel.getByRole('button', { name: 'Close' }).click();
       await expect(panel).toHaveCount(0);
       await expect(toHall(page)).toHaveCount(0);
@@ -613,6 +718,49 @@ test.describe('the panels (#1005)', () => {
   });
 
   // Each hall partway down its road, so there is a long book to scroll.
+  for (const [hall, path, state] of [
+    ['the Signal Tower', '/signal-tower', morseSeed(20) as object],
+    ['the Caravanserai', '/caravanserai', arabicSeed(20) as object],
+  ] as const)
+    for (const text of [16, 32])
+      test(`no words of the road so far lie beside or under Close, ${hall}, text ${text}px`, async ({
+        page,
+      }) => {
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
+        await page.setViewportSize({ width: 360, height: 640 });
+        await signedIn(page, [], [], state);
+        await page.goto(path);
+        if (path === '/signal-tower') await chapterButton(page).click();
+        await page.getByRole('button', { name: /the road so far/ }).click();
+        const book = page.getByRole('dialog', { name: /the road so far$/ });
+        await expect(book.getByRole('button', { name: 'Close' })).toBeFocused();
+        // Every few pixels down the book: the lines of words that show at the button's height.
+        const beside = await book.evaluate((el) => {
+          const close = el.querySelector('button') as HTMLElement;
+          const found = new Set<string>();
+          for (let top = 0; top < el.scrollHeight - el.clientHeight; top += 23) {
+            el.scrollTop = top;
+            const c = close.getBoundingClientRect();
+            const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let node = words.nextNode(); node; node = words.nextNode()) {
+              if (close.contains(node)) continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              for (const r of range.getClientRects()) {
+                const from = Math.max(r.top, c.top);
+                const to = Math.min(r.bottom, c.bottom);
+                if (to - from < 1) continue;
+                const hit = document.elementFromPoint(r.x + r.width / 2, (from + to) / 2);
+                if (hit === node.parentElement) found.add(node.textContent ?? '');
+              }
+            }
+          }
+          return [...found];
+        });
+        expect(beside).toEqual([]);
+      });
+
   for (const [hall, path, state] of [
     ['the Signal Tower', '/signal-tower', morseSeed(20) as object],
     ['the Caravanserai', '/caravanserai', arabicSeed(20) as object],
@@ -763,7 +911,7 @@ async function laidOut(page: Page, width: number, height: number) {
   expect(await covered(signs), 'signs under a bar or each other').toEqual([]);
   // The bars stay inside what the frame says they cover (layout.ts's clearArea).
   const clear =
-    width >= 600 ? { top: 76, bottom: 104 } : { top: 117, bottom: width < 412 ? 142 : 114 };
+    width >= 600 ? { top: 76, bottom: 104 } : { top: 117, bottom: width < 360 ? 142 : 114 };
   for (const [name, thing] of [
     ['the way back', toSquare(page)],
     ['the switch', page.getByRole('tablist', { name: 'Rooms' })],

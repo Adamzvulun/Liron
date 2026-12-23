@@ -36,7 +36,6 @@
   font-family: var(--font-ui);
   --sign-width: var(--sign-wide);
   --sign-gap: var(--gap-wide);
-  --sign-board: var(--board-full);
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -473,22 +472,6 @@ button.hall-sign:active {
   }
 }
 
-/* A short screen: a sign is its title. The second line stays in its name. */
-@media (max-height: 719px) {
-  .hall-frame:not(.hall-frame--flow) {
-    --sign-board: var(--board-short);
-  }
-
-  .hall-frame:not(.hall-frame--flow) .hall-sign__note {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-}
-
 /* A short screen or large text (FLOW in layout.ts): the same elements in the page's flow, which
    scrolls. The way back and the switch, the next step, the picture as a band, then the signs. */
 .hall-frame.hall-frame--flow {
@@ -581,7 +564,7 @@ button.hall-sign:active {
 }
 
 /* A first-visit card (guide.css) sits low, where the frame has the next step and Go: here it goes
-   just under clearArea()'s top instead (WCAG 2.4.11). A page in flow has its bar first. */
+   just under clearArea()'s top instead (WCAG 2.4.11). */
 .place-screen:has(> .hall-frame:not(.hall-frame--flow)) > .first-visit {
   top: calc(124px + env(safe-area-inset-top));
   bottom: auto;
@@ -591,4 +574,11 @@ button.hall-sign:active {
   .place-screen:has(> .hall-frame:not(.hall-frame--flow)) > .first-visit {
     top: calc(84px + env(safe-area-inset-top));
   }
+}
+
+/* In the scrolling layout it takes its own room at the head of the page, so it covers nothing. */
+.place-screen:has(> .hall-frame--flow) > .first-visit {
+  position: static;
+  translate: none;
+  margin: 8px auto 0;
 }

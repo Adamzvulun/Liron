@@ -85,10 +85,11 @@ function RoadSoFar({
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        {/* Ahead of the title, so it can float beside it and stay while the book scrolls. */}
-        <Button ref={close} kind="plain" className="road__close" onClick={onClose}>
-          Close
-        </Button>
+        <div className="road__head">
+          <Button ref={close} kind="plain" onClick={onClose}>
+            Close
+          </Button>
+        </div>
         <h2 id={titleId} className="road__title">
           {answer.questline}: the road so far
         </h2>

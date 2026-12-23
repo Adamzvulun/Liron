@@ -114,12 +114,15 @@ export function Hall({
   room,
   onRoom,
   onOpen,
+  firstVisit,
 }: {
   api: SubjectApi;
   /** The room chosen since the player came in; null until there is one. */
   room: RoomId | null;
   onRoom: (room: RoomId) => void;
   onOpen: (door: HallDoor) => void;
+  /** Comes with the hall, not before it, so it is placed once and never moves. */
+  firstVisit?: ReactNode;
 }) {
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [ratings, setRatings] = useState<ReadonlyMap<string, SkillRating>>(new Map());
@@ -351,6 +354,7 @@ export function Hall({
 
   return (
     <>
+      {firstVisit}
       <HallFrame
         color="var(--teal)"
         rooms={rooms}

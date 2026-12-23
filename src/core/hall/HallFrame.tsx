@@ -58,8 +58,7 @@ const SIGN_VARS = {
   '--gap-wide': rem(SIGN.wide.gap),
   '--gap-phone': rem(SIGN.phone.gap),
   '--sign-badge': rem(SIGN.badge),
-  '--board-full': rem(SIGN.board),
-  '--board-short': rem(SIGN.shortBoard),
+  '--sign-board': rem(SIGN.board),
   '--sign-edge': `${SIGN.edge}px`,
   '--reach-side': REACH.side,
   '--reach-up': REACH.up,
@@ -68,6 +67,10 @@ const SIGN_VARS = {
   '--sign-of-stage': SIGN.ofStage,
   '--sign-of-screen': `${SIGN.ofScreen * 100}cqw`,
 };
+
+/** A line's dot stays with the word before it, so no line starts with one; a chapter with its number. */
+const tied = (note: string) =>
+  note.replaceAll(' · ', '\u00a0· ').replace(/Chapter (?=\d)/g, 'Chapter\u00a0');
 
 function useMedia(query: string) {
   return useSyncExternalStore(
@@ -177,6 +180,7 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
           <StationSign
             key={spot}
             {...sign}
+            note={tied(sign.note)}
             style={spotStyle(here.place, spot)}
             onLocked={() => setPanel(station)}
           />
@@ -234,7 +238,7 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
           settle
           onClose={() => setPanel(null)}
         >
-          <p>{panel.note}</p>
+          <p>{tied(panel.note)}</p>
         </DialogPanel>
       )}
     </div>

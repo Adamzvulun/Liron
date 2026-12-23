@@ -96,12 +96,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
-    return (
-      <>
-        {firstVisit}
-        <Hall api={api} room={room} onRoom={setRoom} onOpen={show} />
-      </>
-    );
+    return <Hall api={api} room={room} onRoom={setRoom} onOpen={show} firstVisit={firstVisit} />;
   return (
     <RoadGuide view={view} loadState={loadState} read={readRoad} go={go}>
       {firstVisit}
