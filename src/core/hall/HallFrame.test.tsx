@@ -77,7 +77,7 @@ describe('the hall’s frame (#1002)', () => {
   });
 
   it('gives a locked sign a padlock, and a press shows why instead of opening it', () => {
-    expect(buttons(html())).toContain('The well. Opens at step 25');
+    expect(buttons(html())).toContain('The well. Opens at step 25, not open yet');
     const open = vi.fn();
     const why = vi.fn();
     const sign = { ...station('well'), locked: true, next: true, onOpen: open, onLocked: why };

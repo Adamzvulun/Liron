@@ -120,13 +120,15 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
             </Button>
           ))}
         </div>
-        <Button kind="plain" className="hall-frame__rank" onClick={() => setPanel('rank')}>
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M5 2h2.4v20H5zM7.4 4l12 4.5-12 5z" />
-          </svg>
-          <span className="visually-hidden">Your rank: </span>
-          {rank.name}
-        </Button>
+        <div className="hall-frame__slot">
+          <Button kind="plain" className="hall-frame__rank" onClick={() => setPanel('rank')}>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M5 2h2.4v20H5zM7.4 4l12 4.5-12 5z" />
+            </svg>
+            <span className="visually-hidden">Your rank: </span>
+            {rank.name}
+          </Button>
+        </div>
       </div>
 
       <div

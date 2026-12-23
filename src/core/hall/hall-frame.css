@@ -172,7 +172,8 @@ button.hall-sign:active {
   pointer-events: none;
 }
 
-.hall-frame__top > * {
+.hall-frame__top > :not(.hall-frame__slot),
+.hall-frame__rank {
   pointer-events: auto;
 }
 
@@ -181,9 +182,11 @@ button.hall-sign:active {
   justify-self: start;
 }
 
-.hall-frame__rank {
+.hall-frame__slot {
+  display: flex;
   grid-area: rank;
-  justify-self: end;
+  justify-content: flex-end;
+  min-width: 0;
 }
 
 .hall-frame__rank svg {
@@ -270,39 +273,47 @@ button.hall-sign:active {
   font-weight: 700;
 }
 
-/* One line, and the pressable 44 px reaches into the bar's edge, so the bar stays as low as
-   clearArea() in layout.ts says. A cut name is still read out, and titles the story. */
-.hall-next__name {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  overflow-wrap: anywhere;
-}
-
+/* A button: cut to one line, as a press shows it in full. Its box is only as tall as the words, so
+   the focus ring stays off the next step's line; the 44 px to press are around it. */
 .btn.hall-next__chapter {
   position: relative;
   justify-content: flex-start;
-  min-height: 44px;
-  margin-block: -9px;
+  min-height: 0;
+  margin-bottom: var(--space-2);
   padding: 0;
   border: 0;
   text-align: left;
 }
 
-/* Clamped for the same reason: all of it is still read out. */
-.hall-next__line {
+.btn.hall-next__chapter::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 44px;
+  translate: 0 -50%;
+}
+
+.btn.hall-next__chapter .hall-next__name {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
+}
+
+/* Never cut: the bar grows. clearArea() in layout.ts holds about 80 characters. */
+.hall-next__name,
+.hall-next__line {
+  overflow-wrap: anywhere;
+}
+
+.hall-next__line {
   font-weight: 800;
   line-height: 1.2;
 }
 
 @media (max-width: 899px) {
   .hall-next__line {
-    -webkit-line-clamp: 2;
     font-size: var(--text-md);
   }
 }
@@ -317,13 +328,21 @@ button.hall-sign:active {
     top: 8px;
     right: 8px;
     left: 8px;
-    /* The way back and the rank, then the switch; large text puts the rank on a row of its own. */
+    /* The way back and the rank, then the switch. A long rank wraps its words beside the way back;
+       only large text puts it on a row of its own. */
     display: flex;
     flex-wrap: wrap;
   }
 
-  .hall-frame__rank {
-    margin-left: auto;
+  .hall-frame__slot {
+    flex: 1 1 7rem;
+  }
+
+  .btn.hall-frame__rank {
+    gap: var(--space-1);
+    padding: 2px var(--space-2);
+    font-size: var(--text-md);
+    overflow-wrap: anywhere;
   }
 
   .hall-switch {
@@ -337,10 +356,6 @@ button.hall-sign:active {
 
   .hall-next {
     bottom: 8px;
-  }
-
-  .hall-next__line {
-    -webkit-line-clamp: 3;
   }
 }
 

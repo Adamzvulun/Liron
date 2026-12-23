@@ -21,10 +21,12 @@ export const SIGN = {
 
 /**
  * What the frame's bars cover, measured from the screen's top and bottom: no sign, lamp or other
- * thing to see belongs there.
+ * thing to see belongs there. Measured with a next step of about 80 characters; the bar grows with
+ * its words, so a longer one covers more.
  */
 export function clearArea(width: number) {
-  return width < 600 ? { top: 117, bottom: 114 } : { top: 76, bottom: 96 };
+  if (width >= 600) return { top: 76, bottom: 104 };
+  return { top: 117, bottom: width < 412 ? 142 : 114 };
 }
 
 type Point = [x: number, y: number];

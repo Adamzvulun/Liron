@@ -90,7 +90,7 @@ Its tests walk from the first step to the last, with one open next step at every
 - **The pictures** are drawn by `art/` ([its README](../../art/README.md)). `places.json` names each station's point in both the wide and the tall picture, under the station's `id`. A sign hangs under that point, so leave room there.
 - **Signs have a fixed box.** `signBox(place, station, width, height)` and `onScreen(place, name, width, height)` in `layout.ts` say where things land; test that nothing overlaps at 360 × 640, 412 × 839 and 1280 × 720. On a phone two signs fit side by side.
 - A title fits one line and a note two. Below 700 px of height only the title shows. A locked sign wears a padlock, and a press shows its note.
-- The frame's bars cover the top and the bottom of the screen: `clearArea(width)` says how much. Test that every sign box and lamp is between them.
+- The frame's bars cover the top and the bottom of the screen: `clearArea(width)` says how much. Test that every sign box and lamp is between them. The next step’s `line` is never cut, so keep it to about 80 characters.
 - A cut-out in `children` takes its size from `var(--stage)`, the drawn width of the picture.
 - The frame has its own way back to the square, and opens the rank's and the story's panels itself.
 - **Code-drawn art**, such as a finale's picture, stays SVG ([ADR 0025](../decisions/0025-city-painted-in-the-browser.md)), using `paintKit.ts`, with a test that it's the same twice and fits its stage. Screenshot every screen at 320 pixels and on desktop, and look at it.
