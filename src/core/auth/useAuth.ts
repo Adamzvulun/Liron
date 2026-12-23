@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { endKept, isBehind, isSwitching } from './accounts.ts';
+import { endKept, isBehind, isSwitching, switched } from './accounts.ts';
 import { needsNewPassword } from './config.ts';
 import { isPageAccount } from './pageAccount.ts';
 import { supabase } from './supabase.ts';
@@ -34,12 +34,23 @@ export function useAuth(): [AuthState, () => void] {
       else setState({ status: 'signedIn', session });
     };
 
+    const client = supabase;
+    const signedOut = async () => {
+      const gone = last;
+      // Another tab's switch may put the session straight back: then this was no sign-out.
+      await switched();
+      if ((await client.auth.getSession()).data.session) return;
+      endKept(gone);
+      apply(null);
+    };
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) last = session.user.id;
       if (event === 'PASSWORD_RECOVERY') wantsPassword.current = true;
-      // A refused switch ends the session for a moment before it is put back (accounts.ts).
-      if (event === 'SIGNED_OUT' && isSwitching()) return;
-      if (event === 'SIGNED_OUT') endKept(last);
+      if (event === 'SIGNED_OUT') {
+        // This page's own switch reloads by itself.
+        if (!isSwitching()) void signedOut().catch((e: unknown) => console.error(e));
+        return;
+      }
       if (opened) apply(session);
     });
     const open = (session: Session | null) => {
@@ -59,7 +70,6 @@ export function useAuth(): [AuthState, () => void] {
     );
     // Back can bring a page out of the browser's memory, still showing an account that isn't
     // signed in anymore (#1111): only then it starts afresh, so a finished round stays.
-    const client = supabase;
     const restored = (e: PageTransitionEvent) => {
       if (e.persisted && isBehind(client, who)) window.location.reload();
     };

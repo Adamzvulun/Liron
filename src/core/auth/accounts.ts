@@ -95,6 +95,13 @@ function claim(userId: string): void {
 /** Set while a switch runs, so the app doesn't treat the brief gap between accounts as signing out. */
 let busy = false;
 export const isSwitching = () => busy;
+const SWITCH = 'waymark-switch';
+// A refused switch ends the session for a moment before it is put back, and the other tabs hear
+// of it. A lock, which a closed tab lets go of, tells them when that is over.
+const alone = <T>(run: () => Promise<T>): Promise<T> =>
+  globalThis.navigator?.locks ? navigator.locks.request(SWITCH, run) : run();
+/** Resolves once no tab is switching. */
+export const switched = () => alone(async () => {});
 const watchers = new Set<() => void>();
 const changed = () => watchers.forEach((tell) => tell());
 
@@ -182,51 +189,53 @@ export function switcher(
       going = o;
       changed();
       try {
-        const mine = await current();
-        if (!mine) return NEEDS_SIGN_IN;
-        // Another tab signed someone else in, unheard here: this page can't act for them (#1142).
-        if (mine.user.id !== userId) return await finish('/');
-        if (!keep(mine, name(), o.userId)) return 'Couldn’t switch on this device. Try again.';
-        let error: unknown = null;
-        try {
-          const r = await client.auth.setSession(o);
-          error = r.error ?? (r.data.session ? null : new Error('no session'));
-        } catch (e) {
-          error = e;
-        }
-        if (!error) {
-          // Only after a switch that worked: a failed one keeps this account's cache. shortcut: the old
-          // page runs until the reload and could still fill the pack cache (it sends nothing, #1142).
-          left.add(client);
-          return await finish('/');
-        }
-        // Only the service saying no ends the kept account; a network error (another class) or a throw keeps it.
-        // "Session missing" is its no to a kept session it no longer knows, and auth-js then drops
-        // the session in use too, which another tab may take for a sign-out.
-        const unknown = isAuthSessionMissingError(error);
-        const refused =
-          unknown || (isAuthApiError(error) && [400, 401, 403].includes(error.status));
-        // Another tab may have signed this account out (no entry), or set it aside to sign in to
-        // another, which keeps it with no `from` (#1111).
-        const kept = readOther();
-        const ours = kept?.userId === mine.user.id && kept.from === o.userId;
-        // Stored but unreadable (expired, and offline) is still in: only storage says it is gone.
-        const signedIn = async () =>
-          isBehind(client, mine.user.id) ? (await current())?.user.id : mine.user.id;
-        // A failed refresh can end the session in use too: put it back, unless a tab ended it. The
-        // service won't take back one that a tab really signed out.
-        if (!(await signedIn()) && (ours || (unknown && !kept)))
-          await client.auth.setSession(mine).catch(() => {});
-        const now = await signedIn();
-        // Write over the one slot only if it can't hold the only copy of an account: ours with this
-        // account still in, or empty with nobody else in.
-        if (now === mine.user.id ? ours || !kept : !now && !kept) {
-          if (refused) forgetOther();
-          else store(o);
-        }
-        // Nobody is in, or another tab signed someone else in: this page can't go on.
-        if (now !== mine.user.id) return await finish('/');
-        return refused ? NEEDS_SIGN_IN : TRY_AGAIN;
+        return await alone(async () => {
+          const mine = await current();
+          if (!mine) return NEEDS_SIGN_IN;
+          // Another tab signed someone else in, unheard here: this page can't act for them (#1142).
+          if (mine.user.id !== userId) return await finish('/');
+          if (!keep(mine, name(), o.userId)) return 'Couldn’t switch on this device. Try again.';
+          let error: unknown;
+          try {
+            const r = await client.auth.setSession(o);
+            error = r.error ?? (r.data.session ? null : new Error('no session'));
+          } catch (e) {
+            error = e;
+          }
+          if (!error) {
+            // Only after a switch that worked: a failed one keeps this account's cache. shortcut: the old
+            // page runs until the reload and could still fill the pack cache (it sends nothing, #1142).
+            left.add(client);
+            return await finish('/');
+          }
+          // Only the service saying no ends the kept account; a network error (another class) or a throw keeps it.
+          // "Session missing" is its no to a kept session it no longer knows, and auth-js then drops
+          // the session in use too, which another tab may take for a sign-out.
+          const unknown = isAuthSessionMissingError(error);
+          const refused =
+            unknown || (isAuthApiError(error) && [400, 401, 403].includes(error.status));
+          // Another tab may have signed this account out (no entry), or set it aside to sign in to
+          // another, which keeps it with no `from` (#1111).
+          const kept = readOther();
+          const ours = kept?.userId === mine.user.id && kept.from === o.userId;
+          // Stored but unreadable (expired, and offline) is still in: only storage says it is gone.
+          const signedIn = async () =>
+            isBehind(client, mine.user.id) ? (await current())?.user.id : mine.user.id;
+          // A failed refresh can end the session in use too: put it back, unless a tab ended it. The
+          // service won't take back one that a tab really signed out.
+          if (!(await signedIn()) && (ours || (unknown && !kept)))
+            await client.auth.setSession(mine).catch(() => {});
+          const now = await signedIn();
+          // Write over the one slot only if it can't hold the only copy of an account: ours with this
+          // account still in, or empty with nobody else in.
+          if (now === mine.user.id ? ours || !kept : !now && !kept) {
+            if (refused) forgetOther();
+            else store(o);
+          }
+          // Nobody is in, or another tab signed someone else in: this page can't go on.
+          if (now !== mine.user.id) return await finish('/');
+          return refused ? NEEDS_SIGN_IN : TRY_AGAIN;
+        });
       } catch {
         return TRY_AGAIN;
       } finally {

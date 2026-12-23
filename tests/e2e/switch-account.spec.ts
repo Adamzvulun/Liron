@@ -615,10 +615,19 @@ test('a kept session the service no longer knows is dropped, and Adam stays', as
   await besideKeeper(page);
   const other = await secondTab(page, besideKeeper);
   await page.goto('/');
+  // The refusal ends Adam's session too, for as long as putting it back takes: held here.
+  let asked = false;
+  let putBack = () => {};
+  const slow = new Promise<void>((done) => (putBack = done));
+  let left = 0;
+  other.on('framenavigated', () => left++);
   await page.route('**/auth/v1/user', async (route) => {
     const token = route.request().headers().authorization?.split('.')[1] ?? '';
-    if (JSON.parse(Buffer.from(token, 'base64url').toString() || '{}').sub !== KEEPER_ID)
+    if (JSON.parse(Buffer.from(token, 'base64url').toString() || '{}').sub !== KEEPER_ID) {
+      asked = true;
+      await slow;
       return route.fallback();
+    }
     await route.fulfill({
       status: 403,
       json: { error_code: 'session_not_found', msg: 'Session not found' },
@@ -626,9 +635,14 @@ test('a kept session the service no longer knows is dropped, and Adam stays', as
   });
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Switch to Keeper' }).click();
+  await expect.poll(() => asked).toBe(true);
+  await other.waitForTimeout(1000); // the other tab has heard: it must not take it for a sign-out
+  putBack();
   await expect(page.getByText('That account needs you to sign in again.')).toBeVisible();
   expect(await held(page)).toEqual([ADAM, null]);
-  await other.close();
+  await other.waitForTimeout(500); // and hears that Adam is back
+  await expect(other.getByRole('link', { name: 'Settings' })).toBeVisible();
+  expect(left).toBe(0);
 });
 
 test('an emailed link ends the kept copy, also when left before saving', async ({ page }) => {
