@@ -755,7 +755,7 @@ export function Practice({
                 lang={listen ? 'ar' : question.script === 'latin' ? 'en' : 'he'}
                 dir={!listen && question.script === 'latin' ? 'ltr' : 'rtl'}
               >
-                {listen ? <FitWord>{label}</FitWord> : label}
+                {label}
               </button>
             );
           })}

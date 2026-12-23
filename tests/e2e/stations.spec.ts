@@ -1,6 +1,14 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { deckWord, GREETINGS, lessonWord, pathWord, signedIn } from './fake-supabase.ts';
+import {
+  deckWord,
+  GREETINGS,
+  lessonWord,
+  listenForAudio,
+  pathWord,
+  played,
+  signedIn,
+} from './fake-supabase.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 
 // Inside a station on a computer the hall's title is one small line, so the work is on the first
@@ -294,7 +302,11 @@ test('Recognition’s start fits at 200% text (#997)', async ({ page }) => {
 // The first set asks all 15 of its phrases, so our own longest ones are certain to come.
 test('the coffee corner’s long phrases fit at 200% text (#1186)', async ({ page }) => {
   test.setTimeout(90_000);
-  await signedIn(page, [], [], { phraseSet: 1 }, GREETINGS);
+  // One of the deck's ten is a wide word (#1208).
+  const rows = GREETINGS.map((row, i) =>
+    i === 0 ? { ...row, data: { ...row.data, arabic: 'المايْكْروْويْف' } } : row,
+  );
+  await signedIn(page, [], [], { phraseSet: 1 }, rows);
   await page.goto('/caravanserai?open=phrases');
   await page.getByRole('button', { name: 'Meet the phrases' }).click();
   await doubled(page);
@@ -318,6 +330,90 @@ test('the coffee corner’s long phrases fit at 200% text (#1186)', async ({ pag
   await expect(page.getByText('Say it · 1 of 15')).toBeVisible();
   expect(seen).toContain('Goodbye (to a woman)');
   expect(seen).toContain('And upon you peace (the reply)');
+});
+
+// The answered card is as wide as what it holds, so the Arabic must still count there (#1208).
+test('an answered phrase keeps its size and its one line at the usual text size (#1208)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await listenForAudio(page);
+  await page.setViewportSize({ width: 412, height: 839 });
+  await signedIn(page, [], [], { phraseSet: 1 }, GREETINGS);
+  await page.goto('/caravanserai?open=phrases');
+  await page.getByRole('button', { name: 'Meet the phrases' }).click();
+  const plays = async () => (await played(page)).length;
+  /** The recording of the phrase on screen: asked again, so the newest one is its own. */
+  const heard = async (button: string) => {
+    const before = await plays();
+    await page.getByRole('button', { name: button }).click();
+    await expect.poll(plays).toBeGreaterThan(before);
+    return (await played(page)).at(-1) ?? '';
+  };
+  // The deck's ten, by recording, with the meaning the app gives each.
+  const deck = new Set(GREETINGS.map((row) => (row.media[0] as { path: string }).path));
+  const meanings = new Map<string, string>();
+  for (let i = 1; i <= 15; i++) {
+    await expect(page.getByText(`Meet a phrase · ${i} of 15`)).toBeVisible();
+    const path = await heard('Play the phrase');
+    if (deck.has(path))
+      meanings.set(path, (await page.locator('.arabic__phrase-meaning').textContent()) ?? '');
+    await page.getByRole('button', { name: i < 15 ? 'Next' : 'Start practice' }).click();
+  }
+  const checked: string[] = [];
+  const faults: string[] = [];
+  for (let i = 1; i <= 15; i++) {
+    await expect(page.getByText(`Understand · ${i} of 15`)).toBeVisible();
+    // The right meaning, so no long line widens the card.
+    const meaning = meanings.get(await heard('▶ Play it again'));
+    const choices = page.getByRole('group', { name: 'Choices' });
+    if (meaning) await choices.getByRole('button', { name: meaning, exact: true }).click();
+    else await choices.getByRole('button').first().click();
+    // The line itself: the old code has nothing inside it.
+    const arabic = page.locator('.arabic__feedback .arabic__phrase-ar');
+    await expect(arabic).toBeVisible();
+    if (meaning) {
+      await expect(page.getByText('Right!', { exact: true })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const [size, lines] = await arabic.evaluate((el) => {
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        const tops = [...words.getClientRects()].map((r) => Math.round(r.top));
+        const text = el.firstElementChild ?? el;
+        return [getComputedStyle(text).fontSize, new Set(tops).size];
+      });
+      if (size !== '34px' || lines !== 1) faults.push(`${meaning}: ${size}, ${lines} lines`);
+      checked.push(meaning);
+    }
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  expect(checked).toHaveLength(GREETINGS.length);
+  expect(faults).toEqual([]);
+});
+
+// The letter lessons' big word, in the storyteller's round, which asks from every letter.
+test('a wide word to read stays in its card at 200% text (#1208)', async ({ page }) => {
+  // Wide letters in short words: the Hebrew answers stay narrow, so only the word is measured.
+  const rows = ['شششش', 'سسسس', 'صصصص', 'ضضضض', 'شسشس', 'سشسش'].map((w, i) =>
+    lessonWord(i + 1, w, `word ${i}`),
+  );
+  await page.setViewportSize({ width: 320, height: 839 });
+  await signedIn(page, [], [], guestState, rows);
+  await page.goto('/caravanserai?open=read');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  const word = page.locator('.arabic__word');
+  await expect(word).toBeVisible();
+  await doubled(page);
+  await page.evaluate(() => document.fonts.ready);
+  // How far its letters reach past the lesson, on either side: a card can grow past it.
+  const out = await word.evaluate((el) => {
+    const letters = document.createRange();
+    letters.selectNodeContents(el);
+    const at = letters.getBoundingClientRect();
+    const card = (el.closest('.lesson') as Element).getBoundingClientRect();
+    return Math.max(0, Math.round(card.left - at.left), Math.round(at.right - card.right));
+  });
+  expect(out).toBe(0);
 });
 
 // The widest words of the lexicon (content/arabic/maknuune-words.json) in the app's Arabic font,
