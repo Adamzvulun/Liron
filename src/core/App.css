@@ -191,6 +191,7 @@
 }
 
 .city--pan .hud__plate--stacked .hud__xp {
+  grid-column: 3;
   align-self: center;
   margin-left: 10px;
 }

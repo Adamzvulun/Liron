@@ -453,3 +453,52 @@ for (const width of [360, 375]) {
     expect(title.height).toBeLessThan(name.height * 1.5);
   });
 }
+
+test('turning the phone refits the plate without a window error (#1216)', async ({ page }) => {
+  // `pageerror` doesn't hear a ResizeObserver's loop; the app's error log does (main.tsx).
+  await page.addInitScript(() => {
+    const heard: string[] = [];
+    Object.assign(window, { heard });
+    window.addEventListener('error', (e) => heard.push(e.message));
+  });
+  await page.setViewportSize({ width: 600, height: 900 });
+  await signedIn(page, undefined, [], null, [], { title: 'Keeper of the Beacon' });
+  await page.goto('/');
+  await expect(page.locator('.hud__xptext')).toHaveText(/^\d/);
+  await page.evaluate(() => document.fonts.ready);
+  const stacked = page.locator('.hud__plate--stacked');
+  await expect(stacked).toHaveCount(0);
+  for (const [width, count] of [
+    [360, 1],
+    [600, 0],
+    [360, 1],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(stacked).toHaveCount(count);
+  }
+  // Two frames, so that an error still on its way is heard.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual([]);
+});
+
+// With no name, only a title longer than any real one stacks at 360 px (a sample’s mark, or
+// larger text, does it too).
+for (const [who, name, title] of [
+  ['a name', 'Adam', 'Keeper of the Beacon'],
+  ['no name', '', 'Keeper of the Beacon (Sample)'],
+]) {
+  test(`the XP ends a stacked plate with ${who} (#1216)`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 760 });
+    await signedIn(page, undefined, [], null, [], { name, title });
+    await page.goto('/');
+    await expect(page.locator('.hud__plate--stacked .hud__xptext')).toHaveText(/^\d/);
+    // The plate's padding and border are what is left to its right.
+    const gap = await page.locator('.hud__plate').evaluate((plate) => {
+      const xp = plate.querySelector('.hud__xptext');
+      return xp ? plate.getBoundingClientRect().right - xp.getBoundingClientRect().right : NaN;
+    });
+    expect(gap).toBeLessThan(16);
+  });
+}

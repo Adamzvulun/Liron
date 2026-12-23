@@ -160,7 +160,10 @@ function useFittedPlate() {
   useLayoutEffect(fit);
   useEffect(() => {
     // A turned phone, larger text or a font arriving late: nothing renders again for these.
-    const watch = new ResizeObserver(fit);
+    // Fitted in the next frame: changing the observed plate's height inside the callback makes the
+    // browser raise a window error, which the app would log as a crash. After an unmount the ref
+    // is empty and `fit` does nothing.
+    const watch = new ResizeObserver(() => requestAnimationFrame(fit));
     if (ref.current) watch.observe(ref.current);
     void document.fonts.ready.then(fit);
     return () => watch.disconnect();
