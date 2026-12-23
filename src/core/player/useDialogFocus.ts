@@ -23,6 +23,7 @@ const topDialog = () => [...document.querySelectorAll(MODAL)].at(-1);
  * or behind the overlay (review, 2026-11-15). With two open, only the one on top takes and holds
  * the focus. Focus that falls out of it goes back to where it was inside, and a held or doubled
  * Enter or Space presses nothing (#1194): a level-up over a rank card took the rank unseen.
+ * After a finger or pen, a field doesn't get the focus back: its keyboard can be tapped away.
  * Attach the returned ref to the button, inside the `aria-modal` element.
  */
 export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
@@ -35,13 +36,17 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       return dialog && dialog === topDialog() ? dialog : null;
     };
     if (onTop()) ref.current?.focus();
+    /** A Space this dialog saw go down, and let through. */
+    let spaceDown = false;
     const keepInside = (e: KeyboardEvent) => {
       const dialog = onTop();
       if (!dialog) return;
       if (e.key === 'Enter' || e.key === ' ') {
         const again = e.repeat || performance.now() - closedAt < DOUBLE_PRESS_MS;
         const press = e.target instanceof Element ? e.target.closest('button, a') : null;
-        if (again && press && dialog.contains(press)) e.preventDefault();
+        const swallow = again && !!press && dialog.contains(press);
+        if (swallow) e.preventDefault();
+        if (e.key === ' ' && !e.repeat) spaceDown = !swallow;
       }
       if (e.key !== 'Tab') return;
       const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
@@ -49,25 +54,45 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       const last = items.at(-1);
       if (!first || !last) return;
       const active = document.activeElement;
-      const outside = !dialog.contains(active);
+      // The dialog itself, focused after a tap, is no place in the order.
+      const outside = !dialog.contains(active) || active === dialog;
       if (e.shiftKey ? outside || active === first : outside || active === last) {
         e.preventDefault();
         (e.shiftKey ? last : first).focus();
       }
     };
+    // Firefox has clicked on a Space’s keyup even when its keydown was cancelled.
+    const spaceUp = (e: KeyboardEvent) => {
+      if (e.key !== ' ') return;
+      const button = e.target instanceof Element ? e.target.closest('button') : null;
+      if (!spaceDown && button && onTop()?.contains(button)) e.preventDefault();
+      spaceDown = false;
+    };
     /** Where the focus last was in this dialog. */
     let held: HTMLElement | null = null;
     let pointerDown = false;
+    /** The last press was a finger’s or a pen’s. */
+    let touch = false;
     const bringBack = () => {
-      // A disabled button is waiting for its answer: it gets the focus again once it has one.
-      if (held?.isConnected && held.matches(':disabled')) return;
-      (held?.isConnected ? held : ref.current)?.focus({ preventScroll: true });
+      // The focused button is gone (“Remove”): a second Enter isn’t for where the focus goes.
+      if (held && !held.isConnected) closedAt = performance.now();
+      const dialog = ref.current?.closest<HTMLElement>(MODAL);
+      // Tapping away from a field puts the keyboard away. The dialog takes the focus instead,
+      // so Escape is still heard.
+      if (touch && dialog && held?.isConnected && held.matches('input, textarea')) {
+        if (!dialog.hasAttribute('tabindex')) {
+          dialog.tabIndex = -1;
+          dialog.style.outline = 'none';
+        }
+        dialog.focus({ preventScroll: true });
+      } else (held?.isConnected ? held : ref.current)?.focus({ preventScroll: true });
     };
     // What is behind takes no focus, the page's title (#1184) or a dialog underneath, and nor
     // does the backdrop around this dialog, where Enter would do nothing.
     const takeBack = ({ target }: FocusEvent) => {
       if (!(target instanceof HTMLElement)) return;
-      if (ref.current?.closest(MODAL)?.contains(target)) held = target;
+      const own = ref.current?.closest(MODAL);
+      if (own?.contains(target) && target !== own) held = target;
       else {
         const dialog = onTop();
         // A press on the backdrop waits for its release: focus moved now would stop a drag
@@ -84,8 +109,9 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       if (!dialog || !document.activeElement?.contains(dialog)) return;
       if (getSelection()?.isCollapsed !== false || !held?.matches('input, textarea')) bringBack();
     };
-    const press = () => {
+    const press = (e: PointerEvent) => {
       pointerDown = true;
+      touch = e.pointerType !== 'mouse';
     };
     const release = () => {
       pointerDown = false;
@@ -98,15 +124,16 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     const enabled = new MutationObserver(fallen);
     const own = ref.current?.closest(MODAL);
     if (own) enabled.observe(own, { subtree: true, attributeFilter: ['disabled'] });
-    held = own?.contains(document.activeElement) ? ref.current : null;
     document.addEventListener('focusout', left);
     document.addEventListener('pointerdown', press, true);
     document.addEventListener('pointerup', release, true);
     document.addEventListener('pointercancel', release, true);
     document.addEventListener('keydown', keepInside);
+    document.addEventListener('keyup', spaceUp);
     document.addEventListener('focusin', takeBack);
     return () => {
       document.removeEventListener('keydown', keepInside);
+      document.removeEventListener('keyup', spaceUp);
       document.removeEventListener('focusin', takeBack);
       document.removeEventListener('focusout', left);
       document.removeEventListener('pointerdown', press, true);

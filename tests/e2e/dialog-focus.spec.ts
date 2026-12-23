@@ -57,6 +57,12 @@ for (const how of ['held Enter', 'doubled Enter', 'doubled Space'] as const) {
   test(`a ${how} on a level-up leaves the rank card waiting`, async ({ page }) => {
     test.setTimeout(60_000);
     const { up, rank, taken } = await levelUpOverRank(page);
+    // Whether each Space’s release was cancelled: Firefox may press on it.
+    await page.evaluate(() => {
+      const ups: boolean[] = [];
+      Object.assign(window, { ups });
+      addEventListener('keyup', (e) => e.key === ' ' && ups.push(e.defaultPrevented));
+    });
     if (how === 'held Enter') {
       await page.keyboard.down('Enter');
       await page.keyboard.down('Enter'); // the key repeats while held
@@ -71,6 +77,11 @@ for (const how of ['held Enter', 'doubled Enter', 'doubled Space'] as const) {
     await expect(up).toHaveCount(0);
     await settle(page);
     expect(taken()).toBe(0);
+    if (how === 'doubled Space')
+      expect(await page.evaluate(() => (window as unknown as { ups: boolean[] }).ups)).toEqual([
+        false,
+        true,
+      ]);
     const take = rank.getByRole('button', { name: 'Take the rank' });
     await expect(take).toBeFocused();
     // A press of its own takes it.
@@ -136,4 +147,81 @@ test('a click on the delete window’s backdrop keeps the field and Escape', asy
   await expect(password).toHaveValue('halXf');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+});
+
+test('a tap on the delete window’s words puts the keyboard away, and Escape closes', async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, 'a finger: the phone project');
+  const dialog = await deleteWindow(page);
+  const word = dialog.getByLabel('Type DELETE to confirm');
+  await word.fill('DEL');
+  await dialog.getByRole('heading').tap();
+  await settle(page);
+  await expect(word).not.toBeFocused();
+  await expect(dialog).toBeFocused();
+  // A mouse still gets the field back.
+  await dialog.getByRole('heading').click();
+  await expect(word).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});
+
+/** The Fellowship, as a panel over the room. */
+async function fellowshipPanel(page: Page) {
+  await signedIn(page);
+  await page.goto('/house#fellowship');
+  const panel = page.getByRole('dialog', { name: 'Fellowship' });
+  await expect(panel.getByRole('button', { name: 'Back to the room' })).toBeFocused();
+  return panel;
+}
+
+test('a tap on a room panel’s words leaves its field, and Tab and Escape still work', async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, 'a finger: the phone project');
+  const panel = await fellowshipPanel(page);
+  const field = panel.getByLabel('Add a friend');
+  await field.fill('ABCD');
+  await panel.getByText('Type the 8-letter code a friend gave you.').tap();
+  await settle(page);
+  await expect(field).not.toBeFocused();
+  await expect(panel).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(panel).not.toBeFocused();
+  await expect(panel.locator(':focus')).toHaveCount(1);
+  await field.focus();
+  await panel.getByText('Type the 8-letter code a friend gave you.').tap();
+  await expect(panel).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+});
+
+test('words dragged over while a field is in use stay selected', async ({ page }) => {
+  const dialog = await deleteWindow(page);
+  await dialog.getByLabel('Type DELETE to confirm').fill('DEL');
+  const words = dialog.getByText('It is final.');
+  // Still: the panel pops in.
+  await dialog.evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished)));
+  const box = await words.boundingBox();
+  if (!box) throw new Error('no words');
+  await page.mouse.move(box.x + 2, box.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 2, box.y + box.height - 4, { steps: 5 });
+  await page.mouse.up();
+  await settle(page);
+  expect(await page.evaluate(() => getSelection()?.toString())).toContain('final');
+});
+
+test('a doubled Enter on “Make a new code” leaves the panel open', async ({ page }) => {
+  const panel = await fellowshipPanel(page);
+  await panel.getByRole('button', { name: 'Make a new code' }).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await settle(page);
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Back to the room' })).toBeFocused();
+  await expect(panel.getByRole('button', { name: 'Yes, make a new code' })).toBeVisible();
 });
