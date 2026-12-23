@@ -2,7 +2,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { Figure } from './Figure.tsx';
-import { paintFigure, type Body, type FigureShapes, type Head, type Piece } from './figure.ts';
+import {
+  paintFigure,
+  paintPet,
+  type Body,
+  type FigureShapes,
+  type Head,
+  type Piece,
+} from './figure.ts';
 import {
   BEARDS,
   BUILDS,
@@ -42,7 +49,7 @@ const first = <T>(list: readonly T[]): T => {
 };
 const whole = (svg: string | undefined) => {
   expect(svg).toContain('<path');
-  expect(svg).not.toMatch(/NaN|undefined|null|\bid=|url\(|filter|blend/);
+  expect(svg).not.toMatch(/NaN|undefined|null|\bid=|url\(|filter|blend|style=/);
 };
 
 const shape = (d: string, place = 'cloth') => ({ place, light: 1, line: 0, d });
@@ -103,9 +110,9 @@ describe('the figure (#1054)', () => {
   it('turns a limb on its own point', () => {
     const [x, y] = average.legL.front.turn;
     expect(paint({}, { turns: { legL: -14 } })).toContain(
-      `data-part="legL" style="transform-origin:${x}px ${y}px;rotate:-14deg"`,
+      `data-part="legL" data-turn="${x} ${y}"><g transform="rotate(-14 ${x} ${y})">`,
     );
-    expect(paint()).not.toContain('rotate:');
+    expect(paint()).toContain(`<g transform="rotate(0 ${x} ${y})">`);
   });
 
   it('sits, holds the pole and drops the shadow when asked', () => {
@@ -154,6 +161,42 @@ describe('the figure (#1054)', () => {
     expect(paint({ gear }, {}, pieces)).toMatch(/M6 6z|M7 7z/);
     expect(paint({ gear }, { pet: false }, pieces)).not.toContain('M6 6z');
     expect(paint({ gear }, { pole: true }, pieces)).not.toContain('M7 7z');
+  });
+
+  it('colors each piece by its own places, though two name one alike', () => {
+    const piece = (d: string, color: string): Piece => ({
+      places: { cloth: { color } },
+      front: { over: [shape(d)] },
+      back: {},
+    });
+    const svg = paint(
+      { gear: { torso: 'robe', back: 'cloak' } },
+      {},
+      { robe: piece('M1 1z', '#111111'), cloak: piece('M2 2z', '#222222') },
+    );
+    expect(svg).toContain('<path d="M1 1z" fill="#111111"/>');
+    expect(svg).toContain('<path d="M2 2z" fill="#222222"/>');
+  });
+
+  it('changes the hair a hat lists, and no other', () => {
+    const kufi: Piece = { hair: { swept: 'crop' }, front: {}, back: {} };
+    const worn = (hair: Look['hair']) => paint({ hair, gear: { head: 'kufi' } }, {}, { kufi });
+    expect(worn('swept')).toBe(paint({ hair: 'crop' }));
+    expect(worn('long')).toBe(paint({ hair: 'long' }));
+  });
+
+  it('puts a pet beside the person, and draws it alone where the person would stand', () => {
+    const fennec: Piece = { places, front: { top: [shape('M6 6z')] }, back: {} };
+    const gear = { pet: 'fennec' };
+    const beside = '<g transform="translate(100 0)"><path d="M6 6z"';
+    expect(paint({ gear }, {}, { fennec })).toContain(beside);
+    const [x = 0, y = 0] = average.sit.move;
+    expect(paint({ gear }, { sit: true }, { fennec })).toContain(`translate(${100 - x} ${-y})`);
+    const alone = paintPet({ ...DEFAULT_LOOK, gear }, fennec);
+    whole(alone);
+    expect(alone).toContain('M6 6z');
+    expect(alone).not.toContain('translate(100 0)');
+    expect(paintPet({ ...DEFAULT_LOOK, gear }, undefined)).toBe('');
   });
 
   it('paints a saved look whose pieces have no shapes yet', () => {

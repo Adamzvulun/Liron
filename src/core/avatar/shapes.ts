@@ -36,6 +36,8 @@ export function shapeStore(sources: Sources) {
     keys.filter((k) => Object.hasOwn(sources, k) && !loaded.has(k));
   return {
     ready: (keys: string[]) => wanted(keys).length === 0,
+    /** A loaded piece, for `paintPet`, which needs no body. */
+    piece: (id: string) => loaded.get(id) as Piece | undefined,
     /** Never rejects: what fails is left out, and asked for again the next time. */
     async load(keys: string[]): Promise<void> {
       await Promise.all(

@@ -39,6 +39,7 @@ export interface Head {
 /** parts/pole.json, by build */
 export type Pole = Record<Look['build'], { pole: Shape[]; armL: Limb }>;
 
+type HairId = (typeof HAIRS)[number]['id'];
 type Place = { color?: string; of?: string; tint?: number; over?: string; mix?: number };
 
 /**
@@ -56,8 +57,8 @@ interface Views {
 /** pieces/<gear id>.json: one shape for every build, or one a build. */
 export type Piece = {
   places?: Record<string, Place>;
-  /** A hat that needs another hair under it. */
-  hair?: (typeof HAIRS)[number]['id'];
+  /** A hat: the hair worn under it, by the hair worn; one that isn't listed stays as it is. */
+  hair?: Partial<Record<HairId, HairId>>;
 } & (Views | Record<Look['build'], Views>);
 
 export interface FigureShapes {
@@ -83,7 +84,7 @@ export interface FigureOptions {
 }
 
 /** Back to front, as art/people/parts.py has it, with the four layers only pieces use. */
-const layersOf = (view: keyof typeof index.order) => [
+export const layersOf = (view: keyof typeof index.order) => [
   'far',
   ...index.order[view].flatMap((n) => (n === 'body' ? ['under', n, 'over'] : [n])),
   'top',
@@ -94,6 +95,9 @@ const SLOTS: readonly SlotId[] = ['legs', 'feet', 'torso', 'back', 'hand', 'head
 
 /** The data's `0,0` (the ground between the feet) in the avatar's 200×320 box, and its scale. */
 const STAND = 'translate(100 300) scale(.7)';
+
+/** A pet's place beside the person, in the data's pixels: it is modeled at `0,0` like them. */
+const PET_BESIDE = 100;
 
 const INK = index.places.ink.color;
 
@@ -139,6 +143,35 @@ function colors(look: Look, places: Record<string, Place>) {
 }
 
 const isShared = (piece: Piece): piece is Piece & Views => 'front' in piece;
+const viewsOf = (piece: Piece, build: Look['build']) => (isShared(piece) ? piece : piece[build]);
+
+const painter = (look: Look, places: Record<string, Place> = {}) => {
+  const color = colors(look, { ...index.places, ...places } as Record<string, Place>);
+  return (shapes: Shape[] = []) =>
+    shapes
+      .map((s) => {
+        const fill = s.open ? 'none' : color(s.place, s.light);
+        const ink = s.open ? color(s.place, s.light) : INK;
+        const line = s.line ? ` stroke="${ink}" stroke-width="${s.line}"` : '';
+        return `<path d="${s.d}" fill="${fill}"${line}/>`;
+      })
+      .join('');
+};
+
+/** Art in the data's pixels, stood in the avatar's box. */
+const stand = (art: string, flip: boolean) =>
+  `<g transform="${STAND}" stroke-linejoin="round" stroke-linecap="round">${flip ? `<g transform="scale(-1 1)">${art}</g>` : art}</g>`;
+
+/** A pet on its own, where the person would stand (Your House walks it apart), or ''. */
+export function paintPet(
+  look: Look,
+  piece: Piece | undefined,
+  { side = 'front', flip = false }: Pick<FigureOptions, 'side' | 'flip'> = {},
+): string {
+  if (!piece) return '';
+  const art = painter(look, piece.places)(viewsOf(piece, look.build)[side].top);
+  return art && stand(art, flip);
+}
 
 export function paintFigure(
   look: Look,
@@ -160,25 +193,14 @@ export function paintFigure(
     const id = look.gear[slot];
     const piece = id ? pieces[id] : undefined;
     if (!piece || (slot === 'pet' && !pet) || (slot === 'hand' && pole)) return [];
-    const views = isShared(piece) ? piece : piece[look.build];
-    return [{ slot, piece, views }];
+    return [{ slot, views: viewsOf(piece, look.build), paint: painter(look, piece.places) }];
   });
 
-  const color = colors(
-    look,
-    Object.assign({}, index.places, ...worn.map((w) => w.piece.places)) as Record<string, Place>,
-  );
-  const paint = (shapes: Shape[] = []) =>
-    shapes
-      .map((s) => {
-        const fill = s.open ? 'none' : color(s.place, s.light);
-        const ink = s.open ? color(s.place, s.light) : INK;
-        const line = s.line ? ` stroke="${ink}" stroke-width="${s.line}"` : '';
-        return `<path d="${s.d}" fill="${fill}"${line}/>`;
-      })
-      .join('');
+  // Each piece in its own colors, so two that name a color alike don't change each other's.
+  const paint = painter(look);
 
-  const hair = worn.find((w) => w.piece.hair)?.piece.hair ?? look.hair;
+  const hat = look.gear.head ? pieces[look.gear.head] : undefined;
+  const hair = hat?.hair?.[look.hair] ?? look.hair;
   const onHead = look.scarf ? head.scarf : head.hairs[hair];
   const base: Partial<Record<string, Shape[]>> = {
     behind: !look.scarf && side === 'front' ? head.hairs[hair]?.behind : undefined,
@@ -204,23 +226,26 @@ export function paintFigure(
     const leg = name === 'legL' || name === 'legR';
     const moved = sitting && !leg;
     let art = paint(base[name]);
-    for (const { slot, views } of worn) {
+    for (const { slot, views, paint: dress } of worn) {
       const own = sitting ? views.sit?.[name] : undefined;
       // Sitting legs are another shape altogether: a standing one is never laid over them.
       const shapes = own ?? (sitting && leg ? undefined : views[side][name]);
       if (!shapes) continue;
-      const drawn = paint(shapes);
-      // A pet stands on the ground beside you; what is drawn for sitting is already in its place.
-      const stays = moved && (own || slot === 'pet');
-      art += stays ? `<g transform="translate(${-dx} ${-dy})">${drawn}</g>` : drawn;
+      const drawn = dress(shapes);
+      // What is drawn for sitting is already in its place; a pet stands on the ground beside you.
+      const pet = slot === 'pet';
+      const x = (pet ? PET_BESIDE : 0) - (moved && (own || pet) ? dx : 0);
+      const y = moved && (own || pet) ? -dy : 0;
+      art += x || y ? `<g transform="translate(${x} ${y})">${drawn}</g>` : drawn;
     }
     if (!art) return '';
     const point = points[name];
     if (point) {
-      const turn = turns[name as LimbName | 'head'];
-      // The point is on the part, so the app can turn it in CSS without painting again.
-      const style = `transform-origin:${point[0]}px ${point[1]}px${turn ? `;rotate:${turn}deg` : ''}`;
-      art = `<g data-part="${name}" style="${style}">${art}</g>`;
+      const [px, py] = point;
+      const turn = turns[name as LimbName | 'head'] ?? 0;
+      // Attributes, not styles (the site's `style-src` blocks those). The point stays on the part,
+      // so the app can turn the inner group without painting again.
+      art = `<g data-part="${name}" data-turn="${px} ${py}"><g transform="rotate(${turn} ${px} ${py})">${art}</g></g>`;
     }
     return moved ? `<g transform="translate(${dx} ${dy})">${art}</g>` : art;
   });
@@ -229,6 +254,5 @@ export function paintFigure(
   const ground = shadow
     ? `<ellipse cx="34" cy="-6" rx="88" ry="13" fill="${INK}" opacity=".18"/><ellipse cx="4" cy="4" rx="62" ry="12" fill="${INK}" opacity=".25"/>`
     : '';
-  const art = ground + layers.join('');
-  return `<g transform="${STAND}" stroke-linejoin="round" stroke-linecap="round">${flip ? `<g transform="scale(-1 1)">${art}</g>` : art}</g>`;
+  return stand(ground + layers.join(''), flip);
 }

@@ -59,6 +59,7 @@ def sitting(s,w):
     x=s*.15*w; k=x+s*.05
     i=newid(); limb([(x,BACK,SEAT),(k,.02,SEAT+.03),(k,-.13,SEAT)],[.135*w,.125*w,.11*w],'trousers',id=i)
     limb([(k,-.05,SEAT-.02),(k,-.03,.3),(k,0,.17)],[.11*w,.105*w,.1],'trousers',id=i); shoe(k,0)
+    loft([(SEAT-.1,.085*w,.135,s*.08*w,.17),(SEAT+.09,.085*w,.135,s*.08*w,.17)],'trousers',id=i)   # half the lap, over the shirt's hem
 def torso(w):
     loft([(LEG-.06,.275*w,.205),(up(.25),.265*w,.2),(up(.7),.34*w,.21),(up(.93),.29*w,.17),(TOP,.12,.12)],'shirt')
     zb=up(.22); loft([(zb,.279*w,.21),(zb+.1,.275*w,.208)],'belt',.7); box(0,-.215,zb-.01,.12,.05,.12,place('buckle'),.6)

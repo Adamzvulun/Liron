@@ -52,12 +52,24 @@ A place with `of` takes its color from `src/core/avatar/looks.ts`:
 ### A piece of gear
 One new file, `art/people/pieces/<gear id>.py`, then `~/.venvs/waymark-art/bin/python art/people/pieces/_make.py <gear id>`, which writes `src/core/avatar/pieces/<gear id>.json`. The app finds it by its name; there is no list to edit. Its `piece()` returns:
 
-- `front` and `back`, each `{part: shapes}`, drawn over that part and turning with it: `body`, `legL`, `legR`, `armL`, `armR`, `head`, `behind`; and `far` (behind everything), `under` and `over` (just before and after the body), `top` (over the head).
-- `sit`, for parts that look different sitting (`legL`, `legR`, a cloak), drawn where they are. A standing leg is never laid over a sitting one.
+- `front` and `back`, each `{part: shapes}`, drawn over that part's own. `L` in a part's name is the viewer's left seen from the front, so from the back `legL` is on the viewer's right.
+- `sit`, for parts that look different sitting (a cloak), drawn where they are; a part not listed is `front`'s, moved. A piece with `front.legL` or `legR` has `sit.legL` or `legR` too.
 - One `front`, `back` and `sit` for every build, or `slim`, `average` and `broad` each holding those.
-- `hair`, on a hat only: the hair worn under it.
+- On a hat only, `hair`: the hair worn under it, by the hair worn, for example `{'swept':'crop','curly':'crop','bun':'crop'}`. Hairs not listed stay. A headscarf stays too and a hat has one version, so it must sit on the wider scarf.
 
-Colors of its own are `PLACES` in the script, written as in `model.py`; `of='dye'` takes the player's dye, with `color` for none. **After an edit to `art/people/*.py` or `art/toon.py`, run `_make.py` for every piece again too.**
+The parts, back to front in each view:
+
+| View | Parts |
+|---|---|
+| front | `far`, `behind`, `legL`, `legR`, `under`, `body`, `over`, `armL`, `armR`, `head`, `top` |
+| back | `far`, `legR`, `legL`, `armR`, `armL`, `under`, `body`, `over`, `head`, `top` |
+| sit | `far`, `behind`, `under`, `body`, `over`, `legL`, `legR`, `armL`, `armR`, `head`, `top` |
+
+The legs, arms and head turn, and what a piece draws on them turns with them; `far`, `under`, `over` and `top` don't. `behind` isn't seen from the back.
+
+A pet is modeled at `0,0` like a person and draws in `top` only; `figure.ts` moves it beside the person, and `paintPet` draws it alone.
+
+Colors of its own are `PLACES` in the script, written as in `model.py`, each `color` as `#rrggbb`; a name is the piece's own. `of='dye'` takes the player's dye, with `color` for none; only the tunic is dyed, as today. Scripts named `_*.py` in `pieces/` are shared by pieces. **After an edit to them, to `art/people/*.py` or to `art/toon.py`, run `_make.py` for every piece again.**
 
 | Script | What it does |
 |---|---|

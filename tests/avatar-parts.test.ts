@@ -8,6 +8,7 @@ import head from '../src/core/avatar/parts/head.json';
 import index from '../src/core/avatar/parts/index.json';
 import pole from '../src/core/avatar/parts/pole.json';
 import slim from '../src/core/avatar/parts/slim.json';
+import { layersOf } from '../src/core/avatar/figure';
 import { BEARDS, BUILDS, FACES, GEAR, HAIRS } from '../src/core/avatar/looks';
 
 // The people as parts (#1019): art/people/parts.py writes them, and nothing may fall behind it.
@@ -105,37 +106,105 @@ describe("the people's parts (#1019)", () => {
 });
 
 // Each piece of gear is a file of its own (#1054): its script, and the shapes it wrote.
+type Views = Partial<Record<'front' | 'back' | 'sit', Record<string, unknown>>>;
+type Written = Views & {
+  hash?: string;
+  places?: Record<string, { color?: string }>;
+  hair?: Record<string, string>;
+} & Partial<Record<string, unknown>>;
+
+/** Why the app couldn't draw a piece's file as it is meant; nothing for a good one. */
+function faults(id: string, piece: Written): string[] {
+  const found: string[] = [];
+  const slot = GEAR.find((g) => g.id === id)?.slot;
+  if (!slot) found.push('not a piece of gear');
+  const builds: [string, Views][] =
+    'front' in piece
+      ? [['every build', piece]]
+      : BUILDS.map((b) => [b.id, (piece[b.id] ?? {}) as Views]);
+  const places = { ...index.places, ...piece.places };
+  for (const [build, views] of builds) {
+    if (!views.front || !views.back) found.push(`${build}: no front and back`);
+    for (const view of ['front', 'back', 'sit'] as const) {
+      const drawn: string[] = layersOf(view);
+      for (const [part, shapes] of Object.entries(views[view] ?? {})) {
+        const where = `${build} ${view}.${part}`;
+        if (!drawn.includes(part) || (slot === 'pet' && part !== 'top'))
+          found.push(`${where}: not drawn`);
+        for (const s of shapes as Shape[])
+          if (!(s.place in places) || !(s.light in index.lights) || !s.d)
+            found.push(`${where}: ${s.place} ${s.light}`);
+      }
+    }
+    for (const leg of ['legL', 'legR'])
+      if (views.front?.[leg] && !views.sit?.[leg]) found.push(`${build}: no sit.${leg}`);
+  }
+  const hairs: string[] = HAIRS.map((h) => h.id);
+  for (const pair of Object.entries(piece.hair ?? {}))
+    if (!pair.every((h) => hairs.includes(h))) found.push(`hair ${pair.join(' to ')}`);
+  for (const [name, { color }] of Object.entries(piece.places ?? {}))
+    if (color !== undefined && !/^#[0-9a-f]{6}$/i.test(color)) found.push(`color ${name}`);
+  return found;
+}
+
 describe("the people's pieces", () => {
   const files = (dir: string, end: string) =>
     existsSync(dir)
       ? readdirSync(dir)
-          .filter((f) => f.endsWith(end) && !f.startsWith('_'))
+          .filter((f) => f.endsWith(end))
           .map((f) => f.slice(0, -end.length))
           .sort()
       : [];
   const scripts = join(art, 'people/pieces');
   const written = join(import.meta.dirname, '../src/core/avatar/pieces');
   const ids = files(written, '.json');
+  const own = (f: string) => !f.startsWith('_');
 
-  it('has the shapes of every script, each named for a piece of gear', () => {
-    expect(ids).toEqual(files(scripts, '.py'));
-    expect(ids.filter((id) => !GEAR.some((g) => g.id === id))).toEqual([]);
+  /** As `_make.py`: the people's scripts, the pieces' shared ones (`_*.py`), then its own. */
+  function stamp(id: string) {
+    const hash = createHash('sha256').update(scriptsHash());
+    for (const f of files(scripts, '.py').filter((f) => !own(f)))
+      hash
+        .update(`${f}.py\0`)
+        .update(readFileSync(join(scripts, `${f}.py`)))
+        .update('\0');
+    return hash.update(readFileSync(join(scripts, `${id}.py`))).digest('hex');
+  }
+
+  it('has the shapes of every script', () => {
+    expect(ids).toEqual(files(scripts, '.py').filter(own));
   });
 
-  it('were written by their scripts as they are, in colors that exist', () => {
+  it('were written by their scripts as they are, and the app can draw them', () => {
     for (const id of ids) {
-      const piece = JSON.parse(readFileSync(join(written, `${id}.json`), 'utf8')) as {
-        hash: string;
-        places?: object;
-      };
-      const stamp = createHash('sha256')
-        .update(scriptsHash())
-        .update(readFileSync(join(scripts, `${id}.py`)));
-      expect(piece.hash, 'run art/people/pieces/_make.py').toBe(stamp.digest('hex'));
-      const places = { ...index.places, ...piece.places };
-      const shapes = lists({ ...piece, hash: 0, places: 0 }, id).flatMap(([, list]) => list);
-      expect(shapes.length, id).toBeGreaterThan(0);
-      expect(shapes.filter((s) => !(s.place in places) || !(s.light in index.lights))).toEqual([]);
+      const piece = JSON.parse(readFileSync(join(written, `${id}.json`), 'utf8')) as Written;
+      expect(piece.hash, 'run art/people/pieces/_make.py').toBe(stamp(id));
+      expect(faults(id, piece), id).toEqual([]);
     }
+  });
+
+  const shape = [{ place: 'cloth', light: 1, line: 0, d: 'M0 0z' }];
+  const places = { cloth: { color: '#112233' } };
+  const views = { front: { body: shape }, back: { body: shape } };
+  const good: Written = { places, ...views };
+
+  it('passes a piece the app can draw', () => {
+    expect(faults('robe', good)).toEqual([]);
+    expect(faults('robe', { places, slim: views, average: views, broad: views })).toEqual([]);
+  });
+
+  it.each<[string, string, Written]>([
+    ['not a piece of gear', 'hat-stand', good],
+    ['no front and back', 'robe', { places, front: { body: shape } }],
+    ['broad: no front and back', 'robe', { places, slim: views, average: views }],
+    ['front.torso: not drawn', 'robe', { places, front: { torso: shape }, back: {} }],
+    ['back.behind: not drawn', 'robe', { places, front: {}, back: { behind: shape } }],
+    ['front.body: not drawn', 'fennec', good],
+    ['no sit.legL', 'breeches', { places, front: { legL: shape }, back: {} }],
+    ['hair swept to flat', 'kufi', { ...good, hair: { swept: 'flat' } }],
+    ['color cloth', 'robe', { ...good, places: { cloth: { color: 'teal' } } }],
+    ['cloth 1', 'robe', views],
+  ])('says “%s”', (fault, id, piece) => {
+    expect(faults(id, piece).join('; ')).toContain(fault);
   });
 });
