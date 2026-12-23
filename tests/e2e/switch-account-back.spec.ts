@@ -27,6 +27,7 @@ test('Back after "Sign in to another account" doesn’t bring back the signed-in
   await noteReturns(page);
   await page.goto('/');
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Another account' }).click();
   await page.getByRole('button', { name: 'Sign in to another account' }).click();
   const signIn = page.getByRole('button', { name: 'Sign in', exact: true });
   await expect(signIn).toBeVisible();

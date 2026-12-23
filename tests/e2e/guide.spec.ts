@@ -253,10 +253,7 @@ test.describe('the Guidebook', () => {
     await signedIn(page, [], [], { unlocked: 3, runs: 2 });
     await page.goto('/');
     await page.getByRole('link', { name: 'Settings' }).click();
-    await page
-      .getByRole('region', { name: 'Guidebook' })
-      .getByRole('link', { name: 'Open' })
-      .click();
+    await page.getByRole('link', { name: 'Guidebook' }).click();
     await expect(page).toHaveURL(/\/guidebook$/);
     const pages = page.getByRole('navigation', { name: 'Pages' });
     // On a phone the list comes first, and no page is current until one is chosen.
@@ -337,7 +334,7 @@ test('an invited friend finds their way on a phone, start to finish', async ({ p
   await expect(card.getByRole('status')).toHaveText(/Your friend is in town/);
   // And the Guidebook, from Settings, says what each place is for.
   await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('region', { name: 'Guidebook' }).getByRole('link', { name: 'Open' }).click();
+  await page.getByRole('link', { name: 'Guidebook' }).click();
   await page.getByRole('button', { name: 'Your House' }).click();
   await expect(page.getByRole('article')).toContainText('The cupboard dresses your traveler');
   // All of it is kept on the account.

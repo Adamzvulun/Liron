@@ -232,6 +232,7 @@ describe('the Signal Master’s QSO and what a contact sends', () => {
   it('is kept once made, and opens the Signal Master rank', () => {
     const r = applyContact(fresh, 'dex', res, '2026-11-10', true);
     expect(applyContact(r, 'dex', res, '2026-11-11').cleanFast).toBe(true);
+    expect(applyContact(fresh, 'dex', res, '2026-11-11').cleanFast).toBe(false);
     const master = MORSE_RANKS.find((k) => k.id === 'signal-master');
     expect(master?.later).toBeUndefined();
     if (!master) throw new Error('no Signal Master');

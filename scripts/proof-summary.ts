@@ -175,7 +175,7 @@ function summary() {
       `${num(bugs.caught)} caught, ${num(bugs.missed)} missed` +
       (low ? `. Too many missed in ${low}` : '');
   } else if (bugText === 'passed') bugText = 'passed (no counts)';
-  rows.push(['Planted bugs (reward and review rules)', bugText]);
+  rows.push(['Planted bugs (rules for rewards, XP, dates, saves and ranks)', bugText]);
 
   const raced = needs['races']?.outputs?.['run'];
   let raceText = ended('races');
@@ -269,7 +269,7 @@ function summary() {
     '',
     ...details,
     '**Not proven here:** how screens look and feel; anything no test asks about; planted bugs ' +
-      'outside the reward and review rules. This summary is made by scripts in the repo, so a ' +
+      'outside the rules for rewards, XP, dates, saves and ranks. This summary is made by scripts in the repo, so a ' +
       'change to them is listed as a change to guards.',
     '',
   ].join('\n');

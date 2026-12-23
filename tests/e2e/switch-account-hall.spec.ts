@@ -196,7 +196,7 @@ test('a round in play is kept while the account stays the same', async ({ page }
   const other = await page.context().newPage();
   await besideKeeper(other);
   await other.goto('/settings');
-  await other.getByRole('button', { name: 'Change password' }).click();
+  await other.getByRole('button', { name: 'Password', exact: true }).click();
   await other.getByLabel('New password', { exact: true }).fill('a new long password');
   await other.getByLabel('Confirm password', { exact: true }).fill('a new long password');
   await other.getByRole('button', { name: 'Save new password' }).click();

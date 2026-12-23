@@ -396,9 +396,10 @@ test.describe('the party feed and sharing (task 3.3)', () => {
     await page.goto('/');
     await page.getByRole('link', { name: 'Settings' }).click();
     await expect(page.getByRole('switch', { name: 'Clicks and chimes' })).toBeVisible();
-    await expect(
-      page.getByRole('switch', { name: 'Share my milestones with friends' }),
-    ).toHaveCount(0);
+    await expect(page.getByRole('switch', { name: 'Share my milestones' })).toHaveCount(0);
+    // Nor a heading over nothing: they can't invite either.
+    await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Friends' })).toHaveCount(0);
   });
 
   test('a player with a friend can stop sharing their milestones', async ({ page }) => {
@@ -413,7 +414,7 @@ test.describe('the party feed and sharing (task 3.3)', () => {
     );
     await page.goto('/');
     await page.getByRole('link', { name: 'Settings' }).click();
-    const share = page.getByRole('switch', { name: 'Share my milestones with friends' });
+    const share = page.getByRole('switch', { name: 'Share my milestones' });
     await expect(share).toBeChecked();
     await share.click();
     await expect(share).not.toBeChecked();
