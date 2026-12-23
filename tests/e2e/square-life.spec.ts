@@ -159,7 +159,7 @@ test.describe('the square on a computer (#1042)', () => {
 
   test('reduced motion: nothing animates, and the square is whole', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openSquare(page);
+    await expect(page.locator('.square-life')).toHaveCount(0);
     // Long enough for anything that starts late: the cut-outs are small local files.
     await page.waitForLoadState('networkidle');
     expect(await life(page)).toEqual([]);
@@ -224,4 +224,41 @@ test('a road step still flares the tower’s windows, once', async ({ page }, in
     await page.clock.runFor(500);
     await expect(flare).not.toBeAttached({ timeout: 100 });
   }).toPass({ timeout: 10_000 });
+});
+
+test('a cut-out that fails to load leaves nothing behind', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'a touch screen asks for none');
+  await page.route('**/square-lit-house*', (route) => route.abort());
+  await openSquare(page);
+  await expect.poll(() => glowing(page)).toEqual(LIT.filter((id) => id !== 'house'));
+  await expect(page.locator('img[src*="square-lit-house"]')).toHaveCount(0);
+});
+
+test('the life starts and stops with the player’s motion setting', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'a touch screen holds still');
+  await openSquare(page);
+  await expect.poll(() => glowing(page)).toEqual(LIT);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.square-life')).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(() => glowing(page)).toEqual(LIT);
+});
+
+test('no cut-out is asked for before the square’s picture is there', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'a touch screen asks for none');
+  const asked: string[] = [];
+  page.on('request', (r) => asked.push(r.url()));
+  let arrive = () => {};
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route(/square-(1920|2560)[^/]*\.avif/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await signedIn(page);
+  await page.goto('/');
+  await expect(page.locator('a.city__place')).toHaveCount(6);
+  await page.waitForTimeout(1000);
+  expect(asked.filter((u) => u.includes('square-lit'))).toEqual([]);
+  arrive();
+  await expect.poll(() => asked.filter((u) => u.includes('square-lit')).length).toBe(4);
 });

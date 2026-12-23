@@ -22,6 +22,7 @@ import {
   STAGE,
 } from './layout.ts';
 import { useStage } from './useStage.ts';
+import { SquareLife } from './SquareLife.tsx';
 import type { Spot } from '../guide/introductions.ts';
 import { NOUR, NOUR_LOOK } from '../guide/nour.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
@@ -205,6 +206,7 @@ export function City({
           }}
         >
           <PlacePicture place="square" />
+          <SquareLife />
           {SQUARE.plots.map((plot, i) => (
             <svg
               key={i}
