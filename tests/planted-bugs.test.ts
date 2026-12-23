@@ -81,7 +81,9 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
-describe('scripts/planted-bugs.sh', () => {
+// Each run starts a stand-in per listed file, and some tests run the script four times: over the
+// 5 s default on a busy machine.
+describe('scripts/planted-bugs.sh', { timeout: 30_000 }, () => {
   it('plants bugs in every listed file', () => {
     fakeStryker(100);
     expect(run().status).toBe(0);
