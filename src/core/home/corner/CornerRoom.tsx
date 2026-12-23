@@ -1,0 +1,192 @@
+// Your House seen from the corner (#1015, ADR 0069), shown at /house?view=corner: look only,
+// with today's saved room. The walls and the floor are pictures laid on the grid's stage, the
+// figure walks where you tap, and the view follows it. Furniture comes with #1017.
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { Avatar } from '../../avatar/Avatar.tsx';
+import type { Look } from '../../avatar/looks.ts';
+import { AVATAR_BOX } from '../../avatar/paint.ts';
+import { BackLink } from '../../ui/BackLink.tsx';
+import { parseLayout, ROOM, STARTER, type Layout } from '../layout.ts';
+import { findPath, type Cell } from '../path.ts';
+import type { Pt } from '../projection.ts';
+import { cellAt, COLS, floorPoint, ROWS } from './grid.ts';
+import { GLOW, ROOM_BOX, roomScene } from './pictures.ts';
+import { advance, SPEED, viewBoxFor } from './view.ts';
+import './corner-room.css';
+
+const onFloor = (x: number, y: number) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
+const feet = ([c, r]: Pt) => floorPoint(c + 0.5, r + 0.5);
+/** The figure's size on the stage: about a fifth of the view's height. */
+const FIGURE = 0.75;
+/** The lamp's light, across. */
+const POOL = 520;
+
+const STEPS: Record<string, Cell> = {
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  w: [0, -1],
+  s: [0, 1],
+  a: [-1, 0],
+  d: [1, 0],
+};
+
+export function CornerRoom({
+  onLoad,
+  look,
+}: {
+  onLoad: (where: 'home') => Promise<unknown>;
+  look: Look;
+}) {
+  // Look only, so a room that can't be read shows the starter's walls and nothing can be lost.
+  const [layout, setLayout] = useState<Layout | null>(null);
+  useEffect(() => {
+    let live = true;
+    onLoad('home').then(
+      (raw) => live && setLayout(parseLayout(raw) ?? STARTER),
+      () => live && setLayout(STARTER),
+    );
+    return () => {
+      live = false;
+    };
+  }, [onLoad]);
+
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    title.current?.focus();
+    document.title = 'Your House – Waymark';
+    return () => {
+      document.title = 'Waymark';
+    };
+  }, []);
+
+  const svg = useRef<SVGSVGElement>(null);
+  const figure = useRef<SVGGElement>(null);
+  const walk = useRef<{ at: Pt; path: readonly Cell[]; frame: number }>({
+    at: ROOM.door,
+    path: [],
+    frame: 0,
+  });
+  // The square you are on, or walking to.
+  const [to, setTo] = useState<Cell>(ROOM.door);
+
+  // Set on the elements themselves: a frame of walking draws nothing else again.
+  const show = () => {
+    const el = svg.current;
+    if (!el) return;
+    const [x, y] = feet(walk.current.at);
+    figure.current?.setAttribute('transform', `translate(${x} ${y})`);
+    const { width, height } = el.getBoundingClientRect();
+    el.setAttribute('viewBox', viewBoxFor([x, y - 100], width, height, ROOM_BOX).join(' '));
+  };
+
+  useEffect(() => {
+    const state = walk.current;
+    show();
+    const observer = new ResizeObserver(show);
+    if (svg.current) observer.observe(svg.current);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(state.frame);
+      state.frame = 0;
+    };
+  }, [layout]);
+
+  const go = (cell: Cell) => {
+    const state = walk.current;
+    // A new press mid-step finishes the step first, so the figure never cuts a corner.
+    const from = state.path[0] ?? (state.at as Cell);
+    const path = findPath(onFloor, from, cell);
+    if (!path) return;
+    setTo(cell);
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      state.at = cell;
+      state.path = [];
+      show();
+      return;
+    }
+    state.path = state.path.length ? [from, ...path] : path;
+    if (state.frame) return;
+    let last: number | null = null;
+    const step = (now: number) => {
+      // A tab that was away doesn't leap: at most a tenth of a second at once.
+      const passed = last === null ? 0 : Math.min(now - last, 100);
+      last = now;
+      Object.assign(state, advance(state.at, state.path, (SPEED * passed) / 1000));
+      show();
+      state.frame = state.path.length ? requestAnimationFrame(step) : 0;
+    };
+    state.frame = requestAnimationFrame(step);
+  };
+
+  const tap = (e: MouseEvent<SVGSVGElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const [x = 0, y = 0, w = 0, h = 0] = (e.currentTarget.getAttribute('viewBox') ?? '')
+      .split(' ')
+      .map(Number);
+    const cell = cellAt(
+      x + ((e.clientX - box.left) / box.width) * w,
+      y + ((e.clientY - box.top) / box.height) * h,
+    );
+    if (cell) go(cell);
+  };
+
+  const key = (e: KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const d = STEPS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (!d) return;
+    e.preventDefault();
+    const next: Cell = [to[0] + d[0], to[1] + d[1]];
+    if (onFloor(...next)) go(next);
+  };
+
+  const scene = layout && roomScene(layout);
+  const [boxX, boxY, boxW, boxH] = ROOM_BOX;
+
+  return (
+    <main className="corner">
+      <h1 className="corner__title" tabIndex={-1} ref={title}>
+        Your House
+      </h1>
+      <BackLink className="corner__back" href="/house">
+        ← Back to your house
+      </BackLink>
+      <div
+        className="corner__room"
+        role="group"
+        aria-label="Your room, seen from the corner. Tap the floor, or use the arrow keys, to walk."
+        aria-busy={!layout}
+        tabIndex={0}
+        onKeyDown={key}
+      >
+        {scene && (
+          <svg ref={svg} className="corner__scene" data-at={to.join(',')} onClick={tap}>
+            <image href={scene.floor} x={boxX} y={boxY} width={boxW} height={boxH} />
+            <image href={scene.walls} x={boxX} y={boxY} width={boxW} height={boxH} />
+            <image
+              className="corner__light"
+              href={GLOW}
+              x={(scene.light?.[0] ?? 0) - POOL / 2}
+              y={(scene.light?.[1] ?? 0) - POOL / 2}
+              width={POOL}
+              height={POOL}
+              opacity={scene.light ? 1 : 0}
+            />
+            <g ref={figure} aria-hidden="true">
+              <g
+                transform={`translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE})`}
+              >
+                <Avatar
+                  look={look}
+                  width={AVATAR_BOX.width * FIGURE}
+                  height={(AVATAR_BOX.height + 10) * FIGURE}
+                />
+              </g>
+            </g>
+          </svg>
+        )}
+      </div>
+    </main>
+  );
+}

@@ -20,6 +20,14 @@ Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`. A room
 
 **After any edit to an `art/*.py` file, redraw every place listed in `places.json`.** `tests/places-pictures.test.ts` compares the hashes and fails until you do.
 
+Your House from the corner has its own command, which takes no name and draws the walls for every wallpaper, the floor for every floor style and the lamp's light into `src/assets/corner/`:
+
+```bash
+~/.venvs/waymark-art/bin/python art/corner/draw.py
+```
+
+Run it after any edit to `art/ink.py`, `art/toon.py` or `art/corner/draw.py`; `tests/corner-pictures.test.ts` fails until you do. A new wallpaper or floor in `content/core/home.json` needs its colors there first.
+
 `art/draw.py wares` draws the Market's wares as cut-outs into `art/out/` (not in git). The app has no use for them yet.
 
 | Script | What it does |
@@ -28,3 +36,4 @@ Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`. A room
 | `scene.py`, `rooms.py` | the square; the rooms |
 | `places.py`, `toon.py` | the buildings; the model kit and camera |
 | `ink.py` | inks and colors the render |
+| `corner/draw.py` | the command for Your House from the corner |

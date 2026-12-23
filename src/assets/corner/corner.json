@@ -1,0 +1,22 @@
+{
+  "box": [
+    220,
+    0,
+    1400,
+    1010
+  ],
+  "walls": {
+    "plaster": "walls-plaster.avif",
+    "sea-wash": "walls-sea-wash.avif",
+    "rose-stripe": "walls-rose-stripe.avif",
+    "zellige": "walls-zellige.avif"
+  },
+  "floors": {
+    "planks": "floor-planks.avif",
+    "terracotta": "floor-terracotta.avif",
+    "flagstone": "floor-flagstone.avif",
+    "dark-oak": "floor-dark-oak.avif"
+  },
+  "glow": "glow.avif",
+  "hash": "9ed1f38b88cf3b685fd39d033c12c4faff29aeb2a99ac8a4ddd5f5f49c4b0ffb"
+}
