@@ -244,12 +244,17 @@ test('leaving Settings during a slow switch and coming back loses neither accoun
   const answer = await slowSwitch(page);
   await page.getByRole('link', { name: 'Back to the square' }).click();
   await page.getByRole('link', { name: 'Settings' }).click();
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
-  const add = page.getByRole('button', { name: 'Sign in to another account' });
-  // A hurried player presses it. Hidden or off while the switch runs is fine too.
-  if ((await add.isVisible()) && (await add.isEnabled())) await add.click();
-  // The network stays slow a moment longer. A press that takes leaves for sign-in within it.
-  await page.waitForURL(/\/login/, { timeout: 2000 }).catch(() => {});
+  // The way to another account is not there while the switch runs: the switch's own row is, taking
+  // no press, and nothing else about the account does either.
+  const again = page.getByRole('button', { name: 'Switch to Keeper' });
+  await expect(again).toHaveAccessibleDescription('Switching…');
+  await expect(again).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Another account' })).toHaveCount(0);
+  const signOut = page.getByRole('button', { name: 'Sign out' });
+  await expect(signOut).toBeDisabled();
+  // A hurried player presses them anyway, while the network stays slow a moment longer.
+  await again.click({ force: true });
+  await signOut.click({ force: true });
   answer();
   // The switch that was asked for finishes: the keeper is in, Adam is kept.
   await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
