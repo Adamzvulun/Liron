@@ -267,6 +267,12 @@
 }
 
 @media (max-width: 719px) {
+  /* Starts below the ribbon, in pixels as the ribbon is: at any text size the words keep the
+     leaf's whole width. */
+  .guidebook__waiting {
+    padding-top: 48px;
+  }
+
   /* The page has the book to itself; the title stays for screen readers. */
   .guidebook__book[data-open='page'] .guidebook__cover {
     position: absolute;

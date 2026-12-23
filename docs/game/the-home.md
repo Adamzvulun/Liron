@@ -34,7 +34,7 @@ Today Your House is a painted picture with panels stacked over it: the wardrobe,
 
 ### Seen from the corner (not in place yet)
 
-`/house?view=corner` shows today's saved room as [ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md) has it, to look at only: the walls, the floor, the lamp's light, the figure and every piece of furniture, on the floor or on either wall, which the figure walks around (over the rugs). It takes the house's place with #1029.
+`/house?view=corner` shows today's saved room as [ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md) has it, to look at only: the walls, the floor, the lamp's light, the figure and every piece of furniture, on the floor or on either wall, which the figure walks around (over the rugs). The walk there (#1023) is driven by distance, so a planted foot stays put (a turn, which mirrors the figure, shifts it about 9 stage pixels, or 10 on the broad build): the figure speeds up and slows down at the ends, turns at corners, and takes a new tap or arrow key from where the figure is (a held key stops it just ahead when let go). A new way turns only past both feet, up to a square on. The pet follows a square behind, hopping from square to square (only as far as it moves). Under `prefers-reduced-motion` there is no walk, and no frames run in a hidden tab. It takes the house's place with #1029.
 
 - **The two walls.** The left wall runs along the 10 rows of column 0 and holds the door on row 4. The right wall runs along the 14 columns of row 0 and holds the window, between columns 5 and 8.
 - **The six wall places** keep their number and their side of the window:

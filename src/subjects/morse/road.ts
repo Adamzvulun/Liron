@@ -39,9 +39,9 @@ import { CHAPTERS } from './questline.ts';
 import { GHOST_DIT_MS, GHOST_WPM, KEYER_DIT_MS, MORSE_RANKS, morseStanding } from './ranks.ts';
 import { LAMP_ID, lampOpen, lampPassed } from './send/lampSignal.ts';
 import { PROSIGNS } from './words.ts';
-import { wordsOpen } from './words/drill.ts';
+import { codebookLocked, wordsOpen } from './words/drill.ts';
 import { WATCH_ID, watchOpen, watchPassed } from './words/nightWatch.ts';
-import { rushOpen } from './words/rush.ts';
+import { FIRST_DIGIT, rushOpen } from './words/rush.ts';
 
 /** The hall's doors a step may open (Hall.tsx's `HallDoor`, and the hall itself). */
 export const MORSE_DOORS = [
@@ -112,8 +112,13 @@ const withWords = (n: number) => (p: MorseProgress) => ({
   words: { ...p.words, rounds: Math.max(p.words.rounds, n) },
 });
 const codebook = (p: MorseProgress) => wordsOpen(p);
-/** A friend can be challenged once the Codebook is open; the rush opens later (#1000). */
-export const morseChallenges = (state: unknown) => wordsOpen(parseProgress(state));
+/** Each challenge round: null when it is open, else what opens it (#1000, #1170). */
+export const morseChallenges = (state: unknown) => {
+  const p = parseProgress(state);
+  const locked = wordsOpen(p) ? null : codebookLocked('in the Signal Tower, ');
+  const noDigit = rushOpen(unlockedChars(p)) ? null : `The rush opens with ${FIRST_DIGIT}`;
+  return { words: locked, rush: locked ?? noDigit };
+};
 const rush = (p: MorseProgress) => wordsOpen(p) && rushOpen(unlockedChars(p));
 const room = (p: MorseProgress) => farPassed(p);
 
