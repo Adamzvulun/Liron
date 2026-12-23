@@ -112,50 +112,64 @@ Challenge a friend to beat your score, or take on one they’ve sent you.
 
 ### XP and levels
 
-Every lesson and drill earns XP, and XP raises your level.
+Lessons and drills earn XP, and XP raises your level.
 
-- Reaching a level pays 5 gold times the level, every 5 XP earns a gold coin, and every 5th level brings a gem.
+- **Gold as you go:** Every 5 XP earns a gold coin.
+- **New levels:** Reaching a level pays 5 gold times the level, and every 5th level brings a gem.
 
 ### Gold and gems
 
 Gold buys gear, furniture and streak shields at the Market.
 
-- Gems are rarer: one every 5th level, one in the daily chest on every 7th day of a streak, some for achievements, and now and then one in a chest.
-- For 15 gems you can open the roof of your house, a second room.
+- **Gems:** Gems are rarer: one every 5th level, one in the daily chest on every 7th day of a streak, some for achievements, and now and then one in a chest.
+- **The roof:** For 15 gems you can open the roof of your house, a second room.
 
 ### Your streak
 
 The streak counts the days in a row you’ve met your daily goal.
 
-- A streak shield saves it on a day you miss: it costs 120 gold at the Market, and you can hold 2.
-- Days 7, 30 and 100 of a streak each bring a chest.
+- **Streak shields:** A shield covers a day you miss. It costs 120 gold at the Market, and you can hold 2.
+- **Chests:** Days 7, 30 and 100 of a streak each bring a chest.
+
+- If you miss more days in a row than you have shields, the streak starts over.
 
 ### The daily goal
 
-Choose how many minutes to practice each day, from 5 to 60: tap the goal in the top bar to change it.
+Choose how many minutes to practice each day, from 5 to 60.
 
-- Reaching it pays the daily chest, 20 gold, with a gem on every 7th day of a streak.
+- **Changing it:** Tap the goal in the top bar.
+- **The daily chest:** Reaching your goal pays 20 gold, with a gem on every 7th day of a streak.
 
 ### Songs
 
-In the singer’s corner at the caravanserai, paste a YouTube link and the song is written down, timed and explained for you.
+In the singer’s corner at the caravanserai, paste a YouTube link to a song in Arabic. Waymark tries to write it down, time it and explain it.
 
-- What leaves Waymark: the song’s title and length go to LRCLIB to look for its lyrics.
-- The video’s link, its title and its lyrics go to Google’s Gemini and Anthropic’s Claude, and to Groq, which explains lines as a backup and writes down a line you sing back.
-- Nothing else you type goes, except a word you fix or lyrics you paste, which become part of the shared song.
-- YouTube sees the video play, as it would on YouTube itself; songs are shared with every signed-in player: a song anyone has opened opens at once for everyone, and you can start 5 new songs a day.
+- **YouTube:** Gets the video’s link and gives Waymark its title. The video plays in YouTube’s own player, so YouTube sees it play.
+- **LRCLIB:** Gets the song’s title, to look for its lyrics.
+- **Google’s Gemini:** Gets the video’s link, with any lyrics LRCLIB found, to listen to the song. It can also explain lines when Claude doesn’t.
+- **Anthropic’s Claude:** Gets the song’s lines in writing, to explain them and to settle words that two listens heard differently.
+- **Groq:** Gets lines to explain as a backup. When you sing a line back, it gets your recording and writes it down.
+
+- The corner opens after chapter 5 of the Long Road In.
+- Apart from the link, nothing you type is sent out except a word you fix or lyrics you paste, which become part of the shared song.
+- Every signed-in player shares the songs, and once a song is ready it opens at once for everyone.
+- You can start up to 5 new songs a day, and the whole site has a daily limit too.
 
 ### Ranks and achievements
 
-Each guild has ranks, earned as you walk its road and pass its trials.
+Each guild has ranks, and there are achievements across Waymark.
 
-- Achievements are milestones across Waymark: they pay gems, and some give a title to wear under your name.
+- **Ranks:** Earned as you walk a guild’s road and pass its trials.
+- **Achievements:** Milestones that pay gems, and some give a title to wear under your name.
 
 ### Your data, and leaving
 
-The last rows in Settings are about leaving.
+Download my data and Delete my account are in Settings, under Account.
 
-- Download my data saves one file with your progress, reviews, room and notes, yours to keep.
-- Delete my account removes all of it for good, asks for your password and the word DELETE first, and can’t be undone.
-- Your friends keep their own and lose you from their list.
-- Chat lines and the crash log aren’t in the file.
+- **Download my data:** Saves one file with your progress, reviews, room and notes, yours to keep.
+- **Your chats:** Whole chats aren’t saved. Some of your words are, and they’re in the file: your names and town, the last 3 things you said to each regular at the inn, the last 3 pieces of news you keyed to each operator in the Radio Room, your line in each Coach’s tip kept for practice, and song words you fixed.
+- **Delete my account:** Removes your account, progress, reviews, room and notes for good. It asks for your password and the word DELETE first, and can’t be undone.
+
+- The crash log isn’t in the downloaded file.
+- Your friends keep their own things and lose you from their list.
+- Songs you added, and words or lyrics you fixed or pasted, stay in the shared songs without your name.
