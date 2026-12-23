@@ -18,7 +18,6 @@
   touch-action: manipulation;
   cursor: pointer;
   user-select: none;
-  -webkit-tap-highlight-color: transparent;
 }
 
 /* The ring is gold with a dark line inside it: gold alone is lost on the light walls and floor.
@@ -51,14 +50,21 @@
   pointer-events: none;
 }
 
+/* Under the way back, clear of the front squares and the figure; taps beside the button go
+   through to the floor. */
 .corner__failed {
   position: absolute;
-  inset: auto 16px max(16px, env(safe-area-inset-bottom));
+  inset: calc(max(12px, env(safe-area-inset-top)) + 56px) 16px auto;
+  pointer-events: none;
   width: fit-content;
   max-width: calc(100% - 32px);
   margin: 0 auto;
   padding: 8px 16px;
   background: var(--ground);
+}
+
+.corner__failed button {
+  pointer-events: auto;
 }
 
 .corner__back {

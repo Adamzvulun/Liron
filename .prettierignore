@@ -18,3 +18,5 @@ src/assets/corner/corner.json
 src/core/avatar/parts
 # Written by art/people/pieces/_make.py
 src/core/avatar/pieces
+# Written by art/corner/pieces/_make.py
+src/assets/corner/pieces

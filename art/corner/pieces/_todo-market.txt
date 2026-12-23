@@ -1,0 +1,14 @@
+home-chair
+home-bench
+home-table
+home-plant
+home-bookcase
+home-cushion
+home-clock
+home-desert
+home-stove
+home-kilim
+home-window-seat
+home-harbor
+home-banner-signal
+home-banner-crossing
