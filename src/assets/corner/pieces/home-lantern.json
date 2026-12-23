@@ -1,0 +1,44 @@
+{
+  "states": [
+    "lit"
+  ],
+  "views": {
+    "left": {
+      "file": "home-lantern.left.avif",
+      "box": [
+        -16.875,
+        -50.0,
+        83.75,
+        131.25
+      ]
+    },
+    "left.lit": {
+      "file": "home-lantern.left.lit.avif",
+      "box": [
+        -16.875,
+        -50.0,
+        83.75,
+        131.25
+      ]
+    },
+    "right": {
+      "file": "home-lantern.right.avif",
+      "box": [
+        -67.5,
+        -50.0,
+        83.75,
+        131.25
+      ]
+    },
+    "right.lit": {
+      "file": "home-lantern.right.lit.avif",
+      "box": [
+        -67.5,
+        -50.0,
+        83.75,
+        131.25
+      ]
+    }
+  },
+  "hash": "68c533dd14362d269b706b19d9f5f4e8ff594f280dfee65ee06b494c9d38237d"
+}

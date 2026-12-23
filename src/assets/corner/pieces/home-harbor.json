@@ -1,0 +1,24 @@
+{
+  "states": [],
+  "views": {
+    "left": {
+      "file": "home-harbor.left.avif",
+      "box": [
+        -27.5,
+        -43.75,
+        58.75,
+        89.375
+      ]
+    },
+    "right": {
+      "file": "home-harbor.right.avif",
+      "box": [
+        -31.875,
+        -43.75,
+        58.75,
+        89.375
+      ]
+    }
+  },
+  "hash": "8fe79a154ca221771aa1348bf24113c2dbd8171ed29a6761a4afed7baa9eaf70"
+}

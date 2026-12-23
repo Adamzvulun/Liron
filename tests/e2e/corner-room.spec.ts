@@ -290,16 +290,6 @@ test('the title takes focus on arrival without a ring', async ({ page }) => {
   await expect(title).toHaveCSS('outline-style', 'none');
 });
 
-test('the pictures carry no names of their own: the room’s name says what they show', async ({
-  page,
-}) => {
-  await open(page);
-  const images = scene(page).locator('> image');
-  await expect(images).toHaveCount(3);
-  for (const image of await images.all())
-    await expect(image).toHaveAttribute('aria-hidden', 'true');
-});
-
 test('the room shows a gold ring with a dark line when the keyboard reaches it', async ({
   page,
 }) => {

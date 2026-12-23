@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
+import { endKept } from './accounts.ts';
 import { supabase } from './supabase.ts';
 import { GateScene } from './GateScene.tsx';
 import { MIN_PASSWORD, passwordProblem, passwordRefused } from './password.ts';
@@ -59,9 +60,12 @@ export function LoginScreen() {
     if (!supabase) return;
     setBusy(true);
     setMessage(null);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
     setBusy(false);
-    if (!error) return;
+    if (!error) return endKept(data.user.id);
     // Only a refused login means a wrong password; offline or a busy server isn't the player's
     // fault, and shouldn't send them to reset it (review, 2026-11-15).
     setMessage({ kind: 'error', text: signInRefused(error) });
