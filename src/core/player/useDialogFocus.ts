@@ -5,7 +5,10 @@ const FOCUSABLE =
 
 const MODAL = '[aria-modal="true"]';
 
-/** A second Enter or Space this soon after a dialog closed was meant for that dialog. */
+/**
+ * A second Enter or Space this soon after a dialog closed was meant for that dialog. A press
+ * swallowed for it starts the time again, so a mashed key takes a pause.
+ */
 const DOUBLE_PRESS_MS = 400;
 let closedAt = -Infinity;
 
@@ -21,8 +24,9 @@ const topDialog = () => [...document.querySelectorAll(MODAL)].at(-1);
  * the dialog while it's open (the page behind takes no focus), and focus goes back to where it
  * was when it closes, so a keyboard or screen-reader player isn't dropped at the top of the page
  * or behind the overlay (review, 2026-11-15). With two open, only the one on top takes and holds
- * the focus. Focus that falls out of it goes back to where it was inside, and a held or doubled
- * Enter or Space presses nothing (#1194): a level-up over a rank card took the rank unseen.
+ * the focus. Focus that falls out of it goes back to where it was inside, or to the dialog itself
+ * if that is gone or disabled: Escape is still heard, and Enter presses nothing. A held or doubled
+ * Enter or Space presses nothing either (#1194): a level-up over a rank card took the rank unseen.
  * After a finger or pen, a field doesn't get the focus back: its keyboard can be tapped away.
  * Attach the returned ref to the button, inside the `aria-modal` element.
  */
@@ -45,7 +49,10 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
         const again = e.repeat || performance.now() - closedAt < DOUBLE_PRESS_MS;
         const press = e.target instanceof Element ? e.target.closest('button, a') : null;
         const swallow = again && !!press && dialog.contains(press);
-        if (swallow) e.preventDefault();
+        if (swallow) {
+          e.preventDefault();
+          closedAt = performance.now();
+        }
         if (e.key === ' ' && !e.repeat) spaceDown = !swallow;
       }
       if (e.key !== 'Tab') return;
@@ -74,18 +81,21 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     /** The last press was a finger’s or a pen’s. */
     let touch = false;
     const bringBack = () => {
-      // The focused button is gone (“Remove”): a second Enter isn’t for where the focus goes.
-      if (held && !held.isConnected) closedAt = performance.now();
       const dialog = ref.current?.closest<HTMLElement>(MODAL);
-      // Tapping away from a field puts the keyboard away. The dialog takes the focus instead,
-      // so Escape is still heard.
-      if (touch && dialog && held?.isConnected && held.matches('input, textarea')) {
+      const to = held ?? ref.current;
+      // The dialog takes the focus for a button that is gone (“Remove”) or disabled (“Save”), and
+      // for a field a finger or pen tapped away from, so its keyboard stays away.
+      if (
+        dialog &&
+        to &&
+        (!to.isConnected || to.matches(':disabled') || (touch && to.matches('input, textarea')))
+      ) {
         if (!dialog.hasAttribute('tabindex')) {
           dialog.tabIndex = -1;
           dialog.style.outline = 'none';
         }
         dialog.focus({ preventScroll: true });
-      } else (held?.isConnected ? held : ref.current)?.focus({ preventScroll: true });
+      } else to?.focus({ preventScroll: true });
     };
     // What is behind takes no focus, the page's title (#1184) or a dialog underneath, and nor
     // does the backdrop around this dialog, where Enter would do nothing.

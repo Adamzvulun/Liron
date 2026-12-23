@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
 
@@ -222,6 +222,100 @@ test('a doubled Enter on “Make a new code” leaves the panel open', async ({ 
   await page.keyboard.press('Enter');
   await settle(page);
   await expect(panel).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Back to the room' })).toBeFocused();
+  await expect(panel).toBeFocused();
   await expect(panel.getByRole('button', { name: 'Yes, make a new code' })).toBeVisible();
+});
+
+test('after “Make a new code”, a later Enter keeps the question, and Tab shows where it is', async ({
+  page,
+}) => {
+  const panel = await fellowshipPanel(page);
+  await panel.getByRole('button', { name: 'Make a new code' }).focus();
+  await page.keyboard.press('Enter');
+  await settle(page);
+  await page.keyboard.press('Enter');
+  await settle(page);
+  await expect(panel.getByRole('button', { name: 'Yes, make a new code' })).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(panel).not.toBeFocused();
+  expect(
+    await panel
+      .locator(':focus')
+      .evaluate((e) => e.matches(':focus-visible') && getComputedStyle(e).outlineStyle !== 'none'),
+  ).toBe(true);
+});
+
+/** A panel over the room after pressing a button that then stays disabled. */
+const SPENT = {
+  'Send a request': async (page: Page) => {
+    const panel = await fellowshipPanel(page);
+    await panel.getByLabel('Add a friend').fill('ABCD-EFGH');
+    return { panel, words: panel.getByText('Type the 8-letter code a friend gave you.') };
+  },
+  'Save my look': wardrobe,
+  'Undo changes': wardrobe,
+};
+
+async function wardrobe(page: Page) {
+  await signedIn(page);
+  await page.goto('/house#wardrobe');
+  const panel = page.getByRole('dialog');
+  await panel.locator('label', { hasText: 'Curls' }).click();
+  return { panel, words: panel.getByRole('heading').first() };
+}
+
+for (const [name, open] of Object.entries(SPENT)) {
+  test(`after “${name}” by key, Escape still closes the panel`, async ({ page }) => {
+    const { panel } = await open(page);
+    const button = panel.getByRole('button', { name });
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(button).toBeDisabled();
+    await settle(page);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+  });
+
+  test(`after “${name}” and a press on the words, Escape still closes`, async ({
+    page,
+    hasTouch,
+  }) => {
+    const { panel, words } = await open(page);
+    const button = panel.getByRole('button', { name });
+    const press = (on: Locator) => (hasTouch ? on.tap() : on.click());
+    await press(button);
+    await expect(button).toBeDisabled();
+    await press(words);
+    await settle(page);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+  });
+}
+
+test('Enter mashed on a level-up never takes the rank; one after a pause does', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const { up, rank, taken } = await levelUpOverRank(page);
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(60);
+  }
+  await expect(up).toHaveCount(0);
+  await settle(page);
+  expect(taken()).toBe(0);
+  await page.keyboard.press('Enter');
+  await expect(rank).toHaveCount(0);
+  expect(taken()).toBe(1);
+});
+
+test('a Space held with nothing closed before presses once', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { up, rank, taken } = await levelUpOverRank(page);
+  await page.keyboard.down('Space');
+  await page.keyboard.down('Space');
+  await page.keyboard.up('Space');
+  await expect(up).toHaveCount(0);
+  await expect(rank).toBeVisible();
+  expect(taken()).toBe(0);
 });
