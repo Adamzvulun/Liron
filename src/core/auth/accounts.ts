@@ -1,4 +1,9 @@
-import { isAuthApiError, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  isAuthApiError,
+  isAuthSessionMissingError,
+  type Session,
+  type SupabaseClient,
+} from '@supabase/supabase-js';
 
 // One other account kept on this device (#925, ADR 0067): the learning account and the keeper's
 // account switch in a tap. It is kept in localStorage, where supabase-js keeps the current
@@ -194,14 +199,23 @@ export function switcher(
           return await finish('/');
         }
         // Only the service saying no ends the kept account; a network error (another class) or a throw keeps it.
-        const refused = isAuthApiError(error) && [400, 401, 403].includes(error.status);
+        // "Session missing" is its no to a kept session it no longer knows, and auth-js then drops
+        // the session in use too, which another tab may take for a sign-out.
+        const unknown = isAuthSessionMissingError(error);
+        const refused =
+          unknown || (isAuthApiError(error) && [400, 401, 403].includes(error.status));
         // Another tab may have signed this account out (no entry), or set it aside to sign in to
         // another, which keeps it with no `from` (#1111).
         const kept = readOther();
         const ours = kept?.userId === mine.user.id && kept.from === o.userId;
-        // A failed refresh can end the session in use too: put it back, unless a tab ended it.
-        if (!(await current()) && ours) await client.auth.setSession(mine).catch(() => {});
-        const now = (await current())?.user.id;
+        // Stored but unreadable (expired, and offline) is still in: only storage says it is gone.
+        const signedIn = async () =>
+          isBehind(client, mine.user.id) ? (await current())?.user.id : mine.user.id;
+        // A failed refresh can end the session in use too: put it back, unless a tab ended it. The
+        // service won't take back one that a tab really signed out.
+        if (!(await signedIn()) && (ours || (unknown && !kept)))
+          await client.auth.setSession(mine).catch(() => {});
+        const now = await signedIn();
         // Write over the one slot only if it can't hold the only copy of an account: ours with this
         // account still in, or empty with nobody else in.
         if (now === mine.user.id ? ours || !kept : !now && !kept) {

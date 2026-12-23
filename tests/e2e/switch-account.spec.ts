@@ -398,6 +398,50 @@ test('a switch that fails after a second tab signed out to add another keeps the
   await expect(other.getByRole('button', { name: 'Switch to Adam' })).toBeVisible();
 });
 
+test('a name typed in a second tab is not saved into the account switched to', async ({ page }) => {
+  await besideKeeper(page);
+  const other = await secondTab(page, besideKeeper);
+  await page.goto('/');
+  await opensSettings(other);
+  const saved: unknown[] = [];
+  other.on('request', (r) => {
+    if (r.method() === 'PATCH' && r.url().includes('/rest/v1/profiles'))
+      saved.push(r.postDataJSON());
+  });
+  const field = other.getByLabel('Your name');
+  await field.fill('Typed for Adam');
+  await page.bringToFront();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Switch to Keeper' }).click();
+  await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
+  await other.bringToFront();
+  await expect(other.getByRole('button', { name: 'Forget Adam' })).toBeVisible();
+  await other.getByRole('heading', { name: 'Settings' }).click(); // leaving the field saves it
+  await other.waitForTimeout(500); // a save would be on its way by now
+  expect(saved).toEqual([]);
+  await expect(field).not.toHaveValue('Typed for Adam');
+});
+
+test('a kept session the service no longer knows is dropped, and Adam stays', async ({ page }) => {
+  await besideKeeper(page);
+  const other = await secondTab(page, besideKeeper);
+  await page.goto('/');
+  await page.route('**/auth/v1/user', async (route) => {
+    const token = route.request().headers().authorization?.split('.')[1] ?? '';
+    if (JSON.parse(Buffer.from(token, 'base64url').toString() || '{}').sub !== KEEPER_ID)
+      return route.fallback();
+    await route.fulfill({
+      status: 403,
+      json: { error_code: 'session_not_found', msg: 'Session not found' },
+    });
+  });
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Switch to Keeper' }).click();
+  await expect(page.getByText('That account needs you to sign in again.')).toBeVisible();
+  expect(await held(page)).toEqual([ADAM, null]);
+  await other.close();
+});
+
 test('an emailed link ends the kept copy, also when left before saving', async ({ page }) => {
   await signedIn(page);
   await page.goto('/');

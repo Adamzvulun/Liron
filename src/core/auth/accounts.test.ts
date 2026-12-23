@@ -1,4 +1,9 @@
-import { AuthApiError, AuthRetryableFetchError, type Session } from '@supabase/supabase-js';
+import {
+  AuthApiError,
+  AuthRetryableFetchError,
+  AuthSessionMissingError,
+  type Session,
+} from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   endKept,
@@ -372,6 +377,38 @@ describe('switching accounts (#925)', () => {
     expect(c.setSession).toHaveBeenCalledTimes(2);
     expect(readOther()).toMatchObject({ userId: 'A', refresh_token: 'r-A' });
     expect(m.reload).toHaveBeenCalledWith('/');
+  });
+
+  // An expired token that can't be refreshed offline: no session is read, but nobody signed out.
+  it('keeps the other account when this one is still stored but can’t be read (#1111)', async () => {
+    const c = fake(session('A'), new Set(['r-B']), 'network');
+    localStorage.setItem('sb-127-auth-token', JSON.stringify(session('A')));
+    keptB();
+    const m = make('A', c);
+    expect(await m.s.switchTo()).toBe(TRY_AGAIN);
+    expect(readOther()).toMatchObject({ userId: 'B', refresh_token: 'r-B', from: 'A' });
+    expect(c.setSession).toHaveBeenCalledOnce();
+    expect(m.reload).not.toHaveBeenCalled();
+  });
+
+  // The service no longer knows the kept session: auth-js then drops the one in use as well, and
+  // another tab, hearing that as a sign-out, ends the copy just kept.
+  it.each([
+    ['', () => {}],
+    [', also when another tab heard a sign-out', () => endKept('A')],
+  ])('drops a kept session the service no longer knows%s (#1111)', async (_, otherTab) => {
+    const c = fake(session('A'));
+    keptB();
+    const m = make('A', c);
+    c.setSession.mockImplementationOnce(async () => {
+      c.become(null);
+      otherTab();
+      return { data: { session: null, user: null }, error: new AuthSessionMissingError() };
+    });
+    expect(await m.s.switchTo()).toBe(NEEDS_SIGN_IN);
+    expect(c.now()?.user.id).toBe('A');
+    expect(readOther()).toBeNull();
+    expect(m.reload).not.toHaveBeenCalled();
   });
 
   it('a page is behind once it left, or another account or none is signed in (#1111)', async () => {

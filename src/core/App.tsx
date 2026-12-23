@@ -916,7 +916,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       <>
         <ErrorBoundary>
           <Suspense fallback={null}>
-            <SettingsPage state={state} {...settingsActions} />
+            {/* Anew for each account: a name or password typed for one mustn't be saved to the next. */}
+            <SettingsPage key={userId} state={state} {...settingsActions} />
           </Suspense>
         </ErrorBoundary>
         {celebrations}
