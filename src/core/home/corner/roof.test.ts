@@ -9,6 +9,7 @@ import { wallPoint } from './walls.ts';
 
 /** The picture is rounded to a tenth of a stage unit. */
 const near = (seen: readonly number[] | undefined, want: readonly number[] | null) => {
+  expect(want).not.toBeNull();
   expect(seen).toHaveLength(2);
   want?.forEach((n, i) => expect(seen?.[i]).toBeCloseTo(n, 0));
 };
@@ -43,14 +44,15 @@ describe('the roof from the corner (#1027)', () => {
     for (const p of layout.pieces) {
       const drawn = [...hung, ...standing].find((d) => d.id === p.id);
       const [x = NaN, y = NaN, w = NaN, h = NaN] = drawn?.box ?? [];
-      let middle = wallPoint(isFloor(p) ? -1 : p.slot);
+      const [width = 0, depth = 0] = drawn?.size ?? [];
       if (isFloor(p)) {
-        const [width = 0, depth = 0] = drawn?.size ?? [];
         expect(drawn?.at).toEqual(p.at);
         expect(p.at[0] >= 0 && p.at[0] + width <= ROOF.cols).toBe(true);
         expect(p.at[1] >= 0 && p.at[1] + depth <= ROOF.rows).toBe(true);
-        middle = floorPoint(p.at[0] + width / 2, p.at[1] + depth / 2);
       }
+      const middle = isFloor(p)
+        ? floorPoint(p.at[0] + width / 2, p.at[1] + depth / 2)
+        : wallPoint(p.slot);
       // Its picture is over the middle of its squares, or of its wall place.
       const [mx, my] = middle ?? [NaN, NaN];
       expect(mx > x && mx < x + w && my > y - 1 && my < y + h + 1, p.id).toBe(true);

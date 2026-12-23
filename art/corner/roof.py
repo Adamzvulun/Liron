@@ -5,11 +5,11 @@ import hashlib, json, math, os, random, subprocess, sys, tempfile
 from pathlib import Path
 
 ART=Path(__file__).resolve().parents[1]; ROOT=ART.parent; OUT=ROOT/'src/assets/corner'
-# what of the stage the picture covers (x, y, width, height): tall enough for the view (view.ts) and
-# wide enough for a screen twice as wide as high, so no screen shows a bare edge
+# what of the stage the picture covers (x, y, width, height): a little taller than
+# the view (view.ts), and wide enough for screens up to 2.4 times as wide as high
 BOX=(-200,-130,2400,1080); K=1.6   # pixels of the picture to a stage unit
 U=.87; SUN=(-.30,-.52,.80)   # a square; the light, as indoors
-PPU=1920/21.4; RISE=math.cos(math.pi/6)   # stage units to a unit of the model; of an upright one, seen 30° down
+PPU=1920/21.4   # stage units to a unit of the model
 CORNER=(916-2*U*math.sqrt(.5)*PPU, 625-12*U*math.sqrt(.5)*PPU/2)   # grid.ts's back corner
 GROUND=-3.4   # the street, below the roof
 HORIZON=235   # the stage height where the city's ground meets the sky
@@ -28,10 +28,10 @@ def roof_room():
     home=json.loads((ROOT/'content/core/home.json').read_text())
     return next(i['data'] for i in home['items'] if i['type']=='home-roof')
 
-def on_grid(col,row,up=0):
-    """grid.ts's floorPoint, raised by `up` units of the model: where the picture must put it"""
+def on_grid(col,row):
+    """grid.ts's floorPoint: where the picture must put it"""
     hw=U*math.sqrt(.5)*PPU
-    return (CORNER[0]+(col-row)*hw, CORNER[1]+(col+row)*hw/2-up*RISE*PPU)
+    return (CORNER[0]+(col-row)*hw, CORNER[1]+(col+row)*hw/2)
 
 def build(part):
     """one layer of the picture, shot to out.exr; runs in a process of its own. `behind` is the
@@ -42,7 +42,7 @@ def build(part):
     room=roof_room(); COLS,ROWS=room['cols'],room['rows']; door=tuple(room['door'])
     W,D=ROWS*U,COLS*U
     DARK,PALE,GOLD,WOOD='#6E4326','#C98A4C','#F0B13C','#A86E3C'
-    LIME,OCHRE,STONE,LIT='#EBD3A6','#D4925C','#D9BC8E','#FFD15C'
+    LIME,OCHRE,LIT='#EBD3A6','#D4925C','#FFD15C'
     q=random.Random(7)
     c=Cam(p=30,ortho=21.4*BOX[2]/1920)
     G=lambda x,y,z=0:c.G(x-BOX[0],y-BOX[1],z)
@@ -50,7 +50,7 @@ def build(part):
     home=lambda:at(cx-(W-D)*h,cy-(W+D)*h,0,45)   # +x toward row 0, +y toward column 0
     def P(col,row,z=0): return (W-row*U,D-col*U,z)
     def stage(col,row,z=0):
-        with_=P(col,row,z); x,y=with_[0],with_[1]
+        x,y,_=P(col,row,z)
         px,py=c.px(((x-y)*h+cx-(W-D)*h,(x+y)*h+cy-(W+D)*h,z)); return [round(float(px)+BOX[0],1),round(float(py)+BOX[1],1)]
     def block(c0,c1,r0,r1,z0,z1,color,lw=1):
         box(W-(r0+r1)*U/2,D-(c0+c1)*U/2,z0,(r1-r0)*U,(c1-c0)*U,z1-z0,color,lw)
@@ -221,7 +221,7 @@ def build(part):
 
 def sky(size,s):
     """the dusk behind the city, in flat bands: no gradient, and no blue"""
-    from PIL import Image,ImageDraw
+    from PIL import Image,ImageChops,ImageDraw
     ss=3; img=Image.new('RGB',(size[0]*ss,size[1]*ss),'#8D4F6C'); d=ImageDraw.Draw(img); q=random.Random(3)
     P=lambda x,y:((x-BOX[0])*s*ss,(y-BOX[1])*s*ss); ink='#2A1810'; lw=round(1.6*s*ss)
     def band(y,wave,color,phase):
@@ -235,9 +235,10 @@ def sky(size,s):
                 (x0,y0),(x1,y1)=P(a,b),P(c_,e); d.ellipse((x0-grow,y0-grow,x1+grow,y1+grow),fill=col)
     for x,y,w in((60,38,190),(690,-25,150),(1330,62,220),(1880,0,170),(2110,115,130),(380,128,140)): cloud(x,y,w,'#F3B98C')
     # a young moon and the first stars
-    def disc(x,y,r,col):
-        a,b=P(x,y); r*=s*ss; d.ellipse((a-r,b-r,a+r,b+r),fill=col)
-    disc(1475,-12,40,ink); disc(1475,-12,40-1.6,'#FFEFC0'); disc(1494,-24,36,ink); disc(1495.5,-25,35,'#AE5E6E' if -25>5 else '#8D4F6C')
+    def disc(x,y,r):
+        m=Image.new('L',img.size); a,b=P(x,y); r*=s*ss; ImageDraw.Draw(m).ellipse((a-r,b-r,a+r,b+r),fill=255); return m
+    for inset,col in((0,ink),(1.6,'#FFEFC0')):   # a crescent cut out of its own shape, so the sky's bands run behind it
+        img.paste(col,mask=ImageChops.subtract(disc(1475,-12,40-inset),disc(1494,-24,36+inset)))
     for x,y in((-90,-40),(170,-80),(350,-5),(540,-70),(900,-90),(1010,-20),(1240,-60),(1650,-85),(1760,15),(2060,-55),(640,60),(1580,40)):
         r=q.uniform(7,11); d.polygon([P(x,y-r),P(x+r*.28,y-r*.28),P(x+r,y),P(x+r*.28,y+r*.28),P(x,y+r),P(x-r*.28,y+r*.28),P(x-r,y),P(x-r*.28,y-r*.28)],fill='#FFEFC0')
     return img.resize(size,Image.LANCZOS).convert('RGBA')

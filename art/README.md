@@ -50,7 +50,7 @@ Run it after any edit to `art/ink.py`, `art/toon.py` or `art/corner/draw.py`; `t
 ```bash
 ~/.venvs/waymark-art/bin/python art/corner/roof.py
 ```
-It draws one picture, `roof.avif`, and `roof.json`: what of the stage the picture covers (`box`: the sky, the city below, the house and its roof), and where its floor's corners, its hatch and its six wall places are on it, on the house's grid. The furniture is the house's. Run it after any edit to `art/ink.py`, `art/toon.py`, `art/corner/roof.py` or the roof's size in `content/core/home.json`; `tests/corner-roof.test.ts` and `src/core/home/corner/roof.test.ts` fail until you do. The box is as tall as the view and about twice as wide as high, so no screen shows its edge.
+It draws one picture, `roof.avif`, and `roof.json`: what of the stage the picture covers (`box`: the sky, the city below, the house and its roof), and where its floor's corners, its hatch and its six wall places are on it, on the house's grid. The furniture is the house's. Run it after any edit to `art/ink.py`, `art/toon.py`, `art/corner/roof.py` or the roof's size in `content/core/home.json`; `tests/corner-roof.test.ts` and `src/core/home/corner/roof.test.ts` fail until you do. The box is a little taller than the view and covers screens up to 2.4 times as wide as high; on a wider one the app must show less of the height, which comes with the roof’s screen.
 
 ### A piece of furniture
 One new file, `art/corner/pieces/<id>.py`, the id as in `content/core/home.json` with `:` as `-` (`home-chest.py`, `home-window-seat.py`). Nothing lists the pieces: the app finds them by name. Then:
