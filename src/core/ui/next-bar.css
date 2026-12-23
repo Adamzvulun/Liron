@@ -150,6 +150,27 @@
     padding-inline: var(--space-1);
     font-size: var(--text-md);
   }
+
+  /* The bar lies over the low friends' feet (third, fourth, seventh, eighth): their names go over
+     their heads, in front of whoever stands behind. */
+  .city:not(.city--pan) .city__friend:nth-child(4n + 3 of .city__friend) .city__friend-name,
+  .city:not(.city--pan) .city__friend:nth-child(4n + 4 of .city__friend) .city__friend-name {
+    z-index: 1;
+    bottom: 100%;
+  }
+
+  /* The fifth and sixth stand just behind the first two, and the eighth beside Nour: their names
+     step to the right. */
+  .city:not(.city--pan) .city__friend:nth-child(5 of .city__friend) .city__friend-name,
+  .city:not(.city--pan) .city__friend:nth-child(6 of .city__friend) .city__friend-name,
+  .city:not(.city--pan) .city__friend:nth-child(8 of .city__friend) .city__friend-name {
+    z-index: 1;
+    translate: 0 0;
+  }
+
+  .city:not(.city--pan) .city__friend:nth-child(5 of .city__friend) .city__friend-name {
+    bottom: -14px;
+  }
 }
 
 /* Nothing to say yet, or the roads failed to load. */

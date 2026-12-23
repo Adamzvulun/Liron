@@ -440,7 +440,14 @@ for (const [width, height] of [
   }) => {
     test.skip(onPhone(), 'the size is set here; one run is enough');
     await page.setViewportSize({ width, height });
-    await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] });
+    const friends = Array.from({ length: 8 }, (_, i) =>
+      friendCard(`00000000-0000-0000-0000-0000000000f${i}`, `Friend ${i}`),
+    );
+    await player(
+      page,
+      { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
+      { fellowship: { friends } },
+    );
     await page.goto('/');
     await expect(goIn(page)).toBeVisible();
     await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
@@ -461,6 +468,21 @@ for (const [width, height] of [
     );
     expect(signs.filter((s) => s.on && !s.hit).map((s) => s.name)).toEqual([]);
     expect(signs.filter((s) => s.on).length).toBeGreaterThanOrEqual(5);
+    // Every friend’s name can be read: clear of the bar, and of each other.
+    const tags = page.locator('.city__friend-name');
+    await expect(tags).toHaveCount(8);
+    const placed = [{ name: 'the bar', ...(await box(bar(page))) }];
+    const covered: string[] = [];
+    for (const tag of await tags.all()) {
+      const t = { name: (await tag.textContent()) ?? '', ...(await box(tag)) };
+      for (const o of placed) {
+        if (t.x < o.right && t.right > o.x && t.y < o.bottom && t.bottom > o.y) {
+          covered.push(`${t.name} and ${o.name}`);
+        }
+      }
+      placed.push(t);
+    }
+    expect(covered).toEqual([]);
     await thumbSized(goIn(page));
     await thumbSized(questsButton(page));
     const at = await box(bar(page));
