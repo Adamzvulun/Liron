@@ -59,6 +59,7 @@ import { privatePackVersion, supabaseContent } from './content/privateContent.ts
 import { functionPartner } from './partner.ts';
 import { useTitle } from './useTitle.ts';
 import { supabaseFellowship, type FriendCard } from './fellowship/fellowship.ts';
+import { samplesFor } from './fellowship/samples.ts';
 import { supabaseChallenges, takeOn } from './fellowship/challenges.ts';
 import { giftProblem, supabaseTogether } from './fellowship/together.ts';
 import { laterLive, laterWire } from './fellowship/liveLinks.ts';
@@ -161,36 +162,42 @@ const factsOf = (client: NonNullable<typeof supabase>) =>
     talk: async () => (await services?.())?.talk ?? null,
   });
 const roadFacts = supabase ? factsOf(supabase) : undefined;
+/** The keeper's sample friends (#1216): each source is wrapped; for everyone else it's unchanged. */
+const samples = samplesFor(supabase);
 /** Friends (task 3.1): through the database's Fellowship functions only. */
-const fellowship = supabase ? supabaseFellowship(supabase) : null;
+const fellowship = supabase ? samples.fellowship(supabaseFellowship(supabase)) : null;
 /** Settings' sharing switch (task 3.3). */
 /** Challenges between friends (task 3.4): scores come from saved sessions only. */
 const challenges =
   supabase && fellowship
-    ? supabaseChallenges(supabase, () =>
-        fellowship
-          .cards()
-          .then((cards) => cards.filter((c) => !c.me).map((c) => ({ id: c.id, name: c.name }))),
+    ? samples.challenges(
+        supabaseChallenges(supabase, () =>
+          fellowship
+            .cards()
+            .then((cards) => cards.filter((c) => !c.me).map((c) => ({ id: c.id, name: c.name }))),
+        ),
       )
     : null;
 
 /** The wire (task 3.6): live Morse between two friends, over a private Realtime channel. */
 const wire =
   supabase && fellowship
-    ? laterWire(supabase, () =>
-        fellowship
-          .cards()
-          .then((cards) => cards.filter((c) => !c.me).map((c) => ({ id: c.id, name: c.name }))),
+    ? samples.wire(
+        laterWire(supabase, () =>
+          fellowship
+            .cards()
+            .then((cards) => cards.filter((c) => !c.me).map((c) => ({ id: c.id, name: c.name }))),
+        ),
       )
     : null;
 
 /** Visiting together, live (task 9.1): friends in one house see each other walk. */
-const live = supabase && fellowship ? laterLive(supabase) : undefined;
+const live = supabase && fellowship ? samples.live(laterLive(supabase)) : undefined;
 /** You and your friends, for whoever comes by your house. */
 const company = fellowship ? () => fellowship.cards() : undefined;
 
 /** Fellowship quests and gifts (task 3.5): counted, paid and given by the database. */
-const together = supabase && fellowship ? supabaseTogether(supabase) : null;
+const together = supabase && fellowship ? samples.together(supabaseTogether(supabase)) : null;
 const readGifts = together ? () => together.gifts() : undefined;
 /**
  * Your House's saved rooms; null, as for a player who never decorated (and a roof never opened),
