@@ -141,11 +141,14 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 
 | What | Measured | Ceiling |
 |---|---|---|
-| Script downloaded on the first visit (gzipped) | 163.5 kB | 166 kB (plus 1.5%) |
+| Script the first load downloads: the entry and what `index.html` preloads (gzipped) | 175.6 kB | 184 kB (plus 5%) |
+| Everything the first visit to the signed-in square downloads, desktop | 829.0 kB | 870 kB (plus 5%) |
+| The same on a phone (it takes the larger picture) | 843.5 kB | 885 kB (plus 5%) |
 | The square is drawn and a place can be clicked, first visit | about 1.0 s | 3× the yardstick |
 | The same on a later visit (the code is cached) | about 0.7–0.8 s | 3× the yardstick |
 | Back to the square from a hall | about 0.6 s | 2.6× the yardstick |
 
+- **What the whole visit counts:** every file the page asks our own site for until it goes quiet: text gzipped, pictures and fonts as they are. Left out: the database and its service, the headers, the tab icons (the browser asks for them itself) and anything asked for after the page is quiet. The log line `first visit …` lists each file with its size.
 - **The yardstick** is a fixed piece of work (sorting 200,000 numbers) timed on the same page in the same minutes: about 350 ms here at its best. A shared runner can be slow for a whole test, so times are compared with it, not with a stopwatch. Each figure is the best of four rounds. Over four runs on 2026-11-17 the square read 1.9–2.2× and the way back 1.6–1.9×.
 - **On the arm64 runner (from 2026-11-18)** the yardstick is quicker against the page than on x64: 321–348 ms, and the first run read drawn 2.5× and back 1.9× (x64 CI read 1.6× and 1.2× that morning). That is closer to the ceilings than on x64. If this test starts failing at random, look here first: compare against an x64 run before blaming the PR, and don't raise a ceiling without writing the reason here.
 - **Why the yardstick is long:** Chrome slows the CPU in time slices. The first yardstick (sorting 60,000 numbers, about 80 ms) caught them unevenly and swung by a third between rounds, so the same code read anywhere from 7× to 13×.
@@ -154,7 +157,7 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 - **Frames while the square is open** have their own budget in `tests/e2e/city-speed.spec.ts` (#123).
 - **Only on one worker.** Run beside other tests, the same code read 17× (2026-11-17), so the timing test skips itself when Playwright runs more than one worker. It and the square's frame budget are tagged `@timing`, and `npm run e2e` runs them alone on one worker after the rest.
 - **The square is one picture (#1041).** “Drawn” is when the picture has loaded, not when its box is there. While the player is in a hall the picture is asked for once the page is idle (`fetchPicturesWhenIdle` in `src/core/places/pictures.ts`), so the way back finds it there.
-- **If it fails:** the log line `load budget: …` has every round's raw times. If one number rose and the yardstick didn't, something got slower: find what the PR added to the square or to the startup script. Don't raise a ceiling to get green without writing the reason here.
+- **If it fails:** the log line `load budget: …` has every round's raw times. If one number rose and the yardstick didn't, something got slower: find what the PR added to the square or to the first load. Don't raise a ceiling to get green without writing the reason here.
 - **CI runs two Playwright workers (2026-11-18).** The runner has 2 CPUs. On one worker the browser tests took 18 to 20 minutes of a 20 to 23 minute job. On two CPUs locally, two workers ran the rest in 9.6 to 9.7 minutes and the `@timing` tests alone took 2.5, clean twice with no retries, and three starved the tests that wait in real time (Forty Winters, the walk to a door). The `@timing` tests run alone: the two speed budgets, and Forty Winters, which keys Morse at 20 wpm and failed once in two runs beside another worker. The job had 20 minutes (since #370, each browser job has 15; `check` had 10, and 20 since #1088 runs the new tests twice). The first run on GitHub (#365, arm64, two workers) took 16 minutes in all: 10.5 for the suite and 2.5 for the `@timing` tests, nothing retried. At $0.005 a minute that is about $0.08 a run, against about $0.13 for 21 minutes at $0.006 before.
 
 **The pictures of the places are not built here or in CI.** `art/draw.py` is run by hand ([art/README](../../art/README.md)); CI never runs it, and only `tests/places-pictures.test.ts` checks that no picture is older than its scripts (ADR 0071). The people's parts are run by hand too, and `tests/avatar-parts.test.ts` holds them to their scripts.

@@ -1,11 +1,8 @@
 // Inside the Signal Tower (#33): the painted room behind the hall, in the city's painted style
 // (ADR 0006, ADR 0025): one warm light source per lamp, ink outlines, gradients everywhere.
-// Painted in the browser like the city, deterministic, at 1920×1080. The lamps on the stair
+// Painted in the browser (ADR 0025), deterministic, at 1920×1080. The lamps on the stair
 // change with progress, so they're painted by the hall itself (TowerScene); this paints the
 // room, the stair and each station you can walk up to.
-//
-// The small helpers below mirror the city painter's (src/core/city/painter.js); that file is a
-// verbatim port of the approved concept tool, so it isn't split up here.
 
 export const TOWER_STAGE = { width: 1920, height: 1080 } as const;
 
