@@ -1,15 +1,22 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { WaymarkPost } from './auth/Scenes.tsx';
 import { reportError } from './errorReport.ts';
-import { Button } from './ui/Button.tsx';
+import { Reload } from './ui/Reload.tsx';
 import { reloadIfStale } from './staleTab.ts';
 
 /**
  * If a screen throws while drawing, show a way back instead of a blank page (2026-11-04 QA
- * review, B3). Progress is saved by each activity as it finishes, so reloading loses nothing
- * already saved.
+ * review, B3). Progress is saved by each activity as it finishes; a save that hasn't got through
+ * is said before anything leaves the page (#1224).
  */
-export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class ErrorBoundary extends Component<
+  {
+    children: ReactNode;
+    /** The app is still running around it, so the player can go on inside it. */
+    inApp?: boolean;
+  },
+  { failed: boolean }
+> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -31,10 +38,18 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
         </h1>
         <WaymarkPost lit={false} />
         <p className="place-screen__soon wood-board">
-          Your saved progress is safe. <a href="/">Back to the square</a>{' '}
-          <Button kind="plain" onClick={() => window.location.reload()}>
-            Reload
-          </Button>
+          <Reload
+            home
+            anyway
+            calm="Your saved progress is safe."
+            inApp={this.props.inApp}
+            // Around the whole app the square is a fresh page too: nothing to play on.
+            warning={
+              this.props.inApp
+                ? undefined
+                : 'Your progress isn’t all saved yet. Reloading, or “Back to the square” here, would lose it.'
+            }
+          />
         </p>
       </main>
     );
@@ -66,10 +81,8 @@ export class PlaceBoundary extends Component<
     if (!this.state.failed) return this.props.children;
     return (
       <p className="place__loading" role="alert">
-        {this.props.what ?? 'This place'} couldn’t open. Your saved progress is safe.{' '}
-        <Button kind="plain" onClick={() => window.location.reload()}>
-          Reload
-        </Button>
+        {this.props.what ?? 'This place'} couldn’t open.{' '}
+        <Reload anyway calm="Your saved progress is safe." />
       </p>
     );
   }
