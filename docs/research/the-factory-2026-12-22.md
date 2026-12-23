@@ -19,7 +19,7 @@ Adam's ask (2026-12-22): "You are the lead project manager. You are going to bui
 | Lead project manager and architect | Claude, the main session | Interviews Adam, plans, decides how, assigns, merges, reports. Doesn't write app code |
 | Researcher | agent | Facts, prices, licenses, how others do it |
 | Designer | agent (new) | Pictures and layouts, always from what Adam approved |
-| Builder | agent, up to 3 at once | Code with its tests, each in its own copy of the repo |
+| Builder | agent, one per issue that can start | Code with its tests, each in its own copy of the repo |
 | Tester | agent (new) | Writes the player journeys before seeing the code, then plays them in the real app, phone and desktop |
 | Reviewer | agent | Reads each change with fresh eyes. A second pass for accounts, player data and paid services |
 
