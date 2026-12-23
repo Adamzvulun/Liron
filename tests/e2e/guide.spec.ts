@@ -268,6 +268,13 @@ test.describe('the Guidebook', () => {
     if (await page.getByRole('button', { name: '← All pages' }).isVisible()) {
       await page.getByRole('button', { name: '← All pages' }).click();
     }
+    // A page in parts: an opening line, titled parts and facts (#973).
+    await pages.getByRole('button', { name: 'Your House' }).click();
+    await expect(shown.getByRole('term').filter({ hasText: 'Cupboard' })).toBeVisible();
+    await expect(shown.getByRole('listitem').first()).toContainText(/up to \d+ pieces/);
+    if (await page.getByRole('button', { name: '← All pages' }).isVisible()) {
+      await page.getByRole('button', { name: '← All pages' }).click();
+    }
     // Numbers are filled in from the code.
     await pages.getByRole('button', { name: 'Your streak' }).click();
     await expect(shown).toContainText(/costs \d+ gold/);

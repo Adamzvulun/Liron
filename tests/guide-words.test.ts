@@ -46,7 +46,11 @@ async function page(): Promise<string> {
   }
   out.push('', `## The ${GUIDEBOOK.title} (§3.5)`, '');
   out.push(`Buttons: ${GUIDEBOOK.tour} · ${GUIDEBOOK.go}`);
-  for (const c of GUIDEBOOK.chapters) out.push('', `### ${c.title}`, '', fill(c.text));
+  for (const c of GUIDEBOOK.chapters) {
+    out.push('', `### ${c.title}`, '', fill(c.lede));
+    if (c.parts) out.push('', ...c.parts.map((p) => `- **${fill(p.title)}:** ${fill(p.text)}`));
+    if (c.facts) out.push('', ...c.facts.map((f) => `- ${fill(f)}`));
+  }
   return `${out.join('\n')}\n`;
 }
 
