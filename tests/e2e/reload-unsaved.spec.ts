@@ -308,6 +308,8 @@ for (const where of [screen, part]) {
           : null;
       // A crashed screen has no way in again but loading it: inside the app, away and back.
       await again(page, where);
+      // The press mustn't be what scrolls it: measure where the pointer will be.
+      await reload(page).scrollIntoViewIfNeeded();
       const before = await boxOf(reload(page));
       await reload(page).click();
       const second = await boxOf(anyway(page));

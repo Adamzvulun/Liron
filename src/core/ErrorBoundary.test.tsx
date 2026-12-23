@@ -16,7 +16,6 @@ const crashed = (inApp: boolean) => {
   return warningOf(boundary.render());
 };
 
-// Only here: a browser test can't crash the screen around the whole app.
 describe('the crashed screen’s warning', () => {
   it('tells the player to play on only where the app still runs around it', () => {
     // None of its own: Reload's ordinary sentence, which says how to keep the round.
