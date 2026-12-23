@@ -497,7 +497,9 @@
   text-decoration: none;
 }
 
-.admin__tab--go:disabled {
+.admin__tab--go:disabled,
+.admin__tab--primary:disabled,
+.admin__tab[aria-disabled='true'] {
   background: var(--stone);
   box-shadow: none;
   opacity: 0.7;
@@ -1008,6 +1010,10 @@
 
 .admin-act h4 {
   margin: 0;
+}
+
+.admin-act__answer {
+  scroll-margin-block: 16px;
 }
 
 .admin-act__fields {
