@@ -150,9 +150,8 @@ describe("today's quests (ADR 0019)", () => {
 
 describe('the rows of the Quests list (#1010)', () => {
   it('lists the daily goal on the Notice Board only', () => {
-    const givers = (full: boolean) =>
-      questRows([tower], 15, undefined, null, full).map((q) => q.giver);
-    expect(givers(true)).toEqual(['Beacon Hall', 'Daily goal']);
-    expect(givers(false)).toEqual(['Beacon Hall']);
+    const rows = (full: boolean) => questRows?.([tower], 15, undefined, null, full);
+    expect(rows(true)).toMatchObject([{ giver: 'Beacon Hall' }, { giver: 'Daily goal' }]);
+    expect(rows(false)).toMatchObject([{ giver: 'Beacon Hall' }]);
   });
 });

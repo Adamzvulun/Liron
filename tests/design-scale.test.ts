@@ -21,7 +21,7 @@ const LEFT: Record<string, [fonts: number, radii: number, pills: number]> = {
   'src/core/home/room.css': [5, 7, 3],
   'src/core/milestone/milestone.css': [1, 0, 0],
   'src/core/player/firstPage.css': [4, 0, 0],
-  'src/core/player/player.css': [22, 9, 1],
+  'src/core/player/player.css': [21, 7, 1],
   'src/core/road/road.css': [7, 1, 0],
   'src/core/theme.css': [3, 0, 0],
   'src/subjects/arabic/arabic.css': [32, 0, 0],
