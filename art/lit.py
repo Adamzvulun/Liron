@@ -108,6 +108,15 @@ def gate_and_lamps(shut,opened,at,boxes):
                     assert not (np.hypot(px-ox,py-oy)<reach).any(),f'the cut-out on {name} reaches {other}'
     return out
 
+def beacon_light(shut,opened,at,boxes):
+    """the finale's beacon: all that its light changes, in the room and out at sea, so it is as large as the picture
+    and nothing of it ends in an edge. Returns {name: (RGBA image, its center)}"""
+    def alpha_of(mine,rgb):
+        return np.clip(nd.gaussian_filter(nd.binary_dilation(mine,iterations=4).astype('f'),1.5)*1.3,0,1),rgb
+    w,h=shut.size; cut=cut_out(opened,changes(shut,opened,3)[0],[round(v) for v in at['light']],w//2,h//2,alpha_of)
+    assert cut[0].size==shut.size; laid_is_open(shut,opened,cut,0)
+    return dict(light=cut)
+
 def light_spark_and_door(shut,opened,at,boxes):
     """the lamp room's cut-outs: the great lamp at full strength, the spark lit, and the Radio Room's
     door open. Returns {name: (RGBA image, its center)}"""

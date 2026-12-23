@@ -91,7 +91,7 @@ Every new panel is `Panel` in `src/core/ui/Panel.tsx` (#995): the `.wood-board`,
 | `panel__note` | a second line, or a word to the reader |
 | `panel__input` | a field to type in |
 
-`DialogPanel` is the same board opened over the page, with one gold button: a chest, a level, a rank, the daily goal. The focus goes to its button and back again (to the page's title when the button that opened it is gone), and Escape closes it. `rays` is the turning light behind a celebration.
+`DialogPanel` is the same board opened over the page, with one gold button: a chest, a level, a rank, the daily goal. The focus goes to its button and back again (to the page's title when the button that opened it is gone), and Escape closes it. It opens at its title, and the button stays in sight at the foot while a long text scrolls behind it; a dark edge above the button shows while more lies below, where the browser can tell. `rays` is the turning light behind a celebration.
 
 What is pinned to the Notice Board, or left as a note in a house, stays cream paper with ink words.
 

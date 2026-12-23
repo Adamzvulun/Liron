@@ -18,4 +18,4 @@ Option 1. The four packages are the ones `supabase-js` already installs, from th
 ## Consequences
 - 14% less script before the square.
 - The four packages move together at one version. An update means reading the changes to `SupabaseClient.ts` too, since our own file does its job.
-- To undo: make `@supabase/supabase-js` a normal dependency again and wrap `createClient` in `src/core/auth/supabase.ts`. No other file in `src/` changes, and no stored session is touched.
+- To undo: make `@supabase/supabase-js` a normal dependency again and wrap `createClient` in `src/core/auth/supabase.ts`, and remove the lint rule in `eslint.config.js`. No other file in `src/` changes, and no stored session is touched.

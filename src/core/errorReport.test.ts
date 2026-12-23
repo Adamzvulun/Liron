@@ -52,6 +52,21 @@ describe('reportError', () => {
     expect(JSON.stringify(args)).not.toContain('secret');
   });
 
+  it('names no sample: not in the route, the message or the stack', async () => {
+    const { rpc, client } = fake({});
+    const id = '5a3b1e00-0000-0000-0000-000000000001';
+    const location = window.location as { pathname: string };
+    const was = location.pathname;
+    location.pathname = `/house/visit/${id}`;
+    const e = new Error(`no room for ${id.toUpperCase()}`);
+    e.stack = `Error\n    at visit (https://x/house/visit/${id}:1:1)`;
+    reportError(e, client);
+    location.pathname = was;
+    await settle();
+    expect(rpc.mock.calls[0]?.[1]).toMatchObject({ p_route: '/house/visit/sample' });
+    expect(JSON.stringify(rpc.mock.calls[0]).toLowerCase()).not.toContain('5a3b1e00');
+  });
+
   it('stays quiet when signed out or without a client', async () => {
     const { rpc, client } = fake(null);
     reportError(new Error('signed out'), client);
