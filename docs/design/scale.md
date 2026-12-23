@@ -43,6 +43,8 @@ Inside a hall's station the hall's name is one small line (`--text-lg`) on a com
 
 Titles are in `var(--font-display)`: Rakkas, which has one weight. It is declared for every weight, so a browser never fakes a bold. Its digits and curly quotes come from Alegreya Sans, because Rakkas' own 11 reads as "ll" and its 0 as an O. An Arabic title stays in Noto Naskh Arabic (`lang="ar"`).
 
+In a lesson station, titles and buttons with long names have a ceiling that follows the screen’s width (`--title-fit` in `src/core/theme.css`, then `--title-2xl`, `--title-xl` and `--title-button`), so a long word stands whole; only large text on a small phone reaches it (#1186).
+
 ## Colors and the dark wood board
 The look Adam approved ([ADR 0071](../decisions/0071-the-city-in-pictures.md)), as tokens since #1038. New and rebuilt screens use these; the older colors go when their screen changes.
 

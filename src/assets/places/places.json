@@ -1,7 +1,25 @@
 {
+  "arena": {
+    "ground": "#dbbe90",
+    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
+    "pictures": [
+      {
+        "file": "arena-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "arena-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
   "common": {
     "ground": "#b17544",
-    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
+    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
     "pictures": [
       {
         "boxes": {
@@ -113,7 +131,7 @@
   },
   "court": {
     "ground": "#d6b280",
-    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
+    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
     "pictures": [
       {
         "boxes": {
@@ -417,7 +435,7 @@
   },
   "ground": {
     "ground": "#9f7e77",
-    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
+    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
     "pictures": [
       {
         "boxes": {
@@ -721,9 +739,193 @@
       }
     ]
   },
+  "lamp": {
+    "ground": "#9b714b",
+    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
+    "pictures": [
+      {
+        "boxes": {
+          "codebook": [
+            399,
+            545,
+            606,
+            772
+          ],
+          "light": [
+            885,
+            246,
+            1035,
+            451
+          ],
+          "radio": [
+            1598,
+            380,
+            1749,
+            683
+          ],
+          "sending": [
+            832,
+            619,
+            1138,
+            861
+          ],
+          "spark": [
+            1640,
+            307,
+            1703,
+            385
+          ]
+        },
+        "cutouts": {
+          "light": {
+            "file": "lamp-light-1920.avif",
+            "height": 326,
+            "width": 270
+          },
+          "open": {
+            "file": "lamp-open-1920.avif",
+            "height": 282,
+            "width": 146
+          },
+          "spark": {
+            "file": "lamp-spark-1920.avif",
+            "height": 142,
+            "width": 130
+          }
+        },
+        "file": "lamp-1920.avif",
+        "height": 1080,
+        "stations": {
+          "codebook": [
+            500,
+            740
+          ],
+          "doorway": [
+            1675,
+            546
+          ],
+          "light": [
+            960,
+            349
+          ],
+          "radio": [
+            1675,
+            620
+          ],
+          "sending": [
+            985,
+            768
+          ],
+          "spark": [
+            1675,
+            344
+          ]
+        },
+        "width": 1920
+      },
+      {
+        "boxes": {
+          "codebook": [
+            82,
+            722,
+            272,
+            935
+          ],
+          "light": [
+            332,
+            510,
+            448,
+            667
+          ],
+          "radio": [
+            602,
+            512,
+            735,
+            780
+          ],
+          "sending": [
+            426,
+            935,
+            718,
+            1164
+          ],
+          "spark": [
+            639,
+            448,
+            694,
+            517
+          ]
+        },
+        "cutouts": {
+          "light": {
+            "file": "lamp-light-780.avif",
+            "height": 278,
+            "width": 236
+          },
+          "open": {
+            "file": "lamp-open-780.avif",
+            "height": 250,
+            "width": 126
+          },
+          "spark": {
+            "file": "lamp-spark-780.avif",
+            "height": 132,
+            "width": 120
+          }
+        },
+        "file": "lamp-780.avif",
+        "height": 1688,
+        "stations": {
+          "codebook": [
+            175,
+            905
+          ],
+          "doorway": [
+            669,
+            659
+          ],
+          "light": [
+            390,
+            588
+          ],
+          "radio": [
+            669,
+            724
+          ],
+          "sending": [
+            572,
+            1085
+          ],
+          "spark": [
+            669,
+            481
+          ]
+        },
+        "width": 780
+      }
+    ]
+  },
+  "notices": {
+    "ground": "#c0855e",
+    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
+    "pictures": [
+      {
+        "file": "notices-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "notices-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
   "square": {
     "ground": "#ceaa84",
-    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
+    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
     "pictures": [
       {
         "file": "square-1920.avif",

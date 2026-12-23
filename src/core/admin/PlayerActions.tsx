@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import {
   GIFT_WAIT_MS,
@@ -17,7 +17,7 @@ import { NAMES } from './players.ts';
 import { send } from './messageApi.ts';
 import { manageUser } from './requests.ts';
 
-type Client = Pick<SupabaseClient, 'rpc' | 'auth'>;
+type Client = Pick<Db, 'rpc' | 'auth'>;
 /** What must be typed to delete: the player’s name, or “delete” when they have none. */
 const confirmWord = (name: string) => name || 'delete';
 type Result = { ok: boolean; text: string } | null;

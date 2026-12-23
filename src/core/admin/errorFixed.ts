@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import type { ErrorGroup } from './Errors.tsx';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -6,10 +6,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const isHappening = (g: ErrorGroup, now: number) => now - Date.parse(g.last_seen) < DAY_MS;
 
 /** Marks one group fixed; true when the database took it. */
-export async function markFixed(
-  client: Pick<SupabaseClient, 'rpc'>,
-  g: ErrorGroup,
-): Promise<boolean> {
+export async function markFixed(client: Pick<Db, 'rpc'>, g: ErrorGroup): Promise<boolean> {
   try {
     const { error } = await client.rpc('admin_mark_error_fixed', {
       p_message: g.message,

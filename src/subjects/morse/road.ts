@@ -112,6 +112,8 @@ const withWords = (n: number) => (p: MorseProgress) => ({
   words: { ...p.words, rounds: Math.max(p.words.rounds, n) },
 });
 const codebook = (p: MorseProgress) => wordsOpen(p);
+/** A friend can be challenged once the Codebook is open; the rush opens later (#1000). */
+export const morseChallenges = (state: unknown) => wordsOpen(parseProgress(state));
 const rush = (p: MorseProgress) => wordsOpen(p) && rushOpen(unlockedChars(p));
 const room = (p: MorseProgress) => farPassed(p);
 

@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { describe, expect, it, vi } from 'vitest';
 import {
   GONE_AFTER_MS,
@@ -83,14 +83,16 @@ describe('closing the line (review, 2026-11-19)', () => {
     };
     const client = {
       auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }) },
-      realtime: { setAuth: async () => {} },
-      channel: () => channel,
-      // Supabase reports CLOSED to the channel as it's removed.
-      removeChannel: async () => onStatus('CLOSED'),
+      live: async () => ({
+        setAuth: async () => {},
+        channel: () => channel,
+        // Supabase reports CLOSED to the channel as it's removed.
+        removeChannel: async () => onStatus('CLOSED'),
+      }),
     };
     const states: string[] = [];
     const edges: unknown[] = [];
-    const link = supabaseWire(client as unknown as SupabaseClient, async () => []).open('b', {
+    const link = supabaseWire(client as unknown as Db, async () => []).open('b', {
       onState: (s) => states.push(s),
       onEdge: (e) => edges.push(e),
     });

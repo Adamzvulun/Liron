@@ -8,9 +8,9 @@
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 input=$(cat)
 # A subagent, a running background task (waiting on it is right) or unreadable input: let it stop.
-# The backup loop never ends, so it isn't waited on (`command` is there for shell tasks only).
+# The backup loop and the watcher run for hours, so neither is waited on (`command`: shell tasks only).
 jq -e '(.agent_id // "") == "" and ([.background_tasks[]? | select(.status == "running")
-  | select((.command // "") | tostring | contains("backup-work.sh") | not)] == [])' \
+  | select((.command // "") | tostring | test("backup-work\\.sh|pulse\\.sh watch") | not)] == [])' \
   >/dev/null 2>&1 <<<"$input" || exit 0
 
 note() { echo "keep-going: $*; letting the session stop" >&2; exit 0; }
@@ -38,7 +38,7 @@ if [ "$session" != "$me" ] && grep -qs work "$state_dir/role"; then
       echo "If your setup is incomplete, tell the front desk and stop."
       [ -z "$next" ] || echo "Next: $next"
       if [ "$compactions" -ge 2 ]; then
-        echo "This session has been compacted $compactions times. Finish the step in hand, let the agents end, push everything, write Next so a session with no memory can go on from it, set Session to \`none\`, and send the front desk \`Part $p: ready for the next session\`. Never open it yourself (skill \`run-asks\`)."
+        echo "This session has been compacted $compactions times. Hand over at once: push, write Next so a session with no memory can go on from it, set Session to \`none\`, and send the front desk \`Part $p: ready for the next session\`. Keep only the pieces the skill names. Never open it yourself (skill \`run-asks\`)."
       else
         echo "Do the next step. If every piece left waits for Adam, write what for in Next, set Session to \`none\` and tell the front desk; if it is done, close the part and tell the front desk (skill \`run-asks\`)."
       fi
@@ -54,7 +54,7 @@ if [ "$session" = "$me" ]; then
     echo "If your setup is incomplete, tell the front desk and stop."
     [ -z "$next" ] || echo "Next: $next"
     if [ "$compactions" -ge 2 ]; then
-      echo "This session has been compacted $compactions times. Finish the step in hand, let the agents end, push everything, write Next so a session with no memory can go on from it, set Session to \`none\`, and send the front desk \`Ask $n: ready for the next session\`. Never open it yourself (skill \`run-asks\`)."
+      echo "This session has been compacted $compactions times. Hand over at once: push, write Next so a session with no memory can go on from it, set Session to \`none\`, and send the front desk \`Ask $n: ready for the next session\`. Keep only the pieces the skill names. Never open it yourself (skill \`run-asks\`)."
     else
       echo "Do the next step. If only Adam can move it, label it \`ask:waiting\` with a **Waits for** line and send the front desk the question; if it is done, close it with proof and send the front desk the report (skill \`run-asks\`)."
     fi
