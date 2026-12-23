@@ -354,6 +354,15 @@ describe('pulse.sh report: each reason', () => {
     );
   });
 
+  it('WAITING for a piece Next leaves on the old machine, unless it was sent back', () => {
+    const next =
+      '#7 on the old machine (session_old), don’t take it unless a comment hands it over.';
+    const out = report({ next });
+    expect(out).toContain('WAITING #7: on the old machine');
+    expect(out).toContain(`    Next says: ${next}`);
+    expect(report({ ...built, next, heads: head('fix') })).toContain('FORGOT #7: sent back');
+  });
+
   it('a passed branch without a pull request doesn’t wait for dev', () => {
     const heads = [{ piece: 7, sha: sha(99), need: 'none' }];
     const world: World = { pieces: '#7 claude/x', refs: ['claude/x'], heads };

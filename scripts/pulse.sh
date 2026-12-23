@@ -302,6 +302,8 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
               | map(select(isopen and (. as $n | $u.ids | index($n) | not)))) as $deps
           | ($o.body | says($u.ids)) as $says
           | ([$says[] | {s: ., on: (held($u.ids; $never) | map(select(isopen)) | unique)} | select(.on != [])][0]) as $held
+          # Kept by a chat that has handed over (run-asks).
+          | ([$says[] | select(test("on the old machine"; "i"))][0]) as $kept
           | ($w.refs["refs/heads/" + .branch] // null) as $tip
           | ([$p.pieces[] | select(.sha == ($u.sha // $tip) and (.piece as $n | $u.ids | index($n)))][0].need) as $need
           | (if .pr then $w.checks[$u.sha // ""] // {} else {} end) as $c
@@ -314,6 +316,7 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
              elif $need == "fix" then ["FORGOT", "sent back, no builder"]
              elif $c.state == "red" then ["FORGOT", "checks red, nobody on it"]
              elif $held then ["WAITING", "waits for \($held.on | map("#\(.)") | join(", "))"]
+             elif $kept then ["WAITING", "on the old machine"]
              elif $c.state == "wait" then ["WAITING", "checks still running"]
              elif .pr and $c.state != "green" then ["FORGOT", "checks unknown, nobody on it"]
              elif (.pr | not) and $tip == null then
@@ -326,7 +329,8 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
              elif $need == "none" then ["FORGOT", "passed and green, not merged"]
              else ["FORGOT", "review state unknown, nobody on it"] end) as [$kind, $step]
           | {id: $u.id, $kind, $step, says: (if $kind == "FORGOT" then $says[0:2]
-              elif $held and $deps == [] and ($step | startswith("waits for #")) then [$held.s] else [] end)}] as $idle
+              elif $held and $deps == [] and ($step | startswith("waits for #")) then [$held.s]
+              elif $step == "on the old machine" then [$kept] else [] end)}] as $idle
       | ([$known[] | trouble($at)] + [$left[] | select(.back >= 3 and (.passed | not))
           | {kind: "STUCK", who: "#\(.id)", step: "sent back \(.back) times",
               line: "  STUCK: #\(.id) was sent back \(.back) times"}]
