@@ -1,6 +1,14 @@
 // @vitest-environment node
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -42,6 +50,7 @@ function repo(files: Record<string, string>) {
   const run = async (from = base) => {
     const summary = join(mkdtempSync(join(tmpdir(), 'rtg-summary-')), 'summary.md');
     dirs.push(dirname(summary));
+    const outputs = join(dirname(summary), 'outputs');
     const { status, stdout } = await new Promise<{ status: unknown; stdout: string }>((done) => {
       execFile(
         process.execPath,
@@ -49,7 +58,7 @@ function repo(files: Record<string, string>) {
         {
           cwd: dir,
           // As on CI, where vitest writes no snapshot that is missing.
-          env: { ...process.env, CI: 'true', GITHUB_STEP_SUMMARY: summary },
+          env: { ...process.env, CI: 'true', GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: outputs },
         },
         // The exit code, or what stopped it from having one: both are asserted on.
         (error, stdout) => done({ status: error ? error.code : 0, stdout }),
@@ -61,7 +70,8 @@ function repo(files: Record<string, string>) {
     } catch {
       // A run that never got to write it fails the assertions on it.
     }
-    return { status, stdout, md, lines: stdout.split('\n') };
+    const output = existsSync(outputs) ? readFileSync(outputs, 'utf8') : '';
+    return { status, stdout, md, output, lines: stdout.split('\n') };
   };
   return { commit, run, git, dir };
 }
@@ -95,7 +105,7 @@ describe('the new tests against the old code', () => {
       'src/fix.test.ts': test(
         "import { add, later } from './math.ts';",
         "it('adds', () => expect(add(2, 2)).toBe(4));\n" +
-          "it('adds nothing', () => expect(add(2, 0)).toBe(2));\n" +
+          "it('adds nothing: tests failed on the old code, as they should', () => expect(add(2, 0)).toBe(2));\n" +
           "it('comes later', async () => { await expect(later()).resolves.toBe(3); });",
       ),
       'src/fresh.test.ts': test(
@@ -258,6 +268,8 @@ describe('the new tests against the old code', () => {
 
   it('writes the summary and takes its checkouts away', () => {
     expect(result.md).toContain('src/fix.test.ts: 2 of 3 tests failed');
+    // For CI's summary on the pull request (proof-summary.ts).
+    expect(result.output).toMatch(/^newtests=\{"proved":11,"excused":0,"failed":8,"lines":\[/);
     expect(worktrees.split('\n')).toHaveLength(1);
   });
 });
@@ -332,7 +344,7 @@ describe.concurrent('the way out, and when there is nothing to run', () => {
       }
       const r = repo(code);
       r.commit({ 'src/a.fixture.ts': 'export const b = 1;\n' });
-      expect((await r.run()).stdout).toMatch(/^Nothing to/);
+      expect((await r.run()).stdout).toContain('no file this check counts as code');
     },
     SLOW,
   );

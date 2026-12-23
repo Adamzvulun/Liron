@@ -1,7 +1,7 @@
 // The seed and size of the random-case tests (*.random.test.ts; docs/process/CI.md). A fixed seed,
 // so a pull request runs the same cases every time; the weekly run passes another.
 import fc from 'fast-check';
-import { assert } from 'vitest';
+import { assert, TestRunner } from 'vitest';
 
 const { env } = (globalThis as unknown as { process: { env: Record<string, string | undefined> } })
   .process;
@@ -33,6 +33,9 @@ export const caseTimeout = 120_000 * Number(env.RANDOM_RUNS || 1);
  */
 export async function check<T>(property: fc.IRawProperty<T>, numRuns: number) {
   const run = await fc.check(property, cases(numRuns));
+  // What ran, in the test's `meta`: CI's summary adds it up (scripts/proof-summary.ts).
+  const meta = TestRunner.getCurrentTest()?.meta as { cases?: number; seed?: number } | undefined;
+  if (meta) Object.assign(meta, { cases: (meta.cases ?? 0) + run.numRuns, seed: run.seed });
   if (!run.failed) return;
   const cause = run.errorInstance as Error | null;
   const report = `${fc.defaultReportMessage(run)}`;

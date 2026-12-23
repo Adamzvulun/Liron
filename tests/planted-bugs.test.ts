@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -17,7 +25,11 @@ const write = (file: string, text: string, mode = 0o644) => {
 const run = () =>
   spawnSync('bash', [join(repo, 'scripts/planted-bugs.sh')], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${join(repo, 'bin')}:${process.env.PATH}` },
+    env: {
+      ...process.env,
+      PATH: `${join(repo, 'bin')}:${process.env.PATH}`,
+      GITHUB_OUTPUT: join(repo, 'output'),
+    },
   });
 type Files = Record<
   string,
@@ -75,6 +87,15 @@ describe('scripts/planted-bugs.sh', () => {
     expect(low.stdout).toContain('LOW  src/core/progress/economy.ts: 84.00% (floor 85%)');
     fakeStryker(85);
     expect(run().status).toBe(0);
+  });
+
+  it('gives CI the counts and each file under its floor', () => {
+    fakeStryker(84);
+    expect(run().status).toBe(1);
+    expect(existsSync(join(repo, 'output'))).toBe(true);
+    expect(readFileSync(join(repo, 'output'), 'utf8')).toBe(
+      'result={"caught":784,"missed":16,"low":["src/core/progress/economy.ts"],"canary":true}\n',
+    );
   });
 
   it('fails a run whose planted constant was not caught, whatever the scores', () => {

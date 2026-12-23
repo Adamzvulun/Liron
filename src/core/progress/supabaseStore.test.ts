@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { everyRow } from '../everyRow.fixture.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseStore } from './supabaseStore.ts';
 
@@ -101,22 +102,24 @@ describe('supabaseStore errors', () => {
   const call = (name: string) =>
     Reflect.apply(methods[name] as never, store, args[name] ?? []) as Promise<unknown>;
 
-  it.each(Object.keys(store))(
-    '%s rejects with a readable error when Supabase fails',
-    async (name) => {
-      if (name in alwaysThrow) {
-        await expect(call(name)).rejects.toThrow(alwaysThrow[name]);
-        return;
-      }
-      const err = await call(name).then(
-        () => null,
-        (e: unknown) => e,
-      );
-      expect(err).toBeInstanceOf(Error);
-      expect((err as Error).message).toMatch(/^Couldn't /);
-      expect((err as Error).message).toContain('boom');
-    },
-  );
+  it('every method rejects with a readable error when Supabase fails', () =>
+    everyRow(
+      Object.keys(store),
+      (name) => name,
+      async (name) => {
+        if (name in alwaysThrow) {
+          await expect.soft(call(name), name).rejects.toThrow(alwaysThrow[name]);
+          return;
+        }
+        const err = await call(name).then(
+          () => null,
+          (e: unknown) => e,
+        );
+        expect.soft(err, name).toBeInstanceOf(Error);
+        expect.soft((err as Error | null)?.message, name).toMatch(/^Couldn't /);
+        expect.soft((err as Error | null)?.message, name).toContain('boom');
+      },
+    ));
 
   it('refuses to save a look or a name when nobody is signed in', async () => {
     const out = supabaseStore(fakeClient({}));
