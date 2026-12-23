@@ -6,8 +6,10 @@ import {
   floorPoint,
   type Footprint,
 } from '../../src/core/home/corner/grid.ts';
+import { cellKey } from '../../src/core/home/path.ts';
 import { WALL_PLACES } from '../../src/core/home/corner/walls.ts';
 import {
+  blockedCells,
   checkLayout,
   FURNITURE_PIECES,
   isFloor,
@@ -541,9 +543,24 @@ for (const { name, home } of ODD) {
 }
 
 const SCREENS = [
-  { name: 'a phone', width: 360, height: 640, text: 100 },
-  { name: 'a phone on its side', width: 640, height: 360, text: 100 },
-  { name: 'a phone with text at 200%', width: 360, height: 640, text: 200 },
+  { name: 'a phone', width: 360, height: 640 },
+  { name: 'a small phone', width: 320, height: 568 },
+  { name: 'a small phone on its side', width: 640, height: 360 },
+  { name: 'a phone on its side', width: 740, height: 360 },
+].flatMap((screen) => [100, 200].map((text) => ({ ...screen, text })));
+
+const FAILURES = [
+  {
+    what: 'a failed picture',
+    says: 'couldn’t be loaded',
+    fail: (page: Page) => page.route('**/assets/walls-*.avif', (route) => route.abort()),
+  },
+  {
+    what: 'a room that can’t be read',
+    says: 'couldn’t be read',
+    fail: (page: Page) =>
+      page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} })),
+  },
 ];
 
 const box = async (of: Locator) => (await of.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
@@ -562,6 +579,9 @@ async function taken(page: Page) {
     (svg: SVGSVGElement, [spots, free]) =>
       spots.flatMap(({ square, point }) => {
         const p = new DOMPoint(...point).matrixTransform(svg.getScreenCTM() as DOMMatrix);
+        // Past the scene's edge there is no floor to see, so none to take.
+        const seen = svg.getBoundingClientRect();
+        if (p.x < seen.left || p.x >= seen.right || p.y < seen.top || p.y >= seen.bottom) return [];
         const under = document.elementFromPoint(p.x, p.y);
         if (!under || under.closest('.corner__scene')) return [];
         // The way back and the button are there to be pressed.
@@ -574,44 +594,87 @@ async function taken(page: Page) {
   );
 }
 
-for (const { name, width, height, text } of SCREENS) {
-  test(`on ${name} the line about a failed picture leaves the figure and the floor alone`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.route('**/assets/walls-*.avif', (route) => route.abort());
-    await open(page);
-    const line = page.getByRole('alert');
-    await expect(line).toContainText('couldn’t be loaded');
-    if (text > 100)
-      await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
-    expect(await taken(page), 'squares the line covers, by the door').toEqual([]);
-    // To the front corner's square.
-    await press(page, ...Array<string>(5).fill('Down'), ...Array<string>(13).fill('Right'));
-    await expect(scene(page)).toHaveAttribute('data-at', '13,9');
-    await expect(figure(page).locator('path').first()).toBeAttached();
-    const body = await figure(page)
-      .locator('path, ellipse, circle, rect, polygon')
-      .evaluateAll((all) => {
-        const boxes = all.map((el) => el.getBoundingClientRect()).filter((r) => r.width);
-        return {
-          left: Math.min(...boxes.map((r) => r.left)),
-          top: Math.min(...boxes.map((r) => r.top)),
-          right: Math.max(...boxes.map((r) => r.right)),
-          bottom: Math.max(...boxes.map((r) => r.bottom)),
-        };
-      });
-    const said = await box(line);
-    const covered =
-      Math.max(0, Math.min(body.right, said.x + said.width) - Math.max(body.left, said.x)) *
-      Math.max(0, Math.min(body.bottom, said.y + said.height) - Math.max(body.top, said.y));
-    expect(covered, 'how much of the figure the line covers, in px²').toBe(0);
-    expect(await taken(page), 'squares the line covers, at the front corner').toEqual([]);
-    await expect(page.getByRole('button', { name: 'Reload' })).toBeInViewport({ ratio: 1 });
-    await page.getByRole('button', { name: 'Reload' }).click({ trial: true });
-  });
+/** The line and the way back are outside the scene, and the figure is all in it. */
+async function uncovered(page: Page, height: number) {
+  await expect(figure(page).locator('path').first()).toBeAttached();
+  const body = await figure(page)
+    .locator('path, ellipse, circle, rect, polygon')
+    .evaluateAll((all) => {
+      const boxes = all.map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+      return {
+        left: Math.min(...boxes.map((r) => r.left)),
+        top: Math.min(...boxes.map((r) => r.top)),
+        right: Math.max(...boxes.map((r) => r.right)),
+        bottom: Math.max(...boxes.map((r) => r.bottom)),
+      };
+    });
+  const said = await box(page.getByRole('alert'));
+  const seen = await box(scene(page));
+  const covered =
+    Math.max(0, Math.min(body.right, said.x + said.width) - Math.max(body.left, said.x)) *
+    Math.max(0, Math.min(body.bottom, said.y + said.height) - Math.max(body.top, said.y));
+  expect(covered, 'how much of the figure the line covers, in px²').toBe(0);
+  expect(said.y, 'the line starts under the scene').toBeGreaterThanOrEqual(
+    seen.y + seen.height - 1,
+  );
+  const back = await box(page.getByRole('link', { name: '← Back to your house' }));
+  expect(back.y + back.height, 'the way back ends over the scene').toBeLessThanOrEqual(seen.y + 1);
+  expect(said.y + said.height, 'the line is on screen').toBeLessThanOrEqual(height + 1);
+  expect(seen.height, 'the scene’s height').toBeGreaterThanOrEqual(height / 3);
+  expect(body.left).toBeGreaterThanOrEqual(seen.x);
+  expect(body.top).toBeGreaterThanOrEqual(seen.y);
+  expect(body.right).toBeLessThanOrEqual(seen.x + seen.width);
+  expect(body.bottom).toBeLessThanOrEqual(seen.y + seen.height);
+  expect(await taken(page), 'squares the line covers').toEqual([]);
 }
+
+/** Taps the lowest free floor over the strip, and the figure goes there. */
+async function tapAboveStrip(page: Page) {
+  const seen = await box(scene(page));
+  const m = await scene(page).evaluate((svg: SVGSVGElement) => {
+    const { a, d, e, f } = svg.getScreenCTM() as DOMMatrix;
+    return { a, d, e, f };
+  });
+  const at = await scene(page).getAttribute('data-at');
+  const taken = blockedCells(STARTER, DEFS);
+  const free = () => {
+    for (let y = seen.y + seen.height - 2; y > seen.y; y -= 3)
+      for (let x = seen.x + 2; x < seen.x + seen.width; x += 6) {
+        const cell = cellAt((x - m.e) / m.a, (y - m.f) / m.d);
+        if (cell && !taken.has(cellKey(cell)) && String(cell) !== at)
+          return { x, y, square: String(cell) };
+      }
+    return { x: 0, y: 0, square: 'no floor to tap' };
+  };
+  const { x, y, square } = free();
+  await page.mouse.click(x, y);
+  await expect(scene(page)).toHaveAttribute('data-at', square);
+}
+
+for (const { what, says, fail } of FAILURES)
+  for (const { name, width, height, text } of SCREENS) {
+    test(`on ${name}, text at ${text}%, the line about ${what} covers nothing`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await signedIn(page, [], [], null, [], { owned: OWNED });
+      await fail(page);
+      await page.goto('/house?view=corner');
+      await expect(page.getByRole('alert')).toContainText(says);
+      if (text > 100)
+        await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
+      await expect(scene(page)).toHaveAttribute('data-at', DOOR);
+      await uncovered(page, height);
+      // To the front corner's square.
+      await press(page, ...Array<string>(5).fill('Down'), ...Array<string>(13).fill('Right'));
+      await expect(scene(page)).toHaveAttribute('data-at', '13,9');
+      await uncovered(page, height);
+      await tapAboveStrip(page);
+      await expect(page.getByRole('button', { name: 'Reload' })).toBeInViewport({ ratio: 1 });
+      await page.getByRole('button', { name: 'Reload' }).click({ trial: true });
+    });
+  }
 
 test('no piece makes a layer of its own, or is filtered or blended', async ({ page }) => {
   await open(page);
