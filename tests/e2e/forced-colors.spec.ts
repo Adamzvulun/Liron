@@ -1,6 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
+import { at, ground, ratio, type Rgb } from './contrast.ts';
 import { expect, test } from './fixtures.ts';
-import { pathWord, signedIn } from './fake-supabase.ts';
+import { friendCard, pathWord, signedIn } from './fake-supabase.ts';
+
+const BASMA = '00000000-0000-0000-0000-0000000000b2';
 
 // Windows high contrast (#998): what is on must show without the site's own colors.
 
@@ -72,140 +75,205 @@ const highlight = (page: Page) =>
     return color;
   });
 
-// A progress bar's fill is a part no computed style reaches, so its pixels are counted.
-const filled = async (bar: Locator) => {
-  await expect(bar).toBeVisible();
-  const png = (await bar.screenshot()).toString('base64');
-  const color = await highlight(bar.page());
-  const track = await bar.evaluate((e) => getComputedStyle(e).backgroundColor);
-  return bar.page().evaluate(
-    async ({ png, color, track }) => {
-      const img = new Image();
-      img.src = `data:image/png;base64,${png}`;
-      await img.decode();
-      const g = new OffscreenCanvas(img.width, img.height).getContext(
-        '2d',
-      ) as OffscreenCanvasRenderingContext2D;
-      g.drawImage(img, 0, 0);
-      const px = g.getImageData(0, 0, img.width, img.height).data;
-      // The highlight can be see-through, so it is looked for as it lands on the track.
-      const [h = [], under = []] = [color, track].map((c) =>
-        (c.match(/[\d.]+/g) ?? []).map(Number),
-      );
-      const a = h[3] ?? 1;
-      const want = [0, 1, 2].map((c) => a * (h[c] ?? 0) + (1 - a) * (under[c] ?? 0));
-      let hits = 0;
-      for (let i = 0; i < px.length; i += 4)
-        if ([0, 1, 2].every((c) => Math.abs((px[i + c] ?? 0) - (want[c] ?? 0)) < 8)) hits++;
-      return hits / (img.width * img.height);
-    },
-    { png, color, track },
-  );
+// WCAG 1.4.11: what shows a state is at least 3:1 against what is beside it.
+const stands = (what: string, a: Rgb, b: Rgb) => {
+  const r = ratio(a, b);
+  if (process.env.RATIOS) console.log(`RATIO ${what} ${r.toFixed(2)}`);
+  expect.soft(r, `${what}: ${a} on ${b}`).toBeGreaterThanOrEqual(3);
 };
 
-test('a trophy’s bar shows how far along it is', async ({ page }) => {
-  await signedIn(page, [], [], null, [], { progress: { 'chest-hunter': 4 } });
-  await page.goto('/house#trophies');
-  const bar = page.getByRole('progressbar', { name: 'Chest Hunter: 4 of 10' });
-  expect(await filled(bar)).toBeGreaterThan(0.15);
-});
+const picture = async (el: Locator, name: string) => {
+  if (process.env.SHOTS) await el.screenshot({ path: `${process.env.SHOTS}-${name}.png` });
+};
 
-test('the keeper’s road bars show their fill', async ({ page }) => {
-  await signedIn(page);
-  await page.route('**/rest/v1/rpc/is_admin', (route) => route.fulfill({ json: true }));
-  await page.route('**/rest/v1/rpc/admin_players', (route) =>
-    route.fulfill({
-      json: [
-        {
-          id: '2',
-          name: 'Noa',
-          email: 'noa@x.com',
-          created_at: '2027-03-01T10:00:00Z',
-          last_day: '2027-03-04',
-          level: 3,
-          gold: 5,
-          gems: 1,
-          banned: false,
-        },
-      ],
-    }),
-  );
-  await page.route('**/rest/v1/rpc/admin_player_progress', (route) =>
-    route.fulfill({ json: [{ subject_id: 'morse', state: { runs: 1 }, last_day: '2027-03-04' }] }),
-  );
-  await page.goto('/admin');
-  await page.getByRole('tab', { name: 'People' }).click();
-  await page.getByRole('button', { name: 'Noa' }).click();
-  expect(await filled(page.getByRole('progressbar', { name: 'Morse road' }))).toBeGreaterThan(0);
-});
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`${scheme} scheme`, () => {
+    test.beforeEach(({ page }) =>
+      page.emulateMedia({ forcedColors: 'active', colorScheme: scheme }),
+    );
 
-test('the sending gauges show the good range, the ideal and what is good', async ({ page }) => {
-  await signedIn(page);
-  await page.goto('/signal-tower?open=sending');
-  await page.getByRole('button', { name: 'Sit at the key' }).click();
-  for (const ms of [360, 120, 360]) {
-    await page.keyboard.down('Space');
-    await page.waitForTimeout(ms);
-    await page.keyboard.up('Space');
-    await page.waitForTimeout(120);
-  }
-  await expect(page.locator('.send__read-text')).toHaveText('K');
-  await page.getByRole('button', { name: 'Done' }).click();
-  const track = page.locator('.send__track').first();
-  const good = await background(track.locator('.send__fine'));
-  expect(good).not.toBe(await background(track));
-  await expect(track.locator('.send__ideal')).toHaveCSS('border-left-width', '3px');
-  const marks = await page.locator('.send__you').evaluateAll((els) =>
-    els.map((e) => ({
-      fine: e.classList.contains('is-fine'),
-      style: getComputedStyle(e).borderTopStyle,
-    })),
-  );
-  expect(marks.length).toBeGreaterThan(0);
-  for (const m of marks) expect(m.style).toBe(m.fine ? 'solid' : 'dotted');
-});
+    test(`the daily goal’s and the level’s bars stand out (${scheme})`, async ({ page }) => {
+      await signedIn(page, [], [], undefined, [], { today: { minutes: 7 } });
+      await page.goto('/notice-board');
+      const goal = page.getByRole('progressbar', { name: 'Daily goal progress' });
+      await expect(goal).toBeVisible();
+      stands(`${scheme} goal bar`, await at(goal, 0.1), await at(goal, 0.9));
+      await page.goto('/');
+      const level = page.getByRole('progressbar', { name: /^Level \d+ progress$/ });
+      await expect(level).toBeVisible();
+      stands(`${scheme} level bar`, await at(level, 0.1), await at(level, 0.9));
+    });
 
-test('the Guidebook marks the open page', async ({ page }) => {
-  await signedIn(page);
-  await page.goto('/guidebook');
-  const entries = page.locator('.guidebook__entry');
-  await entries.nth(1).click();
-  await page.mouse.move(0, 0);
-  const current = page.locator('.guidebook__entry[aria-current="page"]');
-  await expect(current).toHaveCount(1);
-  expect(await background(current)).toBe(await highlight(page));
-});
+    test(`a trophy’s bar stands out from its track (${scheme})`, async ({ page }) => {
+      await signedIn(page, [], [], null, [], { progress: { 'chest-hunter': 5 } });
+      await page.goto('/house#trophies');
+      const bar = page.getByRole('progressbar', { name: 'Chest Hunter: 5 of 10' });
+      await expect(bar).toBeVisible();
+      await picture(bar, `trophy-${scheme}`);
+      stands(`${scheme} trophy bar`, await at(bar, 0.2), await at(bar, 0.8));
+    });
 
-test('the chat marks which letters you type in', async ({ page }) => {
-  await page.route('**/api/partner', (route) =>
-    route.fulfill({ json: { text: 'أهلا! كيفك؟', left: 50 } }),
-  );
-  await signedIn(page, [], [], {
-    lesson: 8,
-    done: true,
-    guest: true,
-    ranks: ['guest'],
-    chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+    test(`the keeper’s road bar stands out from its track (${scheme})`, async ({ page }) => {
+      await signedIn(page);
+      await page.route('**/rest/v1/rpc/is_admin', (route) => route.fulfill({ json: true }));
+      const noa = {
+        id: '2',
+        name: 'Noa',
+        email: 'noa@x.com',
+        created_at: '2027-03-01T10:00:00Z',
+        last_day: '2027-03-04',
+        level: 3,
+        gold: 5,
+        gems: 1,
+        banned: false,
+      };
+      await page.route('**/rest/v1/rpc/admin_players', (route) => route.fulfill({ json: [noa] }));
+      await page.route('**/rest/v1/rpc/admin_player_progress', (route) =>
+        route.fulfill({
+          json: [{ subject_id: 'morse', state: { runs: 1 }, last_day: '2027-03-04' }],
+        }),
+      );
+      await page.goto('/admin');
+      await page.getByRole('tab', { name: 'People' }).click();
+      await page.getByRole('button', { name: 'Noa' }).click();
+      const bar = page.getByRole('progressbar', { name: 'Morse road' });
+      await expect(bar).toBeVisible();
+      // One step of many: the fill is a sliver at the left, past the rounded border.
+      await bar.evaluate((e) =>
+        e.setAttribute('value', String((e as HTMLProgressElement).max / 2)),
+      );
+      await picture(bar, `road-${scheme}`);
+      stands(`${scheme} road bar`, await at(bar, 0.2), await at(bar, 0.8));
+    });
+
+    test(`the Fellowship’s rope and the guild’s meter stand out (${scheme})`, async ({ page }) => {
+      const quest = {
+        id: 'inn-talk',
+        metric: 'event',
+        subject: 'arabic',
+        target: 10,
+        gold: 40,
+        week: '2026-11-02',
+        total: 7,
+        mine: 3,
+        collected: false,
+      };
+      await signedIn(page, [], [], { unlocked: 20, runs: 3 }, [], {
+        fellowship: { friends: [friendCard(BASMA, 'Basma')], quest },
+      });
+      await page.goto('/notice-board');
+      const rope = page
+        .getByRole('region', { name: 'Together this week' })
+        .getByRole('progressbar');
+      stands(`${scheme} rope`, await at(rope, 0.2), await at(rope, 0.9));
+      // The meter is on the cards under the room, which a phone shows.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/signal-tower');
+      const meter = page.locator('.hall__meter').filter({ visible: true });
+      await expect(meter).toBeVisible();
+      await meter.locator('span').evaluate((e) => (e.style.width = '50%'));
+      stands(`${scheme} guild meter`, await at(meter, 0.1), await at(meter, 0.9));
+    });
+
+    test(`the sending gauges’ range, ideal and dot stand out (${scheme})`, async ({ page }) => {
+      await signedIn(page);
+      await page.goto('/signal-tower?open=sending');
+      await page.getByRole('button', { name: 'Sit at the key' }).click();
+      for (const ms of [360, 120, 360]) {
+        await page.keyboard.down('Space');
+        await page.waitForTimeout(ms);
+        await page.keyboard.up('Space');
+        await page.waitForTimeout(120);
+      }
+      await expect(page.locator('.send__read-text')).toHaveText('K');
+      await page.getByRole('button', { name: 'Done' }).click();
+      const gauge = page.locator('.send__gauge', { has: page.locator('.send__you.is-fine') });
+      const first = gauge.first();
+      await expect(first).toBeVisible();
+      await picture(page.locator('.send__gauges'), `gauges-${scheme}`);
+      const good = first.locator('.send__fine');
+      const dot = first.locator('.send__you');
+      // The dot's ring, against the good range it sits on.
+      const ring = await at(dot, 0.08);
+      await dot.evaluate((e) => (e.style.visibility = 'hidden'));
+      const range = await at(good, 0.2);
+      const track = first.locator('.send__track');
+      stands(`${scheme} gauge range on track`, range, await at(track, 0.03));
+      stands(`${scheme} gauge ideal on range`, await at(first.locator('.send__ideal'), 0.5), range);
+      stands(`${scheme} gauge good dot on range`, ring, range);
+    });
+
+    test(`the Guidebook’s open page stands out (${scheme})`, async ({ page }) => {
+      await signedIn(page);
+      await page.goto('/guidebook');
+      const entries = page.locator('.guidebook__entry');
+      await entries.nth(1).click();
+      await page.mouse.move(0, 0);
+      const current = page.locator('.guidebook__entry[aria-current="page"]');
+      await expect(current).toHaveCount(1);
+      expect(await background(current)).toBe(await highlight(page));
+      stands(
+        `${scheme} guidebook page`,
+        await ground(current),
+        await ground(page.locator('.guidebook__entry:not([aria-current])').first()),
+      );
+    });
+
+    test(`the chat’s chosen letters stand out (${scheme})`, async ({ page }) => {
+      await page.route('**/api/partner', (route) =>
+        route.fulfill({ json: { text: 'أهلا! كيفك؟', left: 50 } }),
+      );
+      await signedIn(page, [], [], {
+        lesson: 8,
+        done: true,
+        guest: true,
+        ranks: ['guest'],
+        chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+      });
+      await page.goto('/caravanserai?open=chat');
+      await page.getByRole('button', { name: /Salim the carter/ }).click();
+      await expect(page.locator('.arabic__chat-mode button')).toHaveCount(2);
+      await page.mouse.move(0, 0);
+      stands(
+        `${scheme} chat toggle`,
+        await ground(page.locator('.arabic__chat-mode button[aria-pressed="true"]')),
+        await ground(page.locator('.arabic__chat-mode button[aria-pressed="false"]')),
+      );
+    });
+
+    test(`the echo well’s done pairs stand out (${scheme})`, async ({ page }) => {
+      const word = (n: number, arabic: string, latin: string) => {
+        const row = pathWord(n, arabic, `word ${n}`);
+        return { ...row, data: { ...row.data, pronunciation: latin } };
+      };
+      const rows = [word(1, 'حسك', 'ɧask'), word(2, 'هسك', 'hask')];
+      await signedIn(page, [], [], { lesson: 2, echo: { heard: ['hah-heh'], streak: 0 } }, rows);
+      await page.goto('/caravanserai?open=echo');
+      const rungs = page.getByRole('list', { name: 'The pairs' }).getByRole('listitem');
+      const done = page.locator('.echo__ladder li.is-heard');
+      await expect(done).toHaveCount(1);
+      stands(`${scheme} echo ladder`, await ground(done), await ground(rungs.last()));
+    });
+
+    test(`a recognition answer’s lamp stands out (${scheme})`, async ({ page }) => {
+      await signedIn(page);
+      await page.goto('/signal-tower?open=recognition&run=short');
+      await page.getByRole('button', { name: 'Start round' }).click();
+      const lamp = page.locator('.ir__lamp');
+      await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+      // Unanswered, the lamp stays put, so each look is set by hand: the fuse would dim it.
+      const set = (name: string) => lamp.evaluate((e, n) => e.setAttribute('class', n), name);
+      await set('ir__lamp');
+      const waiting = await at(lamp, 0.5, 0.15);
+      await set('ir__lamp is-right');
+      const fill = await at(lamp, 0.5, 0.15);
+      const ring = await at(lamp, 0.5, 0.015);
+      const wall = await at(page.locator('.ir__stage'), 0.1, 0.6);
+      stands(`${scheme} recognition right from waiting`, fill, waiting);
+      stands(`${scheme} recognition fill in its ring`, fill, ring);
+      // On the dark wall behind, the ring carries it in a light scheme and the fill in a dark one.
+      const out = ratio(fill, wall) > ratio(ring, wall) ? fill : ring;
+      stands(`${scheme} recognition lamp on the wall`, out, wall);
+    });
   });
-  await page.goto('/caravanserai?open=chat');
-  await page.getByRole('button', { name: /Salim the carter/ }).click();
-  const toggle = page.locator('.arabic__chat-mode button');
-  await expect(toggle).toHaveCount(2);
-  const on = page.locator('.arabic__chat-mode button[aria-pressed="true"]');
-  const off = page.locator('.arabic__chat-mode button[aria-pressed="false"]');
-  expect(await background(on)).not.toBe(await background(off));
-});
-
-test('the echo well’s ladder marks the pairs done', async ({ page }) => {
-  const word = (n: number, arabic: string, latin: string) => {
-    const row = pathWord(n, arabic, `word ${n}`);
-    return { ...row, data: { ...row.data, pronunciation: latin } };
-  };
-  const rows = [word(1, 'حسك', 'ɧask'), word(2, 'هسك', 'hask')];
-  await signedIn(page, [], [], { lesson: 2, echo: { heard: ['hah-heh'], streak: 0 } }, rows);
-  await page.goto('/caravanserai?open=echo');
-  const rungs = page.getByRole('list', { name: 'The pairs' }).getByRole('listitem');
-  const done = page.locator('.echo__ladder li.is-heard');
-  await expect(done).toHaveCount(1);
-  expect(await background(done)).not.toBe(await background(rungs.last()));
-});
+}

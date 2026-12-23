@@ -1125,6 +1125,12 @@
   .admin-roads__bar {
     forced-color-adjust: none;
     border-color: CanvasText;
+    background: Canvas;
+  }
+
+  /* The track too: the site's own cream is too close to the fill in a dark scheme. */
+  .admin-roads__bar::-webkit-progress-bar {
+    background: Canvas;
   }
 
   .admin-roads__bar::-webkit-progress-value {

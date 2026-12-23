@@ -169,6 +169,12 @@
   .trophies__progress progress {
     forced-color-adjust: none;
     border-color: CanvasText;
+    background: Canvas;
+  }
+
+  /* The track too: the site's own brown is too close to the fill in a light scheme. */
+  .trophies__progress progress::-webkit-progress-bar {
+    background: Canvas;
   }
 
   .trophies__progress progress::-webkit-progress-value {

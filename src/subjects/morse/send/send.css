@@ -349,7 +349,7 @@ kbd {
 
   /* A line of its own color, so it shows on the good range too. */
   .send__ideal {
-    border-left: 3px solid CanvasText;
+    border-left: 3px solid Canvas; /* cut into the good range, where it always sits */
   }
 
   /* Good is a filled dot, not good a dotted ring. */
@@ -360,7 +360,7 @@ kbd {
   .send__you.is-fine {
     forced-color-adjust: none;
     border-style: solid;
-    border-color: CanvasText;
+    border-color: Canvas; /* parts the dot from the range */
     background: Highlight;
   }
 }

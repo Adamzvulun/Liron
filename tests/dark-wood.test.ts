@@ -80,10 +80,10 @@ function luminance([r, g, b, alpha]: Rgba): number {
 
 const uncommented = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
-/** High contrast (#998) fills with the player's own highlight, which only counts inside its block. */
+/** High contrast (#998) paints in the system's own colors, which only count inside its block. */
 const highContrast = (css: string) =>
   css.replace(/@media \(forced-colors: active\) \{(?:[^{}]*\{[^{}]*\})*\s*\}/g, (block) =>
-    block.replace(/background: Highlight;/g, ''),
+    block.replace(/background: (?:Highlight|Canvas);/g, ''),
   );
 
 /** The rules in a sheet with a light background: "selector: value". */
