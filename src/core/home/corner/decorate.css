@@ -121,7 +121,7 @@
 @media (forced-colors: active) {
   .deco__cell:focus-visible {
     forced-color-adjust: none;
-    background-color: Highlight;
+    background: Highlight;
   }
 }
 
