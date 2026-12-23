@@ -527,3 +527,46 @@ test('the hall’s small title reads at 4.5 to 1 over every painting (#997)', as
       expect.soft(ratio, `${path} at ${width}×${height}`).toBeGreaterThanOrEqual(4.5);
     }
 });
+
+/** Words of a button that no line holds whole. */
+const cut = (page: Page, button: string) =>
+  page.locator(button).evaluateAll((all) =>
+    all.flatMap((box) => {
+      const found: string[] = [];
+      if (box.scrollWidth > box.clientWidth) found.push(`spills: ${box.textContent}`);
+      const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode())
+        for (const word of (node.textContent ?? '').matchAll(/[^\s-]+/g)) {
+          const range = document.createRange();
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1)
+            found.push(`broken word: ${word[0]}`);
+        }
+      return found;
+    }),
+  );
+
+for (const [name, open, state, button] of [
+  [
+    'the word path’s start',
+    'words',
+    { ...guestState, words: { chapter: 4, met: [], trials: [2, 3] } },
+    '.lesson__start .btn',
+  ],
+  [
+    'the chat’s regulars',
+    'chat',
+    { ...guestState, chat: { hebrew: false }, words: { chapter: 4, met: [], trials: [2, 3] } },
+    '.arabic__chat-who button',
+  ],
+] as const)
+  test(`${name} stay on the page at 200% text (#1186)`, async ({ page }) => {
+    await signedIn(page, [], [], state, [...wordRows, sentence]);
+    await page.goto(`/caravanserai?open=${open}`);
+    await expect(page.locator(button).filter({ hasText: 'Clockmender’s' })).toBeVisible();
+    await doubled(page);
+    await fits(page, open, /^(scrolls|out of)/);
+    await page.setViewportSize({ width: 320, height: 839 });
+    expect(await cut(page, button)).toEqual([]);
+  });
