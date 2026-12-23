@@ -150,6 +150,7 @@ describe('dark wood', () => {
     expect(forced('Highlight')).toEqual([]);
     expect(forced('#fff')).toHaveLength(1);
     expect(() => light('.a { background: Highlight; }')).toThrow('Highlight');
+    expect(() => light('.a { background: Canvas; }')).toThrow('Canvas');
     expect(light('/* .a { background: #fff } */ .b { color: #fff }')).toEqual([]);
   });
 

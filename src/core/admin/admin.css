@@ -1113,7 +1113,8 @@
 
 /* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
 @media (forced-colors: active) {
-  .admin-usage__bar {
+  /* As specific as the amber and red states, or they stay. */
+  .admin-usage__meter .admin-usage__bar {
     forced-color-adjust: none;
     background: Highlight;
   }

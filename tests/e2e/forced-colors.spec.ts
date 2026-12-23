@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { at, ground, ratio, type Rgb } from './contrast.ts';
+import { at, ground, pixels, ratio, type Rgb } from './contrast.ts';
 import { expect, test } from './fixtures.ts';
 import { friendCard, pathWord, signedIn } from './fake-supabase.ts';
 
@@ -138,12 +138,49 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Noa' }).click();
       const bar = page.getByRole('progressbar', { name: 'Morse road' });
       await expect(bar).toBeVisible();
-      // One step of many: the fill is a sliver at the left, past the rounded border.
+      const real = await pixels(bar);
+      // One step of many is a sliver at the left, too thin to sample: half is measured.
       await bar.evaluate((e) =>
         e.setAttribute('value', String((e as HTMLProgressElement).max / 2)),
       );
       await picture(bar, `road-${scheme}`);
-      stands(`${scheme} road bar`, await at(bar, 0.2), await at(bar, 0.8));
+      const fill = await at(bar, 0.2);
+      stands(`${scheme} road bar`, fill, await at(bar, 0.8));
+      expect(
+        real.data.some((_, i) => i % 4 === 0 && real.data.slice(i, i + 3).join() === fill.join()),
+        'the player’s own value shows',
+      ).toBe(true);
+    });
+
+    test(`the keeper’s usage bars stand out in every state (${scheme})`, async ({ page }) => {
+      await signedIn(page);
+      await page.route('**/rest/v1/rpc/is_admin', (route) => route.fulfill({ json: true }));
+      await page.route('**/rest/v1/rpc/admin_usage', (route) =>
+        route.fulfill({
+          json: {
+            songs_spent_micro: 2500000,
+            groq_used: 40,
+            groq_cap: 1500,
+            speech_at_cap: 0,
+            speech_cap: 100,
+            song_at_cap: 0,
+            song_cap: 30,
+            testing_requests: 45,
+            testing_cap: 50,
+            db_bytes: 524288000,
+            db_cap_bytes: 524288000,
+          },
+        }),
+      );
+      await page.goto('/admin');
+      await page.getByRole('tab', { name: 'Health' }).click();
+      const track = await at(page.locator('.admin-usage__meter--ok').first(), 0.9);
+      for (const level of ['ok', 'warn', 'full']) {
+        const meter = page.locator(`.admin-usage__meter--${level}`).first();
+        await expect(meter).toBeVisible();
+        stands(`${scheme} usage bar ${level}`, await at(meter, 0.1), track);
+        expect(await background(meter.locator('.admin-usage__bar'))).toBe(await highlight(page));
+      }
     });
 
     test(`the Fellowship’s rope and the guild’s meter stand out (${scheme})`, async ({ page }) => {
@@ -193,6 +230,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await picture(page.locator('.send__gauges'), `gauges-${scheme}`);
       const good = first.locator('.send__fine');
       const dot = first.locator('.send__you');
+      await expect(first.locator('.send__ideal')).toHaveCSS('border-left-width', '3px');
+      await expect(dot).toHaveCSS('border-top-style', 'solid');
       // The dot's ring, against the good range it sits on.
       const ring = await at(dot, 0.08);
       await dot.evaluate((e) => (e.style.visibility = 'hidden'));
@@ -201,6 +240,13 @@ for (const scheme of ['light', 'dark'] as const) {
       stands(`${scheme} gauge range on track`, range, await at(track, 0.03));
       stands(`${scheme} gauge ideal on range`, await at(first.locator('.send__ideal'), 0.5), range);
       stands(`${scheme} gauge good dot on range`, ring, range);
+      // A mark that isn't good is a dotted ring. Read at once: the gauge is found by its good mark.
+      expect(
+        await dot.evaluate((e) => {
+          e.classList.remove('is-fine');
+          return getComputedStyle(e).borderTopStyle;
+        }),
+      ).toBe('dotted');
     });
 
     test(`the Guidebook’s open page stands out (${scheme})`, async ({ page }) => {
@@ -267,13 +313,12 @@ for (const scheme of ['light', 'dark'] as const) {
       const waiting = await at(lamp, 0.5, 0.15);
       await set('ir__lamp is-right');
       const fill = await at(lamp, 0.5, 0.15);
-      const ring = await at(lamp, 0.5, 0.015);
       const wall = await at(page.locator('.ir__stage'), 0.1, 0.6);
       stands(`${scheme} recognition right from waiting`, fill, waiting);
-      stands(`${scheme} recognition fill in its ring`, fill, ring);
-      // On the dark wall behind, the ring carries it in a light scheme and the fill in a dark one.
-      const out = ratio(fill, wall) > ratio(ring, wall) ? fill : ring;
-      stands(`${scheme} recognition lamp on the wall`, out, wall);
+      stands(`${scheme} recognition lamp on the wall`, fill, wall);
+      // Neither the painted wall nor the glow is left around it.
+      await expect(page.locator('.ir__stage')).toHaveCSS('border-image-source', 'none');
+      await expect(lamp).toHaveCSS('box-shadow', 'none');
     });
   });
 }

@@ -211,6 +211,14 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
     const stands = ratio(await ground(lit), await ground(unlit));
     if (process.env.RATIOS) console.log(`RATIO ${colorScheme} song word ${stands.toFixed(2)}`);
     expect(stands, `${colorScheme} song word`).toBeGreaterThanOrEqual(3);
+    const [background, highlight] = await lit.evaluate((e) => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.cssText = 'forced-color-adjust: none; background: Highlight';
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return [getComputedStyle(e).backgroundColor, color];
+    });
+    expect(background).toBe(highlight);
   }
   await page.emulateMedia({ forcedColors: 'none', colorScheme: null });
 
