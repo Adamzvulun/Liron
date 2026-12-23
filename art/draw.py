@@ -5,11 +5,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from ink import picture
-from lit import lit
+from lit import lit, gate_and_milestone
 
 ART=Path(__file__).resolve().parent; OUT=ART.parent/'src/assets/places'
 # a place's name in the app, and the function of rooms.py that builds it (the square is scene.py's)
 ROOMS=dict(court='court',common='common',ground='ground',lamp='lamp',house='house_room',market='market')
+INN=('court','common')   # inn_rooms.py's; the rest are rooms.py's
 
 def scripts_hash():   # tests/places-pictures.test.ts does the same
     h=hashlib.sha256()
@@ -22,7 +23,7 @@ def shoot(tmp,out,size,*command):
     return str(Path(tmp,'out',out+'.exr')), json.loads(Path(tmp,'out',out+'.json').read_text())
 
 def draw(place,tmp,extra):
-    """each picture of a place: (image, its stations in its own pixels). The square also fills
+    """each picture of a place: (image, its stations in its own pixels, what else its entry holds). The square also fills
     `extra` with its stage, and writes what lights up there"""
     if place=='square':
         # one render for both sizes, twice the larger one's pixels
@@ -30,15 +31,25 @@ def draw(place,tmp,extra):
         extra['stage']=out['stage']
         img=picture(exr,False,8/3)
         for w,h in((1920,1080),(2560,1440)):
-            yield img.resize((w,h),Image.LANCZOS),{}
+            yield img.resize((w,h),Image.LANCZOS),{},{}
         for name,(img,box) in lit(exr,out['faces'],8/3).items():
             file=f'square-lit-{name}.avif'; img.save(OUT/file,quality=60)
             extra['stage']['places'][name]['lit']=dict(file=file,**box)
     else:
         for shape,w,h in(('w',1920,1080),('p',780,1688)):
-            k=ROOMS[place]; exr,stations=shoot(tmp,f'{k}-{shape}',f'{w}x{h}','rooms.py',k,shape)
-            stations={n:[round(v) for v in p] for n,p in stations.items() if n!='lamps'}
-            yield picture(exr,True,2).resize((w,h),Image.LANCZOS),stations
+            k=ROOMS[place]; script='inn_rooms.py' if place in INN else 'rooms.py'
+            def room(k):
+                exr,out=shoot(tmp,f'{k}-{shape}',f'{w}x{h}',script,k,shape)
+                return picture(exr,True,2).resize((w,h),Image.LANCZOS),out
+            img,out=room(k); boxes=out.pop('_boxes',None)
+            stations={n:[round(v) for v in p] for n,p in out.items() if n!='lamps'}
+            more={'boxes':{n:[round(v) for v in b] for n,b in boxes.items()}} if boxes else {}
+            if place=='court':
+                more['cutouts']={}
+                for name,(cut,(x,y)) in gate_and_milestone(img,room('court_open')[0],stations).items():
+                    file=f'court-{name}-{img.width}.avif'; cut.save(OUT/file,quality=80)
+                    more['cutouts'][name]=dict(file=file,width=cut.width,height=cut.height)
+            yield img,stations,more
 
 def wares(tmp):
     exr,_=shoot(tmp,'wares-w','1920x1080','rooms.py','wares','w'); big=picture(exr,True,2,vignette=False); w=big.width//5
@@ -50,9 +61,9 @@ def main(place):
     with tempfile.TemporaryDirectory() as tmp:
         if place=='wares': return wares(tmp)
         OUT.mkdir(parents=True,exist_ok=True); pictures=[]; grounds=[]; extra={}
-        for img,stations in draw(place,tmp,extra):
+        for img,stations,more in draw(place,tmp,extra):
             file=f'{place}-{img.width}.avif'; img=img.convert('RGB'); img.save(OUT/file,quality=60)
-            pictures.append(dict(file=file,width=img.width,height=img.height,stations=stations))
+            pictures.append(dict(file=file,width=img.width,height=img.height,stations=stations,**more))
             grounds.append(np.median(np.asarray(img).reshape(-1,3),0))
     listing=OUT/'places.json'; places=json.loads(listing.read_text()) if listing.exists() else {}
     # `ground` shows until the picture arrives
