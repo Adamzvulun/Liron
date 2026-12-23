@@ -44,3 +44,18 @@ test('the sending drill marks the letter to key next', async ({ page }) => {
   const line = (el: Locator) => el.evaluate((e) => getComputedStyle(e).textDecorationLine);
   expect(await line(page.locator('.send__char.is-current'))).toBe('underline');
 });
+
+test('a switch in Settings is the system’s own, so on and off look different', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/settings');
+  const sound = page.getByRole('switch', { name: 'Clicks and chimes' });
+  // The painted block loses its colors here; the platform's box draws its own tick.
+  await expect(sound).toHaveCSS('appearance', 'auto');
+  await expect(sound).toBeChecked();
+  const on = await sound.screenshot();
+  await sound.click();
+  await expect(sound).not.toBeChecked();
+  await page.mouse.move(0, 0);
+  await sound.blur();
+  expect((await sound.screenshot()).equals(on)).toBe(false);
+});
