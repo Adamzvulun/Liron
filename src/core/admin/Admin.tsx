@@ -30,7 +30,7 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
   const badge = (name: string) => (name === 'People' && typeof waiting === 'number' ? waiting : 0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKey = (e: KeyboardEvent) => {
-    const to = nextTab(e.key, at, TABS.length);
+    const to = nextTab(e, at, TABS.length);
     if (to === null) return;
     e.preventDefault();
     setAt(to);

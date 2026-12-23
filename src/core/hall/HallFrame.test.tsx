@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { nextTab } from '../admin/gate.ts';
 import { HallFrame, type HallFrameProps } from './HallFrame.tsx';
 import { onScreen, signBox } from './layout.ts';
+import { StationSign } from './StationSign.tsx';
 
 const station = (id: string, more = {}) => ({
   id,
@@ -70,14 +72,27 @@ describe('the hall’s frame (#1002)', () => {
   });
 
   it('keeps the second line in a sign’s name, whatever the screen shows', () => {
-    expect(buttons(html())).toContain('The scribe. About the scribe');
+    expect(buttons(html())).toContain('The scribe. About the scribe, your next step');
+    expect(buttons(html({ room: 'inside' }))).toContain('The slate. About the slate');
   });
 
-  it('reads a locked sign’s reason, and makes no dead button of it', () => {
-    const page = html();
-    expect(page).toContain('Opens at step 25');
-    expect(buttons(page).join()).not.toContain('The well');
-    expect(page).not.toContain('disabled');
+  it('gives a locked sign a padlock, and a press shows why instead of opening it', () => {
+    expect(buttons(html())).toContain('The well. Opens at step 25, not open yet');
+    const open = vi.fn();
+    const why = vi.fn();
+    const sign = { ...station('well'), locked: true, next: true, onOpen: open, onLocked: why };
+    StationSign(sign).props.onClick();
+    expect(why).toHaveBeenCalledOnce();
+    expect(open).not.toHaveBeenCalled();
+    const drawn = renderToStaticMarkup(<StationSign {...sign} />);
+    expect(drawn).toContain('<rect');
+    expect(drawn).not.toContain('your next step');
+  });
+
+  it('leaves the browser its chords with an arrow', () => {
+    expect(nextTab({ key: 'ArrowLeft' }, 0, 2)).toBe(1);
+    for (const chord of ['altKey', 'ctrlKey', 'metaKey'])
+      expect(nextTab({ key: 'ArrowLeft', [chord]: true }, 0, 2), chord).toBeNull();
   });
 
   it('says the next step, with Go only when there is somewhere to go', () => {
@@ -94,10 +109,10 @@ describe('where the signs stand (#1002)', () => {
   it('follows the picture as it covers the screen', () => {
     // 1280 × 720 is the wide picture's own shape: two thirds of each number in places.json.
     const at = onScreen('court', 'scribe', 1280, 720);
-    expect(at.x).toBeCloseTo((395 * 2) / 3);
-    expect(at.y).toBeCloseTo((815 * 2) / 3);
+    expect(at.x).toBeCloseTo((308 * 2) / 3);
+    expect(at.y).toBeCloseTo((769 * 2) / 3);
     // A tall screen takes the tall picture, its sides cut off.
-    expect(onScreen('court', 'scribe', 360, 640).x).toBeCloseTo(180 + (200 / 780 - 0.5) * 360);
+    expect(onScreen('court', 'scribe', 360, 640).x).toBeCloseTo(180 + (150 / 780 - 0.5) * 360);
   });
 
   it('keeps a sign on the screen', () => {
@@ -124,6 +139,6 @@ describe('where the signs stand (#1002)', () => {
   });
 
   it('says which place lacks a station', () => {
-    expect(() => signBox('court', 'gate', 360, 640)).toThrow('no "gate" in court');
+    expect(() => signBox('court', 'kiln', 360, 640)).toThrow('no "kiln" in court');
   });
 });

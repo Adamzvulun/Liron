@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { LockIcon } from '../player/icons.tsx';
 import { Button } from '../ui/Button.tsx';
 
 export interface HallStation {
@@ -16,38 +17,36 @@ export interface HallStation {
 }
 
 /**
- * A station's sign over the room: badge, title, second line. A locked one is not a button, so
- * nothing looks pressable that isn't, and its reason is read with it.
+ * A station's sign over the room: badge, title, second line. A locked one wears a padlock, and a
+ * press shows why, for the screens too short to show its second line.
  */
 export function StationSign({
   title,
   note,
   icon,
   onOpen,
+  onLocked,
   locked,
   next,
   style,
-}: Omit<HallStation, 'id'> & { style?: CSSProperties }) {
-  const words = (
-    <>
+}: Omit<HallStation, 'id'> & { style?: CSSProperties; onLocked: () => void }) {
+  return (
+    <Button
+      kind="quiet"
+      className={`hall-spot hall-sign${locked ? ' is-locked' : next ? ' is-next' : ''}`}
+      style={style}
+      onClick={locked ? onLocked : onOpen}
+    >
       <span className="hall-sign__badge" aria-hidden="true">
-        {icon}
+        {locked ? <LockIcon /> : icon}
       </span>
       <span className="hall-sign__board">
         <span className="hall-sign__title">{title}</span>
         <span className="visually-hidden">. </span>
         <span className="hall-sign__note">{note}</span>
+        {locked && <span className="visually-hidden">, not open yet</span>}
+        {next && !locked && <span className="visually-hidden">, your next step</span>}
       </span>
-    </>
-  );
-  const look = `hall-spot hall-sign${locked ? ' is-locked' : next ? ' is-next' : ''}`;
-  return locked ? (
-    <div className={look} style={style}>
-      {words}
-    </div>
-  ) : (
-    <Button kind="quiet" className={look} style={style} onClick={onOpen}>
-      {words}
     </Button>
   );
 }

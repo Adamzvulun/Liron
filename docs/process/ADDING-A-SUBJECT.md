@@ -74,14 +74,14 @@ Its tests walk from the first step to the last, with one open next step at every
     {
       id: 'ground',
       name: 'Ground floor',
-      place: 'ground', // an entry in src/assets/places/places.json
+      place: 'tower', // an entry in src/assets/places/places.json
       stations: [
         { id: 'lessons', title: 'Lessons', note: 'Lesson 11: add W', icon, next: true, onOpen },
         { id: 'radio', title: 'Radio Room', note: 'Opens at step 60', icon, locked: true, onOpen },
       ],
-      children: <span className="hall-spot" style={spotStyle('ground', 'lamp1')}>K</span>,
+      children: <span className="hall-spot" style={spotStyle('tower', 'lamp1')}>K</span>,
     },
-    { id: 'lamp', name: 'Lamp room', place: 'lamp', stations: lampStations },
+    { id: 'lamp', name: 'Lamp room', place: 'lampRoom', stations: lampStations },
   ]}
   next={{ room: 'ground', icon, chapter: 'Chapter 2: The Upper Stair', story, line, onGo }}
 />
@@ -89,8 +89,8 @@ Its tests walk from the first step to the last, with one open next step at every
 
 - **The pictures** are drawn by `art/` ([its README](../../art/README.md)). `places.json` names each station's point in both the wide and the tall picture, under the station's `id`. A sign hangs under that point, so leave room there.
 - **Signs have a fixed box.** `signBox(place, station, width, height)` and `onScreen(place, name, width, height)` in `layout.ts` say where things land; test that nothing overlaps at 360 × 640, 412 × 839 and 1280 × 720. On a phone two signs fit side by side.
-- A title fits one line and a note two. Below 700 px of height only the title shows, so a locked sign's title must make sense alone.
-- The frame's bars cover the top and the bottom of the screen: `clearArea(width)` says how much. Test that every sign box and lamp is between them.
+- A title fits one line and a note two. Below 700 px of height only the title shows. A locked sign wears a padlock, and a press shows its note.
+- The frame's bars cover the top and the bottom of the screen: `clearArea(width)` says how much. Test that every sign box and lamp is between them. The next step’s `line` is never cut, so keep it to about 80 characters.
 - A cut-out in `children` takes its size from `var(--stage)`, the drawn width of the picture.
 - The frame has its own way back to the square, and opens the rank's and the story's panels itself.
 - **Code-drawn art**, such as a finale's picture, stays SVG ([ADR 0025](../decisions/0025-city-painted-in-the-browser.md)), using `paintKit.ts`, with a test that it's the same twice and fits its stage. Screenshot every screen at 320 pixels and on desktop, and look at it.

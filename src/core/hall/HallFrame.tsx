@@ -67,7 +67,7 @@ const SIGN_VARS = {
  * signs, and the bar with the next step. It fills the window and names no subject.
  */
 export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameProps) {
-  const [panel, setPanel] = useState<'rank' | 'story' | null>(null);
+  const [panel, setPanel] = useState<'rank' | 'story' | HallStation | null>(null);
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const at = Math.max(
@@ -79,7 +79,7 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
   const { wide, tall } = shapes(here.place);
 
   const onKey = (e: KeyboardEvent) => {
-    const to = nextTab(e.key, at, rooms.length);
+    const to = nextTab(e, at, rooms.length);
     const chosen = to === null ? undefined : rooms[to];
     if (to === null || !chosen) return;
     e.preventDefault();
@@ -120,13 +120,15 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
             </Button>
           ))}
         </div>
-        <Button kind="plain" className="hall-frame__rank" onClick={() => setPanel('rank')}>
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M5 2h2.4v20H5zM7.4 4l12 4.5-12 5z" />
-          </svg>
-          <span className="visually-hidden">Your rank: </span>
-          {rank.name}
-        </Button>
+        <div className="hall-frame__slot">
+          <Button kind="plain" className="hall-frame__rank" onClick={() => setPanel('rank')}>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M5 2h2.4v20H5zM7.4 4l12 4.5-12 5z" />
+            </svg>
+            <span className="visually-hidden">Your rank: </span>
+            {rank.name}
+          </Button>
+        </div>
       </div>
 
       <div
@@ -143,9 +145,17 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
       >
         <PlacePicture place={here.place} />
         {here.children}
-        {here.stations.map(({ id: station, ...sign }) => (
-          <StationSign key={station} {...sign} style={spotStyle(here.place, station)} />
-        ))}
+        {here.stations.map((station) => {
+          const { id: spot, ...sign } = station;
+          return (
+            <StationSign
+              key={spot}
+              {...sign}
+              style={spotStyle(here.place, spot)}
+              onLocked={() => setPanel(station)}
+            />
+          );
+        })}
       </div>
 
       {next && (
@@ -156,10 +166,10 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
           <div className="hall-next__words">
             {next.story ? (
               <Button kind="quiet" className="hall-next__chapter" onClick={() => setPanel('story')}>
-                {next.chapter}
+                <span className="hall-next__name">{next.chapter}</span>
               </Button>
             ) : (
-              <p className="hall-next__chapter">{next.chapter}</p>
+              <p className="hall-next__chapter hall-next__name">{next.chapter}</p>
             )}
             <p className="hall-next__line">{next.line}</p>
           </div>
@@ -171,7 +181,7 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
         </div>
       )}
 
-      {panel && (
+      {(panel === 'rank' || panel === 'story') && (
         <DialogPanel
           kicker={panel === 'rank' ? 'Your rank' : 'The story'}
           title={panel === 'rank' ? rank.name : next?.chapter}
@@ -179,6 +189,16 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
           onClose={() => setPanel(null)}
         >
           {panel === 'rank' ? rank.panel : next?.story}
+        </DialogPanel>
+      )}
+      {typeof panel === 'object' && panel && (
+        <DialogPanel
+          kicker="Not open yet"
+          title={panel.title}
+          go="Close"
+          onClose={() => setPanel(null)}
+        >
+          <p>{panel.note}</p>
         </DialogPanel>
       )}
     </div>

@@ -1,4 +1,4 @@
-# The pictures of the places
+# The pictures of the places and the people
 
 These scripts draw the places of the city as pictures ([ADR 0071](../docs/decisions/0071-the-city-in-pictures.md); the look is [redrawn-v0, B2](../docs/design/redrawn-v0/README.md)). The app ships the pictures in `src/assets/places/`, never the scripts.
 
@@ -16,21 +16,71 @@ python3.13 -m venv ~/.venvs/waymark-art
 ```bash
 ~/.venvs/waymark-art/bin/python art/draw.py court
 ```
-Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`. A room takes under a minute. It writes the place's AVIF files to `src/assets/places/` (1920 × 1080 and, for a phone, 780 × 1688; the square 1920 × 1080 and 2560 × 1440) and its entry in `places.json`: the color to show until the picture arrives, each picture's size, where its stations are in its pixels, and a hash of the scripts.
+Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`. A room takes under a minute (the courtyard and the ground floor are drawn twice, shut and open). It writes the place's AVIF files to `src/assets/places/` (1920 × 1080 and, for a phone, 780 × 1688; the square 1920 × 1080 and 2560 × 1440) and its entry in `places.json`: the color to show until the picture arrives, each picture's size, where its stations are in its pixels, and a hash of the scripts.
 
 The square's entry has no stations but a `stage`, everything the app lays over the picture, in pixels of a 1920 × 1080 stage whatever size is shown: each place's `outline` to tap (outlines can overlap: stack the links so the one that reaches lowest is on top), its name board (`sign`: center and size), the traveler's `path` from the compass to its door, its `lit` cut-out (a file and its box, faded in over the picture, which is already drawn lit), the two free `plots`, where `you`, `nour` and the `friends` (nearest first) stand, and the `bunting` strings (`from`, `to`, `sag`). Outlines, signs, paths and strings come from the scene; where people stand is as the approved picture has it (`scene.py`).
 
-A room with things that change has `cutouts` in each picture: a file, its `width` and `height` in that picture's pixels, and `at`, the named point in `stations` its middle goes on (`spotStyle`). On the Tower's ground floor the picture has every lamp dark and the gate shut; `lamp` is a lit lamp (on `lamp1` to `lamp9`, not only `at`), `gate` the gate open on `gateway`, and `lamp-dark` the dark lamp that hangs on `lamp9`, which the picture leaves bare, in a chapter of nine letters (under `lamp` once lit). The station `gate` is where the trial's sign hangs. In the lamp room `light` and `spark` are light to fade in over a picture that already shows both things. `boxes` says where some things are seen, for the layout tests.
+The two rooms of the Caravanserai also give each picture `boxes` (what each thing covers, `[left, top, right, bottom]`, for the overlap test). The courtyard (`court`) is drawn with its gate shut and no milestone passed, and each picture has two `cutouts` (a file and its size in that picture's pixels), each centered on a named point: `milestone`, one file for all of `milestone1` (the nearest) to `milestone8`, and `open`, the open gate, on `doorway`. Lay the milestones over the open gate: on a phone its edge reaches the two stones beside it. `gate` is where a trial's or the finale's sign hangs; in `common`, `trial` is where a regular's does.
 
-**After any edit to an `art/*.py` file, redraw every place listed in `places.json`.** `tests/places-pictures.test.ts` compares the hashes and fails until you do.
+On the Tower's ground floor (`ground`) every lamp is dark and the gate shut, and `boxes` covers each thing as above. Its `cutouts` have the courtyard's form: `lamp`, a lit lamp, for any of `lamp1` to `lamp9`; `lamp-dark`, the dark lamp with its bracket and shadow, on `lamp1`; and `open`, the open gate, on `gateway`. The picture hangs `lamp2` (bottom) to `lamp9` (by the gate), for a chapter of eight letters. A chapter of nine starts one step further down, on `lamp1`: the picture leaves that place bare, so lay `lamp-dark` there first, then `lamp` over it once lit. No cut-out reaches another lamp, so their order is otherwise free. `gate` is where a trial's sign hangs.
+**After any edit to an `art/*.py` file, redraw every place listed in `places.json`** (and after one to `toon.py`, the people too, below). `tests/places-pictures.test.ts` compares the hashes and fails until you do.
 
 `art/draw.py wares` draws the Market's wares as cut-outs into `art/out/` (not in git). The app has no use for them yet.
+
+## The people's parts
+```bash
+~/.venvs/waymark-art/bin/python art/people/parts.py
+```
+This writes the people the app will paint as parts into `src/core/avatar/parts/` ([ADR 0071](../docs/decisions/0071-the-city-in-pictures.md); the look is [A3, the people](../docs/design/redrawn-v0/A3-people.jpg)). No Blender render: each model is turned into flat shapes directly. It takes about a minute, and fails if a view of a figure is over 160 shapes or 12 kB compressed. **After any edit to `art/people/*.py` or `art/toon.py`, run it again**; `tests/avatar-parts.test.ts` fails until you do.
+
+| File | What it holds |
+|---|---|
+| `slim.json`, `average.json`, `broad.json` | a build: the body, arms and legs from the front and the back, and the legs sitting |
+| `head.json` | the skull, faces, hairs, beards and headscarf |
+| `pole.json` | per build, Nour's lantern on its pole and the arm that holds it |
+| `index.json` | the color places, the four strengths of light, the order the parts are stacked in, and the scripts' hash |
+
+A shape is `{place, light, line, d}`: an SVG path, the color place that fills it, which strength of light multiplies that color, and the width of its ink line (0 for none; `open` marks bare lines). The point `0,0` is the ground between the feet. `turn` is the point a limb or head turns on. For sitting, the legs are `sit.legL` and `sit.legR`, and every other part moves by `sit.move`. The head is stacked in this order: skull, beard, face, then hair or headscarf (a beard drawn after the face would cover the mouth). A headscarf takes the place of the hair. `behind` is long hair behind the back. `src/core/avatar/figure.ts` stacks and colors them, and `shapes.ts` loads them when a figure needs them.
+
+A place with `of` takes its color from `src/core/avatar/looks.ts`:
+
+| `of` | Color |
+|---|---|
+| `skin` | the skin's mid tone, moved toward its light one the darker it is (bronze 0.4, umber 0.8, ebony all the way) |
+| `hair` | halfway between the hair's light and dark |
+| `scarf` | from the cloth's dark, 0.65 of the way to its light |
+| `mouth` | the place's own `color`; on the three darker skins, moved toward a near black by the same shares as `skin` |
+| `dye` | the dye's mid tone, or the place's own `color` without a dye |
+
+### A piece of gear
+One new file, `art/people/pieces/<gear id>.py`, then `~/.venvs/waymark-art/bin/python art/people/pieces/_make.py <gear id>`, which writes `src/core/avatar/pieces/<gear id>.json`. The app finds it by its name; there is no list to edit. Its `piece()` returns:
+
+- `front` and `back`, each `{part: shapes}`, drawn over that part's own. `L` in a part's name is the viewer's left seen from the front, so from the back `legL` is on the viewer's right.
+- `sit`, for parts that look different sitting (a cloak), drawn where they are; a part not listed is `front`'s, moved. A piece with `front.legL` or `legR` has `sit.legL` or `legR` too.
+- One `front`, `back` and `sit` for every build, or `slim`, `average` and `broad` each holding those.
+- On a hat only, `hair`: the hair worn under it, by the hair worn, for example `{'swept':'crop','curly':'crop','bun':'crop'}`. Hairs not listed stay. A headscarf stays too and a hat has one version, so it must sit on the wider scarf.
+
+The parts, back to front in each view:
+
+| View | Parts |
+|---|---|
+| front | `far`, `behind`, `legL`, `legR`, `under`, `body`, `over`, `armL`, `armR`, `head`, `top` |
+| back | `far`, `legR`, `legL`, `armR`, `armL`, `under`, `body`, `over`, `head`, `top` |
+| sit | `far`, `behind`, `under`, `body`, `over`, `legL`, `legR`, `armL`, `armR`, `head`, `top` |
+
+The legs, arms and head turn, and what a piece draws on them turns with them; `far`, `under`, `over` and `top` don't. `behind` isn't seen from the back.
+
+A pet is modeled at `0,0` like a person and draws in `top` only; `figure.ts` moves it beside the person, and `paintPet` draws it alone.
+
+Colors of its own are `PLACES` in the script, written as in `model.py`, each `color` as `#rrggbb`; a name is the piece's own. `of='dye'` takes the player's dye, with `color` for none; only the tunic is dyed, as today. Scripts named `_*.py` in `pieces/` are shared by pieces. **After an edit to them, to `art/people/*.py` or to `art/toon.py`, run `_make.py` for every piece again.**
 
 | Script | What it does |
 |---|---|
 | `draw.py` | the command |
 | `scene.py`, `rooms.py` | the square; the rooms |
-| `tower_rooms.py` | the Signal Tower's two rooms |
+| `inn_rooms.py` | the Caravanserai's two rooms |
+| `tower_rooms.py` | the Signal Tower's ground floor |
 | `places.py`, `toon.py` | the buildings; the model kit and camera |
 | `ink.py` | inks and colors the render |
-| `lit.py` | cuts out what lights up on the square |
+| `lit.py` | cuts out what lights up: on the square, the courtyard's gate and milestones, and the Tower's gate and lamps |
+| `people/model.py`, `people/flat.py`, `people/parts.py` | the people as models; a model to flat shapes; the command |
