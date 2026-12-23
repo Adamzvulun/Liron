@@ -7,10 +7,11 @@ from scene import slab
 PLUM='#7A5A9C'; GUILDS=(RED,TEAL,GOLD,PLUM)
 
 # ---- the Arena
-def step(r0,r1,z0,z1,c,a0=-24,a1=204,n=96,lw=.8,id=None):
+def step(r0,r1,z0,z1,c,lw=.8):
     """a curved step seen from the sand: its face at r0, its top from r0 to r1"""
+    a0,a1,n=-24,204,96
     A=[R(a0+(a1-a0)*i/n) for i in range(n+1)]; v=[(r*math.cos(a),r*math.sin(a),z) for a in A for r,z in((r0,z0),(r0,z1),(r1,z1))]
-    f=[q_ for i in range(n) for q_ in((3*i,3*i+1,3*i+4,3*i+3),(3*i+1,3*i+2,3*i+5,3*i+4))]; add(v,f,c,lw,id=id)
+    f=[q_ for i in range(n) for q_ in((3*i,3*i+1,3*i+4,3*i+3),(3*i+1,3*i+2,3*i+5,3*i+4))]; add(v,f,c,lw)
 def round_at(r,a,z=0): return at(r*math.cos(R(a)),r*math.sin(R(a)),z,a-90)   # facing the middle
 def way_in(st):
     """the gate the challengers come through: the Caravanserai's striped arch, in the Arena's stone"""
@@ -107,10 +108,10 @@ def big_board(w,z0,h,notes):
     for s in(1,-1): roof((-L*s,-.95*s,e),(L*s,-.95*s,e),((L-.12)*s,0,e+.95),(-(L-.12)*s,0,e+.95),RED,3,.62,thick=.12)
     tube([(-L,0,e+1.0),(L,0,e+1.0)],.14,tint(RED,.86)); [beam((s*(w/2+.12),-.1,e-.75),(s*(w/2+.12),-.8,e-.05),.14,DARK) for s in(-1,1)]
     for s in(-1,1): x=s*(w/2+.12); beam((x,-.1,e-1.25),(x,-.62,e-1.25),.08,'#3B2A20'); lantern(x,-.6,e-1.9,1.1)
-def front(w,h1,h2,seed,skip=lambda x,z:False,posts=2.2):
+def front(w,h1,h2,seed,skip=lambda x,z:False):
     """a guildhall's wall as the houses on the square have it: stone below, plaster and beams above"""
     s,pl,wd=warm['stone'],warm['plaster'],warm['beam']
-    box(0,.25,0,w,.5,h1,s); marks(w,h1,tint(s,.87),int(w*1.3),seed,0,skip); box(0,.2,h1,w+.02,.7,.26,wd); box(0,.2,h1+.26,w,.6,h2,pl); n=max(1,round(w/posts))
+    box(0,.25,0,w,.5,h1,s); marks(w,h1,tint(s,.87),int(w*1.3),seed,0,skip); box(0,.2,h1,w+.02,.7,.26,wd); box(0,.2,h1+.26,w,.6,h2,pl); n=max(1,round(w/2.2))
     for i in range(n+1): box(-w/2+w*i/n,-.12,h1+.26,.24,.1,h2,wd)
     box(0,-.11,h1+4.6,w,.1,.2,wd)
 def notices():

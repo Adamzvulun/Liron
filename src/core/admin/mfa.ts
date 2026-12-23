@@ -1,3 +1,4 @@
+import { asOwner } from '../auth/accounts.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isAdmin } from './gate.ts';
 
@@ -75,7 +76,7 @@ export async function verifyCode(
 ): Promise<boolean> {
   if (!/^\d{6}$/.test(code)) return false;
   try {
-    const { error } = await client.auth.mfa.challengeAndVerify({ factorId, code });
+    const { error } = await asOwner(() => client.auth.mfa.challengeAndVerify({ factorId, code }));
     if (error) return false;
     // The code was right. If the refresh fails, adminStep re-checks and decides; it isn't a wrong code.
     await client.auth.refreshSession();

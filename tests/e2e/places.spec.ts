@@ -314,6 +314,13 @@ test.describe('words with no panel before a daylight picture (#1046)', () => {
     await expect(page.getByRole('alert')).toHaveCSS('background-color', BOARD);
   });
 
+  test('so does the line while the Arena opens', async ({ page }) => {
+    await signedIn(page);
+    await page.route('**/rest/v1/rpc/my_challenges', () => {});
+    await page.goto('/arena');
+    await expect(page.getByText('Opening the gates…')).toHaveCSS('background-color', BOARD);
+  });
+
   test('so do records that can’t be read', async ({ page }) => {
     test.setTimeout(60_000);
     await signedIn(page);
