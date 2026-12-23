@@ -6,7 +6,8 @@ import type { Db } from './db.ts';
 // session, and nowhere else: the tokens go from this device to the same sign-in service only.
 
 const KEY = 'waymark-other-account';
-export const NEEDS_SIGN_IN = 'That account needs you to sign in again.';
+export const needsSignIn = (name: string) =>
+  `${name || 'The other account'} needs to sign in again. Choose Another account to sign in.`;
 export const TRY_AGAIN = 'Couldn’t switch right now. Try again.';
 
 export interface OtherAccount {
@@ -116,6 +117,20 @@ export const switched = () =>
   ]);
 const watchers = new Set<() => void>();
 const changed = () => watchers.forEach((tell) => tell());
+
+/**
+ * Why the last switch didn't happen, kept here so Settings still says it when opened again (#1146).
+ * `of` is what was kept then: after another sign-in is kept, it is no longer true.
+ */
+let failure: { text: string; of: string } | null = null;
+const keptNow = () => readOther()?.refresh_token ?? '';
+function say(text: string | null): string | null {
+  if (text) {
+    failure = { text, of: keptNow() };
+    changed();
+  }
+  return text;
+}
 
 export type AccountClient = Pick<Db, 'auth'>;
 
@@ -239,6 +254,8 @@ export function isBehind(client: AccountClient, shown: string): boolean {
 export interface Switcher {
   /** The kept account when it isn't the one signed in now. */
   other(): { name: string } | null;
+  /** What the last try left to say, '' for nothing. */
+  said(): string;
   /** Resolves to what to tell the player when it failed; null after a switch (the page reloads). */
   switchTo(): Promise<string | null>;
   /** Keeps this account, ends the page's use of it without signing it out, and opens sign-in. */
@@ -272,8 +289,14 @@ export function switcher(
   const held = () => busy || left.has(client);
   // The account being switched to, so its row stays while the switch runs.
   let going: OtherAccount | null = null;
-  return {
+  // Nothing else is kept to switch to: say who has to sign in, and where.
+  const signInAgain = (name: string) => {
+    const k = readOther();
+    return k && k.userId !== userId ? TRY_AGAIN : needsSignIn(name);
+  };
+  const methods: Switcher = {
     held,
+    said: () => (failure && failure.of === keptNow() ? failure.text : ''),
     watch(tell) {
       watchers.add(tell);
       globalThis.window?.addEventListener('storage', tell); // another tab changed what is kept
@@ -289,7 +312,8 @@ export function switcher(
     async switchTo() {
       if (busy) return null; // a second tap while one runs: the first decides
       const shown = readOther();
-      if (!shown || shown.userId === userId) return NEEDS_SIGN_IN;
+      if (!shown || shown.userId === userId) return needsSignIn(''); // nothing kept, or only this account
+      failure = null;
       busy = true;
       going = shown;
       changed();
@@ -307,7 +331,7 @@ export function switcher(
           if (session.user.id !== userId) return await finish('/');
           // Read again: another tab may have changed the slot while this one waited its turn.
           const o = readOther();
-          if (!o || o.userId === userId) return NEEDS_SIGN_IN;
+          if (!o || o.userId === userId) return needsSignIn(shown.name);
           going = o;
           // Both accounts stay on the device until the service has answered (#1134).
           if (!store({ ...o, leaving: userId }))
@@ -339,7 +363,7 @@ export function switcher(
             // Not while that account is the one in here: it may be this very sign-in, stored meanwhile.
             if (onDevice()?.user.id !== o.userId) await end(client, dropped);
             if (readOther()?.refresh_token === o.refresh_token) forgetOther();
-            return isBehind(client, userId) ? await finish('/') : NEEDS_SIGN_IN;
+            return isBehind(client, userId) ? await finish('/') : signInAgain(o.name);
           }
           if (!error) {
             keep(mine, name(), o.userId);
@@ -365,11 +389,16 @@ export function switcher(
             isBehind(client, userId) ? (await current())?.user.id : userId;
           // A failed refresh can end the session in use too: put it back, unless a tab ended it. The
           // service won't take back one that a tab really signed out.
+          // Refused too: this session ran out and is dead, so it mustn't replace the kept one.
+          let dead = false;
           if (!(await signedIn()) && (ours || (unknown && !aside))) {
             guard = () => [undefined, userId].includes(onDevice()?.user.id);
             restoring = userId;
             await client.auth
               .setSession(mine)
+              .then((r) => {
+                dead = isAuthApiError(r.error) && [400, 401, 403].includes(r.error.status);
+              })
               .catch((e: unknown) => console.error('Waymark: putting the sign-in back failed', e))
               .finally(() => {
                 guard = null;
@@ -386,10 +415,11 @@ export function switcher(
           // Someone else is in: what is kept isn't theirs unless it was kept beside them.
           if (now && now !== userId) claim(now);
           // Nobody is in though no tab signed this account out: the one slot keeps it instead.
-          else if (!now && ours && (!slot || slot.leaving === userId)) keep(mine, name(), o.userId);
+          else if (!now && ours && !dead && (!slot || slot.leaving === userId))
+            keep(mine, name(), o.userId);
           // Nobody is in, or another tab signed someone else in: this page can't go on.
-          if (now !== userId) return await finish('/');
-          return refused ? NEEDS_SIGN_IN : TRY_AGAIN;
+          if (now !== userId) return await finish(dead && !now ? '/login' : '/');
+          return refused ? signInAgain(o.name) : TRY_AGAIN;
         }, wait.signal);
       } catch (e) {
         console.error('Waymark: switching accounts failed', e);
@@ -409,6 +439,12 @@ export function switcher(
       const mine = await current();
       if (mine && mine.user.id !== userId) return finish('/');
       const o = readOther();
+      // Another tab did this already: it is saved, so just open sign-in (#1146).
+      if (!mine && o?.userId === userId && isBehind(client, userId)) {
+        left.add(client);
+        changed();
+        return finish('/login');
+      }
       // This page may be behind another tab: never write over a different account (#1111).
       if (mine && o && o.userId !== mine.user.id)
         return 'Another account is already kept on this device.';
@@ -424,8 +460,14 @@ export function switcher(
       return finish('/login');
     },
     forget() {
+      failure = null;
       forgetOther();
       changed();
     },
+  };
+  return {
+    ...methods,
+    switchTo: async () => say(await methods.switchTo()),
+    addAnother: async () => say(await methods.addAnother()),
   };
 }

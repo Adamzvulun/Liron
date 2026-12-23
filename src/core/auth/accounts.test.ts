@@ -11,7 +11,7 @@ import {
   forgetOther,
   isBehind,
   isSwitching,
-  NEEDS_SIGN_IN,
+  needsSignIn,
   readOther,
   savePassword,
   switched,
@@ -118,7 +118,7 @@ describe('switching accounts (#925)', () => {
     );
     const m = make('A', c);
     expect(m.s.other()).toBeNull();
-    expect(await m.s.switchTo()).toBe(NEEDS_SIGN_IN); // a repeat tap on a stale one does nothing
+    expect(await m.s.switchTo()).toBe(needsSignIn('')); // a repeat tap on a stale one does nothing
     expect(c.setSession).not.toHaveBeenCalled();
     expect(m.reload).not.toHaveBeenCalled();
   });
@@ -130,7 +130,7 @@ describe('switching accounts (#925)', () => {
       JSON.stringify({ userId: 'B', name: 'Keeper', access_token: 'a-B', refresh_token: 'r-B' }),
     );
     const m = make('A', c);
-    expect(await m.s.switchTo()).toBe('That account needs you to sign in again.');
+    expect(await m.s.switchTo()).toBe(needsSignIn('Keeper'));
     expect(readOther()).toBeNull();
     expect(c.now()?.user.id).toBe('A');
     expect(m.reload).not.toHaveBeenCalled();
@@ -141,7 +141,7 @@ describe('switching accounts (#925)', () => {
   it('drops a kept account the service bars (403), so it doesn’t ask to try again forever', async () => {
     const c = fake(session('A'), new Set(['r-B']), 'banned');
     keptB();
-    expect(await make('A', c).s.switchTo()).toBe('That account needs you to sign in again.');
+    expect(await make('A', c).s.switchTo()).toBe(needsSignIn('Keeper'));
     expect(readOther()).toBeNull();
   });
 
@@ -262,7 +262,7 @@ describe('switching accounts (#925)', () => {
     keptB();
     const m = make('B', fake(session('B')));
     expect(m.s.other()).toBeNull();
-    expect(await m.s.switchTo()).toBe(NEEDS_SIGN_IN);
+    expect(await m.s.switchTo()).toBe(needsSignIn(''));
     expect(readOther()?.userId).toBe('B');
     endKept('A');
     expect(readOther()?.userId).toBe('B');
@@ -447,7 +447,7 @@ describe('switching accounts (#925)', () => {
       otherTab();
       return { data: { session: null, user: null }, error: new AuthSessionMissingError() };
     });
-    expect(await m.s.switchTo()).toBe(NEEDS_SIGN_IN);
+    expect(await m.s.switchTo()).toBe(needsSignIn('Keeper'));
     expect(c.now()?.user.id).toBe('A');
     expect(readOther()).toBeNull();
     expect(m.reload).not.toHaveBeenCalled();
@@ -627,7 +627,7 @@ describe('switching accounts (#925)', () => {
         return { data: { session: session('A'), user: session('A').user }, error: null };
       });
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await make('A', c).s.switchTo()).toBe(NEEDS_SIGN_IN);
+    expect(await make('A', c).s.switchTo()).toBe(needsSignIn('Keeper'));
     expect(localStorage.getItem(DEVICE)).toContain('r-A');
     save.answer();
     await save.done;
@@ -674,7 +674,7 @@ describe('switching accounts (#925)', () => {
     const asked = m.s.switchTo();
     forgetOther(); // another tab
     turn();
-    expect(await asked).toBe(NEEDS_SIGN_IN);
+    expect(await asked).toBe(needsSignIn('Keeper'));
     expect(c.setSession).not.toHaveBeenCalled();
     expect(readOther()).toBeNull();
   });
@@ -684,5 +684,48 @@ describe('switching accounts (#925)', () => {
     const m = make('A', fake(session('A'), new Set(['r-B']), 'network'));
     await m.s.switchTo();
     expect(m.s.held()).toBe(false);
+  });
+
+  it('keeps what a failed switch said, until another sign-in is kept (#1146)', async () => {
+    keptB();
+    const m = make('A', fake(session('A'), new Set(['r-B']), 'network'));
+    await m.s.switchTo();
+    expect(m.s.said()).toBe(TRY_AGAIN);
+    localStorage.setItem(
+      'waymark-other-account',
+      JSON.stringify({ userId: 'B', access_token: 'a2', refresh_token: 'r2' }),
+    );
+    expect(m.s.said()).toBe('');
+  });
+
+  it('goes to sign in, with no words, when another tab already saved this account (#1146)', async () => {
+    const c = fake(null);
+    localStorage.setItem(
+      'waymark-other-account',
+      JSON.stringify({ userId: 'A', access_token: 'a-A', refresh_token: 'r-A' }),
+    );
+    const m = make('A', c);
+    expect(await m.s.addAnother()).toBeNull();
+    expect(m.reload).toHaveBeenCalledWith('/login');
+    expect(readOther()).toMatchObject({ userId: 'A' });
+  });
+
+  // The session in use ran out and was refused while the switch waited, which then failed offline.
+  it('doesn’t replace the kept account with a session that is dead (#1146)', async () => {
+    const c = fake(session('A'));
+    keptB();
+    const m = make('A', c);
+    c.setSession
+      .mockImplementationOnce(async () => {
+        c.become(null);
+        return { data: { session: null, user: null }, error: new AuthRetryableFetchError('', 0) };
+      })
+      .mockImplementationOnce(async () => ({
+        data: { session: null, user: null },
+        error: new AuthApiError('refused', 400, 'refresh_token_not_found'),
+      }));
+    expect(await m.s.switchTo()).toBeNull();
+    expect(readOther()).toMatchObject({ userId: 'B', refresh_token: 'r-B' });
+    expect(m.reload).toHaveBeenCalledWith('/login');
   });
 });

@@ -97,10 +97,14 @@ test('a refused switch says why on the row in its place, which takes the keyboar
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Switch to Keeper' }).click();
   const row = page.getByRole('button', { name: 'Another account' });
-  await expect(page.getByText('That account needs you to sign in again.')).toBeVisible();
+  await expect(
+    page.getByText('Keeper needs to sign in again. Choose Another account to sign in.'),
+  ).toBeVisible();
   // Focus reads the line out: it is the row's description.
   await expect(row).toBeFocused();
-  await expect(row).toHaveAccessibleDescription('That account needs you to sign in again.');
+  await expect(row).toHaveAccessibleDescription(
+    'Keeper needs to sign in again. Choose Another account to sign in.',
+  );
 });
 
 test('signing out leaves the other account kept', async ({ page }) => {
@@ -631,7 +635,9 @@ test('a kept session the service no longer knows is dropped, and Adam stays', as
   await expect.poll(() => asked).toBe(true);
   await other.waitForTimeout(1000); // the other tab has heard: it must not take it for a sign-out
   putBack();
-  await expect(page.getByText('That account needs you to sign in again.')).toBeVisible();
+  await expect(
+    page.getByText('Keeper needs to sign in again. Choose Another account to sign in.'),
+  ).toBeVisible();
   expect(await held(page)).toEqual([ADAM, null]);
   await other.waitForTimeout(500); // and hears that Adam is back
   await expect(other.getByRole('link', { name: 'Settings' })).toBeVisible();

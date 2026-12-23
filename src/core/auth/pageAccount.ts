@@ -4,6 +4,22 @@ import { isDropped, isSwitching } from './accounts.ts';
 // be saved, is that account's, so under another one it sends nothing and starts afresh.
 
 let owner = '';
+/** True once the device has another account than this page's: the page can save nothing more. */
+let behind = false;
+export const leftBehind = () => behind;
+
+/** The subject whose round this page couldn't save for that reason; '' for none. */
+let lost = '';
+const watchers = new Set<() => void>();
+export const lostRound = () => lost;
+export function tellLost(subject: string): void {
+  lost = subject;
+  watchers.forEach((tell) => tell());
+}
+export function watchLost(tell: () => void): () => void {
+  watchers.add(tell);
+  return () => void watchers.delete(tell);
+}
 
 /**
  * Whether `userId` is the account of this page: the first one it is asked about. For any other
@@ -12,7 +28,10 @@ let owner = '';
 export function isPageAccount(userId: string): boolean {
   owner ||= userId;
   if (userId === owner) return true;
-  if (!isSwitching()) window.location.assign('/');
+  if (!isSwitching()) {
+    behind = true;
+    window.location.assign('/');
+  }
   return false;
 }
 

@@ -11,6 +11,8 @@ import {
 import { subjects } from '../subjects/index.ts';
 import { GOODBYE_KEY, supabaseAccount } from './account/account.ts';
 import { isPageAccount } from './auth/pageAccount.ts';
+import { forgetLinkError } from './auth/linkError.ts';
+import { PageNotice } from './auth/PageNotice.tsx';
 import { inviteCode, supabaseInvites } from './auth/invites.ts';
 import { WaymarkPost } from './auth/Scenes.tsx';
 import { missingConfig, supabase } from './auth/supabase.ts';
@@ -377,6 +379,7 @@ function AuthGate() {
     const before = was.current;
     was.current = auth.status;
     if (auth.status !== 'signedOut') return;
+    forgetLinkError(); // nobody was signed in: the sign-in page is what this link opened
     const wiped = browserPackStore.clear().catch(() => {});
     if (before === 'signedIn' || before === 'setPassword') {
       void wiped.then(() => window.location.assign('/'));
@@ -413,7 +416,14 @@ function AuthGate() {
       );
     case 'signedIn':
       leaveJoin();
-      return player && <Lobby player={player} userId={auth.session.user.id} />;
+      return (
+        player && (
+          <>
+            <PageNotice />
+            <Lobby player={player} userId={auth.session.user.id} />
+          </>
+        )
+      );
   }
 }
 

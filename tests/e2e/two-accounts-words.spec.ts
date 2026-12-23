@@ -6,10 +6,12 @@ import {
   besideKeeper,
   besideKeeperInHall,
   held,
+  CURRENT,
   KEPT,
   keeperToken,
   playArabic,
   playMorse,
+  REFRESH,
   slowSwitch,
   startArabic,
   startMorse,
@@ -66,10 +68,33 @@ for (const [hall, start, play] of [
     );
     await expect(said).toContainText(/reload|square|switch back|start(ing)? (again|over|afresh)/i);
     await expect(
-      page.getByText(/will be (kept|saved)|next (one|run|session)|check your connection/i),
+      page.getByText(
+        /will be (kept|saved)|with the next|next (one|run|session) that|check your connection/i,
+      ),
     ).toHaveCount(0);
   });
 }
+
+// The stored sign-in in use has run out and won't be renewed when the player presses Switch.
+test('a switch pressed once nobody is signed in any more shows the sign-in page', async ({
+  page,
+}) => {
+  await besideKeeper(page);
+  await page.route(REFRESH, (route) =>
+    route.fulfill({ status: 400, json: { code: 'refresh_token_not_found', msg: 'gone' } }),
+  );
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('button', { name: 'Switch to Keeper' })).toBeVisible();
+  await page.evaluate((k) => {
+    const s = JSON.parse(localStorage.getItem(k) ?? 'null');
+    localStorage.setItem(k, JSON.stringify({ ...s, expires_at: 1 }));
+  }, CURRENT);
+  await page.getByRole('button', { name: 'Switch to Keeper' }).click();
+
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  expect(await held(page)).toEqual([null, KEEPER_ID]);
+});
 
 // A switch that fails after the player left Settings and opened it again.
 const refusesKeeper = (page: Page) =>
