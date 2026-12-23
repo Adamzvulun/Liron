@@ -306,7 +306,7 @@
 
 /* A computer: a few keys stand in the middle, not against the left edge. */
 @media (min-width: 761px) {
-  .lesson__run .lesson__pad {
+  :is(.lesson__run, .ir__round) .lesson__pad {
     grid-template-columns: repeat(auto-fit, calc(76rem / 18));
     justify-content: center;
   }
