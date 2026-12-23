@@ -7,7 +7,10 @@ import { fakeSession, KEEPER_ID, PASSWORD, signedIn } from './fake-supabase.ts';
 // Chromium with it on. Both options are per worker, so these tests live apart.
 test.use({
   channel: 'chromium',
-  launchOptions: { ignoreDefaultArgs: ['--disable-back-forward-cache'] },
+  launchOptions: {
+    ignoreDefaultArgs: ['--disable-back-forward-cache'],
+    args: ['--disable-best-effort-tasks'], // as in playwright.config.ts, which this replaces
+  },
 });
 
 // The pages the browser brought back from memory, noted before the app's own listeners run.

@@ -59,11 +59,11 @@
   border-radius: var(--radius-small);
   background: var(--board);
   color: var(--cream-soft);
-  font-size: 15px;
+  font-size: var(--text-sm);
 }
 
 .lesson__loading {
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 700;
   color: var(--cream);
 }
@@ -84,7 +84,14 @@
 
 .lesson__card p {
   margin: 0 0 12px;
-  font-size: 18px;
+  font-size: var(--text-lg);
+}
+
+/* A station is one column in the middle of the hall's wide page, as the Arabic ones are (#997). */
+:is([data-hall='desk'], [data-hall='radio'], [data-hall='tower'])
+  ~ :is(.lesson, .lesson__card, .lesson__loading, .lesson__warning) {
+  width: min(100%, 760px);
+  margin-inline: auto;
 }
 
 .lesson__start,
@@ -97,11 +104,14 @@
 }
 
 .lesson__title {
+  max-width: 100%;
+  overflow-wrap: anywhere; /* one long word at large text on a small phone */
+  hyphens: auto;
   margin: 8px 0 10px;
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
-  font-size: 28px;
+  font-size: var(--text-2xl);
   letter-spacing: 0.03em;
   color: var(--cream);
 }
@@ -111,7 +121,7 @@
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
-  font-size: 18px;
+  font-size: var(--text-lg);
   color: var(--cream);
 }
 
@@ -119,7 +129,7 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  font-size: 14px !important;
+  font-size: var(--text-sm) !important;
   color: var(--cream-soft);
 }
 
@@ -167,7 +177,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .lesson__key:active,
@@ -276,7 +286,7 @@
 
 .lesson__hint {
   font-family: var(--font-ui);
-  font-size: 17px;
+  font-size: var(--text-md);
   font-weight: 600;
   letter-spacing: 0;
   color: var(--cream-soft);
@@ -284,7 +294,7 @@
 
 .lesson__keys {
   margin: 10px 0 0 !important;
-  font-size: 15px !important;
+  font-size: var(--text-sm) !important;
   color: var(--cream-soft);
 }
 
@@ -292,6 +302,19 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
   gap: 10px;
+}
+
+/* A computer: a few keys stand in the middle, not against the left edge. */
+@media (min-width: 761px) {
+  .lesson__run .lesson__pad {
+    grid-template-columns: repeat(auto-fit, calc(76rem / 18));
+    justify-content: center;
+  }
+
+  .lesson__run .lesson__aux {
+    width: 100%;
+    margin-inline: auto;
+  }
 }
 
 .lesson__key {
@@ -406,7 +429,7 @@
 
 .lesson__cell small {
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
@@ -420,7 +443,7 @@
 
 .lesson__bars li {
   display: grid;
-  grid-template-columns: 28px 1fr 48px;
+  grid-template-columns: 28px 1fr calc(48rem / 18); /* "100%" at any text size */
   align-items: center;
   gap: 10px;
   font-weight: 800;
