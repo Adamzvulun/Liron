@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import type { PartnerAsk, PartnerReply } from './partner.ts';
 import type { Heard } from './speech.ts';
-import type { RoundsApi } from './fellowship/challenges.ts';
+import type { RoundKind, RoundsApi } from './fellowship/challenges.ts';
 import type { WireApi } from './fellowship/wire.ts';
 import type { ReviewGrade, ReviewPhase } from './srs/scheduler.ts';
 import type { SkillRating } from './rating/ratings.ts';
@@ -77,10 +77,10 @@ export interface SubjectInfo {
    */
   ledger?: (state: unknown, look: LedgerLook) => Promise<LedgerAnswer>;
   /**
-   * Whether a round that can be challenged with is open, from its saved state (#1000). Only a
-   * subject with scored rounds has one.
+   * Its challenge rounds, from its saved state (#1000, #1170): per kind, null when it is open,
+   * else the words for what opens it. Only a subject with scored rounds has one.
    */
-  challenges?: (state: unknown) => Promise<boolean>;
+  challenges?: (state: unknown) => Promise<Partial<Record<RoundKind, string | null>>>;
   /** Its part of the milestone check, loaded when the check opens (docs/game/milestone-check.md). */
   milestone?: () => Promise<MilestoneKit>;
   /**

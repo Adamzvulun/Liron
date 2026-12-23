@@ -128,7 +128,7 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 
 | What | Measured | Ceiling |
 |---|---|---|
-| Script downloaded on the first visit (gzipped) | 187.9 kB | 192 kB (plus 2%) |
+| Script downloaded on the first visit (gzipped) | 163.5 kB | 166 kB (plus 1.5%) |
 | The square is drawn and a place can be clicked, first visit | about 1.0 s | 3× the yardstick |
 | The same on a later visit (the code is cached) | about 0.7–0.8 s | 3× the yardstick |
 | Back to the square from a hall | about 0.6 s | 2.6× the yardstick |
@@ -140,7 +140,7 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 - **Drawn and clickable are one moment today:** places are links, usable as soon as they are on screen. The test still measures both.
 - **Frames while the square is open** have their own budget in `tests/e2e/city-speed.spec.ts` (#123).
 - **Only on one worker.** Run beside other tests, the same code read 17× (2026-11-17), so the timing test skips itself when Playwright runs more than one worker. It and the square's frame budget are tagged `@timing`, and `npm run e2e` runs them alone on one worker after the rest.
-- **The way back since the square became pictures (v1.2.3, 2026-11-22):** on a touch screen the square is drawn as pictures, made on the first visit to it. The test opens a hall first, so its way back used to make them all, and paint the scene too: CI read 2.0×, 2.3×, 2.4× and 2.6× on the same square code, at the ceiling. Now the square is got ready while the player is in a hall (`warmSquare` in `src/core/city/square.ts`, when the page is idle), as it would be for a player who reloads in a hall. Locally the way back went from 2.2–3.3× to 1.7–2.0×.
+- **The square is one picture (#1041).** “Drawn” is when the picture has loaded, not when its box is there. While the player is in a hall the picture is asked for once the page is idle (`fetchPicturesWhenIdle` in `src/core/places/pictures.ts`), so the way back finds it there.
 - **If it fails:** the log line `load budget: …` has every round's raw times. If one number rose and the yardstick didn't, something got slower: find what the PR added to the square or to the startup script. Don't raise a ceiling to get green without writing the reason here.
 - **CI runs two Playwright workers (2026-11-18).** The runner has 2 CPUs. On one worker the browser tests took 18 to 20 minutes of a 20 to 23 minute job. On two CPUs locally, two workers ran the rest in 9.6 to 9.7 minutes and the `@timing` tests alone took 2.5, clean twice with no retries, and three starved the tests that wait in real time (Forty Winters, the walk to a door). The `@timing` tests run alone: the two speed budgets, and Forty Winters, which keys Morse at 20 wpm and failed once in two runs beside another worker. The job had 20 minutes (since #370, each browser job has 15; `check` had 10, and 20 since #1088 runs the new tests twice). The first run on GitHub (#365, arm64, two workers) took 16 minutes in all: 10.5 for the suite and 2.5 for the `@timing` tests, nothing retried. At $0.005 a minute that is about $0.08 a run, against about $0.13 for 21 minutes at $0.006 before.
 
@@ -172,6 +172,7 @@ The lead runs no suite again.
 - Playwright has three lanes on a machine, so that testers work side by side: `/tmp/waymark-e2e.lock`, `/tmp/waymark-e2e-2.lock` and `/tmp/waymark-e2e-3.lock`. The brief gives each agent one lane and an `E2E_PORT`; every run is `flock <its lock> npx playwright test …`, with two workers at most. `@timing` tests run only while the other lanes are idle. A test that fails on a busy machine is also run alone, and the report gives both results: one that only fails under load still needs its cause found.
 - **Docs-only changes** run `npx vitest run doc-links` and the tests that name the changed file; CI skips the browser tests for them on a PR into `dev`.
 - Never run `playwright install`; Chromium is pre-installed.
+- **The browser here is newer than GitHub's** (159 against 153, seen 2026-12-23), so a test can be green here and red there. In a cloud session, `CHROMIUM_HEADLESS_SHELL=playwright` in front of the command runs the version GitHub has. Use it for every browser run.
 - Never call a red result a flake. Reproduce it, find the cause, and fix the cause (with `--trace on` only for the failing test).
 - Seen flaky once, cause not found: the last chest's Collect in `hud.spec.ts` (#646) and the load-budget `@timing` test (first seen with PR #544). If one fails again, make it a root-cause task, not a pass on rerun. (`arabic-words.spec.ts`, “sentence-long choices stack”, first seen with PR #538: its cause was rounds drawn from short words; the test now gives only sentences.)
 - A bug fix starts with a test that fails without the fix. Tests are deterministic and test behavior.

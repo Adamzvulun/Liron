@@ -1,8 +1,8 @@
-import { isAuthApiError, isAuthSessionMissingError, type Session } from '@supabase/supabase-js';
+import { isAuthApiError, isAuthSessionMissingError, type Session } from '@supabase/auth-js';
 import type { Db } from './db.ts';
 
 // One other account kept on this device (#925, ADR 0067): the learning account and the keeper's
-// account switch in a tap. It is kept in localStorage, where supabase-js keeps the current
+// account switch in a tap. It is kept in localStorage, where auth-js keeps the current
 // session, and nowhere else: the tokens go from this device to the same sign-in service only.
 
 const KEY = 'waymark-other-account';
@@ -122,7 +122,7 @@ export type AccountClient = Pick<Db, 'auth'>;
 /** Clients whose page is reloading to leave an account: until it does, it still shows that one. */
 const left = new WeakSet<AccountClient>();
 
-/** Where supabase-js keeps the signed-in session. */
+/** Where auth-js keeps the signed-in session. */
 const SESSION_KEY = /^sb-.+-auth-token$/;
 const sessionKeys = () =>
   Array.from({ length: localStorage.length }, (_, n) => localStorage.key(n) ?? '').filter((k) =>
@@ -186,7 +186,7 @@ export function deviceStorage() {
     localStorage.setItem(`${KEY}-probe`, '');
     localStorage.removeItem(`${KEY}-probe`);
   } catch {
-    return undefined; // storage blocked: supabase-js then keeps the session in memory
+    return undefined; // storage blocked: auth-js then keeps the session in memory
   }
   return {
     getItem: (k: string) => localStorage.getItem(k),

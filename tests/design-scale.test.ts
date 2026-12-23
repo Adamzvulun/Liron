@@ -13,7 +13,7 @@ const LEFT: Record<string, [fonts: number, radii: number, pills: number]> = {
   'src/core/admin/keeper.css': [2, 0, 0],
   'src/core/auth/auth.css': [1, 0, 0],
   'src/core/avatar/wardrobe.css': [5, 2, 0],
-  'src/core/city/city.css': [9, 6, 1],
+  'src/core/city/city.css': [6, 5, 1],
   'src/core/city/finale.css': [0, 1, 0],
   'src/core/fellowship/fellowship.css': [0, 2, 0],
   'src/core/guide/guide.css': [6, 1, 0],
