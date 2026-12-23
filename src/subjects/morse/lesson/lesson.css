@@ -95,6 +95,10 @@
   margin-inline: auto;
 }
 
+.lesson__meet {
+  min-width: 0;
+}
+
 .lesson__start,
 .lesson__meet {
   width: min(100%, 760px);
@@ -189,6 +193,9 @@
 .lesson__choices {
   display: flex;
   gap: 14px;
+  /* Three 96 px boxes are wider than a 320 px phone's card, so there they narrow (#1251):
+     this, and no minimum width on the card around them. */
+  max-width: 100%;
   margin: 4px 0 16px;
 }
 

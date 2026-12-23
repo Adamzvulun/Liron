@@ -388,6 +388,7 @@ function Copy({
   const [attempts, setAttempts] = useState<WordAttempt[]>([]);
   const player = useRef<MorsePlayer | null>(null);
   const started = useRef(0);
+  const answeredAt = useRef(0);
   /** Counts plays, so only the latest one's end lets you type. */
   const plays = useRef(0);
   const word = words[n];
@@ -421,6 +422,7 @@ function Copy({
     const copy = typedNow.current;
     if (!word || step !== 'typing' || !copy) return;
     setAttempts((a) => [...a, { word, typed: copy, again }]);
+    answeredAt.current = performance.now();
     setStep('answered');
   }, [word, step, again]);
 
@@ -522,7 +524,13 @@ function Copy({
       </div>
       {answered ? (
         <div className="lesson__actions">
-          <Button onClick={next}>
+          <Button
+            onClick={(e) => {
+              // As in Panel: a double tap's second tap on Answer can land here. Keys work at once.
+              if (e.detail > 0 && e.timeStamp - answeredAt.current < 400) return;
+              next();
+            }}
+          >
             {n + 1 >= words.length ? (watch ? 'End the watch' : 'See the round') : 'Next word'}
           </Button>
         </div>
