@@ -51,7 +51,13 @@ describe('the walk to a door (task 4.6)', () => {
   it('goes part of the way toward the door at the path’s end, up or down, never far', async () => {
     const { stepToward, AVATAR_SPOT, SQUARE } = await import('./layout.ts');
     const { x, feetY } = AVATAR_SPOT;
-    // The Notice Board's door is below the compass: the walk goes down to it.
+    // A door below the compass is walked down to (the Notice Board's, on the picture).
+    expect(
+      stepToward([
+        [x, feetY],
+        [x - 50, feetY + 100],
+      ]),
+    ).toEqual({ dx: -20, dy: 40 });
     const board = stepToward(SQUARE.places.board.path);
     expect(board.dx).toBeLessThan(0);
     expect(board.dy).toBeGreaterThan(0);

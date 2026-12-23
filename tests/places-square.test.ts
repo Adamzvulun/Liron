@@ -2,7 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import places from '../src/assets/places/places.json';
-import { FRIEND_SPOTS, PLAQUES } from '../src/core/city/layout.ts';
+import { AVATAR_SPOT, FRIEND_SPOTS, NOUR_SPOT, PLAQUES } from '../src/core/city/layout.ts';
 
 // What art/draw.py writes for the app to lay over the square's picture (#1040).
 const { stage } = places.square;
@@ -66,6 +66,13 @@ describe("the square's stage (#1040)", () => {
         `${spot}`,
       ).toBe(false);
     }
+  });
+
+  it('is where the app stands you, Nour and your friends', () => {
+    const spot = ({ x, feetY }: { x: number; feetY: number }) => [x, feetY];
+    expect(spot(AVATAR_SPOT)).toEqual(stage.you);
+    expect(spot(NOUR_SPOT)).toEqual(stage.nour);
+    expect(FRIEND_SPOTS.map(spot)).toEqual(stage.friends);
   });
 
   it('strings the bunting across the stage', () => {
