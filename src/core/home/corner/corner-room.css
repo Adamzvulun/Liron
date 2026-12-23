@@ -40,14 +40,30 @@
   outline: none;
 }
 
-.corner__loading {
+/* The waiting line over the room, and its button when it is late: the taps beside them go through. */
+.corner > .place-wait {
   position: absolute;
   inset: 45% 16px auto;
-  width: fit-content;
-  margin: 0 auto;
+  pointer-events: none;
+}
+
+/* Late, it takes the screen under the way back and scrolls: large text doesn't fit otherwise. */
+.corner > .place-wait:has(button) {
+  inset: 4rem 16px 0;
+  justify-content: safe center;
+  overflow-y: auto;
+  padding-block: var(--space-3);
+  pointer-events: auto;
+}
+
+/* Or the flex column squeezes them instead of scrolling. */
+.corner > .place-wait > * {
+  flex-shrink: 0;
+}
+
+.corner__loading {
   padding: 8px 16px;
   background: var(--ground); /* the floor can be in before the walls */
-  pointer-events: none;
 }
 
 /* A line about a failure has a strip of its own under the room, and the way back one above it: a
