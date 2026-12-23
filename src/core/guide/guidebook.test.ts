@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { subjects } from '../../subjects/index.ts';
+import { FRIEND_SPOTS } from '../city/layout.ts';
 import { ROOM } from '../home/layout.ts';
 import { fill, NUMBERS } from './numbers.ts';
 import { GUIDEBOOK } from './words.ts';
@@ -11,6 +12,11 @@ const page = (id: string) => {
   if (!found) throw new Error(`No page ${id}`);
   return found;
 };
+/** Everything a page says, in reading order. */
+const whole = (id: string) => {
+  const { lede, parts = [], facts = [] } = page(id);
+  return [lede, ...parts.flatMap((p) => [p.title, p.text]), ...facts].join(' ');
+};
 
 describe('the Guidebook', () => {
   it('has a page for every place on the square and the Arena', () => {
@@ -20,35 +26,43 @@ describe('the Guidebook', () => {
   });
 
   it('explains every number in the top bar', () => {
-    expect(page('xp').text).toMatch(/XP/);
-    expect(page('gold').text).toMatch(/Gold/);
-    expect(page('gold').text).toMatch(/[Gg]ems/);
-    expect(page('streak').text).toMatch(/streak/);
-    expect(page('goal').text).toMatch(/daily goal|each day/);
+    expect(whole('xp')).toMatch(/XP/);
+    expect(whole('gold')).toMatch(/Gold/);
+    expect(whole('gold')).toMatch(/[Gg]ems/);
+    expect(whole('streak')).toMatch(/streak/);
+    expect(whole('goal')).toMatch(/daily goal|each day/);
   });
 
   it('gives every guild with a hall a chapter of its own', () => {
     for (const s of subjects.filter((s) => s.building)) expect(s.guidebook).toBeDefined();
   });
 
-  it('fills every page’s numbers from the code, and keeps each to two to five sentences', () => {
+  it('opens every page with one or two sentences, and keeps each fact to one', () => {
     for (const c of GUIDEBOOK.chapters) {
-      const text = fill(c.text);
-      expect(text).not.toMatch(/[{}]/);
-      expect(sentences(text)).toBeGreaterThanOrEqual(2);
-      expect(sentences(text)).toBeLessThanOrEqual(5);
+      expect(['city', 'earn', 'know']).toContain(c.group);
+      expect(c.lede).toBeDefined();
+      expect(sentences(c.lede)).toBeLessThanOrEqual(2);
+      for (const fact of c.facts ?? []) expect(sentences(fact)).toBe(1);
     }
   });
 
+  it('fills every page’s numbers from the code', () => {
+    for (const c of GUIDEBOOK.chapters) expect(fill(whole(c.id))).not.toMatch(/[{}]/);
+  });
+
   it('quotes the numbers as the code sets them', () => {
-    expect(fill(page('streak').text)).toContain(`costs ${NUMBERS.shieldPrice} gold`);
+    expect(fill(whole('streak'))).toContain(`costs ${NUMBERS.shieldPrice} gold`);
     expect(NUMBERS.shieldPrice).toBeGreaterThan(0);
-    expect(fill(page('market').text)).toContain(`from ${NUMBERS.cheapestWare} gold`);
-    expect(fill(page('gold').text)).toContain(`${NUMBERS.roofPrice} gems`);
+    expect(fill(whole('market'))).toContain(`from ${NUMBERS.cheapestWare} gold`);
+    expect(fill(whole('gold'))).toContain(`${NUMBERS.roofPrice} gems`);
+  });
+
+  it('says how many friends the square has room for', () => {
+    expect(fill(whole('fellowship'))).toContain(`Up to ${FRIEND_SPOTS.length} friends stand`);
   });
 
   it('covers the home: walking, its four pieces, decorating, the caps and visits (#445)', () => {
-    const text = fill(page('house').text);
+    const text = fill(whole('house'));
     for (const said of [/tap the floor/, /cupboard/, /desk/, /shelf/, /letterbox/, /Decorate/])
       expect(text).toMatch(said);
     expect(text).toContain(`up to ${ROOM.caps.floor} pieces on the floor and ${ROOM.caps.wall}`);
