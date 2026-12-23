@@ -174,3 +174,42 @@ describe('delete_my_account (#500)', () => {
     await as(B, 'select delete_my_account()');
   });
 });
+
+describe('the request to join the testing goes with the account (#1166)', () => {
+  const asked = async () =>
+    (
+      await db.query<{ email: string }>('select email from testing_requests order by email')
+    ).rows.map((r) => r.email);
+  const ask = (email: string) =>
+    db.query('select request_testing($1, $2, null)', ['Someone', email]);
+
+  it('the player’s own delete takes it, whatever the case of the address; others stay', async () => {
+    await ask('BASMA@X.COM');
+    await ask('other@x.com');
+    await as(B, 'select delete_my_account()');
+    expect(await asked()).toEqual(['other@x.com']);
+  });
+
+  it('a player who never asked, or has no email, deletes as before', async () => {
+    await ask('other@x.com');
+    await db.query('update auth.users set email = null where id = $1', [C]);
+    await as(B, 'select delete_my_account()');
+    await as(C, 'select delete_my_account()');
+    expect(await count('select 1 from auth.users where id in ($1, $2)', [B, C])).toBe(0);
+    expect(await asked()).toEqual(['other@x.com']);
+  });
+
+  it('the keeper’s delete takes it too, by a role that can’t touch the requests', async () => {
+    await ask('ann@example.com');
+    await ask('other@x.com');
+    await db.query('update auth.users set email = $2 where id = $1', [B, 'Ann@Example.com']);
+    // As Supabase's Auth server deletes (the dashboard, and api/admin.ts through it).
+    await db.exec(`create role auth_server nologin;
+      grant usage on schema auth to auth_server;
+      grant select, delete on auth.users to auth_server;
+      set role auth_server`);
+    await db.query('delete from auth.users where id = $1', [B]);
+    await db.exec('reset role');
+    expect(await asked()).toEqual(['other@x.com']);
+  });
+});

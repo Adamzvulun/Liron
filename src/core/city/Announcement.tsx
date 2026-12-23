@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { Button } from '../ui/Button.tsx';
 import { loadAnnouncement, type Message } from './loadAnnouncement.ts';
 
@@ -33,7 +33,7 @@ export function AnnouncementCard({
   );
 }
 
-export function Announcement({ client }: { client: Pick<SupabaseClient, 'from'> | null }) {
+export function Announcement({ client }: { client: Pick<Db, 'from'> | null }) {
   const [message, setMessage] = useState<Message | null>(null);
   useEffect(() => {
     if (!client) return;

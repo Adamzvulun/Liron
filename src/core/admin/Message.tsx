@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import { send } from './messageApi.ts';
 
 export const MAX_TEXT = 280;
 export const MAX_DAYS = 30;
-type Client = Pick<SupabaseClient, 'rpc'>;
+type Client = Pick<Db, 'rpc'>;
 type Note = 'posted' | 'cleared' | 'failed' | null;
 
 const NOTES = {

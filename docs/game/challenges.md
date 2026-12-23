@@ -42,11 +42,11 @@ sent ──▶ answered      (the friend played a round after it was sent)
 ## 4. On screen
 
 - **After a rush or a Codebook round** (only for a player with a friend), a line under the result says "Challenge a friend with this score", with the friends to pick from. Sending says "Sent to Basma."
-- **The Arena (`/arena`)** gets its own painted backdrop: sand, stone tiers and banners. It holds:
+- **The Arena (`/arena`)** stands in its own picture: the amphitheater from inside, by day, with sand, stone tiers and banners (ADR 0071). It holds:
   - **For you:** "Adam challenges you to a callsign rush: 534" with **Take it on** (it opens the rush, and the next rush you finish in that tab answers it) and **Let it go**.
   - **Yours:** the challenges you sent, with their state.
   - **Done:** finished challenges, each as two scores side by side with the bests ("Adam 534 · best 610 / You 498 · best 498"). The higher number gets no crown. A player who beat their own best gets a small line saying so.
-  - **With no friends:** one line saying the Arena is for friends, and how to add one (Your House).
+  - **With no challenges yet** (#1000): two short lines and one button. With a friend it says nobody wins or loses and starts a challenge (it opens the Codebook), or, while the Codebook is locked, says the Gatekeeper opens it and goes to the Signal Tower; with none it goes to the Fellowship in Your House.
 - **The sign** on the square stops saying "Locked". The Arena is a place like the others: walking in opens `/arena`.
 
 ## 5. Tests

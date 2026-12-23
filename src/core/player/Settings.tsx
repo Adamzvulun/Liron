@@ -8,6 +8,7 @@ import { GUIDEBOOK_PATH } from '../guide/context.ts';
 import { MAX_NAME_LENGTH } from '../progress/store.ts';
 import { setSound, useSoundSettings } from '../sound/sound.ts';
 import { BackLink } from '../ui/BackLink.tsx';
+import { useTitle } from '../useTitle.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import type { PlayerState } from './player.ts';
@@ -56,13 +57,7 @@ export function SettingsPage({
   // A new screen takes focus, as the place screens do; the gear that opened it is gone.
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
-  // The tab and the history list name the page, not only the app.
-  useEffect(() => {
-    document.title = 'Settings – Waymark';
-    return () => {
-      document.title = 'Waymark';
-    };
-  }, []);
+  useTitle('Settings');
   const name = state.profile?.displayName ?? '';
   // No account action during a switch: a sign-out would not be heard (useAuth), and the rest
   // would act on the account being left (#1111).

@@ -1,5 +1,5 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { endKept } from '../auth/accounts.ts';
+import type { Db } from '../auth/db.ts';
+import { asOwner, endKept } from '../auth/accounts.ts';
 import { signInRefused } from '../auth/signIn.ts';
 
 // Take your data and leave (task 10.2, #500): the player's own rows, read with their own session
@@ -72,7 +72,7 @@ export const NOT_INCLUDED: Record<string, string> = {
 const PAGE = 1000;
 
 /** The player's own rows, by table (and the lists friends wrote to them). Throws if any read fails. */
-export async function readMyData(client: SupabaseClient): Promise<Record<string, unknown>> {
+export async function readMyData(client: Db): Promise<Record<string, unknown>> {
   const data: Record<string, unknown> = {};
   for (const [table, ...order] of MY_TABLES) {
     const rows: unknown[] = [];
@@ -117,16 +117,14 @@ export const deleteWordOk = (typed: string) => typed.trim() === DELETE_WORD;
  * Deletes the signed-in account after asking for the password again; null when it's gone, else
  * what to tell the player. Nothing is deleted unless the password was right. There is no undo.
  */
-export async function deleteAccount(
-  client: SupabaseClient,
-  password: string,
-): Promise<string | null> {
+export async function deleteAccount(client: Db, password: string): Promise<string | null> {
   try {
     const { data } = await client.auth.getSession();
     const user = data.session?.user;
     const email = user?.email;
     if (!user || !email) return 'Sign in again first, then try once more.';
-    const again = await client.auth.signInWithPassword({ email, password });
+    // Answered after a Sign out or a Switch, it rejects: nothing is signed back in or deleted.
+    const again = await asOwner(() => client.auth.signInWithPassword({ email, password }));
     if (again.error)
       return again.error.code === 'invalid_credentials' || again.error.status === 400
         ? 'That password isn’t right.'
@@ -136,8 +134,13 @@ export async function deleteAccount(
     // The account is gone: whatever fails now must not say otherwise.
     try {
       endKept(user.id); // at once: another tab's switch may hold useAuth back
-      // Read by the page that follows, which says goodbye.
-      globalThis.sessionStorage?.setItem(GOODBYE_KEY, '1');
+      // Read by the page that follows, which says goodbye. With site data blocked it throws, and
+      // signing out must still follow (#1210).
+      try {
+        globalThis.sessionStorage?.setItem(GOODBYE_KEY, '1');
+      } catch (e) {
+        console.error('Waymark: keeping the goodbye note failed', e);
+      }
       await client.auth.signOut({ scope: 'local' });
     } catch {
       // The login is already deleted; the next page load finds no session.
@@ -149,7 +152,7 @@ export async function deleteAccount(
 }
 
 /** What Settings' last rows call, bound to the signed-in client. */
-export const supabaseAccount = (client: SupabaseClient) => ({
+export const supabaseAccount = (client: Db) => ({
   download: () =>
     readMyData(client).then(
       (data) => {

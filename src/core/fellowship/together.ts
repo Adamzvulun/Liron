@@ -2,7 +2,7 @@
 // (migration 20270102000000_fellowship_quests_and_gifts.sql); this file reads what it says and
 // makes the words.
 
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 
 /** This week's quest for you and your friends together. */
 export interface FellowshipQuest {
@@ -175,7 +175,7 @@ const PROBLEMS: readonly TogetherProblem[] = [
   'collected',
 ];
 
-export function supabaseTogether(client: SupabaseClient): TogetherSource {
+export function supabaseTogether(client: Db): TogetherSource {
   const call = async (fn: string, args?: Record<string, unknown>) => {
     const { data, error } = await client.rpc(fn, args);
     if (error) {

@@ -60,6 +60,17 @@ export const GUIDEBOOK = z
     title: z.string().min(1),
     tour: z.string().min(1),
     go: z.string().min(1),
+    /** Who keeps the book, under its title. */
+    kept: z.string().min(1),
+    /** The contents' headings. The guilds' pages come from the subjects, not from `chapters`. */
+    groups: z.object({
+      city: z.string().min(1),
+      guilds: z.string().min(1),
+      earn: z.string().min(1),
+      know: z.string().min(1),
+    }),
+    /** The heading over a page's facts. */
+    facts: z.string().min(1),
     chapters: z.array(Chapter).min(1),
   })
   .parse(pack.items.find((i) => i.id === 'guidebook')?.data);
