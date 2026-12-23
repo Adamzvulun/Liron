@@ -43,7 +43,7 @@ A step he must do himself is checked against today's code and pages first, then 
 
 - **You plan, the agents build.** A hook refuses your edits outside `docs/` and `.claude/`. Do yourself what takes a handful of tool calls: planning, decisions, GitHub, merging. The hardest design questions are yours too.
 - **Brief them like colleagues:** the goal, the issue's text, the files and callers that matter, what is already known, what done looks like. Size a task to one area with its tests.
-- **As many at once as the work allows** (Adam: "Not just one. Multitask."). Every issue in the ask that waits for nothing and overlaps no other in files or interfaces starts now, each with its own git worktree, branch and `E2E_PORT`; one hard fix never holds up the rest. Commit and push each when its builder reports. Merge one at a time.
+- **As many at once as the work allows** (Adam: "Not just one. Multitask."). Every issue in the ask that waits for nothing, and overlaps nothing started but not yet merged in files or interfaces, starts now, each with its own git worktree, branch and `E2E_PORT`; one hard fix never holds up the rest. Commit and push each when its builder reports. Merge one at a time.
 - **Never a stand-in.** If an agent type is missing, the session started without the repo's setup: say so and stop.
 - **A finding goes back to the builder,** not to Adam.
 
