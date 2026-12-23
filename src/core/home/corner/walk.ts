@@ -29,6 +29,11 @@ const GROUND = 0.15;
 /** Stage px a swinging foot lifts, and the body rises over a planted one. */
 const LIFT = 10;
 const BOB = 4;
+/**
+ * Stage px a second a boot rises or falls at most: a little over the steepest ordinary step (366,
+ * the first and last of a walk), so only a step cut very short is held back.
+ */
+const FALL = 370;
 /** How much of a leg's way a hand goes: more, and the arms flap. */
 const SWING = 0.35;
 /** From a shoulder down to its hand, in the art's px. */
@@ -76,6 +81,8 @@ export interface Walk {
   stride: Stride;
   /** Ms not yet walked, less than a `TICK`. */
   owed: number;
+  /** Stage px each foot is off the floor: it follows its step, no faster than `FALL`. */
+  up: readonly [number, number];
 }
 
 interface View {
@@ -172,6 +179,7 @@ export const standing = (cell: Cell): Walk => ({
   v: 0,
   stride: { foot: 0, from: 0, to: 0, a: 0, b: 0, held: 0 },
   owed: 0,
+  up: [0, 0],
 });
 
 // The first square the body can still stop at, so a new way never brakes it at once, with both
@@ -192,6 +200,20 @@ const footAt = (stride: Stride, s: number) => {
   const u = progress(stride, s);
   return stride.from + (stride.to - stride.from) * u * u * (3 - 2 * u);
 };
+
+/** Each foot's height a `TICK` on. */
+const raise = (up: Walk['up'], stride: Stride, s: number): Walk['up'] => {
+  const u = progress(stride, s);
+  const most = FALL * SECONDS;
+  const next = (foot: 0 | 1) => {
+    const aim = stride.foot === foot && u < 1 ? Math.sin(Math.PI * u) * LIFT : 0;
+    return Math.min(up[foot] + most, Math.max(up[foot] - most, aim));
+  };
+  return [next(0), next(1)];
+};
+
+/** Still on the way, or a boot still coming down. */
+const going = (s: number, end: number, [left, right]: Walk['up']) => s < end || left + right > 0;
 
 /** The farthest along the way of the body and its two feet. */
 const reached = ({ s, stride }: Walk) => Math.max(s, stride.held, footAt(stride, s));
@@ -270,24 +292,28 @@ export function walkTo(walk: Walk, path: readonly Cell[]): Walk {
 /** `ms` of the caller's clock later. At most a tenth of a second: a tab that was away doesn't leap. */
 export function advance(walk: Walk, ms: number): Walk {
   const end = lay(walk.route).length;
-  let { s, v, stride } = walk;
+  let { s, v, stride, up } = walk;
   let owed = walk.owed + Math.min(Math.max(ms, 0), 100);
-  while (owed >= TICK && s < end) {
+  while (owed >= TICK && going(s, end, up)) {
     owed -= TICK;
-    v = Math.min(TOP, v + PULL * SECONDS, Math.sqrt(2 * PULL * (end - s)));
-    s += v * SECONDS;
-    if (end - s < 1e-3) s = end;
-    stride = step(stride, s, end);
+    // There already, with a boot still coming down: the speed it got there with is kept till then.
+    if (s < end) {
+      v = Math.min(TOP, v + PULL * SECONDS, Math.sqrt(2 * PULL * (end - s)));
+      s += v * SECONDS;
+      if (end - s < 1e-3) s = end;
+      stride = step(stride, s, end);
+    }
+    up = raise(up, stride, s);
   }
-  if (s >= end) [v, owed] = [0, 0];
-  return { ...walk, s, v, stride, owed };
+  if (!going(s, end, up)) [v, owed] = [0, 0];
+  return { ...walk, s, v, stride, owed, up };
 }
 
 /** At the end of the way at once: reduced motion. */
 export function arrive(walk: Walk): Walk {
   const end = lay(walk.route).length;
   const stride = { foot: 0 as const, from: end, to: end, a: end, b: end, held: end };
-  return { ...walk, s: end, v: 0, owed: 0, stride };
+  return { ...walk, s: end, v: 0, owed: 0, up: [0, 0], stride };
 }
 
 /** Milliseconds until it arrives: ask after `walkTo`, to open a piece then or at once. */
@@ -308,17 +334,16 @@ function hopAt([x, y]: Pt) {
   return HOP * Math.sin(((Math.PI / 2) * Math.max(0, off - GROUND)) / (0.5 - GROUND)) ** 2;
 }
 
-export function pose({ route, s, v, stride }: Walk): Pose {
+export function pose({ route, s, v, stride, up }: Walk): Pose {
   const here = along(route, s);
   const { dir } = here;
   const body = view(here);
   const { at, side, flip } = body;
   const end = lay(route).length;
-  const moving = s < end;
+  const moving = going(s, end, up);
   const [x, y] = floorPoint(...at);
   const near = Math.min(Math.abs(s - stride.held), 0.5);
   const bob = moving ? -BOB * (v / TOP) * Math.cos(Math.PI * near) ** 2 : 0;
-  const u = progress(stride, s);
   const places = [0, 1].map((foot) =>
     stride.foot === foot ? footAt(stride, s) : moving ? stride.held : end,
   );
@@ -339,8 +364,7 @@ export function pose({ route, s, v, stride }: Walk): Pose {
   const leg = (name: Leg, foot: 0 | 1) => {
     const { hip, sole } = LEGS[side][name];
     const [dx, dy] = inArt(along(route, places[foot] as number).at);
-    const lift = stride.foot === foot ? Math.sin(Math.PI * u) * LIFT : 0;
-    return hung(hip, sole[1] - hip[1], dx, dy - (lift + bob) / UNIT);
+    return hung(hip, sole[1] - hip[1], dx, dy - (up[foot] + bob) / UNIT);
   };
   // Each arm goes with the other side's leg, the way you walk.
   const onward = inArt([at[0] + dir[0], at[1] + dir[1]]);
