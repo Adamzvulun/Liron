@@ -172,6 +172,8 @@ it('lays each of the lamp room’s cut-outs over its own thing, and no other’s
       expect(bottom, `${cut} reaches the foot of its thing`).toBeGreaterThanOrEqual(b);
       // The door's stone arch stays as it is, so `open` is narrower and lower than its box.
       if (cut !== 'open') expect([left <= l, top <= t, right >= r]).toEqual([true, true, true]);
+      // Narrower still, and the shut door would show beside the open one.
+      else expect((right - left) / (r - l), 'the share of the door').toBeGreaterThanOrEqual(0.9);
     }
   }
 });
