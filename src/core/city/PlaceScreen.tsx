@@ -73,6 +73,7 @@ export function PlaceScreen({
     <main
       className={`place-screen${wide ? ' place-screen--wide' : ''}`}
       data-ground={GROUND[place]}
+      data-place={place}
       // A hall's sounds are its lessons: no clicks over them (task 4.6).
       data-sound={resident ? 'quiet' : undefined}
       style={{ borderTopColor: resident?.guildColor }}

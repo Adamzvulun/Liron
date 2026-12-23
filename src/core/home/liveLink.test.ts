@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { describe, expect, it, vi } from 'vitest';
 import {
   Gathering,
@@ -97,45 +97,51 @@ describe('the lines of a house', () => {
     >();
     const client = {
       auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }) },
-      realtime: { setAuth: async () => {} },
-      channel: (topic: string) => {
-        const c = {
-          handlers: new Map<string, (m: { payload: unknown }) => void>(),
-          onStatus: (() => {}) as (s: string) => void,
-          sent: [] as { event: string; payload: unknown }[],
-          state: 'joining',
-          removed: false,
-        };
-        channels.set(topic, c);
-        const ch = {
-          get state() {
-            return c.state;
-          },
-          on: (_t: string, { event }: { event: string }, f: (m: { payload: unknown }) => void) => {
-            c.handlers.set(event, f);
-            return ch;
-          },
-          subscribe: (f: (s: string) => void) => {
-            c.onStatus = (s) => {
-              c.state = s === 'SUBSCRIBED' ? 'joined' : 'closed';
-              f(s);
-            };
-            return ch;
-          },
-          send: async ({ event, payload }: { event: string; payload: unknown }) => {
-            c.sent.push({ event, payload });
-            return 'ok';
-          },
-          topic,
-        };
-        return ch;
-      },
-      removeChannel: async (ch: { topic: string }) => {
-        const c = channels.get(ch.topic);
-        if (c) c.removed = true;
-      },
+      live: async () => ({
+        setAuth: async () => {},
+        channel: (topic: string) => {
+          const c = {
+            handlers: new Map<string, (m: { payload: unknown }) => void>(),
+            onStatus: (() => {}) as (s: string) => void,
+            sent: [] as { event: string; payload: unknown }[],
+            state: 'joining',
+            removed: false,
+          };
+          channels.set(topic, c);
+          const ch = {
+            get state() {
+              return c.state;
+            },
+            on: (
+              _t: string,
+              { event }: { event: string },
+              f: (m: { payload: unknown }) => void,
+            ) => {
+              c.handlers.set(event, f);
+              return ch;
+            },
+            subscribe: (f: (s: string) => void) => {
+              c.onStatus = (s) => {
+                c.state = s === 'SUBSCRIBED' ? 'joined' : 'closed';
+                f(s);
+              };
+              return ch;
+            },
+            send: async ({ event, payload }: { event: string; payload: unknown }) => {
+              c.sent.push({ event, payload });
+              return 'ok';
+            },
+            topic,
+          };
+          return ch;
+        },
+        removeChannel: async (ch: { topic: string }) => {
+          const c = channels.get(ch.topic);
+          if (c) c.removed = true;
+        },
+      }),
     };
-    return { client: client as unknown as SupabaseClient, channels };
+    return { client: client as unknown as Db, channels };
   }
 
   it('a host opens a line to each friend, answers a newcomer and walks for them', async () => {

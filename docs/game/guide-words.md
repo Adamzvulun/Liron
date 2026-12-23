@@ -174,7 +174,7 @@ Download my data and Delete my account are in Settings, under Account.
 
 - **Download my data:** Saves one file with your progress, reviews, room and notes, yours to keep.
 - **Your chats:** Whole chats aren’t saved. Some of your words are, and they’re in the file: your names and town, the last 3 things you said to each regular at the inn, the last 3 pieces of news you keyed to each operator in the Radio Room, your line in each Coach’s tip kept for practice, and song words you fixed.
-- **Delete my account:** Removes your account, progress, reviews, room and notes for good. It asks for your password and the word DELETE first, and can’t be undone.
+- **Delete my account:** Removes your account, progress, reviews, room and notes for good, and any request to join the testing made with your email. It asks for your password and the word DELETE first, and can’t be undone.
 
 - The crash log isn’t in the downloaded file.
 - Your friends keep their own things and lose you from their list.

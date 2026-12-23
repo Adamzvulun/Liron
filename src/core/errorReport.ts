@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from './auth/db.ts';
 import { supabase } from './auth/supabase.ts';
 
 // Our own error log (task 10.1, #499; ADR 0058). A crash sends the message, the first 10 stack
@@ -16,7 +16,7 @@ const redact = (text: string) =>
 const sent = new Set<string>();
 
 /** Never throws, never waits for the page, and stays quiet when signed out. */
-export function reportError(error: unknown, client: SupabaseClient | null = supabase): void {
+export function reportError(error: unknown, client: Db | null = supabase): void {
   try {
     if (!client) return;
     const e = error instanceof Error ? error : undefined;

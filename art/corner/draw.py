@@ -9,6 +9,10 @@ ART=Path(__file__).resolve().parents[1]; OUT=ART.parent/'src/assets/corner'
 BOX=(220,0,1400,1010); K=1.6   # pixels of a picture to a stage unit
 WALLS=('plaster','sea-wash','rose-stripe','zellige'); FLOORS=('planks','terracotta','flagstone','dark-oak')
 U=.87; h=3.15; W=10*U; D=14*U   # a square; the walls' height; along the left wall (rows), along the right (columns)
+FACE,TRIM,RISE=.15,.5,.24   # the top trim: how far behind the floor's edge its middle is, its depth, its height
+# how far the walls reach above the floor (stage units, with their ink line) and behind it (squares):
+# the app keeps the lamp's light inside them
+TOP=round((h-.02+RISE)*.8660*1920/21.4); BEHIND=round((FACE+TRIM/2)/U,2)
 
 def scripts():
     """what the pictures are drawn from: tests/corner-pictures.test.ts hashes the same files"""
@@ -55,7 +59,7 @@ def build(part,style):
         pl={'plaster':'#EFCB90','sea-wash':'#A5CBC2','rose-stripe':'#E8BBA6','zellige':'#F3E3C0'}[style]
         def wall(L,holes=()):
             face=plate(0,.15,0,rect(0,-.02,L,h),list(holes),.3,pl,inside=tint(pl,.8))
-            box(0,-.03,0,L,.08,.8,'#8A5530',.8); box(0,-.07,.8,L,.16,.1,DARK,.8); box(0,.15,h-.02,L,.5,.24,DARK)
+            box(0,-.03,0,L,.08,.8,'#8A5530',.8); box(0,-.07,.8,L,.16,.1,DARK,.8); box(0,FACE,h-.02,L,TRIM,RISE,DARK)
             n=int(L/.6); [box(-L/2+L*(j+1)/(n+1),-.075,.1,.03,.02,.7,tint('#8A5530',.7),0) for j in range(n)]
             return face
         def paint(L,face,hidden,hole=None):
@@ -133,7 +137,7 @@ def main():
                 img=picture(str(Path(tmp,'out.exr')),True,2*K,vignette=False).resize((round(BOX[2]*K),round(BOX[3]*K)),Image.LANCZOS)
             img.save(OUT/f'{part}-{style}.avif',quality=60); print(part,style,img.getbbox())
     glow()
-    listing=dict(box=BOX,walls={s:f'walls-{s}.avif' for s in WALLS},floors={s:f'floor-{s}.avif' for s in FLOORS},glow='glow.avif',hash=stamp)
+    listing=dict(box=BOX,top=TOP,behind=BEHIND,walls={s:f'walls-{s}.avif' for s in WALLS},floors={s:f'floor-{s}.avif' for s in FLOORS},glow='glow.avif',hash=stamp)
     (OUT/'corner.json').write_text(json.dumps(listing,indent=2)+'\n')
 
 if __name__=='__main__':
