@@ -27,6 +27,7 @@ describe('the admin gate', () => {
     expect(html).toContain('role="tablist"');
     expect(html.match(/role="tabpanel"/g)).toHaveLength(TABS.length);
     expect(html).not.toContain('Lost?');
+    expect(html).not.toContain('6-digit code');
   });
 
   it('false (or an error, or signed out) shows the lost page and no tabs', () => {

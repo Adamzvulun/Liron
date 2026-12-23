@@ -2,12 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { lampSpots, paintTower, TOWER_STAGE } from './paintTower.ts';
 
 describe('the painted Signal Tower (#33)', () => {
-  it('paints the same room every time', () => {
-    expect(paintTower()).toEqual(paintTower());
-  });
-
-  it('paints every station inside the stage', () => {
-    const { stations } = paintTower();
+  it('paints every station inside the stage, the same every time', () => {
+    const painted = paintTower();
+    expect(paintTower()).toEqual(painted);
+    const { stations } = painted;
     for (const { svg, box } of Object.values(stations)) {
       expect(svg).toContain('<path');
       expect(box.x).toBeGreaterThanOrEqual(0);
