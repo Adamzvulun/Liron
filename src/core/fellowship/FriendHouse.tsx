@@ -1,9 +1,13 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Look } from '../avatar/looks.ts';
 import { PlaceScreen } from '../city/PlaceScreen.tsx';
 import { coziness } from '../home/cozy.ts';
 import { PanelDialog } from '../home/panels.tsx';
-import { parseLayout, STARTER, type Layout, type RoomId } from '../home/layout.ts';
+import { byTheWindow, parseLayout, STARTER, type Layout, type RoomId } from '../home/layout.ts';
+import { CornerRoom } from '../home/corner/CornerRoom.tsx';
+import { CORNER_ROOM } from '../home/corner/decorate.ts';
+import { walkable } from '../home/corner/pictures.ts';
+import type { Friend } from '../home/corner/useFriends.ts';
 import { useGathering, type LiveApi } from '../home/live.ts';
 import { Room } from '../home/Room.tsx';
 import { LeaveNote } from './Notes.tsx';
@@ -80,10 +84,63 @@ export function FriendHouse({
 
   const card = typeof visit === 'object' && visit ? visit.card : null;
   const friend = card?.id ?? null;
-  const [mates, move] = useGathering(live, friend, friend ? [friend] : null);
+  // The corner view (#1026); their roof is today's until #1027.
+  const corner = new URLSearchParams(window.location.search).get('view') === 'corner';
+  const [mates, move] = useGathering(live, friend, friend ? [friend] : null, corner);
   const host = mates.find((m) => m.id === friend);
   const elsewhere = host && host.room !== where;
   const title = card ? `${card.name}’s house` : 'A friend’s house';
+  const theirs = typeof visit === 'object' && visit ? visit.layout : null;
+  const load = useMemo(() => () => Promise.resolve(theirs), [theirs]);
+  // Where they stand in the corner room while they aren't home.
+  const byWindow = useMemo(() => theirs && byTheWindow(walkable(theirs), CORNER_ROOM), [theirs]);
+  const company = !card
+    ? ''
+    : host
+      ? elsewhere
+        ? host.room === 'roof'
+          ? `${card.name} is home, up on the roof.`
+          : `${card.name} is home, down in their room.`
+        : `${card.name} is home.`
+      : '';
+  const roofButton = typeof visit === 'object' && visit?.roof && look && (
+    <button
+      type="button"
+      className="decorate__start"
+      onClick={() => setWhere(where === 'roof' ? 'home' : 'roof')}
+    >
+      {where === 'roof' ? 'Down to their room' : 'Up to their roof'}
+    </button>
+  );
+  if (corner && where === 'home' && card && look && byWindow) {
+    const them = { id: card.id, name: card.name, look: card.look, host: true };
+    const friends: Friend[] = !host
+      ? [{ ...them, at: byWindow, seat: null, still: true }]
+      : host.room === 'home'
+        ? [{ ...them, at: host.at, seat: host.seat }]
+        : [];
+    return (
+      <CornerRoom
+        onLoad={load}
+        look={look}
+        visit={{
+          name: card.name,
+          titles: {
+            trophies: `${card.name}’s trophies`,
+            fellowship: `${card.name}’s letterbox`,
+          },
+        }}
+        panels={{
+          trophies: <Shelf card={card} />,
+          fellowship: <LeaveNote friend={card.id} name={card.name} source={source} />,
+        }}
+        friends={friends}
+        onMove={move}
+        whoIsHome={company}
+        more={roofButton}
+      />
+    );
+  }
   return (
     <PlaceScreen
       place="house"
@@ -124,24 +181,10 @@ export function FriendHouse({
           }}
         />
       )}
-      {typeof visit === 'object' && visit?.roof && look && (
-        <button
-          type="button"
-          className="decorate__start"
-          onClick={() => setWhere(where === 'roof' ? 'home' : 'roof')}
-        >
-          {where === 'roof' ? 'Down to their room' : 'Up to their roof'}
-        </button>
-      )}
+      {roofButton}
       {card && look && (
         <p className="friend-house__company" role="status">
-          {host
-            ? elsewhere
-              ? host.room === 'roof'
-                ? `${card.name} is home, up on the roof.`
-                : `${card.name} is home, down in their room.`
-              : `${card.name} is home.`
-            : ''}
+          {company}
         </p>
       )}
       {panel === 'shelf' && card && (

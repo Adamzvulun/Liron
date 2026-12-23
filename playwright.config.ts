@@ -54,6 +54,7 @@ export const PHONE_SPECS = [
   'square-steady',
   'stations',
   'switch-account',
+  'visiting-live',
   'welcome',
   'wire',
 ];

@@ -19,7 +19,7 @@ export { GONE_AFTER_MS, HERE_EVERY_MS };
 
 /**
  * Sitting: the point on the floor and the row it's drawn at (Room's `seated`). The point is one
- * of today's picture, so the corner view goes by the square sat from and the way faced (#1026).
+ * of today's picture, so the corner view goes by the seat's own square and the way faced (#1026).
  */
 export interface Seat {
   point: Pt;
