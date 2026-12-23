@@ -2,8 +2,7 @@
 // Nour introduces the first place in this list whose moment has come and which hasn't been
 // introduced, and that place wears the "new" mark until the player goes in. Every place stays
 // open the whole time: this only decides what Nour points at next.
-import { PLACE_PATHS, SQUARE, STAGE } from '../city/layout.ts';
-import type { PlaceId } from '../city/layout.ts';
+import { PLACE_PATHS, SQUARE, STAGE, type PlaceId } from '../city/layout.ts';
 import { visitPath } from '../fellowship/fellowship.ts';
 import { CHEAPEST_WARE } from '../player/compass.ts';
 import { GUIDE_IDS } from './seen.ts';

@@ -7,15 +7,17 @@ import { friendCard, signedIn } from './fake-supabase.ts';
 // The speed budget (#137, #315; the numbers and how to read them are in docs/process/CI.md).
 // Five things a player feels, each with a ceiling: how soon the square is drawn, how soon a
 // place can be clicked, how fast the square comes back from a hall, how much script the first
-// visit downloads and how much it downloads in all. Times are taken on a phone-sized window with the CPU slowed 4×, like
+// load downloads and how much the first visit downloads in all. Times are taken on a phone-sized window with the CPU slowed 4×, like
 // the frame budget (city-speed.spec.ts), and compared with a fixed piece of work timed on the
 // same page in the same minutes, because a shared runner can be slow for a whole test.
 
 /**
  * The ceilings (CI.md has the table):
- * - The startup script: 163.5 kB gzipped on 2026-12-23 (1 kB = 1000 bytes; #1063), plus 1.5%. The
- *   database library's live connection and file storage load when first needed (ADR 0072).
- * - The first visit in all: 800.7 kB on a desktop and 815.2 on a phone, which takes the larger
+ * - The first load's script, gzipped (1 kB = 1000 bytes): the entry script and every script
+ *   index.html preloads with it, so a file the build moves out of the entry still counts.
+ *   175.6 kB on 2026-12-23 (the entry is 121.2 of it; #1055), plus 5%. The database library's
+ *   live connection and file storage load when first needed (ADR 0072).
+ * - The first visit in all: 829.0 kB on a desktop and 843.5 on a phone, which takes the larger
  *   picture of the square (2026-12-23), plus 5%.
  * - Drawn and clickable, as multiples of the page's own yardstick (`yardstick()` below):
  *   1.9-2.2× over four runs on 2026-11-17 (best rounds 694-752 ms against 348-366 ms). Places
@@ -25,8 +27,8 @@ import { friendCard, signedIn } from './fake-supabase.ts';
  * would fail at random. The time ceilings are about a third above the slowest reading: they
  * catch a real slowdown (half as slow again as usual) and not the weather.
  */
-const STARTUP_KB = 166;
-const FIRST_VISIT_KB = { desktop: 840, phone: 855 };
+const FIRST_LOAD_KB = 184;
+const FIRST_VISIT_KB = { desktop: 870, phone: 885 };
 const DRAWN = 3;
 const CLICKABLE = 3;
 const RETURN = 2.6;
@@ -77,16 +79,22 @@ const yardstick = (page: Page) =>
 test('the first visit downloads no more script than the budget', () => {
   test.skip(test.info().project.name === 'phone', 'it reads files from dist; once is enough');
   const html = readFileSync('dist/index.html', 'utf8');
-  const src = /<script type="module"[^>]* src="([^"]+)"/.exec(html)?.[1];
-  if (!src) throw new Error('no startup script in dist/index.html');
-  const kb = gzipSync(readFileSync(`dist${src}`)).length / 1000;
-  console.log(`startup script ${kb.toFixed(1)} kB gzipped`);
-  expect(kb).toBeLessThanOrEqual(STARTUP_KB);
+  const scripts = [
+    ...html.matchAll(
+      /<(?:script type="module"|link rel="modulepreload")[^>]* (?:src|href)="([^"]+)"/g,
+    ),
+  ].map((match) => match[1]);
+  // The entry alone would mean the preloads were not found.
+  expect(scripts.length).toBeGreaterThan(1);
+  const kb = scripts.reduce((sum, s) => sum + gzipSync(readFileSync(`dist${s}`)).length, 0) / 1000;
+  console.log(`first load ${kb.toFixed(1)} kB gzipped in ${scripts.length} scripts`);
+  expect(kb).toBeLessThanOrEqual(FIRST_LOAD_KB);
 });
 
 // What the first visit to the signed-in square downloads from our own site (#1055): every file
 // the page asks for until it goes quiet, text (HTML, script, styles, SVG) gzipped as a server
-// sends it and pictures and fonts as they are; the database and its service are not counted.
+// sends it and pictures and fonts as they are. Left out: the database and its service, the headers,
+// the tab icons (the browser asks for them itself) and anything asked for after the page is quiet.
 test('the first visit downloads no more in all than the budget', async ({
   page,
   baseURL,
