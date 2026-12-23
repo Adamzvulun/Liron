@@ -807,6 +807,28 @@ for (const touch of [false, true])
         await expect(page.getByText(`Understand · ${i + 1} of 15`)).toBeVisible();
         await expect(next, `question ${i + 1}`).toHaveCount(0);
       }
+      // At a person's pace the same spot is taken: 600 ms after "Next", a tap there answers.
+      let answered = false;
+      for (let i = 7; i <= 15 && !answered; i++) {
+        await choices.first().click();
+        await next.scrollIntoViewIfNeeded();
+        const at = await next.boundingBox();
+        if (!at) throw new Error('no Next');
+        const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+        await page.mouse.click(x, y);
+        await expect(page.getByText(`Understand · ${i} of 15`)).toBeVisible();
+        const onChoice = await page.evaluate(
+          ([x, y]) => !!document.elementFromPoint(x, y)?.closest('.arabic__choice'),
+          [x, y] as const,
+        );
+        await page.waitForTimeout(600);
+        if (!onChoice) continue;
+        await page.mouse.click(x, y);
+        await expect(next).toBeVisible();
+        await next.click();
+        answered = true;
+      }
+      expect(answered, 'a choice stood where “Next” was').toBe(true);
       // A quick answer somewhere else is taken at once.
       await choices.first().click();
       await next.click();
@@ -818,6 +840,8 @@ for (const touch of [false, true])
 const table = { ...guestState, words: { chapter: 1, cards: ['grammar:no-is'] } };
 
 test('the word to read is shown large, not as body text (#1217)', async ({ page }) => {
+  // A computer's size: a phone's screen shows it at 52px.
+  await page.setViewportSize({ width: 1280, height: 720 });
   await signedIn(page, [], [], table, wordRows);
   await page.goto('/caravanserai?open=words');
   await page.getByRole('button', { name: 'Start a session' }).click();

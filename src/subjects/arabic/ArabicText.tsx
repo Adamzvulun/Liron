@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef } from 'react';
 
 /**
- * A word or line, Arabic or a Hebrew answer (#1217), that shrinks where its widest word wouldn't fit (#1208): large text on a small phone.
- * CSS can't know how wide a word is, so it is measured here, in em; arabic.css does the sizing.
- * The widths go on the parent, which arabic.css makes the size container.
+ * A word or line, Arabic or a Hebrew answer (#1217), that shrinks where its widest word wouldn't
+ * fit (#1208): large text on a small phone. CSS can't know how wide a word is, so it is measured
+ * here, in em; arabic.css does the sizing. The widths go on the parent, which arabic.css makes the
+ * size container.
  */
 export function FitWord({ children }: { children: string }) {
   const ref = useRef<HTMLSpanElement>(null);
