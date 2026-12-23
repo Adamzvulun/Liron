@@ -5,6 +5,7 @@ import { Panel } from '../ui/Panel.tsx';
 import { FlameIcon } from '../player/icons.tsx';
 import { wareName } from '../player/market.ts';
 import { LetterNotes } from './Notes.tsx';
+import { isSample } from './samples.ts';
 import type { Gift } from './together.ts';
 import {
   dayLabel,
@@ -147,7 +148,10 @@ export function Fellowship({
                 {received.map((g) => (
                   <li key={g.id}>
                     {g.name} sent you the {wareName({ id: g.item })}
-                    {today && g.day ? ` · ${dayLabel(g.day, today)}` : ''}. It’s in your wardrobe.
+                    {today && g.day ? ` · ${dayLabel(g.day, today)}` : ''}.{' '}
+                    {isSample(g.from)
+                      ? 'It’s only a sample, so it isn’t in your wardrobe.'
+                      : 'It’s in your wardrobe.'}
                   </li>
                 ))}
               </ul>

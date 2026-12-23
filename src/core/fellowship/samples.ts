@@ -204,6 +204,7 @@ export function samplesFor(client: Client | null) {
             rows: [...rows, ...w.league].sort((a, b) => b.xp - a.xp),
           };
         },
+        gifts: () => beside(real.gifts(), (w) => w.gifts),
         give: async (friendId, item) => {
           if (isSample(friendId)) throw new TogetherError('sample');
           return real.give(friendId, item);

@@ -57,6 +57,11 @@ test('a keeper with no friends unlocks everything, finds the Arena full, and emp
 
   await page.goto('/house#fellowship');
   await expect(page.getByRole('list', { name: 'Your friends' })).toContainText('Sample Basma');
+  await expect(page.getByText('it isn’t in your wardrobe')).toBeVisible();
+  await page.goto('/notice-board');
+  await expect(page.getByText('no gold is paid for it')).toBeVisible();
+  await expect(page.getByText(/Everyone who helps gets/)).toHaveCount(0);
+  await page.goto('/house#fellowship');
   await page.getByRole('link', { name: 'Visit Sample Basma’s house' }).click();
   await expect(page.getByRole('heading', { name: 'Sample Basma’s house' })).toBeVisible();
 

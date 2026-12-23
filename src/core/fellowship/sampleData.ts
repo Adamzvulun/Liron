@@ -7,7 +7,7 @@ import { localDay } from '../road/road.ts';
 import type { Challenge, RoundKind } from './challenges.ts';
 import type { FriendCard, FriendRequest, LetterNote, Milestone } from './fellowship.ts';
 import { SAMPLE_PREFIX } from './samples.ts';
-import type { FellowshipQuest, LeagueRow } from './together.ts';
+import type { FellowshipQuest, Gift, LeagueRow } from './together.ts';
 
 export interface World {
   cards: FriendCard[];
@@ -17,6 +17,8 @@ export interface World {
   challenges: Challenge[];
   feed: Milestone[];
   notes: LetterNote[];
+  /** Gifts for you: shown, never in your wardrobe. */
+  gifts: Gift[];
   /** The room a visit to any sample shows. */
   room: Layout;
   /** The note you left each sample. */
@@ -136,6 +138,7 @@ export function makeWorld(me: string, now: Date): World {
       { id: 9_000_000_001, from: BASMA.id, name: BASMA.name, note: 'tea', day: ago(0) },
       { id: 9_000_000_002, from: OMAR.id, name: OMAR.name, note: 'bye', day: ago(1) },
     ],
+    gifts: [{ id: 9_000_000_101, from: LINA.id, name: LINA.name, item: 'tarboosh', day: ago(1) }],
     room: {
       ...STARTER,
       wallpaper: 'plaster',
@@ -150,7 +153,7 @@ export function makeWorld(me: string, now: Date): World {
       id: 'sample',
       metric: 'minutes',
       target: 300,
-      gold: 40,
+      gold: 0,
       week: monday,
       total: 180,
       mine: 0,

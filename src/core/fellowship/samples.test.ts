@@ -5,6 +5,7 @@ import { parseLayout } from '../home/layout.ts';
 import { noteById } from '../home/notes.ts';
 import { supabaseChallenges, takenOn, takeOn } from './challenges.ts';
 import { supabaseFellowship } from './fellowship.ts';
+import { localDay } from '../road/road.ts';
 import { makeWorld } from './sampleData.ts';
 import { isSample, SAMPLE_PREFIX, samplesFor, samplesShown, setSamples } from './samples.ts';
 import { giftProblem, supabaseTogether } from './together.ts';
@@ -232,6 +233,49 @@ describe('what a sample does on screen', () => {
     const gift = await s.together.give(SAMPLE, 'tarboosh').catch((e: unknown) => e);
     expect(giftProblem(gift, 'Sample Basma')).toContain('only a sample');
     await expect(s.challenges.send(SAMPLE, 'x')).rejects.toMatchObject({ problem: 'sample' });
+  });
+
+  const keeperSources = (rows: Record<string, unknown> = {}) => {
+    on();
+    return sources(fake({ rows }).client);
+  };
+  const day = (ago: number) => {
+    const d = new Date();
+    return localDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() - ago));
+  };
+
+  it('puts notes in your letterbox and a gift by your door', async () => {
+    const s = keeperSources();
+    expect((await s.fellowship.notes()).map((n) => n.name)).toEqual([
+      'Sample Basma',
+      'Sample Omar',
+    ]);
+    expect((await s.together.gifts()).map((g) => g.name)).toEqual(['Sample Lina']);
+  });
+
+  it('merges the feed with yours, newest first', async () => {
+    const mine = { id: 7, who: ME, me: true, kind: 'streak', detail: '7', day: day(1) };
+    const s = keeperSources({ fellowship_feed: [mine] });
+    const feed = await s.fellowship.feed();
+    expect(feed.map((m) => m.day)).toEqual([day(0), day(1), day(1), day(2)]);
+    expect(feed.map((m) => m.id)).toContain(7);
+  });
+
+  it('shows the sample quest, with no gold in it', async () => {
+    const quest = await keeperSources().together.quest();
+    expect(quest).toMatchObject({ id: 'sample', gold: 0 });
+  });
+
+  it('puts your row and the three samples in the league, highest XP first', async () => {
+    const card = { id: ME, name: 'Adam', me: true };
+    const league = await keeperSources({ fellowship: [card] }).together.league();
+    expect(league?.rows.map((r) => [r.name, r.me])).toEqual([
+      ['Sample Basma', false],
+      ['Sample Omar', false],
+      ['Sample Lina', false],
+      ['Adam', true],
+    ]);
+    expect(league?.reward).toBeNull();
   });
 
   it('a sample’s line waits, as for a friend who is away', async () => {
