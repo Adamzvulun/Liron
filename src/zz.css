@@ -1,0 +1,9 @@
+body { margin: 0; background: #e3bf88; font: 13px sans-serif; color: #000; }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.cell { width: 240px; text-align: center; padding: 6px 0; }
+.cell svg { display: block; margin: 0 auto; }
+.small .cell { width: 120px; }
+.tiny .cell { width: 80px; }
+.phone .cell { width: 86px; padding: 2px 0; font-size: 11px; }
+h2 { text-align: center; margin: 8px; font-size: 14px; }
+.edge { border: 1px solid red; } .cell:has(.edge) { width: 140px; } .cell:has(svg[width="420"]) { width: 430px; }
