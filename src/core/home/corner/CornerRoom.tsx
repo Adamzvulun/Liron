@@ -95,8 +95,9 @@ export function CornerRoom({
   more,
 }: {
   where?: RoomId;
-  /** What is in the player's other room; without it (not read yet) there is no Decorate. */
-  elsewhere?: readonly string[] | null;
+  /** What is in the player's other room. Without it there is no Decorate: null while it is being
+   * read, 'unread' when it can't be, which is said here. */
+  elsewhere?: readonly string[] | 'unread' | null;
   /** The room as Decorate left it, to be shown again after a climb. */
   onDecorated?: (room: Layout) => void;
   /** Lies over the room (the roof's offer). */
@@ -133,7 +134,7 @@ export function CornerRoom({
   const uses = visiting ? VISITING : USES;
   // A room that can't be read shows the starter's, and says so: it isn't the player's own.
   const [layout, setLayout] = useState<Layout | null>(null);
-  const [unread, setUnread] = useState(false);
+  const [unreadHere, setUnread] = useState(false);
   useEffect(() => {
     let live = true;
     onLoad(where).then(
@@ -149,6 +150,7 @@ export function CornerRoom({
       live = false;
     };
   }, [onLoad, where]);
+  const unread = unreadHere || elsewhere === 'unread';
 
   // Extras the room does without: unread, the shelf and letterbox stay plain and no line shows.
   const [held, setHeld] = useState<number | null>(null);
@@ -575,9 +577,10 @@ export function CornerRoom({
     .flatMap((p) => (p.shadow && pictures[p.href] ? [p.shadow] : []))
     .join('');
 
-  if (layout && decorating && elsewhere)
+  if (layout && decorating && elsewhere && elsewhere !== 'unread')
     return (
       <CornerDecorate
+        where={where}
         layout={layout}
         owned={owned}
         elsewhere={elsewhere}

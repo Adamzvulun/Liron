@@ -1,5 +1,5 @@
-// Decorating Your House from the corner (#1025): today's Decorate (useDecorating) on the 14 × 10
-// floor of diamonds. A diamond is a button; a drag moves the view and never sets a piece down.
+// Decorating from the corner (#1025, #1027): today's Decorate (useDecorating) on the floor of
+// diamonds of the room or the roof (places.ts). A diamond is a button; a drag moves the view and never sets a piece down.
 // It is a preview and saves nothing until #1029.
 import {
   useEffect,
@@ -14,56 +14,62 @@ import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { Panel } from '../../ui/Panel.tsx';
 import { clamp, pieceAt as pieceOn } from '../decorate.ts';
-import { isFloor, type Layout, type Placed } from '../layout.ts';
+import { isFloor, type Layout, type Placed, type RoomId } from '../layout.ts';
 import type { Cell } from '../path.ts';
 import { StylePickers } from '../StylePickers.tsx';
 import { the, useDecorating } from '../useDecorating.ts';
 import { DEFS, STEPS } from '../uses.ts';
-import { cellName, cellsUnder, CORNER_ROOM, cornerStands, footOf, placeAt } from './decorate.ts';
-import { cellAt, COLS, floorPoint, HALF_H, HALF_W, ROWS } from './grid.ts';
+import { cellName, cellsUnder, cornerStands, footOf, placeAt } from './decorate.ts';
+import { cellAt, floorPoint, HALF_H, HALF_W } from './grid.ts';
 import { artOf, pieceAt } from './hit.ts';
-import { FLOOR_OUTLINE, ROOM_BOX, roomScene, type Drawn } from './pictures.ts';
+import { roomScene, type Drawn } from './pictures.ts';
+import { PLACES } from './places.ts';
 import './decorate.css';
 
-const [BOX_X, BOX_Y, BOX_W, BOX_H] = ROOM_BOX;
-const across = (x: number) => `${((x - BOX_X) / BOX_W) * 100}%`;
-const down = (y: number) => `${((y - BOX_Y) / BOX_H) * 100}%`;
 /** How tall a hanging piece’s button is, on the stage. */
 const HUNG_HIGH = 90;
-const ALL_CELLS: Cell[] = Array.from({ length: COLS * ROWS }, (_, i) => [
-  i % COLS,
-  Math.floor(i / COLS),
-]);
 const diamondPoints = ([c, r]: Cell) =>
   [floorPoint(c, r), floorPoint(c + 1, r), floorPoint(c + 1, r + 1), floorPoint(c, r + 1)].join(
     ' ',
   );
 
 export function CornerDecorate({
+  where,
   layout,
   owned,
   elsewhere,
   onDone,
   onCancel,
 }: {
+  where: RoomId;
   layout: Layout;
   owned: readonly string[];
   elsewhere: readonly string[];
   onDone: (layout: Layout) => void;
   onCancel: () => void;
 }) {
+  const place = PLACES[where];
+  const { cols, rows } = place.grid;
+  const [boxX, boxY, boxW, boxH] = place.box;
+  const across = (x: number) => `${((x - boxX) / boxW) * 100}%`;
+  const down = (y: number) => `${((y - boxY) / boxH) * 100}%`;
+  const cells: Cell[] = Array.from({ length: cols * rows }, (_, i) => [
+    i % cols,
+    Math.floor(i / cols),
+  ]);
   const d = useDecorating({
     layout,
     owned,
+    where,
     elsewhere,
-    room: CORNER_ROOM,
+    room: place.room,
     stands: cornerStands,
   });
   const { held, draft } = d;
   const room = useRef<HTMLDivElement>(null);
   const tray = useRef<HTMLDivElement>(null);
   // The one diamond in the Tab order; the arrows move it.
-  const [cursor, setCursor] = useState<Cell>([Math.floor(COLS / 2), Math.floor(ROWS / 2)]);
+  const [cursor, setCursor] = useState<Cell>([Math.floor(cols / 2), Math.floor(rows / 2)]);
   const diamond = ([c, r]: Cell) =>
     room.current?.querySelector<HTMLElement>(`[data-cell="${c},${r}"]`);
 
@@ -132,7 +138,7 @@ export function CornerDecorate({
     // Where it already stands for, it stays: a double tap doesn't shift it.
     const kept = held.cell && held.cell[0] === cell[0] && held.cell[1] === cell[1];
     const facing = held.at && isFloor(held.at) ? held.at.facing : undefined;
-    const at = kept ? held.at : placeAt(held.def, cell, facing);
+    const at = kept ? held.at : placeAt(held.def, cell, facing, place.room);
     // Out on the floor there is no wall above.
     if (at) d.setDown(at);
     else if (!held.at) d.setDown(null);
@@ -157,9 +163,9 @@ export function CornerDecorate({
     }
     const box = e.currentTarget.firstElementChild?.getBoundingClientRect();
     if (!box) return;
-    const x = BOX_X + ((e.clientX - box.left) / box.width) * BOX_W;
-    const y = BOX_Y + ((e.clientY - box.top) / box.height) * BOX_H;
-    const cell = cellAt(x, y);
+    const x = boxX + ((e.clientX - box.left) / box.width) * boxW;
+    const y = boxY + ((e.clientY - box.top) / box.height) * boxH;
+    const cell = cellAt(x, y, place.grid);
     if (!held) {
       // The piece painted there, front one first; else what its square or button holds.
       const painted = pieceAt(drawn, x, y);
@@ -185,14 +191,14 @@ export function CornerDecorate({
     if (!step) return;
     e.preventDefault();
     const to: Cell = [
-      clamp(cursor[0] + step[0], 0, COLS - 1),
-      clamp(cursor[1] + step[1], 0, ROWS - 1),
+      clamp(cursor[0] + step[0], 0, cols - 1),
+      clamp(cursor[1] + step[1], 0, rows - 1),
     ];
     setCursor(to);
     diamond(to)?.focus();
     if (!held) return;
     const facing = held.at && isFloor(held.at) ? held.at.facing : undefined;
-    const at = placeAt(held.def, to, facing);
+    const at = placeAt(held.def, to, facing, place.room);
     if (at) d.setHeld({ ...held, at, cell: to });
   };
 
@@ -225,14 +231,14 @@ export function CornerDecorate({
     >
       <div className="deco__head">
         <BackLink href="/house">← Back to your house</BackLink>
-        <h1 className="deco__title">Your House</h1>
+        <h1 className="deco__title">{place.title}</h1>
       </div>
       <div className="deco__body">
         <div
           ref={room}
           className="corner__room"
           role="group"
-          aria-label="Your room, decorating. Tap a piece to pick it up, then where it goes. Drag to look around."
+          aria-label={`Your ${place.word}, decorating. Tap a piece to pick it up, then where it goes. Drag to look around.`}
           tabIndex={-1}
           onKeyDown={key}
           onClick={click}
@@ -246,14 +252,15 @@ export function CornerDecorate({
               e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
           }}
         >
-          <div className="deco__plane" style={{ '--w': BOX_W, '--h': BOX_H } as CSSProperties}>
-            <svg className="corner__scene" viewBox={ROOM_BOX.join(' ')} aria-hidden="true">
-              <image href={scene.floor} x={BOX_X} y={BOX_Y} width={BOX_W} height={BOX_H} />
-              <image href={scene.walls} x={BOX_X} y={BOX_Y} width={BOX_W} height={BOX_H} />
+          <div className="deco__plane" style={{ '--w': boxW, '--h': boxH } as CSSProperties}>
+            <svg className="corner__scene" viewBox={place.box.join(' ')} aria-hidden="true">
+              {place.backs(scene).map((href) => (
+                <image key={href} href={href} x={boxX} y={boxY} width={boxW} height={boxH} />
+              ))}
               <clipPath id="deco-floor">
-                <polygon points={FLOOR_OUTLINE} />
+                <polygon points={place.floor} />
               </clipPath>
-              {ALL_CELLS.map((c) => (
+              {cells.map((c) => (
                 <polygon key={c.join()} className="deco__line" points={diamondPoints(c)} />
               ))}
               {scene.hung.map(picture)}
@@ -292,13 +299,13 @@ export function CornerDecorate({
                     style={{
                       left: across(x + w / 2 - wide / 2),
                       top: down(y + h / 2 - HUNG_HIGH / 2),
-                      width: `${(wide / BOX_W) * 100}%`,
-                      height: `${(HUNG_HIGH / BOX_H) * 100}%`,
+                      width: `${(wide / boxW) * 100}%`,
+                      height: `${(HUNG_HIGH / boxH) * 100}%`,
                     }}
                   />
                 );
               })}
-            {ALL_CELLS.map((c) => {
+            {cells.map((c) => {
               const [x, y] = floorPoint(c[0] + 0.5, c[1] + 0.5);
               return (
                 <button
@@ -306,13 +313,13 @@ export function CornerDecorate({
                   type="button"
                   className="deco__cell"
                   data-cell={c.join()}
-                  aria-label={cellName(draft, c)}
+                  aria-label={cellName(draft, c, place.room.door)}
                   tabIndex={c[0] === cursor[0] && c[1] === cursor[1] ? 0 : -1}
                   style={{
                     left: across(x - HALF_W),
                     top: down(y - HALF_H),
-                    width: `${((2 * HALF_W) / BOX_W) * 100}%`,
-                    height: `${(HALF_W / BOX_H) * 100}%`,
+                    width: `${((2 * HALF_W) / boxW) * 100}%`,
+                    height: `${(HALF_W / boxH) * 100}%`,
                   }}
                 />
               );

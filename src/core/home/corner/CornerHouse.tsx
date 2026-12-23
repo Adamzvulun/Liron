@@ -1,10 +1,10 @@
 // Your own house in the corner view: the room and the roof over it (#1027), and the friends who
 // come by (#1026, the-home.md §17).
-import { useCallback, useEffect, useRef, type ComponentProps } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import { Button } from '../../ui/Button.tsx';
 import { Panel } from '../../ui/Panel.tsx';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
-import type { RoomId } from '../layout.ts';
+import { parseLayout, STARTER, type RoomId } from '../layout.ts';
 import { companyLine, useCompany, type Company, type LiveApi } from '../live.ts';
 import { RoofOffer } from '../RoofOffer.tsx';
 import { useRoof } from '../useRoof.ts';
@@ -32,11 +32,26 @@ export function CornerHouse({
   const open = roof !== null && roof !== 'closed' ? roof : null;
 
   // Each room as first read, or as Decorate left it: a climb shows it again, from no new read.
+  // The room is held twice: the ref keeps `loadHome` the same, the state tells the roof.
   const home = useRef<{ raw: unknown } | null>(null);
+  const [below, setBelow] = useState<{ raw: unknown } | null>(null);
+  const [blind, setBlind] = useState(false);
+  const keepHome = useCallback((raw: unknown) => {
+    home.current = { raw };
+    setBelow(home.current);
+  }, []);
   const loadHome = useCallback(async () => {
-    home.current ??= { raw: await onLoad('home') };
-    return home.current.raw;
-  }, [onLoad]);
+    if (!home.current) keepHome(await onLoad('home'));
+    return home.current?.raw;
+  }, [onLoad, keepHome]);
+  // The roof must know what stands downstairs, also when you open straight on it.
+  useEffect(() => {
+    if (where !== 'roof') return;
+    loadHome().catch((error: unknown) => {
+      console.warn('The room couldn’t be read, so the roof isn’t decorated.', error);
+      setBlind(true);
+    });
+  }, [where, loadHome]);
   const loadRoof = useCallback(() => Promise.resolve(open), [open]);
 
   // The offer takes the focus as it opens; closed without a climb, its button takes it back.
@@ -79,8 +94,16 @@ export function CornerHouse({
       key={where}
       where={where}
       onLoad={where === 'roof' ? loadRoof : loadHome}
-      elsewhere={where === 'home' && roof !== null ? (open?.pieces.map((p) => p.id) ?? []) : null}
-      onDecorated={(layout) => (home.current = { raw: layout })}
+      elsewhere={
+        where === 'home'
+          ? roof && (open?.pieces.map((p) => p.id) ?? [])
+          : below
+            ? (parseLayout(below.raw) ?? STARTER).pieces.map((p) => p.id)
+            : blind
+              ? 'unread'
+              : null
+      }
+      onDecorated={where === 'roof' ? roofs.setRoof : keepHome}
       friends={guests.filter((g) => g.room === where)}
       onMove={move}
       whoIsHome={companyLine(guests, where)}
