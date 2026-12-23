@@ -22,7 +22,7 @@ import { Button } from '../../ui/Button.tsx';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
 import { blockedCells, parseLayout, ROOM, STARTER, type Layout, type RoomId } from '../layout.ts';
 import { Cozy, PanelDialog } from '../panels.tsx';
-import { coziness } from '../cozy.ts';
+import { coziness, toSetOut } from '../cozy.ts';
 import { isPanel, TITLES, usePanels, type Panel } from '../usePanels.ts';
 import { cellKey, findPath, type Cell } from '../path.ts';
 import { DEFS, OPEN_AFTER_MS, STEPS, thingName } from '../uses.ts';
@@ -342,7 +342,8 @@ export function CornerRoom({
   // file is asked for again, as the figure's are.
   const petId = look.gear.pet;
   const handId = look.gear.hand;
-  useShapes([petId, handId].filter((id): id is string => !!id));
+  // Asks for every file of the look, the pet's and the held piece's among them.
+  const tried = useShapes(shapesOf(look));
   const petArt = petId ? paintPet(look, shapes.piece(petId), seen.petFacing) : '';
   // A pet never covers what is held: it starts beside the empty hand, as in today's room.
   const petTo = petSide(handId ? shapes.piece(handId) : undefined, look.build);
@@ -350,11 +351,11 @@ export function CornerRoom({
     emptyHand.current = petTo;
     show();
     // `show` reads refs alone, so this render's will do.
-  }, [petTo]);
+    // `petId`: a pet just chosen has a new element, with no place yet.
+  }, [petTo, petId]);
 
   // Without its body or head the figure paints nothing, and says nothing: the room says it, until
   // a later try brings them.
-  const tried = useShapes(shapesOf(look));
   const noFigure = tried && !shapes.figure(look);
 
   /** Decorate takes the room's place: a walk under way ends first, with nothing left to do. */
@@ -630,6 +631,11 @@ export function CornerRoom({
           )}
           <div
             className="corner__things"
+            // Tabbed past the list, it would lie over what has the focus. No `relatedTarget` is a
+            // press that focuses nothing (Safari's on a button), and must not take the list away.
+            onBlur={(e) => {
+              if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setListed(false);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Escape' && listed) closeList();
             }}
@@ -671,12 +677,7 @@ export function CornerRoom({
                     </li>
                   ))}
                 </ul>
-                {next && (
-                  <p className="corner__next">
-                    {next.more} more new {next.more === 1 ? 'thing' : 'things'} to set out for{' '}
-                    {next.tier.name}
-                  </p>
-                )}
+                {next && <p className="corner__next">{toSetOut(next)}</p>}
               </nav>
             )}
           </div>

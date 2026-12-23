@@ -42,3 +42,7 @@ export function coziness(n: number): { tier: Tier; next?: { tier: Tier; more: nu
   return after ? { tier, next: { tier: after, more: after.at - n } } : { tier };
 }
 const FIRST: Tier = TIERS[0] ?? { at: 0, name: '' };
+
+/** How far the next tier is, as both rooms say it. */
+export const toSetOut = ({ tier, more }: { tier: Tier; more: number }) =>
+  `${more} more new ${more === 1 ? 'thing' : 'things'} to set out for ${tier.name}`;
