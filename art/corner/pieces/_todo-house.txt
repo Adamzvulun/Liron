@@ -1,7 +1,0 @@
-home-bed
-home-rug
-home-desk
-home-cupboard
-home-picture
-home-shelf
-home-letterbox

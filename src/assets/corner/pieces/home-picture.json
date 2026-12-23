@@ -1,0 +1,24 @@
+{
+  "states": [],
+  "views": {
+    "left": {
+      "file": "home-picture.left.avif",
+      "box": [
+        -36.25,
+        -47.5,
+        74.375,
+        93.125
+      ]
+    },
+    "right": {
+      "file": "home-picture.right.avif",
+      "box": [
+        -42.5,
+        -49.375,
+        74.375,
+        93.125
+      ]
+    }
+  },
+  "hash": "55040b0d623a613863d4493f2c66c88ada3f16c14d35f9051814d71b59cd3402"
+}
