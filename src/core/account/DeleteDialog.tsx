@@ -14,23 +14,31 @@ export interface AccountSource {
   remove: (password: string) => Promise<string | null>;
 }
 
+/** A message that has just arrived, brought into view (#1209): large text or a short screen. */
+const inView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
+
 /** Deleting the account (#500): what goes, your data first, then the password and a word. */
 export function DeleteDialog({ source, onClose }: { source: AccountSource; onClose: () => void }) {
-  const first = useDialogFocus<HTMLButtonElement>();
+  // The title, not a button: long words would open scrolled past it (#1209).
+  const title = useDialogFocus<HTMLHeadingElement>();
   const titleId = useId();
   const [password, setPassword] = useState('');
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [status, setStatus] = useState('');
+  const [unsaved, setUnsaved] = useState(false);
   const ready = password !== '' && deleteWordOk(typed) && !busy;
   const [saving, setSaving] = useState(false);
   const keep = async () => {
     setSaving(true);
+    // Cleared first, so the same answer twice comes into view twice.
+    setSaved(false);
+    setUnsaved(false);
     const ok = await source.download();
     setSaving(false);
     setSaved(ok);
-    setStatus(ok ? '' : 'Couldn’t save your data. Try again.');
+    setUnsaved(!ok);
   };
   const remove = async () => {
     setBusy(true);
@@ -54,7 +62,7 @@ export function DeleteDialog({ source, onClose }: { source: AccountSource; onClo
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <h2 id={titleId} className="dialog__title">
+        <h2 ref={title} id={titleId} className="dialog__title" tabIndex={-1}>
           Delete your account?
         </h2>
         <p>
@@ -66,11 +74,14 @@ export function DeleteDialog({ source, onClose }: { source: AccountSource; onClo
         <p className="delete__final">
           It is final. There is no undo, and no one can bring it back.
         </p>
-        <Button ref={first} kind="plain" busy={saving} onClick={() => void keep()}>
+        <Button kind="plain" busy={saving} onClick={() => void keep()}>
           {saving ? 'Saving…' : 'Download my data first'}
         </Button>
         <p className="panel__note" role="status">
-          {saved ? 'Saved to your downloads.' : ''}
+          {saved && <span ref={inView}>Saved to your downloads.</span>}
+        </p>
+        <p className="panel__note" role="alert">
+          {unsaved && <span ref={inView}>Couldn’t save your data. Try again.</span>}
         </p>
         <form
           className="delete__form"
@@ -99,6 +110,9 @@ export function DeleteDialog({ source, onClose }: { source: AccountSource; onClo
               onChange={(e) => setTyped(e.target.value)}
             />
           </label>
+          <span className="panel__note" role="alert">
+            {status && <span ref={inView}>{status}</span>}
+          </span>
           <div className="delete__buttons">
             <Button type="submit" kind="danger" disabled={!ready}>
               {busy ? 'Deleting…' : 'Delete my account for good'}
@@ -107,9 +121,6 @@ export function DeleteDialog({ source, onClose }: { source: AccountSource; onClo
               Keep my account
             </Button>
           </div>
-          <span className="panel__note" role="alert">
-            {status}
-          </span>
         </form>
       </div>
     </div>

@@ -6,6 +6,8 @@
 
 .delete .dialog__title {
   font-size: var(--text-2xl);
+  /* It takes the focus on opening (#1209), and is no control. */
+  outline: none;
 }
 
 .delete__final {

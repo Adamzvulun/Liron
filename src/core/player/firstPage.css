@@ -39,6 +39,13 @@
   background: var(--board);
 }
 
+/* axe can't read the drawn face (as .dialog__go): the gold under the words says what they're on.
+   Kept to the words' own box, so none shows at the drawn edge. */
+.firstpage__foot > .btn {
+  background-clip: content-box;
+  background-color: var(--gold);
+}
+
 .firstpage__ways {
   display: flex;
   flex-direction: column;

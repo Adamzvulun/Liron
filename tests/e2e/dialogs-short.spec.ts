@@ -192,3 +192,88 @@ test('a level-up opens on what it paid', async ({ page }) => {
   const dialog = await levelUp(page);
   await inSight(dialog, dialog.getByRole('list', { name: 'Rewards' }).getByRole('listitem'));
 });
+
+// "Delete your account?" (#1209): its title, its messages and its buttons' words, on short screens
+// and large text.
+
+/** The window, with the browser's text size set as a player would (16 px is normal). */
+async function deleteWindow(page: Page, width: number, height: number, text: number) {
+  await page.setViewportSize({ width, height });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: (16 * text) / 100 } });
+  await signedIn(page);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
+  await dialog.evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished)));
+  return dialog;
+}
+
+const SIZES = [
+  [360, 640, 150],
+  [360, 640, 200],
+  [667, 375, 125],
+  [844, 390, 125],
+  [320, 568, 100],
+] as const;
+
+for (const [width, height, text] of SIZES) {
+  const at = `${width} × ${height}, text ${text}%`;
+
+  test(`the delete window opens on its title: ${at}`, async ({ page }) => {
+    const dialog = await deleteWindow(page, width, height, text);
+    const title = dialog.getByRole('heading', { name: 'Delete your account?' });
+    await expect(title).toBeFocused();
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByText('This removes your progress')).toBeInViewport();
+    expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0);
+    // Tab goes on to the first button, and Shift+Tab from the title round to the last.
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Download my data first' })).toBeFocused();
+    await title.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(dialog.getByRole('button', { name: 'Keep my account' })).toBeFocused();
+  });
+
+  test(`a refused delete and a failed download say so in sight: ${at}`, async ({ page }) => {
+    const dialog = await deleteWindow(page, width, height, text);
+    await page.route(`${FAKE_SUPABASE_URL}/rest/v1/wallets*`, (route) =>
+      route.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    const keep = dialog.getByRole('button', { name: 'Download my data first' });
+    const go = dialog.getByRole('button', { name: 'Delete my account for good' });
+    /** The space between a button and its message. */
+    const gap = async (a: Locator, b: Locator) => {
+      const [x, y] = [await a.boundingBox(), await b.boundingBox()];
+      if (!x || !y) throw new Error('not there');
+      return Math.max(y.y - (x.y + x.height), x.y - (y.y + y.height));
+    };
+    const unsaved = dialog.getByText('Couldn’t save your data. Try again.');
+    const refused = dialog.getByText('That password isn’t right.');
+    for (let round = 0; round < 2; round++) {
+      await keep.click();
+      await expect(unsaved).toBeInViewport({ ratio: 1 });
+      expect(await gap(keep, unsaved)).toBeLessThan(24);
+      await dialog.getByLabel('Your password', { exact: true }).fill('not the one');
+      await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
+      await go.click();
+      await expect(refused).toBeInViewport({ ratio: 1 });
+      expect(await gap(go, refused)).toBeLessThan(24);
+    }
+  });
+
+  test(`the delete window’s buttons hold their words: ${at}`, async ({ page }) => {
+    const dialog = await deleteWindow(page, width, height, text);
+    for (const name of [
+      'Download my data first',
+      'Delete my account for good',
+      'Keep my account',
+    ]) {
+      const spill = await dialog
+        .getByRole('button', { name })
+        .evaluate((b) => b.scrollHeight - b.clientHeight);
+      expect(spill, name).toBeLessThanOrEqual(0);
+    }
+  });
+}

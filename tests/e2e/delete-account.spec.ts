@@ -42,7 +42,7 @@ test('deleting needs the password and the word, says it is final, then says good
   const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
   await expect(dialog).toContainText('your progress, your room, your notes and chats');
   await expect(dialog).toContainText('no undo');
-  await expect(dialog.getByRole('button', { name: 'Download my data first' })).toBeFocused();
+  await expect(dialog.getByRole('heading', { name: 'Delete your account?' })).toBeFocused();
   const go = dialog.getByRole('button', { name: 'Delete my account for good' });
   await expect(go).toBeDisabled();
   await dialog.getByLabel('Your password', { exact: true }).fill('not the one');

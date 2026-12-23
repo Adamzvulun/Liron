@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, signedIn } from './fake-supabase.ts';
@@ -21,6 +22,22 @@ for (const [width, height] of [
     await page.keyboard.press('Tab');
     await expect(first.getByRole('link', { name: /Caravanserai/ })).toBeInViewport({ ratio: 1 });
   });
+
+// #1209: axe can't read a drawn face, so the gold under the words says what they're on.
+test('axe reads the first page’s main button as dark words on gold', async ({ page }) => {
+  await signedIn(page, [], [], null, [], { firstPage: true });
+  await page.goto('/');
+  const first = page.getByRole('dialog', { name: 'Waymark' });
+  await expect(first.getByRole('link', { name: 'Climb the Signal Tower' })).toBeFocused();
+  await first.evaluate((d) =>
+    Promise.all(d.getAnimations({ subtree: true }).map((x) => x.finished.catch(() => {}))),
+  );
+  const { violations } = await new AxeBuilder({ page })
+    .include('.firstpage__foot')
+    .withRules(['color-contrast'])
+    .analyze();
+  expect(violations).toEqual([]);
+});
 
 /** The longest a chest can hold: each line's coin, gem and shield beside words that wrap. */
 async function openLongChest(page: Page) {
