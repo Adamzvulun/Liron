@@ -20,6 +20,8 @@ Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`. A room
 
 The square's entry has no stations but a `stage`, everything the app lays over the picture, in pixels of a 1920 × 1080 stage whatever size is shown: each place's `outline` to tap (outlines can overlap: stack the links so the one that reaches lowest is on top), its name board (`sign`: center and size), the traveler's `path` from the compass to its door, its `lit` cut-out (a file and its box, faded in over the picture, which is already drawn lit), the two free `plots`, where `you`, `nour` and the `friends` (nearest first) stand, and the `bunting` strings (`from`, `to`, `sag`). Outlines, signs, paths and strings come from the scene; where people stand is as the approved picture has it (`scene.py`).
 
+A room with things that change has `cutouts` in each picture: a file, its `width` and `height` in that picture's pixels, and `at`, the named point in `stations` its middle goes on (`spotStyle`). On the Tower's ground floor the picture has every lamp dark and the gate shut; `lamp` is a lit lamp (on `lamp1` to `lamp9`, not only `at`), `gate` the gate open on `gateway`, and `lamp-dark` the dark lamp that hangs on `lamp9`, which the picture leaves bare, in a chapter of nine letters (under `lamp` once lit). The station `gate` is where the trial's sign hangs. In the lamp room `light` and `spark` are light to fade in over a picture that already shows both things. `boxes` says where some things are seen, for the layout tests.
+
 **After any edit to an `art/*.py` file, redraw every place listed in `places.json`.** `tests/places-pictures.test.ts` compares the hashes and fails until you do.
 
 `art/draw.py wares` draws the Market's wares as cut-outs into `art/out/` (not in git). The app has no use for them yet.
@@ -28,6 +30,7 @@ The square's entry has no stations but a `stage`, everything the app lays over t
 |---|---|
 | `draw.py` | the command |
 | `scene.py`, `rooms.py` | the square; the rooms |
+| `tower_rooms.py` | the Signal Tower's two rooms |
 | `places.py`, `toon.py` | the buildings; the model kit and camera |
 | `ink.py` | inks and colors the render |
 | `lit.py` | cuts out what lights up on the square |

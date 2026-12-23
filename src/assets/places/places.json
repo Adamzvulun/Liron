@@ -1,7 +1,7 @@
 {
   "court": {
     "ground": "#dab682",
-    "hash": "3df4c34b3c356379da4851157fa1f576fd23c8039006534ace71fdb6268b037a",
+    "hash": "50fe4c8969dd09ae3679974f22319fa51c2e5d53a9a84bc288b591a4643c1cda",
     "pictures": [
       {
         "file": "court-1920.avif",
@@ -51,9 +51,353 @@
       }
     ]
   },
+  "ground": {
+    "ground": "#a07f78",
+    "hash": "50fe4c8969dd09ae3679974f22319fa51c2e5d53a9a84bc288b591a4643c1cda",
+    "pictures": [
+      {
+        "boxes": {
+          "gate": {
+            "height": 244,
+            "width": 179,
+            "x": 414,
+            "y": 120
+          },
+          "instant": {
+            "height": 322,
+            "width": 184,
+            "x": 1402,
+            "y": 474
+          },
+          "lamp": {
+            "height": 71,
+            "width": 72,
+            "x": 1384,
+            "y": 330
+          },
+          "lessons": {
+            "height": 266,
+            "width": 336,
+            "x": 262,
+            "y": 575
+          }
+        },
+        "cutouts": {
+          "gate": {
+            "at": "gateway",
+            "file": "ground-1920-gate.avif",
+            "height": 302,
+            "width": 226
+          },
+          "lamp": {
+            "at": "lamp4",
+            "file": "ground-1920-lamp.avif",
+            "height": 122,
+            "width": 108
+          },
+          "lamp-dark": {
+            "at": "lamp4",
+            "file": "ground-1920-lamp-dark.avif",
+            "height": 166,
+            "width": 80
+          }
+        },
+        "file": "ground-1920.avif",
+        "height": 1080,
+        "stations": {
+          "gate": [
+            499,
+            334
+          ],
+          "gateway": [
+            499,
+            229
+          ],
+          "instant": [
+            1500,
+            770
+          ],
+          "lamp1": [
+            1737,
+            611
+          ],
+          "lamp2": [
+            1649,
+            520
+          ],
+          "lamp3": [
+            1542,
+            437
+          ],
+          "lamp4": [
+            1420,
+            364
+          ],
+          "lamp5": [
+            1286,
+            301
+          ],
+          "lamp6": [
+            1144,
+            250
+          ],
+          "lamp7": [
+            996,
+            210
+          ],
+          "lamp8": [
+            848,
+            182
+          ],
+          "lamp9": [
+            702,
+            166
+          ],
+          "lessons": [
+            430,
+            765
+          ]
+        },
+        "width": 1920
+      },
+      {
+        "boxes": {
+          "gate": {
+            "height": 198,
+            "width": 150,
+            "x": 86,
+            "y": 412
+          },
+          "instant": {
+            "height": 286,
+            "width": 164,
+            "x": 512,
+            "y": 822
+          },
+          "lamp": {
+            "height": 58,
+            "width": 59,
+            "x": 536,
+            "y": 612
+          },
+          "lessons": {
+            "height": 234,
+            "width": 298,
+            "x": 51,
+            "y": 919
+          }
+        },
+        "cutouts": {
+          "gate": {
+            "at": "gateway",
+            "file": "ground-780-gate.avif",
+            "height": 254,
+            "width": 196
+          },
+          "lamp": {
+            "at": "lamp4",
+            "file": "ground-780-lamp.avif",
+            "height": 106,
+            "width": 98
+          },
+          "lamp-dark": {
+            "at": "lamp4",
+            "file": "ground-780-lamp-dark.avif",
+            "height": 140,
+            "width": 68
+          }
+        },
+        "file": "ground-780.avif",
+        "height": 1688,
+        "stations": {
+          "gate": [
+            158,
+            613
+          ],
+          "gateway": [
+            158,
+            501
+          ],
+          "instant": [
+            600,
+            1085
+          ],
+          "lamp1": [
+            711,
+            772
+          ],
+          "lamp2": [
+            666,
+            725
+          ],
+          "lamp3": [
+            617,
+            681
+          ],
+          "lamp4": [
+            565,
+            640
+          ],
+          "lamp5": [
+            511,
+            603
+          ],
+          "lamp6": [
+            456,
+            568
+          ],
+          "lamp7": [
+            399,
+            536
+          ],
+          "lamp8": [
+            342,
+            508
+          ],
+          "lamp9": [
+            286,
+            483
+          ],
+          "lessons": [
+            200,
+            1085
+          ]
+        },
+        "width": 780
+      }
+    ]
+  },
+  "lamp": {
+    "ground": "#9b714b",
+    "hash": "c77a0345e8e60f359bea26a04eb6a35e850d8274cb26eed7df6b3c19b49aa579",
+    "pictures": [
+      {
+        "boxes": {
+          "codebook": {
+            "height": 228,
+            "width": 206,
+            "x": 400,
+            "y": 544
+          },
+          "great-lamp": {
+            "height": 151,
+            "width": 151,
+            "x": 884,
+            "y": 293
+          },
+          "sending": {
+            "height": 238,
+            "width": 306,
+            "x": 832,
+            "y": 606
+          }
+        },
+        "cutouts": {
+          "light": {
+            "at": "great-lamp",
+            "file": "lamp-1920-light.avif",
+            "height": 238,
+            "width": 202
+          },
+          "spark": {
+            "at": "spark",
+            "file": "lamp-1920-spark.avif",
+            "height": 102,
+            "width": 78
+          }
+        },
+        "file": "lamp-1920.avif",
+        "height": 1080,
+        "stations": {
+          "codebook": [
+            500,
+            740
+          ],
+          "great-lamp": [
+            960,
+            349
+          ],
+          "radio": [
+            1675,
+            645
+          ],
+          "sending": [
+            985,
+            765
+          ],
+          "spark": [
+            1664,
+            346
+          ]
+        },
+        "width": 1920
+      },
+      {
+        "boxes": {
+          "codebook": {
+            "height": 214,
+            "width": 190,
+            "x": 82,
+            "y": 697
+          },
+          "great-lamp": {
+            "height": 116,
+            "width": 116,
+            "x": 332,
+            "y": 545
+          },
+          "sending": {
+            "height": 226,
+            "width": 292,
+            "x": 244,
+            "y": 935
+          }
+        },
+        "cutouts": {
+          "light": {
+            "at": "great-lamp",
+            "file": "lamp-780-light.avif",
+            "height": 200,
+            "width": 166
+          },
+          "spark": {
+            "at": "spark",
+            "file": "lamp-780-spark.avif",
+            "height": 94,
+            "width": 70
+          }
+        },
+        "file": "lamp-780.avif",
+        "height": 1688,
+        "stations": {
+          "codebook": [
+            175,
+            880
+          ],
+          "great-lamp": [
+            390,
+            588
+          ],
+          "radio": [
+            669,
+            746
+          ],
+          "sending": [
+            390,
+            1085
+          ],
+          "spark": [
+            660,
+            483
+          ]
+        },
+        "width": 780
+      }
+    ]
+  },
   "square": {
     "ground": "#ceaa84",
-    "hash": "3df4c34b3c356379da4851157fa1f576fd23c8039006534ace71fdb6268b037a",
+    "hash": "50fe4c8969dd09ae3679974f22319fa51c2e5d53a9a84bc288b591a4643c1cda",
     "pictures": [
       {
         "file": "square-1920.avif",
