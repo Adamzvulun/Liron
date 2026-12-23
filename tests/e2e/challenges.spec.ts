@@ -272,7 +272,7 @@ test.describe('a challenge for a round that is still locked (#1170)', () => {
       await waiting();
       await forYou.getByRole('link', { name: 'Go to the Signal Tower' }).click();
       await expect(page).toHaveURL(/\/signal-tower$/);
-      await expect(page.getByRole('button', { name: /the road so far/ })).toBeVisible();
+      await expect(page.getByRole('tab', { name: /^Ground floor/ })).toBeVisible();
       await page.goBack();
       await expect(page).toHaveURL(/\/arena$/);
       await waiting();
