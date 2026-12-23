@@ -12,6 +12,8 @@ export function FitWord({ children }: { children: string }) {
   useLayoutEffect(() => {
     const pen = document.createElement('canvas').getContext('2d');
     if (!pen) return;
+    // Measured as `.arabic__fit` draws it: unhinted.
+    pen.textRendering = 'geometricPrecision';
     const measure = () => {
       pen.font = FIT_FONT;
       const em = (text: string) => pen.measureText(text).width / 100;

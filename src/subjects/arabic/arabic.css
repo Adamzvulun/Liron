@@ -327,6 +327,9 @@
 }
 
 .arabic__fit {
+  /* Hinted letters are rounded anew at each size, so a width measured at one size is wrong at
+     another. Unhinted, the width grows evenly with the size, which the sum below relies on. */
+  text-rendering: geometricPrecision;
   font-size: min(1em, 100cqi / var(--em, 1));
 }
 
