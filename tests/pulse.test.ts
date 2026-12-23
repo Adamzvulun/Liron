@@ -250,15 +250,21 @@ describe('pulse.sh report: each reason', () => {
     expect(reason(report({ agents }))).toBe('WORKING');
   });
 
-  it('STUCK: an hour without a change, however young the agents', () => {
-    const young = { start: ago(5), changed: ago(61) };
+  const still = '#7 has an agent and no real change for over 60 min';
+
+  it('is quiet about an agent that has just picked up a still piece', () => {
+    const out = report({ agents: [agent(7, { start: ago(19), changed: ago(300) })] });
+    expect(reason(out)).toBe('WORKING');
+    expect(out).not.toContain(still);
+  });
+
+  it('STUCK: an hour without a change, though the present agent is 25 minutes in', () => {
+    const extra = { start: ago(25), changed: ago(61) };
     // A reviewer that began before the newest commit isn't looking at it.
-    for (const extra of [young, { ...young, type: 'reviewer', start: ago(70) }]) {
-      const out = report({ agents: [agent(7, extra)] });
-      expect(out).toContain('#7 has an agent and no real change for over 60 min');
-    }
+    for (const one of [extra, { ...extra, type: 'reviewer', start: ago(70) }])
+      expect(report({ agents: [agent(7, one)] })).toContain(still);
     for (const type of ['reviewer', 'tester'])
-      expect(reason(report({ agents: [agent(7, { ...young, type })] }))).toBe('WORKING');
+      expect(reason(report({ agents: [agent(7, { ...extra, type })] }))).toBe('WORKING');
   });
 
   it('UNKNOWN: agents and no Pieces line, or a pull request that can’t be read', () => {

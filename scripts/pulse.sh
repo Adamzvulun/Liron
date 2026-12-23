@@ -256,7 +256,8 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
               # A review or play of the newest commit is not work that should change the piece.
               | select((.type | IN("reviewer", "tester")) and .changed != null and .start >= .changed | not)] as $on
           | . + { manned: any($p.agents[]; .piece as $n | $u.ids | index($n)),
-              stale: any($on[]; .changed != null and $at - .changed > 3600),
+              # Twenty minutes in: enough to have changed a file, which backup-work.sh would have copied.
+              stale: any($on[]; $at - .start >= 1200 and .changed != null and $at - .changed > 3600),
               back: ([$p.verdicts[] | select((.pass | not) and (.piece as $n | $u.ids | index($n))) | .sha]
                 | unique | length) }] as $left
       | [$left[] | select(.manned | not) | . as $u
