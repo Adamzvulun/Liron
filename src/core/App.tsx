@@ -965,10 +965,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       </>
     );
   }
+  // Each has its own key: Back from a crashed one mustn't find the next one already failed.
   if (path === GUIDEBOOK_PATH) {
     return (
       <>
-        <ErrorBoundary>
+        <ErrorBoundary key="guidebook" inApp>
           <Suspense fallback={null}>
             <Guidebook
               subjects={subjects}
@@ -1003,7 +1004,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (path === SETTINGS_PATH) {
     return (
       <>
-        <ErrorBoundary>
+        <ErrorBoundary key="settings" inApp>
           <Suspense fallback={null}>
             <SettingsPage state={state} {...settingsActions} />
           </Suspense>
@@ -1015,7 +1016,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (path === ADMIN_PATH && listed === null) return null;
   if (path === ADMIN_PATH && !listed) {
     return (
-      <ErrorBoundary>
+      <ErrorBoundary key="admin" inApp>
         <Suspense fallback={null}>
           <Admin client={supabase ?? null} lost={<Lost />} services={services} />
         </Suspense>

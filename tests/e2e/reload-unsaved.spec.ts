@@ -1,6 +1,6 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, expectCrash, test } from './fixtures.ts';
-import { FAKE_SUPABASE_URL, signedIn } from './fake-supabase.ts';
+import { FAKE_SUPABASE_URL, signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 
 // A round that didn't reach the database is kept only while the page is open: none of the
 // "Reload" buttons drops it without saying so first (#1224).
@@ -9,7 +9,8 @@ const rpc = (name: string) => `${FAKE_SUPABASE_URL}/rest/v1/rpc/${name}`;
 const MORSE = { unlocked: 2, met: ['K', 'M'], runs: 1 };
 const UNSAVED = /Your progress isn’t all saved yet, and reloading now would lose it/;
 const LOST_BY_LEAVING =
-  'Your progress isn’t all saved yet. Reloading, or “Back to the square” here, would lose it.';
+  'Your progress isn’t all saved yet. Reloading, or “Back to the square” here, would lose it. To keep it, go back with your browser’s Back button and finish another round where you last played.';
+const SAFE = 'Your saved progress is safe.';
 
 const reload = (page: Page) => page.getByRole('button', { name: 'Reload', exact: true });
 const anyway = (page: Page) => page.getByRole('button', { name: 'Reload anyway' });
@@ -76,6 +77,11 @@ const go = (page: Page, path: string) =>
 async function playRound(page: Page, save: (route: Route) => unknown) {
   await page.route(rpc('save_session'), save);
   await page.goto('/signal-tower?open=koch&run=short');
+  await playShortRound(page);
+}
+
+/** Begins the lesson that is open and copies its short run; returns once a save is on its way. */
+async function playShortRound(page: Page) {
   await page.getByRole('button', { name: 'Begin' }).click();
   const sent = page.waitForRequest(rpc('save_session'), { timeout: 20_000 });
   for (const c of 'KMKMKK')
@@ -104,9 +110,11 @@ for (const where of WHERE) {
     test('with a round unsaved, “Reload” says so and keeps the page', async ({ page }) => {
       await arrive(page, where, fail);
       await expect(page.getByText(where.warning)).toHaveCount(0);
+      if (where.crash) await expect(page.getByRole('alert')).toContainText(SAFE);
       await reload(page).click();
       await expect(page.getByRole('alert').filter({ hasText: where.warning })).toBeVisible();
       await expect(reload(page)).toBeFocused();
+      await expect(page.getByText(SAFE)).toHaveCount(0);
       expect(await stayed(page)).toBe(true);
       // Only after a crash, where the player may not be able to play on.
       await expect(anyway(page)).toHaveCount(where.crash ? 1 : 0);
@@ -198,3 +206,88 @@ test('at 320 px with 200% text, the warning and both buttons are reachable', asy
     await page.unrouteAll();
   }
 });
+
+test('“Reload anyway” works from the keyboard at once', async ({ page }) => {
+  await arrive(page, part, fail);
+  await reload(page).press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(anyway(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => stayed(page)).toBe(false);
+});
+
+test('doing what the crashed screen says sends the unsaved round again, as itself', async ({
+  page,
+}) => {
+  const sent: string[] = [];
+  let down = true;
+  await arrive(page, screen, (route) => {
+    sent.push((route.request().postDataJSON() as SaveSessionArgs).p_session);
+    return down ? route.abort() : route.fallback();
+  });
+  await reload(page).click();
+  await expect(page.getByRole('alert')).toContainText(LOST_BY_LEAVING);
+  down = false;
+  await page.goBack();
+  await playShortRound(page);
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[1]).toBe(sent[0]);
+  expect(sent[2]).not.toBe(sent[0]);
+  expect(await stayed(page)).toBe(true);
+});
+
+/** The place opened again inside the app: the same failed screen, not yet warned. */
+async function again(page: Page, where: Where) {
+  await go(page, '/');
+  await go(page, where.path);
+  await expect(anyway(page)).toHaveCount(0);
+  await expect(reload(page)).toBeVisible();
+}
+
+async function boxOf(button: Locator) {
+  const box = await button.boundingBox();
+  if (!box) throw new Error('no button to measure');
+  return box;
+}
+
+for (const where of [screen, part]) {
+  test(`${where.name}: “Reload anyway” never comes up where “Reload” was, and stands clear of it`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await arrive(page, where, fail);
+    for (const [width, text] of [
+      [1280, 100],
+      [1920, 100],
+      [1024, 100],
+      [768, 100],
+      [375, 100],
+      [320, 100],
+      [375, 200],
+      [320, 200],
+    ] as const) {
+      await page.setViewportSize({ width, height: 720 });
+      // Twice the city's own 112.5%.
+      const style =
+        text === 200
+          ? await page.addStyleTag({ content: ':root { font-size: 225% !important; }' })
+          : null;
+      // A crashed screen has no way in again but loading it: inside the app, away and back.
+      await again(page, where);
+      const before = await boxOf(reload(page));
+      await reload(page).click();
+      const second = await boxOf(anyway(page));
+      const first = await boxOf(reload(page));
+      const at = `${width} px at ${text}%`;
+      expect(
+        second.x < before.x + before.width &&
+          before.x < second.x + second.width &&
+          second.y < before.y + before.height &&
+          before.y < second.y + second.height,
+        `under the pointer at ${at}`,
+      ).toBe(false);
+      expect(second.y - (first.y + first.height), `gap at ${at}`).toBeGreaterThanOrEqual(8);
+      await style?.evaluate((el) => el.parentNode?.removeChild(el));
+    }
+  });
+}

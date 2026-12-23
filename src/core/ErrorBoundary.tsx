@@ -9,7 +9,14 @@ import { reloadIfStale } from './staleTab.ts';
  * review, B3). Progress is saved by each activity as it finishes; a save that hasn't got through
  * is said before anything leaves the page (#1224).
  */
-export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class ErrorBoundary extends Component<
+  {
+    children: ReactNode;
+    /** The app is still running around it, so the browser's Back gets the player out. */
+    inApp?: boolean;
+  },
+  { failed: boolean }
+> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -31,11 +38,15 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
         </h1>
         <WaymarkPost lit={false} />
         <p className="place-screen__soon wood-board">
-          Your saved progress is safe.{' '}
           <Reload
             home
             anyway
-            warning="Your progress isn’t all saved yet. Reloading, or “Back to the square” here, would lose it."
+            calm="Your saved progress is safe."
+            warning={`Your progress isn’t all saved yet. Reloading, or “Back to the square” here, would lose it.${
+              this.props.inApp
+                ? ' To keep it, go back with your browser’s Back button and finish another round where you last played.'
+                : ''
+            }`}
           />
         </p>
       </main>
@@ -68,8 +79,8 @@ export class PlaceBoundary extends Component<
     if (!this.state.failed) return this.props.children;
     return (
       <p className="place__loading" role="alert">
-        {this.props.what ?? 'This place'} couldn’t open. Your saved progress is safe.{' '}
-        <Reload anyway />
+        {this.props.what ?? 'This place'} couldn’t open.{' '}
+        <Reload anyway calm="Your saved progress is safe." />
       </p>
     );
   }

@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { Button } from './Button.tsx';
 import { UNSAVED, useSaveFirst } from './useSaveFirst.ts';
+import './reload.css';
 
 const reload = () => window.location.reload();
 
@@ -9,10 +10,13 @@ const reload = () => window.location.reload();
  * instead (#1224). Put it where a new sentence is announced, such as inside an alert.
  */
 export function Reload({
+  calm,
   warning = UNSAVED,
   anyway = false,
   home = false,
 }: {
+  /** Said only while nothing is known to be unsaved: beside the warning it would contradict it. */
+  calm?: string;
   warning?: string;
   /** After a crash the player may not be able to play on, so they can still reload. */
   anyway?: boolean;
@@ -36,7 +40,7 @@ export function Reload({
   }, []);
   return (
     <>
-      {unsaved && `${warning} `}
+      {unsaved ? `${warning} ` : calm && `${calm} `}
       {home && (
         <>
           <a
@@ -50,12 +54,17 @@ export function Reload({
           </a>{' '}
         </>
       )}
-      <Button kind="plain" ref={button} onClick={() => mayLeave() && reload()}>
+      <Button
+        kind="plain"
+        ref={button}
+        className="reload-first"
+        onClick={() => mayLeave() && reload()}
+      >
         Reload
       </Button>
       {unsaved && anyway && (
-        <>
-          {' '}
+        // On a line of its own, so it never comes up under a pointer resting on "Reload".
+        <span className="reload-anyway">
           {/* A tap or click in its first moment does nothing: the second of a double tap may land
               here as the lines move (as Panel's `settle`). Keys work at once. */}
           <Button
@@ -68,7 +77,7 @@ export function Reload({
           >
             Reload anyway
           </Button>
-        </>
+        </span>
       )}
     </>
   );
