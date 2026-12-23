@@ -59,7 +59,8 @@ import { privatePackVersion, supabaseContent } from './content/privateContent.ts
 import { functionPartner } from './partner.ts';
 import { useTitle } from './useTitle.ts';
 import { supabaseFellowship, type FriendCard } from './fellowship/fellowship.ts';
-import { samplesFor } from './fellowship/samples.ts';
+import { sampleStore } from './fellowship/sampleGear.ts';
+import { samplesFor, watchSamples } from './fellowship/samples.ts';
 import { supabaseChallenges, takeOn } from './fellowship/challenges.ts';
 import { giftProblem, supabaseTogether } from './fellowship/together.ts';
 import { laterLive, laterWire } from './fellowship/liveLinks.ts';
@@ -123,7 +124,6 @@ const ArenaBackdrop = lazy(() => views().then((m) => ({ default: m.ArenaBackdrop
 
 // The signed-in player. Subjects' APIs report awards to it (ADR 0019, 0020).
 const store = supabase ? supabaseStore(supabase) : null;
-const player: Player | null = store ? createPlayer(store) : null;
 
 /** Private content from Supabase, kept in the browser between visits (#124). */
 const contentOf = (client: NonNullable<typeof supabase>) =>
@@ -164,6 +164,8 @@ const factsOf = (client: NonNullable<typeof supabase>) =>
 const roadFacts = supabase ? factsOf(supabase) : undefined;
 /** The keeper's sample friends (#1216): each source is wrapped; for everyone else it's unchanged. */
 const samples = samplesFor(supabase);
+/** The player reads through it too, for the keeper's sample gear and titles. */
+const player: Player | null = store ? createPlayer(sampleStore(store, samples.on)) : null;
 /** Friends (task 3.1): through the database's Fellowship functions only. */
 const fellowship = supabase ? samples.fellowship(supabaseFellowship(supabase)) : null;
 /** Settings' sharing switch (task 3.3). */
@@ -461,6 +463,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     const load = () => void Promise.all([player.load(), player.loadContracts()]);
     let day = new Date().toDateString();
     load();
+    const unwatch = watchSamples(() => {
+      load();
+      if (player.getSnapshot().achievements) void player.loadAchievements();
+    });
     const back = () => {
       if (document.visibilityState !== 'visible' || new Date().toDateString() === day) return;
       day = new Date().toDateString();
@@ -469,6 +475,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     document.addEventListener('visibilitychange', back);
     window.addEventListener('focus', back);
     return () => {
+      unwatch();
       document.removeEventListener('visibilitychange', back);
       window.removeEventListener('focus', back);
     };
@@ -920,6 +927,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                         <Wardrobe
                           look={state.profile.avatar}
                           owned={state.profile.owned}
+                          samples={state.profile.sample?.gear}
                           name={state.profile.displayName}
                           onSave={player.setAvatar}
                         />

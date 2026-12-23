@@ -61,7 +61,11 @@ export function Hud({
       <PlayerPlate
         xp={wallet?.xp}
         name={profile?.displayName ?? ''}
-        title={profile?.title ?? ''}
+        title={
+          profile?.sample?.titles.includes(profile.title)
+            ? `${profile.title} (Sample)`
+            : (profile?.title ?? '')
+        }
         look={profile?.avatar ?? DEFAULT_LOOK}
         loaded={Boolean(wallet)}
       />

@@ -1,0 +1,144 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ACHIEVEMENTS } from '../achievements/achievements.ts';
+import { DEFAULT_LOOK, GEAR, type Look } from '../avatar/looks.ts';
+import { createPlayer } from '../player/player.ts';
+import { memoryStore } from '../progress/store.ts';
+import { sampleStore } from './sampleGear.ts';
+import type { SamplesOn } from './samples.ts';
+
+const kept = new Map<string, string>();
+beforeEach(() => {
+  kept.clear();
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  });
+});
+
+const WHO: SamplesOn = { account: 'keeper', since: '2026-12-23T00:00:00.000Z' };
+
+function setup() {
+  const real = memoryStore();
+  let who: SamplesOn | null = WHO;
+  const setAvatar = vi.spyOn(real, 'setAvatar');
+  const setTitle = vi.spyOn(real, 'setTitle');
+  const store = sampleStore(real, async () => who);
+  return { real, store, setAvatar, setTitle, turn: (on: boolean) => (who = on ? WHO : null) };
+}
+
+const sampleLook: Look = {
+  ...DEFAULT_LOOK,
+  skin: 'umber',
+  dye: 'rose-dye',
+  gear: { torso: 'operator-coat', head: 'signal-cap', back: 'satchel', hand: 'staff' },
+};
+
+describe('the keeper’s sample gear (#1216)', () => {
+  it('a save names no sample; real changes are saved and sample slots keep theirs', async () => {
+    const { real, store, setAvatar } = setup();
+    await real.setAvatar({ ...DEFAULT_LOOK, gear: { torso: 'tunic', head: 'wrap' } });
+    setAvatar.mockClear();
+    await store.profile();
+
+    await store.setAvatar(sampleLook);
+
+    expect(setAvatar.mock.calls).toEqual([
+      [
+        {
+          ...DEFAULT_LOOK,
+          skin: 'umber',
+          dye: undefined,
+          gear: { torso: 'tunic', head: 'wrap', back: 'satchel', hand: 'staff' },
+        },
+      ],
+    ]);
+    // Worn on this device, after a reload too.
+    const shown = (await store.profile()).avatar;
+    expect(shown.gear).toEqual(sampleLook.gear);
+    expect(shown.dye).toBe('rose-dye');
+    expect(shown.skin).toBe('umber');
+  });
+
+  it('a page that showed samples sends none after they are taken away', async () => {
+    const { store, setAvatar, turn } = setup();
+    await store.profile();
+    turn(false);
+
+    await store.setAvatar(sampleLook);
+
+    expect(JSON.stringify(setAvatar.mock.calls)).not.toMatch(/operator-coat|signal-cap|rose-dye/);
+    expect((await store.profile()).avatar.gear.torso).toBe('tunic');
+  });
+
+  it('a failed save keeps nothing', async () => {
+    const { store, setAvatar } = setup();
+    await store.profile();
+    setAvatar.mockRejectedValueOnce(new Error('offline'));
+
+    await expect(store.setAvatar(sampleLook)).rejects.toThrow('offline');
+
+    expect((await store.profile()).avatar.gear.head).toBeUndefined();
+  });
+
+  it('shows every achievement earned and never sends a sample title', async () => {
+    const { real, store, setTitle, turn } = setup();
+    const titled = ACHIEVEMENTS.filter((a) => a.title);
+    const [mine, sample] = [titled[0]!, titled[1]!];
+    real.earnAchievement(mine.id);
+    const all = await store.achievements();
+    expect(all.achievements.every((a) => a.earnedAt)).toBe(true);
+    expect(all.achievements.find((a) => a.id === mine.id)?.sample).toBeUndefined();
+    expect(all.achievements.find((a) => a.id === sample.id)?.sample).toBe(true);
+    expect(all.gems).toBe((await real.achievements()).gems);
+
+    await store.setTitle(mine.title!);
+    await store.setTitle(sample.title!);
+
+    expect(setTitle.mock.calls).toEqual([[mine.title]]);
+    expect((await store.profile()).title).toBe(sample.title);
+    expect((await real.profile()).title).toBe(mine.title);
+
+    turn(false);
+    await expect(store.setTitle(sample.title!)).rejects.toThrow();
+    expect((await store.profile()).title).toBe(mine.title);
+    expect(setTitle.mock.calls).toEqual([[mine.title]]);
+  });
+
+  it('a real choice replaces a sample title', async () => {
+    const { store } = setup();
+    await store.achievements();
+    await store.setTitle(ACHIEVEMENTS.find((a) => a.title)!.title!);
+
+    await store.setTitle('');
+
+    expect((await store.profile()).title).toBe('');
+  });
+
+  it('with the samples off, nothing differs', async () => {
+    const { real, store, setAvatar, turn } = setup();
+    turn(false);
+    const read = vi.spyOn(real, 'profile');
+
+    expect((await store.profile()).sample).toBeUndefined();
+    expect((await store.achievements()).achievements.some((a) => a.sample)).toBe(false);
+    read.mockClear();
+    await store.setAvatar(sampleLook);
+
+    expect(setAvatar.mock.calls).toEqual([[sampleLook]]);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('the player’s name plate knows a sample title once it is worn', async () => {
+    const { store } = setup();
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    await player.loadAchievements();
+    const title = ACHIEVEMENTS.find((a) => a.title)!.title!;
+
+    await player.setTitle(title);
+
+    expect(player.getSnapshot().profile?.sample?.titles).toContain(title);
+    expect(player.getSnapshot().profile?.sample?.gear).toContain(GEAR.find((g) => !g.starter)!.id);
+  });
+});

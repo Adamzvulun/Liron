@@ -13,7 +13,7 @@ import {
   type TodaysContracts,
   type Wallet,
 } from '../progress/store.ts';
-import type { MyAchievements } from '../achievements/achievements.ts';
+import { plaques, type MyAchievements } from '../achievements/achievements.ts';
 
 /** What the level-up card shows. Several level-ups before it's dismissed merge into one. */
 export type LevelUpInfo = Pick<
@@ -291,10 +291,15 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     async loadAchievements(): Promise<boolean> {
       try {
         const achievements = await store.achievements();
+        const titles = plaques(achievements).flatMap((p) => (p.sample && p.title ? [p.title] : []));
         set({
           achievements,
           wallet: state.wallet && { ...state.wallet, gems: achievements.gems },
-          profile: state.profile && { ...state.profile, title: achievements.title },
+          profile: state.profile && {
+            ...state.profile,
+            title: achievements.title,
+            ...(state.profile.sample && { sample: { ...state.profile.sample, titles } }),
+          },
         });
         return true;
       } catch {

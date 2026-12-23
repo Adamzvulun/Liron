@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { fakeSession, signedIn } from './fake-supabase.ts';
+import { fakeSession, signedIn, type Extras } from './fake-supabase.ts';
 
 // "Unlock everything" shows the keeper sample friends and challenges (#1216).
 const SAMPLE = '5a3b1e00-0000-0000-0000-';
 
-const keeper = async (page: Page, listed: boolean) => {
-  await signedIn(page);
+const keeper = async (page: Page, listed: boolean, extras?: Extras, updates?: unknown[]) => {
+  await signedIn(page, updates, [], null, [], extras);
   await page.route('**/rest/v1/rpc/is_admin', (route) => route.fulfill({ json: listed }));
   await page.route('**/rest/v1/rpc/admin_listed', (route) => route.fulfill({ json: listed }));
   /** Every request that named a sample: there must be none. */
@@ -26,7 +26,9 @@ const testTab = async (page: Page) => {
 const unlock = async (page: Page) => {
   await testTab(page);
   await page.getByRole('button', { name: 'Unlock everything' }).click();
-  await expect(page.getByText('Sample friends and challenges will show too')).toBeVisible();
+  await expect(
+    page.getByText('Sample friends, challenges, achievements, titles and gear will show too'),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Yes, do it' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'for you only' })).toBeVisible();
 };
@@ -104,4 +106,81 @@ test('an ordinary player who sets the flag by hand sees no samples', async ({ pa
   await page.goto('/house#fellowship');
   await expect(page.getByText(/No friends here yet/)).toBeVisible();
   await expect(page.getByText(/Sample/)).toHaveCount(0);
+});
+
+test('a keeper tries on sample gear and a sample title, and none of it is ever sent', async ({
+  page,
+}) => {
+  const updates: unknown[] = [];
+  await keeper(page, true, { earned: ['first-light'], owned: ['cloak'] }, updates);
+  /** Every body sent to the server that could carry a look or a title. */
+  const sent: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes(':54321') && r.method() !== 'GET')
+      sent.push(`${r.url()} ${r.postData() ?? ''}`);
+  });
+  await unlock(page);
+
+  await page.goto('/house#wardrobe');
+  const tarboosh = page.locator('label', { hasText: 'Red tarboosh' });
+  await expect(tarboosh).toContainText('Sample');
+  await expect(page.locator('label', { hasText: 'Merchant cloak' })).not.toContainText('Sample');
+  await expect(page.getByText(/still to find/)).toHaveCount(0);
+  await tarboosh.click();
+  await page.locator('label[title="Rose dye"]').click();
+  await page.locator('label', { hasText: 'Merchant cloak' }).click();
+  await page.getByRole('button', { name: 'Save my look' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Samples aren’t sent' })).toBeVisible();
+  expect(updates).toEqual([
+    { avatar: expect.objectContaining({ gear: { torso: 'tunic', back: 'cloak' } }) },
+  ]);
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Red tarboosh Sample' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Rose dye Sample' })).toBeChecked();
+
+  // A change of hash alone doesn't turn the house to another panel: leave it first.
+  await page.goto('/');
+  await page.goto('/house#trophies');
+  const wall = page.getByRole('region', { name: 'Achievements' });
+  await expect(wall.getByText('25 of 25 earned, 24 of them as samples')).toBeVisible();
+  await expect(wall.getByRole('listitem').filter({ hasText: 'Overspeed' })).toContainText(
+    'Sample: not earned yet',
+  );
+  await wall.locator('label', { hasText: 'the Quick-Eared (Sample)' }).click();
+  await expect(wall.getByRole('radio', { name: 'the Quick-Eared (Sample)' })).toBeChecked();
+  await page.reload();
+  await expect(wall.getByRole('radio', { name: 'the Quick-Eared (Sample)' })).toBeChecked();
+  await page.goto('/');
+  const title = page.locator('.hud__title');
+  await expect(title).toHaveText('the Quick-Eared (Sample)');
+
+  // Taken away from the keeper's room, over the square: everything goes back at once.
+  await page.getByRole('button', { name: /keeper’s room/i }).click();
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  await page.getByRole('button', { name: 'Take the samples away' }).click();
+  await page.getByRole('button', { name: 'Close the keeper’s room' }).click();
+  await expect(title).toHaveText('Wanderer');
+  await page.goto('/house#wardrobe');
+  await expect(page.getByRole('radio', { name: 'Red tarboosh' })).toHaveCount(0);
+  await expect(page.getByText(/^Sample$/)).toHaveCount(0);
+  expect(sent.filter((s) => /tarboosh|rose-dye|Quick-Eared|set_title/.test(s))).toEqual([]);
+});
+
+test('an ordinary player on the keeper’s browser gets no sample gear or title', async ({
+  page,
+}) => {
+  await keeper(page, false);
+  await page.addInitScript((id) => {
+    const tried = JSON.stringify({ gear: { head: 'tarboosh' }, title: 'the Quick-Eared' });
+    for (const account of [id, 'the-keeper']) {
+      localStorage.setItem(`waymark:samples:${account}`, '1');
+      localStorage.setItem(`waymark:samples:${account}:tried`, tried);
+    }
+  }, fakeSession().user.id);
+  await page.goto('/house#wardrobe');
+  await expect(page.getByRole('radio', { name: 'Traveler’s tunic' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /tarboosh/ })).toHaveCount(0);
+  await expect(page.getByText(/Sample/)).toHaveCount(0);
+  await page.goto('/');
+  await expect(page.locator('.hud__title')).toHaveText('Wanderer');
 });
