@@ -136,6 +136,13 @@
   white-space: nowrap;
 }
 
+/* The keeper's sample title is longer by its mark (#1216): it wraps, so the XP stays on screen. */
+.city--pan .hud__who--sample {
+  flex-wrap: wrap;
+  min-width: 0;
+  white-space: normal;
+}
+
 .city--pan .hud__name {
   overflow: hidden;
   max-width: 8em;

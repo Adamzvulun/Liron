@@ -153,6 +153,8 @@ test('a keeper tries on sample gear and a sample title, and none of it is ever s
   await page.goto('/');
   const title = page.locator('.hud__title');
   await expect(title).toHaveText('the Quick-Eared (Sample)');
+  // The mark makes the line longer: the XP stays on a phone’s screen.
+  await expect(page.locator('.hud__xptext')).toBeInViewport({ ratio: 1 });
 
   // Taken away from the keeper's room, over the square: everything goes back at once.
   await page.getByRole('button', { name: /keeper’s room/i }).click();

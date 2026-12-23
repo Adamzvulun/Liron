@@ -61,11 +61,8 @@ export function Hud({
       <PlayerPlate
         xp={wallet?.xp}
         name={profile?.displayName ?? ''}
-        title={
-          profile?.sample?.titles.includes(profile.title)
-            ? `${profile.title} (Sample)`
-            : (profile?.title ?? '')
-        }
+        title={profile?.title ?? ''}
+        sample={profile?.sample?.titles.includes(profile.title)}
         look={profile?.avatar ?? DEFAULT_LOOK}
         loaded={Boolean(wallet)}
       />
@@ -95,6 +92,7 @@ function PlayerPlate({
   xp,
   name,
   title,
+  sample,
   look,
   loaded,
 }: {
@@ -102,6 +100,8 @@ function PlayerPlate({
   name: string;
   /** The title worn (#177); '' shows the level's title. */
   title: string;
+  /** The title is one of the keeper's samples (#1216): marked, and allowed a second line. */
+  sample?: boolean;
   look: Look;
   loaded: boolean;
 }) {
@@ -111,9 +111,11 @@ function PlayerPlate({
     <div className="hud__player">
       <Portrait look={look} />
       <div className="hud__plate">
-        <div className="hud__who">
+        <div className={`hud__who${sample ? ' hud__who--sample' : ''}`}>
           {name && <span className="hud__name">{name}</span>}
-          <span className="hud__title">{title || titleForLevel(level)}</span>
+          <span className="hud__title">
+            {sample ? `${title} (Sample)` : title || titleForLevel(level)}
+          </span>
           <span className="hud__level">Lv {loaded ? level : '…'}</span>
         </div>
         <div className="hud__xp">
