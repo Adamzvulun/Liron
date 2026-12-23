@@ -520,3 +520,15 @@ test('a room that fails to load can be walked in but not decorated, so the real 
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Decorate', exact: true })).toHaveCount(0);
 });
+
+// A code with no Copy button is taken by selecting it (#1239 review).
+test('a double click in a panel selects the text there', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/house#fellowship');
+  const code = page.getByRole('dialog', { name: 'Fellowship' }).getByLabel(/Your friend code/);
+  await expect(code).toBeVisible();
+  // Past the moment in which a second tap is the one that opened the panel.
+  await page.waitForTimeout(600);
+  await code.dblclick();
+  expect(await page.evaluate(() => String(getSelection()))).toMatch(/K7QM|4RXA/);
+});

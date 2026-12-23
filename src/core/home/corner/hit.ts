@@ -7,6 +7,8 @@ export function artOf(href: string): HTMLImageElement {
   let image = art.get(href);
   if (!image) {
     image = new Image();
+    // One that failed is asked for again at the next look.
+    image.onerror = () => art.delete(href);
     image.src = href;
     art.set(href, image);
   }

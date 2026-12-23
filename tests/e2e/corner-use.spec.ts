@@ -921,3 +921,94 @@ for (const [width, height, text, layout = STARTER] of [
     await last.click({ trial: true });
   });
 }
+
+// A pet is put in its place when the look changes, not only when you walk (#1239 review).
+test('a companion chosen in the wardrobe stands beside the figure at once', async ({ page }) => {
+  await open(page, STARTER, { owned: [...OWNED, 'sand-cat', 'fennec'] });
+  const pet = scene(page).locator('g[data-pet]');
+  const feet = async (group: typeof pet) => {
+    const t = (await group.getAttribute('transform')) ?? '';
+    const [x = NaN, y = NaN] = (t.match(/-?[\d.]+/g) ?? []).map(Number);
+    return { x, y };
+  };
+  const wear = async (name: string) => {
+    await pick(page, 'Cupboard: open the wardrobe');
+    const row = page.getByRole('group', { name: 'Companion' });
+    await row.locator('label', { hasText: name }).click();
+    await page.getByRole('button', { name: 'Save my look' }).click();
+    await back(page, 'Wardrobe').click();
+    await stopped(page);
+  };
+  const beside = async () => {
+    await expect(pet.locator('path').first()).toBeAttached();
+    const [you, its] = [await feet(figure(page)), await feet(pet)];
+    expect(Math.abs(its.x - you.x)).toBeLessThan(120);
+    expect(Math.abs(its.y - you.y)).toBeLessThan(60);
+  };
+  await expect(pet).toHaveCount(0);
+  // Walk to the cupboard first, so choosing is all that happens after.
+  await pick(page, 'Cupboard: open the wardrobe');
+  await back(page, 'Wardrobe').click();
+  await stopped(page);
+  await wear('Sand cat');
+  await beside();
+  await wear('Fennec fox');
+  await beside();
+  await wear('None');
+  await expect(pet).toHaveCount(0);
+  await expect(scene(page).locator('[data-pet-shadow]')).toHaveCount(0);
+  await wear('Sand cat');
+  await beside();
+});
+
+// A far panel opens as you set off; the lamp and a seat wait to be reached (#1239 review).
+test('a far panel opens on the way, and the lamp and a seat only once reached', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const far = room(
+    at('home-chair', 12, 8),
+    at('home:cupboard', 11, 0, 'left'),
+    at('home:desk', 8, 0),
+    hung('home:lantern', 5),
+    hung('home:letterbox', 2),
+    hung('home:shelf', 3),
+  );
+  const onTheWay = scene(page).and(page.locator('[data-walking]'));
+
+  await open(page, far);
+  await pick(page, 'Lantern: light or put out');
+  await expect(onTheWay).toBeVisible();
+  await expect(piece(page, 'home:lantern')).toHaveAttribute('data-state', 'lit');
+  await expect(onTheWay).toHaveCount(1);
+  await stopped(page);
+  await expect(piece(page, 'home:lantern')).not.toHaveAttribute('data-state', 'lit');
+
+  await open(page, far);
+  await pick(page, 'Chair: sit down');
+  await expect(onTheWay).toBeVisible();
+  await expect(scene(page).locator('[data-shadow]')).not.toHaveAttribute('visibility', 'hidden');
+  await expect(onTheWay).toHaveCount(1);
+  await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
+
+  await open(page, far);
+  await pick(page, 'Cupboard: open the wardrobe');
+  await expect(
+    page.locator('.corner:has(.corner__scene[data-walking]) ~ [role="dialog"]'),
+  ).toBeVisible();
+  await expect(back(page, 'Wardrobe')).toBeFocused();
+});
+
+// The list doesn't stay open over what the keyboard moves on to (WCAG 2.4.11).
+test('tabbing out of “In this room” closes the list', async ({ page }) => {
+  await open(page);
+  await listButton(page).click();
+  await list(page).getByRole('button').first().focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(listButton(page)).toBeFocused();
+  await expect(list(page)).toBeVisible();
+  await list(page).getByRole('button').last().focus();
+  await page.keyboard.press('Tab');
+  await expect(gold(page)).toBeFocused();
+  await expect(list(page)).toBeHidden();
+});
