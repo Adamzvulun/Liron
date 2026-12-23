@@ -10,7 +10,14 @@ export async function isAdmin(client: Pick<SupabaseClient, 'rpc'>): Promise<bool
 }
 
 /** Where a key moves the chosen tab (arrows wrap; Home and End jump), or null for any other key. */
-export function nextTab(key: string, at: number, n: number): number | null {
+export function nextTab(
+  press: string | { key: string; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean },
+  at: number,
+  n: number,
+): number | null {
+  const { key, altKey, ctrlKey, metaKey } = typeof press === 'string' ? { key: press } : press;
+  // Alt+Left is the browser's Back: a chord is never a tab's.
+  if (altKey || ctrlKey || metaKey) return null;
   if (key === 'ArrowRight' || key === 'ArrowDown') return (at + 1) % n;
   if (key === 'ArrowLeft' || key === 'ArrowUp') return (at + n - 1) % n;
   return key === 'Home' ? 0 : key === 'End' ? n - 1 : null;
