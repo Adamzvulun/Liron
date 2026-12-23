@@ -439,6 +439,20 @@ describe('session-start.sh', () => {
     expect(readFileSync(join(repo.state, 'compactions-s1'), 'utf8')).toBe('3\n');
   }, 30_000);
 
+  it('counts the chat’s own compactions, not a helper’s, which carry the same id', () => {
+    const repo = setup([]);
+    const count = () => readFileSync(join(repo.state, 'compactions-s1'), 'utf8');
+    const own = { source: 'compact', session_id: 's1' };
+    const helper = { ...own, agent_id: 'a1', agent_type: 'builder' };
+    repo.start(own);
+    expect(repo.start(helper).stdout).not.toMatch('Compacted');
+    expect(count()).toBe('1\n');
+    expect(repo.start(own).stdout).toMatch('Compacted 2 times');
+    // A chat started as an agent has the type and no id: still the chat's own.
+    repo.start({ ...own, agent_type: 'builder' });
+    expect(count()).toBe('3\n');
+  }, 30_000);
+
   it('keeps the count inside its folder', () => {
     const repo = setup([]);
     repo.start({ source: 'compact', session_id: '../../x' });
