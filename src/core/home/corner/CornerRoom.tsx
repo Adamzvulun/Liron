@@ -272,7 +272,8 @@ export function CornerRoom({
         )}
       </div>
       {/* Outside the room: a busy group holds back what its live regions say. */}
-      {!ready && (
+      {/* The alert has its own way to reload, and would cover this one. */}
+      {!ready && !lost && !unread && (
         <PlaceWait of="answer" className="place__loading corner__loading">
           Opening the doors…
         </PlaceWait>

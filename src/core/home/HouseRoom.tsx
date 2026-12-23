@@ -229,12 +229,13 @@ export function HouseRoom({
           }}
         />
       ) : (
-        <>
+        // The line waits over the box's top: under a box this tall it would be off the screen.
+        <div className="room-wait">
           <div className="room room--loading" aria-busy="true" />
           <PlaceWait of="answer" className="place__loading" quiet>
             Opening the doors…
           </PlaceWait>
-        </>
+        </div>
       )}
       {shown && onSave && !decorating && (
         <div className="room-cozy">

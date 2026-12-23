@@ -152,9 +152,33 @@ test.describe('a place that keeps you waiting (#1204)', () => {
       await expect(words ? page.getByText(words) : title(page)).toBeVisible();
       await turnsLate(page);
       if (words) await expect(lateStatus(page)).toContainText(words);
+      // On the screen without scrolling; only the board's chests wait under what is already open.
+      if (name !== 'the Notice Board, its code file') {
+        await expect(lateStatus(page)).toBeInViewport({ ratio: 1 });
+        await expect(again(page)).toBeInViewport({ ratio: 1 });
+      }
       await hold.arrive();
       await expect(opened(page)).toBeVisible();
       await noLongerLate(page);
+    });
+  }
+
+  // The room's box is taller than a short screen: the line can't wait under it.
+  for (const [width, height] of [
+    [1280, 720],
+    [844, 390],
+  ] as const) {
+    test(`the house’s room held at ${width}×${height}: the line and the button are on the screen`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'a computer’s and a turned phone’s windows; the phone’s own is above');
+      await page.setViewportSize({ width, height });
+      await visit(page, '/house', rpc('my_home'));
+      await expect(title(page)).toBeVisible();
+      await turnsLate(page);
+      await expect(lateStatus(page)).toBeInViewport({ ratio: 1 });
+      await expect(again(page)).toBeInViewport({ ratio: 1 });
     });
   }
 
@@ -275,5 +299,26 @@ test.describe('a place that keeps you waiting (#1204)', () => {
     await again(page).click({ timeout: 5_000 });
     await expect(page.locator('.corner__scene')).toBeVisible();
     expect(await page.evaluate(() => 'stayed' in window)).toBe(false);
+  });
+
+  test('the corner view, unread and without its pictures, at 200% text: one way to reload, uncovered', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 412, height: 839 });
+    await signedIn(page);
+    await page.route(rpc('my_home'), (route) => route.fulfill({ status: 500, json: {} }));
+    // Never answered.
+    await page.route('**/assets/{walls,floor}-*.avif', () => {});
+    await page.clock.install();
+    await page.goto('/house?view=corner', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('alert')).toContainText('Your room couldn’t be read');
+    await page.addStyleTag({ content: ':root { font-size: 225% !important; }' });
+    await page.clock.runFor(11_000);
+    const ways = page.getByRole('button', { name: /^(Reload|Try again)$/ });
+    await expect(ways).toHaveCount(1);
+    await expect(ways).toBeInViewport({ ratio: 1 });
+    // A trial click fails if anything lies over it.
+    await ways.click({ trial: true, timeout: 5_000 });
+    await page.getByRole('link', { name: 'Back to your house' }).click({ trial: true });
   });
 });
