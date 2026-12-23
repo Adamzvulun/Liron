@@ -1,5 +1,7 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { lessonWord, pathWord, signedIn } from './fake-supabase.ts';
+import { deckWord, lessonWord, pathWord, signedIn } from './fake-supabase.ts';
+import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 
 // Inside a station on a computer the hall's title is one small line, so the work is on the first
 // screen (#997).
@@ -78,6 +80,214 @@ for (const [name, path, state, rows, letters] of [
         .toBe(width);
     }
   });
+
+for (const width of [412, 1280])
+  test(`the letter you meet stands in a square box at ${width} px (#997)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 839 });
+    await signedIn(page, [], [], { lesson: 1 }, [lessonWord(1, 'باب', 'door', 1)]);
+    await page.goto('/caravanserai?open=lesson');
+    const box = page.locator('.arabic__big');
+    // A letter first, then (five Nexts later) a vowel mark.
+    for (const kicker of ['Meet a letter · 1 of 8', 'Meet a vowel mark · 6 of 8']) {
+      await expect(page.getByText(kicker)).toBeVisible();
+      const at = await box.boundingBox();
+      const words = await page.locator('.arabic__hero > :not(.arabic__big)').boundingBox();
+      if (!at || !words) throw new Error('no hero');
+      expect.soft(Math.abs(at.width - at.height), `${kicker} square`).toBeLessThanOrEqual(1);
+      // On a computer the words stand beside the box, not under it.
+      if (width > 560) expect.soft(words.y, `${kicker} beside`).toBeLessThan(at.y + at.height);
+      if (kicker.startsWith('Meet a letter'))
+        for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Next' }).click();
+    }
+  });
+
+/** At 320 and 412: nothing scrolls sideways or sticks out of its card, and no answer's word
+    spills or breaks. */
+async function fits(page: Page, step: string) {
+  for (const width of [412, 320]) {
+    await page.setViewportSize({ width, height: 839 });
+    const faults = await page.evaluate(() => {
+      const found: string[] = [];
+      const over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      if (over > 0) {
+        const wide = [...document.querySelectorAll('body *')].filter(
+          (el) => el.getBoundingClientRect().right > document.documentElement.clientWidth,
+        );
+        found.push(`scrolls sideways by ${over}px: ${wide.map((el) => el.className).join()}`);
+      }
+      for (const card of document.querySelectorAll('.lesson__card')) {
+        const own = card.getBoundingClientRect();
+        for (const el of card.querySelectorAll('*')) {
+          const at = el.getBoundingClientRect();
+          if (at.width > 1 && (at.left < own.left - 1 || at.right > own.right + 1))
+            found.push(`out of its card: ${el.className} ${el.textContent.slice(0, 30)}`);
+        }
+      }
+      for (const label of document.querySelectorAll('.lesson__bar-pct'))
+        if (label.scrollWidth > label.clientWidth) found.push(`spills: ${label.textContent}`);
+      for (const button of document.querySelectorAll('[class*="__choice"]:is(button)')) {
+        if (button.scrollWidth > button.clientWidth) found.push(`spills: ${button.textContent}`);
+        const texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+        for (let node = texts.nextNode(); node; node = texts.nextNode())
+          for (const word of (node.textContent ?? '').matchAll(/[^\s-]+/g)) {
+            const range = document.createRange();
+            range.setStart(node, word.index);
+            range.setEnd(node, word.index + word[0].length);
+            const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+            if (lines.size > 1) found.push(`broken word: ${word[0]}`);
+          }
+      }
+      return found;
+    });
+    expect.soft(faults, `${step} at ${width}`).toEqual([]);
+  }
+}
+
+/** 200% text: the root is 112.5% of the browser's size, so twice that is 225%. */
+const doubled = (page: Page) =>
+  page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+
+test('every step of a letter lesson fits at 200% text (#997)', async ({ page }) => {
+  test.setTimeout(120_000);
+  const words = ['بيت', 'تين', 'أنا', 'بنت', 'نبي', 'يابا'].map((w, i) =>
+    lessonWord(i + 1, w, ['house', 'figs', 'I', 'girl', 'prophet', 'dad'][i] ?? ''),
+  );
+  await signedIn(page, [], [], null, words);
+  await page.goto('/caravanserai?open=lesson');
+  await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
+  await doubled(page);
+  for (let i = 1; i <= 8; i++) {
+    await expect(page.getByText(new RegExp(`^Meet .* · ${i} of 8$`))).toBeVisible();
+    await fits(page, `meet ${i}`);
+    await page.getByRole('button', { name: i < 8 ? 'Next' : 'Start practice' }).click();
+  }
+  const choices = page.getByRole('group', { name: 'Choices' });
+  const recordings = page.getByRole('group', { name: 'Recordings' });
+  const aloud = page.getByRole('button', { name: '▶ Hear it' });
+  for (let i = 1; i <= 30; i++) {
+    const done = page.getByText('Session done');
+    await expect(done.or(choices).or(recordings).or(aloud).first()).toBeVisible();
+    await fits(page, `question ${i}`);
+    if (await done.isVisible()) break;
+    if (await aloud.isVisible()) {
+      await aloud.click();
+      await page.getByRole('button', { name: 'I read it right' }).click();
+    } else if (await recordings.isVisible()) {
+      await recordings.getByRole('button').first().click();
+      await page.getByRole('button', { name: /^This one/ }).click();
+    } else await choices.getByRole('button').first().click();
+    await fits(page, `answer ${i}`);
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  await expect(page.getByText('Session done')).toBeVisible();
+});
+
+test('every step of a word session fits at 200% text (#997)', async ({ page }) => {
+  const rows = (pack.items[0]?.data.words ?? []).slice(0, 8).map((w, i) => ({
+    ...deckWord(
+      i + 1,
+      ['نعم', 'لا', 'شكرا', 'عفوا', 'آسف', 'مرحبا', 'صباح', 'أهلا'][i] ?? '',
+      w.gloss,
+    ),
+    item_id: w.deck,
+  }));
+  const sentence = { ...deckWord(9, 'أنا جاهز!', 'I’m ready!'), item_id: 'pcav:4703' };
+  const guest = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
+  await signedIn(page, [], [], guest, [...rows, sentence]);
+  await page.goto('/caravanserai?open=words&run=short');
+  const start = page.getByRole('button', { name: 'Start a session' });
+  await expect(start).toBeVisible();
+  await doubled(page);
+  await fits(page, 'start');
+  await start.click();
+  for (const name of ['Got it', 'Next word', 'Next word', 'Practice']) {
+    await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+    await fits(page, `before ${name}`);
+    await page.getByRole('button', { name, exact: true }).click();
+  }
+  for (let i = 1; i <= 3; i++) {
+    const first = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
+    await expect(page.getByText(new RegExp(`· ${i} of 3$`))).toBeVisible();
+    await fits(page, `question ${i}`);
+    await first.click();
+    await fits(page, `answer ${i}`);
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  await expect(page.getByText('The innkeeper’s table · done')).toBeVisible();
+  await fits(page, 'done');
+});
+
+test('the chat’s start fits at 200% text (#997)', async ({ page }) => {
+  const guest = { lesson: 8, done: true, guest: true, ranks: ['guest'], chat: { hebrew: false } };
+  await signedIn(page, [], [], guest);
+  await page.goto('/caravanserai?open=chat');
+  await expect(page.getByRole('heading', { name: 'Who will you sit with?' })).toBeVisible();
+  await doubled(page);
+  await fits(page, 'chat start');
+});
+
+test('Recognition’s start fits at 200% text (#997)', async ({ page }) => {
+  await signedIn(page, []);
+  await page.goto('/signal-tower?open=recognition');
+  await expect(page.getByRole('button', { name: 'Start round' })).toBeVisible();
+  await doubled(page);
+  await fits(page, 'recognition start');
+});
+
+test('the Koch keys stand in the middle of a computer’s screen (#997)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await signedIn(page, []);
+  await page.goto('/signal-tower?open=koch&run=short');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  for (const letter of ['K', 'M']) {
+    await expect(page.getByText(`This is ${letter}.`)).toBeVisible();
+    await page.getByRole('button', { name: 'I’ve got it' }).click();
+    for (let i = 1; i <= 10; i++) {
+      await expect(page.getByText(`Which one was it? ${i} / 10`)).toBeVisible();
+      await page.getByRole('button', { name: 'K', exact: true }).click();
+    }
+  }
+  const card = await page.locator('.lesson__copy').boundingBox();
+  for (const row of ['.lesson__pad', '.lesson__aux']) {
+    const [first, last] = await Promise.all(
+      ['first', 'last'].map((end) => page.locator(`${row} > :${end}-child`).boundingBox()),
+    );
+    if (!card || !first || !last) throw new Error('no keys');
+    const left = first.x - card.x;
+    const right = card.x + card.width - (last.x + last.width);
+    expect.soft(Math.abs(left - right), row).toBeLessThanOrEqual(2);
+  }
+});
+
+test('every step of a Koch lesson fits at 200% text (#997)', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signedIn(page, []);
+  await page.goto('/signal-tower?open=koch&run=short');
+  await expect(page.getByRole('button', { name: 'Begin' })).toBeVisible();
+  await doubled(page);
+  await fits(page, 'start');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  for (const letter of ['K', 'M']) {
+    await expect(page.getByText(`This is ${letter}.`)).toBeVisible();
+    await fits(page, `meet ${letter}`);
+    await page.getByRole('button', { name: 'I’ve got it' }).click();
+    await fits(page, `which ${letter}`);
+    for (let i = 1; i <= 10; i++) {
+      await expect(page.getByText(`Which one was it? ${i} / 10`)).toBeVisible();
+      await page.getByRole('button', { name: 'K', exact: true }).click();
+    }
+  }
+  for (const c of 'KMKMKK')
+    await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
+  await fits(page, 'run');
+  await expect(page.locator('.lesson__pct')).toBeVisible({ timeout: 20_000 });
+  await fits(page, 'result');
+  // The widest a score gets, whatever this run scored.
+  await page
+    .locator('.lesson__bar-pct')
+    .evaluateAll((all) => all.forEach((el) => (el.textContent = '100%')));
+  await fits(page, 'a full score');
+});
 
 test('the hall’s small title reads at 4.5 to 1 over every painting (#997)', async ({ page }) => {
   test.setTimeout(90_000);

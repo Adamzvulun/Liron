@@ -128,6 +128,8 @@
 
 /* Meet a letter */
 .arabic__hero {
+  /* A width of its own: the box's cap below is a share of it. */
+  width: 100%;
   display: flex;
   align-items: center;
   flex-wrap: wrap; /* at large text the letter takes the row */
@@ -235,6 +237,7 @@
 
 .arabic__examples li {
   display: flex;
+  flex-wrap: wrap; /* large text */
   align-items: center;
   gap: 12px;
   padding: 6px 10px;
@@ -290,15 +293,20 @@
 }
 
 .arabic__choices {
+  --columns: 4;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* As many as --columns, fewer when large text needs the room. */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(6rem, (100% - (var(--columns) - 1) * 12px) / var(--columns))), 1fr)
+  );
   gap: 12px;
   width: 100%;
   margin-bottom: 14px;
 }
 
 .arabic__choices.is-words {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  --columns: 2;
 }
 
 .arabic__choice {
@@ -384,7 +392,7 @@
   }
 
   .arabic__choices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --columns: 2;
   }
 
   .arabic__word {
@@ -622,12 +630,12 @@
 /* Sentence-long choices (a phrase's meaning) get two to a row, and one on a phone, so none
    wraps into a narrow tower of short lines. */
 .arabic__choices.is-long {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  --columns: 2;
 }
 
 @media (max-width: 560px) {
   .arabic__choices.is-long {
-    grid-template-columns: minmax(0, 1fr);
+    --columns: 1;
   }
 }
 
@@ -709,6 +717,7 @@
 
 .arabic__words li {
   display: flex;
+  flex-wrap: wrap; /* large text */
   gap: 12px;
   align-items: baseline;
   padding: 4px 10px;
@@ -858,8 +867,14 @@
   text-align: start;
 }
 
+.arabic__chat-name input {
+  width: 100%;
+}
+
 .arabic__chat-name input,
 .arabic__chat-form input {
+  /* No width of its own: a text box's default size made the card wider than a phone. */
+  min-width: 0;
   min-height: 44px;
   padding: 0 10px;
   border: 2px solid var(--cream-soft);
@@ -960,9 +975,7 @@
 
 .arabic__chat-form input {
   flex: 1;
-  /* No width of its own: a text box's default size made the card wider than a phone. */
   width: 0;
-  min-width: 0;
   font-size: var(--arabic-text);
 }
 

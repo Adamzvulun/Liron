@@ -104,6 +104,9 @@
 }
 
 .lesson__title {
+  max-width: 100%;
+  overflow-wrap: anywhere; /* one long word at large text on a small phone */
+  hyphens: auto;
   margin: 8px 0 10px;
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
@@ -301,6 +304,19 @@
   gap: 10px;
 }
 
+/* A computer: a few keys stand in the middle, not against the left edge. */
+@media (min-width: 761px) {
+  .lesson__run .lesson__pad {
+    grid-template-columns: repeat(auto-fit, calc(76rem / 18));
+    justify-content: center;
+  }
+
+  .lesson__run .lesson__aux {
+    width: 100%;
+    margin-inline: auto;
+  }
+}
+
 .lesson__key {
   min-height: 72px;
   border: 2px solid var(--board-line);
@@ -427,7 +443,7 @@
 
 .lesson__bars li {
   display: grid;
-  grid-template-columns: 28px 1fr 48px;
+  grid-template-columns: 28px 1fr calc(48rem / 18); /* "100%" at any text size */
   align-items: center;
   gap: 10px;
   font-weight: 800;
