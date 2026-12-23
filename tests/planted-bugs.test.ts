@@ -107,7 +107,7 @@ describe('scripts/planted-bugs.sh', () => {
     expect(run().status).toBe(1);
     expect(existsSync(join(repo, 'output'))).toBe(true);
     expect(readFileSync(join(repo, 'output'), 'utf8')).toBe(
-      'result={"caught":784,"missed":16,"low":["src/core/progress/economy.ts"],"canary":true}\n',
+      'result={"caught":2384,"missed":16,"low":["src/core/progress/economy.ts"],"canary":true}\n',
     );
   });
 
