@@ -10,7 +10,7 @@ const LIGHTEST = 0.4;
 
 /** What may stay light: the selectors a rule may have, per reason. */
 const MAY_BE_LIGHT: Record<string, RegExp> = {
-  'gold: what is next': /^\.lesson__key--aux\.words__send:enabled$/,
+  'gold: what is next': /^\.(lesson__key--aux\.words__send:enabled|hall-switch__dot)$/,
   'a small light in a picture: a lamp, the brass knob':
     /^\.(lesson__lamp|lesson__gate \.is-lit|ir__lamp(\.is-(right|wrong))?|send__knob|send__keying|wire__state--\w+ \.wire__lamp)$/,
   'paper: the pad you write a letter on': /^\.arabic__pad$/,

@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { LockIcon } from '../player/icons.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { Avatar } from './Avatar.tsx';
@@ -290,7 +291,7 @@ function ToFind({ items }: { items: readonly { id: string; name: string; earn: s
   return (
     <details className="wardrobe__tofind">
       <summary>
-        <LockIcon />
+        <LockIcon className="wardrobe__lock" />
         {items.length} still to find
       </summary>
       <div className="wardrobe__lockedgrid">
@@ -299,15 +300,6 @@ function ToFind({ items }: { items: readonly { id: string; name: string; earn: s
         ))}
       </div>
     </details>
-  );
-}
-
-function LockIcon() {
-  return (
-    <svg className="wardrobe__lock" aria-hidden="true" viewBox="0 0 24 28">
-      <path d="M6 12 V8 a6 6 0 0 1 12 0 V12" fill="none" stroke="currentColor" strokeWidth="3.5" />
-      <rect x="2" y="12" width="20" height="14" rx="3" fill="currentColor" />
-    </svg>
   );
 }
 

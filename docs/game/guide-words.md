@@ -4,7 +4,7 @@ Made from `content/` by `tests/guide-words.test.ts`; edit the content, not this 
 
 ## The welcome (§3.2)
 
-1. Welcome to Waymark. I’m Nour; I light the lamps here. This line always says what to do next.
+1. Welcome to Waymark. I’m Nour; I light the lamps here. This is where you always see what to do next.
 2. Up top: your level, your gold and gems, and your streak, the days in a row you’ve met your daily goal.
 3. Every building is a place you can go into. I’ll show you each one when it’s useful.
 
@@ -58,52 +58,104 @@ Buttons: Show me around again · Take me there
 
 ### Finding your way
 
-The line at the top of the square always says the one thing to do next. Each guild has a road, a story walked one step at a time, and the line follows the guild you practiced last. Every building is open: go in whenever you like.
+The square always says what to do next: under the top bar on a phone, and in Quests on a wide screen.
+
+- Each guild has a road, a story walked one step at a time.
+- The first step shown is from the guild you practiced last, unless that guild has no new step for you.
+- Every building is open: go in whenever you like.
 
 ### The Notice Board
 
-Today’s quests and your daily goal are posted here. Once you’ve practiced in a guild, each day brings three contracts, small tasks that pay gold; finish all three for a chest. Chests wait on the shelf until you open them.
+Today’s quests and your daily goal are posted here.
+
+- **Contracts:** Once you’ve practiced in a guild, each day brings three contracts, small tasks that pay gold. Finish all three for a chest.
+- **Chests:** Chests wait on the shelf until you open them.
 
 ### The Market
 
-Five wares are set out each day, the same for everyone: gear for your traveler from 60 gold up, a dye, a streak shield, and something for your room: furniture, a wallpaper or a floor. You can also buy any of them but the shield as a gift for a friend.
+Five wares are set out each day, the same for everyone.
+
+- **For your traveler:** Gear from 60 gold up, and a dye.
+- **For your streak:** A streak shield.
+- **For your room:** Furniture, a wallpaper or a floor.
+
+- You can also buy any of them but the shield as a gift for a friend.
 
 ### Your House
 
-Your own room: tap the floor or use the arrow keys to walk, and tap a piece to use it. The cupboard dresses your traveler, the desk keeps your ledger, the shelf your trophies, and the letterbox the Fellowship. Decorate moves anything in the room, turns a chair, and sets out the furniture, wallpapers and floors you own; Done keeps it, Cancel puts it all back, and each new thing you set out makes the room cozier for good. A room holds up to 20 pieces on the floor and 6 on the wall, and the way from the door must stay open; for 15 gems, stairs open a roof above it, a second room for your furniture. Friends can visit, walk around your room and leave a note in your letterbox (a short ready-made line, one a day), but only you can change it; when you’re both home, you see each other walk.
+Your own room: tap the floor or use the arrow keys to walk, and tap a piece to use it.
+
+- **Cupboard:** The cupboard dresses your traveler.
+- **Desk:** The desk keeps your ledger.
+- **Shelf:** The shelf holds your trophies.
+- **Letterbox:** The letterbox opens the Fellowship.
+- **Decorate:** Decorate moves anything in the room, turns a chair, and sets out the furniture, wallpapers and floors you own. Done keeps it, and Cancel puts it all back. Each new thing you set out makes the room cozier for good.
+- **Visitors:** Friends can visit, walk around your room and leave a note in your letterbox (a short ready-made line, one a day). Only you can change the room. When you’re both home, you see each other walk.
+
+- A room holds up to 20 pieces on the floor and 6 on the wall.
+- The way from the door must stay open.
+- For 15 gems, stairs open a roof above the room, a second room for your furniture.
 
 ### The Fellowship
 
-Your friends are here, with what they’ve been up to. Add one by typing their friend code, and you’re friends once they accept. If Settings shows Invite a friend, its link lets someone make their own account and be your friend at once. Friends stand in the square, and tapping one visits their house: their room as they arranged it.
+Your friends are here, with what they’ve been up to.
+
+- **Friend code:** Add a friend by typing their friend code, and you’re friends once they accept.
+- **Invite a friend:** If Settings shows Invite a friend, its link lets someone make their own account and be your friend at once.
+- **Visits:** Up to 8 friends stand in the square, and tapping one visits their house: their room as they arranged it.
 
 ### The Arena
 
-Challenge a friend to beat your score, or take on one they’ve sent you. A challenge waits a week for its answer.
+Challenge a friend to beat your score, or take on one they’ve sent you.
+
+- A challenge waits a week for its answer.
 
 ### XP and levels
 
-Every lesson and drill earns XP, and XP raises your level. Reaching a level pays 5 gold times the level, every 5 XP earns a gold coin, and every 5th level brings a gem.
+Every lesson and drill earns XP, and XP raises your level.
+
+- Reaching a level pays 5 gold times the level, every 5 XP earns a gold coin, and every 5th level brings a gem.
 
 ### Gold and gems
 
-Gold buys gear, furniture and streak shields at the Market. Gems are rarer: one every 5th level, one in the daily chest on every 7th day of a streak, some for achievements, and now and then one in a chest. For 15 gems you can open the roof of your house, a second room.
+Gold buys gear, furniture and streak shields at the Market.
+
+- Gems are rarer: one every 5th level, one in the daily chest on every 7th day of a streak, some for achievements, and now and then one in a chest.
+- For 15 gems you can open the roof of your house, a second room.
 
 ### Your streak
 
-The streak counts the days in a row you’ve met your daily goal. A streak shield saves it on a day you miss: it costs 120 gold at the Market, and you can hold 2. Days 7, 30 and 100 of a streak each bring a chest.
+The streak counts the days in a row you’ve met your daily goal.
+
+- A streak shield saves it on a day you miss: it costs 120 gold at the Market, and you can hold 2.
+- Days 7, 30 and 100 of a streak each bring a chest.
 
 ### The daily goal
 
-Choose how many minutes to practice each day, from 5 to 60: tap the goal in the top bar to change it. Reaching it pays the daily chest, 20 gold, with a gem on every 7th day of a streak.
+Choose how many minutes to practice each day, from 5 to 60: tap the goal in the top bar to change it.
+
+- Reaching it pays the daily chest, 20 gold, with a gem on every 7th day of a streak.
 
 ### Songs
 
-In the singer’s corner at the caravanserai, paste a YouTube link and the song is written down, timed and explained for you. What leaves Waymark: the song’s title and length go to LRCLIB to look for its lyrics. The video’s link, its title and its lyrics go to Google’s Gemini and Anthropic’s Claude, and to Groq, which explains lines as a backup and writes down a line you sing back. Nothing else you type goes, except a word you fix or lyrics you paste, which become part of the shared song. YouTube sees the video play, as it would on YouTube itself; songs are shared with every signed-in player: a song anyone has opened opens at once for everyone, and you can start 5 new songs a day.
+In the singer’s corner at the caravanserai, paste a YouTube link and the song is written down, timed and explained for you.
+
+- What leaves Waymark: the song’s title and length go to LRCLIB to look for its lyrics.
+- The video’s link, its title and its lyrics go to Google’s Gemini and Anthropic’s Claude, and to Groq, which explains lines as a backup and writes down a line you sing back.
+- Nothing else you type goes, except a word you fix or lyrics you paste, which become part of the shared song.
+- YouTube sees the video play, as it would on YouTube itself; songs are shared with every signed-in player: a song anyone has opened opens at once for everyone, and you can start 5 new songs a day.
 
 ### Ranks and achievements
 
-Each guild has ranks, earned as you walk its road and pass its trials. Achievements are milestones across Waymark: they pay gems, and some give a title to wear under your name.
+Each guild has ranks, earned as you walk its road and pass its trials.
+
+- Achievements are milestones across Waymark: they pay gems, and some give a title to wear under your name.
 
 ### Your data, and leaving
 
-The last rows in Settings are about leaving. Download my data saves one file with your progress, reviews, room and notes, yours to keep. Delete my account removes all of it for good, asks for your password and the word DELETE first, and can’t be undone. Your friends keep their own and lose you from their list. Chat lines and the crash log aren’t in the file.
+The last rows in Settings are about leaving.
+
+- Download my data saves one file with your progress, reviews, room and notes, yours to keep.
+- Delete my account removes all of it for good, asks for your password and the word DELETE first, and can’t be undone.
+- Your friends keep their own and lose you from their list.
+- Chat lines and the crash log aren’t in the file.
