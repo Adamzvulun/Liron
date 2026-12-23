@@ -1,6 +1,19 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
-import { OrNothingYet } from './Arena.tsx';
+import { describe, expect, it, vi } from 'vitest';
+import { Arena, OrNothingYet } from './Arena.tsx';
+
+// There is no DOM to load the records in, so the Arena's first states are handed to it.
+const states = vi.hoisted((): unknown[] => []);
+vi.mock('react', async (real) => {
+  const react = await real<typeof import('react')>();
+  return {
+    ...react,
+    useState: (first: unknown) =>
+      states.length ? [states.shift(), () => {}] : react.useState(first),
+    useEffect: () => {},
+    useCallback: (f: unknown) => f,
+  };
+});
 
 const view = (challenges: number, friends: number, canPlay = true) =>
   renderToStaticMarkup(
@@ -37,5 +50,38 @@ describe('the Arena with nothing yet (#1000)', () => {
     for (const friends of [0, 2]) {
       expect(view(1, friends)).toBe('<div class="arena"><p>the boards</p></div>');
     }
+  });
+});
+
+/** One challenge for this player, already taken on in this tab. */
+const takenRow = (locked: string | null) => {
+  const sent = { id: 'c1', kind: 'rush' as const, sent: '2026-11-02', state: 'open' as const };
+  const data = {
+    challenges: [
+      {
+        ...sent,
+        mine: false,
+        from: { id: 'b', name: 'Basma', score: 534, best: 610 },
+        to: { id: 'a', name: 'Adam', score: null, best: null },
+      },
+    ],
+    friends: 1,
+    rounds: { rush: { locked, place: 'Signal Tower' } },
+  };
+  states.push(data, { id: 'c1', kind: 'rush', name: 'Basma', theirs: 534 }, null, false);
+  return renderToStaticMarkup(
+    Arena({ source: {} as never, today: '2026-11-02', rounds: async () => data.rounds }),
+  );
+};
+
+describe('a challenge taken on in the Arena (#1170)', () => {
+  it('says the next round answers it', () => {
+    expect(takenRow(null)).toContain('taken on: your next rush answers it');
+  });
+
+  it('does not say so while its round is locked', () => {
+    const html = takenRow('Locked for now.');
+    expect(html).toContain('Locked for now.');
+    expect(html).not.toContain('taken on');
   });
 });
