@@ -172,6 +172,7 @@ interface Seed extends Extras {
   rows?: ContentRow[];
 }
 
+// `ready` must not already match before the last step, or while loading.
 /** A string is a button's name (the whole of it) or words on the screen; a RegExp, part of either. */
 const on = (page: Page, what: string | RegExp) =>
   page
@@ -179,6 +180,7 @@ const on = (page: Page, what: string | RegExp) =>
     .or(page.getByRole('heading', { name: what }))
     .or(page.getByRole('dialog', { name: what }))
     .or(page.getByRole('region', { name: what }))
+    .or(page.getByRole('group', { name: what }))
     .or(page.getByText(what))
     .filter({ visible: true })
     .first();
@@ -248,7 +250,7 @@ const broken =
     await expect(on(page, ready)).toBeVisible({ timeout: 20_000 });
   };
 
-const chest = [{ id: 'c1', kind: 'daily', source: 'goal', source_key: TODAY.day }];
+const chest = [{ id: 'c1', kind: 'daily', source: 'contracts', source_key: TODAY.day }];
 const NEW: Seed = { state: null, guideSeen: [], firstPage: true, fellowship: {} };
 const DONE: Seed = {
   state: GHOST,
@@ -429,7 +431,7 @@ const table: [name: string, open: Open][] = [
   ['reset', signedOut('/login', 'Reset your password', 'Forgot your password?')],
   ['set-password', signedOut(`/${emailLinkFragment('invite')}`, 'Set your password')],
   ['join', join(true, 'Create account')],
-  ['join-closed', join(false, /invite|link/i)],
+  ['join-closed', join(false, 'Invite link expired')],
   [
     'goodbye',
     async (page) => {
@@ -440,12 +442,9 @@ const table: [name: string, open: Open][] = [
 
   // The square, a new player's first visit, one mid-road, one near the end.
   ['square-first-page', at('/', 'Look around the square first', NEW)],
-  ['square-nour-welcome', at('/', /Nour/, NEW, 'Look around the square first')],
-  [
-    'square-nour-card',
-    at('/', 'Nour, the lamplighter', { state: { unlocked: 3, runs: 2 }, guideSeen: [] }),
-  ],
-  ['square', at('/', /Signal Tower/)],
+  ['square-nour-welcome', at('/', /I’m Nour/, NEW, 'Look around the square first')],
+  ['square-nour-card', at('/', /I’m Nour/, { state: { unlocked: 3, runs: 2 }, guideSeen: [] })],
+  ['square', at('/', /^Basma$/)],
   [
     'square-friends',
     at('/', /^Chen$/, {
@@ -456,32 +455,38 @@ const table: [name: string, open: Open][] = [
       },
     }),
   ],
-  ['square-done', at('/', /Signal Tower/, DONE)],
-  // Not every size says a chest is waiting on the square (none on a phone on its side), so ready is the square itself.
-  ['square-chest', at('/', /Signal Tower/, { chests: chest })],
+  ['square-done', at('/', /Goal done/, DONE)],
+  // Not every size says a chest is waiting on the square (none on a phone on its side), so ready is the loaded square.
+  ['square-chest', at('/', /^Basma$/, { chests: chest })],
 
   // The places.
-  ['notice-board', at('/notice-board', /contract/i)],
-  ['notice-board-chest', at('/notice-board', /chest/i, { chests: chest })],
-  ['notice-board-done', at('/notice-board', /contract/i, DONE)],
-  ['house', at('/house', /Decorate/, ROOM)],
-  ['house-new', at('/house', /Decorate/, { state: null, fellowship: {} })],
+  ['notice-board', at('/notice-board', 'Word in the square')],
+  ['notice-board-chest', at('/notice-board', /three contracts/, { chests: chest })],
+  ['notice-board-done', at('/notice-board', /Daily goal done!/, DONE)],
+  ['house', at('/house', 'Desk: read your ledger', ROOM)],
+  ['house-new', at('/house', 'Desk: read your ledger', { state: null, fellowship: {} })],
   ['corner', corner(ROOM)],
   ['corner-new', corner({ state: null, fellowship: {} })],
-  ['house-decorate', at('/house', /Put away|Done/, ROOM, 'Decorate', 'Pick up the plant')],
-  ['house-roof-offer', at('/house', /Open the roof/, { gems: 4 }, 'The roof…')],
-  ['roof', at('/house#roof', /Decorate/, { roof: ROOF_STARTER })],
-  ['roof-decorate', at('/house#roof', /Done/, { ...ROOM, roof: ROOF_STARTER }, 'Decorate')],
-  ['wardrobe', at('/house#wardrobe', /Wardrobe/, { owned: ['tarboosh', 'robe', 'indigo-dye'] })],
-  ['trophies', at('/house#trophies', /Trophies|Achievements/)],
-  ['trophies-done', at('/house#trophies', /Trophies|Achievements/, DONE)],
-  ['ledger', at('/house#ledger', /Ledger/)],
-  ['ledger-empty', at('/house#ledger', /Ledger/, { state: null })],
-  ['ledger-check', at('/house#ledger', /Next/, {}, 'Take the check')],
-  ['fellowship', at('/house#fellowship', /Basma/, FRIEND)],
+  ['house-decorate', at('/house', 'Store the plant', ROOM, 'Decorate', 'Pick up the plant')],
+  ['house-roof-offer', at('/house', /^Stairs lead up/, { gems: 4 }, 'The roof…')],
+  ['roof', at('/house#roof', 'Down to your room', { roof: ROOF_STARTER })],
+  [
+    'roof-decorate',
+    at('/house#roof', /^Your roof, decorating/, { ...ROOM, roof: ROOF_STARTER }, 'Decorate'),
+  ],
+  [
+    'wardrobe',
+    at('/house#wardrobe', 'Save my look', { owned: ['tarboosh', 'robe', 'indigo-dye'] }),
+  ],
+  ['trophies', at('/house#trophies', /\d+ of \d+ earned/)],
+  ['trophies-done', at('/house#trophies', /\d+ of \d+ earned/, DONE)],
+  ['ledger', at('/house#ledger', /^Ledger$/)],
+  ['ledger-empty', at('/house#ledger', /Step 1 of 297/, { state: null })],
+  ['ledger-check', at('/house#ledger', /can you\?/, {}, 'Take the check')],
+  ['fellowship', at('/house#fellowship', 'Notes in your letterbox', FRIEND)],
   ['fellowship-request', at('/house#fellowship', /long name/, ASKED)],
-  ['fellowship-empty', at('/house#fellowship', /friend/i, { fellowship: {} })],
-  ['friend-house', at(`/house/visit/${BASMA}`, /Letterbox/, FRIEND)],
+  ['fellowship-empty', at('/house#fellowship', /No friends here yet/, { fellowship: {} })],
+  ['friend-house', at(`/house/visit/${BASMA}`, 'Letterbox: leave a note', FRIEND)],
   [
     'friend-shelf',
     at(`/house/visit/${BASMA}`, 'Basma’s trophies', FRIEND, 'Shelf: see their trophies'),
@@ -490,12 +495,12 @@ const table: [name: string, open: Open][] = [
     'friend-letterbox',
     at(`/house/visit/${BASMA}`, 'Basma’s letterbox', FRIEND, 'Letterbox: leave a note'),
   ],
-  ['friend-roof', at(`/house/visit/${BASMA}`, /Down|Back/, FRIEND, 'Up to their roof')],
-  ['market', at('/market', /Market/)],
+  ['friend-roof', at(`/house/visit/${BASMA}`, 'Down to their room', FRIEND, 'Up to their roof')],
+  ['market', at('/market', 'Today’s wares')],
   ['market-first-visit', at('/market', /About The Market/, { guideSeen: [] })],
-  ['market-rich', at('/market', /Market/, DONE)],
-  ['arena', at('/arena', /challenge/i)],
-  ['arena-challenged', at('/arena', /Basma/, CHALLENGED)],
+  ['market-rich', at('/market', /99,999 gold/, DONE)],
+  ['arena', at('/arena', /two scores stand side by side/)],
+  ['arena-challenged', at('/arena', /^For you$/, CHALLENGED)],
   [
     'arena-challenge-locked',
     at('/arena', /Gatekeeper/, {
@@ -506,7 +511,7 @@ const table: [name: string, open: Open][] = [
       },
     }),
   ],
-  ['arena-empty', at('/arena', /friend/i, { fellowship: {} })],
+  ['arena-empty', at('/arena', /Add a friend with your friend code/, { fellowship: {} })],
   ['guidebook', at('/guidebook', /Guidebook/)],
   ...GUIDE_PAGES.map(([id, title]): [string, Open] => [`guidebook-${id}`, guidePage(id, title)]),
   ['settings', settings(false)],
@@ -519,9 +524,9 @@ const table: [name: string, open: Open][] = [
   ['keeper-tools', keeper('Tools', 'Unlock everything')],
 
   // The Signal Tower: the hall, each station's first screen, then a step inside.
-  ['tower', at('/signal-tower', /Signal Tower/)],
-  ['tower-new', at('/signal-tower', /Signal Tower/, { state: null })],
-  ['tower-done', at('/signal-tower', /Signal Tower/, DONE)],
+  ['tower', at('/signal-tower', 'Guild of Signalers')],
+  ['tower-new', at('/signal-tower', 'Guild of Signalers', { state: null })],
+  ['tower-done', at('/signal-tower', 'Guild of Signalers', DONE)],
   ['koch', at('/signal-tower?open=koch&run=short', 'Hear K and M', { state: null })],
   ['koch-meet', morse('koch', 'This is K.', {}, 'Begin')],
   ['koch-which', morse('koch', /Which one was it\? 1 \/ 10/, {}, 'Begin', 'I’ve got it')],
@@ -541,12 +546,12 @@ const table: [name: string, open: Open][] = [
   ['sending', morse('sending', 'Sit at the key', MORSE)],
   ['sending-key', morse('sending', /Done/, MORSE, 'Sit at the key')],
   ['codebook', morse('words', 'Start a round', EARLY)],
-  ['codebook-round', morse('words', /AGN/, EARLY, 'Start a round')],
+  ['codebook-round', morse('words', /Word 1 of/, EARLY, 'Start a round')],
   [
     'long-copy',
     at('/signal-tower', /listening…/, { state: FAST }, /Codebook/, 'Start a Long Copy'),
   ],
-  ['lamp-locked', morse('lamp', /Lamp/, { unlocked: 20 })],
+  ['lamp-locked', morse('lamp', /Opens once you’ve learned/, { unlocked: 20 })],
   ['lamp', morse('lamp', 'Work the lamp', LISTENER)],
   ['lamp-working', morse('lamp', /Done/, LISTENER, 'Work the lamp')],
   ['watch-locked', morse('watch', /Opens once/, EARLY)],
@@ -555,14 +560,14 @@ const table: [name: string, open: Open][] = [
   ['rush', morse('rush', /Call 1 of/, MORSE)],
   ['radio-station-setup', morse('radio', 'Get my callsign', OPERATOR)],
   ['far-station', morse('far', 'Tune in', KEYER)],
-  ['far-tuned', morse('far', /Done|Over|AGN/, KEYER, 'Tune in')],
+  ['far-tuned', morse('far', /hear it again/, KEYER, 'Tune in')],
   ['wire', morse('wire', /Open a line to Basma/, MORSE)],
   ['beacon', morse('beacon', 'Listen', GHOST)],
-  ['morse-trial', morse('trial', /Trial/, MORSE)],
+  ['morse-trial', morse('trial', 'Face the trial', MORSE)],
 
   // The Caravanserai: the courtyard, every view in VIEWS with its content, then a step inside.
   ['courtyard', at('/caravanserai', /scribe’s table/, { state: null })],
-  ['courtyard-done', at('/caravanserai', /scribe’s table/, { state: GUEST })],
+  ['courtyard-done', at('/caravanserai', /Every letter learned/, { state: GUEST })],
   ['courtyard-no-deck', at('/caravanserai', /scribe’s table/, { state: null, licensee: false })],
   ...VIEWS.map(({ view, state, rows, ready }): [string, Open] => [
     `arabic-${view}`,
@@ -574,17 +579,17 @@ const table: [name: string, open: Open][] = [
   ],
   [
     'arabic-read-question',
-    arabic(
-      'read',
-      /Next|Choices|read/i,
-      { state: { lesson: 4, met: [] }, rows: LESSON_ROWS },
-      'Begin',
-    ),
+    arabic('read', /^Read · 1 of/, { state: { lesson: 4, met: [] }, rows: LESSON_ROWS }, 'Begin'),
   ],
   ['arabic-spell', arabic('write', 'Check', { state: SPELLER, rows: LESSON_ROWS }, 'Spell it')],
   [
     'arabic-phrases-meet',
-    arabic('phrases', /Record yourself|Next/, { state: null, rows: GREETINGS }, 'Meet the phrases'),
+    arabic(
+      'phrases',
+      /^Meet a phrase · 1 of/,
+      { state: null, rows: GREETINGS },
+      'Meet the phrases',
+    ),
   ],
   [
     'arabic-words-grammar',
@@ -609,7 +614,10 @@ const table: [name: string, open: Open][] = [
     }),
   ],
 
-  ['arabic-no-deck', arabic('words', /deck/i, { state: GUEST, licensee: false })],
+  [
+    'arabic-no-deck',
+    arabic('words', /deck this account can’t read/, { state: GUEST, licensee: false }),
+  ],
 
   // Loading, failed and offline.
   [
@@ -618,10 +626,10 @@ const table: [name: string, open: Open][] = [
       await player(page);
       await page.route('**/assets/placeViews*', () => undefined);
       await page.goto('/market');
-      await see(page, /…$/);
+      await see(page, 'Setting out the wares…');
     },
   ],
-  ['square-loading', broken('/', /Signal Tower/, 'loading')],
+  ['square-loading', broken('/', /Lv …/, 'loading')],
   ['square-failed', broken('/', /couldn’t/i, 'failed')],
   ['square-offline', broken('/', /couldn’t/i, 'offline')],
   ['notice-board-failed', broken('/notice-board', /couldn’t/i, 'failed')],
@@ -629,11 +637,11 @@ const table: [name: string, open: Open][] = [
   ['ledger-failed', broken('/house#ledger', /couldn’t/i, 'failed')],
   ['fellowship-failed', broken('/house#fellowship', /couldn’t/i, 'failed')],
   ['market-failed', broken('/market', /couldn’t/i, 'failed')],
-  ['market-loading', broken('/market', /Market|…$/, 'loading')],
+  ['market-loading', broken('/market', 'Setting out the wares…', 'loading')],
   ['arena-failed', broken('/arena', /couldn’t/i, 'failed')],
   ['tower-failed', broken('/signal-tower', /couldn’t/i, 'failed')],
   ['courtyard-failed', broken('/caravanserai', /couldn’t/i, 'failed')],
-  ['courtyard-loading', broken('/caravanserai', /…$|scribe/, 'loading')],
+  ['courtyard-loading', broken('/caravanserai', 'Lighting the lamps…', 'loading')],
   ['courtyard-offline', broken('/caravanserai', /couldn’t/i, 'offline')],
 ];
 

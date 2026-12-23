@@ -5,19 +5,27 @@ import type { Page, TestInfo } from '@playwright/test';
 // sweep.spec.ts: the sweep sets its own sizes and runs in the desktop project only, so it has
 // no phone half for tests/phone-specs.test.ts to guard.
 
-/** `x2` is 200% text: the app's root size is 112.5%, so 225% stands in for it. */
-export const SMALLEST = { name: '320', width: 320, height: 640, big: false };
+/** A finger: (hover: none) and (pointer: coarse) hold, as on a phone. */
+const PHONE = { hasTouch: true, isMobile: true };
+const MOUSE = { hasTouch: false, isMobile: false };
+export const SMALLEST = { name: '320', width: 320, height: 640, use: PHONE };
 export const SIZES = [
   SMALLEST,
-  { name: '390', width: 390, height: 844, big: false },
-  { name: '412', width: 412, height: 915, big: false },
-  { name: '768', width: 768, height: 1024, big: false },
-  { name: '1280', width: 1280, height: 800, big: false },
-  { name: 'side', width: 839, height: 412, big: false },
-  { name: '320x2', width: 320, height: 640, big: true },
-  { name: '1280x2', width: 1280, height: 800, big: true },
+  { name: '390', width: 390, height: 844, use: PHONE },
+  { name: '412', width: 412, height: 915, use: PHONE },
+  { name: '768', width: 768, height: 1024, use: MOUSE },
+  { name: '1280', width: 1280, height: 800, use: MOUSE },
+  { name: 'side', width: 839, height: 412, use: PHONE },
+  // 200% zoom on a 1280 × 800 window.
+  { name: 'zoom', width: 640, height: 400, use: MOUSE },
 ];
 export type Size = (typeof SIZES)[number];
+
+/** The page the proofs put their faults on. */
+export const proofPage = (body: string) =>
+  `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>proof</title><style>body{margin:0;font:16px sans-serif}
+  button{border:1px solid;padding:0;background:#fff;color:#000}</style><main><h1>Proof</h1>${body}</main>`;
 
 export const desktopOnly = (info: TestInfo) => info.project.name === 'desktop';
 
@@ -56,11 +64,6 @@ export async function settle(page: Page) {
     await document.fonts.ready;
   });
   await page.waitForTimeout(400);
-}
-
-export async function bigText(page: Page) {
-  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-  await settle(page);
 }
 
 /**
@@ -124,7 +127,8 @@ function measureLayout(): Finding[] {
     for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) {
       const s = style(a);
       const r = a.getBoundingClientRect();
-      if (s.overflow !== 'visible' && (r.width <= 1 || r.height <= 1)) return true;
+      // Under 2, not 1: inside a tilted card the pattern's 1px measures a hair more.
+      if (s.overflow !== 'visible' && (r.width < 2 || r.height < 2)) return true;
       // A table ignores the 1px of the pattern, so its clip is what says it.
       if (s.clipPath === 'inset(50%)' || /^rect\(0(px)?, 0(px)?, 0(px)?, 0(px)?\)$/.test(s.clip))
         return true;
@@ -245,10 +249,14 @@ function measureLayout(): Finding[] {
         top = Math.max(top, c.top);
         bottom = Math.min(bottom, c.bottom);
       }
-      if (right - left < 2 || bottom - top < 2) continue; // wholly out of view: put away on purpose
+      // Wholly out of view sideways, or by no clipping box: put away on purpose. A line wholly
+      // below a fixed height or a line clamp is cut-off text like any other.
+      const gone = bottom - top < 2;
+      if (right - left < 2 || (gone && !cutBy)) continue;
       if (cutBy) add('cut', `“${text.trim().slice(0, 40)}” by ${name(cutBy)}`);
       else if (!scrolls && (right > vw + 2 || left < -2))
         add('cut', `“${text.trim().slice(0, 40)}” by the screen’s edge`);
+      if (gone) continue;
       lines.push({
         node,
         el,
@@ -293,27 +301,31 @@ function measureLayout(): Finding[] {
       add('overlap', `“${a.text.slice(0, 30)}” and “${b.text.slice(0, 30)}”`);
     }
   });
-  // Tap targets under 24px, last as it scrolls. A link inside a sentence is exempt (WCAG 2.5.8),
+  // Tap targets under 24px, last as it scrolls. A link with plain words beside it is exempt (WCAG 2.5.8),
   // and a small box whose tap area is stretched (a ::after over its row) is not small.
   const targets =
     'a[href], button, input, select, textarea, summary, [role="button"], [role="tab"], [role="checkbox"], [role="radio"], [role="switch"]';
   for (const el of root.querySelectorAll(targets)) {
-    if (!seen(el) || readOnly(el) || (el as HTMLInputElement).type === 'hidden') continue;
-    const r = (el.closest('label') ?? el).getBoundingClientRect();
+    if ((el as HTMLInputElement).type === 'hidden') continue;
+    // A radio hidden inside its label is pressed by the label.
+    const hit = el.closest('label') ?? el;
+    if (!seen(hit) || readOnly(hit)) continue;
+    const r = hit.getBoundingClientRect();
     if (r.width === 0 || (r.width >= 23.5 && r.height >= 23.5)) continue;
     const inSentence =
       el.tagName === 'A' &&
       style(el).display === 'inline' &&
-      (el.parentElement?.textContent?.trim().length ?? 0) >
-        (el.textContent?.trim().length ?? 0) + 3;
+      [...(el.parentElement?.childNodes ?? [])].some(
+        (n) => n.nodeType === Node.TEXT_NODE && /\p{L}/u.test(n.textContent ?? ''),
+      );
     if (inSentence) continue;
-    el.scrollIntoView({ block: 'center', inline: 'center' });
-    const now = el.getBoundingClientRect();
+    hit.scrollIntoView({ block: 'center', inline: 'center' });
+    const now = hit.getBoundingClientRect();
     const x = now.left + now.width / 2;
     const y = now.top + now.height / 2;
     const stretched = [-11.5, 11.5].every((d) =>
-      [document.elementFromPoint(x + d, y), document.elementFromPoint(x, y + d)].every((hit) =>
-        el.contains(hit),
+      [document.elementFromPoint(x + d, y), document.elementFromPoint(x, y + d)].every((at) =>
+        hit.contains(at),
       ),
     );
     if (!stretched)
