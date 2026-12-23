@@ -21,6 +21,7 @@ describe('the roof from the corner (#1027)', () => {
       floorPoint(ROOF.cols, ROOF.rows),
       floorPoint(0, ROOF.rows),
     ];
+    expect(listing.floor).toHaveLength(corners.length);
     corners.forEach((want, i) => near(listing.floor[i], want));
     expect(ROOF_FLOOR_OUTLINE).toBe(listing.floor.map((p) => p.join(',')).join(' '));
     expect(listing.hatch.at).toEqual(ROOF.door);
