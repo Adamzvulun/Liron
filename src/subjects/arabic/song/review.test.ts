@@ -64,6 +64,7 @@ describe('grading', () => {
     expect(songGrade([1])).toBe('good');
     expect(songGrade([1, 2])).toBe('hard');
     expect(songGrade([2, null])).toBe('again');
+    expect(songGrade([2, 1])).toBe('hard'); // the worst, not the last
     expect(songScore([1, null])).toBe(0.5);
   });
 });
@@ -80,6 +81,13 @@ describe('pickDue', () => {
       'a',
       'd',
       'e',
+    ]);
+    // Due this very moment counts, and order doesn't hang on the order kept.
+    expect(pickDue(['c', 'd', 'a', 'b'], status, status.get('c')?.due as Date)).toEqual([
+      'b',
+      'a',
+      'c',
+      'd',
     ]);
   });
 });

@@ -94,12 +94,12 @@ Two locks. The first asks for the review and green checks, and works today. The 
 
 [StrykerJS](https://stryker-mutator.io/) puts one small bug at a time into the rules for rewards and reviews (`>` becomes `>=`, `+` becomes `-`, a table is emptied) and runs the rules’ tests. A bug no test notices has “survived”.
 
-- **Run it:** `scripts/planted-bugs.sh`, no arguments: every listed file, from scratch, so a change anywhere they read from (`content/` too) is checked.
-- **In CI:** the job `planted bugs` runs it on every pull request, docs-only and release ones too, and at the checkpoint. Measured on 2026-12-22 (PR #1096’s first run, arm64): all 583 bugs in 56 seconds, the whole job 1 min 54 s with a cold cache, beside slower jobs.
-- **Which files:** the list at the top of the script, each with its floor. A new rule file joins that list and the `include` of `vitest.planted.config.ts`.
-- **Read it:** each file ends `ok` or `LOW` with its score, the share of planted bugs caught. Above that, each `[Survived]` shows the line before (`-`) and with the bug (`+`). `reports/mutation/index.html` shows them in the source (not in git).
+- **Run it:** `scripts/planted-bugs.sh`, no arguments: every listed file, from scratch, four at a time, so a change anywhere they read from (`content/` too) is checked.
+- **In CI:** the job `planted bugs` runs it on every pull request, docs-only and release ones too, and at the checkpoint. It runs four files at a time and takes a few minutes, beside slower jobs (not yet measured on a runner since #1098 added the subjects’ files).
+- **Which files:** the list at the top of the script, each with its floor. A new rule file joins that list; its tests are the one beside it and those the script names for it.
+- **Read it:** each file ends `ok` or `LOW` with its score, the share of planted bugs caught. Above that, each `[Survived]` shows the line before (`-`) and with the bug (`+`). `reports/mutation/<file>.html` shows them in the source (not in git).
 - **A survivor is either** a missing test (write one for what a player would notice) **or** a change that makes no difference, such as a fallback that can never be used. Don’t write a test for the second kind, and don’t lower a floor to get green.
-- **Only the tests listed in `vitest.planted.config.ts` run:** the rule files’ tests, and `src/core/srs/reviews.test.ts` with them. Any of them may catch a bug in any listed file; a test elsewhere in the app doesn’t count. The database’s copy of the rules is not planted with bugs.
+- **Only a file’s own tests run:** a test elsewhere in the app doesn’t count. One list for all files was too slow: Stryker runs every listed test for each bug in a constant. The database’s copy of the rules is not planted with bugs.
 - **Nothing is left out quietly:** a score counts the bugs caught and missed. A bug that ends in an error (`RuntimeError`, `CompileError`) counts as missed, and `Ignored` (a `// Stryker disable` comment) fails the run. Both are printed as `no test result`.
 - **The planted constant:** every run also plants `GOLD_PER_XP = 1 * 5` and fails if no test catches it. With Stryker’s `testFiles` option (10.1.1) every bug in a constant “survived”; don’t use it. If a score drops sharply after an upgrade, plant one survivor by hand and run its test.
 

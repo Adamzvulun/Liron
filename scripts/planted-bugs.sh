@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Planted bugs the tests must catch (#1089, docs/process/CI.md). Stryker plants one small bug at a
 # time in the files below and fails when too few make a test fail. No arguments: every listed file,
-# from scratch (about a minute).
+# from scratch (a few minutes).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Each file and the lowest score it may have, in percent: just below what was measured (2026-12-22).
+# Each file and the lowest score it may have, in percent: just below what was measured (2026-12-23).
 # Raise a floor when tests improve; don't lower one without saying why.
 RULES=(
   "src/core/progress/economy.ts 85"
@@ -16,9 +16,40 @@ RULES=(
   "src/core/player/quests.ts 93"
   "src/core/player/market.ts 91"
   "src/core/player/ledger.ts 93"
+  "src/subjects/arabic/lesson/report.ts 100"
+  "src/subjects/arabic/echo/pairs.ts 67"
+  "src/subjects/arabic/echo/shadow.ts 93"
+  "src/subjects/arabic/song/review.ts 79"
+  "src/subjects/arabic/write/spell.ts 79"
+  "src/subjects/arabic/chat/innChat.ts 78"
+  "src/subjects/arabic/finale/stranger.ts 68"
+  "src/subjects/morse/qso/farStation.ts 78"
+  "src/subjects/morse/qso/fortyWinters.ts 61"
+  "src/subjects/morse/qso/onAir.ts 76"
+  "src/subjects/morse/send/lampSignal.ts 75"
+  "src/subjects/morse/words/nightWatch.ts 83"
+  "src/core/progress/store.ts 77"
+  "src/core/progress/subjectApi.ts 69"
+  "src/core/ranks/ranks.ts 81"
+  "src/core/achievements/achievements.ts 80"
 )
+# Not listed: src/subjects/arabic/chat/limits.ts is three numbers, nowhere Stryker can plant a bug.
 files=()
 for rule in "${RULES[@]}"; do files+=("${rule% *}"); done
+
+# Each file is run against its own tests: the one beside it, and these. A test anywhere else doesn't
+# count. Stryker runs every test for each bug planted in a constant, so one shared list is too slow.
+arabic=src/subjects/arabic
+declare -A ALSO=(
+  [src/core/srs/grades.ts]="src/core/srs/{scheduler,scheduler.random,reviews}.test.ts"
+  [src/core/srs/scheduler.ts]="src/core/srs/{scheduler.random,reviews}.test.ts"
+  [src/core/player/market.ts]="src/core/player/chests.test.ts"
+  [src/core/progress/store.ts]="src/core/progress/subjectApi.test.ts src/core/srs/reviews.test.ts src/core/player/player.test.ts"
+  [src/core/progress/subjectApi.ts]="src/core/srs/reviews.test.ts"
+  [src/core/ranks/ranks.ts]="src/subjects/ranks.test.ts"
+  [$arabic/lesson/report.ts]="$arabic/{arabic,combo-xp}.test.ts"
+  [src/subjects/morse/qso/onAir.ts]="src/subjects/morse/qso/chatter.test.ts"
+)
 
 # The canary: the bug planted in this constant must be caught. A setup that switches bugs on only
 # after a file has loaded (Stryker's `testFiles`, ADR 0073) reports every constant as uncaught.
@@ -26,16 +57,50 @@ canary=src/core/progress/economy.ts
 line=$(grep -n '^export const GOLD_PER_XP' "$canary" | cut -d: -f1) ||
   { echo "Planted bugs: GOLD_PER_XP is gone from $canary; point the canary at another constant." >&2; exit 1; }
 
-report=reports/mutation/mutation.json
-rm -f "$report"
-npx --no-install stryker run --mutate "$(IFS=,; echo "${files[*]}")"
+out=reports/mutation
+rm -rf "$out"
+mkdir -p "$out"
+runs=()
+for file in "${files[@]}"; do
+  name=${file//\//-}
+  tests=${ALSO[$file]-}
+  beside=${file%.ts}.test.ts
+  if [[ -f $beside ]]; then tests="$beside $tests"; fi
+  # Braces in the lists above are spelled out here; no list holds anything else a shell would run.
+  runs+=("$name" "$file" "$(eval "echo $tests")")
+done
+
+# Each run gets its own config, so the runs don't write over each other's reports and working copy.
+node -e '
+  const fs = require("node:fs");
+  const [out, ...files] = process.argv.slice(1);
+  const config = JSON.parse(fs.readFileSync("stryker.config.json", "utf8"));
+  for (const file of files) {
+    const name = file.replaceAll("/", "-");
+    config.jsonReporter = { fileName: `${out}/${name}.json` };
+    config.htmlReporter = { fileName: `${out}/${name}.html` };
+    config.tempDirName = `.stryker-tmp/${name}`;
+    config.ignorePatterns = [".stryker-tmp", "reports"];
+    fs.writeFileSync(`${out}/${name}.config.json`, JSON.stringify(config));
+  }
+' "$out" "${files[@]}"
+
+# Four runs at a time, one worker each: the runners have four cores. A run that fails fails the script.
+ran=0
+printf '%s\0' "${runs[@]}" | xargs -0 -n 3 -P 4 bash -c '
+  PLANTED_TESTS=$4 npx --no-install stryker run "$1/$2.config.json" --mutate "$3" --concurrency 1 >"$1/$2.log" 2>&1
+' _ "$out" || ran=$?
+for file in "${files[@]}"; do cat "$out/${file//\//-}.log" 2>/dev/null || true; done
+if ((ran)); then echo "Planted bugs: a Stryker run failed (its output is above)." >&2; exit 1; fi
 
 # Stryker has one threshold for a whole run; each file needs its own floor.
 printf '%s\n' "${RULES[@]}" | node -e '
   const fs = require("node:fs");
-  const [report, canary, line, ...files] = process.argv.slice(1);
+  const [out, canary, line, ...files] = process.argv.slice(1);
   const floors = new Map(fs.readFileSync(0, "utf8").trim().split("\n").map((l) => l.split(" ")));
-  const results = JSON.parse(fs.readFileSync(report, "utf8")).files;
+  // Each file from its own run; a report that was not written stops the script here.
+  const read = (file) => JSON.parse(fs.readFileSync(`${out}/${file.replaceAll("/", "-")}.json`, "utf8")).files[file];
+  const results = Object.fromEntries(files.map((f) => [f, read(f)]));
   const planted = (results[canary]?.mutants ?? []).filter((m) => m.location.start.line === +line);
   let failed = !planted.length || planted.some((m) => m.status !== "Killed");
   if (failed) console.log(`LOW  the bug planted in ${canary}:${line} was not caught: trust no score here`);
@@ -58,4 +123,4 @@ printf '%s\n' "${RULES[@]}" | node -e '
     console.log(`${ok ? "ok  " : "LOW "} ${file}: ${score.toFixed(2)}% (floor ${floors.get(file)}%)`);
   }
   process.exit(failed ? 1 : 0);
-' "$report" "$canary" "$line" "${files[@]}"
+' "$out" "$canary" "$line" "${files[@]}"
