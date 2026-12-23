@@ -16,15 +16,18 @@ export function refusalText(message: string, other = 'Couldn’t do that. Try ag
   return REFUSALS.find(([re]) => re.test(message))?.[1] ?? other;
 }
 
-/** A gift that failed without a refusal: it may have been paid before the answer was lost. */
-const GIFT_UNSURE =
-  'Couldn’t confirm the gift: it may or may not have gone through. Giving the same again won’t pay it twice, unless you reload the app first.';
 /** The database turned the call away at the door, so this try ran nothing. */
 const SIGNED_OUT = /JWT expired|permission denied for function admin_gift/;
-export const giftRefusal = (message: string) =>
-  SIGNED_OUT.test(message)
-    ? 'You’re no longer signed in, so this try gave nothing. Sign in again.'
-    : refusalText(message, GIFT_UNSURE);
+/** Names the gift: the next one may be typed by the time this one fails. */
+export function giftRefusal(message: string, gift: string) {
+  if (SIGNED_OUT.test(message))
+    return `You’re no longer signed in, so this try at giving ${gift} did nothing. Sign in again.`;
+  const refusal = refusalText(message, '');
+  // Without a refusal it may have been paid before the answer was lost.
+  return refusal
+    ? `The gift of ${gift} was refused. ${refusal}`
+    : `Couldn’t confirm the gift of ${gift}: it may or may not have gone through. Giving the same again won’t pay it twice, unless you reload the app first.`;
+}
 export const GIFT_WAIT_MS = 20_000;
 
 /**

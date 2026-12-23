@@ -1012,6 +1012,10 @@
   margin: 0;
 }
 
+.admin-act__answer {
+  scroll-margin-block: 16px;
+}
+
 .admin-act__fields {
   display: grid;
   gap: 6px;

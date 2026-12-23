@@ -103,7 +103,6 @@ export function PlayerActionsView({
           />
         </div>
         <button
-          id="gift-give"
           type="button"
           className="admin__tab admin__tab--primary"
           // Not `disabled`: that drops keyboard focus while the gift is on its way.
@@ -112,8 +111,10 @@ export function PlayerActionsView({
         >
           {giving ? 'Giving…' : 'Give'}
         </button>
-        <p role="status">{giftResult?.ok ? giftResult.text : ''}</p>
-        {giftResult && !giftResult.ok && <p role="alert">{giftResult.text}</p>}
+        <div id="gift-answer" className="admin-act__answer">
+          <p role="status">{giftResult?.ok ? giftResult.text : ''}</p>
+          {giftResult && !giftResult.ok && <p role="alert">{giftResult.text}</p>}
+        </div>
       </section>
       <section className="admin-card admin-act" aria-labelledby="act-reset">
         <h4 id="act-reset">Reset a road</h4>
@@ -260,6 +261,11 @@ export function PlayerActions({
   useEffect(() => {
     if (focus) document.getElementById(focus.id)?.focus();
   }, [focus, asking]);
+  // The answer comes into view by the smallest scroll, with no motion. Focus stays on Give, so no
+  // field (or a phone's keyboard) takes its place.
+  useEffect(() => {
+    if (giftResult) document.getElementById('gift-answer')?.scrollIntoView({ block: 'nearest' });
+  }, [giftResult]);
   const args = giftArgs(player, form.gold, form.gems, form.note);
   const manage = (action: 'ban' | 'unban' | 'delete', ok: string, after?: () => void) => {
     if (!client || busy) return; // a double tap sends once
@@ -306,27 +312,25 @@ export function PlayerActions({
     if (!client || busy || !args) return; // a double tap sends once
     const key = giftKey(args);
     const was = form;
+    const gift = `${args.p_gold} gold and ${args.p_gems} gems`;
     setBusy(true);
     setGiving(true);
     setGiftResult(null);
     send(client, 'admin_gift', { ...args, p_key: key }, AbortSignal.timeout(GIFT_WAIT_MS))
       .then(() => {
         giftPaid(args);
-        setGiftResult({ ok: true, text: `Gave ${args.p_gold} gold and ${args.p_gems} gems.` });
+        setGiftResult({ ok: true, text: `Gave ${gift}.` });
         // Only what was sent is cleared: what was typed meanwhile stays.
         setForm((o) => ({
           gold: o.gold === was.gold ? '' : o.gold,
           gems: o.gems === was.gems ? '' : o.gems,
           note: o.note === was.note ? '' : o.note,
         }));
-        // On to the next gift, unless the keeper has gone on to something else.
-        const at = document.activeElement;
-        if (at === document.body || at?.id === 'gift-give') setFocus({ id: 'gift-gold' });
       })
       .catch((e: unknown) =>
         setGiftResult({
           ok: false,
-          text: giftRefusal(e instanceof Error ? e.message : ''),
+          text: giftRefusal(e instanceof Error ? e.message : '', gift),
         }),
       )
       .finally(() => {

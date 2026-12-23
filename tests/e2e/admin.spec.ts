@@ -653,7 +653,8 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
     p_note: 'lost a day',
     p_key: expect.stringMatching(/^[0-9a-f-]{36}$/),
   });
-  await expect(panel.getByLabel(/^Gold/)).toBeFocused();
+  // Focus stays on what was pressed, so nothing scrolls the answer away.
+  await expect(panel.getByRole('button', { name: 'Give' })).toBeFocused();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -1331,3 +1332,34 @@ test('while a gift is on its way, Yes, reset waits, and focus stays where the ke
   await yes.click();
   await expect.poll(() => resets).toBe(1);
 });
+
+// From the bottom edge of what scrolls, where the answer has no room until the screen moves.
+for (const short of [false, true])
+  for (const [how, answer, says] of [
+    ['works', anyway, 'Gave 100 gold and 0 gems.'],
+    ['is lost', lost, /Couldn’t confirm the gift/],
+  ] as const)
+    test(`a gift that ${how} brings its answer into view${short ? ' on a short screen' : ''}`, async ({
+      page,
+    }) => {
+      if (short) await page.setViewportSize({ width: 839, height: 412 });
+      const { sheet, give, gold, why } = await atNoa(page);
+      await gifts(page, answer);
+      await gold.fill('100');
+      await why.fill('lost a day');
+      await give.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+      await give.click();
+      const message = sheet.getByText(says);
+      await expect(message).toBeInViewport({ ratio: 1 });
+      // Whole on the screen, and nothing over it: the tab bar too.
+      const clear = await message.evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        return [b.top + 2, b.bottom - 2].every((y) =>
+          el.contains(document.elementFromPoint(b.left + 4, y)),
+        );
+      });
+      expect(clear, 'nothing covers the answer').toBe(true);
+      await expect(give).toBeFocused();
+      // Which gift, in case the next one is already typed.
+      await expect(message).toContainText('100 gold and 0 gems');
+    });

@@ -158,9 +158,9 @@ describe('a gift that may already be paid', () => {
   });
   it('says it couldn’t confirm, unless the sign-in is what failed', () => {
     for (const m of ['AbortError', 'canceling statement due to statement timeout', ''])
-      expect(giftRefusal(m), m).toContain('Couldn’t confirm the gift');
+      expect(giftRefusal(m, '5 gold'), m).toContain('Couldn’t confirm the gift of 5 gold');
     for (const m of ['JWT expired', 'permission denied for function admin_gift'])
-      expect(giftRefusal(m), m).toContain('Sign in again');
-    expect(giftRefusal('player not found')).toContain('no wallet');
+      expect(giftRefusal(m, '5 gold'), m).toContain('Sign in again');
+    expect(giftRefusal('player not found', '5 gold')).toContain('5 gold was refused');
   });
 });
