@@ -597,7 +597,7 @@ export function CornerRoom({
           <BackLink className="corner__back" href="/house">
             ← Back to your house
           </BackLink>
-          {more}
+          {!(lost || unread) && more}
         </div>
         <div
           className="corner__room"
@@ -744,6 +744,8 @@ export function CornerRoom({
                 Decorate
               </Button>
             )}
+            {/* With a failure’s line up they go under the room, where the strip scrolls. */}
+            {(lost || unread) && more}
             {(where === 'home' || things.length > 0) && (
               <Button
                 ref={listButton}
