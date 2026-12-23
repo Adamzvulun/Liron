@@ -146,6 +146,53 @@ test('no sideways scroll at 320 px, at 375 px, or at 1280 px with 200% zoom (640
   }
 });
 
+test('with text at 200%, nothing scrolls sideways at 320 or 375 px and the form stays whole (#1180)', async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== 'phone', 'sets its own narrow sizes; one run is enough');
+  // The browser's own text size setting, at twice its usual 16 px.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.enable');
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // no signboard mid-swing
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/welcome/');
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('html')).toHaveCSS('font-size', '36px'); // twice the usual 18
+    const seen = await page.evaluate((screen) => {
+      const sheet = document.querySelector('#join-form')?.closest('.sheet') as HTMLElement;
+      // Where each word and field ends, against the screen and against the paper it is on.
+      const past: string[] = [];
+      const check = (what: string, el: Element, right: number) => {
+        const paper = el.closest('.sheet, .sign, .letter');
+        const edge = Math.min(screen, paper?.getBoundingClientRect().right ?? screen);
+        if (right > edge + 0.5) past.push(`${what}: ${Math.round(right - edge)} px`);
+      };
+      const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let node = words.nextNode(); node; node = words.nextNode()) {
+        const el = node.parentElement as Element;
+        const text = node.textContent?.trim();
+        if (!text || el.closest('svg, .hp') || !el.checkVisibility({ visibilityProperty: true }))
+          continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        check(text.slice(0, 30), el, range.getBoundingClientRect().right);
+      }
+      for (const field of sheet.querySelectorAll('input:not(.hp input), textarea, button'))
+        check(field.getAttribute('name') ?? 'button', field, field.getBoundingClientRect().right);
+      return {
+        page: document.documentElement.scrollWidth,
+        sheet: Math.round(sheet.getBoundingClientRect().right),
+        past,
+      };
+    }, width);
+    expect.soft(seen.page, `page width at ${width} px`).toBeLessThanOrEqual(width);
+    expect.soft(seen.sheet, `the form's sheet ends, at ${width} px`).toBeLessThanOrEqual(width);
+    expect.soft(seen.past, `past the screen or the paper at ${width} px`).toEqual([]);
+  }
+});
+
 test('under reduced motion nothing animates, and Nour still walks', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/welcome/');
@@ -252,31 +299,111 @@ test('the sign-up form sends what was typed and says how it went', async ({ page
   );
 });
 
-test('a second request clears the old answer while it is on its way (#1155)', async ({ page }) => {
-  let asked = 0;
-  let answer = () => {};
-  const held = new Promise<void>((resolve) => (answer = resolve));
+// Takes the old #1155 check in: the last answer is gone while the next request is on its way.
+test('a request on its way says so, the first time and the next, and a double press sends once (#1180)', async ({
+  page,
+}) => {
+  const held: (() => void)[] = [];
   await page.route('**/api/testing', async (route) => {
-    if (++asked === 2) await held;
+    await new Promise<void>((answer) => held.push(answer));
     await route.fulfill({ status: 200, json: { ok: true } });
   });
   await page.goto('/welcome/');
   const form = page.locator('form#join-form');
-  const send = async () => {
+  const button = form.getByRole('button');
+  const status = form.getByRole('status');
+  // The words a sighted player can read on the button and in the status.
+  const onScreen = () =>
+    form.evaluate((el) =>
+      [...el.querySelectorAll<HTMLElement>('button, #join-status')]
+        .filter((part) => part.getBoundingClientRect().width > 1)
+        .map((part) => part.innerText)
+        .join(' '),
+    );
+
+  await test.step('nothing filled in: nothing is sent, and nothing says it is', async () => {
+    await button.click();
+    await expect(form.getByLabel('Name', { exact: true })).toBeFocused();
+    await expect(form).not.toContainText(/sending/i);
+    expect(held).toHaveLength(0);
+  });
+
+  for (const round of [1, 2]) {
+    await test.step(`request ${round}`, async () => {
+      await form.getByLabel('Name', { exact: true }).fill('Dana');
+      await form.getByLabel('Email', { exact: true }).fill('dana@example.com');
+      await form.getByLabel(/I agree that Waymark may store the details/).check();
+      await button.dblclick();
+      await expect.poll(() => held.length).toBe(round);
+      // The status is a live region, so a screen reader reads it out wherever focus is.
+      await expect(status).toHaveText(/sending/i);
+      await expect.poll(onScreen).toMatch(/sending/i);
+      // Impatient: Enter from a field while it is still on its way.
+      await form.getByLabel('Name', { exact: true }).press('Enter');
+      held[round - 1]?.();
+      await expect(status).toHaveText('Thank you! You’re on the list.');
+      await expect(button).toHaveAccessibleName('Request an invitation');
+      await expect(form).not.toContainText(/sending/i);
+      expect(held, 'requests sent').toHaveLength(round);
+    });
+  }
+});
+
+for (const { outcome, status: code, says } of [
+  { outcome: 'a success', status: 200, says: 'Thank you! You’re on the list.' },
+  {
+    outcome: 'a refusal',
+    status: 429,
+    says: 'We’ve had a lot of requests. Please try again later.',
+  },
+  {
+    outcome: 'a lost connection',
+    status: 0,
+    says: 'Something went wrong. Please try again in a moment.',
+  },
+]) {
+  test(`Enter on the button leaves focus on it or on the answer: ${outcome} (#1180)`, async ({
+    page,
+  }) => {
+    let asked = 0;
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/api/testing', async (route) => {
+      asked++;
+      await held;
+      if (!code) return route.abort();
+      await route.fulfill({ status: code, json: {} });
+    });
+    await page.goto('/welcome/');
+    const form = page.locator('form#join-form');
+    const focused = () =>
+      page.evaluate(() => {
+        const on = document.activeElement;
+        if (on?.matches('#join-form button')) return 'the button';
+        return on?.closest('#join-status') ? 'the answer' : (on?.tagName ?? 'nothing');
+      });
+
+    // By keyboard all the way to the button.
     await form.getByLabel('Name', { exact: true }).fill('Dana');
     await form.getByLabel('Email', { exact: true }).fill('dana@example.com');
-    await form.getByLabel(/I agree that Waymark may store the details/).check();
-    await form.getByRole('button', { name: 'Request an invitation' }).click();
-  };
-  const status = page.locator('#join-status');
-  await send();
-  await expect(status).toHaveText('Thank you! You’re on the list.');
-  await send();
-  await expect.poll(() => asked).toBe(2);
-  await expect(status).toHaveText('');
-  answer();
-  await expect(status).toHaveText('Thank you! You’re on the list.');
-});
+    await form.getByLabel(/I agree that Waymark may store the details/).press('Space');
+    await page.keyboard.press('Tab');
+    await expect(form.getByRole('button')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => asked).toBe(1);
+    // The browser drops focus from a disabled button only when it next draws the page.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    expect.soft(['the button', 'the answer'], 'focus while sending').toContain(await focused());
+    // Impatient: Enter again before the answer.
+    await page.keyboard.press('Enter');
+    answer();
+    await expect(form.getByRole('status')).toHaveText(says);
+    expect(['the button', 'the answer'], 'focus after the answer').toContain(await focused());
+    expect(asked, 'requests sent').toBe(1);
+  });
+}
 
 test('the empty consent box is drawn light, so it does not read as ticked (#1155)', async ({
   page,
@@ -344,6 +471,117 @@ test('a printed page can be read, with backgrounds on (#1155)', async ({ page })
     });
   });
   expect(faint).toEqual([]);
+});
+
+/** Chromium's PDF, read without a library: its big pictures, and the page each link is on. */
+function readPdf(pdf: Buffer) {
+  const text = pdf.toString('latin1');
+  const objects = new Map(
+    [...text.matchAll(/^(\d+) 0 obj\n([\s\S]*?)^endobj/gm)].map((m) => [m[1], m[2] ?? '']),
+  );
+  const refs = (list = '') => [...list.matchAll(/(\d+) 0 R/g)].map((m) => m[1]);
+  const pagesUnder = (id?: string): string[] => {
+    const object = objects.get(id ?? '') ?? '';
+    const kids = /\/Kids \[([^\]]*)\]/.exec(object);
+    return kids ? refs(kids[1]).flatMap(pagesUnder) : [object];
+  };
+  const pages = pagesUnder(/\/Type \/Catalog\s+\/Pages (\d+) 0 R/.exec(text)?.[1]);
+  return {
+    pictures: [...text.matchAll(/\/Subtype \/Image\s+\/Width (\d+)\s+\/Height (\d+)/g)]
+      .filter((m) => Number(m[1]) >= 1000)
+      .map((m) => `${m[1]}x${m[2]}`),
+    pageOf: (url: string) =>
+      1 +
+      pages.findIndex((page) =>
+        refs(/\/Annots \[([^\]]*)\]/.exec(page)?.[1]).some((id) =>
+          objects.get(id)?.includes(`(${url})`),
+        ),
+      ),
+  };
+}
+
+for (const format of ['A4', 'Letter']) {
+  test(`printed on ${format}: the form is on one page and all four pictures print (#1180)`, async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name !== 'desktop', 'paper is one size; one run is enough');
+    await page.goto('/welcome/');
+    await page.waitForLoadState('networkidle');
+    // A tiny link in the sheet's first corner and one in its last: the PDF says which page each is on.
+    await page.evaluate(() => {
+      const sheet = document.querySelector('#join-form')?.closest('.sheet') as HTMLElement;
+      for (const end of ['top', 'bottom']) {
+        const mark = sheet.appendChild(document.createElement('a'));
+        mark.href = `https://mark.invalid/${end}`;
+        Object.assign(mark.style, { position: 'absolute', left: '0', width: '4px', height: '4px' });
+        mark.style.setProperty(end, '0');
+      }
+    });
+    // As the print dialog has it: backgrounds off, narrow margins.
+    const margin = { top: '1cm', bottom: '1cm', left: '1cm', right: '1cm' };
+    const printed = readPdf(await page.pdf({ format, margin }));
+    const first = printed.pageOf('https://mark.invalid/top');
+    expect(first, 'the page the form starts on').toBeGreaterThan(0);
+    expect
+      .soft(printed.pageOf('https://mark.invalid/bottom'), 'the page the form ends on')
+      .toBe(first);
+    expect.soft(printed.pictures, 'pictures in the PDF').toHaveLength(4);
+
+    // In the PDF is not the same as to be seen: no picture lies on top of another.
+    await page.emulateMedia({ media: 'print' });
+    const unseen = () =>
+      page.evaluate(() => {
+        const shown = [...document.querySelectorAll<HTMLImageElement>('.viewer img')];
+        return shown.flatMap((img, i) => {
+          const a = img.getBoundingClientRect();
+          const covered = shown.slice(i + 1).some((other) => {
+            const b = other.getBoundingClientRect();
+            return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+          });
+          const seen = img.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+          return seen && !covered && a.width > 100 && img.naturalWidth ? [] : [img.alt];
+        });
+      });
+    // The panes fade, so wait for them.
+    await expect.poll(unseen, { message: 'pictures not seen on paper' }).toEqual([]);
+  });
+}
+
+test('printed with backgrounds off, the gold buttons still look like buttons (#1180)', async ({
+  page,
+}) => {
+  await page.goto('/welcome/');
+  await page.emulateMedia({ media: 'print' });
+  const buttons = await page.locator('.btn:visible').evaluateAll((all) =>
+    all.map((el) => {
+      const s = getComputedStyle(el);
+      // Ink that shows on white paper: a color that is neither clear nor white.
+      const ink = (style: string, width: string, color: string) => {
+        const [r, g, b, a = 1] = (color.match(/[\d.]+/g) ?? []).map(Number);
+        return (
+          style !== 'none' &&
+          parseFloat(width) > 0 &&
+          a > 0 &&
+          !(r === 255 && g === 255 && b === 255)
+        );
+      };
+      const edged = ['top', 'right', 'bottom', 'left'].every((side) =>
+        ink(
+          s.getPropertyValue(`border-${side}-style`),
+          s.getPropertyValue(`border-${side}-width`),
+          s.getPropertyValue(`border-${side}-color`),
+        ),
+      );
+      // Or the gold itself is asked to print whatever the backgrounds setting says.
+      const filled = s.getPropertyValue('print-color-adjust') === 'exact';
+      const outlined = ink(s.outlineStyle, s.outlineWidth, s.outlineColor);
+      return { says: el.textContent?.trim(), looksLikeOne: edged || outlined || filled };
+    }),
+  );
+  expect(buttons).toEqual([
+    { says: 'Join the private testing', looksLikeOne: true },
+    { says: 'Request an invitation', looksLikeOne: true },
+  ]);
 });
 
 test('Join the private testing takes you to the form, with no scroll snap to pull you back', async ({
