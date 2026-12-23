@@ -579,3 +579,16 @@ button.hall-sign:active {
     text-decoration: underline 3px;
   }
 }
+
+/* A first-visit card (guide.css) sits low, where the frame has the next step and Go: here it goes
+   under the top bar instead, at clearArea()'s top (WCAG 2.4.11). A page in flow has its bar first. */
+.place-screen:has(> .hall-frame:not(.hall-frame--flow)) > .first-visit {
+  top: calc(124px + env(safe-area-inset-top));
+  bottom: auto;
+}
+
+@media (min-width: 600px) {
+  .place-screen:has(> .hall-frame:not(.hall-frame--flow)) > .first-visit {
+    top: calc(84px + env(safe-area-inset-top));
+  }
+}

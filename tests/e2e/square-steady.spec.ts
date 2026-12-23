@@ -332,7 +332,6 @@ test('the Signal Tower holds still at every size, and nothing runs off a side', 
 }) => {
   test.slow();
   await signedIn(page);
-  await watch(page, '[role="tabpanel"]');
   await page.goto('/signal-tower');
   await expect(page.locator('[role="tabpanel"]')).toBeVisible();
 
@@ -343,14 +342,31 @@ test('the Signal Tower holds still at every size, and nothing runs off a side', 
           requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 100))),
         ),
     );
-  const look = () =>
-    page.evaluate(() =>
-      [...document.querySelectorAll('.hall-frame, .hall-switch, .hall-sign, .hall-next')].map(
-        (e) => {
-          const r = e.getBoundingClientRect();
-          return `${e.className}: ${[r.x, r.y, r.width, r.height].map(Math.round).join(' ')}`;
-        },
-      ),
+  // Where everything stands, on every frame for `ms`: each different arrangement once.
+  const looks = (ms: number) =>
+    page.evaluate(
+      (ms) =>
+        new Promise<string[]>((done) => {
+          const seen = new Set<string>();
+          const until = performance.now() + ms;
+          const frame = () => {
+            const all = document.querySelectorAll(
+              '.hall-frame, .hall-switch, .hall-sign, .hall-next',
+            );
+            seen.add(
+              [...all]
+                .map((e) => {
+                  const r = e.getBoundingClientRect();
+                  return `${e.className}: ${[r.x, r.y, r.width, r.height].map(Math.round).join(' ')}`;
+                })
+                .join('; '),
+            );
+            if (performance.now() < until) requestAnimationFrame(frame);
+            else done([...seen]);
+          };
+          requestAnimationFrame(frame);
+        }),
+      ms,
     );
   const off = () =>
     page.evaluate(() => [
@@ -369,18 +385,17 @@ test('the Signal Tower holds still at every size, and nothing runs off a side', 
   for (const size of Object.keys(HELD)) {
     await resize(page, size);
     await settle();
-    const moved = await changesOver(page, 300);
+    const first = await looks(300);
     const sides = await off();
-    const first = await look();
     // Away to a size laid out the other way, and back.
     await resize(page, size === '640x360' ? '360x640' : '640x360');
     await settle();
     await resize(page, size);
     await settle();
-    const again = await look();
-    if (moved) wrong[`${size} flickers`] = moved;
+    const again = await looks(0);
+    if (first.length > 1) wrong[`${size} flickers`] = first;
     if (sides.length) wrong[`${size} sides`] = sides;
-    if (again.join() !== first.join()) wrong[`${size} came back different`] = { first, again };
+    if (again[0] !== first[0]) wrong[`${size} came back different`] = { first, again };
   }
   expect(wrong).toEqual({});
 });

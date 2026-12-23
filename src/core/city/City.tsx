@@ -25,7 +25,7 @@ import { useStage } from './useStage.ts';
 import type { Spot } from '../guide/introductions.ts';
 import { NOUR, NOUR_LOOK } from '../guide/nour.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
-import { fileUrl } from '../places/pictures.ts';
+import { fetchPicturesWhenIdle, fileUrl } from '../places/pictures.ts';
 import { type PlaceId } from './painter.js';
 import './city.css';
 
@@ -184,21 +184,7 @@ export function City({
   const [ref, { scale, x, y, pan }] = useStage(START_X, stageFit, document.documentElement);
   const residents = residentsOf(subjects);
   // So a hall opens with its rooms already there.
-  useEffect(() => {
-    let left = false;
-    let stop: (() => void) | undefined;
-    // Imported here: the list of pictures stays out of the startup script.
-    import('../places/pictures.ts').then(
-      ({ fetchPicturesWhenIdle }) => {
-        if (!left) stop = fetchPicturesWhenIdle(subjects.flatMap((s) => s.hallPlaces ?? []));
-      },
-      (error: unknown) => console.error(error),
-    );
-    return () => {
-      left = true;
-      stop?.();
-    };
-  }, [subjects]);
+  useEffect(() => fetchPicturesWhenIdle(subjects.flatMap((s) => s.hallPlaces ?? [])), [subjects]);
   return (
     <main className={`city${pan ? ' city--pan' : ''}`}>
       {/* Focusable for a dialog that closes with nowhere to go back to (useDialogFocus). */}

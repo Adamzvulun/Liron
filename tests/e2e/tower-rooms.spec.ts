@@ -5,6 +5,7 @@ import { signedIn, type Extras } from './fake-supabase.ts';
 import { localDay, opensAt } from '../../src/core/road/road.ts';
 import { MORSE_ROAD, morseRoad, morseSeed } from '../../src/subjects/morse/road.ts';
 import { arabicSeed } from '../../src/subjects/arabic/road.ts';
+import places from '../../src/assets/places/places.json' with { type: 'json' };
 import { CHAPTERS } from '../../src/subjects/morse/questline.ts';
 
 // The Signal Tower in two rooms (#1005, ADR 0070): a ground floor and a lamp room, a sign for
@@ -229,6 +230,35 @@ test.describe('the way in, the two rooms and the way back (#1005)', () => {
   });
 });
 
+// The card is fixed to the screen: in the frame it goes where no control is (WCAG 2.4.11).
+for (const [width, height] of [
+  [360, 640],
+  [390, 844],
+  [1280, 720],
+] as const) {
+  test(`a new player’s card about the tower covers no control, ${width}x${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await signedIn(page, [], [], null, [], { guideSeen: ['welcome'] });
+    await page.goto('/signal-tower');
+    const card = page.getByRole('region', { name: 'About The Signal Tower' });
+    await expect(card).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Go', exact: true })).toBeVisible();
+    const covered = () =>
+      card.evaluate((card) => {
+        const c = card.getBoundingClientRect();
+        return [...document.querySelectorAll('.hall-frame :is(a, button), .hall-next')]
+          .filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top;
+          })
+          .map((e) => e.textContent);
+      });
+    await expect.poll(covered).toEqual([]);
+  });
+}
+
 test.describe('trials, lamps and the end of the road (#1005)', () => {
   test('a waiting trial stands at the gate, downstairs, and opens', async ({ page }) => {
     await arrive(page, TRIAL);
@@ -236,6 +266,21 @@ test.describe('trials, lamps and the end of the road (#1005)', () => {
     await expect(tab(page, 'Lamp room')).toHaveAccessibleName(DOT);
     await expect(lamps(page)).toHaveAccessibleName('8 of 8 lamps lit');
     await expect(sign(page, 'Lessons')).toHaveAccessibleName(/Practice your letters/);
+    // Eight letters take the picture's lamp2 to lamp9: lamp1 is left bare, not the top one.
+    const lit = await lamps(page)
+      .locator('img')
+      .evaluateAll((all: HTMLElement[]) =>
+        all.map((e) => [e.style.getPropertyValue('--fx'), e.style.getPropertyValue('--fy')]),
+      );
+    const [{ width, height, stations }] = places.ground.pictures as [
+      (typeof places.ground.pictures)[0],
+    ];
+    const point = ([x, y]: string[] = []) => [
+      Math.round(Number(x) * width),
+      Math.round(Number(y) * height),
+    ];
+    expect(point(lit[0])).toEqual(stations.lamp2);
+    expect(point(lit.at(-1))).toEqual(stations.lamp9);
     const gate = sign(page, 'Face The Gatekeeper');
     await expect(gate).toHaveAccessibleName(/Trial · Chapter 1/);
     // The gate stands open: its picture was fetched.
