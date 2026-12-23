@@ -307,6 +307,16 @@ describe('pulse.sh report: each reason', () => {
       [1162],
       '#1158: waits for #1162',
     ],
+    [
+      '#1158 after #1162, #1164 (merges only with #1039), #1180 and the Tower’s rooms.',
+      [1164, 1180, 1039],
+      '#1158: waits for #1164, #1180',
+    ],
+    [
+      '#1158 after #1162, #1164 (merges only with #1039), #1180 and the Tower’s rooms.',
+      [1162, 1164, 1180],
+      '#1158: waits for #1162, #1164, #1180',
+    ],
   ])('WAITING for what Next says comes first: %s', (next, open, said) => {
     const out = waits(next, open);
     expect(out).toContain(`WAITING ${said}`);
@@ -319,6 +329,9 @@ describe('pulse.sh report: each reason', () => {
     ['#1158 is next. Then after #1164 the rest.', [1164]], // another sentence
     ['#1158 does not wait, no longer after #1164.', [1164]],
     ['#1158, then #1164.', [1164]],
+    ['#1158 built, not reviewed, #1194 after #1005.', [1005]],
+    ['#1158 after the review, for #1039.', [1039]],
+    ['#1158 after the review of ask #1080.', []],
   ])('stays FORGOT when in doubt: %s', (next, open) => {
     expect(waits(next, open)).toContain('FORGOT #1158: not started');
   });
@@ -328,6 +341,35 @@ describe('pulse.sh report: each reason', () => {
     expect(report(world)).toContain('WAITING #7: waits for dev to be green');
     const repair = [pr(7, { body: 'Why.\nFixes dev: the race' })];
     expect(report({ ...world, prs: repair })).toContain('FORGOT #7: passed and green, not merged');
+  });
+
+  it.each<[string, World]>([
+    ['sent back, no builder', { heads: head('fix') }],
+    ['checks red, nobody on it', { checks: 'red' }],
+    ['conflicts with dev, nobody on it', { dirty: true }],
+  ])('a sentence in Next doesn’t hide: %s', (step, world) => {
+    const next = '#7 sent back, merge it after #8.';
+    expect(report({ ...built, issues: [issue(8)], next, ...world })).toContain(
+      `FORGOT #7: ${step}`,
+    );
+  });
+
+  it('a passed branch without a pull request doesn’t wait for dev', () => {
+    const heads = [{ piece: 7, sha: sha(99), need: 'none' }];
+    const world: World = { pieces: '#7 claude/x', refs: ['claude/x'], heads };
+    expect(report({ ...world, checkpoint: 'failure' })).toContain(
+      'FORGOT #7: passed and green, not merged',
+    );
+  });
+
+  it.each<[string, number, string]>([
+    ['two pull requests name it', 1005, 'Another (#1005)'],
+    ['it is an ask’s', 1080, 'The bar'],
+  ])('a number in a title doesn’t count when %s', (_, named, other) => {
+    const prs = [pr(1200, { title: `The frame (#${named})` }), pr(1201, { title: other })];
+    const heads = [1200, 1201].map((n) => ({ piece: n, sha: sha(n), need: 'fix' }));
+    const out = report({ prs, pieces: '#1200, #1201', issues: [], heads, agents: [agent(named)] });
+    expect(out).toContain('FORGOT #1200: sent back, no builder');
   });
 
   it('counts an agent on the issue a title names as on that pull request', () => {
@@ -363,6 +405,13 @@ describe('pulse.sh report: each reason', () => {
     expect(reason(out)).toBe('STUCK');
     expect(out).toContain('#7 was sent back 3 times');
     expect(reason(report({ verdicts: verdicts.slice(1), agents: [agent(7)] }))).toBe('WORKING');
+    // Passed at its present head, the earlier rounds are over; a new commit isn’t passed.
+    const world: World = { ...built, verdicts, agents: [agent(7)] };
+    for (const need of ['play', 'none'])
+      expect(reason(report({ ...world, heads: head(need) }))).toBe('WORKING');
+    const moved = [pr(7, { head: { sha: sha(8), ref: 'claude/b7' } })];
+    for (const later of [{ heads: head('fix') }, { heads: head('play'), prs: moved }])
+      expect(reason(report({ ...world, ...later }))).toBe('STUCK');
   });
 
   it('an agent on the issue is on its pull request', () => {
@@ -484,6 +533,15 @@ cat "${dir}/gh.$n" >"${dir}/gh"\n`,
       expect(watch(dir, [world, world]).out).toContain(`STILL: #1080 ${word}`);
       expect(watch(dir, [world, world]).out).toBe('');
     }
+  });
+
+  it('tells of a red dev again each hour it lasts', () => {
+    const dir = checkout();
+    const red: World = { ...working, checkpoint: 'failure' };
+    expect(watch(dir, [red, red]).out).toContain('NEW: dev red 5');
+    expect(watch(dir, [red, red]).out).toBe('');
+    hourLater(dir);
+    expect(watch(dir, [red, red]).out).toContain('STILL: dev red 5');
   });
 
   it('tells of WAITING only after an hour, and once', () => {
@@ -779,6 +837,20 @@ describe('pulse.sh send', () => {
     // Remembered: GitHub isn’t asked again.
     serve(chat.dir, world);
     expect(given()).toEqual([own]);
+  });
+
+  it('asks again for a commit GitHub didn’t answer for', () => {
+    const chat = workChat();
+    const world = {
+      'labels=ask&': [owner('#9 claude/9-other')],
+      'labels=part&': [],
+      'pulls?state=open': [pr(9, { head: { sha: chat.tip, ref: 'claude/9-other' } })],
+    };
+    const given = () => (JSON.parse(chat.sent()) as { verdicts: object[] }).verdicts;
+    serve(chat.dir, world);
+    expect(given()).toEqual([]);
+    serve(chat.dir, { ...world, [`commits/${chat.tip}/pulls`]: [{ number: 9 }] });
+    expect(given()).toHaveLength(1);
   });
 
   const stop = { agentType: 'tester', description: '#7' };

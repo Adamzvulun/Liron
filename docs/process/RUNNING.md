@@ -33,7 +33,7 @@ Open an issue from the **Monthly check** template (GitHub → Issues → New iss
 
 ## Are the work chats working?
 
-While Claude builds, `scripts/pulse.sh report` says for each work chat how many of its four agents work, and if not all, why (`FINISHED`, `WAITING`, `FORGOT`, `STUCK`, `SILENT`, `UNKNOWN`). `scripts/pulse.sh watch` waits, and ends when something new is wrong with a chat on two sends in a row, when `dev` is red, or when it can’t look. Each chat sends its numbers with `pulse.sh send`. It only reports ([what the front desk does](../../.claude/skills/run-asks/SKILL.md#the-hourly-check-front-desk)). *Untested: the chats start sending once their backup loop has the new line.*
+While Claude builds, `scripts/pulse.sh report` says for each work chat how many of its four agents work, and if not all, why (`FINISHED`, `WAITING`, `FORGOT`, `STUCK`, `SILENT`, `UNKNOWN`). `scripts/pulse.sh watch` waits, and ends when something new is wrong with a chat on two sends in a row, when `dev` is red, or when it can’t look; `STUCK`, `SILENT`, `FORGOT` and a red `dev` again each hour they last. Each chat sends its numbers with `pulse.sh send`. It only reports ([what the front desk does](../../.claude/skills/run-asks/SKILL.md#the-hourly-check-front-desk)). *Untested: the chats start sending once their backup loop has the new line.*
 
 ## Updating dependencies
 

@@ -7,8 +7,8 @@
 #   report  at the front desk: each work chat's reason (FINISHED, WAITING, FORGOT, STUCK, SILENT,
 #           UNKNOWN or WORKING) with the facts behind it.
 #   watch   at the front desk, in the background: ends with the report when something is newly wrong
-#           with a chat on two sends in a row, or again each hour it lasts, when dev's checkpoint is
-#           red, or when it can't look (three times in a row).
+#           with a chat on two sends in a row, when dev's checkpoint is red, or when it can't look
+#           (three times in a row). STUCK, SILENT, FORGOT and a red dev again each hour they last.
 # Agents are read from Claude Code's own files, which may change shape: what can't be read is
 # unknown, never fine. Text from GitHub and from the pulse branch is printed or dropped, never run.
 #
@@ -18,8 +18,11 @@ source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/parts.sh" || exit 2
 die() { echo "pulse: $*" >&2; exit 2; }
 
 # A piece as both sides see it: a pull request and the issues it closes are one. `also`: the issues
-# its title names, whose agents are on it too.
-UNITS='def units($r): [.[] | . as $p
+# its title names, whose agents are on it too. A title's number counts only when one open pull request
+# names it, and it is no ask's or part's ($never).
+UNITS='def units($r; $never): (([$r[] | .named // [] | unique | .[]] | group_by(.) | map(select(length == 1) | .[0])) - $never) as $sole
+  | [$r[] | .named = [(.named // [])[] | select(. as $n | $sole | index($n))]] as $r
+  | [.[] | . as $p
     | ([$r[] | select(.number == $p.n or (.closes | index($p.n)) or ($p.branch != "" and .ref == $p.branch)
           or ($p.branch == "" and (.named | index($p.n))))][0]) as $pr
     | { id: ($pr.number // $p.n), ids: ([$p.n, $pr.number // empty] + ($pr.closes // []) | unique),
@@ -113,7 +116,8 @@ send() {
   [ -n "$name" ] || die "no ask or part names $me in its Session line"
   [[ $name =~ ^([0-9]+|test)$ ]] || die "usage: pulse.sh send [number | test]"
   units=$(jq -c --argjson r "$r" --arg me "$me" --arg name "$name" "$UNITS"'
-    [.[] | select(.session == $me or (.name | split("#")[-1]) == $name) | .pieces[]] | units($r) | .[]' <<<"$o") ||
+    [.[].name | split("#")[-1] | tonumber] as $never
+    | [.[] | select(.session == $me or (.name | split("#")[-1]) == $name) | .pieces[]] | units($r; $never) | .[]' <<<"$o") ||
     die "can't read the pieces"
   git -C "$root" fetch -q origin || echo "pulse: couldn't fetch; verdicts may be unknown" >&2
   common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir) || die "not a git checkout"
@@ -239,10 +243,13 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
   def depends: [(. // "" | gsub("\r"; "") | split("\n\n")[]) | select(test("(^|\n)\\*{0,2}Depends on"))
     | split("Depends on")[1] | gsub("\\([^)]*\\)"; "") | scan("#([0-9]+)")[0] | tonumber];
   # "#1158 after #1164", "#1158 waits for …": the open numbers after that word, in the sentence
-  # that names the piece first.
-  def held($ids): . as $s | [$s | capture("#(?:\($ids | map("\(.)") | join("|")))(?![0-9])(?<mid>.*?)\\b(?i:after|waits for)\\b(?<rest>.*)")
-    | select(.mid | test("\\b(not|no longer) *$"; "i") | not) | .rest | scan("#([0-9]+)")[0] | tonumber
-    | select(. as $n | $ids | index($n) | not)];
+  # that names the piece first, with no other number between. What is in brackets is left out, the list
+  # ends at a comma with no further number after it, and an ask or a part ($never) is not waited for.
+  def held($ids; $never): [gsub("\\([^)]*\\)"; "")
+    | capture("#(?:\($ids | map("\(.)") | join("|")))(?![0-9])(?<mid>[^#]*?)\\b(?i:after|waits for)\\b(?<rest>.*)")
+    | select(.mid | test("\\b(not|no longer) *$"; "i") | not)
+    | .rest | sub(",(?! *(?:and )?#[0-9]).*"; "") | scan("#([0-9]+)")[0] | tonumber
+    | select(. as $n | $ids + $never | index($n) | not)];
   def agent($at): "  \(.type) on \(if .piece then "#\(.piece)" else "piece unknown" end): "
     + (if .start then "\($at - .start | mins) min" else "run time unknown" end) + ", "
     + (if .last then "last step \($at - .last | mins) min before the report" else "last step unknown" end) + ", "
@@ -264,7 +271,8 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
 
   . as $w | ($w.open | map({key: "\(.number)", value: .}) | from_entries) as $open
   | def isopen: $open["\(.)"] != null;
-  [$w.owners[] | . as $o | $w.pulse["\($o.name)"] as $p
+  [$w.owners[].name | split("#")[-1] | tonumber] as $never
+  | [$w.owners[] | . as $o | $w.pulse["\($o.name)"] as $p
     | { name, session: (.session | if test("^session_[A-Za-z0-9]+$") then . else null end), at: ($p.at // 0) } +
     if .session == "" or .session == "none" then {reason: "NOCHAT", facts: [], items: []}
     elif $p == null then silent("no report"; "no report that can be read")
@@ -285,24 +293,27 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
               # Twenty minutes in: enough to have changed a file, which backup-work.sh would have copied.
               stale: any($on[]; $at - .start >= 1200 and .changed != null and $at - .changed > 3600),
               back: ([$p.verdicts[] | select((.pass | not) and (.piece as $n | $u.ids | index($n))) | .sha]
-                | unique | length) }] as $left
+                | unique | length),
+              # Its present head has passed: earlier rounds are over.
+              passed: (($u.sha // $w.refs["refs/heads/" + $u.branch]) as $head | any($p.pieces[];
+                .sha == $head and (.need | IN("none", "play")) and (.piece as $n | $u.ids | index($n)))) }] as $left
       | [$left[] | select(.manned | not) | . as $u
           | ([.ids[] | $open["\(.)"].body // empty | depends[]] | unique
               | map(select(isopen and (. as $n | $u.ids | index($n) | not)))) as $deps
           | ($o.body | says($u.ids)) as $says
-          | ([$says[] | {s: ., on: (held($u.ids) | map(select(isopen)) | unique)} | select(.on != [])][0]) as $held
+          | ([$says[] | {s: ., on: (held($u.ids; $never) | map(select(isopen)) | unique)} | select(.on != [])][0]) as $held
           | ($w.refs["refs/heads/" + .branch] // null) as $tip
           | ([$p.pieces[] | select(.sha == ($u.sha // $tip) and (.piece as $n | $u.ids | index($n)))][0].need) as $need
           | (if .pr then $w.checks[$u.sha // ""] // {} else {} end) as $c
           | (if $c.state == "unread" then ["UNKNOWN", "can’t be read, nobody on it"]
              elif $deps != [] then ["WAITING", "waits for \($deps | map("#\(.)") | join(", "))"]
-             elif $held then ["WAITING", "waits for \($held.on | map("#\(.)") | join(", "))"]
              elif any($u.ids[]; $open["\(.)"].labels // [] | any(.name == "ask:waiting"))
                or any($says[]; test("waits? for Adam"; "i")) then ["WAITING", "waits for Adam"]
              elif .draft then ["FORGOT", "draft, no builder"]
              elif $c.dirty then ["FORGOT", "conflicts with dev, nobody on it"]
              elif $need == "fix" then ["FORGOT", "sent back, no builder"]
              elif $c.state == "red" then ["FORGOT", "checks red, nobody on it"]
+             elif $held then ["WAITING", "waits for \($held.on | map("#\(.)") | join(", "))"]
              elif $c.state == "wait" then ["WAITING", "checks still running"]
              elif .pr and $c.state != "green" then ["FORGOT", "checks unknown, nobody on it"]
              elif (.pr | not) and $tip == null then
@@ -310,13 +321,13 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
                   then "started, not pushed, nobody on it" else "not started" end]
              elif $need == "review" then ["FORGOT", "built, not reviewed"]
              elif $need == "play" then ["FORGOT", "reviewed, not played"]
-             elif $need == "none" and ($w.dev | startswith("red")) and (.repair | not)
+             elif .pr and $need == "none" and ($w.dev | startswith("red")) and (.repair | not)
                then ["WAITING", "waits for dev to be green"]
              elif $need == "none" then ["FORGOT", "passed and green, not merged"]
              else ["FORGOT", "review state unknown, nobody on it"] end) as [$kind, $step]
           | {id: $u.id, $kind, $step, says: (if $kind == "FORGOT" then $says[0:2]
-              elif $held and $deps == [] and $kind == "WAITING" then [$held.s] else [] end)}] as $idle
-      | ([$known[] | trouble($at)] + [$left[] | select(.back >= 3)
+              elif $held and $deps == [] and ($step | startswith("waits for #")) then [$held.s] else [] end)}] as $idle
+      | ([$known[] | trouble($at)] + [$left[] | select(.back >= 3 and (.passed | not))
           | {kind: "STUCK", who: "#\(.id)", step: "sent back \(.back) times",
               line: "  STUCK: #\(.id) was sent back \(.back) times"}]
         + [$left[] | select(.stale) | {kind: "STUCK", who: "#\(.id)", step: "no change for an hour",
@@ -369,7 +380,8 @@ look() {
   refs=$(jq -c 'map({key: .ref, value: .object.sha}) | from_entries' <<<"$json") || die "can't read the branches"
   dev=$(checkpoint) || die "can't read dev's checkpoint"
   o=$( { echo "$o"; echo "$open"; } | jq -cs --argjson r "$r" "$UNITS"'
-    .[1] as $open | [.[0][] | . as $o | . + {units: (.pieces | units($r)),
+    .[1] as $open | [.[0][].name | split("#")[-1] | tonumber] as $never
+    | [.[0][] | . as $o | . + {units: (.pieces | units($r; $never)),
       body: ([$open[] | select("\(.number)" == ($o.name | split("#")[-1])) | .body][0] // "")}]') ||
     die "can't read the pieces"
 
@@ -432,14 +444,14 @@ watch() {
       told=$(jq -c --argjson now "$now" 'with_entries(select($now[.key] != null or (.key | test(": sent back "))))
         | reduce ($now | keys[]) as $k (.; .[$k] //= {since: (now | floor), n: 0})' <<<"$told")
       # On two looks, the second from a newer report (dev and SILENT: any). Free places and waiting: after an hour.
-      # STUCK, SILENT and FORGOT are told again each hour they last.
+      # STUCK, SILENT, FORGOT and a red dev are told again each hour they last.
       news=$(jq -nc --argjson now "$now" --argjson before "$before" --argjson told "$told" '
         [$now | to_entries[] | .key as $k | .value as $at | $told[$k] as $t
           | select(($k | startswith("dev ")) or ($before[$k] != null
               and (($k | test(" SILENT\\b")) or $at > $before[$k])))
           | if $t.n == 0 then
               select(($k | test(" (WORKING|WAITING)\\b") | not) or now - $t.since >= 3600) | {$k, word: "NEW", n: 1}
-            elif $t.n >= 1 and now - $t.at >= 3600 and ($k | test(" (STUCK|SILENT|FORGOT)\\b"))
+            elif $t.n >= 1 and now - $t.at >= 3600 and ($k | test(" (STUCK|SILENT|FORGOT)\\b|^dev "))
               and ($k | test(": sent back ") | not) then {$k, word: "STILL", n: 2}
             else empty end]')
       next=$(jq -c --argjson news "$news" 'reduce $news[] as $x (.; .[$x.k] += {at: (now | floor), n: $x.n})' <<<"$told") &&
