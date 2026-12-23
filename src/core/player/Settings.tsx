@@ -215,6 +215,15 @@ function FriendsGroup({ sharing, invites }: Pick<SettingsActions, 'sharing' | 'i
   const [problem, setProblem] = useState('');
   const [saving, setSaving] = useState(false);
   const [mayInvite, setMayInvite] = useState(false);
+  const writes = useRef({ taps: 0, open: 0, wanted: false, doubt: false });
+  /** Shows what a read found. Not known is shown on: never call a player private who may not be. */
+  const show = (read: { on: boolean } | null | 'late') => {
+    const held = read && read !== 'late' ? read.on : null;
+    setShare((s) => s && { ...s, on: held ?? true });
+    if (held === null)
+      setProblem('Couldn’t check whether that saved, so you may be sharing. Reload to see.');
+    else setProblem(held === writes.current.wanted ? '' : 'Couldn’t save that. Try again.');
+  };
   useEffect(() => {
     let live = true;
     void sharing?.load().then((s) => live && setShare(s));
@@ -246,20 +255,26 @@ function FriendsGroup({ sharing, invites }: Pick<SettingsActions, 'sharing' | 'i
           checked={share.on}
           busy={saving}
           onChange={(on) => {
+            const w = writes.current;
+            w.taps++;
+            w.wanted = on;
+            if (w.open++) w.doubt = true;
             setShare({ ...share, on });
             setProblem('');
             setSaving(true);
-            void inTime(sharing.set(on)).then(async (ok) => {
-              if (ok !== true) {
-                // Only the answer may be lost: ask what is held before saying it didn't save.
-                const read = ok === 'late' ? ok : await inTime(sharing.load());
-                // Not known: show on, so a player is never told they are private when they may not be.
-                const held = read === 'late' ? true : (read?.on ?? !on);
-                setShare({ ...share, on: held });
-                if (read === 'late')
-                  setProblem('Couldn’t check, so you may still be sharing. Reload to see.');
-                else if (held !== on) setProblem('Couldn’t save that. Try again.');
-              }
+            const write = sharing.set(on);
+            // A write given up on can still land, even over a newer one: once all are in, ask again.
+            void write.then(async () => {
+              if (--w.open || !w.doubt) return;
+              w.doubt = false;
+              const tap = w.taps;
+              const read = await inTime(sharing.load());
+              if (tap === w.taps) show(read);
+            });
+            void inTime(write).then(async (ok) => {
+              if (ok === 'late') w.doubt = true;
+              // Only the answer may be lost: ask what is held before saying it didn't save.
+              if (ok !== true) show(ok === 'late' ? ok : await inTime(sharing.load()));
               setSaving(false);
             });
           }}

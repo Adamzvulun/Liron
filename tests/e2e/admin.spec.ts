@@ -1511,7 +1511,7 @@ test('after a gift the gold and gems above are the new ones', async ({ page }) =
   await expect(sheet.getByText('105 gold · Gems: 1')).toBeVisible();
 });
 
-for (const how of ['left the page', 'closed the tab over it'] as const)
+for (const how of ['left the page', 'closed the keeper’s room'] as const)
   test(`a gift that went through after the keeper ${how} is not paid again unasked`, async ({
     page,
   }) => {
@@ -1521,17 +1521,16 @@ for (const how of ['left the page', 'closed the tab over it'] as const)
     await again(give, keys, 1);
     if (how === 'left the page')
       await sheet.getByRole('button', { name: 'Back to players' }).click();
-    else await sheet.getByRole('tab', { name: 'Home' }).click();
+    else await sheet.getByRole('button', { name: 'Close' }).click();
     const done = page.waitForResponse('**/rest/v1/rpc/admin_gift');
     answer();
     await (await done).finished();
-    if (how === 'left the page') {
-      await sheet.getByRole('button', { name: 'Noa' }).click();
-      await fillGift(gold, why);
-    } else {
+    if (how === 'closed the keeper’s room') {
+      await page.getByRole('button', { name: 'Keeper’s room' }).click();
       await sheet.getByRole('tab', { name: 'People' }).click();
-      await fillGift(gold, why);
     }
+    await sheet.getByRole('button', { name: 'Noa' }).click();
+    await fillGift(gold, why);
     await press(give);
     await expect(sheet.getByText(/had already gone through/)).toBeVisible();
     // A second tap finds an empty form.
@@ -1543,6 +1542,24 @@ for (const how of ['left the page', 'closed the tab over it'] as const)
     await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
     expect(keys[1]).not.toBe(keys[0]);
   });
+
+test('a gift’s success seen on coming back to its tab is forgotten', async ({ page }) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  const { keys, answer } = await heldGift(page);
+  await fillGift(gold, why);
+  await again(give, keys, 1);
+  await sheet.getByRole('tab', { name: 'Home' }).click();
+  const done = page.waitForResponse('**/rest/v1/rpc/admin_gift');
+  answer();
+  await (await done).finished();
+  await sheet.getByRole('tab', { name: 'People' }).click();
+  const gave = sheet.getByText('Gave 100 gold and 0 gems.');
+  await gave.scrollIntoViewIfNeeded();
+  await expect(gave).toBeInViewport();
+  await fillGift(gold, why);
+  await again(give, keys, 2);
+  expect(keys[1]).not.toBe(keys[0]);
+});
 
 test('a refused retry says it speaks of this try only', async ({ page }) => {
   const { sheet, give, gold, why } = await atNoa(page);
@@ -1580,4 +1597,15 @@ test('Decline looks off while its row’s answer is on its way', async ({ page }
   await expect(decline).toHaveCSS('opacity', '1');
   await page.getByRole('button', { name: 'Accept Dana' }).click();
   await expect(decline).toHaveCSS('opacity', '0.7');
+});
+
+test('a waiting “Yes, delete” stays red, and fades like other disabled buttons', async ({
+  page,
+}) => {
+  const { sheet } = await atNoa(page);
+  await sheet.getByRole('button', { name: 'Delete account' }).click();
+  const yes = sheet.getByRole('button', { name: 'Yes, delete' });
+  await expect(yes).toBeDisabled();
+  await expect(yes).toHaveCSS('background-color', 'rgb(154, 63, 31)');
+  await expect(yes).toHaveCSS('opacity', '0.7');
 });

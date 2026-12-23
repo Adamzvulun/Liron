@@ -263,22 +263,34 @@ test('at 320 px with 200% text no word of a switch’s title is broken', async (
   expect(broken).toEqual([]);
 });
 
-test('offline, with the save and the read-back both lost, the switch ends as it was', async ({
-  page,
-}) => {
-  await page.route('**/rest/v1/profiles*', (route) => {
-    const { method, url } = { method: route.request().method(), url: route.request().url() };
-    return method === 'PATCH' || url.includes('select=share_milestones')
-      ? route.abort()
-      : route.fallback();
+for (const turning of ['off', 'on'] as const)
+  test(`turning sharing ${turning}, with the answer and the read-back both lost, it never says private`, async ({
+    page,
+  }) => {
+    let lost = turning === 'off';
+    await page.route('**/rest/v1/profiles*', (route) => {
+      const { method, url } = { method: route.request().method(), url: route.request().url() };
+      return lost && (method === 'PATCH' || url.includes('select=share_milestones'))
+        ? route.abort()
+        : route.fallback();
+    });
+    const share = page.getByRole('switch', { name: 'Share my milestones' });
+    if (turning === 'on') {
+      await share.click();
+      await expect(share).not.toHaveAttribute('aria-busy');
+      await expect(share).not.toBeChecked();
+      lost = true;
+    }
+    await share.click();
+    // supabase-js tries a failed read again, waiting longer each time, before it gives up.
+    await expect(
+      page.getByText('Couldn’t check whether that saved, so you may be sharing.'),
+    ).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(share).toBeChecked();
+    await expect(share).not.toHaveAttribute('aria-busy');
   });
-  const share = page.getByRole('switch', { name: 'Share my milestones' });
-  await share.click();
-  // supabase-js tries a failed read again, waiting longer each time, before it gives up.
-  await expect(page.getByText('Couldn’t save that. Try again.')).toBeVisible({ timeout: 15_000 });
-  await expect(share).toBeChecked();
-  await expect(share).not.toHaveAttribute('aria-busy');
-});
 
 test('an old name save that fails after a newer one worked says nothing and changes nothing', async ({
   page,
@@ -324,10 +336,70 @@ test('a sharing read that never answers is given up, and the switch says so', as
   await share.click(); // turning it off
   await expect.poll(() => reads).toBe(1);
   await page.clock.runFor(10_000);
-  await expect(page.getByText('Couldn’t check, so you may still be sharing.')).toBeVisible();
+  await expect(
+    page.getByText('Couldn’t check whether that saved, so you may be sharing.'),
+  ).toBeVisible();
   await expect(share).toBeChecked();
   await expect(share).not.toHaveAttribute('aria-busy');
   await expect(share).toBeFocused();
+});
+
+test('turning sharing on with a save that hangs says nothing it can’t know', async ({ page }) => {
+  let on = true;
+  await page.route('**/rest/v1/profiles*', (route) => {
+    const request = route.request();
+    if (request.method() === 'PATCH') {
+      if (on) return new Promise(() => {});
+      return route.fulfill({ status: 204 });
+    }
+    return route.fallback();
+  });
+  const share = page.getByRole('switch', { name: 'Share my milestones' });
+  on = false;
+  await share.click(); // off, saved
+  await expect(share).not.toHaveAttribute('aria-busy');
+  on = true;
+  await page.clock.install();
+  await share.click();
+  await page.clock.runFor(10_000);
+  await expect(share).toBeChecked();
+  await expect(
+    page.getByText('Couldn’t check whether that saved, so you may be sharing. Reload to see.'),
+  ).toBeVisible();
+});
+
+test('a sharing save that lands after it was given up on is read again', async ({ page }) => {
+  // What the server holds, changed as each write lands.
+  let server = true;
+  let writes = 0;
+  let land = () => {};
+  const held = new Promise<void>((done) => (land = done));
+  await page.route('**/rest/v1/profiles*', async (route) => {
+    const request = route.request();
+    if (request.method() === 'PATCH') {
+      const { share_milestones } = request.postDataJSON() as { share_milestones: boolean };
+      if (++writes === 2) await held;
+      server = share_milestones;
+      return route.fulfill({ status: 204 });
+    }
+    if (!request.url().includes('select=share_milestones')) return route.fallback();
+    return route.fulfill({ json: { share_milestones: server } });
+  });
+  const share = page.getByRole('switch', { name: 'Share my milestones' });
+  await share.click(); // off, saved
+  await expect(share).not.toHaveAttribute('aria-busy');
+  await page.clock.install();
+  await share.click(); // on: hangs
+  await expect.poll(() => writes).toBe(2);
+  await page.clock.runFor(10_000);
+  await expect(share).not.toHaveAttribute('aria-busy');
+  await share.click(); // off again, saved
+  await expect.poll(() => server).toBe(false);
+  await expect(share).not.toHaveAttribute('aria-busy');
+  await expect(share).not.toBeChecked();
+  land(); // the old "on" arrives last
+  await expect(share).toBeChecked();
+  await expect(page.getByText('Couldn’t save that. Try again.')).toBeVisible();
 });
 
 test('a password saved after its row closed says so there, and is sent once', async ({ page }) => {

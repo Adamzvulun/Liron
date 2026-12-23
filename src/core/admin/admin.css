@@ -1090,8 +1090,9 @@
   color: var(--vellum);
 }
 
+/* Still red while it waits; it fades as much as every other disabled button. */
 .admin-danger__go:disabled {
-  opacity: 0.6;
+  background: var(--ember-ink);
 }
 
 @media (min-width: 900px) {

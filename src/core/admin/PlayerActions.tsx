@@ -292,6 +292,18 @@ export function PlayerActions({
     if (result)
       document.getElementById(`${result.card}-answer`)?.scrollIntoView({ block: 'nearest' });
   }, [result]);
+  // A “Gave …” that arrived out of sight: its key is forgotten once it has been on screen.
+  const unseen = useRef<object | null>(null);
+  useEffect(() => {
+    if (!answer.current) return;
+    const watch = new IntersectionObserver((seen) => {
+      if (!unseen.current || !seen.some((e) => e.isIntersecting)) return;
+      giftPaid(unseen.current);
+      unseen.current = null;
+    });
+    watch.observe(answer.current);
+    return () => watch.disconnect();
+  }, []);
   const args = giftArgs(player, form.gold, form.gems, form.note);
   const manage = (action: 'ban' | 'unban' | 'delete', ok: string, after?: () => void) => {
     if (!client || busy) return; // a double tap sends once
@@ -342,6 +354,7 @@ export function PlayerActions({
   };
   const give = () => {
     if (!client || busy || !args) return; // a double tap sends once
+    unseen.current = null;
     const sent = giftFor(args);
     const was = form;
     const gift = `${args.p_gold} gold and ${args.p_gems} gems`;
@@ -363,7 +376,10 @@ export function PlayerActions({
       .then(() => {
         // Nobody to see it (the page left, or its tab hidden): the key stays, to say so next time.
         if (answer.current?.getClientRects().length) giftPaid(args);
-        else sent.late = true;
+        else {
+          sent.late = true;
+          unseen.current = args;
+        }
         onGifted?.();
         setGiftResult({ ok: true, text: `Gave ${gift}.` });
         // Only what was sent is cleared: what was typed meanwhile stays.
