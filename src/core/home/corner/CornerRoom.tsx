@@ -123,7 +123,7 @@ export function CornerRoom({
   whoIsHome?: string;
   /** A friend's house: named theirs, only `panels` open, and nothing to decorate. */
   visit?: { name: string; titles: Partial<Record<Panel, string>> };
-  /** More buttons beside "In this room". */
+  /** More buttons under the way back: the stairs. */
   more?: ReactNode;
 }) {
   const place = PLACES[where];
@@ -180,9 +180,8 @@ export function CornerRoom({
 
   const svg = useRef<SVGSVGElement>(null);
   const bar = useRef<HTMLDivElement>(null);
-  const back = useRef<HTMLAnchorElement>(null);
+  const ways = useRef<HTMLDivElement>(null);
   const listButton = useRef<HTMLButtonElement>(null);
-  const buttonsRef = useRef<HTMLDivElement>(null);
   const figure = useRef<SVGGElement>(null);
   const pet = useRef<SVGGElement>(null);
   const shadow = useRef<SVGEllipseElement>(null);
@@ -207,12 +206,6 @@ export function CornerRoom({
   // What to do when the walk ends.
   const then = useRef<(() => void) | null>(null);
 
-  /** The buttons at the top right, to keep the figure under them. */
-  const buttons = () =>
-    [...(buttonsRef.current?.querySelectorAll<HTMLElement>(':scope > .btn') ?? [])].map((el) => ({
-      current: el,
-    }));
-
   // Set on the elements themselves: a frame of walking draws nothing else again.
   const show = () => {
     const el = svg.current;
@@ -226,10 +219,7 @@ export function CornerRoom({
     const middle = left + width / 2;
     const covered =
       under && under.left < middle && under.right > middle && under.top < bottom
-        ? {
-            bottom: bottom - under.top,
-            top: Math.max(0, lowest(back, ...buttons()) - top),
-          }
+        ? { bottom: bottom - under.top, top: Math.max(0, lowest(ways, listButton) - top) }
         : {};
     // A sitter can be drawn a way off the square it sat down from (the bed): the view goes there.
     const sat = p.moving ? null : seat.current?.feet;
@@ -602,9 +592,13 @@ export function CornerRoom({
         <h1 className="corner__title" tabIndex={-1} ref={title}>
           {heading}
         </h1>
-        <BackLink ref={back} className="corner__back" href="/house">
-          ← Back to your house
-        </BackLink>
+        {/* The ways out, top left: the stairs under the way back, so the right side stays short. */}
+        <div ref={ways} className="corner__ways">
+          <BackLink className="corner__back" href="/house">
+            ← Back to your house
+          </BackLink>
+          {more}
+        </div>
         <div
           className="corner__room"
           role="group"
@@ -719,7 +713,7 @@ export function CornerRoom({
           {(lost || unread) && (
             <p className="place__loading corner__failed" role="alert">
               {lost
-                ? `The ${place.word}’s pictures couldn’t be loaded.`
+                ? 'The room’s pictures couldn’t be loaded.'
                 : 'Your room couldn’t be read, so it can’t be decorated.'}{' '}
               Check your connection.{' '}
               <Button kind="plain" onClick={() => window.location.reload()}>
@@ -728,7 +722,6 @@ export function CornerRoom({
             </p>
           )}
           <div
-            ref={buttonsRef}
             className="corner__things"
             // Tabbed past the list, it would lie over what has the focus. No `relatedTarget` is a
             // press that focuses nothing (Safari's on a button), and must not take the list away.
@@ -751,7 +744,6 @@ export function CornerRoom({
                 Decorate
               </Button>
             )}
-            {more}
             {(where === 'home' || things.length > 0) && (
               <Button
                 ref={listButton}

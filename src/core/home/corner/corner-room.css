@@ -81,7 +81,7 @@
   min-height: 33.4%;
 }
 
-.corner:has(.corner__failed) .corner__back {
+.corner:has(.corner__failed) .corner__ways {
   position: static;
   flex-shrink: 0;
   align-self: flex-start;
@@ -121,10 +121,21 @@
   text-align: center;
 }
 
-.corner__back {
+.corner__ways {
   position: absolute;
+  z-index: 1;
   top: max(12px, env(safe-area-inset-top));
   left: max(12px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: calc(50% - 16px);
+  pointer-events: none;
+}
+
+.corner__ways > * {
+  pointer-events: auto;
 }
 
 .corner__title {
@@ -256,8 +267,7 @@
   }
 }
 
-/* The way back and "In this room" each keep to their half: large text wraps inside them. */
-.corner__back,
+/* The ways and "In this room" each keep to their half: large text wraps inside them. */
 .corner__things > .btn {
   max-width: calc(50% - 16px);
 }
@@ -284,10 +294,18 @@
     gap: 4px;
   }
 
+  .corner__ways > .btn,
   .corner__things > .btn {
     min-height: 44px;
     font-size: var(--text-md);
     line-height: 1.1;
+    padding: 4px var(--space-1);
+  }
+
+  /* Wider than the list’s side, whose words are shorter: the stairs keep to one line. */
+  .corner__ways {
+    gap: 4px;
+    max-width: calc(55% - 16px);
   }
 
   .corner__bar .room-cozy__next {
@@ -304,7 +322,7 @@
   }
 }
 
-.corner:has(.corner__failed) :is(.corner__back, .corner__things > .btn) {
+.corner:has(.corner__failed) :is(.corner__ways, .corner__things > .btn) {
   max-width: calc(100% - 24px);
 }
 
