@@ -159,10 +159,11 @@ test.describe('the square on a computer (#1042)', () => {
 
   test('reduced motion: nothing animates, and the square is whole', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(page.locator('.square-life')).toHaveCount(0);
+    await openSquare(page);
     // Long enough for anything that starts late: the cut-outs are small local files.
     await page.waitForLoadState('networkidle');
     expect(await life(page)).toEqual([]);
+    await expect(page.locator('.square-life')).toHaveCount(0);
     await expect(page.locator('a.city__place h2')).toHaveCount(6);
     await expect(page.getByRole('img', { name: 'Your character' })).toBeVisible();
   });

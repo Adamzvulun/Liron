@@ -23,11 +23,11 @@ import {
   type PlaceId,
 } from './layout.ts';
 import { useStage } from './useStage.ts';
-import { SquareLife } from './SquareLife.tsx';
 import type { Spot } from '../guide/introductions.ts';
 import { NOUR, NOUR_LOOK } from '../guide/nour.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { fileUrl } from '../places/pictures.ts';
+import { SquareLife } from './SquareLife.tsx';
 import './city.css';
 
 /** Short names for the phone's dock, where space is tight. */
