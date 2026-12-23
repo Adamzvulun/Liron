@@ -5,12 +5,16 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from ink import picture
-from lit import lit, gate_and_milestone
+from lit import lit, gate_and_milestone, gate_and_lamps
 
 ART=Path(__file__).resolve().parent; OUT=ART.parent/'src/assets/places'
-# a place's name in the app, and the function of rooms.py that builds it (the square is scene.py's)
+# a place's name in the app, and the function that builds it, in rooms.py unless OWN names another
+# script (the square is scene.py's)
 ROOMS=dict(court='court',common='common',ground='ground',lamp='lamp',house='house_room',market='market')
-INN=('court','common')   # inn_rooms.py's; the rest are rooms.py's
+# the rooms that have a script of their own; the rest are rooms.py's
+OWN=dict(court='inn_rooms.py',common='inn_rooms.py',ground='tower_rooms.py')
+# places drawn twice, as <room> and <room>_open, for what changes to be cut out of the difference
+CUTS=dict(court=gate_and_milestone,ground=gate_and_lamps)
 
 def scripts_hash():   # tests/places-pictures.test.ts does the same
     h=hashlib.sha256()
@@ -37,17 +41,17 @@ def draw(place,tmp,extra):
             extra['stage']['places'][name]['lit']=dict(file=file,**box)
     else:
         for shape,w,h in(('w',1920,1080),('p',780,1688)):
-            k=ROOMS[place]; script='inn_rooms.py' if place in INN else 'rooms.py'
+            k=ROOMS[place]; script=OWN.get(place,'rooms.py')
             def room(k):
                 exr,out=shoot(tmp,f'{k}-{shape}',f'{w}x{h}',script,k,shape)
                 return picture(exr,True,2).resize((w,h),Image.LANCZOS),out
             img,out=room(k); boxes=out.pop('_boxes',None)
-            stations={n:[round(v) for v in p] for n,p in out.items() if n!='lamps'}
+            stations={n:[round(v) for v in p] for n,p in out.items()}
             more={'boxes':{n:[round(v) for v in b] for n,b in boxes.items()}} if boxes else {}
-            if place=='court':
+            if place in CUTS:
                 more['cutouts']={}
-                for name,(cut,(x,y)) in gate_and_milestone(img,room('court_open')[0],stations).items():
-                    file=f'court-{name}-{img.width}.avif'; cut.save(OUT/file,quality=80)
+                for name,(cut,(x,y)) in CUTS[place](img,room(k+'_open')[0],stations,more.get('boxes',{})).items():
+                    file=f'{place}-{name}-{img.width}.avif'; cut.save(OUT/file,quality=80)
                     more['cutouts'][name]=dict(file=file,width=cut.width,height=cut.height)
             yield img,stations,more
 
