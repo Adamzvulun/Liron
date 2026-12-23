@@ -9,7 +9,7 @@ The player's character (#28) and the wardrobe in Your House (#29). The look is A
 - [`src/core/avatar/shapes.ts`](../../src/core/avatar/shapes.ts): loads only the shapes someone on the screen needs, one data file each (fetched, not imported: a failed import can stay failed until the page reloads), and asks again after a failure.
 - [`src/core/avatar/Avatar.tsx`](../../src/core/avatar/Avatar.tsx): the component. `view="full"` gives the whole figure (city, Your House); `view="portrait"` gives head and shoulders (HUD, cards). It keeps the old look on screen until the new one is whole.
 - [`src/core/avatar/Wardrobe.tsx`](../../src/core/avatar/Wardrobe.tsx): the customizer in Your House.
-- **In the city:** `City.tsx` places the figure at `AVATAR_SPOT` (`layout.ts`).
+- **In the city:** `City.tsx` places the figure, with its ground shadow, at `AVATAR_SPOT` (`layout.ts`), over the square’s picture.
 
 ## Layers, back to front
 Back hair, legs, torso, arms, then the head with its face, beard and hair or headscarf; from behind, the arms come before the torso. Each piece of gear is drawn over the parts it covers, in the order legs, feet, torso, back, hand, head, and turns with them. A companion stands beside the person, on the side of the empty hand.

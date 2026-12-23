@@ -23,6 +23,7 @@ import {
   residentsOf,
   SQUARE,
   STAGE,
+  type PlaceId,
 } from './layout.ts';
 import { useStage } from './useStage.ts';
 import { useMedia } from '../useMedia.ts';
@@ -30,7 +31,6 @@ import type { Spot } from '../guide/introductions.ts';
 import { NOUR, NOUR_LOOK } from '../guide/nour.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { fileUrl } from '../places/pictures.ts';
-import { type PlaceId } from './painter.js';
 import './city.css';
 
 /** Short names for the phone's dock, where space is tight. */
