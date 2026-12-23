@@ -1,0 +1,283 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page, TestInfo } from '@playwright/test';
+
+// What the full check's sweep (#979) measures on a screen, and at which sizes. Kept out of
+// sweep.spec.ts: the sweep sets its own sizes and runs in the desktop project only, so it has
+// no phone half for tests/phone-specs.test.ts to guard.
+
+/** `x2` is 200% text: the app's root size is 112.5%, so 225% stands in for it. */
+export const SIZES = [
+  { name: '320', width: 320, height: 640, big: false },
+  { name: '390', width: 390, height: 844, big: false },
+  { name: '412', width: 412, height: 915, big: false },
+  { name: '768', width: 768, height: 1024, big: false },
+  { name: '1280', width: 1280, height: 800, big: false },
+  { name: 'side', width: 839, height: 412, big: false },
+  { name: '320x2', width: 320, height: 640, big: true },
+  { name: '1280x2', width: 1280, height: 800, big: true },
+];
+export type Size = (typeof SIZES)[number];
+
+export const desktopOnly = (info: TestInfo) => info.project.name === 'desktop';
+
+export async function sizeTo(page: Page, size: Size) {
+  await page.setViewportSize({ width: size.width, height: size.height });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+}
+
+export interface Finding {
+  kind:
+    'sideways' | 'small-target' | 'spill' | 'overlap' | 'broken-word' | 'cut' | 'axe' | 'console';
+  what: string;
+}
+
+/** Collects console errors and crashes from now on; read the array when the screen is measured. */
+export function listen(page: Page): Finding[] {
+  const found: Finding[] = [];
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    const url = m.location().url;
+    // Only here: no Realtime server behind the fake database, no Vercel script on a preview.
+    if (m.text().startsWith('WebSocket connection to') || url.includes('/_vercel/')) return;
+    const what = m.text().startsWith('Failed to load resource') ? `${m.text()} ${url}` : m.text();
+    found.push({ kind: 'console', what: what.slice(0, 200) });
+  });
+  page.on('pageerror', (e) => found.push({ kind: 'console', what: `uncaught: ${e.message}` }));
+  return found;
+}
+
+/** Lets the screen come to rest; a screen held loading never goes idle, so that is waited for briefly. */
+export async function settle(page: Page) {
+  await page.waitForLoadState('networkidle', { timeout: 3000 }).catch((e: unknown) => {
+    if (!String(e).includes('Timeout')) throw e;
+  });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  await page.waitForTimeout(400);
+}
+
+export async function bigText(page: Page) {
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await settle(page);
+}
+
+/** Every finding on the page as it stands: layout in the browser, then axe. */
+export async function measure(page: Page): Promise<Finding[]> {
+  const layout = await page.evaluate(measureLayout);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  const axe = violations.flatMap((v) =>
+    v.nodes.map((n): Finding => ({
+      kind: 'axe',
+      what: `${v.id} (${v.impact}): ${n.target.join(' ')}`,
+    })),
+  );
+  return [...layout, ...axe];
+}
+
+/** Runs in the page. */
+function measureLayout(): Finding[] {
+  const found = new Map<string, Finding>();
+  const vw = document.documentElement.clientWidth;
+  const name = (el: Element) => {
+    const cls = [...el.classList].slice(0, 2).join('.');
+    const text = (el.getAttribute('aria-label') ?? el.textContent ?? '')
+      .trim()
+      .replace(/\s+/g, ' ');
+    return `${el.tagName.toLowerCase()}${cls && `.${cls}`} “${text.slice(0, 40)}”`;
+  };
+  const add = (kind: Finding['kind'], what: string) => found.set(`${kind} ${what}`, { kind, what });
+  const style = (el: Element) => getComputedStyle(el);
+  const seen = (el: Element) =>
+    el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+  /** Hidden from the eye but read out (the sr-only pattern). */
+  const readOnly = (el: Element) => {
+    for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) {
+      const s = style(a);
+      const r = a.getBoundingClientRect();
+      if (s.overflow !== 'visible' && (r.width <= 1 || r.height <= 1)) return true;
+      // A table ignores the 1px of the pattern, so its clip is what says it.
+      if (s.clipPath === 'inset(50%)' || /^rect\(0(px)?, 0(px)?, 0(px)?, 0(px)?\)$/.test(s.clip))
+        return true;
+    }
+    return false;
+  };
+  // Behind an open dialog the page is out of reach: only the dialog is looked at.
+  const root = document.querySelector('dialog[open], [aria-modal="true"]') ?? document.body;
+
+  // Sideways: the page, then boxes inside it that scroll sideways.
+  const over = document.documentElement.scrollWidth - vw;
+  if (over > 1) {
+    const wide = [...document.body.querySelectorAll('*')].filter(
+      (el) =>
+        seen(el) &&
+        el.getBoundingClientRect().right > vw + 1 &&
+        (el.parentElement?.getBoundingClientRect().right ?? 0) <= vw + 1,
+    );
+    add('sideways', `the page, by ${over}px: ${wide.slice(0, 3).map(name).join('; ')}`);
+  }
+  for (const el of root.querySelectorAll('*')) {
+    if (!/auto|scroll/.test(style(el).overflowX) || !seen(el)) continue;
+    const by = el.scrollWidth - el.clientWidth;
+    if (by > 4 && el.clientWidth > 1) add('sideways', `inside ${name(el)}, by ${by}px`);
+  }
+
+  // Text: spilling out of its box, cut off, broken mid-word, or on top of other text.
+  interface Line {
+    node: Node;
+    el: Element;
+    text: string;
+    r: DOMRect;
+  }
+  const lines: Line[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement;
+    const text = node.textContent ?? '';
+    if (!el || !text.trim() || el.closest('svg, script, style, noscript, option')) continue;
+    if (!seen(el) || readOnly(el)) continue;
+
+    for (const m of text.matchAll(/[^\s\-‐–—/]+/g)) {
+      const word = m[0];
+      if (word.length < 2 || word.length > 24 || word.includes('@')) continue;
+      range.setStart(node, m.index);
+      range.setEnd(node, m.index + word.length);
+      const rects = [...range.getClientRects()].filter((r) => r.width > 1);
+      const mids = rects.map((r) => r.top + r.height / 2);
+      const tall = Math.max(0, ...rects.map((r) => r.height));
+      if (Math.max(...mids) - Math.min(...mids) > tall * 0.7)
+        add('broken-word', `“${word}” in ${name(el)}`);
+    }
+
+    // The box the words belong to: a control, or anything with an edge or a fill.
+    let box: Element | null = el;
+    let placed = false;
+    while (box && box !== document.body) {
+      const s = style(box);
+      if (
+        box.matches('button, a, [role="button"], [role="tab"]') ||
+        parseFloat(s.borderTopWidth) > 0 ||
+        s.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+        s.backgroundImage !== 'none'
+      )
+        break;
+      // Placed on purpose outside its parent (a badge, a plaque): not a spill.
+      if (s.position === 'absolute' || s.position === 'fixed') placed = true;
+      box = box.parentElement;
+    }
+    let block: Element = el;
+    while (block.parentElement && style(block).display.startsWith('inline'))
+      block = block.parentElement;
+
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) {
+      if (rect.width < 2) continue;
+      for (const [holder, slackY] of [
+        [placed || box === document.body ? null : box, Math.max(4, rect.height * 0.3)],
+        [block, Infinity],
+      ] as const) {
+        if (!holder) continue;
+        const h = holder.getBoundingClientRect();
+        const by = Math.max(
+          h.left - rect.left,
+          rect.right - h.right,
+          h.top - rect.top - slackY + 2,
+          rect.bottom - h.bottom - slackY + 2,
+        );
+        if (by > 2 && !/auto|scroll|hidden|clip/.test(style(holder).overflow)) {
+          add('spill', `“${text.trim().slice(0, 40)}” out of ${name(holder)}`);
+          break;
+        }
+      }
+      // What is left to see of the line after every ancestor that clips it.
+      let { left, right, top, bottom } = rect;
+      let scrolls = false;
+      let cutBy: Element | null = null;
+      for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) {
+        const s = style(a);
+        if (s.overflow === 'visible') continue;
+        const c = a.getBoundingClientRect();
+        const hides = /hidden|clip/.test(s.overflow);
+        if (/auto|scroll/.test(s.overflow)) scrolls = true;
+        if (
+          hides &&
+          !scrolls &&
+          (c.left - left > 3 || right - c.right > 3 || c.top - top > 4 || bottom - c.bottom > 4)
+        )
+          cutBy = a;
+        left = Math.max(left, c.left);
+        right = Math.min(right, c.right);
+        top = Math.max(top, c.top);
+        bottom = Math.min(bottom, c.bottom);
+      }
+      if (right - left < 2 || bottom - top < 2) continue; // wholly out of view: put away on purpose
+      if (cutBy) add('cut', `“${text.trim().slice(0, 40)}” by ${name(cutBy)}`);
+      else if (!scrolls && (right > vw + 2 || left < -2))
+        add('cut', `“${text.trim().slice(0, 40)}” by the screen’s edge`);
+      lines.push({
+        node,
+        el,
+        text: text.trim(),
+        r: new DOMRect(left, top, right - left, bottom - top),
+      });
+    }
+  }
+
+  /** Whether `el` sits on a filled layer of its own below `top`: it covers, rather than collides. */
+  const layer = (el: Element, top: Element) => {
+    let placed = false;
+    let filled = false;
+    for (let a: Element | null = el; a && a !== top; a = a.parentElement) {
+      const s = style(a);
+      placed ||= /absolute|fixed|sticky/.test(s.position);
+      filled ||= s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none';
+    }
+    return placed && filled;
+  };
+  lines.forEach((a, i) => {
+    for (const b of lines.slice(i + 1)) {
+      if (a.node === b.node) continue;
+      const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+      // A fifth off the top and bottom of each: line boxes touch where the letters don't.
+      const h =
+        Math.min(a.r.bottom - a.r.height / 5, b.r.bottom - b.r.height / 5) -
+        Math.max(a.r.top + a.r.height / 5, b.r.top + b.r.height / 5);
+      if (w <= 3 || h <= 2) continue;
+      let top: Element = a.el;
+      while (!top.contains(b.el)) top = top.parentElement!;
+      if (layer(a.el, top) !== layer(b.el, top)) continue;
+      add('overlap', `“${a.text.slice(0, 30)}” and “${b.text.slice(0, 30)}”`);
+    }
+  });
+  // Tap targets under 24px, last as it scrolls. A link inside a sentence is exempt (WCAG 2.5.8),
+  // and a small box whose tap area is stretched (a ::after over its row) is not small.
+  const targets =
+    'a[href], button, input, select, textarea, summary, [role="button"], [role="tab"], [role="checkbox"], [role="radio"], [role="switch"]';
+  for (const el of root.querySelectorAll(targets)) {
+    if (!seen(el) || readOnly(el) || (el as HTMLInputElement).type === 'hidden') continue;
+    const r = (el.closest('label') ?? el).getBoundingClientRect();
+    if (r.width === 0 || (r.width >= 23.5 && r.height >= 23.5)) continue;
+    const inSentence =
+      el.tagName === 'A' &&
+      style(el).display === 'inline' &&
+      (el.parentElement?.textContent?.trim().length ?? 0) >
+        (el.textContent?.trim().length ?? 0) + 3;
+    if (inSentence) continue;
+    el.scrollIntoView({ block: 'center', inline: 'center' });
+    const now = el.getBoundingClientRect();
+    const x = now.left + now.width / 2;
+    const y = now.top + now.height / 2;
+    const stretched = [-11.5, 11.5].every((d) =>
+      [document.elementFromPoint(x + d, y), document.elementFromPoint(x, y + d)].every((hit) =>
+        el.contains(hit),
+      ),
+    );
+    if (!stretched)
+      add('small-target', `${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+  }
+
+  return [...found.values()];
+}
