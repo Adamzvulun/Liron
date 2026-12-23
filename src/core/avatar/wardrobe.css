@@ -178,7 +178,7 @@
 }
 
 .wardrobe__sample {
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 800;
   color: var(--cream-soft);
 }
