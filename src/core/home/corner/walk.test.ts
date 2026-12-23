@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import average from '../../avatar/parts/average.json';
+import broad from '../../avatar/parts/broad.json';
+import slim from '../../avatar/parts/slim.json';
 import { findPath, type Cell } from '../path.ts';
 import { floorPoint } from './grid.ts';
 import {
@@ -27,13 +30,35 @@ function frames(walk: Walk, ms = 4) {
 }
 const last = (walk: Walk) => frames(walk).at(-1) as Walk;
 
+type Parts = typeof average;
+type Leg = 'legL' | 'legR';
+const shoes = new Map<object, readonly [number, number]>();
+/** The middle of a build's shoe, in its art. */
+function shoe(parts: Parts, leg: Leg, side: 'front' | 'back') {
+  const known = shoes.get(parts[leg][side]);
+  if (known) return known;
+  const points = parts[leg][side].shapes
+    .filter((shape) => shape.place === 'shoes')
+    .flatMap((shape) => [...shape.d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)]);
+  const mid = (i: 1 | 2) => {
+    const all = points.map((p) => Number(p[i]));
+    return (Math.min(...all) + Math.max(...all)) / 2;
+  };
+  const found = [mid(1), mid(2)] as const;
+  shoes.set(parts[leg][side], found);
+  return found;
+}
+
 /** Where a sole lands on the stage, from the transform the page would get. */
-function sole(walk: Walk, leg: 'legL' | 'legR') {
+function sole(walk: Walk, leg: Leg, parts: Parts = average) {
   const p = pose(walk);
   const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = (p.limbs[leg].match(/-?[\d.]+/g) ?? []).map(
     Number,
   );
-  const [sx, sy] = LEGS[p.side][leg].sole;
+  // `LEGS` is the average build's; another's sole is as far from it as its shoe is.
+  const [mine, theirs] = [shoe(average, leg, p.side), shoe(parts, leg, p.side)];
+  const sx = LEGS[p.side][leg].sole[0] + theirs[0] - mine[0];
+  const sy = LEGS[p.side][leg].sole[1] + theirs[1] - mine[1];
   const x = (a * sx + c * sy + e) * (p.flip ? -1 : 1);
   const y = b * sx + d * sy + f;
   const [ox, oy] = floorPoint(...p.at);
@@ -42,17 +67,17 @@ function sole(walk: Walk, leg: 'legL' | 'legR') {
 const gap = (p: readonly [number, number], q: readonly [number, number]) =>
   Math.hypot(p[0] - q[0], p[1] - q[1]);
 /** The boot on the screen's left, then the right: what a player sees, whichever leg draws it. */
-function boots(walk: Walk) {
+function boots(walk: Walk, parts?: Parts) {
   const { side, flip } = pose(walk);
   const of = (leg: 'legL' | 'legR') => LEGS[side][leg].sole[0] * (flip ? -1 : 1);
   return (['legL', 'legR'] as ('legL' | 'legR')[])
     .sort((a, b) => of(a) - of(b))
-    .map((leg) => sole(walk, leg));
+    .map((leg) => sole(walk, leg, parts));
 }
 /** How far each boot got from one walk to the next. */
-const moved = (a: Walk, b: Walk) => {
-  const after = boots(b);
-  return boots(a).map((p, i) => gap(p, after[i] as readonly [number, number]));
+const moved = (a: Walk, b: Walk, parts?: Parts) => {
+  const after = boots(b, parts);
+  return boots(a, parts).map((p, i) => gap(p, after[i] as readonly [number, number]));
 };
 const facing = (walk: Walk) => `${pose(walk).side} ${pose(walk).flip}`;
 /** A new way asked for at one instant moves no boot; turning to face it, only as the art differs. */
@@ -93,19 +118,42 @@ describe('the walk', () => {
     expect(longest).toBeGreaterThan(80);
   });
 
-  it('keeps the standing boot where it is through turns and a turn back', () => {
-    let walk = from([2, 2], [9, 6]);
-    const all = [walk];
-    for (let t = 0; t < 1800; t += 4) all.push((walk = advance(walk, 4)));
-    all.push(...frames(go(walk, [2, 2])));
-    const faced = new Set(all.map(facing));
-    expect(faced.size).toBeGreaterThan(2);
+  // Stage px at most that a turn, which mirrors the art, shifts a boot. Measured: average 9.4,
+  // slim 9.2, broad 10.2.
+  it.each<[string, Parts, number]>([
+    ['average', average, 9.5],
+    ['slim', slim, 9.5],
+    ['broad', broad, 10.5],
+  ])('keeps the standing boot through turns, on the %s build', (_, parts, turn) => {
+    const all: Walk[] = [];
+    for (const [a, b] of [
+      [
+        [2, 2],
+        [9, 6],
+      ],
+      [
+        [10, 8],
+        [3, 1],
+      ],
+    ] as [Cell, Cell][]) {
+      let walk = from(a, b);
+      all.push(walk);
+      for (let t = 0; t < 1800; t += 4) all.push((walk = advance(walk, 4)));
+      all.push(...frames(go(walk, a)));
+    }
+    const stood = new Set<string>();
     for (let i = 1; i < all.length; i++) {
       const [a, b] = [all[i - 1] as Walk, all[i] as Walk];
-      const far = moved(a, b);
-      expect(Math.max(...far)).toBeLessThan(10);
-      if (facing(a) === facing(b)) expect(Math.min(...far)).toBeLessThan(1);
+      // One walk ends and the next begins somewhere else.
+      if (gap(floorPoint(...pose(a).at), floorPoint(...pose(b).at)) > 10) continue;
+      const far = moved(a, b, parts);
+      expect(Math.max(...far)).toBeLessThan(turn);
+      if (facing(a) !== facing(b) || a.stride.foot !== b.stride.foot || !pose(b).moving) continue;
+      // `stride.foot` is the boot in the air, counted from the screen's left.
+      expect(far[1 - b.stride.foot]).toBeLessThan(1);
+      stood.add(facing(b));
     }
+    expect(stood.size).toBe(4);
   });
 
   it('starts and ends still', () => {
@@ -211,6 +259,41 @@ describe('the walk', () => {
         [10, 3],
       ] as Cell[])
         expectBootsKept(walk, go(walk, to));
+  });
+
+  // Turning three times each way, so a stop can fall before, in and after a corner.
+  const stairs: Cell[] = [
+    [1, 0],
+    [1, 1],
+    [2, 1],
+    [2, 2],
+    [3, 2],
+    [3, 3],
+    [4, 3],
+  ];
+
+  it.each<[string, () => Walk]>([
+    ['a long way', () => from([0, 0], [2, 9])],
+    ['a way with many corners', () => walkTo(standing([0, 0]), stairs)],
+  ])('keeps both boots when %s is stopped at the next square and sent on', (_, start) => {
+    for (const walk of frames(start(), 8))
+      for (const mid of frames(go(walk, ahead(walk)), 8)) expectBootsKept(mid, go(mid, [2, 9]));
+  });
+
+  it('steps the trailing boot up when stopped, never jumps it', () => {
+    for (const walk of frames(from([0, 0], [2, 9]), 40)) {
+      const all = frames(go(walk, ahead(walk)));
+      let before = boots(all[0] as Walk);
+      for (let i = 1; i < all.length; i++) {
+        const [a, b] = [all[i - 1] as Walk, all[i] as Walk];
+        const after = boots(b);
+        // Along the screen only: how high a boot is lifted is its own matter.
+        if (facing(a) === facing(b))
+          for (const [foot, [x]] of before.entries())
+            expect(Math.abs((after[foot]?.[0] as number) - x)).toBeLessThan(6);
+        before = after;
+      }
+    }
   });
 
   it('doesn’t leap after a tab was away', () => {

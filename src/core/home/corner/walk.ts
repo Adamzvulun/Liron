@@ -253,14 +253,16 @@ export function walkTo(walk: Walk, path: readonly Cell[]): Walk {
   const { foot } = walk.stride;
   let { from, to, a, b, held } = walk.stride;
   [from, to, a, b, held] = [from - back, to - back, a - back, b - back, held - back];
-  // A shorter way than the foot in the air was aimed along: it comes down by the new end, from
-  // the height and place it has now, as if it had lifted for this way.
+  // A shorter way than the foot in the air was aimed along: it comes down at the new end instead,
+  // from the height and place it has now. If the other foot is behind, it lands early enough for that
+  // one to step up.
   const u = progress(walk.stride, s);
-  if (b > end && u < 1) {
+  if (to > end && u < 1) {
     const k = u * u * (3 - 2 * u);
-    const short = Math.min(to, end);
-    from = (footAt(walk.stride, s) - back - short * k) / (1 - k);
-    [to, a, b] = [short, end - (end - at) / (1 - u), end];
+    from = (footAt(walk.stride, s) - back - end * k) / (1 - k);
+    to = end;
+    b = Math.min(b, (Math.max(at, held) + end) / 2);
+    a = b - (b - at) / (1 - u);
   }
   return { ...walk, route: next, s: at, stride: step({ foot, from, to, a, b, held }, at, end) };
 }
