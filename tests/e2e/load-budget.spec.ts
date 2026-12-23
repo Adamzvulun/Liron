@@ -5,16 +5,18 @@ import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
 
 // The speed budget (#137, #315; the numbers and how to read them are in docs/process/CI.md).
-// Four things a player feels, each with a ceiling: how soon the square is drawn, how soon a
-// place can be clicked, how fast the square comes back from a hall, and how much script the
-// first visit downloads. Times are taken on a phone-sized window with the CPU slowed 4×, like
+// Five things a player feels, each with a ceiling: how soon the square is drawn, how soon a
+// place can be clicked, how fast the square comes back from a hall, how much script the first
+// visit downloads and how much it downloads in all. Times are taken on a phone-sized window with the CPU slowed 4×, like
 // the frame budget (city-speed.spec.ts), and compared with a fixed piece of work timed on the
 // same page in the same minutes, because a shared runner can be slow for a whole test.
 
 /**
  * The ceilings (CI.md has the table):
- * - The startup script: 187.9 kB gzipped on 2026-12-22 (1 kB = 1000 bytes; #966), plus 2%. It was
- *   192.9 with Settings in it; what else can load later is #992 (the database library).
+ * - The startup script: 174.4 kB gzipped on 2026-12-23 (1 kB = 1000 bytes; #1055), plus 5%. What
+ *   else can load later is #992 (the database library).
+ * - The first visit in all: 800.7 kB on a desktop and 815.2 on a phone, which takes the larger
+ *   picture of the square (2026-12-23), plus 5%.
  * - Drawn and clickable, as multiples of the page's own yardstick (`yardstick()` below):
  *   1.9-2.2× over four runs on 2026-11-17 (best rounds 694-752 ms against 348-366 ms). Places
  *   are links, so the square can be clicked the moment it is drawn; both are still measured.
@@ -23,7 +25,8 @@ import { friendCard, signedIn } from './fake-supabase.ts';
  * would fail at random. The time ceilings are about a third above the slowest reading: they
  * catch a real slowdown (half as slow again as usual) and not the weather.
  */
-const STARTUP_KB = 192;
+const STARTUP_KB = 183;
+const FIRST_VISIT_KB = { desktop: 840, phone: 855 };
 const DRAWN = 3;
 const CLICKABLE = 3;
 const RETURN = 2.6;
@@ -79,6 +82,49 @@ test('the first visit downloads no more script than the budget', () => {
   const kb = gzipSync(readFileSync(`dist${src}`)).length / 1000;
   console.log(`startup script ${kb.toFixed(1)} kB gzipped`);
   expect(kb).toBeLessThanOrEqual(STARTUP_KB);
+});
+
+// What the first visit to the signed-in square downloads from our own site (#1055): every file
+// the page asks for until it goes quiet, text (HTML, script, styles, SVG) gzipped as a server
+// sends it and pictures and fonts as they are; the database and its service are not counted.
+test('the first visit downloads no more in all than the budget', async ({
+  page,
+  baseURL,
+}, info) => {
+  const sizes = new Map<string, Promise<number>>();
+  page.on('requestfinished', (request) => {
+    const url = request.url();
+    if (!url.startsWith(`${baseURL}/`)) return;
+    sizes.set(
+      url.slice(baseURL?.length),
+      request.response().then(async (response) => {
+        if (!response) throw new Error(`no response for ${url}`);
+        const body = await response.body();
+        const type = response.headers()['content-type'] ?? '';
+        return /text|javascript|json|svg/.test(type) ? gzipSync(body).length : body.length;
+      }),
+    );
+  });
+  await signedIn(page);
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.locator('.city__stage .place-picture--in').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+
+  const files = await Promise.all(
+    [...sizes].map(async ([file, size]) => [file, await size] as const),
+  );
+  // Nothing counted would pass any limit.
+  expect(files.some(([file]) => file.endsWith('.avif'))).toBe(true);
+  const kb = files.reduce((sum, [, size]) => sum + size, 0) / 1000;
+  console.log(
+    `first visit ${kb.toFixed(1)} kB: ${files
+      .map(([f, n]) => `${f} ${(n / 1000).toFixed(1)}`)
+      .sort()
+      .join(', ')}`,
+  );
+  expect(kb).toBeLessThanOrEqual(
+    FIRST_VISIT_KB[info.project.name === 'phone' ? 'phone' : 'desktop'],
+  );
 });
 
 test(

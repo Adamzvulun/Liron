@@ -10,7 +10,7 @@ import {
 import type { SubjectInfo } from '../subject.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { PLAQUES } from './layout.ts';
-import type { PlaceId } from './painter.js';
+import type { PlaceId } from './layout.ts';
 
 /** What each place stands on (docs/design/grounds.md). */
 const GROUND: Record<PlaceId | 'arena', string> = {

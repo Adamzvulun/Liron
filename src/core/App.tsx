@@ -18,7 +18,7 @@ import { passwordRefused } from './auth/password.ts';
 import { City } from './city/City.tsx';
 import { fetchPicturesWhenIdle } from './places/pictures.ts';
 import { placeAt, residentsOf } from './city/layout.ts';
-import type { PlaceId } from './city/painter.js';
+import type { PlaceId } from './city/layout.ts';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
 import { Link } from './Link.tsx';

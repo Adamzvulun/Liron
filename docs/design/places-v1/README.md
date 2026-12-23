@@ -48,6 +48,8 @@ The issues name each of these.
 - Looked at only at 1280 × 720, 412 × 839 and 360 × 640.
 
 ## Running it
+The square’s painter is gone (#1055), so build from commit `35b0cc57`, which still has `src/core/city/painter.js`.
+
 From the repo's root, after `npm ci`:
 
 ```

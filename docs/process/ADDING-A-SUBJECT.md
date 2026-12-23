@@ -114,7 +114,7 @@ A third hall can't be added without touching the platform yet. These are the pla
 | Where | What is fixed to two halls | The fix |
 |---|---|---|
 | `src/core/subject.ts` | `HALL_BUILDINGS = ['tower', 'caravanserai']` | Buildings by plot: the square's empty plots become `plot-1`, `plot-2`, and a subject claims one |
-| `src/core/city/painter.d.ts`, `layout.ts` | `PlaceId` and `PLACE_PATHS` list the two halls by name | Derive a hall's place and path from its subject (`/<id>`) |
+| `src/core/city/layout.ts` | `PlaceId` and `PLACE_PATHS` list the two halls by name | Derive a hall's place and path from its subject (`/<id>`) |
 | `art/scene.py`, `src/assets/places/` | The square is one picture, the two halls drawn into it and the plots empty ([ADR 0071](../decisions/0071-the-city-in-pictures.md)); each building's outline, sign, path and lights are in `places.json` | Model the building in `art/`, on its plot, and redraw the square ([art/README](../../art/README.md)) |
 | `src/core/city/City.tsx` | A special case for `caravanserai` (the Arabic name on its sign) | Take the sign's second line from the subject |
 | `src/core/App.tsx` | `place === 'tower' \|\| place === 'caravanserai'` (no sound bed in halls) | Ask whether the place has a resident subject |

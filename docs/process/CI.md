@@ -128,11 +128,14 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 
 | What | Measured | Ceiling |
 |---|---|---|
-| Script downloaded on the first visit (gzipped) | 187.9 kB | 192 kB (plus 2%) |
+| Script downloaded on the first visit (gzipped) | 174.4 kB | 183 kB (plus 5%) |
+| Everything the first visit to the signed-in square downloads, desktop | 800.7 kB | 840 kB (plus 5%) |
+| The same on a phone (it takes the larger picture) | 815.2 kB | 855 kB (plus 5%) |
 | The square is drawn and a place can be clicked, first visit | about 1.0 s | 3× the yardstick |
 | The same on a later visit (the code is cached) | about 0.7–0.8 s | 3× the yardstick |
 | Back to the square from a hall | about 0.6 s | 2.6× the yardstick |
 
+- **What the whole visit counts:** every file the page asks our own site for until it goes quiet: text gzipped, pictures and fonts as they are, not the database or its service. The log line `first visit …` lists each file with its size.
 - **The yardstick** is a fixed piece of work (sorting 200,000 numbers) timed on the same page in the same minutes: about 350 ms here at its best. A shared runner can be slow for a whole test, so times are compared with it, not with a stopwatch. Each figure is the best of four rounds. Over four runs on 2026-11-17 the square read 1.9–2.2× and the way back 1.6–1.9×.
 - **On the arm64 runner (from 2026-11-18)** the yardstick is quicker against the page than on x64: 321–348 ms, and the first run read drawn 2.5× and back 1.9× (x64 CI read 1.6× and 1.2× that morning). That is closer to the ceilings than on x64. If this test starts failing at random, look here first: compare against an x64 run before blaming the PR, and don't raise a ceiling without writing the reason here.
 - **Why the yardstick is long:** Chrome slows the CPU in time slices. The first yardstick (sorting 60,000 numbers, about 80 ms) caught them unevenly and swung by a third between rounds, so the same code read anywhere from 7× to 13×.

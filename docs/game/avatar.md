@@ -7,7 +7,7 @@ The player's character (#28) and the wardrobe in Your House (#29). Art direction
 - [`src/core/avatar/paint.ts`](../../src/core/avatar/paint.ts): paints a look as SVG markup in a 200×320 box (feet on y = 300). New items need art here, and a test fails if an item has none.
 - [`src/core/avatar/Avatar.tsx`](../../src/core/avatar/Avatar.tsx): the component. `view="full"` gives the whole figure (city, Your House); `view="portrait"` gives head and shoulders (HUD).
 - [`src/core/avatar/Wardrobe.tsx`](../../src/core/avatar/Wardrobe.tsx): the customizer in Your House.
-- **In the city:** the painter only paints the ground shadow, and `City.tsx` places the figure at `AVATAR_SPOT` (`layout.ts`). The painter still draws the 60 random numbers the old figure used, so the scene after it stays exactly as approved.
+- **In the city:** `City.tsx` places the figure, with its ground shadow, at `AVATAR_SPOT` (`layout.ts`), over the square’s picture.
 
 ## Layers, back to front
 Back gear, back hair, legs, feet, torso, satchel or cloak front, hand gear, arms and hands, ears and head, face, beard, front hair or headscarf, head gear, then the companion. A headscarf also hides the long hair's back layer.
