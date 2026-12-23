@@ -1,3 +1,4 @@
+import { useTitle } from '../useTitle.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '../Link.tsx';
 import { BackLink } from '../ui/BackLink.tsx';
@@ -80,12 +81,7 @@ export function Guidebook({
   );
   const page = pages.find((p) => p.id === open) ?? null;
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    document.title = `${GUIDEBOOK.title} – Waymark`;
-    return () => {
-      document.title = 'Waymark';
-    };
-  }, []);
+  useTitle(GUIDEBOOK.title);
   // A page the player chose takes the focus; the one open on arrival doesn't.
   const chosen = useRef(false);
   useEffect(() => {

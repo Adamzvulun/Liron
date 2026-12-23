@@ -569,6 +569,11 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+/* 44 px to tap, without moving the lines. */
+.sheet a[href^='mailto:'] {
+  padding-block: 14px;
+}
+
 .form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
