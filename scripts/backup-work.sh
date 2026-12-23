@@ -2,7 +2,10 @@
 # Copies the unfinished work of every worktree on claude/<name> to origin's claude/backup-<name>:
 # one commit on HEAD (HEAD itself when nothing is uncommitted), pushed only when it differs from
 # what is there, so its date is the last real change (scripts/parts.sh progress reads it).
-# The worktree, its index and its branch are left alone. Exit 1 names the worktrees that failed.
+# The worktree, its index and its branch are left alone. A worktree that can't be copied is named
+# and the rest go on, exit 0 still, so that `while scripts/backup-work.sh; do sleep 600; done` lives.
+# A copy this worktree didn't push (another machine's, or lost work) is never replaced, unless HEAD
+# already holds it. What it pushed is noted in its git dir, under waymark-backup/.
 #
 # Usage: backup-work.sh
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
@@ -15,7 +18,9 @@ secret() {
   base=${base%\"}
   case ${base,,} in
   .env.example) return 1 ;;
-  .env* | *.pem | *credentials*.json) return 0 ;;
+  .env* | *.pem | *.key | *.p12 | *.pfx | id_rsa* | id_ed25519* | .npmrc | .netrc | *credentials*.json)
+    return 0
+    ;;
   *) return 1 ;;
   esac
 }
@@ -23,6 +28,7 @@ secret() {
 # usage: copy <worktree> <name>
 copy() {
   local dir=$1 ref=refs/heads/claude/backup-$2 head tree held commit path files
+  local note dirty='' theirs='' how
   local -x GIT_INDEX_FILE=$tmp/index
   rm -f "${tmp:?}/index"
   head=$(git -C "$dir" rev-parse HEAD) || return 1
@@ -43,19 +49,40 @@ copy() {
 
   held=$(git -C "$dir" ls-remote origin "$ref") || return 1
   held=${held%%[[:space:]]*}
-  if [ "$tree" = "$(git -C "$dir" rev-parse "$head^{tree}")" ]; then
-    commit=$head
-    [ "$held" != "$head" ] || return 0
-  else
-    if [ -n "$held" ]; then
-      git -C "$dir" cat-file -e "$held^{commit}" 2>/dev/null ||
-        git -C "$dir" fetch -q --no-write-fetch-head origin "$ref" || return 1
-      [ "$(git -C "$dir" log -1 --format='%T %P' "$held")" != "$tree $head" ] || return 0
+  note=$(git -C "$dir" rev-parse --path-format=absolute --git-path "waymark-backup/$2") || return 1
+  mkdir -p "${note%/*}" || return 1
+  [ "$tree" = "$(git -C "$dir" rev-parse "$head^{tree}")" ] || dirty=1
+  if [ -n "$held" ]; then
+    git -C "$dir" cat-file -e "$held^{commit}" 2>/dev/null ||
+      git -C "$dir" fetch -q --no-write-fetch-head origin "$ref" || return 1
+    # Already there: nothing to push, and it is ours to replace from now on.
+    if { [ -z "$dirty" ] && [ "$held" = "$head" ]; } ||
+      { [ -n "$dirty" ] && [ "$(git -C "$dir" log -1 --format='%T %P' "$held")" = "$tree $head" ]; }; then
+      echo "$held" >"$note" || return 1
+      return 0
     fi
+    # HEAD holding it, or our having pushed it, makes it safe to replace. A clean tree over a
+    # copy made on this very commit is what lost work looks like, whoever pushed it.
+    if ! git -C "$dir" merge-base --is-ancestor "$held" "$head"; then
+      [ "$held" = "$(cat "$note" 2>/dev/null)" ] || theirs=1
+      [ -n "$dirty" ] || [ "$(git -C "$dir" log -1 --format=%P "$held")" != "$head" ] || theirs=1
+    fi
+  fi
+  if [ -n "$theirs" ]; then
+    how="merge $held"
+    [[ $(git -C "$dir" log -1 --format=%s "$held") != 'Backup of unfinished work'* ]] ||
+      how="cherry-pick -n $held"
+    echo "$2: left the copy on GitHub as it is. To bring it back: git -C $dir $how (to drop it instead: echo $held >$note)"
+    return 0
+  fi
+  commit=$head
+  if [ -n "$dirty" ]; then
     commit=$(git -C "$dir" commit-tree "$tree" -p "$head" \
       -m "Backup of unfinished work on $2, not for merging") || return 1
   fi
-  git -C "$dir" push -q --force origin "$commit:$ref" || return 1
+  # The lease: refused if somebody pushed since we looked.
+  git -C "$dir" push -q --force-with-lease="$ref:$held" origin "$commit:$ref" || return 1
+  echo "$commit" >"$note" || return 1
   echo "$2: copied"
 }
 
@@ -72,4 +99,4 @@ while IFS= read -r line; do
     ;;
   esac
 done <<<"$list"
-[ ${#failed[@]} -eq 0 ] || { echo "backup-work: not copied: ${failed[*]}" >&2; exit 1; }
+[ ${#failed[@]} -eq 0 ] || echo "backup-work: not copied: ${failed[*]}" >&2

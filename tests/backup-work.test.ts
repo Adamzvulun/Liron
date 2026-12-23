@@ -67,6 +67,7 @@ describe('backup-work.sh', () => {
     repo.write('new.txt', 'new\n');
     repo.write('.env.local', 'KEY=1\n');
     repo.write('gcp-credentials.json', '{}\n');
+    repo.write('server.key', 'KEY\n');
     const before = git(repo.dir, 'status', '--porcelain');
     const index = readFileSync(join(repo.dir, '.git', 'index'));
     const out = repo.run();
@@ -86,6 +87,51 @@ describe('backup-work.sh', () => {
     expect(repo.copy()).not.toBe(first);
   });
 
+  // The same branch on a fresh machine: no memory of what was pushed.
+  const elsewhere = (repo: ReturnType<typeof setup>) => {
+    const dir = join(repo.base, 'fresh');
+    execFileSync('git', ['clone', '-q', '-b', 'claude/one', join(repo.base, 'origin.git'), dir]);
+    const script = join(dir, 'scripts', 'backup-work.sh');
+    return {
+      dir,
+      run: () => spawnSync(script, { env, encoding: 'utf8' }),
+      write: (file: string, text: string) => writeFileSync(join(dir, file), text),
+    };
+  };
+
+  it.each([
+    ['a clean tree', false],
+    ['other unfinished work', true],
+  ])('never replaces another machine’s copy with %s', (_, dirty) => {
+    const repo = setup();
+    repo.write('a.txt', 'only here\n');
+    expect(repo.run().status).toBe(0);
+    const held = repo.copy();
+    const fresh = elsewhere(repo);
+    if (dirty) fresh.write('a.txt', 'something else\n');
+    const out = fresh.run();
+    expect(out.status).toBe(0);
+    expect(out.stdout).toContain(`cherry-pick -n ${held}`);
+    expect(repo.copy()).toBe(held);
+    // Brought back as the line says, it is this machine's to replace.
+    if (dirty) git(fresh.dir, 'checkout', '-q', '.');
+    git(fresh.dir, 'cherry-pick', '-n', held);
+    expect(fresh.run().status).toBe(0);
+    fresh.write('a.txt', 'more\n');
+    expect(fresh.run().stdout).toContain('one: copied');
+    expect(repo.copy()).not.toBe(held);
+  });
+
+  it('keeps the copy when its own tree goes clean on the same commit', () => {
+    const repo = setup();
+    repo.write('a.txt', 'only here\n');
+    repo.run();
+    const held = repo.copy();
+    git(repo.dir, 'checkout', '-q', 'a.txt');
+    expect(repo.run().status).toBe(0);
+    expect(repo.copy()).toBe(held);
+  });
+
   it('names a worktree it can’t copy and still copies the others', () => {
     const repo = setup();
     const other = join(repo.base, 'other');
@@ -94,7 +140,7 @@ describe('backup-work.sh', () => {
     git(repo.dir, 'add', '-f', '.env');
     git(repo.dir, 'commit', '-qm', 'a secret');
     const out = repo.run();
-    expect(out.status).toBe(1);
+    expect(out.status).toBe(0);
     expect(out.stderr).toContain('not copied: one');
     expect(() => repo.copy()).toThrow();
     expect(repo.copy('two')).toBe(git(other, 'rev-parse', 'HEAD'));

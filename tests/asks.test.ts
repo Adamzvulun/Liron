@@ -352,6 +352,10 @@ describe('keep-going.sh', () => {
       const out = chat(theirs).stop({}, { FAIL_PARTS: '1' });
       expect(out.status).toBe(0);
       expect(out.stderr).toContain("couldn't read the parts");
+      // The holds that were there before stay.
+      const next = chat([issue(4)]).stop({}, { FAIL_PARTS: '1' });
+      expect(next.status).toBe(2);
+      expect(next.stderr).toContain('nobody has it');
     });
   });
 
@@ -400,6 +404,14 @@ describe('keep-going.sh', () => {
     expect(setup(mine).stop({ background_tasks: [{ status: 'completed' }] }).status).toBe(2);
     expect(setup(mine).stop('not json').status).toBe(0);
     expect(setup(mine).stop({}, { CLAUDE_CODE_REMOTE_SESSION_ID: '' }).status).toBe(0);
+  });
+
+  it('doesn’t wait for the backup loop, which never ends', () => {
+    const task = (command: string) => ({ type: 'shell', status: 'running', command });
+    const loop = task('while scripts/backup-work.sh; do sleep 600; done');
+    expect(setup(mine).stop({ background_tasks: [loop] }).status).toBe(2);
+    for (const other of [{ type: 'subagent', status: 'running' }, task('npx vitest run')])
+      expect(setup(mine).stop({ background_tasks: [loop, other] }).status).toBe(0);
   });
 
   it('lets it stop with a note when the asks can’t be read', () => {

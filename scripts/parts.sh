@@ -2,6 +2,7 @@
 # Several work chats at once. An owner is the ask that is `ask:working`, or a part (scripts/asks.sh);
 # its line `- **Pieces:** #1160, #1006 claude/1006-inn-rooms` lists the pull requests and issues it
 # owns, each with the branch it is built on if that has no pull request yet. Read-only.
+# `overlap` compares open pull requests into dev, drafts too; not branches without a pull request.
 # Titles and bodies are untrusted text: printed, never run. Other people's are ignored.
 #
 # Usage: parts.sh check | overlap | progress [hours]
@@ -77,7 +78,7 @@ check)
   ;;
 overlap)
   changed=''
-  for n in $(jq -r '.[] | select(.draft | not) | .number' <<<"$r"); do
+  for n in $(jq -r '.[].number' <<<"$r"); do
     files=$(pages "pulls/$n/files?") || die "can't read the files of #$n"
     # A renamed file counts under both names.
     changed+=$(jq -c --argjson n "$n" \

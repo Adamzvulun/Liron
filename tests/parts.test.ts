@@ -130,7 +130,7 @@ describe('parts.sh check', () => {
 describe('parts.sh overlap', () => {
   it('names the pair that shares a file, past the first 100, and no other', () => {
     const many = Array.from({ length: 100 }, (_, i) => ({ filename: `f${i}` }));
-    const out = world([ask('#1')], [part(9, '#2')], [pr(1), pr(2), pr(3)], {
+    const out = world([ask('#1')], [part(9, '#2')], [pr(1), pr(2, { draft: true }), pr(3)], {
       'pulls/1/files?per_page=100&page=1': many,
       'pulls/1/files?per_page=100&page=2': [{ filename: 'late.ts' }],
       'pulls/2/files': [{ filename: 'late.ts' }],
@@ -147,11 +147,12 @@ describe('parts.sh progress', () => {
       state: 'closed',
       pull_request: { merged_at: ago(200) },
     });
-    const out = world([ask('#1, #2, #3, #4 claude/four, #5')], [], [pr(1), pr(2), pr(5)], {
+    const out = world([ask('#1, #2, #3, #4 claude/four, #5, #6')], [], [pr(1), pr(2), pr(5)], {
       'commits/sha1': commit(300),
       'commits/sha2': commit(5),
       'issues/3': merged,
       'issues/4': issue(4, [], ''),
+      'issues/6': issue(6, [], '', { user: { login: 'stranger' } }),
       'matching-refs': [
         { ref: 'refs/heads/claude/four', object: { sha: 'tip4' } },
         { ref: 'refs/heads/claude/backup-b5', object: { sha: 'copy5' } },
@@ -168,6 +169,8 @@ describe('parts.sh progress', () => {
       expect.stringMatching(/^#1080 · #4 Title 4 · 1\d min$/),
       // Unfinished work, copied: newer than the pull request's last commit.
       expect.stringMatching(/^#1080 · #5 PR 5 · 2\d min$/),
+      // A stranger's title is not printed.
+      "#1080 · #6 is somebody else's: take it off the Pieces line",
       '#1080: 1 merged in the last 24 hours',
       '',
     ]);
