@@ -345,6 +345,8 @@ describe('merge gate', () => {
   *base.ref*) echo dev ;;
   *head.ref*) echo feature ;;
   *.body*)
+  # A review's answer that arrives while the script waits.
+  [ ! -f "${calls}.late" ] || cp "${calls}.late" "${repo}/.git/waymark-verdicts/$(cat "${calls}.late-sha").reviewer"
   n=$(cat "${calls}.moves" 2>/dev/null || echo 0)
   if [ "$n" -gt 0 ]; then
     echo $((n - 1)) >"${calls}.moves"
@@ -359,6 +361,15 @@ describe('merge gate', () => {
     echo read
     exit 0
   fi
+  # One letter of calls.reads for each poll: f, the call fails; q, the run is still queued.
+  reads=$(cat "${calls}.reads" 2>/dev/null)
+  if [ -n "$reads" ]; then
+    echo "\${reads#?}" >"${calls}.reads"
+    case $reads in
+    f*) exit 1 ;;
+    q*) echo read; echo 7:queued:null; exit ;;
+    esac
+  fi
   grep -qs "^$m " "${calls}.pushed" || echo "$m $(git -C "${repo}" log -1 --format=%P "$m")" >>"${calls}.pushed"
   if [ -f "${calls}.premerge" ]; then jq -r "$filter" "${calls}.premerge"; exit; fi
   # The two pieces: each passes without the other.
@@ -367,6 +378,7 @@ describe('merge gate', () => {
     git -C "${repo}" cat-file -e "$m:tests/rule.test.ts" 2>/dev/null; then c=failure; fi
   echo '{"workflow_runs":[{"id":7,"path":".github/workflows/premerge.yml","status":"completed","conclusion":"'$c'"}]}' |
     jq -r "$filter" ;;
+  *issues/1/events*) jq -r "$filter" "${calls}.events" ;;
   *annotations*) jq -r "$filter" "${calls}.notes" ;;
   *actions/runs\\?*)
   # As GitHub: status=completed leaves out what is still running.
@@ -527,7 +539,12 @@ describe('merge gate', () => {
         onBase(path);
         ran(BEFORE);
       };
-      beforeEach(() => verdict(sha));
+      const event = (name: string, created_at: string) =>
+        answer('events', [{ event: name, created_at }] as unknown as object);
+      beforeEach(() => {
+        verdict(sha);
+        event('labeled', AFTER);
+      });
 
       it('refuses the second of two pieces that pass alone and fail together', () => {
         other('tests/rule.test.ts');
@@ -584,6 +601,76 @@ describe('merge gate', () => {
         expect(pushed()).toHaveLength(1);
       });
 
+      it('goes by the first of its own runs', () => {
+        onBase('docs/base.md');
+        const path = '.github/workflows/ci.yml';
+        answer('own', {
+          workflow_runs: [AFTER, BEFORE].map((created_at) => ({ path, created_at })),
+        });
+        expect(merge()).toContain('merged: true');
+        expect(pushed()).toHaveLength(1);
+      });
+
+      it.each([
+        [30, 1],
+        [90, 0],
+      ])('takes a run made %i s after dev’s tip for %i test of the merge', (later, tests) => {
+        onBase('docs/base.md');
+        const at = Number(git('log', '-1', '--format=%ct', 'dev')) + later;
+        ran(new Date(at * 1000).toISOString().replace('.000Z', 'Z'));
+        expect(merge()).toContain('merged: true');
+        expect(pushed()).toHaveLength(tests);
+      });
+
+      it.each([
+        ['base_ref_changed', AFTER, 1],
+        ['automatic_base_change_succeeded', AFTER, 1],
+        ['base_ref_changed', '2049-12-31T23:59:59Z', 0],
+        ['base_ref_changed', '2050-01-01T00:00:00Z', 1],
+      ])('counts %s at %s, its run made in 2050, as %i move', (name, at, moves) => {
+        onBase('docs/base.md');
+        ran('2050-01-01T00:00:00Z');
+        event(name, at);
+        expect(merge()).toContain('merged: true');
+        expect(pushed()).toHaveLength(moves);
+      });
+
+      it('never merges when the pull request’s events can’t be read', () => {
+        onBase('docs/base.md');
+        ran(AFTER);
+        for (const text of ['not json', '']) {
+          put('.git/gh-calls.events', text);
+          expect(merge(), text).toContain("NOT MERGED: couldn't read the events of #1");
+          expect(merged()).toBe(false);
+        }
+      });
+
+      it.each([
+        ['one failed read', 'f'],
+        ['four in a row, twice', 'ffffqffff'],
+      ])('waits out %s of the run', (_, reads) => {
+        other('docs/base.md');
+        put('.git/gh-calls.reads', reads);
+        expect(merge()).toContain('merged: true');
+      });
+
+      it('refuses after five failed reads of the run in a row', () => {
+        other('docs/base.md');
+        put('.git/gh-calls.reads', 'fffff');
+        expect(merge()).toContain("NOT MERGED: couldn't read the run on ");
+        expect(merged()).toBe(false);
+      });
+
+      it('asks for the verdicts again after the wait', () => {
+        other('docs/base.md');
+        put('.git/gh-calls.late', 'CHANGES NEEDED\n');
+        put('.git/gh-calls.late-sha', sha);
+        const said = merge();
+        expect(said).toContain('testing the two together');
+        expect(said).toContain('NOT MERGED: the reviewer asked for changes');
+        expect(merged()).toBe(false);
+      });
+
       it.each([BEFORE, AFTER])('tests again when dev moves during the merge (%s)', (made) => {
         onBase('docs/base.md');
         ran(made);
@@ -602,22 +689,28 @@ describe('merge gate', () => {
       });
 
       it.each([
-        ['queued', null, 'the run on', 60],
+        ['queued', null, 'NOT MERGED: after 30 minutes', 180],
         ['completed', 'cancelled', "ended 'cancelled'", 1],
         ['completed', 'skipped', "ended 'skipped'", 1],
-      ])('never merges on a run that is %s: %s', (status, conclusion, said, polls) => {
-        other('docs/base.md');
-        run(status, conclusion);
-        expect(merge()).toContain(said);
-        expect(readFileSync(calls, 'utf8').match(/event=push&per_page=100 --jq/g)).not.toBeNull();
-        expect(readFileSync(calls, 'utf8').match(/head_sha=\w+&event=push/g)).toHaveLength(polls);
-        expect(merged()).toBe(false);
-      });
+      ])(
+        'never merges on a run that is %s: %s',
+        (status, conclusion, said, polls) => {
+          other('docs/base.md');
+          run(status, conclusion);
+          expect(merge()).toContain(said);
+          expect(readFileSync(calls, 'utf8').match(/head_sha=\w+&event=push/g)).toHaveLength(polls);
+          expect(merged()).toBe(false);
+          // 180 polls of real processes.
+        },
+        30_000,
+      );
 
       it('gives up on a run that never appears', () => {
         other('docs/base.md');
         answer('premerge', { workflow_runs: [] });
-        expect(merge()).toContain('NOT MERGED: no run started on claude/premerge-1');
+        expect(merge()).toMatch(
+          /NOT MERGED: no run started on claude\/premerge-1 .*; merge dev into the branch/,
+        );
         expect(merged()).toBe(false);
       });
 

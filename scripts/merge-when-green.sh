@@ -68,18 +68,26 @@ look() {
     tip=$(git rev-parse "origin/$base") || unread "the tip of $base"
 }
 # Was $tip in what the pull request's own run tested? GitHub fixes the merge it tests when it makes
-# the run. The minute: too close to call counts as moved, and so does no run.
+# the run. The minute: too close to call counts as moved, and so does no run, or a pull request
+# moved to this base since (a stacked one): its run never had it.
 had_by_own_run() {
   ! git merge-base --is-ancestor "$tip" "$sha" || return 0
-  local made
+  local made events at
   made=$(gh api "repos/$repo/actions/runs?head_sha=$sha&event=pull_request&per_page=100" \
     --jq '"read", ([.workflow_runs[] | select(.path | startswith(".github/workflows/ci.yml"))
       | .created_at | fromdateiso8601] | min // 0)') && [[ $made == read$'\n'* ]] ||
     unread "the pull request's own run"
-  (($(git log -1 --format=%ct "$tip") < ${made#read$'\n'} - 60))
+  made=${made#read$'\n'}
+  (($(git log -1 --format=%ct "$tip") < made - 60)) || return 1
+  events=$(gh api --paginate "repos/$repo/issues/$pr/events?per_page=100" \
+    --jq '"read", (.[] | select(.event == "base_ref_changed" or .event == "automatic_base_change_succeeded")
+      | .created_at | fromdateiso8601)') && [[ $events == read* ]] || unread "the events of #$pr"
+  for at in $events; do
+    [ "$at" = read ] || ((at < made)) || return 1
+  done
 }
 test_merge() {
-  local tree merge found id status conclusion polls=0
+  local tree merge found id='' status='' conclusion='' polls=0 failed=0
   tree=$(git merge-tree --write-tree "$tip" "$sha") &&
     merge=$(git commit-tree "$tree" -p "$tip" -p "$sha" -m "premerge: #$pr into $base") || {
     echo "NOT MERGED: couldn't merge $sha into today's $base; merge $base into the branch"
@@ -93,19 +101,25 @@ test_merge() {
   trap 'git push --quiet origin ":refs/heads/$scratch" 2>/dev/null || echo "Left the branch $scratch"' EXIT
   echo "$base moved since #$pr was tested: testing the two together, on $merge"
   while :; do
-    found=$(gh api "repos/$repo/actions/runs?head_sha=$merge&event=push&per_page=100" \
+    # One failed read among many is waited out; five in a row are not.
+    if found=$(gh api "repos/$repo/actions/runs?head_sha=$merge&event=push&per_page=100" \
       --jq '"read", (.workflow_runs[] | select(.path | startswith(".github/workflows/premerge.yml"))
-        | "\(.id):\(.status):\(.conclusion)")') && [[ $found == read* ]] ||
-      unread "the run on $merge"
-    IFS=: read -r id status conclusion <<<"$(sed -n 2p <<<"$found")"
-    [ "$status" != completed ] || break
+        | "\(.id):\(.status):\(.conclusion)")') && [[ $found == read* ]]; then
+      failed=0
+      IFS=: read -r id status conclusion <<<"$(sed -n 2p <<<"$found")"
+      [ "$status" != completed ] || break
+    else
+      failed=$((failed + 1))
+      [ "$failed" -lt 5 ] || unread "the run on $merge"
+    fi
     polls=$((polls + 1))
     if [ -z "$id" ] && [ "$polls" -ge 12 ]; then
-      echo "NOT MERGED: no run started on $scratch ($merge) in 2 minutes"
+      echo "NOT MERGED: no run started on $scratch ($merge) in 2 minutes; merge $base into the branch"
       exit 1
     fi
-    if [ "$polls" -ge 60 ]; then
-      echo "NOT MERGED: after 10 minutes the run on $merge isn't done: https://github.com/$repo/actions/runs/$id"
+    # 30 minutes, GitHub's queue included: giving up early sends the next try to its back.
+    if [ "$polls" -ge 180 ]; then
+      echo "NOT MERGED: after 30 minutes the run on $merge isn't done: https://github.com/$repo/actions/runs/$id"
       exit 1
     fi
     sleep 10
@@ -186,5 +200,7 @@ while :; do
   look
   [ "$tip" != "$tested" ] || break
 done
+# Asked again: a review may have asked for changes during the wait.
+scripts/verdict-ok.sh "$sha" "origin/$base"
 gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method="$method" -f sha="$sha" \
   -f commit_title="$title" -f commit_message="$message" --jq '"merged: \(.merged)"'
