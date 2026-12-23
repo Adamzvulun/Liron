@@ -125,6 +125,13 @@
   }
 }
 
+/* A wrong copy can be longer than any word: it wraps instead of widening the screen (#1251). */
+.words__typed span,
+.words__verdict,
+.words__list li {
+  overflow-wrap: anywhere;
+}
+
 .words__subtitle {
   margin: 22px 0 4px;
   font-family: var(--font-display);

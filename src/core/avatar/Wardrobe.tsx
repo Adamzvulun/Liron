@@ -32,18 +32,33 @@ type Part = 'build' | 'skin' | 'face' | 'hair' | 'hairColour' | 'beard';
 export function Wardrobe({
   look: saved,
   owned: ownedIds = [],
+  samples = [],
   name,
   onSave,
 }: {
   look: Look;
   /** Ids of the items the player owns (ADR 0033). */
   owned?: readonly string[];
+  /** Ids the keeper may try on without owning them (#1216): marked, and never saved. */
+  samples?: readonly string[];
   name: string;
   onSave: (look: Look) => Promise<boolean>;
 }) {
   const [look, setLook] = useState(saved);
-  const owned = new Set(ownedIds);
+  const owned = new Set([...ownedIds, ...samples]);
+  const isSample = (id?: string) => !!id && samples.includes(id) && !ownedIds.includes(id);
+  const wearsSample = [...Object.values(look.gear), look.dye].some(isSample);
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  // A piece that is no longer yours to wear (the samples were taken away while this was open)
+  // goes back to what is saved. Other choices stay, and so does the focus on them.
+  const stale = (id: string | undefined, kept?: string) =>
+    !!id && id !== kept && !owned.has(id) && !GEAR.some((g) => g.starter && g.id === id);
+  if (stale(look.dye, saved.dye) || SLOTS.some((s) => stale(look.gear[s.id], saved.gear[s.id]))) {
+    const gear = { ...look.gear };
+    for (const { id } of SLOTS) if (stale(gear[id], saved.gear[id])) gear[id] = saved.gear[id];
+    setLook({ ...look, gear, dye: stale(look.dye, saved.dye) ? saved.dye : look.dye });
+    setStatus('idle');
+  }
   // Compared by content: a reloaded look lists its gear in another order (review, 2026-11-19).
   const changed = lookKey(look) !== lookKey(saved);
   // The look being worn now: a save that answers after another change doesn't say "Saved".
@@ -60,7 +75,8 @@ export function Wardrobe({
   const wear = (slot: SlotId, item?: string) =>
     choose({ ...look, gear: { ...look.gear, [slot]: item } });
   const save = async () => {
-    const sent = look;
+    // Also set here: a look changed because samples went away wasn't chosen through `choose`.
+    const sent = (current.current = look);
     setStatus('saving');
     const ok = await onSave(sent);
     if (current.current === sent) setStatus(ok ? 'saved' : 'failed');
@@ -83,7 +99,10 @@ export function Wardrobe({
             Undo changes
           </Button>
           <p className="wardrobe__status" role="status">
-            {status === 'saved' && 'Saved. The city sees your new look.'}
+            {status === 'saved' &&
+              (wearsSample
+                ? 'Saved. Samples aren’t sent, so friends don’t see them.'
+                : 'Saved. The city sees your new look.')}
             {status === 'failed' && 'Couldn’t save your look. Try again.'}
           </p>
         </div>
@@ -212,6 +231,12 @@ export function Wardrobe({
           </Choice>
         </Panel>
         <Panel title="Gear">
+          {samples.length > 0 && (
+            <p className="wardrobe__hint">
+              Gear and dyes marked “Sample” aren’t yours yet. What you try on stays on this device,
+              and friends see only your own.
+            </p>
+          )}
           {SLOTS.map((slot) => {
             const items = GEAR.filter((g) => g.slot === slot.id);
             return (
@@ -232,6 +257,7 @@ export function Wardrobe({
                       checked={look.gear[slot.id] === item.id}
                       onChange={() => wear(slot.id, item.id)}
                       label={item.name}
+                      sample={isSample(item.id)}
                       wide
                     />
                   ))}
@@ -260,6 +286,7 @@ export function Wardrobe({
                 checked={look.dye === d.id}
                 onChange={() => dyeWith(d.id)}
                 label={d.label}
+                sample={isSample(d.id)}
                 swatch
               >
                 <span
@@ -332,6 +359,7 @@ function Option({
   label,
   swatch,
   wide,
+  sample,
   children,
 }: {
   group: string;
@@ -340,6 +368,7 @@ function Option({
   label: string;
   swatch?: boolean;
   wide?: boolean;
+  sample?: boolean;
   children?: ReactNode;
 }) {
   const cls = [
@@ -354,6 +383,7 @@ function Option({
       <input type="radio" name={group} checked={checked} onChange={onChange} />
       {children}
       <span className={swatch ? 'visually-hidden' : 'wardrobe__label'}>{label}</span>
+      {sample && <span className="wardrobe__sample">Sample</span>}
     </label>
   );
 }
