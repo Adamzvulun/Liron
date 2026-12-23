@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from '../Link.tsx';
-import { Button } from '../ui/Button.tsx';
+import type { ReactNode } from 'react';
+import { Button, ButtonLink } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { navigate } from '../router.ts';
@@ -16,6 +16,18 @@ import {
 } from './challenges.ts';
 import './arena.css';
 
+interface Records {
+  challenges: Challenge[];
+  friends: number;
+  canPlay: boolean;
+}
+
+async function read(source: ChallengeSource, canPlay: () => Promise<boolean>): Promise<Records> {
+  const [challenges, friends] = await Promise.all([source.list(), source.friends()]);
+  const empty = challenges.length === 0 && friends.length > 0;
+  return { challenges, friends: friends.length, canPlay: empty ? await canPlay() : true };
+}
+
 /** A round's short name, for a line that already says "a". */
 const SHORT: Record<Challenge['kind'], string> = { rush: 'rush', words: 'Codebook round' };
 
@@ -23,32 +35,32 @@ const SHORT: Record<Challenge['kind'], string> = { rush: 'rush', words: 'Codeboo
  * The Arena (task 3.4, docs/game/challenges.md §4): challenges for you, the ones you sent, and
  * the finished ones, each as two scores beside their owners' bests. Nobody wins or loses here.
  */
-export function Arena({ source, today }: { source: ChallengeSource; today: string }) {
-  const [data, setData] = useState<{ challenges: Challenge[]; friends: number } | 'failed' | null>(
-    null,
-  );
+export function Arena({
+  source,
+  today,
+  canPlay,
+}: {
+  source: ChallengeSource;
+  today: string;
+  /** Whether a round that can be challenged with is open to this player; asked only when empty. */
+  canPlay: () => Promise<boolean>;
+}) {
+  const [data, setData] = useState<Records | 'failed' | null>(null);
   const [taken, setTaken] = useState(takenOn);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState(false);
 
-  const load = useCallback(
-    () =>
-      Promise.all([source.list(), source.friends()]).then(
-        ([challenges, friends]) => setData({ challenges, friends: friends.length }),
-        () => setData('failed'),
-      ),
-    [source],
-  );
+  const load = useCallback(() => read(source, canPlay), [source, canPlay]);
   useEffect(() => {
     let live = true;
-    Promise.all([source.list(), source.friends()]).then(
-      ([challenges, friends]) => live && setData({ challenges, friends: friends.length }),
+    load().then(
+      (d) => live && setData(d),
       () => live && setData('failed'),
     );
     return () => {
       live = false;
     };
-  }, [source]);
+  }, [load]);
 
   if (data === null) {
     return (
@@ -69,18 +81,6 @@ export function Arena({ source, today }: { source: ChallengeSource; today: strin
   const yours = data.challenges.filter((c) => c.mine && c.state === 'open');
   const done = data.challenges.filter((c) => c.state !== 'open');
 
-  if (data.friends === 0 && data.challenges.length === 0) {
-    return (
-      <div className="arena">
-        <p className="arena__plaque wood-board">
-          The Arena is for friends. Add one with your friend code in{' '}
-          <Link href="/house#fellowship">Your House</Link>, then challenge them from the result of a
-          callsign rush or a Codebook round.
-        </p>
-      </div>
-    );
-  }
-
   const takeItOn = (c: Challenge) => {
     takeOn({ id: c.id, kind: c.kind, name: c.from.name, theirs: c.from.score ?? 0 });
     navigate(ROUND_PATHS[c.kind]);
@@ -94,7 +94,13 @@ export function Arena({ source, today }: { source: ChallengeSource; today: strin
           takeOn(null);
           setTaken(null);
         }
-        return load().then(() => setBusy(null));
+        return load().then(
+          (d) => {
+            setData(d);
+            setBusy(null);
+          },
+          () => setData('failed'),
+        );
       },
       () => {
         setBusy(null);
@@ -104,16 +110,10 @@ export function Arena({ source, today }: { source: ChallengeSource; today: strin
   };
 
   return (
-    <div className="arena">
+    <OrNothingYet challenges={data.challenges.length} friends={data.friends} canPlay={data.canPlay}>
       {problem && (
         <p className="arena__note" role="alert">
           That couldn’t be done. Try again in a moment.
-        </p>
-      )}
-      {data.challenges.length === 0 && (
-        <p className="arena__plaque wood-board">
-          No challenges yet. Finish a callsign rush or a Codebook round in the{' '}
-          <Link href="/signal-tower">Signal Tower</Link>, and challenge a friend from its result.
         </p>
       )}
       {forYou.length > 0 && (
@@ -170,6 +170,49 @@ export function Arena({ source, today }: { source: ChallengeSource; today: strin
           </ul>
         </Panel>
       )}
+    </OrNothingYet>
+  );
+}
+
+/** The Arena's boards, or, before the first challenge, what the place is and the way to one. */
+export function OrNothingYet({
+  challenges,
+  friends,
+  canPlay,
+  children,
+}: {
+  challenges: number;
+  friends: number;
+  canPlay: boolean;
+  children?: ReactNode;
+}) {
+  if (challenges > 0) return <div className="arena">{children}</div>;
+  return (
+    <div className="arena">
+      <div className="arena__empty wood-board">
+        {friends > 0 && !canPlay ? (
+          <>
+            <p>Friends challenge each other here, and nobody wins or loses.</p>
+            <p>
+              Challenges open with the Codebook: pass the Gatekeeper, chapter I’s trial, in the
+              Signal Tower.
+            </p>
+            <ButtonLink href="/signal-tower">Go to the Signal Tower</ButtonLink>
+          </>
+        ) : friends > 0 ? (
+          <>
+            <p>Finish a callsign rush or a Codebook round, then send a friend your score.</p>
+            <p>Nobody wins or loses: the two scores stand side by side.</p>
+            <ButtonLink href="/signal-tower?open=words">Start a challenge</ButtonLink>
+          </>
+        ) : (
+          <>
+            <p>Friends challenge each other here, and nobody wins or loses.</p>
+            <p>Add a friend with your friend code first.</p>
+            <ButtonLink href="/house#fellowship">Go to your Fellowship</ButtonLink>
+          </>
+        )}
+      </div>
     </div>
   );
 }
