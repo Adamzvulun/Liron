@@ -35,8 +35,21 @@ export const PLACE_CARDS = z
 
 const Chapter = z.object({
   id: z.string().regex(/^[a-z-]+$/),
+  group: z.enum(['city', 'earn', 'know']),
   title: z.string().min(1),
-  text: z.string().min(1),
+  /** The page's opening, one or two sentences. */
+  lede: z.string().min(1),
+  parts: z
+    .array(
+      z.object({
+        title: z.string().min(1),
+        text: z.string().min(1),
+        picture: z.string().min(1).optional(),
+      }),
+    )
+    .optional(),
+  /** One sentence each. */
+  facts: z.array(z.string().min(1)).optional(),
   /** A place to go: Take me there. */
   place: z.enum(['board', 'market', 'house', 'arena']).optional(),
 });
