@@ -381,6 +381,43 @@ describe('the player’s name', () => {
   });
 });
 
+describe('two name saves at once', () => {
+  /** Each save waits for its own answer. */
+  async function slow() {
+    const answers: { ok: () => void; fail: () => void }[] = [];
+    const player = createPlayer(
+      {
+        ...memoryStore(),
+        setDisplayName: () =>
+          new Promise<void>((ok, no) => answers.push({ ok, fail: () => no(new Error('offline')) })),
+      },
+      () => 'UTC',
+    );
+    await player.load();
+    const saves = [player.setDisplayName('Zed'), player.setDisplayName('Zee')] as const;
+    const name = () => player.getSnapshot().profile?.displayName;
+    return { answers, saves, name };
+  }
+
+  it('an old one failing after the newer one worked keeps the newer name', async () => {
+    const { answers, saves, name } = await slow();
+    answers[1]?.ok();
+    await saves[1];
+    answers[0]?.fail();
+    await saves[0];
+    expect(name()).toBe('Zee');
+  });
+
+  it('both failing puts back the name that was saved, not the other unsaved one', async () => {
+    const { answers, saves, name } = await slow();
+    answers[0]?.fail();
+    await saves[0];
+    answers[1]?.fail();
+    await saves[1];
+    expect(name()).toBe('');
+  });
+});
+
 describe('the player’s look', () => {
   it('saves a new look and keeps the old one if saving fails', async () => {
     const store = memoryStore();

@@ -63,6 +63,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     achievements: null,
   };
   const listeners = new Set<() => void>();
+  let namesSaving = 0;
+  let savedName = '';
   const set = (next: Partial<PlayerState>) => {
     state = { ...state, ...next };
     listeners.forEach((l) => l());
@@ -260,6 +262,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       const clean = name.trim().replace(/\s+/g, ' ');
       if (clean.length > MAX_NAME_LENGTH) return false;
       const before = state.profile;
+      // With no other save running, the name shown is the saved one.
+      if (!namesSaving++) savedName = before?.displayName ?? '';
       set({
         profile: {
           ...(before ?? { avatar: DEFAULT_LOOK, owned: [], title: '', guideSeen: [] }),
@@ -268,10 +272,15 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       });
       try {
         await store.setDisplayName(clean);
+        savedName = clean;
         return true;
       } catch {
-        set({ profile: before });
+        // A newer name has taken its place: leave that one alone.
+        if (state.profile?.displayName === clean)
+          set({ profile: before && { ...state.profile, displayName: savedName } });
         return false;
+      } finally {
+        namesSaving--;
       }
     },
     /**

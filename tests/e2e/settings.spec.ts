@@ -262,3 +262,50 @@ test('at 320 px with 200% text no word of a switch’s title is broken', async (
   );
   expect(broken).toEqual([]);
 });
+
+test('offline, with the save and the read-back both lost, the switch ends as it was', async ({
+  page,
+}) => {
+  await page.route('**/rest/v1/profiles*', (route) => {
+    const { method, url } = { method: route.request().method(), url: route.request().url() };
+    return method === 'PATCH' || url.includes('select=share_milestones')
+      ? route.abort()
+      : route.fallback();
+  });
+  const share = page.getByRole('switch', { name: 'Share my milestones' });
+  await share.click();
+  // supabase-js tries a failed read again, waiting longer each time, before it gives up.
+  await expect(page.getByText('Couldn’t save that. Try again.')).toBeVisible({ timeout: 15_000 });
+  await expect(share).toBeChecked();
+  await expect(share).not.toHaveAttribute('aria-busy');
+});
+
+test('an old name save that fails after a newer one worked says nothing and changes nothing', async ({
+  page,
+}) => {
+  let fail = () => {};
+  const held = new Promise<void>((done) => (fail = done));
+  let sent = 0;
+  await page.route('**/rest/v1/profiles*', async (route) => {
+    if (route.request().method() !== 'PATCH' || ++sent > 1) return route.fallback();
+    await held;
+    return route.fulfill({ status: 500, json: { message: 'boom' } });
+  });
+  const row = page.getByRole('button', { name: 'Name', exact: true });
+  const field = page.getByLabel('Your name');
+  await row.click();
+  await field.fill('Zed');
+  await field.press('Enter');
+  await expect.poll(() => sent).toBe(1);
+  await field.fill('Zee');
+  await field.press('Enter');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  const lost = page.waitForResponse((r) => r.status() === 500);
+  fail();
+  await lost;
+  // The old save's answer is in once its "Saved" line has been written over.
+  await expect(page.getByText('Saved', { exact: true })).toHaveCount(0);
+  await row.click();
+  await expect(row).toHaveAccessibleDescription('Zee');
+  await expect(page.getByText('Couldn’t save your name. Try again.')).toHaveCount(0);
+});
