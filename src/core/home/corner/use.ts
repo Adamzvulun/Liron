@@ -66,12 +66,13 @@ export function besideIn(layout: Layout, here: Cell, dir: Cell): string | null {
   );
 }
 
-/** Stage px from the floor to the top of each seat (art/corner/pieces). */
+/** Stage px from the floor to the top of each seat (art/corner/pieces). The cushion is 29, but it
+ * gives: sunk into it, the feet reach the floor in front instead of resting on it. */
 const HEIGHT: Readonly<Record<string, number>> = {
   'home:bed': 69,
   'home-chair': 48,
   'home-bench': 49,
-  'home-cushion': 29,
+  'home-cushion': 10,
   'home-window-seat': 49,
 };
 /** In the sitting art: how high its seat is over its feet, and how far behind them. */

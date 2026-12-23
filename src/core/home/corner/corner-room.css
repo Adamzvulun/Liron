@@ -294,10 +294,11 @@
   }
 }
 
-/* A phone on its side: coziness and the gold button share a row, to leave the figure its height. */
+/* A phone on its side: coziness and the gold button share one row, to leave the figure its height.
+   Long names or large text wrap inside it: a second row would lie over the figure. */
 @media (max-height: 500px) {
   .corner:not(:has(.corner__failed)) .corner__bar {
-    flex-flow: row wrap;
+    flex-flow: row nowrap;
     justify-content: center;
     align-items: flex-end;
   }

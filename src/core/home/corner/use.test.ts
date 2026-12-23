@@ -91,6 +91,11 @@ describe('where a sitter is', () => {
     expect(seatOn(floor('home-bench', 1, 2, 'away'), def('home-bench'))?.dir).toEqual([0, 1]);
   });
 
+  it('puts the feet on the floor in front of the cushion, not on it', () => {
+    const y = seatOn(floor('home-cushion', 2, 2), def('home-cushion'))?.feet[1];
+    expect(y).toBeGreaterThan(floorPoint(2.5, 2.5)[1] + 15);
+  });
+
   it('is between the sides of the seat, and there is none on what you can’t sit on', () => {
     const x = seatOn(floor('home:bed', 0, 0), def('home:bed'))?.feet[0];
     expect(x).toBeGreaterThan(floorPoint(0, 4)[0]);

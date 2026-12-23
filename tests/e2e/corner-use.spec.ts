@@ -408,6 +408,8 @@ async function sitting(page: Page, layout: Layout, id: string, faces: RegExp) {
   await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
   await stopped(page);
   await expect(figure(page)).toHaveAttribute('data-facing', faces);
+  // The view goes with the figure onto the seat, however far that is from where it stood.
+  await expect(figure(page)).toBeInViewport({ ratio: 1 });
   const placed = layout.pieces.find((p) => p.id === id);
   const [w, d] = DEFS.get(id)?.size ?? [0, 0];
   if (!placed || !('at' in placed)) throw new Error(`${id} isn’t on the floor`);
@@ -844,7 +846,7 @@ test('axe finds nothing in the room, with the list open, or with each panel open
 });
 
 // Small screens and large text: the buttons and the coziness line leave the figure in sight.
-for (const [width, height, text] of [
+for (const [width, height, text, layout = STARTER] of [
   [320, 568, 100],
   [320, 568, 200],
   [375, 667, 100],
@@ -853,13 +855,17 @@ for (const [width, height, text] of [
   [640, 360, 200],
   [900, 600, 100],
   [1280, 720, 200],
+  // Long names on the gold button, at the door and at the front corner: too wide for one row
+  // beside the coziness line.
+  [640, 360, 200, room(at('home:cupboard', 1, 4, 'left'), at('home:desk', 11, 9))],
 ] as const) {
-  test(`at ${width}x${height}, text at ${text}%, nothing hides the figure or is cut off`, async ({
+  const where = layout === STARTER ? '' : ', beside long names';
+  test(`at ${width}x${height}, text at ${text}%${where}, nothing hides the figure or is cut off`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await open(page);
+    await open(page, layout);
     await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
     const parts = page.locator(
       '.corner__back, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
@@ -894,6 +900,7 @@ for (const [width, height, text] of [
       );
     };
     await inSight();
+    if (layout !== STARTER) await expect(gold(page)).toHaveText('Cupboard: open the wardrobe');
     // Round the floor: a press into a thing only turns the figure.
     for (const [key, times] of [
       ['ArrowDown', 9],
@@ -903,6 +910,9 @@ for (const [width, height, text] of [
     ] as const) {
       for (let i = 0; i < times; i++) await walkGroup(page).press(key);
       await inSight();
+      // The front corner, facing the desk beside it.
+      if (layout !== STARTER && key === 'ArrowRight')
+        await expect(gold(page)).toHaveText('Desk: read your ledger');
     }
     await listButton(page).click();
     const last = list(page).getByRole('button').last();

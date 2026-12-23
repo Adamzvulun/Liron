@@ -181,12 +181,14 @@ export function CornerRoom({
       under && under.left < middle && under.right > middle && under.top < bottom
         ? { bottom: bottom - under.top, top: Math.max(0, lowest(back, listButton) - top) }
         : {};
+    // A sitter can be drawn a way off the square it sat down from (the bed): the view goes there.
+    const sat = p.moving ? null : seat.current?.feet;
+    const [fx, fy] = sat ?? [x, y];
     el.setAttribute(
       'viewBox',
-      viewBoxFor([x, y - 100], width, height, ROOM_BOX, covered).join(' '),
+      viewBoxFor([fx, fy - 100], width, height, ROOM_BOX, covered).join(' '),
     );
     el.toggleAttribute('data-walking', p.moving);
-    const sat = p.moving ? null : seat.current?.feet;
     figure.current?.setAttribute(
       'transform',
       sat ? `translate(${sat[0]} ${sat[1]})` : `translate(${x} ${y + p.bob})`,
