@@ -1263,3 +1263,71 @@ test('a gift that never answers is given up, and giving it again sends the same 
   await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
   expect(keys).toEqual([keys[0], keys[0]]);
 });
+
+const anyway = (route: Route) => route.fulfill({ json: null });
+const again = async (give: Locator, keys: string[], sent: number) => {
+  await press(give);
+  await expect.poll(() => keys.length).toBe(sent);
+};
+
+test('a lost gift keeps its key after another gift in between', async ({ page }) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  const keys = await gifts(page, (route, n) => (n === 0 ? lost(route) : anyway(route)));
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await again(give, keys, 1);
+  await expect(sheet.getByRole('alert')).toBeVisible();
+  await why.fill('another');
+  await again(give, keys, 2);
+  await expect(why).toHaveValue('');
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await again(give, keys, 3);
+  expect(keys[1]).not.toBe(keys[0]);
+  expect(keys[2]).toBe(keys[0]);
+});
+
+test('a gift with no answer yet keeps its key when the player’s page is left', async ({ page }) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  const keys = await gifts(page, (route, n) => (n === 0 ? new Promise(() => {}) : anyway(route)));
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await again(give, keys, 1);
+  await sheet.getByRole('button', { name: 'Back to players' }).click();
+  await sheet.getByRole('button', { name: 'Noa' }).click();
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await again(give, keys, 2);
+  expect(keys[1]).toBe(keys[0]);
+});
+
+test('while a gift is on its way, Yes, reset waits, and focus stays where the keeper went', async ({
+  page,
+}) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  let answer = () => {};
+  const answered = new Promise<void>((done) => (answer = done));
+  let resets = 0;
+  await page.route('**/rest/v1/rpc/admin_reset_progress', (route) => {
+    resets++;
+    return anyway(route);
+  });
+  const keys = await gifts(page, async (route) => {
+    await answered;
+    return anyway(route);
+  });
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await again(give, keys, 1);
+  await sheet.getByRole('button', { name: 'Reset Morse road' }).click();
+  const yes = sheet.getByRole('button', { name: 'Yes, reset' });
+  await expect(yes).toBeDisabled();
+  await yes.click({ force: true });
+  await expect(yes).toBeVisible();
+  expect(resets).toBe(0);
+  answer();
+  await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+  await expect(yes).toBeFocused();
+  await yes.click();
+  await expect.poll(() => resets).toBe(1);
+});

@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../auth/supabase.ts';
 import {
-  GIFT_UNSURE,
   GIFT_WAIT_MS,
   MAX_GEMS,
   MAX_GOLD,
   MAX_NOTE,
   giftArgs,
   giftKey,
+  giftPaid,
+  giftRefusal,
   refusalText,
-  type GiftKey,
 } from './playerGift.ts';
 import { NAMES } from './players.ts';
 import { send } from './messageApi.ts';
@@ -103,6 +103,7 @@ export function PlayerActionsView({
           />
         </div>
         <button
+          id="gift-give"
           type="button"
           className="admin__tab admin__tab--primary"
           // Not `disabled`: that drops keyboard focus while the gift is on its way.
@@ -123,7 +124,12 @@ export function PlayerActionsView({
               {asking === subject ? (
                 <>
                   <span role="status">Reset {NAMES[subject] ?? subject} for this player?</span>{' '}
-                  <button type="button" className="admin__tab" onClick={() => onReset(subject)}>
+                  <button
+                    type="button"
+                    className="admin__tab"
+                    aria-disabled={busy || undefined}
+                    onClick={() => onReset(subject)}
+                  >
                     Yes, reset
                   </button>{' '}
                   <button
@@ -242,7 +248,6 @@ export function PlayerActions({
 }) {
   const [asking, setAsking] = useState<string | null>(null);
   const [form, setForm] = useState({ gold: '', gems: '', note: '' });
-  const unpaid = useRef<GiftKey>(null);
   const [giving, setGiving] = useState(false);
   const [giftResult, setGiftResult] = useState<Result>(null);
   const [result, setResult] = useState<Result>(null);
@@ -299,15 +304,14 @@ export function PlayerActions({
   };
   const give = () => {
     if (!client || busy || !args) return; // a double tap sends once
-    const gift = giftKey(unpaid.current, args);
-    unpaid.current = gift;
+    const key = giftKey(args);
     const was = form;
     setBusy(true);
     setGiving(true);
     setGiftResult(null);
-    send(client, 'admin_gift', { ...args, p_key: gift.key }, AbortSignal.timeout(GIFT_WAIT_MS))
+    send(client, 'admin_gift', { ...args, p_key: key }, AbortSignal.timeout(GIFT_WAIT_MS))
       .then(() => {
-        unpaid.current = null;
+        giftPaid(args);
         setGiftResult({ ok: true, text: `Gave ${args.p_gold} gold and ${args.p_gems} gems.` });
         // Only what was sent is cleared: what was typed meanwhile stays.
         setForm((o) => ({
@@ -315,13 +319,14 @@ export function PlayerActions({
           gems: o.gems === was.gems ? '' : o.gems,
           note: o.note === was.note ? '' : o.note,
         }));
-        // On to the next gift, unless the keeper is already typing somewhere.
-        if (!(document.activeElement instanceof HTMLInputElement)) setFocus({ id: 'gift-gold' });
+        // On to the next gift, unless the keeper has gone on to something else.
+        const at = document.activeElement;
+        if (at === document.body || at?.id === 'gift-give') setFocus({ id: 'gift-gold' });
       })
       .catch((e: unknown) =>
         setGiftResult({
           ok: false,
-          text: refusalText(e instanceof Error ? e.message : '', GIFT_UNSURE),
+          text: giftRefusal(e instanceof Error ? e.message : ''),
         }),
       )
       .finally(() => {
@@ -348,6 +353,7 @@ export function PlayerActions({
         setFocus({ id: s ? 'reset-keep' : `reset-${asking}` });
       }}
       onReset={(s) => {
+        if (busy) return; // the question stays until it can be answered
         setAsking(null);
         setFocus({ id: `reset-${s}` });
         run('admin_reset_progress', { p_player: player, p_subject: s }, `Reset ${NAMES[s] ?? s}.`);

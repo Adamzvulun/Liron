@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { PlayerActionsView } from './PlayerActions.tsx';
 import { send } from './messageApi.ts';
-import { GIFT_UNSURE, giftArgs, giftKey, refusalText } from './playerGift.ts';
+import { giftArgs, giftKey, giftPaid, giftRefusal, refusalText, unpaid } from './playerGift.ts';
 
 const draw = (o: Partial<Parameters<typeof PlayerActionsView>[0]> = {}) =>
   renderToStaticMarkup(
@@ -138,25 +138,29 @@ describe('refusalText', () => {
 });
 
 describe('a gift that may already be paid', () => {
-  it('keeps its key while the values are the same', () => {
-    const first = giftKey(null, { p_gold: 1 });
-    expect(giftKey(first, { p_gold: 1 }).key).toBe(first.key);
-    expect(giftKey(first, { p_gold: 2 }).key).not.toBe(first.key);
-    expect(giftKey(null, { p_gold: 1 }).key).not.toBe(first.key);
+  beforeEach(() => unpaid.clear());
+  it('keeps every unconfirmed key until its own gift is paid', () => {
+    const a = giftKey({ p_gold: 1 });
+    const b = giftKey({ p_gold: 2 });
+    expect(b).not.toBe(a);
+    expect(giftKey({ p_gold: 1 })).toBe(a);
+    giftPaid({ p_gold: 2 });
+    expect(giftKey({ p_gold: 1 })).toBe(a);
+    expect(giftKey({ p_gold: 2 })).not.toBe(b);
   });
-  it('stops waiting at the signal, and says it doesn’t know', async () => {
+  // A client that never settles: the request, or the sign-in token it waits for first.
+  const stuck = { rpc: () => ({ abortSignal: () => new Promise(() => {}) }) };
+  it('stops waiting at the limit even when the call itself never settles', async () => {
     const stop = new AbortController();
-    // Answers only once aborted, as the real client does.
-    const rpc = () => ({
-      abortSignal: (signal: AbortSignal) =>
-        new Promise((done) =>
-          signal.addEventListener('abort', () => done({ error: { message: 'AbortError' } })),
-        ),
-    });
-    const sent = send({ rpc } as never, 'admin_gift', {}, stop.signal);
+    const sent = send(stuck as never, 'admin_gift', {}, stop.signal);
     stop.abort();
     await expect(sent).rejects.toThrow('AbortError');
-    expect(refusalText('AbortError', GIFT_UNSURE)).toBe(GIFT_UNSURE);
-    expect(refusalText('player not found', GIFT_UNSURE)).toContain('no wallet');
+  });
+  it('says it couldn’t confirm, unless the sign-in is what failed', () => {
+    for (const m of ['AbortError', 'canceling statement due to statement timeout', ''])
+      expect(giftRefusal(m), m).toContain('Couldn’t confirm the gift');
+    for (const m of ['JWT expired', 'permission denied for function admin_gift'])
+      expect(giftRefusal(m), m).toContain('Sign in again');
+    expect(giftRefusal('player not found')).toContain('no wallet');
   });
 });

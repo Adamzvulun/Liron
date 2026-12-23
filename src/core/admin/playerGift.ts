@@ -17,16 +17,28 @@ export function refusalText(message: string, other = 'Couldn’t do that. Try ag
 }
 
 /** A gift that failed without a refusal: it may have been paid before the answer was lost. */
-export const GIFT_UNSURE =
-  'No answer, so the gift may or may not have gone through. Give the same again before leaving this page: it won’t be paid twice.';
+const GIFT_UNSURE =
+  'Couldn’t confirm the gift: it may or may not have gone through. Giving the same again won’t pay it twice, unless you reload the app first.';
+/** The database turned the call away at the door, so this try ran nothing. */
+const SIGNED_OUT = /JWT expired|permission denied for function admin_gift/;
+export const giftRefusal = (message: string) =>
+  SIGNED_OUT.test(message)
+    ? 'You’re no longer signed in, so this try gave nothing. Sign in again.'
+    : refusalText(message, GIFT_UNSURE);
 export const GIFT_WAIT_MS = 20_000;
 
-export type GiftKey = { what: string; key: string } | null;
-/** One key for one gift (the database pays a key once): the same values keep it until it works. */
-export const giftKey = (last: GiftKey, args: object) => {
+/**
+ * The key of every gift not yet known to be paid (the database pays a key once). It outlives the
+ * player's page, but not a reload. The values include the player.
+ */
+export const unpaid = new Map<string, string>();
+export const giftKey = (args: object) => {
   const what = JSON.stringify(args);
-  return last?.what === what ? last : { what, key: crypto.randomUUID() };
+  const key = unpaid.get(what) ?? crypto.randomUUID();
+  unpaid.set(what, key);
+  return key;
 };
+export const giftPaid = (args: object) => unpaid.delete(JSON.stringify(args));
 
 /** The gift's rpc args when the form is valid, else null (the database checks again). */
 export function giftArgs(player: string, gold: string, gems: string, note: string) {

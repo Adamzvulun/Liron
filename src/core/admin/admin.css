@@ -499,7 +499,7 @@
 
 .admin__tab--go:disabled,
 .admin__tab--primary:disabled,
-.admin__tab--primary[aria-disabled='true'] {
+.admin__tab[aria-disabled='true'] {
   background: var(--stone);
   box-shadow: none;
   opacity: 0.7;
