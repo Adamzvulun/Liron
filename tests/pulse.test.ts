@@ -292,6 +292,65 @@ describe('pulse.sh report: each reason', () => {
     expect(out).toContain('part #9: FORGOT');
   });
 
+  const waits = (next: string, open: number[]) =>
+    report({ pieces: '#1158, #1194', next, issues: [1158, 1194, ...open].map((n) => issue(n)) });
+
+  it.each<[string, number[], string]>([
+    ['#1158 after #1164, which merges only together with #1039.', [1164], '#1158: waits for #1164'],
+    [
+      '**#1194** (focus faults, one of which takes a rank unseen) after #1005 and #1008.',
+      [1005, 1008],
+      '#1194: waits for #1005, #1008',
+    ],
+    [
+      '**#1158** waits for the first chat’s #1162 and a new commit of #1164 (build nothing on d33d1f87).',
+      [1162],
+      '#1158: waits for #1162',
+    ],
+  ])('WAITING for what Next says comes first: %s', (next, open, said) => {
+    const out = waits(next, open);
+    expect(out).toContain(`WAITING ${said}`);
+    expect(out).toContain(`    Next says: ${next}`);
+  });
+
+  it.each<[string, number[]]>([
+    ['#1158 after #1164.', []], // closed
+    ['After #1164: #1158.', [1164]], // the word comes before the piece
+    ['#1158 is next. Then after #1164 the rest.', [1164]], // another sentence
+    ['#1158 does not wait, no longer after #1164.', [1164]],
+    ['#1158, then #1164.', [1164]],
+  ])('stays FORGOT when in doubt: %s', (next, open) => {
+    expect(waits(next, open)).toContain('FORGOT #1158: not started');
+  });
+
+  it('WAITING for a green dev, except for the pull request that repairs it', () => {
+    const world: World = { ...built, heads: head('none'), checkpoint: 'failure' };
+    expect(report(world)).toContain('WAITING #7: waits for dev to be green');
+    const repair = [pr(7, { body: 'Why.\nFixes dev: the race' })];
+    expect(report({ ...world, prs: repair })).toContain('FORGOT #7: passed and green, not merged');
+  });
+
+  it('counts an agent on the issue a title names as on that pull request', () => {
+    const prs = [pr(1200, { title: 'The halls’ frame (#1005)' })];
+    const out = report({
+      prs,
+      pieces: '#1005 claude/1005-tower-rooms, #1200',
+      issues: [issue(1005)],
+      heads: [{ piece: 1200, sha: sha(1200), need: 'fix' }],
+      agents: [agent(1005)],
+    });
+    expect(out).not.toContain('#1200: sent back');
+    // Without the builder, it is.
+    expect(
+      report({
+        prs,
+        pieces: '#1200',
+        issues: [],
+        heads: [{ piece: 1200, sha: sha(1200), need: 'fix' }],
+      }),
+    ).toContain('FORGOT #1200: sent back, no builder');
+  });
+
   it('STUCK: sent back a third time', () => {
     const verdicts = [1, 2, 3].map((n) => ({
       sha: sha(n),
@@ -561,6 +620,7 @@ describe('pulse.sh send', () => {
       'labels=ask&': [owner(pieces)],
       'labels=part&': [],
       'pulls?state=open': [],
+      'commits/': [],
     });
     const subagents = join(dir, '.claude', 'projects', 'p', 'sid-1', 'subagents');
     mkdirSync(subagents, { recursive: true });
@@ -682,6 +742,43 @@ describe('pulse.sh send', () => {
     chat.add('a', { agentType: 'builder', description: '#7' }, [brief(5, 'go')]);
     const { agents } = JSON.parse(chat.sent()) as { agents: { changed: number }[] };
     expect(now() - agents[0].changed).toBeLessThan(60);
+  });
+
+  // As on 2026-12-23: #1192 was built on #974’s commits (merged since, as #1163) and on #1162’s.
+  it('counts a verdict only for the pull request its commit was made for', () => {
+    const chat = workChat('#1192 claude/9-other');
+    const commit = (name: string) => {
+      chat.git('-C', chat.tree, 'commit', '-q', '--allow-empty', '-m', name);
+      chat.git('-C', chat.tree, 'push', '-q', 'origin', 'claude/9-other');
+      return chat.git('-C', chat.tree, 'rev-parse', 'HEAD');
+    };
+    const [merged, base, own] = [commit('974'), commit('1162'), commit('975')];
+    for (const at of [merged, base, own])
+      writeFileSync(
+        join(chat.dir, '.git', 'waymark-verdicts', `${at}.reviewer`),
+        `CHANGES NEEDED\n${iso(3)}\nid\n`,
+      );
+    const holds = (...numbers: number[]) => numbers.map((number) => ({ number }));
+    const world = {
+      'labels=ask&': [owner('#1192 claude/9-other')],
+      'labels=part&': [],
+      'pulls?state=open': [pr(1192, { head: { sha: own, ref: 'claude/9-other' } })],
+    };
+    serve(chat.dir, {
+      ...world,
+      [`commits/${merged}/pulls`]: holds(1192, 1163),
+      [`commits/${base}/pulls`]: holds(1162, 1192),
+      [`commits/${own}/pulls`]: holds(1192),
+      'commits/': [],
+    });
+    const given = () =>
+      (JSON.parse(chat.sent()) as { verdicts: { sha: string; piece: number }[] }).verdicts
+        .filter((v) => v.sha !== chat.tip)
+        .map((v) => v.sha);
+    expect(given()).toEqual([own]);
+    // Remembered: GitHub isn’t asked again.
+    serve(chat.dir, world);
+    expect(given()).toEqual([own]);
   });
 
   const stop = { agentType: 'tester', description: '#7' };

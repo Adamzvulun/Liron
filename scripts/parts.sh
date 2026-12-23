@@ -49,7 +49,10 @@ prs() {
   jq -c --arg owner "$owner" '[.[] | select((.user.login | ascii_downcase) == $owner)
     | {number, draft, title, sha: .head.sha, ref: .head.ref,
         closes: ([(.body // "") | scan("(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):? +#([0-9]+)")[0]
-          | tonumber] | unique)}] | sort_by(.number)' <<<"$all"
+          | tonumber] | unique),
+        # "(#1005)" in the title: the issue it is a part of. "Fixes dev:" may merge while dev is red.
+        named: [(.title // "") | scan("\\((#[0-9]+(?:, *#[0-9]+)*)\\)")[0] | scan("#([0-9]+)")[0] | tonumber],
+        repair: ((.body // "") | test("(^|\n)Fixes dev:"))}] | sort_by(.number)' <<<"$all"
 }
 
 # Sourced (scripts/pulse.sh): the functions above only.

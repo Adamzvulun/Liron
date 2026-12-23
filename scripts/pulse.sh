@@ -17,14 +17,31 @@
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/parts.sh" || exit 2
 die() { echo "pulse: $*" >&2; exit 2; }
 
-# A piece as both sides see it: a pull request and the issues it closes are one.
+# A piece as both sides see it: a pull request and the issues it closes are one. `also`: the issues
+# its title names, whose agents are on it too.
 UNITS='def units($r): [.[] | . as $p
-    | ([$r[] | select(.number == $p.n or (.closes | index($p.n)) or ($p.branch != "" and .ref == $p.branch))][0]) as $pr
+    | ([$r[] | select(.number == $p.n or (.closes | index($p.n)) or ($p.branch != "" and .ref == $p.branch)
+          or ($p.branch == "" and (.named | index($p.n))))][0]) as $pr
     | { id: ($pr.number // $p.n), ids: ([$p.n, $pr.number // empty] + ($pr.closes // []) | unique),
-        branch: ($pr.ref // $p.branch), sha: $pr.sha, pr: ($pr != null), draft: ($pr.draft // false) }]
+        also: (($pr.named // []) - [$p.n, $pr.number // empty] - ($pr.closes // [])),
+        repair: ($pr.repair // false), branch: ($pr.ref // $p.branch), sha: $pr.sha, pr: ($pr != null), draft: ($pr.draft // false) }]
   | unique_by(.id);'
 
 # ---------------------------------------------------------------- send
+
+# The pull request a commit was made for: the oldest that holds it. Pieces are built on each other's
+# commits, and dev takes each as one squashed commit, so origin/dev..branch lists the other's too.
+# Nothing when no pull request holds it. Remembered in $2; fails if GitHub doesn't say.
+made_for() {
+  local json n
+  n=$(cat "$2/$1" 2>/dev/null)
+  if [ -z "$n" ]; then
+    json=$(get "commits/$1/pulls" 'type == "array"') || return 1
+    n=$(jq -r 'map(.number) | min // empty' <<<"$json") || return 1
+    [ -z "$n" ] || { mkdir -p "$2" && echo "$n" >"$2/$1"; }
+  fi
+  echo "$n"
+}
 
 # One agent's log: when this turn began, its last line, what it wrote, which worktrees it touched.
 AGENT='[inputs | fromjson? | select(type == "object")] as $l
@@ -86,7 +103,7 @@ agents() {
 
 send() {
   local name=${1:-} me o r units pieces='[]' trees='[]' changed='{}' verdicts='[]' unit id sha branch ref
-  local commits common file kind out need at dir head main='' list ref_to held commit blob tree
+  local n commits common file kind out need at dir head main='' list ref_to held commit blob tree
   me="session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}"
   o=$(owners) || die "can't read the asks and parts"
   r=$(prs) || die "can't read the pull requests"
@@ -139,6 +156,9 @@ send() {
         '. + [{$piece, $sha, $need}]' <<<"$pieces")
     fi
     for ref in $(sort -u <<<"$commits"); do
+      [ -f "$common/waymark-verdicts/$ref.reviewer" ] || [ -f "$common/waymark-verdicts/$ref.tester" ] || continue
+      n=$(made_for "$ref" "$common/waymark-session/pr-of") || continue
+      [ -z "$n" ] || [ "$n" = "$id" ] || continue
       for kind in reviewer tester; do
         file=$common/waymark-verdicts/$ref.$kind
         [ -f "$file" ] || continue
@@ -160,7 +180,7 @@ send() {
     [ -n "$main" ] || { main=$dir; continue; }
     out=$(jq -c --arg path "$dir" --arg head "$head" --arg branch "${branch#refs/heads/}" --argjson u "$trees" \
       '. + [{$path, piece: ([$u[] | select(.branch == $branch)][0].id
-          // [$u[] | select(.commits | index($head))][0].id)}]' <<<"$out")
+          // ([$u[] | select(.commits | index($head))] | min_by(.commits | length).id))}]' <<<"$out")
   done < <(awk '/^worktree /{d=$2} /^HEAD /{h=$2} /^branch /{b=$2} /^$/{print d, h, b; b=""}' <<<"$list"$'\n')
 
   out=$(agents "$out" | jq -cs --argjson u "$trees" --argjson changed "$changed" --argjson pieces "$pieces" \
@@ -168,8 +188,9 @@ send() {
     { v: 1, at: (now | floor), $pieces, $verdicts,
       agents: (if any(.[]; . == null) then null else [.[]
         | . as $a
-        | ([(.about // "") | scan("#([0-9]+)")[0] | tonumber
-              | . as $n | $u[] | select(.ids | index($n)) | .id][0]
+        | ([(.about // "") | scan("#([0-9]+)")[0] | tonumber] as $said
+          | [$said[] as $n | $u[] | select(.ids | index($n)) | .id][0]
+            // [$said[] as $n | $u[] | select(.also | index($n)) | .id][0]
             // ([(.trees // [])[] | select(.piece)] | max_by(.hits).piece)) as $piece
         | (if $piece then $changed["\($piece)"] else null end) as $at
         | { type: (.type | if test("^[A-Za-z0-9_:-]{1,40}$") then . else "other" end),
@@ -217,6 +238,11 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
     | clean | sub("^ +"; "") | .[0:300]];
   def depends: [(. // "" | gsub("\r"; "") | split("\n\n")[]) | select(test("(^|\n)\\*{0,2}Depends on"))
     | split("Depends on")[1] | gsub("\\([^)]*\\)"; "") | scan("#([0-9]+)")[0] | tonumber];
+  # "#1158 after #1164", "#1158 waits for …": the open numbers after that word, in the sentence
+  # that names the piece first.
+  def held($ids): . as $s | [$s | capture("#(?:\($ids | map("\(.)") | join("|")))(?![0-9])(?<mid>.*?)\\b(?i:after|waits for)\\b(?<rest>.*)")
+    | select(.mid | test("\\b(not|no longer) *$"; "i") | not) | .rest | scan("#([0-9]+)")[0] | tonumber
+    | select(. as $n | $ids | index($n) | not)];
   def agent($at): "  \(.type) on \(if .piece then "#\(.piece)" else "piece unknown" end): "
     + (if .start then "\($at - .start | mins) min" else "run time unknown" end) + ", "
     + (if .last then "last step \($at - .last | mins) min before the report" else "last step unknown" end) + ", "
@@ -255,7 +281,7 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           | [$known[] | select(.piece as $n | $u.ids | index($n))
               # A review or play of the newest commit is not work that should change the piece.
               | select((.type | IN("reviewer", "tester")) and .changed != null and .start >= .changed | not)] as $on
-          | . + { manned: any($p.agents[]; .piece as $n | $u.ids | index($n)),
+          | . + { manned: any($p.agents[]; .piece as $n | $u.ids + $u.also | index($n)),
               # Twenty minutes in: enough to have changed a file, which backup-work.sh would have copied.
               stale: any($on[]; $at - .start >= 1200 and .changed != null and $at - .changed > 3600),
               back: ([$p.verdicts[] | select((.pass | not) and (.piece as $n | $u.ids | index($n))) | .sha]
@@ -264,11 +290,13 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           | ([.ids[] | $open["\(.)"].body // empty | depends[]] | unique
               | map(select(isopen and (. as $n | $u.ids | index($n) | not)))) as $deps
           | ($o.body | says($u.ids)) as $says
+          | ([$says[] | {s: ., on: (held($u.ids) | map(select(isopen)) | unique)} | select(.on != [])][0]) as $held
           | ($w.refs["refs/heads/" + .branch] // null) as $tip
           | ([$p.pieces[] | select(.sha == ($u.sha // $tip) and (.piece as $n | $u.ids | index($n)))][0].need) as $need
           | (if .pr then $w.checks[$u.sha // ""] // {} else {} end) as $c
           | (if $c.state == "unread" then ["UNKNOWN", "can’t be read, nobody on it"]
              elif $deps != [] then ["WAITING", "waits for \($deps | map("#\(.)") | join(", "))"]
+             elif $held then ["WAITING", "waits for \($held.on | map("#\(.)") | join(", "))"]
              elif any($u.ids[]; $open["\(.)"].labels // [] | any(.name == "ask:waiting"))
                or any($says[]; test("waits? for Adam"; "i")) then ["WAITING", "waits for Adam"]
              elif .draft then ["FORGOT", "draft, no builder"]
@@ -282,9 +310,12 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
                   then "started, not pushed, nobody on it" else "not started" end]
              elif $need == "review" then ["FORGOT", "built, not reviewed"]
              elif $need == "play" then ["FORGOT", "reviewed, not played"]
+             elif $need == "none" and ($w.dev | startswith("red")) and (.repair | not)
+               then ["WAITING", "waits for dev to be green"]
              elif $need == "none" then ["FORGOT", "passed and green, not merged"]
              else ["FORGOT", "review state unknown, nobody on it"] end) as [$kind, $step]
-          | {id: $u.id, $kind, $step, says: (if $kind == "FORGOT" then $says[0:2] else [] end)}] as $idle
+          | {id: $u.id, $kind, $step, says: (if $kind == "FORGOT" then $says[0:2]
+              elif $held and $deps == [] and $kind == "WAITING" then [$held.s] else [] end)}] as $idle
       | ([$known[] | trouble($at)] + [$left[] | select(.back >= 3)
           | {kind: "STUCK", who: "#\(.id)", step: "sent back \(.back) times",
               line: "  STUCK: #\(.id) was sent back \(.back) times"}]
@@ -367,11 +398,11 @@ look() {
     checks=$(jq -c --arg sha "$sha" --argjson dirty "$dirty" --arg state "$state" \
       '.[$sha] = {$dirty, $state}' <<<"$checks")
   done < <(jq -r --slurpfile pulse <(echo "$pulse") '[.[] | ([$pulse[0][.name].agents[]?.piece]) as $on | .units[]
-      | select(.pr and all(.ids[]; . as $n | $on | index($n) | not)) | "\(.id) \(.sha)"] | unique | .[]' <<<"$o")
+      | select(.pr and all((.ids + .also)[]; . as $n | $on | index($n) | not)) | "\(.id) \(.sha)"] | unique | .[]' <<<"$o")
 
   # Through stdin: these grow past what an argument holds.
   printf '%s\n' "$o" "$open" "$pulse" "$checks" "$refs" | jq -cs --arg login "$owner" --arg dev "$dev" \
-    "{owners: .[0], open: .[1], pulse: .[2], checks: .[3], refs: .[4], \$login} | {dev: \$dev, chats: ($WHY)}" ||
+    "{owners: .[0], open: .[1], pulse: .[2], checks: .[3], refs: .[4], \$login, \$dev} | {dev: \$dev, chats: ($WHY)}" ||
     die "couldn't work out the reasons"
 }
 
