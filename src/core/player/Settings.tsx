@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { DeleteDialog, type AccountSource } from '../account/DeleteDialog.tsx';
 import type { Switcher } from '../auth/accounts.ts';
+import { setMovement, useLively, useMovement } from '../city/movement.ts';
 import { InviteError, inviteLink, type InviteSource } from '../auth/invites.ts';
 import { MIN_PASSWORD, passwordProblem } from '../auth/password.ts';
 import { PasswordField } from '../auth/PasswordField.tsx';
@@ -185,11 +186,13 @@ function PasswordRow({
   );
 }
 
-/** The city's sound switches (task 4.6), kept on this device. */
+/** The city's switches (task 4.6, #1042), kept on this device. */
 function SoundGroup() {
   const sound = useSoundSettings();
+  const movement = useMovement();
+  const lively = useLively();
   return (
-    <Group title="Sound" icon="sound">
+    <Group title={lively ? 'Sound and movement' : 'Sound'} icon="sound">
       <SwitchRow
         title="Clicks and chimes"
         checked={sound.effects}
@@ -201,6 +204,15 @@ function SoundGroup() {
         checked={sound.ambient}
         onChange={(ambient) => setSound({ ambient })}
       />
+      {/* Only where there is movement to stop: not on touch or with reduced motion. */}
+      {lively && (
+        <SwitchRow
+          title="Movement on the square"
+          note="Smoke and lamplight, on a computer."
+          checked={movement}
+          onChange={setMovement}
+        />
+      )}
     </Group>
   );
 }
