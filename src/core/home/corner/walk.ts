@@ -1,6 +1,7 @@
 // The walk in the room seen from the corner (#1023, ADR 0069). Distance drives the steps, so a
 // planted foot stays where it is on the floor. Pure: the caller's clock moves it, and the caller
 // puts the pose on the page.
+import type { LimbName, Side } from '../../avatar/figure.ts';
 import type { Cell } from '../path.ts';
 import type { Pt } from '../projection.ts';
 import { floorPoint } from './grid.ts';
@@ -8,7 +9,7 @@ import { floorPoint } from './grid.ts';
 /** The figure's size on the stage, in `AVATAR_BOX` units. */
 export const FIGURE = 0.75;
 /** Stage px in one of the figure art's own (`paintFigure` draws its data at 0.7 in its box). */
-const UNIT = FIGURE * 0.7;
+export const UNIT = FIGURE * 0.7;
 
 /** Top speed, squares a second: the longest way, 22 squares, takes about 4 s. */
 const TOP = 5.5;
@@ -33,9 +34,7 @@ const SWING = 0.35;
 /** From a shoulder down to its hand, in the art's px. */
 const ARM = 110;
 
-type Side = 'front' | 'back';
 type Leg = 'legL' | 'legR';
-export type Limb = Leg | 'armL' | 'armR';
 
 /** Each leg in the art (parts/average.json): the hip it turns on, and the middle of its sole. */
 export const LEGS: Record<Side, Record<Leg, { hip: Pt; sole: Pt }>> = {
@@ -89,7 +88,7 @@ export interface Pose extends View {
   /** Stage px to move the whole figure up (negative) as it steps. */
   bob: number;
   /** A `transform` for the inner group of each `data-part`; the legs' allow for `bob`. */
-  limbs: Record<Limb, string>;
+  limbs: Record<LimbName, string>;
   /** `hop`: stage px the pet is off the floor. */
   pet: View & { hop: number };
   /** False: this is the rest pose, and frames may stop. */
@@ -175,9 +174,10 @@ export const standing = (cell: Cell): Walk => ({
   owed: 0,
 });
 
-// The first square the body can still stop at, so a new way never brakes it at once.
-function turnAt(enter: readonly number[], { s, v }: Walk) {
-  const stop = s + (v * v) / (2 * PULL);
+// The first square the body can still stop at, so a new way never brakes it at once, with both
+// feet short of its turn, so neither boot is moved.
+function turnAt(enter: readonly number[], walk: Walk) {
+  const stop = Math.max(walk.s + (walk.v * walk.v) / (2 * PULL), reached(walk));
   const i = enter.findIndex((e) => e >= stop - 1e-2);
   return i < 0 ? enter.length - 1 : i;
 }
@@ -192,6 +192,9 @@ const footAt = (stride: Stride, s: number) => {
   const u = progress(stride, s);
   return stride.from + (stride.to - stride.from) * u * u * (3 - 2 * u);
 };
+
+/** The farthest along the way of the body and its two feet. */
+const reached = ({ s, stride }: Walk) => Math.max(s, stride.held, footAt(stride, s));
 
 /** Plants the foot that has landed and lifts the other, until one is still in the air. */
 function step(stride: Stride, s: number, end: number): Stride {
@@ -220,7 +223,13 @@ export function walkTo(walk: Walk, path: readonly Cell[]): Walk {
   const { route, s } = walk;
   const was = lay(route);
   const i = turnAt(was.enter, walk);
-  const radius = Math.min(ROUND, (was.enter[i] ?? 0) - s + (route.round[i] ?? 0));
+  // A turn there now begins `round` before its square's middle; a square walked straight over
+  // begins at the middle, whatever its `round`.
+  const [enter = 0, middle = 0] = [was.enter[i], was.mid[i]];
+  const radius = Math.min(
+    ROUND,
+    enter - reached(walk) + (enter < middle ? (route.round[i] ?? 0) : 0),
+  );
   let cells = [...route.cells.slice(0, i + 1), ...path];
   let round = [
     ...route.round.slice(0, i),
@@ -244,8 +253,15 @@ export function walkTo(walk: Walk, path: readonly Cell[]): Walk {
   const { foot } = walk.stride;
   let { from, to, a, b, held } = walk.stride;
   [from, to, a, b, held] = [from - back, to - back, a - back, b - back, held - back];
-  // A shorter way than the foot in the air was aimed along: it comes down by the new end.
-  if (b > end) [from, to, a, b] = [footAt(walk.stride, s) - back, Math.min(to, end), at, end];
+  // A shorter way than the foot in the air was aimed along: it comes down by the new end, from
+  // the height and place it has now, as if it had lifted for this way.
+  const u = progress(walk.stride, s);
+  if (b > end && u < 1) {
+    const k = u * u * (3 - 2 * u);
+    const short = Math.min(to, end);
+    from = (footAt(walk.stride, s) - back - short * k) / (1 - k);
+    [to, a, b] = [short, end - (end - at) / (1 - u), end];
+  }
   return { ...walk, route: next, s: at, stride: step({ foot, from, to, a, b, held }, at, end) };
 }
 
@@ -335,14 +351,19 @@ export function pose({ route, s, v, stride }: Walk): Pose {
 
   const behind = view(along(route, s - PET));
 
+  // Foot 0 is the boot on the screen's left, so a turn, which mirrors the art, leaves the standing
+  // boot where it was.
+  const l = (side === 'front') !== flip ? 0 : 1;
+  const r = l ? 0 : 1;
+
   return {
     ...body,
     bob,
     limbs: {
-      legL: leg('legL', 0),
-      legR: leg('legR', 1),
-      armL: arm('armL', 1),
-      armR: arm('armR', 0),
+      legL: leg('legL', l),
+      legR: leg('legR', r),
+      armL: arm('armL', r),
+      armR: arm('armR', l),
     },
     pet: { ...behind, hop: hopAt(behind.at) },
     moving,
