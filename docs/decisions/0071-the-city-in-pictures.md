@@ -67,7 +67,7 @@ The approved people are cut 3D shapes, and they can still be SVG. A script turns
 
 | | How |
 |---|---|
-| Lamps on the stair, milestones, a lit window | A small cut-out of the lit thing, shown by opacity. The dark one is in the big picture |
+| Lamps on the stair, milestones, a lit window | A small cut-out of the lit thing, shown by opacity. The dark one is in the big picture. On the square the approved picture is already lit, so there the cut-out is a stronger light |
 | Smoke, a flame | One small layer each, moving by `transform` and `opacity` only (0025's rule stays) |
 | A place under the mouse | Its sign answers. A building no longer lifts or glows, because it is part of one picture |
 | World events | The bunting stays SVG over the picture |
