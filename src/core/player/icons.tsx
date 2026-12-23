@@ -157,3 +157,13 @@ export function BookIcon() {
     </svg>
   );
 }
+
+/** A padlock, in the color of the words around it: something not open yet. */
+export function LockIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} aria-hidden="true" viewBox="0 0 24 28">
+      <path d="M6 12 V8 a6 6 0 0 1 12 0 V12" fill="none" stroke="currentColor" strokeWidth="3.5" />
+      <rect x="2" y="12" width="20" height="14" rx="3" fill="currentColor" />
+    </svg>
+  );
+}
