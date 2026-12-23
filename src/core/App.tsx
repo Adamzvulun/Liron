@@ -539,14 +539,16 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     });
     if (moved.length === 0) return;
     cue('step');
-    // After the square's first paint, so the lamps visibly light.
-    const on = setTimeout(() => setLit(moved), 0);
-    const off = setTimeout(() => setLit([]), 2000);
-    return () => {
-      clearTimeout(on);
-      clearTimeout(off);
-    };
+    // After the square's first paint, so the lamps visibly light. Not cancelled when the roads are
+    // read again: the step is told only once. Leaving sets its own timer later, so it wins.
+    setTimeout(() => setLit(moved), 0);
   }, [path, roads]);
+  // Lit for 2 s, however often the roads are read meanwhile.
+  useEffect(() => {
+    if (lit.length === 0) return;
+    const off = setTimeout(() => setLit([]), 2000);
+    return () => clearTimeout(off);
+  }, [lit]);
   // Away from the square, its picture is asked for once the page is idle, so the way back is
   // quick (the speed budget's "back from a hall").
   const away = path !== '/';
