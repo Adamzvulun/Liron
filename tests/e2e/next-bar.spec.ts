@@ -405,28 +405,61 @@ for (const [width, height, phone] of [
   }
 }
 
-test('at 1280x720 the bar covers no friend’s name tag', async ({ page }) => {
-  test.skip(onPhone(), 'on a phone the bar has its own row');
-  await page.setViewportSize({ width: 1280, height: 720 });
-  const friends = Array.from({ length: 8 }, (_, i) =>
-    friendCard(`00000000-0000-0000-0000-0000000000f${i}`, `Friend ${i}`),
-  );
-  await player(
-    page,
-    { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
-    { fellowship: { friends } },
-  );
-  await page.goto('/');
-  await expect(goIn(page)).toBeVisible();
-  const tags = page.locator('.city__friend-name');
-  await expect(tags).toHaveCount(8);
-  const at = await box(bar(page));
-  for (const tag of await tags.all()) {
-    const t = await box(tag);
-    const covered = t.x < at.right && t.right > at.x && t.y < at.bottom && t.bottom > at.y;
-    expect(covered, `the bar covers ${await tag.textContent()}`).toBe(false);
-  }
-});
+// Eight names of ordinary length: a friend stands in each of the square's spots.
+const NAMES = [
+  'Bartholomew',
+  'Maximiliane',
+  'Christopher',
+  'Alexandria',
+  'Wilhelmina',
+  'Fatima Zahra',
+  'Konstantin',
+  'Anneliese M',
+];
+const eightFriends = () =>
+  NAMES.map((name, i) => friendCard(`00000000-0000-0000-0000-0000000000f${i}`, name));
+
+for (const [width, height] of [
+  [640, 360],
+  [667, 375],
+  [844, 390],
+  [915, 412],
+  [700, 560],
+  [900, 600],
+  [1280, 720],
+  [1280, 800],
+  [1366, 657],
+  [1536, 730],
+  [1920, 1080],
+] as const) {
+  test(`at ${width}x${height} the bar covers no friend’s name tag`, async ({ page }) => {
+    test.skip(onPhone(), 'on a phone held upright the bar has its own row');
+    await page.setViewportSize({ width, height });
+    await player(
+      page,
+      { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
+      { fellowship: { friends: eightFriends() } },
+    );
+    await page.goto('/');
+    await expect(goIn(page)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const tags = page.locator('.city__friend-name');
+    await expect(tags).toHaveCount(8);
+    // Each name is clear of the bar, and of the names before it.
+    const placed = [{ name: 'the bar', ...(await box(bar(page))) }];
+    const covered: string[] = [];
+    for (const tag of await tags.all()) {
+      const t = { name: (await tag.textContent()) ?? '', ...(await box(tag)) };
+      for (const o of placed) {
+        if (t.x < o.right && t.right > o.x && t.y < o.bottom && t.bottom > o.y) {
+          covered.push(`${t.name} and ${o.name}`);
+        }
+      }
+      placed.push(t);
+    }
+    expect(covered).toEqual([]);
+  });
+}
 
 // A phone on its side gets the computer's layout, with no dock: every sign must stay in reach.
 for (const [width, height] of [
@@ -434,19 +467,18 @@ for (const [width, height] of [
   [667, 375],
   [844, 390],
   [915, 412],
+  [700, 560],
+  [900, 600],
 ] as const) {
-  test(`on a sideways phone, ${width}x${height}, every sign on screen is the place’s own`, async ({
+  test(`on a sideways phone or a small window, ${width}x${height}, every sign on screen is the place’s own`, async ({
     page,
   }) => {
     test.skip(onPhone(), 'the size is set here; one run is enough');
     await page.setViewportSize({ width, height });
-    const friends = Array.from({ length: 8 }, (_, i) =>
-      friendCard(`00000000-0000-0000-0000-0000000000f${i}`, `Friend ${i}`),
-    );
     await player(
       page,
       { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
-      { fellowship: { friends } },
+      { fellowship: { friends: eightFriends() } },
     );
     await page.goto('/');
     await expect(goIn(page)).toBeVisible();
@@ -467,22 +499,13 @@ for (const [width, height] of [
       }),
     );
     expect(signs.filter((s) => s.on && !s.hit).map((s) => s.name)).toEqual([]);
-    expect(signs.filter((s) => s.on).length).toBeGreaterThanOrEqual(5);
-    // Every friend’s name can be read: clear of the bar, and of each other.
-    const tags = page.locator('.city__friend-name');
-    await expect(tags).toHaveCount(8);
-    const placed = [{ name: 'the bar', ...(await box(bar(page))) }];
-    const covered: string[] = [];
-    for (const tag of await tags.all()) {
-      const t = { name: (await tag.textContent()) ?? '', ...(await box(tag)) };
-      for (const o of placed) {
-        if (t.x < o.right && t.right > o.x && t.y < o.bottom && t.bottom > o.y) {
-          covered.push(`${t.name} and ${o.name}`);
-        }
-      }
-      placed.push(t);
+    const under = await box(bar(page));
+    for (const sign of await page.locator('.city__plaque').all()) {
+      const s = await box(sign);
+      const covered = s.x < under.right && s.right > under.x && s.bottom > under.y;
+      expect(covered, `the bar covers ${await sign.textContent()}`).toBe(false);
     }
-    expect(covered).toEqual([]);
+    expect(signs.filter((s) => s.on).length).toBeGreaterThanOrEqual(5);
     await thumbSized(goIn(page));
     await thumbSized(questsButton(page));
     const at = await box(bar(page));
@@ -498,6 +521,32 @@ for (const [width, height] of [
     await expect(panel(page).getByRole('link').last()).toBeInViewport();
     await questsButton(page).click();
     await expect(panel(page)).toBeHidden();
+  });
+}
+
+for (const [width, height] of [
+  [1280, 720],
+  [1280, 800],
+  [1366, 657],
+] as const) {
+  test(`at ${width}x${height} Nour’s card leaves every sign she rings in sight`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'a phone’s card is under the top bar');
+    await page.setViewportSize({ width, height });
+    await player(page, { morse: { unlocked: 3, runs: 2 } }, { guideSeen: [] });
+    await page.goto('/');
+    const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
+    await nour.getByRole('button', { name: 'Next' }).click();
+    await nour.getByRole('button', { name: 'Next' }).click();
+    await expect(nour.getByRole('status')).toHaveText(/Every building/);
+    const card = await box(nour);
+    for (const sign of await page.locator('.city__plaque').all()) {
+      const s = await box(sign);
+      const covered =
+        s.x < card.right && s.right > card.x && s.y < card.bottom && s.bottom > card.y;
+      expect(covered, `the card covers ${await sign.textContent()}`).toBe(false);
+    }
   });
 }
 

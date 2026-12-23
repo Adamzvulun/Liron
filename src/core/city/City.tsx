@@ -273,8 +273,9 @@ export function City({
           {event && <Bunting name={event.name} colors={event.colors} />}
           {friends.slice(0, FRIEND_SPOTS.length).map((f, i) => {
             const spot = FRIEND_SPOTS[i] as (typeof FRIEND_SPOTS)[number];
-            // A computer's Next bar lies over the square's foot (#1010): nobody stands so low
-            // that it covers their name. The picture has nobody in it, so nothing drawn moves.
+            // A computer's Next bar lies over the square's foot (#1010): nobody stands lower than
+            // 905, and the low row's names go up over them (next-bar.css). The picture has
+            // nobody in it, so nothing drawn moves.
             const feetY = pan ? spot.feetY : Math.min(spot.feetY, 905);
             return (
               <Link
