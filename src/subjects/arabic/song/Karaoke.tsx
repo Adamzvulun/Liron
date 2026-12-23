@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../../../core/auth/db.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { latinToHebrew } from '../phrases/hebrew.ts';
@@ -72,7 +72,7 @@ export function Karaoke({
 }: {
   video: string;
   api: SubjectApi;
-  db: SupabaseClient;
+  db: Db;
   sing: SongSource;
   known: ReadonlySet<string>;
   met: ReadonlySet<string>;
