@@ -20,6 +20,7 @@ New code takes every size from here. A screen that is rebuilt moves to it, and n
 - The sizes are in `rem` and the root is `112.5%`, so words grow when a reader sets a larger text size in the browser. At the usual setting that is 18 px. Don't set the root in px: it stops all of them from growing.
 - Arabic is never under 22 px (`:lang(ar)` in `theme.css`), whatever is around it.
 - A letter or word that *is* the exercise (a big Arabic letter, a Morse sign) may have a size of its own. It stays in the test's list.
+- Arabic letters and words have named sizes of their own, `--arabic-*` in `src/subjects/arabic/arabic.css` (#997). They stay in the test's list too.
 
 ## Space
 
@@ -38,6 +39,8 @@ New code takes every size from here. A screen that is rebuilt moves to it, and n
 - No pills. The ones left go when their screen changes. A circle (`50%`) is fine.
 
 ## Titles
+Inside a hall's station the hall's name is one small line (`--text-lg`) on a computer, so the lesson is on the first screen (#997); on a phone it is left to screen readers.
+
 Titles are in `var(--font-display)`: Rakkas, which has one weight. It is declared for every weight, so a browser never fakes a bold. Its digits and curly quotes come from Alegreya Sans, because Rakkas' own 11 reads as "ll" and its 0 as an O. An Arabic title stays in Noto Naskh Arabic (`lang="ar"`).
 
 ## Colors and the dark wood board

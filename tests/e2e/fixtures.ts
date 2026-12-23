@@ -1,4 +1,5 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type CDPSession, type Page } from '@playwright/test';
+import { hangReport } from './hang.ts';
 
 /**
  * Every spec imports `test` from here, so a page that crashes fails its test even when the
@@ -26,7 +27,8 @@ export function expectCrash() {
   expected = true;
 }
 
-export const test = base.extend<{ noCrashes: undefined }>({
+export const test = base.extend<{ noCrashes: undefined; hangWatch: undefined }>({
+  // Keep first: teardown runs in reverse, so this one reads the crashes after the page has closed.
   noCrashes: [
     // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this.
     async ({}, use) => {
@@ -34,6 +36,37 @@ export const test = base.extend<{ noCrashes: undefined }>({
       expected = false;
       await use(undefined);
       if (!expected) expect(crashes, 'the page crashed').toEqual([]);
+    },
+    { auto: true },
+  ],
+  // On CI, a failed test whose page stopped answering prints where it is stuck (hang.ts). The
+  // debugger slows JavaScript a little, so not on the tests that time it.
+  // Needing `page` gives every test a blank one; pages of a test's own contexts aren't watched.
+  hangWatch: [
+    async ({ page }, use, testInfo) => {
+      let cdp: CDPSession | undefined;
+      if (process.env.CI && !testInfo.tags.includes('@timing')) {
+        try {
+          cdp = await page.context().newCDPSession(page);
+          await cdp.send('Debugger.enable');
+        } catch (error) {
+          console.log(`hang watch off: ${String(error)}`);
+        }
+      }
+      await use(undefined);
+      if (!cdp || testInfo.status === testInfo.expectedStatus || page.isClosed()) return;
+      try {
+        // Only for the CPU figures: without it the stack is still printed.
+        const browser = await page
+          .context()
+          .browser()
+          ?.newBrowserCDPSession()
+          .catch((error: unknown) => void console.log(`no CPU figures: ${String(error)}`));
+        const report = await hangReport(page, cdp, browser ?? undefined);
+        if (report) console.log(`HANG in "${testInfo.title}"\n${report}`);
+      } catch (error) {
+        console.log(`hang watch failed: ${String(error)}`);
+      }
     },
     { auto: true },
   ],

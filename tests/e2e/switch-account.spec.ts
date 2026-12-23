@@ -331,6 +331,17 @@ test('account actions wait while a switch runs', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Save new password' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Forget Keeper' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Delete my account' })).toBeDisabled();
+  // Nor is a password sent when the form goes off by some other way than its button.
+  const sent: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'PUT' && r.url().includes('/auth/v1/user')) sent.push(r.url());
+  });
+  await page.getByLabel('New password', { exact: true }).fill('a long new password');
+  await page.getByLabel('Confirm password', { exact: true }).fill('a long new password');
+  await page.getByLabel('Confirm password', { exact: true }).press('Enter');
+  await page.locator('form.settings__form').evaluate((f: HTMLFormElement) => f.requestSubmit());
+  await page.waitForTimeout(500); // a save would be on its way by now
+  expect(sent).toEqual([]);
   answer();
   await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
 });
