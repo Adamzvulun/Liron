@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { FitWord } from '../ArabicText.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { formsOf, LESSONS, LETTERS, type Letter } from '../letters.ts';
 import { marksOfLesson, marksUpTo, withMarks, type Mark } from '../marks.ts';
@@ -650,7 +651,9 @@ export function Practice({
           <h2 className="lesson__subtitle">
             {aloud ? 'Read it aloud' : sound ? 'Which recording says it?' : 'How does it sound?'}
           </h2>
-          <Ar className="arabic__word">{question.shown}</Ar>
+          <bdi lang="ar" dir="rtl" className="arabic__word">
+            <FitWord>{question.shown}</FitWord>
+          </bdi>
           {question.shown === stripMarks(question.shown) && word.arabic !== question.shown && (
             <p className="arabic__note">No marks this time, the way real signs are written.</p>
           )}

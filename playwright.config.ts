@@ -37,6 +37,7 @@ export const PHONE_SPECS = [
   'market',
   'milestone-check',
   'morse-hall',
+  'morse-large-text',
   'morse-lesson',
   'morse-send',
   'no-deck',
