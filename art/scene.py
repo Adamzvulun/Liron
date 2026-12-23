@@ -71,9 +71,9 @@ def here(c,x,y,z):
 def square():
     """A, spaced out: buildings around the rim, an open round plaza in the middle, nobody in it"""
     c=Cam(p=30,ortho=36); o=dict(warm,side=1,house=(4.3,4.3,2.3,2.2,2.3,.45),tower=(1.55,1.25,7.2,1.05),tprof=[(1.62,0),(.95,.95),(.1,2.7)],khan=(9.4,5.2,4.5,3.9,5.3,2.2,3.7),domes=(1.45,.8),rows=6)
-    places={}; faces={}; plots=[]; ties={}
+    places={}; faces={}; plots=[]; ties={}; smoke=[]
     def mark(name,v0,f0): places[name]=dict(outline=outline(c,v0)); faces[name]=sorted(set(FI[f0:]))
-    with c.at(312,775,45,1.0): v,f=len(V),len(F); house(o); mark('house',v,f); ties['house']=here(c,0,0,6.9)
+    with c.at(312,775,45,1.0): v,f=len(V),len(F); smoke.append(here(c,*house(o))); mark('house',v,f); ties['house']=here(c,0,0,6.9)
     with c.at(668,560,0,.95): v,f=len(V),len(F); tower(o); mark('tower',v,f); ties['tower']=[here(c,-1.4,0,8.1),here(c,1.4,0,8.1)]
     with c.at(1125,540,-45,.96): v,f=len(V),len(F); khan(o); mark('caravanserai',v,f); ties['caravanserai']=[here(c,-1.95,-.8,5.5),here(c,4.7,0,4.7)]
     with c.at(560,1000,45,1.05): v,f=len(V),len(F); board(o); mark('board',v,f)
@@ -115,7 +115,7 @@ def square():
         p['sign']=dict(x=cx,y=cy,width=w+15,height=h)   # 15: the board's two points
         p['path']=[list(YOU)]+[list(q_) for q_ in ROUTES[n][0][::-1]]
     strings=[(ties['house'],ties['tower'][0],36),(ties['tower'][1],ties['caravanserai'][0],44),(ties['caravanserai'][1],ties['market'],30)]
-    stage=dict(width=1920,height=1080,places=places,plots=plots,you=YOU,nour=NOUR,friends=FRIENDS,bunting=[{'from':a,'to':b,'sag':d} for a,b,d in strings])
+    stage=dict(width=1920,height=1080,places=places,plots=plots,you=YOU,nour=NOUR,friends=FRIENDS,smoke=smoke,bunting=[{'from':a,'to':b,'sag':d} for a,b,d in strings])
     return c,(-.62,-.42,.66),dict(stage=stage,faces=faces)
 if __name__=='__main__':
     os.makedirs('out',exist_ok=True); k,ss=sys.argv[1],float(sys.argv[2]); c,sv,S=globals()[k](); print(k,len(F),'faces'); json.dump(S,open(f'out/{k}.json','w')); c.shoot(f'out/{k}.exr',sv,ss)

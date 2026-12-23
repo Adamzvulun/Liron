@@ -132,11 +132,15 @@ const reference = (page: Page, on: boolean, scene = '.city') =>
   );
 
 test.describe('the city square stays fast (#123)', () => {
-  test('the square is one still picture: nothing on it moves, blends, filters or has a layer', async ({
+  test('the square is one still picture: nothing but its small life moves, blends, filters or has a layer', async ({
     page,
   }, info) => {
     await openSquare(page);
     await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+    // With a mouse the windows breathe and smoke rises (#1042): that life and nothing else, by
+    // opacity and transform. A touch screen has none of it.
+    const mouse = info.project.name !== 'phone';
+    if (mouse) await expect(page.locator('.square-life__glow')).toHaveCount(4);
     const report = await page.evaluate(() => {
       const stage = document.querySelector('.city__stage');
       if (!stage) throw new Error('no city square');
@@ -144,10 +148,25 @@ test.describe('the city square stays fast (#123)', () => {
       return {
         // Each moving piece was a layer of its own, and in Safari everything drawn over one
         // becomes a layer too: that crashed an iPhone (2026-11-21).
+        // Counted by what moves: one puff too many, or a friend that smokes, fails.
         moving: stage
           .getAnimations({ subtree: true })
           .filter((a) => a instanceof CSSAnimation)
-          .map((a) => (a as CSSAnimation).animationName),
+          .flatMap((a) => {
+            const effect = a.effect as KeyframeEffect;
+            const props = effect
+              .getKeyframes()
+              .flatMap((frame) =>
+                Object.keys(frame).filter(
+                  (k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k),
+                ),
+              );
+            const who = effect.target?.getAttribute('class');
+            return [...new Set(props)].map(
+              (k) => `${who} ${(a as CSSAnimation).animationName} ${k}`,
+            );
+          })
+          .reduce<Record<string, number>>((n, key) => ({ ...n, [key]: (n[key] ?? 0) + 1 }), {}),
         layers: all.flatMap((el) =>
           [null, '::before', '::after']
             .filter((pseudo) => getComputedStyle(el, pseudo).willChange !== 'auto')
@@ -165,7 +184,21 @@ test.describe('the city square stays fast (#123)', () => {
         pictures: stage.querySelectorAll('img').length,
       };
     });
-    expect(report).toEqual({ moving: [], layers: [], blended: 0, filtered: 0, pictures: 1 });
+    expect(report).toEqual({
+      // Three puffs for the one chimney.
+      moving: mouse
+        ? {
+            'square-life__glow square-glow opacity': 4,
+            'square-life__puff square-smoke opacity': 3,
+            'square-life__puff square-smoke transform': 3,
+          }
+        : {},
+      layers: [],
+      blended: 0,
+      filtered: 0,
+      // The square's own, and with a mouse the four lit cut-outs.
+      pictures: mouse ? 5 : 1,
+    });
 
     // Nor when a place answers: a filtered building was drawn again on every hover (#123).
     if (info.project.name === 'phone') return;

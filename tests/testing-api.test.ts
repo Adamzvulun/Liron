@@ -169,5 +169,5 @@ it('the page’s email check is the server’s', () => {
   const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
   const server = /^const EMAIL = (\/.*\/);$/m.exec(read('../api/testing.ts'))?.[1];
   expect(server).toBeDefined();
-  expect(read('../welcome/form.js')).toContain(`${server}.test(`);
+  expect(read('../public/welcome-form.js')).toContain(`${server}.test(`);
 });
