@@ -80,6 +80,12 @@ export const WIDE_FRIEND_SPOTS = [
   ...[830, 1337, 680, 1487].map((x) => ({ x, feetY: 808 })),
   ...[905, 1262, 755, 1412].map((x) => ({ x, feetY: 770 })),
 ];
+/**
+ * A computer's layout this short is a phone held sideways (or a window like it): there the bar
+ * reaches the front row, so only the back one is seated. City marks it `city--short` for the CSS.
+ */
+export const SHORT = '(max-height: 500px)';
+export const SHORT_FRIEND_SPOTS = WIDE_FRIEND_SPOTS.slice(4);
 export const FRIEND_SCALE = 0.54;
 
 /** Where Nour, the lamplighter, stands (the-guide.md §2, #406): beside the player. */

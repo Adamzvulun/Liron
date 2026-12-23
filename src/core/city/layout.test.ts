@@ -6,6 +6,7 @@ import {
   placeAt,
   stageFit,
   WIDE_FRIEND_SPOTS,
+  SHORT_FRIEND_SPOTS,
 } from './layout.ts';
 
 const visible = (w: number, h: number) => {
@@ -111,5 +112,12 @@ describe('where friends stand on a computer', () => {
         .map(() => i),
     );
     expect(hidden).toEqual([]);
+  });
+
+  it('seats four on a sideways phone: the back row, two each side of you', () => {
+    expect(SHORT_FRIEND_SPOTS).toHaveLength(4);
+    const spots = SHORT_FRIEND_SPOTS ?? [];
+    expect(spots.filter((s) => s.x < AVATAR_SPOT.x)).toHaveLength(2);
+    expect(spots.map((s) => s.feetY)).toEqual([770, 770, 770, 770]);
   });
 });

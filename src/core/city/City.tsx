@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { AVATAR_BOX } from '../avatar/paint.ts';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
@@ -11,6 +11,8 @@ import {
   FRIEND_SCALE,
   FRIEND_SPOTS,
   WIDE_FRIEND_SPOTS,
+  SHORT,
+  SHORT_FRIEND_SPOTS,
   NOUR_SPOT,
   stageFit,
   stepToward,
@@ -23,6 +25,7 @@ import {
   STAGE,
 } from './layout.ts';
 import { useStage } from './useStage.ts';
+import { useMedia } from '../useMedia.ts';
 import type { Spot } from '../guide/introductions.ts';
 import { NOUR, NOUR_LOOK } from '../guide/nour.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
@@ -186,11 +189,21 @@ export function City({
   // The window picks the layout: the phone's bar and dock change the view's own height. The root
   // element's box, unlike innerHeight, holds while a phone's address bar or keyboard comes and goes.
   const [ref, { scale, x, y, pan }] = useStage(START_X, stageFit, document.documentElement);
+  const short = useMedia(SHORT) && !pan;
+  const seats = pan ? FRIEND_SPOTS : short ? SHORT_FRIEND_SPOTS : WIDE_FRIEND_SPOTS;
+  // Turning the phone takes four friends off the square: focus on one of them goes to the heading.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const leaving = useCallback((friend: HTMLAnchorElement | null) => {
+    if (!friend) return;
+    return () => {
+      if (document.activeElement === friend) heading.current?.focus();
+    };
+  }, []);
   const residents = residentsOf(subjects);
   return (
-    <main className={`city${pan ? ' city--pan' : ''}`}>
+    <main className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}`}>
       {/* Focusable for a dialog that closes with nowhere to go back to (useDialogFocus). */}
-      <h1 className="visually-hidden" tabIndex={-1}>
+      <h1 ref={heading} className="visually-hidden" tabIndex={-1}>
         Waymark
       </h1>
       <div className="city__view" ref={ref}>
@@ -272,13 +285,12 @@ export function City({
             );
           })}
           {event && <Bunting name={event.name} colors={event.colors} />}
-          {friends.slice(0, FRIEND_SPOTS.length).map((f, i) => {
-            const spot = (pan ? FRIEND_SPOTS : WIDE_FRIEND_SPOTS)[
-              i
-            ] as (typeof FRIEND_SPOTS)[number];
+          {friends.slice(0, seats.length).map((f, i) => {
+            const spot = seats[i] as (typeof seats)[number];
             return (
               <Link
                 key={f.id}
+                ref={leaving}
                 href={visitPath(f.id)}
                 className="city__friend"
                 aria-label={`${f.name}, a friend: visit their house`}

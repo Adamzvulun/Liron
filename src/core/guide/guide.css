@@ -99,16 +99,14 @@
 
 /* A sideways phone has no room above the bar: talking of the top bar she stands low, and ringing
    the places she stands over the top bar, clear of the Arena's sign to the left. */
-@media (max-height: 500px) {
-  :root[data-guide-point='top-bar'] .city:not(.city--pan):has(.square-next) .guide {
-    bottom: 16px;
-  }
+:root[data-guide-point='top-bar'] .city--short:has(.square-next) .guide {
+  bottom: 16px;
+}
 
-  :root[data-guide-point='places'] .city:not(.city--pan):has(.square-next) .guide {
-    top: 8px;
-    bottom: auto;
-    width: min(460px, 62%);
-  }
+:root[data-guide-point='places'] .city--short:has(.square-next) .guide {
+  top: 8px;
+  bottom: auto;
+  width: min(460px, 62%);
 }
 
 /* A phone keeps the card short, so the square shows above it. */

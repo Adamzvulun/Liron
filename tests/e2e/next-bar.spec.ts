@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 import { QUESTS_BUTTON } from './quests.ts';
+import { REGULARS } from '../../src/subjects/arabic/questline.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import { MORSE_ROAD, morseRoad, morseSeed } from '../../src/subjects/morse/road.ts';
 
@@ -419,6 +420,8 @@ const NAMES = [
 ];
 const eightFriends = () =>
   NAMES.map((name, i) => friendCard(`00000000-0000-0000-0000-0000000000f${i}`, name));
+/** A short window (SHORT in city/layout.ts) seats the first four of them. */
+const seated = (height: number) => (height <= 500 ? 4 : 8);
 
 for (const [width, height] of [
   [640, 360],
@@ -445,7 +448,7 @@ for (const [width, height] of [
     await expect(goIn(page)).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const tags = page.locator('.city__friend-name');
-    await expect(tags).toHaveCount(8);
+    await expect(tags).toHaveCount(seated(height));
     // Each name is clear of the bar, and of the names before it.
     const placed = [{ name: 'the bar', ...(await box(bar(page))) }];
     const covered: string[] = [];
@@ -626,22 +629,32 @@ for (const [width, height] of [
 
 /**
  * Every line a road can put on the bar, from the roads themselves: each step’s, and the evening
- * lines written in their source (a number or a name in one is taken at its longest).
+ * lines written in their source, with what is filled into one at its longest.
  */
 function stepLines() {
   const lines = [...ARABIC_ROAD, ...MORSE_ROAD].map((step) => step.invite);
-  for (const subject of ['arabic', 'morse']) {
-    const source = readFileSync(`src/subjects/${subject}/road.ts`, 'utf8');
-    for (const m of source.matchAll(/(['`])(Tonight:.*?|This account.*?)\1/g)) {
-      lines.push(
-        String(m[2])
-          .replace('${n}', '99 reviews are')
-          .replace(/\$\{words\b.*?\}/, '9,999')
-          .replace(/\$\{.*?\}/g, '99'),
-      );
-    }
-  }
-  return lines;
+  // Who is said by name alone (arabic/road.ts).
+  const names = REGULARS.map((r) => r.who.split(',')[0] as string);
+  const who = names.sort((a, b) => b.length - a.length)[0] as string;
+  const written = ['arabic', 'morse'].flatMap((subject) =>
+    [
+      ...readFileSync(`src/subjects/${subject}/road.ts`, 'utf8').matchAll(
+        /(['`])(Tonight:.*?|This account.*?)\1/g,
+      ),
+    ].map((m) => String(m[2])),
+  );
+  // One written another way would drop out unmeasured: count them when a road gains a line.
+  expect(written).toHaveLength(26);
+  return lines.concat(
+    written.map((line) =>
+      line
+        .replace('${who}', who)
+        .replace('${n}', '9,999 reviews are')
+        // A speed has two digits; any other number is a count.
+        .replace(/\$\{(topSpeed|rung|Math)\b.*?\}/g, '99')
+        .replace(/\$\{.*?\}/g, '9,999'),
+    ),
+  );
 }
 
 for (const [width, height] of [
@@ -650,6 +663,8 @@ for (const [width, height] of [
   [740, 360],
   [844, 390],
   [915, 412],
+  // Over 500 px tall the bar is not trimmed.
+  [1024, 560],
 ] as const) {
   test(`at ${width}x${height} no step line lifts the bar onto a friend’s name`, async ({
     page,
@@ -663,7 +678,7 @@ for (const [width, height] of [
     );
     await page.goto('/');
     await expect(goIn(page)).toBeVisible();
-    await expect(page.locator('.city__friend-name')).toHaveCount(8);
+    await expect(page.locator('.city__friend-name')).toHaveCount(seated(height));
     await page.evaluate(() => document.fonts.ready);
     const wrong = await page.evaluate(
       (lines) => {
@@ -680,7 +695,17 @@ for (const [width, height] of [
           const over = Math.ceil(low - at.top);
           const cut =
             line.scrollWidth > line.clientWidth || at.bottom > innerHeight || at.right > innerWidth;
-          return over > 0 || cut ? [`${over} px over${cut ? ', cut' : ''}: ${text}`] : [];
+          const hit = [...document.querySelectorAll('.city__nour svg, .city__plaque')].filter(
+            (e) => {
+              const r = e.getBoundingClientRect();
+              return (
+                r.left < at.right && r.right > at.left && r.bottom > at.top && r.top < at.bottom
+              );
+            },
+          );
+          return over > 0 || cut || hit.length
+            ? [`${over} px over${cut ? ', cut' : ''}, ${hit.length} touched: ${text}`]
+            : [];
         });
       },
       await stepLines(),
@@ -693,6 +718,80 @@ for (const [width, height] of [
     await thumbSized(goIn(page));
   });
 }
+
+test('turning the phone seats four friends sideways and all eight upright', async ({ page }) => {
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  await page.setViewportSize({ width: 640, height: 360 });
+  let asked = 0;
+  page.on('request', (r) => {
+    if (r.url().endsWith('/rpc/fellowship')) asked++;
+  });
+  await player(
+    page,
+    { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
+    { fellowship: { friends: eightFriends() } },
+  );
+  await page.goto('/');
+  const friends = page.locator('.city__friend');
+  const spots = () =>
+    friends.evaluateAll((all) =>
+      all.map((f) => {
+        const { left, top } = (f as HTMLElement).style;
+        return `${f.textContent} ${parseFloat(left) + 54} ${Math.round(parseFloat(top) + 162)}`;
+      }),
+    );
+  // The first four, on the back row, two each side of the compass.
+  const sideways = [905, 1262, 755, 1412].map((x, i) => `${NAMES[i]} ${x} 770`);
+  await expect(friends).toHaveCount(4);
+  expect(await spots()).toEqual(sideways);
+  const first = friends.first();
+  await first.focus();
+  const reads = asked;
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(friends).toHaveCount(8);
+  await expect(first).toBeFocused();
+  // One who only stands upright takes focus away with them: it goes to the heading.
+  await friends.nth(5).focus();
+  await page.setViewportSize({ width: 640, height: 360 });
+  await expect(friends).toHaveCount(4);
+  expect(await spots()).toEqual(sideways);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  expect(asked).toBe(reads);
+});
+
+test('with three friends, all of them stand on a sideways phone', async ({ page }) => {
+  test.skip(onPhone(), 'the size is set here; one run is enough');
+  await page.setViewportSize({ width: 640, height: 360 });
+  await player(
+    page,
+    { morse: { unlocked: 6, runs: 3 } },
+    { fellowship: { friends: eightFriends().slice(0, 3) } },
+  );
+  await page.goto('/');
+  await expect(page.locator('.city__friend')).toHaveCount(3);
+});
+
+// The text size a player sets, on the shortest screen: everything in the bar stays in reach.
+test('at 640x360 with 200% text, Go and every row of the quests can be reached', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'the size is set here; one run is enough');
+  await page.setViewportSize({ width: 640, height: 360 });
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] });
+  await page.goto('/');
+  await expect(goIn(page)).toBeVisible();
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await expect(goIn(page)).toBeInViewport({ ratio: 1 });
+  await goIn(page).click({ trial: true });
+  await questsButton(page).click();
+  const links = panel(page).getByRole('link');
+  for (const link of await links.all()) {
+    await link.scrollIntoViewIfNeeded();
+    await link.click({ trial: true });
+  }
+  expect(await links.count()).toBeGreaterThan(0);
+});
 
 test('Escape closes the panel and leaves focus where the player has since put it', async ({
   page,

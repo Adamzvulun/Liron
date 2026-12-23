@@ -2,7 +2,6 @@ import {
   useId,
   useRef,
   useState,
-  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
@@ -14,6 +13,7 @@ import { BackLink } from '../ui/BackLink.tsx';
 import { Button } from '../ui/Button.tsx';
 import { NextBar } from '../ui/NextBar.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
+import { useMedia } from '../useMedia.ts';
 import { FLOW, REACH, SIGN, STACK, clearArea, shapes, spotStyle } from './layout.ts';
 import { StationSign, type HallStation } from './StationSign.tsx';
 import './hall-frame.css';
@@ -69,18 +69,6 @@ const SIGN_VARS = {
   '--sign-of-stage': SIGN.ofStage,
   '--sign-of-screen': `${SIGN.ofScreen * 100}cqw`,
 };
-
-function useMedia(query: string) {
-  return useSyncExternalStore(
-    (changed) => {
-      const list = window.matchMedia(query);
-      list.addEventListener('change', changed);
-      return () => list.removeEventListener('change', changed);
-    },
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
-}
 
 /**
  * A hall (ADR 0070): the way back, the room switch, the rank, the chosen room's picture with its

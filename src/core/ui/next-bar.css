@@ -159,37 +159,35 @@
   display: none;
 }
 
-/* A sideways phone: the bar stays under the friends’ names with every road’s longest line. The
+/* A sideways phone (SHORT in city/layout.ts): the bar stays under the friends’ names with every road’s longest line. The
    step has the room; the chapter and the word “quests” are still read out. */
-@media (max-height: 500px) {
-  .city:not(.city--pan) .square-next {
-    gap: var(--space-1);
-    border-width: 6px;
-    border-image-width: 6px;
-    padding: 2px var(--space-1);
-  }
+.city.city--short .square-next {
+  gap: var(--space-1);
+  border-width: 6px;
+  border-image-width: 6px;
+  padding: 2px var(--space-1);
+}
 
-  .city:not(.city--pan) .square-quests .btn {
-    gap: 2px;
-    padding-inline: 0;
-  }
+.city.city--short .square-quests .btn {
+  gap: 2px;
+  padding-inline: 0;
+}
 
-  .city:not(.city--pan) .square-next .hall-next__chapter,
-  .city:not(.city--pan) .square-quests__word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+.city.city--short .square-next .hall-next__chapter,
+.city.city--short .square-quests__word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
-  .city:not(.city--pan) .square-quests svg {
-    display: block;
-    width: 1rem;
-    height: 1rem;
-  }
+.city.city--short .square-quests svg {
+  display: block;
+  width: 1rem;
+  height: 1rem;
 }
 
 /* Nothing to say yet, or the roads failed to load. */
