@@ -16,7 +16,7 @@ import { Figure } from '../../avatar/Figure.tsx';
 import { paintPet } from '../../avatar/figure.ts';
 import type { Look } from '../../avatar/looks.ts';
 import { AVATAR_BOX } from '../../avatar/paint.ts';
-import { shapes } from '../../avatar/shapes.ts';
+import { shapes, shapesOf } from '../../avatar/shapes.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { blockedCells, parseLayout, ROOM, STARTER, type Layout } from '../layout.ts';
@@ -340,6 +340,18 @@ export function CornerRoom({
       ? paintPet(look, shapes.piece(petId), seen.petFacing)
       : '';
 
+  // Without its body or head the figure paints nothing, and says nothing: the room says it. Asked
+  // once the scene is up, after `Figure` has, so both hear of the same load.
+  const [noFigure, setNoFigure] = useState(false);
+  useEffect(() => {
+    if (!layout) return;
+    let live = true;
+    void shapes.load(shapesOf(look)).then(() => live && setNoFigure(!shapes.figure(look)));
+    return () => {
+      live = false;
+    };
+  }, [look, layout]);
+
   const tap = (e: MouseEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     const [x = 0, y = 0, w = 0, h = 0] = (e.currentTarget.getAttribute('viewBox') ?? '')
@@ -414,10 +426,11 @@ export function CornerRoom({
   const ready = !!scene && scene.floor in pictures && scene.walls in pictures;
   const shown = !!scene && !!pictures[scene.floor] && !!pictures[scene.walls];
   const lost =
-    !!scene &&
-    [scene.floor, scene.walls, ...[...scene.hung, ...scene.standing].map((p) => p.href)].some(
-      (href) => pictures[href] === false,
-    );
+    noFigure ||
+    (!!scene &&
+      [scene.floor, scene.walls, ...[...scene.hung, ...scene.standing].map((p) => p.href)].some(
+        (href) => pictures[href] === false,
+      ));
   const [boxX, boxY, boxW, boxH] = ROOM_BOX;
   const piece = ({ id, href, box: [x, y, width, height], state }: Drawn) => (
     <image

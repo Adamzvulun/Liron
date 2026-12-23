@@ -114,6 +114,18 @@ for (const part of ['walls', 'floor']) {
   });
 }
 
+test('a figure whose shapes fail to load is said too, with a way to try again', async ({
+  page,
+}) => {
+  await page.route('**/assets/head-*.js', (route) => route.abort());
+  await open(page);
+  await expect(page.getByRole('alert')).toContainText('The room’s pictures couldn’t be loaded.');
+  await page.unroute('**/assets/head-*.js');
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await expect(scene(page).locator('g[data-facing] path').first()).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('the lamp’s light stays on the room', async ({ page }) => {
   await open(page);
   await expect(scene(page).locator('> g')).not.toHaveAttribute('visibility', 'hidden');
