@@ -32,6 +32,7 @@ test.describe('the Market (#49)', () => {
   });
 
   test('on a 320 px phone the words keep room and nothing spills (#995)', async ({ page }) => {
+    test.skip(test.info().project.name !== 'phone', 'sets its own phone size; one run is enough');
     await page.setViewportSize({ width: 320, height: 640 });
     await signedIn(page, [], [], null, [], { gold: 130 });
     await page.goto('/market');

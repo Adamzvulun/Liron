@@ -24,11 +24,17 @@ const withFriend = (more: NonNullable<Extras['fellowship']> = {}): Extras => ({
 });
 
 test.describe('together this week, on the Notice Board', () => {
-  test('a player alone sees no quest', async ({ page }) => {
+  test('a player alone sees no quest and no league', async ({ page }) => {
     await signedIn(page);
+    // Both are asked for only once the board has drawn: before that, "none" proves nothing.
+    const asked = ['fellowship_quest', 'fellowship_league'].map((fn) =>
+      page.waitForResponse(`**/rpc/${fn}`),
+    );
     await page.goto('/notice-board');
+    await Promise.all(asked);
     await expect(page.getByRole('heading', { name: 'Notice Board', level: 1 })).toBeVisible();
-    await expect(page.getByText('Together this week')).toHaveCount(0);
+    await expect(page.getByText('Together this week'), 'no quest').toHaveCount(0);
+    await expect(page.getByText('This week’s league'), 'no league').toHaveCount(0);
   });
 
   test('shows the quest, everyone’s total and your part', async ({ page }) => {
