@@ -151,7 +151,7 @@ test('with text at 200%, nothing scrolls sideways at 320, 375 or 861 px and the 
   page,
 }) => {
   test.skip(test.info().project.name !== 'phone', 'sets its own narrow sizes; one run is enough');
-  // The browser's own text size setting, at twice its usual 16 px.
+  // Text at twice its usual 16 px, by the test protocol: close to the browser's setting, not the same.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.enable');
   await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
@@ -720,8 +720,10 @@ for (const [wrong, label] of [
       }
       await expect(form.getByLabel(/I agree that Waymark/), 'consent').toBeChecked();
       expect(asked, 'requests sent').toBe(0);
-      // A later tap is the visitor's own: here on what is now under the same spot, or elsewhere.
+      // A later tap is the visitor's own, at the very same spot too: it takes the focus off the name.
       await page.waitForTimeout(450);
+      await page.mouse.click(x, y);
+      await expect(name).not.toBeFocused();
       await form.getByLabel('Email', { exact: true }).click();
       await expect(form.getByLabel('Email', { exact: true })).toBeFocused();
     });

@@ -59,8 +59,7 @@
   // A double tap on the button: a refusal moves the page to the wrong field, so the second tap lands on
   // something else and would take the focus off it. A phone may call both taps single, so it is known
   // by the clock, as in the app's dialogs (Panel.tsx), and by the place. A key's click has no detail.
-  for (const type of ['input', 'keydown'])
-    document.addEventListener(type, () => (tap = undefined), true);
+  document.addEventListener('input', () => (tap = undefined), true);
   for (const type of ['mousedown', 'click']) {
     const second = (event) => {
       if (!tap || event.detail < 1 || event.timeStamp - tap.timeStamp >= 400) return;
