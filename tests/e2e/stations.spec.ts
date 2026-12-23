@@ -325,6 +325,14 @@ test('the coffee corner’s long phrases fit at 200% text (#1186)', async ({ pag
     seen.push(meaning);
     // A meaning to pick is set to hyphenate.
     await fits(page, `answer ${i}: ${meaning}`, /./, '.is-meanings button');
+    // The answered box is no wider than the card holds (#1208): `fits` sees only past its padding.
+    const over = await page.locator('.arabic__feedback').evaluate((el) => {
+      const card = el.closest('.lesson__card') as HTMLElement;
+      const { paddingLeft, paddingRight } = getComputedStyle(card);
+      const room = card.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+      return el.getBoundingClientRect().width - room;
+    });
+    expect.soft(over, `answer ${i}: ${meaning}, wider than its card`).toBeLessThanOrEqual(1);
     await page.getByRole('button', { name: 'Next', exact: true }).click();
   }
   await expect(page.getByText('Say it · 1 of 15')).toBeVisible();

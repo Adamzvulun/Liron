@@ -313,8 +313,17 @@
 /* The answered card is as wide as its lines, and a container counts as empty there, so it is told
    the Arabic line's width (--line). */
 .arabic__feedback .arabic__phrase > :has(> .arabic__fit) {
-  contain-intrinsic-inline-size: calc(var(--line, 0) * 1em + 0.1px);
+  /* 1px spare: a browser may draw the line a hair wider than the canvas measured it. */
+  contain-intrinsic-inline-size: calc(var(--line, 0) * 1em + 1px);
   min-width: 0;
+}
+
+/* Safari 16 has size containers but can't be told their width: nothing is fitted in that card
+   there, as before #1208. */
+@supports not (contain-intrinsic-inline-size: 1px) {
+  .arabic__feedback:not(.arabic__feedback--word) .arabic__phrase > :has(> .arabic__fit) {
+    container-type: normal;
+  }
 }
 
 .arabic__fit {
@@ -384,6 +393,8 @@
 
 .arabic__feedback {
   display: grid;
+  /* Never wider than its card, though the Arabic in it asks for its whole line (#1208). */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
 }
 
