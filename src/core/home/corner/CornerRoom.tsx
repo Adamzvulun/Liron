@@ -45,7 +45,10 @@ export function CornerRoom({
     let live = true;
     onLoad('home').then(
       (raw) => live && setLayout(parseLayout(raw) ?? STARTER),
-      () => live && setLayout(STARTER),
+      (error: unknown) => {
+        console.warn('The room couldn’t be read; showing the starter’s.', error);
+        if (live) setLayout(STARTER);
+      },
     );
     return () => {
       live = false;

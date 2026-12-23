@@ -82,7 +82,9 @@ test('there is no layer for the room, and the way back leads to the house', asyn
 test('a room that can’t be read shows the plain walls and floor', async ({ page }) => {
   await signedIn(page);
   await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
+  const warned = page.waitForEvent('console', (m) => m.text().includes('couldn’t be read'));
   await page.goto('/house?view=corner');
+  await warned;
   const images = scene(page).locator('> image');
   await expect(images.nth(0)).toHaveAttribute('href', /floor-planks/);
   await expect(images.nth(1)).toHaveAttribute('href', /walls-plaster/);
@@ -161,4 +163,32 @@ test('the title takes focus on arrival without a ring', async ({ page }) => {
   const title = page.getByRole('heading', { name: 'Your House' });
   await expect(title).toBeFocused();
   await expect(title).toHaveCSS('outline-style', 'none');
+});
+
+test('the pictures carry no names of their own: the room’s name says what they show', async ({
+  page,
+}) => {
+  await open(page);
+  const images = scene(page).locator('> image');
+  await expect(images).toHaveCount(3);
+  for (const image of await images.all())
+    await expect(image).toHaveAttribute('aria-hidden', 'true');
+});
+
+test('the room shows a gold ring with a dark line when the keyboard reaches it', async ({
+  page,
+}) => {
+  await open(page);
+  // From the title: the way back, then the room.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  const room = page.getByRole('group', { name: /^Your room, seen/ });
+  await expect(room).toBeFocused();
+  const ring = await room.evaluate((el) => {
+    const s = getComputedStyle(el, '::after');
+    return [s.borderTopWidth, s.borderTopStyle, s.boxShadow];
+  });
+  expect(ring[0]).toBe('3px');
+  expect(ring[1]).toBe('solid');
+  expect(ring[2]).toContain('inset');
 });
