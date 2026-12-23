@@ -6,8 +6,8 @@ Start with [STATUS](../docs/process/STATUS.md): where things stand, and the envi
 
 ## Two kinds of session
 
-- **The front desk** is the chat Adam talks to. It saves his asks, interviews him when he wants it, opens work sessions, checks on them and reports. It never builds.
-- **A work session** takes the ask in front, plans it and runs the team. It is opened by the front desk, with the prompt in the `run-asks` skill.
+- **The front desk** is the chat Adam talks to. It saves his asks, interviews him when he wants it, opens work sessions, deals out their pieces, checks on them and reports. It never builds.
+- **A work session** takes the ask in front, or one part of it, plans it and runs the team. The front desk opens it, with the prompt in the `run-asks` skill. Several can work at once, each on its own machine and its own part; none touches a piece another has.
 
 Both follow this file. The steps are in `.claude/skills/run-asks/SKILL.md`: read it when you save an ask, open or finish a work session, or check on one.
 
@@ -43,7 +43,7 @@ A step he must do himself is checked against today's code and pages first, then 
 
 - **You plan, the agents build.** A hook refuses your edits outside `docs/` and `.claude/`. Do yourself what takes a handful of tool calls: planning, decisions, GitHub, merging. The hardest design questions are yours too.
 - **Brief them like colleagues:** the goal, the issue's text, the files and callers that matter, what is already known, what done looks like. Size a task to one area with its tests.
-- **As many at once as the work allows** (Adam: "Not just one. Multitask."). Every issue in the ask that waits for nothing, and overlaps nothing started but not yet merged in files or interfaces, starts now, each with its own git worktree, branch and `E2E_PORT`; one hard fix never holds up the rest. Of two that overlap each other, one starts and the other waits. Commit and push each when its builder reports. Merge one at a time.
+- **As many at once as the work allows, four agents at most on one machine** (Adam: "Not just one. Multitask."), testers and reviewers counted: with 17 on four cores they waited in line, and re-reading their history after each wait was half the usage. More agents means another work session. Every issue in your ask or part that waits for nothing, and overlaps nothing started but not yet merged in files or interfaces, starts now, each with its own git worktree, branch and `E2E_PORT`; one hard fix never holds up the rest. Of two that overlap each other, one starts and the other waits, then takes `dev` in and is reviewed again. Commit and push each when its builder reports. Merge one at a time.
 - **Never a stand-in.** If an agent type is missing, the session started without the repo's setup: say so and stop.
 - **A finding goes back to the builder,** not to Adam.
 
