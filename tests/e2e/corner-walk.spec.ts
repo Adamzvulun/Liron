@@ -177,3 +177,51 @@ test('with reduced motion a tap and the pet are there at once, limbs straight', 
   expect(await feet(figure(page))).toEqual(middle(3, 4));
   expect(await feet(pet(page))).toEqual(middle(2, 4));
 });
+
+test('a pet whose file fails to load is asked for again, and comes', async ({ page }) => {
+  // Twice: the figure asks for the pet's file too, so once would be made up for without a retry.
+  let asks = 0;
+  await page.route(/\/assets\/sand-cat-[\w-]{8}\.json$/, (route) =>
+    ++asks <= 2 ? route.fulfill({ status: 404, body: 'Not found' }) : route.continue(),
+  );
+  await open(page, { pet: 'sand-cat' });
+  await expect(pet(page).locator('path').first()).toBeAttached({ timeout: 10_000 });
+  expect(asks).toBe(3);
+});
+
+// A companion never covers what you hold (#1219): it starts on the empty hand's side.
+for (const [hand, side] of [
+  ['lamp', -1],
+  ['staff', 1],
+] as const)
+  test(`with a ${hand} in hand the pet starts on the empty hand’s side`, async ({ page }) => {
+    await open(page, { pet: 'sand-cat', hand });
+    await expect(pet(page).locator('path').first()).toBeAttached();
+    const [you, its] = [await feet(figure(page)), await feet(pet(page))];
+    await expect.poll(async () => Math.sign((await feet(pet(page))).x - you.x)).toBe(side);
+    expect(Math.abs(its.x - you.x)).toBeGreaterThan(40);
+    expect((await feet(scene(page).locator('[data-pet-shadow]'))).x).toBe(
+      (await feet(pet(page))).x,
+    );
+  });
+
+test('the figure is drawn differently in each of the four ways it faces', async ({ page }) => {
+  await open(page);
+  const drawings = new Set<string>();
+  for (const [key, facing] of [
+    ['ArrowRight', 'front false'],
+    ['ArrowDown', 'front true'],
+    ['ArrowLeft', 'back false'],
+    ['ArrowUp', 'back true'],
+  ] as const) {
+    await room(page).press(key);
+    await stopped(page);
+    await expect(figure(page)).toHaveAttribute('data-facing', facing);
+    // The paths and the mirroring, without the limbs' own lean, which the walk sets.
+    const drawn = await figure(page)
+      .locator('svg')
+      .evaluate((svg) => svg.innerHTML.replace(/ transform="(rotate|matrix)\([^"]*\)"/g, ''));
+    drawings.add(drawn);
+  }
+  expect(drawings.size).toBe(4);
+});

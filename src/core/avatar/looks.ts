@@ -1,7 +1,7 @@
 import * as z from 'zod/mini';
 
 // The paper-doll avatar (#28, ADR 0006): base layers and gear slots are data. Painting is in
-// paint.ts; the customiser in Your House (#29) offers what is listed here.
+// figure.ts, from the shapes art/people/ writes; the customiser in Your House (#29) offers what is listed here.
 
 export const BUILDS = [
   { id: 'slim', label: 'Slim' },
@@ -63,7 +63,7 @@ export const SCARVES = [
 ] as const;
 export type ScarfId = (typeof SCARVES)[number]['id'];
 
-/** Gear slots (ADR 0006), and the companion pet, who sits at your feet. */
+/** Gear slots (ADR 0006), and the companion pet, who sits beside you. */
 export const SLOTS = [
   { id: 'head', label: 'Head' },
   { id: 'torso', label: 'Torso' },

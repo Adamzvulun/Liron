@@ -8,13 +8,11 @@ import slim from '../src/core/avatar/parts/slim.json';
 import head from '../src/core/avatar/parts/head.json';
 import { paintFigure, type FigureShapes } from '../src/core/avatar/figure';
 import { BUILDS, DYES, GEAR, type Look } from '../src/core/avatar/looks';
-import { PAINTED_GEAR } from '../src/core/avatar/paint';
+import { inside, rings } from './avatar-inside.ts';
 
 // The clothes, trousers and footwear of the new people (#1020), from both sides and sitting.
 const written = join(import.meta.dirname, '../src/core/avatar/pieces');
-const ids = GEAR.filter(
-  (g) => ['torso', 'legs', 'feet'].includes(g.slot) && PAINTED_GEAR.includes(g.id),
-);
+const ids = GEAR.filter((g) => ['torso', 'legs', 'feet'].includes(g.slot));
 // The long ones: their skirts need their own shape for a lap.
 const SKIRTED = ['tunic', 'robe', 'coat', 'operator-coat'];
 
@@ -36,28 +34,6 @@ const drawn = (layers: Layers | undefined) =>
     .map(([part]) => part)
     .sort();
 
-/** A path's closed rings of points. */
-const rings = (d: string) =>
-  d
-    .split('M')
-    .filter(Boolean)
-    .map((ring) =>
-      ring
-        .replace('z', '')
-        .split('L')
-        .map((p) => p.split(' ').map(Number) as [number, number]),
-    );
-/** The nonzero winding rule, as the browser fills a path. */
-function inside(shape: [number, number][][], x: number, y: number) {
-  let winding = 0;
-  for (const ring of shape)
-    ring.forEach(([ax, ay], i) => {
-      const [bx, by] = ring[(i + 1) % ring.length] ?? [ax, ay];
-      if (ay <= y !== by <= y && x < ax + ((y - ay) / (by - ay)) * (bx - ax))
-        winding += by > ay ? 1 : -1;
-    });
-  return winding !== 0;
-}
 /** The share of a belt or sash that must stay in sight. */
 const SHOWS = 0.5;
 

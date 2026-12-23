@@ -145,3 +145,23 @@ test('a level-up closed on the Guidebook leaves focus on its title', async ({ pa
   await dialog.getByRole('button', { name: 'Continue' }).click();
   await expect(title).toBeFocused();
 });
+
+// Back reaches the book's page under the dialog (#1202): the page's title takes nothing from it.
+test('Back to a Guidebook page under a level-up: focus stays in the dialog', async ({ page }) => {
+  test.setTimeout(60_000);
+  await signedIn(page);
+  await page.goto('/guidebook?page=market');
+  const title = page.getByRole('heading', { name: 'The Market', exact: true });
+  await expect(title).toBeVisible();
+  await go(page, '/signal-tower?run=short');
+  const dialog = await roundThatLevelsUp(page);
+  await page.goBack();
+  await expect(title).toBeVisible();
+  const button = dialog.getByRole('button', { name: 'Continue' });
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(button).toBeFocused();
+  await button.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(title).toBeVisible();
+});
