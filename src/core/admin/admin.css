@@ -503,8 +503,7 @@
   text-decoration: none;
 }
 
-.admin__tab--go:disabled,
-.admin__tab--primary:disabled,
+.admin__tab:disabled,
 .admin__tab[aria-disabled='true'] {
   background: var(--stone);
   box-shadow: none;

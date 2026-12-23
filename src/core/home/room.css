@@ -29,7 +29,6 @@
   cursor: pointer;
   touch-action: pan-x;
   user-select: none;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .room__layer {

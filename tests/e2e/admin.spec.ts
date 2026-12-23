@@ -1434,3 +1434,150 @@ for (const short of [false, true])
       // Which gift, in case the next one is already typed.
       await expect(message).toContainText('100 gold and 0 gems');
     });
+
+// The seven small faults of #1136.
+const fillGift = async (gold: Locator, why: Locator) => {
+  await gold.fill('100');
+  await why.fill('lost a day');
+};
+/** Answers the first gift only when `answer` is called; later ones at once. */
+const heldGift = async (page: Page) => {
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  const keys = await gifts(page, async (route, n) => {
+    if (n === 0) await held;
+    return given(route);
+  });
+  return { keys, answer: () => answer() };
+};
+
+test('a sign-in code typed or pasted with a space is read whole', async ({ page }) => {
+  await atAal1(page, [{ id: 'f1', factor_type: 'totp', status: 'verified' }]);
+  await page.goto('/admin');
+  const input = page.getByLabel('6-digit code');
+  await input.fill('123 456');
+  await expect(input).toHaveValue('123456');
+  await input.fill('');
+  await input.pressSequentially('123 456');
+  await expect(input).toHaveValue('123456');
+});
+
+test('reset, switch off and switch on answer in their own card, in view', async ({ page }) => {
+  const { sheet } = await atNoa(page);
+  await page.route('**/rest/v1/rpc/admin_reset_progress', (route) => route.fulfill({ json: null }));
+  await page.route('**/api/admin', (route) => route.fulfill({ json: {} }));
+  const reset = sheet.getByRole('region', { name: 'Reset a road' });
+  await reset.getByRole('button', { name: 'Reset Morse road' }).click();
+  await reset.getByRole('button', { name: 'Yes, reset' }).click();
+  await expect(reset.getByText('Reset Morse road.')).toBeInViewport({ ratio: 1 });
+  const access = sheet.getByRole('region', { name: 'Access and account' });
+  for (const [press, says] of [
+    ['Switch off', 'Access is off.'],
+    ['Switch on', 'Access is on.'],
+  ] as const) {
+    const button = access.getByRole('button', { name: press });
+    await button.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    await button.click();
+    await expect(access.getByText(says)).toBeInViewport({ ratio: 1 });
+    await expect(button).toBeFocused();
+  }
+});
+
+test('after a gift the gold and gems above are the new ones', async ({ page }) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  await gifts(page, async (route) => {
+    await page.route('**/rest/v1/rpc/admin_players', (r) =>
+      r.fulfill({
+        json: [
+          {
+            id: '2',
+            name: 'Noa',
+            email: 'noa@x.com',
+            level: 3,
+            gold: 105,
+            gems: 1,
+            created_at: '2027-03-01T10:00:00Z',
+            last_day: null,
+            banned: false,
+          },
+        ],
+      }),
+    );
+    return given(route);
+  });
+  await expect(sheet.getByText('5 gold · Gems: 1')).toBeVisible();
+  await fillGift(gold, why);
+  await press(give);
+  await expect(sheet.getByText('105 gold · Gems: 1')).toBeVisible();
+});
+
+for (const how of ['left the page', 'closed the tab over it'] as const)
+  test(`a gift that went through after the keeper ${how} is not paid again unasked`, async ({
+    page,
+  }) => {
+    const { sheet, give, gold, why } = await atNoa(page);
+    const { keys, answer } = await heldGift(page);
+    await fillGift(gold, why);
+    await again(give, keys, 1);
+    if (how === 'left the page')
+      await sheet.getByRole('button', { name: 'Back to players' }).click();
+    else await sheet.getByRole('tab', { name: 'Home' }).click();
+    const done = page.waitForResponse('**/rest/v1/rpc/admin_gift');
+    answer();
+    await (await done).finished();
+    if (how === 'left the page') {
+      await sheet.getByRole('button', { name: 'Noa' }).click();
+      await fillGift(gold, why);
+    } else {
+      await sheet.getByRole('tab', { name: 'People' }).click();
+      await fillGift(gold, why);
+    }
+    await press(give);
+    await expect(sheet.getByText(/had already gone through/)).toBeVisible();
+    // A second tap finds an empty form.
+    await give.click({ force: true });
+    expect(keys).toHaveLength(1);
+    // Typed again, it is a second gift, and is paid.
+    await fillGift(gold, why);
+    await again(give, keys, 2);
+    await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+test('a refused retry says it speaks of this try only', async ({ page }) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  const keys = await gifts(page, (route, n) => (n === 0 ? lost(route) : refused(route)));
+  await fillGift(gold, why);
+  await again(give, keys, 1);
+  await expect(sheet.getByRole('alert')).toContainText('the same reason');
+  await again(give, keys, 2);
+  await expect(sheet.getByRole('alert')).toContainText('this try only');
+});
+
+test('Switch off, Switch on and Decline look off while they can’t be pressed', async ({ page }) => {
+  const { sheet } = await atNoa(page);
+  await page.route('**/api/admin', () => new Promise(() => {}));
+  const off = sheet.getByRole('button', { name: 'Switch off' });
+  const on = sheet.getByRole('button', { name: 'Switch on' });
+  const ready = await look(on);
+  await off.click();
+  await page.mouse.move(0, 0);
+  await expect.poll(() => look(on)).not.toBe(ready);
+  await expect(off).toHaveCSS('opacity', '0.7');
+});
+
+test('Decline looks off while its row’s answer is on its way', async ({ page }) => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_requests', (route) =>
+    route.fulfill({
+      json: [{ id: 'r1', name: 'Dana', email: 'd@x.com', learn: null, created_at: '2027-03-02' }],
+    }),
+  );
+  await page.route('**/api/admin', () => new Promise(() => {}));
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'People' }).click();
+  const decline = page.getByRole('button', { name: 'Decline Dana' });
+  await expect(decline).toHaveCSS('opacity', '1');
+  await page.getByRole('button', { name: 'Accept Dana' }).click();
+  await expect(decline).toHaveCSS('opacity', '0.7');
+});

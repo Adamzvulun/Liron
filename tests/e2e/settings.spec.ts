@@ -309,3 +309,67 @@ test('an old name save that fails after a newer one worked says nothing and chan
   await expect(row).toHaveAccessibleDescription('Zee');
   await expect(page.getByText('Couldn’t save your name. Try again.')).toHaveCount(0);
 });
+
+// The three leftovers of #1143.
+test('a sharing read that never answers is given up, and the switch says so', async ({ page }) => {
+  let reads = 0;
+  await page.route('**/rest/v1/profiles*', (route) => {
+    if (route.request().method() === 'PATCH') return route.fulfill({ status: 500, json: {} });
+    if (!route.request().url().includes('select=share_milestones')) return route.fallback();
+    reads++;
+    return new Promise(() => {});
+  });
+  await page.clock.install();
+  const share = page.getByRole('switch', { name: 'Share my milestones' });
+  await share.click(); // turning it off
+  await expect.poll(() => reads).toBe(1);
+  await page.clock.runFor(10_000);
+  await expect(page.getByText('Couldn’t check, so you may still be sharing.')).toBeVisible();
+  await expect(share).toBeChecked();
+  await expect(share).not.toHaveAttribute('aria-busy');
+  await expect(share).toBeFocused();
+});
+
+test('a password saved after its row closed says so there, and is sent once', async ({ page }) => {
+  const saves = await heldSaves(page, '**/auth/v1/user', 'PUT');
+  saves.fail = false;
+  const row = page.getByRole('button', { name: 'Password', exact: true });
+  const fill = async () => {
+    await page.getByLabel('New password', { exact: true }).fill('a long new password');
+    await page.getByLabel('Confirm password', { exact: true }).fill('a long new password');
+  };
+  await row.click();
+  await fill();
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await expect.poll(() => saves.sent).toBe(1);
+  await row.click();
+  await row.click();
+  // Opened again during the save: it says so, and Enter sends nothing.
+  await expect(page.getByRole('button', { name: 'Saving…' })).toBeVisible();
+  await fill();
+  await page.getByLabel('Confirm password', { exact: true }).press('Enter');
+  await row.click();
+  saves.answer();
+  const done = 'Password changed. Use it next time you sign in.';
+  await expect(row).toHaveAccessibleDescription(done);
+  expect(saves.sent).toBe(1);
+  // Opened, it says so in the part; closed and opened again, it starts over.
+  await row.click();
+  await expect(page.locator('.settings__done')).toHaveText(done);
+  await row.click();
+  await row.click();
+  await expect(page.getByRole('button', { name: 'Save new password' })).toBeVisible();
+});
+
+test('a tap flashes no blue, and what is pressed still looks pressed', async ({ page }) => {
+  for (const name of ['Password', 'Credits', 'Sign out']) {
+    const row = page.getByRole('button', { name, exact: true });
+    await expect(row).toHaveCSS('-webkit-tap-highlight-color', 'rgba(0, 0, 0, 0)');
+    await row.hover();
+    await page.mouse.down();
+    await expect(row).toHaveCSS('opacity', '0.7');
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+    await expect(row).toHaveCSS('opacity', '1');
+  }
+});

@@ -153,13 +153,29 @@ function PasswordRow({
   onPasswordChange: NonNullable<SettingsActions['onPasswordChange']>;
 }) {
   const { failed, attempt } = useSaveFailure();
+  // Kept here, not in the form, which closing the row throws away.
+  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const sending = useRef(false);
+  const save = async (password: string) => {
+    if (sending.current) return;
+    sending.current = true;
+    setState('saving');
+    const refused = await attempt(async () => (await onPasswordChange(password)) ?? '');
+    sending.current = false;
+    setState(refused ? 'idle' : 'saved');
+  };
   return (
-    <OpenRow title="Password" closedNote={failed}>
+    <OpenRow
+      title="Password"
+      closedNote={failed || (state === 'saved' ? PASSWORD_SAVED : '')}
+      // Closing a part that has said it starts it over.
+      onToggle={(open) => !open && state === 'saved' && setState('idle')}
+    >
       <PasswordForm
         failed={failed}
-        onPasswordChange={(password) =>
-          attempt(async () => (await onPasswordChange(password)) ?? '')
-        }
+        busy={state === 'saving'}
+        saved={state === 'saved'}
+        onSave={(password) => void save(password)}
       />
     </OpenRow>
   );
@@ -184,6 +200,14 @@ function SoundGroup() {
     </Group>
   );
 }
+
+const SHARE_WAIT_MS = 10_000;
+/** `asked`’s answer, or 'late' when none comes: a dead connection may never give one. */
+const inTime = <T,>(asked: Promise<T>) =>
+  Promise.race([
+    asked,
+    new Promise<'late'>((late) => setTimeout(late, SHARE_WAIT_MS, 'late' as const)),
+  ]);
 
 /** Sharing, for a player with a friend, and inviting, for one who may; with neither, nothing. */
 function FriendsGroup({ sharing, invites }: Pick<SettingsActions, 'sharing' | 'invites'>) {
@@ -225,12 +249,16 @@ function FriendsGroup({ sharing, invites }: Pick<SettingsActions, 'sharing' | 'i
             setShare({ ...share, on });
             setProblem('');
             setSaving(true);
-            void sharing.set(on).then(async (ok) => {
-              if (!ok) {
+            void inTime(sharing.set(on)).then(async (ok) => {
+              if (ok !== true) {
                 // Only the answer may be lost: ask what is held before saying it didn't save.
-                const held = (await sharing.load())?.on ?? !on;
+                const read = ok === 'late' ? ok : await inTime(sharing.load());
+                // Not known: show on, so a player is never told they are private when they may not be.
+                const held = read === 'late' ? true : (read?.on ?? !on);
                 setShare({ ...share, on: held });
-                if (held !== on) setProblem('Couldn’t save that. Try again.');
+                if (read === 'late')
+                  setProblem('Couldn’t check, so you may still be sharing. Reload to see.');
+                else if (held !== on) setProblem('Couldn’t save that. Try again.');
               }
               setSaving(false);
             });
@@ -477,46 +505,43 @@ function Invite({ source }: { source: InviteSource }) {
 /** For what stands where the button just pressed was: the keyboard goes on from there. */
 const takeFocus = (e: HTMLElement | null) => e?.focus();
 
+const PASSWORD_SAVED = 'Password changed. Use it next time you sign in.';
+
 /** Changing the password (#324). Opening the row again starts over. */
 function PasswordForm({
   failed,
-  onPasswordChange,
+  busy,
+  saved,
+  onSave,
 }: {
   failed: string;
-  /** Resolves to '' when saved, else what to tell the player, which `failed` then holds. */
-  onPasswordChange: (password: string) => Promise<string>;
+  busy: boolean;
+  saved: boolean;
+  onSave: (password: string) => void;
 }) {
   const hintId = useId();
-  const [saved, setSaved] = useState(false);
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
-  const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   if (saved) {
     return (
       <p className="panel__note settings__done" tabIndex={-1} ref={takeFocus}>
-        Password changed. Use it next time you sign in.
+        {PASSWORD_SAVED}
       </p>
     );
   }
-  const save = async () => {
+  const save = () => {
+    if (busy) return;
     const problem = passwordProblem(password, again);
-    if (problem) {
-      setStatus(problem);
-      return;
-    }
-    setBusy(true);
-    setStatus('');
-    const refused = await onPasswordChange(password);
-    setBusy(false);
-    if (!refused) setSaved(true);
+    setStatus(problem ?? '');
+    if (!problem) onSave(password);
   };
   return (
     <form
       className="settings__form"
       onSubmit={(e) => {
         e.preventDefault();
-        void save();
+        save();
       }}
     >
       <PasswordField
