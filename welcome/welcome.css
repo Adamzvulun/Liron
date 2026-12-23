@@ -726,7 +726,7 @@ details p {
   padding-block: 6px;
   left: 14px;
   width: 72px;
-  /* Clip only up and down, so the lit line stops at the trail's ends but Nour's focus ring shows. */
+  /* Clip only up and down, so the lit line stops by the trail's ends (6px past, for the ring) and the ring shows. */
   overflow-x: visible;
   overflow-y: clip;
   /* Nour passes in front of the waymarks, and the strip itself takes no taps. */
@@ -739,7 +739,7 @@ details p {
   top: calc(45vh - 60px);
 }
 
-/* The stretch Nour has walked, lit: a line trailing up behind Nour, cut off at the trail's top. */
+/* The stretch Nour has walked, lit: a line trailing up behind Nour, cut off 6px above the trail's top. */
 .guide::before {
   content: '';
   position: absolute;
