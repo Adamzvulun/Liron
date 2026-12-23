@@ -1223,7 +1223,7 @@ details p {
   /* Room between stops and the line kept for the form's answer would leave a page too short for
      the form with its heading, at large text or on wide, short paper. */
   .leg {
-    padding-block: 14px;
+    padding-block: 8px;
   }
 
   .leg__head {
@@ -1231,7 +1231,7 @@ details p {
   }
 
   .leg__body {
-    margin-top: 16px;
+    margin-top: 10px;
   }
 
   #join-status {

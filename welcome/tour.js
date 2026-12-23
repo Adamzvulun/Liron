@@ -155,4 +155,5 @@ if (trail && guide && legs.length) {
     const name = firstName(e.detail?.name ?? '');
     say(name ? `Pinned! See you in the city, ${name}.` : 'Pinned! See you in the city.', join);
   });
+  document.getElementById('join-form')?.addEventListener('refused', () => say(LINES.join[0], join));
 }

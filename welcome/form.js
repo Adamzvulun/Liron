@@ -42,6 +42,11 @@ const checks = Object.entries(RULES).flatMap(([name, [passes, says]]) => {
   return [{ field, show, wrong: () => !passes(field.value) }];
 });
 
+// The second click of a double one can find the consent box moved under it, and untick it.
+form?.addEventListener('click', (event) => {
+  if (event.detail > 1 && event.target.closest('.check')) event.preventDefault();
+});
+
 form?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = form.querySelector('button');
@@ -55,7 +60,11 @@ form?.addEventListener('submit', async (event) => {
   const first = checks.find((check) => check.wrong());
   if (first) {
     if (status) status.textContent = ''; // the last answer was to something else
-    first.field.focus();
+    form.dispatchEvent(new CustomEvent('refused')); // and so was what Nour said (tour.js)
+    // The field whole, with its label and its words: that comes before the button staying put. By
+    // hand, since a field that has the focus already is not scrolled to.
+    first.field.focus({ preventScroll: true });
+    first.field.closest('.field').scrollIntoView({ block: 'nearest', behavior: 'instant' });
     return;
   }
   const data = new FormData(form);

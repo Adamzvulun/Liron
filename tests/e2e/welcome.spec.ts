@@ -499,7 +499,11 @@ test('both fields refused after a success: each says why, the old answer goes, a
   await fill('Dana', 'dana@example.com');
   await expect(form.getByRole('status')).toHaveText('Thank you! You’re on the list.');
 
+  const nour = page.locator('[data-stop="join"] .say');
+  await expect(nour).toContainText('Pinned!');
+
   await fill('   ', 'dana@example');
+  await expect(nour, 'what Nour says').not.toContainText('Pinned!');
   await expect(name).toHaveAccessibleDescription('Type your name. Spaces alone don’t count.');
   await expect(email).toHaveAccessibleDescription(
     'Finish the email address with its ending, such as name@example.com.',
@@ -507,6 +511,46 @@ test('both fields refused after a success: each says why, the old answer goes, a
   await expect(name).toBeFocused();
   await expect(form.getByRole('status')).toHaveText('');
   expect(asked, 'requests sent').toBe(1);
+});
+
+for (const { width, height } of [
+  { width: 320, height: 360 },
+  { width: 412, height: 400 },
+  { width: 1280, height: 800 },
+]) {
+  for (const wrong of ['Email', 'Name']) {
+    test(`Enter in a field near the top at ${width}x${height}: ${wrong}, refused, is whole on screen (#1213)`, async ({
+      page,
+    }) => {
+      test.skip(test.info().project.name !== 'phone', 'sets its own size; one run is enough');
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('/welcome/');
+      await page.evaluate(() => document.fonts.ready);
+      const form = page.locator('form#join-form');
+      const email = form.getByLabel('Email', { exact: true });
+      await form.getByLabel('Name', { exact: true }).fill(wrong === 'Name' ? '   ' : 'Dana');
+      await email.fill('dana@example');
+      await form.getByLabel(/I agree that Waymark may store the details/).check();
+      // The field being typed in, 40 px below the top.
+      await email.evaluate((el) => {
+        el.scrollIntoView({ block: 'start', behavior: 'instant' });
+        scrollBy({ top: -40, behavior: 'instant' });
+      });
+      await email.press('Enter');
+      const field = form.getByLabel(wrong, { exact: true });
+      await expect(field).toHaveAttribute('aria-invalid', 'true');
+      await expect(field).toBeFocused();
+      // Its label, box and message, give or take the pixel a scroll rounds to.
+      await expect(field.locator('..')).toBeInViewport({ ratio: 0.99 });
+    });
+  }
+}
+
+test('a double click on the consent words leaves the box ticked (#1213)', async ({ page }) => {
+  await page.goto('/welcome/');
+  await page.getByText(/I agree that Waymark may store the details/).dblclick();
+  await expect(page.getByLabel(/I agree that Waymark may store the details/)).toBeChecked();
 });
 
 for (const width of [320, 412]) {
@@ -759,13 +803,15 @@ function readPdf(pdf: Buffer) {
   };
 }
 
-for (const { format, landscape, text } of [
+for (const { format, landscape, text, edge } of [
   ...['A4', 'Letter'].flatMap((format) =>
-    [false, true].map((landscape) => ({ format, landscape, text: 16 })),
+    [false, true].map((landscape) => ({ format, landscape, text: 16, edge: '1cm' })),
   ),
-  { format: 'Letter', landscape: false, text: 24 }, // text at 150%
+  { format: 'Letter', landscape: false, text: 24, edge: '1cm' }, // text at 150%
+  { format: 'A4', landscape: false, text: 24, edge: '1in' },
+  { format: 'Letter', landscape: false, text: 16, edge: '0' }, // the print dialog's “None”
 ]) {
-  const paper = `${format}${landscape ? ' landscape' : ''}${text === 16 ? '' : ` with ${text} px text`}`;
+  const paper = `${format}${landscape ? ' landscape' : ''}${text === 16 ? '' : ` with ${text} px text`}${edge === '1cm' ? '' : `, ${edge} margins`}`;
   test(`printed on ${paper}: the form is on one page and all four pictures print (#1180, #1213)`, async ({
     page,
   }) => {
@@ -784,6 +830,11 @@ for (const { format, landscape, text } of [
         Object.assign(mark.style, { position: 'absolute', left: '0', width: '4px', height: '4px' });
         mark.style.setProperty(end, '0');
       }
+      // And one in the form's title, which stays with it.
+      const title = document.querySelector('#join-title') as HTMLElement;
+      const stay = title.appendChild(document.createElement('a'));
+      stay.href = 'https://mark.invalid/title';
+      stay.textContent = '.';
       // And one in the headline and in each picture's caption.
       document.querySelectorAll('h1, .pane figcaption').forEach((el, i) => {
         const mark = el.appendChild(document.createElement('a'));
@@ -791,8 +842,8 @@ for (const { format, landscape, text } of [
         mark.textContent = '.';
       });
     });
-    // As the print dialog has it: backgrounds off, narrow margins.
-    const margin = { top: '1cm', bottom: '1cm', left: '1cm', right: '1cm' };
+    // As the print dialog has it: backgrounds off.
+    const margin = { top: edge, bottom: edge, left: edge, right: edge };
     const printed = readPdf(await page.pdf({ format, landscape, margin }));
     if (landscape) {
       // As many as it took before the front page had these print rules.
@@ -806,6 +857,7 @@ for (const { format, landscape, text } of [
     }
     const first = printed.pageOf('https://mark.invalid/top');
     expect(first, 'the page the form starts on').toBeGreaterThan(0);
+    expect.soft(printed.pageOf('https://mark.invalid/title'), 'the page of its title').toBe(first);
     expect
       .soft(printed.pageOf('https://mark.invalid/bottom'), 'the page the form ends on')
       .toBe(first);
