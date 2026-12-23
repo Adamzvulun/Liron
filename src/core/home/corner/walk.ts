@@ -21,6 +21,10 @@ const SECONDS = TICK / 1000;
 const ROUND = 0.3;
 /** How far behind the pet keeps, in squares of the way. */
 const PET = 1;
+/** Stage px the pet hops, once from each square to the next. */
+export const HOP = 12;
+/** How near a square's middle, in squares, the pet is on the ground; it rests that near (a turn). */
+const GROUND = 0.15;
 /** Stage px a swinging foot lifts, and the body rises over a planted one. */
 const LIFT = 10;
 const BOB = 4;
@@ -86,7 +90,8 @@ export interface Pose extends View {
   bob: number;
   /** A `transform` for the inner group of each `data-part`; the legs' allow for `bob`. */
   limbs: Record<Limb, string>;
-  pet: View;
+  /** `hop`: stage px the pet is off the floor. */
+  pet: View & { hop: number };
   /** False: this is the rest pose, and frames may stop. */
   moving: boolean;
 }
@@ -278,6 +283,13 @@ export function timeLeft({ route, s, v }: Walk): number {
 
 const n = (value: number) => Number(value.toFixed(4));
 
+// By where the pet is, not by time or the way's length: it stops when the pet does, and a new way
+// can't move it.
+function hopAt([x, y]: Pt) {
+  const off = Math.hypot(x - Math.round(x), y - Math.round(y));
+  return HOP * Math.sin(((Math.PI / 2) * Math.max(0, off - GROUND)) / (0.5 - GROUND)) ** 2;
+}
+
 export function pose({ route, s, v, stride }: Walk): Pose {
   const here = along(route, s);
   const { dir } = here;
@@ -321,6 +333,8 @@ export function pose({ route, s, v, stride }: Walk): Pose {
     return hung(SHOULDERS[side][name], ARM, onward[0] * far, onward[1] * far);
   };
 
+  const behind = view(along(route, s - PET));
+
   return {
     ...body,
     bob,
@@ -330,7 +344,7 @@ export function pose({ route, s, v, stride }: Walk): Pose {
       armL: arm('armL', 1),
       armR: arm('armR', 0),
     },
-    pet: view(along(route, s - PET)),
+    pet: { ...behind, hop: hopAt(behind.at) },
     moving,
   };
 }

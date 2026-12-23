@@ -6,6 +6,7 @@ import {
   ahead,
   arrive,
   FIGURE,
+  HOP,
   LEGS,
   pose,
   standing,
@@ -209,6 +210,46 @@ describe('the walk', () => {
     }
     // The way behind is forgotten, not kept walk after walk.
     expect(walk.route.cells.length).toBeLessThan(30);
+  });
+
+  it('hops the pet from square to square as it goes, and not while it stays', () => {
+    const all = frames(from([0, 0], [8, 0])).map((w) => pose(w).pet);
+    expect(Math.max(...all.map((p) => p.hop))).toBeGreaterThan(HOP - 0.5);
+    // Once a square: up and down again seven times on the way to the square behind the end.
+    expect(all.filter((p, i) => p.hop > 0 && all[i - 1]?.hop === 0)).toHaveLength(7);
+    for (let i = 1; i < all.length; i++) {
+      const [a, b] = [all[i - 1] as (typeof all)[number], all[i] as (typeof all)[number]];
+      if (a.at[0] === b.at[0] && a.at[1] === b.at[1]) expect(b.hop).toBe(a.hop);
+    }
+  });
+
+  it('lands the pet where the walk ends, and a new way midway doesn’t jolt it', () => {
+    let walk = standing([0, 0]);
+    expect(pose(walk).pet.hop).toBe(0);
+    // Each new way is asked for in the middle of the last, some turning at its very end.
+    for (const to of [
+      [4, 3],
+      [4, 2],
+      [0, 0],
+      [13, 9],
+      [12, 9],
+      [13, 8],
+      [2, 7],
+      [3, 2],
+    ] as Cell[]) {
+      expect(pose(last(go(walk, to))).pet.hop).toBe(0);
+      expect(pose(arrive(go(walk, to))).pet.hop).toBe(0);
+      for (const mid of frames(go(walk, to), 40).slice(0, 12)) {
+        const turned = go(mid, to);
+        expect(Math.abs(pose(turned).pet.hop - pose(mid).pet.hop)).toBeLessThan(0.5);
+      }
+      const all = frames(go(walk, to));
+      for (let i = 1; i < all.length; i++)
+        expect(
+          Math.abs(pose(all[i] as Walk).pet.hop - pose(all[i - 1] as Walk).pet.hop),
+        ).toBeLessThan(1.5);
+      walk = all[Math.floor(all.length / 2)] as Walk;
+    }
   });
 
   it('forgets the way behind without moving anyone', () => {

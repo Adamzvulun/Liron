@@ -133,7 +133,8 @@ export function CornerRoom({
     const [px, py] = floorPoint(p.pet.at[0] + 0.5, p.pet.at[1] + 0.5);
     // Where the pet hasn't fallen behind yet, it sits beside, not under.
     const near = Math.max(0, 1 - 2 * Math.hypot(p.pet.at[0] - p.at[0], p.pet.at[1] - p.at[1]));
-    pet.current?.setAttribute('transform', `translate(${px + near * BESIDE} ${py})`);
+    // The hop lifts the pet alone: its place in the room is the floor under it.
+    pet.current?.setAttribute('transform', `translate(${px + near * BESIDE} ${py - p.pet.hop})`);
     const next = drawnAs(p);
     const key = JSON.stringify(next);
     if (key !== last.current) {
