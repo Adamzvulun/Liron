@@ -18,5 +18,6 @@ def shawl(w):
     for z,x in((up(.52),.17),(up(.64),.24)): band(w,z,z+.045,'shawl_stripe',0,half=x*w,side=1,lw=0,id=j)
 def piece():
     def one(w):
-        out=parts(dict(body=lambda:shawl(w)),neck); out['sit']=dict(body=sitting_body(lambda:shawl(w))); return out
+        torso=lambda:m.torso(w)     # no shell all round: the body hides what is on its far side
+        out=parts(dict(body=lambda:shawl(w)),torso); out['sit']=dict(body=sitting_body(lambda:shawl(w),torso)); return out
     return pieces(one)

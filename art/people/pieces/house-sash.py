@@ -14,5 +14,6 @@ def sash(w):
     loft([(KNOT-.06,.045,.03,x,y),(KNOT,.075,.04,x,y),(KNOT+.06,.045,.03,x,y)],'sash_red')
 def piece():
     def one(w):
-        out=parts(dict(body=lambda:sash(w))); out['sit']=dict(body=sitting_body(lambda:sash(w))); return out
+        torso=lambda:m.torso(w)     # no shell all round: the body hides what is on its far side
+        out=parts(dict(body=lambda:sash(w)),torso); out['sit']=dict(body=sitting_body(lambda:sash(w),torso)); return out
     return pieces(one)

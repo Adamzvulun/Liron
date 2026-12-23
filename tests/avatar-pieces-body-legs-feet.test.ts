@@ -141,4 +141,50 @@ describe('clothes, legs and feet of the new people (#1020)', () => {
       expect(seen / all, `${id} ${build}`).toBeGreaterThan(SHOWS);
     }
   });
+
+  // The sash and the shawl don't go all the way round, so the body has to hide their far side.
+  // Each case: a point only the far side covered, and a point of the near side that stays.
+  it.each([
+    ['house-sash', 'front', [-12, -180], [0, -142]],
+    ['house-sash', 'back', [-24, -202], [10, -154]],
+    ['house-sash', 'sit', [-28, -150], [-12, -110]],
+    ['shawl', 'back', [-32, -138], [2, -196]],
+  ] as const)('hides the far side of the %s behind the body, %s', (id, view, far, near) => {
+    const places = id === 'shawl' ? ['shawl_wool', 'shawl_stripe'] : ['sash_red'];
+    const cloth = ((views(id, 'slim')[view]?.body ?? []) as { place: string; d: string }[])
+      .filter((s) => places.includes(s.place))
+      .map((s) => rings(s.d));
+    const covered = ([x, y]: readonly [number, number]) => cloth.some((c) => inside(c, x, y));
+    expect(covered(near), 'near side').toBe(true);
+    expect(covered(far), 'far side').toBe(false);
+  });
+
+  it.each([false, true])('lays trousers, then boots, then the tunic (sitting: %s)', (sit) => {
+    const ids = ['sirwal', 'boots', 'tunic'] as const;
+    const pieces = Object.fromEntries(
+      ids.map((id) => [id, JSON.parse(readFileSync(join(written, `${id}.json`), 'utf8'))]),
+    );
+    const look: Look = {
+      build: 'slim',
+      skin: 'sand',
+      face: 'cheerful',
+      hair: 'crop',
+      hairColour: 'brown',
+      beard: 'none',
+      gear: { torso: 'tunic', legs: 'sirwal', feet: 'boots' },
+    };
+    const svg = paintFigure(look, { body: slim, head, pieces } as unknown as FigureShapes, { sit });
+    const at = (id: string, part: string) => {
+      const shapes = views(id, 'slim')[sit ? 'sit' : 'front'] as Record<string, { d: string }[]>;
+      const found = svg.indexOf(`d="${shapes[part]?.[0]?.d}"`);
+      expect(found, `${id} ${part} is painted`).toBeGreaterThan(-1);
+      return found;
+    };
+    // Sitting, the body is behind the thighs and the tunic’s lap lies over them; standing, its
+    // skirt hangs over the legs.
+    const order = sit
+      ? [at('tunic', 'body'), at('sirwal', 'legR'), at('boots', 'legR'), at('tunic', 'legR')]
+      : [at('sirwal', 'legL'), at('boots', 'legL'), at('tunic', 'body')];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
 });

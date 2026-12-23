@@ -4,24 +4,19 @@ import model as m
 from model import LEG, TOP, SEAT, BACK, SHOULDER, Vector, box, limb, loft, newid, up, wedge
 import re
 import parts as _p
+from _lean import size_box, apart
 
 # A dressed figure wears several pieces, so a piece's shapes are cut down after flat.py makes them.
 MAIN={'tunic_cloth','vest_cloth','tatreez_black','robe_cloth','coat_cloth','operator_cloth','shawl_wool','sash_red',
     'breeches_tan','sirwal_cloth','goldsirwal_cloth','silks_indigo','boots_leather','riding_black','slippers_gold','skin'}
-def area_box(d):
-    area=0; every=[]
-    for sub in re.findall(r'M([^Mz]+)',d):
-        q=[tuple(map(float,p.split())) for p in sub.split('L')]; every+=q; area+=sum(a*d_-c*b for(a,b),(c,d_) in zip(q,q[1:]+q[:1]))/2
-    x,y=zip(*every); return abs(area),(min(x),min(y),max(x),max(y))
 def inside(a,b): return a[0]>=b[0]-1 and a[1]>=b[1]-1 and a[2]<=b[2]+1 and a[3]<=b[3]+1
-def apart(a,b): return a[2]<b[0] or b[2]<a[0] or a[3]<b[1] or b[3]<a[1]
 def squeeze(shapes,creases):
     """The two brightest lights are one. A detail keeps one light, the cloth no tiny patch of shade.
     Shapes of one style become one path where nothing drawn between them overlaps."""
     out=[]                                     # (shape, the boxes of what it holds)
     for s in shapes:
         if s.get('open') and not creases: continue
-        s=dict(s); size,at=area_box(s['d']); s['light']=max(1,s['light'])
+        s=dict(s); size,at=size_box(s['d']); s['light']=max(1,s['light'])
         if s['line']==0:
             under=[t for t,boxes in out if t['place']==s['place'] and any(inside(at,b) for b in boxes)]
             if under and(s['place'] not in MAIN or size<90 or under[-1]['light']==s['light']): continue
@@ -92,12 +87,12 @@ def together(*sets):
 
 def seated_torso(w):
     with m.at(**LAP): m.torso(w)
-def sitting_body(draw):
-    """the garment's upper half, where the sitting body is"""
+def sitting_body(draw,hide=neck):
+    """the garment's upper half, where the sitting body is; hide: what only covers its far side"""
     def at():
         with m.at(**LAP): draw()
     def behind():
-        with m.at(**LAP): neck()
+        with m.at(**LAP): hide()
     return view('front',at,behind)
 def lap(w,c,hem=None,trim=None):
     """the skirt of a sitting wearer: over both thighs, and down from the knees to its hem"""
