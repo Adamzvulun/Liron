@@ -167,8 +167,9 @@ Each guild has ranks, and there are achievements across Waymark.
 Download my data and Delete my account are in Settings, under Account.
 
 - **Download my data:** Saves one file with your progress, reviews, room and notes, yours to keep.
-- **Not in the file:** The crash log isn’t in it, and neither are chats, which Waymark doesn’t save.
+- **Your chats:** Whole chats aren’t saved, so they aren’t in it. The last 3 things you said to each regular at the inn are, and so is your line in each Coach’s tip kept for practice.
 - **Delete my account:** Removes your account, progress, reviews, room and notes for good. It asks for your password and the word DELETE first, and can’t be undone.
 
+- The crash log isn’t in the downloaded file.
 - Your friends keep their own things and lose you from their list.
 - Songs you added, and words or lyrics you fixed or pasted, stay in the shared songs without your name.

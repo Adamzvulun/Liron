@@ -1,7 +1,7 @@
 // The logic of a chat at the inn (E17, ADR 0038): who you can sit with, what's sent to the
 // partner function, and how a finished chat changes the Arabic progress. The screen is InnChat.
 import type { CoachTip, InnChatAsk, InnTurn } from '../../../core/partner.ts';
-import type { ArabicProgress } from '../progress.ts';
+import { TOLD_KEPT, type ArabicProgress } from '../progress.ts';
 import { REGULARS, regularStatus, type Regular } from '../questline.ts';
 import { inHebrewVowelled } from '../marks.ts';
 import { LETTERS } from '../letters.ts';
@@ -76,7 +76,7 @@ export function lineInHebrew(line: string): string {
     .join(' ');
 }
 
-/** The progress after a chat: your name, the last 3 things you said to them, the count. */
+/** The progress after a chat: your name, the last TOLD_KEPT things you said to them, the count. */
 export function afterChat(
   p: ArabicProgress,
   r: Regular,
@@ -85,7 +85,7 @@ export function afterChat(
   const yours = turns.filter((t) => t.who === 'you').map((t) => t.text.slice(0, 160));
   if (!yours.length) return p;
   const key = String(r.number);
-  const told = [...(p.chat.told[key] ?? []), ...yours].slice(-3);
+  const told = [...(p.chat.told[key] ?? []), ...yours].slice(-TOLD_KEPT);
   return {
     ...p,
     chat: {

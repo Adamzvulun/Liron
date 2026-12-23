@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GuideChapter } from '../src/core/subject.ts';
 import { fill } from '../src/core/guide/numbers.ts';
-import { SONG_CHAPTER } from '../src/subjects/arabic/progress.ts';
+import { SONG_CHAPTER, TOLD_KEPT } from '../src/subjects/arabic/progress.ts';
 import { GUIDEBOOK, INTRODUCTIONS, PLACE_CARDS, WELCOME } from '../src/core/guide/words.ts';
 
 // Every word the guide says, on one page for Adam to read in one go (#413). The page is made
@@ -71,6 +71,10 @@ describe('the guide’s words page (#413)', () => {
 
   it('names the chapter that opens the singer’s corner as the code sets it (#974)', async () => {
     expect(await page()).toContain(`opens after chapter ${SONG_CHAPTER} of the Long Road In`);
+  });
+
+  it('says how many of your lines each regular keeps, as the code does (#974)', async () => {
+    expect(await page()).toContain(`The last ${TOLD_KEPT} things you said to each regular`);
   });
 
   it('speaks of the world, not the software', async () => {

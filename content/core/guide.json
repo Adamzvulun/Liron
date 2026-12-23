@@ -322,8 +322,8 @@
                 "text": "Saves one file with your progress, reviews, room and notes, yours to keep."
               },
               {
-                "title": "Not in the file",
-                "text": "The crash log isn’t in it, and neither are chats, which Waymark doesn’t save."
+                "title": "Your chats",
+                "text": "Whole chats aren’t saved, so they aren’t in it. The last 3 things you said to each regular at the inn are, and so is your line in each Coach’s tip kept for practice."
               },
               {
                 "title": "Delete my account",
@@ -331,6 +331,7 @@
               }
             ],
             "facts": [
+              "The crash log isn’t in the downloaded file.",
               "Your friends keep their own things and lose you from their list.",
               "Songs you added, and words or lyrics you fixed or pasted, stay in the shared songs without your name."
             ]
