@@ -1,8 +1,9 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
-import { endKept } from './accounts.ts';
+import { endKept, savePassword } from './accounts.ts';
 import { supabase } from './supabase.ts';
+import { useTitle } from '../useTitle.ts';
 import { GateScene } from './GateScene.tsx';
 import { MIN_PASSWORD, passwordProblem, passwordRefused } from './password.ts';
 import { PasswordField } from './PasswordField.tsx';
@@ -18,6 +19,7 @@ import './auth.css';
 
 /** The gates, and one panel in front of them. */
 function Gate({ title, children }: { title: string; children: ReactNode }) {
+  useTitle(title);
   return (
     <main className="auth">
       <GateScene />
@@ -183,7 +185,10 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
     }
     setBusy(true);
     setError(null);
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error } = await savePassword(supabase, password).catch((e: unknown) => {
+      console.error('Waymark: saving the password failed', e);
+      return { error: { code: undefined } };
+    });
     setBusy(false);
     // A password Supabase refuses says why, as Settings does (review, 2026-11-19). Other
     // refusals keep this screen's own words: "sign out and in" means nothing on an invite link.

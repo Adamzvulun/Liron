@@ -76,6 +76,14 @@
         "title": "Guidebook",
         "tour": "Show me around again",
         "go": "Take me there",
+        "kept": "Kept by Nour, the lamplighter.",
+        "groups": {
+          "city": "The city",
+          "guilds": "The guilds",
+          "earn": "What you earn",
+          "know": "Good to know"
+        },
+        "facts": "Good to know",
         "chapters": [
           {
             "id": "way",

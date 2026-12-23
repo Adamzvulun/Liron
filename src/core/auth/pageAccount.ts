@@ -1,4 +1,4 @@
-import { isSwitching } from './accounts.ts';
+import { isDropped, isSwitching } from './accounts.ts';
 
 // A page is for one account for as long as it lives (#1142). What it has read, and what waits to
 // be saved, is that account's, so under another one it sends nothing and starts afresh.
@@ -32,11 +32,16 @@ function signedFor(headers: HeadersInit | undefined): string {
 /**
  * The `fetch` of the one Supabase client: every read and write goes through here, so none leaves
  * signed for another account, also before the page has heard of the change. Only reading who a
- * token is (`GET /auth/…`, which a switch does) is let through.
+ * token is (`GET /auth/…`, which a switch does) and ending a switch's dropped sign-in are let
+ * through.
  */
 export const pageFetch: typeof fetch = async (input, init) => {
   const sub = owner && signedFor(init?.headers);
   const reads = (init?.method ?? 'GET') === 'GET' && String(input).includes('/auth/v1/');
-  if (sub && !reads && !isPageAccount(sub)) throw new Error('This page is for another account');
+  const ends =
+    String(input).includes('/auth/v1/logout?scope=local') &&
+    isDropped(new Headers(init?.headers).get('Authorization'));
+  if (sub && !reads && !ends && !isPageAccount(sub))
+    throw new Error('This page is for another account');
   return fetch(input, init);
 };

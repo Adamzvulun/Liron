@@ -56,6 +56,12 @@ Spoken Palestinian Arabic is learned here, the letters first and then the words.
 
 Buttons: Show me around again · Take me there
 
+Kept by Nour, the lamplighter.
+
+Headings: The city · The guilds · What you earn · Good to know
+
+Over a page’s facts: Good to know
+
 ### Finding your way
 
 The square always says what to do next: under the top bar on a phone, and in Quests on a wide screen.

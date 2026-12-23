@@ -75,6 +75,11 @@ export interface SubjectInfo {
    * from its saved state and the cards the platform hands it. Async so it loads lazily.
    */
   ledger?: (state: unknown, look: LedgerLook) => Promise<LedgerAnswer>;
+  /**
+   * Whether a round that can be challenged with is open, from its saved state (#1000). Only a
+   * subject with scored rounds has one.
+   */
+  challenges?: (state: unknown) => Promise<boolean>;
   /** Its part of the milestone check, loaded when the check opens (docs/game/milestone-check.md). */
   milestone?: () => Promise<MilestoneKit>;
   /**
