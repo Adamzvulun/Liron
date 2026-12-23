@@ -23,7 +23,7 @@ import type { PlaceId } from './city/painter.js';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
 import { Link } from './Link.tsx';
-import { navigate, usePath } from './router.ts';
+import { navigate, usePath, useSearch } from './router.ts';
 import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
@@ -108,6 +108,7 @@ const FriendHouse = lazy(() => views().then((m) => ({ default: m.FriendHouse }))
 const PartyFeed = lazy(() => views().then((m) => ({ default: m.PartyFeed })));
 const ChestShelf = lazy(() => views().then((m) => ({ default: m.ChestShelf })));
 const HouseBackdrop = lazy(() => views().then((m) => ({ default: m.HouseBackdrop })));
+const CornerRoom = lazy(() => views().then((m) => ({ default: m.CornerRoom })));
 const HouseRoom = lazy(() => views().then((m) => ({ default: m.HouseRoom })));
 const MarketBackdrop = lazy(() => views().then((m) => ({ default: m.MarketBackdrop })));
 const BoardBackdrop = lazy(() => views().then((m) => ({ default: m.BoardBackdrop })));
@@ -417,6 +418,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     [userId, myName],
   );
   const path = usePath();
+  const query = useSearch();
   // Asked once a session (ADR 0067); /admin opens the sheet for a listed account only.
   const listed = useAdminListed(supabase);
   const [keeperOpened, setKeeperOpened] = useState(false);
@@ -719,6 +721,26 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             </Suspense>
           </PlaceBoundary>
         </PlaceScreen>
+        {celebrations}
+      </>
+    );
+  }
+  // Your House from the corner (#1015), look only, until it takes the house's place (#1029).
+  // While the profile is on its way it waits, so the old house isn't shown first; if the records
+  // can't be read, the old house says so.
+  if (
+    place === 'house' &&
+    (state.profile || !state.error) &&
+    new URLSearchParams(query).get('view') === 'corner'
+  ) {
+    const opening = <p className="place__loading">Opening the doors…</p>;
+    return (
+      <>
+        <PlaceBoundary key="corner">
+          <Suspense fallback={opening}>
+            {state.profile ? <CornerRoom onLoad={readHome} look={state.profile.avatar} /> : opening}
+          </Suspense>
+        </PlaceBoundary>
         {celebrations}
       </>
     );

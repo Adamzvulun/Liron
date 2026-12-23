@@ -193,59 +193,9 @@ def put(c,S,**f):
     for n,(px,py,rz,k,g) in f.items():
         S[n]=(px,py)
         with c.at(px,py,rz,k): g()
-def drum(r,h,cc,a0=-5,a1=185,n=40,hole=None):
-    """the inside of a round stone wall"""
-    v=[];f=[]
-    for i in range(n+1): a=R(a0+(a1-a0)*i/n); v+=[(r*math.cos(a),r*math.sin(a),0),(r*math.cos(a),r*math.sin(a),h)]
-    for i in range(n): f.append((2*i,2*i+1,2*i+3,2*i+2))
-    add(v,f,cc,1,0,True); q2=random.Random(8); used=[]
-    for _ in range(420):
-        a=q2.uniform(a0+3,a1-3); z=q2.uniform(.3,min(h,8)-.4)
-        if any(abs(a-b)<8 and abs(z-d)<.75 for b,d in used): continue
-        used.append((a,z))
-        for da,dz in((0,0),(2.6,.3),(5.0,0))[:q2.choice((1,2,2,3))]: A=a+da; box((r-.03)*math.cos(R(A)),(r-.03)*math.sin(R(A)),z+dz,.62*q2.uniform(.8,1.1),.08,.25,tint(cc,.87),.45,rz=A+90)
 def key(k=1):
     """a straight key on its board"""
     with at(k=k): box(0,0,0,.9,.42,.07,DARK); box(-.02,0,.16,.62,.07,.05,GOLD,.8); [box(x,0,.07,.07,.12,.1,GOLD,.6) for x in(-.2,.1)]; cyl(.32,0,.1,.03,.1,GOLD,n=10,lw=.5); cyl(.34,0,.21,.1,.05,'#22140E',n=16,lw=.8)
-def desk():
-    table(2.5,1.05,.85); box(0,-.44,.55,2.2,.06,.28,WOOD,.8); [ball(x,-.5,.69,.05,GOLD,lw=.6) for x in(-.6,.6)]
-    with at(.35,-.12,.97): key(1.15)
-    paper(-.65,-.1,.97,.72,.55,8,4); candle(-.98,.3,.97,.26); lathe(.95,.28,.97,[(.12,0),(.14,.04),(.05,.08),(.05,.2)],GOLD,14,lw=.7); lathe(.95,.28,1.17,[(.2,.0),(.22,.12),(.01,.2)],TEAL,16,lw=.8); stool(-.1,-1.0,.5,.32,TEAL)
-def signal():
-    for a in(90,210,330): beam((.75*math.cos(R(a)),.75*math.sin(R(a)),0),(.1*math.cos(R(a)),.1*math.sin(R(a)),1.25),.09,DARK)
-    cyl(0,0,1.2,.16,.12,GOLD,n=16)
-    with at(0,0,1.85,-42): 
-        lathe(0,.45,0,[(.5,0),(.52,.12),(.52,.8),(.46,.95)],TEAL,28,rot=(90,0,0)); lathe(0,-.42,0,[(.56,0),(.6,.06),(.56,.14)],GOLD,28,rot=(90,0,0)); disc(0,-.56,0,.5,.04,'#FFE08A'); 
-        for z in(-.3,-.1,.1,.3): box(0,-.62,z-.03,2*math.sqrt(.25-z*z),.05,.07,'#3B2A20',.5)
-        box(0,.15,.5,.34,.34,.2,TEAL,.8); tube([(.5,.1,.2),(.78,.1,.15),(.78,.1,-.15),(.5,.1,-.2)],.045,GOLD,lw=.7)
-def ground():
-    """the Signal Tower's ground floor: the stair and its letter lamps climb the round wall"""
-    c=Cam(p=30,ortho=9.2 if P else 18.6); r=6.4 if P else 9.4; cx,cy=(390,985) if P else (960,1015); x0,y0=c.G(cx,cy); st='#BDB0A0'; S={}; lamps=[]; h=12.0
-    a0,a1,top=((50,106,3.9) if P else (28,112,3.1)); n=26
-    with at(x0,y0):
-        drum(r,h,st)
-        for i in range(n):
-            a=a0+(a1-a0)*i/n; b=a+(a1-a0)/n; z=top*(i+1)/n; ri,ro=r-1.5,r; v=[(q_*math.cos(R(t)),q_*math.sin(R(t)),zz) for zz in(max(0,z-.55) if i>2 else 0,z) for q_,t in((ri,a),(ro,a),(ro,b),(ri,b))]; add(v,[(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],'#D9CBB4',.8)
-        ae=a1+(19 if P else 13); v=[(q_*math.cos(R(t)),q_*math.sin(R(t)),zz) for zz in(top-.55,top) for t in [a1+(ae-a1)*j/4 for j in range(5)] for q_ in(r-1.7,r)]; m=5
-        add(v,[(2*j,2*j+2,2*j+3,2*j+1)[::-1] for j in range(4)][::1]+[(10+2*j,10+2*j+1,10+2*j+3,10+2*j+2) for j in range(4)]+[(2*j,10+2*j,12+2*j,2*j+2) for j in range(4)]+[(8,18,19,9),(0,1,11,10)],'#D9CBB4',.8)
-        for i in range(0,n+1,3): a=a0+(a1-a0)*i/n; z=top*i/n; q_=r-1.42; cyl(q_*math.cos(R(a)),q_*math.sin(R(a)),z,.045,.85,DARK,n=8,lw=.6)
-        tube([((r-1.42)*math.cos(R(a0+(a1-a0)*i/n)),(r-1.42)*math.sin(R(a0+(a1-a0)*i/n)),top*i/n+.85) for i in range(n+1)],.05,GOLD,lw=.8)
-        am=(a1+ae)/2
-        with at((r-.05)*math.cos(R(am)),(r-.05)*math.sin(R(am)),top,am-90):
-            plate(0,-.04,0,arch(0,0,1.9,2.35,.1),[],.2,tint(st,.72)); plate(0,-.12,0,arch(0,0,1.45,2.05,.1),[],.1,'#FFC24D',em=.5)
-            for x in(-.54,-.27,0,.27,.54): box(x,-.24,0,.08,.08,2.0-.9*x*x,'#3B2A20',.7)
-            for z in(.55,1.35): box(0,-.27,z,1.45,.06,.09,'#3B2A20',.7)
-        for i in range(8):
-            t=(i+.4)/8; a=a0+(a1-a0)*t; z=top*t+1.95; q_=r-.55; X,Y=q_*math.cos(R(a)),q_*math.sin(R(a)); lit=i<5
-            with at(X,Y,z,a-90): tube([(0,.55,.55),(0,.0,.62),(0,-.05,.4)],.035,'#3B2A20',lw=.6); cyl(0,-.05,.3,.12,.12,'#3B2A20',n=10,lw=.6)
-            with at(X,Y-.05,z): lathe(0,0,-.36,[(.01,0),(.24,.08),(.36,.36),(.24,.62),(.1,.68)],'#FFD36A' if lit else '#8C8078',12,em=.75 if lit else 0,smooth=False)
-            p=c.px((x0+X,y0+Y-.05,z)); lamps.append((round(p[0]),round(p[1]),lit))
-        for a,z in ((150,1.8),(163,3.6)) if not P else (): 
-            with at((r-.05)*math.cos(R(a)),(r-.05)*math.sin(R(a)),0,a-90): window(0,-.02,z,.7,1.3,'#FFC24D',DARK)
-    S['lamps']=lamps; x,y=c.G(395,1075) if P else c.G(960,790); round_rug(x,y,2.6 if P else 2.9,'#1F6E78','#2A8C96',GOLD)
-    if P: put(c,S,lessons=(200,1255,18,1.3,desk),instant=(600,1255,0,1.3,signal))
-    else: put(c,S,lessons=(430,790,22,1.2,desk),instant=(1500,800,0,1.3,signal))
-    boards('#A9704A'); return c,SUN,S
 def lectern():
     FLAT(0,0,0,[(.5,0),(.5,.12),(.16,.24),(.13,.95),(.2,1.05)],WOOD,n=8)
     with at(0,0,1.12,0,1,24): box(0,0,0,1.35,.95,.1,WOOD); box(0,-.5,.0,1.35,.08,.17,DARK); book(0,0,.1,1.15,.75,TEAL)
