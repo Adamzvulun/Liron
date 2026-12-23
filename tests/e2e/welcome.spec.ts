@@ -229,7 +229,7 @@ for (const { size, widths } of [
   });
 }
 
-test('with text at 200%, “every” and “Headphones” are not cut in two at 320 px (#1180)', async ({
+test('with text at 200%, “every” and “Headphones” and “Questions” are not cut in two at 320 px, in high contrast too (#1180)', async ({
   page,
 }) => {
   test.skip(test.info().project.name !== 'phone', 'sets its own narrow size; one run is enough');
@@ -240,18 +240,22 @@ test('with text at 200%, “every” and “Headphones” are not cut in two at 
   await page.goto('/welcome/');
   await page.evaluate(() => document.fonts.ready);
   await page.getByRole('button', { name: 'Open all' }).click();
-  for (const [where, word] of [
-    ['h1', 'every'],
-    ['details p', 'Headphones'],
-  ] as const) {
-    const lines = await page.locator(where, { hasText: word }).evaluate((el, word) => {
-      const node = el.firstChild as Text;
-      const range = document.createRange();
-      range.setStart(node, node.data.indexOf(word));
-      range.setEnd(node, node.data.indexOf(word) + word.length);
-      return range.getClientRects().length;
-    }, word);
-    expect.soft(lines, `lines that “${word}” is on`).toBe(1);
+  for (const forcedColors of ['none', 'active'] as const) {
+    await page.emulateMedia({ forcedColors });
+    for (const [where, word] of [
+      ['h1', 'every'],
+      ['details p', 'Headphones'],
+      ['.sign', 'Questions'],
+    ] as const) {
+      const lines = await page.locator(where, { hasText: word }).evaluate((el, word) => {
+        const node = el.firstChild as Text;
+        const range = document.createRange();
+        range.setStart(node, node.data.indexOf(word));
+        range.setEnd(node, node.data.indexOf(word) + word.length);
+        return range.getClientRects().length;
+      }, word);
+      expect.soft(lines, `lines that “${word}” is on, forced colors ${forcedColors}`).toBe(1);
+    }
   }
 });
 
@@ -482,6 +486,12 @@ for (const { outcome, status: code, says } of [
     await expect(form.getByRole('status')).toHaveText(says);
     expect(['the button', 'the answer'], 'focus after the answer').toContain(await focused());
     expect(asked, 'requests sent').toBe(1);
+    // The guard against a double send is lifted, so a failed request can be tried again.
+    await expect(form.getByRole('button')).not.toHaveAttribute('aria-disabled');
+    if (code !== 200) {
+      await form.getByRole('button').press('Enter');
+      await expect.poll(() => asked, 'requests sent on trying again').toBe(2);
+    }
   });
 }
 

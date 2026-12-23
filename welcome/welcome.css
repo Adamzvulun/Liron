@@ -1090,6 +1090,13 @@ details p {
     padding: 12px 26px;
   }
 
+  /* Large text on a narrow screen: a long word needs the room, as it does in the drawn frame. */
+  @media (max-width: 19em) {
+    .sign {
+      padding-inline: 0.17em;
+    }
+  }
+
   .tab {
     border: 0;
     padding-inline: 9px;
