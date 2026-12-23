@@ -39,6 +39,11 @@ function away([x = 0, y = 0]: Point, ring: Point[]) {
 const onStage = ([x = -1, y = -1]: Point) => x >= 0 && x <= 1920 && y >= 0 && y <= 1080;
 
 describe("the square's stage (#1040)", () => {
+  it('lists every place of layout.ts, and the Arena', () => {
+    const { stage: found } = places.square as { stage?: { places: object } };
+    expect(Object.keys(found?.places ?? {}).sort()).toEqual([...ids].sort());
+  });
+
   it.each(ids)('%s has an outline, a sign spot and a path to its door', (id) => {
     const { outline, sign, path } = stage.places[id];
     expect(outline.length).toBeGreaterThan(2);
