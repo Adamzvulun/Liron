@@ -151,7 +151,7 @@ test('with text at 200%, nothing scrolls sideways at 320, 375 or 861 px and the 
   page,
 }) => {
   test.skip(test.info().project.name !== 'phone', 'sets its own narrow sizes; one run is enough');
-  // The browser's own text size setting, at twice its usual 16 px.
+  // Text at twice its usual 16 px, by the test protocol: close to the browser's setting, not the same.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.enable');
   await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
@@ -675,6 +675,60 @@ test('a double click begun on the button does not untick the consent it lands on
   await words.click();
   await expect(box).not.toBeChecked();
 });
+
+// The second tap, wherever the refusal has moved the page to. As a phone may report it (both taps
+// single, `mouse.click`) and as a computer does (`mouse.dblclick`, the second one counted).
+for (const [wrong, label] of [
+  ['   ', 'refused by the page'],
+  ['', 'refused by the browser'],
+] as const) {
+  for (const twice of ['two single taps', 'a double click']) {
+    test(`${twice} on the button, the name ${label}: focus stays on the name (#1254)`, async ({
+      page,
+    }) => {
+      let asked = 0;
+      await page.route('**/api/testing', async (route) => {
+        asked++;
+        await route.fulfill({ status: 200, json: { ok: true } });
+      });
+      await page.setViewportSize({ width: 320, height: 360 }); // the name is far above the button
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('/welcome/');
+      await page.evaluate(() => document.fonts.ready);
+      const form = page.locator('form#join-form');
+      const name = form.getByLabel('Name', { exact: true });
+      await name.fill(wrong);
+      await form.getByLabel('Email', { exact: true }).fill('dana@example.com');
+      await form.getByLabel(/I agree that Waymark may store the details/).check();
+      const button = form.getByRole('button');
+      await button.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await button.hover();
+      const box = await button.boundingBox();
+      if (!box) throw new Error('no button');
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      if (twice === 'a double click') await page.mouse.dblclick(x, y);
+      else {
+        // A finger on the phone, which has a touch screen; each tap counts as the first.
+        const touch = test.info().project.name === 'phone';
+        const press = () => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+        await press();
+        await press();
+      }
+      await expect(name).toBeFocused();
+      if (wrong) {
+        await expect(name).toHaveAccessibleDescription('Type your name. Spaces alone don’t count.');
+      }
+      await expect(form.getByLabel(/I agree that Waymark/), 'consent').toBeChecked();
+      expect(asked, 'requests sent').toBe(0);
+      // A later tap is the visitor's own, at the very same spot too: it takes the focus off the name.
+      await page.waitForTimeout(450);
+      await page.mouse.click(x, y);
+      await expect(name).not.toBeFocused();
+      await form.getByLabel('Email', { exact: true }).click();
+      await expect(form.getByLabel('Email', { exact: true })).toBeFocused();
+    });
+  }
+}
 
 test('two fast clicks on the consent box itself both count (#1213)', async ({ page }) => {
   await page.goto('/welcome/');
