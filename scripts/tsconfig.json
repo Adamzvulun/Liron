@@ -27,6 +27,7 @@
     "../supabase/races",
     "../vitest.races.config.ts",
     "../tests",
+    "../src/core/places/places-startup.d.ts",
     "."
   ],
   "exclude": ["../tests/e2e/place-picture"]

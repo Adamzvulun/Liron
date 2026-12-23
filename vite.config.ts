@@ -44,16 +44,55 @@ const signInFiles: Plugin = {
   },
 };
 
+type Picture = { file: string; width: number; height: number };
+
+/**
+ * `virtual:places-startup`: what the startup script needs of the places' pictures (#1047). Their
+ * stations, outlines and cut-outs stay in places.json, for the place that uses them; only the
+ * square, which opens with the app, has its stage here, and only where it is imported.
+ */
+export function startupList(json: string) {
+  const places = JSON.parse(json) as Record<
+    string,
+    { ground: string; pictures: Picture[]; stage?: unknown }
+  >;
+  const list = Object.fromEntries(
+    Object.entries(places).map(([id, { ground, pictures }]) => [
+      id,
+      {
+        ground,
+        pictures: pictures.map(({ file, width, height }) => ({ file, width, height })),
+      },
+    ]),
+  );
+  return `export default ${JSON.stringify(list)};
+export const squareStage = ${JSON.stringify(places.square?.stage ?? null)};`;
+}
+
+export const placesStartup: Plugin = {
+  name: 'places-startup',
+  resolveId: (id) => (id === 'virtual:places-startup' ? '\0places-startup' : undefined),
+  load(id) {
+    if (id !== '\0places-startup') return;
+    const file = resolve(import.meta.dirname, 'src/assets/places/places.json');
+    this.addWatchFile(file);
+    return startupList(readFileSync(file, 'utf8'));
+  },
+};
+
 // A regular responsive website: no PWA plugin, no service worker (ADR 0005).
 export default defineConfig({
   // The error log says which release a crash came from (ADR 0058).
   define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [
     react(),
+    placesStartup,
     { name: 'site-url', transformIndexHtml: (html) => html.replaceAll('%SITE%', siteUrl()) },
     signInFiles,
   ],
   build: {
+    // A small lit cut-out would otherwise be written into the startup script as text.
+    assetsInlineLimit: (file) => (file.endsWith('.avif') ? false : undefined),
     // The landing page (welcome/) is a second page beside the app: plain HTML, no React.
     rolldownOptions: {
       input: { main: resolve('index.html'), welcome: resolve('welcome/index.html') },

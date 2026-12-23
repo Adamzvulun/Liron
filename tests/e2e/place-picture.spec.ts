@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
+import { placesStartup } from '../../vite.config.ts';
 import type { Page } from '@playwright/test';
 import { build, preview, type PreviewServer } from 'vite';
 import { expect, test } from './fixtures.ts';
@@ -16,7 +17,7 @@ let address: string;
 test.beforeAll(async () => {
   out = mkdtempSync(join(tmpdir(), 'place-picture-'));
   const config = { configFile: false, root, logLevel: 'error', build: { outDir: out } } as const;
-  await build({ ...config, plugins: [react()] });
+  await build({ ...config, plugins: [react(), placesStartup] });
   server = await preview({ ...config, preview: { port: 0 } });
   address = String(server.resolvedUrls?.local[0]);
 });

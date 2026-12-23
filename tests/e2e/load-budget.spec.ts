@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
+import places from '../../src/assets/places/places.json' with { type: 'json' };
 
 // The speed budget (#137, #315; the numbers and how to read them are in docs/process/CI.md).
 // Four things a player feels, each with a ceiling: how soon the square is drawn, how soon a
@@ -69,7 +70,12 @@ test('the first visit downloads no more script than the budget', () => {
   const html = readFileSync('dist/index.html', 'utf8');
   const src = /<script type="module"[^>]* src="([^"]+)"/.exec(html)?.[1];
   if (!src) throw new Error('no startup script in dist/index.html');
-  const kb = gzipSync(readFileSync(`dist${src}`)).length / 1000;
+  const script = readFileSync(`dist${src}`, 'utf8');
+  // A place's outlines, cut-outs and stations load with the place (#1047): no picture written in
+  // as text, and not the list art/draw.py writes, which its hash of the scripts would give away.
+  expect(script).not.toContain('data:image/avif');
+  expect(script).not.toContain(places.court.hash);
+  const kb = gzipSync(script).length / 1000;
   console.log(`startup script ${kb.toFixed(1)} kB gzipped`);
   expect(kb).toBeLessThanOrEqual(STARTUP_KB);
 });

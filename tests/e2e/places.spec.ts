@@ -146,6 +146,7 @@ test.describe('places in the city (#25)', () => {
     await page.goto('/nowhere');
     await expect(page.getByRole('heading', { name: 'Lost?' })).toBeVisible();
     await expect(page).toHaveTitle('Lost? – Waymark');
+    await expect(page.locator('.place-picture img')).toBeAttached();
     await page.getByRole('link', { name: 'Back to the square' }).click();
     await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
   });
