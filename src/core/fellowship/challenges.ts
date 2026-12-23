@@ -37,7 +37,8 @@ export interface Challenge {
   sent: string;
 }
 
-export type ChallengeProblem = 'not-friends' | 'open' | 'daily-limit' | 'closed' | 'failed';
+export type ChallengeProblem =
+  'not-friends' | 'open' | 'daily-limit' | 'closed' | 'sample' | 'failed';
 
 export class ChallengeError extends Error {
   constructor(readonly problem: ChallengeProblem) {

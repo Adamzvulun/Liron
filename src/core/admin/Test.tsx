@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
 import { PLACE_PATHS } from '../city/layout.ts';
+import { samplesShown, setSamples } from '../fellowship/samples.ts';
 import { practiceHref, putAt, unlockAll, type TestSubject } from './test.ts';
 
 /** What is being asked to confirm: the index of a step, the start or everything. */
@@ -40,6 +41,8 @@ export function TestView({
   onDo,
   onDoor,
   onLevel,
+  samples = false,
+  onTakeAway,
 }: {
   roads: TestSubject[] | null | 'error';
   at: string;
@@ -54,6 +57,9 @@ export function TestView({
   onDo: (n: number | 'all') => void;
   onDoor: (d: string) => void;
   onLevel: (l: string) => void;
+  /** Whether the sample friends are on. */
+  samples?: boolean;
+  onTakeAway?: () => void;
 }) {
   if (roads === null) return <p className="place__loading">Loading the roads…</p>;
   if (roads === 'error') return <p role="alert">Couldn’t load the roads. Try again later.</p>;
@@ -84,7 +90,7 @@ export function TestView({
           <Confirm
             text={
               asking === 'all'
-                ? 'Finish every step of every road?'
+                ? 'Finish every step of every road? Sample friends and challenges will show too, for you only.'
                 : `Send ${s.place} back to the very start?`
             }
             onYes={() => onDo(asking === 'all' ? 'all' : 0)}
@@ -110,6 +116,11 @@ export function TestView({
             >
               Unlock everything
             </button>
+            {samples && (
+              <button type="button" className="admin__tab" disabled={busy} onClick={onTakeAway}>
+                Take the samples away
+              </button>
+            )}
           </>
         )}
       </div>
@@ -202,7 +213,11 @@ const loadRoads = (): Promise<TestSubject[]> =>
     ),
   );
 
-export function Test({ client = supabase }: { client?: Pick<SupabaseClient, 'rpc'> | null }) {
+export function Test({
+  client = supabase,
+}: {
+  client?: Pick<SupabaseClient, 'rpc' | 'auth'> | null;
+}) {
   const [roads, setRoads] = useState<TestSubject[] | null | 'error'>(null);
   const [at, setAt] = useState('');
   const [asking, setAsking] = useState<Asking>(null);
@@ -212,6 +227,18 @@ export function Test({ client = supabase }: { client?: Pick<SupabaseClient, 'rpc
   const [door, setDoor] = useState('');
   const [level, setLevel] = useState('1');
   const [focus, setFocus] = useState<string | null>(null);
+  const [samples, setShown] = useState(false);
+  useEffect(() => {
+    if (!client) return;
+    let live = true;
+    samplesShown(client).then(
+      (on) => live && setShown(on),
+      (e: unknown) => console.warn('samples: the switch couldn’t be read', e),
+    );
+    return () => {
+      live = false;
+    };
+  }, [client]);
   useEffect(() => {
     let live = true;
     loadRoads().then(
@@ -245,7 +272,14 @@ export function Test({ client = supabase }: { client?: Pick<SupabaseClient, 'rpc
     try {
       if (n === 'all') {
         await unlockAll(client, roads);
-        setSaid('Done: every step of every road is finished.');
+        // Only once every road is saved.
+        const on = await setSamples(client, true);
+        if (on) setShown(true);
+        setSaid(
+          on
+            ? 'Done: every step of every road is finished. Sample friends and challenges now show on this device, for you only.'
+            : 'Done: every step of every road is finished. This browser couldn’t switch the samples on.',
+        );
       } else {
         await putAt(client, s, n);
         setSaid(
@@ -259,8 +293,21 @@ export function Test({ client = supabase }: { client?: Pick<SupabaseClient, 'rpc
     }
     setBusy(false);
   };
+  const takeAway = async () => {
+    if (!client || busy) return;
+    setSaid(null);
+    setFailed(null);
+    if (await setSamples(client, false)) {
+      setShown(false);
+      setSaid('Done: the samples are gone.');
+      // Its button leaves with them.
+      setFocus('test-all');
+    } else setFailed('Couldn’t take the samples away. Try again.');
+  };
   return (
     <TestView
+      samples={samples}
+      onTakeAway={() => void takeAway()}
       roads={client ? roads : 'error'}
       at={s?.id ?? at}
       asking={asking}
