@@ -152,8 +152,7 @@ html {
   --text-xl: var(--title-xl);
 }
 
-.arabic .lesson__start .btn,
-.arabic__chat-who button {
+.arabic .lesson__start .btn {
   --text-lg: var(--title-button);
 }
 

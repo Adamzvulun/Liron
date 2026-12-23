@@ -103,12 +103,12 @@ for (const width of [412, 1280])
 
 /** At 320 and 412: nothing scrolls sideways or sticks out of its card, and no word of an answer,
     a title or a phrase spills or breaks. A title or a phrase may break at a hyphen (#1186), and so
-    may a meaning to pick, which is set to hyphenate. `about` keeps only the faults it matches. */
-async function fits(page: Page, step: string, about = /./) {
+    may an answer that matches `hyphenates`. `about` keeps only the faults it matches. */
+async function fits(page: Page, step: string, about = /./, hyphenates = ':not(*)') {
   for (const width of [412, 320]) {
     await page.setViewportSize({ width, height: 839 });
     await page.evaluate(() => document.fonts.ready);
-    const faults = await page.evaluate(() => {
+    const faults = await page.evaluate((hyphenates) => {
       const found: string[] = [];
       const over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
       if (over > 0) {
@@ -141,13 +141,13 @@ async function fits(page: Page, step: string, about = /./) {
             const lines = new Set(rects.map((r) => Math.round(r.top))).size;
             // A hyphen the browser draws has a box of its own: one box a line is a bare cut.
             // Any other answer's word may not be cut even at a hyphen (#997).
-            const whole = box.matches('button:not(.is-meanings button)');
+            const whole = box.matches('button') && !box.matches(hyphenates);
             if (lines > 1 && (whole || rects.length === lines))
               found.push(`broken word: ${word[0]}`);
           }
       }
       return found;
-    });
+    }, hyphenates);
     const kept = faults.filter((fault) => about.test(fault));
     expect.soft(kept, `${step} at ${width}`).toEqual([]);
   }
@@ -311,7 +311,8 @@ test('the coffee corner’s long phrases fit at 200% text (#1186)', async ({ pag
     await expect(answered).toBeVisible();
     const meaning = (await answered.textContent()) ?? '';
     seen.push(meaning);
-    await fits(page, `answer ${i}: ${meaning}`);
+    // A meaning to pick is set to hyphenate.
+    await fits(page, `answer ${i}: ${meaning}`, /./, '.is-meanings button');
     await page.getByRole('button', { name: 'Next', exact: true }).click();
   }
   await expect(page.getByText('Say it · 1 of 15')).toBeVisible();

@@ -83,8 +83,7 @@
 }
 
 /* A long name in a button can never push the page sideways (#1186). */
-.arabic .lesson__start .btn,
-.arabic__chat-who button {
+.arabic .lesson__start .btn {
   overflow-wrap: anywhere;
 }
 
