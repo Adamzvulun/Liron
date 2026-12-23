@@ -193,6 +193,24 @@ test('with text at 200%, nothing scrolls sideways at 320 or 375 px and the form 
   }
 });
 
+test('with text at 200%, the skip link shows nothing until it has focus (#1180)', async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== 'phone', 'sets its own narrow size; one run is enough');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.enable');
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/welcome/');
+  await page.evaluate(() => document.fonts.ready);
+  const link = page.getByRole('link', { name: 'Skip to the content' });
+  const box = () => link.evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
+  expect((await box()).bottom, 'how far it shows').toBeLessThanOrEqual(0);
+  await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+  await expect(link).toBeInViewport({ ratio: 1 });
+});
+
 test('under reduced motion nothing animates, and Nour still walks', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/welcome/');
