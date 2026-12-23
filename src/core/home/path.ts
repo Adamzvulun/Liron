@@ -31,7 +31,7 @@ export function findPath(open: Open, from: Cell, to: Cell): Cell[] | null {
   const h = ([x, y]: Cell) => Math.abs(x - to[0]) + Math.abs(y - to[1]);
   const came = new Map<string, Cell>();
   const cost = new Map<string, number>([[key(...from), 0]]);
-  // The room has at most 60 cells: a sorted array is a fine queue.
+  // The room has at most 140 cells: a sorted array is a fine queue.
   const queue: { cell: Cell; f: number; n: number }[] = [{ cell: from, f: h(from), n: 0 }];
   let order = 0;
   for (;;) {

@@ -24,6 +24,14 @@ The two rooms of the Caravanserai also give each picture `boxes` (what each thin
 
 **After any edit to an `art/*.py` file, redraw every place listed in `places.json`** (and after one to `toon.py`, the people too, below). `tests/places-pictures.test.ts` compares the hashes and fails until you do.
 
+Your House from the corner has its own command, which takes no name and draws the walls for every wallpaper, the floor for every floor style and the lamp's light into `src/assets/corner/`:
+
+```bash
+~/.venvs/waymark-art/bin/python art/corner/draw.py
+```
+
+Run it after any edit to `art/ink.py`, `art/toon.py` or `art/corner/draw.py`; `tests/corner-pictures.test.ts` fails until you do. A new wallpaper or floor in `content/core/home.json` needs its colors there first.
+
 `art/draw.py wares` draws the Market's wares as cut-outs into `art/out/` (not in git). The app has no use for them yet.
 
 ## The people's parts
@@ -80,5 +88,6 @@ Colors of its own are `PLACES` in the script, written as in `model.py`, each `co
 | `inn_rooms.py` | the Caravanserai's two rooms |
 | `places.py`, `toon.py` | the buildings; the model kit and camera |
 | `ink.py` | inks and colors the render |
+| `corner/draw.py` | the command for Your House from the corner |
 | `lit.py` | cuts out what lights up: on the square, and the courtyard's gate and milestones |
 | `people/model.py`, `people/flat.py`, `people/parts.py` | the people as models; a model to flat shapes; the command |
