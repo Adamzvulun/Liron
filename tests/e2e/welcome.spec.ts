@@ -85,7 +85,7 @@ test('Sign in leads to the login form', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
-test('the page has its buttons and the sign-up form, and asks Supabase for nothing', async ({
+test('the page has its four stops, buttons and sign-up form, and asks Supabase for nothing', async ({
   page,
 }) => {
   const asked: string[] = [];
@@ -93,6 +93,18 @@ test('the page has its buttons and the sign-up form, and asks Supabase for nothi
     if (r.url().startsWith(FAKE_SUPABASE_URL)) asked.push(r.url());
   });
   await page.goto('/welcome/');
+  await test.step('the trail has its four stops, each with a signboard and a waymark', async () => {
+    const stops = page.locator('main .leg');
+    await expect(stops).toHaveCount(4);
+    await expect(page.locator('main .leg .sign')).toHaveText([
+      'Why I built this',
+      'What’s different here',
+      'Join the private testing',
+      'Questions',
+    ]);
+    await expect(page.locator('main .leg .stone')).toHaveCount(4);
+    await expect(page.locator('.diff dt')).toHaveCount(6);
+  });
   // One main button on the first screen, to the form; Sign in is a quiet link beside the name.
   await expect(page.getByRole('link', { name: 'Join the private testing' })).toHaveAttribute(
     'href',
@@ -120,33 +132,18 @@ test('the page has its buttons and the sign-up form, and asks Supabase for nothi
   expect(asked).toEqual([]);
 });
 
-for (const [name, width] of [
-  ['a 320 px phone', 320],
-  ['a 375 px phone', 375],
-  ['1280 px at 200% zoom (640 px)', 640],
-] as const) {
-  test(`no sideways scroll on ${name}`, async ({ page }) => {
+test('no sideways scroll at 320 px, at 375 px, or at 1280 px with 200% zoom (640 px)', async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== 'phone', 'sets its own narrow sizes; one run is enough');
+  for (const width of [320, 375, 640]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/welcome/');
     const wide = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
-    expect(wide).toBe(false);
-  });
-}
-
-test('the trail has its four stops, each with a signboard and a waymark', async ({ page }) => {
-  await page.goto('/welcome/');
-  const stops = page.locator('main .leg');
-  await expect(stops).toHaveCount(4);
-  await expect(page.locator('main .leg .sign')).toHaveText([
-    'Why I built this',
-    'What’s different here',
-    'Join the private testing',
-    'Questions',
-  ]);
-  await expect(page.locator('main .leg .stone')).toHaveCount(4);
-  await expect(page.locator('.diff dt')).toHaveCount(6);
+    expect.soft(wide, `sideways scroll at ${width} px`).toBe(false);
+  }
 });
 
 test('under reduced motion nothing animates, and Nour still walks', async ({ page }) => {
@@ -164,7 +161,7 @@ test('under reduced motion nothing animates, and Nour still walks', async ({ pag
   expect(moving).toBe(0);
 });
 
-test('the FAQ: nine questions, Open all, and a question opens from the keyboard', async ({
+test('the FAQ: nine questions, Open all, a question opens from the keyboard, and print opens all', async ({
   page,
 }) => {
   await page.goto('/welcome/');
@@ -187,6 +184,13 @@ test('the FAQ: nine questions, Open all, and a question opens from the keyboard'
   // Opening them one by one flips the button too.
   for (let i = 0; i < 9; i++) await items.nth(i).locator('summary').click();
   await expect(page.getByRole('button', { name: 'Close all' })).toBeVisible();
+  await test.step('printing opens every answer', async () => {
+    // Shut them all first: print must open them itself.
+    await page.getByRole('button', { name: 'Close all' }).click();
+    await expect(items.locator('p:visible')).toHaveCount(0);
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('.window details p:visible')).toHaveCount(9);
+  });
 });
 
 test.describe('without JavaScript', () => {
@@ -202,12 +206,6 @@ test.describe('without JavaScript', () => {
     await page.getByText('Is it free?').click();
     await expect(page.getByText('There’s nothing to pay for')).toBeVisible();
   });
-});
-
-test('printing opens every answer', async ({ page }) => {
-  await page.goto('/welcome/');
-  await page.emulateMedia({ media: 'print' });
-  await expect(page.locator('.window details p:visible')).toHaveCount(9);
 });
 
 test('axe finds nothing wrong', async ({ page }) => {

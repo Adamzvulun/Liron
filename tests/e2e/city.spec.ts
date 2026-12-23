@@ -6,6 +6,8 @@ test.describe('the city square (#24)', () => {
   test('shows every place with its plaque, and your character', async ({ page }) => {
     await signedIn(page);
     await page.goto('/');
+    await expect(page).toHaveTitle('Waymark');
+    await expect(page.getByRole('heading', { level: 1, name: 'Waymark' })).toBeVisible();
     for (const name of ['Signal Tower', 'Caravanserai', 'Notice Board', 'Your House', 'Market']) {
       await expect(page.getByRole('heading', { name })).toBeVisible();
     }
@@ -14,7 +16,8 @@ test.describe('the city square (#24)', () => {
     await expect(page.getByRole('link', { name: 'The Arena' })).toBeVisible();
   });
 
-  test('fills the window without distortion', async ({ page }) => {
+  test('on a wide screen, fills the window without distortion, with no dock', async ({ page }) => {
+    test.skip(test.info().project.name === 'phone', 'sets its own wide sizes; one run is enough');
     await signedIn(page);
     for (const size of [
       { width: 1366, height: 768 },
@@ -32,6 +35,12 @@ test.describe('the city square (#24)', () => {
       expect(box.y).toBeLessThanOrEqual(0.5);
       expect(box.x + box.width).toBeGreaterThanOrEqual(size.width - 0.5);
       expect(box.y + box.height).toBeGreaterThanOrEqual(size.height - 0.5);
+      // Wide screens have no dock (the square is loaded once the name shows).
+      await page.getByText('Adam', { exact: true }).waitFor();
+      await expect(
+        page.getByRole('navigation', { name: 'Places' }),
+        `a dock at ${size.width}×${size.height}`,
+      ).toHaveCount(0);
     }
   });
 
@@ -52,6 +61,7 @@ test.describe('the city square (#24)', () => {
   test('an upright phone fills the height, pans from the compass, and has a dock', async ({
     page,
   }) => {
+    test.skip(test.info().project.name !== 'phone', 'sets its own phone size; one run is enough');
     await signedIn(page);
     await page.setViewportSize({ width: 412, height: 915 });
     await page.goto('/');
@@ -87,14 +97,6 @@ test.describe('the city square (#24)', () => {
     await dock.getByRole('link', { name: 'Quests' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Notice Board' })).toBeVisible();
     await expect(page.getByRole('link', { name: /Hear your first two sounds/ })).toBeVisible();
-  });
-
-  test('wide screens have no dock', async ({ page }) => {
-    await signedIn(page);
-    await page.setViewportSize({ width: 1366, height: 768 });
-    await page.goto('/');
-    await page.getByText('Adam', { exact: true }).waitFor();
-    await expect(page.getByRole('navigation', { name: 'Places' })).toHaveCount(0);
   });
 });
 

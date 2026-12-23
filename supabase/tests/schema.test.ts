@@ -16,6 +16,7 @@ import { subjectApi } from '../../src/core/progress/subjectApi.ts';
 import { supabaseStore } from '../../src/core/progress/supabaseStore.ts';
 import { loadPrivatePack } from '../../src/core/content/privateContent.ts';
 import { standInClient } from './standInClient.ts';
+import { everyRow } from '../../src/core/everyRow.fixture.ts';
 
 // Runs the real migrations in PGlite (Postgres compiled to WebAssembly, in-process) on top of a
 // small stand-in for Supabase's auth schema, then checks row-level security as each role.
@@ -1146,68 +1147,33 @@ describe('daily contracts (ADR 0032)', () => {
     expect(after.every((id) => id.startsWith('morse-words'))).toBe(true);
   });
 
-  it('counts a Long Copy and offers its contract only after one was played (#509)', async () => {
+  it('registers every template’s kind and requires_kind, and caps a song’s events (#505, #509, #519, #527)', async () => {
     expect(
       await rows(
-        `select t.gold, t.requires_kind, k.kind from contract_templates t
-           join subject_event_kinds k on k.subject_id = t.subject_id and k.kind = t.kind
-          where t.id = 'morse-long-copy'`,
+        `select t.id, w.kind from contract_templates t
+           cross join lateral (values (t.kind), (t.requires_kind)) as w(kind)
+          where w.kind is not null and not exists (
+            select 1 from subject_event_kinds k
+             where k.subject_id = t.subject_id and k.kind = w.kind)`,
       ),
-    ).toEqual([{ gold: 20, requires_kind: 'long-copy-round', kind: 'long-copy-round' }]);
-  });
-
-  it('counts Spell it rounds and offers its contract only after one was played (#519)', async () => {
-    expect(
-      await rows(
-        `select t.gold, t.target, t.requires_kind, k.kind from contract_templates t
-           join subject_event_kinds k on k.subject_id = t.subject_id and k.kind = t.kind
-          where t.id = 'arabic-spell'`,
-      ),
-    ).toEqual([{ gold: 15, target: 2, requires_kind: 'spell-round', kind: 'spell-round' }]);
-    await save('arabic', [{ kind: 'spell-round' }, { kind: 'spell-90' }]);
-    const own = (await rows(
-      `select kind from subject_events where user_id = $1 and subject_id = 'arabic'
-          and kind like 'spell-%' order by kind`,
-      [ADAM],
-    )) as { kind: string }[];
-    expect(own.map((r) => r.kind)).toEqual(['spell-90', 'spell-round']);
-    await rows(
-      `delete from subject_events where user_id = $1 and subject_id = 'arabic'
-          and kind like 'spell-%'`,
-      [ADAM],
+    ).toEqual([]);
+    // The drills' own contracts: each is offered only after its drill was played.
+    await everyRow(
+      [
+        ['morse-long-copy', 20, 1, 'long-copy-round', 'long-copy-round'],
+        ['arabic-spell', 15, 2, 'spell-round', 'spell-round'],
+        ['arabic-hear', 15, 2, 'hear-round', 'hear-round'],
+        ['arabic-song', 15, 2, 'song-open', 'song-line-kept'],
+      ] as const,
+      ([id]) => id,
+      async ([id, gold, target, requires_kind, kind]) => {
+        const found = await rows(
+          `select gold, target, requires_kind, kind from contract_templates where id = $1`,
+          [id],
+        );
+        expect.soft(found, id).toEqual([{ gold, target, requires_kind, kind }]);
+      },
     );
-  });
-
-  it('counts Hear it rounds and offers its contract only after one was finished (#505)', async () => {
-    expect(
-      await rows(
-        `select t.gold, t.target, t.requires_kind, k.kind from contract_templates t
-           join subject_event_kinds k on k.subject_id = t.subject_id and k.kind = t.kind
-          where t.id = 'arabic-hear'`,
-      ),
-    ).toEqual([{ gold: 15, target: 2, requires_kind: 'hear-round', kind: 'hear-round' }]);
-    await save('arabic', [{ kind: 'hear-round' }, { kind: 'hear-90' }]);
-    const own = (await rows(
-      `select kind from subject_events where user_id = $1 and subject_id = 'arabic'
-          and kind like 'hear-%' order by kind`,
-      [ADAM],
-    )) as { kind: string }[];
-    expect(own.map((r) => r.kind)).toEqual(['hear-90', 'hear-round']);
-    await rows(
-      `delete from subject_events where user_id = $1 and subject_id = 'arabic'
-          and kind like 'hear-%'`,
-      [ADAM],
-    );
-  });
-
-  it('counts a song’s three events, capped, and offers its contract after a song was opened (#527)', async () => {
-    expect(
-      await rows(
-        `select t.gold, t.target, t.requires_kind, k.kind from contract_templates t
-           join subject_event_kinds k on k.subject_id = t.subject_id and k.kind = t.kind
-          where t.id = 'arabic-song'`,
-      ),
-    ).toEqual([{ gold: 15, target: 2, requires_kind: 'song-open', kind: 'song-line-kept' }]);
     expect(
       await rows(
         `select kind, daily_cap from subject_event_kinds where kind like 'song-%' order by kind`,
@@ -1218,6 +1184,26 @@ describe('daily contracts (ADR 0032)', () => {
       { kind: 'song-review', daily_cap: 5 },
     ]);
   });
+
+  it('records the events of Spell it and Hear it rounds (#505, #519)', () =>
+    everyRow(
+      ['spell', 'hear'],
+      (drill) => drill,
+      async (drill) => {
+        const mine = `user_id = $1 and subject_id = 'arabic' and kind like '${drill}-%'`;
+        await save('arabic', [{ kind: `${drill}-round` }, { kind: `${drill}-90` }]);
+        const own = (await rows(`select kind from subject_events where ${mine} order by kind`, [
+          ADAM,
+        ])) as { kind: string }[];
+        expect
+          .soft(
+            own.map((r) => r.kind),
+            drill,
+          )
+          .toEqual([`${drill}-90`, `${drill}-round`]);
+        await rows(`delete from subject_events where ${mine}`, [ADAM]);
+      },
+    ));
 
   it('counts a Long Copy only once the Gatekeeper is passed (#509)', async () => {
     const own = () =>
