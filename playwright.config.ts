@@ -31,6 +31,7 @@ export const PHONE_SPECS = [
   'morse-hall',
   'morse-lesson',
   'morse-send',
+  'next-bar',
   'no-deck',
   'one-way-back',
   'place-picture',

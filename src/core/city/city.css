@@ -212,7 +212,7 @@
 }
 
 .city__dock {
-  order: 2;
+  order: 3;
   flex: none;
   display: grid;
   grid-template-columns: repeat(5, 1fr);

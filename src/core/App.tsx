@@ -27,6 +27,7 @@ import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
 import { Hud, QuestTracker } from './player/Hud.tsx';
+import { SquareNext } from './player/SquareNext.tsx';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
 import { cityErrands, useCompass, type CompassSources } from './player/compass.ts';
@@ -949,6 +950,16 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (path !== '/' && path !== ADMIN_PATH) return <Lost />;
   return (
     <City
+      bar={
+        !state.error && (
+          <SquareNext
+            today={state.today}
+            subjects={subjects}
+            compass={compass}
+            contracts={state.contracts}
+          />
+        )
+      }
       subjects={subjects}
       look={state.profile?.avatar}
       lit={lit}
@@ -988,8 +999,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
               : undefined
           }
           state={state}
-          subjects={subjects}
-          compass={compass}
           onGoalChange={player.setDailyGoal}
         />
         <Announcement client={supabase ?? null} />

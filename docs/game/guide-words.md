@@ -58,7 +58,7 @@ Buttons: Show me around again · Take me there
 
 ### Finding your way
 
-The square always says what to do next: under the top bar on a phone, and in Quests on a wide screen.
+The square always says what to do next: in the bar at the bottom, with Go to take you there.
 
 - Each guild has a road, a story walked one step at a time.
 - The first step shown is from the guild you practiced last, unless that guild has no new step for you.

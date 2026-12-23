@@ -1,0 +1,448 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
+import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
+import { QUESTS_BUTTON } from './quests.ts';
+import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
+import { MORSE_ROAD, morseRoad, morseSeed } from '../../src/subjects/morse/road.ts';
+
+/*
+ * The square's Next bar (#1010). Names assumed:
+ * - the bar: navigation "Next on your road", on phone and computer;
+ * - "Go" in it: a link or button whose name starts with "Go";
+ * - computer only, in the bar: a button "Quests · n" (or "n quests"), with aria-expanded;
+ * - its panel: today's QuestTracker, region "Quests"; n = the links it lists;
+ * - a phone: no such button; the dock's "Quests" link goes to the board.
+ */
+
+const onPhone = () => test.info().project.name === 'phone';
+const bar = (page: Page) => page.getByRole('navigation', { name: 'Next on your road' });
+const goIn = (page: Page) =>
+  bar(page)
+    .getByRole('link', { name: /^Go\b/ })
+    .or(bar(page).getByRole('button', { name: /^Go\b/ }));
+const questsButton = (page: Page) => page.getByRole('button', { name: QUESTS_BUTTON });
+const panel = (page: Page) => page.getByRole('region', { name: 'Quests' });
+const board = (page: Page) =>
+  page.getByRole('navigation', { name: 'Places' }).getByRole('link', { name: 'Quests' });
+/** "chapter 1" in "Signal Tower, chapter 1" or "Signal Tower · Chapter 1: Embers". */
+const chapter = (n: number) => new RegExp(`chapter ${n}(?!\\d)`, 'i');
+
+const KEY_STEP = 'Key your first letters on the brass key.';
+const LAMP_STEP = 'Light the next lamp: learn R.';
+
+interface Seed {
+  /** Read each time it is asked, so a test can move the player on. */
+  morse?: object;
+  arabic?: object;
+  /** Subjects with saved progress, the one practiced last first. */
+  practiced?: string[];
+}
+
+/** A signed-in player with a saved state of their own in each hall. */
+async function player(page: Page, seed: Seed = {}, extras: Extras = {}) {
+  await signedIn(page, [], [], null, [], extras);
+  await page.route('**/rest/v1/subject_progress*', (route) => {
+    const id = new URL(route.request().url()).searchParams.get('subject_id')?.replace(/^eq\./, '');
+    if (!id) {
+      return route.fulfill({
+        json: (seed.practiced ?? []).map((subject_id) => ({ subject_id })),
+      });
+    }
+    const state = id === 'morse' ? seed.morse : seed.arabic;
+    if (!state) return route.fallback();
+    const row = { xp: 0, minutes: 0, state };
+    const single = route.request().headers()['accept']?.includes('vnd.pgrst.object');
+    return route.fulfill({ json: single ? row : [row] });
+  });
+}
+
+/** Something on every row: a chest, the milestone check and a shield that saved the streak. */
+const EVERYTHING: Extras = {
+  chests: [{ id: 'c1', kind: 'brass', source: 'streak', source_key: '2026-11-02:7' }],
+  ledger: { days: [{ day: '2020-01-01', minutes: 10 }] },
+  milestone: { checks: [], saved: [] },
+  today: { streak_shields: 2, shielded_days: 1 },
+};
+
+async function box(locator: Locator) {
+  const b = await locator.boundingBox();
+  if (!b) throw new Error(`not on screen: ${locator.toString()}`);
+  return { ...b, right: b.x + b.width, bottom: b.y + b.height };
+}
+
+async function thumbSized(target: Locator) {
+  const b = await box(target);
+  expect(b.width).toBeGreaterThanOrEqual(44);
+  expect(b.height).toBeGreaterThanOrEqual(44);
+}
+
+test('the bar says the hall, the chapter and the next step, and Go opens it, there and back', async ({
+  page,
+}) => {
+  const morse = { unlocked: 3, runs: 2 };
+  await player(page, { morse, practiced: ['morse'] });
+  await page.goto('/');
+  await expect(goIn(page)).toBeVisible();
+  await expect(bar(page)).toContainText('Signal Tower');
+  await expect(bar(page)).toContainText(chapter(1));
+  await expect(bar(page)).toContainText(LAMP_STEP);
+  // One step, not a list: the other road is behind Quests.
+  await expect(bar(page)).not.toContainText('Caravanserai');
+  // The bottom of the window, and on a phone right over the dock.
+  const at = await box(bar(page));
+  expect(at.y).toBeGreaterThan((page.viewportSize()?.height ?? 0) / 2);
+  await goIn(page).click();
+  await expect(page).toHaveURL(/\/signal-tower\?open=koch$/);
+  // The step is done in the hall: back on the square the bar has moved on.
+  Object.assign(morse, { unlocked: 6, runs: 3 });
+  await page.goBack();
+  await expect(bar(page)).toContainText(KEY_STEP);
+  await goIn(page).click();
+  await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
+  await page.goBack();
+  await expect(bar(page)).toContainText(KEY_STEP);
+});
+
+test('a double tap on Go opens the step once: one Back returns to the square', async ({ page }) => {
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] });
+  await page.goto('/');
+  await goIn(page).dblclick();
+  await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(goIn(page)).toBeVisible();
+});
+
+test('the chapter follows the player into chapter 2', async ({ page }) => {
+  const state = morseSeed(MORSE_ROAD.findIndex((s) => s.chapter === 2) + 1) as object;
+  const now = morseRoad(state, {
+    today: '2026-11-02',
+    due: 0,
+    licensee: true,
+    partner: 'ready',
+  }).now;
+  if (now.kind !== 'step') throw new Error('the seed has no next step');
+  await player(page, { morse: state, practiced: ['morse'] });
+  await page.goto('/');
+  await expect(goIn(page)).toBeVisible();
+  await expect(bar(page)).toContainText(chapter(2));
+  await expect(bar(page)).toContainText(now.step.invite);
+});
+
+test('the road practiced last has the bar; the other road’s step is one tap further', async ({
+  page,
+}) => {
+  await player(page, {
+    morse: { unlocked: 6, runs: 3 },
+    arabic: arabicSeed(2) as object,
+    practiced: ['arabic', 'morse'],
+  });
+  await page.goto('/');
+  await expect(goIn(page)).toBeVisible();
+  await expect(bar(page)).toContainText('Caravanserai');
+  await expect(bar(page)).not.toContainText('Signal Tower');
+  if (onPhone()) await board(page).click();
+  else await questsButton(page).click();
+  const other = panel(page).getByRole('link', { name: /Signal Tower(?! contract)/ });
+  await expect(other).toContainText(KEY_STEP);
+  await other.click();
+  await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
+  // The station has its own way back to the hall; Back takes us to the square (or the board).
+  await page.goto('/');
+  // Back on the square the panel is closed, and the bar is as it was.
+  await expect(bar(page)).toContainText('Caravanserai');
+  await expect(panel(page)).toBeHidden();
+});
+
+test('with every road walked, the bar offers tonight’s line, names no chapter, and Go works', async ({
+  page,
+}) => {
+  await player(page, {
+    morse: morseSeed(MORSE_ROAD.length) as object,
+    arabic: arabicSeed(ARABIC_ROAD.length) as object,
+    practiced: ['morse', 'arabic'],
+  });
+  await page.goto('/');
+  await expect(goIn(page)).toBeVisible();
+  await expect(bar(page)).toContainText('Signal Tower');
+  // Today's line while the tower's contract is unpaid.
+  await expect(bar(page)).toContainText('Tonight: a contract is waiting in the tower.');
+  await expect(bar(page)).not.toContainText(/chapter|undefined|null/i);
+  await goIn(page).click();
+  await expect(page).toHaveURL(/\/signal-tower(\?|$)/);
+});
+
+test('a first visit: past the first page, the bar offers the first step', async ({ page }) => {
+  await player(page, {}, { firstPage: true });
+  await page.goto('/');
+  await page
+    .getByRole('dialog', { name: 'Waymark' })
+    .getByRole('button', { name: 'Look around the square first' })
+    .click();
+  await expect(goIn(page)).toBeVisible();
+  await expect(bar(page)).toContainText('Signal Tower');
+  await expect(bar(page)).toContainText(chapter(1));
+  await expect(bar(page)).toContainText('Hear your first two sounds, K and M.');
+  await goIn(page).click();
+  await expect(page).toHaveURL(/\/signal-tower\?open=koch$/);
+});
+
+test('every quest and note from before is still reachable, and the daily goal shows once', async ({
+  page,
+}) => {
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] }, EVERYTHING);
+  await page.goto('/');
+  await expect(goIn(page)).toBeVisible();
+  // The hourglass is the goal's one home on the square.
+  const hourglass = page.getByRole('button', { name: /^Daily goal/ });
+  await expect(hourglass).toHaveCount(1);
+  await expect(page.getByText(/daily goal/i).filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Show|Hide) the other/ })).toHaveCount(0);
+  if (onPhone()) {
+    await expect(questsButton(page)).toHaveCount(0);
+    await board(page).click();
+    await expect(page).toHaveURL(/\/notice-board$/);
+  } else {
+    await questsButton(page).click();
+    await expect(panel(page)).toBeVisible();
+    await expect(panel(page)).not.toContainText(/daily goal|minutes today/i);
+    await expect(panel(page).getByRole('progressbar')).toHaveCount(0);
+    await expect(hourglass).toHaveCount(1);
+  }
+  const rows = panel(page).getByRole('link');
+  await expect(rows.filter({ hasText: KEY_STEP })).toBeVisible();
+  await expect(rows.filter({ hasText: /Caravanserai.*Step 1 of/ })).toBeVisible();
+  await expect(rows.filter({ hasText: 'A chest is waiting at the Notice Board.' })).toBeVisible();
+  await expect(rows.filter({ hasText: /milestone check/ })).toBeVisible();
+  await expect(panel(page).getByText('A streak shield saved your 2-day streak')).toBeVisible();
+  if (onPhone()) {
+    // The board keeps its full list, the goal and each contract.
+    await expect(rows.filter({ hasText: 'Daily goal' })).toBeVisible();
+    await expect(panel(page).getByRole('link', { name: /contract/i })).toHaveCount(3);
+    await expect(page.getByRole('region', { name: 'Chests' })).toBeVisible();
+  } else {
+    await expect(rows.filter({ hasText: '0 of 3 done today' })).toContainText('gold left to earn');
+    // The button says how many the panel holds.
+    await expect(questsButton(page)).toHaveAccessibleName(
+      new RegExp(`(^|\\D)${await rows.count()}(\\D|$)`),
+    );
+    await rows.filter({ hasText: 'A chest is waiting' }).click();
+    await expect(page.getByRole('region', { name: 'Chests' })).toContainText('Brass chest');
+  }
+});
+
+test('on a computer, Quests opens and closes from the keyboard, and Go follows it', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'no keyboard on the phone');
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] });
+  await page.goto('/');
+  await expect(goIn(page)).toBeVisible();
+  const button = questsButton(page);
+  await expect(panel(page)).toBeHidden();
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel(page)).toBeVisible();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  // Escape from inside the panel too.
+  await panel(page).getByRole('link').first().focus();
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toBeHidden();
+  await expect(button).toBeFocused();
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  // The button closes what it opened, and keeps the focus.
+  await page.keyboard.press('Enter');
+  await expect(panel(page)).toBeVisible();
+  await button.click();
+  await expect(panel(page)).toBeHidden();
+  await expect(button).toBeFocused();
+  // Read left to right: Quests, then Go.
+  await page.keyboard.press('Tab');
+  await expect(goIn(page)).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(button).toBeFocused();
+  await thumbSized(button);
+  await thumbSized(goIn(page));
+  await goIn(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
+});
+
+test('while the roads load there is no dead Go; then the bar arrives', async ({ page }) => {
+  await player(page);
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route('**/rest/v1/subject_progress*', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto('/');
+  await expect(page.getByLabel('Gold: 31')).toBeAttached();
+  await expect(goIn(page)).toHaveCount(0);
+  arrive();
+  await expect(goIn(page)).toBeVisible();
+});
+
+test('on a computer, roads that fail to load leave no Go, and the quests stay reachable', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'a phone has the dock’s Quests, as today');
+  await player(page);
+  await page.route('**/rest/v1/subject_progress*', (route) =>
+    route.fulfill({ status: 500, json: { message: 'down' } }),
+  );
+  await page.goto('/');
+  await questsButton(page).click();
+  // Each hall's plain line, and the contracts.
+  await expect(panel(page).getByRole('link', { name: /Signal Tower/ })).toBeVisible();
+  await expect(panel(page).getByRole('link', { name: /Caravanserai/ })).toBeVisible();
+  await expect(panel(page).getByRole('link', { name: /Contracts/ })).toBeVisible();
+  await expect(goIn(page)).toHaveCount(0);
+});
+
+test('Nour rings the bar, and her card leaves it in sight', async ({ page }) => {
+  await player(page, { morse: { unlocked: 3, runs: 2 } }, { guideSeen: [] });
+  await page.goto('/');
+  const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
+  await expect(nour.getByRole('status')).toHaveText(/what to do next/);
+  await expect(goIn(page)).toBeVisible();
+  await expect(bar(page)).toHaveCSS('outline-style', 'solid');
+  const [card, ringed] = [await box(nour), await box(bar(page))];
+  const overlaps =
+    card.x < ringed.right &&
+    card.right > ringed.x &&
+    card.y < ringed.bottom &&
+    card.bottom > ringed.y;
+  expect(overlaps, 'Nour’s card covers the bar').toBe(false);
+  await nour.getByRole('button', { name: 'Next' }).click();
+  await expect(bar(page)).toHaveCSS('outline-style', 'none');
+});
+
+/** A long name and big numbers, which make the top bar as tall as it gets. */
+const OLD_HAND: Extras = {
+  name: 'Bartholomew-Maximilian Featherstonehaugh',
+  gold: 999999,
+  gems: 99999,
+  today: {
+    streak: 1365,
+    streak_shields: 2,
+    minutes: 120,
+    goal_minutes: 60,
+    goal_reached: true,
+  },
+  chests: Array.from({ length: 12 }, (_, i) => ({
+    id: `c${i}`,
+    kind: 'brass',
+    source: 'streak',
+    source_key: `2026-11-02:${i}`,
+  })),
+};
+
+/** The signs under the bar. A panning square can bring any sign over it, so there only height counts. */
+const coveredSigns = async (page: Page) =>
+  page.evaluate(
+    (at) => {
+      const view = document.querySelector('.city__view') as HTMLElement;
+      const pans = view.scrollWidth > view.clientWidth + 1;
+      return [...document.querySelectorAll('.city__plaque')]
+        .filter((sign) => {
+          const s = sign.getBoundingClientRect();
+          const level = s.top < at.bottom && s.bottom > at.y;
+          return level && (pans || (s.left < at.right && s.right > at.x));
+        })
+        .map((sign) => sign.textContent);
+    },
+    await box(bar(page)),
+  );
+
+for (const [width, height, phone] of [
+  [360, 640, true],
+  [412, 839, true],
+  [1280, 720, false],
+] as const) {
+  for (const [who, extras] of [
+    ['a player', {}],
+    ['an old hand with a long name', OLD_HAND],
+  ] as const) {
+    test(`at ${width}x${height} the bar covers no sign, for ${who}`, async ({ page }) => {
+      test.skip(onPhone() !== phone, 'each size on its own device');
+      await page.setViewportSize({ width, height });
+      await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] }, extras);
+      await page.goto('/');
+      await expect(goIn(page)).toBeVisible();
+      await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+      await page.evaluate(() => document.fonts.ready);
+      await expect(page.locator('.city__plaque')).toHaveCount(6);
+      await expect.poll(() => coveredSigns(page)).toEqual([]);
+      const at = await box(bar(page));
+      expect(at.x).toBeGreaterThanOrEqual(0);
+      expect(at.right).toBeLessThanOrEqual(width);
+      expect(at.bottom).toBeLessThanOrEqual(height);
+      await thumbSized(goIn(page));
+      if (phone) {
+        const dock = await box(page.getByRole('navigation', { name: 'Places' }));
+        expect(at.bottom).toBeLessThanOrEqual(dock.y + 1);
+      } else {
+        await thumbSized(questsButton(page));
+      }
+    });
+  }
+}
+
+test('at 1280x720 the bar covers no friend’s name tag', async ({ page }) => {
+  test.skip(onPhone(), 'on a phone the bar has its own row');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const friends = Array.from({ length: 8 }, (_, i) =>
+    friendCard(`00000000-0000-0000-0000-0000000000f${i}`, `Friend ${i}`),
+  );
+  await player(
+    page,
+    { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
+    { fellowship: { friends } },
+  );
+  await page.goto('/');
+  await expect(goIn(page)).toBeVisible();
+  const tags = page.locator('.city__friend-name');
+  await expect(tags).toHaveCount(8);
+  const at = await box(bar(page));
+  for (const tag of await tags.all()) {
+    const t = await box(tag);
+    const covered = t.x < at.right && t.right > at.x && t.y < at.bottom && t.bottom > at.y;
+    expect(covered, `the bar covers ${await tag.textContent()}`).toBe(false);
+  }
+});
+
+test('at 320 px with 200% text the bar fits: the whole step, and Go to tap', async ({ page }) => {
+  test.skip(!onPhone(), 'the narrowest phone');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] });
+  await page.goto('/');
+  await expect(goIn(page)).toBeVisible();
+  // Twice the city's own 112.5%.
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await expect(bar(page)).toContainText(KEY_STEP);
+  const at = await box(bar(page));
+  expect(at.x).toBeGreaterThanOrEqual(0);
+  expect(at.right).toBeLessThanOrEqual(320);
+  const go = await box(goIn(page));
+  expect(go.x).toBeGreaterThanOrEqual(at.x);
+  expect(go.right).toBeLessThanOrEqual(at.right);
+  await thumbSized(goIn(page));
+  // Nothing in it is cut off.
+  const cut = await bar(page).evaluate((el) =>
+    [el, ...el.querySelectorAll('*')]
+      .filter(
+        (e) =>
+          !e.closest('.visually-hidden') &&
+          e.clientWidth > 0 &&
+          (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) &&
+          getComputedStyle(e).overflow !== 'visible',
+      )
+      .map((e) => e.className),
+  );
+  expect(cut).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await goIn(page).click();
+  await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
+});

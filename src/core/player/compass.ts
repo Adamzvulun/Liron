@@ -16,6 +16,8 @@ export interface CompassLine {
   href: string;
   /** What to do now. */
   text: string;
+  /** The chapter of the step to do now; none once the road is walked, and on an errand. */
+  chapter?: number;
   /** Where the player stands: "Step 14 of 74". An errand has none. */
   progress?: string;
   /** A step the road is waiting on, said plainly. */
@@ -118,6 +120,7 @@ function line(f: Found, first: boolean): CompassLine {
     color: subject.guildColor,
     href: doorHref(subject, now.kind === 'step' ? now.step.door : now.door),
     text: now.kind === 'step' ? now.step.invite : now.line,
+    ...(now.kind === 'step' && { chapter: now.step.chapter }),
     progress: road.position
       ? `Step ${road.position.index + 1} of ${road.steps}`
       : `${road.questline}: the road is walked`,

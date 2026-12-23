@@ -11,6 +11,7 @@ import { PlacePicture } from '../places/PlacePicture.tsx';
 import type { PlaceId } from '../places/pictures.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { Button } from '../ui/Button.tsx';
+import { NextBar } from '../ui/NextBar.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
 import { SIGN, shapes, spotStyle } from './layout.ts';
 import { StationSign, type HallStation } from './StationSign.tsx';
@@ -159,26 +160,25 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
       </div>
 
       {next && (
-        <div className="hall-next wood-board">
-          <span className="hall-sign__badge" aria-hidden="true">
-            {next.icon}
-          </span>
-          <div className="hall-next__words">
-            {next.story ? (
+        <NextBar
+          icon={next.icon}
+          heading={
+            next.story ? (
               <Button kind="quiet" className="hall-next__chapter" onClick={() => setPanel('story')}>
                 <span className="hall-next__name">{next.chapter}</span>
               </Button>
             ) : (
               <p className="hall-next__chapter hall-next__name">{next.chapter}</p>
-            )}
-            <p className="hall-next__line">{next.line}</p>
-          </div>
+            )
+          }
+          line={next.line}
+        >
           {next.onGo && (
             <Button className="hall-next__go" onClick={next.onGo}>
               Go
             </Button>
           )}
-        </div>
+        </NextBar>
       )}
 
       {(panel === 'rank' || panel === 'story') && (

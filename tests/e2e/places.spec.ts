@@ -70,7 +70,10 @@ test.describe('places in the city (#25)', () => {
     test(`the phone’s square holds still while a ${lines}-line step loads (#1127)`, async ({
       page,
     }) => {
-      test.skip(test.info().project.name !== 'phone', 'the line is in the phone’s top bar only');
+      test.skip(
+        test.info().project.name !== 'phone',
+        'a computer’s bar lies over the square, so it can’t move it',
+      );
       await page.setViewportSize({ width, height: 839 });
       await signedIn(page);
       let load = () => {};
@@ -89,12 +92,12 @@ test.describe('places in the city (#25)', () => {
       // styles come with her card, so they're added here.
       await page.addStyleTag({ path: 'src/core/guide/guide.css' });
       await page.evaluate(() => (document.documentElement.dataset.guidePoint = 'compass'));
-      const room = page.locator('.hud__compass');
+      const room = page.locator('.square-next');
       await expect(room).toHaveCSS('outline-style', 'none');
       load();
       await expect(next).toBeVisible();
       await expect(room).toHaveCSS('outline-style', 'solid');
-      const text = await next.getByRole('link').evaluate((el) => {
+      const text = await next.locator('.hall-next__line').evaluate((el) => {
         const range = document.createRange();
         range.selectNodeContents(el);
         const rects = [...range.getClientRects()];
@@ -106,7 +109,7 @@ test.describe('places in the city (#25)', () => {
         };
       });
       expect(text.rows).toBe(lines);
-      // In the middle of its button, one line or two (the font sits a pixel or so high).
+      // In the middle of its own box, one line or two (the font sits a pixel or so high).
       expect(Math.abs(text.above - text.below)).toBeLessThan(2);
       // A line that pushes the square down moves the signs from under a player’s thumb.
       expect(await square.boundingBox()).toEqual(before);

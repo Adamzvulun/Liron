@@ -218,7 +218,7 @@ test.describe('the city square (#24)', () => {
     await page.clock.install();
     await page.goto('/');
     const roads = page.getByRole('navigation', { name: 'Next on your road', includeHidden: true });
-    await expect(roads).toContainText('Signal Tower: ');
+    await expect(roads).toContainText('Signal Tower');
     const before = (await roads.textContent()) ?? '';
     await page.locator('a.city__place--tower').focus();
     await page.keyboard.press('Enter');
@@ -234,7 +234,7 @@ test.describe('the city square (#24)', () => {
       readAgain: async () => {
         lost = true;
         pay();
-        await expect(roads).not.toContainText('Signal Tower: ');
+        await expect(roads).not.toContainText('Signal Tower');
       },
     };
   }

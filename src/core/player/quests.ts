@@ -117,3 +117,21 @@ export function contractQuests(
     };
   });
 }
+
+/**
+ * The rows of the Quests list. The Notice Board (`full`) has every contract and the daily goal; on
+ * the square the hourglass is the goal's one home (#965).
+ */
+export function questRows(
+  subjects: readonly SubjectInfo[],
+  goalMinutes: number,
+  compass: readonly CompassLine[] | undefined,
+  contracts: TodaysContracts | null,
+  full: boolean,
+): Quest[] {
+  const lines = todaysQuests(subjects, goalMinutes, compass);
+  return [
+    ...(full ? lines : lines.filter((q) => q.giver !== 'Daily goal')),
+    ...contractQuests(subjects, contracts, full),
+  ];
+}

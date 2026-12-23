@@ -139,6 +139,7 @@ export function City({
   subjects,
   look = DEFAULT_LOOK,
   children,
+  bar,
   lit = [],
   event = null,
   friends = [],
@@ -149,6 +150,8 @@ export function City({
   /** The player's avatar; the default traveller until the profile loads. */
   look?: Look;
   children?: ReactNode;
+  /** The next step's bar: over the square's foot, and on a phone in its own row above the dock. */
+  bar?: ReactNode;
   /** Buildings whose lamps light up now: a step on their road was just done (task 4.6). */
   lit?: readonly PlaceId[];
   /** The world event on today, which dresses the square (task 4.4). */
@@ -267,6 +270,9 @@ export function City({
           {event && <Bunting name={event.name} colors={event.colors} />}
           {friends.slice(0, FRIEND_SPOTS.length).map((f, i) => {
             const spot = FRIEND_SPOTS[i] as (typeof FRIEND_SPOTS)[number];
+            // A computer's Next bar lies over the square's foot (#1010): nobody stands so low
+            // that it covers their name. The picture has nobody in it, so nothing drawn moves.
+            const feetY = pan ? spot.feetY : Math.min(spot.feetY, 905);
             return (
               <Link
                 key={f.id}
@@ -275,7 +281,7 @@ export function City({
                 aria-label={`${f.name}, a friend: visit their house`}
                 style={{
                   left: spot.x - (AVATAR_BOX.width / 2) * FRIEND_SCALE,
-                  top: spot.feetY - AVATAR_BOX.feetY * FRIEND_SCALE,
+                  top: feetY - AVATAR_BOX.feetY * FRIEND_SCALE,
                 }}
               >
                 <Avatar
@@ -343,6 +349,7 @@ export function City({
         </nav>
       )}
       <div className="city__overlay">{children}</div>
+      {bar}
     </main>
   );
 }
