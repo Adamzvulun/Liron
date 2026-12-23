@@ -1,8 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 
 /** Sends one admin rpc; any error throws, so a failed call is never shown as done. */
 export async function send(
-  client: Pick<SupabaseClient, 'rpc'>,
+  client: Pick<Db, 'rpc'>,
   fn: string,
   args?: Record<string, unknown>,
   signal?: AbortSignal,

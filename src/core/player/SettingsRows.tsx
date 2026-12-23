@@ -110,6 +110,7 @@ export function ActionRow({
   note,
   danger = false,
   busy = false,
+  disabled = false,
   onClick,
 }: {
   title: string;
@@ -118,6 +119,8 @@ export function ActionRow({
   danger?: boolean;
   /** Waiting for an answer: it refuses presses and keeps the keyboard's place. */
   busy?: boolean;
+  /** Takes no press for now, and there is no place to keep. */
+  disabled?: boolean;
   onClick: () => void;
 }) {
   const id = useId();
@@ -128,6 +131,7 @@ export function ActionRow({
         className={`settings__press${danger ? ' settings__press--danger' : ''}`}
         aria-describedby={id}
         {...(busy && { 'aria-busy': true, 'aria-disabled': true })}
+        disabled={disabled}
         onClick={busy ? undefined : onClick}
       >
         {title}

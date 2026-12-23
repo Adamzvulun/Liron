@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { subjects } from '../subjects/index.ts';
 import { GOODBYE_KEY, supabaseAccount } from './account/account.ts';
+import { isPageAccount } from './auth/pageAccount.ts';
 import { inviteCode, supabaseInvites } from './auth/invites.ts';
 import { WaymarkPost } from './auth/Scenes.tsx';
 import { missingConfig, supabase } from './auth/supabase.ts';
@@ -52,10 +53,11 @@ import { eventOn } from './events.ts';
 import { stepWatcher } from './player/stepsDone.ts';
 import { subjectApi } from './progress/subjectApi.ts';
 import { supabaseStore } from './progress/supabaseStore.ts';
-import { switcher } from './auth/accounts.ts';
+import { endKept, savePassword, switcher } from './auth/accounts.ts';
 import { browserPackStore, cachedContent } from './content/packCache.ts';
 import { privatePackVersion, supabaseContent } from './content/privateContent.ts';
 import { functionPartner } from './partner.ts';
+import { useTitle } from './useTitle.ts';
 import { supabaseFellowship, type FriendCard } from './fellowship/fellowship.ts';
 import { supabaseChallenges, takeOn } from './fellowship/challenges.ts';
 import { giftProblem, supabaseTogether } from './fellowship/together.ts';
@@ -218,12 +220,19 @@ const PLACES = new Map(subjects.map((s) => [s.id, `the ${s.place}`]));
 const VISIT = /^\/house\/visit\/([0-9a-f-]{36})\/?$/i;
 /** The Arena beyond the square (task 3.4): challenges between friends. */
 const ARENA = /^\/arena\/?$/;
+/** Whether any guild's challenge round is open to the player (#1000). */
+const canChallenge = async () => {
+  const open = await Promise.all(
+    subjects.map(async (s) => s.challenges?.(await apis.get(s.id)?.loadState())),
+  );
+  return open.includes(true);
+};
 
 /** Settings' Password row (#324): null when saved, else what to tell the player. */
 const changePassword = async (password: string): Promise<string | null> => {
   if (!supabase) return passwordRefused(undefined);
   try {
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error } = await savePassword(supabase, password);
     return error ? passwordRefused(error.code) : null;
   } catch {
     return passwordRefused(undefined);
@@ -711,7 +720,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           <PlaceBoundary key="arena">
             <Suspense fallback={<p className="place__loading">Opening the gates…</p>}>
               <ArenaBackdrop />
-              <Arena source={challenges} today={today ?? localDay()} />
+              <Arena source={challenges} today={today ?? localDay()} canPlay={canChallenge} />
             </Suspense>
           </PlaceBoundary>
         </PlaceScreen>
@@ -922,7 +931,12 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     switching,
     onSignOut: () => {
       // AuthGate wipes the kept deck (#124) and starts the page afresh.
-      void supabase?.auth.signOut({ scope: 'local' });
+      // signOut drops the stored session first: not one another tab has put there (#1142).
+      void supabase?.auth.getSession().then(({ data: { session } }) => {
+        if (session && !isPageAccount(session.user.id)) return;
+        endKept(userId); // at once: another tab's switch may hold useAuth back
+        return supabase?.auth.signOut({ scope: 'local' });
+      });
     },
   };
   if (path === SETTINGS_PATH) {
@@ -1031,7 +1045,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           </Suspense>
         </QuietBoundary>
       )}
-      {voice === 'first-page' && (
+      {/* After the keeper's sheet, which would cover it while it held the focus. */}
+      {voice === 'first-page' && !keeperOpen && (
         <Suspense fallback={null}>
           <FirstPage guilds={roads} onClose={() => setClosed(true)} />
         </Suspense>
@@ -1042,12 +1057,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
 
 /** An address that isn't a place in Waymark. */
 function Lost() {
-  useEffect(() => {
-    document.title = 'Lost? – Waymark';
-    return () => {
-      document.title = 'Waymark';
-    };
-  }, []);
+  useTitle('Lost?');
   return (
     <main className="place-screen" data-ground="cobble">
       <h1 className="place-screen__title">Lost?</h1>

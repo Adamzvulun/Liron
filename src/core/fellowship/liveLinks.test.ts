@@ -1,8 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { expect, it, vi } from 'vitest';
 import { laterLive, laterWire } from './liveLinks.ts';
 
-const client = {} as SupabaseClient;
+const client = {} as Db;
 const settled = () => new Promise((done) => setTimeout(done));
 const spot = { room: 'home' as const, at: [2, 3] as [number, number], seat: null };
 

@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from './db.ts';
 
 // Invite links (ADR 0052): the link an inviter sends, and joining with it. The server side is
 // api/join.ts and the database's invite functions (20270110000000_invite_links.sql).
@@ -29,7 +29,7 @@ export class InviteError extends Error {
 }
 
 /** Making links through the database's own functions; only an inviter may. */
-export const supabaseInvites = (client: SupabaseClient): InviteSource => ({
+export const supabaseInvites = (client: Db): InviteSource => ({
   canInvite: async () => {
     const { data, error } = await client.rpc('can_invite');
     return !error && data === true;

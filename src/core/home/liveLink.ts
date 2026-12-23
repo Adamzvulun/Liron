@@ -5,7 +5,8 @@
 // host; a host at home opens one to each friend, so whoever comes by is seen. What goes over it
 // is whose house, which room, the cell and the seat. Nothing is stored.
 
-import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import type { RealtimeChannel } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { GONE_AFTER_MS, HERE_EVERY_MS } from '../fellowship/wire.ts';
 // Kept free of the house's content and React: fellowship/liveLinks.ts loads this when a house is
 // first opened to friends (#991).
@@ -176,7 +177,7 @@ export const NO_LIVE: LiveApi = {
   join: () => ({ move: () => {}, close: () => {} }),
 };
 
-export function supabaseLive(client: SupabaseClient): LiveApi {
+export function supabaseLive(client: Db): LiveApi {
   return {
     join(house, friends, onMates) {
       let closed = false;
@@ -186,6 +187,7 @@ export function supabaseLive(client: SupabaseClient): LiveApi {
         if (!closed) onMates(m);
       });
       const lines = new Map<string, RealtimeChannel>();
+      let live: Awaited<ReturnType<Db['live']>> | null = null;
       const say = (friend: string, event: string) => {
         const ch = lines.get(friend);
         if (!ch || !spot || ch.state !== 'joined') return;
@@ -205,11 +207,12 @@ export function supabaseLive(client: SupabaseClient): LiveApi {
         const { data } = await client.auth.getSession();
         const me = data.session?.user.id;
         if (closed || !me) return;
-        await client.realtime.setAuth();
+        live = await client.live();
+        await live.setAuth();
         if (closed) return;
         for (const friend of friends.slice(0, MOST_LINES)) {
           if (friend === me) continue;
-          const ch = client.channel(visitTopic(me, friend), {
+          const ch = live.channel(visitTopic(me, friend), {
             config: { private: true, broadcast: { self: false } },
           });
           lines.set(friend, ch);
@@ -251,7 +254,7 @@ export function supabaseLive(client: SupabaseClient): LiveApi {
           for (const t of again) clearTimeout(t);
           for (const [f, ch] of lines) {
             if (ch.state === 'joined' && spot) say(f, 'bye');
-            void client.removeChannel(ch);
+            void live?.removeChannel(ch);
           }
           lines.clear();
         },

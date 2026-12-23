@@ -1,14 +1,15 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { asOwner } from '../auth/accounts.ts';
+import type { Db } from '../auth/db.ts';
 import { isAdmin } from './gate.ts';
 
 /** What the /admin page shows: the tabs, the lost page, the code box, or the first-time setup. */
 export type Step =
   { kind: 'tabs' } | { kind: 'lost' } | { kind: 'code'; factorId: string } | { kind: 'enroll' };
 
-export type MfaClient = Pick<SupabaseClient, 'rpc'> & {
-  auth: Pick<SupabaseClient['auth'], 'refreshSession'> & {
+export type MfaClient = Pick<Db, 'rpc'> & {
+  auth: Pick<Db['auth'], 'refreshSession'> & {
     mfa: Pick<
-      SupabaseClient['auth']['mfa'],
+      Db['auth']['mfa'],
       | 'getAuthenticatorAssuranceLevel'
       | 'listFactors'
       | 'enroll'
@@ -75,7 +76,7 @@ export async function verifyCode(
 ): Promise<boolean> {
   if (!/^\d{6}$/.test(code)) return false;
   try {
-    const { error } = await client.auth.mfa.challengeAndVerify({ factorId, code });
+    const { error } = await asOwner(() => client.auth.mfa.challengeAndVerify({ factorId, code }));
     if (error) return false;
     // The code was right. If the refresh fails, adminStep re-checks and decides; it isn't a wrong code.
     await client.auth.refreshSession();
