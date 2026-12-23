@@ -186,7 +186,7 @@ describe('deleteAccount answered late (#1191)', () => {
       deviceStorage()?.setItem(KEY, session); // as auth-js stores what it was answered
       return { error: null };
     });
-    expect(await deleteAccount(client, 'pw')).toMatch(/Nothing was removed/);
+    expect(await deleteAccount(client, 'pw')).toEqual(expect.stringMatching(/Nothing was removed/));
     expect(raw.rpc).not.toHaveBeenCalled();
     expect(stored.has(KEY)).toBe(false);
     vi.unstubAllGlobals();
