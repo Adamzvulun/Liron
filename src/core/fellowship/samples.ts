@@ -4,8 +4,8 @@
 // own flag set in this browser. A call naming a sample never reaches the server, flag or not.
 // The samples themselves (sampleData.ts) load only when they are on.
 
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminListed } from '../admin/keeper.ts';
+import type { Db } from '../auth/db.ts';
 import type { LiveApi } from '../home/liveLink.ts';
 import { ChallengeError, takenOn, takeOn, type ChallengeSource } from './challenges.ts';
 import type { FellowshipSource } from './fellowship.ts';
@@ -21,7 +21,7 @@ export const isSample = (v: unknown): boolean =>
 const namesSample = (v: unknown): boolean =>
   isSample(v) || (Array.isArray(v) && v.some(namesSample));
 
-type Client = Pick<SupabaseClient, 'rpc' | 'auth'>;
+type Client = Pick<Db, 'rpc' | 'auth'>;
 
 const flagKey = (account: string) => `waymark:samples:${account}`;
 const accountOf = async (client: Client) => (await client.auth.getSession()).data.session?.user.id;

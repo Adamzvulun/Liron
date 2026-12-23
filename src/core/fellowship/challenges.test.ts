@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import {
   bestLine,
   ChallengeError,
@@ -42,7 +42,7 @@ function client(answers: Record<string, unknown>) {
       ? { data: null, error: a }
       : { data: a ?? null, error: null };
   });
-  return { rpc, client: { rpc } as unknown as SupabaseClient };
+  return { rpc, client: { rpc } as unknown as Db };
 }
 
 describe('readChallenge', () => {

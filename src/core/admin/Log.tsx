@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import { groupByDay } from './logDays.ts';
 
@@ -55,7 +55,7 @@ export function Log({
   client = supabase,
   active = true,
 }: {
-  client?: Pick<SupabaseClient, 'rpc'> | null;
+  client?: Pick<Db, 'rpc'> | null;
   active?: boolean;
 }) {
   const [state, setState] = useState<State>('loading');

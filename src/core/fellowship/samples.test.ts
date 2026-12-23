@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { supabaseLive } from '../home/liveLink.ts';
 import { parseLayout } from '../home/layout.ts';
 import { noteById } from '../home/notes.ts';
@@ -57,17 +57,19 @@ function fake({ keeper = true, account = ME, rows = {} as Record<string, unknown
       return q;
     },
     auth: { getSession: async () => ({ data: { session: { user: { id: who.id } } } }) },
-    realtime: { setAuth: async () => {} },
-    channel: (topic: string) => {
-      sent.push(topic);
-      return channel();
-    },
-    removeChannel: async () => {},
-  } as unknown as SupabaseClient;
+    live: async () => ({
+      setAuth: async () => {},
+      channel: (topic: string) => {
+        sent.push(topic);
+        return channel();
+      },
+      removeChannel: async () => {},
+    }),
+  } as unknown as Db;
   return { client, sent, who };
 }
 
-function sources(client: SupabaseClient) {
+function sources(client: Db) {
   const samples = samplesFor(client);
   return {
     fellowship: samples.fellowship(supabaseFellowship(client)),

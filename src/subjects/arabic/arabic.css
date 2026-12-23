@@ -82,6 +82,11 @@
   font-size: var(--text-xl);
 }
 
+/* A long name in a button can never push the page sideways (#1186). */
+.arabic .lesson__start .btn {
+  overflow-wrap: anywhere;
+}
+
 .arabic .lesson__actions {
   display: flex;
   flex-wrap: wrap;
@@ -568,6 +573,23 @@
 .arabic__kin bdi {
   font-family: 'Noto Sans Hebrew', sans-serif;
   font-size: var(--text-lg);
+}
+
+/* No room for a whole word beside the play button (large text on a small phone): the button goes
+   above the words (#1186). The card is measured: the phrase itself can be as narrow as its words. */
+.arabic .lesson__card:has(.arabic__phrase) {
+  container-type: inline-size;
+}
+
+@container (width < 8rem) {
+  .arabic__phrase > * {
+    grid-column: 1 / -1;
+  }
+
+  .arabic__phrase > .arabic__play {
+    grid-row: auto;
+    justify-self: start;
+  }
 }
 
 .arabic__compare {
