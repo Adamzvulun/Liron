@@ -33,6 +33,7 @@ export const PHONE_SPECS = [
   'one-way-back',
   'place-picture',
   'places',
+  'settings',
   'smoke',
   'song',
   'sound',

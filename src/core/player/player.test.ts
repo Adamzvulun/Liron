@@ -393,6 +393,86 @@ describe('the player’s name', () => {
   });
 });
 
+describe('name saves that overlap', () => {
+  /** Saves each name at once; each waits for its own answer. The stored name starts as ''. */
+  async function slow(...names: string[]) {
+    const answers: ((ok: boolean) => void)[] = [];
+    const player = createPlayer(
+      {
+        ...memoryStore(),
+        setDisplayName: () =>
+          new Promise<void>((ok, no) =>
+            answers.push((yes) => (yes ? ok() : no(new Error('offline')))),
+          ),
+      },
+      () => 'UTC',
+    );
+    await player.load();
+    const saves = names.map((n) => player.setDisplayName(n));
+    const answer = async (i: number, ok: boolean) => {
+      answers[i]?.(ok);
+      await saves[i];
+    };
+    return { answer, player, name: () => player.getSnapshot().profile?.displayName };
+  }
+
+  // Which saves work, and the name the server then holds (it gets them in the order typed).
+  it.each([
+    { works: [true, true], held: 'Fast' },
+    { works: [false, false], held: '' },
+    { works: [false, true], held: 'Fast' },
+    { works: [true, false], held: 'Slow' },
+  ])('ends on the stored name, answers in either order: $works', async ({ works, held }) => {
+    for (const order of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      const { answer, name } = await slow('Slow', 'Fast');
+      for (const i of order) await answer(i, works[i] ?? false);
+      expect(name(), `answered ${order.join()}`).toBe(held);
+    }
+  });
+
+  it('ends on the stored name after three in a row, whatever works and in any order', async () => {
+    const typed = ['One', 'Two', 'Three'];
+    const orders = [
+      [0, 1, 2],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [2, 1, 0],
+    ];
+    for (let mask = 0; mask < 8; mask++) {
+      const works = typed.map((_, i) => (mask & (1 << i)) !== 0);
+      const held = typed.filter((_, i) => works[i]).at(-1) ?? '';
+      for (const order of orders) {
+        const { answer, name } = await slow(...typed);
+        for (const i of order) await answer(i, works[i] ?? false);
+        expect(name(), `${works.join()} answered ${order.join()}`).toBe(held);
+      }
+    }
+  });
+
+  it('shows the older name, still saving, as soon as the newer one fails', async () => {
+    const { answer, name } = await slow('Slow', 'Fast');
+    await answer(1, false);
+    expect(name()).toBe('Slow');
+  });
+  // Another tab changed the account while a save was out: it belongs to the old one (#1111).
+  it.each([true, false])(
+    'a save answered after the account changed (works: %s) changes nothing',
+    async (works) => {
+      const { answer, name, player } = await slow('Slow', 'Fast');
+      player.forgetProfile();
+      await answer(1, works);
+      await answer(0, works);
+      expect(name()).toBeUndefined();
+      expect(player.getSnapshot().profile).toBeNull();
+    },
+  );
+});
+
 describe('the player’s look', () => {
   it('saves a new look and keeps the old one if saving fails', async () => {
     const store = memoryStore();

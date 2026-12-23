@@ -57,9 +57,17 @@ const fakeStryker = (killed: number, canary = 'Killed', change: (f: Files) => vo
   economy.mutants[0] = { status: canary, location: { start: { line: 1 } } };
   files['src/core/progress/economy.ts'] = economy;
   change(files);
+  // Writes where the run's own config says, as Stryker does.
   write(
     'bin/npx',
-    `#!/bin/sh\necho "$@" > asked\nmkdir -p reports/mutation\necho '${JSON.stringify({ files })}' > reports/mutation/mutation.json\n`,
+    `#!/usr/bin/env node
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+fs.appendFileSync('asked', args.join(' ') + ' with ' + process.env.PLANTED_TESTS + '\\n');
+const config = JSON.parse(fs.readFileSync(args[3], 'utf8'));
+fs.appendFileSync('search', config.symlinkNodeModules + '\\n');
+fs.writeFileSync(config.jsonReporter.fileName, ${JSON.stringify(JSON.stringify({ files }))});
+`,
     0o755,
   );
 };
@@ -68,16 +76,31 @@ beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), 'planted-'));
   mkdirSync(join(repo, 'scripts'));
   copyFileSync('scripts/planted-bugs.sh', join(repo, 'scripts/planted-bugs.sh'));
+  write('stryker.config.json', '{}');
+  write('src/core/progress/economy.test.ts', '');
   write('src/core/progress/economy.ts', 'export const GOLD_PER_XP = 1 / 5;\n');
 });
 afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
-describe('scripts/planted-bugs.sh', () => {
+// Each run starts a stand-in per listed file, and some tests run the script four times: over the
+// 5 s default on a busy machine.
+describe('scripts/planted-bugs.sh', { timeout: 30_000 }, () => {
   it('plants bugs in every listed file', () => {
     fakeStryker(100);
     expect(run().status).toBe(0);
-    expect(rules).toHaveLength(8);
-    expect(readFileSync(join(repo, 'asked'), 'utf8')).toContain(`--mutate ${rules.join(',')}`);
+    expect(rules).toHaveLength(24);
+    const asked = readFileSync(join(repo, 'asked'), 'utf8');
+    for (const rule of rules) expect.soft(asked, rule).toContain(`--mutate ${rule} `);
+    // The test beside a file, and the ones listed for it.
+    expect(asked).toContain('economy.ts --concurrency 1 with src/core/progress/economy.test.ts\n');
+    expect(asked).toContain('src/subjects/morse/qso/chatter.test.ts');
+  });
+
+  // Stryker's search for node_modules reads every folder, also one another run is deleting (#1139).
+  it('has no run search the repo for node_modules, which another run’s clean-up can break', () => {
+    fakeStryker(100);
+    expect(run().status).toBe(0);
+    expect(readFileSync(join(repo, 'search'), 'utf8')).toBe('false\n'.repeat(rules.length));
   });
 
   it('fails a file under its floor, and passes one on it', () => {
@@ -94,7 +117,7 @@ describe('scripts/planted-bugs.sh', () => {
     expect(run().status).toBe(1);
     expect(existsSync(join(repo, 'output'))).toBe(true);
     expect(readFileSync(join(repo, 'output'), 'utf8')).toBe(
-      'result={"caught":784,"missed":16,"low":["src/core/progress/economy.ts"],"canary":true}\n',
+      'result={"caught":2384,"missed":16,"low":["src/core/progress/economy.ts"],"canary":true}\n',
     );
   });
 
@@ -141,6 +164,14 @@ describe('scripts/planted-bugs.sh', () => {
     const r = run();
     expect(r.status).toBe(1);
     expect(r.stdout).toContain('was not caught');
+  });
+
+  it('fails when a Stryker run fails, even with every report written', () => {
+    fakeStryker(100);
+    write('bin/npx', `${readFileSync(join(repo, 'bin/npx'), 'utf8')}process.exit(1);\n`, 0o755);
+    const r = run();
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('a Stryker run failed');
   });
 
   it('never reads an older report when the run writes none', () => {

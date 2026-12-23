@@ -133,7 +133,9 @@ describe('scripts/proof-summary.ts', () => {
     expect(row(md, 'Unit and database tests')).toContain('2,345 passed, 4 skipped');
     expect(row(md, 'Random made-up cases')).toContain('4,600 passed (seed 1090)');
     expect(row(md, 'New tests fail without the change')).toContain('1 test file failed');
-    expect(row(md, 'Planted bugs (reward and review rules)')).toContain('570 caught, 13 missed');
+    expect(row(md, 'Planted bugs (rules for rewards, XP, dates, saves and ranks)')).toContain(
+      '570 caught, 13 missed',
+    );
     expect(row(md, 'Two calls at once (database)')).toContain('passed');
     expect(row(md, 'Browser tests')).toContain('accessibility checks');
     expect(row(md, 'Browser tests')).not.toContain('all on');
@@ -157,7 +159,9 @@ describe('scripts/proof-summary.ts', () => {
     expect(row(md, 'Unit and database tests')).toContain('FAILED');
     expect(row(md, 'Random made-up cases')).toContain('no pass');
     expect(row(md, 'New tests fail without the change')).toContain('no result');
-    expect(row(md, 'Planted bugs (reward and review rules)')).toContain('no result (cancelled)');
+    expect(row(md, 'Planted bugs (rules for rewards, XP, dates, saves and ranks)')).toContain(
+      'no result (cancelled)',
+    );
     expect(row(md, 'Two calls at once (database)')).toContain('no result');
     expect(row(md, 'Browser tests')).toContain('FAILED');
 

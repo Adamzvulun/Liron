@@ -1028,6 +1028,77 @@ test('a Needs you item opens its section and moves focus to the tab', async ({ p
   await expect(page.getByRole('tab', { name: 'Health' })).toBeFocused();
 });
 
+test('Health says which services are switched on, asked once; Settings has no such list (#316, #969)', async ({
+  page,
+}) => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_listed', (route) => route.fulfill({ json: true }));
+  let asked = 0;
+  let answer: object = { say: false, talk: false, radio: false, voice: false };
+  await page.route('**/api/services', (route) => {
+    asked++;
+    expect(route.request().headers().authorization).toMatch(/^Bearer \S+/);
+    return route.fulfill({ json: answer });
+  });
+  await page.goto('/admin');
+  const lines = page.getByRole('region', { name: 'Services' }).getByRole('listitem');
+  await page.getByRole('tab', { name: 'Health' }).click();
+  // A site with no keys says so, for each service by the name its station uses.
+  await expect(lines).toHaveText([
+    'Sit and talk: not set up on this site',
+    'Say it: not set up on this site',
+    'Radio operators: not set up on this site',
+    'Regulars’ voices: not set up on this site',
+  ]);
+
+  answer = { say: true, talk: true, radio: true, voice: true };
+  await page.reload();
+  await page.getByRole('tab', { name: 'Health' }).click();
+  await expect(lines).toHaveText([
+    'Sit and talk: ready',
+    'Say it: ready',
+    'Radio operators: ready',
+    'Regulars’ voices: ready',
+  ]);
+  expect(asked).toBe(2); // once per page
+
+  // Closing the room and coming back doesn't ask again, and neither does Settings, which has no list.
+  await page.getByRole('button', { name: 'Close the keeper’s room' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByText(/Services|Sit and talk|Radio operators/)).toHaveCount(0);
+  expect(asked).toBe(2);
+});
+
+test('Health says so when the services can’t be checked', async ({ page }) => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_listed', (route) => route.fulfill({ json: true }));
+  let asked = 0;
+  await page.route('**/api/services', (route) => {
+    asked++;
+    return route.fulfill({ status: 502, json: {} });
+  });
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Health' }).click();
+  await expect(page.getByText('Couldn’t check the services. Try again later.')).toBeVisible();
+  expect(asked).toBeGreaterThan(0);
+});
+
+test('Health lists the services on the full page too, when the list of keepers can’t be read (#969)', async ({
+  page,
+}) => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_listed', (route) =>
+    route.fulfill({ status: 500, json: { message: 'boom' } }),
+  );
+  await page.route('**/api/services', (route) =>
+    route.fulfill({ json: { say: true, talk: true, radio: true, voice: true } }),
+  );
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Health' }).click();
+  await expect(page.getByRole('region', { name: 'Services' }).getByRole('listitem')).toHaveCount(4);
+});
+
 // What the keeper sees of a gift (#1107): the answer beside Give, and a Give that shows whether
 // it can be pressed.
 const atNoa = async (page: Page) => {

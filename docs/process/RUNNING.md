@@ -22,7 +22,7 @@ Open an issue from the **Monthly check** template (GitHub → Issues → New iss
    - **Groq:** console.groq.com → **Usage**. **Google AI Studio:** aistudio.google.com → your key's project → usage.
 
    *Untested: Claude can't reach these dashboards. The page names were current on 2026-11-17; they move.*
-3. **Settings → Services** on the live site. All three lines should say what you expect ("ready", or "not set up on this site" for a key you removed). *Untested until the release.*
+3. **The keeper's room → Health → Services** on the live site. All four lines should say what you expect ("ready", or "not set up on this site" for a key you removed). *Untested until the release.*
 4. **Play for ten minutes** on the live site. A broken thing goes in a **Bug** issue.
 
 ## Each year
@@ -58,7 +58,7 @@ Rotate a key once a year, or **at once** if it may have leaked (pasted in a chat
 
 After a rotation:
 
-1. Open **Settings → Services** on the site for the AI keys.
+1. Open **the keeper's room → Health → Services** on the site for the AI keys.
 2. Run **Actions → Keep alive → Run workflow** for the database secrets.
 3. Delete the old key at its provider.
 
@@ -78,10 +78,10 @@ The site shows its login screen but can't sign in, or the keep-alive fails. In S
 
 Waymark is invite-only: sign-ups are switched off in Supabase.
 
-- **To add a friend, or reset their password:** [FRIENDS.md](FRIENDS.md). Send an invite link from **Settings → Invite a friend** on the live site, and they make their own account ([ADR 0052](../decisions/0052-invite-links.md)). Making the account by hand and handing over a password is the fallback; they change it in **Settings → Change password**. Friends get the deck ([ADR 0050](../decisions/0050-friends-learn-from-the-deck.md)): since v1.1.0 every new account is a licensee by itself. *Untested.*
+- **To add a friend, or reset their password:** [FRIENDS.md](FRIENDS.md). Send an invite link from **Settings → Invite a friend** on the live site, and they make their own account ([ADR 0052](../decisions/0052-invite-links.md)). Making the account by hand and handing over a password is the fallback; they change it in **Settings → Password**. Friends get the deck ([ADR 0050](../decisions/0050-friends-learn-from-the-deck.md)): since v1.1.0 every new account is a licensee by itself. *Untested.*
 - **Before friends key to each other on the wire (v2.4):** in the Supabase dashboard, for each project (dev and live), open **Realtime → Settings** and switch **Allow public access** off. It's free. Waymark always asks for a private channel, which only the two friends may join ([ADR 0046](../decisions/0046-the-wire.md)); this setting stops anyone from opening a public channel instead. *Untested.*
 - **To remove a friend:** the same page → their row → **Delete user**. Everything of theirs goes with the account: progress, wallet and reviews are deleted with it (`on delete cascade`). *Untested.*
-- **When a friend asks to leave or to have their data:** they do it themselves in **Settings → Danger area** (**Download my data**, **Delete my account**); see [FRIENDS.md](FRIENDS.md#a-friend-wants-to-leave). Nothing to do on your side, and no way to undo it. *Untested on a live project.*
+- **When a friend asks to leave or to have their data:** they do it themselves in **Settings**, under **Account** (**Download my data**, **Delete my account**); see [FRIENDS.md](FRIENDS.md#a-friend-wants-to-leave). Nothing to do on your side, and no way to undo it. *Untested on a live project.*
 
 ## Backups
 
@@ -135,7 +135,7 @@ The first time, and after each sign-in, the sheet asks for your authenticator's 
 2. In the Supabase SQL editor of that project, list it: `insert into public.admins (user_id) select id from auth.users where email = '<the email>';` It should say `INSERT 0 1`. (To retire an old keeper, delete its row from `admins` the same way.)
 3. Sign in with that account, or reload the page if it is already signed in (the key button shows only once the account is listed, and an open page asked before step 2). Tap the key button, then scan the code with your authenticator, ideally on two devices, and enter its 6-digit code. Until it's enrolled, a password alone could enroll its own factor, so don't wait. Afterward `auth.admin.mfa.listFactors({ userId })` (below) should show it verified.
 
-**Switching accounts (#925).** On a device where you've used both your learning account and the keeper account, Settings shows **Switch to <name>** and **Forget <name>**. The first time, tap **Sign in to another account** (it keeps this account on the device without signing it out), then sign in as the other. **Sign out** ends only the account you're in; **Forget** removes the kept tokens from the device. Sign out keeps the other account for the next switch, but any account other than the pair (the kept one and the one it was kept beside) signing in on that device clears it, so a third person never gets a Switch button. A switch that fails on the network or by an error keeps both accounts and says "Couldn’t switch right now. Try again." A kept account that can't refresh is dropped with "That account needs you to sign in again."
+**Switching accounts (#925).** On a device where you've used both your learning account and the keeper account, Settings shows **Switch to <name>** and **Forget <name>**. The first time, tap **Another account**, then **Sign in to another account** (it keeps this account on the device without signing it out), then sign in as the other. **Sign out** ends only the account you're in; **Forget** removes the kept tokens from the device. Sign out keeps the other account for the next switch, but any account other than the pair (the kept one and the one it was kept beside) signing in on that device clears it, so a third person never gets a Switch button. A switch that fails on the network or by an error keeps both accounts and says "Couldn’t switch right now. Try again." A kept account that can't refresh is dropped with "That account needs you to sign in again."
 
 **Does a switch keep the code (aal2)?** Read from the source (`@supabase/auth-js` 2.119.0, `src/GoTrueClient.ts`), not tried live. The level is the `aal` claim inside the access token (`_getAuthenticatorAssuranceLevel`, line ~6151, reads `payload.aal`). `setSession` (`_setSession`, ~3614) keeps a still-valid access token as it is, so a kept aal2 token stays aal2 until it expires; an expired one is refreshed (`_callRefreshToken`, ~5050) by the server, and the client takes whatever token comes back. Whether the server's new token keeps aal2 is the server's side-session behavior and isn't in this repo. If it comes back aal1, nothing breaks: `/admin` and the purse sheet already ask for the code when the level is aal1 (`adminStep` in `src/core/admin/mfa.ts`).
 

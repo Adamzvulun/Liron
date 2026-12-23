@@ -40,7 +40,16 @@ test('switches to the other account and back, and forgetting removes it', async 
       .evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.user?.id, CURRENT)
       .catch(() => null);
 
+  // Held, so the row can be read while the switch runs.
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/auth/v1/user', async (route) => {
+    await held;
+    await route.fallback();
+  });
   await toKeeper.click();
+  await expect(toKeeper).toHaveAccessibleDescription('Switching…');
+  answer();
   // The page starts afresh as the keeper; Adam is now the one kept.
   await expect.poll(who).toBe(KEEPER_ID);
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
@@ -53,8 +62,38 @@ test('switches to the other account and back, and forgetting removes it', async 
   // The fake database names every player Adam, so the keeper kept on the way back has his name.
   await expect(page.getByRole('button', { name: 'Switch to Adam' })).toBeVisible();
   await page.getByRole('button', { name: 'Forget Adam' }).click();
+  // The keyboard goes on from the row that took its place.
+  await expect(page.getByRole('button', { name: 'Another account' })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Switch to Adam' })).toHaveCount(0);
   expect(await page.evaluate((k) => localStorage.getItem(k), KEPT)).toBeNull();
+});
+
+test('a refused switch says why on the row in its place, which takes the keyboard', async ({
+  page,
+}) => {
+  await signedIn(page);
+  await page.addInitScript(
+    ([key, token, id]) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({ userId: id, name: 'Keeper', access_token: token, refresh_token: 'r' }),
+      );
+    },
+    [KEPT, keeperToken, KEEPER_ID] as const,
+  );
+  await page.route('**/auth/v1/user', (route) =>
+    route.request().headers().authorization === `Bearer ${keeperToken}`
+      ? route.fulfill({ status: 403, json: { code: 'bad_jwt', msg: 'refused' } })
+      : route.fallback(),
+  );
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Switch to Keeper' }).click();
+  const row = page.getByRole('button', { name: 'Another account' });
+  await expect(page.getByText('That account needs you to sign in again.')).toBeVisible();
+  // Focus reads the line out: it is the row's description.
+  await expect(row).toBeFocused();
+  await expect(row).toHaveAccessibleDescription('That account needs you to sign in again.');
 });
 
 test('signing out leaves the other account kept', async ({ page }) => {
@@ -81,6 +120,7 @@ test('"Sign in to another account" keeps this one and opens sign-in', async ({ p
   await signedIn(page);
   await page.goto('/');
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Another account' }).click();
   await page.getByRole('button', { name: 'Sign in to another account' }).click();
   await expect(page).toHaveURL(/\/login/);
   const [current, kept] = await page.evaluate(
@@ -156,6 +196,13 @@ const signsIn = async (page: Page, id: string) => {
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 };
 
+/** Sign-in to another account is inside the "Another account" row. */
+const openAnother = (tab: Page) => tab.getByRole('button', { name: 'Another account' }).click();
+const addAnother = async (tab: Page) => {
+  await openAnother(tab);
+  await tab.getByRole('button', { name: 'Sign in to another account' }).click();
+};
+
 /** A second tab, opened on the square before anything happens in the first. */
 const secondTab = async (page: Page, seed: (p: Page) => Promise<unknown>) => {
   const other = await page.context().newPage();
@@ -210,7 +257,7 @@ test('a second tab doesn’t delete the account this one kept to sign in to anot
   const other = await secondTab(page, signedIn);
   await page.goto('/');
   await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Sign in to another account' }).click();
+  await addAnother(page);
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await opensSettings(other);
   expect(await held(page), 'the second tab left the kept account alone').toEqual([null, ADAM]);
@@ -242,7 +289,7 @@ test('after Sign out in a second tab, the next person isn’t offered that accou
   const other = await secondTab(page, signedIn);
   await page.goto('/');
   await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Sign in to another account' }).click();
+  await addAnother(page);
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await opensSettings(other);
   const signOut = other.getByRole('button', { name: 'Sign out' });
@@ -251,6 +298,7 @@ test('after Sign out in a second tab, the next person isn’t offered that accou
   await page.bringToFront();
   await signsIn(page, '00000000-0000-0000-0000-000000000003');
   await expect(page.getByRole('button', { name: /^Switch to/ })).toHaveCount(0);
+  await openAnother(page);
   await expect(page.getByRole('button', { name: 'Sign in to another account' })).toBeVisible();
 });
 
@@ -258,9 +306,8 @@ test('account actions wait while a switch runs', async ({ page }) => {
   await besideKeeper(page);
   await page.goto('/');
   // A password form left open is still there under the switch.
-  const answer = await slowSwitch(page, async () => {
-    await page.getByRole('button', { name: 'Change password' }).click();
-  });
+  const password = page.getByRole('button', { name: 'Password', exact: true });
+  const answer = await slowSwitch(page, () => password.click());
   await expect(page.getByRole('button', { name: 'Save new password' })).toBeDisabled();
   const signOut = page.getByRole('button', { name: 'Sign out' });
   await expect(signOut).toBeDisabled();
@@ -268,8 +315,10 @@ test('account actions wait while a switch runs', async ({ page }) => {
   await page.getByRole('link', { name: 'Back to the square' }).click();
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(signOut).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Change password' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Delete my account…' })).toBeDisabled();
+  await password.click(); // drawn anew, the form is closed
+  await expect(page.getByRole('button', { name: 'Save new password' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Forget Keeper' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Delete my account' })).toBeDisabled();
   answer();
   await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
 });
@@ -282,12 +331,13 @@ test('after signing back into the account kept, a third person isn’t offered i
   await signedIn(page);
   await page.goto('/');
   await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Sign in to another account' }).click();
+  await addAnother(page);
   await signsIn(page, ADAM);
   await page.evaluate((k) => localStorage.removeItem(k), CURRENT);
   await page.goto('/login');
   await signsIn(page, '00000000-0000-0000-0000-000000000003');
   await expect(page.getByRole('button', { name: /^Switch to/ })).toHaveCount(0);
+  await openAnother(page);
   await expect(page.getByRole('button', { name: 'Sign in to another account' })).toBeVisible();
 });
 
@@ -299,10 +349,10 @@ test('a second tab left on Settings doesn’t overwrite the kept account', async
   await opensSettings(other);
   await page.bringToFront();
   await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Sign in to another account' }).click();
+  await addAnother(page);
   await signsIn(page, KEEPER_ID);
   await other.bringToFront();
-  await expect(other.getByRole('button', { name: 'Sign in to another account' })).toHaveCount(0);
+  await expect(other.getByRole('button', { name: 'Another account' })).toHaveCount(0);
   await other.getByRole('button', { name: 'Switch to Adam' }).click();
   await expect.poll(() => held(other).catch(() => null)).toEqual([ADAM, KEEPER_ID]);
 });
@@ -386,7 +436,7 @@ test('a switch that fails after a second tab signed out to add another keeps the
   await page.goto('/');
   const answer = await slowSwitch(page);
   await opensSettings(other);
-  await other.getByRole('button', { name: 'Sign in to another account' }).click();
+  await addAnother(other);
   await expect(other.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await page.bringToFront();
   answer('offline');
@@ -408,6 +458,8 @@ test('a name typed in a second tab is not saved into the account switched to', a
     if (r.method() === 'PATCH' && r.url().includes('/rest/v1/profiles'))
       saved.push(r.postDataJSON());
   });
+  const name = other.getByRole('button', { name: 'Name', exact: true });
+  await name.click();
   const field = other.getByLabel('Your name');
   await field.fill('Typed for Adam');
   await page.bringToFront();
@@ -419,6 +471,7 @@ test('a name typed in a second tab is not saved into the account switched to', a
   await other.getByRole('heading', { name: 'Settings' }).click(); // leaving the field saves it
   await other.waitForTimeout(500); // a save would be on its way by now
   expect(saved).toEqual([]);
+  await name.click(); // the page is drawn anew for the new account, its rows closed
   await expect(field).not.toHaveValue('Typed for Adam');
 });
 
@@ -446,7 +499,7 @@ test('an emailed link ends the kept copy, also when left before saving', async (
   await signedIn(page);
   await page.goto('/');
   await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Sign in to another account' }).click();
+  await addAnother(page);
   await expect(page).toHaveURL(/\/login/);
   await page.goto(`/${emailLinkFragment('recovery')}`);
   await expect(page.getByRole('heading', { name: 'Set your password' })).toBeVisible();
@@ -459,8 +512,8 @@ test('a switch that fails after Settings was left and reopened offers Keeper aga
   await besideKeeper(page);
   await page.goto('/');
   const answer = await slowSwitch(page);
-  const button = page.locator('.hud__switchbutton');
-  const status = page.locator('.hud__switch-account').getByRole('status');
+  const button = page.getByRole('button', { name: /^Switch to/ });
+  const status = page.locator('.settings__row', { has: button }).getByRole('status');
   // The pressed button keeps the focus, though it takes no press meanwhile.
   await expect(button).toBeFocused();
   await expect(button).toBeDisabled();

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { MfaClient } from './mfa.ts';
+import type { ServicesSource } from '../services.ts';
 import './keeper.css';
 
 const Admin = lazy(() => import('./Admin.tsx').then((m) => ({ default: m.Admin })));
@@ -16,10 +17,12 @@ const FOCUSABLE =
 export function KeeperSheet({
   client,
   lost,
+  services,
   onClose,
 }: {
   client: MfaClient | null;
   lost: ReactNode;
+  services?: ServicesSource;
   onClose: () => void;
 }) {
   const sheet = useRef<HTMLDivElement>(null);
@@ -73,7 +76,7 @@ export function KeeperSheet({
       </div>
       <div className="keeper__body">
         <Suspense fallback={<p className="place__loading">Knocking at the door…</p>}>
-          <Admin client={client} lost={lost} />
+          <Admin client={client} lost={lost} services={services} />
         </Suspense>
       </div>
     </div>

@@ -45,7 +45,7 @@ function quietLine(e: unknown, otherwise: string): string {
   if (e instanceof PartnerError && e.problem === 'site-limit')
     return 'The inn is full tonight: everyone’s talk has used up the day. Come back tomorrow.';
   if (e instanceof PartnerError && e.problem === 'not-set-up')
-    return 'The table can’t hear stories on this site yet: Settings → Services says what’s missing.';
+    return 'The table can’t hear stories on this site right now.';
   return otherwise;
 }
 

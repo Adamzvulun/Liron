@@ -19,6 +19,7 @@ Option 1, as a dev dependency at 10.1.1 (the newest release at least two weeks o
 - The runner is developed against Vitest 4.1. On 5.1.0 it was shown honest by hand (2026-12-22), except with its `testFiles` option, which falsely passes bugs in constants; we limit the tests with a Vitest config instead.
 - **Trap:** Stryker’s `testFiles` option (10.1.1) switches a bug in a constant on only after its file has loaded, so it always “survives”. Every run plants `GOLD_PER_XP = 1 * 5` and fails unless a test catches it (`scripts/planted-bugs.sh`).
 - Measured on 2026-12-22 (PR #1096’s first run, arm64): all 583 bugs in 56 seconds, the whole job 1 min 54 s with a cold cache. That is cheap enough to skip picking changed files, which is better than a weekly run of all and also covers a change in `content/`.
+- Since #1098 (2026-12-23) the subjects’ rules for XP and dates are covered too, each file in its own run against its own tests: one shared test list was far too slow, as Stryker runs every listed test for each bug in a constant.
 - Screens, `api/` and SQL are not covered.
 
 ## First scores (2026-12-22)

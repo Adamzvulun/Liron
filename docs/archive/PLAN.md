@@ -147,7 +147,7 @@ A pre-mortem, written before the work starts. Each line is a way the run fails a
 - **Why:** gap 6.
 - **Do:** a tiny server function that answers, for a signed-in player only, which AI services the site has keys for: booleans only, never a key or part of one. Show it in Settings under "Services" in plain words ("Sit and talk: ready" / "not set up on this site"). Rate-limit it like the other functions. Add it to DEPLOY's table.
 - **Done when:** on a site with no keys the line says so, with a browser test; unit tests prove the function leaks nothing and refuses anonymous callers.
-- **Done (2026-11-16):** `api/services.ts`, shown under Settings → Services. **One deviation:** it has no daily counter of its own. It makes no AI call and spends nothing; a caller without a token Supabase knows is refused, and the browser keeps the answer for five minutes. A counter would need a new table for something that costs nothing.
+- **Done (2026-11-16):** `api/services.ts`, shown under Settings → Services (since #969 in the keeper’s room, Health). **One deviation:** it has no daily counter of its own. It makes no AI call and spends nothing; a caller without a token Supabase knows is refused, and the browser keeps the answer for five minutes. A counter would need a new table for something that costs nothing.
 
 ### ☑ 1.9 (#317) · v1.0 · The weekly keep-alive (approved by Adam)
 - **Do:** a scheduled GitHub Actions workflow, once a week, that runs one trivial read against `waymark-prod` and `waymark-dev` using the secrets that already exist. It must take seconds, print nothing secret, and fail loudly if a project is paused. Document it in SUPABASE.md, with what to do when it fails.
@@ -557,7 +557,7 @@ Rules for the whole phase: what friends see is §3's list and nothing else, enfo
 Adam, 2026-12-22: "Yes to all, continue building". The order, and what each issue waits for, is [the one build order](../research/the-new-look-2026-12-22.md#the-one-build-order); the issues hold the tasks. A box here is an epic, ticked when it closes. Listed in that order.
 
 ### ☐ #987 · A professional base: the audit's fixes (first part, then the rest after the Guidebook)
-### ☐ #964 · Settings, tidied, and one home for the daily goal ([ADR 0068](../decisions/0068-settings-one-page-one-home.md))
+### ✅ #964 · Settings, tidied, and one home for the daily goal ([ADR 0068](../decisions/0068-settings-one-page-one-home.md))
 ### ☐ #1033 · The new look: dark wood, and the city in pictures ([ADR 0071](../decisions/0071-the-city-in-pictures.md))
 ### ☐ #988 · The halls and the square, with room to breathe ([ADR 0070](../decisions/0070-two-rooms-in-each-hall.md); built with #1033)
 ### ☐ #961 · Meet Nour first
