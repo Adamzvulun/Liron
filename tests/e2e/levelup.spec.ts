@@ -103,3 +103,45 @@ test('a level-up closed on the square leaves focus on its title', async ({ page 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Waymark' })).toBeFocused();
 });
+
+// A dialog that mounts under the level-up, as Back reaches its page, takes nothing from it.
+for (const [what, path, under, button, state] of [
+  ['the wardrobe', '/house#wardrobe', 'Wardrobe', '← Back to the room', null],
+  ['a rank', '/caravanserai', 'Guest', 'Take the rank', { lesson: 8, done: true, guest: true }],
+] as const) {
+  test(`${what} under a level-up: only the top dialog acts`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await signedIn(page, [], [], state);
+    await page.goto('/');
+    await go(page, path);
+    const below = page.getByRole('dialog', { name: under });
+    await expect(below.getByRole('button', { name: button })).toBeFocused();
+    await go(page, '/signal-tower?run=short');
+    const dialog = await roundThatLevelsUp(page);
+    await page.goBack();
+    await expect(below).toBeVisible();
+    const onward = dialog.getByRole('button', { name: 'Continue' });
+    await expect(onward).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(onward).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(onward).toBeFocused();
+    await dialog.getByRole('heading', { name: 'Level 5' }).click();
+    await expect(below.getByRole('button', { name: button })).not.toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(below.getByRole('button', { name: button })).toBeFocused();
+  });
+}
+
+test('a level-up closed on the Guidebook leaves focus on its title', async ({ page }) => {
+  test.setTimeout(60_000);
+  await signedIn(page);
+  await page.goto('/signal-tower?run=short');
+  const dialog = await roundThatLevelsUp(page);
+  await go(page, '/guidebook');
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toBeVisible();
+  await dialog.getByRole('button', { name: 'Continue' }).click();
+  await expect(title).toBeFocused();
+});
