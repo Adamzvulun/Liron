@@ -647,7 +647,14 @@ export function CornerRoom({
             {/* Keeps the button’s room while there is none, so the view doesn’t jump. */}
             <div className="corner__slot">
               {shown && near && !seen.moving && (
-                <Button onClick={() => visit(near.id)}>{thingName(near)}</Button>
+                <Button
+                  onClick={() => {
+                    setListed(false);
+                    visit(near.id);
+                  }}
+                >
+                  {thingName(near)}
+                </Button>
               )}
             </div>
           </div>
