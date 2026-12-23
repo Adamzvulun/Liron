@@ -5,7 +5,7 @@ from model import LEG, TOP, SEAT, BACK, SHOULDER, Vector, box, limb, loft, newid
 import re
 import parts as _p
 
-# A dressed figure has 160 shapes for everything, so a piece's are cut down after flat.py makes them.
+# A dressed figure wears several pieces, so a piece's shapes are cut down after flat.py makes them.
 MAIN={'tunic_cloth','vest_cloth','tatreez_black','robe_cloth','coat_cloth','operator_cloth','shawl_wool','sash_red',
     'breeches_tan','sirwal_cloth','goldsirwal_cloth','silks_indigo','boots_leather','riding_black','slippers_gold','skin'}
 def area_box(d):
@@ -46,17 +46,17 @@ def parts(draws,behind=None):
     return {v:{p:view(v,d,behind,True) for p,d in draws.items()} for v in('front','back')}
 
 # ---- the body
-def rings(w,g=.014): return [(HEM,.275*w+g+.006,.205+g+.006),(up(.25),.265*w+g,.2+g),(up(.7),.34*w+g,.21+g),(up(.93),.29*w+g,.17+g),(TOP+.01,.135,.135)]
+def rings(w): return [(HEM,.275*w+.014+.006,.205+.014+.006),(up(.25),.265*w+.014,.2+.014),(up(.7),.34*w+.014,.21+.014),(up(.93),.29*w+.014,.17+.014),(TOP+.01,.135,.135)]
 def at_height(z,w,i):
     """the shirt's half width (i 1) or half depth (i 2) at a height, a little grown"""
     r=rings(w)
     for a,b in zip(r,r[1:]):
         if z<=b[0]: return a[i]+(b[i]-a[i])*max(0,z-a[0])/(b[0]-a[0])
     return r[-1][i]
-def shell(w,c,hem=HEM,flare=0,id=None):
+def shell(w,c,hem=HEM,flare=0):
     """the garment's cloth, from the shoulders to its hem; flare is the hem's half width below the hips"""
     low=[(hem,flare*w,.23+(HEM-hem)*.1)] if flare else []
-    return loft(low+rings(w),c,id=id)
+    return loft(low+rings(w),c)
 def neck(): loft([(TOP-.05,.09,.09),(TOP+.12,.085,.085,0,-.01)],'neck',.6)
 def depth(z,w,flare=0,hem=HEM):
     if z>=HEM or not flare: return at_height(z,w,2)
