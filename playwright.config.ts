@@ -17,6 +17,7 @@ export const PHONE_SPECS = [
   'arabic-words',
   'city-speed',
   'city',
+  'corner-room',
   'fellowship',
   'grounds',
   'guide',

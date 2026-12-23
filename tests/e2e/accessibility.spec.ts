@@ -89,6 +89,7 @@ const SCREENS = [
   '/house#trophies',
   '/house#ledger',
   '/house#fellowship',
+  '/house?view=corner',
   '/market',
   '/arena',
   '/guidebook',
