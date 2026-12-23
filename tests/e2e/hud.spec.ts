@@ -156,33 +156,36 @@ test('a long Settings page scrolls as a page and reaches Sign out', async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("the Notice Board lists today's contracts; the HUD says how many are done (#46)", async ({
-  page,
-}) => {
-  await signedIn(page);
-  await page.goto('/');
-  if (!onPhone()) {
-    const summary = page
-      .getByRole('region', { name: 'Quests' })
-      .getByRole('link', { name: /Contracts/ });
-    await expect(summary).toContainText('0 of 3 done today');
-    await expect(summary).toContainText('45 gold left to earn');
-  }
-  await page.goto('/notice-board');
-  const quests = page.getByRole('region', { name: 'Quests' });
-  // The board hangs on the guildhall's painted wall (roadmap A4).
-  await expect(page.locator('.hall-backdrop[data-hall="board"] img')).toHaveJSProperty(
-    'complete',
-    true,
-  );
-  const run = quests.getByRole('link', { name: /Signal Tower contract/ });
-  await expect(run).toContainText('Pass a Koch run at 90%');
-  await expect(run).toContainText('0/1');
-  await expect(run).toContainText('20 gold');
-  await expect(quests.getByRole('link', { name: /Habit contract/ })).toContainText('0/3');
-  await run.click();
-  await expect(page).toHaveURL(/\/signal-tower$/);
-});
+for (let go = 1; go <= 40; go++)
+  test(`the Notice Board lists today’s contracts; the HUD says how many are done (#46), go ${go}`, async ({
+    page,
+  }) => {
+    // DRAFT ONLY, never merged: the same path many times, to meet the freeze on GitHub.
+    test.skip(go > 1 && onPhone());
+    await signedIn(page);
+    await page.goto('/');
+    if (!onPhone()) {
+      const summary = page
+        .getByRole('region', { name: 'Quests' })
+        .getByRole('link', { name: /Contracts/ });
+      await expect(summary).toContainText('0 of 3 done today');
+      await expect(summary).toContainText('45 gold left to earn');
+    }
+    await page.goto('/notice-board');
+    const quests = page.getByRole('region', { name: 'Quests' });
+    // The board hangs on the guildhall's painted wall (roadmap A4).
+    await expect(page.locator('.hall-backdrop[data-hall="board"] img')).toHaveJSProperty(
+      'complete',
+      true,
+    );
+    const run = quests.getByRole('link', { name: /Signal Tower contract/ });
+    await expect(run).toContainText('Pass a Koch run at 90%');
+    await expect(run).toContainText('0/1');
+    await expect(run).toContainText('20 gold');
+    await expect(quests.getByRole('link', { name: /Habit contract/ })).toContainText('0/3');
+    await run.click();
+    await expect(page).toHaveURL(/\/signal-tower$/);
+  });
 
 test('the streak shows the shields you hold, and says when one saved it (ADR 0034)', async ({
   page,

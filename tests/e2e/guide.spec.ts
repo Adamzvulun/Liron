@@ -441,3 +441,4 @@ test.describe('Nour’s card leaves the place in view', () => {
     expect(a && b && !overlap(a, b)).toBe(true);
   });
 });
+// DRAFT ONLY, never merged: repeated beside hud.spec.ts, for load.

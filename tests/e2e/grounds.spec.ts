@@ -114,3 +114,4 @@ test('the gate stands behind sign-in, and no blue', async ({ page, context }) =>
   await expect(page.locator('.scene--gate')).toBeVisible();
   await check(page, reader, `${test.info().project.name}-signin`);
 });
+// DRAFT ONLY, never merged: repeated beside hud.spec.ts, for load.

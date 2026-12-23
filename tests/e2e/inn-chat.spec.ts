@@ -517,3 +517,4 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect(page.getByText('صاحبي؟ 6')).toBeInViewport();
   });
 });
+// DRAFT ONLY, never merged: repeated beside hud.spec.ts, for load.

@@ -520,3 +520,4 @@ test('a room that fails to load can be walked in but not decorated, so the real 
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Decorate', exact: true })).toHaveCount(0);
 });
+// DRAFT ONLY, never merged: repeated beside hud.spec.ts, for load.

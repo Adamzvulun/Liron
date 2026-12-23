@@ -116,3 +116,4 @@ test('Hear it is locked in chapter 1, with the line that says when it opens', as
   await expect(page.getByText('Hear it opens when you pass the first chapter')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Hear sentences' })).toHaveCount(0);
 });
+// DRAFT ONLY, never merged: repeated beside hud.spec.ts, for load.
