@@ -50,7 +50,7 @@ async function renderers(browser: CDPSession, ms: number) {
 }
 
 /**
- * Null if the page answers within `ms`; else what can be told about why not. `page` is a CDP
+ * Null if the page answers within `ms`; its error if it can't; else what can be told about why not. `page` is a CDP
  * session with the debugger enabled before the hang.
  */
 export async function hangReport(
@@ -59,15 +59,25 @@ export async function hangReport(
   browser: CDPSession | undefined,
   ms = 3000,
 ): Promise<string | null> {
-  // A page that errors has answered.
+  // An error is an answer too, but not a healthy one: a crashed page has to read unlike a frozen one.
   const answered = await within(
     ms,
-    target.evaluate(() => 1).catch((error: unknown) => String(error)),
+    target
+      .evaluate(() => 1)
+      .then(
+        () => null,
+        (error: unknown) => `The page could not answer: ${String(error)}`,
+      ),
   );
-  if (answered) return null;
+  if (answered) return answered.value;
   const lines = [`The page did not answer in ${ms / 1000} s.`];
   // Before the pause: a paused page uses no CPU, spinning or not.
-  if (browser) lines.push(...(await renderers(browser, ms)));
+  if (browser) {
+    const cpu = renderers(browser, ms).catch((error: unknown) => [
+      `no CPU figures: ${String(error)}`,
+    ]);
+    lines.push(...(await cpu));
+  }
   const paused = new Promise<Frame[]>((done) =>
     page.once('Debugger.paused', (event) => done(event.callFrames)),
   );
