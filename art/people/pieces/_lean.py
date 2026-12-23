@@ -1,6 +1,7 @@
-"""flat.py's views of a held thing or a pet, with fewer shapes: a dressed figure has 160 for everything
-(art/README.md). No creases or small patches of shade, and shapes of one style become one path where
-nothing drawn between them lies over them."""
+"""flat.py's views of a held thing or a pet, with fewer shapes, so that a dressed figure stays light
+(the 160 in art/README.md limits only the undressed body; a count of a dressed one comes with #1039).
+No creases or small patches of shade, and shapes of one style become one path where nothing drawn
+between them lies over them."""
 import re
 from flat import VIEWS, built, shapes as every
 
