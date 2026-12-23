@@ -13,19 +13,26 @@ import {
   takeOn,
   type Challenge,
   type ChallengeSource,
+  type RoundKind,
 } from './challenges.ts';
 import './arena.css';
 
 interface Records {
   challenges: Challenge[];
   friends: number;
-  canPlay: boolean;
+  rounds: Rounds;
 }
 
-async function read(source: ChallengeSource, canPlay: () => Promise<boolean>): Promise<Records> {
+/** A guild's answer for each kind of round: `locked` says what opens it, null when open. */
+export type Rounds = Partial<Record<RoundKind, { locked: string | null; place: string }>>;
+
+async function read(source: ChallengeSource, rounds: () => Promise<Rounds>): Promise<Records> {
   const [challenges, friends] = await Promise.all([source.list(), source.friends()]);
-  const empty = challenges.length === 0 && friends.length > 0;
-  return { challenges, friends: friends.length, canPlay: empty ? await canPlay() : true };
+  // Asked only where it shows: the empty board, or a challenge waiting for this player.
+  const asked = challenges.length
+    ? challenges.some((c) => !c.mine && c.state === 'open')
+    : friends.length > 0;
+  return { challenges, friends: friends.length, rounds: asked ? await rounds() : {} };
 }
 
 /** A round's short name, for a line that already says "a". */
@@ -38,19 +45,18 @@ const SHORT: Record<Challenge['kind'], string> = { rush: 'rush', words: 'Codeboo
 export function Arena({
   source,
   today,
-  canPlay,
+  rounds,
 }: {
   source: ChallengeSource;
   today: string;
-  /** Whether a round that can be challenged with is open to this player; asked only when empty. */
-  canPlay: () => Promise<boolean>;
+  rounds: () => Promise<Rounds>;
 }) {
   const [data, setData] = useState<Records | 'failed' | null>(null);
   const [taken, setTaken] = useState(takenOn);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState(false);
 
-  const load = useCallback(() => read(source, canPlay), [source, canPlay]);
+  const load = useCallback(() => read(source, rounds), [source, rounds]);
   useEffect(() => {
     let live = true;
     load().then(
@@ -80,6 +86,8 @@ export function Arena({
   const forYou = data.challenges.filter((c) => !c.mine && c.state === 'open');
   const yours = data.challenges.filter((c) => c.mine && c.state === 'open');
   const done = data.challenges.filter((c) => c.state !== 'open');
+  const firstOpen = forYou.find((c) => !data.rounds[c.kind]?.locked)?.id;
+  const anyOpen = Object.values(data.rounds).some((r) => r.locked === null);
 
   const takeItOn = (c: Challenge) => {
     takeOn({ id: c.id, kind: c.kind, name: c.from.name, theirs: c.from.score ?? 0 });
@@ -110,7 +118,7 @@ export function Arena({
   };
 
   return (
-    <OrNothingYet challenges={data.challenges.length} friends={data.friends} canPlay={data.canPlay}>
+    <OrNothingYet challenges={data.challenges.length} friends={data.friends} canPlay={anyOpen}>
       {problem && (
         <p className="arena__note" role="alert">
           That couldn’t be done. Try again in a moment.
@@ -119,30 +127,40 @@ export function Arena({
       {forYou.length > 0 && (
         <Panel title="For you">
           <ul className="panel__rows">
-            {forYou.map((c, i) => (
-              <li key={c.id}>
-                <p className="arena__line">
-                  {c.from.name} challenges you to {ROUND_NAMES[c.kind]}:{' '}
-                  <strong className="arena__number">{c.from.score}</strong>
-                </p>
-                <p className="panel__note">
-                  {dayLabel(c.sent, today)}
-                  {taken?.id === c.id && ` · taken on: your next ${SHORT[c.kind]} answers it`}
-                </p>
-                <div className="arena__actions">
-                  <Button
-                    kind={i === 0 ? 'main' : 'plain'}
-                    busy={busy !== null}
-                    onClick={() => takeItOn(c)}
-                  >
-                    Take it on
-                  </Button>
-                  <Button kind="quiet" busy={busy !== null} onClick={() => letGo(c)}>
-                    {busy === c.id ? 'Letting go…' : 'Let it go'}
-                  </Button>
-                </div>
-              </li>
-            ))}
+            {forYou.map((c) => {
+              const round = data.rounds[c.kind];
+              return (
+                <li key={c.id}>
+                  <p className="arena__line">
+                    {c.from.name} challenges you to {ROUND_NAMES[c.kind]}:{' '}
+                    <strong className="arena__number">{c.from.score}</strong>
+                  </p>
+                  <p className="panel__note">
+                    {dayLabel(c.sent, today)}
+                    {taken?.id === c.id && ` · taken on: your next ${SHORT[c.kind]} answers it`}
+                  </p>
+                  {round?.locked && <p className="panel__note">{round.locked}</p>}
+                  <div className="arena__actions">
+                    {round?.locked ? (
+                      <ButtonLink kind="plain" href={ROUND_PATHS[c.kind].replace(/\?.*/, '')}>
+                        Go to the {round.place}
+                      </ButtonLink>
+                    ) : (
+                      <Button
+                        kind={c.id === firstOpen ? 'main' : 'plain'}
+                        busy={busy !== null}
+                        onClick={() => takeItOn(c)}
+                      >
+                        Take it on
+                      </Button>
+                    )}
+                    <Button kind="quiet" busy={busy !== null} onClick={() => letGo(c)}>
+                      {busy === c.id ? 'Letting go…' : 'Let it go'}
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </Panel>
       )}

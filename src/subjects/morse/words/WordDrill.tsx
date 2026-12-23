@@ -20,6 +20,7 @@ import {
   wordsOpen,
   xpForWords,
   type WordAttempt,
+  codebookLocked,
 } from './drill.ts';
 import { LongCopy } from './LongCopy.tsx';
 import { Rush, RushSummaryCard } from './Rush.tsx';
@@ -40,6 +41,7 @@ import {
 import {
   applyRush,
   reportRush,
+  FIRST_DIGIT,
   rushOpen,
   RUSH_START_WPM,
   summarizeRush,
@@ -328,9 +330,7 @@ export function WordDrill({
                   </Button>
                 </>
               ) : (
-                <p className="lesson__note">
-                  Opens with your first digit (5, in chapter 3): every callsign has one.
-                </p>
+                <p className="lesson__note">Opens with {FIRST_DIGIT}</p>
               )}
               <h3 className="words__subtitle">The Long Copy</h3>
               {watchOpen(progress, MORSE_CHARS.length) ? (
@@ -351,7 +351,7 @@ export function WordDrill({
               )}
             </>
           ) : (
-            <p>The codebook is locked. Pass the Gatekeeper, chapter I’s trial, to open it.</p>
+            <p>{codebookLocked()}</p>
           )}
         </div>
       )}
