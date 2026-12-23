@@ -441,8 +441,18 @@ function Room({
             transform: `translate(${x}px, ${y}px) scale(${scale})`,
           }}
         >
-          <Layer svg={`<defs>${tower.defs}</defs>${tower.back}`} />
-          <Layer svg={trial ? tower.gate.open : tower.gate.shut} />
+          {/* DRAFT ONLY, never merged (#1174): the still layers as ready-made bitmaps. */}
+          {'stillTower' in window ? (
+            <>
+              <Layer svg={`<defs>${tower.defs}</defs>`} />
+              <img className="tower__layer" src="/freeze/back.png" alt="" />
+            </>
+          ) : (
+            <>
+              <Layer svg={`<defs>${tower.defs}</defs>${tower.back}`} />
+              <Layer svg={trial ? tower.gate.open : tower.gate.shut} />
+            </>
+          )}
           {quest && <Lamps letters={quest.chapter.letters} lit={quest.lit} />}
 
           {!compact && quest && (
@@ -522,7 +532,11 @@ function Room({
               </span>
             </button>
           )}
-          <Layer svg={tower.front} />
+          {'stillTower' in window ? (
+            <img className="tower__layer" src="/freeze/front.png" alt="" />
+          ) : (
+            <Layer svg={tower.front} />
+          )}
         </div>
       </div>
 

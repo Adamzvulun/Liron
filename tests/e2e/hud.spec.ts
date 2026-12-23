@@ -1,7 +1,13 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { endTrace, nativeDump, printTrace, processes, startTrace } from './freeze-trace.ts';
-import { watchCalls, within } from './freeze-trace.ts';
+import {
+  endTrace,
+  markScreens,
+  printTrace,
+  processes,
+  startTrace,
+  within,
+} from './freeze-trace.ts';
 import { CONTRACTS, signedIn } from './fake-supabase.ts';
 import { MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 
@@ -160,23 +166,28 @@ test('a long Settings page scrolls as a page and reaches Sign out', async ({ pag
 
 // DRAFT ONLY, never merged: the same path many times, one suspect taken out at a time, to name
 // what the frozen page waits for (#1174).
-const VARIANTS = ['base', 'no-sound', 'no-paint', 'no-board'] as const;
-for (let go = 1; go <= 150; go++)
+const VARIANTS = ['base', 'no-paint', 'no-noise', 'no-blur', 'picture'] as const;
+// Which filters each variant switches off.
+const OFF: Partial<Record<(typeof VARIANTS)[number], string>> = {
+  'no-paint': 'svg *',
+  'no-noise': '[filter="url(#tw-stone)"]',
+  'no-blur': '[filter^="url(#tw-b"]',
+};
+for (let go = 1; go <= 300; go++)
   for (const variant of VARIANTS)
     test(`loop ${variant} go ${go}`, async ({ page }, testInfo) => {
-      const calls = variant === 'base' ? await watchCalls(page) : [];
-      if (variant === 'no-sound')
-        await page.addInitScript(() =>
-          localStorage.setItem('waymark:sound', '{"effects":false,"ambient":false}'),
-        );
-      if (variant === 'no-paint')
-        await page.addInitScript(() =>
+      const off = OFF[variant];
+      if (off)
+        await page.addInitScript((selector) => {
           document.addEventListener('DOMContentLoaded', () => {
             const style = document.createElement('style');
-            style.textContent = 'svg *{filter:none!important}';
+            style.textContent = `${selector}{filter:none!important}`;
             document.head.append(style);
-          }),
-        );
+          });
+        }, off);
+      if (variant === 'picture')
+        await page.addInitScript(() => Object.assign(window, { stillTower: true }));
+      await page.addInitScript(markScreens);
       await signedIn(page);
       await page.goto('/');
       const summary = page
@@ -195,9 +206,6 @@ for (let go = 1; go <= 150; go++)
       await expect(run).toContainText('0/1');
       await expect(run).toContainText('20 gold');
       await expect(quests.getByRole('link', { name: /Habit contract/ })).toContainText('0/3');
-      if (variant === 'no-board')
-        await page.addStyleTag({ content: '.hall-backdrop{display:none}' });
-
       const browser = await page.context().browser()!.newBrowserCDPSession();
       await startTrace(browser);
       // Two frames: the page answers and the compositor takes what it draws.
@@ -224,19 +232,10 @@ for (let go = 1; go <= 150; go++)
         console.log(`GO ${variant} ${go} ok`);
         return;
       }
-      // Asked before anything touches the page, so it says when the page came back.
-      let came = false;
-      const back = page
-        .evaluate(() => 1)
-        .then(
-          () => {
-            came = true;
-            console.log(`CAME BACK ${Date.now() - started} ms after the click`);
-          },
-          (error: unknown) => console.log(`COULD NOT ANSWER: ${String(error)}`),
-        );
-      await within(1000, back);
-      const answers = came;
+      const answers = !!(await within(
+        3000,
+        page.evaluate(() => 1).catch(() => 0),
+      ));
       const drew =
         answers &&
         !!(await within(
@@ -247,20 +246,11 @@ for (let go = 1; go <= 150; go++)
         await endTrace(browser, false);
         throw done.value!.error;
       }
-      testInfo.setTimeout(400_000);
+      testInfo.setTimeout(120_000);
       console.log(
         `GO ${variant} ${go} FROZE after ${Date.now() - started} ms; answers=${answers} draws=${drew}`,
       );
-      console.log(`CALLS\n${calls.slice(-40).join('\n')}`);
       const pids = await processes(browser);
-      console.log(`PROCESSES ${JSON.stringify([...pids])}`);
-      // Kernel and stacks first, the renderer before the rest.
-      const order = [...pids].sort(
-        ([, a], [, b]) => Number(b === 'renderer') - Number(a === 'renderer'),
-      );
-      for (const [pid, label] of order) await nativeDump(pid, label);
-      await within(Math.max(1000, started + 60_000 - Date.now()), back);
-      if (!came) console.log('NEVER CAME BACK (60 s after the click)');
       printTrace(await endTrace(browser, true), pids);
       throw new Error(`froze (${variant})`);
     });

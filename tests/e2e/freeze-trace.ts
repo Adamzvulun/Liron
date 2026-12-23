@@ -1,8 +1,6 @@
-// DRAFT ONLY, never merged: what the frozen page waits for (#1174). A browser-wide trace, the
-// kernel's view and gdb's stacks of every process of the browser, and the last calls the page made.
-import { execFile, execFileSync } from 'node:child_process';
+// DRAFT ONLY, never merged: what the frozen page waits for (#1174). A browser-wide trace.
 import { readFileSync } from 'node:fs';
-import type { CDPSession, Page } from '@playwright/test';
+import type { CDPSession } from '@playwright/test';
 
 /** The promise's value, or null after `ms` without one. */
 export async function within<T>(ms: number, promise: Promise<T>): Promise<{ value: T } | null> {
@@ -17,70 +15,28 @@ export async function within<T>(ms: number, promise: Promise<T>): Promise<{ valu
   }
 }
 
-const root = process.getuid?.() === 0;
-const run = (cmd: string, args: string[], seconds: number) =>
-  new Promise<string>((done) => {
-    const all = ['timeout', '-k', '5', String(seconds), cmd, ...args];
-    const [head, ...rest] = root ? all : ['sudo', '-n', ...all];
-    execFile(head!, rest, { maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) =>
-      done(`${stdout}${error ? `\n(${cmd}: ${error.message.split('\n')[0]}) ${stderr}` : ''}`),
-    );
-  });
+// ---------- which screen is up ----------
 
-/** Playwright's globalSetup: gdb, once, before any test, on CI only. */
-export default function installGdb() {
-  if (!process.env.CI) return;
-  try {
-    execFileSync(
-      'sh',
-      [
-        '-c',
-        'command -v gdb || sudo apt-get install -y gdb || { sudo apt-get update && sudo apt-get install -y gdb; }',
-      ],
-      { stdio: 'inherit', timeout: 150_000 },
-    );
-  } catch (error) {
-    console.log(`no gdb: ${String(error)}`);
-  }
-}
-
-// ---------- what the page did last (base only) ----------
-
-/** console.debug leaves a page even if it blocks on the very next line (checked). */
-export async function watchCalls(page: Page): Promise<string[]> {
-  const seen: string[] = [];
-  page.on('console', (m) => {
-    if (m.text().startsWith('call ')) seen.push(m.text());
-  });
-  await page.addInitScript(() => {
-    const say = (what: string) => console.debug(`call ${performance.now().toFixed(1)} ${what}`);
-    const wrap = (on: object, name: string, label: string, once = false) => {
-      const real = (on as Record<string, (...a: unknown[]) => unknown>)[name]!;
-      let told = false;
-      (on as Record<string, unknown>)[name] = function (this: unknown, ...args: unknown[]) {
-        if (once && told) return real.apply(this, args);
-        told = true;
-        say(`before ${label} ${typeof args[0] === 'string' ? args[0] : ''}`);
-        const result = real.apply(this, args);
-        say(`after ${label}`);
-        return result;
-      };
-    };
-    wrap(Storage.prototype, 'getItem', 'localStorage.getItem');
-    wrap(Storage.prototype, 'setItem', 'localStorage.setItem');
-    wrap(history, 'pushState', 'history.pushState');
-    wrap(AudioContext.prototype, 'resume', 'AudioContext.resume');
-    wrap(AudioScheduledSourceNode.prototype, 'start', 'first source.start', true);
-    wrap(OscillatorNode.prototype, 'start', 'first oscillator.start', true);
-    window.AudioContext = class extends AudioContext {
-      constructor(options?: AudioContextOptions) {
-        say('before new AudioContext');
-        super(options);
-        say(`after new AudioContext ${this.state}`);
-      }
-    };
-  });
-  return seen;
+/** Marks in the trace when each screen on the path first shows, and two frames after. */
+export function markScreens() {
+  const screens = {
+    board: '.hall-backdrop[data-hall="board"]',
+    'lamps (Lighting the lamps)': '.lesson__loading',
+    'tower room': '.tower__stage',
+  };
+  const up = new Set<string>();
+  new MutationObserver(() => {
+    for (const [name, selector] of Object.entries(screens)) {
+      if (!!document.querySelector(selector) === up.has(name)) continue;
+      const what = up.has(name) ? 'gone' : 'up';
+      if (up.has(name)) up.delete(name);
+      else up.add(name);
+      performance.mark(`dom ${name} ${what}`);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => performance.mark(`dom ${name} ${what} +2 frames`)),
+      );
+    }
+  }).observe(document, { childList: true, subtree: true });
 }
 
 // ---------- the browser-wide trace ----------
@@ -100,6 +56,7 @@ const CATEGORIES = [
   'webaudio',
   'devtools.timeline',
   'disabled-by-default-devtools.timeline',
+  'disabled-by-default-cc.debug.scheduler',
 ];
 
 export async function startTrace(browser: CDPSession) {
@@ -164,10 +121,10 @@ export async function endTrace(browser: CDPSession, keep: boolean): Promise<Even
   }
 }
 
-const THREADS =
-  /CrRendererMain|^Compositor|TileWorker|Audio|audio|ChildIOThread|VizCompositor|CrGpuMain|CrBrowserMain|Chrome_IOThread|MemoryInfra|ThreadPoolForeg/;
-
-/** Per thread of the given processes: what is still open, then the last events. */
+/**
+ * The stuck renderer: when each screen showed and each frame was committed and drawn, what is
+ * still open, then every compositor and raster event of the second after the stuck frame began.
+ */
 export function printTrace(events: Event[], pids: Map<number, string>) {
   if (!events.length) return;
   const names = new Map<string, string>();
@@ -175,45 +132,86 @@ export function printTrace(events: Event[], pids: Map<number, string>) {
     if (e.name === 'thread_name') names.set(`${e.pid}:${e.tid}`, String(e.args?.name));
   const timed = events.filter((e) => e.ph !== 'M').sort((a, b) => a.ts - b.ts);
   const click = timed.findLast((e) => JSON.stringify(e.args ?? '').includes('freeze-click'))?.ts;
-  const zero = click ?? timed.at(-1)?.ts ?? 0;
-  console.log(
-    `TRACE: ${events.length} events; times are ms from ${click ? 'the click' : 'the last event'}; ` +
-      `the last is at ${(((timed.at(-1)?.ts ?? 0) - zero) / 1000).toFixed(1)}`,
-  );
-  const line = (e: Event) => {
+  const zero = click ?? 0;
+  const ms = (e: Event) => ((e.ts - zero) / 1000).toFixed(1);
+  const line = (e: Event, length = 300) => {
     const args = e.args && Object.keys(e.args).length ? ` ${JSON.stringify(e.args)}` : '';
-    const dur = e.dur === undefined ? '' : ` ${(e.dur / 1000).toFixed(2)}ms`;
-    return `    ${((e.ts - zero) / 1000).toFixed(1)} ${e.ph} [${e.cat}] ${e.name}${dur}${args.slice(0, 200)}`;
+    return `    ${ms(e)} ${e.ph} [${names.get(`${e.pid}:${e.tid}`) ?? e.tid}] ${e.name}${args.slice(0, length)}`;
   };
-  for (const [pid, label] of pids) {
-    const threads = new Map<number, Event[]>();
-    for (const e of timed) {
-      if (e.pid !== pid) continue;
-      if (!threads.has(e.tid)) threads.set(e.tid, []);
-      threads.get(e.tid)!.push(e);
-    }
-    console.log(`TRACE ${label} ${pid}: ${threads.size} threads with events`);
-    const async = new Map<string, Event>();
-    for (const [tid, list] of threads) {
-      const thread = names.get(`${pid}:${tid}`) ?? '?';
-      const open: Event[] = [];
-      for (const e of list) {
-        const key = `${e.cat}|${e.name}|${e.id ?? e.id2?.local ?? e.id2?.global}`;
-        if (e.ph === 'B') open.push(e);
-        else if (e.ph === 'E') open.pop();
-        else if (e.ph === 'b') async.set(key, e);
-        else if (e.ph === 'e') async.delete(key);
-      }
-      if (!open.length && !THREADS.test(thread)) continue;
-      const main = /CrRendererMain|CrGpuMain|Audio|audio/.test(thread);
-      console.log(`  thread ${thread} (${tid}): ${open.length} open`);
-      for (const e of open) console.log(`  OPEN${line(e)}`);
-      for (const e of list.slice(main ? -80 : -12)) console.log(line(e));
-    }
-    const pending = [...async.values()].slice(-30);
-    console.log(`  ${async.size} async slices never ended; the last ${pending.length}:`);
-    for (const e of pending) console.log(line(e));
+  const stuck = timed.findLast((e) => e.name === 'LayerTreeHost::WaitForCommitCompletion');
+  const renderer = stuck?.pid ?? [...pids].find(([, label]) => label === 'renderer')?.[0];
+  console.log(`TRACE: ${events.length} events; times are ms from the click; renderer ${renderer}`);
+  const own = timed.filter((e) => e.pid === renderer);
+
+  console.log('FRAMES: screens, commits and pending trees, click to 1 s');
+  for (const e of own)
+    if (
+      e.ts >= zero - 50_000 &&
+      e.ts < zero + 1_000_000 &&
+      /^dom |WaitForCommitCompletion|^PendingTree:waiting$|^ScheduledTasks$|ReadyToActivate$|ActivateSyncTree$/.test(
+        e.name,
+      ) &&
+      e.ph !== 'f' &&
+      e.ph !== 's'
+    )
+      console.log(line(e, 80));
+
+  // Slices begun and never ended: B without E per thread, b without e per id.
+  const open = new Map<number, Event[]>();
+  const pending = new Map<string, Event>();
+  for (const e of own) {
+    const key = `${e.cat}|${e.name}|${e.id ?? e.id2?.local ?? e.id2?.global}`;
+    if (e.ph === 'B') open.set(e.tid, [...(open.get(e.tid) ?? []), e]);
+    else if (e.ph === 'E') open.get(e.tid)?.pop();
+    else if (e.ph === 'b') pending.set(key, e);
+    else if (e.ph === 'e') pending.delete(key);
   }
+  console.log('OPEN');
+  for (const [tid, list] of open)
+    if (!/Perfetto/.test(names.get(`${renderer}:${tid}`) ?? ''))
+      for (const e of list) console.log(line(e));
+  console.log('NEVER ENDED');
+  for (const e of pending.values()) console.log(line(e));
+
+  const tree = [...pending.values()].find((e) => e.name === 'PendingTree:waiting');
+  const from = (tree?.ts ?? stuck?.ts ?? zero) - 5000;
+  const work = own.filter(
+    (e) =>
+      e.ts >= from &&
+      e.ts < from + 1_000_000 &&
+      /^Compositor|TileWorker|ThreadPool/.test(names.get(`${renderer}:${e.tid}`) ?? '') &&
+      !/toplevel|mojom|ipc|wakeup/.test(e.cat) &&
+      !'sf'.includes(e.ph),
+  );
+  console.log(
+    `WORK: ${work.length} compositor and worker events from ${((from - zero) / 1000).toFixed(1)} ms`,
+  );
+  // A run of the same event on one thread is one line with its count.
+  let lines = 0;
+  for (let i = 0, n = 1; i < work.length && lines < 700; i += n, lines++) {
+    const first = work[i];
+    if (!first) break;
+    for (n = 1; work[i + n]?.name === first.name && work[i + n]?.tid === first.tid; n++);
+    console.log(`${line(first, 400)}${n > 1 ? ` (x${n})` : ''}`);
+  }
+  // Which tiles and pictures were drawn or decoded, against the number scheduled.
+  console.log('TASKS: from the stuck tree on, by name');
+  const counts = new Map<string, number>();
+  for (const e of work)
+    if (
+      /RunTask$|RasterTask|DecodeTask|ScheduleTasks|InsertNodeForTask|DidFinishRunning|CheckForCompleted|NotifyTileStateChanged|ReadyToActivate/.test(
+        e.name,
+      )
+    )
+      counts.set(e.name.slice(0, 80), (counts.get(e.name.slice(0, 80)) ?? 0) + 1);
+  for (const [name, n] of counts) console.log(`    ${n} ${name}`);
+  console.log('PICTURES: every image or filter the renderer painted or decoded since the click');
+  for (const e of own)
+    if (
+      e.ts >= zero &&
+      /Decode Image|ImageDecodeTask|DecodeImageInTask|PaintImage|Filter/.test(e.name)
+    )
+      console.log(line(e, 250));
 }
 
 // ---------- the native side ----------
@@ -234,20 +232,4 @@ export async function processes(browser: CDPSession): Promise<Map<number, string
       return [p.id, `${p.type} ${sub}`.trim()];
     }),
   );
-}
-
-const PROC = `for t in /proc/$1/task/*; do echo "\${t##*/} $(cat $t/comm) $(grep ^State $t/status | cut -f2) wchan=$(cat $t/wchan) syscall=$(cat $t/syscall)"; done 2>&1
-echo "-- code mappings"; grep -E 'r-xp.*(chrom|headless|libc[.]|libpthread)' /proc/$1/maps`;
-
-export async function nativeDump(pid: number, label: string) {
-  console.log(`PROC ${label} ${pid}\n${await run('sh', ['-c', PROC, 'sh', String(pid)], 15)}`);
-  const stacks = await run(
-    'gdb',
-    [
-      ...['-nx', '-batch', '-iex', 'set debuginfod enabled off', '-p', String(pid)],
-      ...['-ex', 'set pagination off', '-ex', 'thread apply all bt 25'],
-    ],
-    60,
-  );
-  console.log(`GDB ${label} ${pid}\n${stacks.replace(/^\[New LWP .*\n/gm, '')}`);
 }
