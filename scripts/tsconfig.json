@@ -20,9 +20,12 @@
   },
   "include": [
     "../vite.config.ts",
+    "../vitest.planted.config.ts",
     "../playwright.config.ts",
     "../api",
     "../supabase/tests",
+    "../supabase/races",
+    "../vitest.races.config.ts",
     "../tests",
     "."
   ],

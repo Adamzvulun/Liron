@@ -25,14 +25,14 @@ To start as a new player, use a second account, or ask Claude to reset yours on 
 
 - [ ] **One Koch lesson** (Lessons). Good: you can finish it, the sound and the answers keep pace, and the end shows what you earned.
 - [ ] **Keying with the tap pad** (Sending, #9). Hold and release. Good: the tone starts the moment your finger lands, with no lag you can feel.
-- [ ] **A Radio Room contact.** Open Settings first and read the Services line. If the radio is on, make one contact. Good: the other station answers in Morse and the contact ends with a log entry. If it is off, the Radio Room says so plainly.
+- [ ] **A Radio Room contact.** First open the keeper's room → Health → Services and read the Radio operators line. If the radio is on, make one contact. Good: the other station answers in Morse and the contact ends with a log entry. If it is off, the Radio Room says so plainly.
 
 ## 4. The Caravanserai (8 minutes)
 
 - [ ] **One script lesson** (#38, #39). Good: the letters are drawn clearly, and writing on the slate is judged fairly.
 - [ ] **One word session.** Good: the words, their sound and their meanings match, and wrong answers come back later.
 - [ ] **The coffee corner.** Good: the regulars greet you and the phrases play.
-- [ ] **Sit and talk.** If Settings shows the partner as on, have a short exchange. Good: it answers within a few seconds, in Arabic you can follow.
+- [ ] **Sit and talk.** If the keeper's room → Health → Services shows Sit and talk as ready, have a short exchange. Good: it answers within a few seconds, in Arabic you can follow.
 
 ## 5. The city (5 minutes)
 

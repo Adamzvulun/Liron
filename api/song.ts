@@ -72,6 +72,7 @@ const BY_EAR_FIRST = 'gemini-4-hydrogen';
 const EXPLAIN_GEMINI = 'gemini-3.5-flash-lite';
 const GROQ_MODEL = 'openai/gpt-oss-120b';
 const CLAUDE_MODEL = 'claude-opus-5-5';
+const CLAUDE_MAX_TOKENS = 16_000;
 // Room for pasted lyrics: 8000 letters, two bytes each in Arabic.
 const MAX_BODY = 20_000;
 const MAX_LYRICS = 8000;
@@ -574,18 +575,33 @@ export function validateSettled(v: unknown, a: readonly string[]) {
   return out;
 }
 
-/** Claude's cost in millionths of a dollar, at $4 in, $20 out, $0.2 cache read, $5 cache write per million. */
-export const spendMicro = (u: Rec | undefined) =>
-  Math.ceil(
-    Number(u?.input_tokens ?? 0) * 4 +
-      Number(u?.output_tokens ?? 0) * 20 +
-      Number(u?.cache_read_input_tokens ?? 0) * 0.2 +
-      Number(u?.cache_creation_input_tokens ?? 0) * 5,
+/**
+ * Claude's cost in millionths of a dollar, at $4 in, $20 out, $0.2 cache read, $5 cache write per
+ * million. After a fallback, `usage` shows the last attempt only and `iterations` every one; a
+ * fallback model costs $5, $25, $0.5 and $6.25.
+ */
+export const spendMicro = (u: Rec | undefined): number => {
+  if (Array.isArray(u?.iterations) && u.iterations.length)
+    return (u.iterations as Rec[]).reduce((sum, i) => sum + attemptMicro(i), 0);
+  return attemptMicro(u);
+};
+
+const attemptMicro = (u: Rec | undefined) => {
+  const [input, output, read, write] =
+    u?.model && u.model !== CLAUDE_MODEL ? [5, 25, 0.5, 6.25] : [4, 20, 0.2, 5];
+  return Math.ceil(
+    Number(u?.input_tokens ?? 0) * input +
+      Number(u?.output_tokens ?? 0) * output +
+      Number(u?.cache_read_input_tokens ?? 0) * read +
+      Number(u?.cache_creation_input_tokens ?? 0) * write,
   );
+};
+
+const budgetMicro = (env: Env) =>
+  Math.floor((Number(env.SONGS_CLAUDE_MONTHLY_USD) || 10) * 1_000_000);
 
 /** Claude is used while this month's spend is under 80% of the budget. */
-export const claudeAllowed = (spentMicro: number, env: Env) =>
-  spentMicro < 0.8 * (Number(env.SONGS_CLAUDE_MONTHLY_USD) || 10) * 1_000_000;
+export const claudeAllowed = (spentMicro: number, env: Env) => spentMicro < 0.8 * budgetMicro(env);
 
 // ---- one explanation per distinct line ---------------------------------------------------
 
@@ -723,10 +739,44 @@ export async function askListen(
   return { busy, answered: text !== null || !!refused, heard, lines: lines?.length ? lines : null };
 }
 
-/** Claude's JSON answer, with its cost counted. Null on a refusal, a cut-off or any failure. */
+/** Claude wasn't called: the budget has no room, or couldn't be read (fails closed). */
+const NO_BUDGET = Symbol('no budget');
+
+/**
+ * Claude's JSON answer, its cost counted: the most the call can cost is reserved first, so calls
+ * at the same moment can't pass the budget together, then settled to the real cost. Null on a
+ * refusal, a cut-off or any failure.
+ */
 async function askClaude(c: Ctx, system: string, user: string, schema: { type: string }) {
   const key = c.env.ANTHROPIC_API_KEY;
   if (!key) return null;
+  const body = JSON.stringify({
+    model: CLAUDE_MODEL,
+    max_tokens: CLAUDE_MAX_TOKENS,
+    fallbacks: 'default',
+    output_config: {
+      effort: 'low',
+      format: { type: 'json_schema', schema: closedSchema(schema) },
+    },
+    system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+    messages: [{ role: 'user', content: user }],
+  });
+  // Worst case: Opus 5.5 then one fallback, each at most a token per byte sent as a cache write ($5 + $6.25) and every token out ($20 + $25).
+  const reserved =
+    Math.ceil(new TextEncoder().encode(body).length * (5 + 6.25)) + CLAUDE_MAX_TOKENS * (20 + 25);
+  const month = await c
+    .rpc('reserve_song_spend', {
+      p_micro: reserved,
+      p_line: Math.ceil(0.8 * budgetMicro(c.env)),
+      p_budget: budgetMicro(c.env),
+    })
+    .catch((e: unknown) => console.error('song: budget not reserved', e));
+  if (typeof month !== 'string') return NO_BUDGET;
+  // A failed settle leaves the reservation counted.
+  const settle = (micro: number) =>
+    c
+      .rpc('settle_song_spend', { p_month: month, p_reserved: reserved, p_actual: micro })
+      .catch((e: unknown) => console.error('song: budget not settled', e));
   try {
     const res = await c.f('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -739,20 +789,12 @@ async function askClaude(c: Ctx, system: string, user: string, schema: { type: s
           'anthropic-workspace-id': c.env.ANTHROPIC_WORKSPACE_ID,
         }),
       },
-      body: JSON.stringify({
-        model: CLAUDE_MODEL,
-        max_tokens: 16000,
-        fallbacks: 'default',
-        output_config: {
-          effort: 'low',
-          format: { type: 'json_schema', schema: closedSchema(schema) },
-        },
-        system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-        messages: [{ role: 'user', content: user }],
-      }),
+      body,
       signal: AbortSignal.timeout(EXPLAIN_MS),
     });
     if (!res.ok) {
+      // A refused request isn't billed. A server error might have been, except 529 (overloaded).
+      if (res.status < 500 || res.status === 529) await settle(0);
       // Shown in Vercel's logs: a bad key or setting would otherwise fall back to Gemini unseen.
       console.error(
         'song: Claude refused',
@@ -766,11 +808,13 @@ async function askClaude(c: Ctx, system: string, user: string, schema: { type: s
       usage?: Rec;
       content?: { type?: string; text?: string }[];
     } | null;
+    // No usage, no known cost: the reservation stays.
     if (!j) return null;
-    await c.rpc('add_song_spend', { p_micro: spendMicro(j.usage) }).catch(() => {});
+    if (j.usage) await settle(spendMicro(j.usage));
     if (j.stop_reason === 'refusal' || j.stop_reason === 'max_tokens') return null;
     return parseJson(j.content?.find((b) => b.type === 'text')?.text);
-  } catch {
+  } catch (e) {
+    console.error('song: Claude failed', e);
     return null;
   }
 }
@@ -834,7 +878,7 @@ export async function explainBatch(c: Ctx, texts: readonly string[], hasFix: boo
   const user = explainUser(texts);
   // Claude first; Gemini only for lines with no player's fix (ADR 0038); Groq last.
   const chain: (() => Promise<unknown>)[] = [
-    () => claudeOn(c).then((on) => (on ? askClaude(c, EXPLAIN_RULES, user, EXPLAIN_SCHEMA) : null)),
+    () => askClaude(c, EXPLAIN_RULES, user, EXPLAIN_SCHEMA),
     ...(gk && !hasFix ? [() => geminiExplain(c, gk, user)] : []),
     ...(qk ? [() => groqExplain(c, qk, user)] : []),
   ];
@@ -1187,13 +1231,16 @@ export async function settleHeard(
     heard,
     second.lines.map((l) => l.ar),
   );
-  return validateSettled(await askClaude(c, SETTLE_RULES, user, SETTLE_SCHEMA), heard);
+  const settled = await askClaude(c, SETTLE_RULES, user, SETTLE_SCHEMA);
+  if (settled !== NO_BUDGET) return validateSettled(settled, heard);
+  // The listen is paid: the settle comes back only if the next open will stop before paying again.
+  return (await claudeOn(c)) ? null : ('busy' as const);
 }
 
 /**
  * A second listen by the other model, then Claude settles the two transcripts word by word.
  * The first listen's times stay. begin_settle lets one settle run per song (release_settle
- * gives it back when the second listen was busy).
+ * gives it back when the second listen was busy, or the budget reached 80% during it).
  */
 async function settle(c: Ctx, video: string, attempt: number) {
   const key = c.env.GEMINI_SONGS_API_KEY;

@@ -11,6 +11,24 @@ GRAPHIFY_VERSION='0.9.108'
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 LOG="$ROOT/graphify-out/session-start.log"
 cd "$ROOT" || exit 0
+
+# a0. Compactions of this session, counted for keep-going.sh: at 2 it is time for a fresh one.
+# The hook's input is on stdin; never wait for one that isn't there.
+input=''
+[ -t 0 ] || input=$(timeout 2 cat)
+if [ "$(jq -r '.source // empty' <<<"$input" 2>/dev/null)" = compact ]; then
+  id=$(jq -r '.session_id // empty' <<<"$input")
+  id=${id//[^A-Za-z0-9_-]/}
+  if [ -n "$id" ] && common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) &&
+    mkdir -p "$common/waymark-session"; then
+    count=$(cat "$common/waymark-session/compactions-$id" 2>/dev/null)
+    [[ $count =~ ^[0-9]+$ ]] || count=0
+    echo $((count + 1)) >"$common/waymark-session/compactions-$id"
+    [ "$count" -lt 1 ] ||
+      echo "Compacted $((count + 1)) times: once the step in hand is done, move to a fresh session."
+  fi
+fi
+
 mkdir -p graphify-out
 : >"$LOG"
 step() { echo "[$(date +%T)] $*" >>"$LOG"; }
@@ -84,9 +102,8 @@ gv=$(graphify --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -
 if [ -n "$graph_note" ]; then fresh="$graph_note"
 elif [ -f graphify-out/.built_at ]; then fresh="updated $(cat graphify-out/.built_at)"
 else fresh="missing"; fi
-# Tasks logged since the last retro (.claude/improve/LOG.md); 10 or more means suggest /retro.
-since=$(awk '/^\| [0-9-]+ \| \*\*— retro/{n=0;next} /^\| 20[0-9][0-9]-/{n++} END{print n+0}' .claude/improve/LOG.md 2>/dev/null)
-[ "${since:-0}" -ge 10 ] && since="$since (time for /retro)"
+# What Adam asked for and isn't finished (GitHub issues labeled `ask`; one call, with a timeout).
+asks=$(bash "$ROOT/scripts/asks.sh" line 2>>"$LOG") || asks="asks: unreadable"
 acw=$(grep -oE '"autoCompactWindow": *[0-9]+' .claude/settings.json | grep -oE '[0-9]+$')
-echo "Session setup: graphify ${gv:-missing} · graph ${fresh} · ponytail ${ponytail} · tasks since retro ${since:-0} · autoCompactWindow ${acw:-unset}${CLAUDE_CODE_AUTO_COMPACT_WINDOW:+ (env override ${CLAUDE_CODE_AUTO_COMPACT_WINDOW}!)}"
+echo "Session setup: graphify ${gv:-missing} · graph ${fresh} · ponytail ${ponytail} · ${asks} · autoCompactWindow ${acw:-unset}${CLAUDE_CODE_AUTO_COMPACT_WINDOW:+ (env override ${CLAUDE_CODE_AUTO_COMPACT_WINDOW}!)}"
 exit 0

@@ -1,11 +1,11 @@
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { preparedDatabase } from './database.ts';
 
 // What the guide has shown each player (task 6.2, #407; docs/game/the-guide.md §4).
 const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
 const migrations = readdirSync(join(root, 'migrations'))
   .filter((f) => f.endsWith('.sql'))
   .sort()
@@ -45,9 +45,7 @@ const seen = async (who: string) =>
 const mark = (who: string, ids: string[]) => as(who, 'select guide_mark($1)', [ids]);
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
   for (const id of [A, B]) {
     await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${id}@x.com`]);
   }

@@ -145,7 +145,7 @@ export async function deleteAccount(
   }
 }
 
-/** What Settings' danger area calls, bound to the signed-in client. */
+/** What Settings' last rows call, bound to the signed-in client. */
 export const supabaseAccount = (client: SupabaseClient) => ({
   download: () =>
     readMyData(client).then(

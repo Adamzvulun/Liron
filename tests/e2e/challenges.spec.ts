@@ -102,7 +102,8 @@ test.describe('the Arena', () => {
     await expect(page).toHaveURL(/\/house#fellowship$/);
   });
 
-  test('a challenge for you can be taken on: it opens the rush', async ({ page }) => {
+  test('a challenge for you can be taken on: the next rush answers it', async ({ page }) => {
+    test.setTimeout(60_000);
     const extras: Extras = {
       fellowship: { friends: [friendCard(BASMA, 'Basma')], challenges: [challenge()] },
     };
@@ -114,17 +115,6 @@ test.describe('the Arena', () => {
     await forYou.getByRole('button', { name: 'Take it on' }).click();
     await expect(page).toHaveURL(/\/signal-tower\?open=rush$/);
     await expect(page.getByText(/^Call 1 of 25 · /)).toBeVisible({ timeout: 10_000 });
-  });
-
-  test('the next rush answers the challenge taken on', async ({ page }) => {
-    test.setTimeout(60_000);
-    const extras: Extras = {
-      fellowship: { friends: [friendCard(BASMA, 'Basma')], challenges: [challenge()] },
-    };
-    await signedIn(page, [], [], RUSH_READY, [], extras);
-    await page.goto('/arena');
-    await page.getByRole('button', { name: 'Take it on' }).click();
-    await expect(page).toHaveURL(/open=rush/);
     // The same tab, with a short rush for the test.
     await page.goto('/signal-tower?open=rush&run=short');
     await rush(page);

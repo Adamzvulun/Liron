@@ -22,7 +22,7 @@ Open an issue from the **Monthly check** template (GitHub → Issues → New iss
    - **Groq:** console.groq.com → **Usage**. **Google AI Studio:** aistudio.google.com → your key's project → usage.
 
    *Untested: Claude can't reach these dashboards. The page names were current on 2026-11-17; they move.*
-3. **Settings → Services** on the live site. All three lines should say what you expect ("ready", or "not set up on this site" for a key you removed). *Untested until the release.*
+3. **The keeper's room → Health → Services** on the live site. All four lines should say what you expect ("ready", or "not set up on this site" for a key you removed). *Untested until the release.*
 4. **Play for ten minutes** on the live site. A broken thing goes in a **Bug** issue.
 
 ## Each year
@@ -58,7 +58,7 @@ Rotate a key once a year, or **at once** if it may have leaked (pasted in a chat
 
 After a rotation:
 
-1. Open **Settings → Services** on the site for the AI keys.
+1. Open **the keeper's room → Health → Services** on the site for the AI keys.
 2. Run **Actions → Keep alive → Run workflow** for the database secrets.
 3. Delete the old key at its provider.
 
@@ -78,10 +78,10 @@ The site shows its login screen but can't sign in, or the keep-alive fails. In S
 
 Waymark is invite-only: sign-ups are switched off in Supabase.
 
-- **To add a friend, or reset their password:** [FRIENDS.md](FRIENDS.md). Send an invite link from **Settings → Invite a friend** on the live site, and they make their own account ([ADR 0052](../decisions/0052-invite-links.md)). Making the account by hand and handing over a password is the fallback; they change it in **Settings → Change password**. Friends get the deck ([ADR 0050](../decisions/0050-friends-learn-from-the-deck.md)): since v1.1.0 every new account is a licensee by itself. *Untested.*
+- **To add a friend, or reset their password:** [FRIENDS.md](FRIENDS.md). Send an invite link from **Settings → Invite a friend** on the live site, and they make their own account ([ADR 0052](../decisions/0052-invite-links.md)). Making the account by hand and handing over a password is the fallback; they change it in **Settings → Password**. Friends get the deck ([ADR 0050](../decisions/0050-friends-learn-from-the-deck.md)): since v1.1.0 every new account is a licensee by itself. *Untested.*
 - **Before friends key to each other on the wire (v2.4):** in the Supabase dashboard, for each project (dev and live), open **Realtime → Settings** and switch **Allow public access** off. It's free. Waymark always asks for a private channel, which only the two friends may join ([ADR 0046](../decisions/0046-the-wire.md)); this setting stops anyone from opening a public channel instead. *Untested.*
 - **To remove a friend:** the same page → their row → **Delete user**. Everything of theirs goes with the account: progress, wallet and reviews are deleted with it (`on delete cascade`). *Untested.*
-- **When a friend asks to leave or to have their data:** they do it themselves in **Settings → Danger area** (**Download my data**, **Delete my account**); see [FRIENDS.md](FRIENDS.md#a-friend-wants-to-leave). Nothing to do on your side, and no way to undo it. *Untested on a live project.*
+- **When a friend asks to leave or to have their data:** they do it themselves in **Settings**, under **Account** (**Download my data**, **Delete my account**); see [FRIENDS.md](FRIENDS.md#a-friend-wants-to-leave). Nothing to do on your side, and no way to undo it. *Untested on a live project.*
 
 ## Backups
 
@@ -135,7 +135,7 @@ The first time, and after each sign-in, the sheet asks for your authenticator's 
 2. In the Supabase SQL editor of that project, list it: `insert into public.admins (user_id) select id from auth.users where email = '<the email>';` It should say `INSERT 0 1`. (To retire an old keeper, delete its row from `admins` the same way.)
 3. Sign in with that account, or reload the page if it is already signed in (the key button shows only once the account is listed, and an open page asked before step 2). Tap the key button, then scan the code with your authenticator, ideally on two devices, and enter its 6-digit code. Until it's enrolled, a password alone could enroll its own factor, so don't wait. Afterward `auth.admin.mfa.listFactors({ userId })` (below) should show it verified.
 
-**Switching accounts (#925).** On a device where you've used both your learning account and the keeper account, Settings shows **Switch to <name>** and **Forget <name>**. The first time, tap **Sign in to another account** (it keeps this account on the device without signing it out), then sign in as the other. **Sign out** ends only the account you're in; **Forget** removes the kept tokens from the device. Sign out keeps the other account for the next switch, but any account other than the pair (the kept one and the one it was kept beside) signing in on that device clears it, so a third person never gets a Switch button. A switch that fails on the network or by an error keeps both accounts and says "Couldn’t switch right now. Try again." A kept account that can't refresh is dropped with "That account needs you to sign in again."
+**Switching accounts (#925).** On a device where you've used both your learning account and the keeper account, Settings shows **Switch to <name>** and **Forget <name>**. The first time, tap **Another account**, then **Sign in to another account** (it keeps this account on the device without signing it out), then sign in as the other. **Sign out** ends only the account you're in; **Forget** removes the kept tokens from the device. Sign out keeps the other account for the next switch, but any account other than the pair (the kept one and the one it was kept beside) signing in on that device clears it, so a third person never gets a Switch button. A switch that fails on the network or by an error keeps both accounts and says "Couldn’t switch right now. Try again." A kept account that can't refresh is dropped with "That account needs you to sign in again."
 
 **Does a switch keep the code (aal2)?** Read from the source (`@supabase/auth-js` 2.119.0, `src/GoTrueClient.ts`), not tried live. The level is the `aal` claim inside the access token (`_getAuthenticatorAssuranceLevel`, line ~6151, reads `payload.aal`). `setSession` (`_setSession`, ~3614) keeps a still-valid access token as it is, so a kept aal2 token stays aal2 until it expires; an expired one is refreshed (`_callRefreshToken`, ~5050) by the server, and the client takes whatever token comes back. Whether the server's new token keeps aal2 is the server's side-session behavior and isn't in this repo. If it comes back aal1, nothing breaks: `/admin` and the purse sheet already ask for the code when the level is aal1 (`adminStep` in `src/core/admin/mfa.ts`).
 
@@ -155,12 +155,12 @@ Requests are read, accepted and declined at the top of the keeper's room, **Peop
 5. **`fix`, `undo`, `paste`:** players' word fixes and pasted lyrics; a fix makes its line be explained again.
 
 What the server allows, and where to look:
-- **Limits.** 5 new songs a day per player (opening a song someone already opened is free), 7 hours of video a day game-wide (each song counted at no more than 10 minutes), 20 word fixes a day per player, 3 pasted lyrics (`song_pastes`) per player in 2 days. Claude's spend is counted in `songs_budget` (millionths of a dollar a month); at 80% of `SONGS_CLAUDE_MONTHLY_USD` explaining falls back to Gemini, then Groq. Adam's Claude Console limit is the hard stop; Google's budget only warns.
+- **Limits.** 5 new songs a day per player (opening a song someone already opened is free), 7 hours of video a day game-wide (each song counted at no more than 10 minutes), 20 word fixes a day per player, 3 pasted lyrics (`song_pastes`) per player in 2 days. Claude's spend is counted in `songs_budget` (millionths of a dollar a month; a call in flight counts as the most it could cost, at least $0.72, and so does one that timed out); at 80% of `SONGS_CLAUDE_MONTHLY_USD` explaining falls back to Gemini, then Groq. Adam's Claude Console limit is the hard stop; Google's budget only warns.
 - **Songs stuck in *listening*.** Table Editor → `songs`, filtered on `state = listening`. One is normal while Gemini is busy; the corner retries on its own. `lease_until` in the future means a listen is running (at most one game-wide). After 4 answers that couldn't be used (paid answers, or a 400/403 or blocked answer from Gemini for that video, #653), a song fails as `unheard` so no one pays for it again; to give one another chance, set `state` back to `listening` and `paid_tries` to 0. Each refusal is logged in Vercel as `song: Gemini refused`; errors about our key, project or model (a bad key, a retired model's 404) are logged but not counted. If many songs fail as `unheard` at once, read that log first, then reopen them the same way.
 - **A bad word fix.** Any player can undo it in the corner. The history is in `song_fixes`.
 - **The real cost per song** (the eval, 2026-12-09, 8 songs of 2½ to 5 minutes, the run that passed #525): a listen on `gemini-3.8-flash` costs **$0.027** on average ($0.020–0.032; about 14–28K video tokens in, 2–4K out with its thinking), and Claude's explaining **$0.096 a song**. So a new song costs about **$0.12**, once (about $0.03 when explaining falls back to Gemini). Flash's price doubles on 2027-01-01 (about $0.15 a song then). Gemini's monthly cap is $5 (AI Studio → Spend) and Claude's $10 (the Console, raised 2026-12-09): about 100 new songs a month before Claude's cap, after which explaining falls back to Gemini.
 - **Songs heard by ear** (no LRCLIB lyrics; the eval with `SONG_EVAL_BY_EAR=1`, 2026-12-09, #642): about 12–17% of words differ (song by song 4–25%; two songs score 35% because their lyrics write English words in Latin letters), median start 0.41 s, 79% of lines within 1 s. The settle (a second listen, then Claude) barely moved it on the two songs measured both ways (10.7% → 10.2%, 35.3% → 36.8%). With LRCLIB's lyrics it's 0.9% and 94–96%, so pasted lyrics (#643, the `paste` op of `api/song.ts`) are the way to fix a song LRCLIB lacks.
-- **Running the eval** (`scripts/song-eval.ts`): the 8 songs' ids are kept out of git; the last list is in HANDOFF 228's session report. A song belongs in the set only if LRCLIB's timing fits its upload: pick an upload whose YouTube title matches LRCLIB's record, and drop one whose lines are all off by the same amount or drift (that's the reference, not the listen). `SONG_EVAL_OUT=<file>` keeps the listens to replay the scoring for free. A run with Claude costs about $1.
+- **Running the eval** (`scripts/song-eval.ts`): the 8 songs' ids are kept out of git; the last list is in the session report of item 228 in [the old handoff](../archive/HANDOFF.md). A song belongs in the set only if LRCLIB's timing fits its upload: pick an upload whose YouTube title matches LRCLIB's record, and drop one whose lines are all off by the same amount or drift (that's the reference, not the listen). `SONG_EVAL_OUT=<file>` keeps the listens to replay the scoring for free. A run with Claude costs about $1.
 - **Claude refusing.** Vercel → the project → Logs, search `song: Claude refused`: the status and the API's reason. Explaining still works meanwhile, on Gemini. "Not scoped to a workspace" means `ANTHROPIC_WORKSPACE_ID` is missing ([DEPLOY](DEPLOY.md)).
 
 ## Tarab (ADR 0063)
@@ -190,16 +190,18 @@ Every Claude session, local or cloud, sets itself up from files in the repo. Not
   - installs graphify (the PyPI package `graphifyy[sql]`, pinned in the script) with `uv tool install`;
   - installs graphify's git hooks;
   - updates or builds the code graph in `graphify-out/` (about 15 s from nothing; gitignored);
-  - prints one line: graphify's version, the graph's age, whether ponytail is on, and `autoCompactWindow`.
+  - prints one line: graphify's version, the graph's age, whether ponytail is on, the open asks (counts and the one in front, `scripts/asks.sh`) and `autoCompactWindow`;
+  - after a compaction, counts it, and from the second says to move to a fresh session.
 
   A failed step is logged to `graphify-out/session-start.log` and the session goes on.
+- **Asks and guards** (tested by `tests/asks.test.ts` and `tests/lead-guard.test.ts`): Adam's asks are GitHub issues labeled `ask`, read by `scripts/asks.sh` (`list`, `front`, `check`, `claim <n>`). `.claude/hooks/lead-guard.sh` keeps the main session's edits to docs and the team's own files, refuses stand-in agent types, and refuses every agent a merge or a push to `dev` or `main` outside `scripts/merge-when-green.sh`; `.claude/hooks/keep-going.sh` stops a session from ending its turn while the ask in front has work it should do or hand on. Both are registered in `.claude/settings.json`.
 - **Also from graphify:**
   - its skill in `.claude/skills/graphify/`;
   - two PreToolUse hooks and a compact-time SessionStart hook (`graphify hook-guard`) in `.claude/settings.json`, which nudge Claude to ask the graph before grepping;
   - `.gitattributes` (a merge rule for the graph file).
-- **Compaction:** `"autoCompactWindow": 300000` in `.claude/settings.json`, and in the long-running agents' frontmatter. Lowered from 450000 on 2026-12-12 (Adam): the main session re-sent a median 244k tokens a step, about 70% of all usage; 300000 compacts sooner without forgetting as often as 200000 would.
+- **Compaction:** `"autoCompactWindow": 300000` in `.claude/settings.json`. Lowered from 450000 on 2026-12-12 (Adam): the main session re-sent a median 244k tokens a step, about 70% of all usage; 300000 compacts sooner without forgetting as often as 200000 would.
 - **Upgrading graphify:** change the version in the script. It must be at least two weeks old (ADR 0030).
 - **Removing it:**
   1. Delete the `.claude/hooks/session-start.sh` entry and the three `hook-guard` entries from `.claude/settings.json`.
-  2. Delete the script, `.claude/skills/graphify/`, the `.gitattributes` line, the graph section in `.claude/CLAUDE.md` and the graph lines in the agents and ROSTER.
+  2. Delete the script, `.claude/skills/graphify/`, the `.gitattributes` line, the graph section in `.claude/CLAUDE.md` and the graph lines in the agents.
   3. Run `graphify hook uninstall` and `uv tool uninstall graphifyy` in any session that had it.

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// The release steps (VERSIONS.md, step 3): package.json carries the version whose notes are the
+// The release steps (DEPLOY.md, Releasing, step 3): package.json carries the version whose notes are the
 // newest in docs/process/releases/. v1.3.0 went out still saying 1.2.3; this catches that the
 // moment the notes are drafted.
 const parse = (v: string) => v.split('.').map(Number);

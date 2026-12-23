@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import { useDialogFocus } from '../player/useDialogFocus.ts';
 import { Button } from './Button.tsx';
 import './panel.css';
@@ -8,6 +8,7 @@ export function Panel({
   title,
   as: Title = 'h2',
   aside,
+  titleRef,
   className,
   children,
 }: {
@@ -16,6 +17,8 @@ export function Panel({
   as?: 'h1' | 'h2' | 'h3';
   /** Shown across from the title, e.g. your gold. */
   aside?: ReactNode;
+  /** For a page of its own, whose title takes the focus when it opens. */
+  titleRef?: Ref<HTMLHeadingElement>;
   className?: string;
   children: ReactNode;
 }) {
@@ -23,7 +26,7 @@ export function Panel({
   return (
     <section className={`panel wood-board${className ? ` ${className}` : ''}`} aria-labelledby={id}>
       <div className="panel__head">
-        <Title id={id} className="panel__title">
+        <Title id={id} className="panel__title" ref={titleRef} tabIndex={titleRef ? -1 : undefined}>
           {title}
         </Title>
         {aside}

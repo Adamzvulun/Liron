@@ -3,12 +3,9 @@ import { LISTENING_DESK_STAGE, paintListeningDesk } from './paintListeningDesk.t
 import { MORSE_CHARS } from '../code.ts';
 
 describe('the listening desk up close (roadmap A6)', () => {
-  it('paints the same desk every time', () => {
-    expect(paintListeningDesk()).toBe(paintListeningDesk());
-  });
-
-  it('paints a whole scene for its stage, with no unfinished numbers', () => {
+  it('paints a whole scene for its stage, with no unfinished numbers, the same every time', () => {
     const svg = paintListeningDesk();
+    expect(paintListeningDesk()).toBe(svg);
     expect(LISTENING_DESK_STAGE).toEqual({ width: 1920, height: 1080 });
     expect(svg).toContain('Koch order');
     expect(svg).not.toMatch(/NaN|undefined|Infinity/);

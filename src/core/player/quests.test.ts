@@ -127,6 +127,13 @@ describe("today's quests (ADR 0019)", () => {
     expect(contractQuests([tower], today, false)).toEqual([
       expect.objectContaining({ text: '1 of 2 done today', reward: '10 gold left to earn' }),
     ]);
+    // Stamped done only once no gold is left to earn.
+    expect(contractQuests([tower], today, false)[0]?.done).toBe(false);
+    const paid = { ...today, contracts: today.contracts.map((c) => ({ ...c, paid: true })) };
+    expect(contractQuests([tower], paid, false)[0]).toMatchObject({
+      reward: 'All paid',
+      done: true,
+    });
     expect(contractQuests([tower], null, false)).toEqual([]);
   });
 

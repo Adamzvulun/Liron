@@ -1,0 +1,38 @@
+# The race tests, weekly (#1091, docs/process/CI.md): a pull request runs them only when it
+# touches the database, so this catches a new Postgres image or a change from elsewhere.
+name: Races
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+  # A change to this workflow runs it, so a broken change shows the same day.
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/races.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  races:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run test:races
+        env:
+          RACES_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
