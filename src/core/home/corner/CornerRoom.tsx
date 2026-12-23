@@ -61,6 +61,8 @@ const drawnAs = ({ at, side, flip, pet }: Pose) => ({
   petOn: [Math.round(pet.at[0]), Math.round(pet.at[1])] as const,
   facing: { side, flip },
   petFacing: { side: pet.side, flip: pet.flip },
+  // Farther from the eye than the figure: on a shared square it is drawn first.
+  petBehind: pet.at[0] + pet.at[1] < at[0] + at[1],
 });
 
 export function CornerRoom({
@@ -265,7 +267,9 @@ export function CornerRoom({
       height={height}
     />
   );
-  const order = scene ? withFigure(scene.standing, seen.on, petId ? seen.petOn : undefined) : [];
+  const order = scene
+    ? withFigure(scene.standing, seen.on, petId ? seen.petOn : undefined, seen.petBehind)
+    : [];
   // One path, so shadows that cross are no darker; none for a picture that isn't there.
   const shadows = scene?.standing
     .flatMap((p) => (p.shadow && pictures[p.href] ? [p.shadow] : []))

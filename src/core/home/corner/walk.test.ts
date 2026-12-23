@@ -394,7 +394,7 @@ describe('the walk', () => {
   });
 
   // The pet across the screen. Its way is the figure's, so no faster than top speed (5.5 squares a
-  // second) along the floor, plus, in its first hop, the 52.5 px it stood beside over 0.7 of a square.
+  // second) along the floor, plus, hopping off, the 52.5 px it stood beside over 0.7 of a square.
   const across = floorPoint(1, 0)[0] - floorPoint(0, 0)[0];
   const petX = (walk: Walk) => {
     const { at, beside } = posed(walk).pet;
@@ -407,7 +407,9 @@ describe('the walk', () => {
       const [a, b] = [posed(all[i - 1] as Walk).pet, posed(all[i] as Walk).pet];
       const dx = Math.abs(petX(all[i] as Walk) - petX(all[i - 1] as Walk));
       expect(dx).toBeLessThan(most);
-      if (dx > 0.01 && a.at[0] === b.at[0] && a.at[1] === b.at[1]) expect.fail('a flat slide');
+      // Sideways on one place of its way is the move off from beside, and that is a hop.
+      const still = a.at[0] === b.at[0] && a.at[1] === b.at[1];
+      if (dx > 0.01 && still && !(Math.max(a.hop, b.hop) > 0)) expect.fail('a flat slide');
       expect(b.beside).toBeLessThanOrEqual(a.beside);
       if (b.beside !== a.beside) expect(Math.max(a.hop, b.hop)).toBeGreaterThan(0);
     }
@@ -429,9 +431,24 @@ describe('the walk', () => {
     const all = frames(from([0, 4], [x, y]));
     expect(posed(all[0] as Walk).pet.beside).toBeCloseTo(52.5);
     smoothPet(all);
-    // It has set off unless the way was one square, which leaves it where it stood.
-    const gone = Math.abs(x) + Math.abs(y - 4) > 1;
-    expect(posed(all.at(-1) as Walk).pet.beside).toBeCloseTo(gone ? 0 : 52.5);
+    expect(posed(all.at(-1) as Walk).pet.beside).toBe(0);
+  });
+
+  it.each<[string, Cell, Cell]>([
+    ['right from the door', [0, 4], [1, 4]],
+    ['up from the door', [0, 4], [0, 3]],
+    ['down from the door', [0, 4], [0, 5]],
+    ['right', [5, 5], [6, 5]],
+    ['left', [5, 5], [4, 5]],
+    ['down', [5, 5], [5, 6]],
+    ['up', [5, 5], [5, 4]],
+  ])('leaves the pet in the middle of the square behind after one step %s', (_, start, to) => {
+    for (const walk of [last(from(start, to)), arrive(from(start, to))]) {
+      const { at, beside, hop } = posed(walk).pet;
+      expect(at).toEqual(start);
+      expect(beside).toBe(0);
+      expect(hop).toBe(0);
+    }
   });
 
   it('turns the figure back past the pet without a jerk, standing or mid-walk', () => {
@@ -465,11 +482,12 @@ describe('the walk', () => {
   it('hops the pet from square to square as it goes, and not while it stays', () => {
     const all = frames(from([0, 0], [8, 0])).map((w) => posed(w).pet);
     expect(Math.max(...all.map((p) => p.hop))).toBeGreaterThan(HOP - 0.5);
-    // Once a square: up and down again seven times on the way to the square behind the end.
-    expect(all.filter((p, i) => p.hop > 0 && all[i - 1]?.hop === 0)).toHaveLength(7);
+    // Off from beside, then once a square: seven on the way to the square behind the end.
+    expect(all.filter((p, i) => p.hop > 0 && all[i - 1]?.hop === 0)).toHaveLength(8);
     for (let i = 1; i < all.length; i++) {
       const [a, b] = [all[i - 1] as (typeof all)[number], all[i] as (typeof all)[number]];
-      if (a.at[0] === b.at[0] && a.at[1] === b.at[1]) expect(b.hop).toBe(a.hop);
+      if (a.at[0] === b.at[0] && a.at[1] === b.at[1] && a.beside === b.beside)
+        expect(b.hop).toBe(a.hop);
     }
   });
 
