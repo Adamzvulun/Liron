@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Merges a PR whose head commit was passed by review (scripts/verdict-ok.sh), once every check
-# on it has finished green, and unless the last checkpoint on dev is red (docs/process/CI.md).
+# on it has finished green, unless the last checkpoint on dev is red, and, when the base has moved
+# since those checks, once the tests pass on the two together (docs/process/CI.md).
 # usage: scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>" ["<message>"]
 # Cloud sessions reach GitHub only through `gh api` REST. Run it in the background: it waits.
 set -euo pipefail
@@ -54,47 +55,152 @@ while :; do
   esac
   sleep 20
 done
-# The last checkpoint on dev with a result (checkpoint.yml), asked for after the wait. None yet
-# doesn't block; an answer that can't be read does, hence the "read" each one must start with. The
-# pull request that repairs dev says so.
 unread() {
   echo "NOT MERGED: couldn't read $1"
   exit 1
 }
-body=$(gh api "repos/$repo/pulls/$pr" --jq '"read\n" + (.body // "")') && [[ $body == read* ]] ||
-  unread "the text of #$pr"
-if ! grep -q '^Fixes dev:' <<<"${body#read}"; then
-  runs=$(gh api "repos/$repo/actions/runs?branch=dev&event=push&per_page=100" \
-    --jq '"read", (.workflow_runs[] | select(.path | startswith(".github/workflows/checkpoint.yml"))
-      | "\(.id):\(.conclusion):\(.run_attempt)")') && [[ $runs == read* ]] ||
-    unread "the checkpoints on dev"
-  # Newest first; the first that has a result decides.
-  for run in ${runs#read}; do
-    IFS=: read -r id conclusion attempt <<<"$run"
-    if [ "$conclusion" = null ]; then
-      # Still going. A first try says nothing yet; a re-run counts as red until it finishes, or an
-      # older green one would decide.
-      [ "$attempt" != 1 ] || continue
-    else
-      # The `checkpoint` job of the last try that has one, and whether any job of any try failed.
-      job=$(gh api "repos/$repo/actions/runs/$id/jobs?filter=all&per_page=100" \
-        --jq '"read:" + ([.jobs[] | select(.name == "checkpoint")] | max_by(.run_attempt)
-            | .conclusion // "none")
-          + ":" + (any(.jobs[]; .conclusion == "failure" or .conclusion == "timed_out") | tostring)') &&
-        [[ $job == read:*:* ]] || unread "checkpoint run $id"
-      IFS=: read -r _ job failed <<<"$job"
-      case $job/$conclusion/$failed in
-        success/*) break ;;
-        failure/*) ;;
-        # Cancelled with nothing failed is no result.
-        */cancelled/false | */skipped/false) continue ;;
-      esac
-    fi
-    echo "NOT MERGED: the checkpoint on dev is red: https://github.com/$repo/actions/runs/$id"
-    echo "Fix dev first: the pull request that does says 'Fixes dev:' at the start of a line."
-    echo "If GitHub failed and no test did, see docs/process/CI.md."
-    exit 1
+# The checks above ran on the base as it was then. If it has moved since, the unit and database tests
+# run on GitHub on the result, the base with the head in it, before the merge (premerge.yml,
+# docs/process/CI.md). No commit goes on the branch, so the verdicts stand.
+scratch=claude/premerge-$pr
+look() {
+  git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base" &&
+    tip=$(git rev-parse "origin/$base") || unread "the tip of $base"
+}
+# Was $tip in what the pull request's own run tested? GitHub fixes the merge it tests when it makes
+# the run. The minute: too close to call counts as moved, and so does no run, or a pull request
+# moved to this base since (a stacked one): its run never had it.
+had_by_own_run() {
+  ! git merge-base --is-ancestor "$tip" "$sha" || return 0
+  local made events at
+  made=$(gh api "repos/$repo/actions/runs?head_sha=$sha&event=pull_request&per_page=100" \
+    --jq '"read", ([.workflow_runs[] | select(.path | startswith(".github/workflows/ci.yml"))
+      | .created_at | fromdateiso8601] | min // 0)') && [[ $made == read$'\n'* ]] ||
+    unread "the pull request's own run"
+  made=${made#read$'\n'}
+  (($(git log -1 --format=%ct "$tip") < made - 60)) || return 1
+  events=$(gh api --paginate "repos/$repo/issues/$pr/events?per_page=100" \
+    --jq '"read", (.[] | select(.event == "base_ref_changed" or .event == "automatic_base_change_succeeded")
+      | .created_at | fromdateiso8601)') && [[ $events == read* ]] || unread "the events of #$pr"
+  for at in $events; do
+    [ "$at" = read ] || ((at < made)) || return 1
   done
-fi
+}
+test_merge() {
+  local tree merge found id='' status='' conclusion='' polls=0 failed=0
+  tree=$(git merge-tree --write-tree "$tip" "$sha") &&
+    merge=$(git commit-tree "$tree" -p "$tip" -p "$sha" -m "premerge: #$pr into $base") || {
+    echo "NOT MERGED: couldn't merge $sha into today's $base; merge $base into the branch"
+    exit 1
+  }
+  # --force: over what an earlier time left there, if it couldn't be removed.
+  git push --quiet --force origin "$merge:refs/heads/$scratch" || {
+    echo "NOT MERGED: couldn't push $scratch"
+    exit 1
+  }
+  trap 'git push --quiet origin ":refs/heads/$scratch" 2>/dev/null || echo "Left the branch $scratch"' EXIT
+  echo "$base moved since #$pr was tested: testing the two together, on $merge"
+  while :; do
+    # One failed read among many is waited out; five in a row are not.
+    if found=$(gh api "repos/$repo/actions/runs?head_sha=$merge&event=push&per_page=100" \
+      --jq '"read", (.workflow_runs[] | select(.path | startswith(".github/workflows/premerge.yml"))
+        | "\(.id):\(.status):\(.conclusion)")') && [[ $found == read* ]]; then
+      failed=0
+      IFS=: read -r id status conclusion <<<"$(sed -n 2p <<<"$found")"
+      [ "$status" != completed ] || break
+    else
+      failed=$((failed + 1))
+      [ "$failed" -lt 5 ] || unread "the run on $merge"
+    fi
+    polls=$((polls + 1))
+    if [ -z "$id" ] && [ "$polls" -ge 12 ]; then
+      echo "NOT MERGED: no run started on $scratch ($merge) in 2 minutes; merge $base into the branch"
+      exit 1
+    fi
+    # 30 minutes, GitHub's queue included: giving up early sends the next try to its back.
+    if [ "$polls" -ge 180 ]; then
+      echo "NOT MERGED: after 30 minutes the run on $merge isn't done: https://github.com/$repo/actions/runs/$id"
+      exit 1
+    fi
+    sleep 10
+  done
+  [ "$conclusion" != success ] || return 0
+  local link="https://github.com/$repo/actions/runs/$id" job
+  if [ "$conclusion" != failure ]; then
+    echo "NOT MERGED: the run on the merge ended '$conclusion', with no result: $link"
+    exit 1
+  fi
+  echo "NOT MERGED: $base and #$pr disagree: red on today's $base with the pull request in it: $link"
+  # What failed, as far as GitHub says; the link has the rest.
+  for job in $(gh api "repos/$repo/actions/runs/$id/jobs?per_page=100" \
+    --jq '.jobs[] | select(.conclusion == "failure") | .id'); do
+    gh api "repos/$repo/check-runs/$job/annotations?per_page=50" \
+      --jq '.[] | select(.annotation_level == "failure" and .path != ".github")
+        | "  \(.path):\(.start_line) \(.title // .message | split("\n")[0])"' ||
+      echo "  (couldn't read what failed)"
+  done
+  echo "Merge $base into the branch and fix it there. If GitHub failed and no test did, run this again."
+  exit 1
+}
+# The last checkpoint on dev with a result (checkpoint.yml), asked for after the wait. None yet
+# doesn't block; an answer that can't be read does, hence the "read" each one must start with. The
+# pull request that repairs dev says so.
+checkpoint() {
+  body=$(gh api "repos/$repo/pulls/$pr" --jq '"read\n" + (.body // "")') && [[ $body == read* ]] ||
+    unread "the text of #$pr"
+  if ! grep -q '^Fixes dev:' <<<"${body#read}"; then
+    runs=$(gh api "repos/$repo/actions/runs?branch=dev&event=push&per_page=100" \
+      --jq '"read", (.workflow_runs[] | select(.path | startswith(".github/workflows/checkpoint.yml"))
+        | "\(.id):\(.conclusion):\(.run_attempt)")') && [[ $runs == read* ]] ||
+      unread "the checkpoints on dev"
+    # Newest first; the first that has a result decides.
+    for run in ${runs#read}; do
+      IFS=: read -r id conclusion attempt <<<"$run"
+      if [ "$conclusion" = null ]; then
+        # Still going. A first try says nothing yet; a re-run counts as red until it finishes, or an
+        # older green one would decide.
+        [ "$attempt" != 1 ] || continue
+      else
+        # The `checkpoint` job of the last try that has one, and whether any job of any try failed.
+        job=$(gh api "repos/$repo/actions/runs/$id/jobs?filter=all&per_page=100" \
+          --jq '"read:" + ([.jobs[] | select(.name == "checkpoint")] | max_by(.run_attempt)
+              | .conclusion // "none")
+            + ":" + (any(.jobs[]; .conclusion == "failure" or .conclusion == "timed_out") | tostring)') &&
+          [[ $job == read:*:* ]] || unread "checkpoint run $id"
+        IFS=: read -r _ job failed <<<"$job"
+        case $job/$conclusion/$failed in
+          success/*) break ;;
+          failure/*) ;;
+          # Cancelled with nothing failed is no result.
+          */cancelled/false | */skipped/false) continue ;;
+        esac
+      fi
+      echo "NOT MERGED: the checkpoint on dev is red: https://github.com/$repo/actions/runs/$id"
+      echo "Fix dev first: the pull request that does says 'Fixes dev:' at the start of a line."
+      echo "If GitHub failed and no test did, see docs/process/CI.md."
+      exit 1
+    done
+  fi
+}
+# Both again if the base moved meanwhile, three test runs at most: the last look is right before the merge.
+tested='' tries=0
+while :; do
+  look
+  if [ -z "$tested" ] && had_by_own_run; then tested=$tip; fi
+  if [ "$tip" != "$tested" ]; then
+    if [ "$tries" -ge 3 ]; then
+      echo "NOT MERGED: $base moved again after each of $tries runs on the merge; giving up. Run this when merges pause."
+      exit 1
+    fi
+    tries=$((tries + 1))
+    test_merge
+    tested=$tip
+  fi
+  checkpoint
+  look
+  [ "$tip" != "$tested" ] || break
+done
+# Asked again: a review may have asked for changes during the wait.
+scripts/verdict-ok.sh "$sha" "origin/$base"
 gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method="$method" -f sha="$sha" \
   -f commit_title="$title" -f commit_message="$message" --jq '"merged: \(.merged)"'
