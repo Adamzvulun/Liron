@@ -146,7 +146,7 @@ test('no sideways scroll at 320 px, at 375 px, or at 1280 px with 200% zoom (640
   }
 });
 
-test('with text at 200%, nothing scrolls sideways at 320 or 375 px and the form stays whole (#1180)', async ({
+test('with text at 200%, nothing scrolls sideways at 320, 375 or 861 px and the form stays whole (#1180, #1213)', async ({
   page,
 }) => {
   test.skip(test.info().project.name !== 'phone', 'sets its own narrow sizes; one run is enough');
@@ -155,7 +155,7 @@ test('with text at 200%, nothing scrolls sideways at 320 or 375 px and the form 
   await cdp.send('Page.enable');
   await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
   await page.emulateMedia({ reducedMotion: 'reduce' }); // no signboard mid-swing
-  for (const width of [320, 375]) {
+  for (const width of [320, 375, 861]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/welcome/');
     await page.evaluate(() => document.fonts.ready);
@@ -410,6 +410,110 @@ test('the sign-up form sends what was typed and says how it went', async ({ page
   );
 });
 
+for (const { label, typed, fixed, says } of [
+  {
+    label: 'Name',
+    typed: '   ',
+    fixed: 'Dana',
+    says: 'Type your name. Spaces alone don’t count.',
+  },
+  {
+    label: 'Email',
+    typed: 'dana@example',
+    fixed: 'dana@example.com',
+    says: 'Finish the email address with its ending, such as name@example.com.',
+  },
+]) {
+  test(`${label} the server would refuse: the field says what to correct, and nothing is sent (#1213)`, async ({
+    page,
+  }) => {
+    let asked = 0;
+    // As api/testing.ts answers what it refuses, should the page send it after all.
+    await page.route('**/api/testing', async (route) => {
+      asked++;
+      const { name, email } = route.request().postDataJSON() as { name: string; email: string };
+      const ok = name.trim() !== '' && email.includes('.');
+      await route.fulfill({ status: ok ? 200 : 400, json: ok ? { ok } : { error: 'bad-request' } });
+    });
+    await page.goto('/welcome/');
+    const form = page.locator('form#join-form');
+    const field = form.getByLabel(label, { exact: true });
+    const button = form.getByRole('button');
+    await form.getByLabel('Name', { exact: true }).fill('Dana');
+    await form.getByLabel('Email', { exact: true }).fill('dana@example.com');
+    await form.getByLabel(/I agree that Waymark may store the details/).check();
+    await field.fill(typed);
+    // The whole form on screen: a field that has to be scrolled to moves the button, as it should.
+    await page.locator('.sheet--form').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    // A double tap: both land on the button, which the new words must not push away.
+    await button.dblclick();
+
+    await expect(field).toHaveAccessibleDescription(says);
+    await expect(form.getByText(says)).toBeVisible();
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await expect(field).toBeFocused();
+    await expect(form.getByLabel(/I agree that Waymark/), 'consent').toBeChecked();
+    await expect(field).toHaveValue(label === 'Email' ? typed.trim() : typed);
+    await expect(form.locator('[aria-invalid]'), 'only the wrong field').toHaveCount(1);
+    await expect(form.getByRole('status')).toHaveText('');
+    expect(asked, 'requests sent').toBe(0);
+    // Again, unchanged: the same words, still nothing sent.
+    await field.press('Enter');
+    await expect(field).toHaveAccessibleDescription(says);
+    expect(asked, 'requests sent').toBe(0);
+
+    // Gone as soon as it is corrected, before any new press.
+    await field.fill(fixed);
+    await expect(form.getByText(says)).toBeHidden();
+    await expect(field).not.toHaveAttribute('aria-invalid');
+    await expect(field).not.toHaveAttribute('aria-describedby');
+    await button.click();
+    await expect(form.getByRole('status')).toHaveText('Thank you! You’re on the list.');
+    expect(asked, 'requests sent').toBe(1);
+  });
+}
+
+for (const width of [320, 412]) {
+  test(`at ${width} px the mail address stays clear of the lines around it and breaks only after the @ (#1213)`, async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name !== 'phone', 'sets its own narrow size; one run is enough');
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/welcome/');
+    await page.evaluate(() => document.fonts.ready);
+    const link = page.locator('.sheet--privacy a');
+    await page.keyboard.press('Shift'); // the keyboard was last used, so focus draws the ring
+    await link.focus();
+    const seen = await link.evaluate((a) => {
+      const style = getComputedStyle(a);
+      const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      const range = document.createRange();
+      range.selectNodeContents(a.previousSibling as Node);
+      // The words before the address, on the lines above its own.
+      const boxes = [...a.getClientRects()];
+      const top = boxes[0]?.top ?? 0;
+      const above = [...range.getClientRects()].filter((r) => r.top < top - 5);
+      // The address, line by line as it is laid out.
+      const lines = new Map<number, string>();
+      const words = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+      for (let node = words.nextNode() as Text | null; node; node = words.nextNode() as Text | null)
+        for (let i = 0; i < node.length; i++) {
+          const letter = document.createRange();
+          letter.setStart(node, i);
+          letter.setEnd(node, i + 1);
+          const line = Math.round(letter.getBoundingClientRect().top);
+          lines.set(line, (lines.get(line) ?? '') + node.data[i]);
+        }
+      return {
+        ringOnWords: above.filter((r) => r.bottom > top - ring + 0.5).length,
+        tapOnWords: above.filter((r) => r.bottom > top + 0.5).length,
+        brokenElsewhere: [...lines.values()].slice(0, -1).filter((line) => !line.endsWith('@')),
+      };
+    });
+    expect(seen).toEqual({ ringOnWords: 0, tapOnWords: 0, brokenElsewhere: [] });
+  });
+}
+
 // Takes the old #1155 check in: the last answer is gone while the next request is on its way.
 test('a request on its way says so, the first time and the next, and a double press sends once (#1180)', async ({
   page,
@@ -619,14 +723,20 @@ function readPdf(pdf: Buffer) {
   };
 }
 
-for (const { format, landscape } of ['A4', 'Letter'].flatMap((format) =>
-  [false, true].map((landscape) => ({ format, landscape })),
-)) {
-  const paper = `${format}${landscape ? ' landscape' : ''}`;
-  test(`printed on ${paper}: the form is on one page and all four pictures print (#1180)`, async ({
+for (const { format, landscape, text } of [
+  ...['A4', 'Letter'].flatMap((format) =>
+    [false, true].map((landscape) => ({ format, landscape, text: 16 })),
+  ),
+  { format: 'Letter', landscape: false, text: 24 }, // text at 150%
+]) {
+  const paper = `${format}${landscape ? ' landscape' : ''}${text === 16 ? '' : ` with ${text} px text`}`;
+  test(`printed on ${paper}: the form is on one page and all four pictures print (#1180, #1213)`, async ({
     page,
   }) => {
     test.skip(test.info().project.name !== 'desktop', 'paper is one size; one run is enough');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.enable');
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
     await page.goto('/welcome/');
     await page.waitForLoadState('networkidle');
     // A tiny link in the sheet's first corner and one in its last: the PDF says which page each is on.

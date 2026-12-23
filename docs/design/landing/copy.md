@@ -85,6 +85,8 @@ Each point is true of the app; the sources are in [proposals/README.md](proposal
 Button: **Request an invitation**
 
 - **On success, and for an email already on the list:** *Thank you! You’re on the list.*
+- **A name of only spaces** (under the Name field): *Type your name. Spaces alone don’t count.*
+- **An address with no ending, such as `dana@example`** (under the Email field): *Finish the email address with its ending, such as name@example.com.*
 - **Full for now:** *We’ve had a lot of requests. Please try again later.*
 - **Any other error:** *Something went wrong. Please try again in a moment.*
 

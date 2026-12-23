@@ -9,11 +9,55 @@ const MESSAGES = {
 const form = document.getElementById('join-form');
 const status = document.getElementById('join-status');
 
+// The server's rules (api/testing.ts) that the browser's own checks let through.
+const RULES = {
+  name: [(v) => v.trim() !== '', 'Type your name. Spaces alone don’t count.'],
+  email: [
+    (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()),
+    'Finish the email address with its ending, such as name@example.com.',
+  ],
+};
+const checks = Object.entries(RULES).flatMap(([name, [passes, says]]) => {
+  const field = form?.elements.namedItem(name);
+  if (!field) return [];
+  // The field's own error, there before it has words so that screen readers hear them arrive.
+  const error = document.createElement('span');
+  error.id = `${field.id}-error`;
+  error.className = 'field__error';
+  error.setAttribute('aria-live', 'polite');
+  field.after(error);
+  const show = (wrong) => {
+    error.textContent = wrong ? says : '';
+    for (const [attribute, value] of [
+      ['aria-invalid', 'true'],
+      ['aria-describedby', error.id],
+    ]) {
+      if (wrong) field.setAttribute(attribute, value);
+      else field.removeAttribute(attribute);
+    }
+  };
+  field.addEventListener('input', () => {
+    if (field.hasAttribute('aria-invalid') && passes(field.value)) show(false);
+  });
+  return [{ field, show, wrong: () => !passes(field.value) }];
+});
+
 form?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = form.querySelector('button');
   // One request at a time. aria-disabled, not disabled: a disabled button drops the focus.
   if (button?.hasAttribute('aria-disabled') || !form.reportValidity()) return;
+  const top = () => button?.getBoundingClientRect().top ?? 0;
+  const before = top();
+  for (const check of checks) check.show(check.wrong());
+  // The words push the button down: it stays where it is on screen, under a second tap.
+  scrollBy({ top: top() - before, behavior: 'instant' });
+  const first = checks.find((check) => check.wrong());
+  if (first) {
+    if (status) status.textContent = ''; // the last answer was to something else
+    first.field.focus();
+    return;
+  }
   const data = new FormData(form);
   button?.setAttribute('aria-disabled', 'true');
   // Read out by screen readers, and takes the last answer's place.
