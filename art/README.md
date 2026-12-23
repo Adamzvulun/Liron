@@ -46,6 +46,12 @@ Your House from the corner has its own command, which takes no name and draws th
 
 Run it after any edit to `art/ink.py`, `art/toon.py` or `art/corner/draw.py`; `tests/corner-pictures.test.ts` fails until you do. A new wallpaper or floor in `content/core/home.json` needs its colors there first.
 
+### The roof
+```bash
+~/.venvs/waymark-art/bin/python art/corner/roof.py
+```
+It draws one picture, `roof.avif`, and `roof.json`: what of the stage the picture covers (`box`: the sky, the city below, the house and its roof), and where its floor's corners, its hatch and its six wall places are on it, on the house's grid. The furniture is the house's. Run it after any edit to `art/ink.py`, `art/toon.py`, `art/corner/roof.py` or the roof's size in `content/core/home.json`; `tests/corner-roof.test.ts` and `src/core/home/corner/roof.test.ts` fail until you do. The box is a little taller than the view and covers screens up to 2.4 times as wide as high; on a wider one the app must show less of the height, which comes with the roof’s screen.
+
 ### A piece of furniture
 One new file, `art/corner/pieces/<id>.py`, the id as in `content/core/home.json` with `:` as `-` (`home-chest.py`, `home-window-seat.py`). Nothing lists the pieces: the app finds them by name. Then:
 
@@ -126,6 +132,7 @@ Colors of its own are `PLACES` in the script, written as in `model.py`, each `co
 | `places.py`, `toon.py` | the buildings; the model kit and camera |
 | `ink.py` | inks and colors the render |
 | `corner/draw.py` | the command for Your House from the corner |
+| `corner/roof.py` | the command for its roof |
 | `corner/pieces/_make.py` | the command for its furniture |
 | `lit.py` | cuts out what lights up: on the square, the courtyard's gate and milestones, the Tower's gate and lamps, its lamp room's door, spark and light, and the beacon's |
 | `people/model.py`, `people/flat.py`, `people/parts.py` | the people as models; a model to flat shapes; the command |
