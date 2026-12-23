@@ -19,6 +19,28 @@ const ROOMS = {
   common: ['innkeeper', 'singer', 'coffee', 'storyteller', 'trial'],
 } satisfies Partial<Record<PlaceId, string[]>>;
 
+const THINGS = {
+  court: ['slate', 'fountain', 'scribe', 'well', ...MILESTONES],
+  common: ['innkeeper', 'singer', 'coffee', 'storyteller'],
+};
+/** Named points that are no thing: nothing to box. */
+const POINTS = { court: ['gate', 'doorway'], common: ['trial'] };
+
+it.each(['court', 'common'] as const)(
+  '%s: both pictures box each thing, name each point',
+  (place) => {
+    // Read loosely, so that a room or a box that is missing fails here and not as a TypeError.
+    const rooms: Partial<Record<string, { pictures: { boxes?: object; stations: object }[] }>> =
+      places;
+    const pictures = rooms[place]?.pictures ?? [];
+    expect(pictures).toHaveLength(2);
+    for (const { boxes = {}, stations } of pictures) {
+      expect(Object.keys(boxes).sort()).toEqual([...THINGS[place]].sort());
+      expect(Object.keys(stations).sort()).toEqual([...THINGS[place], ...POINTS[place]].sort());
+    }
+  },
+);
+
 interface Box {
   name: string;
   x: number;

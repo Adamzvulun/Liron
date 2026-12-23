@@ -27,6 +27,15 @@ describe("the places' pictures (#1036)", () => {
     expect(Object.keys(places)).toContain('court');
   });
 
+  it('has both cut-outs of the courtyard at both sizes', () => {
+    expect(
+      places.court.pictures.map((p) => Object.keys('cutouts' in p ? p.cutouts : {}).sort()),
+    ).toEqual([
+      ['milestone', 'open'],
+      ['milestone', 'open'],
+    ]);
+  });
+
   it.each(Object.entries(places))('%s has its files', (_, place) => {
     expect(place.pictures.length).toBeGreaterThan(0);
     const files = place.pictures.flatMap((p) => [
