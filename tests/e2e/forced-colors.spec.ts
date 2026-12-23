@@ -251,6 +251,9 @@ for (const scheme of ['light', 'dark'] as const) {
       const current = page.locator('.guidebook__entry[aria-current="page"]');
       await expect(current).toHaveCount(1);
       expect(await background(current)).toBe(await highlight(page));
+      // The ribbon loses its color here and would read as an open box.
+      const ribbon = page.locator('.guidebook__book');
+      expect(await ribbon.evaluate((e) => getComputedStyle(e, '::after').display)).toBe('none');
       // A phone hides the list behind the open page: there is no mark to look at.
       if (isMobile) return;
       stands(
@@ -258,6 +261,30 @@ for (const scheme of ['light', 'dark'] as const) {
         await ground(current),
         await ground(page.locator('.guidebook__entry:not([aria-current])').first()),
       );
+    });
+
+    test(`the keyboard’s place on the Guidebook’s contents shows (${scheme})`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'a phone marks no tile until a page is open');
+      await signedIn(page);
+      await page.goto('/guidebook');
+      await page.getByRole('link', { name: '← Back to the square' }).focus();
+      await page.keyboard.press('Tab');
+      // This is also the open page, which keeps colors of its own.
+      const first = page.locator('.guidebook__entry').first();
+      await expect(first).toBeFocused();
+      const text = await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        probe.style.color = 'CanvasText';
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      });
+      await expect(first).toHaveCSS('outline-style', 'solid');
+      await expect(first).toHaveCSS('outline-color', text);
+      await expect(first).toHaveCSS('box-shadow', 'none');
     });
 
     test(`the chat’s chosen letters stand out (${scheme})`, async ({ page }) => {
@@ -297,6 +324,8 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test(`a recognition answer’s lamp stands out (${scheme})`, async ({ page }) => {
+      // Screenshots of the drill take about half the limit on a phone; a slower machine passes it.
+      test.slow();
       await signedIn(page);
       await page.clock.install();
       await page.goto('/signal-tower?open=recognition&run=short');
