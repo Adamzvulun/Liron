@@ -20,6 +20,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import ts from 'typescript';
+import { markdown, oneLine } from './untrusted.ts';
 
 type Kind = 'function' | 'async' | 'class' | 'const';
 type Result = {
@@ -40,20 +41,32 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const git = (...args: string[]) =>
   execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 26 });
 
-// Test names, failure messages and commit messages are untrusted: kept to one line, so none can
-// start a workflow command of its own.
-const oneLine = (s: string) =>
-  s
-    .replace(/[\r\n]+/g, ' ')
-    .replaceAll('##[', '# #[')
-    .slice(0, 300);
-const markdown = (s: string) => s.replace(/[\\`*_[\]<>|&#~!]/g, '\\$&');
 const command = (s: string) =>
   s.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
 
 const lines: { text: string; level?: 'error' | 'notice' }[] = [];
 const say = (text: string, level?: 'error' | 'notice') => lines.push({ text, level });
+// Test files proven, counted where each is: a printed line can quote a test title, which is untrusted.
+let proved = 0;
+/** For the `proof` job (proof-summary.ts): counted here, and cut so the output stays small. */
+const report = () => {
+  const failed = lines.filter((l) => l.level === 'error');
+  const excused = lines.filter((l) => l.level === 'notice');
+  const rest = lines.filter((l) => !l.level);
+  const all = [...failed, ...excused, ...rest];
+  const shown = all.slice(0, 30).map((l) => ({ text: oneLine(l.text) }));
+  if (all.length > 30)
+    shown.push({ text: `and ${all.length - 30} more, in the check job’s summary` });
+  return {
+    proved,
+    excused: excused.length,
+    failed: failed.length,
+    lines: shown,
+  };
+};
 const finish = () => {
+  if (process.env.GITHUB_OUTPUT)
+    appendFileSync(process.env.GITHUB_OUTPUT, `newtests=${JSON.stringify(report())}\n`);
   for (const { text, level } of lines)
     console.log(level ? `::${level} title=New tests on the old code::${command(text)}` : text);
   if (process.env.GITHUB_STEP_SUMMARY)
@@ -246,7 +259,10 @@ function main(base: string, head: string) {
   const present = changed.filter(([status]) => status !== 'D').map(([, file]) => file);
   let proof = present.filter((f) => PROOF.test(f));
   const code = changed.some(([, f]) => CODE.test(f) && !HELPER.test(f) && !/\.test\.tsx?$/.test(f));
-  if (!proof.length && !code) return say('Nothing to prove: no code and no unit tests changed.');
+  if (!proof.length && !code)
+    return say(
+      'Nothing to prove: no unit test changed, and no file this check counts as code (docs/process/CI.md).',
+    );
 
   const message = git(
     'log',
@@ -329,6 +345,7 @@ function main(base: string, head: string) {
       );
       continue;
     }
+    proved++;
     say(
       `${file}: ${red} of ${count} tests failed on the old code, as they should; all pass on the new code.`,
     );

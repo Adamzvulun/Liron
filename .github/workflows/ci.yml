@@ -11,7 +11,7 @@
 # Fast (2026-11-18, Adam: "16 minutes is way too long"): jobs side by side instead of one
 # after another. `check` (lint, types, unit tests, and the new tests on the old code), the browser tests in three parts, the
 # `@timing` tests alone, and the specs the PR changed, five times each. Each job pays its own set-up, so the total minutes stay about what one
-# long job cost, while the wait is the longest job's. On a PR into `dev` the phone runs only the
+# long job cost, while the wait is the longest job's (then `proof` writes its summary). On a PR into `dev` the phone runs only the
 # specs that check the phone (PHONE_SPECS in playwright.config.ts); a release PR into `main`
 # and the checkpoint run every spec on both. Numbers in docs/process/CI.md.
 name: CI
@@ -34,6 +34,12 @@ jobs:
     # one, against $0.006 for x64). Playwright ships Chromium for arm64 Ubuntu 24.04.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
+    # For the `proof` job's summary.
+    outputs:
+      unit: ${{ steps.unit.outcome }}
+      zone: ${{ steps.zone.outcome }}
+      counts: ${{ steps.counts.outputs.counts }}
+      newtests: ${{ steps.newtests.outputs.newtests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,15 +59,22 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      # A report file beside the usual two reporters, for the counts in the `proof` job's summary.
+      - id: unit
+        run: npm test -- --reporter=default --reporter=github-actions --reporter=json --outputFile.json="$RUNNER_TEMP/unit.json"
+      - id: counts
+        if: ${{ !cancelled() && steps.unit.outcome != 'skipped' }}
+        run: node scripts/proof-summary.ts counts "$RUNNER_TEMP/unit.json"
       # The checkpoint again, fourteen hours ahead: a test that counts days in UTC fails there.
-      - if: github.event_name == 'push'
+      - id: zone
+        if: github.event_name == 'push'
         run: npm test
         env:
           TZ: Pacific/Kiritimati
       # The PR's new tests must fail on the old code (#1088). HEAD is GitHub's merge commit, and
       # its first parent the base it merged. A release PR's tests did this on their own PRs.
-      - if: github.event_name == 'pull_request' && github.base_ref != 'main'
+      - id: newtests
+        if: github.event_name == 'pull_request' && github.base_ref != 'main'
         run: |
           git rev-parse -q --verify 'HEAD^2' >/dev/null ||
             { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
@@ -73,6 +86,8 @@ jobs:
     name: planted bugs
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
+    outputs:
+      result: ${{ steps.planted.outputs.result }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -85,7 +100,8 @@ jobs:
           key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
-      - run: scripts/planted-bugs.sh
+      - id: planted
+        run: scripts/planted-bugs.sh
 
   # Calls that overlap, on a real Postgres (#1091, docs/process/CI.md). Its steps run when the pull
   # request touches the database or the race tests, and at every checkpoint; no job-level `if`, so
@@ -94,6 +110,8 @@ jobs:
     name: races
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
     # The major version the Supabase projects run.
     services:
       postgres:
@@ -241,11 +259,30 @@ jobs:
           path: test-results/
           retention-days: 7
 
+  # One short summary of what the jobs above found, for Adam (#1092, docs/process/CI.md). It judges
+  # nothing: `all checks` reads each job itself. No artifact and no permission: job outputs only.
+  proof:
+    needs: [check, planted, races, browser]
+    # A failed or cancelled job is what it has to report.
+    if: always()
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: node scripts/proof-summary.ts
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+
   # The one check GitHub's branch rule requires (.github/rulesets/checked-work-only.json), so a
   # new job needs no change to the rule: it goes into `needs` here (tests/ci-all-checks.test.ts).
   all-checks:
     name: all checks
-    needs: [check, planted, races, browser]
+    needs: [check, planted, races, browser, proof]
     # Even after a failure or a cancel: a skipped required check would count as passed.
     if: always()
     runs-on: ubuntu-24.04-arm
