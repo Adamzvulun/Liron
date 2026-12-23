@@ -44,6 +44,16 @@ const WHERE: Where[] = [
     crash: true,
   },
   {
+    name: 'records that couldn’t be read',
+    breaks: (page) =>
+      page.route(`${FAKE_SUPABASE_URL}/rest/v1/profiles*`, (route) =>
+        route.fulfill({ status: 500, json: { message: 'down' } }),
+      ),
+    path: '/market',
+    alert: /Your records couldn’t be read/,
+    warning: UNSAVED,
+  },
+  {
     name: 'the corner’s room that couldn’t be read',
     breaks: (page) =>
       page.route(rpc('my_home'), (route) => route.fulfill({ status: 500, json: {} })),
@@ -149,7 +159,7 @@ test('the crashed screen’s way to the square loads the page too, so it takes t
 
 test('at 320 px with 200% text, the warning and both buttons are reachable', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  for (const where of [screen, WHERE[2] as Where]) {
+  for (const where of [screen, WHERE[3] as Where]) {
     await arrive(page, where, fail);
     // Twice the city's own 112.5%.
     await page.addStyleTag({ content: ':root { font-size: 225% !important; }' });
