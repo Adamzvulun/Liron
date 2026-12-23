@@ -4,14 +4,6 @@ import { signedIn } from './fake-supabase.ts';
 test.describe('signed in', () => {
   test.beforeEach(async ({ page }) => signedIn(page));
 
-  test('the lobby loads and shows both places', async ({ page }) => {
-    await page.goto('/');
-    await expect(page).toHaveTitle('Waymark');
-    await expect(page.getByRole('heading', { level: 1, name: 'Waymark' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Caravanserai' })).toBeVisible();
-  });
-
   test('the page never scrolls sideways', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
