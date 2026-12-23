@@ -319,3 +319,30 @@ test('a Space held with nothing closed before presses once', async ({ page }) =>
   await expect(rank).toBeVisible();
   expect(taken()).toBe(0);
 });
+
+// Not every browser says so when the focused button is removed.
+test('with no focusout for a removed button, Escape still closes the panel', async ({ page }) => {
+  const panel = await fellowshipPanel(page);
+  await page.evaluate(() =>
+    addEventListener('focusout', (e) => e.stopImmediatePropagation(), true),
+  );
+  await panel.getByRole('button', { name: 'Make a new code' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(panel).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+});
+
+test('words that change while the mouse is held don’t take the focus', async ({ page }) => {
+  const dialog = await deleteWindow(page);
+  const word = dialog.getByLabel('Type DELETE to confirm');
+  await word.fill('DEL');
+  await dialog.getByRole('heading').hover();
+  await page.mouse.down();
+  await expect(word).not.toBeFocused();
+  await dialog.evaluate((d) => d.append(document.createElement('span')));
+  await settle(page);
+  await expect(word).not.toBeFocused();
+  await page.mouse.up();
+  await expect(word).toBeFocused();
+});

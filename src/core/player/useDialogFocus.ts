@@ -130,10 +130,12 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     const left = ({ relatedTarget }: FocusEvent) => {
       if (!relatedTarget && !pointerDown) setTimeout(fallen);
     };
-    // A button enabled again says nothing by itself.
-    const enabled = new MutationObserver(fallen);
+    // A button enabled again says nothing by itself, nor, in some browsers, one removed.
+    // A press still held waits for its release, which looks again.
+    const changed = new MutationObserver(() => pointerDown || fallen());
     const own = ref.current?.closest(MODAL);
-    if (own) enabled.observe(own, { subtree: true, attributeFilter: ['disabled'] });
+    if (own)
+      changed.observe(own, { subtree: true, childList: true, attributeFilter: ['disabled'] });
     document.addEventListener('focusout', left);
     document.addEventListener('pointerdown', press, true);
     document.addEventListener('pointerup', release, true);
@@ -149,7 +151,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       document.removeEventListener('pointerdown', press, true);
       document.removeEventListener('pointerup', release, true);
       document.removeEventListener('pointercancel', release, true);
-      enabled.disconnect();
+      changed.disconnect();
       closedAt = performance.now();
       // The button that opened it may be gone with what it did (a chest opened, a round over):
       // then the page's title, where a new page's focus starts too.
