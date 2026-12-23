@@ -12,6 +12,12 @@ describe('subject registry', () => {
     expect(subjects.map((s) => s.id)).toEqual(['morse', 'arabic']);
   });
 
+  it('gives every subject a unique id and a guild colour', () => {
+    const ids = new Set(subjects.map((s) => s.id));
+    expect(ids.size).toBe(subjects.length);
+    for (const s of subjects) expect(s.guildColor).toMatch(/^var\(--guild-/);
+  });
+
   it('rejects bad or repeated ids and repeated places', () => {
     expect(() => defineSubjects([{ ...example, id: 'Bad Id' }])).toThrow(/Invalid subject id/);
     expect(() => defineSubjects([morse, { ...example, id: 'morse' }])).toThrow(/id "morse"/);
