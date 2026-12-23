@@ -245,6 +245,18 @@ test('on a computer, Quests opens and closes from the keyboard, and Go follows i
   await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
 });
 
+test('turning upright with the quests list open moves focus to Go, not the page', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] });
+  await page.goto('/');
+  await questsButton(page).click();
+  await panel(page).getByRole('link').first().focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(goIn(page)).toBeFocused();
+});
+
 test('while the roads load there is no dead Go; then the bar arrives', async ({ page }) => {
   await player(page);
   let arrive = () => {};

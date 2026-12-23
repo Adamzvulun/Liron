@@ -44,6 +44,14 @@ describe("the square's stage (#1040)", () => {
     expect(Object.keys(found?.places ?? {}).sort()).toEqual([...ids].sort());
   });
 
+  it('names where smoke rises: the House’s chimney first', () => {
+    const { smoke = [] } = stage as { smoke?: Point[] };
+    expect(smoke.length).toBeGreaterThan(0);
+    const [first = []] = smoke;
+    expect(away(first, stage.places.house.outline)).toBeLessThan(12);
+    expect(smoke.every(onStage)).toBe(true);
+  });
+
   // The signs are not in the picture: the app lays them over it (#1011, city/layout.ts).
   it.each(ids)('%s has an outline, a path to its door and no painted sign', (id) => {
     const { outline, path } = stage.places[id];

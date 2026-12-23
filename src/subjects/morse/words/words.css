@@ -109,6 +109,29 @@
   grid-template-columns: repeat(3, 1fr);
 }
 
+/* Large text on a phone: AGN and Answer are too wide for one row, which pushed the screen sideways
+   (#1217). Measured in rem, so it never applies at normal text. */
+.words .lesson__run {
+  container-type: inline-size;
+}
+
+@container (max-width: 11rem) {
+  .words .lesson__aux:has(.words__agn) {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .words .words__agn ~ .words__send {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A wrong copy can be longer than any word: it wraps instead of widening the screen (#1251). */
+.words__typed span,
+.words__verdict,
+.words__list li {
+  overflow-wrap: anywhere;
+}
+
 .words__subtitle {
   margin: 22px 0 4px;
   font-family: var(--font-display);
