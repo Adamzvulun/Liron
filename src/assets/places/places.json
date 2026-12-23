@@ -1,7 +1,7 @@
 {
   "arena": {
     "ground": "#dbbe90",
-    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "file": "arena-1920.avif",
@@ -17,9 +17,87 @@
       }
     ]
   },
+  "beacon": {
+    "ground": "#512e24",
+    "hash": "03d1831cfe0940a98e69d3d7de21d1c1efb14a9bc41b020b720825a45f3db360",
+    "pictures": [
+      {
+        "boxes": {
+          "guildmaster": [
+            601,
+            402,
+            1158,
+            763
+          ],
+          "lamp": [
+            181,
+            223,
+            355,
+            458
+          ]
+        },
+        "cutouts": {
+          "light": {
+            "file": "beacon-light-1200.avif",
+            "height": 800,
+            "width": 1200
+          }
+        },
+        "file": "beacon-1200.avif",
+        "height": 800,
+        "stations": {
+          "lamp": [
+            268,
+            340
+          ],
+          "light": [
+            600,
+            400
+          ]
+        },
+        "width": 1200
+      },
+      {
+        "boxes": {
+          "guildmaster": [
+            229,
+            473,
+            675,
+            762
+          ],
+          "lamp": [
+            94,
+            257,
+            250,
+            468
+          ]
+        },
+        "cutouts": {
+          "light": {
+            "file": "beacon-light-640.avif",
+            "height": 800,
+            "width": 640
+          }
+        },
+        "file": "beacon-640.avif",
+        "height": 800,
+        "stations": {
+          "lamp": [
+            172,
+            363
+          ],
+          "light": [
+            320,
+            400
+          ]
+        },
+        "width": 640
+      }
+    ]
+  },
   "common": {
     "ground": "#b17544",
-    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "boxes": {
@@ -131,7 +209,7 @@
   },
   "court": {
     "ground": "#d6b280",
-    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "boxes": {
@@ -433,9 +511,27 @@
       }
     ]
   },
+  "desk": {
+    "ground": "#a87349",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
+    "pictures": [
+      {
+        "file": "desk-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "desk-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
   "ground": {
     "ground": "#9f7e77",
-    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "boxes": {
@@ -739,9 +835,27 @@
       }
     ]
   },
+  "inn-table": {
+    "ground": "#b0733e",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
+    "pictures": [
+      {
+        "file": "inn-table-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "inn-table-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
   "lamp": {
     "ground": "#9b714b",
-    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "boxes": {
@@ -905,9 +1019,27 @@
       }
     ]
   },
+  "market": {
+    "ground": "#e4c28e",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
+    "pictures": [
+      {
+        "file": "market-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "market-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
   "notices": {
     "ground": "#c0855e",
-    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "file": "notices-1920.avif",
@@ -923,9 +1055,55 @@
       }
     ]
   },
+  "radio": {
+    "ground": "#9e734c",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
+    "pictures": [
+      {
+        "boxes": {
+          "chest": [
+            1582,
+            604,
+            1798,
+            852
+          ],
+          "desk": [
+            59,
+            470,
+            511,
+            877
+          ]
+        },
+        "file": "radio-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "boxes": {
+          "chest": [
+            579,
+            766,
+            731,
+            942
+          ],
+          "desk": [
+            152,
+            1040,
+            648,
+            1394
+          ]
+        },
+        "file": "radio-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
   "square": {
     "ground": "#ceaa84",
-    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "file": "square-1920.avif",
@@ -1881,5 +2059,23 @@
         858
       ]
     }
+  },
+  "stranger-table": {
+    "ground": "#aa6d3e",
+    "hash": "03d1831cfe0940a98e69d3d7de21d1c1efb14a9bc41b020b720825a45f3db360",
+    "pictures": [
+      {
+        "file": "stranger-table-1200.avif",
+        "height": 800,
+        "stations": {},
+        "width": 1200
+      },
+      {
+        "file": "stranger-table-640.avif",
+        "height": 640,
+        "stations": {},
+        "width": 640
+      }
+    ]
   }
 }

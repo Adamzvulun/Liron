@@ -814,7 +814,10 @@ details p {
 }
 
 .guide img {
-  width: 100%;
+  /* The drawing is 240 wide around a 200-wide figure (scripts/nour-svg.ts). */
+  width: 120%;
+  max-width: none;
+  margin-left: -10%;
   transform-origin: 50% 100%;
   will-change: transform;
 }

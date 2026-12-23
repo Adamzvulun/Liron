@@ -52,6 +52,7 @@ export type TogetherProblem =
   | 'not-done'
   | 'not-helped'
   | 'collected'
+  | 'sample'
   | 'failed';
 
 export class TogetherError extends Error {
@@ -150,6 +151,8 @@ const QUEST_LINES: Record<string, (target: number) => string> = {
   'together-hours': (t) => `Learn for ${t / 60} hours between you`,
   'inn-talk': (t) => `Have ${t} chats at the inn between you`,
   'rush-rounds': (t) => `Finish ${t} callsign rushes between you`,
+  // The keeper's sample quest (#1216): never collectable.
+  sample: (t) => `A sample quest: learn for ${t} minutes between you`,
 };
 
 export function questLine(q: Pick<FellowshipQuest, 'id' | 'metric' | 'target'>): string {
@@ -207,6 +210,8 @@ export function supabaseTogether(client: Db): TogetherSource {
 export function giftProblem(e: unknown, friend: string): string {
   const p = e instanceof TogetherError ? e.problem : 'failed';
   switch (p) {
+    case 'sample':
+      return `${friend} is only a sample, so nothing was sent or paid.`;
     case 'owned':
       return `${friend} already has it.`;
     case 'gold':

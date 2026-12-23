@@ -180,6 +180,21 @@
   animation-delay: 1700ms;
 }
 
+/* A short screen: a small chest and the loot in rows, so a panel opens on what it held. */
+@media (max-height: 32em) {
+  .dialog .chest {
+    width: 63px;
+    height: 56px;
+    margin-top: 0;
+  }
+
+  .chestopen__loot {
+    flex-direction: row;
+    row-gap: var(--space-1);
+    font-size: var(--text-lg);
+  }
+}
+
 @keyframes chest-lid {
   from {
     transform: none;

@@ -45,7 +45,7 @@ One migration per change, each with its own version prefix (`supabase/migrations
 - `insert into public.subjects (id) values ('<id>')`.
 - **Event kinds** (`subject_event_kinds`): every event the subject reports, with a daily cap. Any other kind is ignored. A numbered trial `trial-N` gets its `requires` (trial N−1) by itself.
 - **Contract templates** (`contract_templates`), as in `contracts.json`. Use `requires_kind` for a drill that opens late, and `tier: 1` for the master contracts after the finale (ADR 0048).
-- **Rank gear and achievements:** `items` with a `rank` or `trial` milestone, and `achievements` with an `events` condition. Both are mirrored in `content/core/items.json` and `achievements.json`. Each piece of gear needs its art in `src/core/avatar/paint.ts` and its name in `looks.ts`.
+- **Rank gear and achievements:** `items` with a `rank` or `trial` milestone, and `achievements` with an `events` condition. Both are mirrored in `content/core/items.json` and `achievements.json`. Each piece of gear needs its shapes in `src/core/avatar/pieces/<gear id>.json` (modeled in `art/people/pieces/`, [art](../../art/README.md)) and its name in `looks.ts`.
 - Test it with PGlite (`supabase/tests/`): `preparedDatabase()` gives the migrations on the shim (`supabase-shim.sql`).
 
 ## 6. The road
@@ -94,11 +94,13 @@ Its tests walk from the first step to the last, with one open next step at every
 ```
 
 - **The pictures** are drawn by `art/` ([its README](../../art/README.md)). `places.json` names each station's point in both the wide and the tall picture, under the station's `id`. A sign hangs under that point, so leave room there.
-- **Signs have a fixed box.** `signBox(place, station, width, height)` and `onScreen(place, name, width, height)` in `layout.ts` say where things land; test that nothing overlaps at 360 × 640, 412 × 839 and 1280 × 720. On a phone two signs fit side by side.
-- A title fits one line and a note two. Below 700 px of height only the title shows. A locked sign wears a padlock, and a press shows its note.
-- The frame's bars cover the top and the bottom of the screen: `clearArea(width)` says how much. Test that every sign box and lamp is between them. The next step’s `line` is never cut, so keep it to about 80 characters.
+- **Two layouts, one page** (`FLOW` in `layout.ts`). Most screens get the picture layout: one screen, signs over the picture. A short screen, a small window or large text gets a page that scrolls: the way back and the switch, the next step, the picture as a band, then the signs as a grid. The `stations`’ order is the reading order, and `children` must sit inside the band.
+- **Signs have a fixed box** in the picture layout. `signBox(place, station, width, height)` and `onScreen(place, name, width, height)` in `layout.ts` say where things land; test that nothing overlaps at 360 × 640, 412 × 839, 1280 × 720 and 1366 × 657. On a phone two signs fit side by side.
+- A picture is never cut past its farthest lamp (`REACH` in `layout.ts`): a room’s own lamps must reach no farther. Where it then falls short of the screen, that edge fades into the place’s ground color.
+- A title fits one line and a note two. Below 720 px of height only the title shows (the page that scrolls shows both). A locked sign wears a padlock, and a press shows its note.
+- The frame's bars cover the top and the bottom of the screen: `clearArea(width)` says how much. Test that every sign box and lamp is between them. The next step’s `line` is never cut, so keep it to about 80 characters; the chapter’s name is cut to one line, and a press shows it in full.
 - A cut-out in `children` takes its size from `var(--stage)`, the drawn width of the picture.
-- The frame has its own way back to the square, and opens the rank's and the story's panels itself.
+- The frame has its own way back to the square, and opens the rank's and the story's panels itself (without a `story`, the panel is the chapter's name). For their first 400 ms a click or tap on Close does nothing, against a double tap.
 - **Code-drawn art**, such as a finale's picture, stays SVG ([ADR 0025](../decisions/0025-city-painted-in-the-browser.md)), using `paintKit.ts`, with a test that it's the same twice and fits its stage. Screenshot every screen at 320 pixels and on desktop, and look at it.
 - The finale's screen uses `pictureUrl` and `core/city/finale.css`, and it ends on a door into the daily loop.
 
@@ -121,8 +123,8 @@ A third hall can't be added without touching the platform yet. These are the pla
 |---|---|---|
 | `src/core/subject.ts` | `HALL_BUILDINGS = ['tower', 'caravanserai']` | Buildings by plot: the square's empty plots become `plot-1`, `plot-2`, and a subject claims one |
 | `src/core/city/painter.d.ts`, `layout.ts` | `PlaceId` and `PLACE_PATHS` list the two halls by name | Derive a hall's place and path from its subject (`/<id>`) |
-| `src/core/city/painter.js` | The two halls are painted into the square; the plots are roped-off earth | A subject paints its own building onto its plot (`SubjectInfo.paintBuilding`), in the square's style and light |
-| `src/core/city/City.tsx` | A special case for `caravanserai` | Move it into the subject's building painting |
+| `art/scene.py`, `src/assets/places/` | The square is one picture, the two halls drawn into it and the plots empty ([ADR 0071](../decisions/0071-the-city-in-pictures.md)); each building's outline, sign, path and lights are in `places.json` | Model the building in `art/`, on its plot, and redraw the square ([art/README](../../art/README.md)) |
+| `src/core/city/City.tsx` | A special case for `caravanserai` (the Arabic name on its sign) | Take the sign's second line from the subject |
 | `src/core/App.tsx` | `place === 'tower' \|\| place === 'caravanserai'` (no sound bed in halls) | Ask whether the place has a resident subject |
 
-The painted halls are new city art, so the fix has its own screenshots at every width, and stays inside the square's speed budget (`tests/e2e/city-speed.spec.ts`).
+A new hall is new city art, so the fix has its own screenshots at every width, and stays inside the square's speed budgets (`tests/e2e/load-budget.spec.ts`, `city-speed.spec.ts`).
