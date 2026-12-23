@@ -8,6 +8,7 @@ import type { PlaceId } from '../src/core/places/pictures.ts';
 
 const SCREENS = [
   [360, 640],
+  [360, 780], // tall enough for two lines on a sign, on the narrowest phone
   [412, 839],
   [1280, 720],
 ] as const;

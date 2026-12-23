@@ -1,5 +1,5 @@
 """The Caravanserai's two rooms: inn_rooms.py <court|court_open|common> <w|p> [supersample].
-court_open is the courtyard with its gate open and every milestone passed: draw.py cuts those out."""
+court_open is the courtyard with its gate open and the first milestone passed: draw.py cuts those out."""
 import sys,os
 if __name__=='__main__': os.environ['SIZE']='1920x1080' if sys.argv[2]=='w' else '780x1688'
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
@@ -16,7 +16,7 @@ def doors(gw,gh):
     for i in range(-3,4): box(i*gw/8,-.42,.04,.04,.02,gh*(.72 if i else .93),DARK,0)
     for z in(.22,.55): box(0,-.43,gh*z,gw*.94,.04,.13,'#4A3326',.6)
     for s in(-1,1): ball(s*.17,-.48,gh*.4,.08,GOLD,lw=.7)
-def court(c=None,opened=False):
+def court(opened=False):
     """the Caravanserai's courtyard"""
     if P:
         c=Cam(p=30,ortho=9.2); base=650; o=warm; y=c.G(0,base)[1]; W=bay(c,base,5.6,12); h1,h2=3.0,2.6
@@ -24,8 +24,8 @@ def court(c=None,opened=False):
         for i in(1,2):
             with W[i][1]: arcade(12,h1,h2,o,6,None,(0,3) if i==1 else (4,1))
         path(c,[(390,660),(410,800),(425,960),(420,1120),(380,1300),(440,1500),(400,1760)],.62)
-        stations=dict(slate=(175,745,22,1,slate),fountain=(602,745,0,.8,fountain),scribe=(182,1085,-18,.82,scribe),well=(600,1090,-20,.9,well))
-        M=[(474,1033),(366,1033),(366,970),(420,970),(474,970),(468,695),(390,695),(312,695)]; pots=[(30,760),(752,745),(40,1330),(745,1345)]; k=.72; gy=446; gk=(1.9,3.5)
+        stations=dict(slate=(163,764,22,1,slate),fountain=(622,764,0,.8,fountain),scribe=(182,1089,-18,.82,scribe),well=(600,1089,-20,.68,well))
+        M=[(484,1018),(430,1028),(376,1018),(262,701),(318,701),(374,701),(430,701),(486,701)]; pots=[(30,760),(752,745),(40,1330),(745,1345)]; k=.72; gy=446; gk=(1.9,3.5)
     else:
         c=Cam(p=30,ortho=20); base=470; o=warm; y=c.G(0,base)[1]; W=bay(c,base,8.4,17); h1,h2=2.7,2.3
         with W[0][1]: arcade(8.4,h1,h2,o,3,1,(0,2)); gate(2.3,3.9,o,3.2,5.0); opened or doors(2.3,3.9)
@@ -37,7 +37,7 @@ def court(c=None,opened=False):
     S={}; boxes={}
     for n,(px,py,rz,sk,g) in stations.items(): S[n]=(px,py); framed(c,boxes,n,px,py,rz,sk,g)
     for i,(px,py) in enumerate(M,1):
-        framed(c,boxes,f'milestone{i}',px,py,0,k,lambda:milestone(opened))
+        framed(c,boxes,f'milestone{i}',px,py,0,k,lambda:milestone(opened and i==1))   # only the first: `open` would carry any other lamp beside the gate
         S[f'milestone{i}']=c.px((*c.G(px,py),.56*k))   # its lamp: where the cut-out is centered
     S['gate']=(960 if not P else 390,gy)               # where a trial's sign hangs
     S['doorway']=c.px((0,y-.35,gk[1]/2))               # the middle of the two leaves
@@ -74,7 +74,7 @@ def common():
                 for x in [(p+r)/2 for p,r in zip(X,X[1:])]: plate(x,-.07,2.0,rect(0,0,.8,1.5),[],.08,RED if i==1 else TEAL,.9); plate(x,-.12,2.12,rect(0,0,.56,1.26),[],.03,GOLD,.5); plate(x,-.14,2.22,rect(0,0,.42,1.06),[],.03,RED if i==1 else TEAL,.5); box(x,-.08,3.5,1.0,.08,.08,DARK,.7)
     with at(0,y): quad(-9,9,.2,9,.012,'#E6C48E',.8)
     if P:
-        stations=dict(innkeeper=(200,799,20,.95,innkeeper),singer=(590,800,0,.95,oud),coffee=(195,1085,0,.95,coffee),storyteller=(590,1085,12,.85,storyteller)); rr=(395,1000,3.4); hang=((250,430),(530,430)); trial=(200,531)
+        stations=dict(innkeeper=(200,781,20,.95,innkeeper),singer=(590,800,0,.95,oud),coffee=(195,1089,0,.95,coffee),storyteller=(590,1085,12,.85,storyteller)); rr=(395,1000,3.4); hang=((250,430),(530,430)); trial=(200,490)
     else:
         stations=dict(innkeeper=(695,675,20,1.12,innkeeper),singer=(1280,546,0,1.2,oud),coffee=(348,768,0,1.25,coffee),storyteller=(1560,768,14,1.12,storyteller)); rr=(960,790,3.5); hang=((560,250),(1360,250),(300,400),(1620,400)); trial=(660,387)
     boxes={}
