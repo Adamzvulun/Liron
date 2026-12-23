@@ -107,7 +107,7 @@
   cursor: pointer;
 }
 
-.hud__switchbutton:disabled {
+.hud__switchbutton[aria-disabled='true'] {
   opacity: 0.6;
   cursor: wait;
 }

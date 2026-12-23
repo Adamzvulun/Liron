@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   endKept,
   forgetOther,
+  isBehind,
   isSwitching,
   NEEDS_SIGN_IN,
   readOther,
@@ -303,6 +304,23 @@ describe('switching accounts (#925)', () => {
     expect(c.now()).toBeNull();
     expect(readOther()?.userId).toBe('B');
     expect(m.reload).toHaveBeenCalledWith('/'); // the page starts afresh, signed out
+  });
+
+  it('a page is behind once it left, or another account or none is signed in (#1111)', async () => {
+    const c = fake(session('A'));
+    const signedIn = (id: string) =>
+      localStorage.setItem('sb-127-auth-token', JSON.stringify(session(id)));
+    expect(isBehind(c.client, '')).toBe(false); // the sign-in page, and nobody is in
+    expect(isBehind(c.client, 'A')).toBe(true); // signed out
+    signedIn('A');
+    expect(isBehind(c.client, 'A')).toBe(false);
+    signedIn('B');
+    expect(isBehind(c.client, 'A')).toBe(true);
+    localStorage.setItem('sb-127-auth-token', 'not json');
+    expect(isBehind(c.client, 'A')).toBe(true);
+    await make('A', c).s.addAnother();
+    signedIn('A'); // signed back in elsewhere: this page's buttons are still spent
+    expect(isBehind(c.client, 'A')).toBe(true);
   });
 
   it('is free again after a switch that failed', async () => {

@@ -98,6 +98,27 @@ export type AccountClient = Pick<SupabaseClient, 'auth'>;
 /** Clients whose page is reloading to leave an account: until it does, it still shows that one. */
 const left = new WeakSet<AccountClient>();
 
+/** Where supabase-js keeps the signed-in session. */
+const sessionKeys = () =>
+  Array.from({ length: localStorage.length }, (_, n) => localStorage.key(n) ?? '').filter((k) =>
+    /^sb-.+-auth-token$/.test(k),
+  );
+
+/**
+ * Whether a page that shows `shown` ('' for nobody) may no longer act: it has left its account, or
+ * the device has another one signed in, or none. Read straight from storage, so it needs no network.
+ */
+export function isBehind(client: AccountClient, shown: string): boolean {
+  if (left.has(client)) return true;
+  try {
+    const [key] = sessionKeys();
+    const session = JSON.parse((key && localStorage.getItem(key)) || 'null') as Session | null;
+    return (session?.user.id ?? '') !== shown;
+  } catch {
+    return true; // can't tell: start afresh
+  }
+}
+
 export interface Switcher {
   /** The kept account when it isn't the one signed in now. */
   other(): { name: string } | null;
@@ -203,11 +224,7 @@ export function switcher(
       if (!mine || !keep(mine, name())) return 'Couldn’t save this account on this device.';
       try {
         // Not signOut: that would end this account's login for good. Its kept session stays valid.
-        const keys = Array.from(
-          { length: localStorage.length },
-          (_, n) => localStorage.key(n) ?? '',
-        );
-        for (const k of keys) if (/^sb-.+-auth-token$/.test(k)) localStorage.removeItem(k);
+        for (const k of sessionKeys()) localStorage.removeItem(k);
       } catch {
         return 'Couldn’t switch on this device. Try again.';
       }

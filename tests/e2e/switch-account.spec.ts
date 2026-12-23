@@ -124,14 +124,17 @@ const besideKeeper = async (page: Page) => {
   );
 };
 
-/** A slow network: the sign-in service doesn't answer the switch until `answer()`. */
+/**
+ * A slow network: the sign-in service doesn't answer the switch until `answer()`, or gives up on
+ * it with `answer('offline')`.
+ */
 const slowSwitch = async (page: Page, inSettings = async () => {}) => {
-  let answer = () => {};
-  const answered = new Promise<void>((done) => (answer = done));
+  let answer: (how?: 'offline') => void = () => {};
+  const answered = new Promise<'offline' | undefined>((done) => (answer = done));
   // Registered after the fake database's, so it answers first, then hands on.
   await page.route('**/auth/v1/user', async (route) => {
-    await answered;
-    await route.fallback();
+    if ((await answered) === 'offline') await route.abort();
+    else await route.fallback();
   });
   await page.getByRole('link', { name: 'Settings' }).click();
   await inSettings();
@@ -328,4 +331,32 @@ test('an emailed link ends the kept copy, also when left before saving', async (
   await page.goto(`/${emailLinkFragment('recovery')}`);
   await expect(page.getByRole('heading', { name: 'Set your password' })).toBeVisible();
   await expect.poll(() => held(page)).toEqual([ADAM, null]);
+});
+
+test('a switch that fails after Settings was left and reopened offers Keeper again', async ({
+  page,
+}) => {
+  await besideKeeper(page);
+  await page.goto('/');
+  const answer = await slowSwitch(page);
+  const button = page.locator('.hud__switchbutton');
+  const status = page.locator('.hud__switch-account').getByRole('status');
+  // The pressed button keeps the focus, though it takes no press meanwhile.
+  await expect(button).toBeFocused();
+  await expect(button).toBeDisabled();
+  await expect(status).toHaveText('Switching…');
+  await page.getByRole('link', { name: 'Back to the square' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(status).toHaveText('Switching…');
+  await button.click({ force: true }); // a press that gets through does nothing
+  answer('offline');
+  await expect(button).toHaveText('Switch to Keeper');
+  await expect(button).toBeEnabled();
+  await expect(status).not.toHaveText('Switching…');
+  expect(await held(page)).toEqual([ADAM, KEEPER_ID]);
+  // And it still works, once the network does.
+  await page.unroute('**/auth/v1/user');
+  await signedIn(page);
+  await button.click();
+  await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
 });

@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { endKept, isSwitching } from './accounts.ts';
+import { endKept, isBehind, isSwitching } from './accounts.ts';
 import { needsNewPassword } from './config.ts';
 import { supabase } from './supabase.ts';
 
@@ -36,10 +36,11 @@ export function useAuth(): [AuthState, () => void] {
       apply(session);
     });
     void supabase.auth.getSession().then(({ data: { session } }) => apply(session));
-    // Back can bring a left page out of the browser's memory, still showing the account it
-    // left (#1111): it starts afresh.
+    // Back can bring a page out of the browser's memory, still showing an account that isn't
+    // signed in anymore (#1111): only then it starts afresh, so a finished round stays.
+    const client = supabase;
     const restored = (e: PageTransitionEvent) => {
-      if (e.persisted) window.location.reload();
+      if (e.persisted && isBehind(client, who)) window.location.reload();
     };
     window.addEventListener('pageshow', restored);
     return () => {

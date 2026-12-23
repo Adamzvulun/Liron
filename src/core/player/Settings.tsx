@@ -120,7 +120,7 @@ function SwitchRows({ switching, held }: { switching: Switcher; held: boolean })
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const go = (run: () => Promise<string | null>) => {
-    if (busy) return;
+    if (busy || held) return;
     setBusy(true);
     setNote('');
     void run().then((m) => {
@@ -134,16 +134,19 @@ function SwitchRows({ switching, held }: { switching: Switcher; held: boolean })
       <button
         type="button"
         className="hud__switchbutton"
-        disabled={busy || held}
+        // Not `disabled`, which would drop the focus of whoever just pressed it.
+        aria-disabled={busy || held}
         onClick={() => go(kept ? switching.switchTo : switching.addAnother)}
       >
         {kept ? `Switch to ${other || 'the other account'}` : 'Sign in to another account'}
       </button>
       <p className="hud__switchnote" role="status">
-        {note ||
-          (kept
-            ? 'This account stays signed in here until you sign out of it.'
-            : 'This account stays signed in on this device. Sign in to the other one, then switch between them here.')}
+        {held
+          ? 'Switching…'
+          : note ||
+            (kept
+              ? 'This account stays signed in here until you sign out of it.'
+              : 'This account stays signed in on this device. Sign in to the other one, then switch between them here.')}
       </p>
       {kept && (
         <button
