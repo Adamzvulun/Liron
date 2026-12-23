@@ -2,12 +2,19 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { emailLinkFragment, fakeSession, KEEPER_ID, PASSWORD, signedIn } from './fake-supabase.ts';
+import {
+  ADAM,
+  besideKeeper,
+  CURRENT,
+  held,
+  KEPT,
+  keeperToken,
+  REFRESH,
+  runOut,
+  slowSwitch,
+} from './two-accounts.ts';
 
 // Switching between the learning account and the keeper's account in one tap (#925).
-const keeperToken = fakeSession(KEEPER_ID).access_token;
-
-const KEPT = 'waymark-other-account';
-const CURRENT = 'sb-127-auth-token';
 
 test('switches to the other account and back, and forgetting removes it', async ({ page }) => {
   await signedIn(page);
@@ -136,62 +143,6 @@ test('"Sign in to another account" keeps this one and opens sign-in', async ({ p
 
 // The rarer ways to lose an account or leave one behind (#1111). The third one, Back out of the
 // browser's memory, is in switch-account-back.spec.ts.
-const ADAM = fakeSession().user.id;
-
-/** Who the device holds: [signed in, kept for the next switch]. */
-const held = (page: Page) =>
-  page.evaluate(
-    ([c, k]) => [
-      JSON.parse(localStorage.getItem(c) ?? 'null')?.user?.id ?? null,
-      JSON.parse(localStorage.getItem(k) ?? 'null')?.userId ?? null,
-    ],
-    [CURRENT, KEPT] as const,
-  );
-
-/** Signed in as Adam, with the keeper kept: seeded once a tab, so a switch isn't undone. */
-const besideKeeper = async (page: Page, token = keeperToken) => {
-  await signedIn(page);
-  await page.addInitScript(
-    ([key, token, id]) => {
-      if (sessionStorage.getItem('kept-seeded')) return;
-      localStorage.setItem(
-        key,
-        JSON.stringify({ userId: id, name: 'Keeper', access_token: token, refresh_token: 'r' }),
-      );
-      sessionStorage.setItem('kept-seeded', '1');
-    },
-    [KEPT, token, KEEPER_ID] as const,
-  );
-};
-
-/** The keeper's token once its hour is up, as a kept one usually is. */
-const runOut = () => {
-  const [head, , sig] = keeperToken.split('.');
-  const old = Buffer.from(JSON.stringify({ sub: KEEPER_ID, exp: 1 })).toString('base64url');
-  return `${head}.${old}.${sig}`;
-};
-const REFRESH = /\/auth\/v1\/token\?grant_type=refresh_token/;
-
-/**
- * A slow network: the sign-in service doesn't answer the switch until `answer()`, or gives up on
- * it with `answer('offline')`.
- */
-const slowSwitch = async (page: Page, inSettings = async () => {}) => {
-  let answer: (how?: 'offline') => void = () => {};
-  const answered = new Promise<'offline' | undefined>((done) => (answer = done));
-  // Registered after the fake database's, so it answers first, then hands on.
-  await page.route('**/auth/v1/user', async (route) => {
-    if ((await answered) === 'offline') await route.abort();
-    else await route.fallback();
-  });
-  await page.getByRole('link', { name: 'Settings' }).click();
-  await inSettings();
-  const asked = page.waitForRequest('**/auth/v1/user');
-  await page.getByRole('button', { name: 'Switch to Keeper' }).click();
-  await asked;
-  return answer;
-};
-
 /** The next password typed on this page signs in the account `id`. */
 const signsIn = async (page: Page, id: string) => {
   await page.route(/\/auth\/v1\/token\?grant_type=password/, (route) =>
