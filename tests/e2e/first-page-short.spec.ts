@@ -110,26 +110,52 @@ test('high contrast draws the edge as a line', async ({ page }) => {
   await expect.poll(width).toBe('0px');
 });
 
-test('Your House’s empty box holds its longest waiting words at 200% text', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await largeText(page);
-  await signedIn(page);
-  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/my_home`, () => new Promise(() => {}));
-  await page.clock.install();
-  await page.goto('/house');
-  const line = page.getByRole('status').filter({ hasText: 'Opening the doors…' });
-  await expect(page.locator('.room-wait').filter({ has: line })).toBeAttached();
-  await page.clock.runFor(11_000);
-  await expect(line).toContainText('longer than it should');
-  // The longest it gets: the sentence about unsaved progress, as after a press (PlaceWait).
-  await line.evaluate((el) =>
-    el.append(
-      ' Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish another round where you last played to save it.',
-    ),
-  );
-  const room = await page.locator('.room--loading').boundingBox();
-  const button = await page.getByRole('button', { name: 'Try again' }).boundingBox();
-  expect((button?.y ?? 0) + (button?.height ?? 0)).toBeLessThanOrEqual(
-    (room?.y ?? 0) + (room?.height ?? 0),
-  );
+test('the first page has an edge only while its button is stuck over words', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await signedIn(page, [], [], null, [], { firstPage: true });
+  await page.goto('/');
+  const first = page.getByRole('dialog', { name: 'Waymark' });
+  await expect(first).toBeVisible();
+  const screen = page.locator('.firstpage');
+  const foot = page.locator('.firstpage__foot');
+  await expect.poll(() => edge(foot)).toBe(true);
+  await screen.evaluate((s) => (s.scrollTop = s.scrollHeight));
+  await expect.poll(() => edge(foot)).toBe(false);
+  // Tall enough that the button sits in its own place, while the two after it are still below.
+  const full = await screen.evaluate((s) => s.scrollHeight);
+  await screen.evaluate((s) => (s.scrollTop = 0));
+  await page.setViewportSize({ width: 640, height: full - 60 });
+  await expect.poll(() => screen.evaluate((s) => s.scrollHeight - s.clientHeight)).toBe(60);
+  await expect.poll(() => edge(foot)).toBe(false);
 });
+
+// Upright the box has a height of its own; turned, it has a shape. Each needs its own rule.
+for (const [width, height] of [
+  [320, 568],
+  [568, 320],
+] as const)
+  test(`Your House’s empty box holds its longest waiting words at 200% text: ${width} × ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await largeText(page);
+    await signedIn(page);
+    await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/my_home`, () => new Promise(() => {}));
+    await page.clock.install();
+    await page.goto('/house');
+    const line = page.getByRole('status').filter({ hasText: 'Opening the doors…' });
+    await expect(page.locator('.room-wait').filter({ has: line })).toBeAttached();
+    await page.clock.runFor(11_000);
+    await expect(line).toContainText('longer than it should');
+    // The longest it gets: the sentence about unsaved progress, as after a press (PlaceWait).
+    await line.evaluate((el) =>
+      el.append(
+        ' Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish another round where you last played to save it.',
+      ),
+    );
+    const room = await page.locator('.room--loading').boundingBox();
+    const button = await page.getByRole('button', { name: 'Try again' }).boundingBox();
+    expect((button?.y ?? 0) + (button?.height ?? 0)).toBeLessThanOrEqual(
+      (room?.y ?? 0) + (room?.height ?? 0),
+    );
+  });

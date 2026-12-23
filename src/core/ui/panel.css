@@ -185,6 +185,22 @@ h1.panel__title {
   animation-range: 0 calc(100% - 9px) !important;
 }
 
+/* The first page's button is not last, so how far the page can still scroll says nothing. It is
+   stuck over words while the buttons after it are still more than 11 px below the screen. */
+.firstpage__card {
+  timeline-scope: --firstpage-ways;
+}
+
+.firstpage__ways {
+  view-timeline: --firstpage-ways;
+}
+
+.firstpage__foot {
+  animation-fill-mode: backwards !important;
+  animation-timeline: --firstpage-ways !important;
+  animation-range: entry -12px entry -11px !important;
+}
+
 @keyframes dialog-more {
   0%,
   99% {
