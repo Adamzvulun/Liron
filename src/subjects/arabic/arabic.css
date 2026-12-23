@@ -158,7 +158,7 @@
   min-height: calc(132rem / 18);
   border: 2px solid var(--board-line);
   border-radius: var(--radius-small);
-  background: var(--red);
+  background: var(--board-deep);
   font-size: var(--arabic-hero);
   line-height: 1;
   color: var(--cream-pale);
@@ -291,7 +291,7 @@
 .arabic__bar span {
   display: block;
   height: 100%;
-  background: var(--guild-arabic);
+  background: var(--teal);
 }
 
 .arabic__word {
