@@ -216,9 +216,12 @@ h1 {
 
 .pane {
   grid-area: 1 / 1;
-  margin: 0;
   opacity: 0;
   visibility: hidden;
+}
+
+.pane figure {
+  margin: 0;
 }
 
 .pane.is-on {
@@ -489,6 +492,8 @@ h1 {
 }
 
 .sheet {
+  /* Cream paper, so its fields are drawn light: a dark empty checkbox reads as ticked. */
+  color-scheme: light;
   position: relative;
   padding: 24px 24px 22px;
   background: var(--vellum);
@@ -714,8 +719,11 @@ details p {
    just under the middle of the screen while you scroll, as smooth as the scroll. */
 .rail {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  /* Room past both ends for Nour's focus ring (3px wide, 3px out), which the clip would cut.
+     Nour is sticky inside the padding, so stays where the trail starts and ends. */
+  top: -6px;
+  bottom: -6px;
+  padding-block: 6px;
   left: 14px;
   width: 72px;
   /* Clip only up and down, so the lit line stops at the trail's ends but Nour's focus ring shows. */
@@ -1049,6 +1057,12 @@ details p {
     display: none;
   }
 
+  /* theme.css paints the page under all of this dark. */
+  :root {
+    color-scheme: light;
+    background: #fff;
+  }
+
   body,
   .band,
   .sign,
@@ -1077,6 +1091,8 @@ details p {
     display: none;
   }
 
+  .mark,
+  .signin,
   .lead,
   .note,
   .pane figcaption,

@@ -208,12 +208,11 @@ test.describe('without JavaScript', () => {
   });
 });
 
-test('axe finds nothing wrong', async ({ page }) => {
+test('axe finds nothing at all, of any severity', async ({ page }) => {
   await page.goto('/welcome/');
   await page.waitForLoadState('networkidle');
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
+  // No tags: the best-practice rules count too.
+  const { violations } = await new AxeBuilder({ page }).analyze();
   expect(
     violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
   ).toEqual([]);
@@ -250,6 +249,100 @@ test('the sign-up form sends what was typed and says how it went', async ({ page
   await expect(page.locator('#join-status')).toHaveText(
     'We’ve had a lot of requests. Please try again later.',
   );
+});
+
+test('a second request clears the old answer while it is on its way (#1155)', async ({ page }) => {
+  let asked = 0;
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/testing', async (route) => {
+    if (++asked === 2) await held;
+    await route.fulfill({ status: 200, json: { ok: true } });
+  });
+  await page.goto('/welcome/');
+  const form = page.locator('form#join-form');
+  const send = async () => {
+    await form.getByLabel('Name', { exact: true }).fill('Dana');
+    await form.getByLabel('Email', { exact: true }).fill('dana@example.com');
+    await form.getByLabel(/I agree that Waymark may store the details/).check();
+    await form.getByRole('button', { name: 'Request an invitation' }).click();
+  };
+  const status = page.locator('#join-status');
+  await send();
+  await expect(status).toHaveText('Thank you! You’re on the list.');
+  await send();
+  await expect.poll(() => asked).toBe(2);
+  await expect(status).toHaveText('');
+  answer();
+  await expect(status).toHaveText('Thank you! You’re on the list.');
+});
+
+test('the empty consent box is drawn light, so it does not read as ticked (#1155)', async ({
+  page,
+}) => {
+  await page.goto('/welcome/');
+  await expect(page.getByLabel(/I agree that Waymark may store/)).toHaveCSS(
+    'color-scheme',
+    'light',
+  );
+});
+
+test('Nour’s focus ring is whole at both ends of the trail (#1155)', async ({ page }) => {
+  await page.goto('/welcome/');
+  const nour = page.getByRole('button', { name: 'Talk to Nour, the lamplighter' });
+  // How far the ring reaches past what the rail shows, at the top and at the bottom.
+  const cut = () =>
+    nour.evaluate((el) => {
+      const s = getComputedStyle(el);
+      const ring = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
+      const on = el.getBoundingClientRect();
+      const rail = (el.closest('.rail') as HTMLElement).getBoundingClientRect();
+      return {
+        drawn: s.outlineStyle !== 'none',
+        top: Math.max(0, Math.round(rail.top - (on.top - ring))),
+        bottom: Math.max(0, Math.round(on.bottom + ring - rail.bottom)),
+      };
+    });
+  await page.keyboard.press('Shift'); // the keyboard was last used, so focus draws the ring
+  await nour.focus();
+  expect(await cut()).toEqual({ drawn: true, top: 0, bottom: 0 });
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  expect(await cut()).toEqual({ drawn: true, top: 0, bottom: 0 });
+});
+
+test('a printed page can be read, with backgrounds on (#1155)', async ({ page }) => {
+  await page.goto('/welcome/');
+  await page.emulateMedia({ media: 'print' });
+  const faint = await page.evaluate(() => {
+    const rgba = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number);
+    const light = (color: string) => {
+      const [r = 0, g = 0, b = 0] = rgba(color).map((n) => {
+        const c = n / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    // The nearest painted color behind an element; bare paper is white.
+    const ground = (el: Element | null): string => {
+      if (!el) return 'rgb(255, 255, 255)';
+      const color = getComputedStyle(el).backgroundColor;
+      return (rgba(color)[3] ?? 1) > 0 ? color : ground(el.parentElement);
+    };
+    return [...document.querySelectorAll('body *:not(svg *)')].flatMap((el) => {
+      const words = [...el.childNodes]
+        .filter((n) => n.nodeType === Node.TEXT_NODE)
+        .map((n) => n.textContent?.trim())
+        .join('');
+      const box = el.getBoundingClientRect();
+      const shown = el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      // The skip link and the honeypot sit off the page.
+      if (!words || !shown || box.right <= 0 || box.bottom <= 0) return [];
+      const [a, b] = [light(getComputedStyle(el).color), light(ground(el))];
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      return ratio >= 4.5 ? [] : [`${words.slice(0, 30)}: ${ratio.toFixed(1)}`];
+    });
+  });
+  expect(faint).toEqual([]);
 });
 
 test('Join the private testing takes you to the form, with no scroll snap to pull you back', async ({
