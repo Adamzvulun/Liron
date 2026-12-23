@@ -104,19 +104,25 @@
   letter-spacing: 0;
 }
 
-/* AGN, delete and Answer side by side, each a third. A word too wide for its third at large text
-   takes what it needs, and Answer goes to a row of its own (#1217). */
+/* AGN, delete and Answer side by side. */
 .words .lesson__aux {
-  display: flex;
-  flex-wrap: wrap;
+  grid-template-columns: repeat(3, 1fr);
 }
 
-.words .lesson__aux > * {
-  flex: 0 0 calc((100% - 20px) / 3); /* less the two gaps */
+/* Large text on a phone: AGN and Answer are too wide for one row, which pushed the screen sideways
+   (#1217). Measured in rem, so it never applies at normal text. */
+.words .lesson__run {
+  container-type: inline-size;
 }
 
-.words__agn ~ .words__send {
-  flex-grow: 1;
+@container (max-width: 11rem) {
+  .words .lesson__aux:has(.words__agn) {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .words .words__agn ~ .words__send {
+    grid-column: 1 / -1;
+  }
 }
 
 .words__subtitle {

@@ -45,16 +45,32 @@ test('Koch’s 23 letters are whole and apart at 200% text (#1217)', async ({ pa
   expect(faults).toEqual([]);
 });
 
+async function codebookWord(page: Page) {
+  const met = [...'KMURESNAPTLWI.JZ=FOY,VG5'];
+  await signedIn(page, [], [], { unlocked: met.length, met, trials: [1, 2] });
+  await page.goto('/signal-tower?open=words');
+  await page.getByRole('button', { name: 'Start a round' }).click();
+  await expect(page.getByRole('button', { name: 'Answer' })).toBeVisible();
+}
+
+test('AGN, delete and Answer keep one row on a 320 px screen at normal text (#1217)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 839 });
+  await codebookWord(page);
+  await page.evaluate(() => document.fonts.ready);
+  const tops = await page
+    .locator('.lesson__aux button')
+    .evaluateAll((keys) => keys.map((key) => key.getBoundingClientRect().top));
+  expect(tops).toEqual([tops[0], tops[0], tops[0]]);
+});
+
 for (const width of [320, 360])
   test(`the Codebook’s keys stay on a ${width} px screen at 200% text (#1217)`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 839 });
-    const met = [...'KMURESNAPTLWI.JZ=FOY,VG5'];
-    await signedIn(page, [], [], { unlocked: met.length, met, trials: [1, 2] });
-    await page.goto('/signal-tower?open=words');
-    await page.getByRole('button', { name: 'Start a round' }).click();
-    await expect(page.getByRole('button', { name: 'Answer' })).toBeVisible();
+    await codebookWord(page);
     await doubled(page);
     await page.evaluate(() => document.fonts.ready);
     const faults = await page.evaluate(() => {
