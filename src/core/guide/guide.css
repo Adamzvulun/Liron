@@ -97,8 +97,13 @@
   bottom: calc(24px + 6rem);
 }
 
-/* A sideways phone has no room above the bar: talking of the top bar she stands low, and ringing
-   the places she stands over the top bar, clear of the Arena's sign to the left. */
+/* A sideways phone has no room above the bar, so the bar steps aside while she rings the places:
+   talking of the top bar she stands low, and ringing the buildings she stands over the top bar,
+   clear of the Arena's sign to the left. */
+:root:is([data-guide-point='top-bar'], [data-guide-point='places']) .city--short .square-next {
+  visibility: hidden;
+}
+
 :root[data-guide-point='top-bar'] .city--short:has(.square-next) .guide {
   bottom: 16px;
 }

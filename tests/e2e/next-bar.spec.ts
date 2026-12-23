@@ -618,12 +618,22 @@ for (const [width, height] of [
     };
     await expect(nour.getByRole('status')).toHaveText(/what to do next/);
     await clearOf('.square-next');
+    const bar = page.locator('.square-next');
+    const picture = page.locator('.city__stage');
+    const stood = await box(picture);
+    // While she rings the places the bar is aside: her card would lie half over its Go.
     await next.click();
     await expect(nour.getByRole('status')).toHaveText(/your level/);
+    await expect(bar).toBeHidden();
+    await expect(next).toBeFocused();
     await clearOf('.hud__player, .hud__purse');
     await next.click();
     await expect(nour.getByRole('status')).toHaveText(/Every building/);
+    await expect(bar).toBeHidden();
     await clearOf('.city__plaque');
+    await nour.getByRole('button', { name: 'Got it' }).click();
+    await expect(bar).toBeVisible();
+    expect(await box(picture)).toEqual(stood);
   });
 }
 
@@ -757,8 +767,44 @@ test('turning the phone seats four friends sideways and all eight upright', asyn
   await expect(friends).toHaveCount(4);
   expect(await spots()).toEqual(sideways);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  expect(reads).toBeGreaterThan(0);
   expect(asked).toBe(reads);
 });
+
+for (const [width, height] of [
+  [640, 360],
+  [667, 375],
+  [844, 390],
+  [915, 412],
+] as const) {
+  test(`at ${width}x${height} a tap anywhere on a friend’s name goes to that friend`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the size is set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    // The widest name a player can have, just right of Nour.
+    const friends = eightFriends().map((f, i) => (i === 1 ? { ...f, name: 'W'.repeat(12) } : f));
+    await player(
+      page,
+      { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
+      { fellowship: { friends } },
+    );
+    await page.goto('/');
+    await expect(page.locator('.city__friend')).toHaveCount(4);
+    const missed = await page.locator('.city__friend-name').evaluateAll((all) =>
+      all.flatMap((name) => {
+        const { left, right, top, height } = name.getBoundingClientRect();
+        return [left + 2, right - 2]
+          .filter((x) => {
+            const hit = document.elementFromPoint(x, top + height / 2);
+            return hit?.closest('.city__friend') !== name.parentElement;
+          })
+          .map((x) => `${name.textContent} at ${Math.round(x - left)}px`);
+      }),
+    );
+    expect(missed).toEqual([]);
+  });
+}
 
 test('with three friends, all of them stand on a sideways phone', async ({ page }) => {
   test.skip(onPhone(), 'the size is set here; one run is enough');

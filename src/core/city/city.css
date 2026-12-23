@@ -369,6 +369,7 @@
 
 .city__friend-name {
   position: absolute;
+  z-index: 1; /* over Nour’s button, drawn later: a tap on a name goes to that name */
   left: 50%;
   bottom: -24px; /* under the boots, which reach below the spot (figure.ts) */
   translate: -50% 0;
