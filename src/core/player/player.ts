@@ -278,8 +278,6 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         names.splice(0, names.indexOf(mine));
         return true;
       } catch {
-        // Passed by a newer save that worked, or from before the account changed.
-        if (!names.includes(mine)) return false;
         names = names.filter((n) => n !== mine);
         const displayName = names.at(-1)?.name ?? '';
         set({ profile: before && { ...(state.profile ?? before), displayName } });

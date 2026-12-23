@@ -419,6 +419,82 @@ for (const [how, name] of [
   });
 }
 
+// Another account's emailed link, opened where Adam is signed in (#1142).
+for (const type of ['invite', 'recovery'] as const) {
+  test(`another account’s ${type} link asks for its password beside Adam’s open tab`, async ({
+    page,
+  }) => {
+    await signedIn(page);
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+    const link = await page.context().newPage();
+    await signedIn(link);
+    const saved: (string | undefined)[] = [];
+    link.on('request', (r) => {
+      if (r.method() === 'PUT' && r.url().includes('/auth/v1/user'))
+        saved.push(r.headers().authorization?.split(' ')[1]);
+    });
+    const reloaded = page.waitForEvent('load'); // Adam's tab hears of it and starts afresh
+    await link.goto(`/${emailLinkFragment(type, KEEPER_ID)}`);
+    await reloaded;
+    await expect(link.getByRole('heading', { name: 'Set your password' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Set your password' })).toHaveCount(0);
+    await link.getByLabel('New password', { exact: true }).fill('a long new password');
+    await link.getByLabel('Confirm password', { exact: true }).fill('a long new password');
+    await link.getByRole('button', { name: 'Save new password' }).click();
+    await expect(link.getByRole('link', { name: 'Settings' })).toBeVisible();
+    const subs = saved.map((t) =>
+      JSON.parse(Buffer.from(t?.split('.')[1] ?? '', 'base64url').toString()),
+    );
+    expect(subs).toEqual([expect.objectContaining({ sub: KEEPER_ID })]);
+  });
+}
+
+// While the link is still being checked, Adam's tab can tell of Adam again.
+test('another account’s link keeps its password step when Adam’s tab speaks first', async ({
+  page,
+}) => {
+  await signedIn(page);
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+  const link = await page.context().newPage();
+  await signedIn(link);
+  let answer = () => {};
+  const waits = new Promise<void>((done) => (answer = done));
+  let asked = false;
+  await link.route('**/auth/v1/user', async (route) => {
+    asked = true;
+    await waits;
+    await route.fallback();
+  });
+  await link.goto(`/${emailLinkFragment('recovery', KEEPER_ID)}`);
+  await expect.poll(() => asked).toBe(true);
+  await page.bringToFront();
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForTimeout(500); // nothing on the screen shows that it was heard
+  await link.bringToFront();
+  // Nobody is shown until the link has answered: Adam must not be asked for a password.
+  await expect(link.getByRole('heading', { name: 'Set your password' })).toHaveCount(0);
+  answer();
+  await expect.poll(() => held(link).catch(() => null)).toEqual([KEEPER_ID, null]);
+  await link.waitForTimeout(500); // a page that started afresh would have dropped the step
+  await expect(link.getByRole('heading', { name: 'Set your password' })).toBeVisible();
+});
+
+test('after signing out, someone else signs in on the same tab', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  const fresh = page.waitForEvent('load');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await fresh;
+  await expect(page).toHaveURL(/\/welcome\/$/);
+  await page.goto('/login');
+  await signsIn(page, KEEPER_ID);
+  expect(await held(page)).toEqual([KEEPER_ID, null]);
+});
+
 // The link's tab stays on "Set your password" and hears of every later session (#1111).
 test('a tab left on "Set your password" doesn’t delete the account another is switching from', async ({
   page,

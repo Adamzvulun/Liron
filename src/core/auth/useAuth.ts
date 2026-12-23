@@ -20,6 +20,9 @@ export function useAuth(): [AuthState, () => void] {
   useEffect(() => {
     if (!supabase) return;
     let who = ''; // the account this page last showed
+    // Which account the page opens on is what getSession answers, not what another tab says first:
+    // an emailed link for someone else may still be on its way in (#1142).
+    let opened = false;
     const apply = (session: Session | null) => {
       // Another account than this page's is never shown: the page starts afresh (#1142).
       if (session && !isPageAccount(session.user.id)) return;
@@ -34,12 +37,13 @@ export function useAuth(): [AuthState, () => void] {
       // A refused switch ends the session for a moment before it is put back (accounts.ts).
       if (event === 'SIGNED_OUT' && isSwitching()) return;
       if (event === 'SIGNED_OUT') endKept(who);
-      apply(session);
+      if (opened) apply(session);
     });
     void supabase.auth.getSession().then(({ data: { session } }) => {
       // An emailed link is a fresh sign-in: it replaces a copy kept from before. Once, as it
       // opens: a tab left on "Set your password" hears of every later session too (#1111).
       if (session && wantsPassword.current) endKept(session.user.id);
+      opened = true;
       apply(session);
     });
     // Back can bring a page out of the browser's memory, still showing an account that isn't
