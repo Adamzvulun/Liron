@@ -151,8 +151,7 @@ In the singer’s corner at the caravanserai, paste a YouTube link to a song in 
 - **Groq:** Gets lines to explain as a backup. When you sing a line back, it gets your recording and writes it down.
 
 - The corner opens after chapter 5 of the Long Road In.
-- Apart from the link, nothing you type is sent out except a word you fix or lyrics you paste.
-- Those become part of the shared song.
+- Apart from the link, nothing you type is sent out except a word you fix or lyrics you paste, which become part of the shared song.
 - Every signed-in player shares the songs, and once a song is ready it opens at once for everyone.
 - You can start up to 5 new songs a day, and the whole site has a daily limit too.
 

@@ -26,7 +26,7 @@ No picking a match, no pasting words, no setting the timing.
 1. **Paste a link.** Any YouTube link (`watch?v=`, `youtu.be/`, `music.youtube.com`, `/shorts/`, `/embed/`). The corner shows the video's title and starts at once.
 2. **The singer listens.** On our server:
    - **The shared songbook comes first.** If any player has opened this video before, the song is ready at once and costs nothing.
-   - **Otherwise LRCLIB is asked** for the song's lyrics, by the video's title and length. That takes under a second.
+   - **Otherwise LRCLIB is asked** for the song's lyrics, by the video's title (the length is compared on our server). That takes under a second.
    - **Then the link goes to Gemini** (Google's own YouTube-link feature, no download), with LRCLIB's words, when found, given as a hint. Gemini writes down every sung line:
      - in Arabic script, in the singer's own dialect;
      - repeats included;
@@ -80,7 +80,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 1. When a player pastes a text, the system shall accept any YouTube video link and read the 11-character id from it. Anything else gets "That isn't a YouTube video link".
 2. When a link is accepted, the system shall need nothing more from the player to play the song with timed, explained lines.
 3. When a video id is already in the shared songbook and ready, the system shall show it without calling Gemini or LRCLIB.
-4. When a video id is new, the system shall first look the song up on LRCLIB by title and length (±3 s; plain or synced). Then it shall send the YouTube link to Gemini, clipped to the first 10 minutes (`video_metadata.end_offset: 600s`), at the lowest video resolution (or the audio layer alone, where the API offers it), with LRCLIB's words as a hint when found. It shall ask for every sung line, repeats included, with its start and end as `MM:SS.s` text, under a response schema.
+4. When a video id is new, the system shall first look the song up on LRCLIB by title, and keep only a match within ±3 s of the video's length, compared on our server (plain or synced). Then it shall send the YouTube link to Gemini, clipped to the first 10 minutes (`video_metadata.end_offset: 600s`), at the lowest video resolution (or the audio layer alone, where the API offers it), with LRCLIB's words as a hint when found. It shall ask for every sung line, repeats included, with its start and end as `MM:SS.s` text, under a response schema.
 5. The system shall parse each time from `MM:SS.s`, and shall reject an answer whose times don't run in order or run past the video's length (from `getDuration()`), retrying once. Where LRCLIB had no lyrics, the lines shall be marked *heard by ear*.
 6. When Gemini answers 503 or 429, the system shall try the next model in the list. When every model is busy, it shall save the song as *listening* and retry by itself as above, with no action from the player.
 7. The video shall play only through the YouTube IFrame Player (`youtube-nocookie.com`), at least 200 × 200 px, with nothing drawn over any part of it. The system shall never download, extract or record its audio itself. Listening is done by Gemini from the public link.
@@ -111,7 +111,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
   - Every AI answer is checked against a schema and shown as text, never as HTML.
 - **Privacy.**
   - The song's title goes to LRCLIB, to look up its lyrics (the length is compared on our server).
-  - The video's link and any lyrics go to Gemini, which listens. The lines go to Claude, with Gemini and Groq as backups, to be explained. Never anything the player typed goes, except a word a player fixes, which is part of the song.
+  - The video's link and any lyrics go to Gemini, which listens. The lines go to Claude, with Gemini and Groq as backups, to be explained. Never anything the player typed goes, except a word a player fixes or lyrics they paste, which become part of the song.
   - When a player sings a kept line back (#785), the recording goes to Groq Whisper to be written down, through the same `api/understood.ts` as Say it (ADR 0014), with its own cap of 30 a day (`claim_song_check`, any signed-in player). Nothing is stored; the browser judges the text and shows heard or not heard.
   - YouTube gets the link and sees the video play, in its own player.
   - Both facts go on the guidebook’s songs page (with 15.4; there is no separate privacy page).

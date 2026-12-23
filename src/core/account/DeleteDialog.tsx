@@ -59,7 +59,8 @@ export function DeleteDialog({ source, onClose }: { source: AccountSource; onClo
         </h2>
         <p>
           This removes your progress, your room, your notes and chats, and your login. Your friends
-          keep their own, and lose you from their list.
+          keep their own, and lose you from their list. Songs you added, and your fixes and pasted
+          lyrics, stay in the shared songs without your name.
         </p>
         <p className="delete__final">
           It is final. There is no undo, and no one can bring it back.
