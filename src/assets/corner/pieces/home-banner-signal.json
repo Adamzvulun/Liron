@@ -1,0 +1,24 @@
+{
+  "states": [],
+  "views": {
+    "left": {
+      "file": "home-banner-signal.left.avif",
+      "box": [
+        -25.625,
+        -83.125,
+        58.125,
+        169.375
+      ]
+    },
+    "right": {
+      "file": "home-banner-signal.right.avif",
+      "box": [
+        -33.125,
+        -83.125,
+        58.125,
+        169.375
+      ]
+    }
+  },
+  "hash": "7249c4381a3da39d6b0868273ed5875c3b7244754375ea57bb1ccc22ee72c9e2"
+}
