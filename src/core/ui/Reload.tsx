@@ -25,13 +25,15 @@ export function Reload({
   useLayoutEffect(() => {
     if (unsaved) button.current?.scrollIntoView({ block: 'nearest' });
   }, [unsaved]);
-  // Once the save gets through, "Reload anyway" goes: a keyboard on it goes to "Reload".
-  const keepFocus = useCallback(
-    (el: HTMLButtonElement | null) => () => {
+  const shownAt = useRef(0);
+  // Notes when "Reload anyway" came. Once the save gets through it goes, and a keyboard on it
+  // goes to "Reload".
+  const anywayRef = useCallback((el: HTMLButtonElement | null) => {
+    shownAt.current = performance.now();
+    return () => {
       if (el === document.activeElement) button.current?.focus();
-    },
-    [],
-  );
+    };
+  }, []);
   return (
     <>
       {unsaved && `${warning} `}
@@ -54,8 +56,16 @@ export function Reload({
       {unsaved && anyway && (
         <>
           {' '}
-          {/* Not the second tap of a double tap, which may land here as the lines move. */}
-          <Button kind="plain" ref={keepFocus} onClick={(e) => e.detail < 2 && reload()}>
+          {/* A tap or click in its first moment does nothing: the second of a double tap may land
+              here as the lines move (as Panel's `settle`). Keys work at once. */}
+          <Button
+            kind="plain"
+            ref={anywayRef}
+            onClick={(e) => {
+              if (e.detail > 0 && e.timeStamp - shownAt.current < 400) return;
+              reload();
+            }}
+          >
             Reload anyway
           </Button>
         </>

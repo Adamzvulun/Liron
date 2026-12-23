@@ -35,7 +35,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
           <Reload
             home
             anyway
-            warning="Your last round isn’t saved yet. Reloading or going back to the square now would lose it."
+            warning="Your progress isn’t all saved yet. Reloading, or “Back to the square” here, would lose it."
           />
         </p>
       </main>

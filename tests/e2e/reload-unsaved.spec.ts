@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect, expectCrash, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, signedIn } from './fake-supabase.ts';
 
@@ -9,12 +9,14 @@ const rpc = (name: string) => `${FAKE_SUPABASE_URL}/rest/v1/rpc/${name}`;
 const MORSE = { unlocked: 2, met: ['K', 'M'], runs: 1 };
 const UNSAVED = /Your progress isn’t all saved yet, and reloading now would lose it/;
 const LOST_BY_LEAVING =
-  'Your last round isn’t saved yet. Reloading or going back to the square now would lose it.';
+  'Your progress isn’t all saved yet. Reloading, or “Back to the square” here, would lose it.';
 
 const reload = (page: Page) => page.getByRole('button', { name: 'Reload', exact: true });
 const anyway = (page: Page) => page.getByRole('button', { name: 'Reload anyway' });
 /** Whether this is still the page that was marked: a reload makes a new one. */
-const stayed = (page: Page) => page.evaluate(() => 'stayed' in window);
+const stayed = (page: Page) =>
+  // Mid-reload there is no page to ask: neither answer yet, so a poll looks again.
+  page.evaluate(() => 'stayed' in window).catch(() => null);
 
 type Where = {
   name: string;
@@ -123,14 +125,35 @@ for (const where of WHERE) {
 
 const [screen, part] = WHERE as [Where, Where];
 
+/** The middle of a button, for a real tap where a finger would land. */
+async function middle(button: Locator) {
+  const box = await button.boundingBox();
+  if (!box) throw new Error('no button to press');
+  return [box.x + box.width / 2, box.y + box.height / 2] as const;
+}
+
 test('after a crash, “Reload anyway” still reloads, though not on a double tap’s second tap', async ({
   page,
+  isMobile,
 }) => {
+  const press = ([x, y]: readonly [number, number]) =>
+    isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
   await arrive(page, part, fail);
-  await reload(page).click();
-  await anyway(page).dispatchEvent('click', { detail: 2 });
+  // Where the two buttons are, before and after the warning.
+  const first = await middle(reload(page));
+  await press(first);
+  const second = await middle(anyway(page));
+  // Away and back inside the app: the same screen again, not yet warned.
+  await go(page, '/');
+  await go(page, part.path);
+  await expect(anyway(page)).toHaveCount(0);
+  expect(await middle(reload(page))).toEqual(first);
+  await press(first);
+  await press(second);
+  // A reload takes a moment to start: give it one before looking.
+  await page.waitForTimeout(500);
   expect(await stayed(page)).toBe(true);
-  await anyway(page).click();
+  await press(second);
   await expect.poll(() => stayed(page)).toBe(false);
 });
 
@@ -151,7 +174,7 @@ test('the crashed screen’s way to the square loads the page too, so it takes t
   page,
 }) => {
   await arrive(page, screen, fail);
-  await page.getByRole('link', { name: 'Back to the square' }).click();
+  await page.getByRole('link', { name: 'Back to the square', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText(LOST_BY_LEAVING);
   expect(await stayed(page)).toBe(true);
   await expect(page).toHaveURL(/\/guidebook$/);
