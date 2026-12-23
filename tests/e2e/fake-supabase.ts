@@ -1041,8 +1041,8 @@ export async function signedIn(
 }
 
 /** The URL fragment Supabase puts on the links it emails (implicit flow). */
-export function emailLinkFragment(type: 'invite' | 'recovery') {
-  const s = fakeSession();
+export function emailLinkFragment(type: 'invite' | 'recovery', id?: string) {
+  const s = fakeSession(id);
   return `#access_token=${s.access_token}&refresh_token=${s.refresh_token}&expires_in=3600&expires_at=${s.expires_at}&token_type=bearer&type=${type}`;
 }
 
