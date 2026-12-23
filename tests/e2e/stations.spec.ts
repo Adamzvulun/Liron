@@ -9,6 +9,7 @@ import {
   played,
   signedIn,
 } from './fake-supabase.ts';
+import { secondTap } from './second-tap.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import { tipId } from '../../src/subjects/arabic/chat/innChat.ts';
 
@@ -993,6 +994,8 @@ for (const [width, percent] of [
     await textAt(page, percent);
     await page.getByRole('button', { name: 'Show' }).click();
     expect.soft(await spills(page), 'the Coach’s phrase').toEqual([]);
+    // A double tap's second half rates nothing.
+    await secondTap(page, page.getByRole('button', { name: 'Not yet' }));
     await page.getByRole('button', { name: 'Not yet' }).click();
     await page.getByRole('button', { name: 'Back to the table' }).click();
     await page.getByRole('button', { name: /Salim the carter/ }).click();

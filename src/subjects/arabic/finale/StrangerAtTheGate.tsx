@@ -311,6 +311,7 @@ function GuestBook({ page, onDone }: { page: PageLine[]; onDone: (answers: strin
   return (
     <form
       className="lesson__card wood-board stranger__card"
+      data-answers
       onSubmit={(e) => {
         e.preventDefault();
         if (filled) onDone(answers);

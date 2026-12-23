@@ -3,6 +3,7 @@ import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts
 import own from '../../content/arabic/own-sentences.json' with { type: 'json' };
 import questline from '../../content/arabic/questline.json' with { type: 'json' };
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
+import { secondTap } from './second-tap.ts';
 
 // The Stranger at the Gate (tasks 4.2 and 4.3, #334, #335; ADR 0047): the Long Road In's finale.
 // The partner function is mocked: the innkeeper's lines and the judge's verdict here are ours.
@@ -178,6 +179,10 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     await page.goto('/caravanserai?open=gate');
     await expect(page.getByText(/the judge are an AI \(Groq\)/)).toBeVisible();
     await page.getByRole('button', { name: 'Go to the gate' }).click();
+    // A double tap's second half ticks nothing in the book (#1217).
+    const tick = page.locator('fieldset label').first();
+    await secondTap(page, tick);
+    await expect(tick.getByRole('radio')).not.toBeChecked();
     await readBook(page);
 
     await expect(page.getByText('My name is Nūr', { exact: false })).toBeVisible();
