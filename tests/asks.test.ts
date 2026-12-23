@@ -414,6 +414,11 @@ describe('keep-going.sh', () => {
       expect(setup(mine).stop({ background_tasks: [loop, other] }).status).toBe(0);
   });
 
+  it('doesn’t wait for the watcher either', () => {
+    const watcher = { type: 'shell', status: 'running', command: 'scripts/pulse.sh watch' };
+    expect(setup(mine).stop({ background_tasks: [watcher] }).status).toBe(2);
+  });
+
   it('lets it stop with a note when the asks can’t be read', () => {
     const out = setup(null).stop();
     expect(out.status).toBe(0);

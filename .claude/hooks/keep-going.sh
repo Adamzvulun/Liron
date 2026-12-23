@@ -8,9 +8,9 @@
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 input=$(cat)
 # A subagent, a running background task (waiting on it is right) or unreadable input: let it stop.
-# The backup loop never ends, so it isn't waited on (`command` is there for shell tasks only).
+# The backup loop and the watcher run for hours, so neither is waited on (`command`: shell tasks only).
 jq -e '(.agent_id // "") == "" and ([.background_tasks[]? | select(.status == "running")
-  | select((.command // "") | tostring | contains("backup-work.sh") | not)] == [])' \
+  | select((.command // "") | tostring | test("backup-work\\.sh|pulse\\.sh watch") | not)] == [])' \
   >/dev/null 2>&1 <<<"$input" || exit 0
 
 note() { echo "keep-going: $*; letting the session stop" >&2; exit 0; }

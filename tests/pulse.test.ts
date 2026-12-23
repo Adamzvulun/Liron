@@ -112,6 +112,9 @@ type World = {
   checks?: 'green' | 'red' | 'running';
   dirty?: boolean;
   checkpoint?: string;
+  at?: number;
+  raw?: string;
+  down?: string[];
 };
 function answers(w: World) {
   const prs = w.prs ?? [];
@@ -120,7 +123,7 @@ function answers(w: World) {
       ? w.file
       : {
           v: 1,
-          at: now(),
+          at: w.at ?? now(),
           agents: w.agents === undefined ? [] : w.agents,
           pieces: w.heads ?? [],
           verdicts: w.verdicts ?? [],
@@ -147,7 +150,7 @@ function answers(w: World) {
     },
     ...(file && {
       'contents/pulse.json?ref=claude/pulse-1080': {
-        content: Buffer.from(JSON.stringify(file)).toString('base64'),
+        content: Buffer.from(w.raw ?? JSON.stringify(file)).toString('base64'),
       },
     }),
     'check-runs': { total_count: 1, check_runs: [run] },
@@ -156,7 +159,8 @@ function answers(w: World) {
 }
 function report(w: World) {
   const dir = checkout();
-  serve(dir, answers(w));
+  const said = Object.entries(answers(w)).filter(([path]) => !w.down?.includes(path));
+  serve(dir, Object.fromEntries(said));
   const out = run(dir, ['report']);
   expect(out.stderr).toBe('');
   return out.stdout;
@@ -238,12 +242,48 @@ describe('pulse.sh report: each reason', () => {
 
   it('a reviewer changes no files, and a new agent has had no time', () => {
     const agents = [
-      agent(7, { type: 'reviewer', start: ago(60), changed: ago(300) }),
-      agent(7, { start: ago(10), changed: ago(300) }),
+      agent(7, { type: 'reviewer', start: ago(60), changed: ago(61) }),
+      agent(7, { start: ago(10), changed: ago(50) }),
       agent(7),
       agent(7),
     ];
     expect(reason(report({ agents }))).toBe('WORKING');
+  });
+
+  it('STUCK: an hour without a change, however young the agents', () => {
+    const young = { start: ago(5), changed: ago(61) };
+    // A reviewer that began before the newest commit isn't looking at it.
+    for (const extra of [young, { ...young, type: 'reviewer', start: ago(70) }]) {
+      const out = report({ agents: [agent(7, extra)] });
+      expect(out).toContain('#7 has an agent and no real change for over 60 min');
+    }
+    for (const type of ['reviewer', 'tester'])
+      expect(reason(report({ agents: [agent(7, { ...young, type })] }))).toBe('WORKING');
+  });
+
+  it('UNKNOWN: agents and no Pieces line, or a pull request that can’t be read', () => {
+    expect(reason(report({ pieces: '', agents: [agent(null)] }))).toBe('UNKNOWN');
+    expect(reason(report({ pieces: '' }))).toBe('FINISHED');
+    for (const down of ['pulls/', 'check-runs']) {
+      const out = report({ ...built, down: [down] });
+      expect(reason(out)).toBe('UNKNOWN');
+      expect(out).toContain('UNKNOWN #7: can’t be read, nobody on it');
+    }
+  });
+
+  it('takes exactly one value from a chat’s file, and keeps the others’ lines', () => {
+    const dir = checkout();
+    const good = JSON.stringify({ v: 1, at: now(), agents: [], pieces: [], verdicts: [] });
+    const content = (text: string) => ({ content: Buffer.from(text).toString('base64') });
+    serve(dir, {
+      ...answers({ issues: [issue(7), issue(8)] }),
+      'labels=part&': [issue(9, '- **Session:** session_b\n- **Pieces:** #8\n', ['part'])],
+      'contents/pulse.json?ref=claude/pulse-1080': content(`${good} ${good}`),
+      'contents/pulse.json?ref=claude/pulse-9': content(good),
+    });
+    const out = run(dir, ['report']).stdout;
+    expect(out).toContain('#1080: SILENT');
+    expect(out).toContain('part #9: FORGOT');
   });
 
   it('STUCK: sent back a third time', () => {
@@ -257,14 +297,14 @@ describe('pulse.sh report: each reason', () => {
     const out = report({ verdicts, agents: [agent(7)] });
     expect(reason(out)).toBe('STUCK');
     expect(out).toContain('#7 was sent back 3 times');
-    expect(reason(report({ verdicts: verdicts.slice(1), agents: [agent(7)] }))).toBe('WAITING');
+    expect(reason(report({ verdicts: verdicts.slice(1), agents: [agent(7)] }))).toBe('WORKING');
   });
 
   it('an agent on the issue is on its pull request', () => {
     const prs = [pr(5, { body: 'Closes #7' })];
     const out = report({ prs, pieces: '#5', agents: [agent(7)] });
-    expect(reason(out)).toBe('WAITING');
-    expect(out).toContain('every open piece has an agent on it');
+    expect(reason(out)).toBe('WORKING');
+    expect(out).toContain('free places, all its pieces manned');
     // And a Pieces line that still names the issue means the pull request.
     expect(report({ prs, pieces: '#7' })).toContain('FORGOT #5: review state unknown');
   });
@@ -303,7 +343,7 @@ describe('pulse.sh watch', () => {
     for (let i = 0; i < 9; i++) rmSync(join(dir, `gh.${i}`), { force: true });
     looks.forEach((w, i) => {
       const next = mkdtempSync(join(dir, `look${i}-`));
-      serve(next, w === 'down' ? {} : answers(w));
+      serve(next, w === 'down' ? {} : answers({ at: now() - 100 + i, ...w }));
       copyFileSync(join(next, 'gh'), join(dir, `gh.${i}`));
     });
     writeFileSync(join(dir, 'n'), '0');
@@ -316,10 +356,125 @@ describe('pulse.sh watch', () => {
 cat "${dir}/gh.$n" >"${dir}/gh"\n`,
     );
     const out = run(dir, ['watch']);
-    return { out: out.stdout, looks: Number(readFileSync(join(dir, 'n'), 'utf8')) + 1 };
+    const count = Number(readFileSync(join(dir, 'n'), 'utf8')) + 1;
+    return { out: out.stdout, status: out.status, looks: count };
   }
   const forgot: World = {};
   const working: World = { agents: [agent(7), agent(7), agent(7), agent(7)] };
+
+  const two: World = { pieces: '#7, #8', issues: [issue(7), issue(8)] };
+  // As if what was reported had been reported more than an hour ago.
+  const hourLater = (dir: string) => {
+    const file = join(dir, '.git', 'waymark-session', 'pulse');
+    const told = JSON.parse(readFileSync(file, 'utf8')) as Record<
+      string,
+      { at: number; since: number }
+    >;
+    for (const entry of Object.values(told)) {
+      entry.at -= 3601;
+      entry.since -= 3601;
+    }
+    writeFileSync(file, JSON.stringify(told));
+  };
+
+  it('tells of a new piece under the same reason, and of one that came back', () => {
+    const dir = checkout();
+    watch(dir, [forgot, forgot]);
+    const more = watch(dir, [two, two]).out;
+    expect(more).toContain('NEW: #1080 FORGOT #8: not started');
+    expect(more).not.toContain('NEW: #1080 FORGOT #7');
+    expect(watch(dir, [forgot, forgot]).out).toBe('');
+    expect(watch(dir, [two, two]).out).toContain('NEW: #1080 FORGOT #8: not started');
+  });
+
+  it('tells of a new step of the same piece', () => {
+    const dir = checkout();
+    const review: World = { ...built, heads: head('review') };
+    watch(dir, [review, review]);
+    const play: World = { ...built, heads: head('play') };
+    expect(watch(dir, [play, play]).out).toContain('NEW: #1080 FORGOT #7: reviewed, not played');
+  });
+
+  it('tells of a second stuck agent, not of the first one’s minutes', () => {
+    const dir = checkout();
+    const first = agent(7, { last: ago(20), start: ago(30) });
+    const one: World = { agents: [first] };
+    expect(watch(dir, [one, one]).out).toContain('NEW: #1080 STUCK builder on #7');
+    const later: World = { agents: [{ ...first, last: ago(21) }] };
+    expect(watch(dir, [later, later]).out).toBe('');
+    const both: World = { agents: [first, agent(7, { last: ago(20), start: ago(40) })] };
+    expect(watch(dir, [both, both]).out.match(/^NEW: /gm)).toHaveLength(1);
+  });
+
+  it.each<[string, World]>([
+    ['FORGOT', forgot],
+    ['STUCK', { agents: [agent(7, { last: ago(20) })] }],
+    ['SILENT', { file: null }],
+  ])('tells of %s once more after an hour, and then no more', (word, world) => {
+    const dir = checkout();
+    watch(dir, [world, world]);
+    expect(watch(dir, [world, world]).out).toBe('');
+    hourLater(dir);
+    expect(watch(dir, [world, world]).out).toContain(`STILL: #1080 ${word}`);
+    hourLater(dir);
+    expect(watch(dir, [world, world]).out).toBe('');
+  });
+
+  it.each<[string, World]>([
+    ['WAITING', { ...built, checks: 'running' }],
+    ['FINISHED', { issues: [] }],
+  ])('tells of %s once, and never again for the hour', (word, world) => {
+    const dir = checkout();
+    expect(watch(dir, [world, world]).out).toContain(`NEW: #1080 ${word}`);
+    hourLater(dir);
+    expect(watch(dir, [world, world]).out).toBe('');
+  });
+
+  it('waits for a newer report before it believes one, except of silence', () => {
+    const at = now() - 60;
+    const same = { at };
+    expect(watch(checkout(), [same, same, same]).out).toBe('');
+    expect(watch(checkout(), [same, same, { at: at + 1 }]).out).toContain('NEW: #1080 FORGOT');
+    const old = { at: ago(30) };
+    expect(watch(checkout(), [old, old]).out).toContain('NEW: #1080 SILENT');
+  });
+
+  it('ends when it can’t look three times in a row', () => {
+    const lost = watch(checkout(), ['down', 'down', 'down', 'down']);
+    expect(lost).toMatchObject({ status: 2, looks: 3 });
+    expect(lost.out).toContain("NEW: can't look\npulse: can't read the asks and parts");
+    expect(watch(checkout(), ['down', 'down', working, 'down', 'down', working]).out).toBe('');
+  });
+
+  it('tells of each further send-back once, not each hour', () => {
+    const dir = checkout();
+    const times = (n: number): World => ({
+      agents: [agent(7), agent(7), agent(7), agent(7)],
+      verdicts: Array.from({ length: n }, (_, i) => ({
+        sha: sha(i),
+        kind: 'reviewer',
+        pass: false,
+        at: ago(i),
+        piece: 7,
+      })),
+    });
+    expect(watch(dir, [times(3), times(3)]).out).toContain('#7: sent back 3 times');
+    hourLater(dir);
+    expect(watch(dir, [times(3), { file: null }, times(3), times(3)]).out).toBe('');
+    expect(watch(dir, [times(4), times(4)]).out).toContain('#7: sent back 4 times');
+  });
+
+  it('tells of free places only after an hour, and once', () => {
+    const dir = checkout();
+    const manned: World = { agents: [agent(7)] };
+    expect(watch(dir, [manned, manned]).out).toBe('');
+    hourLater(dir);
+    expect(watch(dir, [manned, manned]).out).toContain(
+      'NEW: #1080 WORKING: free places, all its pieces manned',
+    );
+    hourLater(dir);
+    expect(watch(dir, [manned, manned]).out).toBe('');
+  });
 
   it('ends on the second look alike, and not again until it changes', () => {
     const dir = checkout();
@@ -359,7 +514,9 @@ describe('pulse.sh send', () => {
     execFileSync('git', ['init', '-q', '--bare', origin]);
     git('remote', 'add', 'origin', origin);
     git('add', 'scripts');
-    git('commit', '-qm', 'base');
+    execFileSync('git', ['-C', dir, 'commit', '-qm', 'base'], {
+      env: { ...env(dir), GIT_COMMITTER_DATE: iso(500) },
+    });
     git('push', '-q', 'origin', 'dev');
     // A piece's worktree with a commit 30 minutes old, and a review that sent it back.
     const tree = join(dir, 'wt9');
@@ -478,6 +635,53 @@ describe('pulse.sh send', () => {
     const { agents } = JSON.parse(chat.sent()) as { agents: { type: string; start: number }[] };
     expect(agents.map((a) => a.type)).toEqual(['reviewer']);
     expect(now() - agents[0].start).toBeLessThan(11 * 60);
+  });
+
+  it.each<[string, string, string]>([
+    ['no verdict', '', 'review'],
+    ['a reviewer PASS', 'reviewer:PASS', 'play'],
+    ['both PASS', 'reviewer:PASS tester:PASS', 'none'],
+    ['changes asked', 'reviewer:CHANGES NEEDED', 'fix'],
+  ])('names the next step from %s', (_, verdicts, need) => {
+    const chat = workChat();
+    const folder = join(chat.dir, '.git', 'waymark-verdicts');
+    rmSync(folder, { recursive: true });
+    mkdirSync(folder);
+    for (const [, kind, word] of verdicts.matchAll(/(reviewer|tester):(PASS|CHANGES NEEDED)/g))
+      writeFileSync(join(folder, `${chat.tip}.${kind}`), `${word}\n${iso(3)}\nid\n`);
+    const { pieces } = JSON.parse(chat.sent()) as { pieces: object[] };
+    expect(pieces).toContainEqual({ piece: 9, sha: chat.tip, need });
+  });
+
+  it('counts a new branch from when it was made, not from dev’s last commit', () => {
+    const chat = workChat('#7 claude/7-thing');
+    chat.git('branch', 'claude/7-thing', 'dev');
+    chat.add('a', { agentType: 'builder', description: '#7' }, [brief(5, 'go')]);
+    const { agents } = JSON.parse(chat.sent()) as { agents: { changed: number }[] };
+    expect(now() - agents[0].changed).toBeLessThan(60);
+  });
+
+  const stop = { agentType: 'tester', description: '#7' };
+  const marked = (extra: object, text: string) =>
+    line(1, 'user', { content: [{ type: 'text', text }] }, extra);
+  it.each<[string, string]>([
+    ['the flag', marked({ interruptedBySystem: true }, 'worded another way')],
+    ['the words', marked({}, '[Request interrupted by user for tool use]')],
+    ['the shorter words', marked({}, '[Request interrupted by user]')],
+  ])('leaves out an agent that was stopped, told by %s', (_, last) => {
+    const chat = workChat();
+    chat.add('a', stop, [brief(5, 'go'), last, line(1, 'attachment', {})]);
+    expect(JSON.parse(chat.sent())).toMatchObject({ agents: [] });
+    // Resumed: newer rows follow.
+    chat.add('a', stop, [brief(5, 'go'), last, brief(0, 'go on')]);
+    expect(JSON.parse(chat.sent())).toMatchObject({ agents: [{ type: 'tester', piece: 7 }] });
+  });
+
+  it('keeps an agent whose tool only printed those words', () => {
+    const chat = workChat();
+    const printed = [{ type: 'tool_result', content: '[Request interrupted by user]' }];
+    chat.add('a', stop, [brief(5, 'go'), line(1, 'user', { content: printed })]);
+    expect(JSON.parse(chat.sent())).toMatchObject({ agents: [{ type: 'tester' }] });
   });
 
   it('says unknown for what it can’t read', () => {

@@ -5,9 +5,10 @@
 #           play verdicts, as one small file on claude/pulse-<its ask or part>. The repo is public:
 #           numbers, agent types, commit ids and times only.
 #   report  at the front desk: each work chat's reason (FINISHED, WAITING, FORGOT, STUCK, SILENT,
-#           or WORKING) with the facts behind it.
-#   watch   at the front desk, in the background: ends with the report when a chat has had the same
-#           bad reason on two looks in a row, or dev's checkpoint is red.
+#           UNKNOWN or WORKING) with the facts behind it.
+#   watch   at the front desk, in the background: ends with the report when something is newly wrong
+#           with a chat on two sends in a row, or still is an hour later, when dev's checkpoint is
+#           red, or when it can't look (three times in a row).
 # Agents are read from Claude Code's own files, which may change shape: what can't be read is
 # unknown, never fine. Text from GitHub and from the pulse branch is printed or dropped, never run.
 #
@@ -36,7 +37,12 @@ AGENT='[inputs | fromjson? | select(type == "object")] as $l
   | (if $ends == [] then $l else $l[($ends | last) + 1:] end) as $turn
   | [$l[] | select(.type == "assistant") | content | arrays | .[] | select(.type == "tool_use")
       | .input | tostring] as $uses
-  | { start: ([$turn[] | select(.type == "user" and (content | type) == "string") | at][0]
+  # TaskStop leaves no `finished` in the meta: the log ends with this row.
+  | { stopped: ([$l[] | select(.type == "user" or .type == "assistant")] | last
+        | .type == "user" and (.interruptedBySystem == true
+          or any(content | if type == "string" then . else (arrays | .[] | select(.type == "text") | .text) end;
+            test("^\\[Request interrupted by user( for tool use)?\\]$")))),
+      start: ([$turn[] | select(.type == "user" and (content | type) == "string") | at][0]
         // [$turn[] | at][0] // [$l[] | at][0]),
       last: ([$l[] | at] | max),
       written: ([$l[] | select(.type == "assistant" and (.message.usage.output_tokens | type) == "number")
@@ -66,9 +72,11 @@ agents() {
           [ "$written" -le $(($(stat -c %Y "$meta") + 60)) ]; then
           continue
         fi
-        one=$(jq -cRn --argjson trees "$1" "$AGENT" "$log" 2>/dev/null) &&
-          jq -c --argjson m "$info" '. + {type: $m.agentType, about: ($m.description // "" | tostring)}' <<<"$one" &&
+        if one=$(jq -cRn --argjson trees "$1" "$AGENT" "$log" 2>/dev/null); then
+          jq -e .stopped >/dev/null <<<"$one" ||
+            jq -c --argjson m "$info" '. + {type: $m.agentType, about: ($m.description // "" | tostring)}' <<<"$one"
           continue
+        fi
       fi
       echo '{"type":"unknown"}'
     done
@@ -106,6 +114,13 @@ send() {
       [ -n "$branch" ] && out=$(git -C "$root" log -1 --format=%ct "$ref" -- 2>/dev/null) || continue
       [ "${out:-0}" -le "$at" ] || at=$out
     done
+    # No commit of its own yet: counted from when the branch was made, not from dev's last commit.
+    if [ -n "$branch" ] && [ -z "${commits//$'\n'/}" ]; then
+      out=$(git -C "$root" log -g --date=unix --format=%gd "refs/heads/$branch" -- 2>/dev/null | tail -n 1)
+      out=${out##*@\{}
+      out=${out%\}}
+      [[ ! $out =~ ^[0-9]+$ ]] || [ "$out" -le "$at" ] || at=$out
+    fi
     [ "$at" = 0 ] || changed=$(jq -c --arg id "$id" --argjson at "$at" '.[$id] = $at' <<<"$changed")
 
     [ "$sha" != - ] || sha=$(git -C "$root" rev-parse -q --verify "refs/remotes/origin/$branch^{commit}" 2>/dev/null)
@@ -208,21 +223,27 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
     + (if .changed then "last change \($at - .changed | mins) min ago, \(.tokens // "unknown") tokens since"
        else "last change unknown" end);
   def trouble($at): . as $a | (.type | IN("builder", "designer")) as $writes
-    | if $at - .last > 900 then "silent for \($at - .last | mins) min"
+    | (if .piece then "#\(.piece)" else "piece unknown" end) as $on
+    | if $at - .last > 900 then ["silent", "silent for \($at - .last | mins) min"]
       elif $writes and .piece and .changed then
         ([$at - .start, $at - .changed] | min) as $idle
-        | select($idle > 2700) | "\($idle | mins) min with no real change"
-      else select($at - .start > 5400) | "running for \($at - .start | mins) min" end
-    | "  STUCK: \($a.type) on \(if $a.piece then "#\($a.piece)" else "piece unknown" end), \(.)";
+        | select($idle > 2700) | ["no real change", "\($idle | mins) min with no real change"]
+      else select($at - .start > 5400) | ["running long", "running for \($at - .start | mins) min"] end
+    | . as [$step, $text]
+    # Which agent it is: nothing names one but when it began.
+    | {kind: "STUCK", who: "\($a.type) on \($on) from \($a.start)", $step,
+        line: "  STUCK: \($a.type) on \($on), \($text)"};
+  def silent($step; $fact): {reason: "SILENT", facts: ["  \($fact)"], items: [{kind: "SILENT", who: "", $step}]};
+  def item($kind; $step): {$kind, who: "", $step};
 
   . as $w | ($w.open | map({key: "\(.number)", value: .}) | from_entries) as $open
   | def isopen: $open["\(.)"] != null;
   [$w.owners[] | . as $o | $w.pulse["\($o.name)"] as $p
-    | { name, session: (.session | if test("^session_[A-Za-z0-9]+$") then . else null end) } +
-    if .session == "" or .session == "none" then {reason: "NOCHAT", facts: []}
-    elif $p == null then {reason: "SILENT", facts: ["  no report that can be read"]}
-    elif now - $p.at > 1500 then {reason: "SILENT", facts: ["  its last report is \(now - $p.at | mins) min old"]}
-    elif $p.agents == null then {reason: "SILENT", facts: ["  its agents can’t be read"]}
+    | { name, session: (.session | if test("^session_[A-Za-z0-9]+$") then . else null end), at: ($p.at // 0) } +
+    if .session == "" or .session == "none" then {reason: "NOCHAT", facts: [], items: []}
+    elif $p == null then silent("no report"; "no report that can be read")
+    elif now - $p.at > 1500 then silent("old report"; "its last report is \(now - $p.at | mins) min old")
+    elif $p.agents == null then silent("no agents"; "its agents can’t be read")
     else
       $p.at as $at
       | [$p.agents[] | select(.type != "unknown" and .start != null and .last != null)] as $known
@@ -231,7 +252,11 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           # An open issue of somebody else’s is not a piece of ours.
           | select(.pr or any(.ids[]; isopen))
           | select(.pr or all(.ids[] | $open["\(.)"] // empty; (.user.login | ascii_downcase) == $w.login))
+          | [$known[] | select(.piece as $n | $u.ids | index($n))
+              # A review or play of the newest commit is not work that should change the piece.
+              | select((.type | IN("reviewer", "tester")) and .changed != null and .start >= .changed | not)] as $on
           | . + { manned: any($p.agents[]; .piece as $n | $u.ids | index($n)),
+              stale: any($on[]; .changed != null and $at - .changed > 3600),
               back: ([$p.verdicts[] | select((.pass | not) and (.piece as $n | $u.ids | index($n))) | .sha]
                 | unique | length) }] as $left
       | [$left[] | select(.manned | not) | . as $u
@@ -241,7 +266,8 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           | ($w.refs["refs/heads/" + .branch] // null) as $tip
           | ([$p.pieces[] | select(.sha == ($u.sha // $tip) and (.piece as $n | $u.ids | index($n)))][0].need) as $need
           | (if .pr then $w.checks[$u.sha // ""] // {} else {} end) as $c
-          | (if $deps != [] then ["WAITING", "waits for \($deps | map("#\(.)") | join(", "))"]
+          | (if $c.state == "unread" then ["UNKNOWN", "can’t be read, nobody on it"]
+             elif $deps != [] then ["WAITING", "waits for \($deps | map("#\(.)") | join(", "))"]
              elif any($u.ids[]; $open["\(.)"].labels // [] | any(.name == "ask:waiting"))
                or any($says[]; test("waits? for Adam"; "i")) then ["WAITING", "waits for Adam"]
              elif .draft then ["FORGOT", "draft, no builder"]
@@ -258,21 +284,38 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
              elif $need == "none" then ["FORGOT", "passed and green, not merged"]
              else ["FORGOT", "review state unknown, nobody on it"] end) as [$kind, $step]
           | {id: $u.id, $kind, $step, says: (if $kind == "FORGOT" then $says[0:2] else [] end)}] as $idle
-      | ([$known[] | trouble($at)] + [$left[] | select(.back >= 3) | "  STUCK: #\(.id) was sent back \(.back) times"]) as $stuck
+      | ([$known[] | trouble($at)] + [$left[] | select(.back >= 3)
+          | {kind: "STUCK", who: "#\(.id)", step: "sent back \(.back) times",
+              line: "  STUCK: #\(.id) was sent back \(.back) times"}]
+        + [$left[] | select(.stale) | {kind: "STUCK", who: "#\(.id)", step: "no change for an hour",
+              line: "  STUCK: #\(.id) has an agent and no real change for over 60 min"}]) as $stuck
+      | ($p.agents | length) as $running
       | (if $stuck != [] then "STUCK"
          elif $unread > 0 then "SILENT"
-         elif ($p.agents | length) >= 4 then "WORKING"
-         elif $o.units == [] or $left == [] then "FINISHED"
+         elif $running >= 4 then "WORKING"
+         elif $o.units == [] then (if $running > 0 then "UNKNOWN" else "FINISHED" end)
+         elif $left == [] then "FINISHED"
          elif any($idle[]; .kind == "FORGOT") then "FORGOT"
+         elif any($idle[]; .kind == "UNKNOWN") then "UNKNOWN"
+         elif $idle == [] then "WORKING"
          else "WAITING" end) as $reason
       | { $reason, facts: (["  \($known | length) of 4 agents work"
             + (if $unread > 0 then ", \($unread) more can’t be read: unknown" else "" end)]
-          + [$known[] | agent($at)] + $stuck
+          + [$known[] | agent($at)] + [$stuck[].line]
           + (if $o.units == [] then ["  its Pieces line is empty"]
              elif $left == [] then ["  no listed piece is left"]
-             elif $reason == "WAITING" and $idle == [] then ["  every open piece has an agent on it"]
+             elif $reason == "WORKING" and $running < 4 then ["  free places, all its pieces manned"]
              else [] end)
-          + [$idle[] | "  \(.kind) #\(.id): \(.step)", (.says[] | "    Next says: \(.)")]) }
+          + [$idle[] | "  \(.kind) #\(.id): \(.step)", (.says[] | "    Next says: \(.)")]),
+          # What `watch` compares: each thing behind the reason, and a forgotten piece under STUCK too.
+          items: (if $reason == "SILENT" then [item("SILENT"; "some agents unreadable")]
+            elif $reason == "FINISHED" then [item("FINISHED"; "")]
+            elif $o.units == [] and $reason == "UNKNOWN" then [item("UNKNOWN"; "no Pieces line")]
+            else [$stuck[] | del(.line)]
+              + (if $running >= 4 then []
+                 elif $reason == "WORKING" then [item("WORKING"; "free places, all its pieces manned")]
+                 else [$idle[] | select(.kind != "WAITING" or $reason == "WAITING")
+                   | {kind, who: "#\(.id)", step}] end) end) }
     end]'
 
 # The newest checkpoint on dev with a result, as merge-when-green.sh reads it: "green" or "red <id>".
@@ -284,7 +327,7 @@ checkpoint() {
     | if . == null then "unknown" elif .conclusion == "success" then "green" else "red \(.id)" end' <<<"$runs"
 }
 
-# {dev, chats: [{name, session, reason, facts}]}
+# {dev, chats: [{name, session, reason, facts, items}]}
 look() {
   local o r open refs='[]' dev name sha n json file pulse='{}' checks='{}' dirty state
   o=$(owners) || die "can't read the asks and parts"
@@ -301,30 +344,33 @@ look() {
   while read -r n name; do
     file=''
     if json=$(get "contents/pulse.json?ref=claude/pulse-$n" '.content | type == "string"' 2>/dev/null); then
+      # Exactly one value: more would break the reading of every chat's file.
       file=$(jq -r .content <<<"$json" | base64 -d 2>/dev/null | head -c 100000 |
-        jq -ce "select($SHAPE)" 2>/dev/null) || file=''
+        jq -cse "select(length == 1) | .[0] | select($SHAPE)" 2>/dev/null) || file=''
     fi
-    [ -z "$file" ] || pulse=$(jq -c --arg name "$name" --argjson f "$file" '.[$name] = $f' <<<"$pulse")
+    [ -z "$file" ] || pulse=$(printf '%s\n' "$pulse" "$file" | jq -cs --arg name "$name" '.[0] + {($name): .[1]}')
   done < <(jq -r '.[] | select(.session != "" and .session != "none") | "\(.name | split("#")[-1]) \(.name)"' <<<"$o")
 
   # Checks and conflicts, only of the pull requests nobody is on.
   while read -r n sha; do
-    json=$(get "pulls/$n" '.mergeable_state') || die "can't read #$n"
-    dirty=$(jq '.mergeable_state == "dirty"' <<<"$json")
-    json=$(get "commits/$sha/check-runs?per_page=100" '.check_runs | type == "array"') || die "can't read the checks of #$n"
-    state=$(jq -r 'if .total_count > (.check_runs | length) then "unknown"
-      elif .total_count == 0 or any(.check_runs[]; .status != "completed") then "wait"
-      elif any(.check_runs[]; if .name == "all checks" then .conclusion != "success"
-        else .conclusion | IN("success", "skipped", "neutral") | not end) then "red"
-      elif any(.check_runs[]; .name == "all checks") then "green" else "unknown" end' <<<"$json")
+    if json=$(get "pulls/$n" '.mergeable_state') && dirty=$(jq '.mergeable_state == "dirty"' <<<"$json") &&
+      json=$(get "commits/$sha/check-runs?per_page=100" '.check_runs | type == "array"'); then
+      state=$(jq -r 'if .total_count > (.check_runs | length) then "unknown"
+        elif .total_count == 0 or any(.check_runs[]; .status != "completed") then "wait"
+        elif any(.check_runs[]; if .name == "all checks" then .conclusion != "success"
+          else .conclusion | IN("success", "skipped", "neutral") | not end) then "red"
+        elif any(.check_runs[]; .name == "all checks") then "green" else "unknown" end' <<<"$json")
+    else
+      dirty=false state=unread
+    fi
     checks=$(jq -c --arg sha "$sha" --argjson dirty "$dirty" --arg state "$state" \
       '.[$sha] = {$dirty, $state}' <<<"$checks")
-  done < <(jq -r --argjson pulse "$pulse" '[.[] | ([$pulse[.name].agents[]?.piece]) as $on | .units[]
+  done < <(jq -r --slurpfile pulse <(echo "$pulse") '[.[] | ([$pulse[0][.name].agents[]?.piece]) as $on | .units[]
       | select(.pr and all(.ids[]; . as $n | $on | index($n) | not)) | "\(.id) \(.sha)"] | unique | .[]' <<<"$o")
 
-  printf '%s\n' "$o" "$open" | jq -cs --argjson pulse "$pulse" --argjson checks "$checks" --argjson refs "$refs" \
-    --arg login "$owner" --arg dev "$dev" \
-    "{owners: .[0], open: .[1], \$pulse, \$checks, \$refs, \$login} | {dev: \$dev, chats: ($WHY)}" ||
+  # Through stdin: these grow past what an argument holds.
+  printf '%s\n' "$o" "$open" "$pulse" "$checks" "$refs" | jq -cs --arg login "$owner" --arg dev "$dev" \
+    "{owners: .[0], open: .[1], pulse: .[2], checks: .[3], refs: .[4], \$login} | {dev: \$dev, chats: ($WHY)}" ||
     die "couldn't work out the reasons"
 }
 
@@ -334,29 +380,52 @@ show() {
       + (if .session then " (\(.session))" else "" end), .facts[])' <<<"$1"
 }
 
+# memory: {"<chat> <reason> <piece or agent>: <step>": {since, at, n}}: what is there, since when, and
+# whether a watch has ended on it.
 watch() {
-  local common memory seen now before='{}' told
+  local common memory seen now before='{}' told news next failed=0
   common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir) || die "not a git checkout"
   memory=$common/waymark-session/pulse
   mkdir -p "${memory%/*}" || die "can't write $memory"
   while :; do
-    if seen=$(look); then
-      now=$(jq -c '(.chats | map({key: .name, value: .reason}) | from_entries)
-        + (if .dev | startswith("red") then {dev: .dev} else {} end)' <<<"$seen")
+    if seen=$(look 2>"$memory.err"); then
+      failed=0
+      # Each thing with the time of the chat's report it was seen in.
+      now=$(jq -c '([.chats[] | .name as $chat | .at as $at | .items[]
+          | {key: ("\($chat) \(.kind)" + (if .who == "" then "" else " \(.who)" end)
+              + (if .step == "" then "" else ": \(.step)" end)), value: $at}]
+        + [select(.dev | startswith("red")) | {key: "dev \(.dev)", value: 0}]) | from_entries' <<<"$seen")
       told=$(jq -ce 'select(type == "object")' "$memory" 2>/dev/null) || told='{}'
-      # What was told is forgotten once it changes; then it may be told again.
-      told=$(jq -c --argjson now "$now" 'with_entries(select($now[.key] == .value))' <<<"$told")
-      news=$(jq -nc --argjson now "$now" --argjson before "$before" --argjson told "$told" '$now
-        | with_entries(select(.key as $k | .value as $v | $told[$k] != $v and ($k == "dev"
-            or ($before[$k] == $v and ($v | IN("WORKING", "NOCHAT") | not)))))')
-      echo "$(jq -c --argjson news "$news" '. + $news' <<<"$told")" >"$memory" || die "can't write $memory"
-      if [ "$news" != '{}' ]; then
-        jq -r 'to_entries[] | "NEW: \(.key) \(.value)"' <<<"$news"
+      # What has gone is forgotten, and new if it comes back. A send-back happened: it isn't retold.
+      told=$(jq -c --argjson now "$now" 'with_entries(select($now[.key] != null or (.key | test(": sent back "))))
+        | reduce ($now | keys[]) as $k (.; .[$k] //= {since: (now | floor), n: 0})' <<<"$told")
+      # On two looks, the second from a newer report (dev and SILENT: any). Free places: after an hour.
+      # STUCK, SILENT and FORGOT are told once more if still there an hour later.
+      news=$(jq -nc --argjson now "$now" --argjson before "$before" --argjson told "$told" '
+        [$now | to_entries[] | .key as $k | .value as $at | $told[$k] as $t
+          | select(($k | startswith("dev ")) or ($before[$k] != null
+              and (($k | test(" SILENT\\b")) or $at > $before[$k])))
+          | if $t.n == 0 then
+              select(($k | test(" WORKING\\b") | not) or now - $t.since >= 3600) | {$k, word: "NEW", n: 1}
+            elif $t.n == 1 and now - $t.at >= 3600 and ($k | test(" (STUCK|SILENT|FORGOT)\\b"))
+              and ($k | test(": sent back ") | not) then {$k, word: "STILL", n: 2}
+            else empty end]')
+      next=$(jq -c --argjson news "$news" 'reduce $news[] as $x (.; .[$x.k] += {at: (now | floor), n: $x.n})' <<<"$told") &&
+        echo "$next" >"$memory" || die "can't write $memory"
+      if [ "$news" != '[]' ]; then
+        jq -r '.[] | "\(.word): \(.k)"' <<<"$news"
         show "$seen"
         return 0
       fi
-      before=$now
+      # Kept from the first look that saw it, so that a later report counts.
+      before=$(jq -nc --argjson now "$now" --argjson before "$before" '$now | with_entries(.value = ($before[.key] // .value))')
     else
+      failed=$((failed + 1))
+      if [ "$failed" -ge 3 ]; then
+        echo "NEW: can't look"
+        cat "$memory.err"
+        return 2
+      fi
       echo "pulse: this look failed; trying again at the next" >&2
     fi
     sleep "${PULSE_EVERY:-300}"
@@ -369,6 +438,6 @@ report)
   seen=$(look) || exit 2
   show "$seen"
   ;;
-watch) watch ;;
+watch) watch || exit ;;
 *) die "usage: pulse.sh send [name] | report | watch" ;;
 esac
