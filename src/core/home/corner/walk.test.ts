@@ -41,6 +41,23 @@ function sole(walk: Walk, leg: 'legL' | 'legR') {
 }
 const gap = (p: readonly [number, number], q: readonly [number, number]) =>
   Math.hypot(p[0] - q[0], p[1] - q[1]);
+/** The boot on the screen's left, then the right: what a player sees, whichever leg draws it. */
+function boots(walk: Walk) {
+  const { side, flip } = pose(walk);
+  const of = (leg: 'legL' | 'legR') => LEGS[side][leg].sole[0] * (flip ? -1 : 1);
+  return (['legL', 'legR'] as ('legL' | 'legR')[])
+    .sort((a, b) => of(a) - of(b))
+    .map((leg) => sole(walk, leg));
+}
+/** How far each boot got from one walk to the next. */
+const moved = (a: Walk, b: Walk) => {
+  const after = boots(b);
+  return boots(a).map((p, i) => gap(p, after[i] as readonly [number, number]));
+};
+const facing = (walk: Walk) => `${pose(walk).side} ${pose(walk).flip}`;
+/** A new way asked for at one instant moves no boot; turning to face it, only as the art differs. */
+const expectBootsKept = (walk: Walk, turned: Walk) =>
+  expect(Math.max(...moved(walk, turned))).toBeLessThan(facing(walk) === facing(turned) ? 2 : 10);
 const square = ([x, y]: readonly [number, number]) => `${Math.round(x)},${Math.round(y)}`;
 
 describe('the walk', () => {
@@ -74,6 +91,21 @@ describe('the walk', () => {
     }
     // More than a quarter of a second of steps at 2 ms a frame, the body a square further.
     expect(longest).toBeGreaterThan(80);
+  });
+
+  it('keeps the standing boot where it is through turns and a turn back', () => {
+    let walk = from([2, 2], [9, 6]);
+    const all = [walk];
+    for (let t = 0; t < 1800; t += 4) all.push((walk = advance(walk, 4)));
+    all.push(...frames(go(walk, [2, 2])));
+    const faced = new Set(all.map(facing));
+    expect(faced.size).toBeGreaterThan(2);
+    for (let i = 1; i < all.length; i++) {
+      const [a, b] = [all[i - 1] as Walk, all[i] as Walk];
+      const far = moved(a, b);
+      expect(Math.max(...far)).toBeLessThan(10);
+      if (facing(a) === facing(b)) expect(Math.min(...far)).toBeLessThan(1);
+    }
   });
 
   it('starts and ends still', () => {
@@ -151,6 +183,7 @@ describe('the walk', () => {
       const turned = go(walk, [x, y]);
       expect(gap(floorPoint(...pose(walk).at), floorPoint(...pose(turned).at))).toBeLessThan(1);
       expect(turned.v).toBe(walk.v);
+      expectBootsKept(walk, turned);
       expect(
         gap(floorPoint(...pose(walk).pet.at), floorPoint(...pose(turned).pet.at)),
       ).toBeLessThan(1);
@@ -164,6 +197,20 @@ describe('the walk', () => {
       }
       expect(pose(all.at(-1) as Walk).at).toEqual([x, y]);
     }
+  });
+
+  it('keeps both boots, the lifted one too, wherever in a long walk a new way is asked for', () => {
+    // Along straight squares, with the feet past a square’s middle and the way cut short.
+    const all = frames(from([10, 8], [3, 1]), 8);
+    for (const walk of all)
+      for (const to of [
+        [0, 0],
+        [13, 9],
+        [3, 1],
+        [6, 1],
+        [10, 3],
+      ] as Cell[])
+        expectBootsKept(walk, go(walk, to));
   });
 
   it('doesn’t leap after a tab was away', () => {

@@ -14,7 +14,7 @@ import { cellKey, type Cell } from '../path.ts';
 import type { Pt } from '../projection.ts';
 import { DEFS, faced } from '../uses.ts';
 import { COLS, floorPoint, ROWS } from './grid.ts';
-import { FIGURE } from './walk.ts';
+import { UNIT } from './walk.ts';
 import { WALL_PLACES } from './walls.ts';
 
 const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
@@ -74,8 +74,6 @@ const HEIGHT: Readonly<Record<string, number>> = {
   'home-cushion': 29,
   'home-window-seat': 49,
 };
-/** Stage px in one of the figure art's own. */
-const UNIT = FIGURE * 0.7;
 /** In the sitting art: how high its seat is over its feet, and how far behind them. */
 const SAT = 62;
 const BACK_OF_FEET = 13;

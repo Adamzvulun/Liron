@@ -46,6 +46,7 @@ import {
   pose,
   standing,
   timeLeft,
+  UNIT,
   walkTo,
   type Pose,
   type Walk,
@@ -54,8 +55,6 @@ import { besideIn, seatOn, SIT_DROP, standsFor } from './use.ts';
 import { artOf, pieceAt } from './hit.ts';
 import './corner-room.css';
 
-/** Stage px in one of the figure art's own (`paintFigure` draws its data at 0.7 in its box). */
-const UNIT = FIGURE * 0.7;
 /** Puts the middle of the avatar box's ground at the group's own 0,0. */
 const STOOD = `translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE}) scale(${FIGURE})`;
 /** A pet's place beside a figure on the same square, as `paintFigure` has it. */
@@ -175,7 +174,8 @@ export function CornerRoom({
       sat ? `translate(${sat[0]} ${sat[1]})` : `translate(${x} ${y + p.bob})`,
     );
     shadow.current?.setAttribute('transform', `translate(${x} ${y}) scale(${UNIT})`);
-    // A figure still painted the other way round gets its limbs once it is repainted.
+    // A figure still painted the other way round gets its limbs in the next frame, which runs
+    // before the repaint is shown; standing, a repaint is the rest pose already.
     if (figure.current?.dataset.facing === `${p.side} ${p.flip}`)
       for (const [part, transform] of Object.entries(p.limbs))
         figure.current
@@ -223,14 +223,10 @@ export function CornerRoom({
     run();
     const resized = new ResizeObserver(show);
     if (svg.current) resized.observe(svg.current);
-    // The figure is painted anew when it turns, and once its shapes are in: its limbs again.
-    const painted = new MutationObserver(show);
-    if (figure.current) painted.observe(figure.current, { childList: true, subtree: true });
     const shownOrHidden = () => (document.hidden ? stop() : run());
     document.addEventListener('visibilitychange', shownOrHidden);
     return () => {
       resized.disconnect();
-      painted.disconnect();
       document.removeEventListener('visibilitychange', shownOrHidden);
       stop();
     };

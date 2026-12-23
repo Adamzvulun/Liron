@@ -136,8 +136,11 @@ export function roomScene(
   states: Readonly<Record<string, string>> = LIT,
 ) {
   const lamp = pieces.find((p) => p.id === 'home:lantern');
+  // Wall pieces back to front, however they were saved: farther along a wall is nearer the player.
+  const square = (p: Placed) => (isFloor(p) ? 0 : (WALL_PLACES[p.slot]?.square ?? 0));
+  const placed = [...pieces].sort((a, b) => square(a) - square(b));
   const all = (floorPieces: boolean) =>
-    pieces.flatMap((p) => (isFloor(p) === floorPieces ? (drawn(p, states) ?? []) : []));
+    placed.flatMap((p) => (isFloor(p) === floorPieces ? (drawn(p, states) ?? []) : []));
   return {
     walls: pick(listing.walls, wallpaper, 'plaster'),
     floor: pick(listing.floors, floor, 'planks'),
