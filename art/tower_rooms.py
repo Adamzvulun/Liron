@@ -31,7 +31,7 @@ def signal():
         box(0,.15,.5,.34,.34,.2,TEAL,.8); tube([(.5,.1,.2),(.78,.1,.15),(.78,.1,-.15),(.5,.1,-.2)],.045,GOLD,lw=.7)
 def gateway(opened):
     """the trial's gate at the top of the stair: the bars are down, or up in the arch and the light strong"""
-    plate(0,-.04,0,arch(0,0,1.9,2.35,.1),[],.2,tint('#BDB0A0',.72)); plate(0,-.12,0,arch(0,0,1.45,2.05,.1),[],.1,'#FFE08A' if opened else '#FFC24D',em=1.1 if opened else .5)
+    plate(0,-.04,0,arch(0,0,1.9,2.35,.1),[],.2,tint('#BDB0A0',.72)); plate(0,-.12,0,arch(0,0,1.45,2.05,.1),[],.1,'#FFE08A' if opened else '#FFC24D',em=.5)   # one strength of light: a stronger one glows over the whole wall, which no cut-out can hold
     lift=1.45 if opened else 0
     for x in(-.54,-.27,0,.27,.54):
         h=2.0-.9*x*x

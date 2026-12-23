@@ -1,7 +1,7 @@
 {
   "common": {
     "ground": "#b17544",
-    "hash": "3f51ed903e6b2a1d32cf1cd354f3a062d4f85260c467ccc4b9effd0b3b1cceb5",
+    "hash": "c387d7b575b62cbefd2a324a329dd8149680469ae957abbcaa7114086e1a5dcc",
     "pictures": [
       {
         "boxes": {
@@ -113,7 +113,7 @@
   },
   "court": {
     "ground": "#d6b280",
-    "hash": "3f51ed903e6b2a1d32cf1cd354f3a062d4f85260c467ccc4b9effd0b3b1cceb5",
+    "hash": "c387d7b575b62cbefd2a324a329dd8149680469ae957abbcaa7114086e1a5dcc",
     "pictures": [
       {
         "boxes": {
@@ -417,7 +417,7 @@
   },
   "ground": {
     "ground": "#9f7e77",
-    "hash": "3f51ed903e6b2a1d32cf1cd354f3a062d4f85260c467ccc4b9effd0b3b1cceb5",
+    "hash": "c387d7b575b62cbefd2a324a329dd8149680469ae957abbcaa7114086e1a5dcc",
     "pictures": [
       {
         "boxes": {
@@ -723,7 +723,7 @@
   },
   "square": {
     "ground": "#ceaa84",
-    "hash": "3f51ed903e6b2a1d32cf1cd354f3a062d4f85260c467ccc4b9effd0b3b1cceb5",
+    "hash": "c387d7b575b62cbefd2a324a329dd8149680469ae957abbcaa7114086e1a5dcc",
     "pictures": [
       {
         "file": "square-1920.avif",

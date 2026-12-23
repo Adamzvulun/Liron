@@ -20,11 +20,11 @@ def lit(exr,faces,u):
         out[name]=(img.crop((x0,y0,x1,y1)),dict(x=x0,y=y0,width=x1-x0,height=y1-y0))
     return out
 
-def changes(shut,opened):
-    """where the second render of a room differs from the first, and the picture's pixels to one of the
-    scene's"""
+def changes(shut,opened,by=24):
+    """where the second render of a room differs from the first by more than `by` levels, and the
+    picture's pixels to one of the scene's"""
     a,b=(np.asarray(i.convert('RGB'),'f') for i in(shut,opened))
-    return np.abs(a-b).max(-1)>24,shut.width/1920 if shut.width>shut.height else shut.width/780
+    return np.abs(a-b).max(-1)>by,shut.width/1920 if shut.width>shut.height else shut.width/780
 
 def cut_out(opened,changed,at,half_w,half_h,alpha_of):
     """one cut-out, centered on a named point. Returns (RGBA image, that point)"""
@@ -37,6 +37,13 @@ def solid(u):
     def alpha_of(mine,rgb):
         full=nd.binary_fill_holes(nd.binary_closing(np.pad(mine,9),iterations=4))[9:-9,9:-9]
         return np.clip(nd.gaussian_filter(nd.binary_dilation(full,iterations=3).astype('f'),2*u),0,1),rgb
+    return alpha_of
+
+def redrawn(u):
+    """all that differs, down to the thin lines, but no lone speck of the render"""
+    def alpha_of(mine,rgb):
+        parts=nd.label(mine,np.ones((3,3)))[0]; mine=mine&(np.bincount(parts.ravel())[parts]>=3)
+        return np.clip(nd.gaussian_filter(nd.binary_dilation(mine,iterations=3).astype('f'),u),0,1),rgb
     return alpha_of
 
 def gate_and_milestone(shut,opened,at,boxes):
@@ -78,7 +85,17 @@ def gate_and_lamps(shut,opened,at,boxes):
     assert max(w,h)<far,'the ninth lamp differs further than a lamp reaches'
     out={'lamp':cut_out(opened,changed,at['lamp5'],*half('lamp5'),own('lamp5')),
          'lamp-dark':cut_out(opened,changed,at['lamp1'],w,h,own('lamp1')),
-         'open':cut_out(opened,changed,at['gateway'],*((110,150) if shut.width>shut.height else (92,125)),solid(u))}
+         # the gate at a low threshold: a bar's thin end or a faint shadow left behind is a ghost
+         'open':cut_out(opened,changes(shut,opened,6)[0],at['gateway'],*((110,150) if shut.width>shut.height else (92,125)),redrawn(u))}
+    # laid on the shut picture, the open gate is the second render, and 30 px around it too
+    cut,(x,y)=out['open']; laid=shut.convert('RGBA'); laid.alpha_composite(cut,(x-cut.width//2,y-cut.height//2))
+    around=(x-cut.width//2-30,y-cut.height//2-30,x+cut.width//2+30,y+cut.height//2+30)
+    off=np.abs(np.asarray(laid.convert('RGB').crop(around),'f')-np.asarray(opened.convert('RGB').crop(around),'f')).max(-1)
+    for name in(n for n in at if n.startswith('lamp')):   # no lamp is the gate's to draw
+        ly,lx=np.ogrid[around[1]:around[3],around[0]:around[2]]
+        off[np.hypot(lx-at[name][0],ly-at[name][1])<(boxes[name][2]-boxes[name][0])/2+2]=0
+    print(f'open gate, {shut.width} wide: off by {off.max():.0f} at most, {(off>6).sum()} px by over 6')
+    assert (off>6).sum()<=8 and off.max()<=16,'the open gate laid on the shut picture is not the open render'
     # each holds its own thing only: laid on its point, no cut-out reaches another lamp
     lamps=[n for n in at if n.startswith('lamp')]
     for cut,on in((out['lamp'][0],lamps),(out['lamp-dark'][0],['lamp1']),(out['open'][0],['gateway'])):
