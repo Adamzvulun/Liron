@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { wireWaiting } from '../../../core/fellowship/sampleWords.ts';
 import { Link } from '../../../core/Link.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { WireLink, WireState } from '../../../core/fellowship/wire.ts';
@@ -92,12 +93,13 @@ export function Wire({ api }: { api: SubjectApi }) {
   );
 }
 
-function stateLine(state: WireState, name: string): string {
+function stateLine(state: WireState, friend: Friend): string {
+  const { name } = friend;
   switch (state) {
     case 'connecting':
       return 'Opening the line…';
     case 'waiting':
-      return `Your line is open. Waiting for ${name} to open theirs.`;
+      return wireWaiting(friend);
     case 'open':
       return `${name} is on the line.`;
     case 'dropped':
@@ -193,7 +195,7 @@ function Line({
         aria-live="polite"
       >
         <span className="wire__lamp" aria-hidden="true" />
-        {stateLine(state, friend.name)}
+        {stateLine(state, friend)}
       </p>
       <div className="lesson__card wood-board wire__theirs">
         <p className="send__read" aria-live="polite">

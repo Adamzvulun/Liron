@@ -31,6 +31,10 @@ Open an issue from the **Monthly check** template (GitHub → Issues → New iss
 2. **Rotate the keys** (see [Rotating a key](#rotating-a-key)): the Groq key, the Gemini key, and the two Supabase secret keys. *Untested.*
 3. **Read the free tiers again.** Vercel, Supabase, GitHub, Groq and Google change their plans. Check that the numbers in DEPLOY.md and CI.md are still true, and fix the docs if not. *Untested.*
 
+## Are the work chats working?
+
+While Claude builds, `scripts/pulse.sh report` says for each work chat how many of its four agents work, and if not all, why (`FINISHED`, `WAITING`, `FORGOT`, `STUCK`, `SILENT`, `UNKNOWN`). `scripts/pulse.sh watch` waits, and ends when something new is wrong with a chat on two sends in a row, when `dev` is red, or when it can’t look; `STUCK`, `SILENT`, `FORGOT` and a red `dev` again each hour they last. Each chat sends its numbers with `pulse.sh send`. It only reports ([what the front desk does](../../.claude/skills/run-asks/SKILL.md#the-hourly-check-front-desk)). *Untested: the chats start sending once their backup loop has the new line.*
+
 ## Updating dependencies
 
 Versions are pinned exactly in `package.json`, and a new version should be at least two weeks old before you take it (STATUS.md, "Pinning").
@@ -128,7 +132,7 @@ The first time, and after each sign-in, the sheet asks for your authenticator's 
 - **Home:** what needs you right now (a tap jumps to the section), the numbers with their change, and four graphs of the last 30 days.
 - **People:** first the requests of people who asked to join on the landing page ([ADR 0060](../decisions/0060-a-landing-page.md)): name, email, what they'd like to learn, when they agreed. **Accept** emails them a Supabase invite (through Resend, so it needs the Email setup above, and the project's Site URL) and deletes the row. **Decline** deletes the row. Do one of the two once a person is invited or turned down, or when they ask: the page promises this. At most 50 new requests a day get in. Below: search, then a player's page: a bar for each road, **reset a road**, a gift (at most 1,000 gold and 50 gems, with a note), **Switch off** and **Switch on** their access, and **Delete account** (you type their name first). Never an admin or yourself.
 - **Health:** the error log, grouped (see *Reading the error log*), and what the game spends against its limits.
-- **Tools:** a plain-text message to all (280 characters, it expires), jumping to any step and **Unlock everything** on your own account (it saves onto the keeper account's progress, so that account also plays), and the log of everything you did here.
+- **Tools:** a plain-text message to all (280 characters, it expires), jumping to any step and **Unlock everything** on your own account (it saves onto the keeper account's progress, so that account also plays), and the log of everything you did here. **Unlock everything** also shows sample friends, challenges, notes, a house to visit, a quest and a league (only while no real friend is in yours), each marked “Sample”, so the Arena, the Fellowship, the square and the Notice Board can be seen without a friend. They are on this device and for this account only, nothing about them is sent to the server, nothing is paid, and **Take the samples away** (same tab) removes them. The sample quest and gift pay and give nothing, and your own row in the sample league shows 0 XP whatever you earned. It does not give ranks, achievements or rank gear.
 
 **Setting up the keeper account** (once per project, in this order; use a separate account from the one you learn on, per ADR 0067):
 1. The account must exist (an invite link).
@@ -191,10 +195,10 @@ Every Claude session, local or cloud, sets itself up from files in the repo. Not
   - installs graphify's git hooks;
   - updates or builds the code graph in `graphify-out/` (about 15 s from nothing; gitignored);
   - prints one line: graphify's version, the graph's age, whether ponytail is on, the open asks (counts and the one in front, `scripts/asks.sh`) and `autoCompactWindow`;
-  - after a compaction, counts it, and from the second says to move to a fresh session.
+  - after a compaction of the chat's own (not a helper's), counts it, and from the second says to move to a fresh session.
 
   A failed step is logged to `graphify-out/session-start.log` and the session goes on.
-- **Asks and guards** (tested by `tests/asks.test.ts` and `tests/lead-guard.test.ts`): Adam's asks are GitHub issues labeled `ask`, read by `scripts/asks.sh` (`list`, `front`, `check`, `claim <n>`). `.claude/hooks/lead-guard.sh` keeps the main session's edits to docs and the team's own files, refuses stand-in agent types, and refuses every agent a merge or a push to `dev` or `main` outside `scripts/merge-when-green.sh`; `.claude/hooks/keep-going.sh` stops a session from ending its turn while the ask in front has work it should do or hand on. Both are registered in `.claude/settings.json`.
+- **Asks and guards** (tested by `tests/asks.test.ts`, `tests/parts.test.ts`, `tests/backup-work.test.ts`, `tests/pulse.test.ts` and `tests/lead-guard.test.ts`): Adam's asks are GitHub issues labeled `ask`, read by `scripts/asks.sh` (`list`, `front`, `part`, `check`, `claim <n>`). A further work chat has a part instead (an issue labeled `part`); `scripts/parts.sh` (`check`, `overlap`, `progress`) says who owns which piece and which are still, `scripts/pulse.sh` why a chat has fewer than four agents at work, and `scripts/backup-work.sh` copies every worktree’s unfinished work to `claude/backup-<name>`. `.claude/hooks/lead-guard.sh` keeps the main session's edits to docs and the team's own files, refuses stand-in agent types, and refuses every agent a merge or a push to `dev` or `main` outside `scripts/merge-when-green.sh`; `.claude/hooks/keep-going.sh` stops a session from ending its turn while the ask in front, or its own part, has work it should do or hand on. Both are registered in `.claude/settings.json`.
 - **Also from graphify:**
   - its skill in `.claude/skills/graphify/`;
   - two PreToolUse hooks and a compact-time SessionStart hook (`graphify hook-guard`) in `.claude/settings.json`, which nudge Claude to ask the graph before grepping;

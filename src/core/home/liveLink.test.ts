@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { describe, expect, it, vi } from 'vitest';
 import {
   Gathering,
@@ -97,45 +97,51 @@ describe('the lines of a house', () => {
     >();
     const client = {
       auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }) },
-      realtime: { setAuth: async () => {} },
-      channel: (topic: string) => {
-        const c = {
-          handlers: new Map<string, (m: { payload: unknown }) => void>(),
-          onStatus: (() => {}) as (s: string) => void,
-          sent: [] as { event: string; payload: unknown }[],
-          state: 'joining',
-          removed: false,
-        };
-        channels.set(topic, c);
-        const ch = {
-          get state() {
-            return c.state;
-          },
-          on: (_t: string, { event }: { event: string }, f: (m: { payload: unknown }) => void) => {
-            c.handlers.set(event, f);
-            return ch;
-          },
-          subscribe: (f: (s: string) => void) => {
-            c.onStatus = (s) => {
-              c.state = s === 'SUBSCRIBED' ? 'joined' : 'closed';
-              f(s);
-            };
-            return ch;
-          },
-          send: async ({ event, payload }: { event: string; payload: unknown }) => {
-            c.sent.push({ event, payload });
-            return 'ok';
-          },
-          topic,
-        };
-        return ch;
-      },
-      removeChannel: async (ch: { topic: string }) => {
-        const c = channels.get(ch.topic);
-        if (c) c.removed = true;
-      },
+      live: async () => ({
+        setAuth: async () => {},
+        channel: (topic: string) => {
+          const c = {
+            handlers: new Map<string, (m: { payload: unknown }) => void>(),
+            onStatus: (() => {}) as (s: string) => void,
+            sent: [] as { event: string; payload: unknown }[],
+            state: 'joining',
+            removed: false,
+          };
+          channels.set(topic, c);
+          const ch = {
+            get state() {
+              return c.state;
+            },
+            on: (
+              _t: string,
+              { event }: { event: string },
+              f: (m: { payload: unknown }) => void,
+            ) => {
+              c.handlers.set(event, f);
+              return ch;
+            },
+            subscribe: (f: (s: string) => void) => {
+              c.onStatus = (s) => {
+                c.state = s === 'SUBSCRIBED' ? 'joined' : 'closed';
+                f(s);
+              };
+              return ch;
+            },
+            send: async ({ event, payload }: { event: string; payload: unknown }) => {
+              c.sent.push({ event, payload });
+              return 'ok';
+            },
+            topic,
+          };
+          return ch;
+        },
+        removeChannel: async (ch: { topic: string }) => {
+          const c = channels.get(ch.topic);
+          if (c) c.removed = true;
+        },
+      }),
     };
-    return { client: client as unknown as SupabaseClient, channels };
+    return { client: client as unknown as Db, channels };
   }
 
   it('a host opens a line to each friend, answers a newcomer and walks for them', async () => {
@@ -208,4 +214,20 @@ describe('the lines of a house', () => {
     await vi.waitFor(() => expect(channels.size).toBe(MOST_LINES));
     link.close();
   });
+});
+
+it('makes no channel for a house left while the live part was loading (#1063)', async () => {
+  const channel = vi.fn();
+  let arrive: (live: unknown) => void = () => {};
+  const live = vi.fn(() => new Promise((done) => (arrive = done)));
+  const client = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }) },
+    live,
+  };
+  const link = supabaseLive(client as unknown as Db).join('a', ['b'], () => {});
+  await vi.waitFor(() => expect(live).toHaveBeenCalled());
+  link.close();
+  arrive({ setAuth: async () => {}, channel });
+  await new Promise((done) => setTimeout(done));
+  expect(channel).not.toHaveBeenCalled();
 });

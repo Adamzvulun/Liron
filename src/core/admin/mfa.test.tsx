@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deviceStorage } from '../auth/accounts.ts';
 import { AdminView } from './Admin.tsx';
 import { adminStep, startEnroll, verifyCode, type MfaClient } from './mfa.ts';
 import { CodeForm, EnrollView } from './MfaStep.tsx';
+
+afterEach(() => vi.unstubAllGlobals());
 
 interface Setup {
   admin?: boolean;
@@ -186,5 +189,31 @@ describe('the screens', () => {
       />,
     );
     expect(html).toContain('role="alert"');
+  });
+});
+
+describe('verifyCode answered late (#1191)', () => {
+  it('stores nothing after a sign-out, and says it didn’t work', async () => {
+    const KEY = 'sb-127-auth-token';
+    const session = JSON.stringify({ user: { id: 'A' } });
+    const stored = new Map([[KEY, session]]);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => void stored.set(k, v),
+      removeItem: (k: string) => void stored.delete(k),
+      get length() {
+        return stored.size;
+      },
+      key: (n: number) => [...stored.keys()][n] ?? null,
+    });
+    const { client, mfa, refreshSession } = fake();
+    mfa.challengeAndVerify.mockImplementationOnce(async () => {
+      stored.clear(); // signed out in another tab meanwhile
+      deviceStorage()?.setItem(KEY, session); // as auth-js stores what it was answered
+      return { data: {}, error: null };
+    });
+    expect(await verifyCode(client, 'f1', '123456')).toBe(false);
+    expect(refreshSession).not.toHaveBeenCalled();
+    expect(stored.has(KEY)).toBe(false);
   });
 });

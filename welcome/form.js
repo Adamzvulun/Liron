@@ -1,5 +1,6 @@
 // "Join the private testing": sends #join-form to /api/testing and says how it went in #join-status.
 const MESSAGES = {
+  sending: 'Sending your request…',
   ok: 'Thank you! You’re on the list.',
   full: 'We’ve had a lot of requests. Please try again later.',
   error: 'Something went wrong. Please try again in a moment.',
@@ -10,10 +11,13 @@ const status = document.getElementById('join-status');
 
 form?.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!form.reportValidity()) return;
-  const data = new FormData(form);
   const button = form.querySelector('button');
-  if (button) button.disabled = true;
+  // One request at a time. aria-disabled, not disabled: a disabled button drops the focus.
+  if (button?.hasAttribute('aria-disabled') || !form.reportValidity()) return;
+  const data = new FormData(form);
+  button?.setAttribute('aria-disabled', 'true');
+  // Read out by screen readers, and takes the last answer's place.
+  if (status) status.textContent = MESSAGES.sending;
   let message = MESSAGES.error;
   try {
     const res = await fetch('/api/testing', {
@@ -37,5 +41,5 @@ form?.addEventListener('submit', async (event) => {
     // The network failed: the generic message stands.
   }
   if (status) status.textContent = message;
-  if (button) button.disabled = false;
+  button?.removeAttribute('aria-disabled');
 });

@@ -4,7 +4,8 @@
 // the sender's own clock, and a short "here" now and then, so each side knows the other is on
 // the line. Nothing is stored.
 
-import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import type { RealtimeChannel } from '@supabase/realtime-js';
+import type { Db } from '../auth/db.ts';
 
 /** One edge of the friend's key: down or up, at `t` ms on their clock since their line opened. */
 export interface KeyEdge {
@@ -61,7 +62,7 @@ export class LineWatch {
 
   constructor(private readonly onState: (s: WireState) => void) {}
 
-  /** The channel's own status, as supabase-js reports it. */
+  /** The channel's own status, as realtime-js reports it. */
   status(status: string, now: number) {
     if (status === 'SUBSCRIBED') {
       this.joined = true;
@@ -117,7 +118,7 @@ export class LineWatch {
 }
 
 export function supabaseWire(
-  client: SupabaseClient,
+  client: Db,
   friends: () => Promise<{ id: string; name: string }[]>,
 ): WireApi {
   return {
@@ -136,6 +137,7 @@ export function supabaseWire(
       };
       const watch = new LineWatch(h.onState);
       let channel: RealtimeChannel | null = null;
+      let live: Awaited<ReturnType<Db['live']>> | null = null;
       const now = () => performance.now();
       const say = (event: string, payload: Record<string, unknown> = {}) =>
         void channel?.send({ type: 'broadcast', event, payload });
@@ -157,9 +159,10 @@ export function supabaseWire(
           h.onState('failed');
           return;
         }
-        await client.realtime.setAuth();
+        live = await client.live();
+        await live.setAuth();
         if (closed) return;
-        channel = client.channel(wireTopic(me, friendId), {
+        channel = live.channel(wireTopic(me, friendId), {
           config: { private: true, broadcast: { self: false } },
         });
         channel
@@ -198,7 +201,7 @@ export function supabaseWire(
           if (channel?.state === 'joined') say('bye');
           const c = channel;
           channel = null;
-          if (c) void client.removeChannel(c);
+          if (c) void live?.removeChannel(c);
         },
       };
     },

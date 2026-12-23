@@ -20,6 +20,7 @@ import {
   wordsOpen,
   xpForWords,
   type WordAttempt,
+  codebookLocked,
 } from './drill.ts';
 import { LongCopy } from './LongCopy.tsx';
 import { Rush, RushSummaryCard } from './Rush.tsx';
@@ -40,6 +41,7 @@ import {
 import {
   applyRush,
   reportRush,
+  FIRST_DIGIT,
   rushOpen,
   RUSH_START_WPM,
   summarizeRush,
@@ -52,6 +54,7 @@ import { NextStep } from '../../../core/road/NextStep.tsx';
 import { ChallengeOffer } from '../../../core/fellowship/ChallengeOffer.tsx';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
 import { Button } from '../../../core/ui/Button.tsx';
+import { BookIcon } from '../../../core/player/icons.tsx';
 
 // The Codebook (#154): head copy of whole words. A word plays once; you type it when the sound
 // has ended. AGN plays it again, once, for half credit. Q-codes, abbreviations and prosigns show
@@ -237,7 +240,7 @@ export function WordDrill({
       </p>
     );
   }
-  if (!progress) return <p className="lesson__loading">Opening the codebook…</p>;
+  if (!progress) return <p className="lesson__loading">Opening the Codebook…</p>;
 
   const open = openWords(unlockedChars(progress));
 
@@ -292,7 +295,7 @@ export function WordDrill({
       ) : (
         <div className="lesson__card wood-board lesson__start">
           <span className="lesson__lamp lesson__lamp--small" aria-hidden="true">
-            📖
+            <BookIcon />
           </span>
           <h2 className="lesson__title">The Codebook</h2>
           {wordsOpen(progress) ? (
@@ -327,9 +330,7 @@ export function WordDrill({
                   </Button>
                 </>
               ) : (
-                <p className="lesson__note">
-                  Opens with your first digit (5, in chapter 3): every callsign has one.
-                </p>
+                <p className="lesson__note">Opens with {FIRST_DIGIT}</p>
               )}
               <h3 className="words__subtitle">The Long Copy</h3>
               {watchOpen(progress, MORSE_CHARS.length) ? (
@@ -350,7 +351,7 @@ export function WordDrill({
               )}
             </>
           ) : (
-            <p>The codebook is locked. Pass the Gatekeeper, chapter I’s trial, to open it.</p>
+            <p>{codebookLocked()}</p>
           )}
         </div>
       )}

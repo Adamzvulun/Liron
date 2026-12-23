@@ -7,7 +7,11 @@ import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 test.use({
   permissions: ['microphone'],
   launchOptions: {
-    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+    args: [
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+      '--disable-best-effort-tasks', // as in playwright.config.ts, which this replaces
+    ],
   },
 });
 

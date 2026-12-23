@@ -65,12 +65,14 @@ export function OpenRow({
   title,
   note,
   closedNote,
+  onToggle,
   children,
 }: {
   title: string;
   note?: ReactNode;
   /** Takes the line's place while the row is closed: news of what was left running in it. */
   closedNote?: string;
+  onToggle?: (open: boolean) => void;
   children: ReactNode;
 }) {
   const id = useId();
@@ -84,7 +86,10 @@ export function OpenRow({
           aria-expanded={open}
           aria-controls={`${id}-part`}
           aria-describedby={`${id}-note`}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => {
+            setOpen(!open);
+            onToggle?.(!open);
+          }}
         >
           {title}
         </button>
@@ -105,6 +110,7 @@ export function ActionRow({
   note,
   danger = false,
   busy = false,
+  disabled = false,
   onClick,
 }: {
   title: string;
@@ -113,6 +119,8 @@ export function ActionRow({
   danger?: boolean;
   /** Waiting for an answer: it refuses presses and keeps the keyboard's place. */
   busy?: boolean;
+  /** Takes no press for now, and there is no place to keep. */
+  disabled?: boolean;
   onClick: () => void;
 }) {
   const id = useId();
@@ -123,6 +131,7 @@ export function ActionRow({
         className={`settings__press${danger ? ' settings__press--danger' : ''}`}
         aria-describedby={id}
         {...(busy && { 'aria-busy': true, 'aria-disabled': true })}
+        disabled={disabled}
         onClick={busy ? undefined : onClick}
       >
         {title}
