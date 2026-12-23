@@ -41,13 +41,8 @@ const listing = (name: string): Listing => {
 const OVER = 10;
 
 describe("the corner view's furniture (#1017)", () => {
-  // _todo-*.txt: the pieces not drawn yet. Take a piece's line out when you draw it.
-  it('has a script for every piece, but the ones still to draw', () => {
-    const todo = inScripts
-      .filter((f) => /^_todo.*\.txt$/.test(f))
-      .flatMap((f) => readFileSync(join(scripts, f), 'utf8').split('\n'))
-      .filter(Boolean);
-    expect([...pieces.keys()].filter((id) => !names.includes(id)).sort()).toEqual(todo.sort());
+  it('has a script for every piece', () => {
+    expect([...pieces.keys()].filter((id) => !names.includes(id))).toEqual([]);
   });
 
   describe.each(names)('%s', (name) => {

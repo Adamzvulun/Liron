@@ -41,14 +41,14 @@ One new file, `art/corner/pieces/<id>.py`, the id as in `content/core/home.json`
 ~/.venvs/waymark-art/bin/python art/corner/pieces/_make.py home-chest   # no name: every piece
 ```
 
-It writes the pictures and `<id>.json` (each picture's box from its anchor, and a floor piece's shadow) into `src/assets/corner/pieces/`. Take the piece's line out of `art/corner/pieces/_todo-house.txt` or `_todo-market.txt`, run `npx vitest run tests/corner-furniture-pictures.test.ts`, and look at it at `/house?view=corner`. `home-chest.py` and `home-lantern.py` are the examples.
+It writes the pictures and `<id>.json` (each picture's box from its anchor, and a floor piece's shadow) into `src/assets/corner/pieces/`. Run `npx vitest run tests/corner-furniture-pictures.test.ts` (it fails for a piece in `home.json` that has no pictures), and look at it at `/house?view=corner`. `home-chest.py` and `home-lantern.py` are simple examples.
 
 The file holds `piece(state=None)`, which draws the model with `toon.py`, and only for a piece with a second picture `STATES`, such as `('lit',)`: `piece` is then also called with each one. A piece has one state at most that the app shows at a time. Size, place and turns are read from `home.json`, never repeated here.
 
 - **Units:** a square of the floor is `U` = 0.87 (`_models.py`).
 - **A floor piece** is modeled around the middle of its footprint, on the floor (z = 0), its front toward -y (the room), `size[0]` squares along x and `size[1]` along y. In the room's first view +x runs down-right on the screen and the front faces down-left. `_make.py` turns it for each of its `turns` (only square pieces and `away` keep their squares).
 - **A wall piece** is modeled around the middle of the slots it covers: the wall is the plane y = 0, the piece sticks out toward -y, +x runs right along the wall and z = 0 is the height a slot hangs at. `_make.py` draws it on both walls.
-- A floor picture stays within its squares, give or take 10 stage units; a picture is 6 to 12 kB (quality 60, 1.6 pixels to a stage unit). Shadows are not in the picture: the app draws them.
+- A floor picture stays within its squares, give or take 10 stage units; a picture is at most 12 kB (quality 60, 1.6 pixels to a stage unit). Shadows are not in the picture: the app draws them.
 
 Scripts named `_*.py` there are shared by every piece. **After an edit to them, to `art/ink.py`, to `art/toon.py` or to a piece, run `_make.py` again**; the test fails until you do. Don't import `rooms.py`: copy the model into the piece.
 

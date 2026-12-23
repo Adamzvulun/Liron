@@ -34,7 +34,7 @@ Today Your House is a painted picture with panels stacked over it: the wardrobe,
 
 ### Seen from the corner (not in place yet)
 
-`/house?view=corner` shows today's saved room as [ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md) has it, to look at only: the walls, the floor, the lamp's light, the figure and the furniture drawn so far (the travel chest and the lantern), which the figure walks around. It takes the house's place with #1029.
+`/house?view=corner` shows today's saved room as [ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md) has it, to look at only: the walls, the floor, the lamp's light, the figure and every piece of furniture, on the floor or on either wall, which the figure walks around (over the rugs). It takes the house's place with #1029.
 
 - **The two walls.** The left wall runs along the 10 rows of column 0 and holds the door on row 4. The right wall runs along the 14 columns of row 0 and holds the window, between columns 5 and 8.
 - **The six wall places** keep their number and their side of the window:
