@@ -110,10 +110,10 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
   - The video id is checked against `^[A-Za-z0-9_-]{11}$` before it's used anywhere.
   - Every AI answer is checked against a schema and shown as text, never as HTML.
 - **Privacy.**
-  - The song's title and length go to LRCLIB, to look up its lyrics.
-  - The video's link, its lyrics and its title go to Gemini and Claude, and to Groq, which explains lines as a backup. Never anything the player typed goes, except a word a player fixes, which is part of the song.
+  - The song's title goes to LRCLIB, to look up its lyrics (the length is compared on our server).
+  - The video's link and any lyrics go to Gemini, which listens. The lines go to Claude, with Gemini and Groq as backups, to be explained. Never anything the player typed goes, except a word a player fixes, which is part of the song.
   - When a player sings a kept line back (#785), the recording goes to Groq Whisper to be written down, through the same `api/understood.ts` as Say it (ADR 0014), with its own cap of 30 a day (`claim_song_check`, any signed-in player). Nothing is stored; the browser judges the text and shows heard or not heard.
-  - YouTube sees the video play, as on YouTube itself.
+  - YouTube gets the link and sees the video play, in its own player.
   - Both facts go on the guidebook’s songs page (with 15.4; there is no separate privacy page).
 - **Speed.**
   - A song in the shared songbook opens at once.

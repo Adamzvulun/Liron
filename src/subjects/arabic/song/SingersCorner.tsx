@@ -166,14 +166,14 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
             Sing it
           </Button>
           <p className="song__small">
-            Said openly: the video plays in YouTube’s own player. The song’s title and length go to
-            LRCLIB to look up its lyrics. The video’s link, title and lyrics go to Google’s Gemini
-            and Anthropic’s Claude, which write the lines down and explain them, and the lyrics to
-            Groq, which explains them as a backup. The words Gemini hears are matched against the
-            Tarab lyrics dataset inside our own server, so nothing extra is sent anywhere. Nothing
-            else you type goes out, except a word you fix or lyrics you paste, which become part of
-            the shared song. When you sing a line back, your recording goes to Groq to be written
-            down, the same as Say it.
+            Said openly: the video plays in YouTube’s own player. The song’s title goes to LRCLIB to
+            look up its lyrics. The video’s link and any lyrics found go to Google’s Gemini, which
+            writes the lines down. The lines go to Anthropic’s Claude, which explains them, with
+            Gemini and Groq as backups. The words Gemini hears are matched against the Tarab lyrics
+            dataset inside our own server, so nothing extra is sent anywhere. Nothing else you type
+            goes out, except a word you fix or lyrics you paste, which become part of the shared
+            song. When you sing a line back, your recording goes to Groq to be written down, the
+            same as Say it.
           </p>
         </form>
         <div className="lesson__card wood-board song__book">
