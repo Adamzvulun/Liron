@@ -446,7 +446,7 @@ test('a failed save shows an alert, and a retry works', async ({ page }) => {
 // A JWT-shaped token: supabase-js reads the assurance level from the token's own claims.
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (aal: string) =>
-  `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ aal, sub: 'u', exp: 4102444800 })}.c2ln`;
+  `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ aal, sub: fakeSession().user.id, exp: 4102444800 })}.c2ln`;
 
 const atAal1 = async (page: import('@playwright/test').Page, factors: object[]) => {
   await asking(page, false);

@@ -87,10 +87,6 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       return () => listeners.delete(listener);
     },
     getSnapshot: () => state,
-    /** Another account is in: until its profile loads, there's no name to show or keep (#1111). */
-    forgetProfile() {
-      set({ profile: null });
-    },
     async load() {
       const ticket = ++purseTicket;
       try {

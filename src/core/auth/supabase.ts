@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { readSupabaseConfig } from './config.ts';
+import { pageFetch } from './pageAccount.ts';
 
 const result = readSupabaseConfig(import.meta.env);
 
@@ -9,7 +10,7 @@ const result = readSupabaseConfig(import.meta.env);
  * automatically, and links from emails are read from the URL.
  */
 export const supabase: SupabaseClient | null = result.ok
-  ? createClient(result.config.url, result.config.publishableKey)
+  ? createClient(result.config.url, result.config.publishableKey, { global: { fetch: pageFetch } })
   : null;
 
 export const missingConfig: string[] = result.ok ? [] : result.missing;

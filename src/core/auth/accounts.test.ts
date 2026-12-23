@@ -336,9 +336,9 @@ describe('switching accounts (#925)', () => {
     );
 
   describe.each([
-    ['the network failing', 'network', TRY_AGAIN],
-    ['the token refused', null, NEEDS_SIGN_IN],
-  ] as const)('a failed switch, with %s', (_, how, told) => {
+    ['the network failing', 'network'],
+    ['the token refused', null],
+  ] as const)('a failed switch, with %s', (_, how) => {
     it('leaves alone an account another tab set aside, and doesn’t sign it back in', async () => {
       const { c, m } = failing(how, setAside);
       expect(await m.s.switchTo()).toBeNull();
@@ -354,9 +354,10 @@ describe('switching accounts (#925)', () => {
         make('K', fake(session('K'))); // pairs the entry with K, as the other tab does
         c.become(session('K'));
       });
-      expect(await m.s.switchTo()).toBe(told);
+      expect(await m.s.switchTo()).toBeNull();
       expect(readOther()).toMatchObject({ userId: 'A', refresh_token: 'r-A', from: 'K' });
       expect(c.now()?.user.id).toBe('K');
+      expect(m.reload).toHaveBeenCalledWith('/'); // this page was A's: it starts afresh (#1142)
     });
 
     it('writes nothing over a sign-out followed by another sign-in', async () => {

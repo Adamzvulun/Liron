@@ -194,7 +194,7 @@ export function switcher(
         }
         if (!error) {
           // Only after a switch that worked: a failed one keeps this account's cache. shortcut: the old
-          // page runs until the reload and could still fill the pack cache or resend a held report.
+          // page runs until the reload and could still fill the pack cache (it sends nothing, #1142).
           left.add(client);
           return await finish('/');
         }
@@ -222,7 +222,8 @@ export function switcher(
           if (refused) forgetOther();
           else store(o);
         }
-        if (!now) return await finish('/');
+        // Nobody is in, or another tab signed someone else in: this page can't go on.
+        if (now !== mine.user.id) return await finish('/');
         return refused ? NEEDS_SIGN_IN : TRY_AGAIN;
       } catch {
         return TRY_AGAIN;

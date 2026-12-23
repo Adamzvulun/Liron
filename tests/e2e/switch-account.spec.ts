@@ -182,6 +182,13 @@ const opensSettings = async (tab: Page) => {
     .toBe(true);
 };
 
+/** The account changed under that tab, so it has started afresh on the square (#1142): Settings again. */
+const looksAgain = async (tab: Page) => {
+  await tab.bringToFront();
+  await expect(tab).toHaveURL(/:\d+\/$/);
+  await opensSettings(tab);
+};
+
 test('leaving Settings during a slow switch and coming back loses neither account', async ({
   page,
 }) => {
@@ -291,7 +298,7 @@ test('after signing back into the account kept, a third person isn’t offered i
   await expect(page.getByRole('button', { name: 'Sign in to another account' })).toBeVisible();
 });
 
-// The second tab's Settings was drawn before the first acted, and still shows what was true then.
+// The second tab's Settings was drawn before the first acted: it must not stay what was true then.
 test('a second tab left on Settings doesn’t overwrite the kept account', async ({ page }) => {
   await signedIn(page);
   const other = await secondTab(page, signedIn);
@@ -301,7 +308,7 @@ test('a second tab left on Settings doesn’t overwrite the kept account', async
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Sign in to another account' }).click();
   await signsIn(page, KEEPER_ID);
-  await other.bringToFront();
+  await looksAgain(other);
   await expect(other.getByRole('button', { name: 'Sign in to another account' })).toHaveCount(0);
   await other.getByRole('button', { name: 'Switch to Adam' }).click();
   await expect.poll(() => held(other).catch(() => null)).toEqual([ADAM, KEEPER_ID]);
@@ -317,12 +324,12 @@ test('a second tab left on Settings names the account Forget would forget', asyn
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Switch to Keeper' }).click();
   await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
-  await other.bringToFront();
+  await looksAgain(other);
   await expect(other.getByRole('button', { name: 'Forget Adam' })).toBeVisible();
   await expect(other.getByRole('button', { name: 'Forget Keeper' })).toHaveCount(0);
 });
 
-// The tab may still show Adam's name, which is what a switch or an add from it keeps (#1111).
+// What a switch or an add from that tab keeps is the name it shows: never the last account's (#1111).
 for (const [how, name] of [
   ['loads', 'Keeper'],
   ['fails to load', ''],
@@ -345,8 +352,8 @@ for (const [how, name] of [
     await page.getByRole('link', { name: 'Settings' }).click();
     await page.getByRole('button', { name: 'Switch to Keeper' }).click();
     await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
-    await other.bringToFront();
-    await other.waitForTimeout(1000); // its profile is read again: no screen shows it in every case
+    await looksAgain(other);
+    await other.waitForTimeout(1000); // its profile is read: no screen shows it in every case
     await other.getByRole('button', { name: 'Switch to Adam' }).click();
     await expect.poll(() => held(other).catch(() => null)).toEqual([ADAM, KEEPER_ID]);
     const keptName = () =>
@@ -414,9 +421,8 @@ test('a name typed in a second tab is not saved into the account switched to', a
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Switch to Keeper' }).click();
   await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
-  await other.bringToFront();
-  await expect(other.getByRole('button', { name: 'Forget Adam' })).toBeVisible();
-  await other.getByRole('heading', { name: 'Settings' }).click(); // leaving the field saves it
+  await looksAgain(other);
+  await other.getByRole('heading', { name: 'Settings' }).click(); // leaving a field saves it
   await other.waitForTimeout(500); // a save would be on its way by now
   expect(saved).toEqual([]);
   await expect(field).not.toHaveValue('Typed for Adam');

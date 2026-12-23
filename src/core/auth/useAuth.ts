@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { endKept, isBehind, isSwitching } from './accounts.ts';
 import { needsNewPassword } from './config.ts';
+import { isPageAccount } from './pageAccount.ts';
 import { supabase } from './supabase.ts';
 
 export type AuthState =
@@ -20,6 +21,8 @@ export function useAuth(): [AuthState, () => void] {
     if (!supabase) return;
     let who = ''; // the account this page last showed
     const apply = (session: Session | null) => {
+      // Another account than this page's is never shown: the page starts afresh (#1142).
+      if (session && !isPageAccount(session.user.id)) return;
       if (session) who = session.user.id;
       if (!session) setState({ status: 'signedOut' });
       else if (wantsPassword.current) setState({ status: 'setPassword', session });
