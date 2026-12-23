@@ -1,9 +1,5 @@
-import {
-  isAuthApiError,
-  isAuthSessionMissingError,
-  type Session,
-  type SupabaseClient,
-} from '@supabase/supabase-js';
+import { isAuthApiError, isAuthSessionMissingError, type Session } from '@supabase/supabase-js';
+import type { Db } from './db.ts';
 
 // One other account kept on this device (#925, ADR 0067): the learning account and the keeper's
 // account switch in a tap. It is kept in localStorage, where supabase-js keeps the current
@@ -121,7 +117,7 @@ export const switched = () =>
 const watchers = new Set<() => void>();
 const changed = () => watchers.forEach((tell) => tell());
 
-export type AccountClient = Pick<SupabaseClient, 'auth'>;
+export type AccountClient = Pick<Db, 'auth'>;
 
 /** Clients whose page is reloading to leave an account: until it does, it still shows that one. */
 const left = new WeakSet<AccountClient>();
