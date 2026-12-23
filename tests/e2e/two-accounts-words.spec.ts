@@ -72,8 +72,39 @@ for (const [hall, start, play] of [
         /will be (kept|saved)|with the next|next (one|run|session) that|check your connection/i,
       ),
     ).toHaveCount(0);
+    // No XP beside a round that wasn't saved.
+    await expect(page.getByText(/\+\d+ XP/).filter({ visible: true })).toHaveCount(0);
   });
 }
+
+// The Lamp Signal shows its XP, which a lesson's Morse run doesn't.
+test('a lamp trial finished after a switch in another tab shows no XP', async ({ page }) => {
+  await besideKeeper(page);
+  const letters = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X';
+  await signedIn(page, [], [], {
+    unlocked: 41,
+    met: [...letters],
+    trials: [1, 2, 3, 4, 5],
+    ranks: ['listener'],
+  });
+  await page.goto('/signal-tower?open=lamp');
+  await page.getByRole('button', { name: 'Work the lamp' }).click();
+  await expect(page.getByText('Key this')).toBeVisible();
+  await page.route(/:\d+\/$/, (route) => route.fulfill({ status: 204 }));
+  const other = await page.context().newPage();
+  await besideKeeperInHall(other);
+  await other.goto('/settings');
+  await other.getByRole('button', { name: 'Switch to Keeper' }).click();
+  await expect.poll(() => who(other)).toBe(KEEPER_ID);
+  await page.bringToFront();
+
+  await page.getByRole('button', { name: /Morse key/ }).press('Space', { delay: 100 });
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  await expect(page.getByRole('heading', { name: 'The tower needs 9 words' })).toBeVisible();
+  await inSight(announced(page, /wasn’t saved/));
+  await expect(page.getByText('+10 XP')).toBeHidden();
+});
 
 // The stored sign-in in use has run out and won't be renewed when the player presses Switch.
 test('a switch pressed once nobody is signed in any more shows the sign-in page', async ({

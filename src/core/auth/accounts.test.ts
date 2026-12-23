@@ -728,4 +728,22 @@ describe('switching accounts (#925)', () => {
     expect(readOther()).toMatchObject({ userId: 'B', refresh_token: 'r-B' });
     expect(m.reload).toHaveBeenCalledWith('/login');
   });
+
+  it('nor with one the service no longer knows (#1146)', async () => {
+    const c = fake(session('A'));
+    keptB();
+    const m = make('A', c);
+    c.setSession
+      .mockImplementationOnce(async () => {
+        c.become(null);
+        return { data: { session: null, user: null }, error: new AuthRetryableFetchError('', 0) };
+      })
+      .mockImplementationOnce(async () => ({
+        data: { session: null, user: null },
+        error: new AuthSessionMissingError(),
+      }));
+    expect(await m.s.switchTo()).toBeNull();
+    expect(readOther()).toMatchObject({ userId: 'B', refresh_token: 'r-B' });
+    expect(m.reload).toHaveBeenCalledWith('/login');
+  });
 });

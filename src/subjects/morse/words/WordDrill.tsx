@@ -686,7 +686,7 @@ function WatchResultCard({
           </li>
         ))}
       </ul>
-      <p className="lesson__note">+{xp} XP</p>
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         <Button kind="plain" onClick={onPractice}>
           Practice in the Codebook

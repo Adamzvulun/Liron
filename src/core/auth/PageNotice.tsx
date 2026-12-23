@@ -23,7 +23,11 @@ export function PageNotice() {
   }, [text]);
   if (!text) return null;
   return (
-    <div className="page-notice announce wood-board" role="alert" ref={box}>
+    <div
+      className={`page-notice announce wood-board${lost ? ' page-notice--lost' : ''}`}
+      role="alert"
+      ref={box}
+    >
       <p className="announce__text">{text}</p>
       {!lost && (
         <Button

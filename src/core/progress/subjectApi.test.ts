@@ -552,6 +552,7 @@ describe('a page left behind by a switch (#1146)', () => {
     vi.stubGlobal('window', { location: { assign: vi.fn() } });
     const page = await import('../auth/pageAccount.ts');
     const { subjectApi: fresh } = await import('./subjectApi.ts');
+    const { unsentWork } = await import('../staleTab.ts');
     const store = memoryStore();
     store.saveState = vi.fn(async () => {
       throw new Error('This page is for another account');
@@ -565,6 +566,7 @@ describe('a page left behind by a switch (#1146)', () => {
     await new Promise((done) => setTimeout(done, 20));
     expect(page.lostRound()).toBe('morse');
     expect(answered).not.toHaveBeenCalled();
+    expect(unsentWork()).toBe(false); // nothing here can be saved, so a reload costs nothing
     vi.unstubAllGlobals();
   });
 });

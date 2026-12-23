@@ -18,3 +18,8 @@
   position: relative;
   z-index: 3;
 }
+
+/* No XP beside a round that wasn't saved, on screen or read aloud. */
+:root:has(.page-notice--lost) :is(.arabic__xp, .round-xp) {
+  display: none;
+}

@@ -604,7 +604,7 @@ function Log({
           At {stage.wpm} wpm with no repeats: a Signal Master’s contact.
         </p>
       )}
-      <p className="lesson__note">+{result.logged ? RADIO_XP.logged : RADIO_XP.try} XP</p>
+      <p className="lesson__note round-xp">+{result.logged ? RADIO_XP.logged : RADIO_XP.try} XP</p>
       <div className="lesson__actions">
         <Button kind="plain" onClick={onLeave}>
           The Radio Room

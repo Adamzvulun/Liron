@@ -94,6 +94,10 @@ function claim(userId: string): void {
   else if (o.from !== userId) forgetOther();
 }
 
+/** The service saying no to a session, not a network that failed. */
+const isRefusal = (e: unknown) =>
+  isAuthSessionMissingError(e) || (isAuthApiError(e) && [400, 401, 403].includes(e.status));
+
 /** Set while a switch runs, so the app doesn't treat the brief gap between accounts as signing out. */
 let busy = false;
 export const isSwitching = () => busy;
@@ -377,8 +381,7 @@ export function switcher(
           // "Session missing" is its no to a kept session it no longer knows, and auth-js then drops
           // the session in use too, which another tab may take for a sign-out.
           const unknown = isAuthSessionMissingError(error);
-          const refused =
-            unknown || (isAuthApiError(error) && [400, 401, 403].includes(error.status));
+          const refused = isRefusal(error);
           // Another tab may have signed this account out (the mark is gone), or set it aside to sign
           // in to another, which keeps it with no `from` (#1111).
           const kept = readOther();
@@ -397,7 +400,7 @@ export function switcher(
             await client.auth
               .setSession(mine)
               .then((r) => {
-                dead = isAuthApiError(r.error) && [400, 401, 403].includes(r.error.status);
+                dead = isRefusal(r.error);
               })
               .catch((e: unknown) => console.error('Waymark: putting the sign-in back failed', e))
               .finally(() => {
@@ -436,6 +439,9 @@ export function switcher(
     async addAnother() {
       // It would keep this account over the one being switched to, or just left (#1111).
       if (held()) return null;
+      // Cleared first, so the same failure said again is heard again.
+      failure = null;
+      changed();
       const mine = await current();
       if (mine && mine.user.id !== userId) return finish('/');
       const o = readOther();
