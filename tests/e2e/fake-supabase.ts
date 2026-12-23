@@ -165,6 +165,8 @@ export interface Extras {
   held?: string[];
   /** The player's saved room (task 7.3), as `my_home` returns it; `save_home` replaces it. */
   home?: unknown;
+  /** The saved look, if not the starter's. */
+  avatar?: unknown;
 }
 
 /** A friend's card as the database returns it (fellowship-build.md §3). */
@@ -861,6 +863,7 @@ export async function fakeSupabase(
         title,
         share_milestones: extras.fellowship?.sharing ?? true,
         guide_seen: guideSeen,
+        ...(extras.avatar !== undefined && { avatar: extras.avatar }),
       };
       return route.fulfill({ json: single ? profile : [profile] });
     }
