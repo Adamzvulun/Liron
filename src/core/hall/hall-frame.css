@@ -58,8 +58,8 @@
   gap: 0;
   width: var(--sign-width);
   max-width: none;
-  height: calc(var(--sign-badge) + var(--sign-board));
-  min-height: 0;
+  /* Grows with larger text, so no word spills over the next sign. */
+  min-height: calc(var(--sign-badge) + var(--sign-board));
   padding: 0;
   border: 0;
   left: clamp(
@@ -70,6 +70,7 @@
   translate: -50% calc(var(--sign-gap) - var(--sign-badge));
   color: var(--cream);
   font-weight: 700;
+  text-align: center;
   text-decoration: none;
 }
 
@@ -97,7 +98,7 @@
   justify-content: center;
   box-sizing: border-box;
   width: 100%;
-  height: var(--sign-board);
+  min-height: var(--sign-board);
   border: 0 solid transparent;
   border-width: 0 8px;
   border-image: url('../art/button-plain.svg') 28 fill / 8px;
@@ -108,15 +109,11 @@
   font-size: var(--text-lg);
   font-weight: 400;
   line-height: 1.2;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
-/* Two lines at most: "Opens at step 25 · …" is long on a phone. */
 .hall-sign__note {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
   font-size: var(--text-sm);
   line-height: 1.2;
   text-wrap: balance;
@@ -139,10 +136,16 @@
 }
 
 /* The station in hand shows it on its sign; the picture stays as it is. */
-button.hall-sign:hover .hall-sign__board,
-button.hall-sign:focus-visible .hall-sign__board {
+button.hall-sign:hover .hall-sign__board {
   outline: 3px solid var(--cream-pale);
   outline-offset: 1px;
+}
+
+/* Every button's ring (button.css), on the board: light and dark, so it shows on any picture. */
+button.hall-sign:focus-visible .hall-sign__board {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--cream-pale);
 }
 
 button.hall-sign:focus-visible {
@@ -196,6 +199,8 @@ button.hall-sign:active {
 
 .hall-switch {
   display: flex;
+  /* At large text a name takes a row of its own rather than being cut. */
+  flex-wrap: wrap;
   grid-area: switch;
   gap: var(--space-1);
   border-width: 5px;
@@ -203,7 +208,9 @@ button.hall-sign:active {
 }
 
 .btn.hall-switch__tab {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
   min-height: 44px;
   border-width: 0 6px;
   padding: var(--space-1) var(--space-3);
@@ -211,12 +218,14 @@ button.hall-sign:active {
   font-family: var(--font-display);
   font-weight: 400;
   text-decoration: none;
-  white-space: nowrap;
 }
 
 .btn.hall-switch__tab[aria-selected='true'] {
   background: var(--hall-color, var(--teal));
   color: var(--cream-pale);
+  /* Not by color alone. */
+  text-decoration: underline 3px;
+  text-underline-offset: 6px;
 }
 
 .hall-switch__dot {
@@ -235,15 +244,19 @@ button.hall-sign:active {
   left: 50%;
   translate: -50%;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--space-3);
   width: min(780px, 100% - 16px);
+  container-type: inline-size;
   border-width: 9px;
   border-image-width: 9px;
 }
 
+/* Its own row, with Go under it, once large text leaves no room beside. */
 .hall-next__words {
-  flex: 1;
+  flex: 1 1 9rem;
   min-width: 0;
 }
 
@@ -257,19 +270,41 @@ button.hall-sign:active {
   font-weight: 700;
 }
 
+/* One line, and the pressable 44 px reaches into the bar's edge, so the bar stays as low as
+   clearArea() in layout.ts says. A cut name is still read out, and titles the story. */
+.hall-next__name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow-wrap: anywhere;
+}
+
 .btn.hall-next__chapter {
+  position: relative;
   justify-content: flex-start;
   min-height: 44px;
-  align-items: flex-end;
-  margin-top: -9px;
+  margin-block: -9px;
   padding: 0;
   border: 0;
   text-align: left;
 }
 
+/* Clamped for the same reason: all of it is still read out. */
 .hall-next__line {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
   font-weight: 800;
   line-height: 1.2;
+}
+
+@media (max-width: 899px) {
+  .hall-next__line {
+    -webkit-line-clamp: 2;
+    font-size: var(--text-md);
+  }
 }
 
 @media (max-width: 599px) {
@@ -282,8 +317,18 @@ button.hall-sign:active {
     top: 8px;
     right: 8px;
     left: 8px;
-    grid-template-columns: auto 1fr;
-    grid-template-areas: 'back rank' 'switch switch';
+    /* The way back and the rank, then the switch; large text puts the rank on a row of its own. */
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .hall-frame__rank {
+    margin-left: auto;
+  }
+
+  .hall-switch {
+    order: 1;
+    width: 100%;
   }
 
   .hall-sign__title {
@@ -292,6 +337,17 @@ button.hall-sign:active {
 
   .hall-next {
     bottom: 8px;
+  }
+
+  .hall-next__line {
+    -webkit-line-clamp: 3;
+  }
+}
+
+/* The narrowest phones, and large text, give the badge's room to the words. */
+@container (max-width: 17rem) {
+  .hall-next > .hall-sign__badge {
+    display: none;
   }
 }
 
@@ -317,9 +373,5 @@ button.hall-sign:active {
     border: 2px solid CanvasText;
     border-image: none;
     background: var(--board);
-  }
-
-  .btn.hall-switch__tab[aria-selected='true'] {
-    text-decoration: underline 3px;
   }
 }
