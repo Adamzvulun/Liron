@@ -74,10 +74,8 @@
 }
 
 .song__dots {
-  width: 14px;
-  height: 14px;
+  border: 7px solid; /* the words' own color; a border also shows in forced colors */
   border-radius: 50%;
-  background: var(--ember);
   animation: song-pulse 1.2s ease-in-out infinite;
 }
 

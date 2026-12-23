@@ -7,6 +7,7 @@ import type { Look } from '../../avatar/looks.ts';
 import { AVATAR_BOX } from '../../avatar/paint.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
+import { PlaceWait } from '../../ui/PlaceWait.tsx';
 import { parseLayout, ROOM, STARTER, type Layout } from '../layout.ts';
 import { findPath, type Cell } from '../path.ts';
 import type { Pt } from '../projection.ts';
@@ -218,11 +219,6 @@ export function CornerRoom({
         tabIndex={0}
         onKeyDown={key}
       >
-        {!ready && (
-          <p className="place__loading corner__loading" role="status">
-            Opening the doors…
-          </p>
-        )}
         {scene && (
           <svg
             ref={svg}
@@ -275,6 +271,13 @@ export function CornerRoom({
           </svg>
         )}
       </div>
+      {/* Outside the room: a busy group holds back what its live regions say. */}
+      {/* The alert has its own way to reload, and would cover this one. */}
+      {!ready && !lost && !unread && (
+        <PlaceWait of="answer" className="place__loading corner__loading">
+          Opening the doors…
+        </PlaceWait>
+      )}
       {(lost || unread) && (
         <p className="place__loading corner__failed" role="alert">
           {lost
