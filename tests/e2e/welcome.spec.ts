@@ -547,10 +547,33 @@ for (const { width, height } of [
   }
 }
 
-test('a double click on the consent words leaves the box ticked (#1213)', async ({ page }) => {
+test('a double click begun on the button does not untick the consent it lands on (#1213)', async ({
+  page,
+}) => {
   await page.goto('/welcome/');
-  await page.getByText(/I agree that Waymark may store the details/).dblclick();
-  await expect(page.getByLabel(/I agree that Waymark may store the details/)).toBeChecked();
+  const form = page.locator('form#join-form');
+  const box = form.getByLabel(/I agree that Waymark may store the details/);
+  await form.getByLabel('Name', { exact: true }).fill('   ');
+  await form.getByLabel('Email', { exact: true }).fill('dana@example.com');
+  await box.check();
+  await form.getByRole('button').click();
+  // The second click of the pair, where the page has put the consent words under the pointer.
+  const words = form.getByText(/I agree that Waymark may store the details/);
+  await words.scrollIntoViewIfNeeded();
+  await words.hover();
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await expect(box).toBeChecked();
+});
+
+test('two fast clicks on the consent box itself both count (#1213)', async ({ page }) => {
+  await page.goto('/welcome/');
+  const box = page.getByLabel(/I agree that Waymark may store the details/);
+  await box.dblclick();
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await box.dblclick();
+  await expect(box).toBeChecked();
 });
 
 for (const width of [320, 412]) {

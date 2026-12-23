@@ -42,9 +42,12 @@ const checks = Object.entries(RULES).flatMap(([name, [passes, says]]) => {
   return [{ field, show, wrong: () => !passes(field.value) }];
 });
 
-// The second click of a double one can find the consent box moved under it, and untick it.
+// A double click on the button can find the consent box moved under its second click. Only then
+// is that click ignored: on the box itself, every click counts.
+let onButton = false; // where the last click landed
 form?.addEventListener('click', (event) => {
-  if (event.detail > 1 && event.target.closest('.check')) event.preventDefault();
+  if (onButton && event.detail > 1 && event.target.closest('.check')) event.preventDefault();
+  onButton = Boolean(event.target.closest('button'));
 });
 
 form?.addEventListener('submit', async (event) => {
