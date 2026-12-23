@@ -1,4 +1,4 @@
-import type { Session } from '@supabase/supabase-js';
+import type { Session } from '@supabase/auth-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { endKept, isBehind, isSwitching, switched } from './accounts.ts';
 import { needsNewPassword } from './config.ts';
@@ -14,7 +14,7 @@ export type AuthState =
 /** Tracks the login state. Links from invite or reset emails lead to the "Set your password" step. */
 export function useAuth(): [AuthState, () => void] {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
-  // Read once at start-up, before supabase-js clears the token fragment from the URL.
+  // Read once at start-up, before auth-js clears the token fragment from the URL.
   const wantsPassword = useRef(needsNewPassword(window.location.hash));
 
   useEffect(() => {

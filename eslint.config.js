@@ -21,6 +21,25 @@ export default defineConfig([
     languageOptions: { ecmaVersion: 2023, globals: globals.browser },
   },
   {
+    // The whole library would put every part back before the square (ADR 0072). Types too, so
+    // the app does not lean on a package it is not built with.
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@supabase/supabase-js', '@supabase/supabase-js/*'],
+              message:
+                'Import from the part: @supabase/auth-js, postgrest-js, realtime-js or storage-js.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // A browser test takes `test` from its fixtures, which fail it when the page crashes.
     files: ['tests/e2e/**/*.spec.ts'],
     rules: {
