@@ -62,7 +62,7 @@ Also required: each ground and the gate scene screenshotted and looked at on a p
 
 ## 7. As built (2026-11-16)
 
-Since #1047 the gate and the lost page's post are no longer painted by the app: every screen in front of the square, the lost page and the error screen stand in front of the city gate's picture (`art/gate.py`, [ADR 0071](../decisions/0071-the-city-in-pictures.md)), so the rows and lines here about the gate at dusk and the post are history.
+Since #1047 the gate and the lost page's post are no longer painted by the app: the sign-in screens, goodbye, the lost page and the error screen stand in front of the city gate's picture (`art/gate.py`, [ADR 0071](../decisions/0071-the-city-in-pictures.md)), so the rows and lines here about the gate at dusk and the post are history.
 
 Built in task 1.5. Where the build differs from the brief above:
 

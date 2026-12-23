@@ -309,9 +309,8 @@ const toLanding = () =>
 
 function LoadingScene() {
   return (
-    <div className="app__loading behind-window">
-      {/* On the way to the sign-in form it would only flash by. */}
-      {!nobodyIn && <PlacePicture place="gate-open" />}
+    // Words only: a kept login is read at once, so a picture here would load and hardly ever show.
+    <div className="app__loading">
       <p className="wood-board" role="status">
         Opening the gates…
       </p>

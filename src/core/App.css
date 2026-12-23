@@ -348,6 +348,12 @@
   text-shadow: none;
 }
 
+/* The error page's button has a line of its own, so it isn't squeezed under the way back. */
+.behind-window > .place-screen__soon > button {
+  display: block;
+  margin-top: var(--space-3);
+}
+
 .place-screen__soon {
   margin: 0;
   padding: var(--space-3);

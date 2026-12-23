@@ -61,13 +61,13 @@ The approved people are cut 3D shapes, and they can still be SVG. A script turns
 - **Dressing:** legs, arms, body, head and each piece of clothing are drawn on their own and stacked, so a piece can be changed or dyed.
 - **Turning:** the back view comes from the same model turned around. The other two directions are mirrored, which also mirrors the side the light falls on.
 - **Moving:** arms and legs swing on their own points.
-- **Size:** 76 to 111 shapes a person in one piece, up to 129 in parts (today's figure is about 64), and 6 to 8 kB compressed for a dressed one. A piece's shapes are data the app loads when someone on the screen wears it, so the startup script doesn't grow. Until a figure's shapes are there its place stays empty, then the whole figure shows.
+- **Size:** 76 to 111 shapes a person in one piece, up to 129 in parts (today's figure is about 64), and 6 to 8 kB compressed for a dressed one. A piece's shapes are data the app loads when someone on the screen wears it, so the startup script doesn't grow. Until a figure's shapes are there its place stays empty, then the whole figure shows. Every head, face, hair, beard and headscarf is one file, loaded once (71 kB, 17 kB compressed): one person’s share is under 4 kB, but eight friends wear many of them, and one request and one parse are lighter on a phone than a dozen small ones.
 
 **What moves or changes sits on top as small pieces:**
 
 | | How |
 |---|---|
-| Lamps on the stair, milestones, a lit window | A small cut-out of the lit thing, shown by opacity. The dark one is in the big picture |
+| Lamps on the stair, milestones, a lit window | A small cut-out of the lit thing, shown by opacity. The dark one is in the big picture. On the square the approved picture is already lit, so there the cut-out is a stronger light |
 | Smoke, a flame | One small layer each, moving by `transform` and `opacity` only (0025's rule stays) |
 | A place under the mouse | Its sign answers. A building no longer lifts or glows, because it is part of one picture |
 | World events | The bunting stays SVG over the picture |

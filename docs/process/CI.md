@@ -144,7 +144,7 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 - **If it fails:** the log line `load budget: …` has every round's raw times. If one number rose and the yardstick didn't, something got slower: find what the PR added to the square or to the startup script. Don't raise a ceiling to get green without writing the reason here.
 - **CI runs two Playwright workers (2026-11-18).** The runner has 2 CPUs. On one worker the browser tests took 18 to 20 minutes of a 20 to 23 minute job. On two CPUs locally, two workers ran the rest in 9.6 to 9.7 minutes and the `@timing` tests alone took 2.5, clean twice with no retries, and three starved the tests that wait in real time (Forty Winters, the walk to a door). The `@timing` tests run alone: the two speed budgets, and Forty Winters, which keys Morse at 20 wpm and failed once in two runs beside another worker. The job had 20 minutes (since #370, each browser job has 15; `check` had 10, and 20 since #1088 runs the new tests twice). The first run on GitHub (#365, arm64, two workers) took 16 minutes in all: 10.5 for the suite and 2.5 for the `@timing` tests, nothing retried. At $0.005 a minute that is about $0.08 a run, against about $0.13 for 21 minutes at $0.006 before.
 
-**The pictures of the places are not built here or in CI.** `art/draw.py` is run by hand ([art/README](../../art/README.md)); CI never runs it, and only `tests/places-pictures.test.ts` checks that no picture is older than its scripts (ADR 0071).
+**The pictures of the places are not built here or in CI.** `art/draw.py` is run by hand ([art/README](../../art/README.md)); CI never runs it, and only `tests/places-pictures.test.ts` checks that no picture is older than its scripts (ADR 0071). The people's parts are run by hand too, and `tests/avatar-parts.test.ts` holds them to their scripts.
 
 ## Locally
 
@@ -154,7 +154,7 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 |---|---|---|
 | While building | builder | the test files of the area |
 | Before the pull request | builder, once | lint, types, all unit and database tests once, and the browser specs of the area (more for shared UI, below) |
-| Review | reviewer | only a test that settles a doubt: GitHub runs the rest on that commit |
+| Review | reviewer, or the lead when the reviewer can't | only a test that settles a doubt: GitHub runs the rest on that commit |
 | Players see the change | tester | the journeys and the specs near the change |
 | Pull request into `dev` | GitHub | everything but the accessibility checks and the phone half of most specs; no browser tests when [nothing can reach the app](#what-skips-the-browser-1109) |
 | After merges into `dev` | GitHub | [the checkpoint](#the-checkpoint-on-dev-1109): all of it, phone and computer, and the unit tests in a far time zone |
@@ -167,6 +167,7 @@ The lead runs no suite again.
 - **Code changes** add Playwright on what the change touches: `npx playwright test --only-changed=origin/dev --trace off` (changed spec files) plus the spec files for the area you changed (`npx playwright test tests/e2e/<area>*.spec.ts --trace off`). A change to the shell, routing or shared UI adds what GitHub leaves out on a pull request: `npx playwright test --project=phone --trace off`, then `npx playwright test tests/e2e/accessibility.spec.ts --project=desktop --trace off`. GitHub runs the rest.
 - **A screen restyled** is also looked at at 320 and 375 px, and with larger browser text. Before rewriting a style sheet, list its media queries and `overflow-wrap` rules and keep them. Before changing a shared part's `display`, list the buttons with elements inside and look at each. Grep a new global class name in `welcome/` (the front page). A spec that sets a phone width goes on `PHONE_SPECS`.
 - One full vitest run at a time on a machine (some suites are close to their timeout): `flock` makes the worktrees take turns. Waiting can pass the ten minutes a command may take, so run it in the background. For before-and-after pictures from a copied tree, compare the copy with the tree first.
+- Playwright has three lanes on a machine, so that testers work side by side: `/tmp/waymark-e2e.lock`, `/tmp/waymark-e2e-2.lock` and `/tmp/waymark-e2e-3.lock`. The brief gives each agent one lane and an `E2E_PORT`; every run is `flock <its lock> npx playwright test …`, with two workers at most. `@timing` tests run only while the other lanes are idle. A test that fails on a busy machine is also run alone, and the report gives both results: one that only fails under load still needs its cause found.
 - **Docs-only changes** stop after vitest (the doc-link tests live there); CI skips the browser tests for them on a PR into `dev`.
 - Never run `playwright install`; Chromium is pre-installed.
 - Never call a red result a flake. Reproduce it, find the cause, and fix the cause (with `--trace on` only for the failing test).

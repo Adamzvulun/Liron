@@ -63,7 +63,7 @@ def scene(opened):
     for s in(-1,1):
         with at(s*(gw/2+.55),y-1.15,0): planter(0,0,.42,s=s+3)
     for px,py,k in ([(70,1330,1),(715,1390,2),(100,1600,3)] if P else [(560,900,1),(1390,930,2),(250,1000,3)]): X_,Y_=c.G(px,py); planter(X_,Y_,.55,s=k+4)
-    for px,py in ([(690,1270),(735,1300)] if P else [(1540,830),(1600,860),(330,850)]): X_,Y_=c.G(px,py); barrel(X_,Y_,1.1)
+    for px,py in ([(700,1150),(745,1180)] if P else [(1540,830),(1600,860),(330,850)]): X_,Y_=c.G(px,py); barrel(X_,Y_,1.1)
     for px,py in ([(90,1190),(700,1550)] if P else [(150,760),(1780,780)]):
         with c.at(px,py): palm(3.6)
     a=(-pw/2,y-.75,ph-.3)
