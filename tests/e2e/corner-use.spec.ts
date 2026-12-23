@@ -1018,19 +1018,31 @@ test('a panel ignores a press just as it opens, but not the keyboard’s', async
   for (const address of ['/house?view=corner', '/house']) {
     await signedIn(page, [], [], null, [], { owned: OWNED, home: STARTER });
     await page.goto(address);
-    const open = () => page.getByRole('button', { name: 'Cupboard: open the wardrobe' }).click();
-    if (address.includes('corner')) await listButton(page).click();
+    const cupboard = 'Cupboard: open the wardrobe';
+    const open = () =>
+      address.includes('corner')
+        ? pick(page, cupboard)
+        : page.getByRole('button', { name: cupboard }).first().click();
     await open();
     const umber = page.getByRole('radio', { name: 'Umber' });
-    const save = page.getByRole('button', { name: 'Save my look' });
-    await page.locator('label[title="Umber"]').click();
+    const swatch = page.locator('label[title="Umber"]');
+    // Where the swatch lies, then the panel opened afresh and pressed there at once, as a second
+    // tap would: a locator would wait until it can be pressed.
+    await swatch.scrollIntoViewIfNeeded();
+    const box = await swatch.boundingBox();
+    if (!box) throw new Error('no swatch');
+    const there = [box.x + box.width / 2, box.y + box.height / 2] as const;
+    await back(page, 'Wardrobe').click();
+    await open();
+    await expect(umber).toBeAttached();
+    await page.mouse.click(...there);
     await expect(umber).not.toBeChecked();
-    await expect(save).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Save my look' })).toBeDisabled();
+    await expect(back(page, 'Wardrobe')).toBeFocused();
     await page.waitForTimeout(600);
-    await page.locator('label[title="Umber"]').click();
+    await page.mouse.click(...there);
     await expect(umber).toBeChecked();
     await back(page, 'Wardrobe').click();
-    if (address.includes('corner')) await listButton(page).click();
     await open();
     await umber.press('Space');
     await expect(umber).toBeChecked();

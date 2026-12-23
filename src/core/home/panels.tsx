@@ -1,5 +1,5 @@
 // A panel over a room of Your House (§5), and the room's coziness line: both views use them.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useDialogFocus } from '../player/useDialogFocus.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { coziness, toSetOut } from './cozy.ts';
@@ -16,19 +16,22 @@ export function PanelDialog({
   children: ReactNode;
 }) {
   const close = useDialogFocus();
-  const [opened] = useState(() => performance.now());
+  // Just as it opens, no pointer can press what is in it (panels.css): the second tap of a double
+  // tap was meant for what opened it. The keyboard and a screen reader press as ever.
+  const [opening, setOpening] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setOpening(false), 500);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <div
-      className="room-panel"
+      className={opening ? 'room-panel room-panel--opening' : 'room-panel'}
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      // The second press of a double tap on the piece that opened this, landing on nothing
-      // pressable, keeps the focus on the way back. Only just after opening: later, a double
-      // click selects text, such as the friend code.
+      // The focus stays on the way back.
       onMouseDown={(e) => {
-        if (e.detail < 2 || e.timeStamp - opened >= 500) return;
-        if (!(e.target as Element).closest('button, a, input, select, label')) e.preventDefault();
+        if (opening) e.preventDefault();
       }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
