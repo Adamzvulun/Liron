@@ -47,6 +47,11 @@ const BARE: Layout = {
 };
 const bare = (...pieces: Placed[]): Layout => ({ ...BARE, pieces: [...BARE.pieces, ...pieces] });
 const CHAIR = bare(at('home-chair', 2, 6));
+/** The clock on the first wall place, and the second one free. */
+const HUNG: Layout = {
+  ...BARE,
+  pieces: [...BARE.pieces.filter((p) => p.id !== 'home:lantern'), hung('home-clock', 0)],
+};
 
 // ---- What is on the screen ----
 
@@ -60,6 +65,11 @@ const said = (page: Page, line: string) => page.getByRole('status').filter({ has
 const holding = (name: string) =>
   `Holding the ${name}. Tap where it goes, or use the arrow keys and Enter.`;
 const editing = (page: Page) => page.getByRole('group', { name: /^Your room.*decorating/ });
+/** A piece on the wall is a button of its own, named for it: not a diamond, nor the tray’s. */
+const onWall = (page: Page, name: string) =>
+  page
+    .getByRole('button', { name: new RegExp(`^(?!Pick up|Store|Turn).*\\b${name}\\b`, 'i') })
+    .and(page.locator(':not([data-cell])'));
 const PREVIEW = /preview|nothing[^.]*saved|(\bnot\b|n[’']t)[^.]{0,20}\bsaved?\b/i;
 
 /** The room is all in: every piece this build knows. */
@@ -366,6 +376,17 @@ const focusKept = (page: Page) =>
       page.evaluate(() => !!document.activeElement && document.activeElement !== document.body),
     )
     .toBe(true);
+
+/** And where it lands is a control or the room, on the screen, to carry on from. */
+async function focusSensible(page: Page) {
+  await focusKept(page);
+  await expect(page.locator(':focus')).toBeInViewport();
+  expect(
+    await page.evaluate(
+      () => !!document.activeElement?.closest('button, select, [role="button"], [role="group"]'),
+    ),
+  ).toBe(true);
+}
 
 const axe = async (page: Page) =>
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -720,6 +741,59 @@ test.describe('by keyboard alone', () => {
     await page.keyboard.press('Enter');
     await expect(said(page, 'Set down the clock.')).toBeVisible();
     await hangs(page, 'home-clock', 0);
+  });
+
+  test('a hanging piece is taken down and hung on another wall place', async ({ page }) => {
+    const sent = saves(page);
+    await decorate(page, HUNG);
+    for (const name of ['clock', 'letterbox', 'shelf'])
+      await expect(onWall(page, name)).toHaveCount(1);
+    await tabTo(page, onWall(page, 'clock'));
+    await expect(onWall(page, 'clock')).toBeInViewport();
+    await page.keyboard.press('Enter');
+    await expect(said(page, holding('clock'))).toBeVisible();
+    await focusSensible(page);
+    // The diamond at the foot of the second wall place.
+    await keyTo(page, [0, 1]);
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'Set down the clock.')).toBeVisible();
+    await focusSensible(page);
+    await hangs(page, 'home-clock', 1);
+    await expect(piece(page, 'home-clock')).toHaveCount(1);
+    // It is a button where it hangs now, too.
+    await tabTo(page, onWall(page, 'clock'));
+    await page.keyboard.press('Enter');
+    await expect(said(page, holding('clock'))).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(said(page, 'Put the clock back.')).toBeVisible();
+    await focusSensible(page);
+    await hangs(page, 'home-clock', 1);
+    expect(sent).toEqual([]);
+  });
+
+  test('a hanging piece is taken down and put away in the tray', async ({ page }) => {
+    const sent = saves(page);
+    await decorate(page, HUNG);
+    await tabTo(page, onWall(page, 'clock'));
+    await page.keyboard.press('Enter');
+    await expect(said(page, holding('clock'))).toBeVisible();
+    await tabTo(page, button(page, 'Store the clock'));
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'Stored the clock in the tray.')).toBeVisible();
+    await expect(piece(page, 'home-clock')).toHaveCount(0);
+    await expect(onWall(page, 'clock')).toHaveCount(0);
+    await focusSensible(page);
+    // And out of the tray again, onto the wall.
+    await tabTo(page, button(page, 'Pick up the clock'));
+    await page.keyboard.press('Enter');
+    await expect(said(page, holding('clock'))).toBeVisible();
+    await keyTo(page, [0, 1]);
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'Set down the clock.')).toBeVisible();
+    await focusSensible(page);
+    await hangs(page, 'home-clock', 1);
+    await expect(onWall(page, 'clock')).toHaveCount(1);
+    expect(sent).toEqual([]);
   });
 });
 
