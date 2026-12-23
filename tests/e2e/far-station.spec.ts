@@ -42,7 +42,7 @@ test.describe('The Far Station (#178)', () => {
     await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await expect(
       page
-        .getByText(/Opens at step \d+ · .*Far Station/)
+        .getByText(/Opens at step \d+\s· .*Far Station/)
         .filter({ visible: true })
         .first(),
     ).toBeVisible();
