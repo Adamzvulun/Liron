@@ -202,8 +202,9 @@ export function Guidebook({
       </Button>
     );
   // In the markup where the eye meets it: above a phone's contents, on a wide screen's right page.
+  // Keyed, so turning the device moves it and doesn't start the wait again.
   const wait = waiting && (
-    <div className="guidebook__leaf guidebook__page guidebook__waiting">
+    <div key="wait" className="guidebook__leaf guidebook__page guidebook__waiting">
       <PlaceWait of="code" className="guidebook__coming">
         Opening the doors…
       </PlaceWait>

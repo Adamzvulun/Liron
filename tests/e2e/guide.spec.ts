@@ -949,21 +949,8 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
   /** After ten seconds the waiting line says it is late and offers a reload. */
   const late = (page: Page) => page.getByRole('button', { name: 'Try again' });
 
-  test('a link to a guild’s page waits for the guild’s chapter, then shows it', async ({
-    page,
-  }, info) => {
-    const phone = info.project.name === 'phone';
-    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
-    await page.clock.install();
-    const slow = await slowGuilds(page);
-    await page.goto(link('guild-morse'));
-    await expect.poll(slow.asked).toBe(2);
-    // It says the page is coming, in view, and no other page stands in for it.
-    await expect(coming(page)).toBeInViewport();
-    await expect(book(page).shown).toHaveCount(0);
-    await page.clock.fastForward(11_000);
-    await expect(late(page)).toBeVisible();
-    // The late line is longer: the ribbon covers none of it.
+  /** The ribbon is drawn on the book, over whatever is under it: the waiting line isn't. */
+  async function clearOfRibbon(page: Page) {
     const [line, ribbon] = await Promise.all([
       coming(page).boundingBox(),
       page.locator('.guidebook__book').evaluate((e) => {
@@ -981,6 +968,66 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
       line.x >= ribbon.right || line.x + line.width <= ribbon.left || line.y >= ribbon.bottom,
       `line ${JSON.stringify(line)}, ribbon ${JSON.stringify(ribbon)}`,
     ).toBe(true);
+  }
+
+  /** A link to a guild's page, waiting so long that the line says it is late. */
+  async function waitingLate(page: Page) {
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.clock.install();
+    const slow = await slowGuilds(page);
+    await page.goto(link('guild-morse'));
+    await expect.poll(slow.asked).toBe(2);
+    await page.clock.fastForward(11_000);
+    await expect(late(page)).toBeVisible();
+  }
+
+  test('at 320 px with 200% text the late line has room to be read', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'sets its own sizes; one run is enough');
+    await page.setViewportSize({ width: 320, height: 800 });
+    await waitingLate(page);
+    await page.addStyleTag({ content: ':root { font-size: 225%; }' });
+    const [line, button, leaf] = await Promise.all(
+      [coming(page), late(page), page.locator('.guidebook__waiting')].map((l) => l.boundingBox()),
+    );
+    if (!line || !button || !leaf) throw new Error('not on screen');
+    expect(line.width).toBeGreaterThanOrEqual(150);
+    expect(button.x).toBeGreaterThanOrEqual(leaf.x);
+    expect(button.x + button.width).toBeLessThanOrEqual(leaf.x + leaf.width);
+    await clearOfRibbon(page);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
+  });
+
+  test('turned during a late wait, the line and “Try again” stay', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'sets its own sizes; one run is enough');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await waitingLate(page);
+    for (const width of [844, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      // At once: a wait that started again would take another ten seconds to say it is late.
+      await expect(late(page)).toBeVisible({ timeout: 1000 });
+    }
+  });
+
+  test('a link to a guild’s page waits for the guild’s chapter, then shows it', async ({
+    page,
+  }, info) => {
+    const phone = info.project.name === 'phone';
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.clock.install();
+    const slow = await slowGuilds(page);
+    await page.goto(link('guild-morse'));
+    await expect.poll(slow.asked).toBe(2);
+    // It says the page is coming, in view, and no other page stands in for it.
+    await expect(coming(page)).toBeInViewport();
+    await expect(book(page).shown).toHaveCount(0);
+    await page.clock.fastForward(11_000);
+    await expect(late(page)).toBeVisible();
+    // The late line is longer: the ribbon covers none of it.
+    await clearOfRibbon(page);
     // The keyboard meets things as the eye does: a phone shows the wait first, wide the contents.
     await page.getByRole('link', { name: '← Back to the square' }).focus();
     await page.keyboard.press('Tab');

@@ -267,9 +267,10 @@
 }
 
 @media (max-width: 719px) {
-  /* Clear of the ribbon, the late line too; both sides, so the words stay centered. */
+  /* Starts below the ribbon, in pixels as the ribbon is: at any text size the words keep the
+     leaf's whole width. */
   .guidebook__waiting {
-    padding-inline: 3.5rem;
+    padding-top: 48px;
   }
 
   /* The page has the book to itself; the title stays for screen readers. */
