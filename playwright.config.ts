@@ -57,7 +57,12 @@ export default defineConfig({
   // tests that wait in real time (2026-11-18). The @timing tests run alone (ci.yml).
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL: `http://localhost:${PORT}` },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    // Chromium's raster pool can lose its wake-up between its best-effort and normal jobs, and the
+    // page then never answers again (#1174).
+    launchOptions: { args: ['--disable-best-effort-tasks'] },
+  },
   // Phone and desktop count equally (ADR 0005). Both run on Chromium: the cloud session has a
   // pre-installed Chromium only, so never run `playwright install` there.
   projects: [
