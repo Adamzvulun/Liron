@@ -1,6 +1,6 @@
 # 0068 — Settings stays a page, and each setting has one home
 
-- **Status:** Accepted (2026-12-21, Adam: "Yes to all"). Not built until he says go.
+- **Status:** Accepted (2026-12-21, Adam: "Yes to all"; built on dev, #965–#970).
 - **Date:** 2026-12-21
 - **Plan:** [guide-settings-qa-2026-12-21.md](../research/guide-settings-qa-2026-12-21.md).
 

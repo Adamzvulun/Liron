@@ -49,8 +49,8 @@ Every feature of Waymark on one page: what it is, where it stands, and where its
 | The ledger: what you've learned, shown | ✅ v1.0 | 1.6 |
 | The milestone check: are the learner goals being met? | ✅ v1.8 | 13.3 |
 | Take your data, and leave (export and delete) | ✅ v1.8 | 10.2 |
+| Settings: one page, five groups of rows (You, Sound, Friends, Help, Account), a long part opening under its row; the daily goal is set in the hourglass and the Services list is the keeper’s | 🧪 | #964–#970, [ADR 0068](../decisions/0068-settings-one-page-one-home.md); `player/Settings.tsx`, `player/SettingsRows.tsx`, `player/settings.css`, `account/DeleteDialog.tsx`, `admin/Services.tsx` (all under `src/core/`); tests `tests/e2e/settings.spec.ts`, `player/SettingsRows.test.tsx`, `admin/Services.test.tsx` |
 | A combo bonus inside activities | ✅ v1.18.0: letters and word sessions (provisional: +2 XP a run of 5, 3 a session); Instant Recognition on `dev` (#822); Koch runs never (marked at the end); the games wait | #570, #787, #822 |
-| Settings, tidied, and one home for the daily goal | 🧪 #965 and #966 on `dev`; #967 to #970 being built | #964, [ADR 0068](../decisions/0068-settings-one-page-one-home.md) |
 
 ## 4. Your house
 | Feature | Status | Where |

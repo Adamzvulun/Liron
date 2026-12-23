@@ -27,6 +27,7 @@
 
 h1.panel__title {
   font-size: var(--text-2xl);
+  outline: none;
 }
 
 /* A second line, or a word to the reader. */

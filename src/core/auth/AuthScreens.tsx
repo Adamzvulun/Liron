@@ -171,7 +171,7 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!supabase) return;
-    // The same rules, and the same words, as Settings' "Change password".
+    // The same rules, and the same words, as Settings' Password row.
     const problem = passwordProblem(password, again);
     if (problem) {
       setError(problem);
