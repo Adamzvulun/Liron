@@ -1,7 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../auth/supabase.ts';
-import { MAX_GEMS, MAX_GOLD, MAX_NOTE, giftArgs, refusalText } from './playerGift.ts';
+import {
+  GIFT_UNSURE,
+  GIFT_WAIT_MS,
+  MAX_GEMS,
+  MAX_GOLD,
+  MAX_NOTE,
+  giftArgs,
+  giftKey,
+  refusalText,
+  type GiftKey,
+} from './playerGift.ts';
 import { NAMES } from './players.ts';
 import { send } from './messageApi.ts';
 import { manageUser } from './requests.ts';
@@ -23,6 +33,8 @@ export function PlayerActionsView({
   gems,
   note,
   valid,
+  giving,
+  giftResult,
   result,
   onAsk,
   onReset,
@@ -44,6 +56,8 @@ export function PlayerActionsView({
   gems: string;
   note: string;
   valid: boolean;
+  giving: boolean;
+  giftResult: Result;
   result: Result;
   onAsk: (subject: string | null) => void;
   onReset: (subject: string) => void;
@@ -91,11 +105,14 @@ export function PlayerActionsView({
         <button
           type="button"
           className="admin__tab admin__tab--primary"
-          disabled={!valid}
+          // Not `disabled`: that drops keyboard focus while the gift is on its way.
+          aria-disabled={!valid || busy || undefined}
           onClick={onGift}
         >
-          Give
+          {giving ? 'Giving…' : 'Give'}
         </button>
+        <p role="status">{giftResult?.ok ? giftResult.text : ''}</p>
+        {giftResult && !giftResult.ok && <p role="alert">{giftResult.text}</p>}
       </section>
       <section className="admin-card admin-act" aria-labelledby="act-reset">
         <h4 id="act-reset">Reset a road</h4>
@@ -225,8 +242,9 @@ export function PlayerActions({
 }) {
   const [asking, setAsking] = useState<string | null>(null);
   const [form, setForm] = useState({ gold: '', gems: '', note: '' });
-  // One gift per key (the database checks): new when the form changes, so a retry can't pay twice.
-  const [key, setKey] = useState(() => crypto.randomUUID());
+  const unpaid = useRef<GiftKey>(null);
+  const [giving, setGiving] = useState(false);
+  const [giftResult, setGiftResult] = useState<Result>(null);
   const [result, setResult] = useState<Result>(null);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -266,19 +284,50 @@ export function PlayerActions({
       })
       .finally(() => setBusy(false));
   };
-  const run = (fn: string, a: Record<string, unknown>, ok: string, after?: () => void) => {
+  const run = (fn: string, a: Record<string, unknown>, ok: string) => {
     if (!client || busy) return; // a double tap sends once
     setBusy(true);
     setResult(null);
     send(client, fn, a)
       .then(() => {
         setResult({ ok: true, text: ok });
-        after?.();
       })
       .catch((e: unknown) =>
         setResult({ ok: false, text: refusalText(e instanceof Error ? e.message : '') }),
       )
       .finally(() => setBusy(false));
+  };
+  const give = () => {
+    if (!client || busy || !args) return; // a double tap sends once
+    const gift = giftKey(unpaid.current, args);
+    unpaid.current = gift;
+    const was = form;
+    setBusy(true);
+    setGiving(true);
+    setGiftResult(null);
+    send(client, 'admin_gift', { ...args, p_key: gift.key }, AbortSignal.timeout(GIFT_WAIT_MS))
+      .then(() => {
+        unpaid.current = null;
+        setGiftResult({ ok: true, text: `Gave ${args.p_gold} gold and ${args.p_gems} gems.` });
+        // Only what was sent is cleared: what was typed meanwhile stays.
+        setForm((o) => ({
+          gold: o.gold === was.gold ? '' : o.gold,
+          gems: o.gems === was.gems ? '' : o.gems,
+          note: o.note === was.note ? '' : o.note,
+        }));
+        // On to the next gift, unless the keeper is already typing somewhere.
+        if (!(document.activeElement instanceof HTMLInputElement)) setFocus({ id: 'gift-gold' });
+      })
+      .catch((e: unknown) =>
+        setGiftResult({
+          ok: false,
+          text: refusalText(e instanceof Error ? e.message : '', GIFT_UNSURE),
+        }),
+      )
+      .finally(() => {
+        setBusy(false);
+        setGiving(false);
+      });
   };
   return (
     <PlayerActionsView
@@ -291,6 +340,8 @@ export function PlayerActions({
       asking={asking}
       {...form}
       valid={args !== null}
+      giving={giving}
+      giftResult={giftResult}
       result={result}
       onAsk={(s) => {
         setAsking(s);
@@ -312,22 +363,8 @@ export function PlayerActions({
         typed === confirmWord(name) &&
         manage('delete', `Deleted ${name || 'the account'}.`, () => setGone(true))
       }
-      onField={(f, v) => {
-        setForm((o) => ({ ...o, [f]: v }));
-        setKey(crypto.randomUUID());
-      }}
-      onGift={() =>
-        args &&
-        run(
-          'admin_gift',
-          { ...args, p_key: key },
-          `Gave ${args.p_gold} gold and ${args.p_gems} gems.`,
-          () => {
-            setForm({ gold: '', gems: '', note: '' });
-            setFocus({ id: 'gift-gold' }); // Give is disabled again, so focus would be lost
-          },
-        )
-      }
+      onField={(f, v) => setForm((o) => ({ ...o, [f]: v }))}
+      onGift={give}
     />
   );
 }

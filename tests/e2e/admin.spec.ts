@@ -1241,3 +1241,25 @@ test('what is typed while a gift is on its way is still there when it arrives', 
   // What was sent is cleared, so it can't go out a second time.
   await expect(gold).toHaveValue('');
 });
+
+test('a gift that never answers is given up, and giving it again sends the same gift', async ({
+  page,
+}) => {
+  // The time limit, shortened so the test needn't sit it out.
+  await page.addInitScript(() => {
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = (ms) => real(ms === 20_000 ? 1_000 : ms);
+  });
+  const { sheet, give, gold, why } = await atNoa(page);
+  const keys = await gifts(page, (route, n) => (n === 0 ? new Promise(() => {}) : given(route)));
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await press(give);
+  await expect(sheet.getByRole('alert')).toContainText('may or may not have gone through');
+  // Changed and changed back is still the same gift.
+  await why.fill('something else');
+  await why.fill('lost a day');
+  await press(give);
+  await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+  expect(keys).toEqual([keys[0], keys[0]]);
+});

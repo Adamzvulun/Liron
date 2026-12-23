@@ -5,7 +5,9 @@ export async function send(
   client: Pick<SupabaseClient, 'rpc'>,
   fn: string,
   args?: Record<string, unknown>,
+  signal?: AbortSignal,
 ) {
-  const { error } = await client.rpc(fn, args);
+  const call = client.rpc(fn, args);
+  const { error } = await (signal ? call.abortSignal(signal) : call);
   if (error) throw new Error(error.message);
 }

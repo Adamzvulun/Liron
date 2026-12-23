@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PlayerActionsView } from './PlayerActions.tsx';
-import { giftArgs, refusalText } from './playerGift.ts';
+import { send } from './messageApi.ts';
+import { GIFT_UNSURE, giftArgs, giftKey, refusalText } from './playerGift.ts';
 
 const draw = (o: Partial<Parameters<typeof PlayerActionsView>[0]> = {}) =>
   renderToStaticMarkup(
@@ -17,6 +18,8 @@ const draw = (o: Partial<Parameters<typeof PlayerActionsView>[0]> = {}) =>
       gems=""
       note=""
       valid={false}
+      giving={false}
+      giftResult={null}
       result={null}
       onAsk={() => {}}
       onReset={() => {}}
@@ -99,10 +102,18 @@ describe('access and delete', () => {
     expect(danger).not.toContain('Switch off');
     expect(html.slice(0, html.indexOf('admin-danger"'))).not.toContain('Delete account');
   });
-  it('shows the result after the danger box, not inside the gift card', () => {
+  it('shows a gift’s answer beside Give, inside the gift card', () => {
+    const card = (o: Parameters<typeof draw>[0]) => draw(o).split('</section>')[0];
+    expect(card({ giftResult: { ok: true, text: 'Gave' } })).toContain('role="status">Gave');
+    expect(card({ giftResult: { ok: false, text: 'No' } })).toContain('role="alert">No');
+    expect(card({ giving: true, busy: true, valid: true })).toMatch(
+      /<button[^>]*aria-disabled="true"[^>]*>Giving…/,
+    );
+  });
+  it('shows the other results after the danger box, not inside the gift card', () => {
     const html = draw({ result: { ok: false, text: 'No' } });
     expect(html.indexOf('role="alert"')).toBeGreaterThan(html.indexOf('admin-danger"'));
-    expect(html.indexOf('role="status"></p>')).toBeGreaterThan(html.indexOf('admin-danger"'));
+    expect(html.lastIndexOf('role="status"></p>')).toBeGreaterThan(html.indexOf('admin-danger"'));
   });
   it('after a delete shows only the status line', () => {
     const html = draw({ gone: true, result: { ok: true, text: 'Deleted Noa.' } });
@@ -123,5 +134,29 @@ describe('refusalText', () => {
   });
   it('always renders the status region, empty until there is a result', () => {
     expect(draw()).toContain('<p role="status"></p>');
+  });
+});
+
+describe('a gift that may already be paid', () => {
+  it('keeps its key while the values are the same', () => {
+    const first = giftKey(null, { p_gold: 1 });
+    expect(giftKey(first, { p_gold: 1 }).key).toBe(first.key);
+    expect(giftKey(first, { p_gold: 2 }).key).not.toBe(first.key);
+    expect(giftKey(null, { p_gold: 1 }).key).not.toBe(first.key);
+  });
+  it('stops waiting at the signal, and says it doesn’t know', async () => {
+    const stop = new AbortController();
+    // Answers only once aborted, as the real client does.
+    const rpc = () => ({
+      abortSignal: (signal: AbortSignal) =>
+        new Promise((done) =>
+          signal.addEventListener('abort', () => done({ error: { message: 'AbortError' } })),
+        ),
+    });
+    const sent = send({ rpc } as never, 'admin_gift', {}, stop.signal);
+    stop.abort();
+    await expect(sent).rejects.toThrow('AbortError');
+    expect(refusalText('AbortError', GIFT_UNSURE)).toBe(GIFT_UNSURE);
+    expect(refusalText('player not found', GIFT_UNSURE)).toContain('no wallet');
   });
 });

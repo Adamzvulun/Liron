@@ -11,10 +11,22 @@ const REFUSALS: [RegExp, string][] = [
   [/admins only/, 'Only an admin signed in with two-factor can do this.'],
 ];
 
-/** Clear text for the database's own refusals; anything else stays generic. */
-export function refusalText(message: string) {
-  return REFUSALS.find(([re]) => re.test(message))?.[1] ?? 'Couldn’t do that. Try again later.';
+/** Clear text for the database's own refusals; anything else gets `other`. */
+export function refusalText(message: string, other = 'Couldn’t do that. Try again later.') {
+  return REFUSALS.find(([re]) => re.test(message))?.[1] ?? other;
 }
+
+/** A gift that failed without a refusal: it may have been paid before the answer was lost. */
+export const GIFT_UNSURE =
+  'No answer, so the gift may or may not have gone through. Give the same again before leaving this page: it won’t be paid twice.';
+export const GIFT_WAIT_MS = 20_000;
+
+export type GiftKey = { what: string; key: string } | null;
+/** One key for one gift (the database pays a key once): the same values keep it until it works. */
+export const giftKey = (last: GiftKey, args: object) => {
+  const what = JSON.stringify(args);
+  return last?.what === what ? last : { what, key: crypto.randomUUID() };
+};
 
 /** The gift's rpc args when the form is valid, else null (the database checks again). */
 export function giftArgs(player: string, gold: string, gems: string, note: string) {
