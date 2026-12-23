@@ -41,3 +41,16 @@
   line-height: 44px;
   pointer-events: none;
 }
+
+/* As in the halls: on a phone the title is left to screen readers, and the way back names the
+   house. A phone held sideways is wide but short, so it counts too. */
+@media (max-width: 640px), (max-height: 500px) {
+  .corner__title {
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
