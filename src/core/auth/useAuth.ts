@@ -21,6 +21,8 @@ export function useAuth(): [AuthState, () => void] {
     let who = ''; // the account this page last showed
     const apply = (session: Session | null) => {
       if (session) who = session.user.id;
+      // Only an emailed link sets this: a fresh sign-in, so it replaces a copy kept from before.
+      if (session && wantsPassword.current) endKept(session.user.id);
       if (!session) setState({ status: 'signedOut' });
       else if (wantsPassword.current) setState({ status: 'setPassword', session });
       else setState({ status: 'signedIn', session });

@@ -93,7 +93,7 @@ function SettingsPanel({
       {services && <ServicesRows source={services} />}
       <CreditsRows />
       <section className="hud__section" aria-label="Account">
-        {onPasswordChange && <PasswordRows onPasswordChange={onPasswordChange} />}
+        {onPasswordChange && <PasswordRows onPasswordChange={onPasswordChange} held={held} />}
         {switching && <SwitchRows switching={switching} held={held} />}
         <button type="button" className="hud__signout" disabled={held} onClick={onSignOut}>
           Sign out
@@ -102,7 +102,7 @@ function SettingsPanel({
       {account && (
         <PlaceBoundary what="This part">
           <Suspense fallback={null}>
-            <DangerZone source={account} />
+            <DangerZone source={account} held={held} />
           </Suspense>
         </PlaceBoundary>
       )}
@@ -114,7 +114,9 @@ const noWatch = () => () => {};
 
 /** Settings' "Switch to …" (#925): the other account kept here, or a way to keep this one and sign in to another. */
 function SwitchRows({ switching, held }: { switching: Switcher; held: boolean }) {
-  const [other, setOther] = useState(switching.other());
+  // Read as it is now: another tab can change what is kept while this screen is open.
+  const other = useSyncExternalStore(switching.watch, () => switching.other()?.name ?? null);
+  const kept = other !== null;
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const go = (run: () => Promise<string | null>) => {
@@ -125,7 +127,6 @@ function SwitchRows({ switching, held }: { switching: Switcher; held: boolean })
       if (m === null) return; // the page is reloading: the button stays off
       setBusy(false);
       setNote(m);
-      setOther(switching.other());
     });
   };
   return (
@@ -134,28 +135,27 @@ function SwitchRows({ switching, held }: { switching: Switcher; held: boolean })
         type="button"
         className="hud__switchbutton"
         disabled={busy || held}
-        onClick={() => go(other ? switching.switchTo : switching.addAnother)}
+        onClick={() => go(kept ? switching.switchTo : switching.addAnother)}
       >
-        {other ? `Switch to ${other.name || 'the other account'}` : 'Sign in to another account'}
+        {kept ? `Switch to ${other || 'the other account'}` : 'Sign in to another account'}
       </button>
       <p className="hud__switchnote" role="status">
         {note ||
-          (other
+          (kept
             ? 'This account stays signed in here until you sign out of it.'
             : 'This account stays signed in on this device. Sign in to the other one, then switch between them here.')}
       </p>
-      {other && (
+      {kept && (
         <button
           type="button"
           className="hud__textbutton"
           disabled={held}
           onClick={() => {
             switching.forget();
-            setOther(null);
             setNote('');
           }}
         >
-          Forget {other.name || 'this account'}
+          Forget {other || 'this account'}
         </button>
       )}
     </div>
@@ -429,7 +429,9 @@ function InviteRows({ source }: { source: InviteSource }) {
 /** "Change password" (#324): closed until asked for, so the panel stays short. */
 function PasswordRows({
   onPasswordChange,
+  held,
 }: {
+  held: boolean;
   onPasswordChange: NonNullable<SettingsActions['onPasswordChange']>;
 }) {
   const hintId = useId();
@@ -444,6 +446,7 @@ function PasswordRows({
         <button
           type="button"
           className="hud__textbutton hud__password"
+          disabled={held}
           onClick={() => setOpen(true)}
         >
           Change password
@@ -505,7 +508,7 @@ function PasswordRows({
         inputClassName=""
       />
       <div className="hud__passwordbuttons">
-        <button type="submit" className="hud__textbutton" disabled={busy}>
+        <button type="submit" className="hud__textbutton" disabled={busy || held}>
           {busy ? 'Saving…' : 'Save new password'}
         </button>
         <button

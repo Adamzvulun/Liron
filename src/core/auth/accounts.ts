@@ -132,14 +132,20 @@ export function switcher(
     return null;
   };
   const held = () => busy || left.has(client);
+  // The account being switched to: its entry is written over while the switch runs.
+  let going: OtherAccount | null = null;
   return {
     held,
     watch(tell) {
       watchers.add(tell);
-      return () => void watchers.delete(tell);
+      globalThis.window?.addEventListener('storage', tell); // another tab changed what is kept
+      return () => {
+        watchers.delete(tell);
+        globalThis.window?.removeEventListener('storage', tell);
+      };
     },
     other() {
-      const o = readOther();
+      const o = going ?? readOther();
       return o && o.userId !== userId ? { name: o.name } : null;
     },
     async switchTo() {
@@ -147,6 +153,7 @@ export function switcher(
       const o = readOther();
       if (!o || o.userId === userId) return NEEDS_SIGN_IN;
       busy = true;
+      going = o;
       changed();
       try {
         const mine = await current();
@@ -167,15 +174,21 @@ export function switcher(
         }
         // Only the service saying no ends the kept account; a network error (another class) or a throw keeps it.
         const refused = isAuthApiError(error) && [400, 401, 403].includes(error.status);
+        // A sign-out in another tab ended the entry just kept for this account.
+        const signedOut = readOther()?.userId !== mine.user.id;
         if (refused) forgetOther();
         else store(o);
-        // A failed refresh can end the session in use too: put it back.
-        if (!(await current())) await client.auth.setSession(mine).catch(() => {});
+        // A failed refresh can end the session in use too: put it back, unless it was signed out.
+        if (!(await current())) {
+          if (signedOut) return await finish('/');
+          await client.auth.setSession(mine).catch(() => {});
+        }
         return refused ? NEEDS_SIGN_IN : TRY_AGAIN;
       } catch {
         return TRY_AGAIN;
       } finally {
         busy = false;
+        if (!left.has(client)) going = null;
         changed();
       }
     },
@@ -183,6 +196,10 @@ export function switcher(
       // It would keep this account over the one being switched to, or just left (#1111).
       if (held()) return null;
       const mine = await current();
+      const o = readOther();
+      // This page may be behind another tab: never write over a different account (#1111).
+      if (mine && o && o.userId !== mine.user.id)
+        return 'Another account is already kept on this device.';
       if (!mine || !keep(mine, name())) return 'Couldn’t save this account on this device.';
       try {
         // Not signOut: that would end this account's login for good. Its kept session stays valid.
@@ -198,6 +215,9 @@ export function switcher(
       changed();
       return finish('/login');
     },
-    forget: forgetOther,
+    forget() {
+      forgetOther();
+      changed();
+    },
   };
 }

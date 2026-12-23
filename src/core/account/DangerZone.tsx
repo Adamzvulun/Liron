@@ -13,7 +13,7 @@ export interface AccountSource {
 }
 
 /** Settings' danger area (#500): your data to keep, and deleting the account, which is final. */
-export function DangerZone({ source }: { source: AccountSource }) {
+export function DangerZone({ source, held }: { source: AccountSource; held?: boolean }) {
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -44,7 +44,13 @@ export function DangerZone({ source }: { source: AccountSource }) {
         Adam, who runs Waymark, sees your name, email, progress and activity, never your notes,
         recordings or pasted lyrics.
       </p>
-      <button type="button" className="danger__delete" onClick={() => setAsking(true)}>
+      {/* Held during an account switch: its sign-out would not be heard (useAuth). */}
+      <button
+        type="button"
+        className="danger__delete"
+        disabled={held}
+        onClick={() => setAsking(true)}
+      >
         Delete my account…
       </button>
       {asking && <DeleteDialog source={source} onClose={() => setAsking(false)} />}

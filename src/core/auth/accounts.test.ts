@@ -233,7 +233,7 @@ describe('switching accounts (#925)', () => {
     'a redraw or second tap after %s, before the reload, keeps the account left (#1106)',
     async (how) => {
       const c = fake(session('A'));
-      keptB();
+      if (how === 'switchTo') keptB(); // adding another is refused while one is kept
       const m = make('A', c);
       expect(await m.s[how]()).toBeNull();
       m.s.other();
@@ -274,6 +274,35 @@ describe('switching accounts (#925)', () => {
     expect(readOther()).toMatchObject({ userId: 'A', refresh_token: 'r-A' });
     expect(told).toHaveBeenCalled();
     stop();
+  });
+
+  // A second tab's Settings, drawn before the first kept X and signed Y in, still offers to add.
+  it('adding another doesn’t write over a different kept account (#1111)', async () => {
+    keptB();
+    localStorage.setItem('sb-127-auth-token', '{}');
+    const m = make('A', fake(session('A')));
+    expect(await m.s.addAnother()).toBe('Another account is already kept on this device.');
+    expect(readOther()?.userId).toBe('B');
+    expect(localStorage.getItem('sb-127-auth-token')).toBe('{}');
+    expect(m.reload).not.toHaveBeenCalled();
+  });
+
+  it('doesn’t put back an account signed out in another tab during a failed switch (#1111)', async () => {
+    const c = fake(session('A'), new Set(['r-B']), 'network');
+    keptB();
+    const m = make('A', c);
+    const answer = c.setSession.getMockImplementation() as NonNullable<
+      ReturnType<typeof c.setSession.getMockImplementation>
+    >;
+    c.setSession.mockImplementationOnce((t) => {
+      endKept('A'); // the other tab's sign-out
+      return answer(t);
+    });
+    expect(await m.s.switchTo()).toBeNull();
+    expect(c.setSession).toHaveBeenCalledOnce();
+    expect(c.now()).toBeNull();
+    expect(readOther()?.userId).toBe('B');
+    expect(m.reload).toHaveBeenCalledWith('/'); // the page starts afresh, signed out
   });
 
   it('is free again after a switch that failed', async () => {

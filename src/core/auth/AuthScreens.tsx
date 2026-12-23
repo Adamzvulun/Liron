@@ -183,14 +183,12 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
     }
     setBusy(true);
     setError(null);
-    const { data, error } = await supabase.auth.updateUser({ password });
+    const { error } = await supabase.auth.updateUser({ password });
     setBusy(false);
     // A password Supabase refuses says why, as Settings does (review, 2026-11-19). Other
     // refusals keep this screen's own words: "sign out and in" means nothing on an invite link.
-    if (!error) {
-      endKept(data.user.id); // an emailed link signed them in afresh
-      onDone();
-    } else if (error.code === 'weak_password' || error.code === 'same_password')
+    if (!error) onDone();
+    else if (error.code === 'weak_password' || error.code === 'same_password')
       setError(passwordRefused(error.code));
     else setError('Couldn’t save the password. Try again.');
   }
@@ -296,12 +294,11 @@ export function JoinScreen({ code }: { code: string }) {
     }
     // The account is made: sign in with it, on the square's own address.
     window.history.replaceState(null, '', '/');
-    const { data, error: signInError } = await supabase.auth.signInWithPassword({
+    const { error: signInError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
     });
-    if (!signInError) endKept(data.user.id);
-    else {
+    if (signInError) {
       // The account is made; only signing in failed (a blip, say). Say so, rather than drop
       // them on an empty sign-in screen thinking the invite failed.
       setBusy(false);
