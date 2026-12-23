@@ -12,6 +12,8 @@ playwright-report
 src/assets/places/places.json
 # Written by art/corner/draw.py
 src/assets/corner/corner.json
+# Written by art/corner/roof.py
+src/assets/corner/roof.json
 /reports
 /.stryker-tmp
 # Written by art/people/parts.py

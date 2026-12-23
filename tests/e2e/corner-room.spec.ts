@@ -114,15 +114,30 @@ for (const part of ['walls', 'floor']) {
   });
 }
 
+// A figure's files are data, fetched (#1039), and asked for again until they come.
+const HEAD = /\/assets\/head-[\w-]{8}\.json$/;
+
 test('a figure whose shapes fail to load is said too, with a way to try again', async ({
   page,
 }) => {
-  await page.route('**/assets/head-*.js', (route) => route.abort());
+  let broken = true;
+  await page.route(HEAD, (route) => (broken ? route.abort() : route.continue()));
   await open(page);
   await expect(page.getByRole('alert')).toContainText('The room’s pictures couldn’t be loaded.');
-  await page.unroute('**/assets/head-*.js');
+  // Mended by the reload, not by a try before it.
+  page.once('request', () => (broken = false));
   await page.getByRole('button', { name: 'Reload' }).click();
   await expect(scene(page).locator('g[data-facing] path').first()).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('a figure that comes on a later try takes the failure line away', async ({ page }) => {
+  let broken = true;
+  await page.route(HEAD, (route) => (broken ? route.abort() : route.continue()));
+  await open(page);
+  await expect(page.getByRole('alert')).toContainText('The room’s pictures couldn’t be loaded.');
+  broken = false;
+  await expect(scene(page).locator('g[data-facing] path').first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
