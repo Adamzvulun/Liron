@@ -62,7 +62,38 @@ Its tests walk from the first step to the last, with one open next step at every
 ## 7. The hall
 
 - `Hall` is the subject's screen inside its building, given its own `SubjectApi`. `?open=<door>` in the address opens a door directly (for tests). Every result screen ends with `NextStep`, so the player is never lost.
-- **Painted in the browser** ([ADR 0006](../decisions/0006-art-direction.md), [ADR 0025](../decisions/0025-city-painted-in-the-browser.md)): SVG from code, deterministic, no image files, using `paintKit.ts`. Each painting has a test that it's the same twice and fits its stage. Screenshot every screen at 320 pixels and on desktop, and look at it (`docs/design/concept-v0/tools/render.js`, run as `.cjs`).
+- **A new hall is drawn with the frame** (`src/core/hall/`, [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md)). The two halls move to it in #1005 and #1008.
+
+```tsx
+<HallFrame
+  color="var(--teal)"
+  room={room}
+  onRoom={setRoom} // kept above the hall, so a station's way back returns to its room
+  rank={{ name: rank.name, panel: <Standing /> }}
+  rooms={[
+    {
+      id: 'ground',
+      name: 'Ground floor',
+      place: 'tower', // an entry in src/assets/places/places.json
+      stations: [
+        { id: 'lessons', title: 'Lessons', note: 'Lesson 11: add W', icon, next: true, onOpen },
+        { id: 'radio', title: 'Radio Room', note: 'Opens at step 60', icon, locked: true, onOpen },
+      ],
+      children: <span className="hall-spot" style={spotStyle('tower', 'lamp1')}>K</span>,
+    },
+    { id: 'lamp', name: 'Lamp room', place: 'lampRoom', stations: lampStations },
+  ]}
+  next={{ room: 'ground', icon, chapter: 'Chapter 2: The Upper Stair', story, line, onGo }}
+/>
+```
+
+- **The pictures** are drawn by `art/` ([its README](../../art/README.md)). `places.json` names each station's point in both the wide and the tall picture, under the station's `id`. A sign hangs under that point, so leave room there.
+- **Signs have a fixed box.** `signBox(place, station, width, height)` and `onScreen(place, name, width, height)` in `layout.ts` say where things land; test that nothing overlaps at 360 × 640, 412 × 839 and 1280 × 720. On a phone two signs fit side by side.
+- A title fits one line and a note two. Below 700 px of height only the title shows. A locked sign wears a padlock, and a press shows its note.
+- The frame's bars cover the top and the bottom of the screen: `clearArea(width)` says how much. Test that every sign box and lamp is between them. The next step’s `line` is never cut, so keep it to about 80 characters.
+- A cut-out in `children` takes its size from `var(--stage)`, the drawn width of the picture.
+- The frame has its own way back to the square, and opens the rank's and the story's panels itself.
+- **Code-drawn art**, such as a finale's picture, stays SVG ([ADR 0025](../decisions/0025-city-painted-in-the-browser.md)), using `paintKit.ts`, with a test that it's the same twice and fits its stage. Screenshot every screen at 320 pixels and on desktop, and look at it.
 - The finale's screen uses `pictureUrl` and `core/city/finale.css`, and it ends on a door into the daily loop.
 
 ## 8. Ranks, ledger, compass
