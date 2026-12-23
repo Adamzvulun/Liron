@@ -54,6 +54,9 @@
    the focus ring stays off the next step's line; the 44 px to press are around it. */
 .btn.hall-next__chapter {
   position: relative;
+  /* A block, so no line box around it adds a pixel that depends on the font. */
+  display: flex;
+  width: fit-content;
   justify-content: flex-start;
   min-height: 0;
   margin-bottom: var(--space-2);

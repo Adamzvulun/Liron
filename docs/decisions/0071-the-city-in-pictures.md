@@ -51,7 +51,7 @@ At an iPhone's size (393 × 852 at 3×), in Chromium, 2026-12-22, with [measure.
 Option 1.
 
 **Places are pictures.**
-- One picture per room and shape of screen: 1920 × 1080 for a computer (2560 × 1440 for the square, on sharp screens and phones), 780 × 1688 for a phone.
+- One picture per room and shape of screen: 1920 × 1080 for a computer (2560 × 1440 for the square, on sharp screens and phones), 780 × 1688 for a phone. A picture shown whole on a card has sizes of its own: the beacon 1200 × 800 and 640 × 800, the Stranger’s table 1200 × 800 and 640 × 640.
 - **AVIF only.** The app's own build already asks for Safari 16.4, Chrome 111, Edge 111 and Firefox 114 (Vite 8's default), and by caniuse's figures 99.5% of the use of those versions can show AVIF. The rest is Edge 111 to 120: they get the plain ground and every working sign. A second format would double the files for them.
 - They are ordinary built files with a hash in the name, so a browser keeps them for good and a changed picture gets a new name. `vercel.json` already allows and caches them.
 

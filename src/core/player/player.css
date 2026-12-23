@@ -584,7 +584,8 @@
 }
 
 .notice-board .hud__quest:hover .hud__questtext {
-  color: #8e2e35;
+  color: var(--ink); /* the dark HUD's hover color can't be read on paper */
+  text-decoration: underline;
 }
 
 .notice-board .hud__questprogress {

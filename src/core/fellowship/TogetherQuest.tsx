@@ -91,6 +91,8 @@ export function TogetherQuest({
           <p className="panel__note">
             Your friends finished it. Lend a hand to share the {quest.gold} gold.
           </p>
+        ) : quest.id === 'sample' ? (
+          <p className="panel__note">It’s only a sample: no gold is paid for it.</p>
         ) : (
           <p className="panel__note">Everyone who helps gets {quest.gold} gold when it’s done.</p>
         )}

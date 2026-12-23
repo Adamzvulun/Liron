@@ -1,5 +1,39 @@
 /* The hall's frame (#1002). The sizes of the signs come from layout.ts, as custom properties. */
+/* When our font is late or never comes, a system font sized to take no more room: the bars are
+   measured with ours (clearArea() in layout.ts). The wide face is for a Linux without the first. */
+@font-face {
+  font-family: 'Hall fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  font-weight: 100 500;
+  size-adjust: 85%;
+}
+
+@font-face {
+  font-family: 'Hall fallback';
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold');
+  font-weight: 600 900;
+  size-adjust: 82%;
+}
+
+@font-face {
+  font-family: 'Hall fallback wide';
+  src: local('DejaVu Sans');
+  font-weight: 100 500;
+  size-adjust: 75%;
+}
+
+@font-face {
+  font-family: 'Hall fallback wide';
+  src: local('DejaVu Sans Bold'), local('DejaVuSans-Bold');
+  font-weight: 600 900;
+  size-adjust: 70%;
+}
+
 .hall-frame {
+  --font-ui: 'Alegreya Sans', 'Hall fallback', 'Hall fallback wide', system-ui, sans-serif;
+  --font-display: 'Rakkas', 'Alegreya Sans', 'Hall fallback', 'Hall fallback wide', serif;
+  font-family: var(--font-ui);
   --sign-width: var(--sign-wide);
   --sign-gap: var(--gap-wide);
   --sign-board: var(--board-full);
@@ -24,15 +58,74 @@
   container-type: size;
 }
 
-/* A point of the picture: the same arithmetic as onScreen() in layout.ts. --stage is how wide the
-   picture is drawn, for a cut-out's own size. */
+/* How wide the picture is drawn: stageWidth() in layout.ts. */
+.hall-room {
+  --top: var(--top-phone);
+}
+
+@media (min-width: 600px) {
+  .hall-room {
+    --top: var(--top-wide);
+  }
+}
+
+/* A tall picture covers the screen, but a lamp never goes under the top bar. */
+.hall-room > * {
+  --stage: min(
+    max(100cqw, 100cqh * var(--ratio)),
+    (50cqh - var(--top)) * var(--ratio) / var(--reach-up)
+  );
+}
+
+/* A wide one is never cut at top or bottom, and at its sides never past a lamp. */
+@media (orientation: landscape) {
+  .hall-room > * {
+    --stage: min(100cqh * var(--ratio), 100cqw * 0.5 / var(--reach-side));
+  }
+}
+
+/* signBox() in layout.ts: a wide picture's neighbors stay apart. */
+@media (orientation: landscape) and (min-width: 600px) {
+  .hall-frame:not(.hall-frame--flow) .hall-sign {
+    --sign-width: min(var(--sign-wide), var(--sign-of-stage) * var(--stage), var(--sign-of-screen));
+  }
+}
+
+/* The picture at that size, from the middle; its ground color shows where it ends. */
+.hall-room > .place-picture {
+  overflow: hidden;
+}
+
+.hall-room > .place-picture img {
+  position: absolute;
+  top: calc(50% - var(--stage) / var(--ratio) / 2);
+  left: calc(50% - var(--stage) / 2);
+  width: var(--stage);
+  max-width: none;
+  height: calc(var(--stage) / var(--ratio));
+  /* Where the picture ends short of the screen, that edge fades into the ground; else nothing. */
+  --fade-x: clamp(0px, (100cqw - var(--stage)) / 2, 96px);
+  --fade-y: clamp(0px, (var(--box-h, 100cqh) - var(--stage) / var(--ratio)) / 2, 96px);
+  mask-image:
+    linear-gradient(
+      90deg,
+      transparent,
+      #000 var(--fade-x),
+      #000 calc(100% - var(--fade-x)),
+      transparent
+    ),
+    linear-gradient(transparent, #000 var(--fade-y), #000 calc(100% - var(--fade-y)), transparent);
+  mask-composite: intersect;
+}
+
+/* A point of the picture: the same arithmetic as onScreen() in layout.ts. --stage is also for a
+   cut-out's own size. */
 .hall-spot {
   --x: var(--fx);
   --y: var(--fy);
-  --stage: max(100cqw, 100cqh * var(--ratio));
   position: absolute;
   left: calc(50cqw + (var(--x) - 0.5) * var(--stage));
-  top: calc(50cqh + (var(--y) - 0.5) * var(--stage) / var(--ratio));
+  top: calc(var(--box-h, 100cqh) / 2 + (var(--y) - 0.5) * var(--stage) / var(--ratio));
   translate: -50% -50%;
 }
 
@@ -222,6 +315,37 @@ button.hall-sign:active {
   background: var(--gold);
 }
 
+/* Narrow: the way back and the rank, then the switch (STACK in layout.ts). A long rank wraps its
+   words beside the way back; only large text puts it on a row of its own. */
+.hall-frame--stack .hall-frame__top {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.hall-frame--stack .hall-frame__slot {
+  flex: 1 1 7rem;
+}
+
+.hall-frame--stack .hall-switch {
+  width: 100%;
+}
+
+/* Under 900 px the switch in the middle leaves the sides little room: smaller words, so the longest
+   rank takes two lines and the top stays within clearArea(). */
+@media (max-width: 899px) {
+  .btn.hall-frame__rank {
+    gap: var(--space-1);
+    padding: 2px var(--space-2);
+    font-size: var(--text-md);
+    overflow-wrap: anywhere;
+  }
+
+  .btn.hall-switch__tab {
+    padding-inline: var(--space-2);
+    font-size: var(--text-md);
+  }
+}
+
 @media (max-width: 599px) {
   .hall-frame {
     --sign-width: min(var(--sign-phone), 50vw - 8px);
@@ -232,26 +356,6 @@ button.hall-sign:active {
     top: 8px;
     right: 8px;
     left: 8px;
-    /* The way back and the rank, then the switch. A long rank wraps its words beside the way back;
-       only large text puts it on a row of its own. */
-    display: flex;
-    flex-wrap: wrap;
-  }
-
-  .hall-frame__slot {
-    flex: 1 1 7rem;
-  }
-
-  .btn.hall-frame__rank {
-    gap: var(--space-1);
-    padding: 2px var(--space-2);
-    font-size: var(--text-md);
-    overflow-wrap: anywhere;
-  }
-
-  .hall-switch {
-    order: 1;
-    width: 100%;
   }
 
   .hall-sign__title {
@@ -260,12 +364,12 @@ button.hall-sign:active {
 }
 
 /* A short screen: a sign is its title. The second line stays in its name. */
-@media (max-height: 699px) {
-  .hall-frame {
+@media (max-height: 719px) {
+  .hall-frame:not(.hall-frame--flow) {
     --sign-board: var(--board-short);
   }
 
-  .hall-sign__note {
+  .hall-frame:not(.hall-frame--flow) .hall-sign__note {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -275,11 +379,93 @@ button.hall-sign:active {
   }
 }
 
+/* A short screen or large text (FLOW in layout.ts): the same elements in the page's flow, which
+   scrolls. The way back and the switch, the next step, the picture as a band, then the signs. */
+.hall-frame.hall-frame--flow {
+  position: relative;
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 100dvh;
+  overflow: visible;
+  padding: 8px;
+}
+
+.hall-frame--flow .hall-frame__top,
+.hall-frame--flow .hall-next {
+  position: static;
+}
+
+.hall-frame--flow .hall-next {
+  align-self: center;
+  width: min(780px, 100%);
+  translate: none;
+}
+
+.hall-frame--flow .hall-next__chapter .hall-next__name {
+  -webkit-line-clamp: none;
+}
+
+.hall-frame--flow .hall-room {
+  /* The band is the middle of the picture: all of its width, and the height with things in it. */
+  --band: 0.8;
+  position: relative;
+  inset: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+  gap: var(--space-2);
+  overflow: visible;
+  container-type: inline-size;
+}
+
+@media (orientation: portrait) {
+  .hall-frame--flow .hall-room {
+    --band: 0.52;
+  }
+}
+
+/* At most three quarters of the screen's height, so the page is seen to go on. */
+.hall-frame--flow .hall-room > *,
+.hall-frame--flow .hall-room::before {
+  --stage: min(100cqw, 75svh * var(--ratio) / var(--band));
+  --box-h: calc(var(--stage) / var(--ratio) * var(--band));
+}
+
+.hall-frame--flow .hall-room::before {
+  content: '';
+  grid-column: 1 / -1;
+  height: var(--box-h);
+}
+
+.hall-frame--flow .hall-room > .place-picture {
+  bottom: auto;
+  height: var(--box-h);
+}
+
+.hall-frame--flow .hall-room > .hall-sign {
+  position: relative;
+  top: auto;
+  left: auto;
+  width: auto;
+  min-height: 0;
+  translate: none;
+}
+
 /* High contrast keeps drawn borders as they are and paints over backgrounds. */
 @media (forced-colors: active) {
   .hall-sign__board {
     border: 2px solid CanvasText;
     border-image: none;
     background: var(--board);
+  }
+
+  /* The next step: a thicker frame in the system's mark color, and its title underlined. */
+  .hall-sign.is-next .hall-sign__board {
+    border: 5px double Highlight;
+  }
+
+  .hall-sign.is-next .hall-sign__title {
+    text-decoration: underline 3px;
   }
 }

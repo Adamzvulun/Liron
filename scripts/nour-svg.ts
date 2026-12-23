@@ -15,8 +15,12 @@ import { NOUR_LOOK } from '../src/core/guide/nour.ts';
 const read = (path: string) =>
   JSON.parse(readFileSync(new URL(`../src/core/avatar/${path}.json`, import.meta.url), 'utf8'));
 
+// Her pole and its lantern reach past the avatar's box, so this one is wider by as much on both
+// sides. welcome.css widens the image to match, so she stands as tall and where she did.
+const SIDE = 20;
+
 export const nourSvg = () =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${AVATAR_BOX.width} ${AVATAR_BOX.height + 10}">${paintFigure(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-SIDE} 0 ${AVATAR_BOX.width + 2 * SIDE} ${AVATAR_BOX.height + 10}">${paintFigure(
     NOUR_LOOK,
     {
       body: read(`parts/${NOUR_LOOK.build}`),

@@ -109,3 +109,22 @@ describe('closing the line (review, 2026-11-19)', () => {
     expect(states).toEqual(before);
   });
 });
+
+it('makes no channel on a line closed while the live part was loading (#1063)', async () => {
+  const channel = vi.fn();
+  let arrive: (live: unknown) => void = () => {};
+  const live = vi.fn(() => new Promise((done) => (arrive = done)));
+  const client = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }) },
+    live,
+  };
+  const link = supabaseWire(client as unknown as Db, async () => []).open('b', {
+    onState: () => {},
+    onEdge: () => {},
+  });
+  await vi.waitFor(() => expect(live).toHaveBeenCalled());
+  link.close();
+  arrive({ setAuth: async () => {}, channel });
+  await new Promise((done) => setTimeout(done));
+  expect(channel).not.toHaveBeenCalled();
+});
