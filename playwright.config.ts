@@ -19,6 +19,7 @@ export const PHONE_SPECS = [
   'city',
   'corner-furniture',
   'corner-room',
+  'corner-walk',
   'fellowship',
   'grounds',
   'guide',
