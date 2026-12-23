@@ -235,7 +235,7 @@ function ShadowCard({
       {takes > 0 && !shadowing && (
         <>
           <p className="lesson__subtitle">How did it go?</p>
-          <div className="lesson__actions" role="group" aria-label="How did it go?">
+          <div className="lesson__actions" role="group" aria-label="How did it go?" data-answers>
             {JUDGEMENTS.map((j) => (
               <Button
                 key={j.id}

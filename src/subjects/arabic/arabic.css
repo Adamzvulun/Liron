@@ -27,6 +27,8 @@
 
 .arabic {
   display: grid;
+  /* The column never grows past the screen for a long word in it (#1217). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   justify-items: center;
 }
@@ -295,6 +297,8 @@
 }
 
 .arabic__word {
+  /* A bdi: the margins and the width below need a box. */
+  display: block;
   margin: 4px 0 16px;
   font-size: var(--arabic-word);
   line-height: 1.4;
@@ -312,7 +316,17 @@
 
 /* The answered card is as wide as its lines, and a container counts as empty there, so it is told
    the Arabic line's width (--line). */
-.arabic__feedback .arabic__phrase > :has(> .arabic__fit) {
+/* The same in a sentence, a chat line and a word list (#1217), none of which has a width of its
+   own either. */
+.arabic__feedback .arabic__phrase > :has(> .arabic__fit),
+.arabic__sentence-ar:has(> .arabic__fit),
+.arabic__bubble :has(> .arabic__fit),
+.arabic__coach :has(> .arabic__fit),
+.arabic__coach-said-big:has(> .arabic__fit),
+.arabic__coach-better:has(> .arabic__fit),
+.arabic__words :has(> .arabic__fit) {
+  display: block;
+  max-width: 100%;
   /* 1px spare: a browser may draw the line a hair wider than the canvas measured it. */
   contain-intrinsic-inline-size: calc(var(--line, 0) * 1em + 1px);
   min-width: 0;
@@ -321,7 +335,13 @@
 /* Safari 16 has size containers but can't be told their width: nothing is fitted in that card
    there, as before #1208. */
 @supports not (contain-intrinsic-inline-size: 1px) {
-  .arabic__feedback:not(.arabic__feedback--word) .arabic__phrase > :has(> .arabic__fit) {
+  .arabic__feedback:not(.arabic__feedback--word) .arabic__phrase > :has(> .arabic__fit),
+  .arabic__sentence-ar:has(> .arabic__fit),
+  .arabic__bubble :has(> .arabic__fit),
+  .arabic__coach :has(> .arabic__fit),
+  .arabic__coach-said-big:has(> .arabic__fit),
+  .arabic__coach-better:has(> .arabic__fit),
+  .arabic__words :has(> .arabic__fit) {
     container-type: normal;
   }
 }
@@ -605,17 +625,20 @@
 }
 
 /* No room for a whole word beside the play button (large text on a small phone): the button goes
-   above the words (#1186). The card is measured: the phrase itself can be as narrow as its words. */
-.arabic .lesson__card:has(.arabic__phrase) {
+   above the words (#1186), in a sentence too (#1217). The card is measured: the phrase itself can
+   be as narrow as its words. */
+.arabic .lesson__card:has(.arabic__phrase, .arabic__sentence) {
   container-type: inline-size;
 }
 
 @container (width < 8rem) {
-  .arabic__phrase > * {
+  .arabic__phrase > *,
+  .arabic__sentence > * {
     grid-column: 1 / -1;
   }
 
-  .arabic__phrase > .arabic__play {
+  .arabic__phrase > .arabic__play,
+  .arabic__sentence > .arabic__play {
     grid-row: auto;
     justify-self: start;
   }
@@ -719,7 +742,7 @@
 /* The innkeeper's table (#160): a word's deck sentence, the recall prompt, a session's words. */
 .arabic__sentence {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 2px 14px;
   align-items: center;
   width: 100%;
@@ -743,7 +766,8 @@
 /* A sentence-long word (chapters 101 on) is set as small as a sentence, so it doesn't stack five
    lines high beside the play button on a phone. */
 .arabic__sentence-ar,
-.arabic__phrase-ar.is-long {
+.arabic__phrase-ar.is-long,
+.arabic__word.is-long {
   font-size: var(--arabic-sentence);
 }
 
@@ -850,10 +874,7 @@
   text-align: center;
 }
 
-/* Our own sentence (#164): text only, so no play button and one column. */
-.arabic__sentence.is-written {
-  grid-template-columns: 1fr;
-}
+/* Our own sentence (#164): text only, so no play button and one column (below). */
 
 .arabic__sentence-he {
   font-size: var(--text-lg);
@@ -1041,7 +1062,8 @@
 
 .arabic__keys {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  /* Wider than 40px only for large text: each letter stays inside its key (#1217). */
+  grid-template-columns: repeat(auto-fill, minmax(max(40px, var(--arabic-text) * 1.6), 1fr));
   gap: 4px;
   margin-bottom: 8px;
 }
@@ -1299,4 +1321,23 @@
     background: Highlight;
     color: HighlightText;
   }
+}
+
+/* Columns that stay in their card, so a long word shrinks instead of widening them (#1217). */
+.arabic__words,
+.arabic__tale,
+.arabic__chat-lines,
+.arabic__coach ol,
+.arabic__coach li,
+.arabic__sentence.is-written {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.arabic__tale {
+  width: 100%;
+}
+
+/* The song review's answers: room for the vowel marks inside the border (#1217). */
+.arabic__choices[lang='ar'] .arabic__choice {
+  line-height: 1.5;
 }

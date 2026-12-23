@@ -415,7 +415,7 @@ function SayIt({
       <PhraseCard phrase={phrase} play={play} />
       <Compare audio={phrase.audio} target={phrase.arabic} play={play} check={check} />
       <p className="arabic__note">Did yours sound like the speaker?</p>
-      <div className="lesson__actions">
+      <div className="lesson__actions" data-answers>
         <Button kind="plain" onClick={() => onRated(false, Date.now())}>
           Not yet
         </Button>

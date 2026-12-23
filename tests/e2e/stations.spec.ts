@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import {
   deckWord,
@@ -10,6 +10,7 @@ import {
   signedIn,
 } from './fake-supabase.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
+import { tipId } from '../../src/subjects/arabic/chat/innChat.ts';
 
 // Inside a station on a computer the hall's title is one small line, so the work is on the first
 // screen (#997).
@@ -721,3 +722,290 @@ for (const [name, open, state, button] of [
     await page.setViewportSize({ width: 320, height: 839 });
     expect(await cut(page, button)).toEqual([]);
   });
+
+// The Caravanserai with large text on a small phone, and a double tap on "Next" (#1217).
+
+/** A word too long for any line, made up. */
+const ENDLESS = 'والمستشفيـاتـنـاوالمايكرووويفاتكم';
+/** Long words as a sentence has them. */
+const LONG = 'هاد المايْكْروْويْف والمُسْتَشْفَيَاتْنَا';
+
+/** The browser's text at `percent`: the root is 112.5% of it. */
+async function textAt(page: Page, percent: number) {
+  await page.addStyleTag({ content: `:root { font-size: ${percent * 1.125}% !important }` });
+  await page.evaluate(() => document.fonts.ready);
+}
+
+const sideways = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+for (const percent of [150, 200])
+  test(`each letter stays inside its key at ${percent}% text (#1217)`, async ({ page }) => {
+    await page.route('**/api/partner', (route) =>
+      route.fulfill({ json: { text: 'أهلا', left: 40 } }),
+    );
+    await signedIn(page, [], [], {
+      ...guestState,
+      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+    });
+    await page.goto('/caravanserai?open=chat');
+    await page.getByRole('button', { name: /Salim the carter/ }).click();
+    const keys = page.getByRole('group', { name: 'Arabic keyboard' }).getByRole('button');
+    await expect(keys.first()).toBeVisible();
+    await textAt(page, percent);
+    for (const width of [320, 412, 800, 1280]) {
+      await page.setViewportSize({ width, height: 839 });
+      // Each letter's ink against its key's room inside the border.
+      const out = await keys.evaluateAll((all) => {
+        const pen = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+        return all.flatMap((key) => {
+          const { fontSize, fontFamily } = getComputedStyle(key);
+          pen.font = `${fontSize} ${fontFamily}`;
+          const ink = pen.measureText(key.textContent);
+          const wide = Math.max(ink.width, ink.actualBoundingBoxLeft + ink.actualBoundingBoxRight);
+          return wide > key.clientWidth || key.scrollHeight > key.clientHeight
+            ? [key.textContent]
+            : [];
+        });
+      });
+      expect.soft(out, `${width} px`).toEqual([]);
+      expect.soft(await sideways(page), `${width} px`).toBe(0);
+    }
+  });
+
+/** The first set's phrases, each met, at 200% text on the smallest phone, up to the first question. */
+async function toUnderstand(page: Page) {
+  await page.setViewportSize({ width: 320, height: 839 });
+  await signedIn(page, [], [], { phraseSet: 1 }, GREETINGS);
+  await page.goto('/caravanserai?open=phrases');
+  await page.getByRole('button', { name: 'Meet the phrases' }).click();
+  await textAt(page, 200);
+  // Quick paging is no double tap: every press of "Next" is taken.
+  for (let i = 1; i <= 15; i++)
+    await page.getByRole('button', { name: i < 15 ? 'Next' : 'Start practice' }).click();
+  await expect(page.getByText('Understand · 1 of 15')).toBeVisible();
+}
+
+for (const touch of [false, true])
+  test.describe(touch ? 'a finger' : 'a mouse', () => {
+    test.use({ hasTouch: touch });
+
+    test(`a double tap on “Next” answers nothing (#1217)`, async ({ page }) => {
+      await toUnderstand(page);
+      const choices = page.getByRole('group', { name: 'Choices' }).getByRole('button');
+      const next = page.getByRole('button', { name: 'Next', exact: true });
+      for (let i = 1; i <= 5; i++) {
+        await choices.first().click();
+        await next.scrollIntoViewIfNeeded();
+        const at = await next.boundingBox();
+        if (!at) throw new Error('no Next');
+        const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+        if (touch) {
+          await page.touchscreen.tap(x, y);
+          await page.touchscreen.tap(x, y);
+        } else await page.mouse.dblclick(x, y);
+        await expect(page.getByText(`Understand · ${i + 1} of 15`)).toBeVisible();
+        await expect(next, `question ${i + 1}`).toHaveCount(0);
+      }
+      // A quick answer somewhere else is taken at once.
+      await choices.first().click();
+      await next.click();
+      await choices.first().click();
+      await expect(next).toBeVisible();
+    });
+  });
+
+const table = { ...guestState, words: { chapter: 1, cards: ['grammar:no-is'] } };
+
+test('the word to read is shown large, not as body text (#1217)', async ({ page }) => {
+  await signedIn(page, [], [], table, wordRows);
+  await page.goto('/caravanserai?open=words');
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  const next = page.getByRole('button', { name: /^(Next word|Practice|Next)$/ });
+  const choices = page.getByRole('group', { name: 'Choices' }).getByRole('button');
+  const read = page.getByText(/^Read · /);
+  for (let i = 1; i <= 40; i++) {
+    await expect(next.or(choices.first()).first()).toBeVisible();
+    if (await read.isVisible()) break;
+    if (await next.isVisible()) await next.click();
+    else await choices.first().click();
+  }
+  await expect(read).toBeVisible();
+  await expect(page.locator('.arabic__word')).toHaveCSS('font-size', '64px');
+});
+
+test('a long word in a sentence and in the done list fits at 200% text (#1217)', async ({
+  page,
+}) => {
+  const first = (pack.items[0]?.data.words ?? []).find((w) => 'sentence' in w) as
+    { deck: string; sentence: string } | undefined;
+  const rows = [
+    ...wordRows.map((row) =>
+      row.item_id === first?.deck ? { ...row, data: { ...row.data, arabic: ENDLESS } } : row,
+    ),
+    { ...deckWord(20, LONG, 'long one'), item_id: first?.sentence ?? '' },
+  ];
+  await page.setViewportSize({ width: 320, height: 839 });
+  await signedIn(page, [], [], table, rows);
+  await page.goto('/caravanserai?open=words');
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  await textAt(page, 200);
+  const next = page.getByRole('button', { name: /^(Next word|Practice|Next)$/ });
+  const choices = page.getByRole('group', { name: 'Choices' }).getByRole('button');
+  const done = page.getByRole('button', { name: 'Another session' });
+  let sentences = 0;
+  for (let i = 1; i <= 40; i++) {
+    await expect(next.or(choices.first()).or(done).first()).toBeVisible();
+    if (await page.locator('.arabic__sentence-ar').count()) {
+      sentences++;
+      expect.soft(await sideways(page), `sentence, step ${i}`).toBe(0);
+    }
+    if (await done.isVisible()) break;
+    if (await next.isVisible()) await next.click();
+    else await choices.first().click();
+  }
+  expect(sentences).toBeGreaterThan(0);
+  await expect(page.locator('.arabic__words')).toContainText(ENDLESS);
+  expect(await sideways(page), 'the done list').toBe(0);
+});
+
+test('a tale fits at 200% text (#1217)', async ({ page }) => {
+  const trials = Array.from({ length: 60 }, (_, i) => i + 1);
+  const state = { ...guestState, words: { chapter: 200, met: [], trials, cards: [] } };
+  await page.setViewportSize({ width: 320, height: 839 });
+  await signedIn(page, [], [], state, wordRows);
+  await page.goto('/caravanserai?open=words');
+  await page.getByRole('button', { name: /^Tales ·/ }).click();
+  await textAt(page, 200);
+  await page.getByRole('button', { name: /Samira measures you/ }).click();
+  await expect(page.getByText('Our own tale · no recording')).toBeVisible();
+  expect(await sideways(page)).toBe(0);
+});
+
+test('a long word in a chat line and in the Coach’s phrase fits at 200% text (#1217)', async ({
+  page,
+}) => {
+  await page.route('**/api/partner', (route) =>
+    route.fulfill({ json: { text: `هاد ${ENDLESS}`, left: 40 } }),
+  );
+  const tip = { said: ENDLESS, better: LONG, why: 'Formal.' };
+  const id = tipId(tip.better);
+  await signedIn(
+    page,
+    [],
+    [],
+    { ...guestState, chat: { name: 'Adam', told: {}, chats: 1, tips: [{ ...tip, id }] } },
+    [pathWord(2, 'قهوة', 'coffee')],
+  );
+  await page.route('**/rest/v1/review_cards*', (route) =>
+    route.fulfill({ json: [{ item_id: id, due: '2026-01-01T00:00:00Z' }] }),
+  );
+  await page.setViewportSize({ width: 320, height: 839 });
+  await page.goto('/caravanserai?open=chat');
+  await page.getByRole('button', { name: 'The Coach’s phrases · 1' }).click();
+  await textAt(page, 200);
+  await page.getByRole('button', { name: 'Show' }).click();
+  expect.soft(await sideways(page), 'the Coach’s phrase').toBe(0);
+  await page.getByRole('button', { name: 'Not yet' }).click();
+  await page.getByRole('button', { name: 'Back to the table' }).click();
+  await page.getByRole('button', { name: /Salim the carter/ }).click();
+  await expect(page.locator('.arabic__bubble')).toBeVisible();
+  expect.soft(await sideways(page), 'chat line').toBe(0);
+});
+
+test('long Hebrew answers stay in the card at 200% text (#1217)', async ({ page }) => {
+  const rows = ['ضَضَضَضَضَضَ', 'شششششش', 'صصصصصص', 'ظظظظظظ', 'طططططط', 'غغغغغغ'].map((w, i) =>
+    lessonWord(i + 1, w, `word ${i}`),
+  );
+  await page.setViewportSize({ width: 320, height: 839 });
+  // A round is shuffled by the clock: at this time it opens with choices to pick from.
+  await page.clock.setFixedTime(new Date('2026-12-23T10:00:00Z'));
+  await signedIn(page, [], [], guestState, rows);
+  await page.goto('/caravanserai?open=read');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await expect(page.getByRole('group', { name: 'Choices' })).toBeVisible();
+  await textAt(page, 200);
+  expect(await sideways(page)).toBe(0);
+});
+
+/** Whether a button's words leave a mark on or outside its border: what goes when they do. */
+async function inkOnBorder(page: Page, button: Locator) {
+  await button.scrollIntoViewIfNeeded();
+  const at = await button.boundingBox();
+  if (!at) throw new Error('no button');
+  const room = 30;
+  const clip = {
+    x: at.x - room,
+    y: at.y - room,
+    width: at.width + 2 * room,
+    height: at.height + 2 * room,
+  };
+  const shot = async () => (await page.screenshot({ clip })).toString('base64');
+  const written = await shot();
+  await button.evaluate((el: HTMLElement) => (el.style.color = 'transparent'));
+  const blank = await shot();
+  await button.evaluate((el: HTMLElement) => (el.style.color = ''));
+  return page.evaluate(
+    async ([one, two, width, room]) => {
+      const pixels = async (png: string) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const pen = canvas.getContext('2d') as CanvasRenderingContext2D;
+        pen.drawImage(image, 0, 0);
+        return pen.getImageData(0, 0, image.width, image.height);
+      };
+      const [a, b] = [await pixels(one), await pixels(two)];
+      const scale = a.width / (width + 2 * room);
+      // Inside the 2px border.
+      const edge = (room + 2) * scale;
+      let marks = 0;
+      for (let i = 0; i < a.data.length; i += 4) {
+        const x = (i / 4) % a.width;
+        const y = Math.floor(i / 4 / a.width);
+        const inside = x >= edge && y >= edge && x < a.width - edge && y < a.height - edge;
+        if (!inside && Math.abs((a.data[i] ?? 0) - (b.data[i] ?? 0)) > 40) marks++;
+      }
+      return marks;
+    },
+    [written, blank, at.width, room] as const,
+  );
+}
+
+test('the song review’s vowel marks stay inside its answers at 200% text (#1217)', async ({
+  page,
+}) => {
+  const video = 'abcdefghijk';
+  const lines = ['مُسْتَشْفَى كَبِيِّر جِدًّا', 'إِلِي بِيِّي وِإِمِّي', 'شُبَّاكِي مَفْتُوحِ', 'قَلْبِي عَلَيْكِ'];
+  const song = {
+    songbook: [{ video_id: video, opened_at: '2026-11-28T10:00:00Z', nudge: 0 }],
+    songbook_lines: [{ video_id: video, line: 0 }],
+    songs: [
+      {
+        video_id: video,
+        title: 'Made-up song',
+        state: 'ready',
+        source: 'lrclib',
+        explained: [],
+        dialect: null,
+        lines: lines.map((ar, i) => ({ start: i * 4, end: i * 4 + 4, ar })),
+      },
+    ],
+    song_fixes: [],
+  };
+  // No player is needed: the answers show without it.
+  await page.route('**/iframe_api', (route) => route.abort());
+  await page.setViewportSize({ width: 320, height: 839 });
+  const state = { ...guestState, words: { chapter: 6, trials: [2, 3, 4, 5] } };
+  await signedIn(page, [], [], state, [], { song });
+  await page.goto('/caravanserai?open=song');
+  await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
+  const choices = page.locator('.arabic__choice');
+  await expect(choices).toHaveCount(4);
+  await textAt(page, 200);
+  for (const choice of await choices.all())
+    expect.soft(await inkOnBorder(page, choice), await choice.innerText()).toBe(0);
+});
