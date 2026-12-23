@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GuideChapter } from '../src/core/subject.ts';
 import { fill } from '../src/core/guide/numbers.ts';
+import { NOTES_KEEP } from '../src/subjects/morse/qso/chatter.ts';
 import { SONG_CHAPTER, TOLD_KEPT } from '../src/subjects/arabic/progress.ts';
 import { GUIDEBOOK, INTRODUCTIONS, PLACE_CARDS, WELCOME } from '../src/core/guide/words.ts';
 
@@ -74,7 +75,10 @@ describe('the guide’s words page (#413)', () => {
   });
 
   it('says how many of your lines each regular keeps, as the code does (#974)', async () => {
-    expect(await page()).toContain(`The last ${TOLD_KEPT} things you said to each regular`);
+    expect(await page()).toContain(`the last ${TOLD_KEPT} things you said to each regular`);
+    expect(await page()).toContain(
+      `the last ${NOTES_KEEP} pieces of news you keyed to each operator`,
+    );
   });
 
   it('speaks of the world, not the software', async () => {

@@ -41,6 +41,7 @@ export function chatAsk(r: Regular, p: ArabicProgress, turns: readonly InnTurn[]
     kind: 'inn-chat',
     regular: r.number,
     learner: { name: p.chat.name || 'traveler' },
+    // api/partner.ts caps this list at 3 too.
     told: (p.chat.told[String(r.number)] ?? []).slice(-3),
     met: metWith(p, r),
     // Their milestones happened once their trial is passed: shared memories.
