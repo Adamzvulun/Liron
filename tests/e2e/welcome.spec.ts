@@ -547,6 +547,37 @@ for (const { width, height } of [
   }
 }
 
+test('a refusal leaves the button and Nour’s greeting where they are (#1213)', async ({ page }) => {
+  test.skip(test.info().project.name !== 'phone', 'sets its own narrow size; one run is enough');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/welcome/');
+  await page.evaluate(() => document.fonts.ready);
+  // As in a browser that doesn't hold the scroll by itself when the page grows above.
+  await page.evaluate(() => {
+    document.documentElement.style.overflowAnchor = 'none';
+    document.getElementById('join')?.scrollIntoView({ behavior: 'instant' });
+  });
+  const nour = page.locator('[data-stop="join"] .say');
+  await expect(nour).toHaveClass(/is-on/);
+  const form = page.locator('form#join-form');
+  // The button at the foot of the screen, so that the fields above it have room to move up.
+  await form.getByRole('button').evaluate((el) => {
+    el.scrollIntoView({ block: 'end', behavior: 'instant' });
+  });
+  await form.getByLabel('Name', { exact: true }).fill('Dana');
+  await expect(nour).toContainText('Nice to meet you, Dana!');
+  await form.getByLabel('Email', { exact: true }).fill('dana@example');
+  await form.getByLabel(/I agree that Waymark may store the details/).check();
+  const button = form.getByRole('button');
+  await button.hover();
+  const y = (await button.boundingBox())?.y ?? 0;
+  await button.click();
+  await expect(form.getByLabel('Email', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+  expect((await button.boundingBox())?.y, 'where the button is').toBeCloseTo(y, 0);
+  await expect(nour).toContainText('Nice to meet you, Dana!');
+});
+
 test('a double click begun on the button does not untick the consent it lands on (#1213)', async ({
   page,
 }) => {
@@ -569,6 +600,8 @@ test('a double click begun on the button does not untick the consent it lands on
 test('two fast clicks on the consent box itself both count (#1213)', async ({ page }) => {
   await page.goto('/welcome/');
   const box = page.getByLabel(/I agree that Waymark may store the details/);
+  // A click on the button before is forgotten by the next one.
+  await page.locator('#join-form button').click();
   await box.dblclick();
   await expect(box).not.toBeChecked();
   await box.check();

@@ -58,12 +58,13 @@ form?.addEventListener('submit', async (event) => {
   const top = () => button?.getBoundingClientRect().top ?? 0;
   const before = top();
   for (const check of checks) check.show(check.wrong());
+  const first = checks.find((check) => check.wrong());
+  // Nour's line is above the form, so it changes before the button's place is put back.
+  if (first) form.dispatchEvent(new CustomEvent('refused')); // tour.js
   // The words push the button down: it stays where it is on screen, under a second tap.
   scrollBy({ top: top() - before, behavior: 'instant' });
-  const first = checks.find((check) => check.wrong());
   if (first) {
     if (status) status.textContent = ''; // the last answer was to something else
-    form.dispatchEvent(new CustomEvent('refused')); // and so was what Nour said (tour.js)
     // The field whole, with its label and its words: that comes before the button staying put. By
     // hand, since a field that has the focus already is not scrolled to.
     first.field.focus({ preventScroll: true });

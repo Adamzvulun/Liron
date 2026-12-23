@@ -155,5 +155,8 @@ if (trail && guide && legs.length) {
     const name = firstName(e.detail?.name ?? '');
     say(name ? `Pinned! See you in the city, ${name}.` : 'Pinned! See you in the city.', join);
   });
-  document.getElementById('join-form')?.addEventListener('refused', () => say(LINES.join[0], join));
+  // A refusal takes back only the good news: any other line stays, unread a second time.
+  document.getElementById('join-form')?.addEventListener('refused', () => {
+    if (join.querySelector('.say')?.textContent.includes('Pinned!')) say(LINES.join[0], join);
+  });
 }
