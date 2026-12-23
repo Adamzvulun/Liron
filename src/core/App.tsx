@@ -1034,7 +1034,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           </Suspense>
         </QuietBoundary>
       )}
-      {voice === 'first-page' && (
+      {/* After the keeper's sheet, which would cover it while it held the focus. */}
+      {voice === 'first-page' && !keeperOpen && (
         <Suspense fallback={null}>
           <FirstPage guilds={roads} onClose={() => setClosed(true)} />
         </Suspense>
