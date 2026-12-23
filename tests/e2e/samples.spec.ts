@@ -130,7 +130,11 @@ test('a keeper tries on sample gear and a sample title, and none of it is ever s
   await page.locator('label[title="Rose dye"]').click();
   await page.locator('label', { hasText: 'Merchant cloak' }).click();
   await page.getByRole('button', { name: 'Save my look' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Samples aren’t sent' })).toBeVisible();
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: 'Saved. Samples aren’t sent, so friends don’t see them.' }),
+  ).toBeVisible();
   expect(updates).toEqual([
     { avatar: expect.objectContaining({ gear: { torso: 'tunic', back: 'cloak' } }) },
   ]);

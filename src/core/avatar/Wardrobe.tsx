@@ -90,7 +90,7 @@ export function Wardrobe({
           <p className="wardrobe__status" role="status">
             {status === 'saved' &&
               (wearsSample
-                ? 'Saved on this device. Samples aren’t sent, so friends don’t see them.'
+                ? 'Saved. Samples aren’t sent, so friends don’t see them.'
                 : 'Saved. The city sees your new look.')}
             {status === 'failed' && 'Couldn’t save your look. Try again.'}
           </p>

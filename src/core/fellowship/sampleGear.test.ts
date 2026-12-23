@@ -117,6 +117,59 @@ describe('the keeper’s sample gear (#1216)', () => {
     expect((await store.profile()).title).toBe('');
   });
 
+  it('a real title is sent even if the samples couldn’t be read while the wall loaded', async () => {
+    const { real, store, setTitle, turn } = setup();
+    real.earnAchievement(FIRST.id);
+    turn(false);
+    await store.achievements();
+    turn(true);
+
+    await store.setTitle(FIRST.title);
+
+    expect(setTitle.mock.calls).toEqual([[FIRST.title]]);
+  });
+
+  it('a tried title that is later earned is a sample no longer', async () => {
+    const { real, store, setTitle } = setup();
+    real.earnAchievement(FIRST.id);
+    await store.achievements();
+    await store.setTitle(FIRST.title);
+    await store.setTitle(SECOND.title);
+    real.earnAchievement(SECOND.id);
+
+    expect((await store.achievements()).title).toBe(FIRST.title);
+
+    const shown = await store.profile();
+    expect(shown.title).toBe(FIRST.title);
+    expect(shown.sample?.titles).not.toContain(SECOND.title);
+    await store.setTitle(SECOND.title);
+    expect(setTitle.mock.calls).toEqual([[FIRST.title], [SECOND.title]]);
+  });
+
+  it('a profile read after the wall still marks every sample title, until they are off', async () => {
+    const { store, turn } = setup();
+    await store.achievements();
+
+    expect((await store.profile()).sample?.titles).toEqual(TITLED.map((t) => t.title));
+
+    turn(false);
+    expect((await store.profile()).sample).toBeUndefined();
+  });
+
+  it('a real dye stays saved under a sample dye', async () => {
+    const { real, store, setAvatar } = setup();
+    const profile = await real.profile();
+    vi.spyOn(real, 'profile').mockResolvedValue({
+      ...profile,
+      owned: ['crimson-dye'],
+      avatar: { ...profile.avatar, dye: 'crimson-dye' },
+    });
+
+    await store.setAvatar({ ...DEFAULT_LOOK, dye: 'rose-dye' });
+
+    expect(setAvatar.mock.calls[0]?.[0].dye).toBe('crimson-dye');
+  });
+
   it('with the samples off, nothing differs', async () => {
     const { real, store, setAvatar, turn } = setup();
     turn(false);

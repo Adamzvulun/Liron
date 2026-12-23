@@ -32,9 +32,9 @@ export function sampleStore(
   on: () => Promise<SamplesOn | null>,
 ): ProgressStore {
   // Every sample this page has shown: a save names none of them, even after they're taken away.
+  // A title leaves the list once it's earned. A page is for one account (auth/pageAccount.ts).
   const shown = new Set<string>();
   const shownTitles = new Set<string>();
-  let earnedTitles = new Set<string>();
   const keep = (account: string, more: Partial<Tried>) =>
     localStorage.setItem(triedKey(account), JSON.stringify({ ...read(account), ...more }));
 
@@ -59,7 +59,7 @@ export function sampleStore(
         ...profile,
         avatar: { ...profile.avatar, gear, ...(dye && { dye }) },
         title: title ?? profile.title,
-        sample: { gear: samples, titles: title ? [title] : [] },
+        sample: { gear: samples, titles: [...shownTitles] },
       };
     },
 
@@ -88,32 +88,31 @@ export function sampleStore(
 
     async achievements() {
       const mine = await real.achievements();
+      const earned = new Set(mine.achievements.filter((a) => a.earnedAt).map((a) => a.id));
+      ACHIEVEMENTS.forEach((a) => a.title && earned.has(a.id) && shownTitles.delete(a.title));
       const who = await on();
       if (!who) return mine;
       const status = new Map(mine.achievements.map((a) => [a.id, a]));
-      earnedTitles = new Set();
       const titles = new Set<string>();
       const achievements = ACHIEVEMENTS.map((a) => {
         const s = status.get(a.id);
-        if (s?.earnedAt) {
-          if (a.title) earnedTitles.add(a.title);
-          return s;
-        }
+        if (s?.earnedAt) return s;
         if (a.title) titles.add(a.title);
         const target = s?.target ?? a.condition.n;
         return { id: a.id, progress: target, target, earnedAt: who.since, sample: true };
       });
       titles.forEach((t) => shownTitles.add(t));
       const tried = read(who.account).title;
+      // Earned since it was tried on: the account's own title shows again.
+      if (tried && !titles.has(tried)) keep(who.account, { title: undefined });
       return { ...mine, achievements, title: tried && titles.has(tried) ? tried : mine.title };
     },
 
     async setTitle(title) {
       const who = await on();
-      // Not known to be earned: kept here, never sent.
-      if (title && (who ? !earnedTitles.has(title) : shownTitles.has(title))) {
+      // A sample is kept here, never sent. The server refuses any other unearned title.
+      if (title && shownTitles.has(title)) {
         if (!who) throw new Error('The samples were taken away.');
-        shownTitles.add(title);
         keep(who.account, { title });
         return;
       }
