@@ -37,10 +37,10 @@ export function CodeForm({
           inputMode="numeric"
           autoComplete="one-time-code"
           pattern="[0-9]{6}"
-          maxLength={6}
           required
           value={code}
-          onChange={(e) => setCode(e.target.value)}
+          // Apps show “123 456”; a maxLength would cut that before the space could go.
+          onChange={(e) => setCode(e.target.value.replace(/\s/g, '').slice(0, 6))}
         />
       </label>
       <button className="admin-mfa__button" type="submit" disabled={busy}>
