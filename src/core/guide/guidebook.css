@@ -267,10 +267,9 @@
 }
 
 @media (max-width: 719px) {
-  /* Above the contents, where it is seen; clear of the ribbon. */
+  /* Clear of the ribbon, the late line too; both sides, so the words stay centered. */
   .guidebook__waiting {
-    order: -1;
-    padding-right: var(--space-6);
+    padding-inline: 3.5rem;
   }
 
   /* The page has the book to itself; the title stays for screen readers. */

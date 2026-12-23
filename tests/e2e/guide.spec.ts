@@ -946,21 +946,73 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
   }
   const coming = (page: Page) => page.getByRole('status').filter({ hasText: 'Opening the doors…' });
 
+  /** After ten seconds the waiting line says it is late and offers a reload. */
+  const late = (page: Page) => page.getByRole('button', { name: 'Try again' });
+
   test('a link to a guild’s page waits for the guild’s chapter, then shows it', async ({
     page,
-  }) => {
+  }, info) => {
+    const phone = info.project.name === 'phone';
     await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.clock.install();
     const slow = await slowGuilds(page);
     await page.goto(link('guild-morse'));
     await expect.poll(slow.asked).toBe(2);
     // It says the page is coming, in view, and no other page stands in for it.
     await expect(coming(page)).toBeInViewport();
     await expect(book(page).shown).toHaveCount(0);
+    await page.clock.fastForward(11_000);
+    await expect(late(page)).toBeVisible();
+    // The late line is longer: the ribbon covers none of it.
+    const [line, ribbon] = await Promise.all([
+      coming(page).boundingBox(),
+      page.locator('.guidebook__book').evaluate((e) => {
+        const box = e.getBoundingClientRect();
+        const it = getComputedStyle(e, '::after');
+        const px = (v: string) => parseFloat(v);
+        const width = px(it.width) + px(it.borderLeftWidth) + px(it.borderRightWidth);
+        const right = box.right - px(getComputedStyle(e).borderRightWidth) - px(it.right);
+        const bottom = box.top + px(it.top) + px(it.height) + px(it.borderTopWidth) * 3;
+        return { left: right - width, right, bottom };
+      }),
+    ]);
+    if (!line) throw new Error('the line is not on screen');
+    expect(
+      line.x >= ribbon.right || line.x + line.width <= ribbon.left || line.y >= ribbon.bottom,
+      `line ${JSON.stringify(line)}, ribbon ${JSON.stringify(ribbon)}`,
+    ).toBe(true);
+    // The keyboard meets things as the eye does: a phone shows the wait first, wide the contents.
+    await page.getByRole('link', { name: '← Back to the square' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(phone ? late(page) : book(page).entry('Finding your way')).toBeFocused();
+    await page.getByRole('link', { name: '← Back to the square' }).focus();
     slow.release();
     await onPage(page, 'guild-morse', 'The Signal Tower');
     await expect(coming(page)).toHaveCount(0);
     await expect(book(page).title('The Signal Tower')).not.toBeFocused();
   });
+
+  for (const held of ['“Try again”', 'the contents'])
+    test(`the page arrives while the keyboard is on ${held}: focus is not lost`, async ({
+      page,
+    }, info) => {
+      const phone = info.project.name === 'phone';
+      await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+      await page.clock.install();
+      const slow = await slowGuilds(page);
+      await page.goto(link('guild-morse'));
+      await expect.poll(slow.asked).toBe(2);
+      await page.clock.fastForward(11_000);
+      const at = held === 'the contents' ? book(page).entry('Songs') : late(page);
+      await at.focus();
+      await expect(at).toBeFocused();
+      slow.release();
+      await expect(coming(page)).toHaveCount(0);
+      // A phone hides what was held, so the page's title takes it; wide, the contents stay.
+      if (phone) await expect(book(page).title('The Signal Tower')).toBeFocused();
+      else if (held === 'the contents') await expect(at).toBeFocused();
+      else await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    });
 
   test('scrolled down during the wait, the page still arrives with its top in view', async ({
     page,

@@ -1,6 +1,7 @@
 import { useTitle } from '../useTitle.ts';
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -136,18 +137,23 @@ export function Guidebook({
     return () => cancelAnimationFrame(frame);
   }, [reading]);
   // A guild's page opened by its link, its chapter still on the way. What arrives shows its top,
-  // wherever the reader had scrolled to meanwhile.
+  // wherever the reader had scrolled to meanwhile. A phone then hides the contents and the wait:
+  // focus that was there goes to the page's title (a layout effect, while it can still be seen).
   const waiting = !!reading && !found;
   const waited = useRef(false);
   const article = useRef<HTMLElement>(null);
-  useEffect(() => {
+  const cover = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
     if (waiting) waited.current = true;
     else if (waited.current) {
       waited.current = false;
+      // "Try again" has handed its focus to the book's title, which is in the cover too.
+      if (found && !isWide() && cover.current?.contains(document.activeElement))
+        focus('guidebook-page-title');
       if ((article.current?.getBoundingClientRect().top ?? 0) < 0)
         article.current?.scrollIntoView();
     }
-  }, [waiting]);
+  }, [waiting, found]);
   // One step of history from the contents to a page, however many pages are turned there.
   const open = (id: string) => {
     if (id === current) return focus('guidebook-page-title');
@@ -195,13 +201,22 @@ export function Guidebook({
         {way === 'Before' ? `← ${to.title}` : `${to.title} →`}
       </Button>
     );
+  // In the markup where the eye meets it: above a phone's contents, on a wide screen's right page.
+  const wait = waiting && (
+    <div className="guidebook__leaf guidebook__page guidebook__waiting">
+      <PlaceWait of="code" className="guidebook__coming">
+        Opening the doors…
+      </PlaceWait>
+    </div>
+  );
   return (
     <main className="place-screen place-screen--wide guidebook" data-ground="wood">
       <BackLink href="/" onClick={toSquare}>
         ← Back to the square
       </BackLink>
       <div className="guidebook__book" data-open={page ? 'page' : 'list'}>
-        <div className="guidebook__leaf guidebook__cover">
+        {!wide && wait}
+        <div ref={cover} className="guidebook__leaf guidebook__cover">
           <header className="guidebook__front">
             <Avatar look={NOUR_LOOK} view="portrait" className="guidebook__face" />
             <div>
@@ -251,13 +266,7 @@ export function Guidebook({
             </Button>
           </nav>
         </div>
-        {waiting && (
-          <div className="guidebook__leaf guidebook__page guidebook__waiting">
-            <PlaceWait of="code" className="guidebook__coming">
-              Opening the doors…
-            </PlaceWait>
-          </div>
-        )}
+        {wide && wait}
         {page && (
           <article
             ref={article}
