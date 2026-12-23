@@ -14,8 +14,9 @@ describe('the landing page FAQ', () => {
     expect(questions).toHaveLength(9);
   });
 
-  it.each(questions)('shows %s as a summary', (q) => {
-    expect(page).toContain(`<summary>${q}</summary>`);
+  it('shows each question as a summary', () => {
+    expect(questions).not.toEqual([]);
+    for (const q of questions) expect.soft(page, q).toContain(`<summary>${q}</summary>`);
   });
 
   it('has no more questions than copy.md', () => {
