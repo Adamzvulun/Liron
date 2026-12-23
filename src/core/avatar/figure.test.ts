@@ -1,10 +1,12 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { Figure } from './Figure.tsx';
+import { reloadIfStale } from '../staleTab.ts';
+import { Avatar } from './Avatar.tsx';
 import {
   paintFigure,
   paintPet,
+  petSide,
   type Body,
   type FigureShapes,
   type Head,
@@ -29,7 +31,9 @@ import pole from './parts/pole.json';
 import slim from './parts/slim.json';
 import { shapeStore, shapes, shapesOf } from './shapes.ts';
 
-// The figure dressed, colored and moving (#1054).
+// The figure dressed, colored and moving (#1054, #1039).
+vi.mock('../staleTab.ts', () => ({ reloadIfStale: vi.fn() }));
+
 const bodies: Record<Look['build'], Body> = { slim, average, broad };
 const got = (build: Look['build'] = 'average', pieces: FigureShapes['pieces'] = {}) => ({
   body: bodies[build],
@@ -188,7 +192,7 @@ describe('the figure (#1054)', () => {
   it('puts a pet beside the person, and draws it alone where the person would stand', () => {
     const fennec: Piece = { places, front: { top: [shape('M6 6z')] }, back: {} };
     const gear = { pet: 'fennec' };
-    const beside = '<g transform="translate(100 0)"><path d="M6 6z"';
+    const beside = '<g data-wear="fennec" transform="translate(100 0)"><path d="M6 6z"';
     expect(paint({ gear }, {}, { fennec })).toContain(beside);
     const [x = 0, y = 0] = average.sit.move;
     expect(paint({ gear }, { sit: true }, { fennec })).toContain(`translate(${100 - x} ${-y})`);
@@ -197,6 +201,90 @@ describe('the figure (#1054)', () => {
     expect(alone).toContain('M6 6z');
     expect(alone).not.toContain('translate(100 0)');
     expect(paintPet({ ...DEFAULT_LOOK, gear }, undefined)).toBe('');
+  });
+
+  it('marks what is worn in every layer, the pet drawn alone included', () => {
+    const robe: Piece = {
+      places,
+      front: { body: [shape('M1 1z')], armL: [shape('M2 2z')] },
+      back: {},
+    };
+    const fennec: Piece = { places, front: { top: [shape('M6 6z')] }, back: {} };
+    const gear = { torso: 'robe', pet: 'fennec' };
+    const svg = paint({ gear }, {}, { robe, fennec });
+    expect(svg.match(/<g data-wear="robe">/g)).toHaveLength(2);
+    expect(svg).toContain('<g data-wear="fennec"');
+    expect(paintPet({ ...DEFAULT_LOOK, gear }, fennec)).toContain('<g data-wear="fennec">');
+  });
+
+  it('leaves the hanging sleeve off the arm that holds the pole, and dresses the pole arm', () => {
+    const sleeve = [shape('M2 2z'), shape('M3 3z', 'wear_gold')];
+    const robe: Piece = {
+      places: { cloth: { color: '#112233' }, wear_gold: { color: '#445566' } },
+      front: { armL: sleeve, armR: [shape('M4 4z')] },
+      back: {},
+    };
+    const holding = paint({ gear: { torso: 'robe' } }, { pole: true }, { robe });
+    expect(holding).not.toContain('M2 2z');
+    expect(holding).toContain('M4 4z');
+    // The pole arm's shirt and cuff take the robe's cloth and trim.
+    const arm = (place: string) =>
+      first(pole.average.armL.shapes.filter((s) => s.place === place && s.light === 0)).d;
+    const fill = (d: string) => (holding.split(`d="${d}" fill="`)[1] ?? '').slice(0, 7);
+    // #112233 and #445566, in the light's own shade.
+    expect(fill(arm('shirt'))).toBe('#122335');
+    expect(fill(arm('cuff'))).toBe('#46586a');
+  });
+
+  it('stands the pet on the side of the empty hand, in both views', () => {
+    const held = (arm: 'armL' | 'armR'): Piece => ({
+      places,
+      front: { [arm]: [shape('M7 7z')] },
+      back: { [arm]: [shape('M7 7z')] },
+    });
+    const sides = (piece?: Piece) =>
+      (['front', 'back'] as const).map((side) => petSide(piece, 'average', side));
+    expect(sides()).toEqual([1, 1]);
+    expect(sides(held('armR'))).toEqual([-1, 1]);
+    expect(sides(held('armL'))).toEqual([1, -1]);
+    const fennec: Piece = { places, front: { top: [shape('M6 6z')] }, back: { top: [] } };
+    const gear = { hand: 'lamp', pet: 'fennec' };
+    expect(paint({ gear }, {}, { fennec, lamp: held('armR') })).toContain(
+      'data-wear="fennec" transform="translate(-100 0)"',
+    );
+  });
+
+  it('turns a limb the other way seen from behind, so a stride never crosses the legs', () => {
+    const [x, y] = average.legL.back.turn;
+    expect(paint({}, { side: 'back', turns: { legL: -14 } })).toContain(
+      `<g transform="rotate(14 ${x} ${y})">`,
+    );
+  });
+
+  it('leaves out the bare shapes a worn piece hides whole, in that view only', () => {
+    const tunic: Piece = {
+      places,
+      front: { body: [shape('M1 1z')] },
+      back: {},
+      covers: { average: { front: { body: [0] } } },
+    };
+    const gear = { torso: 'tunic' };
+    const under = `d="${first(average.body.front).d}"`;
+    expect(paint({})).toContain(under);
+    expect(paint({ gear }, {}, { tunic })).not.toContain(under);
+    const behind = `d="${first(average.body.back).d}"`;
+    expect(paint({ gear }, { side: 'back' }, { tunic })).toContain(behind);
+  });
+
+  it('draws each headscarf over long hair, in its own color', () => {
+    const hair = [...head.hairs.long.front, ...head.hairs.long.behind];
+    const drawn = SCARVES.map(({ id }) => {
+      const svg = paint({ hair: 'long', scarf: id });
+      expect(svg).toContain(first(head.scarf.front).d);
+      for (const { d } of hair) expect(svg).not.toContain(d);
+      return svg;
+    });
+    expect(new Set(drawn).size).toBe(SCARVES.length);
   });
 
   it('paints a saved look whose pieces have no shapes yet', () => {
@@ -222,8 +310,31 @@ describe('loading the shapes (#1054)', () => {
     whole(paintFigure(look, dressed(store.figure(look))));
     expect(paintFigure(look, dressed(store.figure(look)))).toContain('M8 8z');
     expect(logged).toHaveBeenCalled();
+    // A face can be anywhere, so it never takes the page down with unsaved work (staleTab.ts).
+    expect(reloadIfStale).not.toHaveBeenCalled();
     await store.load(shapesOf(look));
     expect(oud).toHaveBeenCalledTimes(2);
+    logged.mockRestore();
+  });
+
+  it('asks the server again for a shape it answered badly, and only once when it has it', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const asked = vi.fn((url: string) =>
+      Promise.resolve(
+        asked.mock.calls.length === 1
+          ? new Response('Not found', { status: 404 })
+          : new Response(JSON.stringify({ url })),
+      ),
+    );
+    vi.stubGlobal('fetch', asked);
+    await shapes.load(['staff']);
+    expect(shapes.ready(['staff'])).toBe(false);
+    await Promise.all([shapes.load(['staff']), shapes.load(['staff'])]);
+    await shapes.load(['staff']);
+    expect(asked).toHaveBeenCalledTimes(2);
+    expect(asked.mock.calls[1]?.[0]).toMatch(/pieces\/staff[^/]*\.json$/);
+    expect(shapes.ready(['staff'])).toBe(true);
+    vi.unstubAllGlobals();
     logged.mockRestore();
   });
 
@@ -237,10 +348,16 @@ describe('loading the shapes (#1054)', () => {
   });
 
   it('keeps an empty box of the final size, then paints the next figure at once', async () => {
-    const draw = () => renderToStaticMarkup(createElement(Figure, { look: DEFAULT_LOOK }));
+    const draw = () => renderToStaticMarkup(createElement(Avatar, { look: DEFAULT_LOOK }));
     const empty = draw();
     expect(empty).toMatch(/^<svg [^>]*viewBox="0 0 200 330"[^>]*><\/svg>$/);
+    // The server, answering from the repo.
+    vi.stubGlobal('fetch', (url: string) => {
+      const part = url.includes('/head.') ? head : url.includes('/average.') ? average : undefined;
+      return Promise.resolve(new Response(JSON.stringify(part ?? { places, front: {}, back: {} })));
+    });
     await shapes.load(shapesOf(DEFAULT_LOOK));
+    vi.unstubAllGlobals();
     whole(draw());
     expect(draw()).not.toBe(empty);
   });

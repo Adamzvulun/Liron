@@ -3,11 +3,11 @@
 // stage, the figure walks where you tap, around the furniture, with its pet behind it, and the
 // view follows it. walk.ts says where everything is; here it is put on the page.
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { Figure } from '../../avatar/Figure.tsx';
+import { Avatar } from '../../avatar/Avatar.tsx';
 import { paintPet } from '../../avatar/figure.ts';
 import type { Look } from '../../avatar/looks.ts';
 import { AVATAR_BOX } from '../../avatar/paint.ts';
-import { shapes } from '../../avatar/shapes.ts';
+import { shapes, useShapes } from '../../avatar/shapes.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Reload } from '../../ui/Reload.tsx';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
@@ -194,20 +194,11 @@ export function CornerRoom({
     run();
   };
 
-  // The pet is painted apart from the figure, a square behind, once its shapes are in.
+  // The pet is painted apart from the figure, a square behind, once its shapes are in; a failed
+  // file is asked for again, as the figure's are.
   const petId = look.gear.pet;
-  const [petIn, setPetIn] = useState('');
-  useEffect(() => {
-    let live = true;
-    if (petId) void shapes.load([petId]).then(() => live && setPetIn(petId));
-    return () => {
-      live = false;
-    };
-  }, [petId]);
-  const petArt =
-    petId && (petIn === petId || shapes.ready([petId]))
-      ? paintPet(look, shapes.piece(petId), seen.petFacing)
-      : '';
+  useShapes(petId ? [petId] : []);
+  const petArt = petId ? paintPet(look, shapes.piece(petId), seen.petFacing) : '';
 
   const tap = (e: MouseEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -367,7 +358,7 @@ export function CornerRoom({
                   <g
                     transform={`translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE})`}
                   >
-                    <Figure
+                    <Avatar
                       look={look}
                       {...seen.facing}
                       shadow={false}

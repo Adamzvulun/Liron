@@ -43,7 +43,7 @@ Ranks are a ladder: you take them in order. A rank's conditions are shown before
 - **Writing by hand:** the slate saves each passed letter in a new list in your progress (`written`), so the rank can count it. The slate's check is rough, so a letter counts the first time you pass it from memory; it is never taken away.
 
 ## 4. Rank gear
-One piece for each rank you can reach now, painted like the other gear (`src/core/avatar/paint.ts`). It is never sold in the Market or dropped by chests:
+One piece for each rank you can reach now, drawn like the other gear (`src/core/avatar/pieces/`). It is never sold in the Market or dropped by chests:
 
 | Rank | Gear (my call) | Slot |
 |---|---|---|
