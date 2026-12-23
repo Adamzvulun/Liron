@@ -66,15 +66,19 @@ test('the figure walks where you tap, and the view follows it on a phone', async
 
 test('there is no layer for the room, and the way back leads to the house', async ({ page }) => {
   await open(page);
+  // The room is all in first: the loading words leaving between evaluateAll’s two steps (find,
+  // then read) read as blank styles, and were counted as a layer.
+  await expect(page.locator('.corner__loading')).toHaveCount(0);
   expect(
-    await page.locator('.corner *').evaluateAll(
-      (all) =>
-        all.filter((el) => {
-          const s = getComputedStyle(el);
-          return s.willChange !== 'auto' || s.filter !== 'none' || s.mixBlendMode !== 'normal';
-        }).length,
+    await page.locator('.corner *').evaluateAll((all) =>
+      all.flatMap((el) => {
+        const s = getComputedStyle(el);
+        return s.willChange !== 'auto' || s.filter !== 'none' || s.mixBlendMode !== 'normal'
+          ? [[el.outerHTML.slice(0, 120), s.willChange, s.filter, s.mixBlendMode]]
+          : [];
+      }),
     ),
-  ).toBe(0);
+  ).toEqual([]);
   await page.getByRole('link', { name: '← Back to your house' }).click();
   await expect(page).toHaveURL(/\/house$/);
   await expect(page.locator('.room__stage')).toBeVisible();
