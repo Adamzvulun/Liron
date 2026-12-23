@@ -1,19 +1,42 @@
 /* The landing page (design: docs/design/landing/proposals/c-tour.html). Plain CSS, so the
-   CSP's style-src 'self' holds. The first screen is a viewer of the city; below it a trail of
+   CSP's style-src 'self' holds; the
+   boards are the app's dark wood ones, flat drawings in nine slices (#1048). The first screen is a viewer of the city; below it a trail of
    waymarks runs down a dark page, each stop with a hanging signboard, and Nour walks it. */
-@import '@fontsource/cinzel/700.css';
 @import '@fontsource/alegreya-sans/400.css';
-@import '@fontsource/alegreya-sans/400-italic.css';
 @import '@fontsource/alegreya-sans/700.css';
 @import '../src/core/theme.css';
 
 :root {
   --night-wood: #3b2416;
   --night: #24150c;
-  --panel: #4a2e1b;
   --soft: #e3cfa8;
   --muted: #5c4433;
   --wax: #9a2f1f;
+  --font-display: 'Rakkas', 'Rakkas stand-in', serif;
+  --font-ui: 'Alegreya Sans', 'Alegreya stand-in', system-ui, sans-serif;
+}
+
+/* A font the device has, shrunk to our fonts' width, so no line breaks anew when ours arrive
+   (#1048). The line-heights set below do the same for height. */
+@font-face {
+  font-family: 'Rakkas stand-in';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  font-weight: 100 900;
+  size-adjust: 90%;
+}
+
+@font-face {
+  font-family: 'Alegreya stand-in';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  font-weight: 100 500;
+  size-adjust: 87%;
+}
+
+@font-face {
+  font-family: 'Alegreya stand-in';
+  src: local('Arial Bold'), local('Liberation Sans Bold'), local('Roboto Bold');
+  font-weight: 600 900;
+  size-adjust: 87%;
 }
 
 *,
@@ -42,8 +65,8 @@ img {
 h1,
 h2,
 h3 {
-  font-family: 'Cinzel', serif;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-weight: 400;
   line-height: 1.12;
   margin: 0;
   text-wrap: balance;
@@ -95,6 +118,8 @@ a {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   padding-block: 20px;
 }
 
@@ -102,15 +127,13 @@ a {
   display: flex;
   align-items: center;
   gap: 10px;
-  font:
-    700 1.25rem 'Cinzel',
-    serif;
+  font: 400 1.8rem / 1.48 var(--font-display);
   text-decoration: none;
   color: var(--brass);
 }
 
 .mark svg {
-  width: 20px;
+  width: 24px;
 }
 
 /* Sign in: a quiet button, but one you can find. */
@@ -118,16 +141,17 @@ a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 8px 18px;
-  border: 2px solid var(--brass);
-  border-radius: 10px;
+  padding: 8px 12px;
+  border: solid transparent;
+  border-width: 0 9px;
+  border-image: url('../src/core/art/button-plain.svg') 28 fill / 9px;
   color: var(--vellum);
   font-weight: 700;
   text-decoration: none;
 }
 
 .signin:hover {
-  background: #e8a93a22;
+  filter: brightness(1.15);
 }
 
 .hero {
@@ -139,7 +163,8 @@ a {
 }
 
 h1 {
-  font-size: clamp(2rem, 3.8vw, 3rem);
+  font-size: clamp(2.7rem, 4.9vw, 4.1rem);
+  line-height: 1;
 }
 
 .lead {
@@ -152,19 +177,20 @@ h1 {
   display: inline-block;
   min-height: 48px;
   margin-top: 24px;
-  padding: 12px 26px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--brass);
+  padding: 12px 20px;
+  border: solid transparent;
+  border-width: 0 9px;
+  border-image: url('../src/core/art/button-main.svg') 28 fill / 9px;
+  /* The board's own gold, inside its cut corners: what a contrast checker can read. */
+  background: var(--gold) content-box;
   color: var(--ink);
   font: 700 1.15rem var(--font-ui);
   text-decoration: none;
-  box-shadow: 0 3px 0 #9b6a1c;
   cursor: pointer;
 }
 
 .btn:hover {
-  background: var(--lamplight);
+  filter: brightness(1.07);
 }
 
 .btn[hidden] {
@@ -178,11 +204,9 @@ h1 {
 }
 
 .viewer {
-  border: 3px solid var(--brass);
-  border-radius: 16px;
-  background: var(--panel);
-  padding: 10px;
-  box-shadow: 0 20px 50px #0006;
+  border: 14px solid transparent;
+  border-image: url('../src/core/art/board.svg') 28 fill / 14px;
+  padding: 2px;
 }
 
 /* The four places sit on top of each other; the one on show fades in over the last. */
@@ -206,11 +230,12 @@ h1 {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  border-radius: 9px;
+  outline: 3px solid var(--board-line);
+  outline-offset: -1px;
 }
 
 .pane figcaption {
-  padding: 12px 6px 4px;
+  padding: 14px 4px 4px;
   color: var(--soft);
   font-size: 1.05rem;
 }
@@ -233,12 +258,12 @@ h1 {
 .tab {
   flex: 1 1 auto;
   min-height: 44px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 8px;
+  padding: 8px 0;
+  border: solid transparent;
+  border-width: 0 9px;
   background: transparent;
   color: var(--soft);
-  font: 700 1rem var(--font-ui);
+  font: 400 1.15rem / 1.48 var(--font-display);
   cursor: pointer;
 }
 
@@ -247,23 +272,13 @@ h1 {
 }
 
 .tab[aria-selected='true'] {
-  background: var(--vellum);
-  color: var(--ink);
+  border-image: url('./img/board-red.svg') 28 fill / 9px;
+  color: var(--vellum);
 }
 
 /* ---------- below the first screen: the trail ---------- */
 .band {
-  background:
-    radial-gradient(40% 25% at 85% 18%, #e8a93a18, transparent),
-    radial-gradient(40% 25% at 12% 62%, #e8a93a12, transparent),
-    repeating-linear-gradient(
-      90deg,
-      #ffffff04 0 2px,
-      transparent 2px 9px,
-      #00000018 9px 10px,
-      transparent 10px 23px
-    ),
-    var(--night);
+  background: var(--night) url('./img/planks-dark.svg');
   padding-block: 16px 40px;
 }
 
@@ -278,7 +293,8 @@ h1 {
   left: 46px;
   top: 0;
   bottom: 0;
-  border-left: 4px dashed #e8a93a50;
+  width: 4px;
+  background: repeating-linear-gradient(#a87a34 0 14px, transparent 14px 24px);
 }
 
 .leg {
@@ -305,15 +321,10 @@ h1 {
 .sign {
   position: relative;
   display: inline-block;
-  padding: 8px 22px 10px;
-  background: linear-gradient(#7a4a26, #5a3418);
-  border: 3px solid #2a170b;
-  border-radius: 8px;
-  box-shadow:
-    inset 0 0 0 2px var(--brass),
-    0 6px 0 #1a0d05;
-  font-size: clamp(1.3rem, 2.4vw, 1.7rem);
-  text-shadow: 0 2px 0 #2a170b;
+  padding: 0 14px;
+  border: 14px solid transparent;
+  border-image: url('../src/core/art/button-plain.svg') 28 fill / 14px;
+  font-size: clamp(1.6rem, 2.8vw, 2.15rem);
   transform-origin: 50% -30px;
 }
 
@@ -321,18 +332,21 @@ h1 {
 .sign::after {
   content: '';
   position: absolute;
-  top: -30px;
-  width: 4px;
-  height: 28px;
-  background: repeating-linear-gradient(#c9a35a 0 5px, #6b5430 5px 7px);
+  top: -46px;
+  width: 7px;
+  height: 38px;
+  background: #c9a35a url('./img/rope.svg');
+  border: solid var(--board-line);
+  border-width: 0 2px;
+  box-sizing: content-box;
 }
 
 .sign::before {
-  left: 24px;
+  left: 14px;
 }
 
 .sign::after {
-  right: 24px;
+  right: 14px;
 }
 
 /* Nour's line at each stop, beside the signboard, never over the text. */
@@ -378,7 +392,7 @@ h1 {
 }
 
 .leg.is-here .stone {
-  filter: drop-shadow(0 0 10px var(--lamplight)) brightness(1.15);
+  filter: brightness(1.25);
 }
 
 .leg__body {
@@ -394,9 +408,9 @@ h1 {
     linear-gradient(transparent 95%, #d9c08f 95%) 0 18px / 100% 2.1em,
     var(--parchment);
   color: var(--ink);
-  border-radius: 4px;
+  border: 3px solid var(--board-line);
   rotate: -0.8deg;
-  box-shadow: 0 14px 30px #0009;
+  box-shadow: 7px 8px 0 #0005;
 }
 
 .letter p {
@@ -406,12 +420,7 @@ h1 {
 
 .letter .by {
   margin-top: 10px;
-  font-style: italic;
-  color: var(--muted);
-}
-
-.letter .by::before {
-  content: '— ';
+  font: 400 1.7rem / 1.48 var(--font-display);
 }
 
 .seal {
@@ -446,19 +455,17 @@ h1 {
   grid-row: span 2;
   width: 64px;
   height: 64px;
-  filter: drop-shadow(0 4px 0 #0006);
 }
 
 .diff dt {
-  font-weight: 700;
-  font-size: 1.12rem;
+  font: 400 1.45rem/1.15 var(--font-display);
   color: var(--brass);
 }
 
 .diff dd {
   margin: 0;
   color: var(--soft);
-  font-size: 1.02rem;
+  font-size: 1.08rem;
 }
 
 /* Join: the notice board, with notes pinned to it. */
@@ -468,14 +475,11 @@ h1 {
   gap: 28px;
   max-width: 940px;
   padding: 30px 26px 26px;
-  background:
-    radial-gradient(#00000026 1px, transparent 1.6px) 0 0 / 7px 7px,
-    #8a5a32;
-  border: 12px solid #4a2a12;
-  border-radius: 6px;
+  background: #8a5a32 url('./img/cork.svg');
+  border: 12px solid #5a3418;
   box-shadow:
-    0 0 0 3px #2a170b,
-    0 20px 40px #0008;
+    0 0 0 4px var(--board-line),
+    inset 0 0 0 3px var(--board-line);
 }
 
 .notes {
@@ -489,8 +493,9 @@ h1 {
   padding: 24px 24px 22px;
   background: var(--vellum);
   color: var(--ink);
+  border: 2.5px solid var(--board-line);
   rotate: 0.5deg;
-  box-shadow: 0 8px 16px #0006;
+  box-shadow: 5px 6px 0 #0004;
 }
 
 .sheet--wanted {
@@ -517,12 +522,17 @@ h1 {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #ff8a70, var(--wax));
-  box-shadow: 0 3px 3px #0006;
+  background: #c6503d;
+  border: 2.5px solid var(--board-line);
+}
+
+/* The lamplit ring is lost on cream. */
+.sheet :focus-visible {
+  outline-color: var(--ink);
 }
 
 .sheet h3 {
-  font-size: 1.3rem;
+  font-size: 1.65rem;
 }
 
 .sheet p,
@@ -571,9 +581,9 @@ textarea {
   padding: 10px 12px;
   font: 400 1.05rem var(--font-ui);
   color: var(--ink);
-  background: #fff;
-  border: 2px solid #b79d72;
-  border-radius: 8px;
+  background: #fffaf0;
+  border: 2.5px solid var(--ink);
+  border-radius: 0;
 }
 
 textarea {
@@ -593,7 +603,7 @@ textarea {
   width: 24px;
   height: 24px;
   margin-top: 2px;
-  accent-color: var(--wax);
+  accent-color: var(--teal);
 }
 
 .actions .btn {
@@ -619,10 +629,10 @@ textarea {
 .window {
   max-width: 900px;
   padding: 44px 30px 18px;
-  background: radial-gradient(70% 60% at 50% 0%, #e8a93a1f, transparent), #2f1c10;
-  border: 3px solid var(--brass);
-  border-radius: 140px 140px 12px 12px / 56px 56px 12px 12px;
-  box-shadow: 0 0 60px #e8a93a22;
+  background: var(--night-wood);
+  border: 4px solid var(--brass);
+  border-radius: 140px 140px 0 0 / 56px 56px 0 0;
+  outline: 4px solid var(--board-line);
 }
 
 .faq__tools {
@@ -632,22 +642,21 @@ textarea {
 .btn--small {
   min-height: 44px;
   margin: 0 0 8px;
-  padding: 8px 16px;
+  padding: 8px 12px;
+  border-image-source: url('../src/core/art/button-plain.svg');
+  background: none;
   font-size: 1rem;
-  background: transparent;
   color: var(--vellum);
-  border: 2px solid var(--brass);
-  box-shadow: none;
-}
-
-.btn--small:hover {
-  background: #e8a93a22;
 }
 
 /* Hear W: a Morse letter played on tap, under its medallion (#701). */
 .hear {
   display: block;
   margin: 10px 0 0;
+}
+
+.hear span {
+  white-space: nowrap;
 }
 
 .faq {
@@ -657,7 +666,7 @@ textarea {
 
 details {
   break-inside: avoid;
-  border-bottom: 1px solid #5a3d27;
+  border-bottom: 2px dashed var(--board-dash);
   padding-block: 11px;
 }
 
@@ -681,7 +690,6 @@ summary::before {
 details:hover summary::before,
 details[open] summary::before {
   color: var(--lamplight);
-  text-shadow: 0 0 8px var(--lamplight);
 }
 
 details p {
@@ -713,6 +721,9 @@ details p {
   /* Clip only up and down, so the lit line stops at the trail's ends but Nour's focus ring shows. */
   overflow-x: visible;
   overflow-y: clip;
+  /* Nour passes in front of the waymarks, and the strip itself takes no taps. */
+  z-index: 2;
+  pointer-events: none;
 }
 
 .guide {
@@ -728,7 +739,6 @@ details p {
   bottom: 50%;
   height: 20000px; /* longer than any trail; the rail clips it */
   border-left: 4px solid var(--brass);
-  box-shadow: 0 0 12px #ffd36b88;
 }
 
 .guide[hidden] {
@@ -742,8 +752,9 @@ details p {
   padding: 0;
   border: 0;
   border-radius: 12px;
-  background: radial-gradient(closest-side at 18% 18%, #ffd36b55, transparent) no-repeat;
+  background: none;
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .guide img {
@@ -910,7 +921,13 @@ details p {
   }
 
   .window {
-    border-radius: 80px 80px 12px 12px / 36px 36px 12px 12px;
+    border-radius: 80px 80px 0 0 / 36px 36px 0 0;
+  }
+
+  .sign::before,
+  .sign::after {
+    top: -38px;
+    height: 30px;
   }
 
   .trail {
@@ -966,10 +983,48 @@ details p {
   .sheet--wanted {
     rotate: -1deg;
   }
+}
+
+/* High contrast paints words in the system's colors but leaves drawings, and shows transparent
+   borders (as in ui/button.css). The border shorthand drops the drawing. */
+@media (forced-colors: active) {
+  .btn {
+    border: 2px solid ButtonBorder;
+  }
+
+  .signin {
+    border: 2px solid LinkText;
+  }
+
+  .viewer {
+    border: 2px solid CanvasText;
+    padding: 12px;
+  }
+
+  .sign {
+    border: 2px solid CanvasText;
+    padding: 12px 26px;
+  }
 
   .tab {
-    font-size: 0.95rem;
-    padding: 8px;
+    border: 0;
+    padding-inline: 9px;
+  }
+
+  .tab[aria-selected='true'] {
+    border: 3px solid Highlight;
+    padding: 5px 6px;
+  }
+
+  .band,
+  .board,
+  .letter {
+    background-image: none;
+  }
+
+  .sign::before,
+  .sign::after {
+    display: none;
   }
 }
 
@@ -988,7 +1043,9 @@ details p {
   .rail,
   .tabs,
   .say,
-  .stone {
+  .stone,
+  .sign::before,
+  .sign::after {
     display: none;
   }
 
@@ -1000,6 +1057,20 @@ details p {
     color: #000;
     box-shadow: none;
     text-shadow: none;
+    outline: none;
+  }
+
+  /* A drawn board prints even when backgrounds don't, and would sit black under black words. */
+  .viewer,
+  .sign,
+  .signin,
+  .btn {
+    border-image-source: none;
+  }
+
+  /* Without its drawing, the gold fills the whole button again, not only behind the words. */
+  .btn {
+    background-clip: padding-box;
   }
 
   .trail::before {
