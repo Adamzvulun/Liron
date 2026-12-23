@@ -152,32 +152,6 @@
   }
 }
 
-/* A computer's bar lies over the low friends' feet (third, fourth, seventh, eighth): their names
-   go up, and every name is drawn over whoever stands near. Picture units, so at any size. */
-.city:not(.city--pan) .city__friend-name {
-  z-index: 1;
-}
-
-.city:not(.city--pan) .city__friend:nth-child(3 of .city__friend) .city__friend-name,
-.city:not(.city--pan) .city__friend:nth-child(7 of .city__friend) .city__friend-name,
-.city:not(.city--pan) .city__friend:nth-child(4 of .city__friend) .city__friend-name,
-.city:not(.city--pan) .city__friend:nth-child(8 of .city__friend) .city__friend-name {
-  bottom: 100%;
-}
-
-/* The eighth stands just in front of Nour: its name starts clear of her face, and the fourth's,
-   beside it, moves the same way to leave the room. */
-.city:not(.city--pan) .city__friend:nth-child(4 of .city__friend) .city__friend-name,
-.city:not(.city--pan) .city__friend:nth-child(8 of .city__friend) .city__friend-name {
-  translate: 14px 0;
-}
-
-/* The fifth and sixth stand just behind the first two: their names step to the right. */
-.city:not(.city--pan) .city__friend:nth-child(5 of .city__friend) .city__friend-name,
-.city:not(.city--pan) .city__friend:nth-child(6 of .city__friend) .city__friend-name {
-  translate: 0 0;
-}
-
 /* Nothing to say yet, or the roads failed to load. */
 .city--pan .square-next:not(.is-in) {
   visibility: hidden;

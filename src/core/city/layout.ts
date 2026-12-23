@@ -71,6 +71,15 @@ export const AVATAR_SPOT = { ...stands(SQUARE.you), scale: 0.62 };
  * most eight, so the square stays inside the speed budget (fellowship-build.md §5).
  */
 export const FRIEND_SPOTS = SQUARE.friends.map(stands);
+/**
+ * The same eight on a computer, where the Next bar lies over the square's foot (#1010): two
+ * staggered rows each side, nobody's name low enough to meet the bar. The front row comes first,
+ * so the back row is painted after it and no name is hidden. The picture has nobody in it.
+ */
+export const WIDE_FRIEND_SPOTS = [
+  ...[830, 1337, 680, 1487].map((x) => ({ x, feetY: 808 })),
+  ...[905, 1262, 755, 1412].map((x) => ({ x, feetY: 770 })),
+];
 export const FRIEND_SCALE = 0.54;
 
 /** Where Nour, the lamplighter, stands (the-guide.md §2, #406): beside the player. */

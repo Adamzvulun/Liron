@@ -458,6 +458,47 @@ for (const [width, height] of [
       placed.push(t);
     }
     expect(covered).toEqual([]);
+    // Nour’s face, the middle of the upper half of their figure, is never under a name.
+    const nour = await box(page.locator('.city__nour'));
+    for (const t of placed.slice(1)) {
+      const side = (nour.right - nour.x) * 0.3;
+      const onFace =
+        t.x < nour.right - side &&
+        t.right > nour.x + side &&
+        t.y < (nour.y + nour.bottom) / 2 &&
+        t.bottom > nour.y;
+      expect(onFace, `${t.name} is over Nour’s face`).toBe(false);
+    }
+    for (const sign of await page.locator('.city__plaque').all()) {
+      const s = await box(sign);
+      for (const t of placed.slice(1)) {
+        const hides = t.x < s.right && t.right > s.x && t.y < s.bottom && t.bottom > s.y;
+        expect(hides, `${t.name} is over ${await sign.textContent()}`).toBe(false);
+      }
+    }
+    // A name is on its own friend: centered on the figure, and no other friend’s feet are nearer.
+    const stray = await page.evaluate(() => {
+      const friends = [...document.querySelectorAll('.city__friend')].map((f) => {
+        const figure = (f.querySelector('svg') as Element).getBoundingClientRect();
+        const tag = (f.querySelector('.city__friend-name') as Element).getBoundingClientRect();
+        return {
+          name: f.textContent,
+          figure,
+          x: tag.left + tag.width / 2,
+          y: tag.top + tag.height / 2,
+          // The feet are 300 of the figure’s 320 units down (AVATAR_BOX).
+          feet: { x: figure.left + figure.width / 2, y: figure.top + (figure.height * 300) / 320 },
+        };
+      });
+      return friends
+        .filter((f) => {
+          const far = (o: (typeof friends)[number]) => Math.hypot(f.x - o.feet.x, f.y - o.feet.y);
+          const onFigure = f.x >= f.figure.left && f.x <= f.figure.right;
+          return !onFigure || friends.some((o) => o !== f && far(o) <= far(f));
+        })
+        .map((f) => f.name);
+    });
+    expect(stray).toEqual([]);
   });
 }
 
@@ -547,6 +588,37 @@ for (const [width, height] of [
         s.x < card.right && s.right > card.x && s.y < card.bottom && s.bottom > card.y;
       expect(covered, `the card covers ${await sign.textContent()}`).toBe(false);
     }
+  });
+}
+
+for (const [width, height] of [
+  [640, 360],
+  [844, 390],
+] as const) {
+  test(`at ${width}x${height} Nour’s card never covers what she points at`, async ({ page }) => {
+    test.skip(onPhone(), 'the size is set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page, { morse: { unlocked: 3, runs: 2 } }, { guideSeen: [] });
+    await page.goto('/');
+    const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
+    const next = nour.getByRole('button', { name: 'Next' });
+    const clearOf = async (target: string) => {
+      const card = await box(nour);
+      for (const thing of await page.locator(target).all()) {
+        const s = await box(thing);
+        const covered =
+          s.x < card.right && s.right > card.x && s.y < card.bottom && s.bottom > card.y;
+        expect.soft(covered, `the card covers ${await thing.textContent()}`).toBe(false);
+      }
+    };
+    await expect(nour.getByRole('status')).toHaveText(/what to do next/);
+    await clearOf('.square-next');
+    await next.click();
+    await expect(nour.getByRole('status')).toHaveText(/your level/);
+    await clearOf('.hud__player, .hud__purse');
+    await next.click();
+    await expect(nour.getByRole('status')).toHaveText(/Every building/);
+    await clearOf('.city__plaque');
   });
 }
 

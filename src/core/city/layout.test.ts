@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { placeAt, stageFit } from './layout.ts';
+import {
+  AVATAR_SPOT,
+  FRIEND_SPOTS,
+  NOUR_SPOT,
+  placeAt,
+  stageFit,
+  WIDE_FRIEND_SPOTS,
+} from './layout.ts';
 
 const visible = (w: number, h: number) => {
   const { scale, x, y } = stageFit(w, h);
@@ -69,5 +76,39 @@ describe('the walk to a door (task 4.6)', () => {
       ]),
     ).toEqual({ dx: -20, dy: -40 });
     expect(stepToward([])).toEqual({ dx: 0, dy: 0 });
+  });
+});
+
+describe('where friends stand on a computer', () => {
+  type Box = { left: number; right: number; top: number; bottom: number };
+  const box = (x: number, width: number, top: number, bottom: number): Box => ({
+    left: x - width / 2,
+    right: x + width / 2,
+    top,
+    bottom,
+  });
+  const meet = (a: Box, b: Box) =>
+    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  // In the picture’s units: a name of 12 letters under the boots, and the figure as painted.
+  const names = WIDE_FRIEND_SPOTS.map((s) => box(s.x, 122, s.feetY + 4, s.feetY + 35));
+  const figures = WIDE_FRIEND_SPOTS.map((s) => box(s.x, 70, s.feetY - 135, s.feetY));
+
+  it('has a spot for each friend', () => {
+    expect(WIDE_FRIEND_SPOTS).toHaveLength(FRIEND_SPOTS.length);
+  });
+
+  it('keeps every name above the Next bar, which starts no higher than 850', () => {
+    expect(Math.max(...names.map((n) => n.bottom))).toBeLessThanOrEqual(850);
+  });
+
+  it('keeps every name clear of the others, of you, of Nour and of whoever is painted later', () => {
+    const you = box(AVATAR_SPOT.x, 70, AVATAR_SPOT.feetY - 155, AVATAR_SPOT.feetY);
+    const nour = box(NOUR_SPOT.x, 70, NOUR_SPOT.feetY - 145, NOUR_SPOT.feetY);
+    const hidden = names.flatMap((name, i) =>
+      [...names.slice(i + 1), ...figures.slice(i + 1), you, nour]
+        .filter((other) => meet(name, other))
+        .map(() => i),
+    );
+    expect(hidden).toEqual([]);
   });
 });

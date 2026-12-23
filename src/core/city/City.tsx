@@ -10,6 +10,7 @@ import {
   AVATAR_SPOT,
   FRIEND_SCALE,
   FRIEND_SPOTS,
+  WIDE_FRIEND_SPOTS,
   NOUR_SPOT,
   stageFit,
   stepToward,
@@ -272,11 +273,9 @@ export function City({
           })}
           {event && <Bunting name={event.name} colors={event.colors} />}
           {friends.slice(0, FRIEND_SPOTS.length).map((f, i) => {
-            const spot = FRIEND_SPOTS[i] as (typeof FRIEND_SPOTS)[number];
-            // A computer's Next bar lies over the square's foot (#1010): nobody stands lower than
-            // 905, and the low row's names go up over them (next-bar.css). The picture has
-            // nobody in it, so nothing drawn moves.
-            const feetY = pan ? spot.feetY : Math.min(spot.feetY, 905);
+            const spot = (pan ? FRIEND_SPOTS : WIDE_FRIEND_SPOTS)[
+              i
+            ] as (typeof FRIEND_SPOTS)[number];
             return (
               <Link
                 key={f.id}
@@ -285,7 +284,7 @@ export function City({
                 aria-label={`${f.name}, a friend: visit their house`}
                 style={{
                   left: spot.x - (AVATAR_BOX.width / 2) * FRIEND_SCALE,
-                  top: feetY - AVATAR_BOX.feetY * FRIEND_SCALE,
+                  top: spot.feetY - AVATAR_BOX.feetY * FRIEND_SCALE,
                 }}
               >
                 <Avatar
