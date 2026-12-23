@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts';
+import { openStation } from './inn.ts';
 import { deckWord, listenForAudio, played, signedIn, type SubjectCall } from './fake-supabase.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import mak from '../../content/arabic/maknuune-words.json' with { type: 'json' };
@@ -24,12 +25,11 @@ test.describe('Arabic word lessons (#160)', () => {
   test('are locked until the Painted Sign is passed', async ({ page }) => {
     await signedIn(page, [], [], { lesson: 3 }, WORDS);
     await page.goto('/caravanserai');
-    await expect(
-      page.getByText('Opens at step 25 · The Innkeeper’s Table').filter({ visible: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: /The innkeeper’s table/ }).filter({ visible: true }),
-    ).toHaveCount(0);
+    // Its sign says what opens it, and a press says the same instead of opening it.
+    await openStation(page, 'Common room', /The innkeeper’s table/);
+    const panel = page.getByRole('dialog', { name: 'The innkeeper’s table' });
+    await expect(panel).toContainText('Opens at step 25 · The Innkeeper’s Table');
+    await panel.getByRole('button', { name: 'Close' }).click();
     // Asked for by address, the shut table says so on a wooden board, not bare on the wall.
     await page.goto('/caravanserai?open=words');
     const shut = page.getByText(/opens once you’re a guest of the house/);
@@ -126,10 +126,7 @@ test.describe('Arabic word lessons (#160)', () => {
     const calls: SubjectCall[] = [];
     await signedIn(page, [], calls, GUEST, ROWS);
     await page.goto('/caravanserai');
-    await page
-      .getByRole('button', { name: /The innkeeper’s table/ })
-      .filter({ visible: true })
-      .click();
+    await openStation(page, 'Common room', /The innkeeper’s table/);
     await expect(page.getByRole('heading', { name: 'Hello, me and you' })).toBeVisible();
     await page.goto('/caravanserai?open=words&run=short');
     await page.getByRole('button', { name: 'Start a session' }).click();

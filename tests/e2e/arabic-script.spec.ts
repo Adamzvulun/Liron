@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { openStation } from './inn.ts';
 import {
   GREETINGS,
   lessonWord,
@@ -43,7 +44,7 @@ test.describe('Arabic script lessons (#38–#41)', () => {
     const calls: SubjectCall[] = [];
     await signedIn(page, [], calls, null, WORDS);
     await page.goto('/caravanserai');
-    await page.getByRole('button', { name: /The scribe’s table/ }).click();
+    await openStation(page, 'Courtyard', /The scribe’s table/);
 
     // Meet: each of lesson 1's five letters, with its Hebrew bridge and four shapes.
     await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
@@ -90,34 +91,6 @@ test.describe('Arabic script lessons (#38–#41)', () => {
     expect([...skills].sort()).toEqual(['listen', 'read']);
   });
 
-  test('no plaque covers the questline scroll on desktop (UX review H3)', async ({ page }) => {
-    test.skip(
-      test.info().project.name !== 'desktop',
-      'the scroll only hangs in the wide courtyard',
-    );
-    for (const [width, height] of [
-      [1280, 720],
-      [1366, 768],
-      [1920, 1080],
-    ] as const) {
-      await page.setViewportSize({ width, height });
-      await signedIn(page, []);
-      await page.goto('/caravanserai');
-      const scroll = await page.getByRole('region', { name: 'Main questline' }).boundingBox();
-      expect(scroll).not.toBeNull();
-      for (const plaque of await page.locator('.khan__plaque').all()) {
-        const p = await plaque.boundingBox();
-        if (!p || !scroll) continue;
-        const overlaps =
-          p.x < scroll.x + scroll.width &&
-          scroll.x < p.x + p.width &&
-          p.y < scroll.y + scroll.height &&
-          scroll.y < p.y + p.height;
-        expect(overlaps, `${await plaque.textContent()} at ${width}×${height}`).toBe(false);
-      }
-    }
-  });
-
   test('says so when the deck isn’t loaded', async ({ page }) => {
     await signedIn(page, [], [], null, []);
     await page.goto('/caravanserai?open=lesson');
@@ -135,10 +108,10 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
     const done = { lesson: 8, streak: 0, met: [], done: true, sessions: 20 };
     await signedIn(page, [], calls, done, WORDS);
     await page.goto('/caravanserai');
-    await expect(page.getByRole('img', { name: '8 of 8 milestones lit' })).toBeAttached();
-    await expect(page.getByLabel('Your standing in the house')).toContainText('Stranger');
+    await expect(page.getByText(/\b8 of 8 milestones\b/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Your rank:\s*Stranger$/ })).toBeVisible();
 
-    await page.getByRole('button', { name: /Read The Painted Sign/ }).click();
+    await openStation(page, 'Courtyard', /^(Read )?The Painted Sign/);
     await page.getByRole('button', { name: 'Read the sign' }).click();
     await expect(page.getByText(/^Read · 1 of /)).toBeVisible();
     for (let i = 0; i < 40; i++) {
@@ -162,7 +135,7 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
     const state = { lesson: 4, streak: 0, met: [], done: false, sessions: 4 };
     await signedIn(page, [], calls, state, WORDS);
     await page.goto('/caravanserai');
-    await page.getByRole('button', { name: /The storyteller/ }).click();
+    await openStation(page, 'Common room', /The storyteller/);
     const latin = page.getByLabel(/show Latin letters instead of recordings/);
     await expect(latin).not.toBeChecked();
     await page.getByRole('button', { name: 'Begin' }).click();
@@ -184,7 +157,7 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
 
     // Back at the start, choose Latin: it's saved with your progress.
     await page.goto('/caravanserai');
-    await page.getByRole('button', { name: /The storyteller/ }).click();
+    await openStation(page, 'Common room', /The storyteller/);
     await page.getByLabel(/show Latin letters instead of recordings/).check();
     await expect
       .poll(() =>
@@ -204,7 +177,7 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
     const state = { lesson: 6, streak: 0, met: [], done: false, sessions: 6 };
     await signedIn(page, [], calls, state, WORDS);
     await page.goto('/caravanserai');
-    await page.getByRole('button', { name: /The storyteller/ }).click();
+    await openStation(page, 'Common room', /The storyteller/);
     await page.getByRole('button', { name: 'Begin' }).click();
 
     // Lesson 1's letters were taught four lessons ago: every other word has no choices.
@@ -232,7 +205,7 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
     const met = ['letter:alef', 'letter:beh', 'letter:teh', 'letter:noon', 'letter:yeh'];
     await signedIn(page, [], calls, { lesson: 1, streak: 1, met, done: false, sessions: 1 }, WORDS);
     await page.goto('/caravanserai');
-    await page.getByRole('button', { name: /The fountain/ }).click();
+    await openStation(page, 'Courtyard', /The fountain/);
     await page.getByRole('button', { name: 'Begin' }).click();
     for (let i = 0; i < 20; i++) {
       if (await page.getByText('Session done').isVisible()) break;
@@ -262,7 +235,8 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
     );
     for (const station of ['The fountain', 'The storyteller']) {
       await page.goto('/caravanserai');
-      await page.getByRole('button', { name: new RegExp(station) }).click();
+      const room = station === 'The fountain' ? 'Courtyard' : 'Common room';
+      await openStation(page, room, new RegExp(station));
       await expect(page.getByText(`${station} waits for letters you’ve met.`)).toBeVisible();
       await expect(page.getByRole('button', { name: 'Begin' })).toHaveCount(0);
     }
@@ -275,7 +249,7 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
     // A lesson-4 word (ش), under a reviewed lesson-4 id: in the deck, but not readable yet.
     await signedIn(page, [], [], state, [lessonWord(1, 'شمس', 'sun', 4)]);
     await page.goto('/caravanserai');
-    await page.getByRole('button', { name: /The fountain/ }).click();
+    await openStation(page, 'Courtyard', /The fountain/);
     await page.getByRole('button', { name: 'Begin' }).click();
     await expect(page.getByText(/No words are ready for this yet/)).toBeVisible();
   });
@@ -287,7 +261,7 @@ test.describe('the slate (#41)', () => {
     const met = ['letter:alef', 'letter:beh', 'letter:teh', 'letter:noon', 'letter:yeh'];
     await signedIn(page, [], calls, { lesson: 1, streak: 0, met, done: false, sessions: 1 }, WORDS);
     await page.goto('/caravanserai');
-    await page.getByRole('button', { name: /The slate/ }).click();
+    await openStation(page, 'Courtyard', /The slate/);
     for (let i = 0; i < 10; i++) {
       // Traced over the letter, then written from memory: without the letter to copy.
       const heading = i % 2 ? 'Now write it without the guide' : 'Trace the letter';
@@ -321,7 +295,7 @@ test.describe('the slate (#41)', () => {
       WORDS,
     );
     await page.goto('/caravanserai');
-    await page.getByRole('button', { name: /The slate/ }).click();
+    await openStation(page, 'Courtyard', /The slate/);
     const pad = page.getByLabel('Trace the letter here');
     await expect(pad).toBeVisible();
     // The guide is painted once the font has loaded: wait for its ink, not for a guessed time.
@@ -400,7 +374,7 @@ test.describe('the coffee corner (#45)', () => {
     const calls: SubjectCall[] = [];
     await signedIn(page, [], calls, null, GREETINGS);
     await page.goto('/caravanserai');
-    await page.getByRole('button', { name: /Coffee corner/ }).click();
+    await openStation(page, 'Common room', /Coffee corner/);
     await expect(page.getByRole('heading', { name: 'At the door' })).toBeVisible();
     await page.getByRole('button', { name: 'Meet the phrases' }).click();
     await expect(page.getByText('Meet a phrase · 1 of 15')).toBeVisible();
@@ -432,7 +406,7 @@ test.describe('the coffee corner (#45)', () => {
     await listenForAudio(page);
     await signedIn(page, [], [], null, GREETINGS);
     await page.goto('/caravanserai');
-    await page.getByRole('button', { name: /Coffee corner/ }).click();
+    await openStation(page, 'Common room', /Coffee corner/);
     await page.getByRole('button', { name: 'Meet the phrases' }).click();
     for (let i = 0; i < 7; i++) await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByText('How are you? (to a woman)')).toBeVisible();
@@ -450,7 +424,7 @@ test.describe('the coffee corner (#45)', () => {
     });
     await signedIn(page, [], [], null, GREETINGS);
     await page.goto('/caravanserai');
-    await page.getByRole('button', { name: /Coffee corner/ }).click();
+    await openStation(page, 'Common room', /Coffee corner/);
     await page.getByRole('button', { name: 'Meet the phrases' }).click();
     for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByText('Peace be upon you (the greeting, at any hour)')).toBeVisible();

@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures.ts';
+import { openStation } from './inn.ts';
 import { GREETINGS, signedIn } from './fake-supabase.ts';
 
 // "Would they understand me?" (ADR 0014) in the coffee corner, with Chromium's fake microphone
@@ -28,7 +29,7 @@ test('sends a recording to Groq only when asked, and shows what it heard', async
     return route.fulfill(answer);
   });
   await page.goto('/caravanserai');
-  await page.getByRole('button', { name: /Coffee corner/ }).click();
+  await openStation(page, 'Common room', /Coffee corner/);
   await page.getByRole('button', { name: 'Meet the phrases' }).click();
   // Meeting a phrase has the recorder but no check.
   await page.getByRole('button', { name: '● Record yourself' }).click();

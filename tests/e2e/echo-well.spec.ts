@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures.ts';
+import { openStation } from './inn.ts';
 import { pathWord, signedIn, type SubjectCall } from './fake-supabase.ts';
 
 // The echo well (#193): "Hear the difference", ear training on sound pairs. Made-up deck-like
@@ -25,12 +26,7 @@ test.describe('The echo well (#193)', () => {
   test('opens from the courtyard on the first pair, ḥ or h', async ({ page }) => {
     await signedIn(page, [], [], { lesson: 2 }, ROWS);
     await page.goto('/caravanserai');
-    // Only the painting and its plaque take clicks: click the plaque (or the phone's card).
-    await page
-      .getByText('The echo well', { exact: true })
-      .filter({ visible: true })
-      .first()
-      .click();
+    await openStation(page, 'Courtyard', /^The echo well/);
     await expect(page.getByRole('heading', { name: 'ḥ or h' })).toBeVisible();
     await expect(page.getByText('Right in a row: 0 of 20.', { exact: false })).toBeVisible();
     await expect(page.getByRole('list', { name: 'The pairs' }).getByRole('listitem')).toHaveCount(
