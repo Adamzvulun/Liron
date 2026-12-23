@@ -5,7 +5,7 @@
 // host; a host at home opens one to each friend, so whoever comes by is seen. What goes over it
 // is whose house, which room, the cell and the seat. Nothing is stored.
 
-import type { RealtimeChannel } from '@supabase/supabase-js';
+import type { RealtimeChannel } from '@supabase/realtime-js';
 import type { Db } from '../auth/db.ts';
 import { GONE_AFTER_MS, HERE_EVERY_MS } from '../fellowship/wire.ts';
 // Kept free of the house's content and React: fellowship/liveLinks.ts loads this when a house is

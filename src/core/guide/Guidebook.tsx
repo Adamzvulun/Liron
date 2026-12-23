@@ -1,11 +1,22 @@
 import { useTitle } from '../useTitle.ts';
-import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type MouseEvent,
+} from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { BackLink } from '../ui/BackLink.tsx';
 import { Button, ButtonLink } from '../ui/Button.tsx';
+import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { PLACE_PATHS } from '../city/layout.ts';
+import { navigate, useSearch } from '../router.ts';
 import type { GuideChapter, SubjectInfo } from '../subject.ts';
 import { NOUR_LOOK } from './nour.ts';
+import { GUIDEBOOK_PATH } from './context.ts';
 import { fill } from './numbers.ts';
 import { GUIDEBOOK } from './words.ts';
 import './guidebook.css';
@@ -97,19 +108,88 @@ export function Guidebook({
     };
   }, [subjects]);
   const pages = pagesOf(guilds ?? []);
-  // What the player chose, and where the focus goes for it. Nothing chosen takes no focus.
-  const [view, setView] = useState<{ id: string | null; focus?: string }>({ id: null });
   const wide = useSyncExternalStore(watchWide, isWide);
+  // The open page is in the address (#1202): /guidebook?page=<id>. No such page: the contents.
+  const asked = new URLSearchParams(useSearch()).get('page');
+  const found = pages.some((p) => p.id === asked);
+  // A guild's page may still be on its way: until then nothing stands in for it.
+  const reading = asked && (found || !guilds) ? asked : null;
   // Wide, the right-hand page is never blank; on a phone, the contents come first.
-  const current = view.id ?? (wide ? pages[0]?.id : undefined);
+  const current = found ? asked : wide && !reading ? pages[0]?.id : undefined;
   const at = pages.findIndex((p) => p.id === current);
   const page = pages[at];
-  useTitle(GUIDEBOOK.title);
-  // A new object every time, so the same page asked for again takes the focus again.
+  useTitle(found && page ? `${page.title} – ${GUIDEBOOK.title}` : GUIDEBOOK.title);
+  const focus = (id: string) => document.getElementById(id)?.focus();
+  // Focus follows a change of page, the browser's Back and Forward too; arriving takes none.
+  const was = useRef(reading);
+  const last = useRef(reading);
   useEffect(() => {
-    if (view.focus) document.getElementById(view.focus)?.focus();
-  }, [view]);
-  const open = (id: string) => setView({ id, focus: 'guidebook-page-title' });
+    if (was.current === reading) return;
+    was.current = reading;
+    if (reading) {
+      last.current = reading;
+      focus('guidebook-page-title');
+      return;
+    }
+    // A frame later: on Back the browser restores the old scroll after React has drawn, which
+    // would push the entry off the screen again.
+    const frame = requestAnimationFrame(() => focus(`guidebook-entry-${last.current}`));
+    return () => cancelAnimationFrame(frame);
+  }, [reading]);
+  // A guild's page opened by its link, its chapter still on the way. What arrives shows its top,
+  // wherever the reader had scrolled to meanwhile. A phone then hides the contents and the wait:
+  // focus that was there goes to the page's title (a layout effect, while it can still be seen).
+  const waiting = !!reading && !found;
+  const waited = useRef(false);
+  const article = useRef<HTMLElement>(null);
+  const cover = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (waiting) waited.current = true;
+    else if (waited.current) {
+      waited.current = false;
+      // "Try again" has handed its focus to the book's title, which is in the cover too.
+      if (found && !isWide() && cover.current?.contains(document.activeElement))
+        focus('guidebook-page-title');
+      if ((article.current?.getBoundingClientRect().top ?? 0) < 0)
+        article.current?.scrollIntoView();
+    }
+  }, [waiting, found]);
+  // One step of history from the contents to a page, however many pages are turned there.
+  const open = (id: string) => {
+    if (id === current) return focus('guidebook-page-title');
+    const to = `${GUIDEBOOK_PATH}?page=${id}`;
+    const state = window.history.state as { fromContents?: boolean } | null;
+    if (found || state?.fromContents) return navigate(to, { replace: true, state });
+    // What the player saw was the contents, so they take this entry and the page is a new one.
+    if (asked) navigate(GUIDEBOOK_PATH, { replace: true });
+    navigate(to, { state: { fromContents: true } });
+  };
+  // Back to the contents, leaving no page behind for Back: a step back if the contents are
+  // there, and if the page was opened by its link, the contents take its place.
+  const stepping = useRef(false);
+  const toContents = (then?: () => void) => {
+    if (!(window.history.state as { fromContents?: boolean } | null)?.fromContents) {
+      navigate(GUIDEBOOK_PATH, { replace: true });
+      then?.();
+      return;
+    }
+    if (stepping.current) return;
+    stepping.current = true;
+    window.addEventListener(
+      'popstate',
+      () => {
+        stepping.current = false;
+        then?.();
+      },
+      { once: true },
+    );
+    window.history.back();
+  };
+  const toSquare = (e: MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    toContents(() => navigate('/'));
+  };
   const turn = (to: Page | undefined, way: 'Before' | 'After') =>
     to && (
       <Button
@@ -121,11 +201,23 @@ export function Guidebook({
         {way === 'Before' ? `← ${to.title}` : `${to.title} →`}
       </Button>
     );
+  // In the markup where the eye meets it: above a phone's contents, on a wide screen's right page.
+  // Keyed, so turning the device moves it and doesn't start the wait again.
+  const wait = waiting && (
+    <div key="wait" className="guidebook__leaf guidebook__page guidebook__waiting">
+      <PlaceWait of="code" className="guidebook__coming">
+        Opening the doors…
+      </PlaceWait>
+    </div>
+  );
   return (
     <main className="place-screen place-screen--wide guidebook" data-ground="wood">
-      <BackLink href="/">← Back to the square</BackLink>
+      <BackLink href="/" onClick={toSquare}>
+        ← Back to the square
+      </BackLink>
       <div className="guidebook__book" data-open={page ? 'page' : 'list'}>
-        <div className="guidebook__leaf guidebook__cover">
+        {!wide && wait}
+        <div ref={cover} className="guidebook__leaf guidebook__cover">
           <header className="guidebook__front">
             <Avatar look={NOUR_LOOK} view="portrait" className="guidebook__face" />
             <div>
@@ -170,21 +262,19 @@ export function Guidebook({
                 )
               );
             })}
-            <Button className="guidebook__tour" onClick={onTour}>
+            <Button className="guidebook__tour" onClick={() => toContents(onTour)}>
               {GUIDEBOOK.tour}
             </Button>
           </nav>
         </div>
+        {wide && wait}
         {page && (
           <article
+            ref={article}
             className="guidebook__leaf guidebook__page"
             aria-labelledby="guidebook-page-title"
           >
-            <Button
-              kind="quiet"
-              className="guidebook__all"
-              onClick={() => setView({ id: null, focus: `guidebook-entry-${page.id}` })}
-            >
+            <Button kind="quiet" className="guidebook__all" onClick={() => toContents()}>
               ← All pages
             </Button>
             <h2 id="guidebook-page-title" tabIndex={-1}>

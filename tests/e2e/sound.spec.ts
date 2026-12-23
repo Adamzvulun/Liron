@@ -79,7 +79,7 @@ test('the avatar walks toward the door, then the place opens', async ({ page }, 
   await signedIn(page);
   await page.goto('/');
   const figure = page.locator('.city__figure');
-  await page.locator('a.city__place--house .city__plaque').click({ force: true }); // its sprites never stand still
+  await page.locator('a.city__place--house .city__plaque').click();
   await expect(figure).toHaveClass(/city__figure--walking/);
   await expect(page).toHaveURL(/\/house$/);
 });
@@ -90,7 +90,7 @@ test.describe('with reduced motion', () => {
     test.skip(info.project.name === 'phone', 'one viewport is enough');
     await signedIn(page);
     await page.goto('/');
-    await page.locator('a.city__place--house .city__plaque').click({ force: true }); // its sprites never stand still
+    await page.locator('a.city__place--house .city__plaque').click();
     await expect(page).toHaveURL(/\/house$/, { timeout: 250 });
   });
 });
