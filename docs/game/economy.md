@@ -40,7 +40,7 @@ The level is computed from XP, never stored (ADR 0017), so retuning the curve mo
 - **1 gem in the daily chest on every 7th streak day.**
 
 ## Daily goal and streak
-- **Daily goal:** 15 minutes by default; you pick 5, 10, 15, 20, 30, 45 or 60 from the goal chip in the HUD (its hourglass fills as you practice), or from Settings → Change. Practice minutes from every subject count.
+- **Daily goal:** 15 minutes by default; you pick 5, 10, 15, 20, 30, 45 or 60 from the goal chip in the HUD (its hourglass fills as you practice). Practice minutes from every subject count.
 - **Your day** follows your browser's time zone, saved to your profile when you open Waymark. It can change at most once every 20 hours, so travelling can't make two "todays" in one real day ([ADR 0029](../decisions/0029-database-is-the-only-writer-of-rewards.md)).
 - **At most 3,000 XP and 300 minutes a day** across all subjects (#731). XP past the cap is not paid; minutes past it count for nothing, so the minutes contract, the daily goal and the *thousand-minutes* achievement cannot be rushed. A normal day earns far less.
 - **Streak:** consecutive days on which you reached the goal. Today counts once you reach it; until then the streak from yesterday stays alive. A missed day resets it to 0, unless a **streak shield** covers it.

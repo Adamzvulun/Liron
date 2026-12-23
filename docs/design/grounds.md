@@ -1,6 +1,6 @@
 # Grounds: what is behind every screen
 
-- **Status:** art direction, decided (2026-11-16), written by Claude as manager for [PLAN](../process/PLAN.md) task 1.5 (#313). It is the brief; the builder paints, screenshots and adjusts.
+- **Status:** art direction, decided (2026-11-16), written by Claude as manager for [PLAN](../archive/PLAN.md) task 1.5 (#313). It is the brief; the builder paints, screenshots and adjusts.
 - **Adam's ask (2026-11-16):** "design everything so there are no blue backgrounds."
 - **Builds on:** [ADR 0006](../decisions/0006-art-direction.md) (rich materials: stone, brass, lantern light) and [ADR 0025](../decisions/0025-city-painted-in-the-browser.md) (painted in the browser, no image files).
 

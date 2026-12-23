@@ -109,6 +109,16 @@ describe('pickSpellRound', () => {
         99,
       ),
     ).toHaveLength(5);
+    // A word that's due, or new, is in a round once.
+    const all = pickSpellRound(
+      words,
+      met,
+      due,
+      (id) => fresh.has(id),
+      () => 0.5,
+      99,
+    );
+    expect(new Set(all.map((w) => w.id)).size).toBe(all.length);
   });
 });
 

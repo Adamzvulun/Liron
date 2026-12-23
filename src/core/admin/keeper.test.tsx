@@ -37,14 +37,7 @@ const state: PlayerState = {
 } as unknown as PlayerState;
 const hud = (keeper?: Parameters<typeof Hud>[0]['keeper']) =>
   renderToStaticMarkup(
-    <Hud
-      state={state}
-      subjects={[]}
-      keeper={keeper}
-      onGoalChange={async () => true}
-      onNameChange={async () => true}
-      onSignOut={() => {}}
-    />,
+    <Hud state={state} subjects={[]} keeper={keeper} onGoalChange={async () => true} />,
   );
 
 describe('the keeper button in the purse', () => {

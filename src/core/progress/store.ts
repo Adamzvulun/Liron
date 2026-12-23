@@ -6,6 +6,8 @@ import type { Layout, RoomId } from '../home/layout.ts';
 import { ACHIEVEMENTS, type MyAchievements } from '../achievements/achievements.ts';
 import {
   addDays,
+  DAILY_MINUTES_CAP,
+  DAILY_XP_CAP,
   dailyChest,
   DEFAULT_DAILY_GOAL,
   levelForXp,
@@ -314,7 +316,7 @@ export function memoryStore(
   };
   /** Achievement ids earned, with when; tests give them through `earnAchievement`. */
   const achieved = new Map<string, string>();
-  const days = new Map<string, { minutes: number; reached: boolean }>();
+  const days = new Map<string, { xp: number; minutes: number; reached: boolean }>();
   const checks: MilestoneRow[] = [];
   const cards = new Map<string, { due: Date; card: StoredCard }>(); // key: subject/item
   const reviewLog: { subjectId: string; itemId: string; rating: number; at: Date }[] = [];
@@ -325,6 +327,11 @@ export function memoryStore(
   let goal = DEFAULT_DAILY_GOAL;
   let offset = 0;
   const todayIs = () => addDays(clock.today(), offset);
+  // What record_progress refuses, checked before anything is written.
+  const checkAmounts = (xp: number, minutes: number) => {
+    if (xp < 0 || minutes < 0 || xp > 10_000 || minutes > 240 || (xp === 0 && minutes === 0))
+      throw new Error(`invalid amounts: xp ${xp}, minutes ${minutes}`);
+  };
   const goalDays = () => [...days].filter(([, d]) => d.reached).map(([day]) => day);
   const status = (): Today => {
     const day = todayIs();
@@ -380,6 +387,10 @@ export function memoryStore(
     },
     async saveSession(subjectId, s) {
       if (savedSessions.has(s.sessionId)) return { duplicate: true, award: null };
+      // A refused save leaves nothing behind, its id included, as the database's transaction does.
+      if (s.xp > 0 || s.minutes > 0) checkAmounts(s.xp, s.minutes);
+      if (s.reviews.some((r) => r.reviewedAt.getTime() > Date.now() + 86_400_000))
+        throw new Error('review time is in the future');
       savedSessions.add(s.sessionId);
       if (s.state) await store.saveState(subjectId, s.state);
       for (const r of s.reviews)
@@ -470,14 +481,18 @@ export function memoryStore(
         .sort(([, a], [, b]) => b.at - a.at)
         .map(([id]) => id);
     },
-    async record(id, xp, minutes) {
+    async record(id, askedXp, askedMinutes) {
+      checkAmounts(askedXp, askedMinutes);
+      const day = todayIs();
+      const d = days.get(day) ?? { xp: 0, minutes: 0, reached: false };
+      const xp = Math.max(0, Math.min(askedXp, DAILY_XP_CAP - d.xp));
+      const minutes = Math.max(0, Math.min(askedMinutes, DAILY_MINUTES_CAP - d.minutes));
       const s = get(id);
       s.at = ++tick;
       s.xp += xp;
       s.minutes += minutes;
-      const day = todayIs();
-      const d = days.get(day) ?? { minutes: 0, reached: false };
-      d.minutes = Math.min(1440, d.minutes + minutes);
+      d.xp += xp;
+      d.minutes += minutes;
       days.set(day, d);
       const before = wallet.xp;
       const earned = rewardsFor(before, before + xp);
@@ -561,6 +576,8 @@ export function memoryStore(
       return status();
     },
     async setDailyGoal(minutes) {
+      // The range profiles.daily_goal_minutes allows.
+      if (minutes < 5 || minutes > 240) throw new Error(`invalid daily goal: ${minutes}`);
       goal = minutes;
       const today = checkGoal();
       return { wallet: { ...wallet }, today };
@@ -572,7 +589,8 @@ export function memoryStore(
     },
     async loadState(id) {
       const { state } = get(id);
-      return state === null ? null : structuredClone(state);
+      // As supabaseStore reads it: the database's empty state means "never saved".
+      return state === null || Object.keys(state).length === 0 ? null : structuredClone(state);
     },
     async saveState(id, state) {
       get(id).at = ++tick;

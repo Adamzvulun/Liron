@@ -26,7 +26,7 @@ import { navigate, usePath } from './router.ts';
 import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
-import { Hud, QuestTracker, SettingsPage } from './player/Hud.tsx';
+import { Hud, QuestTracker } from './player/Hud.tsx';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
 import { cityErrands, useCompass, type CompassSources } from './player/compass.ts';
@@ -89,6 +89,9 @@ const Welcome = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default:
 const PlaceCard = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.PlaceCard })));
 const Guidebook = lazy(() =>
   import('./guide/Guidebook.tsx').then((m) => ({ default: m.Guidebook })),
+);
+const SettingsPage = lazy(() =>
+  import('./player/Settings.tsx').then((m) => ({ default: m.SettingsPage })),
 );
 const Admin = lazy(() => import('./admin/Admin.tsx').then((m) => ({ default: m.Admin })));
 const Introduce = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Introduce })));
@@ -215,7 +218,7 @@ const VISIT = /^\/house\/visit\/([0-9a-f-]{36})\/?$/i;
 /** The Arena beyond the square (task 3.4): challenges between friends. */
 const ARENA = /^\/arena\/?$/;
 
-/** Settings' "Change password" (#324): null when saved, else what to tell the player. */
+/** Settings' Password row (#324): null when saved, else what to tell the player. */
 const changePassword = async (password: string): Promise<string | null> => {
   if (!supabase) return passwordRefused(undefined);
   try {
@@ -226,7 +229,7 @@ const changePassword = async (password: string): Promise<string | null> => {
   }
 };
 
-/** Settings' danger area (#500): your data as a file, and deleting the account. */
+/** Settings' last rows (#500): your data as a file, and deleting the account. */
 const account = supabase ? supabaseAccount(supabase) : undefined;
 
 /** Each subject's API, bound to its id and reporting awards to the player. */
@@ -894,10 +897,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       </>
     );
   }
-  const hudActions = {
-    onGoalChange: player.setDailyGoal,
+  const settingsActions = {
     onNameChange: player.setDisplayName,
-    services,
     onPasswordChange: changePassword,
     sharing,
     invites,
@@ -911,7 +912,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (path === SETTINGS_PATH) {
     return (
       <>
-        <SettingsPage state={state} {...hudActions} />
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <SettingsPage state={state} {...settingsActions} />
+          </Suspense>
+        </ErrorBoundary>
         {celebrations}
       </>
     );
@@ -921,7 +926,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <ErrorBoundary>
         <Suspense fallback={null}>
-          <Admin client={supabase ?? null} lost={<Lost />} />
+          <Admin client={supabase ?? null} lost={<Lost />} services={services} />
         </Suspense>
       </ErrorBoundary>
     );
@@ -957,6 +962,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     <KeeperSheet
                       client={supabase ?? null}
                       lost={<Lost />}
+                      services={services}
                       onClose={() => {
                         setKeeperOpened(false);
                         if (path === ADMIN_PATH) navigate('/');
@@ -969,7 +975,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           state={state}
           subjects={subjects}
           compass={compass}
-          {...hudActions}
+          onGoalChange={player.setDailyGoal}
         />
         <Announcement client={supabase ?? null} />
       </div>

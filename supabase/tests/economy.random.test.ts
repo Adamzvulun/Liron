@@ -1,0 +1,310 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import fc from 'fast-check';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { check, caseTimeout, replaying } from '../../tests/random.ts';
+import {
+  amounts,
+  HOUR,
+  hours,
+  migratedDatabase,
+  passTime,
+  startTime,
+  tally,
+} from './randomPlayers.ts';
+
+// Random days of earning, buying and opening chests in the real SQL (#1090). Prices and drop
+// tables come from content/, as docs/game/economy.md gives them.
+const content = <T>(file: string) =>
+  (
+    JSON.parse(
+      readFileSync(join(import.meta.dirname, '..', '..', 'content', 'core', file), 'utf8'),
+    ) as { items: { id: string; type: string; data: T }[] }
+  ).items;
+const wares = new Map(
+  content<{ price: number; kind: string }>('items.json').map((i) => [i.id, i.data]),
+);
+const drops = new Map(
+  content<{ gold: [number, number] }>('chests.json')
+    .filter((i) => i.type === 'chest')
+    .map((i) => [i.id, i.data]),
+);
+
+let database: Awaited<ReturnType<typeof migratedDatabase>>;
+beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  database = await migratedDatabase();
+});
+
+const save = fc.record({
+  do: fc.constant('save' as const),
+  subject: fc.constantFrom('morse', 'arabic'),
+  amounts,
+  // Passing trials earns chests.
+  trial: fc.option(fc.integer({ min: 1, max: 4 })),
+});
+const action = fc.oneof(
+  { weight: 4, arbitrary: save },
+  { weight: 1, arbitrary: fc.record({ do: fc.constant('resend' as const), which: fc.nat() }) },
+  {
+    weight: 5,
+    arbitrary: fc.record({
+      do: fc.constant('buy' as const),
+      which: fc.nat(),
+      // A double tap.
+      twice: fc.boolean(),
+      // Now and then something that isn't on today's stall.
+      other: fc.option(fc.constantFrom(...wares.keys(), 'no-such-ware'), { freq: 5, nil: null }),
+    }),
+  },
+  {
+    weight: 3,
+    arbitrary: fc.record({
+      do: fc.constant('open' as const),
+      which: fc.nat(),
+      twice: fc.boolean(),
+    }),
+  },
+  // Opening the square: streak shields are used here.
+  { weight: 1, arbitrary: fc.record({ do: fc.constant('look' as const) }) },
+  { weight: 3, arbitrary: fc.record({ do: fc.constant('pass' as const), hours }) },
+  // A goal day, a shield, a day missed: how a shield comes to be used.
+  { weight: 1, arbitrary: fc.record({ do: fc.constant('missed' as const) }) },
+  {
+    weight: 1,
+    arbitrary: fc.record({
+      do: fc.constant('habit' as const),
+      days: fc.integer({ min: 2, max: 9 }),
+    }),
+  },
+);
+
+interface Wallet {
+  gold: number;
+  gems: number;
+  shields: number;
+}
+interface Contents {
+  kind: string;
+  gold: number;
+  gems: number;
+  item: string | null;
+  item_gold: number;
+  shield: boolean;
+  shield_gold: number;
+  already_open: boolean;
+  wallet?: unknown;
+}
+
+const PLAYER_TABLES = [
+  'wallets',
+  'daily_activity',
+  'daily_chests',
+  'daily_contracts',
+  'subject_progress',
+  'subject_events',
+  'review_cards',
+  'review_log',
+  'saved_sessions',
+  'owned_items',
+  'chests',
+  'player_achievements',
+];
+
+describe('the database’s gold, gems and shields', () => {
+  const reached = tally(
+    'bought',
+    'boughtShield',
+    'poor',
+    'ownedAlready',
+    'notInStock',
+    'opened',
+    'openedAgain',
+    'resent',
+    'shieldUsed',
+  );
+
+  it(
+    'stay in range, a purchase costs its price, and refusals and repeats change nothing',
+    async () => {
+      await check(
+        fc.asyncProperty(
+          startTime,
+          fc.array(action, { minLength: 5, maxLength: 40 }),
+          async (start, actions) => {
+            const user = await database.newPlayer(start, actions);
+            const sent: unknown[][] = [];
+            const one = async <T>(sql: string, params: unknown[] = []) =>
+              ((await database.rows<{ r: T }>(`select ${sql} as r`, params))[0] as { r: T }).r;
+            /** Everything saved about the player, to see that nothing changed. */
+            const everything = () =>
+              database.owner(
+                PLAYER_TABLES.map(
+                  (t) =>
+                    `select '${t}' as t, to_jsonb(x)::text as row from public.${t} x where user_id = $1`,
+                ).join(' union all ') + ' order by 1, 2',
+                [user],
+              );
+            const wallet = async (): Promise<Wallet> =>
+              (
+                await database.owner<Wallet>(
+                  `select gold, gems, streak_shields as shields from public.wallets
+                     where user_id = $1`,
+                  [user],
+                )
+              )[0] ?? { gold: 0, gems: 0, shields: 0 };
+            const owned = async () =>
+              (
+                await database.owner<{ item_id: string }>(
+                  'select item_id from public.owned_items where user_id = $1 order by 1',
+                  [user],
+                )
+              ).map((r) => r.item_id);
+            const sendSave = (args: unknown[]) =>
+              one<{ duplicate: boolean }>(
+                'public.save_session($1, $2, null, $3::jsonb, $4::jsonb, $5, $6, $7::jsonb)',
+                args,
+              );
+
+            const play = async (
+              a: Exclude<(typeof actions)[number], { do: 'habit' | 'missed' }>,
+            ) => {
+              if (a.do === 'save') {
+                const at = new Date().toISOString();
+                const review = { item: 'char:E', rating: 3, reviewed_at: at, due: at, state: 1 };
+                const args = [
+                  a.subject,
+                  `5e550000-0000-4000-8000-${String(sent.length).padStart(12, '0')}`,
+                  JSON.stringify([{ ...review, card: {}, log: {} }]),
+                  '[]',
+                  a.amounts.xp,
+                  a.amounts.minutes,
+                  JSON.stringify(a.trial ? [{ kind: `trial-${a.trial}`, count: 1 }] : []),
+                ];
+                const before = await everything();
+                try {
+                  await sendSave(args);
+                  sent.push(args);
+                } catch (e) {
+                  expect(String(e)).toMatch(/invalid amounts/);
+                  expect(await everything()).toEqual(before);
+                }
+              } else if (a.do === 'resend') {
+                const args = sent[a.which % sent.length];
+                if (!args) return;
+                const before = await everything();
+                expect(await sendSave(args)).toMatchObject({ duplicate: true });
+                expect(await everything()).toEqual(before);
+                reached.hit('resent');
+              } else if (a.do === 'buy') {
+                const stall = await one<{ wares: { id: string }[] }>('public.market_today()');
+                const id = a.other ?? stall.wares[a.which % stall.wares.length]?.id ?? '';
+                const ware = wares.get(id);
+                const had = await wallet();
+                const mine = await owned();
+                const before = await everything();
+                const shield = ware?.kind === 'functional';
+                const why = !stall.wares.some((w) => w.id === id)
+                  ? 'not for sale today'
+                  : (shield ? had.shields >= 2 : mine.includes(id))
+                    ? 'already owned'
+                    : had.gold < (ware?.price ?? 0)
+                      ? 'too little gold'
+                      : null;
+                const bought = await one('public.buy_item($1)', [id]).then(
+                  () => null,
+                  (e: Error) => e.message,
+                );
+                // Refused for its own reason, not because the wallet's check stopped it.
+                expect(bought).toBe(why);
+                if (why) {
+                  expect(await everything()).toEqual(before);
+                  reached.hit('poor', why === 'too little gold');
+                  reached.hit('ownedAlready', why === 'already owned');
+                  reached.hit('notInStock', why === 'not for sale today');
+                } else {
+                  expect(await wallet()).toEqual({
+                    gold: had.gold - (ware?.price ?? 0),
+                    gems: had.gems,
+                    shields: had.shields + (shield ? 1 : 0),
+                  });
+                  expect(await owned()).toEqual(shield ? mine : [...mine, id].sort());
+                  reached.hit(shield ? 'boughtShield' : 'bought');
+                }
+              } else if (a.do === 'open') {
+                const chests = await database.owner<{ id: string; contents: Contents | null }>(
+                  `select id, contents from public.chests where user_id = $1
+                     order by source, source_key`,
+                  [user],
+                );
+                const chest = chests[a.which % chests.length];
+                if (!chest) return;
+                const had = await wallet();
+                const mine = await owned();
+                const before = await everything();
+                const got = await one<Contents>('public.open_chest($1)', [chest.id]);
+                if (chest.contents) {
+                  expect(got).toEqual({ ...chest.contents, already_open: true });
+                  expect(await everything()).toEqual(before);
+                  reached.hit('openedAgain');
+                  return;
+                }
+                const [low, high] = drops.get(got.kind)?.gold ?? [0, 0];
+                expect(got.gold).toBeGreaterThanOrEqual(low);
+                expect(got.gold).toBeLessThanOrEqual(high);
+                expect(await wallet()).toEqual({
+                  gold: had.gold + got.gold + got.item_gold + got.shield_gold,
+                  gems: had.gems + got.gems,
+                  shields: had.shields + (got.shield && !got.shield_gold ? 1 : 0),
+                });
+                const given = got.item && !got.item_gold ? [got.item] : [];
+                expect(await owned()).toEqual([...mine, ...given].sort());
+                reached.hit('opened');
+              } else if (a.do === 'look') {
+                const had = await wallet();
+                await one('public.today_status()');
+                reached.hit('shieldUsed', (await wallet()).shields < had.shields);
+              } else if (a.do === 'pass') {
+                passTime(a.hours * HOUR);
+              }
+            };
+
+            const goalDay = {
+              do: 'save' as const,
+              subject: 'morse' as const,
+              amounts: { xp: 600, minutes: 20 },
+              trial: null,
+            };
+            for (const a of actions) {
+              const steps =
+                a.do === 'habit'
+                  ? Array.from({ length: a.days }, () => [
+                      goalDay,
+                      { do: 'pass' as const, hours: 24 },
+                    ]).flat()
+                  : a.do === 'missed'
+                    ? [
+                        goalDay,
+                        { do: 'buy' as const, which: 0, twice: false, other: 'streak-shield' },
+                        { do: 'pass' as const, hours: 48 },
+                        { do: 'look' as const },
+                      ]
+                    : (a.do === 'buy' || a.do === 'open') && a.twice
+                      ? [a, a]
+                      : [a];
+              for (const step of steps) {
+                await play(step);
+                const now = await wallet();
+                expect(Math.min(now.gold, now.gems, now.shields)).toBeGreaterThanOrEqual(0);
+                expect(now.shields).toBeLessThanOrEqual(2);
+              }
+            }
+          },
+        ),
+        25,
+      );
+      if (!replaying) expect(reached.missing(), JSON.stringify(reached.counts)).toEqual([]);
+    },
+    caseTimeout,
+  );
+});

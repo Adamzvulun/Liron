@@ -82,11 +82,11 @@ async function hearAndAnswer(page: Page, answers: readonly string[]) {
   await answer.click();
 }
 
-// @timing: these key Morse at 20 wpm in real time (60 ms dots). With another test sharing the
-// CPU, the key presses arrived late and the reply read wrong (2026-11-18, 1 run in 2 on two
-// workers), so `npm run e2e` runs them alone, after the rest. keyText now stamps each press
-// with its scheduled time, so a late arrival no longer changes what the tower reads.
-test.describe('Forty Winters, the Silent Beacon’s finale', { tag: '@timing' }, () => {
+// @timing: the two tests that key Morse do it at 20 wpm in real time (60 ms dots). With another
+// test sharing the CPU, the key presses arrived late and the reply read wrong (2026-11-18, 1 run
+// in 2 on two workers), so `npm run e2e` runs them alone, after the rest. keyText now stamps each
+// press with its scheduled time, so a late arrival no longer changes what the tower reads.
+test.describe('Forty Winters, the Silent Beacon’s finale', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       Math.random = () => 0;
@@ -115,45 +115,49 @@ test.describe('Forty Winters, the Silent Beacon’s finale', { tag: '@timing' },
     await expect(page.getByRole('heading', { name: 'Forty Winters' })).toBeVisible();
   });
 
-  test('heard once, understood and answered: the finale, saved with its event', async ({
-    page,
-  }) => {
-    test.setTimeout(90_000);
-    const sent = saves(page);
-    await signedIn(page, [], [], ghost);
-    await page.goto('/signal-tower?open=beacon&run=short');
-    await hearAndAnswer(page, ANSWERS);
-    await expect(page.getByText(REPLY, { exact: true })).toBeVisible();
-    await keyText(page, REPLY);
-    await expect(page.getByRole('img', { name: /The lantern room at night/ })).toBeVisible({
-      timeout: 10_000,
-    });
-    await expect(page.getByText('You are Keeper of the Hour.', { exact: false })).toBeVisible();
-    await expect.poll(() => sent.length).toBe(1);
-    expect(sent[0]?.p_events).toEqual([{ kind: 'trial-forty-winters', count: 1 }]);
-    expect((sent[0]?.p_state as { rankTrials: string[] }).rankTrials).toContain('forty-winters');
-    await page.getByRole('button', { name: 'Somebody is calling: the Radio Room' }).click();
-    await expect(page.getByRole('heading', { name: 'Forty Winters' })).toHaveCount(0);
-  });
+  test(
+    'heard once, understood and answered: the finale, saved with its event',
+    { tag: '@timing' },
+    async ({ page }) => {
+      test.setTimeout(90_000);
+      const sent = saves(page);
+      await signedIn(page, [], [], ghost);
+      await page.goto('/signal-tower?open=beacon&run=short');
+      await hearAndAnswer(page, ANSWERS);
+      await expect(page.getByText(REPLY, { exact: true })).toBeVisible();
+      await keyText(page, REPLY);
+      await expect(page.getByRole('img', { name: /The lantern room at night/ })).toBeVisible({
+        timeout: 10_000,
+      });
+      await expect(page.getByText('You are Keeper of the Hour.', { exact: false })).toBeVisible();
+      await expect.poll(() => sent.length).toBe(1);
+      expect(sent[0]?.p_events).toEqual([{ kind: 'trial-forty-winters', count: 1 }]);
+      expect((sent[0]?.p_state as { rankTrials: string[] }).rankTrials).toContain('forty-winters');
+      await page.getByRole('button', { name: 'Somebody is calling: the Radio Room' }).click();
+      await expect(page.getByRole('heading', { name: 'Forty Winters' })).toHaveCount(0);
+    },
+  );
 
-  test('a question missed: not tonight, saved with no event, and it can be heard again', async ({
-    page,
-  }) => {
-    test.setTimeout(90_000);
-    const sent = saves(page);
-    await signedIn(page, [], [], ghost);
-    await page.goto('/signal-tower?open=beacon&run=short');
-    await hearAndAnswer(page, ['Four winters', ...ANSWERS.slice(1)]);
-    await keyText(page, REPLY);
-    await expect(page.getByRole('heading', { name: 'Not tonight' })).toBeVisible({
-      timeout: 10_000,
-    });
-    await expect(page.getByText('it said: Forty winters')).toBeVisible();
-    await expect.poll(() => sent.length).toBe(1);
-    expect(sent[0]?.p_events).toEqual([]);
-    // Again, and the far voice sends another message: a retry is never a memory test.
-    await page.getByRole('button', { name: 'Listen again' }).click();
-    await page.getByRole('button', { name: 'I have it' }).click({ timeout: 20_000 });
-    await expect(page.getByText('How long has the far voice kept the hour?')).toHaveCount(0);
-  });
+  test(
+    'a question missed: not tonight, saved with no event, and it can be heard again',
+    { tag: '@timing' },
+    async ({ page }) => {
+      test.setTimeout(90_000);
+      const sent = saves(page);
+      await signedIn(page, [], [], ghost);
+      await page.goto('/signal-tower?open=beacon&run=short');
+      await hearAndAnswer(page, ['Four winters', ...ANSWERS.slice(1)]);
+      await keyText(page, REPLY);
+      await expect(page.getByRole('heading', { name: 'Not tonight' })).toBeVisible({
+        timeout: 10_000,
+      });
+      await expect(page.getByText('it said: Forty winters')).toBeVisible();
+      await expect.poll(() => sent.length).toBe(1);
+      expect(sent[0]?.p_events).toEqual([]);
+      // Again, and the far voice sends another message: a retry is never a memory test.
+      await page.getByRole('button', { name: 'Listen again' }).click();
+      await page.getByRole('button', { name: 'I have it' }).click({ timeout: 20_000 });
+      await expect(page.getByText('How long has the far voice kept the hour?')).toHaveCount(0);
+    },
+  );
 });

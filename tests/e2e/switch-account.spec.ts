@@ -39,7 +39,16 @@ test('switches to the other account and back, and forgetting removes it', async 
       .evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.user?.id, CURRENT)
       .catch(() => null);
 
+  // Held, so the row can be read while the switch runs.
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/auth/v1/user', async (route) => {
+    await held;
+    await route.fallback();
+  });
   await toKeeper.click();
+  await expect(toKeeper).toHaveAccessibleDescription('Switching…');
+  answer();
   // The page starts afresh as the keeper; Adam is now the one kept.
   await expect.poll(who).toBe(KEEPER_ID);
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
@@ -52,8 +61,38 @@ test('switches to the other account and back, and forgetting removes it', async 
   // The fake database names every player Adam, so the keeper kept on the way back has his name.
   await expect(page.getByRole('button', { name: 'Switch to Adam' })).toBeVisible();
   await page.getByRole('button', { name: 'Forget Adam' }).click();
+  // The keyboard goes on from the row that took its place.
+  await expect(page.getByRole('button', { name: 'Another account' })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Switch to Adam' })).toHaveCount(0);
   expect(await page.evaluate((k) => localStorage.getItem(k), KEPT)).toBeNull();
+});
+
+test('a refused switch says why on the row in its place, which takes the keyboard', async ({
+  page,
+}) => {
+  await signedIn(page);
+  await page.addInitScript(
+    ([key, token, id]) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({ userId: id, name: 'Keeper', access_token: token, refresh_token: 'r' }),
+      );
+    },
+    [KEPT, keeperToken, KEEPER_ID] as const,
+  );
+  await page.route('**/auth/v1/user', (route) =>
+    route.request().headers().authorization === `Bearer ${keeperToken}`
+      ? route.fulfill({ status: 403, json: { code: 'bad_jwt', msg: 'refused' } })
+      : route.fallback(),
+  );
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Switch to Keeper' }).click();
+  const row = page.getByRole('button', { name: 'Another account' });
+  await expect(page.getByText('That account needs you to sign in again.')).toBeVisible();
+  // Focus reads the line out: it is the row's description.
+  await expect(row).toBeFocused();
+  await expect(row).toHaveAccessibleDescription('That account needs you to sign in again.');
 });
 
 test('signing out leaves the other account kept', async ({ page }) => {
@@ -80,6 +119,7 @@ test('"Sign in to another account" keeps this one and opens sign-in', async ({ p
   await signedIn(page);
   await page.goto('/');
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Another account' }).click();
   await page.getByRole('button', { name: 'Sign in to another account' }).click();
   await expect(page).toHaveURL(/\/login/);
   const [current, kept] = await page.evaluate(

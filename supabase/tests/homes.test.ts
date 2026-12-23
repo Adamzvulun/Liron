@@ -1,6 +1,4 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   FURNITURE_PIECES,
@@ -14,15 +12,10 @@ import {
 } from '../../src/core/home/layout.ts';
 import { heldOf, withHeld } from '../../src/core/home/cozy.ts';
 import { BAD, EXTRA, GOOD, ROOF_BAD, ROOF_GOOD } from '../../src/core/home/layouts.fixture.ts';
+import { preparedDatabase } from './database.ts';
 
 // Homes in the database (task 7.3, #438; docs/game/the-home.md R7 and R9, ADR 0055). save_home
 // must accept and refuse exactly what the browser's checkLayout does, on the same cases.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 const A = '00000000-0000-0000-0000-0000000000a1';
 const B = '00000000-0000-0000-0000-0000000000b2';
@@ -54,13 +47,13 @@ async function as(userId: string, sql: string, params: unknown[] = []): Promise<
   }
 }
 
-const save = (who: string, layout: unknown) =>
-  as(who, 'select save_home($1::jsonb)', [JSON.stringify(layout)]);
+const save = (who: string, layout: unknown, room = 'home') =>
+  as(who, 'select save_home($1::jsonb, $2)', [JSON.stringify(layout), room]);
 
 /** Why save_home refused, as layout.ts's Refusal. */
-async function refusal(who: string, layout: unknown): Promise<unknown> {
+async function refusal(who: string, layout: unknown, room = 'home'): Promise<unknown> {
   try {
-    await save(who, layout);
+    await save(who, layout, room);
   } catch (e) {
     const err = e as { message: string; detail?: string };
     expect(err.message).toBe('home refused');
@@ -70,9 +63,7 @@ async function refusal(who: string, layout: unknown): Promise<unknown> {
 }
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
   for (const id of [A, B, C]) {
     await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${id}@x.com`]);
   }
@@ -138,7 +129,16 @@ describe('save_home refuses what checkLayout refuses (layouts.fixture.ts)', () =
       expect(await as(A, 'select my_home()')).toEqual(layout);
     });
 
-  for (const { name, layout, refusal: why } of BAD)
+  // The database's floor is already 14 × 10 (#1016) and the browser's 12 × 5 until #1029: these
+  // two are refused by the browser only until then.
+  const wider = ['off the edge of the floor', 'a chair that walls in the door'];
+  for (const { name, layout } of BAD.filter((b) => wider.includes(b.name)))
+    it(`saves ${name}, in the bigger house`, async () => {
+      await save(A, layout);
+      expect(await as(A, 'select my_home()')).toEqual(layout);
+    });
+
+  for (const { name, layout, refusal: why } of BAD.filter((b) => !wider.includes(b.name)))
     it(`refuses ${name}, and saves nothing`, async () => {
       expect(await refusal(A, layout)).toEqual(why);
       expect(await as(A, 'select my_home()')).toEqual(STARTER);
@@ -167,6 +167,57 @@ describe('save_home refuses what checkLayout refuses (layouts.fixture.ts)', () =
     await expect(
       db.query(`select save_home($1::jsonb)`, [JSON.stringify(STARTER)]),
     ).rejects.toThrow(/not signed in/);
+  });
+});
+
+describe('the bigger house (#1016, ADR 0069)', () => {
+  const pieceAt = (id: string, at: [number, number]) => ({
+    ...STARTER,
+    pieces: [...STARTER.pieces, { id, at, facing: 'left' }],
+  });
+
+  it('saves a piece in the far square', async () => {
+    const layout = pieceAt('home-chair', [13, 9]);
+    await save(A, layout);
+    expect(await as(A, 'select my_home()')).toEqual(layout);
+  });
+
+  it('refuses a piece past either edge, and saves nothing', async () => {
+    for (const at of [
+      [14, 0],
+      [0, 10],
+    ] as [number, number][])
+      expect(await refusal(A, pieceAt('home-chair', at))).toEqual({
+        why: 'off-floor',
+        id: 'home-chair',
+      });
+    expect(await as(A, 'select my_home()')).toEqual(STARTER);
+  });
+
+  it('still refuses a way that is cut off, with the new floor walled off too', async () => {
+    // The chest below the door and a chair beside it leave the door nowhere to go.
+    const layout = {
+      ...STARTER,
+      pieces: [
+        ...STARTER.pieces.map((p) => (p.id === 'home:chest' ? { ...p, at: [0, 5] } : p)),
+        { id: 'home-chair', at: [1, 4], facing: 'left' },
+      ],
+    };
+    expect(await refusal(A, layout)).toEqual({ why: 'cut-off', id: 'home:desk' });
+    expect(await as(A, 'select my_home()')).toEqual(STARTER);
+  });
+
+  it('keeps the roof at 12 × 5', async () => {
+    await db.query('update wallets set gems = $2 where user_id = $1', [A, ROOF_PRICE]);
+    await as(A, 'select open_roof()');
+    for (const at of [
+      [13, 9],
+      [12, 0],
+      [0, 5],
+    ] as [number, number][]) {
+      const layout = { ...ROOF_STARTER, pieces: [{ id: 'home-chair', at, facing: 'left' }] };
+      expect(await refusal(A, layout, 'roof')).toEqual({ why: 'off-floor', id: 'home-chair' });
+    }
   });
 });
 

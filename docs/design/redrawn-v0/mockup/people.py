@@ -1,4 +1,5 @@
 """The people: cut, angular shapes with their own silhouettes. No balls."""
+import sys,os; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../../../art'))   # the drawing scripts
 from places import *
 def ring(hw,hd,ch):
     e=ch*min(hw,hd)*2; return [(hw,-hd+e),(hw,hd-e),(hw-e,hd),(-hw+e,hd),(-hw,hd-e),(-hw,-hd+e),(-hw+e,-hd),(hw-e,-hd)]

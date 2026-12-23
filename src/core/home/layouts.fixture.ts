@@ -1,5 +1,6 @@
 // Layouts the room must accept and refuse (task 7.2), shared with the database's tests (7.3) so
 // the browser and save_home are held to the same cases. Each starts from the starter room.
+// Until #1029 the database's floor is bigger (#1016): homes.test.ts names the cases that differ.
 import { ROOF_STARTER, STARTER, type Layout, type Placed, type Refusal } from './layout.ts';
 
 const move = (id: string, change: Partial<Placed>): Layout => ({

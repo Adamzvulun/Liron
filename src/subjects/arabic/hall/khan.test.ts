@@ -5,12 +5,10 @@ import { arabicStanding } from '../ranks.ts';
 import { KHAN_STAGE, milestoneSpots, paintKhan, paintMilestones } from './paintKhan.ts';
 
 describe('the painted courtyard (#42)', () => {
-  it('paints the same courtyard every time', () => {
-    expect(paintKhan()).toEqual(paintKhan());
-  });
-
-  it('paints every station and the gate inside the stage', () => {
-    const { stations, gate, banner } = paintKhan();
+  it('paints every station and the gate inside the stage, the same every time', () => {
+    const painted = paintKhan();
+    expect(paintKhan()).toEqual(painted);
+    const { stations, gate, banner } = painted;
     for (const { svg, box, plaque } of Object.values(stations)) {
       expect(svg).toContain('<path');
       expect(box.x).toBeGreaterThanOrEqual(0);

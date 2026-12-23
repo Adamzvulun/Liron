@@ -211,6 +211,37 @@ describe('switching accounts (#925)', () => {
     expect(readOther()).toBeNull();
   });
 
+  it('a redraw while a switch runs keeps the account being left (#1106)', async () => {
+    const c = fake(session('A'));
+    keptB();
+    const m = make('A', c);
+    const answer = c.setSession.getMockImplementation() as NonNullable<
+      ReturnType<typeof c.setSession.getMockImplementation>
+    >;
+    c.setSession.mockImplementationOnce((t) => {
+      m.s.other(); // Settings redraws
+      make('A', c).s.other(); // also with the switcher made again
+      return answer(t);
+    });
+    expect(await m.s.switchTo()).toBeNull();
+    expect(readOther()).toMatchObject({ userId: 'A', refresh_token: 'r-A' });
+  });
+
+  // reload() only asks for the new page: the old one still runs until it arrives.
+  it.each(['switchTo', 'addAnother'] as const)(
+    'a redraw or second tap after %s, before the reload, keeps the account left (#1106)',
+    async (how) => {
+      const c = fake(session('A'));
+      keptB();
+      const m = make('A', c);
+      expect(await m.s[how]()).toBeNull();
+      m.s.other();
+      make('A', c).s.other();
+      await m.s.switchTo();
+      expect(readOther()).toMatchObject({ userId: 'A', refresh_token: 'r-A' });
+    },
+  );
+
   it('forgets a stale entry for the signed-in account', () => {
     localStorage.setItem(
       'waymark-other-account',

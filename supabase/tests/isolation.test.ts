@@ -1,18 +1,11 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { MY_TABLES, NOT_INCLUDED } from '../../src/core/account/account.ts';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { preparedDatabase } from './database.ts';
 
 // Two players, one database (task 2.4, #325; fellowship-build.md §6, tests 1 and 2). Every list
 // below is read from the database itself, so a new table or function can't slip past: it fails
 // here until someone looks at it and adds it on purpose.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 const A = '00000000-0000-0000-0000-0000000000a1';
 const B = '00000000-0000-0000-0000-0000000000b2';
@@ -135,8 +128,8 @@ const CALLABLE: Record<string, string> = {
   'admin_clear_announcement()': 'admins only (aal2); ends the current messages, logged',
   'admin_reset_progress(p_player uuid, p_subject text)':
     'admins only (aal2); clears one road’s state for a player who isn’t an admin, keeps XP, logged (#852)',
-  'admin_gift(p_player uuid, p_gold integer, p_gems integer, p_note text)':
-    'admins only (aal2); up to 1,000 gold and 50 gems a call, note required, logged (#852)',
+  'admin_gift(p_player uuid, p_gold integer, p_gems integer, p_note text, p_key uuid)':
+    'admins only (aal2); up to 1,000 gold and 50 gems a call, note required, logged, once a key (#852, #1091)',
   'admin_overview()': 'admins only (aal2); counts, no names',
   'admin_players()': 'admins only (aal2); the player list, no typed text (#850)',
   'admin_player_progress(p_id uuid)':
@@ -333,9 +326,7 @@ async function seed(id: string) {
 }
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
   await db.query('insert into auth.users (id, email) values ($1, $2)', [T, 't@example.com']);
   for (const [id, email] of [
     [A, 'a@example.com'],

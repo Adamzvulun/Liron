@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest';
 /** Sizes that skip the scale, per file: [font sizes, corner radii, pills among those radii]. */
 const LEFT: Record<string, [fonts: number, radii: number, pills: number]> = {
   'src/core/App.css': [6, 3, 0],
-  'src/core/account/account.css': [3, 3, 0],
   'src/core/achievements/achievements.css': [7, 0, 0],
   'src/core/admin/admin.css': [23, 10, 3],
   'src/core/admin/keeper.css': [2, 0, 0],
@@ -22,7 +21,7 @@ const LEFT: Record<string, [fonts: number, radii: number, pills: number]> = {
   'src/core/home/room.css': [5, 7, 3],
   'src/core/milestone/milestone.css': [1, 0, 0],
   'src/core/player/firstPage.css': [4, 0, 0],
-  'src/core/player/player.css': [31, 15, 1],
+  'src/core/player/player.css': [22, 9, 1],
   'src/core/road/road.css': [7, 1, 0],
   'src/core/theme.css': [3, 0, 0],
   'src/subjects/arabic/arabic.css': [71, 0, 0],
@@ -83,18 +82,21 @@ describe('the design scale', () => {
     ).toEqual([0, 0, 0]);
   });
 
-  it.each(sheets)('%s has no more sizes of its own than before', (file) => {
-    const now = count(readFileSync(file, 'utf8'));
-    const listed = LEFT[file] ?? [0, 0, 0];
-    const what = '[font sizes, corner radii, pills]';
-    now.forEach((n, i) => {
-      expect(n, `${file} ${what}: use the scale in src/core/theme.css`).toBeLessThanOrEqual(
-        listed[i] ?? 0,
-      );
-    });
-    expect(now, `${file} ${what}: fewer than listed, well done: lower LEFT to match`).toEqual(
-      listed,
-    );
+  it('has no more sizes of its own than before, in any sheet', () => {
+    expect(sheets).not.toEqual([]);
+    for (const file of sheets) {
+      const now = count(readFileSync(file, 'utf8'));
+      const listed = LEFT[file] ?? [0, 0, 0];
+      const what = '[font sizes, corner radii, pills]';
+      now.forEach((n, i) => {
+        expect
+          .soft(n, `${file} ${what}: use the scale in src/core/theme.css`)
+          .toBeLessThanOrEqual(listed[i] ?? 0);
+      });
+      expect
+        .soft(now, `${file} ${what}: fewer than listed, well done: lower LEFT to match`)
+        .toEqual(listed);
+    }
   });
 
   it('grows with the reader’s own text size: the root is a share of it, not a fixed size', () => {

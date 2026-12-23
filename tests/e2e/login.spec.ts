@@ -122,11 +122,11 @@ test('a player changes their password in Settings (#324)', async ({ page }) => {
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Change password' }).click();
+  await page.getByRole('button', { name: 'Password', exact: true }).click();
   const fresh = page.getByLabel('New password', { exact: true });
   await expect(fresh).toHaveAccessibleDescription('At least 8 characters.');
   await fresh.fill('a long new password');
-  // Typing stops short of the Show button: Settings' own padding doesn't undo its room.
+  // Typing stops short of the Show button: the field's own padding doesn't undo its room.
   const room = await fresh.evaluate((e) => parseFloat(getComputedStyle(e).paddingRight));
   const button = await page.getByRole('button', { name: 'Show new password' }).boundingBox();
   expect(room).toBeGreaterThanOrEqual(button?.width ?? Infinity);
@@ -136,7 +136,7 @@ test('a player changes their password in Settings (#324)', async ({ page }) => {
   expect(updates).toEqual([]);
   await page.getByLabel('Confirm password', { exact: true }).fill('a long new password');
   await page.getByRole('button', { name: 'Save new password' }).click();
-  await expect(page.getByText('Password changed. Use it next time you sign in.')).toBeVisible();
+  await expect(page.getByText('Password changed. Use it next time you sign in.')).toBeFocused();
   expect(updates).toEqual([expect.objectContaining({ password: 'a long new password' })]);
   await expect(page.getByLabel('New password', { exact: true })).toHaveCount(0);
 });

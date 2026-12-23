@@ -78,6 +78,10 @@ describe('shadowing (#194)', () => {
       3,
     );
     expect(round.map((l) => l.deck)).toEqual(['due', 'short', 'long']);
+    // All of them: the ones done and not due come last, and none comes twice.
+    const due = new Set(['shadow:due']);
+    const all = shadowRound(lines, due, new Set(['shadow:due', 'shadow:done']), () => 0.3, 9);
+    expect(all.map((l) => l.deck)).toEqual(['due', 'short', 'long', 'done']);
   });
 
   it('grades in step as good, close as hard, lost as again, and counts what you shadowed', () => {

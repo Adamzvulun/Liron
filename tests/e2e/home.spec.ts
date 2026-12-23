@@ -224,38 +224,40 @@ test.describe('the pieces that open something (#441)', () => {
     await expect(room(page)).toBeFocused();
   });
 
-  test('a piece that opens nothing says its line', async ({ page }) => {
-    await openRoom(page);
-    await tapCell(page, 9, 4);
-    await expect(page.getByRole('status').filter({ hasText: 'Packed for the road' })).toBeVisible();
-  });
-
   test('/house#fellowship opens the room with the Fellowship open', async ({ page }) => {
     await signedIn(page);
     await page.goto('/house#fellowship');
     await expect(page.getByRole('dialog', { name: 'Fellowship' })).toBeVisible();
   });
 
-  test('the lantern puts its glow out, and lights it again', async ({ page }) => {
+  test('in the room: a piece says its line, the lantern toggles, the bed seats you', async ({
+    page,
+  }) => {
     await openRoom(page);
-    const glow = page.locator('img[data-glow]');
-    await expect(glow).toHaveAttribute('data-glow', 'on');
-    const lantern = page.getByRole('button', { name: 'Lantern: light or put out' });
-    await lantern.click();
-    await expect(glow).toHaveAttribute('data-glow', 'off');
-    await expect(glow).toHaveCSS('opacity', '0');
-    await lantern.click();
-    await expect(glow).toHaveAttribute('data-glow', 'on');
-  });
-
-  test('the bed seats you, and a step stands you up', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openRoom(page);
-    await page.getByRole('button', { name: 'Bed: sit down' }).click();
-    await expect(at(page)).toHaveAttribute('data-seated', 'true');
-    await room(page).focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(at(page)).not.toHaveAttribute('data-seated');
+    await test.step('a piece that opens nothing says its line', async () => {
+      await tapCell(page, 9, 4);
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Packed for the road' }),
+      ).toBeVisible();
+    });
+    await test.step('the lantern puts its glow out, and lights it again', async () => {
+      const glow = page.locator('img[data-glow]');
+      await expect(glow).toHaveAttribute('data-glow', 'on');
+      const lantern = page.getByRole('button', { name: 'Lantern: light or put out' });
+      await lantern.click();
+      await expect(glow).toHaveAttribute('data-glow', 'off');
+      await expect(glow).toHaveCSS('opacity', '0');
+      await lantern.click();
+      await expect(glow).toHaveAttribute('data-glow', 'on');
+    });
+    await test.step('the bed seats you, and a step stands you up', async () => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.getByRole('button', { name: 'Bed: sit down' }).click();
+      await expect(at(page)).toHaveAttribute('data-seated', 'true');
+      await room(page).focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(at(page)).not.toHaveAttribute('data-seated');
+    });
   });
 });
 
@@ -350,8 +352,11 @@ test.describe('decorating your room (#442)', () => {
     expect(pieces).toContainEqual(expect.objectContaining({ id: 'home:cupboard' }));
   });
 
-  test('Cancel leaves the room as it was, and saves nothing', async ({ page }) => {
+  test('without a style of your own there is nothing to choose, and Cancel changes nothing', async ({
+    page,
+  }) => {
     await decorate(page);
+    await expect(page.getByLabel('Wallpaper'), 'nothing to choose').toHaveCount(0);
     let saves = 0;
     page.on('request', (r) => {
       if (r.url().includes('/rpc/save_home')) saves++;
@@ -392,11 +397,6 @@ test.describe('decorating your room (#442)', () => {
     await page.getByRole('button', { name: 'Done', exact: true }).click();
     await page.reload();
     await expect(page.locator('.room-cozy__line')).toHaveText(/^Coziness: Settling in/);
-  });
-
-  test('without a style of your own, there is nothing to choose', async ({ page }) => {
-    await decorate(page);
-    await expect(page.getByLabel('Wallpaper')).toHaveCount(0);
   });
 
   test('a piece can be dragged too', async ({ page }, info) => {

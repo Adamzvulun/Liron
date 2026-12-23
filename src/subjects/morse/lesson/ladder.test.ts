@@ -8,7 +8,8 @@ const long = 'KM'.repeat(15).split('');
 const good = scoreCopy(long, long);
 const few = scoreCopy(['K', 'M'], ['K', 'M']);
 const poor = scoreCopy(['K', 'M', 'K', 'M'], ['K', 'K', 'K', 'K']);
-const day = (n: number) => new Date(`2026-12-0${n}T20:00:00Z`);
+// The player’s own evening, wherever the test runs: the game counts local days.
+const day = (n: number) => new Date(2026, 11, n, 20);
 // Forty Winters passed, standard spacing at 20 wpm.
 const open: MorseProgress = { ...NEW_PROGRESS, rankTrials: [FINALE_ID], effWpm: 20 };
 
