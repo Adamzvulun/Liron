@@ -20,6 +20,8 @@ export interface OtherAccount {
   refresh_token: string;
   /** The account that was signed in (or switched to) when this was kept; '' until one signs in. */
   from: string;
+  /** While a switch to this entry runs: the account being left, until a tab signs it out. */
+  leaving?: string;
 }
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v !== '';
@@ -36,6 +38,7 @@ export function readOther(): OtherAccount | null {
           access_token: o.access_token,
           refresh_token: o.refresh_token,
           from: typeof o.from === 'string' ? o.from : '',
+          ...(isText(o.leaving) && { leaving: o.leaving }),
         }
       : null;
   } catch {
@@ -77,7 +80,9 @@ const keep = (session: Session, name: string, from = '') =>
  * a password is typed, and once when an emailed link opens.
  */
 export function endKept(userId: string): void {
-  if (readOther()?.userId === userId) forgetOther();
+  const o = readOther();
+  if (o?.userId === userId) forgetOther();
+  else if (o?.leaving === userId) store({ ...o, leaving: '' });
 }
 
 /**
@@ -96,13 +101,23 @@ function claim(userId: string): void {
 let busy = false;
 export const isSwitching = () => busy;
 const SWITCH = 'waymark-switch';
+/** How long anything waits for a switch: it may never be answered. */
+const WAIT = 5000;
+const pause = () => new Promise<void>((done) => setTimeout(done, WAIT));
 // A refused switch ends the session for a moment before it is put back, and the other tabs hear
 // of it. A lock, which a closed tab lets go of, tells them when that is over.
-const alone = <T>(run: () => Promise<T>): Promise<T> =>
-  globalThis.navigator?.locks ? navigator.locks.request(SWITCH, run) : run();
-/** Resolves once no tab is switching, or after a few seconds: a switch may never be answered. */
+// Async, so a browser that throws on asking for the lock rejects like one that refuses it.
+const alone = async <T>(run: () => Promise<T>, signal?: AbortSignal): Promise<T> => {
+  const locks = globalThis.navigator?.locks;
+  if (!locks) return run();
+  return signal ? locks.request(SWITCH, { signal }, run) : locks.request(SWITCH, run);
+};
+/** Resolves once no tab is switching, after a few seconds, or at once without the lock (#1175). */
 export const switched = () =>
-  Promise.race([alone(async () => {}), new Promise<void>((done) => setTimeout(done, 5000))]);
+  Promise.race([
+    alone(async () => {}).catch((e: unknown) => console.error('Waymark: no switch lock', e)),
+    pause(),
+  ]);
 const watchers = new Set<() => void>();
 const changed = () => watchers.forEach((tell) => tell());
 
@@ -117,6 +132,59 @@ const sessionKeys = () =>
     /^sb-.+-auth-token$/.test(k),
   );
 
+const onDevice = (): Session | null => {
+  const [key] = sessionKeys();
+  return JSON.parse((key && localStorage.getItem(key)) || 'null') as Session | null;
+};
+
+/**
+ * Set while a switch calls setSession: whether the sign-in client may store `next` on the device,
+ * or with null take the stored session away. An answer can come very late, when somebody else
+ * is here (#1179): it must not reach the storage every tab reads.
+ */
+let guard: ((next: Session | null) => boolean) | null = null;
+
+/** The sign-in client's storage: localStorage, behind `guard`. */
+export function deviceStorage() {
+  try {
+    localStorage.setItem(`${KEY}-probe`, '');
+    localStorage.removeItem(`${KEY}-probe`);
+  } catch {
+    return undefined; // storage blocked: supabase-js then keeps the session in memory
+  }
+  const isSession = (k: string) => /^sb-.+-auth-token$/.test(k);
+  return {
+    getItem: (k: string) => localStorage.getItem(k),
+    setItem(k: string, v: string) {
+      if (guard && isSession(k) && !guard(JSON.parse(v) as Session))
+        throw new Error('The sign-in on this device changed');
+      localStorage.setItem(k, v);
+    },
+    removeItem(k: string) {
+      if (guard && isSession(k) && !guard(null)) return;
+      localStorage.removeItem(k);
+    },
+  };
+}
+
+/** The dropped sign-in being ended: the one request another account's token may still make. */
+let dropping = '';
+export const isDropped = (authorization: string | null) =>
+  dropping !== '' && authorization === `Bearer ${dropping}`;
+
+/** Ends at the service a sign-in that never reached the device: that session, no other. */
+async function end(client: AccountClient, { access_token }: Session): Promise<void> {
+  dropping = access_token;
+  const failed = (e: unknown) => console.error('Waymark: ending a dropped sign-in failed', e);
+  await Promise.race([
+    client.auth.admin
+      .signOut(access_token, 'local')
+      .then(({ error }) => error && failed(error), failed),
+    pause(),
+  ]);
+  dropping = '';
+}
+
 /**
  * Whether a page that shows `shown` ('' for nobody) may no longer act: it has left its account, or
  * the device has another one signed in, or none. Read straight from storage, so it needs no network.
@@ -124,9 +192,7 @@ const sessionKeys = () =>
 export function isBehind(client: AccountClient, shown: string): boolean {
   if (left.has(client)) return true;
   try {
-    const [key] = sessionKeys();
-    const session = JSON.parse((key && localStorage.getItem(key)) || 'null') as Session | null;
-    return (session?.user.id ?? '') !== shown;
+    return (onDevice()?.user.id ?? '') !== shown;
   } catch {
     return true; // can't tell: start afresh
   }
@@ -166,7 +232,7 @@ export function switcher(
     return null;
   };
   const held = () => busy || left.has(client);
-  // The account being switched to: its entry is written over while the switch runs.
+  // The account being switched to, so its row stays while the switch runs.
   let going: OtherAccount | null = null;
   return {
     held,
@@ -189,63 +255,105 @@ export function switcher(
       busy = true;
       going = shown;
       changed();
+      // Only the wait for another tab's switch is timed: once granted, this one runs to its answer.
+      const wait = new AbortController();
+      const timer = setTimeout(() => wait.abort(), WAIT);
       try {
         return await alone(async () => {
-          const mine = await current();
+          clearTimeout(timer);
+          const session = await current();
           // Signed out meanwhile (a sign-out isn't heard while this waits), or an expired session
           // the service refused: nobody is in. Still stored means it only couldn't be read.
-          if (!mine) return isBehind(client, userId) ? await finish('/login') : TRY_AGAIN;
+          if (!session) return isBehind(client, userId) ? await finish('/login') : TRY_AGAIN;
           // Another tab signed someone else in, unheard here: this page can't act for them (#1142).
-          if (mine.user.id !== userId) return await finish('/');
+          if (session.user.id !== userId) return await finish('/');
           // Read again: another tab may have changed the slot while this one waited its turn.
           const o = readOther();
           if (!o || o.userId === userId) return NEEDS_SIGN_IN;
           going = o;
-          if (!keep(mine, name(), o.userId)) return 'Couldn’t switch on this device. Try again.';
+          // Both accounts stay on the device until the service has answered (#1134).
+          if (!store({ ...o, leaving: userId }))
+            return 'Couldn’t switch on this device. Try again.';
+          let mine = session;
+          let dropped = null as Session | null;
+          // The switch stands only if this account is still the one in, and the other still kept.
+          guard = (next) => {
+            const now = onDevice();
+            if (!next) return !now || now.user.id === userId;
+            if (next.user.id !== o.userId) return true;
+            if (now?.user.id === userId && readOther()?.userId === o.userId) {
+              mine = now; // with any tokens refreshed during the wait
+              return true;
+            }
+            dropped = next;
+            return false;
+          };
           let error: unknown;
           try {
             const r = await client.auth.setSession(o);
             error = r.error ?? (r.data.session ? null : new Error('no session'));
           } catch (e) {
             error = e;
+          } finally {
+            guard = null;
+          }
+          if (dropped) {
+            await end(client, dropped);
+            if (readOther()?.refresh_token === o.refresh_token) forgetOther();
+            return isBehind(client, userId) ? await finish('/') : NEEDS_SIGN_IN;
           }
           if (!error) {
+            keep(mine, name(), o.userId);
             // Only after a switch that worked: a failed one keeps this account's cache. shortcut: the old
             // page runs until the reload and could still fill the pack cache (it sends nothing, #1142).
             left.add(client);
             return await finish('/');
           }
+          console.error('Waymark: switching accounts failed', error);
           // Only the service saying no ends the kept account; a network error (another class) or a throw keeps it.
           // "Session missing" is its no to a kept session it no longer knows, and auth-js then drops
           // the session in use too, which another tab may take for a sign-out.
           const unknown = isAuthSessionMissingError(error);
           const refused =
             unknown || (isAuthApiError(error) && [400, 401, 403].includes(error.status));
-          // Another tab may have signed this account out (no entry), or set it aside to sign in to
-          // another, which keeps it with no `from` (#1111).
+          // Another tab may have signed this account out (the mark is gone), or set it aside to sign
+          // in to another, which keeps it with no `from` (#1111).
           const kept = readOther();
-          const ours = kept?.userId === mine.user.id && kept.from === o.userId;
+          const ours = kept?.userId === o.userId && kept.leaving === userId;
+          const aside = kept?.userId === userId;
           // Stored but unreadable (expired, and offline) is still in: only storage says it is gone.
           const signedIn = async () =>
-            isBehind(client, mine.user.id) ? (await current())?.user.id : mine.user.id;
+            isBehind(client, userId) ? (await current())?.user.id : userId;
           // A failed refresh can end the session in use too: put it back, unless a tab ended it. The
           // service won't take back one that a tab really signed out.
-          if (!(await signedIn()) && (ours || (unknown && !kept)))
-            await client.auth.setSession(mine).catch(() => {});
-          const now = await signedIn();
-          // Write over the one slot only if it can't hold the only copy of an account: ours with this
-          // account still in, or empty with nobody else in.
-          if (now === mine.user.id ? ours || !kept : !now && !kept) {
-            if (refused) forgetOther();
-            else store(o);
+          if (!(await signedIn()) && (ours || (unknown && !aside))) {
+            guard = () => [undefined, userId].includes(onDevice()?.user.id);
+            await client.auth
+              .setSession(mine)
+              .catch((e: unknown) => console.error('Waymark: putting the sign-in back failed', e))
+              .finally(() => (guard = null));
           }
+          const now = await signedIn();
+          const slot = readOther();
+          if (slot?.userId === o.userId) {
+            if (refused) forgetOther();
+            else store(o); // without the mark
+          }
+          // Someone else is in: what is kept isn't theirs unless it was kept beside them.
+          if (now && now !== userId) claim(now);
+          // Nobody is in though no tab signed this account out: the one slot keeps it instead.
+          else if (!now && ours && (!slot || slot.leaving === userId)) keep(mine, name(), o.userId);
           // Nobody is in, or another tab signed someone else in: this page can't go on.
-          if (now !== mine.user.id) return await finish('/');
+          if (now !== userId) return await finish('/');
           return refused ? NEEDS_SIGN_IN : TRY_AGAIN;
-        });
-      } catch {
+        }, wait.signal);
+      } catch (e) {
+        console.error('Waymark: switching accounts failed', e);
+        // Gave up on the wait. Whatever this tab let pass as part of a switch is looked at now.
+        if (wait.signal.aborted && isBehind(client, userId)) return finish('/');
         return TRY_AGAIN;
       } finally {
+        clearTimeout(timer);
         busy = false;
         if (!left.has(client)) going = null;
         changed();

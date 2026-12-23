@@ -6,6 +6,7 @@ import {
 } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  deviceStorage,
   endKept,
   forgetOther,
   isBehind,
@@ -78,7 +79,10 @@ beforeEach(() => {
     key: (n: number) => [...stored.keys()][n] ?? null,
   });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe('switching accounts (#925)', () => {
   it('switches both ways, keeping the account left behind', async () => {
@@ -460,6 +464,63 @@ describe('switching accounts (#925)', () => {
     vi.useRealTimers();
   });
 
+  // Chrome with site data blocked refuses the lock: Sign out must not wait on it (#1175).
+  it.each([
+    ['refuses', () => Promise.reject(new DOMException('no', 'SecurityError'))],
+    [
+      'throws on',
+      () => {
+        throw new DOMException('no', 'SecurityError');
+      },
+    ],
+  ])('is over at once when the browser %s the lock', async (_, request) => {
+    vi.stubGlobal('navigator', { locks: { request } });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(Promise.resolve().then(switched)).resolves.toBeUndefined();
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it('gives up waiting for another tab’s switch, and never runs it later (#1175)', async () => {
+    vi.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal('navigator', {
+      locks: {
+        request: (_: string, options: { signal?: AbortSignal }) =>
+          new Promise((_, refuse) => {
+            signal = options.signal;
+            signal?.addEventListener('abort', () => refuse(new DOMException('', 'AbortError')));
+          }),
+      },
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    localStorage.setItem('sb-127-auth-token', JSON.stringify(session('A')));
+    keptB();
+    const c = fake(session('A'));
+    const m = make('A', c);
+    const done = vi.fn();
+    void m.s.switchTo().then(done);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(done).toHaveBeenCalledWith(TRY_AGAIN);
+    expect(signal?.aborted).toBe(true); // the browser then drops the request
+    expect(m.s.held()).toBe(false);
+    expect(c.setSession).not.toHaveBeenCalled();
+    expect(readOther()).toMatchObject({ userId: 'B', refresh_token: 'r-B' });
+    log.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it('leaves supabase-js its own fallback when storage is blocked', () => {
+    vi.stubGlobal('localStorage', {
+      setItem: () => {
+        throw new DOMException('no', 'SecurityError');
+      },
+    });
+    expect(deviceStorage()).toBeUndefined();
+  });
+
   // Signed out while the switch waited its turn, or the stored session expired and was refused.
   it('goes to sign in when nobody is signed in anymore', async () => {
     const c = fake(null);
@@ -483,7 +544,7 @@ describe('switching accounts (#925)', () => {
     let turn = () => {};
     const waits = new Promise<void>((done) => (turn = done));
     vi.stubGlobal('navigator', {
-      locks: { request: (_: string, run: () => unknown) => waits.then(run) },
+      locks: { request: (_: string, __: object, run: () => unknown) => waits.then(run) },
     });
     const c = fake(session('A'));
     keptB();
