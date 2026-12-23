@@ -34,14 +34,21 @@ async function watchSquare(page: Page) {
     const w = window as unknown as { square: { drawn?: number; clickable?: number } };
     w.square = {};
     const look = () => {
-      if (w.square.drawn === undefined && document.querySelector('.city__stage svg')) {
+      if (
+        w.square.drawn === undefined &&
+        document.querySelector('.city__stage .place-picture--in')
+      ) {
         w.square.drawn = performance.now();
       }
       if (w.square.clickable === undefined && document.querySelector('a.city__place')) {
         w.square.clickable = performance.now();
       }
     };
-    new MutationObserver(look).observe(document, { childList: true, subtree: true });
+    new MutationObserver(look).observe(document, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['class'],
+    });
   });
 }
 
@@ -104,7 +111,7 @@ test(
     const raw: string[] = [];
     for (let round = 0; round < 4; round++) {
       await page.goto('/');
-      await page.locator('a.city__place').first().waitFor();
+      await page.locator('.city__stage .place-picture--in').waitFor();
       await expect(page.locator('.city__friend')).toHaveCount(5);
       const unit = await yardstick(page);
       const marks = await page.evaluate(
@@ -124,11 +131,16 @@ test(
             if (!link) throw new Error('no way back');
             const start = performance.now();
             new MutationObserver((_, o) => {
-              if (!document.querySelector('a.city__place')) return;
+              // The links are there before the picture: the square is back once it shows.
+              if (!document.querySelector('.city__stage .place-picture--in')) return;
               o.disconnect();
               // Counted when the square has been painted, not only built.
               requestAnimationFrame(() => setTimeout(() => resolve(performance.now() - start)));
-            }).observe(document, { childList: true, subtree: true });
+            }).observe(document, {
+              childList: true,
+              subtree: true,
+              attributeFilter: ['class'],
+            });
             link.click();
           }),
       );
