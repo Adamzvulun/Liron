@@ -489,7 +489,7 @@ for (const hostView of VIEWS)
       await host.context().close();
     });
 
-// The corner view has no roof until #1027, but says when a friend is up on theirs or yours.
+// From the room, a friend up on a roof is said, not drawn.
 test('the corner view says when a friend is up on the roof (#1026)', async ({ browser }) => {
   test.setTimeout(60_000);
   const first = await pair(browser);

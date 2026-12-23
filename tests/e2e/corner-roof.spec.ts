@@ -151,6 +151,23 @@ test.describe('up there and back', () => {
     expect(noise).toEqual([]);
   });
 
+  // Done keeps the changed room until you leave the house (#1025): a climb isn't leaving.
+  test('a room as Decorate left it is still so after a climb', async ({ page }) => {
+    await open(page, { roof: ROOF_STARTER });
+    await arrivedIn(page, 'home');
+    await button(page, 'Decorate').click();
+    await page.locator('[data-cell="9,3"]').press('Enter');
+    await button(page, 'Store the travel chest').click();
+    await button(page, 'Done').click();
+    await expect(piece(page, 'home:chest')).toHaveCount(0);
+    await button(page, 'Up to the roof').click();
+    await arrivedIn(page, 'roof');
+    await button(page, 'Down to your room').click();
+    await arrivedIn(page, 'home');
+    await expect(piece(page, 'home:bed')).toBeVisible();
+    await expect(piece(page, 'home:chest')).toHaveCount(0);
+  });
+
   test('a link to the roof opens on it', async ({ page }) => {
     await openRoof(page);
     await expect(heading(page, 'Your roof')).toBeFocused();
