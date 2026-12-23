@@ -1,6 +1,6 @@
 ---
 name: builder
-description: Builds features, fixes, migrations, content data and UI in TypeScript, React and Supabase, with their tests. Up to three at once, each in its own worktree.
+description: Builds features, fixes, migrations, content data and UI in TypeScript, React and Supabase, with their tests. One per issue that can start, each in its own worktree.
 model: sonnet
 effort: medium
 tools: Read, Edit, Write, Grep, Glob, Bash
