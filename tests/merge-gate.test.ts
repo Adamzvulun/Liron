@@ -630,13 +630,16 @@ describe('merge gate', () => {
         }
       });
 
-      it('refuses when the two can’t be merged, or the merge can’t be pushed', () => {
-        other('docs/a.md');
+      it('refuses when the two can’t be merged', () => {
+        // Its own text: the piece's, made the same second, would be the very same commit.
         onBase('docs/a.md', 'theirs\n');
+        ran(BEFORE);
         expect(merge()).toContain("NOT MERGED: couldn't merge");
-        git('update-ref', 'refs/heads/dev', 'dev~1');
-        git('update-ref', 'refs/heads/dev', 'dev~1');
-        onBase('docs/base.md');
+        expect(merged()).toBe(false);
+      });
+
+      it('refuses when the merge can’t be pushed', () => {
+        other('docs/base.md');
         put('.git/hooks/pre-receive', '#!/bin/sh\nexit 1\n');
         chmodSync(join(repo, '.git', 'hooks', 'pre-receive'), 0o755);
         expect(merge()).toContain("NOT MERGED: couldn't push claude/premerge-1");
