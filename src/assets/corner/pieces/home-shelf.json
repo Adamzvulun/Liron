@@ -1,0 +1,48 @@
+{
+  "states": [
+    "trophies"
+  ],
+  "size": [
+    3,
+    1
+  ],
+  "views": {
+    "left": {
+      "file": "home-shelf.left.avif",
+      "box": [
+        -26.875,
+        -93.75,
+        152.5,
+        155.625
+      ]
+    },
+    "left.trophies": {
+      "file": "home-shelf.left.trophies.avif",
+      "box": [
+        -26.875,
+        -107.5,
+        152.5,
+        169.375
+      ]
+    },
+    "right": {
+      "file": "home-shelf.right.avif",
+      "box": [
+        -49.375,
+        -55.625,
+        151.875,
+        155.625
+      ]
+    },
+    "right.trophies": {
+      "file": "home-shelf.right.trophies.avif",
+      "box": [
+        -49.375,
+        -85.625,
+        151.875,
+        185.625
+      ]
+    }
+  },
+  "hash": "70d286b72350b2a6a0912a3408492895077ebf0c541a46934ee55741a122eb77"
+}
