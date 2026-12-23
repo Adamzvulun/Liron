@@ -66,6 +66,8 @@ export async function hangReport(
   );
   if (answered) return null;
   const lines = [`The page did not answer in ${ms / 1000} s.`];
+  // Before the pause: a paused page uses no CPU, spinning or not.
+  if (browser) lines.push(...(await renderers(browser, ms)));
   const paused = new Promise<Frame[]>((done) =>
     page.once('Debugger.paused', (event) => done(event.callFrames)),
   );
@@ -81,6 +83,5 @@ export async function hangReport(
       `     ${await code(page, frame.location)}`,
     );
   }
-  if (browser) lines.push(...(await renderers(browser, ms)));
   return lines.join('\n');
 }

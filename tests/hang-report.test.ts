@@ -38,4 +38,21 @@ describe('hangReport', () => {
     const report = await hangReport({ evaluate: never }, debuggerWith(), undefined, 20);
     expect(report).toContain('stuck in native code');
   });
+
+  it('reads each renderer’s CPU before it pauses the page', async () => {
+    let cpu = 0;
+    const calls: string[] = [];
+    const browser = {
+      send: async () => {
+        calls.push('cpu');
+        return { processInfo: [{ type: 'renderer', id: 7, cpuTime: cpu++ }] };
+      },
+    } as unknown as CDPSession;
+    const page = debuggerWith();
+    const send = page.send.bind(page);
+    page.send = ((method: 'Debugger.pause') => (calls.push(method), send(method))) as typeof send;
+    const report = await hangReport({ evaluate: never }, page, browser, 20);
+    expect(calls).toEqual(['cpu', 'cpu', 'Debugger.pause']);
+    expect(report).toContain('renderer 7: 1.00 s of CPU');
+  });
 });
