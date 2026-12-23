@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { siteUrl } from '../vite.config.ts';
 
@@ -26,11 +26,11 @@ describe('link preview', () => {
     expect(png.length).toBeLessThan(300_000);
   });
 
-  it('the card’s script loads the gate from where it is', async () => {
+  it('the card’s script draws the gate’s picture, in the titles’ lettering (#1047)', () => {
     const script = readFileSync(new URL('../scripts/og-image.ts', import.meta.url), 'utf8');
-    const file = /ssrLoadModule\('\/(.+?)'\)/.exec(script)?.[1];
-    const { GateScene } = (await import(`../${file}`)) as { GateScene?: unknown };
-    expect(GateScene).toBeTypeOf('function');
+    const picture = /src\/assets\/places\/gate[\w-]*\.avif/.exec(script)?.[0] ?? 'no gate picture';
+    expect(existsSync(new URL(`../${picture}`, import.meta.url)), picture).toBe(true);
+    expect(script).toContain('rakkas-latin-400-normal.woff2');
   });
 
   it('the card’s address is whole on Vercel and relative elsewhere', () => {

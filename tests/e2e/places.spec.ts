@@ -253,7 +253,7 @@ test('the error page needs no download: it shows when every later script is miss
   await expect(
     page.getByRole('heading', { name: 'Something went wrong on this screen' }),
   ).toBeVisible();
-  await expect(page.locator('.scene--post')).toBeVisible();
+  await expect(page.locator('.place-picture img')).toBeAttached();
 });
 
 test('the sign-in screens load beside the app when signed out, and not at all signed in (#991)', async ({

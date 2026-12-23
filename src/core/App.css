@@ -335,6 +335,19 @@
   font-weight: 700;
 }
 
+/* On a page in front of the gate the title stands on a board of its own (#1047). */
+.behind-window > .place-screen__title {
+  width: fit-content;
+  margin-inline: auto;
+  padding: 0 var(--space-4);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-align: center;
+  text-transform: none;
+  color: var(--cream);
+  text-shadow: none;
+}
+
 .place-screen__soon {
   margin: 0;
   padding: var(--space-3);
@@ -358,13 +371,10 @@
   }
 }
 
-/* The words stand on the gate's light, so they carry their own dark plate. */
 .app__loading p {
   display: inline-block;
   margin: 0;
-  padding: 8px 16px;
-  border-radius: 10px;
-  background: rgb(30 18 9 / 85%);
+  padding: 0 var(--space-3);
 }
 
 /* The admin's message to all (#853): a small card under the top bar. */

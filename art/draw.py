@@ -9,6 +9,7 @@ from ink import picture
 ART=Path(__file__).resolve().parent; OUT=ART.parent/'src/assets/places'
 # a place's name in the app, and the function of rooms.py that builds it (the square is scene.py's)
 ROOMS=dict(court='court',common='common',ground='ground',lamp='lamp',house='house_room',market='market')
+GATE={'gate':'shut','gate-open':'opened'}   # the city gate, gate.py's
 
 def scripts_hash():   # tests/places-pictures.test.ts does the same
     h=hashlib.sha256()
@@ -30,7 +31,7 @@ def draw(place,tmp):
             yield img.resize((w,h),Image.LANCZOS),{n:[round(v*w/1920) for v in p] for n,p in stations.items()}
     else:
         for shape,w,h in(('w',1920,1080),('p',780,1688)):
-            k=ROOMS[place]; exr,stations=shoot(tmp,f'{k}-{shape}',f'{w}x{h}','rooms.py',k,shape)
+            k=ROOMS.get(place) or GATE[place]; exr,stations=shoot(tmp,f'{k}-{shape}',f'{w}x{h}','gate.py' if place in GATE else 'rooms.py',k,shape)
             stations={n:[round(v) for v in p] for n,p in stations.items() if n!='lamps'}
             yield picture(exr,True,2).resize((w,h),Image.LANCZOS),stations
 
@@ -54,6 +55,6 @@ def main(place):
     listing.write_text(json.dumps(places,indent=2,sort_keys=True)+'\n')
 
 if __name__=='__main__':
-    known=['square',*ROOMS,'wares']
+    known=['square',*ROOMS,*GATE,'wares']
     if len(sys.argv)!=2 or sys.argv[1] not in known: sys.exit('draw.py <'+'|'.join(known)+'>')
     main(sys.argv[1])

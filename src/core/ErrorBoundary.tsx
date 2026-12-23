@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { WaymarkPost } from './auth/Scenes.tsx';
 import { reportError } from './errorReport.ts';
+import { PlacePicture } from './places/PlacePicture.tsx';
 import { Button } from './ui/Button.tsx';
 import { reloadIfStale } from './staleTab.ts';
 
@@ -25,9 +25,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <main className="place-screen" data-ground="cobble" role="alert">
-        <h1 className="place-screen__title">Something went wrong on this screen</h1>
-        <WaymarkPost lit={false} />
+      <main className="place-screen behind-window" data-ground="cobble" role="alert">
+        <PlacePicture place="gate" />
+        <h1 className="place-screen__title wood-board">Something went wrong on this screen</h1>
         <p className="place-screen__soon wood-board">
           Your saved progress is safe. <a href="/">Back to the square</a>{' '}
           <Button kind="plain" onClick={() => window.location.reload()}>

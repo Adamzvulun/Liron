@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'reac
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { supabase } from './supabase.ts';
-import { GateScene } from './GateScene.tsx';
+import { PlacePicture } from '../places/PlacePicture.tsx';
 import { MIN_PASSWORD, passwordProblem, passwordRefused } from './password.ts';
 import { PasswordField } from './PasswordField.tsx';
 import { signInRefused } from './signIn.ts';
@@ -15,12 +15,20 @@ import {
 } from './invites.ts';
 import './auth.css';
 
-/** The gates, and one panel in front of them. */
-function Gate({ title, children }: { title: string; children: ReactNode }) {
+/** The gates, shut or open, and one panel in front of them. */
+function Gate({
+  title,
+  open = false,
+  children,
+}: {
+  title: string;
+  open?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <main className="auth">
-      <GateScene />
-      <p className="auth__brand">Waymark</p>
+    <main className="auth behind-window">
+      <PlacePicture place={open ? 'gate-open' : 'gate'} />
+      <p className="auth__brand wood-board">Waymark</p>
       <Panel as="h1" title={title} className="auth__panel">
         {children}
       </Panel>
@@ -31,7 +39,7 @@ function Gate({ title, children }: { title: string; children: ReactNode }) {
 /** After an account is deleted (#500): a word of thanks, then the way back to the gates. */
 export function GoodbyeScreen({ onDone }: { onDone: () => void }) {
   return (
-    <Gate title="Goodbye">
+    <Gate title="Goodbye" open>
       <p className="auth__text">
         Your account and everything in it are gone. Thank you for the time you spent here, and safe
         travels.

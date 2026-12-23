@@ -11,7 +11,7 @@ import {
 import { subjects } from '../subjects/index.ts';
 import { GOODBYE_KEY, supabaseAccount } from './account/account.ts';
 import { inviteCode, supabaseInvites } from './auth/invites.ts';
-import { WaymarkPost } from './auth/Scenes.tsx';
+import { PlacePicture } from './places/PlacePicture.tsx';
 import { missingConfig, supabase } from './auth/supabase.ts';
 import { useAuth } from './auth/useAuth.ts';
 import { passwordRefused } from './auth/password.ts';
@@ -78,9 +78,6 @@ const loadGateScreens = () =>
 /** public/first.js found nobody signed in, and is fetching them already: have them ready for the form. */
 const nobodyIn = document.querySelector('link[data-sign-in]') !== null;
 if (nobodyIn) loadGateScreens().catch(() => {});
-const GateScene = lazy(() =>
-  import('./auth/GateScene.tsx').then((m) => ({ default: m.GateScene })),
-);
 
 // The house, the market and the board load when you go there, not with the square (#137).
 const views = () => import('./placeViews.tsx');
@@ -312,16 +309,12 @@ const toLanding = () =>
 
 function LoadingScene() {
   return (
-    <div className="app__loading">
-      {/* On the way to the sign-in form it would only flash by, and hold the form up. */}
-      {!nobodyIn && (
-        <QuietBoundary>
-          <Suspense fallback={null}>
-            <GateScene open />
-          </Suspense>
-        </QuietBoundary>
-      )}
-      <p role="status">Opening the gates…</p>
+    <div className="app__loading behind-window">
+      {/* On the way to the sign-in form it would only flash by. */}
+      {!nobodyIn && <PlacePicture place="gate-open" />}
+      <p className="wood-board" role="status">
+        Opening the gates…
+      </p>
     </div>
   );
 }
@@ -1024,9 +1017,9 @@ function Lost() {
     };
   }, []);
   return (
-    <main className="place-screen" data-ground="cobble">
-      <h1 className="place-screen__title">Lost?</h1>
-      <WaymarkPost />
+    <main className="place-screen behind-window" data-ground="cobble">
+      <PlacePicture place="gate" />
+      <h1 className="place-screen__title wood-board">Lost?</h1>
       <p className="place-screen__soon wood-board">
         There’s no such place in Waymark. <Link href="/">Back to the square</Link>
       </p>

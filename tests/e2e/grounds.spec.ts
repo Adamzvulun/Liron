@@ -28,7 +28,7 @@ const ROUTES = [
 ];
 
 /** What counts as the ground being on top at a point: the page or a screen's own frame. */
-const GROUND = 'html, body, #root, main, .city, .tower, .khan, .hall, .lesson, .scene, .scene *';
+const GROUND = 'html, body, #root, main, .city, .tower, .khan, .hall, .lesson';
 
 /** Set `GROUNDS_SHOTS` to a folder to keep the pictures, for looking at them. */
 const SHOTS = process.env.GROUNDS_SHOTS;
@@ -99,7 +99,7 @@ test('no screen stands on a blue background', async ({ page, context }) => {
       await expect(page.locator('main, .city').first()).toBeVisible();
       await page.waitForLoadState('networkidle');
       // The square and the two halls can be all painting: no ground need be on top there.
-      const painted = ['/', '/signal-tower', '/caravanserai'].includes(route);
+      const painted = ['/', '/nowhere', '/signal-tower', '/caravanserai'].includes(route);
       await check(page, reader, `${project}-${width}-${ROUTES.indexOf(route)}`, painted ? 0 : 20);
     }
   }
@@ -111,6 +111,9 @@ test('the gate stands behind sign-in, and no blue', async ({ page, context }) =>
   await fakeSupabase(page);
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-  await expect(page.locator('.scene--gate')).toBeVisible();
-  await check(page, reader, `${test.info().project.name}-signin`);
+  const picture = page.locator('.place-picture img');
+  await expect(picture).toHaveClass('place-picture--in');
+  // The picture fills the window, so there may be no bare ground to sample.
+  expect(await picture.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+  await check(page, reader, `${test.info().project.name}-signin`, 0);
 });

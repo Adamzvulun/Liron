@@ -1,7 +1,7 @@
 {
   "court": {
     "ground": "#dab682",
-    "hash": "e8ffed286e85127f3012c7fe9632074b119fdfacc72364e99b9a2580770a29ec",
+    "hash": "67b903f203b022ab3b298c099f336030a3f7dd2bfa7ef7215d155a9d9470c440",
     "pictures": [
       {
         "file": "court-1920.avif",
@@ -51,9 +51,45 @@
       }
     ]
   },
+  "gate": {
+    "ground": "#c9a480",
+    "hash": "67b903f203b022ab3b298c099f336030a3f7dd2bfa7ef7215d155a9d9470c440",
+    "pictures": [
+      {
+        "file": "gate-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "gate-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
+  "gate-open": {
+    "ground": "#cca682",
+    "hash": "67b903f203b022ab3b298c099f336030a3f7dd2bfa7ef7215d155a9d9470c440",
+    "pictures": [
+      {
+        "file": "gate-open-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "gate-open-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
   "square": {
     "ground": "#ceaa84",
-    "hash": "e8ffed286e85127f3012c7fe9632074b119fdfacc72364e99b9a2580770a29ec",
+    "hash": "67b903f203b022ab3b298c099f336030a3f7dd2bfa7ef7215d155a9d9470c440",
     "pictures": [
       {
         "file": "square-1920.avif",

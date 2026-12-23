@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 import { build, preview, type PreviewServer } from 'vite';
 import { expect, test } from './fixtures.ts';
 
-// The component on a page of its own (#1037): no screen of the app shows a picture yet. The page is
+// The component on a page of its own (#1037), apart from any screen. The page is
 // built as the app is, into a temporary folder, so it never ships.
 const root = resolve('tests/e2e/place-picture');
 let out: string;
