@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import average from '../src/core/avatar/parts/average.json';
@@ -8,7 +8,7 @@ import head from '../src/core/avatar/parts/head.json';
 import index from '../src/core/avatar/parts/index.json';
 import pole from '../src/core/avatar/parts/pole.json';
 import slim from '../src/core/avatar/parts/slim.json';
-import { BEARDS, BUILDS, FACES, HAIRS } from '../src/core/avatar/looks';
+import { BEARDS, BUILDS, FACES, GEAR, HAIRS } from '../src/core/avatar/looks';
 
 // The people as parts (#1019): art/people/parts.py writes them, and nothing may fall behind it.
 const art = join(import.meta.dirname, '../art');
@@ -65,11 +65,15 @@ describe("the people's parts (#1019)", () => {
     }
     expect(body.sit.legL.length).toBeGreaterThan(0);
     expect(body.sit.legR.length).toBeGreaterThan(0);
+    expect(body.sit.move).toHaveLength(2);
     expect(pole[id].pole.length).toBeGreaterThan(0);
     expect(pole[id].armL.shapes.length).toBeGreaterThan(0);
   });
 
   it('has every face, hair and headscarf in both views', () => {
+    expect(head.turn.front).toHaveLength(2);
+    expect(head.turn.back).toHaveLength(2);
+    expect(head.hairs.long.behind.length).toBeGreaterThan(0);
     bothViews(head.skull, 'skull');
     bothViews(head.scarf, 'scarf');
     expect(Object.keys(head.faces)).toEqual(FACES.map((f) => f.id));
@@ -97,5 +101,41 @@ describe("the people's parts (#1019)", () => {
     );
     expect(all.flatMap(([, shapes]) => shapes).length).toBeGreaterThan(500);
     expect(wrong).toEqual([]);
+  });
+});
+
+// Each piece of gear is a file of its own (#1054): its script, and the shapes it wrote.
+describe("the people's pieces", () => {
+  const files = (dir: string, end: string) =>
+    existsSync(dir)
+      ? readdirSync(dir)
+          .filter((f) => f.endsWith(end) && !f.startsWith('_'))
+          .map((f) => f.slice(0, -end.length))
+          .sort()
+      : [];
+  const scripts = join(art, 'people/pieces');
+  const written = join(import.meta.dirname, '../src/core/avatar/pieces');
+  const ids = files(written, '.json');
+
+  it('has the shapes of every script, each named for a piece of gear', () => {
+    expect(ids).toEqual(files(scripts, '.py'));
+    expect(ids.filter((id) => !GEAR.some((g) => g.id === id))).toEqual([]);
+  });
+
+  it('were written by their scripts as they are, in colors that exist', () => {
+    for (const id of ids) {
+      const piece = JSON.parse(readFileSync(join(written, `${id}.json`), 'utf8')) as {
+        hash: string;
+        places?: object;
+      };
+      const stamp = createHash('sha256')
+        .update(scriptsHash())
+        .update(readFileSync(join(scripts, `${id}.py`)));
+      expect(piece.hash, 'run art/people/pieces/_make.py').toBe(stamp.digest('hex'));
+      const places = { ...index.places, ...piece.places };
+      const shapes = lists({ ...piece, hash: 0, places: 0 }, id).flatMap(([, list]) => list);
+      expect(shapes.length, id).toBeGreaterThan(0);
+      expect(shapes.filter((s) => !(s.place in places) || !(s.light in index.lights))).toEqual([]);
+    }
   });
 });

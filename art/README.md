@@ -37,7 +37,27 @@ This writes the people the app will paint as parts into `src/core/avatar/parts/`
 | `pole.json` | per build, Nour's lantern on its pole and the arm that holds it |
 | `index.json` | the color places, the four strengths of light, the order the parts are stacked in, and the scripts' hash |
 
-A shape is `{place, light, line, d}`: an SVG path, the color place that fills it, which strength of light multiplies that color, and the width of its ink line (0 for none; `open` marks bare lines). The point `0,0` is the ground between the feet. `turn` is the point a limb or head turns on. For sitting, the legs are `sit.legL` and `sit.legR`, and every other part moves by `sit.move`. A headscarf takes the place of the hair. `behind` is long hair behind the back.
+A shape is `{place, light, line, d}`: an SVG path, the color place that fills it, which strength of light multiplies that color, and the width of its ink line (0 for none; `open` marks bare lines). The point `0,0` is the ground between the feet. `turn` is the point a limb or head turns on. For sitting, the legs are `sit.legL` and `sit.legR`, and every other part moves by `sit.move`. The head is stacked in this order: skull, beard, face, then hair or headscarf (a beard drawn after the face would cover the mouth). A headscarf takes the place of the hair. `behind` is long hair behind the back. `src/core/avatar/figure.ts` stacks and colors them, and `shapes.ts` loads them when a figure needs them.
+
+A place with `of` takes its color from `src/core/avatar/looks.ts`:
+
+| `of` | Color |
+|---|---|
+| `skin` | the skin's mid tone, moved toward its light one the darker it is (bronze 0.4, umber 0.8, ebony all the way) |
+| `hair` | halfway between the hair's light and dark |
+| `scarf` | from the cloth's dark, 0.65 of the way to its light |
+| `mouth` | the place's own `color`; on the three darker skins, moved toward a near black by the same shares as `skin` |
+| `dye` | the dye's mid tone, or the place's own `color` without a dye |
+
+### A piece of gear
+One new file, `art/people/pieces/<gear id>.py`, then `~/.venvs/waymark-art/bin/python art/people/pieces/_make.py <gear id>`, which writes `src/core/avatar/pieces/<gear id>.json`. The app finds it by its name; there is no list to edit. Its `piece()` returns:
+
+- `front` and `back`, each `{part: shapes}`, drawn over that part and turning with it: `body`, `legL`, `legR`, `armL`, `armR`, `head`, `behind`; and `far` (behind everything), `under` and `over` (just before and after the body), `top` (over the head).
+- `sit`, for parts that look different sitting (`legL`, `legR`, a cloak), drawn where they are. A standing leg is never laid over a sitting one.
+- One `front`, `back` and `sit` for every build, or `slim`, `average` and `broad` each holding those.
+- `hair`, on a hat only: the hair worn under it.
+
+Colors of its own are `PLACES` in the script, written as in `model.py`; `of='dye'` takes the player's dye, with `color` for none. **After an edit to `art/people/*.py` or `art/toon.py`, run `_make.py` for every piece again too.**
 
 | Script | What it does |
 |---|---|
