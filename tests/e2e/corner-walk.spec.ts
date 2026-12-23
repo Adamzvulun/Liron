@@ -104,6 +104,49 @@ test('a pet starts beside the figure and ends a square behind it', async ({ page
   await tap(page, 3, 4);
   await stopped(page);
   await expect.poll(() => feet(pet(page))).toEqual(middle(2, 4));
+  // Its shadow is on the floor under it.
+  expect(await feet(scene(page).locator('[data-pet-shadow]'))).toEqual(middle(2, 4));
+});
+
+test('after one step the pet is in sight, in the middle of the square left', async ({ page }) => {
+  await open(page, { pet: 'sand-cat' });
+  await expect(pet(page).locator('path').first()).toBeAttached();
+  await room(page).press('ArrowRight');
+  await stopped(page);
+  expect(await feet(figure(page))).toEqual(middle(1, 4));
+  expect(await feet(pet(page))).toEqual(middle(0, 4));
+  expect(await feet(scene(page).locator('[data-pet-shadow]'))).toEqual(middle(0, 4));
+});
+
+test('a figure turning back past its pet never throws it aside', async ({ page }) => {
+  await open(page, { pet: 'sand-cat' });
+  await expect(pet(page).locator('path').first()).toBeAttached();
+  await tap(page, 3, 4);
+  await stopped(page);
+  // The pet and its shadow, every time either is moved.
+  await scene(page).evaluate((svg) => {
+    const groups = ['[data-pet]', '[data-pet-shadow]'].map((s) => svg.querySelector(s) as Element);
+    const seen: number[][] = [];
+    const look = () =>
+      seen.push(
+        groups.flatMap((g) =>
+          (g.getAttribute('transform')?.match(/-?[\d.]+/g) ?? []).slice(0, 2).map(Number),
+        ),
+      );
+    const watch = new MutationObserver(look);
+    for (const g of groups) watch.observe(g, { attributeFilter: ['transform'] });
+    Object.assign(window, { seen });
+  });
+  await tap(page, 0, 4);
+  await stopped(page);
+  const seen = await page.evaluate(() => (window as unknown as { seen: number[][] }).seen);
+  expect(seen.length).toBeGreaterThan(5);
+  const { x: x0, y: y0 } = middle(0, 4);
+  for (const [x = NaN, , sx = NaN, sy = NaN] of seen) {
+    expect(x).toBe(sx);
+    // On the middle line of row 4, which is the whole way there.
+    expect(Math.abs(sy - y0 - (sx - x0) / 2)).toBeLessThan(1);
+  }
 });
 
 test('a hidden tab draws no frames, and coming back doesn’t leap', async ({ page }) => {

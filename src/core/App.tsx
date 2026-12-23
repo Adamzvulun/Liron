@@ -17,7 +17,7 @@ import { missingConfig, supabase } from './auth/supabase.ts';
 import { useAuth } from './auth/useAuth.ts';
 import { passwordRefused } from './auth/password.ts';
 import { City } from './city/City.tsx';
-import { warmSquare } from './city/square.ts';
+import { fetchPicturesWhenIdle } from './places/pictures.ts';
 import { placeAt, residentsOf } from './city/layout.ts';
 import type { PlaceId } from './city/painter.js';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
@@ -58,6 +58,7 @@ import { privatePackVersion, supabaseContent } from './content/privateContent.ts
 import { functionPartner } from './partner.ts';
 import { useTitle } from './useTitle.ts';
 import { supabaseFellowship, type FriendCard } from './fellowship/fellowship.ts';
+import { samplesFor } from './fellowship/samples.ts';
 import { supabaseChallenges, takeOn } from './fellowship/challenges.ts';
 import { giftProblem, supabaseTogether } from './fellowship/together.ts';
 import { laterLive, laterWire } from './fellowship/liveLinks.ts';
@@ -68,6 +69,7 @@ import { ASSUMED_FACTS, readFacts, RoadFactsContext, type RoadFacts } from './ro
 import { functionSpeech } from './speech.ts';
 import { armSound, cue, setAmbient } from './sound/sound.ts';
 import { Button } from './ui/Button.tsx';
+import { PlaceWait } from './ui/PlaceWait.tsx';
 import './App.css';
 
 // Signed out, or choosing a password: most visits need none of these screens (#991).
@@ -159,36 +161,42 @@ const factsOf = (client: NonNullable<typeof supabase>) =>
     talk: async () => (await services?.())?.talk ?? null,
   });
 const roadFacts = supabase ? factsOf(supabase) : undefined;
+/** The keeper's sample friends (#1216): each source is wrapped; for everyone else it's unchanged. */
+const samples = samplesFor(supabase);
 /** Friends (task 3.1): through the database's Fellowship functions only. */
-const fellowship = supabase ? supabaseFellowship(supabase) : null;
+const fellowship = supabase ? samples.fellowship(supabaseFellowship(supabase)) : null;
 /** Settings' sharing switch (task 3.3). */
 /** Challenges between friends (task 3.4): scores come from saved sessions only. */
 const challenges =
   supabase && fellowship
-    ? supabaseChallenges(supabase, () =>
-        fellowship
-          .cards()
-          .then((cards) => cards.filter((c) => !c.me).map((c) => ({ id: c.id, name: c.name }))),
+    ? samples.challenges(
+        supabaseChallenges(supabase, () =>
+          fellowship
+            .cards()
+            .then((cards) => cards.filter((c) => !c.me).map((c) => ({ id: c.id, name: c.name }))),
+        ),
       )
     : null;
 
 /** The wire (task 3.6): live Morse between two friends, over a private Realtime channel. */
 const wire =
   supabase && fellowship
-    ? laterWire(supabase, () =>
-        fellowship
-          .cards()
-          .then((cards) => cards.filter((c) => !c.me).map((c) => ({ id: c.id, name: c.name }))),
+    ? samples.wire(
+        laterWire(supabase, () =>
+          fellowship
+            .cards()
+            .then((cards) => cards.filter((c) => !c.me).map((c) => ({ id: c.id, name: c.name }))),
+        ),
       )
     : null;
 
 /** Visiting together, live (task 9.1): friends in one house see each other walk. */
-const live = supabase && fellowship ? laterLive(supabase) : undefined;
+const live = supabase && fellowship ? samples.live(laterLive(supabase)) : undefined;
 /** You and your friends, for whoever comes by your house. */
 const company = fellowship ? () => fellowship.cards() : undefined;
 
 /** Fellowship quests and gifts (task 3.5): counted, paid and given by the database. */
-const together = supabase && fellowship ? supabaseTogether(supabase) : null;
+const together = supabase && fellowship ? samples.together(supabaseTogether(supabase)) : null;
 const readGifts = together ? () => together.gifts() : undefined;
 /**
  * Your House's saved rooms; null, as for a player who never decorated (and a roof never opened),
@@ -551,26 +559,20 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     });
     if (moved.length === 0) return;
     cue('step');
-    // After the square's first paint, so the lamps visibly light.
-    const on = setTimeout(() => setLit(moved), 0);
-    const off = setTimeout(() => setLit([]), 2000);
-    return () => {
-      clearTimeout(on);
-      clearTimeout(off);
-    };
+    // After the square's first paint, so the lamps visibly light. Not cancelled when the roads are
+    // read again: the step is told only once. Leaving sets its own timer later, so it wins.
+    setTimeout(() => setLit(moved), 0);
   }, [path, roads]);
-  // Away from the square, it is made ready once the page is idle, so the way back is quick
-  // (warmSquare; the speed budget's "back from a hall").
-  const away = path !== '/';
+  // Lit for 2 s, however often the roads are read meanwhile.
   useEffect(() => {
-    if (!away) return;
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(warmSquare, { timeout: 3000 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = setTimeout(warmSquare, 1500);
-    return () => clearTimeout(id);
-  }, [away]);
+    if (lit.length === 0) return;
+    const off = setTimeout(() => setLit([]), 2000);
+    return () => clearTimeout(off);
+  }, [lit]);
+  // Away from the square, its picture is asked for once the page is idle, so the way back is
+  // quick (the speed budget's "back from a hall").
+  const away = path !== '/';
+  useEffect(() => (away ? fetchPicturesWhenIdle(['square']) : undefined), [away]);
   // Friends in the square (task 3.3): read once the square is up, so they never slow its first
   // paint (task 1.7's budget), and again on each return to the square.
   const [friends, setFriends] = useState<FriendCard[]>([]);
@@ -698,7 +700,13 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       <>
         {/* A friend's house and the Arena load their code too (review, 2026-11-19). */}
         <PlaceBoundary key={visiting}>
-          <Suspense fallback={<p className="place__loading">Knocking at the door…</p>}>
+          <Suspense
+            fallback={
+              <PlaceWait of="code" className="place__loading">
+                Knocking at the door…
+              </PlaceWait>
+            }
+          >
             <FriendHouse
               id={visiting}
               source={fellowship}
@@ -724,7 +732,13 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             </QuietBoundary>
           </GuideContext.Provider>
           <PlaceBoundary key="arena">
-            <Suspense fallback={<p className="place__loading">Opening the gates…</p>}>
+            <Suspense
+              fallback={
+                <PlaceWait of="code" className="place__loading">
+                  Opening the gates…
+                </PlaceWait>
+              }
+            >
               <ArenaBackdrop />
               <Arena source={challenges} today={today ?? localDay()} canPlay={canChallenge} />
             </Suspense>
@@ -787,11 +801,15 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     (state.profile || !state.error) &&
     new URLSearchParams(query).get('view') === 'corner'
   ) {
-    const opening = <p className="place__loading">Opening the doors…</p>;
+    const opening = (of: 'code' | 'answer') => (
+      <PlaceWait key={of} of={of} className="place__loading">
+        Opening the doors…
+      </PlaceWait>
+    );
     return (
       <>
         <PlaceBoundary key="corner">
-          <Suspense fallback={opening}>
+          <Suspense fallback={opening('code')}>
             {state.profile ? (
               <GuideContext.Provider value={memory}>
                 <CornerRoom
@@ -805,7 +823,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                 />
               </GuideContext.Provider>
             ) : (
-              opening
+              opening('answer')
             )}
           </Suspense>
         </PlaceBoundary>
@@ -854,6 +872,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   <BoardBackdrop />
                 </Suspense>
               )}
+              {place === 'board' && !state.today && !state.error && (
+                <PlaceWait of="answer" className="place__loading" quiet>
+                  Reading the notices…
+                </PlaceWait>
+              )}
               {place === 'board' && state.today && (
                 <div className="hud notice-board">
                   {event && (
@@ -868,7 +891,13 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     contracts={state.contracts}
                     full
                   />
-                  <Suspense fallback={null}>
+                  <Suspense
+                    fallback={
+                      <PlaceWait of="code" className="place__loading" quiet>
+                        Reading the notices…
+                      </PlaceWait>
+                    }
+                  >
                     <ChestShelf
                       shelf={chestShelf(state.chests, state.contracts, subjects, event?.chest)}
                       onOpen={openChest}
@@ -886,8 +915,19 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   <MarketBackdrop />
                 </Suspense>
               )}
+              {place === 'market' && !state.profile && !state.error && (
+                <PlaceWait of="answer" className="place__loading" quiet>
+                  Setting out the wares…
+                </PlaceWait>
+              )}
               {place === 'market' && state.profile && (
-                <Suspense fallback={<p className="place__loading">Setting out the wares…</p>}>
+                <Suspense
+                  fallback={
+                    <PlaceWait of="code" className="place__loading">
+                      Setting out the wares…
+                    </PlaceWait>
+                  }
+                >
                   <Market
                     stall={state.market}
                     look={state.profile.avatar}
@@ -903,8 +943,19 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   <HouseBackdrop />
                 </Suspense>
               )}
+              {place === 'house' && !state.profile && !state.error && (
+                <PlaceWait of="answer" className="place__loading" quiet>
+                  Opening the doors…
+                </PlaceWait>
+              )}
               {place === 'house' && state.profile && (
-                <Suspense fallback={<p className="place__loading">Opening the doors…</p>}>
+                <Suspense
+                  fallback={
+                    <PlaceWait of="code" className="place__loading">
+                      Opening the doors…
+                    </PlaceWait>
+                  }
+                >
                   <HouseRoom
                     onLoad={readHome}
                     onSave={saveHome}

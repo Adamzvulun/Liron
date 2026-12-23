@@ -111,6 +111,10 @@ def great_lamp(c,boxes,full):
     [FLAT(0,0,1.25+z,[(a,0),(a+.08,.05),(a,.1)],GOLD,n=8,lw=.8) for z,a in((0,.62),(.33,.73),(.68,.76),(1.03,.74),(1.4,.62))]; FLAT(0,0,2.75,[(.72,0),(.78,.1),(.3,.45),(.12,.6),(.1,.85)],TEAL,n=8)
     [beam((.72*math.cos(R(a)),.72*math.sin(R(a)),1.3),(.72*math.cos(R(a)),.72*math.sin(R(a)),2.75),.05,GOLD,lw=.6) for a in range(0,360,45)]
 
+def wall(w,h,holes,st):
+    """one wall of the tower's bay: its stone with the openings, the beam, the dark above and the skirting"""
+    plate(0,.15,0,rect(0,0,w,h),holes,.3,st,inside=tint(st,.8)); box(0,.15,h,w+.1,.5,.22,DARK); plate(0,.1,h+.2,rect(0,0,w+.2,9),[],.1,'#5A4A44',0); box(0,-.05,0,w,.14,.16,tint(st,.8),.8)
+
 def lamp(opened=False):
     """the lamp room at the top of the tower: windows over the sea by day, the great lamp, three stations"""
     B,L,base=(4.4,12,700) if P else (7.4,17,465); c=Cam(p=30,ortho=9.2 if P else 20); W=bay(c,base,B,L); h=5.6 if P else 5.0; st='#BDB0A0'; S={}; boxes={}
@@ -120,7 +124,7 @@ def lamp(opened=False):
             else: X=[-4.45 if i==2 else -3.9,-1.2,1.5,4.2] if P else [-6.3,-3.2,-.1,3.0,6.1]
             dr=None if i!=2 else (-4.45 if P else -3.2)
             ww=2.0 if i else (2.9 if P else 2.5); hs=[arch(x,1.25,ww,3.0,.1) for x in X if x!=dr]+([arch(dr,.01,1.54,2.76,.1)] if opened and dr else [])
-            plate(0,.15,0,rect(0,0,w,h),hs,.3,st,inside=tint(st,.8)); box(0,.15,h,w+.1,.5,.22,DARK); plate(0,.1,h+.2,rect(0,0,w+.2,9),[],.1,'#5A4A44',0); box(0,-.05,0,w,.14,.16,tint(st,.8),.8)
+            wall(w,h,hs,st)
             for x in X:
                 if x!=dr: pane(x,1.25,ww,3.0,'#7A4A28',pt=.1); continue
                 with at(x,0,0): seen(c,boxes,'radio',lambda:radio(opened)); seen(c,boxes,'spark',lambda:spark(opened))

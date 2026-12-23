@@ -7,6 +7,7 @@ import { useGathering, type LiveApi } from './live.ts';
 import { Cozy, PanelDialog } from './panels.tsx';
 import { Room, type Guest } from './Room.tsx';
 import { isPanel, TITLES, usePanels, type Panel } from './usePanels.ts';
+import { PlaceWait } from '../ui/PlaceWait.tsx';
 
 /**
  * Your House's room (tasks 7.5 and 7.6): the layout saved with `save_home`, or the starter room
@@ -204,7 +205,13 @@ export function HouseRoom({
           }}
         />
       ) : (
-        <div className="room room--loading" aria-busy="true" />
+        // The line waits over the box's top: under a box this tall it would be off the screen.
+        <div className="room-wait">
+          <div className="room room--loading" aria-busy="true" />
+          <PlaceWait of="answer" className="place__loading" quiet>
+            Opening the doors…
+          </PlaceWait>
+        </div>
       )}
       {shown && onSave && !decorating && (
         <div className="room-cozy">

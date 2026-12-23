@@ -1,3 +1,4 @@
+import places from '../../src/assets/places/places.json' with { type: 'json' };
 import type { Locator, Page } from '@playwright/test';
 import {
   behind,
@@ -352,10 +353,17 @@ test('bought and turned pieces show on their squares, and only this room’s pic
   let home = STARTER;
   await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ json: home }));
   const asked = new Set<string>();
+  // The square's own pictures are asked for once the page is idle, for the way back (App.tsx).
+  const { pictures, stage } = places.square;
+  const square = [
+    ...pictures,
+    ...Object.values(stage.places).flatMap((p) => ('lit' in p ? p.lit : [])),
+  ].map(({ file }) => `/assets/${file.replace('.avif', '-')}`);
   page.on('request', (r) => {
     const { pathname } = new URL(r.url());
     if (r.resourceType() === 'image' && pathname.startsWith('/assets/'))
-      if (!/\/(floor|walls|glow)-/.test(pathname)) asked.add(pathname);
+      if (!/\/(floor|walls|glow)-/.test(pathname) && !square.some((s) => pathname.startsWith(s)))
+        asked.add(pathname);
   });
   const visits: { asked: string[]; shown: string[] }[] = [];
   /** By piece and facing: which picture, and whether it is mirrored. */

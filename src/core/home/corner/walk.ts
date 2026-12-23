@@ -22,6 +22,8 @@ const SECONDS = TICK / 1000;
 const ROUND = 0.3;
 /** How far behind the pet keeps, in squares of the way. */
 const PET = 1;
+/** Stage px a pet stands beside a figure on the same square, as `paintFigure` has it. */
+const BESIDE = 100 * UNIT;
 /** Stage px the pet hops, once from each square to the next. */
 export const HOP = 12;
 /** How near a square's middle, in squares, the pet is on the ground; it rests that near (a turn). */
@@ -96,8 +98,11 @@ export interface Pose extends View {
   bob: number;
   /** A `transform` for the inner group of each `data-part`; the legs' allow for `bob`. */
   limbs: Record<LimbName, string>;
-  /** `hop`: stage px the pet is off the floor. */
-  pet: View & { hop: number };
+  /**
+   * `hop`: stage px the pet is off the floor. `beside`: stage px right of its place. `farther`:
+   * from the eye than the figure, so it is drawn first on a shared square.
+   */
+  pet: View & { hop: number; beside: number; farther: boolean };
   /** False: this is the rest pose, and frames may stop. */
   moving: boolean;
 }
@@ -381,6 +386,11 @@ export function pose({ route, s, v, stride, up }: Walk): Pose {
   };
 
   const behind = view(along(route, s - PET));
+  // The pet starts beside the figure. As the figure walks its first square, the pet hops from there
+  // to the middle of the square it leaves, then follows. By the way gone, which grows as the figure
+  // walks; forgetting old way shortens it but leaves more than 2, so `setOff` stays 1.
+  const setOff = Math.min(1, Math.max(0, (s - GROUND) / (1 - 2 * GROUND)));
+  const aside = setOff < 1 ? HOP * Math.sin(Math.PI * setOff) ** 2 : 0;
 
   // Foot 0 is the boot on the screen's left, so a turn, which mirrors the art, leaves the standing
   // boot where it was.
@@ -396,7 +406,12 @@ export function pose({ route, s, v, stride, up }: Walk): Pose {
       armL: arm('armL', r),
       armR: arm('armR', l),
     },
-    pet: { ...behind, hop: hopAt(behind.at) },
+    pet: {
+      ...behind,
+      hop: Math.max(aside, hopAt(behind.at)),
+      beside: BESIDE * (1 - setOff),
+      farther: behind.at[0] + behind.at[1] < at[0] + at[1],
+    },
     moving,
   };
 }

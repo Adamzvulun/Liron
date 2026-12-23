@@ -8,6 +8,7 @@ import { useGathering, type LiveApi } from '../home/live.ts';
 import { Room } from '../home/Room.tsx';
 import { LeaveNote } from './Notes.tsx';
 import { Panel } from '../ui/Panel.tsx';
+import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { FlameIcon } from '../player/icons.tsx';
 import {
   achievementNames,
@@ -92,7 +93,9 @@ export function FriendHouse({
     >
       {backdrop}
       {(visit === 'loading' || (card && !look)) && (
-        <p className="place__loading">Knocking at the door…</p>
+        <PlaceWait of="answer" className="place__loading">
+          Knocking at the door…
+        </PlaceWait>
       )}
       {visit === 'failed' && (
         <p className="friend-house__note" role="status">
