@@ -91,3 +91,43 @@ test.describe('Sending at the telegraph table (#35, #36, #37)', () => {
     await expect(page.getByRole('button', { name: /Key \d words/ })).toHaveCount(0);
   });
 });
+
+test('after “Next: …” the button below keeps one gap, not two (#997)', async ({ page }) => {
+  await signedIn(page, []);
+  await page.goto('/signal-tower?open=sending');
+  await expect(page.getByRole('button', { name: 'Sit at the key' })).toBeVisible();
+  // The end of a passed trial is a long way off, so its two buttons are set on the page here.
+  const gap = await page.evaluate(() => {
+    const card = document.createElement('div');
+    card.className = 'lesson__card lesson__start';
+    card.innerHTML =
+      '<button class="btn btn--main road-next__go">Next</button><button class="btn btn--main">Back</button>';
+    document.querySelector('main')?.append(card);
+    const [next, back] = [...card.children].map((b) => b.getBoundingClientRect());
+    return (back?.top ?? 0) - (next?.bottom ?? 0);
+  });
+  expect(gap).toBe(12);
+});
+
+for (const [door, count] of [
+  ['sending', 3],
+  ['lamp', 2],
+  ['watch', 2],
+] as const)
+  test(`the ${door} card’s buttons have room between them on a phone (#997)`, async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 839 });
+    // Every character learned: all the buttons are there.
+    await signedIn(page, [], [], { unlocked: 41 });
+    await page.goto(`/signal-tower?open=${door}`);
+    const card = page.locator('.lesson__start');
+    await expect(card.getByRole('button')).toHaveCount(count);
+    const boxes = [];
+    for (const button of await card.getByRole('button').all())
+      boxes.push(await button.boundingBox());
+    for (let i = 1; i < boxes.length; i++) {
+      const above = boxes[i - 1];
+      expect((boxes[i]?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0))).toBeGreaterThanOrEqual(
+        8,
+      );
+    }
+  });

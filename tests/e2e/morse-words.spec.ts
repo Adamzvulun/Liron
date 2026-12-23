@@ -62,6 +62,8 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
     // The number and "XP" never break apart on a narrow phone.
     await expect(page.getByText(/^\+\d+ XP$/)).toHaveCSS('white-space', 'nowrap');
     await expect(page.getByRole('button', { name: 'Another round' })).toBeVisible();
+    // A meaning is a sentence: never the smallest size, which is for counts and labels.
+    await expect(page.locator('.words__list small').first()).toHaveCSS('font-size', '14px');
 
     // One save: the state with the round counted, and a head-copy result per word.
     await expect.poll(() => calls.filter((c) => c.rpc === 'record_result').length).toBe(3);
