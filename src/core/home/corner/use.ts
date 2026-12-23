@@ -13,7 +13,7 @@ import {
 import { cellKey, type Cell } from '../path.ts';
 import type { Pt } from '../projection.ts';
 import { DEFS, faced } from '../uses.ts';
-import { COLS, floorPoint, ROWS } from './grid.ts';
+import { floorPoint, GRIDS } from './grid.ts';
 import { UNIT } from './walk.ts';
 import { WALL_PLACES } from './walls.ts';
 
@@ -27,9 +27,10 @@ export function standsFor(
   p: Placed,
   def: PieceDef,
   blocked: ReadonlyMap<string, string>,
+  grid = GRIDS.home,
 ): { cell: Cell; toward: Cell }[] {
   if (isFloor(p))
-    return standCells(p, def, { ...ROOM, cols: COLS, rows: ROWS }, blocked).map((cell) => {
+    return standCells(p, def, { ...ROOM, ...grid }, blocked).map((cell) => {
       const [x, y] = cell;
       const [w, d] = def.size;
       const toward: Cell =
@@ -40,7 +41,7 @@ export function standsFor(
     const place = WALL_PLACES[slot];
     if (!place) return [];
     const left = place.wall === 'left';
-    for (let out = 0; out < (left ? COLS : ROWS); out++) {
+    for (let out = 0; out < (left ? grid.cols : grid.rows); out++) {
       const cell: Cell = left ? [out, place.square] : [place.square, out];
       if (!blocked.has(cellKey(cell)))
         return [{ cell, toward: (left ? [-1, 0] : [0, -1]) as Cell }];
@@ -50,18 +51,20 @@ export function standsFor(
 }
 
 /** The piece the gold button names: the one faced from `here` looking `dir`, or one stood by. */
-export function besideIn(layout: Layout, here: Cell, dir: Cell): string | null {
+export function besideIn(layout: Layout, here: Cell, dir: Cell, grid = GRIDS.home): string | null {
   const blocked = blockedCells(layout, DEFS);
   return faced(
     layout.pieces,
     blocked,
     here,
     dir,
-    (p, def) => standsFor(p, def, blocked).some((s) => same(s.cell, here)),
+    (p, def) => standsFor(p, def, blocked, grid).some((s) => same(s.cell, here)),
     // What hangs on the wall you face wins over what else you stand by.
     (p) => {
       const def = DEFS.get(p.id);
-      return !!def && !isFloor(p) && standsFor(p, def, blocked).some((s) => same(s.toward, dir));
+      return (
+        !!def && !isFloor(p) && standsFor(p, def, blocked, grid).some((s) => same(s.toward, dir))
+      );
     },
   );
 }

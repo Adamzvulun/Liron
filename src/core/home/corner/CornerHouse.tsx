@@ -1,23 +1,116 @@
-// Your own house in the corner view, with the friends who come by (#1026, the-home.md §17).
-import type { ComponentProps } from 'react';
+// Your own house in the corner view: the room and the roof over it (#1027), and the friends who
+// come by (#1026, the-home.md §17).
+import { useCallback, useEffect, useRef, type ComponentProps } from 'react';
+import { Button } from '../../ui/Button.tsx';
+import { Panel } from '../../ui/Panel.tsx';
+import { PlaceWait } from '../../ui/PlaceWait.tsx';
+import type { RoomId } from '../layout.ts';
 import { companyLine, useCompany, type Company, type LiveApi } from '../live.ts';
+import { RoofOffer } from '../RoofOffer.tsx';
+import { useRoof } from '../useRoof.ts';
 import { CornerRoom } from './CornerRoom.tsx';
+import '../room.css';
 
 export function CornerHouse({
   live,
   company,
+  gems = null,
+  onOpenRoof,
+  onLoad,
   ...room
 }: ComponentProps<typeof CornerRoom> & {
   live?: LiveApi;
   company?: Company;
+  /** The player's gems, for the roof's price. */
+  gems?: number | null;
+  /** Opens the roof for its gems: null, or why not. Without it the roof isn't offered. */
+  onOpenRoof?: () => Promise<string | null>;
 }) {
   const [guests, move] = useCompany(live, company, true);
+  const roofs = useRoof(onLoad, onOpenRoof);
+  const { where, roof, asking, setAsking, climb } = roofs;
+  const open = roof !== null && roof !== 'closed' ? roof : null;
+
+  // Each room as first read, or as Decorate left it: a climb shows it again, from no new read.
+  const home = useRef<{ raw: unknown } | null>(null);
+  const loadHome = useCallback(async () => {
+    home.current ??= { raw: await onLoad('home') };
+    return home.current.raw;
+  }, [onLoad]);
+  const loadRoof = useCallback(() => Promise.resolve(open), [open]);
+
+  // The offer takes the focus as it opens; closed without a climb, its button takes it back.
+  const offer = useRef<HTMLButtonElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asking) title.current?.focus();
+    else if (asked.current) offer.current?.focus();
+    asked.current = asking;
+  }, [asking]);
+
+  // A link to the roof waits to hear whether it's open, so the room doesn't flash by first.
+  if (roof === null && window.location.hash === '#roof')
+    return (
+      <PlaceWait of="answer" className="place__loading">
+        Opening the doors…
+      </PlaceWait>
+    );
+
+  /** A climb drops the address's `#roof` or panel, so nothing reopens on the other floor. */
+  const go = (to: RoomId) => {
+    window.history.replaceState(
+      window.history.state,
+      '',
+      window.location.pathname + window.location.search,
+    );
+    climb(to);
+  };
+  const stairs = (to: RoomId, words: string) => (
+    // The second tap of a double tap would take you straight back.
+    <Button kind="plain" onClick={(e) => e.detail < 2 && go(to)}>
+      {words}
+    </Button>
+  );
+
   return (
     <CornerRoom
       {...room}
-      friends={guests.filter((g) => g.room === 'home')}
+      key={where}
+      where={where}
+      onLoad={where === 'roof' ? loadRoof : loadHome}
+      elsewhere={where === 'home' && roof !== null ? (open?.pieces.map((p) => p.id) ?? []) : null}
+      onDecorated={(layout) => (home.current = { raw: layout })}
+      friends={guests.filter((g) => g.room === where)}
       onMove={move}
-      whoIsHome={companyLine(guests, 'home')}
+      whoIsHome={companyLine(guests, where)}
+      note={roofs.said}
+      more={
+        where === 'roof' ? (
+          stairs('home', 'Down to your room')
+        ) : open ? (
+          stairs('roof', 'Up to the roof')
+        ) : roof === 'closed' && onOpenRoof ? (
+          <Button ref={offer} kind="plain" aria-expanded={asking} onClick={() => setAsking(true)}>
+            The roof…
+          </Button>
+        ) : null
+      }
+      over={
+        asking && (
+          <div className="corner__offer" onKeyDown={(e) => e.key === 'Escape' && setAsking(false)}>
+            <Panel title="The roof" titleRef={title}>
+              <RoofOffer
+                gems={gems}
+                opening={roofs.opening}
+                onOpen={() => void roofs.open()}
+                onLater={() => setAsking(false)}
+                press={(props, main) => <Button kind={main ? 'main' : 'plain'} {...props} />}
+              />
+            </Panel>
+          </div>
+        )
+      }
     />
   );
 }

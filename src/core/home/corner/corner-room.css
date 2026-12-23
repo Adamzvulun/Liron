@@ -335,3 +335,30 @@
     align-items: flex-end;
   }
 }
+
+/* The roof's offer (#1027), over the middle of the room; it scrolls where it doesn't fit. */
+.corner__offer {
+  position: absolute;
+  z-index: 2;
+  inset: 4rem 12px 12px;
+  display: flex;
+  justify-content: center;
+  align-items: safe center;
+  overflow-y: auto;
+  pointer-events: none;
+}
+
+.corner__offer .panel {
+  max-width: 26rem;
+  pointer-events: auto;
+}
+
+.corner__offer .room-cozy__ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}

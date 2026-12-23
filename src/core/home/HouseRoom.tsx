@@ -1,13 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Look } from '../avatar/looks.ts';
-import { parseLayout, ROOF_PRICE, STARTER, type Layout, type RoomId } from './layout.ts';
+import { parseLayout, STARTER, type Layout, type RoomId } from './layout.ts';
 import { coziness, withHeld } from './cozy.ts';
 import { Decorate } from './Decorate.tsx';
 import { companyLine, useCompany, type Company, type LiveApi } from './live.ts';
 import { Cozy, PanelDialog } from './panels.tsx';
+import { RoofOffer } from './RoofOffer.tsx';
 import { Room } from './Room.tsx';
 import { isPanel, TITLES, usePanels, type Panel } from './usePanels.ts';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
+import { useRoof } from './useRoof.ts';
 
 /**
  * Your House's room (tasks 7.5 and 7.6): the layout saved with `save_home`, or the starter room
@@ -51,26 +53,8 @@ export function HouseRoom({
   company?: Company;
 }) {
   const [guests, move] = useCompany(live, company);
-  const [where, setWhere] = useState<RoomId>('home');
-  const [roof, setRoof] = useState<Layout | 'closed' | null>(null);
-  const [roofSaid, setRoofSaid] = useState('');
-  const [asking, setAsking] = useState(false);
-  const [opening, setOpening] = useState(false);
-  useEffect(() => {
-    let live = true;
-    onLoad('roof').then(
-      (raw) => {
-        if (!live) return;
-        const l = raw === null ? null : parseLayout(raw);
-        setRoof(l ?? 'closed');
-        if (l && window.location.hash === '#roof') setWhere('roof');
-      },
-      () => live && setRoof('closed'),
-    );
-    return () => {
-      live = false;
-    };
-  }, [onLoad]);
+  const climbs = useRoof(onLoad, onOpenRoof);
+  const { where, roof, setRoof, asking, setAsking, opening } = climbs;
   const [held, setHeld] = useState<string[] | null>(null);
   const [cozier, setCozier] = useState('');
   useEffect(() => {
@@ -108,30 +92,8 @@ export function HouseRoom({
   const shown = where === 'roof' && roofOpen ? roof : layout;
   const other = where === 'roof' ? layout : roofOpen ? roof : null;
 
-  const openRoof = async () => {
-    if (!onOpenRoof) return;
-    setOpening(true);
-    const why = await onOpenRoof();
-    setOpening(false);
-    setAsking(false);
-    if (why) {
-      setRoofSaid(why);
-      return;
-    }
-    const raw = await onLoad('roof').catch(() => null);
-    const l = raw === null ? null : parseLayout(raw);
-    if (!l) {
-      setRoofSaid('Couldn’t open the roof. Try again in a moment.');
-      return;
-    }
-    setRoof(l);
-    setWhere('roof');
-    setRoofSaid('The roof is yours. Decorate it with anything you own.');
-  };
-
   const climb = (to: RoomId) => {
-    setWhere(to);
-    setRoofSaid('');
+    climbs.climb(to);
     setCozier('');
   };
 
@@ -221,37 +183,20 @@ export function HouseRoom({
             )}
           </div>
           {asking && (
-            <div className="room-cozy__ask" role="group" aria-label="Open the roof">
-              <p>
-                Stairs lead up to a flat roof over the city, a second room to set out what you own.
-                It opens for {ROOF_PRICE} gems, once
-                {gems === null ? '' : `; you have ${gems}`}.
-              </p>
-              <button
-                type="button"
-                className="decorate__start"
-                onClick={() => void openRoof()}
-                disabled={opening || (gems !== null && gems < ROOF_PRICE)}
-              >
-                {opening ? 'Opening…' : `Open the roof for ${ROOF_PRICE} gems`}
-              </button>
-              <button type="button" className="decorate__start" onClick={() => setAsking(false)}>
-                Not now
-              </button>
-              {gems !== null && gems < ROOF_PRICE && (
-                <p className="room-cozy__more">
-                  {ROOF_PRICE - gems} more {ROOF_PRICE - gems === 1 ? 'gem' : 'gems'} to go.
-                  Achievements and chests give gems.
-                </p>
-              )}
-            </div>
+            <RoofOffer
+              gems={gems}
+              opening={opening}
+              onOpen={() => void climbs.open()}
+              onLater={() => setAsking(false)}
+              press={(props) => <button type="button" className="decorate__start" {...props} />}
+            />
           )}
           {held && <Cozy n={held.length} />}
           <p className="room-cozy__company" role="status">
             {companyLine(guests, where)}
           </p>
           <p className="room-cozy__said" role="status">
-            {roofSaid || cozier}
+            {climbs.said || cozier}
           </p>
         </div>
       )}
