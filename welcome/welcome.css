@@ -3,17 +3,40 @@
    boards are the app's dark wood ones, flat drawings in nine slices (#1048). The first screen is a viewer of the city; below it a trail of
    waymarks runs down a dark page, each stop with a hanging signboard, and Nour walks it. */
 @import '@fontsource/alegreya-sans/400.css';
-@import '@fontsource/alegreya-sans/400-italic.css';
 @import '@fontsource/alegreya-sans/700.css';
 @import '../src/core/theme.css';
 
 :root {
   --night-wood: #3b2416;
   --night: #24150c;
-  --panel: #4a2e1b;
   --soft: #e3cfa8;
   --muted: #5c4433;
   --wax: #9a2f1f;
+  --font-display: 'Rakkas', 'Rakkas stand-in', serif;
+  --font-ui: 'Alegreya Sans', 'Alegreya stand-in', system-ui, sans-serif;
+}
+
+/* A font the device has, shrunk to our fonts' width, so no line breaks anew when ours arrive
+   (#1048). The line-heights set below do the same for height. */
+@font-face {
+  font-family: 'Rakkas stand-in';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  font-weight: 100 900;
+  size-adjust: 90%;
+}
+
+@font-face {
+  font-family: 'Alegreya stand-in';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  font-weight: 100 500;
+  size-adjust: 87%;
+}
+
+@font-face {
+  font-family: 'Alegreya stand-in';
+  src: local('Arial Bold'), local('Liberation Sans Bold'), local('Roboto Bold');
+  font-weight: 600 900;
+  size-adjust: 87%;
 }
 
 *,
@@ -104,7 +127,7 @@ a {
   display: flex;
   align-items: center;
   gap: 10px;
-  font: 400 1.8rem var(--font-display);
+  font: 400 1.8rem / 1.48 var(--font-display);
   text-decoration: none;
   color: var(--brass);
 }
@@ -159,7 +182,7 @@ h1 {
   border-width: 0 9px;
   border-image: url('../src/core/art/button-main.svg') 28 fill / 9px;
   /* The board's own gold, inside its cut corners: what a contrast checker can read. */
-  background: var(--gold) padding-box;
+  background: var(--gold) content-box;
   color: var(--ink);
   font: 700 1.15rem var(--font-ui);
   text-decoration: none;
@@ -240,7 +263,7 @@ h1 {
   border-width: 0 9px;
   background: transparent;
   color: var(--soft);
-  font: 400 1.15rem var(--font-display);
+  font: 400 1.15rem / 1.48 var(--font-display);
   cursor: pointer;
 }
 
@@ -397,7 +420,7 @@ h1 {
 
 .letter .by {
   margin-top: 10px;
-  font: 400 1.7rem var(--font-display);
+  font: 400 1.7rem / 1.48 var(--font-display);
 }
 
 .seal {
@@ -501,6 +524,11 @@ h1 {
   border-radius: 50%;
   background: #c6503d;
   border: 2.5px solid var(--board-line);
+}
+
+/* The lamplit ring is lost on cream. */
+.sheet :focus-visible {
+  outline-color: var(--ink);
 }
 
 .sheet h3 {
@@ -625,6 +653,10 @@ textarea {
 .hear {
   display: block;
   margin: 10px 0 0;
+}
+
+.hear span {
+  white-space: nowrap;
 }
 
 .faq {
@@ -953,6 +985,49 @@ details p {
   }
 }
 
+/* High contrast paints words in the system's colors but leaves drawings, and shows transparent
+   borders (as in ui/button.css). The border shorthand drops the drawing. */
+@media (forced-colors: active) {
+  .btn {
+    border: 2px solid ButtonBorder;
+  }
+
+  .signin {
+    border: 2px solid LinkText;
+  }
+
+  .viewer {
+    border: 2px solid CanvasText;
+    padding: 12px;
+  }
+
+  .sign {
+    border: 2px solid CanvasText;
+    padding: 12px 26px;
+  }
+
+  .tab {
+    border: 0;
+    padding-inline: 9px;
+  }
+
+  .tab[aria-selected='true'] {
+    border: 3px solid Highlight;
+    padding: 5px 6px;
+  }
+
+  .band,
+  .board,
+  .letter {
+    background-image: none;
+  }
+
+  .sign::before,
+  .sign::after {
+    display: none;
+  }
+}
+
 /* A printed page has no hands: every answer opens, and dark panels turn to ink on paper. */
 @media print {
   details::details-content {
@@ -968,7 +1043,9 @@ details p {
   .rail,
   .tabs,
   .say,
-  .stone {
+  .stone,
+  .sign::before,
+  .sign::after {
     display: none;
   }
 
@@ -989,6 +1066,11 @@ details p {
   .signin,
   .btn {
     border-image-source: none;
+  }
+
+  /* Without its drawing, the gold fills the whole button again, not only behind the words. */
+  .btn {
+    background-clip: padding-box;
   }
 
   .trail::before {
