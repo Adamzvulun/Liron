@@ -46,6 +46,11 @@ const phoneAll = !process.env.CI || process.env.PHONE_ALL === '1';
 
 export default defineConfig({
   testDir: './tests/e2e',
+  // DRAFT ONLY (#1174): stop before the job's limit (15 min; 60 for `changed specs`), install gdb.
+  globalTimeout: process.env.CI
+    ? (process.argv.includes('--repeat-each') ? 48 : 11.5) * 60_000
+    : undefined,
+  globalSetup: './tests/e2e/freeze-trace.ts',
   // Every test on its own, so CI's shards get equal shares of the work (ci.yml).
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -65,6 +70,8 @@ export default defineConfig({
     {
       name: 'phone',
       use: { ...devices['Pixel 7'] },
+      // DRAFT ONLY: the loop is the desktop's.
+      grepInvert: /loop /,
       ...(!phoneAll && { testMatch: PHONE_SPECS.map((name) => `${name}.spec.ts`) }),
     },
   ],

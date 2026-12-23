@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { endTrace, nativeDump, printTrace, processes, startTrace } from './freeze-trace.ts';
+import { watchCalls, within } from './freeze-trace.ts';
 import { CONTRACTS, signedIn } from './fake-supabase.ts';
 import { MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 
@@ -156,36 +158,106 @@ test('a long Settings page scrolls as a page and reaches Sign out', async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-for (let go = 1; go <= 40; go++)
-  test(`the Notice Board lists today’s contracts; the HUD says how many are done (#46), go ${go}`, async ({
-    page,
-  }) => {
-    // DRAFT ONLY, never merged: the same path many times, to meet the freeze on GitHub.
-    test.skip(go > 1 && onPhone());
-    await signedIn(page);
-    await page.goto('/');
-    if (!onPhone()) {
+// DRAFT ONLY, never merged: the same path many times, one suspect taken out at a time, to name
+// what the frozen page waits for (#1174).
+const VARIANTS = ['base', 'no-sound', 'no-paint', 'no-board'] as const;
+for (let go = 1; go <= 150; go++)
+  for (const variant of VARIANTS)
+    test(`loop ${variant} go ${go}`, async ({ page }, testInfo) => {
+      const calls = variant === 'base' ? await watchCalls(page) : [];
+      if (variant === 'no-sound')
+        await page.addInitScript(() =>
+          localStorage.setItem('waymark:sound', '{"effects":false,"ambient":false}'),
+        );
+      if (variant === 'no-paint')
+        await page.addInitScript(() =>
+          document.addEventListener('DOMContentLoaded', () => {
+            const style = document.createElement('style');
+            style.textContent = 'svg *{filter:none!important}';
+            document.head.append(style);
+          }),
+        );
+      await signedIn(page);
+      await page.goto('/');
       const summary = page
         .getByRole('region', { name: 'Quests' })
         .getByRole('link', { name: /Contracts/ });
       await expect(summary).toContainText('0 of 3 done today');
       await expect(summary).toContainText('45 gold left to earn');
-    }
-    await page.goto('/notice-board');
-    const quests = page.getByRole('region', { name: 'Quests' });
-    // The board hangs on the guildhall's painted wall (roadmap A4).
-    await expect(page.locator('.hall-backdrop[data-hall="board"] img')).toHaveJSProperty(
-      'complete',
-      true,
-    );
-    const run = quests.getByRole('link', { name: /Signal Tower contract/ });
-    await expect(run).toContainText('Pass a Koch run at 90%');
-    await expect(run).toContainText('0/1');
-    await expect(run).toContainText('20 gold');
-    await expect(quests.getByRole('link', { name: /Habit contract/ })).toContainText('0/3');
-    await run.click();
-    await expect(page).toHaveURL(/\/signal-tower$/);
-  });
+      await page.goto('/notice-board');
+      const quests = page.getByRole('region', { name: 'Quests' });
+      await expect(page.locator('.hall-backdrop[data-hall="board"] img')).toHaveJSProperty(
+        'complete',
+        true,
+      );
+      const run = quests.getByRole('link', { name: /Signal Tower contract/ });
+      await expect(run).toContainText('Pass a Koch run at 90%');
+      await expect(run).toContainText('0/1');
+      await expect(run).toContainText('20 gold');
+      await expect(quests.getByRole('link', { name: /Habit contract/ })).toContainText('0/3');
+      if (variant === 'no-board')
+        await page.addStyleTag({ content: '.hall-backdrop{display:none}' });
+
+      const browser = await page.context().browser()!.newBrowserCDPSession();
+      await startTrace(browser);
+      // Two frames: the page answers and the compositor takes what it draws.
+      const frames = () =>
+        page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
+      await page.evaluate(() => console.timeStamp('freeze-click'));
+      const started = Date.now();
+      const path = (async () => {
+        await run.click();
+        await expect(page).toHaveURL(/\/signal-tower$/);
+        await frames();
+        await page.waitForTimeout(500);
+        await frames();
+      })().then(
+        () => null,
+        (error: unknown) => ({ error }),
+      );
+      const done = await within(8000, path);
+      if (done && !done.value) {
+        await endTrace(browser, false);
+        console.log(`GO ${variant} ${go} ok`);
+        return;
+      }
+      const answers = !!(await within(
+        3000,
+        page.evaluate(() => 1).catch(() => 0),
+      ));
+      const drew =
+        answers &&
+        !!(await within(
+          3000,
+          frames().catch(() => 0),
+        ));
+      if (drew && done) {
+        await endTrace(browser, false);
+        throw done.value!.error;
+      }
+      testInfo.setTimeout(400_000);
+      console.log(
+        `GO ${variant} ${go} FROZE after ${Date.now() - started} ms; answers=${answers} draws=${drew}`,
+      );
+      console.log(`CALLS\n${calls.slice(-40).join('\n')}`);
+      const pids = await processes(browser);
+      console.log(`PROCESSES ${JSON.stringify([...pids])}`);
+      // Kernel and stacks first, while nothing has touched the page.
+      for (const [pid, label] of pids) await nativeDump(pid, label);
+      const back = await within(
+        25_000,
+        page.evaluate(() => 1).catch((e: unknown) => String(e)),
+      );
+      console.log(
+        back
+          ? `CAME BACK: ${back.value} at ${Date.now() - started} ms`
+          : 'NEVER CAME BACK (25 s more)',
+      );
+      printTrace(await endTrace(browser, true), pids);
+      throw new Error(`froze (${variant})`);
+    });
 
 test('the streak shows the shields you hold, and says when one saved it (ADR 0034)', async ({
   page,

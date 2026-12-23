@@ -55,4 +55,16 @@ describe('hangReport', () => {
     expect(calls).toEqual(['cpu', 'cpu', 'Debugger.pause']);
     expect(report).toContain('renderer 7: 1.00 s of CPU');
   });
+
+  it('gives the error of a page that could not answer', async () => {
+    const page = { evaluate: () => Promise.reject(new Error('Target crashed')) };
+    expect(await hangReport(page, debuggerWith(), undefined, 20)).toContain('Target crashed');
+  });
+
+  it('keeps the stack when the CPU figures fail', async () => {
+    const browser = { send: () => Promise.reject(new Error('gone')) } as unknown as CDPSession;
+    const report = await hangReport({ evaluate: never }, debuggerWith(), browser, 20);
+    expect(report).toContain('no CPU figures: Error: gone');
+    expect(report).toContain('stuck in native code');
+  });
 });
