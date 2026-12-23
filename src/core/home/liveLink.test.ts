@@ -279,3 +279,19 @@ describe('the lines of a house', () => {
     link.close();
   });
 });
+
+it('makes no channel for a house left while the live part was loading (#1063)', async () => {
+  const channel = vi.fn();
+  let arrive: (live: unknown) => void = () => {};
+  const live = vi.fn(() => new Promise((done) => (arrive = done)));
+  const client = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }) },
+    live,
+  };
+  const link = supabaseLive(client as unknown as Db).join('a', ['b'], () => {});
+  await vi.waitFor(() => expect(live).toHaveBeenCalled());
+  link.close();
+  arrive({ setAuth: async () => {}, channel });
+  await new Promise((done) => setTimeout(done));
+  expect(channel).not.toHaveBeenCalled();
+});

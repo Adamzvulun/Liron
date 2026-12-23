@@ -105,6 +105,8 @@ h1.panel__title {
   width: min(100%, 420px);
   max-height: calc(100dvh - 2 * var(--space-4));
   overflow: auto;
+  /* A link scrolled to by Tab stops above the button. */
+  scroll-padding-bottom: 5rem;
   padding: var(--space-4);
   text-align: center;
   animation: dialog-pop 450ms cubic-bezier(0.2, 1.4, 0.4, 1);
@@ -127,6 +129,15 @@ h1.panel__title {
   color: var(--cream);
 }
 
+/* A short screen: wider and closer set, so more shows above the button. */
+@media (max-height: 32em) {
+  .dialog__board {
+    width: min(100%, 36rem);
+    gap: var(--space-1);
+    padding-top: var(--space-1);
+  }
+}
+
 /* What you got: each with its picture. */
 .dialog__rewards {
   display: flex;
@@ -146,9 +157,42 @@ h1.panel__title {
   gap: var(--space-2);
 }
 
+.dialog__foot {
+  position: sticky;
+  /* Down over the board's padding, so no words show under the button. */
+  bottom: calc(-1 * var(--space-4));
+  display: flex;
+  flex: none;
+  justify-content: center;
+  align-self: stretch;
+  margin-bottom: calc(-1 * var(--space-4));
+  padding: var(--space-2) 0 var(--space-4);
+  background: var(--board);
+  /* An edge while more lies below, gone at the end; no edge where nothing scrolls, or the browser
+     can't tell. `!important`: it's a state, not motion, so reduced motion keeps it. */
+  animation: dialog-more linear !important;
+  animation-timeline: scroll() !important;
+}
+
+@keyframes dialog-more {
+  0%,
+  99% {
+    box-shadow: 0 -10px 8px -4px rgb(0 0 0 / 55%);
+  }
+
+  100% {
+    box-shadow: none;
+  }
+}
+
 .dialog__go {
   min-width: min(12rem, 100%);
-  margin-top: var(--space-2);
+  /* It is stuck inside the board's scroll padding: without this, focusing it scrolls the card to
+     its end. */
+  scroll-margin-bottom: -5rem;
+  /* axe can't read the drawn face (border-image): the gold under the words says what they're on. */
+  background-clip: padding-box;
+  background-color: var(--gold);
 }
 
 @keyframes dialog-fade {

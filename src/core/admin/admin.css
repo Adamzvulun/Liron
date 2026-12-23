@@ -719,7 +719,7 @@
   place-items: center;
   border: 3px solid var(--ink);
   border-radius: 50%;
-  background: var(--ember-ink);
+  background: var(--wood);
   color: var(--vellum);
   font-weight: 800;
 }
@@ -826,10 +826,6 @@
   font-size: 0.85rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.admin-need h2 {
-  color: var(--ember-ink);
 }
 
 .admin-need ul {
