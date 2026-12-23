@@ -173,6 +173,7 @@ describe('the walk', () => {
 
   it('has nothing to animate for no path', () => {
     const still = walkTo(standing([3, 3]), []);
+    expect(still).toEqual(expect.objectContaining({ s: 0, v: 0 }));
     expect(pose(still).moving).toBe(false);
     expect(advance(still, 16)).toEqual(still);
     expect(pose(still).at).toEqual([3, 3]);
