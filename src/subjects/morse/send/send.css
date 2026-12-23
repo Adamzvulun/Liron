@@ -144,7 +144,11 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  -webkit-tap-highlight-color: transparent;
+}
+
+/* Its own pressed look is the glow and the sunk knob, which the app's pressed dim would veil. */
+.send__key:active {
+  opacity: 1;
 }
 
 .send__knob {

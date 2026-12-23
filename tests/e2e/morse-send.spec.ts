@@ -56,6 +56,18 @@ test.describe('Sending at the telegraph table (#35, #36, #37)', () => {
     await expect(page.locator('.send__read-text')).toHaveText('M');
   });
 
+  test('a held key keeps its glow: the pressed dim stays off it', async ({ page }) => {
+    await signedIn(page, []);
+    await page.goto('/signal-tower?open=sending');
+    await page.getByRole('button', { name: 'Sit at the key' }).click();
+    const pad = page.getByRole('button', { name: /Morse key/ });
+    await pad.hover();
+    await page.mouse.down();
+    await expect(pad).toHaveClass(/is-down/);
+    await expect(pad).toHaveCSS('opacity', '1');
+    await page.mouse.up();
+  });
+
   test('with eight letters learned you can key whole words, and see how many were read', async ({
     page,
   }, info) => {
