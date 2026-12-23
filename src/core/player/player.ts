@@ -63,8 +63,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     achievements: null,
   };
   const listeners = new Set<() => void>();
-  let namesSaving = 0;
-  let savedName = '';
+  // In the order typed: the saved name, then each newer one not known to have failed.
+  let names: { name: string }[] = [];
   const set = (next: Partial<PlayerState>) => {
     state = { ...state, ...next };
     listeners.forEach((l) => l());
@@ -262,8 +262,10 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       const clean = name.trim().replace(/\s+/g, ' ');
       if (clean.length > MAX_NAME_LENGTH) return false;
       const before = state.profile;
-      // With no other save running, the name shown is the saved one.
-      if (!namesSaving++) savedName = before?.displayName ?? '';
+      // With no save running, the name shown is the saved one.
+      if (names.length < 2) names = [{ name: before?.displayName ?? '' }];
+      const mine = { name: clean };
+      names.push(mine);
       set({
         profile: {
           ...(before ?? { avatar: DEFAULT_LOOK, owned: [], title: '', guideSeen: [] }),
@@ -272,15 +274,14 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       });
       try {
         await store.setDisplayName(clean);
-        savedName = clean;
+        // Saved: what was typed before it no longer counts (-1, already passed: removes nothing).
+        names.splice(0, names.indexOf(mine));
         return true;
       } catch {
-        // A newer name has taken its place: leave that one alone.
-        if (state.profile?.displayName === clean)
-          set({ profile: before && { ...state.profile, displayName: savedName } });
+        names = names.filter((n) => n !== mine);
+        const displayName = names.at(-1)?.name ?? '';
+        set({ profile: before && { ...(state.profile ?? before), displayName } });
         return false;
-      } finally {
-        namesSaving--;
       }
     },
     /**

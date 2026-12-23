@@ -381,40 +381,71 @@ describe('the player’s name', () => {
   });
 });
 
-describe('two name saves at once', () => {
-  /** Each save waits for its own answer. */
-  async function slow() {
-    const answers: { ok: () => void; fail: () => void }[] = [];
+describe('name saves that overlap', () => {
+  /** Saves each name at once; each waits for its own answer. The stored name starts as ''. */
+  async function slow(...names: string[]) {
+    const answers: ((ok: boolean) => void)[] = [];
     const player = createPlayer(
       {
         ...memoryStore(),
         setDisplayName: () =>
-          new Promise<void>((ok, no) => answers.push({ ok, fail: () => no(new Error('offline')) })),
+          new Promise<void>((ok, no) =>
+            answers.push((yes) => (yes ? ok() : no(new Error('offline')))),
+          ),
       },
       () => 'UTC',
     );
     await player.load();
-    const saves = [player.setDisplayName('Zed'), player.setDisplayName('Zee')] as const;
-    const name = () => player.getSnapshot().profile?.displayName;
-    return { answers, saves, name };
+    const saves = names.map((n) => player.setDisplayName(n));
+    const answer = async (i: number, ok: boolean) => {
+      answers[i]?.(ok);
+      await saves[i];
+    };
+    return { answer, name: () => player.getSnapshot().profile?.displayName };
   }
 
-  it('an old one failing after the newer one worked keeps the newer name', async () => {
-    const { answers, saves, name } = await slow();
-    answers[1]?.ok();
-    await saves[1];
-    answers[0]?.fail();
-    await saves[0];
-    expect(name()).toBe('Zee');
+  // Which saves work, and the name the server then holds (it gets them in the order typed).
+  it.each([
+    { works: [true, true], held: 'Fast' },
+    { works: [false, false], held: '' },
+    { works: [false, true], held: 'Fast' },
+    { works: [true, false], held: 'Slow' },
+  ])('ends on the stored name, answers in either order: $works', async ({ works, held }) => {
+    for (const order of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      const { answer, name } = await slow('Slow', 'Fast');
+      for (const i of order) await answer(i, works[i] ?? false);
+      expect(name(), `answered ${order.join()}`).toBe(held);
+    }
   });
 
-  it('both failing puts back the name that was saved, not the other unsaved one', async () => {
-    const { answers, saves, name } = await slow();
-    answers[0]?.fail();
-    await saves[0];
-    answers[1]?.fail();
-    await saves[1];
-    expect(name()).toBe('');
+  it('ends on the stored name after three in a row, whatever works and in any order', async () => {
+    const typed = ['One', 'Two', 'Three'];
+    const orders = [
+      [0, 1, 2],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [2, 1, 0],
+    ];
+    for (let mask = 0; mask < 8; mask++) {
+      const works = typed.map((_, i) => (mask & (1 << i)) !== 0);
+      const held = typed.filter((_, i) => works[i]).at(-1) ?? '';
+      for (const order of orders) {
+        const { answer, name } = await slow(...typed);
+        for (const i of order) await answer(i, works[i] ?? false);
+        expect(name(), `${works.join()} answered ${order.join()}`).toBe(held);
+      }
+    }
+  });
+
+  it('shows the older name, still saving, as soon as the newer one fails', async () => {
+    const { answer, name } = await slow('Slow', 'Fast');
+    await answer(1, false);
+    expect(name()).toBe('Slow');
   });
 });
 
