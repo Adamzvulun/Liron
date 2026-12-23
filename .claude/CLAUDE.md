@@ -52,7 +52,7 @@ A step he must do himself is checked against today's code and pages first, then 
 1. An issue says why, what, and done when; it stands alone. Branch from `dev`.
 2. For what players see, `tester` writes the journeys first.
 3. `builder` builds. The checks in [CI](../docs/process/CI.md#locally) pass.
-4. Check the commit out in the main checkout (`git checkout --detach <sha>`) and leave it there until the verdict is in. `reviewer` passes that exact commit; `tester` plays it if players see it. With several reviewers, their areas together cover every changed file, and all have answered before the merge.
+4. Every piece that is ready is reviewed and played at once, side by side (Adam: "you can run several testing agents if you need to"), each in a clean worktree that stays at its exact commit until the verdicts are in. `reviewer` passes that exact commit; `tester` plays it if players see it. With several reviewers, their areas together cover every changed file, and all have answered before the merge.
 5. The PR into `dev` says `Closes #N`. `scripts/merge-when-green.sh` merges it; it refuses without the verdicts and green checks. Never work around it.
 6. Check in Vercel that the dev site took it, give Adam the link in your report, then update STATUS and the ask. Sessions can't open the dev site; the tester plays the same build locally.
 
