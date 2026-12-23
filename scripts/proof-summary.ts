@@ -14,7 +14,15 @@ type Report = {
   numFailedTests: number;
   numPendingTests: number;
   numTodoTests: number;
-  testResults: { assertionResults: { meta?: { cases?: number; seed?: number } }[] }[];
+  testResults: {
+    name: string;
+    // `meta` is written by test code: anything can be in it.
+    assertionResults: {
+      title: string;
+      status: string;
+      meta?: { cases?: unknown; seed?: unknown };
+    }[];
+  }[];
 };
 type Counts = {
   passed: number;
@@ -22,6 +30,7 @@ type Counts = {
   skipped: number;
   cases: number;
   seeds: number[];
+  retries: boolean;
 };
 type NewTests = {
   proved: number;
@@ -31,11 +40,14 @@ type NewTests = {
 };
 type Planted = { caught: number; missed: number; low: string[]; canary: boolean };
 
+// The unit test (tests/no-hidden-retries.test.ts) the "Second tries" row stands on, and what it reads.
+const NO_RETRY = 'gives a failed browser test no second try on CI';
+const RETRY_FILES = ['playwright.config.ts', 'tests/no-hidden-retries.test.ts'];
 // The most files listed by name.
 const LISTED = 30;
-// Tests, CI, hooks, scripts and the settings of tests and checks.
+// Tests, CI, hooks, scripts, the settings of tests and checks, security headers and npm’s settings.
 const GUARD =
-  /\.test\.tsx?$|\.fixture\.tsx?$|__snapshots__\/|^(tests|supabase\/(tests|races)|\.github|\.claude|scripts)\/|^((vite|vitest|playwright|stryker|eslint|tsconfig)[^/]*\.(ts|js|mjs|json)|package(-lock)?\.json|\.prettier[^/]*)$|(^|\/)tsconfig[^/]*\.json$/;
+  /\.test\.tsx?$|\.fixture\.tsx?$|__snapshots__\/|^(tests|supabase\/(tests|races)|\.github|\.claude|scripts)\/|^((vite|vitest|playwright|stryker|eslint|tsconfig)[^/]*\.(ts|js|mjs|json)|package(-lock)?\.json|\.prettier[^/]*|vercel\.json|\.npmrc)$|(^|\/)tsconfig[^/]*\.json$/;
 
 const num = (n: number) => n.toLocaleString('en-US');
 const some = (n: number, one: string) => `${num(n)} ${one}${n === 1 ? '' : 's'}`;
@@ -44,13 +56,22 @@ function counts(file: string) {
   // No report: vitest never finished, and the step that ran it is already red.
   if (!existsSync(file)) return console.log('No test report, so no counts.');
   const report = JSON.parse(readFileSync(file, 'utf8')) as Report;
-  const random = report.testResults.flatMap((f) => f.assertionResults).filter((t) => t.meta?.cases);
+  const random = report.testResults
+    .flatMap((f) => f.assertionResults)
+    .map((t) => ({ cases: Number(t.meta?.cases) || 0, seed: Number(t.meta?.seed) || 0 }))
+    .filter((t) => t.cases);
   const out: Counts = {
     passed: report.numPassedTests,
     failed: report.numFailedTests,
     skipped: report.numPendingTests + report.numTodoTests,
-    cases: random.reduce((sum, t) => sum + (t.meta?.cases ?? 0), 0),
-    seeds: [...new Set(random.map((t) => t.meta?.seed ?? 0))].slice(0, 5),
+    cases: random.reduce((sum, t) => sum + t.cases, 0),
+    seeds: [...new Set(random.map((t) => t.seed))].slice(0, 5),
+    // Seen to pass in this run: a skipped, removed or renamed test vouches for nothing.
+    retries: report.testResults.some(
+      (f) =>
+        f.name.endsWith('/tests/no-hidden-retries.test.ts') &&
+        f.assertionResults.some((t) => t.title === NO_RETRY && t.status === 'passed'),
+    ),
   };
   appendFileSync(String(process.env.GITHUB_OUTPUT), `counts=${JSON.stringify(out)}\n`);
 }
@@ -133,7 +154,8 @@ function summary() {
       fresh.failed && `FAILED (${some(fresh.failed, 'problem')})`,
       fresh.proved &&
         `${some(fresh.proved, 'test file')} failed on the old code and passed on the new`,
-      fresh.excused && `NOT PROVEN for some changes (${some(fresh.excused, 'note')})`,
+      fresh.excused &&
+        `NOT PROVEN${fresh.proved ? ' for some changes' : ''} (${some(fresh.excused, 'note')})`,
     ].filter(Boolean);
     freshText = said.join('; ') || 'nothing to prove';
     section(
@@ -195,14 +217,21 @@ function summary() {
         ? 'none changed'
         : `${ended('browser') === 'passed' ? 'passed' : `${ended('browser')} (browser jobs)`}: ` +
           repeated.map((f) => markdown(oneLine(f))).join(', ') +
-          (once > 0 ? `. ${some(once, 'more file')} ran only once (over the limit)` : ''),
+          (once > 0 ? `. ${some(once, 'more file')} ran only once (over the limit)` : '') +
+          // Its tests skip on a pull request into dev (ADR 0051), so five runs of it ran nothing.
+          (repeated.includes('tests/e2e/accessibility.spec.ts')
+            ? '. The accessibility checks skip themselves here'
+            : ''),
   ]);
-  // tests/no-hidden-retries.test.ts checks `retries` in playwright.config.ts, and that alone.
   rows.push([
     'Second tries for browser tests',
-    unit === 'success'
-      ? 'turned off in their settings, and a unit test checks that (a setting, not a measurement)'
-      : 'no result',
+    unit !== 'success'
+      ? 'no result'
+      : !tests?.retries
+        ? 'no result (the unit test that checks this setting did not run)'
+        : changed.some(([, f]) => RETRY_FILES.includes(f))
+          ? 'the setting or its check changed here, see the list'
+          : 'turned off in their settings, and a unit test checks that (a setting, not a measurement)',
   ]);
 
   if (event !== 'pull_request')

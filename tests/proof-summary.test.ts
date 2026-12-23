@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { check } from './random';
 
 // The summary CI writes on each pull request (#1092): scripts/proof-summary.ts, on small repos.
+const root = resolve('.');
 const script = resolve('scripts/proof-summary.ts');
 const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
 
@@ -48,7 +49,14 @@ const green = {
     outputs: {
       unit: 'success',
       zone: '',
-      counts: JSON.stringify({ passed: 2345, failed: 0, skipped: 4, cases: 4600, seeds: [1090] }),
+      counts: JSON.stringify({
+        passed: 2345,
+        failed: 0,
+        skipped: 4,
+        cases: 4600,
+        seeds: [1090],
+        retries: true,
+      }),
       newtests: JSON.stringify({
         proved: 1,
         excused: 0,
@@ -64,6 +72,40 @@ const green = {
   races: { result: 'success', outputs: { run: 'true' } },
   browser: { result: 'success' },
 };
+// The test the "Second tries" row stands on, by the name vitest reports it under.
+const NO_RETRY = 'gives a failed browser test no second try on CI';
+const report = (assertionResults: object[], name = '/r/src/a.test.ts') => ({
+  numPassedTests: 2,
+  numFailedTests: 1,
+  numPendingTests: 3,
+  numTodoTests: 1,
+  testResults: [{ name, assertionResults }],
+});
+/** What `counts` hands on from vitest's report: the GITHUB_OUTPUT line. */
+const count = (unit?: object) => {
+  const out = join(dir, '.git', 'out');
+  writeFileSync(out, '');
+  if (unit) write('unit.json', JSON.stringify(unit));
+  const run = spawnSync(process.execPath, [script, 'counts', join(dir, 'unit.json')], {
+    env: { ...process.env, GITHUB_OUTPUT: out },
+  });
+  expect(run.status).toBe(0);
+  return readFileSync(out, 'utf8');
+};
+const withCounts = (counts: string) => ({
+  ...green,
+  check: { ...green.check, outputs: { ...green.check.outputs, counts } },
+});
+const newTests = (proved: number, excused: number) => ({
+  ...green,
+  check: {
+    ...green.check,
+    outputs: {
+      ...green.check.outputs,
+      newtests: JSON.stringify({ proved, excused, failed: 0, lines: [] }),
+    },
+  },
+});
 const summary = (needs: object = green, event = 'pull_request', base = 'dev') => {
   const file = join(dir, '.git', 'summary.md');
   rmSync(file, { force: true });
@@ -176,27 +218,85 @@ describe('scripts/proof-summary.ts', () => {
       7,
     );
     expect(t.task.meta).toMatchObject({ cases: 7, seed: 1090 });
-    const out = join(dir, 'out');
-    const count = () =>
-      spawnSync(process.execPath, [script, 'counts', join(dir, 'unit.json')], {
-        env: { ...process.env, GITHUB_OUTPUT: out },
-      }).status;
-    write('out', '');
-    expect([count(), readFileSync(out, 'utf8')]).toEqual([0, '']);
-    write(
-      'unit.json',
-      JSON.stringify({
-        numPassedTests: 2,
-        numFailedTests: 1,
-        numPendingTests: 3,
-        numTodoTests: 1,
-        testResults: [{ assertionResults: [{ meta: { cases: 7, seed: 5 } }, { meta: {} }] }],
-      }),
+    // This test's own cases are not the run's: CI adds up every test's `meta`.
+    Object.assign(t.task.meta, { cases: 0 });
+    expect(count()).toBe('');
+    expect(count(report([{ meta: { cases: 7, seed: 5 } }, { meta: {} }]))).toBe(
+      'counts={"passed":2,"failed":1,"skipped":4,"cases":7,"seeds":[5],"retries":false}\n',
     );
-    expect(count()).toBe(0);
-    expect(readFileSync(out, 'utf8')).toBe(
-      'counts={"passed":2,"failed":1,"skipped":4,"cases":7,"seeds":[5]}\n',
+  });
+
+  it('adds none of its own tests’ cases to CI’s total', (t) => {
+    const metas = t.task.suite?.tasks.map((x) => x.meta as { cases?: number }) ?? [];
+    expect(metas.length).toBeGreaterThan(1);
+    expect(metas.reduce((sum, m) => sum + (m.cases ?? 0), 0)).toBe(0);
+  });
+
+  it('takes only numbers from a test’s `meta`, so none can add a row', () => {
+    const forged = '1 |\n| Browser tests | passed: all |';
+    const line = count(report([{ meta: { cases: forged, seed: forged } }]));
+    expect(line).toContain('"cases":0,"seeds":[]');
+    const both = count(
+      report([{ meta: { cases: forged } }, { meta: { cases: '2', seed: forged } }]),
     );
+    expect(both).toContain('"cases":2,"seeds":[0]');
+    pull(() => write('src/a.ts'));
+    const md = summary(withCounts(both.slice('counts='.length)));
+    expect(md).not.toContain('passed: all |');
+    expect(row(md, 'Random made-up cases')).toContain('2 passed (seed 0)');
+  });
+
+  it('vouches for no second tries only when the test of that ran and passed', () => {
+    pull(() => write('src/a.ts'));
+    const real = readFileSync(join(root, 'tests/no-hidden-retries.test.ts'), 'utf8');
+    expect(real).toContain(`\nit('${NO_RETRY}', async () => {`);
+    const file = '/r/tests/no-hidden-retries.test.ts';
+    const second = (unit: object) =>
+      row(
+        summary(withCounts(count(unit).slice('counts='.length))),
+        'Second tries for browser tests',
+      );
+    const ran = { title: NO_RETRY, status: 'passed' };
+    expect(second(report([ran], file))).toContain('a unit test checks that');
+    // Skipped, emptied or renamed, and the file gone.
+    for (const unit of [
+      report([{ ...ran, status: 'skipped' }], file),
+      report([{ title: 'another', status: 'passed' }], file),
+      report([ran]),
+    ])
+      expect(second(unit)).toContain('| no result (the unit test that checks');
+  });
+
+  it('says so when the setting of second tries, or its check, changed here', () => {
+    for (const file of ['playwright.config.ts', 'tests/no-hidden-retries.test.ts']) {
+      pull(() => write(file, `// ${file}\n`));
+      expect(row(summary(), 'Second tries for browser tests')).toContain(
+        '| the setting or its check changed here, see the list |',
+      );
+      git('reset', '-q', '--hard', 'HEAD^1');
+      git('branch', '-qD', 'pr');
+    }
+  });
+
+  it('says “for some changes” only when something else was proven', () => {
+    pull(() => write('src/a.ts'));
+    const said = (proved: number) =>
+      row(summary(newTests(proved, 1)), 'New tests fail without the change');
+    expect(said(0)).toContain('| NOT PROVEN (1 note) |');
+    expect(said(1)).toContain('NOT PROVEN for some changes (1 note)');
+  });
+
+  it('lists the security headers and npm’s settings as guards', () => {
+    pull(() => {
+      write('vercel.json');
+      write('.npmrc');
+    });
+    expect(row(summary(), 'Changes to tests, CI or guards')).toContain('2 files: 2 added');
+  });
+
+  it('says a repeated accessibility spec skipped itself', () => {
+    pull(() => write('tests/e2e/accessibility.spec.ts'));
+    expect(row(summary(), 'Changed browser tests, 5 times each')).toContain('skip themselves here');
   });
 
   it('is given every job’s result and outputs by ci.yml', () => {

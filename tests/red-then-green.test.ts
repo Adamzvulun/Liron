@@ -105,7 +105,7 @@ describe('the new tests against the old code', () => {
       'src/fix.test.ts': test(
         "import { add, later } from './math.ts';",
         "it('adds', () => expect(add(2, 2)).toBe(4));\n" +
-          "it('adds nothing', () => expect(add(2, 0)).toBe(2));\n" +
+          "it('adds nothing: tests failed on the old code, as they should', () => expect(add(2, 0)).toBe(2));\n" +
           "it('comes later', async () => { await expect(later()).resolves.toBe(3); });",
       ),
       'src/fresh.test.ts': test(
@@ -269,7 +269,7 @@ describe('the new tests against the old code', () => {
   it('writes the summary and takes its checkouts away', () => {
     expect(result.md).toContain('src/fix.test.ts: 2 of 3 tests failed');
     // For CI's summary on the pull request (proof-summary.ts).
-    expect(result.output).toMatch(/^newtests=\{"proved":\d+,"excused":\d+,"failed":\d+,"lines":\[/);
+    expect(result.output).toMatch(/^newtests=\{"proved":11,"excused":0,"failed":8,"lines":\[/);
     expect(worktrees.split('\n')).toHaveLength(1);
   });
 });
@@ -344,7 +344,7 @@ describe.concurrent('the way out, and when there is nothing to run', () => {
       }
       const r = repo(code);
       r.commit({ 'src/a.fixture.ts': 'export const b = 1;\n' });
-      expect((await r.run()).stdout).toMatch(/^Nothing to/);
+      expect((await r.run()).stdout).toContain('no file this check counts as code');
     },
     SLOW,
   );

@@ -66,7 +66,8 @@ A test that also passes without the change proves nothing. `check` runs `scripts
 - **The way out** is a line in the message of the PR's newest commit (merges aside): `No behavior change: <why>` for all of it, or `No behavior change in <test file>: <why>` for one file, for a refactor or a test of what already worked; a removal says `Removed: <why>` or `Removed in <test file>: <why>`. A line for one file doesn't excuse code that no other test proves. The reason shows in the job's summary, and the reviewer checks that it is true. A newer commit needs the line again.
 
 ## The proof, written by CI (#1092)
-The job `proof` puts one table in the run’s summary (open the run from the pull request’s checks, then **Summary**), made by `scripts/proof-summary.ts` from the other jobs’ outputs: new tests on the old code, unit tests, random cases, planted bugs, races, browser tests and which changed specs ran 5 times, and every changed test, CI file, hook, script or check setting, deletions first.
+The job `proof` puts one table in the run’s summary (open the run from the pull request’s checks, then **Summary**), made by `scripts/proof-summary.ts` from the other jobs’ outputs: new tests on the old code, unit tests, random cases, planted bugs, races, browser tests and which changed specs ran 5 times, and every changed test, CI file, hook, script or check setting (`vercel.json`’s security headers and `.npmrc` too), deletions first.
+- **“Second tries”** reads the unit tests’ report: the test in `tests/no-hidden-retries.test.ts` must have run and passed. A change to it or to `playwright.config.ts` is said instead.
 - **A job that failed, was cancelled or gave no output** reads so (`FAILED`, `no result`), never as a pass.
 - **It judges nothing:** `all checks` still reads each job itself. A crash of the script is a red `proof`.
 - **What can’t be checked there says so:** a release PR runs no old code and repeats no spec; a checkpoint also lists no changes.

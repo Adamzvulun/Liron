@@ -46,6 +46,8 @@ const command = (s: string) =>
 
 const lines: { text: string; level?: 'error' | 'notice' }[] = [];
 const say = (text: string, level?: 'error' | 'notice') => lines.push({ text, level });
+// Test files proven, counted where each is: a printed line can quote a test title, which is untrusted.
+let proved = 0;
 /** For the `proof` job (proof-summary.ts): counted here, and cut so the output stays small. */
 const report = () => {
   const failed = lines.filter((l) => l.level === 'error');
@@ -56,8 +58,7 @@ const report = () => {
   if (all.length > 30)
     shown.push({ text: `and ${all.length - 30} more, in the check job’s summary` });
   return {
-    proved: rest.filter((l) => l.text.includes('tests failed on the old code, as they should'))
-      .length,
+    proved,
     excused: excused.length,
     failed: failed.length,
     lines: shown,
@@ -258,7 +259,10 @@ function main(base: string, head: string) {
   const present = changed.filter(([status]) => status !== 'D').map(([, file]) => file);
   let proof = present.filter((f) => PROOF.test(f));
   const code = changed.some(([, f]) => CODE.test(f) && !HELPER.test(f) && !/\.test\.tsx?$/.test(f));
-  if (!proof.length && !code) return say('Nothing to prove: no code and no unit tests changed.');
+  if (!proof.length && !code)
+    return say(
+      'Nothing to prove: no unit test changed, and no file this check counts as code (docs/process/CI.md).',
+    );
 
   const message = git(
     'log',
@@ -341,6 +345,7 @@ function main(base: string, head: string) {
       );
       continue;
     }
+    proved++;
     say(
       `${file}: ${red} of ${count} tests failed on the old code, as they should; all pass on the new code.`,
     );
