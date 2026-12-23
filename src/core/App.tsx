@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { subjects } from '../subjects/index.ts';
 import { GOODBYE_KEY, supabaseAccount } from './account/account.ts';
+import { isPageAccount } from './auth/pageAccount.ts';
 import { inviteCode, supabaseInvites } from './auth/invites.ts';
 import { WaymarkPost } from './auth/Scenes.tsx';
 import { missingConfig, supabase } from './auth/supabase.ts';
@@ -51,7 +52,7 @@ import { eventOn } from './events.ts';
 import { stepWatcher } from './player/stepsDone.ts';
 import { subjectApi } from './progress/subjectApi.ts';
 import { supabaseStore } from './progress/supabaseStore.ts';
-import { switcher } from './auth/accounts.ts';
+import { endKept, switcher } from './auth/accounts.ts';
 import { browserPackStore, cachedContent } from './content/packCache.ts';
 import { privatePackVersion, supabaseContent } from './content/privateContent.ts';
 import { functionPartner } from './partner.ts';
@@ -927,7 +928,12 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     switching,
     onSignOut: () => {
       // AuthGate wipes the kept deck (#124) and starts the page afresh.
-      void supabase?.auth.signOut({ scope: 'local' });
+      // signOut drops the stored session first: not one another tab has put there (#1142).
+      void supabase?.auth.getSession().then(({ data: { session } }) => {
+        if (session && !isPageAccount(session.user.id)) return;
+        endKept(userId); // at once: another tab's switch may hold useAuth back
+        return supabase?.auth.signOut({ scope: 'local' });
+      });
     },
   };
   if (path === SETTINGS_PATH) {
@@ -1028,7 +1034,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           </Suspense>
         </QuietBoundary>
       )}
-      {voice === 'first-page' && (
+      {/* After the keeper's sheet, which would cover it while it held the focus. */}
+      {voice === 'first-page' && !keeperOpen && (
         <Suspense fallback={null}>
           <FirstPage guilds={roads} onClose={() => setClosed(true)} />
         </Suspense>

@@ -26,6 +26,7 @@ export const PHONE_SPECS = [
   'hud',
   'inn-chat',
   'ledger',
+  'levelup',
   'load-budget',
   'market',
   'milestone-check',

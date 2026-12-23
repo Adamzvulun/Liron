@@ -115,7 +115,7 @@
 
 /* Only for a mouse: a phone keeps a tapped element hovered. */
 @media (hover: hover) {
-  .settings__press:hover {
+  .settings__press:not(:disabled, [aria-disabled='true']):hover {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
@@ -130,7 +130,9 @@
   outline-offset: -1px;
 }
 
+.settings__press:disabled,
 .settings__press[aria-disabled='true'] {
+  opacity: 0.6;
   cursor: wait;
 }
 

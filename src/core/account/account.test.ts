@@ -28,7 +28,9 @@ function fake(opts: { signIn?: { error: object | null }; rpc?: { error: object |
       );
     }),
     auth: {
-      getSession: () => Promise.resolve({ data: { session: { user: { email: 'a@x.com' } } } }),
+      getSession: vi.fn(() =>
+        Promise.resolve({ data: { session: { user: { email: 'a@x.com' } } } }),
+      ),
       signInWithPassword: vi.fn(() => Promise.resolve(opts.signIn ?? { error: null })),
       signOut: vi.fn(() => Promise.resolve({})),
     },
@@ -121,6 +123,26 @@ describe('deleteAccount', () => {
     expect(raw.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'a@x.com', password: 'pw' });
     expect(raw.rpc).toHaveBeenCalledWith('delete_my_account');
     expect(raw.auth.signOut).toHaveBeenCalled();
+  });
+
+  // useAuth waits for a switch in another tab before it ends the entry: too late.
+  it('ends the entry kept for the deleted account before signing out (#1111)', async () => {
+    const stored = new Map([
+      ['waymark-other-account', '{"userId":"A","access_token":"a","refresh_token":"r"}'],
+    ]);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      removeItem: (k: string) => void stored.delete(k),
+    });
+    const { client, raw } = fake();
+    raw.auth.getSession.mockResolvedValueOnce({
+      data: { session: { user: { id: 'A', email: 'a@x.com' } } },
+    } as never);
+    const kept: number[] = [];
+    raw.auth.signOut.mockImplementationOnce(async () => (kept.push(stored.size), {}));
+    expect(await deleteAccount(client, 'pw')).toBeNull();
+    expect(kept).toEqual([0]);
+    vi.unstubAllGlobals();
   });
 
   it('deletes nothing when the password is wrong', async () => {
