@@ -41,7 +41,7 @@ Waymark has grown into a big world: five places and the Arena on the square, two
 
 Shown once, the first time the player is on the square after finishing their first step, or after closing the first page with "Look around the square first". Each line points at one thing, and the thing glows softly while the line is showing:
 
-1. **Who they are, and the compass line.** "Welcome to Waymark. I light the lamps here. This line under the top bar always says what to do next."
+1. **Who they are, and the compass line.** "Welcome to Waymark. I light the lamps here. This is where you always see what to do next."
 2. **The top bar.** "Up top: your level, your gold and gems, and your streak: days in a row you've met your daily goal."
 3. **The places.** "Every building is a place you can go into. I'll show you each one when it's useful. And if you ever wonder what something is, ask me: tap me, by the compass." (On a phone, "the buttons at the bottom" too.)
 
@@ -80,7 +80,7 @@ The first time the player opens a place (the Notice Board, the Market, Your Hous
 - **Opened by:** tapping the Lamplighter on the square, or **Guidebook** in Settings (its own page) (always reachable, from any screen).
 - **What's in it:** a page for each place, each currency and number in the top bar (XP and levels, gold, gems, streak and shields, the daily goal), quests and contracts, chests, ranks and achievements, the Fellowship, the Arena, invites, and a page per guild with its stations. Plus **"Show me around again"**, which replays the welcome.
 - **Where the words live:** core pages in `content/core/guide.json`, guild pages in each subject's `guide.json`. Numbers (prices, the streak's 20 gold, shields' price) are read from the code that sets them (`economy.ts`), never typed into the text, so they can't drift.
-- **Shape:** a book in the city's style (a ledger-like page on a table), a list of chapters on the left or, on a phone, a list that opens one page at a time. Each page: a title, two to five sentences, and a **Take me there** button when it's a place.
+- **Shape:** a book in the city's style (a ledger-like page on a table), a list of chapters on the left or, on a phone, a list that opens one page at a time. Each page: a title, an opening line of one or two sentences, then titled parts and one-sentence facts where it has them, and a **Take me there** button when it's a place. Each page also names its chapter: the city, what you earn, or good to know (#973; the contents don't show them yet, #975).
 - **As built (#412, 2026-11-22):** at `/guidebook`, on the wood of the Notice Board and Your House. Thirteen pages: Finding your way, a page per guild (its hall, then each station's two sentences, so a new station gets its page with its card), the Notice Board (quests, contracts, chests), the Market, Your House, the Fellowship (invites too), the Arena, XP and levels, gold and gems, the streak and shields, the daily goal, and ranks and achievements. Numbers are written as `{names}` in `content/core/guide.json` and filled from `economy.ts`, the Market's items and the compass (`src/core/guide/numbers.ts`); an unknown name fails the unit test. Settings has a **Guidebook** row with an **Open** button; Settings lives on the square, so the book is a tap away there and one step back from anywhere else. A guild's chapter comes through `SubjectInfo.guidebook`, loaded only when the book opens.
 
 ## 4. Saving what has been seen
