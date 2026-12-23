@@ -14,6 +14,7 @@ export async function everyRow<T>(
     try {
       await check(row, name(row));
     } catch (e) {
-      expect.soft(e, name(row)).toBeUndefined();
+      // `??`: a bare `Promise.reject()` throws undefined, which would otherwise pass.
+      expect.soft(e ?? 'threw nothing', name(row)).toBeUndefined();
     }
 }
