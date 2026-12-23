@@ -6,7 +6,7 @@ The player's character (#28) and the wardrobe in Your House (#29). The look is A
 - [`src/core/avatar/looks.ts`](../../src/core/avatar/looks.ts): every option and gear item, as data. **Add options and items here.**
 - `src/core/avatar/parts/` and `pieces/`: the shapes of the bodies and of each piece of gear, written by [`art/people/`](../../art/README.md). A new item needs its file in `pieces/`, and a test fails if it has none.
 - [`src/core/avatar/figure.ts`](../../src/core/avatar/figure.ts): stacks the shapes of a look into SVG, in a 200×320 box (feet on y = 300): front, back, sitting, holding Nour's pole.
-- [`src/core/avatar/shapes.ts`](../../src/core/avatar/shapes.ts): loads only the shapes someone on the screen needs, one file each, and asks again after a failure.
+- [`src/core/avatar/shapes.ts`](../../src/core/avatar/shapes.ts): loads only the shapes someone on the screen needs, one data file each (fetched, not imported: a failed import can stay failed until the page reloads), and asks again after a failure.
 - [`src/core/avatar/Avatar.tsx`](../../src/core/avatar/Avatar.tsx): the component. `view="full"` gives the whole figure (city, Your House); `view="portrait"` gives head and shoulders (HUD, cards). It keeps the old look on screen until the new one is whole.
 - [`src/core/avatar/Wardrobe.tsx`](../../src/core/avatar/Wardrobe.tsx): the customizer in Your House.
 - **In the city:** `City.tsx` places the figure at `AVATAR_SPOT` (`layout.ts`).
