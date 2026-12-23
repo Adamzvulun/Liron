@@ -7,7 +7,7 @@
 #   report  at the front desk: each work chat's reason (FINISHED, WAITING, FORGOT, STUCK, SILENT,
 #           UNKNOWN or WORKING) with the facts behind it.
 #   watch   at the front desk, in the background: ends with the report when something is newly wrong
-#           with a chat on two sends in a row, or still is an hour later, when dev's checkpoint is
+#           with a chat on two sends in a row, or again each hour it lasts, when dev's checkpoint is
 #           red, or when it can't look (three times in a row).
 # Agents are read from Claude Code's own files, which may change shape: what can't be read is
 # unknown, never fine. Text from GitHub and from the pulse branch is printed or dropped, never run.
@@ -309,10 +309,10 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
              else [] end)
           + [$idle[] | "  \(.kind) #\(.id): \(.step)", (.says[] | "    Next says: \(.)")]),
           # What `watch` compares: each thing behind the reason, and a forgotten piece under STUCK too.
-          items: (if $reason == "SILENT" then [item("SILENT"; "some agents unreadable")]
-            elif $reason == "FINISHED" then [item("FINISHED"; "")]
+          items: (if $reason == "FINISHED" then [item("FINISHED"; "")]
             elif $o.units == [] and $reason == "UNKNOWN" then [item("UNKNOWN"; "no Pieces line")]
-            else [$stuck[] | del(.line)]
+            else (if $unread > 0 then [item("SILENT"; "some agents unreadable")] else [] end)
+              + [$stuck[] | del(.line)]
               + (if $running >= 4 then []
                  elif $reason == "WORKING" then [item("WORKING"; "free places, all its pieces manned")]
                  else [$idle[] | select(.kind != "WAITING" or $reason == "WAITING")
@@ -400,15 +400,15 @@ watch() {
       # What has gone is forgotten, and new if it comes back. A send-back happened: it isn't retold.
       told=$(jq -c --argjson now "$now" 'with_entries(select($now[.key] != null or (.key | test(": sent back "))))
         | reduce ($now | keys[]) as $k (.; .[$k] //= {since: (now | floor), n: 0})' <<<"$told")
-      # On two looks, the second from a newer report (dev and SILENT: any). Free places: after an hour.
-      # STUCK, SILENT and FORGOT are told once more if still there an hour later.
+      # On two looks, the second from a newer report (dev and SILENT: any). Free places and waiting: after an hour.
+      # STUCK, SILENT and FORGOT are told again each hour they last.
       news=$(jq -nc --argjson now "$now" --argjson before "$before" --argjson told "$told" '
         [$now | to_entries[] | .key as $k | .value as $at | $told[$k] as $t
           | select(($k | startswith("dev ")) or ($before[$k] != null
               and (($k | test(" SILENT\\b")) or $at > $before[$k])))
           | if $t.n == 0 then
-              select(($k | test(" WORKING\\b") | not) or now - $t.since >= 3600) | {$k, word: "NEW", n: 1}
-            elif $t.n == 1 and now - $t.at >= 3600 and ($k | test(" (STUCK|SILENT|FORGOT)\\b"))
+              select(($k | test(" (WORKING|WAITING)\\b") | not) or now - $t.since >= 3600) | {$k, word: "NEW", n: 1}
+            elif $t.n >= 1 and now - $t.at >= 3600 and ($k | test(" (STUCK|SILENT|FORGOT)\\b"))
               and ($k | test(": sent back ") | not) then {$k, word: "STILL", n: 2}
             else empty end]')
       next=$(jq -c --argjson news "$news" 'reduce $news[] as $x (.; .[$x.k] += {at: (now | floor), n: $x.n})' <<<"$told") &&

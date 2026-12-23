@@ -416,24 +416,41 @@ cat "${dir}/gh.$n" >"${dir}/gh"\n`,
     ['FORGOT', forgot],
     ['STUCK', { agents: [agent(7, { last: ago(20) })] }],
     ['SILENT', { file: null }],
-  ])('tells of %s once more after an hour, and then no more', (word, world) => {
+  ])('tells of %s again each hour it lasts', (word, world) => {
     const dir = checkout();
     watch(dir, [world, world]);
     expect(watch(dir, [world, world]).out).toBe('');
-    hourLater(dir);
-    expect(watch(dir, [world, world]).out).toContain(`STILL: #1080 ${word}`);
-    hourLater(dir);
-    expect(watch(dir, [world, world]).out).toBe('');
+    for (let hour = 2; hour <= 3; hour++) {
+      hourLater(dir);
+      expect(watch(dir, [world, world]).out).toContain(`STILL: #1080 ${word}`);
+      expect(watch(dir, [world, world]).out).toBe('');
+    }
   });
 
-  it.each<[string, World]>([
-    ['WAITING', { ...built, checks: 'running' }],
-    ['FINISHED', { issues: [] }],
-  ])('tells of %s once, and never again for the hour', (word, world) => {
+  it('tells of WAITING only after an hour, and once', () => {
     const dir = checkout();
-    expect(watch(dir, [world, world]).out).toContain(`NEW: #1080 ${word}`);
+    const waiting: World = { ...built, checks: 'running' };
+    expect(watch(dir, [waiting, waiting]).out).toBe('');
     hourLater(dir);
-    expect(watch(dir, [world, world]).out).toBe('');
+    expect(watch(dir, [waiting, waiting]).out).toContain('NEW: #1080 WAITING #7');
+    hourLater(dir);
+    expect(watch(dir, [waiting, waiting]).out).toBe('');
+  });
+
+  it('tells of FINISHED once, and never again for the hour', () => {
+    const dir = checkout();
+    const done: World = { issues: [] };
+    expect(watch(dir, [done, done]).out).toContain('NEW: #1080 FINISHED');
+    hourLater(dir);
+    expect(watch(dir, [done, done]).out).toBe('');
+  });
+
+  it('names an unreadable agent and a forgotten piece beside it', () => {
+    const unread = { ...agent(null), type: 'unknown', start: null };
+    const world: World = { ...two, agents: [agent(7), unread] };
+    const { out } = watch(checkout(), [world, world]);
+    expect(out).toContain('NEW: #1080 SILENT: some agents unreadable');
+    expect(out).toContain('NEW: #1080 FORGOT #8: not started');
   });
 
   it('waits for a newer report before it believes one, except of silence', () => {
