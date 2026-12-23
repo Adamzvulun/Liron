@@ -530,5 +530,8 @@ test('a double click in a panel selects the text there', async ({ page }) => {
   // Past the moment in which a second tap is the one that opened the panel.
   await page.waitForTimeout(600);
   await code.dblclick();
-  expect(await page.evaluate(() => String(getSelection()))).toMatch(/K7QM|4RXA/);
+  const selected = () => page.evaluate(() => String(getSelection()).trim());
+  expect(await selected()).not.toBe('');
+  await code.click({ clickCount: 3 });
+  expect(await selected()).toBe('K7QM-4RXA');
 });
