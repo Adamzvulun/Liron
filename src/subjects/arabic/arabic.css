@@ -330,6 +330,11 @@
   min-width: 0;
 }
 
+/* Your own line sits on the bubble's line of text, as before it was fitted (#1217). */
+.arabic__bubble > :has(> .arabic__fit) {
+  display: inline-block;
+}
+
 /* Safari 16 has size containers but can't be told their width: nothing is fitted in that card
    there, as before #1208. */
 @supports not (contain-intrinsic-inline-size: 1px) {
@@ -1332,7 +1337,7 @@
 }
 
 .arabic__tale {
-  width: 100%;
+  max-width: 100%;
 }
 
 /* The song review's answers: room for the vowel marks inside the border (#1217). */
