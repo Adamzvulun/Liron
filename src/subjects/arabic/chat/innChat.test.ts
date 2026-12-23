@@ -1,3 +1,4 @@
+import type { InnTurn } from '../../../core/partner.ts';
 import type { Item } from '../../../core/content/schema.ts';
 import type { WordReview } from '../words.ts';
 import { describe, expect, it } from 'vitest';
@@ -8,6 +9,7 @@ import {
   chatAsk,
   cleanTyped,
   fromHebrew,
+  linesOf,
   lineInHebrew,
   regularsToTalkTo,
   standingWith,
@@ -34,6 +36,11 @@ describe('sit and talk at the inn (E17, ADR 0038)', () => {
     expect(regularsToTalkTo(guest).map((r) => r.number)).toEqual([2]);
     const on = { ...guest, words: { ...guest.words, chapter: 3, trials: [2] } };
     expect(regularsToTalkTo(on).map((r) => r.number)).toEqual([2, 3]);
+  });
+
+  it('counts only your own lines toward the XP', () => {
+    const turns = ['them', 'you', 'them', 'you'].map((who) => ({ who, text: 'x' }) as InnTurn);
+    expect(linesOf(turns)).toBe(2);
   });
 
   it('sends the regular by number and nothing of their sheet (report §4at)', () => {

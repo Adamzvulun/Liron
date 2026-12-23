@@ -52,7 +52,10 @@ describe('the Far Station (#178)', () => {
       passed: true,
     });
     expect(qsoResult(q, { ...allRight, town: 'ROME' }, keyedAll).passed).toBe(false);
-    expect(qsoResult(q, allRight, ['K5AT DE MI2RK K', 'TU ANN']).keyed).toBe(1);
+    expect(qsoResult(q, allRight, ['K5AT DE MI2RK K', 'TU ANN'])).toMatchObject({
+      keyed: 1,
+      passed: false,
+    });
     // An extra stray letter in the reading doesn't cost the turn.
     expect(keyedRight('TU ANN 73', 'E TU ANN 73')).toBe(true);
   });
