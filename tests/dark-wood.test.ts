@@ -165,6 +165,25 @@ describe('dark wood', () => {
     }
   });
 
+  it('keeps red, and a guild’s color, off what is only a note (#999)', () => {
+    const all = sheets.map((file) => uncommented(readFileSync(file, 'utf8'))).join('\n');
+    const rules = [...all.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    for (const note of [
+      '.arabic__big',
+      '.arabic__bar span',
+      '.song__dots',
+      '.notice-board .hud__quest:hover .hud__questtext',
+      '.admin-card__av',
+      '.admin-need h2',
+    ]) {
+      const bodies = rules
+        .filter(([, selectors = '']) => selectors.split(',').some((s) => s.trim() === note))
+        .map(([, , body]) => body);
+      expect(bodies, note).not.toEqual([]);
+      expect(bodies.join(), note).not.toMatch(/--(red|coral|ember|guild-)|#8e2e35/);
+    }
+  });
+
   it('sees a card with no board, however its class is written', () => {
     for (const card of ['"lesson__card"', "{`lesson__card${on ? ' is-on' : ''}`}"])
       expect(bare(`<p\n  className=${card}\n>`), card).toHaveLength(1);
