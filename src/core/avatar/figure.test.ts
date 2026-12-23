@@ -317,6 +317,27 @@ describe('loading the shapes (#1054)', () => {
     logged.mockRestore();
   });
 
+  it('asks the server again for a shape it answered badly, and only once when it has it', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const asked = vi.fn((url: string) =>
+      Promise.resolve(
+        asked.mock.calls.length === 1
+          ? new Response('Not found', { status: 404 })
+          : new Response(JSON.stringify({ url })),
+      ),
+    );
+    vi.stubGlobal('fetch', asked);
+    await shapes.load(['staff']);
+    expect(shapes.ready(['staff'])).toBe(false);
+    await Promise.all([shapes.load(['staff']), shapes.load(['staff'])]);
+    await shapes.load(['staff']);
+    expect(asked).toHaveBeenCalledTimes(2);
+    expect(asked.mock.calls[1]?.[0]).toMatch(/pieces\/staff[^/]*\.json$/);
+    expect(shapes.ready(['staff'])).toBe(true);
+    vi.unstubAllGlobals();
+    logged.mockRestore();
+  });
+
   it('paints nothing without the body, and fetches once for two figures', async () => {
     const body = vi.fn(() => Promise.resolve(average));
     const store = shapeStore({ average: body, head: () => Promise.resolve(head) });
@@ -330,7 +351,13 @@ describe('loading the shapes (#1054)', () => {
     const draw = () => renderToStaticMarkup(createElement(Avatar, { look: DEFAULT_LOOK }));
     const empty = draw();
     expect(empty).toMatch(/^<svg [^>]*viewBox="0 0 200 330"[^>]*><\/svg>$/);
+    // The server, answering from the repo.
+    vi.stubGlobal('fetch', (url: string) => {
+      const part = url.includes('/head.') ? head : url.includes('/average.') ? average : undefined;
+      return Promise.resolve(new Response(JSON.stringify(part ?? { places, front: {}, back: {} })));
+    });
     await shapes.load(shapesOf(DEFAULT_LOOK));
+    vi.unstubAllGlobals();
     whole(draw());
     expect(draw()).not.toBe(empty);
   });

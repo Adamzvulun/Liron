@@ -34,7 +34,7 @@ const me = (more: Extras = {}): Extras => ({ avatar: SAVED, owned: OWNED, ...mor
 const open = (page: Page, extras: Extras = me()) => signedIn(page, [], [], null, [], extras);
 
 /** The built files of these shapes (shapes.ts), by name: `head|broad|staff`. */
-const shapeFiles = (names: string) => new RegExp(`/assets/(${names})-[\\w-]{8}\\.js$`);
+const shapeFiles = (names: string) => new RegExp(`/assets/(${names})-[\\w-]{8}\\.json$`);
 
 const head = (figure: Locator) => figure.locator('[data-part="head"]');
 const wears = (figure: Locator, id: string) => figure.locator(`[data-wear="${id}"]`).first();

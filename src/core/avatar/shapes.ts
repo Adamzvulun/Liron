@@ -8,18 +8,24 @@ import type { Look } from './looks.ts';
 
 export type Sources = Record<string, () => Promise<unknown>>;
 
-const PIECES = import.meta.glob<unknown>('./pieces/*.json', { import: 'default' });
+// Fetched as data, never `import()`ed: some browsers remember a failed import until the page reloads.
+const FILES = import.meta.glob<string>(
+  ['./parts/*.json', '!./parts/index.json', './pieces/*.json'],
+  { query: '?url', import: 'default', eager: true },
+);
 
-const SOURCES: Sources = {
-  slim: () => import('./parts/slim.json').then((m) => m.default),
-  average: () => import('./parts/average.json').then((m) => m.default),
-  broad: () => import('./parts/broad.json').then((m) => m.default),
-  head: () => import('./parts/head.json').then((m) => m.default),
-  pole: () => import('./parts/pole.json').then((m) => m.default),
-  ...Object.fromEntries(
-    Object.entries(PIECES).map(([path, load]) => [path.slice('./pieces/'.length, -5), load]),
-  ),
-};
+async function fetchShape(url: string): Promise<unknown> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${response.status} for ${url}`);
+  return response.json();
+}
+
+const SOURCES: Sources = Object.fromEntries(
+  Object.entries(FILES).map(([path, url]) => [
+    path.slice(path.lastIndexOf('/') + 1, -'.json'.length),
+    () => fetchShape(url),
+  ]),
+);
 
 /** What one figure needs, by name. */
 export const shapesOf = (look: Look, pole = false) => [
