@@ -278,6 +278,44 @@ describe('what a sample does on screen', () => {
     expect(league?.reward).toBeNull();
   });
 
+  it('a real league with someone else in it is shown as it is', async () => {
+    const rows = [
+      { id: ME, name: 'Adam', xp: 50, me: true },
+      { id: FRIEND, name: 'Real Rami', xp: 10, me: false },
+    ];
+    const s = keeperSources({ fellowship_league: { rows, last_week_mine: 0 } });
+    expect((await s.together.league())?.rows).toEqual(rows);
+  });
+
+  it('removing a sample takes everything of theirs with them', async () => {
+    const s = keeperSources();
+    const basma = (await s.fellowship.cards()).find((c) => c.name === 'Sample Basma');
+    if (!basma) throw new Error('no Basma');
+    const open = (await s.challenges.list()).find((c) => c.from.id === basma.id);
+    if (!open) throw new Error('no challenge');
+    takeOn({ id: open.id, kind: open.kind, name: basma.name, theirs: 1 });
+    await s.fellowship.leaveNote(basma.id, 'tea');
+    await s.fellowship.remove(basma.id);
+    const left = [
+      await s.fellowship.cards(),
+      await s.challenges.list(),
+      await s.fellowship.feed(),
+      await s.fellowship.notes(),
+      (await s.together.league())?.rows,
+    ];
+    expect(JSON.stringify(left)).not.toContain(basma.id);
+    expect(await s.fellowship.noteFor(basma.id)).toBeNull();
+    expect(takenOn()).toBeNull();
+  });
+
+  it('with every sample removed, no gift, quest or league is left', async () => {
+    const s = keeperSources();
+    for (const c of await s.fellowship.cards()) await s.fellowship.remove(c.id);
+    expect(await s.together.gifts()).toEqual([]);
+    expect(await s.together.quest()).toBeNull();
+    expect(await s.together.league()).toBeNull();
+  });
+
   it('a sample’s line waits, as for a friend who is away', async () => {
     const onState = vi.fn();
     sources(fake().client).wire.open(SAMPLE, { onState, onEdge: () => {} });

@@ -59,11 +59,27 @@ test('a keeper with no friends unlocks everything, finds the Arena full, and emp
   await expect(page.getByRole('list', { name: 'Your friends' })).toContainText('Sample Basma');
   await expect(page.getByText('it isn’t in your wardrobe')).toBeVisible();
   await page.goto('/notice-board');
-  await expect(page.getByText('no gold is paid for it')).toBeVisible();
+  for (const name of ['Together this week', 'This week’s league'])
+    await expect(page.getByRole('region', { name })).toContainText('no gold is paid for it');
+  await expect(page.getByText(/top 3 earn/)).toHaveCount(0);
   await expect(page.getByText(/Everyone who helps gets/)).toHaveCount(0);
   await page.goto('/house#fellowship');
   await page.getByRole('link', { name: 'Visit Sample Basma’s house' }).click();
   await expect(page.getByRole('heading', { name: 'Sample Basma’s house' })).toBeVisible();
+  await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
+  const letterbox = page.getByRole('dialog', { name: 'Sample Basma’s letterbox' });
+  await expect(letterbox).toContainText(
+    'Sample Basma is only a sample, so nothing you leave here is sent.',
+  );
+  await letterbox.getByRole('button', { name: /The tea is very hot/ }).click();
+  await expect(letterbox.getByRole('status')).toHaveText(
+    'Sample Basma is only a sample, so nothing was sent.',
+  );
+  await letterbox.getByRole('button', { name: 'Back to the room' }).click();
+  await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
+  await expect(letterbox.getByRole('status')).toHaveText(
+    'Sample Basma is only a sample, so nothing was sent.',
+  );
 
   await testTab(page);
   await page.getByRole('button', { name: 'Take the samples away' }).click();

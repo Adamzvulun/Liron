@@ -7,7 +7,13 @@
 import { adminListed } from '../admin/keeper.ts';
 import type { Db } from '../auth/db.ts';
 import type { LiveApi } from '../home/liveLink.ts';
-import { ChallengeError, takenOn, takeOn, type ChallengeSource } from './challenges.ts';
+import {
+  ChallengeError,
+  takenOn,
+  takeOn,
+  type Challenge,
+  type ChallengeSource,
+} from './challenges.ts';
 import type { FellowshipSource } from './fellowship.ts';
 import type { World } from './sampleData.ts';
 import { TogetherError, type TogetherSource } from './together.ts';
@@ -135,7 +141,18 @@ export function samplesFor(client: Client | null) {
         remove: async (id) => {
           if (!isSample(id)) return real.remove(id);
           const w = await world();
-          if (w) w.cards = w.cards.filter((c) => c.id !== id);
+          if (!w) return;
+          // What the database stops showing once a friendship ends.
+          const theirs = (c: Challenge) => c.from.id === id || c.to.id === id;
+          if (w.challenges.some((c) => c.id === takenOn()?.id && theirs(c))) takeOn(null);
+          w.challenges = w.challenges.filter((c) => !theirs(c));
+          w.cards = w.cards.filter((c) => c.id !== id);
+          w.requests = w.requests.filter((r) => r.id !== id);
+          w.feed = w.feed.filter((m) => m.who !== id);
+          w.notes = w.notes.filter((n) => n.from !== id);
+          w.gifts = w.gifts.filter((g) => g.from !== id);
+          w.league = w.league.filter((r) => r.id !== id);
+          w.left = Object.fromEntries(Object.entries(w.left).filter(([to]) => to !== id));
         },
         home: async (id, where = 'home') => {
           if (!isSample(id)) return real.home(id, where);
@@ -188,10 +205,16 @@ export function samplesFor(client: Client | null) {
 
     together(real: TogetherSource): TogetherSource {
       return guard(real, {
-        quest: async () => (await real.quest()) ?? (await world())?.quest ?? null,
+        quest: async () => {
+          const quest = await real.quest();
+          if (quest) return quest;
+          const w = await world();
+          return w?.cards.length ? w.quest : null; // a quest needs a friend
+        },
         league: async () => {
           const [league, w] = await Promise.all([real.league(), world()]);
-          if (!w) return league;
+          // A real league with anyone else in it is shown as it is.
+          if (!w?.league.length || league?.rows.some((r) => !r.me)) return league;
           let rows = league?.rows;
           if (!rows) {
             const me = (await people?.cards())?.find((c) => c.me);
