@@ -111,8 +111,8 @@
 .arabic__chip {
   display: inline-grid;
   place-items: center;
-  min-width: 48px;
-  height: 48px;
+  min-width: calc(48rem / 18);
+  min-height: calc(48rem / 18);
   padding: 0 8px;
   border: 2px solid var(--board-line);
   border-radius: var(--radius-small);
@@ -130,6 +130,8 @@
 .arabic__hero {
   display: flex;
   align-items: center;
+  flex-wrap: wrap; /* at large text the letter takes the row */
+  justify-content: center;
   gap: 24px;
   margin: 6px 0 12px;
   text-align: start;
@@ -142,8 +144,8 @@
 .arabic__big {
   display: grid;
   place-items: center;
-  width: 132px;
-  height: 132px;
+  min-width: min(calc(132rem / 18), 100%); /* never wider than its card */
+  min-height: calc(132rem / 18);
   border: 2px solid var(--board-line);
   border-radius: var(--radius-small);
   background: var(--red);

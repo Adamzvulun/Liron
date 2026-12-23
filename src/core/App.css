@@ -276,39 +276,27 @@
     )
   ) {
     padding-top: var(--space-3);
-  }
 
-  .place-screen__title:has(
-    ~ :is(
-      [data-hall='khan'],
-      [data-hall='inn'],
-      [data-hall='desk'],
-      [data-hall='radio'],
-      [data-hall='tower']
-    )
-  ) {
-    margin: var(--space-2) 0;
-    font-size: var(--text-lg);
-    text-align: center;
-    text-shadow: none;
-  }
+    /* On a board of its own: gold alone is lost over the bright parts of a painting. */
+    > .place-screen__title {
+      width: fit-content;
+      margin: var(--space-2) auto;
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-small);
+      background: var(--board);
+      font-size: var(--text-lg);
+      text-shadow: none;
+    }
 
-  .place-screen__tagline:has(
-    ~ :is(
-      [data-hall='khan'],
-      [data-hall='inn'],
-      [data-hall='desk'],
-      [data-hall='radio'],
-      [data-hall='tower']
-    )
-  ) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
+    > .place-screen__tagline {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
   }
 }
 

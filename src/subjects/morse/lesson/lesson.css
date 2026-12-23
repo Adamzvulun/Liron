@@ -177,11 +177,6 @@
   gap: var(--space-3);
 }
 
-/* Buttons stacked on a station's first card: Sending, and a trial over its way to practice. */
-.lesson__start > .btn + :is(.btn, .lesson__actions) {
-  margin-top: var(--space-3);
-}
-
 .lesson__key:active,
 .lesson__choice:active {
   transform: translateY(2px);

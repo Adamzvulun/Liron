@@ -80,6 +80,23 @@ test.describe('Sending at the telegraph table (#35, #36, #37)', () => {
   });
 });
 
+test('after “Next: …” the button below keeps one gap, not two (#997)', async ({ page }) => {
+  await signedIn(page, []);
+  await page.goto('/signal-tower?open=sending');
+  await expect(page.getByRole('button', { name: 'Sit at the key' })).toBeVisible();
+  // The end of a passed trial is a long way off, so its two buttons are set on the page here.
+  const gap = await page.evaluate(() => {
+    const card = document.createElement('div');
+    card.className = 'lesson__card lesson__start';
+    card.innerHTML =
+      '<button class="btn btn--main road-next__go">Next</button><button class="btn btn--main">Back</button>';
+    document.querySelector('main')?.append(card);
+    const [next, back] = [...card.children].map((b) => b.getBoundingClientRect());
+    return (back?.top ?? 0) - (next?.bottom ?? 0);
+  });
+  expect(gap).toBe(12);
+});
+
 for (const [door, count] of [
   ['sending', 3],
   ['lamp', 2],
