@@ -12,6 +12,7 @@ import {
   isSwitching,
   NEEDS_SIGN_IN,
   readOther,
+  switched,
   switcher,
   TRY_AGAIN,
 } from './accounts.ts';
@@ -318,7 +319,9 @@ describe('switching accounts (#925)', () => {
       ReturnType<typeof c.setSession.getMockImplementation>
     >;
     c.setSession.mockImplementationOnce((t) => {
-      endKept('A'); // the other tab's sign-out
+      // The other tab's sign-out, as App.tsx does it: the entry ends at once, then the session.
+      endKept('A');
+      c.become(null);
       return answer(t);
     });
     expect(await m.s.switchTo()).toBeNull();
@@ -443,6 +446,54 @@ describe('switching accounts (#925)', () => {
     await make('A', c).s.addAnother();
     signedIn('A'); // signed back in elsewhere: this page's buttons are still spent
     expect(isBehind(c.client, 'A')).toBe(true);
+  });
+
+  it('doesn’t wait for ever for a switch that is never answered', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { locks: { request: () => new Promise(() => {}) } });
+    const done = vi.fn();
+    void switched().then(done);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(done).not.toHaveBeenCalled(); // a switch that is only slow is waited for
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(done).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  // Signed out while the switch waited its turn, or the stored session expired and was refused.
+  it('goes to sign in when nobody is signed in anymore', async () => {
+    const c = fake(null);
+    keptB();
+    const m = make('A', c);
+    expect(await m.s.switchTo()).toBeNull();
+    expect(m.reload).toHaveBeenCalledWith('/login');
+    expect(c.setSession).not.toHaveBeenCalled();
+    expect(readOther()?.userId).toBe('B');
+  });
+
+  it('says to try again when the session is stored but can’t be read', async () => {
+    localStorage.setItem('sb-127-auth-token', JSON.stringify(session('A')));
+    keptB();
+    const m = make('A', fake(null));
+    expect(await m.s.switchTo()).toBe(TRY_AGAIN);
+    expect(m.reload).not.toHaveBeenCalled();
+  });
+
+  it('doesn’t sign in an account forgotten while the switch waited its turn', async () => {
+    let turn = () => {};
+    const waits = new Promise<void>((done) => (turn = done));
+    vi.stubGlobal('navigator', {
+      locks: { request: (_: string, run: () => unknown) => waits.then(run) },
+    });
+    const c = fake(session('A'));
+    keptB();
+    const m = make('A', c);
+    const asked = m.s.switchTo();
+    forgetOther(); // another tab
+    turn();
+    expect(await asked).toBe(NEEDS_SIGN_IN);
+    expect(c.setSession).not.toHaveBeenCalled();
+    expect(readOther()).toBeNull();
   });
 
   it('is free again after a switch that failed', async () => {

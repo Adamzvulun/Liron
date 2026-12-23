@@ -335,6 +335,32 @@ test('account actions wait while a switch runs', async ({ page }) => {
   await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
 });
 
+// Sign out can't wait for another tab's switch: a failed one would then lose the other account, and
+// a worked one would leave the signed-out one for the next person.
+for (const how of ['fails', 'works'] as const) {
+  test(`Sign out in a second tab during a slow switch that then ${how}`, async ({ page }) => {
+    await besideKeeper(page);
+    const other = await secondTab(page, besideKeeper);
+    await page.goto('/');
+    const answer = await slowSwitch(page);
+    await opensSettings(other);
+    await other.getByRole('button', { name: 'Sign out' }).click();
+    // Adam is signed out and his kept copy is gone while the switch still waits for its answer.
+    await expect.poll(() => held(other)).toEqual([null, null]);
+    // The screen doesn't wait for that answer for ever either.
+    await expect(other).toHaveURL(/\/welcome\//, { timeout: 15_000 });
+    await page.bringToFront();
+    answer(how === 'fails' ? 'offline' : undefined);
+    await expect
+      .poll(() => held(page).catch(() => null))
+      .toEqual(how === 'fails' ? [null, KEEPER_ID] : [KEEPER_ID, null]);
+    if (how === 'fails') return;
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Switch to/ })).toHaveCount(0);
+  });
+}
+
 // The session can end with no sign-out to hear (it dies while the page is closed), so signing back
 // in is what must end the copy kept from before.
 test('after signing back into the account kept, a third person isn’t offered it', async ({

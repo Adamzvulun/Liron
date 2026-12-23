@@ -100,8 +100,9 @@ const SWITCH = 'waymark-switch';
 // of it. A lock, which a closed tab lets go of, tells them when that is over.
 const alone = <T>(run: () => Promise<T>): Promise<T> =>
   globalThis.navigator?.locks ? navigator.locks.request(SWITCH, run) : run();
-/** Resolves once no tab is switching. */
-export const switched = () => alone(async () => {});
+/** Resolves once no tab is switching, or after a few seconds: a switch may never be answered. */
+export const switched = () =>
+  Promise.race([alone(async () => {}), new Promise<void>((done) => setTimeout(done, 5000))]);
 const watchers = new Set<() => void>();
 const changed = () => watchers.forEach((tell) => tell());
 
@@ -183,17 +184,23 @@ export function switcher(
     },
     async switchTo() {
       if (busy) return null; // a second tap while one runs: the first decides
-      const o = readOther();
-      if (!o || o.userId === userId) return NEEDS_SIGN_IN;
+      const shown = readOther();
+      if (!shown || shown.userId === userId) return NEEDS_SIGN_IN;
       busy = true;
-      going = o;
+      going = shown;
       changed();
       try {
         return await alone(async () => {
           const mine = await current();
-          if (!mine) return NEEDS_SIGN_IN;
+          // Signed out meanwhile (a sign-out isn't heard while this waits), or an expired session
+          // the service refused: nobody is in. Still stored means it only couldn't be read.
+          if (!mine) return isBehind(client, userId) ? await finish('/login') : TRY_AGAIN;
           // Another tab signed someone else in, unheard here: this page can't act for them (#1142).
           if (mine.user.id !== userId) return await finish('/');
+          // Read again: another tab may have changed the slot while this one waited its turn.
+          const o = readOther();
+          if (!o || o.userId === userId) return NEEDS_SIGN_IN;
+          going = o;
           if (!keep(mine, name(), o.userId)) return 'Couldn’t switch on this device. Try again.';
           let error: unknown;
           try {
