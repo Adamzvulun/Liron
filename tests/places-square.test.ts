@@ -44,6 +44,14 @@ describe("the square's stage (#1040)", () => {
     expect(Object.keys(found?.places ?? {}).sort()).toEqual([...ids].sort());
   });
 
+  it('names where smoke rises: the House’s chimney first', () => {
+    const { smoke = [] } = stage as { smoke?: Point[] };
+    expect(smoke.length).toBeGreaterThan(0);
+    const [first = []] = smoke;
+    expect(away(first, stage.places.house.outline)).toBeLessThan(12);
+    expect(smoke.every(onStage)).toBe(true);
+  });
+
   it.each(ids)('%s has an outline, a sign spot and a path to its door', (id) => {
     const { outline, sign, path } = stage.places[id];
     expect(outline.length).toBeGreaterThan(2);
