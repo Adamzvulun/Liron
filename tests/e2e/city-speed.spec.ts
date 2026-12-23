@@ -137,131 +137,36 @@ const reference = (page: Page, on: boolean, scene = '.city') =>
   );
 
 test.describe('the city square stays fast (#123)', () => {
-  test('only small sprite layers animate, and nothing blends or filters on hover', async ({
+  test('the square is one still picture: nothing on it moves, blends, filters or has a layer', async ({
     page,
   }) => {
     await openSquare(page);
+    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
     const report = await page.evaluate(() => {
-      const city = document.querySelector('.city');
       const stage = document.querySelector('.city__stage');
-      if (!city || !stage) throw new Error('no city square');
-      // Ambient motion only: one-off transitions (the HUD's XP bar filling in) don't count.
-      const ambient = stage
-        .getAnimations({ subtree: true })
-        .filter((a) => a instanceof CSSAnimation);
-      const animations = ambient.map((a) => {
-        const effect = a.effect as KeyframeEffect;
-        const el = effect.target as Element;
-        const props = new Set(
-          effect
-            .getKeyframes()
-            .flatMap((k) =>
-              Object.keys(k).filter(
-                (p) => !['offset', 'easing', 'composite', 'computedOffset'].includes(p),
-              ),
-            ),
-        );
-        return {
-          sprite: el.classList.contains('city__sprite'),
-          insideSvg: !!el.closest('svg'),
-          props: [...props],
-        };
-      });
-      const blended = [...city.querySelectorAll('*')].filter(
-        (el) => getComputedStyle(el).mixBlendMode !== 'normal',
-      ).length;
-      return { animations, blended };
-    });
-    // A touch screen keeps the square still (the next test); a mouse sees it move.
-    const still = await page.evaluate(() => matchMedia('(hover: none)').matches);
-    if (still) expect(report.animations).toEqual([]);
-    else expect(report.animations.length).toBeGreaterThan(5);
-    for (const a of report.animations) {
-      expect(a.sprite).toBe(true);
-      expect(a.insideSvg).toBe(false);
-      for (const p of a.props) expect(['transform', 'opacity']).toContain(p);
-    }
-    expect(report.blended).toBe(0);
-
-    // Hovering is for a mouse; a touch screen's square is still pictures (the next tests).
-    if (still) return;
-    const place = page.locator('.city__place--caravanserai');
-    await place.hover();
-    await expect(place.locator('.city__glow')).toHaveCSS('opacity', '1');
-    // A layer of its own before the hover, so lifting it never draws the building again (#137).
-    expect(await place.evaluate((el) => getComputedStyle(el).willChange)).toBe('transform');
-    expect(await place.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
-  });
-
-  test('a phone keeps the square still, as one picture: layers crashed Safari on an iPhone', async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== 'phone', 'a touch screen only');
-    await openSquare(page);
-    // The phone project is a touch screen that can't hover, as an iPhone is.
-    expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
-    const report = await page.evaluate(() => {
-      const stage = document.querySelector('.city__stage') as HTMLElement;
+      if (!stage) throw new Error('no city square');
+      const all = [...stage.querySelectorAll('*')];
       return {
-        // Nothing asks for a layer of its own…
-        // (a plaque's ::after glow too: missed until 2026-12-15, and it made each place a layer)
-        layers: [...stage.querySelectorAll('*')].flatMap((el) =>
-          [null, '::before', '::after']
-            .filter((pseudo) => getComputedStyle(el, pseudo).willChange !== 'auto')
-            .map((pseudo) => `${el.getAttribute('class')}${pseudo ?? ''}`),
-        ),
-        // …and nothing moves, so nothing is drawn over a moving piece, which in Safari makes a
-        // layer of everything above it, each the size of the stage.
+        // Each moving piece was a layer of its own, and in Safari everything drawn over one
+        // becomes a layer too: that crashed an iPhone (2026-11-21).
         moving: stage
           .getAnimations({ subtree: true })
           .filter((a) => a instanceof CSSAnimation)
           .map((a) => (a as CSSAnimation).animationName),
+        layers: all.flatMap((el) =>
+          [null, '::before', '::after']
+            .filter((pseudo) => getComputedStyle(el, pseudo).willChange !== 'auto')
+            .map((pseudo) => `${el.getAttribute('class')}${pseudo ?? ''}`),
+        ),
+        blended: all.filter((el) => getComputedStyle(el).mixBlendMode !== 'normal').length,
+        // The people's own shading is theirs (#1039 redraws them).
+        filtered: all.filter(
+          (el) => el.matches('[filter]') && !el.closest('.city__avatar, a, button'),
+        ).length,
+        pictures: stage.querySelectorAll('img').length,
       };
     });
-    expect(report).toEqual({ layers: [], moving: [] });
-  });
-
-  test('a phone gets the square as pictures, with no live filters: they crashed Safari too', async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== 'phone', 'a touch screen only');
-    await openSquare(page);
-    const report = await page.evaluate(async () => {
-      const stage = document.querySelector('.city__stage') as HTMLElement;
-      const pictures = [...stage.querySelectorAll<HTMLImageElement>('img.city__picture')];
-      await Promise.all(pictures.map((p) => p.decode()));
-      return {
-        // Each filtered shape kept a full-size buffer in Safari; inside an image it is drawn once.
-        filtered: [...stage.querySelectorAll('[filter]')].filter((el) => !el.closest('defs'))
-          .length,
-        pictures: pictures.length,
-        drawn: pictures.every((p) => p.naturalWidth > 0),
-      };
-    });
-    expect(report).toEqual({ filtered: 0, pictures: expect.any(Number), drawn: true });
-    expect(report.pictures).toBeGreaterThanOrEqual(8);
-    // Each picture carries only the gradients, filters and patterns it uses (defsFor in
-    // square.ts). One left out still draws, but with a plain fill, so look for any `#id` a
-    // picture points at that it doesn't define.
-    const missing = await page.evaluate(async () => {
-      const out: string[] = [];
-      const imgs = [...document.querySelectorAll<HTMLImageElement>('img.city__picture')];
-      for (const img of imgs) {
-        const xml = await (await fetch(img.src)).text();
-        const doc = new DOMParser().parseFromString(xml, 'image/svg+xml');
-        const ids = new Set([...doc.querySelectorAll('[id]')].map((el) => el.id));
-        for (const [, id] of xml.matchAll(/(?:url\(|href=")#([\w-]+)/g))
-          if (!ids.has(id ?? '')) out.push(`${img.parentElement?.className ?? '?'}: #${id}`);
-      }
-      return [...new Set(out)];
-    });
-    expect(missing).toEqual([]);
-    // A tap on the building itself, not its plaque, still opens it.
-    const tower = page.locator('.city__place--tower .city__hit');
-    const box = await tower.boundingBox();
-    if (!box) throw new Error('no tower');
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page).toHaveURL(/\/signal-tower$/);
+    expect(report).toEqual({ moving: [], layers: [], blended: 0, filtered: 0, pictures: 1 });
   });
 
   test(

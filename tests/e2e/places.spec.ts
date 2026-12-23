@@ -128,7 +128,7 @@ test.describe('places in the city (#25)', () => {
       .poll(async () => {
         await arena.scrollIntoViewIfNeeded();
         return arena.evaluate((el) => {
-          const r = el.getBoundingClientRect();
+          const r = (el.querySelector('h2') as HTMLElement).getBoundingClientRect();
           const x = r.left + r.width / 2;
           return [r.top - 3, r.bottom + 3].every((y) =>
             el.contains(document.elementFromPoint(x, y)),
@@ -137,7 +137,7 @@ test.describe('places in the city (#25)', () => {
       })
       .toBe(true);
     await expect(page.getByRole('img', { name: /empty plot/ })).toHaveCount(2);
-    await arena.click({ force: true });
+    await arena.locator('h2').click({ force: true });
     await expect(page).toHaveURL(/\/arena$/);
   });
 

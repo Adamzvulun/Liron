@@ -2,6 +2,15 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
+const PLACES = [
+  ['arena', '/arena'],
+  ['tower', '/signal-tower'],
+  ['caravanserai', '/caravanserai'],
+  ['board', '/notice-board'],
+  ['house', '/house'],
+  ['market', '/market'],
+] as const;
+
 test.describe('the city square (#24)', () => {
   test('shows every place with its plaque, and your character', async ({ page }) => {
     await signedIn(page);
@@ -46,18 +55,97 @@ test.describe('the city square (#24)', () => {
     }
   });
 
-  test('ambient animations stop when the system asks for reduced motion', async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name === 'phone', 'a touch screen keeps the square still anyway');
+  // Signs, names and places must not depend on the picture arriving (ADR 0071).
+  for (const picture of ['there', 'blocked'] as const) {
+    test(`every place opens, by tap or click and by keyboard, with the picture ${picture}`, async ({
+      page,
+    }, info) => {
+      test.slow();
+      await signedIn(page);
+      if (picture === 'blocked') await page.route('**/*.avif', (route) => route.abort());
+      await page.emulateMedia({ reducedMotion: 'reduce' }); // no walk to the door
+      await page.goto('/');
+      const touch = info.project.name === 'phone';
+      for (const [id, path] of PLACES) {
+        await page.getByText('Adam', { exact: true }).waitFor();
+        const place = page.locator(`a.city__place--${id}`);
+        // On its building, not on its sign: where the outline says it is.
+        const at = await place.evaluate((link) => {
+          link.scrollIntoView({ block: 'nearest', inline: 'center' });
+          const r = link.getBoundingClientRect();
+          for (let row = 1; row < 20; row++)
+            for (let col = 1; col < 20; col++) {
+              const x = r.left + (r.width * col) / 20;
+              const y = r.top + (r.height * row) / 20;
+              const hit = document.elementFromPoint(x, y);
+              if (hit?.tagName === 'polygon' && link.contains(hit)) return { x, y };
+            }
+          return null;
+        });
+        if (!at) throw new Error(`no building to press for ${id}`);
+        if (touch) await page.touchscreen.tap(at.x, at.y);
+        else await page.mouse.click(at.x, at.y);
+        await expect(page).toHaveURL(new RegExp(`${path}$`));
+        await page.goBack();
+        await place.focus();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(new RegExp(`${path}$`));
+        await page.goBack();
+      }
+    });
+  }
+
+  // Outlines overlap signs (the Tower's covers the Arena's right edge): the sign must win.
+  test('every sign opens its own place, out to its corners', async ({ page }) => {
     await signedIn(page);
     await page.goto('/');
-    const smoke = page.locator('.city .wm-smoke').first();
-    expect(await smoke.evaluate((el) => getComputedStyle(el).animationName)).toBe('wm-smoke');
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    expect(await smoke.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-    // Still, a piece needs no layer of its own.
-    expect(await smoke.evaluate((el) => getComputedStyle(el).willChange)).toBe('auto');
+    await page.getByText('Adam', { exact: true }).waitFor();
+    for (const [id] of PLACES) {
+      const wrong = await page.locator(`a.city__place--${id}`).evaluate((link) => {
+        const sign = link.querySelector('h2') as HTMLElement;
+        sign.scrollIntoView({ block: 'nearest', inline: 'center' });
+        const r = sign.getBoundingClientRect();
+        const at = [
+          [r.left + 3, r.top + 3],
+          [r.right - 3, r.top + 3],
+          [r.left + 3, r.bottom - 3],
+          [r.right - 3, r.bottom - 3],
+        ];
+        return at.filter(([x = 0, y = 0]) => !link.contains(document.elementFromPoint(x, y)));
+      });
+      expect(wrong, id).toEqual([]);
+    }
+  });
+
+  test('a place under the mouse or in focus shows it on its sign, and stays still', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === 'phone', 'no mouse or keyboard on the phone');
+    await signedIn(page);
+    await page.goto('/');
+    const tower = page.locator('a.city__place--tower');
+    const sign = tower.locator('.city__plaque');
+    await expect(sign).toHaveCSS('outline-style', 'none');
+    await sign.hover();
+    await expect(sign).toHaveCSS('outline-style', 'solid');
+    await expect(tower).toHaveCSS('transform', 'none');
+    await page.mouse.move(2, 2);
+    await tower.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(sign).toHaveCSS('outline-style', 'solid');
+  });
+
+  test('the square’s picture is asked for once, and shows', async ({ page }) => {
+    await signedIn(page);
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      if (/square-(1920|2560)[^/]*\.avif/.test(r.url())) asked.push(r.url());
+    });
+    await page.goto('/');
+    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+    await page.getByText('Adam', { exact: true }).waitFor();
+    expect(asked).toHaveLength(1);
   });
 
   test('an upright phone fills the height, pans from the compass, and has a dock', async ({

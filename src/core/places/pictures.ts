@@ -13,7 +13,8 @@ const files = import.meta.glob<string>('../../assets/places/*.avif', {
   import: 'default',
 });
 // tests/places-pictures.test.ts holds every listed file to exist.
-const url = ({ file }: { file: string }) => files[`../../assets/places/${file}`] ?? '';
+export const fileUrl = (file: string) => files[`../../assets/places/${file}`] ?? '';
+const url = ({ file }: { file: string }) => fileUrl(file);
 
 export function pictureSources(place: PlaceId) {
   const { pictures, ground } = places[place];

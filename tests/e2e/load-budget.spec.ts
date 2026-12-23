@@ -34,14 +34,21 @@ async function watchSquare(page: Page) {
     const w = window as unknown as { square: { drawn?: number; clickable?: number } };
     w.square = {};
     const look = () => {
-      if (w.square.drawn === undefined && document.querySelector('.city__stage svg')) {
+      if (
+        w.square.drawn === undefined &&
+        document.querySelector('.city__stage .place-picture--in')
+      ) {
         w.square.drawn = performance.now();
       }
       if (w.square.clickable === undefined && document.querySelector('a.city__place')) {
         w.square.clickable = performance.now();
       }
     };
-    new MutationObserver(look).observe(document, { childList: true, subtree: true });
+    new MutationObserver(look).observe(document, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['class'],
+    });
   });
 }
 
@@ -104,7 +111,7 @@ test(
     const raw: string[] = [];
     for (let round = 0; round < 4; round++) {
       await page.goto('/');
-      await page.locator('a.city__place').first().waitFor();
+      await page.locator('.city__stage .place-picture--in').waitFor();
       await expect(page.locator('.city__friend')).toHaveCount(5);
       const unit = await yardstick(page);
       const marks = await page.evaluate(

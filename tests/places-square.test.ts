@@ -73,8 +73,9 @@ describe("the square's stage (#1040)", () => {
     for (const { from, to } of stage.bunting) expect([from, to].every(onStage)).toBe(true);
   });
 
-  it('cuts out the lit windows, the tower’s lamp among them', () => {
-    expect('lit' in stage.places.tower).toBe(true);
+  it('cuts out the lit windows of every place that has lights', () => {
+    const lights = Object.entries(stage.places).filter(([, place]) => 'lit' in place);
+    expect(lights.map(([id]) => id).sort()).toEqual(['caravanserai', 'house', 'market', 'tower']);
     for (const place of Object.values(stage.places)) {
       if (!('lit' in place)) continue;
       const { file: name, x, y, width, height } = place.lit;
