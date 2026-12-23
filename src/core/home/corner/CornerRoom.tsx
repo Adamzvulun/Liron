@@ -12,11 +12,11 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { Figure } from '../../avatar/Figure.tsx';
-import { paintPet } from '../../avatar/figure.ts';
+import { Avatar } from '../../avatar/Avatar.tsx';
+import { paintPet, petSide } from '../../avatar/figure.ts';
 import type { Look } from '../../avatar/looks.ts';
 import { AVATAR_BOX } from '../../avatar/paint.ts';
-import { shapes, shapesOf } from '../../avatar/shapes.ts';
+import { shapes, shapesOf, useShapes } from '../../avatar/shapes.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
@@ -148,6 +148,7 @@ export function CornerRoom({
   const pet = useRef<SVGGElement>(null);
   const shadow = useRef<SVGEllipseElement>(null);
   const petShadow = useRef<SVGEllipseElement>(null);
+  const emptyHand = useRef<1 | -1>(1);
   const walk = useRef<Walk>(standing(ROOM.door));
   const frame = useRef(0);
   // The square you are on, or walking to.
@@ -203,12 +204,10 @@ export function CornerRoom({
           .querySelector(`[data-part="${part}"] > g`)
           ?.setAttribute('transform', transform);
     const [px, py] = floorPoint(p.pet.at[0] + 0.5, p.pet.at[1] + 0.5);
+    const petX = px + p.pet.beside * emptyHand.current;
     // The hop lifts the pet alone: its shadow stays on the floor under it.
-    pet.current?.setAttribute('transform', `translate(${px + p.pet.beside} ${py - p.pet.hop})`);
-    petShadow.current?.setAttribute(
-      'transform',
-      `translate(${px + p.pet.beside} ${py}) scale(${UNIT})`,
-    );
+    pet.current?.setAttribute('transform', `translate(${petX} ${py - p.pet.hop})`);
+    petShadow.current?.setAttribute('transform', `translate(${petX} ${py}) scale(${UNIT})`);
     const next = drawnAs(turned.current && !p.moving ? { ...p, ...faceTo(turned.current) } : p);
     const key = JSON.stringify(next);
     if (key !== last.current) {
@@ -328,32 +327,24 @@ export function CornerRoom({
     }
   };
 
-  // The pet is painted apart from the figure, a square behind, once its shapes are in.
+  // The pet is painted apart from the figure, a square behind, once its shapes are in; a failed
+  // file is asked for again, as the figure's are.
   const petId = look.gear.pet;
-  const [petIn, setPetIn] = useState('');
+  const handId = look.gear.hand;
+  useShapes([petId, handId].filter((id): id is string => !!id));
+  const petArt = petId ? paintPet(look, shapes.piece(petId), seen.petFacing) : '';
+  // A pet never covers what is held: it starts beside the empty hand, as in today's room.
+  const petTo = petSide(handId ? shapes.piece(handId) : undefined, look.build);
   useEffect(() => {
-    let live = true;
-    if (petId) void shapes.load([petId]).then(() => live && setPetIn(petId));
-    return () => {
-      live = false;
-    };
-  }, [petId]);
-  const petArt =
-    petId && (petIn === petId || shapes.ready([petId]))
-      ? paintPet(look, shapes.piece(petId), seen.petFacing)
-      : '';
+    emptyHand.current = petTo;
+    show();
+    // `show` reads refs alone, so this render's will do.
+  }, [petTo]);
 
-  // Without its body or head the figure paints nothing, and says nothing: the room says it. Asked
-  // once the scene is up, after `Figure` has, so both hear of the same load.
-  const [noFigure, setNoFigure] = useState(false);
-  useEffect(() => {
-    if (!layout) return;
-    let live = true;
-    void shapes.load(shapesOf(look)).then(() => live && setNoFigure(!shapes.figure(look)));
-    return () => {
-      live = false;
-    };
-  }, [look, layout]);
+  // Without its body or head the figure paints nothing, and says nothing: the room says it, until
+  // a later try brings them.
+  const tried = useShapes(shapesOf(look));
+  const noFigure = tried && !shapes.figure(look);
 
   const tap = (e: MouseEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -561,7 +552,7 @@ export function CornerRoom({
                       // and the legs, which the seat hides, aren't drawn.
                       transform={`translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE + (fromBehind ? SIT_DROP : 0)})`}
                     >
-                      <Figure
+                      <Avatar
                         look={look}
                         {...seen.facing}
                         shadow={false}

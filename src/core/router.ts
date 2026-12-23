@@ -23,9 +23,12 @@ export function useSearch(): string {
   return useSyncExternalStore(subscribe, () => window.location.search);
 }
 
-/** Goes to `to` as a new history entry, so the back button returns. */
-export function navigate(to: string) {
+/**
+ * Goes to `to` as a new history entry, so the back button returns. `replace` takes the current
+ * entry's place instead; `state` stays with the entry, a reload included.
+ */
+export function navigate(to: string, { replace = false, state = null as unknown } = {}) {
   if (to === window.location.pathname + window.location.search) return;
-  window.history.pushState(null, '', to);
+  window.history[replace ? 'replaceState' : 'pushState'](state, '', to);
   window.dispatchEvent(new Event(NAVIGATE));
 }

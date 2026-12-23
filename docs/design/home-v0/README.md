@@ -11,7 +11,7 @@ Renders of the walkable home, drawn by the code that will draw it (`src/core/hom
 | [5-rose-flagstone.jpg](5-rose-flagstone.jpg) | The starter room in rose-striped wallpaper over flagstones. |
 | [6-zellige-oak.jpg](6-zellige-oak.jpg) | A tiled zellige dado under a wooden rail, over dark oak. |
 
-`renders.mts` writes the HTML for all three. The JPEGs are 1280 × 720 copies of the 1920 × 1080 screenshots.
+`renders.mts` writes the HTML for all three. It runs only on code from before #1039, which deleted the painter it imports. The JPEGs are 1280 × 720 copies of the 1920 × 1080 screenshots.
 
 ## Known limits
 

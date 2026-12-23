@@ -14,7 +14,9 @@ import {
 } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import type { Look } from '../avatar/looks.ts';
-import { AVATAR_BOX, paintCompanion } from '../avatar/paint.ts';
+import { paintPet, petSide } from '../avatar/figure.ts';
+import { AVATAR_BOX } from '../avatar/paint.ts';
+import { shapes, useShapes } from '../avatar/shapes.ts';
 import { pictureUrl } from '../city/picture.ts';
 import { useStage } from '../city/useStage.ts';
 import {
@@ -438,11 +440,16 @@ export function Room({
   const marks = decor?.marks;
   const overlay = useMemo(() => (marks ? decorOverlay(marks) : ''), [marks]);
 
-  const companion = useMemo(() => paintCompanion(look, 'home-pet'), [look]);
+  const { pet, hand } = look.gear;
+  useShapes([pet, hand].filter((id): id is string => !!id));
+  const petPiece = pet ? shapes.piece(pet) : undefined;
+  const companion = useMemo(() => paintPet(look, petPiece), [look, petPiece]);
   const zRow = walking ? Math.max(at[1], from[1]) : at[1];
   // The companion sits at your feet when you stand still where it is, and trails a cell behind.
   const petCell = from;
-  const petNudge = same(petCell, at) ? 60 : 0;
+  const petNudge = same(petCell, at)
+    ? 70 * petSide(hand ? shapes.piece(hand) : undefined, look.build)
+    : 0;
   const moving = !reducedMotion();
 
   const place = where === 'roof' ? 'roof' : 'room';
