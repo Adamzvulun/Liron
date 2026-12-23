@@ -74,13 +74,6 @@ button.road__next:focus-visible {
   text-align: left;
 }
 
-.road__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
 .road__title {
   margin: 0;
   font-family: var(--font-display);
@@ -88,8 +81,16 @@ button.road__next:focus-visible {
   line-height: 1.15;
 }
 
+/* In sight however far the book is scrolled (WCAG 2.4.11): only the button, so a short screen
+   keeps its room for the words. Its own ground, so none show through. */
 .road__close {
-  flex: none;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  float: right;
+  margin-left: var(--space-3);
+  background-clip: padding-box;
+  background-color: var(--board);
 }
 
 .road__tally {

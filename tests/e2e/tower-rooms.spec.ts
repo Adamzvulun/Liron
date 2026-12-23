@@ -4,6 +4,7 @@ import { expect, test } from './fixtures.ts';
 import { signedIn, type Extras } from './fake-supabase.ts';
 import { localDay, opensAt } from '../../src/core/road/road.ts';
 import { MORSE_ROAD, morseRoad, morseSeed } from '../../src/subjects/morse/road.ts';
+import { arabicSeed } from '../../src/subjects/arabic/road.ts';
 import { CHAPTERS } from '../../src/subjects/morse/questline.ts';
 
 // The Signal Tower in two rooms (#1005, ADR 0070): a ground floor and a lamp room, a sign for
@@ -524,6 +525,60 @@ test.describe('the panels (#1005)', () => {
     }
   });
 
+  test('keys work at once on a panel a press opens (from the review of #1200)', async ({
+    page,
+  }) => {
+    await arrive(page);
+    await tab(page, 'Lamp room').click();
+    await sign(page, 'Codebook').focus();
+    await page.keyboard.press('Enter');
+    // Straight away: only a tap or click on Close waits out the panel's first moment.
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  // Each hall partway down its road, so there is a long book to scroll.
+  for (const [hall, path, state] of [
+    ['the Signal Tower', '/signal-tower', morseSeed(20) as object],
+    ['the Caravanserai', '/caravanserai', arabicSeed(20) as object],
+  ] as const)
+    for (const [width, height] of [
+      [360, 640],
+      [640, 360],
+    ] as const)
+      test(`Close stays in sight in the road so far, ${hall} at ${width}x${height}, text at double size (#1194)`, async ({
+        page,
+      }) => {
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+        await page.setViewportSize({ width, height });
+        await signedIn(page, [], [], state);
+        await page.goto(path);
+        if (path === '/signal-tower') await chapterButton(page).click();
+        await page.getByRole('button', { name: /the road so far/ }).click();
+        const book = page.getByRole('dialog', { name: /the road so far$/ });
+        const close = book.getByRole('button', { name: 'Close' });
+        await expect(close).toBeFocused();
+        const down = await book.evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+          return el.scrollTop;
+        });
+        expect(down, 'long enough to scroll').toBeGreaterThan(0);
+        await expect(close).toBeInViewport({ ratio: 1 });
+        // Nothing drawn over it, and it takes a small part of the screen.
+        const seen = await close.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            on: el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)),
+            share: (r.width * r.height) / (innerWidth * innerHeight),
+          };
+        });
+        expect(seen.on).toBe(true);
+        expect(seen.share).toBeLessThan(0.1);
+        await close.click();
+        await expect(book).toHaveCount(0);
+      });
+
   test('on a small phone each chapter’s story opens at its title (from playing #1002)', async ({
     page,
   }) => {
@@ -631,7 +686,6 @@ async function laidOut(page: Page, width: number, height: number) {
         `${a.name} overlaps ${b.name}`,
       ).toBe(true);
   expect(await covered(signs), 'signs under a bar or each other').toEqual([]);
-
   // The bars stay inside what the frame says they cover (layout.ts's clearArea).
   const clear =
     width >= 600 ? { top: 76, bottom: 104 } : { top: 117, bottom: width < 412 ? 142 : 114 };
@@ -676,6 +730,98 @@ test.describe('the rooms fit the screen (#1005)', () => {
           await laidOut(page, width, height);
         }
       });
+
+  // Each room with all it can lay on its picture: nine lamps and the open gate downstairs; the
+  // open door, the spark and the great lamp upstairs. 1366 × 657 is a low laptop window (#1189).
+  // `text`: the browser's text size in px, 16 is usual.
+  for (const [width, height, text = 16] of [
+    [360, 640],
+    [360, 640, 32],
+    [390, 664],
+    [412, 839],
+    [640, 360],
+    [915, 412],
+    [1280, 720],
+    [1366, 657],
+  ] as const)
+    test(`at ${width}x${height}, text ${text}px, no bar lies on a sign, a lamp or a cut-out`, async ({
+      page,
+    }) => {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
+      await page.setViewportSize({ width, height });
+      for (const [at, state, cuts] of [
+        ['Ground floor', LAST_TRIAL, 11],
+        ['Lamp room', OPERATOR, 3],
+      ] as const) {
+        await arrive(page, state);
+        await tab(page, at).click();
+        await inRoom(page, at);
+        const cutouts = page.locator('.tower__cut img');
+        await expect(cutouts).toHaveCount(cuts);
+        await expect
+          .poll(() =>
+            cutouts.evaluateAll((all) => all.every((i) => i.getBoundingClientRect().height)),
+          )
+          .toBe(true);
+        await page.evaluate(() => document.fonts.ready);
+        const under = await page.evaluate(() => {
+          type Box = { left: number; top: number; right: number; bottom: number };
+          // A cut-out's file has a clear margin: what is drawn is what counts.
+          const drawn = (img: HTMLImageElement): Box => {
+            const canvas = document.createElement('canvas');
+            const w = (canvas.width = img.naturalWidth);
+            const h = (canvas.height = img.naturalHeight);
+            const paint = canvas.getContext('2d') as CanvasRenderingContext2D;
+            paint.drawImage(img, 0, 0);
+            const data = paint.getImageData(0, 0, w, h).data;
+            const xs: number[] = [];
+            const ys: number[] = [];
+            for (let y = 0; y < h; y++)
+              for (let x = 0; x < w; x++)
+                if ((data[(y * w + x) * 4 + 3] ?? 0) > 32) {
+                  xs.push(x);
+                  ys.push(y);
+                }
+            const r = img.getBoundingClientRect();
+            const least = (all: number[]) => all.reduce((a, b) => Math.min(a, b));
+            const most = (all: number[]) => all.reduce((a, b) => Math.max(a, b)) + 1;
+            return {
+              left: r.left + (least(xs) / w) * r.width,
+              top: r.top + (least(ys) / h) * r.height,
+              right: r.left + (most(xs) / w) * r.width,
+              bottom: r.top + (most(ys) / h) * r.height,
+            };
+          };
+          const things = [...document.querySelectorAll<HTMLElement>('.hall-sign')]
+            .map((e) => ({ name: e.textContent, box: e.getBoundingClientRect() as Box }))
+            .concat(
+              [...document.querySelectorAll<HTMLImageElement>('.tower__cut img')].map((i) => ({
+                name: i.src,
+                box: drawn(i),
+              })),
+            );
+          // The next step's bar is Go's parent.
+          const bars = [
+            ...document.querySelectorAll(
+              '.hall-frame__top .back, .hall-frame__rank, .hall-switch, .hall-next',
+            ),
+          ].map((e) => ({ name: e.textContent, box: e.getBoundingClientRect() }));
+          return things.flatMap(({ name, box: a }) =>
+            bars
+              .filter(
+                ({ box: b }) =>
+                  a.left < b.right - 0.5 &&
+                  b.left < a.right - 0.5 &&
+                  a.top < b.bottom - 0.5 &&
+                  b.top < a.bottom - 0.5,
+              )
+              .map((bar) => `${name} under ${bar.name}`),
+          );
+        });
+        expect(under, at).toEqual([]);
+      }
+    });
 
   test('the longest rank does not push the top bar down (from playing #1002)', async ({ page }) => {
     await page.setViewportSize({ width: 600, height: 900 });

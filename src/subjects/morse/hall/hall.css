@@ -80,10 +80,3 @@
   flex-basis: 100%;
   font-size: var(--text-sm);
 }
-
-/* Under the gold art, so the words keep their ground if it doesn't load (and axe can read them):
-   the art covers all of it. */
-.hall-frame .dialog__go {
-  background-clip: padding-box;
-  background-color: var(--gold);
-}
