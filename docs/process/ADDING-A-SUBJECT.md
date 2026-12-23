@@ -74,14 +74,20 @@ Its tests walk from the first step to the last, with one open next step at every
     {
       id: 'ground',
       name: 'Ground floor',
-      place: 'tower', // an entry in src/assets/places/places.json
+      place: 'ground', // an entry in src/assets/places/places.json
       stations: [
         { id: 'lessons', title: 'Lessons', note: 'Lesson 11: add W', icon, next: true, onOpen },
+      ],
+      children: <span className="hall-spot" style={spotStyle('ground', 'lamp1')}>K</span>,
+    },
+    {
+      id: 'lamp',
+      name: 'Lamp room',
+      place: 'lamp',
+      stations: [
         { id: 'radio', title: 'Radio Room', note: 'Opens at step 60', icon, locked: true, onOpen },
       ],
-      children: <span className="hall-spot" style={spotStyle('tower', 'lamp1')}>K</span>,
     },
-    { id: 'lamp', name: 'Lamp room', place: 'lampRoom', stations: lampStations },
   ]}
   next={{ room: 'ground', icon, chapter: 'Chapter 2: The Upper Stair', story, line, onGo }}
 />
