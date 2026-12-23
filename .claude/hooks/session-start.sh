@@ -14,9 +14,10 @@ cd "$ROOT" || exit 0
 
 # a0. Compactions of this session, counted for keep-going.sh: at 2 it is time for a fresh one.
 # The hook's input is on stdin; never wait for one that isn't there.
+# A helper's compaction has the chat's session_id and an agent_id: not the chat's own, so not counted.
 input=''
 [ -t 0 ] || input=$(timeout 2 cat)
-if [ "$(jq -r '.source // empty' <<<"$input" 2>/dev/null)" = compact ]; then
+if [ "$(jq -r 'select((.agent_id // "") == "") | .source // empty' <<<"$input" 2>/dev/null)" = compact ]; then
   id=$(jq -r '.session_id // empty' <<<"$input")
   id=${id//[^A-Za-z0-9_-]/}
   if [ -n "$id" ] && common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) &&
