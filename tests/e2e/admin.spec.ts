@@ -381,7 +381,7 @@ test('the Test tab puts the admin at a step, asking first, for the signed-in use
   expect(states(calls)[0]?.p_state.runs).toBeGreaterThanOrEqual(1);
 });
 
-test('the launcher refuses a level out of range; Back to the start saves a fresh state', async ({
+test('the launcher refuses a level out of range; Back to the start saves a fresh state, and Keep saves nothing', async ({
   page,
 }) => {
   const calls = await testTab(page);
@@ -868,6 +868,9 @@ test('a listed account opens the sheet from the purse, and closing returns to th
 test('each section opens from the purse, axe is clean, and nothing spills sideways', async ({
   page,
 }) => {
+  // Long by design: five axe scans of the sheet (about 3 s each) and two walks. Alone it takes
+  // about 18 s, too near the 30 s limit on a loaded machine.
+  test.slow();
   await listed(page, true);
   const who = (id: string, name: string, email: string) => ({
     id,

@@ -37,7 +37,10 @@ test.describe('the city square (#24)', () => {
       expect(box.y + box.height).toBeGreaterThanOrEqual(size.height - 0.5);
       // Wide screens have no dock (the square is loaded once the name shows).
       await page.getByText('Adam', { exact: true }).waitFor();
-      await expect(page.getByRole('navigation', { name: 'Places' })).toHaveCount(0);
+      await expect(
+        page.getByRole('navigation', { name: 'Places' }),
+        `a dock at ${size.width}×${size.height}`,
+      ).toHaveCount(0);
     }
   });
 
