@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { PlaceBoundary } from '../ErrorBoundary.tsx';
 import { Link } from '../Link.tsx';
 import { BackLink } from '../ui/BackLink.tsx';
@@ -73,6 +73,8 @@ function SettingsPanel({
   account,
   switching,
 }: { state: PlayerState } & SettingsActions) {
+  // Sign out pressed during a switch would be ignored (useAuth), so it waits, as the rest does.
+  const held = useSyncExternalStore(switching?.watch ?? noWatch, switching?.held ?? (() => false));
   return (
     <>
       <section className="hud__section" aria-label="Profile">
@@ -92,8 +94,8 @@ function SettingsPanel({
       <CreditsRows />
       <section className="hud__section" aria-label="Account">
         {onPasswordChange && <PasswordRows onPasswordChange={onPasswordChange} />}
-        {switching && <SwitchRows switching={switching} />}
-        <button type="button" className="hud__signout" onClick={onSignOut}>
+        {switching && <SwitchRows switching={switching} held={held} />}
+        <button type="button" className="hud__signout" disabled={held} onClick={onSignOut}>
           Sign out
         </button>
       </section>
@@ -108,8 +110,10 @@ function SettingsPanel({
   );
 }
 
+const noWatch = () => () => {};
+
 /** Settings' "Switch to …" (#925): the other account kept here, or a way to keep this one and sign in to another. */
-function SwitchRows({ switching }: { switching: Switcher }) {
+function SwitchRows({ switching, held }: { switching: Switcher; held: boolean }) {
   const [other, setOther] = useState(switching.other());
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -129,7 +133,7 @@ function SwitchRows({ switching }: { switching: Switcher }) {
       <button
         type="button"
         className="hud__switchbutton"
-        disabled={busy}
+        disabled={busy || held}
         onClick={() => go(other ? switching.switchTo : switching.addAnother)}
       >
         {other ? `Switch to ${other.name || 'the other account'}` : 'Sign in to another account'}
@@ -144,6 +148,7 @@ function SwitchRows({ switching }: { switching: Switcher }) {
         <button
           type="button"
           className="hud__textbutton"
+          disabled={held}
           onClick={() => {
             switching.forget();
             setOther(null);

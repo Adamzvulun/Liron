@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isSwitching } from './accounts.ts';
+import { endKept, isSwitching } from './accounts.ts';
 import { needsNewPassword } from './config.ts';
 import { supabase } from './supabase.ts';
 
@@ -18,7 +18,9 @@ export function useAuth(): [AuthState, () => void] {
 
   useEffect(() => {
     if (!supabase) return;
+    let who = ''; // the account this page last showed
     const apply = (session: Session | null) => {
+      if (session) who = session.user.id;
       if (!session) setState({ status: 'signedOut' });
       else if (wantsPassword.current) setState({ status: 'setPassword', session });
       else setState({ status: 'signedIn', session });
@@ -28,10 +30,20 @@ export function useAuth(): [AuthState, () => void] {
       if (event === 'PASSWORD_RECOVERY') wantsPassword.current = true;
       // A refused switch ends the session for a moment before it is put back (accounts.ts).
       if (event === 'SIGNED_OUT' && isSwitching()) return;
+      if (event === 'SIGNED_OUT') endKept(who);
       apply(session);
     });
     void supabase.auth.getSession().then(({ data: { session } }) => apply(session));
-    return () => data.subscription.unsubscribe();
+    // Back can bring a left page out of the browser's memory, still showing the account it
+    // left (#1111): it starts afresh.
+    const restored = (e: PageTransitionEvent) => {
+      if (e.persisted) window.location.reload();
+    };
+    window.addEventListener('pageshow', restored);
+    return () => {
+      data.subscription.unsubscribe();
+      window.removeEventListener('pageshow', restored);
+    };
   }, []);
 
   const passwordChosen = useCallback(() => {

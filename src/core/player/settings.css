@@ -125,6 +125,12 @@
   cursor: pointer;
 }
 
+.hud__textbutton:disabled,
+.hud__signout:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .hud__signout:hover {
   background: rgb(181 82 59 / 18%);
 }

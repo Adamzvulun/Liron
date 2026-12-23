@@ -251,3 +251,36 @@ test('after Sign out in a second tab, the next person isn’t offered that accou
   await expect(page.getByRole('button', { name: /^Switch to/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Sign in to another account' })).toBeVisible();
 });
+
+test('Sign out waits while a switch runs, so it isn’t pressed and then ignored', async ({
+  page,
+}) => {
+  await besideKeeper(page);
+  await page.goto('/');
+  const answer = await slowSwitch(page);
+  const signOut = page.getByRole('button', { name: 'Sign out' });
+  await expect(signOut).toBeDisabled();
+  // Also on a Settings drawn anew.
+  await page.getByRole('link', { name: 'Back to the square' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(signOut).toBeDisabled();
+  answer();
+  await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
+});
+
+// The session can end with no sign-out to hear (it dies while the page is closed), so signing back
+// in is what must end the copy kept from before.
+test('after signing back into the account kept, a third person isn’t offered it', async ({
+  page,
+}) => {
+  await signedIn(page);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Sign in to another account' }).click();
+  await signsIn(page, ADAM);
+  await page.evaluate((k) => localStorage.removeItem(k), CURRENT);
+  await page.goto('/login');
+  await signsIn(page, '00000000-0000-0000-0000-000000000003');
+  await expect(page.getByRole('button', { name: /^Switch to/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Sign in to another account' })).toBeVisible();
+});

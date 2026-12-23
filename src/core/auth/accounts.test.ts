@@ -1,6 +1,7 @@
 import { AuthApiError, AuthRetryableFetchError, type Session } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  endKept,
   forgetOther,
   isSwitching,
   NEEDS_SIGN_IN,
@@ -242,12 +243,43 @@ describe('switching accounts (#925)', () => {
     },
   );
 
-  it('forgets a stale entry for the signed-in account', () => {
-    localStorage.setItem(
-      'waymark-other-account',
-      JSON.stringify({ userId: 'A', name: 'N', access_token: 'a', refresh_token: 'r', from: 'B' }),
-    );
-    expect(make('A', fake(session('A'))).s.other()).toBeNull();
+  // Another tab may have just kept this account and be about to leave it (#1111), so looking
+  // never deletes: only signing out of it does.
+  it('an entry for the signed-in account is not offered, and stays until it signs out', async () => {
+    keptB();
+    const m = make('B', fake(session('B')));
+    expect(m.s.other()).toBeNull();
+    expect(await m.s.switchTo()).toBe(NEEDS_SIGN_IN);
+    expect(readOther()?.userId).toBe('B');
+    endKept('A');
+    expect(readOther()?.userId).toBe('B');
+    endKept('B');
     expect(readOther()).toBeNull();
+    endKept('B'); // nothing kept: nothing to do
+  });
+
+  it('adding another does nothing while a switch runs, or after the page has left (#1111)', async () => {
+    const c = fake(session('A'));
+    keptB();
+    const m = make('A', c);
+    const told = vi.fn();
+    const stop = m.s.watch(told);
+    const first = m.s.switchTo();
+    expect(m.s.held()).toBe(true);
+    expect(await m.s.addAnother()).toBeNull();
+    expect(await first).toBeNull();
+    expect(m.s.held()).toBe(true); // the old page runs until the reload
+    expect(await m.s.addAnother()).toBeNull();
+    expect(m.reload).toHaveBeenCalledOnce();
+    expect(readOther()).toMatchObject({ userId: 'A', refresh_token: 'r-A' });
+    expect(told).toHaveBeenCalled();
+    stop();
+  });
+
+  it('is free again after a switch that failed', async () => {
+    keptB();
+    const m = make('A', fake(session('A'), new Set(['r-B']), 'network'));
+    await m.s.switchTo();
+    expect(m.s.held()).toBe(false);
   });
 });

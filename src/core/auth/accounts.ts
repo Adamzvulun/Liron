@@ -66,6 +66,16 @@ const keep = (session: Session, name: string, from = '') =>
   });
 
 /**
+ * Ends the kept entry of an account that signed out, or that signed in afresh (the new session
+ * replaces it). Looking at an entry never deletes it: another tab may have just kept it and be
+ * about to leave (#1111). Auth events can't tell a fresh sign-in from a reload, so call it where
+ * the password is typed.
+ */
+export function endKept(userId: string): void {
+  if (readOther()?.userId === userId) forgetOther();
+}
+
+/**
  * Sign out keeps the other account for the next switch, so a third person signing in on this
  * device must not inherit it: only the kept account and the one it was kept beside may be here.
  */
@@ -80,6 +90,8 @@ function claim(userId: string): void {
 /** Set while a switch runs, so the app doesn't treat the brief gap between accounts as signing out. */
 let busy = false;
 export const isSwitching = () => busy;
+const watchers = new Set<() => void>();
+const changed = () => watchers.forEach((tell) => tell());
 
 export type AccountClient = Pick<SupabaseClient, 'auth'>;
 
@@ -94,6 +106,10 @@ export interface Switcher {
   /** Keeps this account, ends the page's use of it without signing it out, and opens sign-in. */
   addAnother(): Promise<string | null>;
   forget(): void;
+  /** True while a switch runs, and once this page has left its account: no account action then. */
+  held(): boolean;
+  /** Calls `tell` when `held` may have changed; returns the way to stop. */
+  watch(tell: () => void): () => void;
 }
 
 /**
@@ -115,24 +131,23 @@ export function switcher(
     reload(to);
     return null;
   };
-  // An entry for this very account is stale, unless we are leaving it: then it is the one to keep.
-  const forgetStale = () => {
-    if (!busy && !left.has(client)) forgetOther();
-  };
+  const held = () => busy || left.has(client);
   return {
+    held,
+    watch(tell) {
+      watchers.add(tell);
+      return () => void watchers.delete(tell);
+    },
     other() {
       const o = readOther();
-      if (o?.userId === userId) forgetStale();
       return o && o.userId !== userId ? { name: o.name } : null;
     },
     async switchTo() {
       if (busy) return null; // a second tap while one runs: the first decides
       const o = readOther();
-      if (!o || o.userId === userId) {
-        if (o) forgetStale();
-        return NEEDS_SIGN_IN;
-      }
+      if (!o || o.userId === userId) return NEEDS_SIGN_IN;
       busy = true;
+      changed();
       try {
         const mine = await current();
         if (!mine) return NEEDS_SIGN_IN;
@@ -161,9 +176,12 @@ export function switcher(
         return TRY_AGAIN;
       } finally {
         busy = false;
+        changed();
       }
     },
     async addAnother() {
+      // It would keep this account over the one being switched to, or just left (#1111).
+      if (held()) return null;
       const mine = await current();
       if (!mine || !keep(mine, name())) return 'Couldn’t save this account on this device.';
       try {
@@ -177,6 +195,7 @@ export function switcher(
         return 'Couldn’t switch on this device. Try again.';
       }
       left.add(client);
+      changed();
       return finish('/login');
     },
     forget: forgetOther,
