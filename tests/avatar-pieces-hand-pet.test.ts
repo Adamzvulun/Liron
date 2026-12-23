@@ -2,15 +2,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BUILDS, GEAR } from '../src/core/avatar/looks';
-import { PAINTED_GEAR } from '../src/core/avatar/paint';
 
 // The pieces held in a hand, and the pets (#1022).
 type Layers = Partial<Record<string, { place: string; d: string }[]>>;
 type Views = Partial<Record<'front' | 'back' | 'sit', Layers>>;
 type Piece = Views & { places: Record<string, unknown> } & Partial<Record<string, Views>>;
 
-const ids = (slot: string) =>
-  GEAR.filter((g) => g.slot === slot && PAINTED_GEAR.includes(g.id)).map((g) => g.id);
+const ids = (slot: string) => GEAR.filter((g) => g.slot === slot).map((g) => g.id);
 
 function load(id: string): Piece {
   const file = join(import.meta.dirname, '../src/core/avatar/pieces', `${id}.json`);
