@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { deckWord, signedIn, type SaveSessionArgs, type SubjectCall } from './fake-supabase.ts';
 import pack from '../../content/arabic/hear-sentences.json' with { type: 'json' };
@@ -108,6 +109,63 @@ test('a sentence whose audio fails is skipped, not graded or saved', async ({ pa
     .filter((c) => c.rpc === 'record_review')
     .map((c) => (c.args as { p_item: string }).p_item);
   expect(new Set(items).size).toBe(3);
+});
+
+/** Aborts the first `most` requests for the built file that signs links, however it is named. */
+async function loseStorage(page: Page, most: number) {
+  const lost = { count: 0 };
+  await page.route('**/assets/*.js*', async (route) => {
+    const response = await route.fetch();
+    const storage = (await response.text()).includes('/object/sign/');
+    if (!storage || lost.count >= most) return route.fulfill({ response });
+    lost.count += 1;
+    return route.abort();
+  });
+  return lost;
+}
+
+test('file storage that can’t load skips the sentences, and the lesson isn’t reloaded', async ({
+  page,
+}) => {
+  const calls: SubjectCall[] = [];
+  await signedIn(page, [], calls, { words: { chapter: 3 } }, ROWS);
+  const lost = await loseStorage(page, Infinity);
+  await page.goto('/caravanserai?open=echo');
+  let loads = 0;
+  page.on('load', () => (loads += 1));
+  await page
+    .getByRole('region', { name: 'The echo well' })
+    .getByRole('button', { name: 'Hear sentences' })
+    .click();
+  for (let i = 0; i < 4; i++) {
+    await expect(page.getByText(`Hear it · ${i + 1} of 4`)).toBeVisible();
+    await expect(page.getByText('This one won’t play.')).toBeVisible();
+    await page.getByRole('button', { name: 'Next' }).click();
+  }
+  await expect(page.getByText('None of these played. Try again later.')).toBeVisible();
+  expect(lost.count).toBeGreaterThan(0);
+  expect(loads).toBe(0);
+  expect(calls.filter((c) => c.rpc === 'record_review')).toEqual([]);
+});
+
+test('file storage that failed to load once is asked for again, and the next sentence plays', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], { words: { chapter: 3 } }, ROWS);
+  const lost = await loseStorage(page, 1);
+  await page.goto('/caravanserai?open=echo');
+  await page
+    .getByRole('region', { name: 'The echo well' })
+    .getByRole('button', { name: 'Hear sentences' })
+    .click();
+  await expect(page.getByText('This one won’t play.')).toBeVisible();
+  const signed = page.waitForRequest('**/object/sign/private-media**');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await signed;
+  await expect(page.getByText('Hear it · 2 of 4')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Meanings' })).toBeVisible();
+  await expect(page.getByText('This one won’t play.')).toHaveCount(0);
+  expect(lost.count).toBe(1);
 });
 
 test('Hear it is locked in chapter 1, with the line that says when it opens', async ({ page }) => {

@@ -3,7 +3,6 @@ import sys,os
 if __name__=='__main__': os.environ['SIZE']='1920x1080' if sys.argv[2]=='w' else '780x1688'
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from scene import *
-from scene import lamp as street_lamp
 import toon
 P=toon.W<1000; SUN=(-.30,-.52,.80); q=random.Random(4)
 WOOD,DARK,PALE,GOLD,TEAL,RED,CREAM='#A86E3C','#6E4326','#C98A4C','#F0B13C','#2A8C96','#C8453A','#FBEFD2'
@@ -271,43 +270,7 @@ def house_room():
         put_('rug',4.7,5.7,90,lambda:rug(0,0,2.35,1.7,'#A8382E','#2A6E78',GOLD)); put_('table',4.7,5.7,0,low_table)
         spot('you',5.0,8.3); spot('door',5.6,13.6)
     return c,SUN,S
-# ---- the Market
-def crate(x,y,c,z=0,rz=0,s=1):
-    """an open crate of fruit"""
-    with at(x,y,z,rz,s):
-        box(0,0,0,1.1,.8,.5,PALE); quad(-.47,.47,-.32,.32,.505,'#5A3520',.6)
-        for zz in(.17,.34): box(0,-.405,zz,1.1,.012,.03,'#7A4A28',0); box(.555,0,zz,.012,.8,.03,'#7A4A28',0)
-        for i in range(4):
-            for j in range(3): ball(-.33+.22*i,-.2+.2*j,.56,.125,tint(c,q.choice((1,1.06,.94))),lw=.6)
-def sack(x,y,c): lathe(x,y,0,[(.36,0),(.44,.2),(.4,.5),(.34,.62),(.4,.7),(.32,.7)],'#D9BE8E',20); lathe(x,y,.62,[(.32,0),(.2,.1),(.01,.16)],c,18,lw=.7)
-def cloths(x,y,rz=0):
-    """a rail of hanging cloth"""
-    with at(x,y,0,rz):
-        for s in(-1,1): cyl(s*1.5,0,0,.07,2.5,DARK,n=12); cyl(s*1.5,0,0,.2,.12,'#8E8274',n=14)
-        beam((-1.65,0,2.4),(1.65,0,2.4),.09,DARK)
-        for i,cc in enumerate((RED,GOLD,TEAL,'#7A5A9C')): X=-1.08+.72*i; plate(X,-.06,0,[(-.31,2.4),(.31,2.4),(.31,.75+.12*(i%2)),(.16,.68+.12*(i%2)),(0,.76+.12*(i%2)),(-.16,.68+.12*(i%2)),(-.31,.75+.12*(i%2))][::-1],[],.05,cc); box(X,-.1,1.05+.12*(i%2),.62,.015,.07,CREAM,0)
-def market():
-    """the market street, empty of people; the wares' board stands in the middle"""
-    o=dict(warm); H=.98
-    if P:
-        c=Cam(p=30,ortho=9.0); st=[(150,600,45,RED,0,3.0),(690,585,-45,TEAL,1,3.0)]; hs=[(40,300,45,'#D0703A'),(420,190,45,'#C8453A'),(800,290,-45,'#7A5A9C')]
-    else:
-        c=Cam(p=30,ortho=23); st=[(330,560,45,RED,0,3.6),(130,850,45,GOLD,1,3.4),(1590,560,-45,TEAL,1,3.6),(1800,850,-45,'#7A5A9C',0,3.4)]; hs=[(90,330,45,'#D0703A'),(420,230,45,'#C8453A'),(800,190,-45,'#2A8C96'),(1190,150,45,'#D0703A'),(1470,230,-45,'#C8453A'),(1830,330,-45,'#7A5A9C'),(250,40,45,'#7A5A9C'),(1660,40,-45,'#2A8C96'),(940,20,45,'#C8453A')]
-    for x,y,r,rf in hs:
-        with c.at(x,y,r): cottage(o,rf,3.4,3.4,2.9,1.9)
-    for x,y,r,cc,g,w in st:
-        with c.at(x,y,r,H): stall(o,cc,g,w)
-    G=c.G
-    if P:
-        for x,y,cc in((340,520,'#F0932E'),(400,640,'#C8453A')): crate(*G(x,y),cc,rz=20)
-        barrel(*G(478,500),.8); sack(*G(330,720),'#D0703A'); planter(*G(560,700),.42)
-    else:
-        for x,y,cc in((560,560,'#C8453A'),(640,520,'#F0932E'),(1290,520,'#8FB04E')): crate(*G(x,y),cc,rz=25)
-        for x,y in((1380,560),(1430,520),(60,1010)): barrel(*G(x,y),.95)
-        for x,y,cc in((380,800,'#D0703A'),(440,840,'#E6B83C'),(1560,820,'#8A3A22')): sack(*G(x,y),cc)
-        cloths(*G(960,420)); planter(*G(720,470),.5); planter(*G(1200,460),.5,s=4)
-        street_lamp(330,1010,c); street_lamp(1600,1010,c)
-    tiles('#E6C48E','#E2BF88',s=2.1,lw=.4); return c,SUN,{}
+# ---- the Market's wares
 def shield(cc=TEAL):
     pts=[(-.8,1.75),(-.8,.95),(-.62,.45),(-.3,.12),(0,-.05),(.3,.12),(.62,.45),(.8,.95),(.8,1.75),(.4,1.68),(0,1.85),(-.4,1.68)]; k=lambda f:[(a*f,.88+(b-.88)*f) for a,b in pts]
     plate(0,0,0,pts,[],.16,GOLD); plate(0,-.1,0,k(.84),[],.08,cc); fl=[(0,1.5),(.2,1.18),(.33,.86),(.26,.55),(0,.38),(-.26,.55),(-.33,.86),(-.2,1.0),(-.12,1.2)]; plate(0,-.17,0,fl[::-1],[],.06,'#FBEFD2'); plate(0,-.21,0,[(a*.5,.44+(b-.44)*.5) for a,b in fl][::-1],[],.04,'#F0932E',.6)
