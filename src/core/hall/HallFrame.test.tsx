@@ -109,10 +109,10 @@ describe('where the signs stand (#1002)', () => {
   it('follows the picture as it covers the screen', () => {
     // 1280 × 720 is the wide picture's own shape: two thirds of each number in places.json.
     const at = onScreen('court', 'scribe', 1280, 720);
-    expect(at.x).toBeCloseTo((395 * 2) / 3);
-    expect(at.y).toBeCloseTo((815 * 2) / 3);
+    expect(at.x).toBeCloseTo((308 * 2) / 3);
+    expect(at.y).toBeCloseTo((769 * 2) / 3);
     // A tall screen takes the tall picture, its sides cut off.
-    expect(onScreen('court', 'scribe', 360, 640).x).toBeCloseTo(180 + (200 / 780 - 0.5) * 360);
+    expect(onScreen('court', 'scribe', 360, 640).x).toBeCloseTo(180 + (150 / 780 - 0.5) * 360);
   });
 
   it('keeps a sign on the screen', () => {
@@ -139,6 +139,6 @@ describe('where the signs stand (#1002)', () => {
   });
 
   it('says which place lacks a station', () => {
-    expect(() => signBox('court', 'gate', 360, 640)).toThrow('no "gate" in court');
+    expect(() => signBox('court', 'kiln', 360, 640)).toThrow('no "kiln" in court');
   });
 });

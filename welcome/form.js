@@ -14,6 +14,8 @@ form?.addEventListener('submit', async (event) => {
   const data = new FormData(form);
   const button = form.querySelector('button');
   if (button) button.disabled = true;
+  // The last answer is not this request's.
+  if (status) status.textContent = '';
   let message = MESSAGES.error;
   try {
     const res = await fetch('/api/testing', {

@@ -7,6 +7,9 @@ import { LESSON_COUNT } from './letters.ts';
 export const PASS_SCORE = 0.9;
 export const PASSES_NEEDED = 2;
 
+/** How many of your lines each regular at the inn keeps. */
+export const TOLD_KEPT = 3;
+
 const Progress = z.object({
   /** The lesson you're working on (all earlier ones are passed). */
   lesson: z.number().int().min(1).max(LESSON_COUNT).catch(1),
@@ -87,7 +90,7 @@ const Progress = z.object({
   chat: z
     .object({
       name: z.string().max(24).catch(''),
-      told: z.record(z.string(), z.array(z.string().max(160)).max(3)).catch({}),
+      told: z.record(z.string(), z.array(z.string().max(160)).max(TOLD_KEPT)).catch({}),
       chats: z.number().int().min(0).catch(0),
       /** The most of your lines in one chat (the house's ranks, 2026-11-15). */
       best: z.number().int().min(0).max(99).catch(0),

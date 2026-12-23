@@ -123,6 +123,7 @@ function faults(id: string, piece: Written): string[] {
       ? [['every build', piece]]
       : BUILDS.map((b) => [b.id, (piece[b.id] ?? {}) as Views]);
   const places = { ...index.places, ...piece.places };
+  let count = 0;
   for (const [build, views] of builds) {
     if (!views.front || !views.back) found.push(`${build}: no front and back`);
     for (const view of ['front', 'back', 'sit'] as const) {
@@ -131,6 +132,7 @@ function faults(id: string, piece: Written): string[] {
         const where = `${build} ${view}.${part}`;
         if (!drawn.includes(part) || (slot === 'pet' && part !== 'top'))
           found.push(`${where}: not drawn`);
+        count += (shapes as Shape[]).length;
         for (const s of shapes as Shape[])
           if (!(s.place in places) || !(s.light in index.lights) || !s.d)
             found.push(`${where}: ${s.place} ${s.light}`);
@@ -139,6 +141,7 @@ function faults(id: string, piece: Written): string[] {
     for (const leg of ['legL', 'legR'])
       if (views.front?.[leg] && !views.sit?.[leg]) found.push(`${build}: no sit.${leg}`);
   }
+  if (!count) found.push('draws nothing');
   const hairs: string[] = HAIRS.map((h) => h.id);
   for (const pair of Object.entries(piece.hair ?? {}))
     if (!pair.every((h) => hairs.includes(h))) found.push(`hair ${pair.join(' to ')}`);
@@ -195,6 +198,7 @@ describe("the people's pieces", () => {
 
   it.each<[string, string, Written]>([
     ['not a piece of gear', 'hat-stand', good],
+    ['draws nothing', 'robe', { places, front: { body: [] }, back: {} }],
     ['no front and back', 'robe', { places, front: { body: shape } }],
     ['broad: no front and back', 'robe', { places, slim: views, average: views }],
     ['front.torso: not drawn', 'robe', { places, front: { torso: shape }, back: {} }],

@@ -17,6 +17,7 @@ export const PHONE_SPECS = [
   'arabic-words',
   'city-speed',
   'city',
+  'corner-room',
   'fellowship',
   'grounds',
   'guide',
@@ -28,6 +29,7 @@ export const PHONE_SPECS = [
   'market',
   'milestone-check',
   'morse-hall',
+  'morse-lesson',
   'morse-send',
   'no-deck',
   'one-way-back',
@@ -38,6 +40,7 @@ export const PHONE_SPECS = [
   'song',
   'sound',
   'square-steady',
+  'stations',
   'switch-account',
   'welcome',
   'wire',
@@ -57,7 +60,12 @@ export default defineConfig({
   // tests that wait in real time (2026-11-18). The @timing tests run alone (ci.yml).
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL: `http://localhost:${PORT}` },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    // A page can freeze for good (#1174: 8 of 1,612 goes on GitHub, 0 with this): likely a lost wake-up
+    // in Chromium's cc/raster/categorized_worker_pool.cc. Goes when Chromium closes that gap.
+    launchOptions: { args: ['--disable-best-effort-tasks'] },
+  },
   // Phone and desktop count equally (ADR 0005). Both run on Chromium: the cloud session has a
   // pre-installed Chromium only, so never run `playwright install` there.
   projects: [

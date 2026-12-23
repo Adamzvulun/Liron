@@ -31,6 +31,26 @@
   unicode-range: U+0030-0039, U+2018-201D;
 }
 
+/* No browser-blue flash on a tap (#1143): what is pressed dims instead. `:where` leaves any closer
+   rule on top. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(
+    a,
+    button,
+    summary,
+    select,
+    label.settings__press,
+    [type='checkbox'],
+    [type='radio'],
+    [role='button'],
+    [role='tab']
+  ):where(:active):where(:not(:disabled, [aria-disabled='true'])) {
+  opacity: 0.7;
+}
+
 :root {
   --ink: #24160e;
   --parchment: #f3e2bc;

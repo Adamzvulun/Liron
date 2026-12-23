@@ -10,6 +10,8 @@ test-results
 playwright-report
 # Written by art/draw.py
 src/assets/places/places.json
+# Written by art/corner/draw.py
+src/assets/corner/corner.json
 /reports
 /.stryker-tmp
 # Written by art/people/parts.py

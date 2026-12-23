@@ -159,6 +159,35 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect(page.getByText('كيفك اليوم يا صاحبي؟ 7')).toBeInViewport();
   });
 
+  test('the pick card’s two buttons have room, with no Morse station opened (#997)', async ({
+    page,
+  }) => {
+    const tip = { said: 'نعم أريد قهوة', better: 'آه بدّي قهوة', why: 'Formal.' };
+    const id = tipId(tip.better);
+    const trials = Array.from({ length: 12 }, (_, i) => i + 2);
+    await signedIn(page, [], [], {
+      ...GUEST,
+      chat: { name: 'Adam', told: {}, chats: 1, tips: [{ ...tip, id }] },
+      words: {
+        chapter: 14,
+        streak: 0,
+        passDay: null,
+        met: [],
+        done: false,
+        sessions: 0,
+        cards: [],
+        trials,
+      },
+    });
+    await page.route('**/rest/v1/review_cards*', (route) =>
+      route.fulfill({ json: [{ item_id: id, due: '2026-01-01T00:00:00Z' }] }),
+    );
+    await page.goto('/caravanserai?open=chat');
+    const above = await page.getByRole('button', { name: /Everyone else/ }).boundingBox();
+    const below = await page.getByRole('button', { name: /The Coach’s phrases/ }).boundingBox();
+    expect((below?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0))).toBeGreaterThanOrEqual(8);
+  });
+
   test('the Coach’s phrases come back when they’re due', async ({ page }) => {
     const tip = { said: 'نعم أريد قهوة', better: 'آه بدّي قهوة', why: 'نعم and أريد are formal.' };
     const id = tipId(tip.better);

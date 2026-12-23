@@ -93,3 +93,9 @@
     color: GrayText;
   }
 }
+
+/* Buttons stacked on a station's card, in either subject (#997). The way on already leaves its
+   own gap below (road.css). */
+.lesson__start > .btn:not(.road-next__go) + :is(.btn, .lesson__actions) {
+  margin-top: var(--space-3);
+}
