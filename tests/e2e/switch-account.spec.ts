@@ -335,8 +335,7 @@ test('account actions wait while a switch runs', async ({ page }) => {
   await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
 });
 
-// Sign out can't wait for another tab's switch: a failed one would then lose the other account, and
-// a worked one would leave the signed-out one for the next person.
+// Sign out can't wait for another tab's switch, and the answer that comes after it is dropped.
 for (const how of ['fails', 'works'] as const) {
   test(`Sign out in a second tab during a slow switch that then ${how}`, async ({ page }) => {
     await besideKeeper(page);
@@ -345,19 +344,16 @@ for (const how of ['fails', 'works'] as const) {
     const answer = await slowSwitch(page);
     await opensSettings(other);
     await other.getByRole('button', { name: 'Sign out' }).click();
-    // Adam is signed out and his kept copy is gone while the switch still waits for its answer.
-    await expect.poll(() => held(other)).toEqual([null, null]);
+    // Adam is signed out while the switch still waits; the keeper is still kept (#1134).
+    await expect.poll(() => held(other)).toEqual([null, KEEPER_ID]);
     // The screen doesn't wait for that answer for ever either.
     await expect(other).toHaveURL(/\/welcome\//, { timeout: 15_000 });
     await page.bringToFront();
+    const fresh = page.waitForEvent('load');
     answer(how === 'fails' ? 'offline' : undefined);
-    await expect
-      .poll(() => held(page).catch(() => null))
-      .toEqual(how === 'fails' ? [null, KEEPER_ID] : [KEEPER_ID, null]);
-    if (how === 'fails') return;
-    await page.getByRole('link', { name: 'Settings', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Switch to/ })).toHaveCount(0);
+    await fresh;
+    // Nobody is in. A switch that worked too late also ends the sign-in it brought (#1179).
+    await expect.poll(() => held(page)).toEqual([null, how === 'fails' ? KEEPER_ID : null]);
   });
 }
 
@@ -599,6 +595,10 @@ test('a switch that fails after a second tab signed out to add another keeps the
   await page.goto('/');
   const answer = await slowSwitch(page);
   await opensSettings(other);
+  // The keeper stays kept while the switch waits (#1134): make room first.
+  const forget = other.getByRole('button', { name: 'Forget Keeper' });
+  await expect(forget).toBeVisible();
+  await forget.click();
   await addAnother(other);
   await expect(other.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await page.bringToFront();
@@ -708,4 +708,162 @@ test('a switch that fails after Settings was left and reopened offers Keeper aga
   await signedIn(page);
   await button.click();
   await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
+});
+
+const NOAM = '00000000-0000-0000-0000-000000000003';
+
+/** The sign-ins this page ends at the service: [scope, whose]. */
+const endsAtService = (page: Page) => {
+  const ended: [string | null, string][] = [];
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (url.pathname !== '/auth/v1/logout') return;
+    const token = r.headers().authorization?.split('.')[1] ?? '';
+    const { sub } = JSON.parse(Buffer.from(token, 'base64url').toString() || '{}');
+    ended.push([url.searchParams.get('scope'), sub]);
+  });
+  return ended;
+};
+
+const signOutThere = async (tab: Page) => {
+  await opensSettings(tab);
+  await tab.getByRole('button', { name: 'Sign out' }).click();
+  await expect(tab).toHaveURL(/\/welcome\//, { timeout: 15_000 });
+};
+
+const noamSignsInThere = async (tab: Page) => {
+  await signOutThere(tab);
+  await tab.goto('/login');
+  await signsIn(tab, NOAM);
+};
+
+/** Delete waits about 5 seconds for the switch before it says goodbye. */
+const deleteThere = async (tab: Page) => {
+  await tab.route('**/rest/v1/rpc/delete_my_account', (route) => route.fulfill({ json: null }));
+  await opensSettings(tab);
+  await tab.getByRole('button', { name: 'Delete my account' }).click();
+  const dialog = tab.getByRole('dialog');
+  await dialog.getByLabel('Your password', { exact: true }).fill(PASSWORD);
+  await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
+  await dialog.getByRole('button', { name: 'Delete my account for good' }).click();
+  await expect(tab.getByRole('heading', { name: 'Goodbye' })).toBeVisible({ timeout: 15_000 });
+};
+
+const forgetThere = async (tab: Page) => {
+  await opensSettings(tab);
+  const forget = tab.getByRole('button', { name: 'Forget Keeper' });
+  await expect(forget).toBeVisible(); // still kept while the switch waits (#1134)
+  await forget.click();
+};
+
+// A switch answered very late must not put anyone into the other account (#1179).
+for (const [meanwhile, act, after] of [
+  ['someone else signed in', noamSignsInThere, NOAM],
+  ['a sign-out', signOutThere, null],
+  ['the account was deleted', deleteThere, null],
+  ['the other account was forgotten', forgetThere, ADAM],
+] as const) {
+  test(`a switch answered after ${meanwhile} in a second tab is dropped`, async ({ page }) => {
+    await besideKeeper(page);
+    const other = await secondTab(page, besideKeeper);
+    await page.goto('/');
+    const answer = await slowSwitch(page);
+    const ended = endsAtService(page);
+    await act(other);
+    await page.bringToFront();
+    answer();
+    // The first tab has dealt with the answer once it has ended the sign-in, or (old code) stored it.
+    await expect
+      .poll(async () => ended.length > 0 || (await held(page).catch(() => [null]))[0] === KEEPER_ID)
+      .toBe(true);
+    await expect.poll(() => held(page).catch(() => null)).toEqual([after, null]);
+    expect(ended).toEqual([['local', KEEPER_ID]]);
+    await expect(other.getByRole('button', { name: /^Switch to/ })).toHaveCount(0);
+  });
+}
+
+// auth-js drops the stored session on this refusal, whoever's it is by then.
+test('a switch refused after someone else signed in leaves them signed in', async ({ page }) => {
+  await besideKeeper(page);
+  const other = await secondTab(page, besideKeeper);
+  await page.goto('/');
+  let asked = false;
+  let refuse = () => {};
+  const slow = new Promise<void>((done) => (refuse = done));
+  await page.route('**/auth/v1/user', async (route) => {
+    asked = true;
+    await slow;
+    await route.fulfill({
+      status: 403,
+      json: { error_code: 'session_not_found', msg: 'Session not found' },
+    });
+  });
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Switch to Keeper' }).click();
+  await expect.poll(() => asked).toBe(true);
+  await noamSignsInThere(other);
+  await page.bringToFront();
+  const fresh = page.waitForEvent('load');
+  refuse();
+  await fresh;
+  expect(await held(page)).toEqual([NOAM, null]);
+});
+
+test('reloading in the middle of a switch keeps both accounts', async ({ page }) => {
+  await besideKeeper(page);
+  await page.goto('/');
+  await slowSwitch(page); // never answered
+  // Already on the device while it waits: a tab that is killed runs nothing on its way out.
+  expect(await held(page)).toEqual([ADAM, KEEPER_ID]);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Switch to Keeper' })).toBeVisible();
+  expect(await held(page)).toEqual([ADAM, KEEPER_ID]);
+});
+
+test('a switch in a second tab gives up while the first gets no answer', async ({ page }) => {
+  await besideKeeper(page);
+  const other = await secondTab(page, besideKeeper);
+  await page.goto('/');
+  await slowSwitch(page); // never answered
+  await opensSettings(other);
+  const again = other.getByRole('button', { name: 'Switch to Keeper' });
+  await expect(again).toBeVisible(); // still kept while the first tab waits
+  await again.click();
+  await expect(other.getByText('Couldn’t switch right now. Try again.')).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(again).toBeEnabled();
+  expect(await held(other)).toEqual([ADAM, KEEPER_ID]);
+});
+
+// The usual case after an hour: the kept token has run out, so the switch exchanges it first.
+test('switches to an account whose kept token has run out, keeping the new one', async ({
+  page,
+}) => {
+  const [head, , sig] = keeperToken.split('.');
+  const old = Buffer.from(JSON.stringify({ sub: KEEPER_ID, exp: 1 })).toString('base64url');
+  await signedIn(page);
+  await page.addInitScript(
+    ([key, token, id]) => {
+      if (sessionStorage.getItem('kept-seeded')) return;
+      localStorage.setItem(
+        key,
+        JSON.stringify({ userId: id, name: 'Keeper', access_token: token, refresh_token: 'r' }),
+      );
+      sessionStorage.setItem('kept-seeded', '1');
+    },
+    [KEPT, `${head}.${old}.${sig}`, KEEPER_ID] as const,
+  );
+  await page.route(/\/auth\/v1\/token\?grant_type=refresh_token/, (route) =>
+    route.fulfill({ json: { ...fakeSession(KEEPER_ID), refresh_token: 'r-new' } }),
+  );
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Switch to Keeper' }).click();
+  await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
+  const token = () =>
+    page
+      .evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}').refresh_token, CURRENT)
+      .catch(() => null); // the page is reloading
+  await expect.poll(token).toBe('r-new');
 });
