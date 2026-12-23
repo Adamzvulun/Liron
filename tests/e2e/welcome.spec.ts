@@ -194,10 +194,11 @@ test('with text at 200%, nothing scrolls sideways at 320 or 375 px and the form 
 });
 
 for (const { size, widths } of [
-  { size: 32, widths: [320, 375, 412] },
+  { size: 32, widths: [320, 375, 412, 861] },
   { size: 20, widths: [320, 375] },
+  { size: 16, widths: [320, 375, 412, 861] },
 ]) {
-  test(`with ${size} px text, no letter on a signboard reaches onto its frame (#1180)`, async ({
+  test(`with ${size} px text, signboard words are whole and none reaches onto its frame (#1180)`, async ({
     page,
   }) => {
     test.skip(test.info().project.name !== 'phone', 'sets its own narrow sizes; one run is enough');
@@ -225,6 +226,29 @@ for (const { size, widths } of [
         }),
       );
       expect.soft(onFrame, `on the frame at ${width} px`).toEqual([]);
+      // Every word on one line and on its board, in high contrast too.
+      for (const forcedColors of ['none', 'active'] as const) {
+        await page.emulateMedia({ forcedColors });
+        const broken = await page.locator('.sign').evaluateAll((signs) =>
+          signs.flatMap((sign) => {
+            const node = sign.firstChild as Text;
+            const board = sign.getBoundingClientRect();
+            return [...node.data.matchAll(/\S+/g)].flatMap((word) => {
+              const range = document.createRange();
+              range.setStart(node, word.index);
+              range.setEnd(node, word.index + word[0].length);
+              const lines = [...range.getClientRects()];
+              const whole =
+                lines.length === 1 &&
+                board.right <= innerWidth + 0.5 &&
+                (lines[0]?.left ?? 0) >= board.left &&
+                (lines[0]?.right ?? 0) <= board.right + 0.5;
+              return whole ? [] : [word[0]];
+            });
+          }),
+        );
+        expect.soft(broken, `cut at ${width} px, forced colors ${forcedColors}`).toEqual([]);
+      }
     }
   });
 }

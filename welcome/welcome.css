@@ -1040,8 +1040,9 @@ details p {
     padding-inline: 8px;
   }
 
-  /* The headline's words each fit a line, so none is cut in two. */
-  h1 {
+  /* The headline's and the signboards' words each fit a line, so none is cut in two. */
+  h1,
+  .sign {
     hyphens: manual;
   }
 
