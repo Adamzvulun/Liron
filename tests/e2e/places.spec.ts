@@ -62,26 +62,56 @@ test.describe('places in the city (#25)', () => {
     await expect(page).toHaveURL(/\/caravanserai$/);
   });
 
-  test('the phone’s square holds still while the next step loads (#1127)', async ({ page }) => {
-    test.skip(test.info().project.name !== 'phone', 'the line is in the phone’s top bar only');
-    await signedIn(page);
-    let load = () => {};
-    const held = new Promise<void>((done) => (load = done));
-    await page.route('**/rest/v1/subject_progress*', async (route) => {
-      await held;
-      await route.fallback();
+  // The same step at two widths: 412 px takes it on one line, 320 px surely on two.
+  for (const [width, lines] of [
+    [412, 1],
+    [320, 2],
+  ] as const) {
+    test(`the phone’s square holds still while a ${lines}-line step loads (#1127)`, async ({
+      page,
+    }) => {
+      test.skip(test.info().project.name !== 'phone', 'the line is in the phone’s top bar only');
+      await page.setViewportSize({ width, height: 839 });
+      await signedIn(page);
+      let load = () => {};
+      const held = new Promise<void>((done) => (load = done));
+      await page.route('**/rest/v1/subject_progress*', async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await page.goto('/');
+      await page.getByText('Adam', { exact: true }).waitFor();
+      const square = page.locator('.city__view');
+      const before = await square.boundingBox();
+      const next = page.getByRole('navigation', { name: 'Next on your road' });
+      await expect(next).toHaveCount(0);
+      // Nour points at the line: nothing is ringed while there's no line to see. The ring's
+      // styles come with her card, so they're added here.
+      await page.addStyleTag({ path: 'src/core/guide/guide.css' });
+      await page.evaluate(() => (document.documentElement.dataset.guidePoint = 'compass'));
+      const room = page.locator('.hud__compass');
+      await expect(room).toHaveCSS('outline-style', 'none');
+      load();
+      await expect(next).toBeVisible();
+      await expect(room).toHaveCSS('outline-style', 'solid');
+      const text = await next.getByRole('link').evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const rects = [...range.getClientRects()];
+        const box = el.getBoundingClientRect();
+        return {
+          rows: new Set(rects.map((r) => Math.round(r.top))).size,
+          above: Math.min(...rects.map((r) => r.top)) - box.top,
+          below: box.bottom - Math.max(...rects.map((r) => r.bottom)),
+        };
+      });
+      expect(text.rows).toBe(lines);
+      // In the middle of its button, one line or two (the font sits a pixel or so high).
+      expect(Math.abs(text.above - text.below)).toBeLessThan(2);
+      // A line that pushes the square down moves the signs from under a player’s thumb.
+      expect(await square.boundingBox()).toEqual(before);
     });
-    await page.goto('/');
-    await page.getByText('Adam', { exact: true }).waitFor();
-    const square = page.locator('.city__view');
-    const before = await square.boundingBox();
-    const next = page.getByRole('navigation', { name: 'Next on your road' });
-    await expect(next).toHaveCount(0);
-    load();
-    await expect(next).toBeVisible();
-    // A line that pushes the square down moves the signs from under a player’s thumb.
-    expect(await square.boundingBox()).toEqual(before);
-  });
+  }
 
   test('the Arena’s sign opens it; empty plots wait for new guilds', async ({ page }) => {
     await signedIn(page);
