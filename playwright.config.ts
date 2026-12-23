@@ -59,8 +59,8 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
-    // A page can freeze for good (#1174: 8 of 1,612 goes on GitHub, 0 with this): a lost wake-up in
-    // Chromium's cc/raster/categorized_worker_pool.cc. Goes when Chromium closes that gap.
+    // A page can freeze for good (#1174: 8 of 1,612 goes on GitHub, 0 with this): likely a lost wake-up
+    // in Chromium's cc/raster/categorized_worker_pool.cc. Goes when Chromium closes that gap.
     launchOptions: { args: ['--disable-best-effort-tasks'] },
   },
   // Phone and desktop count equally (ADR 0005). Both run on Chromium: the cloud session has a
