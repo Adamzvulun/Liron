@@ -146,7 +146,7 @@ describe('clothes, legs and feet of the new people (#1020)', () => {
   // Each case: a point only the far side covered, and a point of the near side that stays.
   it.each([
     ['house-sash', 'front', [-12, -180], [0, -142]],
-    ['house-sash', 'back', [40, -120], [10, -154]],
+    ['house-sash', 'back', [26, -150], [10, -154]],
     ['house-sash', 'sit', [-28, -150], [-12, -110]],
     ['shawl', 'back', [-32, -138], [2, -196]],
   ] as const)('hides the far side of the %s behind the body, %s', (id, view, far, near) => {
@@ -157,6 +157,13 @@ describe('clothes, legs and feet of the new people (#1020)', () => {
     const covered = ([x, y]: readonly [number, number]) => cloth.some((c) => inside(c, x, y));
     expect(covered(near), 'near side').toBe(true);
     expect(covered(far), 'far side').toBe(false);
+  });
+
+  it('keeps the sash off the hand, seen from behind', () => {
+    const body = (views('house-sash', 'slim').back?.body ?? []) as { place: string; d: string }[];
+    const on = (shapes: { d: string }[]) => shapes.some((s) => inside(rings(s.d), 40, -120));
+    expect(on(slim.armL.back.shapes), 'a point on the hand').toBe(true);
+    expect(on(body.filter((s) => s.place === 'sash_red'))).toBe(false);
   });
 
   it('runs the sash over the left shoulder, seen from behind, on every build', () => {
