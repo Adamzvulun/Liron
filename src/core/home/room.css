@@ -22,9 +22,14 @@
   grid-area: 1 / 1;
 }
 
+.room-wait > .room {
+  align-self: stretch;
+}
+
 .room-wait > .place-wait {
   position: relative; /* over the box, which is positioned */
   align-self: start;
+  margin-bottom: 20px; /* the box's own, or the box ends short of the line */
   padding: var(--space-4);
   color: var(--cream);
 }
@@ -35,6 +40,12 @@
     height: min(68svh, 620px);
     overflow-x: auto;
     overscroll-behavior-x: contain;
+  }
+
+  /* A fixed height couldn't grow with its waiting line. */
+  .room-wait > .room {
+    height: auto;
+    min-height: min(68svh, 620px);
   }
 }
 

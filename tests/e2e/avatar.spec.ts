@@ -118,3 +118,13 @@ test.describe('the avatar in Your House (#28, #29)', () => {
     await expect(page.getByRole('radio', { name: 'Crop' })).toBeChecked();
   });
 });
+
+test('a wardrobe name is 15 px, and follows the player’s text size (#1216)', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/house#wardrobe');
+  const name = page.locator('.wardrobe__label').first();
+  await expect(name).toHaveCSS('font-size', '15px');
+  // Twice the usual size (the app's root is 112.5%).
+  await page.addStyleTag({ content: ':root { font-size: 225% }' });
+  await expect(name).toHaveCSS('font-size', '30px');
+});

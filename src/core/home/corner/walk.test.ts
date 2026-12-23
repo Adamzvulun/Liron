@@ -94,6 +94,16 @@ const expectBootsKept = (walk: Walk, turned: Walk) =>
 const square = ([x, y]: readonly [number, number]) => `${Math.round(x)},${Math.round(y)}`;
 
 describe('the walk', () => {
+  // Or the gold button would go and come back under the press that asked for it (#1239 play).
+  it('to where you already stand is no walk, however far you have been', () => {
+    let walk = standing([0, 4]);
+    for (let i = 1; i <= 60; i++) {
+      walk = go(walk, [(i * 5) % 7, (i * 3) % 8]);
+      while (pose(walk).moving) walk = advance(walk, 16);
+      expect(pose(walkTo(walk, [])).moving, `after walk ${i}`).toBe(false);
+    }
+  });
+
   it.each<[string, Cell]>([
     ['front', [9, 2]],
     ['front, mirrored', [2, 9]],

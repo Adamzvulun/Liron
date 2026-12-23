@@ -19,6 +19,7 @@ import { AVATAR_BOX } from '../../avatar/paint.ts';
 import { shapes, shapesOf, useShapes } from '../../avatar/shapes.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
+import { Reload } from '../../ui/Reload.tsx';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
 import { blockedCells, parseLayout, ROOM, STARTER, type Layout, type RoomId } from '../layout.ts';
 import { Cozy, PanelDialog } from '../panels.tsx';
@@ -269,6 +270,8 @@ export function CornerRoom({
   }, [layout, decorating]);
 
   const [lit, setLit] = useState(true);
+  // What you last went to use: the gold button names it until you walk on or choose another.
+  const [used, setUsed] = useState<string | null>(null);
   const { open, openPanel, closePanel } = usePanels(panels);
   const [say, setSay] = useState('');
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -315,6 +318,7 @@ export function CornerRoom({
       .filter((s) => s.path)
       .sort((a, b) => (a.path?.length ?? 0) - (b.path?.length ?? 0))[0];
     if (!best) return tell('Can’t get there.');
+    setUsed(id);
     const act = () => {
       const on = seatOn(p, def);
       if (on) {
@@ -372,6 +376,8 @@ export function CornerRoom({
     walk.current = standing(ROOM.door);
     turned.current = null;
     sit(null);
+    // At the door you have walked on: the gold button names nothing you went to use.
+    setUsed(null);
     setTo(ROOM.door);
     setDecorating(false);
   };
@@ -391,7 +397,10 @@ export function CornerRoom({
       (layout && scene && pieceAt([...scene.hung, ...scene.standing], ...at)) ??
       (cell && layout && blockedCells(layout, DEFS).get(cellKey(cell)));
     if (id) visit(id);
-    else if (cell && !go(cell)) tell('Can’t get there.');
+    else if (cell) {
+      setUsed(null);
+      if (!go(cell)) tell('Can’t get there.');
+    }
   };
 
   const key = (e: KeyboardEvent) => {
@@ -406,6 +415,7 @@ export function CornerRoom({
     e.preventDefault();
     // No room to walk in yet: the walk would be cut off as the room arrives.
     if (!layout) return;
+    setUsed(null);
     // A held key keeps only just ahead of the figure, so letting go stops it there.
     const from = e.repeat ? ahead(walk.current) : to;
     // A square off the floor or taken has no way to it: you turn to face it, if you stand still.
@@ -424,7 +434,7 @@ export function CornerRoom({
   // Fetched beside the scene's own, for a tap to read.
   for (const p of scene ? [...scene.hung, ...scene.standing] : []) artOf(p.href);
   // What the gold button names: the seat you’re on, or what you face or stand by.
-  const beside = seated?.id ?? (layout && besideIn(layout, seen.on, facedDir(seen.facing)));
+  const beside = seated?.id ?? used ?? (layout && besideIn(layout, seen.on, facedDir(seen.facing)));
   const near = beside ? DEFS.get(beside) : undefined;
   const things = (layout?.pieces ?? []).flatMap((p) => {
     const def = DEFS.get(p.id);
@@ -498,7 +508,15 @@ export function CornerRoom({
 
   return (
     <>
-      <main className="corner">
+      <main
+        className="corner"
+        // Tabbed past, the list would lie over what has the focus. Only the keyboard’s focus closes
+        // it: at a pointer’s press it would move what is pressed, such as Reload.
+        onFocus={(e) => {
+          const list = listButton.current?.parentElement;
+          if (e.target.matches(':focus-visible') && !list?.contains(e.target)) setListed(false);
+        }}
+      >
         <h1 className="corner__title" tabIndex={-1} ref={title}>
           Your House
         </h1>
@@ -623,19 +641,11 @@ export function CornerRoom({
               {lost
                 ? 'The room’s pictures couldn’t be loaded.'
                 : 'Your room couldn’t be read, so it can’t be decorated.'}{' '}
-              Check your connection.{' '}
-              <Button kind="plain" onClick={() => window.location.reload()}>
-                Reload
-              </Button>
+              Check your connection. <Reload />
             </p>
           )}
           <div
             className="corner__things"
-            // Tabbed past the list, it would lie over what has the focus. No `relatedTarget` is a
-            // press that focuses nothing (Safari's on a button), and must not take the list away.
-            onBlur={(e) => {
-              if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setListed(false);
-            }}
             onKeyDown={(e) => {
               if (e.key === 'Escape' && listed) closeList();
             }}
@@ -689,7 +699,14 @@ export function CornerRoom({
             {/* Keeps the button’s room while there is none, so the view doesn’t jump. */}
             <div className="corner__slot">
               {shown && near && !seen.moving && (
-                <Button onClick={() => visit(near.id)}>{thingName(near)}</Button>
+                <Button
+                  onClick={() => {
+                    setListed(false);
+                    visit(near.id);
+                  }}
+                >
+                  {thingName(near)}
+                </Button>
               )}
             </div>
           </div>
