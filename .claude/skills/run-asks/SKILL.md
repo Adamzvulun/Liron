@@ -48,7 +48,7 @@ States are labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` 
 How many there are is Adam's word. Each one after the first has a **part**: an open issue labeled `part`, not `ask`, that only its session writes once it has claimed it. The first session keeps the ask itself.
 
 1. **Is it worth it?** Three things, and tell Adam before opening if one fails: enough pieces that share no files with what is in hand (`scripts/parts.sh overlap`); merges that don't queue; usage that lasts the week.
-2. **Deal the pieces,** by files. Each has one owner: the `Pieces` line of a part, or of the ask for the first session. A piece already started changes hands only when its session has pushed it, with a comment on its pull request: what is done, what review and play found, what is unproven, what waits for what. Two pieces that share a file go to one session if they can; if not, name in both parts which goes first.
+2. **Deal the pieces,** by files. Each has one owner: the `Pieces` line of a part, or of the ask for the first session. The line reads `#1160, #1003 claude/1003-tower-rooms`: a pull request, or an issue with its branch until it has one. A merged piece stays on it for a day, for the count. A piece already started changes hands only when its session has pushed it, with a comment on its pull request: what is done, what review and play found, what is unproven, what waits for what. Two pieces that share a file go to one session if they can; if not, name in both parts which goes first.
 3. Create the part, titled `Part <k>: <what it covers>`, with this body, and make it a sub-issue of the ask:
 
    ```
@@ -67,6 +67,8 @@ How many there are is Adam's word. Each one after the first has a **part**: an o
 ## Work an ask (work session)
 
 With a part, read "the part" for "the ask" below: its `Next`, its `Session`, its *Decided for you*. The ask's body you read and never write.
+
+While agents build, `scripts/backup-work.sh` runs every ten minutes in the background: it copies unfinished work to `claude/backup-<name>` when it changed, so nothing is lost with the machine and the front desk sees who is moving. Keep your `Pieces` line true.
 
 
 1. `Next` says where to begin. For a new ask: research, the one-page plan in the issue, then epics and issues of 30 to 60 minutes (`type:epic`, sub-issues), each saying why, what, and done when.
