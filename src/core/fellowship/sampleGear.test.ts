@@ -16,6 +16,9 @@ beforeEach(() => {
   });
 });
 
+const TITLED = ACHIEVEMENTS.flatMap((a) => (a.title ? [{ id: a.id, title: a.title }] : []));
+const [FIRST, SECOND] = TITLED as [(typeof TITLED)[number], (typeof TITLED)[number]];
+
 const WHO: SamplesOn = { account: 'keeper', since: '2026-12-23T00:00:00.000Z' };
 
 function setup() {
@@ -83,8 +86,7 @@ describe('the keeper’s sample gear (#1216)', () => {
 
   it('shows every achievement earned and never sends a sample title', async () => {
     const { real, store, setTitle, turn } = setup();
-    const titled = ACHIEVEMENTS.filter((a) => a.title);
-    const [mine, sample] = [titled[0]!, titled[1]!];
+    const [mine, sample] = [FIRST, SECOND];
     real.earnAchievement(mine.id);
     const all = await store.achievements();
     expect(all.achievements.every((a) => a.earnedAt)).toBe(true);
@@ -92,15 +94,15 @@ describe('the keeper’s sample gear (#1216)', () => {
     expect(all.achievements.find((a) => a.id === sample.id)?.sample).toBe(true);
     expect(all.gems).toBe((await real.achievements()).gems);
 
-    await store.setTitle(mine.title!);
-    await store.setTitle(sample.title!);
+    await store.setTitle(mine.title);
+    await store.setTitle(sample.title);
 
     expect(setTitle.mock.calls).toEqual([[mine.title]]);
     expect((await store.profile()).title).toBe(sample.title);
     expect((await real.profile()).title).toBe(mine.title);
 
     turn(false);
-    await expect(store.setTitle(sample.title!)).rejects.toThrow();
+    await expect(store.setTitle(sample.title)).rejects.toThrow();
     expect((await store.profile()).title).toBe(mine.title);
     expect(setTitle.mock.calls).toEqual([[mine.title]]);
   });
@@ -108,7 +110,7 @@ describe('the keeper’s sample gear (#1216)', () => {
   it('a real choice replaces a sample title', async () => {
     const { store } = setup();
     await store.achievements();
-    await store.setTitle(ACHIEVEMENTS.find((a) => a.title)!.title!);
+    await store.setTitle(FIRST.title);
 
     await store.setTitle('');
 
@@ -134,11 +136,11 @@ describe('the keeper’s sample gear (#1216)', () => {
     const player = createPlayer(store, () => 'UTC');
     await player.load();
     await player.loadAchievements();
-    const title = ACHIEVEMENTS.find((a) => a.title)!.title!;
+    const { title } = FIRST;
 
     await player.setTitle(title);
 
     expect(player.getSnapshot().profile?.sample?.titles).toContain(title);
-    expect(player.getSnapshot().profile?.sample?.gear).toContain(GEAR.find((g) => !g.starter)!.id);
+    expect(player.getSnapshot().profile?.sample?.gear).toContain(GEAR.find((g) => !g.starter)?.id);
   });
 });
