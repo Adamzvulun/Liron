@@ -262,6 +262,44 @@
   }
 }
 
+/* Inside a station with more room (a computer), the hall's name is one small line, so the lesson
+   starts on the first screen (#997). The tagline stays for screen readers. On a phone both are
+   hidden, above. */
+@media (min-width: 641px) and (min-height: 501px) {
+  .place-screen:has(
+    > :is(
+      [data-hall='khan'],
+      [data-hall='inn'],
+      [data-hall='desk'],
+      [data-hall='radio'],
+      [data-hall='tower']
+    )
+  ) {
+    padding-top: var(--space-3);
+
+    /* On a board of its own: gold alone is lost over the bright parts of a painting. */
+    > .place-screen__title {
+      width: fit-content;
+      margin: var(--space-2) auto;
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-small);
+      background: var(--board);
+      font-size: var(--text-lg);
+      text-shadow: none;
+    }
+
+    > .place-screen__tagline {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  }
+}
+
 /* A station's screen keeps its hall's painting behind it, under the cards but above the page. */
 .place-screen:has(> .hall-backdrop) {
   isolation: isolate;

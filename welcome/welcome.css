@@ -492,6 +492,8 @@ h1 {
 }
 
 .sheet {
+  /* Cream paper, so its fields are drawn light: a dark empty checkbox reads as ticked. */
+  color-scheme: light;
   position: relative;
   padding: 24px 24px 22px;
   background: var(--vellum);
@@ -722,11 +724,14 @@ details p {
    just under the middle of the screen while you scroll, as smooth as the scroll. */
 .rail {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  /* Room past both ends for Nour's focus ring (3px wide, 3px out), which the clip would cut.
+     Nour is sticky inside the padding, so stays where the trail starts and ends. */
+  top: -6px;
+  bottom: -6px;
+  padding-block: 6px;
   left: 14px;
   width: 72px;
-  /* Clip only up and down, so the lit line stops at the trail's ends but Nour's focus ring shows. */
+  /* Clip only up and down, so the lit line stops by the trail's ends (6px past, for the ring) and the ring shows. */
   overflow-x: visible;
   overflow-y: clip;
   /* Nour passes in front of the waymarks, and the strip itself takes no taps. */
@@ -739,7 +744,7 @@ details p {
   top: calc(45vh - 60px);
 }
 
-/* The stretch Nour has walked, lit: a line trailing up behind Nour, cut off at the trail's top. */
+/* The stretch Nour has walked, lit: a line trailing up behind Nour, cut off 6px above the trail's top. */
 .guide::before {
   content: '';
   position: absolute;
@@ -1057,6 +1062,12 @@ details p {
     display: none;
   }
 
+  /* theme.css paints the page under all of this dark. */
+  :root {
+    color-scheme: light;
+    background: #fff;
+  }
+
   body,
   .band,
   .sign,
@@ -1085,6 +1096,8 @@ details p {
     display: none;
   }
 
+  .mark,
+  .signin,
   .lead,
   .note,
   .pane figcaption,

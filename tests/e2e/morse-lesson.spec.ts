@@ -51,3 +51,32 @@ test.describe('the Koch lesson in the Signal Tower (#31 concept)', () => {
     );
   });
 });
+
+test.describe('Morse stations stand in the middle of the screen (#997)', () => {
+  for (const [door, name] of [
+    ['koch', 'Hear K and M'],
+    ['recognition', 'Instant Recognition'],
+    ['sending', 'Send with your own hand'],
+    ['words', 'The Codebook'],
+    ['radio', 'The Radio Room'],
+  ] as const)
+    test(`the ${door} card is centered, and fits a phone`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await signedIn(page, []);
+      await page.goto(`/signal-tower?open=${door}`);
+      const card = page.locator('.lesson__card', {
+        has: page.getByRole('heading', { name }),
+      });
+      const offCenter = async () => {
+        const box = await card.boundingBox();
+        const width = await page.evaluate(() => document.documentElement.clientWidth);
+        return box ? Math.abs(box.x + box.width / 2 - width / 2) : Infinity;
+      };
+      await expect(card).toBeVisible();
+      await expect.poll(offCenter).toBeLessThanOrEqual(8);
+
+      await page.setViewportSize({ width: 412, height: 839 });
+      await expect.poll(offCenter).toBeLessThanOrEqual(8);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(412);
+    });
+});

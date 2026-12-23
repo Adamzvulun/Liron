@@ -57,6 +57,9 @@ function setup(issues: object[] | null) {
     'gh',
     `case "$*" in
 *PATCH*) [ -z "$FAIL_PATCH" ] || exit 1; cat >"${dir}/patch.json" ;;
+*'state=open&labels=part&'*)
+  [ -z "$FAIL_PARTS" ] || exit 1
+  cat "${dir}/parts.json" 2>/dev/null || echo '[]' ;;
 *'/issues?'*) cat "${dir}/list.json" ;;
 *) cat "${dir}/one.json" ;;
 esac`,
@@ -319,6 +322,43 @@ describe('keep-going.sh', () => {
     expect(setup(mine).stop(again).status).toBe(2);
   });
 
+  describe('a session with a part', () => {
+    const part = {
+      ...issue(9, { body: held('cse_me') }),
+      labels: [{ name: 'part' }],
+    };
+    const chat = (asks: object[], parts: object[] = [part]) => {
+      const repo = setup(asks);
+      repo.mark('role', 'work\n');
+      writeFileSync(join(repo.dir, 'parts.json'), JSON.stringify(parts));
+      return repo;
+    };
+
+    it('is held on it, with or without an ask in front', () => {
+      for (const asks of [theirs, [issue(4)], []]) {
+        const out = chat(asks).stop();
+        expect(out.status).toBe(2);
+        expect(out.stderr).toContain('Part #9 still has work: Title 9');
+        expect(out.stderr).toContain('Next: go');
+        expect(out.stderr).toContain('close the part and tell the front desk');
+      }
+      const tired = chat(theirs);
+      tired.mark('compactions-s1', '2\n');
+      expect(tired.stop().stderr).toContain('`Part 9: ready for the next session`');
+    });
+
+    it('is let go once it is closed, or the parts can’t be read', () => {
+      expect(chat(theirs, []).stop().status).toBe(0);
+      const out = chat(theirs).stop({}, { FAIL_PARTS: '1' });
+      expect(out.status).toBe(0);
+      expect(out.stderr).toContain("couldn't read the parts");
+      // The holds that were there before stay.
+      const next = chat([issue(4)]).stop({}, { FAIL_PARTS: '1' });
+      expect(next.status).toBe(2);
+      expect(next.stderr).toContain('nobody has it');
+    });
+  });
+
   it('lets the front desk stop while another session has the ask', () => {
     expect(setup(theirs).stop().status).toBe(0);
   });
@@ -364,6 +404,14 @@ describe('keep-going.sh', () => {
     expect(setup(mine).stop({ background_tasks: [{ status: 'completed' }] }).status).toBe(2);
     expect(setup(mine).stop('not json').status).toBe(0);
     expect(setup(mine).stop({}, { CLAUDE_CODE_REMOTE_SESSION_ID: '' }).status).toBe(0);
+  });
+
+  it('doesn’t wait for the backup loop, which never ends', () => {
+    const task = (command: string) => ({ type: 'shell', status: 'running', command });
+    const loop = task('while scripts/backup-work.sh; do sleep 600; done');
+    expect(setup(mine).stop({ background_tasks: [loop] }).status).toBe(2);
+    for (const other of [{ type: 'subagent', status: 'running' }, task('npx vitest run')])
+      expect(setup(mine).stop({ background_tasks: [loop, other] }).status).toBe(0);
   });
 
   it('lets it stop with a note when the asks can’t be read', () => {
