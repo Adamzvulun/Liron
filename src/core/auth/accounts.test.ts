@@ -294,6 +294,22 @@ describe('switching accounts (#925)', () => {
     expect(m.reload).not.toHaveBeenCalled();
   });
 
+  // The page is A's; another tab has since signed C in, and this one hasn't heard.
+  it.each(['switchTo', 'addAnother'] as const)(
+    '%s on a page behind another tab changes nothing and starts afresh (#1142)',
+    async (how) => {
+      const c = fake(session('C'));
+      if (how === 'switchTo') keptB();
+      localStorage.setItem('sb-127-auth-token', '{}');
+      const m = make('A', c);
+      expect(await m.s[how]()).toBeNull();
+      expect(m.reload).toHaveBeenCalledWith('/');
+      expect(c.setSession).not.toHaveBeenCalled();
+      expect(localStorage.getItem('sb-127-auth-token')).toBe('{}');
+      expect(readOther()?.userId).toBe(how === 'switchTo' ? 'B' : undefined);
+    },
+  );
+
   it('doesn’t put back an account signed out in another tab during a failed switch (#1111)', async () => {
     const c = fake(session('A'), new Set(['r-B']), 'network');
     keptB();

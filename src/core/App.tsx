@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { subjects } from '../subjects/index.ts';
 import { GOODBYE_KEY, supabaseAccount } from './account/account.ts';
+import { isPageAccount } from './auth/pageAccount.ts';
 import { inviteCode, supabaseInvites } from './auth/invites.ts';
 import { WaymarkPost } from './auth/Scenes.tsx';
 import { missingConfig, supabase } from './auth/supabase.ts';
@@ -905,7 +906,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     switching,
     onSignOut: () => {
       // AuthGate wipes the kept deck (#124) and starts the page afresh.
-      void supabase?.auth.signOut({ scope: 'local' });
+      // signOut drops the stored session first: not one another tab has put there (#1142).
+      void supabase?.auth.getSession().then(({ data: { session } }) => {
+        if (session && !isPageAccount(session.user.id)) return;
+        return supabase?.auth.signOut({ scope: 'local' });
+      });
     },
   };
   if (path === SETTINGS_PATH) {

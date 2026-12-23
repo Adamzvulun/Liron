@@ -20,6 +20,8 @@ export function useAuth(): [AuthState, () => void] {
   useEffect(() => {
     if (!supabase) return;
     let who = ''; // the account this page last showed
+    // The account last signed in, shown here or not: the one a later sign-out ends.
+    let last = '';
     // Which account the page opens on is what getSession answers, not what another tab says first:
     // an emailed link for someone else may still be on its way in (#1142).
     let opened = false;
@@ -33,19 +35,28 @@ export function useAuth(): [AuthState, () => void] {
     };
 
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session) last = session.user.id;
       if (event === 'PASSWORD_RECOVERY') wantsPassword.current = true;
       // A refused switch ends the session for a moment before it is put back (accounts.ts).
       if (event === 'SIGNED_OUT' && isSwitching()) return;
-      if (event === 'SIGNED_OUT') endKept(who);
+      if (event === 'SIGNED_OUT') endKept(last);
       if (opened) apply(session);
     });
-    void supabase.auth.getSession().then(({ data: { session } }) => {
+    const open = (session: Session | null) => {
+      if (session) last = session.user.id;
       // An emailed link is a fresh sign-in: it replaces a copy kept from before. Once, as it
       // opens: a tab left on "Set your password" hears of every later session too (#1111).
       if (session && wantsPassword.current) endKept(session.user.id);
       opened = true;
       apply(session);
-    });
+    };
+    void supabase.auth.getSession().then(
+      ({ data: { session } }) => open(session),
+      (e: unknown) => {
+        console.error('Waymark: reading the sign-in failed', e);
+        open(null);
+      },
+    );
     // Back can bring a page out of the browser's memory, still showing an account that isn't
     // signed in anymore (#1111): only then it starts afresh, so a finished round stays.
     const client = supabase;

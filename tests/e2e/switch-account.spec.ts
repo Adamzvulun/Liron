@@ -419,6 +419,55 @@ for (const [how, name] of [
   });
 }
 
+// A slow reload: Adam's tab is still running when the keeper signs out in the other one.
+test('a tab on its way out doesn’t delete the kept account when the next one signs out', async ({
+  page,
+}) => {
+  await besideKeeper(page);
+  const other = await secondTab(page, besideKeeper);
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+  let asked = false;
+  let arrive = () => {};
+  const slow = new Promise<void>((done) => (arrive = done));
+  await page.route(/:\d+\/$/, async (route) => {
+    asked = true;
+    await slow;
+    await route.fallback();
+  });
+  await opensSettings(other);
+  await other.getByRole('button', { name: 'Switch to Keeper' }).click();
+  await expect.poll(() => held(other).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
+  await expect.poll(() => asked).toBe(true);
+  await other.getByRole('link', { name: 'Settings', exact: true }).click();
+  await other.getByRole('button', { name: 'Sign out' }).click();
+  await expect(other).toHaveURL(/\/(welcome|login)/);
+  await other.waitForTimeout(500); // Adam's tab hears of it: nothing on a screen shows that
+  expect(await held(other)).toEqual([null, ADAM]);
+  arrive();
+});
+
+test('Sign out in a tab that hasn’t heard of a switch leaves the other account signed in', async ({
+  page,
+}) => {
+  await besideKeeper(page);
+  const other = await secondTab(page, besideKeeper);
+  // This tab hears of nothing from other tabs.
+  await page.addInitScript(() => Reflect.deleteProperty(window, 'BroadcastChannel'));
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  const signOut = page.getByRole('button', { name: 'Sign out' });
+  await expect(signOut).toBeVisible();
+  await opensSettings(other);
+  await other.getByRole('button', { name: 'Switch to Keeper' }).click();
+  await expect.poll(() => held(other).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
+  const fresh = page.waitForEvent('load');
+  await signOut.click();
+  await fresh;
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+  expect(await held(page)).toEqual([KEEPER_ID, ADAM]);
+});
+
 // Another account's emailed link, opened where Adam is signed in (#1142).
 for (const type of ['invite', 'recovery'] as const) {
   test(`another account’s ${type} link asks for its password beside Adam’s open tab`, async ({

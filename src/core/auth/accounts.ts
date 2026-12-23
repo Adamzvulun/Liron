@@ -184,6 +184,8 @@ export function switcher(
       try {
         const mine = await current();
         if (!mine) return NEEDS_SIGN_IN;
+        // Another tab signed someone else in, unheard here: this page can't act for them (#1142).
+        if (mine.user.id !== userId) return await finish('/');
         if (!keep(mine, name(), o.userId)) return 'Couldn’t switch on this device. Try again.';
         let error: unknown = null;
         try {
@@ -237,6 +239,7 @@ export function switcher(
       // It would keep this account over the one being switched to, or just left (#1111).
       if (held()) return null;
       const mine = await current();
+      if (mine && mine.user.id !== userId) return finish('/');
       const o = readOther();
       // This page may be behind another tab: never write over a different account (#1111).
       if (mine && o && o.userId !== mine.user.id)
