@@ -37,7 +37,39 @@ This writes the people the app will paint as parts into `src/core/avatar/parts/`
 | `pole.json` | per build, Nour's lantern on its pole and the arm that holds it |
 | `index.json` | the color places, the four strengths of light, the order the parts are stacked in, and the scripts' hash |
 
-A shape is `{place, light, line, d}`: an SVG path, the color place that fills it, which strength of light multiplies that color, and the width of its ink line (0 for none; `open` marks bare lines). The point `0,0` is the ground between the feet. `turn` is the point a limb or head turns on. For sitting, the legs are `sit.legL` and `sit.legR`, and every other part moves by `sit.move`. A headscarf takes the place of the hair. `behind` is long hair behind the back.
+A shape is `{place, light, line, d}`: an SVG path, the color place that fills it, which strength of light multiplies that color, and the width of its ink line (0 for none; `open` marks bare lines). The point `0,0` is the ground between the feet. `turn` is the point a limb or head turns on. For sitting, the legs are `sit.legL` and `sit.legR`, and every other part moves by `sit.move`. The head is stacked in this order: skull, beard, face, then hair or headscarf (a beard drawn after the face would cover the mouth). A headscarf takes the place of the hair. `behind` is long hair behind the back. `src/core/avatar/figure.ts` stacks and colors them, and `shapes.ts` loads them when a figure needs them.
+
+A place with `of` takes its color from `src/core/avatar/looks.ts`:
+
+| `of` | Color |
+|---|---|
+| `skin` | the skin's mid tone, moved toward its light one the darker it is (bronze 0.4, umber 0.8, ebony all the way) |
+| `hair` | halfway between the hair's light and dark |
+| `scarf` | from the cloth's dark, 0.65 of the way to its light |
+| `mouth` | the place's own `color`; on the three darker skins, moved toward a near black by the same shares as `skin` |
+| `dye` | the dye's mid tone, or the place's own `color` without a dye |
+
+### A piece of gear
+One new file, `art/people/pieces/<gear id>.py`, then `~/.venvs/waymark-art/bin/python art/people/pieces/_make.py <gear id>`, which writes `src/core/avatar/pieces/<gear id>.json`. The app finds it by its name; there is no list to edit. Its `piece()` returns:
+
+- `front` and `back`, each `{part: shapes}`, drawn over that part's own. `L` in a part's name is the viewer's left seen from the front, so from the back `legL` is on the viewer's right.
+- `sit`, for parts that look different sitting (a cloak), drawn where they are; a part not listed is `front`'s, moved. A piece with `front.legL` or `legR` has `sit.legL` or `legR` too.
+- One `front`, `back` and `sit` for every build, or `slim`, `average` and `broad` each holding those.
+- On a hat only, `hair`: the hair worn under it, by the hair worn, for example `{'swept':'crop','curly':'crop','bun':'crop'}`. Hairs not listed stay. A headscarf stays too and a hat has one version, so it must sit on the wider scarf.
+
+The parts, back to front in each view:
+
+| View | Parts |
+|---|---|
+| front | `far`, `behind`, `legL`, `legR`, `under`, `body`, `over`, `armL`, `armR`, `head`, `top` |
+| back | `far`, `legR`, `legL`, `armR`, `armL`, `under`, `body`, `over`, `head`, `top` |
+| sit | `far`, `behind`, `under`, `body`, `over`, `legL`, `legR`, `armL`, `armR`, `head`, `top` |
+
+The legs, arms and head turn, and what a piece draws on them turns with them; `far`, `under`, `over` and `top` don't. `behind` isn't seen from the back.
+
+A pet is modeled at `0,0` like a person and draws in `top` only; `figure.ts` moves it beside the person, and `paintPet` draws it alone.
+
+Colors of its own are `PLACES` in the script, written as in `model.py`, each `color` as `#rrggbb`; a name is the piece's own. `of='dye'` takes the player's dye, with `color` for none; only the tunic is dyed, as today. Scripts named `_*.py` in `pieces/` are shared by pieces. **After an edit to them, to `art/people/*.py` or to `art/toon.py`, run `_make.py` for every piece again.**
 
 | Script | What it does |
 |---|---|

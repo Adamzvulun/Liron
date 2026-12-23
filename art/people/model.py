@@ -11,7 +11,7 @@ from toon import Vector, add, at, box, lantern, newid, plate
 PLACES=dict(
     ink=dict(color='#2A1810'), skin=dict(of='skin'), nose=dict(of='skin',tint=.8), neck=dict(of='skin',tint=.9),
     hair=dict(of='hair'), brow=dict(of='hair',tint=.8), shaved=dict(of='hair',over='skin',mix=.5), stubble=dict(of='hair',over='skin',mix=.3),
-    scarf=dict(of='scarf'), fold=dict(of='scarf',tint=.9), eye=dict(color='#22140E'), mouth=dict(color='#5A2418'), teeth=dict(color='#F6EAD6'),
+    scarf=dict(of='scarf'), fold=dict(of='scarf',tint=.9), eye=dict(color='#22140E'), mouth=dict(of='mouth',color='#5A2418'), teeth=dict(color='#F6EAD6'),
     shirt=dict(color='#F6E6C4'), cuff=dict(color='#D4C6A9'), trousers=dict(color='#6B4A32'), shoes=dict(color='#4A2C1A'),
     belt=dict(color='#6B3F22'), buckle=dict(color='#F0B13C'), wood=dict(color='#7A4A28'), brass=dict(color='#E9A93A'), iron=dict(color='#3B2A20'), glow=dict(color='#FFE08A'))
 def place(name): return (name,) if name in PLACES else sys.exit(f'no color place {name}')   # a tuple passes through toon.rgb
@@ -59,6 +59,7 @@ def sitting(s,w):
     x=s*.15*w; k=x+s*.05
     i=newid(); limb([(x,BACK,SEAT),(k,.02,SEAT+.03),(k,-.13,SEAT)],[.135*w,.125*w,.11*w],'trousers',id=i)
     limb([(k,-.05,SEAT-.02),(k,-.03,.3),(k,0,.17)],[.11*w,.105*w,.1],'trousers',id=i); shoe(k,0)
+    loft([(SEAT-.1,.085*w,.135,s*.08*w,.17),(SEAT+.09,.085*w,.135,s*.08*w,.17)],'trousers',id=i)   # half the lap, over the shirt's hem
 def torso(w):
     loft([(LEG-.06,.275*w,.205),(up(.25),.265*w,.2),(up(.7),.34*w,.21),(up(.93),.29*w,.17),(TOP,.12,.12)],'shirt')
     zb=up(.22); loft([(zb,.279*w,.21),(zb+.1,.275*w,.208)],'belt',.7); box(0,-.215,zb-.01,.12,.05,.12,place('buckle'),.6)

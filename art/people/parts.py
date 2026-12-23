@@ -45,7 +45,7 @@ def head():
             if hangs and v=='front': out['behind']=shapes(model[:-1]+(len(m.toon.F),),only=hangs)
         return out
     return dict(turn={v:px(m.NECK,v) for v in VIEWS},skull=views(m.skull,**on),faces={k:views(lambda:m.face(k),skull,**on) for k in FACES},hairs={k:hair(k) for k in HAIRS},
-        beards={k:views(lambda:m.beard(k),skull if k=='full' else None,**on) if k=='full' else dict(front=view('front',lambda:m.beard(k),**on),back=[]) for k in BEARDS},scarf=views(m.headscarf,skull,**on))
+        beards={k:views(lambda:m.beard(k),skull,**on) if k=='full' else dict(front=view('front',lambda:m.beard(k),**on),back=[]) for k in BEARDS},scarf=views(m.headscarf,skull,**on))
 
 def figure(b,h,p,view,face,hair,beard):
     """every shape of a dressed-down figure by part, as the app stacks them; hair None is a headscarf"""
