@@ -90,10 +90,10 @@ def cloak(c,fold,trim=None):
     return builds(make)
 
 # ---- headphones
-def phones(band,cups,width,cup,boom=None):
+def phones(band,cups,width,boom=None):
     """a band over the top of the hair and a cup on each ear"""
     def draw():
         m.limb([(-.31,0,.4),(-.33,0,.58),(-.23,0,.74),(0,0,.8),(.23,0,.74),(.33,0,.58),(.31,0,.4)],[width]*7,band,.8)
-        for s in(-1,1): cups(s,cup)
+        for s in(-1,1): cups(s)
         if boom: boom()
     return draw

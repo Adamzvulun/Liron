@@ -1,4 +1,4 @@
-"""Merchant's turban: high white cloth wound crosswise, a green stone and a plume."""
+"""Scholar's turban: high white cloth wound crosswise, a green stone and a plume."""
 import model as m, _headback as hb
 PLACES=dict(turbanCloth=dict(color='#F4EAD2'),turbanFold=dict(color='#DCCBA4'),turbanGem=dict(color='#3EB87A'),turbanPlume=dict(color='#3E7A4A'))
 def draw():

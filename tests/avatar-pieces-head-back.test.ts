@@ -7,7 +7,8 @@ import { PAINTED_GEAR } from '../src/core/avatar/paint';
 // The pieces for the head and the back (#1021): each one a player can own has both views.
 const written = join(import.meta.dirname, '../src/core/avatar/pieces');
 type Views = Partial<Record<'front' | 'back', Record<string, unknown[]>>>;
-type Piece = Views & Partial<Record<string, Views>> & { hair?: Record<string, string> };
+type Sit = { sit?: Record<string, unknown[]> };
+type Piece = Views & Sit & Partial<Record<string, Views & Sit>> & { hair?: Record<string, string> };
 const read = (id: string) => {
   const file = join(written, `${id}.json`);
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Piece) : undefined;
@@ -24,6 +25,12 @@ describe('the pieces for the head and the back (#1021)', () => {
         expect(shapes.length, `${id} ${build.id} ${side}`).toBeGreaterThan(0);
       }
     }
+  });
+
+  it.each(['cloak', 'ether-cloak', 'story-cloak'])('%s hangs behind a sitting figure', (id) => {
+    const piece = read(id);
+    for (const build of BUILDS)
+      expect(piece?.[build.id]?.sit?.far?.length ?? 0, `${id} ${build.id}`).toBeGreaterThan(0);
   });
 
   // Long hair stays long under a hat, and a shaved head never grows hair.

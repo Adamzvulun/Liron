@@ -3,7 +3,7 @@ import model as m, _headback as hb
 PLACES=dict(oudWood=dict(color='#B06C32'),oudBowl=dict(color='#8A5028'),oudNeck=dict(color='#6E4220'),oudHole=dict(color='#3A2010'),oudString=dict(color='#F2D49A'))
 def make(w):
     # along its length: from the body's foot to the neck's head
-    A,B=m.Vector((-.2*w,.4,.6)),m.Vector((-.72*w,.34,2.06)); u=(B-A).normalized(); s=m.Vector((u.z,0,-u.x)).normalized()
+    A,B=m.Vector((-.42*w,.4,.6)),m.Vector((-.66*w,.34,2.06)); u=(B-A).normalized(); s=m.Vector((u.z,0,-u.x)).normalized()
     at=lambda t,side=0,out=0: tuple(A+u*t+s*side+m.Vector((0,out,0)))
     def pear(rs,out,thick,c,lw):
         v=[]
