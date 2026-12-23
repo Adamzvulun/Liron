@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { endKept } from '../auth/accounts.ts';
 import { signInRefused } from '../auth/signIn.ts';
 
 // Take your data and leave (task 10.2, #500): the player's own rows, read with their own session
@@ -122,8 +123,9 @@ export async function deleteAccount(
 ): Promise<string | null> {
   try {
     const { data } = await client.auth.getSession();
-    const email = data.session?.user.email;
-    if (!email) return 'Sign in again first, then try once more.';
+    const user = data.session?.user;
+    const email = user?.email;
+    if (!user || !email) return 'Sign in again first, then try once more.';
     const again = await client.auth.signInWithPassword({ email, password });
     if (again.error)
       return again.error.code === 'invalid_credentials' || again.error.status === 400
@@ -133,6 +135,7 @@ export async function deleteAccount(
     if (error) return 'Couldn’t delete your account. Nothing was removed. Try again.';
     // The account is gone: whatever fails now must not say otherwise.
     try {
+      endKept(user.id); // at once: another tab's switch may hold useAuth back
       // Read by the page that follows, which says goodbye.
       globalThis.sessionStorage?.setItem(GOODBYE_KEY, '1');
       await client.auth.signOut({ scope: 'local' });

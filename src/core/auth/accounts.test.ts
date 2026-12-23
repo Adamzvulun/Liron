@@ -1,10 +1,18 @@
-import { AuthApiError, AuthRetryableFetchError, type Session } from '@supabase/supabase-js';
+import {
+  AuthApiError,
+  AuthRetryableFetchError,
+  AuthSessionMissingError,
+  type Session,
+} from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  endKept,
   forgetOther,
+  isBehind,
   isSwitching,
   NEEDS_SIGN_IN,
   readOther,
+  switched,
   switcher,
   TRY_AGAIN,
 } from './accounts.ts';
@@ -35,7 +43,8 @@ function fake(
     return { data: { session: now, user: now.user }, error: null };
   });
   const client = { auth: { getSession: async () => ({ data: { session: now } }), setSession } };
-  return { client: client as never, setSession, now: () => now };
+  const become = (s: Session | null) => void (now = s);
+  return { client: client as never, setSession, now: () => now, become };
 }
 
 const keptB = () =>
@@ -232,7 +241,7 @@ describe('switching accounts (#925)', () => {
     'a redraw or second tap after %s, before the reload, keeps the account left (#1106)',
     async (how) => {
       const c = fake(session('A'));
-      keptB();
+      if (how === 'switchTo') keptB(); // adding another is refused while one is kept
       const m = make('A', c);
       expect(await m.s[how]()).toBeNull();
       m.s.other();
@@ -242,12 +251,255 @@ describe('switching accounts (#925)', () => {
     },
   );
 
-  it('forgets a stale entry for the signed-in account', () => {
+  // Another tab may have just kept this account and be about to leave it (#1111), so looking
+  // never deletes: only signing out of it does.
+  it('an entry for the signed-in account is not offered, and stays until it signs out', async () => {
+    keptB();
+    const m = make('B', fake(session('B')));
+    expect(m.s.other()).toBeNull();
+    expect(await m.s.switchTo()).toBe(NEEDS_SIGN_IN);
+    expect(readOther()?.userId).toBe('B');
+    endKept('A');
+    expect(readOther()?.userId).toBe('B');
+    endKept('B');
+    expect(readOther()).toBeNull();
+    endKept('B'); // nothing kept: nothing to do
+  });
+
+  it('adding another does nothing while a switch runs, or after the page has left (#1111)', async () => {
+    const c = fake(session('A'));
+    keptB();
+    const m = make('A', c);
+    const told = vi.fn();
+    const stop = m.s.watch(told);
+    const first = m.s.switchTo();
+    expect(m.s.held()).toBe(true);
+    expect(await m.s.addAnother()).toBeNull();
+    expect(await first).toBeNull();
+    expect(m.s.held()).toBe(true); // the old page runs until the reload
+    expect(await m.s.addAnother()).toBeNull();
+    expect(m.reload).toHaveBeenCalledOnce();
+    expect(readOther()).toMatchObject({ userId: 'A', refresh_token: 'r-A' });
+    expect(told).toHaveBeenCalled();
+    stop();
+  });
+
+  // A second tab's Settings, drawn before the first kept X and signed Y in, still offers to add.
+  it('adding another doesn’t write over a different kept account (#1111)', async () => {
+    keptB();
+    localStorage.setItem('sb-127-auth-token', '{}');
+    const m = make('A', fake(session('A')));
+    expect(await m.s.addAnother()).toBe('Another account is already kept on this device.');
+    expect(readOther()?.userId).toBe('B');
+    expect(localStorage.getItem('sb-127-auth-token')).toBe('{}');
+    expect(m.reload).not.toHaveBeenCalled();
+  });
+
+  // The page is A's; another tab has since signed C in, and this one hasn't heard.
+  it.each(['switchTo', 'addAnother'] as const)(
+    '%s on a page behind another tab changes nothing and starts afresh (#1142)',
+    async (how) => {
+      const c = fake(session('C'));
+      if (how === 'switchTo') keptB();
+      localStorage.setItem('sb-127-auth-token', '{}');
+      const m = make('A', c);
+      expect(await m.s[how]()).toBeNull();
+      expect(m.reload).toHaveBeenCalledWith('/');
+      expect(c.setSession).not.toHaveBeenCalled();
+      expect(localStorage.getItem('sb-127-auth-token')).toBe('{}');
+      expect(readOther()?.userId).toBe(how === 'switchTo' ? 'B' : undefined);
+    },
+  );
+
+  it('doesn’t put back an account signed out in another tab during a failed switch (#1111)', async () => {
+    const c = fake(session('A'), new Set(['r-B']), 'network');
+    keptB();
+    const m = make('A', c);
+    const answer = c.setSession.getMockImplementation() as NonNullable<
+      ReturnType<typeof c.setSession.getMockImplementation>
+    >;
+    c.setSession.mockImplementationOnce((t) => {
+      // The other tab's sign-out, as App.tsx does it: the entry ends at once, then the session.
+      endKept('A');
+      c.become(null);
+      return answer(t);
+    });
+    expect(await m.s.switchTo()).toBeNull();
+    expect(c.setSession).toHaveBeenCalledOnce();
+    expect(c.now()).toBeNull();
+    expect(readOther()?.userId).toBe('B');
+    expect(m.reload).toHaveBeenCalledWith('/'); // the page starts afresh, signed out
+  });
+
+  // While this tab's switch waits, another tab can rewrite the one slot (#1111). `meanwhile` is
+  // that tab, acting just before the failure comes back.
+  const failing = (how: 'network' | null, meanwhile: (c: ReturnType<typeof fake>) => void) => {
+    const c = fake(session('A'), new Set(['r-B']), how);
+    keptB();
+    const m = make('A', c);
+    const answer = c.setSession.getMockImplementation() as NonNullable<
+      ReturnType<typeof c.setSession.getMockImplementation>
+    >;
+    c.setSession.mockImplementationOnce(async (t) => {
+      const r = await answer(t);
+      meanwhile(c);
+      return r;
+    });
+    return { c, m };
+  };
+  /** The other tab's "Sign in to another account": it keeps A anew, with nobody beside it yet. */
+  const setAside = () =>
     localStorage.setItem(
       'waymark-other-account',
-      JSON.stringify({ userId: 'A', name: 'N', access_token: 'a', refresh_token: 'r', from: 'B' }),
+      JSON.stringify({ userId: 'A', name: 'Noam', access_token: 'a-A', refresh_token: 'r-A' }),
     );
-    expect(make('A', fake(session('A'))).s.other()).toBeNull();
+
+  describe.each([
+    ['the network failing', 'network'],
+    ['the token refused', null],
+  ] as const)('a failed switch, with %s', (_, how) => {
+    it('leaves alone an account another tab set aside, and doesn’t sign it back in', async () => {
+      const { c, m } = failing(how, setAside);
+      expect(await m.s.switchTo()).toBeNull();
+      expect(readOther()).toMatchObject({ userId: 'A', refresh_token: 'r-A', from: '' });
+      expect(c.setSession).toHaveBeenCalledOnce();
+      expect(c.now()).toBeNull();
+      expect(m.reload).toHaveBeenCalledWith('/'); // the page starts afresh, signed out
+    });
+
+    it('leaves it alone when someone else has since signed in there', async () => {
+      const { c, m } = failing(how, (c) => {
+        setAside();
+        make('K', fake(session('K'))); // pairs the entry with K, as the other tab does
+        c.become(session('K'));
+      });
+      expect(await m.s.switchTo()).toBeNull();
+      expect(readOther()).toMatchObject({ userId: 'A', refresh_token: 'r-A', from: 'K' });
+      expect(c.now()?.user.id).toBe('K');
+      expect(m.reload).toHaveBeenCalledWith('/'); // this page was A's: it starts afresh (#1142)
+    });
+
+    it('writes nothing over a sign-out followed by another sign-in', async () => {
+      const { m } = failing(how, (c) => {
+        endKept('A');
+        c.become(session('K'));
+      });
+      await m.s.switchTo();
+      expect(readOther()).toBeNull();
+    });
+  });
+
+  it('keeps the account left when it can’t be put back (#1111)', async () => {
+    const c = fake(session('A'), new Set(['r-B', 'r-A']), 'network');
+    keptB();
+    const m = make('A', c);
+    expect(await m.s.switchTo()).toBeNull();
+    expect(c.setSession).toHaveBeenCalledTimes(2);
+    expect(readOther()).toMatchObject({ userId: 'A', refresh_token: 'r-A' });
+    expect(m.reload).toHaveBeenCalledWith('/');
+  });
+
+  // An expired token that can't be refreshed offline: no session is read, but nobody signed out.
+  it('keeps the other account when this one is still stored but can’t be read (#1111)', async () => {
+    const c = fake(session('A'), new Set(['r-B']), 'network');
+    localStorage.setItem('sb-127-auth-token', JSON.stringify(session('A')));
+    keptB();
+    const m = make('A', c);
+    expect(await m.s.switchTo()).toBe(TRY_AGAIN);
+    expect(readOther()).toMatchObject({ userId: 'B', refresh_token: 'r-B', from: 'A' });
+    expect(c.setSession).toHaveBeenCalledOnce();
+    expect(m.reload).not.toHaveBeenCalled();
+  });
+
+  // The service no longer knows the kept session: auth-js then drops the one in use as well, and
+  // another tab, hearing that as a sign-out, ends the copy just kept.
+  it.each([
+    ['', () => {}],
+    [', also when another tab heard a sign-out', () => endKept('A')],
+  ])('drops a kept session the service no longer knows%s (#1111)', async (_, otherTab) => {
+    const c = fake(session('A'));
+    keptB();
+    const m = make('A', c);
+    c.setSession.mockImplementationOnce(async () => {
+      c.become(null);
+      otherTab();
+      return { data: { session: null, user: null }, error: new AuthSessionMissingError() };
+    });
+    expect(await m.s.switchTo()).toBe(NEEDS_SIGN_IN);
+    expect(c.now()?.user.id).toBe('A');
     expect(readOther()).toBeNull();
+    expect(m.reload).not.toHaveBeenCalled();
+  });
+
+  it('a page is behind once it left, or another account or none is signed in (#1111)', async () => {
+    const c = fake(session('A'));
+    const signedIn = (id: string) =>
+      localStorage.setItem('sb-127-auth-token', JSON.stringify(session(id)));
+    expect(isBehind(c.client, '')).toBe(false); // the sign-in page, and nobody is in
+    expect(isBehind(c.client, 'A')).toBe(true); // signed out
+    signedIn('A');
+    expect(isBehind(c.client, 'A')).toBe(false);
+    signedIn('B');
+    expect(isBehind(c.client, 'A')).toBe(true);
+    localStorage.setItem('sb-127-auth-token', 'not json');
+    expect(isBehind(c.client, 'A')).toBe(true);
+    await make('A', c).s.addAnother();
+    signedIn('A'); // signed back in elsewhere: this page's buttons are still spent
+    expect(isBehind(c.client, 'A')).toBe(true);
+  });
+
+  it('doesn’t wait for ever for a switch that is never answered', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { locks: { request: () => new Promise(() => {}) } });
+    const done = vi.fn();
+    void switched().then(done);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(done).not.toHaveBeenCalled(); // a switch that is only slow is waited for
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(done).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  // Signed out while the switch waited its turn, or the stored session expired and was refused.
+  it('goes to sign in when nobody is signed in anymore', async () => {
+    const c = fake(null);
+    keptB();
+    const m = make('A', c);
+    expect(await m.s.switchTo()).toBeNull();
+    expect(m.reload).toHaveBeenCalledWith('/login');
+    expect(c.setSession).not.toHaveBeenCalled();
+    expect(readOther()?.userId).toBe('B');
+  });
+
+  it('says to try again when the session is stored but can’t be read', async () => {
+    localStorage.setItem('sb-127-auth-token', JSON.stringify(session('A')));
+    keptB();
+    const m = make('A', fake(null));
+    expect(await m.s.switchTo()).toBe(TRY_AGAIN);
+    expect(m.reload).not.toHaveBeenCalled();
+  });
+
+  it('doesn’t sign in an account forgotten while the switch waited its turn', async () => {
+    let turn = () => {};
+    const waits = new Promise<void>((done) => (turn = done));
+    vi.stubGlobal('navigator', {
+      locks: { request: (_: string, run: () => unknown) => waits.then(run) },
+    });
+    const c = fake(session('A'));
+    keptB();
+    const m = make('A', c);
+    const asked = m.s.switchTo();
+    forgetOther(); // another tab
+    turn();
+    expect(await asked).toBe(NEEDS_SIGN_IN);
+    expect(c.setSession).not.toHaveBeenCalled();
+    expect(readOther()).toBeNull();
+  });
+
+  it('is free again after a switch that failed', async () => {
+    keptB();
+    const m = make('A', fake(session('A'), new Set(['r-B']), 'network'));
+    await m.s.switchTo();
+    expect(m.s.held()).toBe(false);
   });
 });
