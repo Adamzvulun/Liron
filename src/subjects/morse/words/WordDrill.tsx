@@ -591,7 +591,8 @@ function Summary({
     <div className="lesson__card wood-board words__result">
       <p className="lesson__kicker">Round finished</p>
       <p className="lesson__score">
-        {right} of {attempts.length} words · <Xp>{xpForWords(attempts)}</Xp>
+        {right} of {attempts.length} words<span className="round-xp"> · </span>
+        <Xp>{xpForWords(attempts)}</Xp>
       </p>
       <ul className="words__list">
         {attempts.map((a, i) => (

@@ -194,7 +194,8 @@ export function RushSummaryCard({
     <div className="lesson__card wood-board words__result">
       <p className="lesson__kicker">Rush finished</p>
       <p className="lesson__score">
-        Score {s.score} · {s.right} of {calls.length} calls · <Xp>{xpForRush(s)}</Xp>
+        Score {s.score} · {s.right} of {calls.length} calls<span className="round-xp"> · </span>
+        <Xp>{xpForRush(s)}</Xp>
       </p>
       {(isBest || best > 0 || s.topWpm > 0) && (
         <p className="lesson__note words__best">

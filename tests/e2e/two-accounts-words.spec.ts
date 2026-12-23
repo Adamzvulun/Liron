@@ -269,3 +269,42 @@ test('an expired emailed link opened beside a signed-in player says it has expir
   await expect(link.getByRole('button', { name: 'Sign out' })).toBeVisible();
   expect((await held(link))[0]).toBe(ADAM);
 });
+
+// These results print their XP another way than the lamp's.
+test('a words round finished after a switch in another tab shows no XP', async ({ page }) => {
+  test.setTimeout(60_000);
+  await besideKeeper(page);
+  await signedIn(page, [], [], { unlocked: 9, met: [...'KMURESNAP'], trials: [1] });
+  await page.goto('/signal-tower?run=short');
+  await page
+    .getByRole('button', { name: /Codebook/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Start a round' }).click();
+  await expect(page.getByText('Word 1 of 3 · type what you heard')).toBeVisible({
+    timeout: 10_000,
+  });
+  await page.route(/:\d+\/$/, (route) => route.fulfill({ status: 204 }));
+  const other = await page.context().newPage();
+  await besideKeeperInHall(other);
+  await other.goto('/settings');
+  await other.getByRole('button', { name: 'Switch to Keeper' }).click();
+  await expect.poll(() => who(other)).toBe(KEEPER_ID);
+  await page.bringToFront();
+
+  for (let i = 1; i <= 3; i++) {
+    await expect(page.getByText(`Word ${i} of 3 · type what you heard`)).toBeVisible({
+      timeout: 10_000,
+    });
+    await page.keyboard.press('a');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/^Right\.|You copied A\./)).toBeVisible();
+    await page.keyboard.press('Enter');
+  }
+
+  await expect(page.getByText('Round finished')).toBeVisible();
+  await inSight(announced(page, /wasn’t saved/));
+  await expect(page.getByText(/\+\d+ XP/).filter({ visible: true })).toHaveCount(0);
+  // Nor the dot that stood before it.
+  await expect(page.getByText(/of 3 words/)).toHaveText(/of 3 words(?! ·)/, { useInnerText: true });
+});
