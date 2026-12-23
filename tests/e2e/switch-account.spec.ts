@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { fakeSession, KEEPER_ID, signedIn } from './fake-supabase.ts';
+import { fakeSession, KEEPER_ID, PASSWORD, signedIn } from './fake-supabase.ts';
 
 // Switching between the learning account and the keeper's account in one tap (#925).
 const keeperToken = fakeSession(KEEPER_ID).access_token;
@@ -91,4 +92,162 @@ test('"Sign in to another account" keeps this one and opens sign-in', async ({ p
     userId: fakeSession().user.id,
     refresh_token: fakeSession().refresh_token,
   });
+});
+
+// The rarer ways to lose an account or leave one behind (#1111). The third one, Back out of the
+// browser's memory, is in switch-account-back.spec.ts.
+const ADAM = fakeSession().user.id;
+
+/** Who the device holds: [signed in, kept for the next switch]. */
+const held = (page: Page) =>
+  page.evaluate(
+    ([c, k]) => [
+      JSON.parse(localStorage.getItem(c) ?? 'null')?.user?.id ?? null,
+      JSON.parse(localStorage.getItem(k) ?? 'null')?.userId ?? null,
+    ],
+    [CURRENT, KEPT] as const,
+  );
+
+/** Signed in as Adam, with the keeper kept: seeded once a tab, so a switch isn't undone. */
+const besideKeeper = async (page: Page) => {
+  await signedIn(page);
+  await page.addInitScript(
+    ([key, token, id]) => {
+      if (sessionStorage.getItem('kept-seeded')) return;
+      localStorage.setItem(
+        key,
+        JSON.stringify({ userId: id, name: 'Keeper', access_token: token, refresh_token: 'r' }),
+      );
+      sessionStorage.setItem('kept-seeded', '1');
+    },
+    [KEPT, keeperToken, KEEPER_ID] as const,
+  );
+};
+
+/** A slow network: the sign-in service doesn't answer the switch until `answer()`. */
+const slowSwitch = async (page: Page) => {
+  let answer = () => {};
+  const answered = new Promise<void>((done) => (answer = done));
+  // Registered after the fake database's, so it answers first, then hands on.
+  await page.route('**/auth/v1/user', async (route) => {
+    await answered;
+    await route.fallback();
+  });
+  await page.getByRole('link', { name: 'Settings' }).click();
+  const asked = page.waitForRequest('**/auth/v1/user');
+  await page.getByRole('button', { name: 'Switch to Keeper' }).click();
+  await asked;
+  return answer;
+};
+
+/** The next password typed on this page signs in the account `id`. */
+const signsIn = async (page: Page, id: string) => {
+  await page.route(/\/auth\/v1\/token\?grant_type=password/, (route) =>
+    route.fulfill({ json: fakeSession(id) }),
+  );
+  await page.getByLabel('Email').fill('keeper@example.com');
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+};
+
+/** A second tab, opened on the square before anything happens in the first. */
+const secondTab = async (page: Page, seed: (p: Page) => Promise<unknown>) => {
+  const other = await page.context().newPage();
+  await seed(other);
+  await other.goto('/');
+  await expect(other.getByRole('link', { name: 'Settings' })).toBeVisible();
+  return other;
+};
+
+/** The player turns to that tab and opens Settings, if it still shows the square. */
+const opensSettings = async (tab: Page) => {
+  await tab.bringToFront();
+  await tab
+    .getByRole('link', { name: 'Settings' })
+    .click({ timeout: 3000 })
+    .catch(() => {}); // a tab that has already left the account has no gear to press
+  // Either Settings is drawn, or the tab has left for the signed-out pages.
+  await expect
+    .poll(
+      async () =>
+        /\/(welcome|login)/.test(tab.url()) ||
+        (await tab.getByRole('button', { name: 'Sign out' }).isVisible()),
+    )
+    .toBe(true);
+};
+
+test('leaving Settings during a slow switch and coming back loses neither account', async ({
+  page,
+}) => {
+  await besideKeeper(page);
+  await page.goto('/');
+  const answer = await slowSwitch(page);
+  await page.getByRole('link', { name: 'Back to the square' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  const add = page.getByRole('button', { name: 'Sign in to another account' });
+  // A hurried player presses it. Hidden or off while the switch runs is fine too.
+  if ((await add.isVisible()) && (await add.isEnabled())) await add.click();
+  // The network stays slow a moment longer. A press that takes leaves for sign-in within it.
+  await page.waitForURL(/\/login/, { timeout: 2000 }).catch(() => {});
+  answer();
+  // The switch that was asked for finishes: the keeper is in, Adam is kept.
+  await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Switch to Adam' })).toBeVisible();
+});
+
+test('a second tab doesn’t delete the account this one kept to sign in to another', async ({
+  page,
+}) => {
+  await signedIn(page);
+  const other = await secondTab(page, signedIn);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Sign in to another account' }).click();
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await opensSettings(other);
+  expect(await held(page), 'the second tab left the kept account alone').toEqual([null, ADAM]);
+  await page.bringToFront();
+  await signsIn(page, KEEPER_ID);
+  await expect(page.getByRole('button', { name: 'Switch to Adam' })).toBeVisible();
+  expect(await held(page)).toEqual([KEEPER_ID, ADAM]);
+});
+
+test('a second tab doesn’t delete the account this one is switching from', async ({ page }) => {
+  await besideKeeper(page);
+  const other = await secondTab(page, besideKeeper);
+  await page.goto('/');
+  const answer = await slowSwitch(page);
+  await opensSettings(other);
+  await page.bringToFront();
+  answer();
+  await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Switch to Adam' })).toBeVisible();
+});
+
+// Passes today, by way of the deletion above; it must still pass once the second tab stops
+// deleting what the first one kept.
+test('after Sign out in a second tab, the next person isn’t offered that account', async ({
+  page,
+}) => {
+  await signedIn(page);
+  const other = await secondTab(page, signedIn);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Sign in to another account' }).click();
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await opensSettings(other);
+  const signOut = other.getByRole('button', { name: 'Sign out' });
+  // A tab that noticed by itself offers no Sign out, and then nobody has signed out.
+  if (!(await signOut.isVisible())) return;
+  await signOut.click();
+  await expect(other).toHaveURL(/\/welcome\//);
+  await page.bringToFront();
+  await signsIn(page, '00000000-0000-0000-0000-000000000003');
+  await expect(page.getByRole('button', { name: /^Switch to/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Sign in to another account' })).toBeVisible();
 });
