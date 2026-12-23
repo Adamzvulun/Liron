@@ -64,7 +64,7 @@ const again = (page: Page) => page.getByRole('button', { name: 'Try again' });
 const lateStatus = (page: Page) => page.getByRole('status').filter({ hasText: LATE });
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
 /** Only the open Arena has this, for a player with no friends. */
-const arenaOpen = (page: Page) => page.getByText(/The Arena is for friends\./);
+const arenaOpen = (page: Page) => page.getByText(/Friends challenge each other here/);
 
 /** Nothing more at 5 seconds, then by 11 the line and the button. The clock also runs by itself,
  * so the first step stays well short of 10 for a slow runner. */

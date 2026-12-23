@@ -22,7 +22,7 @@ test('a place whose stylesheet is late says so, and still opens', async ({ page 
   await expect(again).not.toBeFocused();
   await again.focus();
   come();
-  await expect(page.getByText('The Arena is for friends.')).toBeVisible();
+  await expect(page.getByText(/Friends challenge each other here/)).toBeVisible();
   await expect(again).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'The Arena' })).toBeFocused();
 });
