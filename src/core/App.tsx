@@ -432,8 +432,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   }, [path]);
   // Both at once (#137): the player keeps the contracts' purse, which is never older. Again when
   // you come back to the tab on a new day, so the top bar doesn't show yesterday's goal and
-  // contracts after midnight (review, 2026-11-15).
+  // contracts after midnight (review, 2026-11-15). And when another tab changes the account: the
+  // old name would be kept for the new one, and "Forget" would name the wrong one (#1111).
   useEffect(() => {
+    player.forgetProfile();
     const load = () => void Promise.all([player.load(), player.loadContracts()]);
     let day = new Date().toDateString();
     load();
@@ -448,7 +450,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       document.removeEventListener('visibilitychange', back);
       window.removeEventListener('focus', back);
     };
-  }, [player]);
+  }, [player, userId]);
   const moved = useRef(false);
   useEffect(() => {
     // Again on every move: a session in a hall may have finished one.

@@ -69,7 +69,7 @@ const keep = (session: Session, name: string, from = '') =>
  * Ends the kept entry of an account that signed out, or that signed in afresh (the new session
  * replaces it). Looking at an entry never deletes it: another tab may have just kept it and be
  * about to leave (#1111). Auth events can't tell a fresh sign-in from a reload, so call it where
- * the password is typed.
+ * a password is typed, and once when an emailed link opens.
  */
 export function endKept(userId: string): void {
   if (readOther()?.userId === userId) forgetOther();
@@ -195,15 +195,20 @@ export function switcher(
         }
         // Only the service saying no ends the kept account; a network error (another class) or a throw keeps it.
         const refused = isAuthApiError(error) && [400, 401, 403].includes(error.status);
-        // A sign-out in another tab ended the entry just kept for this account.
-        const signedOut = readOther()?.userId !== mine.user.id;
-        if (refused) forgetOther();
-        else store(o);
-        // A failed refresh can end the session in use too: put it back, unless it was signed out.
-        if (!(await current())) {
-          if (signedOut) return await finish('/');
-          await client.auth.setSession(mine).catch(() => {});
+        // Another tab may have signed this account out (no entry), or set it aside to sign in to
+        // another, which keeps it with no `from` (#1111).
+        const kept = readOther();
+        const ours = kept?.userId === mine.user.id && kept.from === o.userId;
+        // A failed refresh can end the session in use too: put it back, unless a tab ended it.
+        if (!(await current()) && ours) await client.auth.setSession(mine).catch(() => {});
+        const now = (await current())?.user.id;
+        // Write over the one slot only if it can't hold the only copy of an account: ours with this
+        // account still in, or empty with nobody else in.
+        if (now === mine.user.id ? ours || !kept : !now && !kept) {
+          if (refused) forgetOther();
+          else store(o);
         }
+        if (!now) return await finish('/');
         return refused ? NEEDS_SIGN_IN : TRY_AGAIN;
       } catch {
         return TRY_AGAIN;

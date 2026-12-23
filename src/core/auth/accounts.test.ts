@@ -37,7 +37,8 @@ function fake(
     return { data: { session: now, user: now.user }, error: null };
   });
   const client = { auth: { getSession: async () => ({ data: { session: now } }), setSession } };
-  return { client: client as never, setSession, now: () => now };
+  const become = (s: Session | null) => void (now = s);
+  return { client: client as never, setSession, now: () => now, become };
 }
 
 const keptB = () =>
@@ -304,6 +305,73 @@ describe('switching accounts (#925)', () => {
     expect(c.now()).toBeNull();
     expect(readOther()?.userId).toBe('B');
     expect(m.reload).toHaveBeenCalledWith('/'); // the page starts afresh, signed out
+  });
+
+  // While this tab's switch waits, another tab can rewrite the one slot (#1111). `meanwhile` is
+  // that tab, acting just before the failure comes back.
+  const failing = (how: 'network' | null, meanwhile: (c: ReturnType<typeof fake>) => void) => {
+    const c = fake(session('A'), new Set(['r-B']), how);
+    keptB();
+    const m = make('A', c);
+    const answer = c.setSession.getMockImplementation() as NonNullable<
+      ReturnType<typeof c.setSession.getMockImplementation>
+    >;
+    c.setSession.mockImplementationOnce(async (t) => {
+      const r = await answer(t);
+      meanwhile(c);
+      return r;
+    });
+    return { c, m };
+  };
+  /** The other tab's "Sign in to another account": it keeps A anew, with nobody beside it yet. */
+  const setAside = () =>
+    localStorage.setItem(
+      'waymark-other-account',
+      JSON.stringify({ userId: 'A', name: 'Noam', access_token: 'a-A', refresh_token: 'r-A' }),
+    );
+
+  describe.each([
+    ['the network failing', 'network', TRY_AGAIN],
+    ['the token refused', null, NEEDS_SIGN_IN],
+  ] as const)('a failed switch, with %s', (_, how, told) => {
+    it('leaves alone an account another tab set aside, and doesn’t sign it back in', async () => {
+      const { c, m } = failing(how, setAside);
+      expect(await m.s.switchTo()).toBeNull();
+      expect(readOther()).toMatchObject({ userId: 'A', refresh_token: 'r-A', from: '' });
+      expect(c.setSession).toHaveBeenCalledOnce();
+      expect(c.now()).toBeNull();
+      expect(m.reload).toHaveBeenCalledWith('/'); // the page starts afresh, signed out
+    });
+
+    it('leaves it alone when someone else has since signed in there', async () => {
+      const { c, m } = failing(how, (c) => {
+        setAside();
+        make('K', fake(session('K'))); // pairs the entry with K, as the other tab does
+        c.become(session('K'));
+      });
+      expect(await m.s.switchTo()).toBe(told);
+      expect(readOther()).toMatchObject({ userId: 'A', refresh_token: 'r-A', from: 'K' });
+      expect(c.now()?.user.id).toBe('K');
+    });
+
+    it('writes nothing over a sign-out followed by another sign-in', async () => {
+      const { m } = failing(how, (c) => {
+        endKept('A');
+        c.become(session('K'));
+      });
+      await m.s.switchTo();
+      expect(readOther()).toBeNull();
+    });
+  });
+
+  it('keeps the account left when it can’t be put back (#1111)', async () => {
+    const c = fake(session('A'), new Set(['r-B', 'r-A']), 'network');
+    keptB();
+    const m = make('A', c);
+    expect(await m.s.switchTo()).toBeNull();
+    expect(c.setSession).toHaveBeenCalledTimes(2);
+    expect(readOther()).toMatchObject({ userId: 'A', refresh_token: 'r-A' });
+    expect(m.reload).toHaveBeenCalledWith('/');
   });
 
   it('a page is behind once it left, or another account or none is signed in (#1111)', async () => {

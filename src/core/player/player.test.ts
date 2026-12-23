@@ -47,6 +47,18 @@ describe('player', () => {
     });
   });
 
+  // Another tab changed the account: the old name must not be kept for the new one (#1111).
+  it('forgets the profile, so a load that fails leaves no other player’s name', async () => {
+    const store = memoryStore();
+    const player = createPlayer(store);
+    await player.load();
+    expect(player.getSnapshot().profile).not.toBeNull();
+    store.profile = () => Promise.reject(new Error('offline'));
+    player.forgetProfile();
+    await player.load();
+    expect(player.getSnapshot().profile).toBeNull();
+  });
+
   it('reports a wallet that fails to load', async () => {
     const store = { ...memoryStore(), wallet: () => Promise.reject(new Error('offline')) };
     // A failing time-zone save doesn't block loading.

@@ -322,6 +322,82 @@ test('a second tab left on Settings names the account Forget would forget', asyn
   await expect(other.getByRole('button', { name: 'Forget Keeper' })).toHaveCount(0);
 });
 
+// The tab may still show Adam's name, which is what a switch or an add from it keeps (#1111).
+for (const [how, name] of [
+  ['loads', 'Keeper'],
+  ['fails to load', ''],
+] as const) {
+  test(`a second tab keeps an account under its own name when its profile ${how}`, async ({
+    page,
+  }) => {
+    await besideKeeper(page);
+    const other = await secondTab(page, besideKeeper);
+    await other.route('**/rest/v1/profiles*', async (route) => {
+      const token = route.request().headers().authorization?.split('.')[1] ?? '';
+      if (JSON.parse(Buffer.from(token, 'base64url').toString() || '{}').sub !== KEEPER_ID)
+        return route.fallback();
+      if (name) await route.fulfill({ json: { display_name: name } });
+      else await route.abort();
+    });
+    await page.goto('/');
+    await opensSettings(other);
+    await page.bringToFront();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Switch to Keeper' }).click();
+    await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
+    await other.bringToFront();
+    await other.waitForTimeout(1000); // its profile is read again: no screen shows it in every case
+    await other.getByRole('button', { name: 'Switch to Adam' }).click();
+    await expect.poll(() => held(other).catch(() => null)).toEqual([ADAM, KEEPER_ID]);
+    const keptName = () =>
+      other
+        .evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}').name, KEPT)
+        .catch(() => null);
+    await expect.poll(keptName).toBe(name); // the page is reloading
+  });
+}
+
+// The link's tab stays on "Set your password" and hears of every later session (#1111).
+test('a tab left on "Set your password" doesn’t delete the account another is switching from', async ({
+  page,
+}) => {
+  // Opened first: a tab already open hears of the link too, and asks for a password itself.
+  const link = await page.context().newPage();
+  await signedIn(link);
+  await link.goto(`/${emailLinkFragment('recovery')}`);
+  await expect(link.getByRole('heading', { name: 'Set your password' })).toBeVisible();
+  await besideKeeper(page);
+  await page.goto('/');
+  const answer = await slowSwitch(page);
+  await link.bringToFront();
+  // Coming back to a tab makes supabase-js read the session again and tell it.
+  await link.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await link.waitForTimeout(500); // nothing on the screen shows that it was heard
+  await page.bringToFront();
+  answer();
+  await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
+});
+
+test('a switch that fails after a second tab signed out to add another keeps the account', async ({
+  page,
+}) => {
+  await besideKeeper(page);
+  const other = await secondTab(page, besideKeeper);
+  await page.goto('/');
+  const answer = await slowSwitch(page);
+  await opensSettings(other);
+  await other.getByRole('button', { name: 'Sign in to another account' }).click();
+  await expect(other.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await page.bringToFront();
+  answer('offline');
+  // The first tab starts afresh, signed out, and Adam is still kept.
+  await expect(page).toHaveURL(/\/(welcome|login)/);
+  expect(await held(page)).toEqual([null, ADAM]);
+  await other.bringToFront();
+  await signsIn(other, KEEPER_ID);
+  await expect(other.getByRole('button', { name: 'Switch to Adam' })).toBeVisible();
+});
+
 test('an emailed link ends the kept copy, also when left before saving', async ({ page }) => {
   await signedIn(page);
   await page.goto('/');

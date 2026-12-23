@@ -21,8 +21,6 @@ export function useAuth(): [AuthState, () => void] {
     let who = ''; // the account this page last showed
     const apply = (session: Session | null) => {
       if (session) who = session.user.id;
-      // Only an emailed link sets this: a fresh sign-in, so it replaces a copy kept from before.
-      if (session && wantsPassword.current) endKept(session.user.id);
       if (!session) setState({ status: 'signedOut' });
       else if (wantsPassword.current) setState({ status: 'setPassword', session });
       else setState({ status: 'signedIn', session });
@@ -35,7 +33,12 @@ export function useAuth(): [AuthState, () => void] {
       if (event === 'SIGNED_OUT') endKept(who);
       apply(session);
     });
-    void supabase.auth.getSession().then(({ data: { session } }) => apply(session));
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+      // An emailed link is a fresh sign-in: it replaces a copy kept from before. Once, as it
+      // opens: a tab left on "Set your password" hears of every later session too (#1111).
+      if (session && wantsPassword.current) endKept(session.user.id);
+      apply(session);
+    });
     // Back can bring a page out of the browser's memory, still showing an account that isn't
     // signed in anymore (#1111): only then it starts afresh, so a finished round stays.
     const client = supabase;
