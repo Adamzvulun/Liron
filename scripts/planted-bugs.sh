@@ -81,6 +81,9 @@ node -e '
     config.jsonReporter = { fileName: `${out}/${name}.json` };
     config.htmlReporter = { fileName: `${out}/${name}.html` };
     config.tempDirName = `.stryker-tmp/${name}`;
+    // Else a starting run reads every folder in the repo for `node_modules`, and dies if another
+    // run deletes its working copy meanwhile (#1139). A copy finds the packages above it anyway.
+    config.symlinkNodeModules = false;
     config.ignorePatterns = [".stryker-tmp", "reports"];
     fs.writeFileSync(`${out}/${name}.config.json`, JSON.stringify(config));
   }
