@@ -217,6 +217,8 @@ test('axe finds nothing at all, of any severity', async ({ page }) => {
   expect(
     violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
   ).toEqual([]);
+  const mail = page.getByRole('link', { name: /@/ });
+  expect((await mail.boundingBox())?.height).toBeGreaterThanOrEqual(44); // #1001
 });
 
 test('the sign-up form sends what was typed and says how it went', async ({ page }) => {

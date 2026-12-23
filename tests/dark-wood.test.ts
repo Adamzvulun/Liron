@@ -80,9 +80,15 @@ function luminance([r, g, b, alpha]: Rgba): number {
 
 const uncommented = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
+/** High contrast (#998) paints in the system's own colors, which only count inside its block. */
+const highContrast = (css: string) =>
+  css.replace(/@media \(forced-colors: active\) \{(?:[^{}]*\{[^{}]*\})*\s*\}/g, (block) =>
+    block.replace(/background: (?:Highlight|Canvas);/g, ''),
+  );
+
 /** The rules in a sheet with a light background: "selector: value". */
 function light(css: string): string[] {
-  const rules = uncommented(css).matchAll(/([^{}]+)\{([^{}]*)\}/g);
+  const rules = highContrast(uncommented(css)).matchAll(/([^{}]+)\{([^{}]*)\}/g);
   return [...rules].flatMap(([, selectors = '', body = '']) =>
     [...body.matchAll(/(?<![\w-])background(?:-color|-image)?\s*:\s*([^;]+)/g)]
       .map((m) => (m[1] ?? '').trim())
@@ -139,6 +145,12 @@ describe('dark wood', () => {
     for (const value of ['var(--plank)', '#43281a', 'none', 'rgb(255 255 255 / 12%)'])
       expect(light(`.card { background: ${value} }`), value).toEqual([]);
     expect(() => light('.card { background: wheat }')).toThrow('wheat');
+    const forced = (value: string) =>
+      light(`@media (forced-colors: active) { .a { background: ${value}; } }`);
+    expect(forced('Highlight')).toEqual([]);
+    expect(forced('#fff')).toHaveLength(1);
+    expect(() => light('.a { background: Highlight; }')).toThrow('Highlight');
+    expect(() => light('.a { background: Canvas; }')).toThrow('Canvas');
     expect(light('/* .a { background: #fff } */ .b { color: #fff }')).toEqual([]);
   });
 

@@ -3,6 +3,7 @@ import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { endKept, savePassword } from './accounts.ts';
 import { supabase } from './supabase.ts';
+import { useTitle } from '../useTitle.ts';
 import { GateScene } from './GateScene.tsx';
 import { MIN_PASSWORD, passwordProblem, passwordRefused } from './password.ts';
 import { PasswordField } from './PasswordField.tsx';
@@ -18,6 +19,7 @@ import './auth.css';
 
 /** The gates, and one panel in front of them. */
 function Gate({ title, children }: { title: string; children: ReactNode }) {
+  useTitle(title);
   return (
     <main className="auth">
       <GateScene />
