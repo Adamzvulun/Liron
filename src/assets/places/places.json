@@ -415,6 +415,24 @@
       }
     ]
   },
+  "desk": {
+    "ground": "#a87349",
+    "hash": "6afe2b95656f2ab65a74ac61680e1295900c42ef07b2ba878abc618ed724a182",
+    "pictures": [
+      {
+        "file": "desk-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "desk-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
   "ground": {
     "ground": "#9f7e77",
     "hash": "5c114f5cd30a6b112f95ec74a84624b7c517cb18727ada1afba61408c28e3ee8",
@@ -717,6 +735,24 @@
             1085
           ]
         },
+        "width": 780
+      }
+    ]
+  },
+  "inn-table": {
+    "ground": "#b0733e",
+    "hash": "6afe2b95656f2ab65a74ac61680e1295900c42ef07b2ba878abc618ed724a182",
+    "pictures": [
+      {
+        "file": "inn-table-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "inn-table-780.avif",
+        "height": 1688,
+        "stations": {},
         "width": 780
       }
     ]
@@ -1845,5 +1881,23 @@
         858
       ]
     }
+  },
+  "stranger-table": {
+    "ground": "#aa6d3e",
+    "hash": "6afe2b95656f2ab65a74ac61680e1295900c42ef07b2ba878abc618ed724a182",
+    "pictures": [
+      {
+        "file": "stranger-table-1200.avif",
+        "height": 800,
+        "stations": {},
+        "width": 1200
+      },
+      {
+        "file": "stranger-table-640.avif",
+        "height": 640,
+        "stations": {},
+        "width": 640
+      }
+    ]
   }
 }

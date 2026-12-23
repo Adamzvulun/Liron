@@ -11,8 +11,12 @@ ART=Path(__file__).resolve().parent; OUT=ART.parent/'src/assets/places'
 # a place's name in the app, and the function that builds it, in rooms.py unless OWN names another
 # script (the square is scene.py's)
 ROOMS=dict(court='court',common='common',ground='ground',lamp='lamp',house='house_room',market='market')
+ROOMS|={'inn-table':'inn_table','desk':'listening_desk','stranger-table':'stranger_table'}
 # the rooms that have a script of their own; the rest are rooms.py's
 OWN=dict(court='inn_rooms.py',common='inn_rooms.py',ground='tower_rooms.py',lamp='tower_rooms.py')
+OWN|=dict.fromkeys(('inn-table','desk','stranger-table'),'close_ups.py')
+# the sizes of a place that isn't a whole screen; the others are 1920 x 1080 and 780 x 1688
+SIZES={'stranger-table':(('w',1200,800),('p',640,640))}
 # places drawn twice, as <room> and <room>_open, for what changes to be cut out of the difference
 CUTS=dict(court=gate_and_milestone,ground=gate_and_lamps,lamp=light_spark_and_door)
 
@@ -40,7 +44,7 @@ def draw(place,tmp,extra):
             file=f'square-lit-{name}.avif'; img.save(OUT/file,quality=60)
             extra['stage']['places'][name]['lit']=dict(file=file,**box)
     else:
-        for shape,w,h in(('w',1920,1080),('p',780,1688)):
+        for shape,w,h in SIZES.get(place,(('w',1920,1080),('p',780,1688))):
             k=ROOMS[place]; script=OWN.get(place,'rooms.py')
             def room(k):
                 exr,out=shoot(tmp,f'{k}-{shape}',f'{w}x{h}',script,k,shape)
