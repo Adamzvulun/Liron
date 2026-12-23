@@ -424,6 +424,8 @@ test('axe reads an open panel’s gold button', async ({ page }) => {
     Promise.all(
       d
         .getAnimations({ subtree: true })
+        // Not the strip's edge, which follows the scroll (panel.css) and never finishes.
+        .filter((a) => a.timeline === document.timeline)
         .filter((a) => a.effect?.getTiming().iterations !== Infinity)
         .map((a) => a.finished),
     ),
