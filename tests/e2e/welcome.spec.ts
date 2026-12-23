@@ -372,3 +372,38 @@ test('signed in at the bare address: it stays and opens the city (#748)', async 
   await expect(page.locator('a.city__place').first()).toBeVisible();
   await expect(page).not.toHaveURL(/\/welcome\//);
 });
+
+test('the focus ring shows on the cream notes (3:1 or better)', async ({ page }) => {
+  await page.goto('/welcome/');
+  await page.getByLabel('Name', { exact: true }).focus();
+  await page.keyboard.press('Tab'); // by keyboard, so the ring is drawn
+  const seen = await page.evaluate(() => {
+    const on = document.activeElement as HTMLElement;
+    const sheet = on.closest('.sheet') as HTMLElement;
+    const light = (color: string) => {
+      const [r = 0, g = 0, b = 0] = (color.match(/\d+/g) ?? []).slice(0, 3).map((n) => {
+        const c = Number(n) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ring = light(getComputedStyle(on).outlineColor);
+    const paper = light(getComputedStyle(sheet).backgroundColor);
+    return (Math.max(ring, paper) + 0.05) / (Math.min(ring, paper) + 0.05);
+  });
+  expect(seen).toBeGreaterThanOrEqual(3);
+});
+
+test('in high contrast the tabs have no side bars, and the chosen one is marked', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/welcome/');
+  const edges = (name: string) =>
+    page.getByRole('tab', { name }).evaluate((el) => {
+      const s = getComputedStyle(el);
+      return [s.borderTopWidth, s.borderLeftWidth, s.borderImageSource];
+    });
+  expect(await edges('Signal Tower')).toEqual(['0px', '0px', 'none']);
+  expect(await edges('The square')).toEqual(['3px', '3px', 'none']);
+});

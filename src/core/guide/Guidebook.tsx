@@ -11,9 +11,10 @@ import './guidebook.css';
 interface Page {
   id: string;
   title: string;
-  text: string;
+  lede: string;
+  parts?: readonly { title: string; text: string }[] | undefined;
+  facts?: readonly string[] | undefined;
   href?: string;
-  stations?: GuideChapter['stations'];
 }
 
 const PLACE_HREF = { ...PLACE_PATHS, arena: '/arena' } as const;
@@ -23,14 +24,16 @@ function pagesOf(guilds: readonly { subject: SubjectInfo; chapter: GuideChapter 
   const own = GUIDEBOOK.chapters.map((c) => ({
     id: c.id,
     title: c.title,
-    text: fill(c.text),
+    lede: fill(c.lede),
+    parts: c.parts?.map((p) => ({ title: fill(p.title), text: fill(p.text) })),
+    facts: c.facts?.map(fill),
     ...(c.place && { href: PLACE_HREF[c.place] }),
   }));
   const halls = guilds.map(({ subject, chapter }) => ({
     id: `guild-${subject.id}`,
     title: chapter.title,
-    text: chapter.text,
-    stations: chapter.stations,
+    lede: chapter.text,
+    parts: chapter.stations,
     ...(subject.building && { href: PLACE_PATHS[subject.building] }),
   }));
   // The way first, then the guilds (where a newcomer starts), then the rest of the city.
@@ -119,16 +122,23 @@ export function Guidebook({
             <h2 id="guidebook-page-title" tabIndex={-1} ref={heading}>
               {page.title}
             </h2>
-            <p>{page.text}</p>
-            {page.stations && page.stations.length > 0 && (
-              <dl className="guidebook__stations">
-                {page.stations.map((s) => (
-                  <div key={s.title}>
-                    <dt>{s.title}</dt>
-                    <dd>{s.text}</dd>
+            <p>{page.lede}</p>
+            {page.parts && page.parts.length > 0 && (
+              <dl className="guidebook__parts">
+                {page.parts.map((p) => (
+                  <div key={p.title}>
+                    <dt>{p.title}</dt>
+                    <dd>{p.text}</dd>
                   </div>
                 ))}
               </dl>
+            )}
+            {page.facts && (
+              <ul className="guidebook__facts">
+                {page.facts.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
             )}
             {page.href && (
               <Link className="guidebook__go" href={page.href}>
