@@ -104,7 +104,7 @@ Two locks. The first asks for the review and green checks, and works today. The 
 [StrykerJS](https://stryker-mutator.io/) puts one small bug at a time into the rules for rewards, XP, dates, saves and ranks (`>` becomes `>=`, `+` becomes `-`, a table is emptied) and runs the rules’ tests. A bug no test notices has “survived”.
 
 - **Run it:** `scripts/planted-bugs.sh`, no arguments: every listed file, from scratch, four at a time, so a change anywhere they read from (`content/` too) is checked.
-- **In CI:** the job `planted bugs` runs it on every pull request, docs-only and release ones too, and at the checkpoint. It runs four files at a time. Measured on 2026-12-23 (PR #1133): 4 min 48 s for 24 files, 5 min 24 s before the slowest ones went first. The limit is 5 minutes: trim before adding more.
+- **In CI:** the job `planted bugs` runs it on every pull request, docs-only and release ones too, and at the checkpoint. It runs four files at a time. Measured on 2026-12-23, over five runs: 3 min 13 s to 5 min 24 s for 24 files. The limit is 5 minutes: trim before adding more.
 - **Which files:** the list at the top of the script, each with its floor. A new rule file joins that list; its tests are the one beside it and those the script names for it.
 - **Read it:** each file ends `ok` or `LOW` with its score, the share of planted bugs caught. Above that, each `[Survived]` shows the line before (`-`) and with the bug (`+`). `reports/mutation/<file>.html` shows them in the source (not in git).
 - **A survivor is either** a missing test (write one for what a player would notice) **or** a change that makes no difference, such as a fallback that can never be used. Don’t write a test for the second kind, and don’t lower a floor to get green.
@@ -153,7 +153,7 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 | When | Who | What runs |
 |---|---|---|
 | While building | builder | the test files of the area |
-| Before the pull request | builder, once | lint, types, all unit and database tests once, and the browser specs of the area (more for shared UI, below) |
+| Before the pull request | builder, once | lint, types, the unit and database tests that the change can reach, and the browser specs of the area (more for shared UI, below) |
 | Review | reviewer, or the lead when the reviewer can't | only a test that settles a doubt: GitHub runs the rest on that commit |
 | Players see the change | tester | the journeys and the specs near the change |
 | Pull request into `dev` | GitHub | everything but the accessibility checks and the phone half of most specs; no browser tests when [nothing can reach the app](#what-skips-the-browser-1109) |
@@ -163,12 +163,14 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 The lead runs no suite again.
 
 **Before a pull request, in order** (read the full output; never hide failures with `tail`). Two workers, because the database tests time out at four here:
-`npx tsc -b; npx eslint .; npx prettier --check .; flock /tmp/waymark-vitest.lock npx vitest run --maxWorkers=2`
+`npx tsc -b; npx eslint .; npx prettier --check .; npx vitest run --changed origin/dev --maxWorkers=2`
+- **The full unit and database run is GitHub's** (Adam, 2026-12-23): the `check` job of the pull request, with lint and types, in about a minute and a half. Nothing merges without it. Review and play start when it is green, so that nobody reads a commit that is about to change.
+- `--changed` follows imports only. Files that tests read from disk (content, styles, pictures, docs, SQL, scripts, workflows) bring none along: name their tests yourself (`grep -rl <file or folder> tests supabase/tests src --include=*.test.ts`).
 - **Code changes** add Playwright on what the change touches: `npx playwright test --only-changed=origin/dev --trace off` (changed spec files) plus the spec files for the area you changed (`npx playwright test tests/e2e/<area>*.spec.ts --trace off`). A change to the shell, routing or shared UI adds what GitHub leaves out on a pull request: `npx playwright test --project=phone --trace off`, then `npx playwright test tests/e2e/accessibility.spec.ts --project=desktop --trace off`. GitHub runs the rest.
 - **A screen restyled** is also looked at at 320 and 375 px, and with larger browser text. Before rewriting a style sheet, list its media queries and `overflow-wrap` rules and keep them. Before changing a shared part's `display`, list the buttons with elements inside and look at each. Grep a new global class name in `welcome/` (the front page). A spec that sets a phone width goes on `PHONE_SPECS`.
-- One full vitest run at a time on a machine (some suites are close to their timeout): `flock` makes the worktrees take turns. Waiting can pass the ten minutes a command may take, so run it in the background. For before-and-after pictures from a copied tree, compare the copy with the tree first.
+- A full vitest run on the machine is only for finding a failure GitHub showed that the test file alone doesn't: `flock /tmp/waymark-vitest.lock npx vitest run --maxWorkers=2`, in the background, one at a time (some suites are close to their timeout). For before-and-after pictures from a copied tree, compare the copy with the tree first.
 - Playwright has three lanes on a machine, so that testers work side by side: `/tmp/waymark-e2e.lock`, `/tmp/waymark-e2e-2.lock` and `/tmp/waymark-e2e-3.lock`. The brief gives each agent one lane and an `E2E_PORT`; every run is `flock <its lock> npx playwright test …`, with two workers at most. `@timing` tests run only while the other lanes are idle. A test that fails on a busy machine is also run alone, and the report gives both results: one that only fails under load still needs its cause found.
-- **Docs-only changes** stop after vitest (the doc-link tests live there); CI skips the browser tests for them on a PR into `dev`.
+- **Docs-only changes** run `npx vitest run doc-links` and the tests that name the changed file; CI skips the browser tests for them on a PR into `dev`.
 - Never run `playwright install`; Chromium is pre-installed.
 - Never call a red result a flake. Reproduce it, find the cause, and fix the cause (with `--trace on` only for the failing test).
 - Seen flaky once, cause not found: the last chest's Collect in `hud.spec.ts` (#646) and the load-budget `@timing` test (first seen with PR #544). If one fails again, make it a root-cause task, not a pass on rerun. (`arabic-words.spec.ts`, “sentence-long choices stack”, first seen with PR #538: its cause was rounds drawn from short words; the test now gives only sentences.)

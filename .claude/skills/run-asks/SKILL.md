@@ -27,7 +27,7 @@ States are labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` 
 
 ## Open a work session (front desk)
 
-**The work session** is the newest chat `list_sessions` shows with the tag `waymark`, not archived, other than you. Adam's list shows two Waymark chats: you and that one. It goes on from ask to ask by itself, and an idle one is sent on: `send_message` `Ask <n> is next: claim it and go on.` Open a new one only when there is none, when it said `ready for the next session`, or when it is replaced (the hourly check). The front desk opens every one itself: sessions that open each other stop after eight.
+**The work session** is the newest chat `list_sessions` shows with the tag `waymark` and no tag `part-<n>`, not archived, other than you. Adam's list shows you, that one, and one for each open part (*More work sessions*). It goes on from ask to ask by itself, and an idle one is sent on: `send_message` `Ask <n> is next: claim it and go on.` Open a new one only when there is none, when it said `ready for the next session`, or when it is replaced (the hourly check). The front desk opens every one itself: sessions that open each other stop after eight.
 
 1. `scripts/asks.sh check`, and `front` for the number. No ask in front: nothing to open.
 2. `create_session` with `source_url` exactly as `git remote get-url origin` prints it, letter case included (`liron` and `Liron` differ), `source_revision` `refs/heads/dev`, `model` `opus`, `tags` `["waymark", "ask-<n>"]`, `title` `Waymark · at work (nothing to do here)`, and this prompt, with only the two values filled in:
@@ -43,13 +43,39 @@ States are labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` 
 3. Write the new id in the ask's `Session` line at once, so that nobody opens a second one. It reports its own start; `send_later` yourself a look in five minutes, for when it doesn't: `get_session`, then `list_events` with `limit` 20 (every event comes back whole, so never more), whose `env_manager_log` says what went wrong. If its setup is missing or it never started, open another, write that one's id in the line, then tell the first to stop and archive it; after three, tell Adam.
 4. When it has reported its start, archive the one before it (`archive_session`), if `get_session` says it isn't working and `unpushed_work` is false. Archiving deletes nothing and can be undone. If it has to stay a while, rename it `Waymark · finished (closes by itself)` (`set_session_title`).
 
+## More work sessions (front desk)
+
+How many there are is Adam's word. Each one after the first has a **part**: an open issue labeled `part`, not `ask`, that only its session writes once it has claimed it. The first session keeps the ask itself.
+
+1. **Is it worth it?** Three things, and tell Adam before opening if one fails: enough pieces that share no files with what is in hand (`scripts/parts.sh overlap`); merges that don't queue; usage that lasts the week.
+2. **Deal the pieces,** by files. Each has one owner: the `Pieces` line of a part, or of the ask for the first session. The line reads `#1160, #1003 claude/1003-tower-rooms`: a pull request, or an issue with its branch until it has one. A merged piece stays on it for a day, for the count. A piece already started changes hands only when its session has pushed it, with a comment on its pull request: what is done, what review and play found, what is unproven, what waits for what. Two pieces that share a file go to one session if they can; if not, name in both parts which goes first.
+3. Create the part, titled `Part <k>: <what it covers>`, with this body, and make it a sub-issue of the ask:
+
+   ```
+   - **Ask:** #<ask>
+   - **Pieces:** #<pull request or issue>, …
+   - **Next:** <where each piece stands, and what waits for what>
+   - **Session:** none
+
+   ## Decided for you
+   ```
+4. Open the session as above, with `tags` `["waymark", "ask-<ask>", "part-<part>"]`, `title` `Waymark · at work <k> (nothing to do here)`, `Your ask is issue #<ask>. Your part is issue #<part>: only its pieces are yours.` in place of the prompt's second sentence, and `claim <part>` in place of `claim <n>`. Its id goes in the part's `Session` line.
+5. A new piece found by any session is an issue, and the front desk deals it out. When a part has none left, its session closes it, tells the front desk, and stops; it takes no other ask.
+
+**`dev` is red:** nobody merges. The session whose merge is the first in the red checkpoint repairs it, and says so to the front desk, which tells the others.
+
 ## Work an ask (work session)
+
+With a part, read "the part" for "the ask" below: its `Next`, its `Session`, its *Decided for you*. The ask's body you read and never write.
+
+While agents build, `scripts/backup-work.sh` runs every ten minutes in the background: it copies unfinished work to `claude/backup-<name>` when it changed, so nothing is lost with the machine and the front desk sees who is moving. Keep your `Pieces` line true.
+
 
 1. `Next` says where to begin. For a new ask: research, the one-page plan in the issue, then epics and issues of 30 to 60 minutes (`type:epic`, sub-issues), each saying why, what, and done when.
 2. Build as `.claude/CLAUDE.md` says. After each merge, and when a piece starts or is reported built, rewrite `Next` (one line), so that a session with no memory can go on from it: every piece in hand with its step and branch, any that could start and hasn't, and why, what was tried, what is still unproven, and what waits for what. Add each choice you made to *Decided for you*.
 3. **After the second compaction,** and not before: finish the step in hand, let the agents end, push everything, write `Next`, set `Session` to `none`, and send the front desk one message: `Ask <n>: ready for the next session`. Then stop. Never open the next one yourself.
 4. **If only Adam can move it on,** do every part that doesn't need him, then label it `ask:waiting` with its *Waits for* line, set its `Session` to `none`, and take the next ask as in 6. The front desk gets the question with your recommendation.
-5. **When it is done,** go through his words one by one with proof for each, and close its issues and the ask. The front desk gets the report for Adam: what changed, how to try it, what was decided for him, what was skipped, and a link to each pull request’s CI run, whose summary is the proof CI wrote.
+5. **When it is done,** its parts closed too, go through his words one by one with proof for each, and close its issues and the ask. The front desk gets the report for Adam: what changed, how to try it, what was decided for him, what was skipped, and a link to each pull request’s CI run, whose summary is the proof CI wrote.
 6. **The next ask:** compacted twice, add `ready for the next session` to that message and stop. Otherwise `scripts/asks.sh front`, `claim <n>`, and only then send the message, so that nobody opens a session in between. A refused claim means another session has it: say so and stop.
 
 A message from the front desk that quotes Adam carries his words, but your limits stay: anything on the list *What only Adam decides* needs his answer in the ask itself.
@@ -60,8 +86,9 @@ A scheduled task wakes the front desk every hour while an ask is open. On each w
 
 1. `scripts/asks.sh check` and `front`, and find the work session (*Open a work session*). There is none: open one.
 2. Is it alive, whatever the ask's `Session` line says? `get_session`, and `list_events` with `limit` 1 for its newest event (`updated_at` stands still during a long turn). It is not when it failed (`status_bucket`), when it was stopped (`session_status` is `IDLE`, and `turn` has `stopped_by` or the newest event is a `result` with `is_error` true), or when that event is over an hour old, even if it says it is working. Then `send_message` it to go on from `Next`. `stopped_by` something other than `session` may be Adam: ask him first. If the next check finds it so again, with no work done since your message, replace it: open another, write that one's id in the `Session` line, and only then tell the old one to stop.
-3. It is alive. A `Session` line that names any other chat is old, in whichever ask: set it to `none`, or nobody can claim that ask. It has the front ask: say nothing to Adam. If `Next` names a piece that waits for nothing and hasn't started, tell it to start that; otherwise do nothing. Nobody has the front ask: send it there. It is on a later one: tell it to finish the step in hand, push, write `Next`, set that ask's `Session` to `none`, take `ask:working` off, and claim the front one.
-4. Archive any older `waymark` chat that is idle and has nothing unpushed.
-5. No ask is in line: delete the scheduled task (`delete_trigger`). Saving a new ask starts it again.
+3. With parts open, do 2 for each session, then `scripts/parts.sh check`, `overlap` and `progress 1`. Two owners or a wrong order: put it right at once. A piece marked `STILL` (nothing real for an hour) that waits for nothing: ask its session what it did since; `STILL` again at the next check: tell it to stop that agent, push what there is, and start the piece again with a fresh one. Judge by what is on GitHub, never by what a chat says. Once a day, write in the ask, per session: pieces on `dev`, how often review sent one back, red checkpoints, and usage per finished piece (`get_session`). Worse for a day than with one session: close the newest part, and tell Adam.
+4. It is alive. A `Session` line that names any other chat is old, in whichever ask: set it to `none`, or nobody can claim that ask. It has the front ask: say nothing to Adam. If `Next` names a piece that waits for nothing and hasn't started, and one of its four agents is free, tell it to start that; otherwise do nothing. Nobody has the front ask: send it there. It is on a later one: tell it to finish the step in hand, push, write `Next`, set that ask's `Session` to `none`, take `ask:working` off, and claim the front one.
+5. Archive any `waymark` chat that no open ask or part names in its `Session` line, once it is idle and has nothing unpushed.
+6. No ask is in line: delete the scheduled task (`delete_trigger`). Saving a new ask starts it again.
 
 The front desk is replaced the same way, when Adam opens a new chat and says so. It needs nothing but this skill and the asks. It first deletes the old hourly check (`list_triggers`, `delete_trigger`) and schedules its own, because the check wakes the chat that made it. Then it sends the work session its own id, for the reports.

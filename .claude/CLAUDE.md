@@ -6,8 +6,8 @@ Start with [STATUS](../docs/process/STATUS.md): where things stand, and the envi
 
 ## Two kinds of session
 
-- **The front desk** is the chat Adam talks to. It saves his asks, interviews him when he wants it, opens work sessions, checks on them and reports. It never builds.
-- **A work session** takes the ask in front, plans it and runs the team. It is opened by the front desk, with the prompt in the `run-asks` skill.
+- **The front desk** is the chat Adam talks to. It saves his asks, interviews him when he wants it, opens work sessions, deals out their pieces, checks on them and reports. It never builds.
+- **A work session** takes the ask in front, or one part of it, plans it and runs the team. The front desk opens it, with the prompt in the `run-asks` skill. Several can work at once, each on its own machine and its own part; none touches a piece another has.
 
 Both follow this file. The steps are in `.claude/skills/run-asks/SKILL.md`: read it when you save an ask, open or finish a work session, or check on one.
 
@@ -43,7 +43,7 @@ A step he must do himself is checked against today's code and pages first, then 
 
 - **You plan, the agents build.** A hook refuses your edits outside `docs/` and `.claude/`. Do yourself what takes a handful of tool calls: planning, decisions, GitHub, merging. The hardest design questions are yours too.
 - **Brief them like colleagues:** the goal, the issue's text, the files and callers that matter, what is already known, what done looks like. Size a task to one area with its tests.
-- **As many at once as the work allows** (Adam: "Not just one. Multitask."). Every issue in the ask that waits for nothing, and overlaps nothing started but not yet merged in files or interfaces, starts now, each with its own git worktree, branch and `E2E_PORT`; one hard fix never holds up the rest. Of two that overlap each other, one starts and the other waits. Commit and push each when its builder reports. Merge one at a time.
+- **At most four agents on one machine** (Adam, 2026-12-23: "finish what's started with at most four agents"), of every kind together, in every chat. More agents means another work session, which Adam decides. Seventeen shared one machine that day; an agent that waits over five minutes re-reads its whole history at full price, and that was about half the usage. Finish what is started before starting more; within the four, use every slot. Pieces side by side overlap in no files or interfaces; of two that do, the second waits, takes `dev` in and is reviewed again. Each has its own git worktree, branch and `E2E_PORT`. Commands stay under four minutes where they can. Commit and push each when its builder reports. Merge one at a time.
 - **Never a stand-in.** If an agent type is missing, the session started without the repo's setup: say so and stop.
 - **A finding goes back to the builder,** not to Adam.
 
@@ -52,7 +52,7 @@ A step he must do himself is checked against today's code and pages first, then 
 1. An issue says why, what, and done when; it stands alone. Branch from `dev`.
 2. For what players see, `tester` writes the journeys first.
 3. `builder` builds. The checks in [CI](../docs/process/CI.md#locally) pass.
-4. Every piece that is ready is reviewed and played at once, side by side (Adam: "you can run several testing agents if you need to"), each in a clean worktree detached at its exact commit, which stays put until the verdicts are in. `reviewer` passes that exact commit; `tester` plays it if players see it. With several reviewers, their areas together cover every changed file, and all have answered before the merge.
+4. A piece that is ready is reviewed first, then played once, on the commit that has the review's fixes. Several can be in review and play side by side, within the four, each in a clean worktree detached at its exact commit, which stays put until the verdicts are in. `reviewer` passes that exact commit; `tester` plays it if players see it. With several reviewers, their areas together cover every changed file, and all have answered before the merge.
 5. The PR into `dev` says `Closes #N`. `scripts/merge-when-green.sh` merges it; it refuses without the verdicts and green checks. Never work around it.
 6. Check in Vercel that the dev site took it, give Adam the link in your report, then update STATUS and the ask. Sessions can't open the dev site; the tester plays the same build locally.
 
