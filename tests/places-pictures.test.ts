@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import places from '../src/assets/places/places.json';
-import { REACH } from '../src/core/hall/layout.ts';
+import { clearArea, stageWidth } from '../src/core/hall/layout.ts';
 
 // The answer to a picture that falls behind its script (ADR 0071): art/draw.py writes each place's
 // hash of the scripts, and it must still be theirs.
@@ -61,7 +61,7 @@ const CUT_OUT_AT: Record<string, RegExp> = {
   spark: /^spark$/,
 };
 /**
- * Cut-outs whose file reaches past REACH, and how far each may. What goes past is clear padding;
+ * Cut-outs whose file reaches past what is shown, and how far each may. What goes past is clear padding;
  * for the dark lamp it is its bracket's tip and its shadow.
  */
 const PAST: Record<string, number> = {
@@ -71,18 +71,28 @@ const PAST: Record<string, number> = {
   'lamp spark up': 0.255,
 };
 
-// The frame never cuts a picture past REACH (#1005): a room's lamps and cut-outs stay within it.
+// The frame never cuts a picture past its farthest lamp (#1005): a room's lamps and cut-outs stay
+// within what is left of it in the windows that cut the most, and are drawn as a picture (not FLOW).
 describe('how far a hall’s lamps and cut-outs reach', () => {
+  /** The share of a picture, from its middle, still shown: sideways, or up to under the top bar. */
+  const shown = (way: 'side' | 'up', ratio: number) => {
+    // Nearly square, where the sides are the limit; portrait, where the top bar is.
+    const [width, height] = way === 'side' ? [1100, 1000] : [540, 760];
+    const stage = stageWidth(ratio, width, height);
+    if (way === 'side') return width / 2 / stage;
+    return (height / 2 - clearArea(width).top) / (stage / ratio);
+  };
   const halls = Object.entries(places).filter(([, p]) =>
     p.pictures.some((picture) => picture.height > picture.width),
   );
 
-  it.each(halls)('%s keeps within REACH', (id, place) => {
+  it.each(halls)('%s keeps within what the frame shows', (id, place) => {
     const past: string[] = [];
     for (const picture of place.pictures) {
       // A wide picture loses only its sides, a tall one only its top and bottom.
       const way = picture.width > picture.height ? 'side' : 'up';
       const cutouts = 'cutouts' in picture ? picture.cutouts : {};
+      const share = shown(way, picture.width / picture.height);
       for (const [name, { width, height }] of Object.entries(
         cutouts as Record<string, { width: number; height: number }>,
       )) {
@@ -95,7 +105,7 @@ describe('how far a hall’s lamps and cut-outs reach', () => {
             way === 'side'
               ? (Math.abs(x - picture.width / 2) + width / 2) / picture.width
               : (picture.height / 2 - y + height / 2) / picture.height;
-          if (!(reach <= Math.max(REACH[way], PAST[`${id} ${name} ${way}`] ?? 0)))
+          if (!(reach <= Math.max(share, PAST[`${id} ${name} ${way}`] ?? 0)))
             past.push(`${name} at ${point}: ${way} ${reach.toFixed(3)}`);
         }
       }
