@@ -1,6 +1,6 @@
 # Can the database library's unused parts load later? (2026-12-22, #992)
 
-**Answer: yes, and it is worth it.** The startup script goes from 193.7 to 166.6 kB gzipped, 27.1 kB less; the bar was 10. Nothing in the app is changed yet. It would mean listing the library's parts on their own in `package.json`: [ADR 0072](../decisions/0072-the-database-library-in-parts.md), proposed, waits for Adam, and so do its two issues, #1062 and #1063.
+**Answer: yes, and it is worth it.** The startup script goes from 193.7 to 166.6 kB gzipped, 27.1 kB less; the bar was 10. It means listing the library's parts on their own in `package.json`: [ADR 0072](../decisions/0072-the-database-library-in-parts.md), accepted by Adam on 2026-12-23. It is built in two steps: #1062, then #1063.
 
 ## Why it all loads today
 `createClient` in `@supabase/supabase-js` 2.119.0 builds every part in its constructor: sign-in, data, the live connection and file storage. A bundler can't drop code a constructor calls, and the library has no option to leave a part out. The package itself is a thin class over five packages that are already installed at the same version. The READMEs of three of them (`auth-js`, `postgrest-js`, `storage-js`) show the package used on its own.

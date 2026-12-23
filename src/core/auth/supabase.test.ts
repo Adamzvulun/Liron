@@ -122,6 +122,10 @@ describe('a kept sign-in', () => {
     isPageAccount('someone-else');
     const { error } = await db.rpc('can_invite');
     expect(error?.message).toContain('another account');
+    await db.from('profiles').insert({});
+    await (await db.files()).from('private-media').createSignedUrl('a.mp3', 60);
+    await db.auth.updateUser({ password: 'x' });
+    expect(calls).toEqual([]);
     expect(assign).toHaveBeenCalledWith('/');
   });
 });

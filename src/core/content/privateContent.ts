@@ -99,9 +99,8 @@ export const MEDIA_LINK_SECONDS = 600;
 
 /** A short-lived link to a private audio file, for an <audio> element. */
 export async function privateMediaUrl(client: Db, path: string): Promise<string> {
-  const { data, error } = await (
-    await client.files()
-  )
+  const files = await client.files();
+  const { data, error } = await files
     .from('private-media')
     .createSignedUrl(path, MEDIA_LINK_SECONDS);
   if (error || !data) throw new Error(`Couldn't open ${path}: ${error?.message ?? 'no link'}`);
@@ -113,9 +112,8 @@ export async function privateMediaUrls(
   client: Db,
   paths: readonly string[],
 ): Promise<Map<string, string>> {
-  const { data, error } = await (
-    await client.files()
-  )
+  const files = await client.files();
+  const { data, error } = await files
     .from('private-media')
     .createSignedUrls([...paths], MEDIA_LINK_SECONDS);
   if (error || !data) throw new Error(`Couldn't open recordings: ${error?.message ?? 'no links'}`);
