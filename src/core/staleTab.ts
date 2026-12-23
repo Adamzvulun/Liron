@@ -19,6 +19,9 @@ export function holdReloadWhile(busy: () => boolean): void {
   unsent.add(busy);
 }
 
+/** Whether a reload now would lose something. */
+export const unsentWork = () => [...unsent].some((busy) => busy());
+
 export function watchForMissingFiles(): void {
   window.addEventListener('vite:preloadError', (e) => missing.add(e.payload));
 }
@@ -29,7 +32,7 @@ export function watchForMissingFiles(): void {
  */
 export function reloadIfStale(error: unknown): void {
   if (typeof error !== 'object' || error === null || !missing.has(error)) return;
-  if (!navigator.onLine || [...unsent].some((busy) => busy())) return;
+  if (!navigator.onLine || unsentWork()) return;
   try {
     if (Date.now() - Number(sessionStorage.getItem(RELOADED_AT)) < ONCE_A_MINUTE_MS) return;
     sessionStorage.setItem(RELOADED_AT, String(Date.now()));

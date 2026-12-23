@@ -54,6 +54,8 @@ body {
   background: var(--night-wood);
   color: var(--vellum);
   font: 400 1.125rem/1.55 var(--font-ui);
+  /* With very large text, a word wider than its column breaks instead of running off. */
+  overflow-wrap: break-word;
 }
 
 img {
@@ -90,7 +92,9 @@ a {
 .skip {
   position: absolute;
   left: 8px;
-  top: -80px;
+  top: 8px;
+  /* Out of sight by its own height, however large the text. */
+  translate: 0 calc(-100% - 8px);
   z-index: 10;
   padding: 10px 16px;
   background: var(--vellum);
@@ -100,7 +104,7 @@ a {
 }
 
 .skip:focus {
-  top: 8px;
+  translate: none;
 }
 
 :focus-visible {
@@ -191,6 +195,12 @@ h1 {
 
 .btn:hover {
   filter: brightness(1.07);
+}
+
+/* Waiting for an answer: faded gold, the words as dark as ever. */
+.btn[aria-disabled='true'] {
+  filter: saturate(0.3);
+  cursor: progress;
 }
 
 .btn[hidden] {
@@ -566,6 +576,7 @@ h1 {
 
 .form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-top: 14px;
 }
@@ -608,6 +619,10 @@ textarea {
   font-size: 1rem;
 }
 
+.check label {
+  min-width: 0;
+}
+
 .check input {
   flex: none;
   width: 24px;
@@ -617,6 +632,7 @@ textarea {
 }
 
 .actions .btn {
+  max-width: 100%;
   margin-top: 4px;
 }
 
@@ -926,7 +942,7 @@ details p {
   .hero,
   .board,
   .diff dl {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .faq {
@@ -998,11 +1014,72 @@ details p {
   }
 }
 
+/* A narrow screen with large text: em here is the reader's own text size, so this is under 304px
+   at the usual 16px and under 608px at twice that. A tilted letter that tall leans off the page. */
+@media (max-width: 19em) {
+  /* The frames give their room to the words; hyphens where the browser can. */
+  body {
+    hyphens: auto;
+  }
+
+  .wrap {
+    width: calc(100% - 16px);
+  }
+
+  .board {
+    padding-inline: 2px;
+    border-width: 4px;
+  }
+
+  .sheet,
+  .btn {
+    padding-inline: 6px;
+  }
+
+  .window {
+    padding-inline: 8px;
+  }
+
+  /* The headline's and the signboards' words each fit a line, so none is cut in two. */
+  h1,
+  .sign {
+    hyphens: manual;
+  }
+
+  .diff dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .medal {
+    grid-row: auto;
+  }
+
+  .letter {
+    padding-inline: 12px;
+    rotate: 0deg;
+  }
+
+  /* A thinner frame makes the room: the tail of a J reaches left of its own place. */
+  .sign {
+    min-width: 0;
+    padding: 0 0.17em;
+    border-width: 14px 4px;
+  }
+}
+
 /* High contrast paints words in the system's colors but leaves drawings, and shows transparent
    borders (as in ui/button.css). The border shorthand drops the drawing. */
 @media (forced-colors: active) {
   .btn {
     border: 2px solid ButtonBorder;
+  }
+
+  /* The system's colors replace the faded gold, so waiting is said in its "not now" gray. The
+     filter goes too: it would dim the focus ring. */
+  .btn[aria-disabled='true'] {
+    color: GrayText;
+    border-color: GrayText;
+    filter: none;
   }
 
   .signin {
@@ -1017,6 +1094,13 @@ details p {
   .sign {
     border: 2px solid CanvasText;
     padding: 12px 26px;
+  }
+
+  /* Large text on a narrow screen: a long word needs the room, as it does in the drawn frame. */
+  @media (max-width: 19em) {
+    .sign {
+      padding-inline: 0.17em;
+    }
   }
 
   .tab {
@@ -1053,6 +1137,7 @@ details p {
 
   .faq__tools,
   .hear,
+  .pin,
   .rail,
   .tabs,
   .say,
@@ -1087,9 +1172,51 @@ details p {
     border-image-source: none;
   }
 
-  /* Without its drawing, the gold fills the whole button again, not only behind the words. */
+  /* Without its drawing, the gold fills the whole button again, not only behind the words, and an
+     inked edge keeps it a button when backgrounds don't print. */
   .btn {
+    border: 2px solid var(--ink);
     background-clip: padding-box;
+  }
+
+  .sheet,
+  .pane,
+  .letter,
+  .diff dl > div {
+    break-inside: avoid;
+  }
+
+  /* A heading goes to the next page with what it heads, and the board's frame, which would be
+     left empty behind the form, stays off the paper. */
+  .leg__head {
+    break-after: avoid;
+  }
+
+  .board {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+    /* The form's paper ends with the form, not where the notes beside it do. */
+    align-items: start;
+  }
+
+  /* A border, not an outline: an outline leaves a stray line on the page before. */
+  .pane img {
+    outline: 0;
+    border: 2px solid var(--board-line);
+  }
+
+  /* Paper can't turn the tabs, so the four places follow one another. */
+  .panes {
+    gap: 12px;
+  }
+
+  .pane {
+    grid-area: auto;
+    opacity: 1;
+    visibility: visible;
+    transition: none;
   }
 
   .trail::before {
@@ -1107,5 +1234,39 @@ details p {
   details p,
   .foot {
     color: #000;
+  }
+}
+
+/* Paper wide enough for the headline beside the pictures: one under another they would be pages
+   tall, and the headline would be centered beside them. Two by two keeps them with it. */
+@media print and (min-width: 861px) {
+  .panes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Such paper is short: the room around the first screen and between stops, and the line kept
+     for the form's answer, would push the pictures and the foot of the form to later pages. */
+  .bar {
+    padding-block: 0 8px;
+  }
+
+  .hero {
+    padding-block: 8px 16px;
+  }
+
+  .leg {
+    padding-block: 14px;
+  }
+
+  .leg__head {
+    margin-top: 0;
+  }
+
+  .leg__body {
+    margin-top: 16px;
+  }
+
+  #join-status {
+    min-height: 0;
   }
 }

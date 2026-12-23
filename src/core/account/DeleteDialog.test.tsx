@@ -7,5 +7,6 @@ describe('the delete dialog', () => {
     const source = { download: () => Promise.resolve(true), remove: () => Promise.resolve(null) };
     const html = renderToStaticMarkup(<DeleteDialog source={source} onClose={() => {}} />);
     expect(html).toContain('stay in the shared songs without your name');
+    expect(html).toContain('any request to join the testing made with your email');
   });
 });

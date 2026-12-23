@@ -10,9 +10,9 @@ from lit import lit, gate_and_milestone, gate_and_lamps, light_spark_and_door
 ART=Path(__file__).resolve().parent; OUT=ART.parent/'src/assets/places'
 # a place's name in the app, and the function that builds it, in rooms.py unless OWN names another
 # script (the square is scene.py's)
-ROOMS=dict(court='court',common='common',ground='ground',lamp='lamp',house='house_room',market='market')
+ROOMS=dict(court='court',common='common',ground='ground',lamp='lamp',house='house_room',market='market',arena='stands',notices='notices')
 # the rooms that have a script of their own; the rest are rooms.py's
-OWN=dict(court='inn_rooms.py',common='inn_rooms.py',ground='tower_rooms.py',lamp='tower_rooms.py')
+OWN=dict(court='inn_rooms.py',common='inn_rooms.py',ground='tower_rooms.py',lamp='tower_rooms.py',arena='yards.py',notices='yards.py')
 # places drawn twice, as <room> and <room>_open, for what changes to be cut out of the difference
 CUTS=dict(court=gate_and_milestone,ground=gate_and_lamps,lamp=light_spark_and_door)
 

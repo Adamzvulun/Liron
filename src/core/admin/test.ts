@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import type { TestRoad } from '../subject.ts';
 
 /** One subject's road for the Test tab, with its hall's address (null: no hall in the city yet). */
@@ -14,7 +14,7 @@ export interface TestSubject {
  * session's user), so there is nothing here to point at anyone else (ADR 0066).
  */
 export async function saveSeed(
-  client: Pick<SupabaseClient, 'rpc'>,
+  client: Pick<Db, 'rpc'>,
   subject: string,
   state: unknown,
 ): Promise<void> {
@@ -23,11 +23,11 @@ export async function saveSeed(
 }
 
 /** Stands the admin at step `n` of a road (0: the start; steps.length: the road finished). */
-export const putAt = (client: Pick<SupabaseClient, 'rpc'>, s: TestSubject, n: number) =>
+export const putAt = (client: Pick<Db, 'rpc'>, s: TestSubject, n: number) =>
   saveSeed(client, s.id, s.road.seed(n));
 
 /** Every road finished, one after the other; a failure says which were saved (a retry is safe). */
-export async function unlockAll(client: Pick<SupabaseClient, 'rpc'>, all: readonly TestSubject[]) {
+export async function unlockAll(client: Pick<Db, 'rpc'>, all: readonly TestSubject[]) {
   const done: string[] = [];
   for (const s of all) {
     try {

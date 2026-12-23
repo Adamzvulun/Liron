@@ -6,6 +6,7 @@ import type { MarketStall, Ware } from '../progress/store.ts';
 import { Link } from '../Link.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
+import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { CoinIcon, ShieldIcon } from './icons.tsx';
 import { wareName, wareNote } from './market.ts';
 import { GiftOffer, type Giving } from '../fellowship/GiftOffer.tsx';
@@ -70,7 +71,9 @@ export function Market({
         </Button>
       </p>
     ) : (
-      <p className="place__loading">Setting out the wares…</p>
+      <PlaceWait of="answer" className="place__loading">
+        Setting out the wares…
+      </PlaceWait>
     );
   }
   const buy = async (w: Ware) => {

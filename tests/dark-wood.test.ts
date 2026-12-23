@@ -18,7 +18,7 @@ const MAY_BE_LIGHT: Record<string, RegExp> = {
   'the keeper’s room, which no player sees': /^\.(admin|tool)(__|-)/,
   'the goal chosen, in the hourglass (#1041)': /^\.hud__goalchoice\[aria-pressed='true'\]$/,
   'the block that slides in a switch': /^\.settings__switch::after$/,
-  'the Guidebook (#975)': /^\.guidebook__/,
+  'paper: the Guidebook’s pages (#975)': /^\.guidebook__leaf$/,
   'the house’s room (#989)': /^\.(room__thing|room-cozy__ask|decorate__|notes(__|$))/,
   'paper pinned to a board': /^\.(notice-board \.hud__quest|notice-board__event|party-feed__slip)$/,
   'a brass pin, dot or rope':
@@ -26,7 +26,7 @@ const MAY_BE_LIGHT: Record<string, RegExp> = {
   'how full a meter is': /^\.hud__fill(--done)?$/,
   'the square’s small signs (#1041)': /^\.city__(new|friend)(?![a-z])/,
   'behind a face, a room or a color to pick':
-    /^\.(fellowship__face|market__room|wardrobe__swatch--teal)$/,
+    /^\.(guidebook__face|fellowship__face|market__room|wardrobe__swatch--teal)$/,
 };
 
 type Rgba = [r: number, g: number, b: number, alpha: number];
@@ -162,6 +162,25 @@ describe('dark wood', () => {
       } catch (e) {
         expect.soft(e, file).toBeUndefined(); // a color `light` can't read: name the sheet, go on
       }
+    }
+  });
+
+  it('keeps red, and a guild’s color, off what is only a note (#999)', () => {
+    const all = sheets.map((file) => uncommented(readFileSync(file, 'utf8'))).join('\n');
+    const rules = [...all.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    for (const note of [
+      '.arabic__big',
+      '.arabic__bar span',
+      '.song__dots',
+      '.notice-board .hud__quest:hover .hud__questtext',
+      '.admin-card__av',
+      '.admin-need h2',
+    ]) {
+      const bodies = rules
+        .filter(([, selectors = '']) => selectors.split(',').some((s) => s.trim() === note))
+        .map(([, , body]) => body);
+      expect(bodies, note).not.toEqual([]);
+      expect(bodies.join(), note).not.toMatch(/--(red|coral|ember|guild-)|#8e2e35/);
     }
   });
 
