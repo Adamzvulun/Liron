@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import { initials } from './players.ts';
 import { acceptRequest, declineRequest, loadRequests, type SignUp } from './requests.ts';
@@ -116,7 +116,7 @@ export function Requests({
   client = supabase,
   onCount,
 }: {
-  client?: Pick<SupabaseClient, 'rpc' | 'auth'> | null;
+  client?: Pick<Db, 'rpc' | 'auth'> | null;
   /** Told how many are waiting each time the list is known, or 'error' when it failed (the keeper's People badge and Home). */
   onCount?: (n: number | 'error') => void;
 }) {

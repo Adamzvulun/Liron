@@ -16,11 +16,17 @@ python3.13 -m venv ~/.venvs/waymark-art
 ```bash
 ~/.venvs/waymark-art/bin/python art/draw.py court
 ```
-Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`. A room takes under a minute (the courtyard is drawn twice, shut and open). It writes the place's AVIF files to `src/assets/places/` (1920 × 1080 and, for a phone, 780 × 1688; the square 1920 × 1080 and 2560 × 1440) and its entry in `places.json`: the color to show until the picture arrives, each picture's size, where its stations are in its pixels, and a hash of the scripts.
+Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`, `arena`, `notices` (the wall the Notice Board stands at). A room takes under a minute (the courtyard and the Tower's two rooms are drawn twice, shut and open). It writes the place's AVIF files to `src/assets/places/` (1920 × 1080 and, for a phone, 780 × 1688; the square 1920 × 1080 and 2560 × 1440) and its entry in `places.json`: the color to show until the picture arrives, each picture's size, where its stations are in its pixels, and a hash of the scripts.
 
 The square's entry has no stations but a `stage`, everything the app lays over the picture, in pixels of a 1920 × 1080 stage whatever size is shown: each place's `outline` to tap (outlines can overlap: where two do, the one that reaches lowest belongs on top, which `SPOTS` in `City.tsx` gives today, and every sign’s tap area above all outlines), its name board (`sign`: center and size), the traveler's `path` from the compass to its door, where it has lights, its `lit` cut-out (a file and its box, faded in over the picture, which is already drawn lit), the two free `plots`, where `you`, `nour` and the `friends` (nearest first) stand, and the `bunting` strings (`from`, `to`, `sag`). Outlines, signs, paths and strings come from the scene; where people stand is as the approved picture has it (`scene.py`).
 
 The two rooms of the Caravanserai also give each picture `boxes` (what each thing covers, `[left, top, right, bottom]`, for the overlap test). The courtyard (`court`) is drawn with its gate shut and no milestone passed, and each picture has two `cutouts` (a file and its size in that picture's pixels), each centered on a named point: `milestone`, one file for all of `milestone1` (the nearest) to `milestone8`, and `open`, the open gate, on `doorway`. Lay the milestones over the open gate: on a phone its edge reaches the two stones beside it. `gate` is where a trial's or the finale's sign hangs; in `common`, `trial` is where a regular's does.
+
+On the Tower's ground floor (`ground`) every lamp is dark and the gate shut, and `boxes` covers each thing as above. Its `cutouts` have the courtyard's form: `lamp`, a lit lamp, for any of `lamp1` to `lamp9`; `lamp-dark`, the dark lamp with its bracket and shadow, on `lamp1`; and `open`, the open gate, on `gateway`. The picture hangs `lamp2` (bottom) to `lamp9` (by the gate), for a chapter of eight letters. A chapter of nine starts one step further down, on `lamp1`: the picture leaves that place bare, so lay `lamp-dark` there first, then `lamp` over it once lit. No cut-out reaches another lamp, so their order is otherwise free. `gate` is where a trial's sign hangs.
+
+The Arena and the Notice Board's wall have no stations: the app lays only its boards over them. The boards are dark wood, and so must every word be on one: both pictures are daylight, too light for cream or gold words of their own. The Arena's gate and slate stand to the right of the boards on a computer, and the wall's papers and door beside them.
+
+In the Tower's lamp room (`lamp`) the great lamp is lit, the Radio Room's door is shut under its padlock and the spark over it is off; `boxes` covers each thing as above. Its `cutouts` have the courtyard's form, one for each thing that changes: `open`, on `doorway`, the door open and the padlock gone, for as long as that station isn't locked; `spark`, on `spark`, the spark lit, for a station that is on the air; and `light`, on `light`, the great lamp at full strength with a glow around it, for the beacon relit. Each can be laid alone, and all three in any order: only the clear edges of `open` and `spark` overlap. The end of the spark's glow falls on the door's stone arch, never on the door itself. `radio`, where its sign hangs, is a little above the door's foot.
 
 **After any edit to an `art/*.py` file, redraw every place listed in `places.json`** (and after one to `toon.py`, the people too, below). `tests/places-pictures.test.ts` compares the hashes and fails until you do.
 
@@ -86,8 +92,10 @@ Colors of its own are `PLACES` in the script, written as in `model.py`, each `co
 | `draw.py` | the command |
 | `scene.py`, `rooms.py` | the square; the rooms |
 | `inn_rooms.py` | the Caravanserai's two rooms |
+| `tower_rooms.py` | the Signal Tower's two rooms |
+| `yards.py` | the Arena from inside and the Notice Board's wall |
 | `places.py`, `toon.py` | the buildings; the model kit and camera |
 | `ink.py` | inks and colors the render |
 | `corner/draw.py` | the command for Your House from the corner |
-| `lit.py` | cuts out what lights up: on the square, and the courtyard's gate and milestones |
+| `lit.py` | cuts out what lights up: on the square, the courtyard's gate and milestones, the Tower's gate and lamps, and its lamp room's door, spark and light |
 | `people/model.py`, `people/flat.py`, `people/parts.py` | the people as models; a model to flat shapes; the command |

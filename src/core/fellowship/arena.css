@@ -1,4 +1,4 @@
-/* The Arena (task 3.4, #995): boards on the stands' wall over the painted sand. A finished
+/* The Arena (task 3.4, #995): boards on the stands' wall over the picture's sand. A finished
    challenge is chalked on a slate, the two scores side by side with nothing to crown either one. */
 
 .arena {
@@ -8,14 +8,18 @@
 }
 
 .arena__note,
-.arena__plaque,
+.arena__empty p,
 .arena__line {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-.arena__plaque {
-  padding: var(--space-3);
+/* Nothing yet: two lines and the one button. */
+.arena__empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
 }
 
 .arena__number {
