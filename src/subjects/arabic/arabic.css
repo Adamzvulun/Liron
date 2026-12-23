@@ -67,6 +67,9 @@
 
 .arabic .lesson__title,
 .arabic .lesson__subtitle {
+  max-width: 100%;
+  overflow-wrap: anywhere; /* one long word at large text on a small phone */
+  hyphens: auto;
   margin: 4px 0 10px;
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;

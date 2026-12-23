@@ -147,12 +147,23 @@ async function fits(page: Page, step: string) {
 const doubled = (page: Page) =>
   page.addStyleTag({ content: ':root { font-size: 225% !important }' });
 
+const letterWords = ['بيت', 'تين', 'أنا', 'بنت', 'نبي', 'يابا'].map((w, i) =>
+  lessonWord(i + 1, w, ['house', 'figs', 'I', 'girl', 'prophet', 'dad'][i] ?? ''),
+);
+const wordRows = (pack.items[0]?.data.words ?? []).slice(0, 8).map((w, i) => ({
+  ...deckWord(
+    i + 1,
+    ['نعم', 'لا', 'شكرا', 'عفوا', 'آسف', 'مرحبا', 'صباح', 'أهلا'][i] ?? '',
+    w.gloss,
+  ),
+  item_id: w.deck,
+}));
+const sentence = { ...deckWord(9, 'أنا جاهز!', 'I’m ready!'), item_id: 'pcav:4703' };
+const guestState = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
+
 test('every step of a letter lesson fits at 200% text (#997)', async ({ page }) => {
   test.setTimeout(120_000);
-  const words = ['بيت', 'تين', 'أنا', 'بنت', 'نبي', 'يابا'].map((w, i) =>
-    lessonWord(i + 1, w, ['house', 'figs', 'I', 'girl', 'prophet', 'dad'][i] ?? ''),
-  );
-  await signedIn(page, [], [], null, words);
+  await signedIn(page, [], [], null, letterWords);
   await page.goto('/caravanserai?open=lesson');
   await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
   await doubled(page);
@@ -183,17 +194,7 @@ test('every step of a letter lesson fits at 200% text (#997)', async ({ page }) 
 });
 
 test('every step of a word session fits at 200% text (#997)', async ({ page }) => {
-  const rows = (pack.items[0]?.data.words ?? []).slice(0, 8).map((w, i) => ({
-    ...deckWord(
-      i + 1,
-      ['نعم', 'لا', 'شكرا', 'عفوا', 'آسف', 'مرحبا', 'صباح', 'أهلا'][i] ?? '',
-      w.gloss,
-    ),
-    item_id: w.deck,
-  }));
-  const sentence = { ...deckWord(9, 'أنا جاهز!', 'I’m ready!'), item_id: 'pcav:4703' };
-  const guest = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
-  await signedIn(page, [], [], guest, [...rows, sentence]);
+  await signedIn(page, [], [], guestState, [...wordRows, sentence]);
   await page.goto('/caravanserai?open=words&run=short');
   const start = page.getByRole('button', { name: 'Start a session' });
   await expect(start).toBeVisible();
@@ -215,6 +216,52 @@ test('every step of a word session fits at 200% text (#997)', async ({ page }) =
   }
   await expect(page.getByText('The innkeeper’s table · done')).toBeVisible();
   await fits(page, 'done');
+});
+
+/** How many answers stand on the first row. */
+const across = (page: Page) =>
+  page
+    .getByRole('group', { name: 'Choices' })
+    .getByRole('button')
+    .evaluateAll((all) => {
+      const tops = all.map((b) => Math.round(b.getBoundingClientRect().top));
+      return tops.filter((top) => top === tops[0]).length;
+    });
+
+test('at normal size a computer shows four letters across (#997)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await signedIn(page, [], [], null, letterWords);
+  await page.goto('/caravanserai?open=lesson');
+  for (let i = 1; i <= 8; i++) {
+    await expect(page.getByText(new RegExp(`^Meet .* · ${i} of 8$`))).toBeVisible();
+    await page.getByRole('button', { name: i < 8 ? 'Next' : 'Start practice' }).click();
+  }
+  await expect(page.getByText(/^Listen · 1 of /)).toBeVisible();
+  expect(await across(page)).toBe(4);
+});
+
+test('at normal size a small phone shows two words across (#997)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 839 });
+  await signedIn(page, [], [], guestState, [...wordRows, sentence]);
+  await page.goto('/caravanserai?open=words&run=short');
+  for (const name of ['Start a session', 'Got it', 'Next word', 'Next word', 'Practice'])
+    await page.getByRole('button', { name, exact: true }).click();
+  for (let i = 1; i <= 3; i++) {
+    await expect(page.getByText(new RegExp(`· ${i} of 3$`))).toBeVisible();
+    expect(await across(page), `question ${i}`).toBe(2);
+    await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+});
+
+// Opened straight from the hall: no Morse screen has loaded, so only Arabic's own rules apply.
+test('an Arabic screen’s long title fits at 200% text (#997)', async ({ page }) => {
+  const passed = { ...guestState, words: { chapter: 4, met: [], trials: [2, 3] } };
+  await signedIn(page, [], [], passed, [...wordRows, sentence]);
+  await page.goto('/caravanserai?open=regular');
+  await expect(page.getByRole('heading', { name: 'The Clockmender’s Count' })).toBeVisible();
+  await doubled(page);
+  await fits(page, 'regular');
 });
 
 test('the chat’s start fits at 200% text (#997)', async ({ page }) => {
