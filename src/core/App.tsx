@@ -729,7 +729,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   // can't be read, the old house says so.
   if (
     place === 'house' &&
-    player &&
     (state.profile || !state.error) &&
     new URLSearchParams(query).get('view') === 'corner'
   ) {

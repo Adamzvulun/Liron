@@ -11,7 +11,7 @@ import { findPath, type Cell } from '../path.ts';
 import type { Pt } from '../projection.ts';
 import { cellAt, COLS, floorPoint, ROWS } from './grid.ts';
 import { GLOW, ROOM_BOX, roomScene } from './pictures.ts';
-import { advance, SPEED, viewBoxFor } from './view.ts';
+import { advance, afterStep, SPEED, viewBoxFor } from './view.ts';
 import './corner-room.css';
 
 const onFloor = (x: number, y: number) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
@@ -98,7 +98,6 @@ export function CornerRoom({
 
   const go = (cell: Cell) => {
     const state = walk.current;
-    // A new press mid-step finishes the step first, so the figure never cuts a corner.
     const from = state.path[0] ?? (state.at as Cell);
     const path = findPath(onFloor, from, cell);
     if (!path) return;
@@ -109,7 +108,7 @@ export function CornerRoom({
       show();
       return;
     }
-    state.path = state.path.length ? [from, ...path] : path;
+    state.path = afterStep(state.path, path);
     if (state.frame) return;
     let last: number | null = null;
     const step = (now: number) => {

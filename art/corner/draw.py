@@ -57,9 +57,10 @@ def build(part,style):
             plate(0,.15,0,rect(0,-.02,L,h),list(holes),.3,pl,inside=tint(pl,.8))
             box(0,-.03,0,L,.08,.8,'#8A5530',.8); box(0,-.07,.8,L,.16,.1,DARK,.8); box(0,.15,h-.02,L,.5,.24,DARK)
             n=int(L/.6); [box(-L/2+L*(j+1)/(n+1),-.075,.1,.03,.02,.7,tint('#8A5530',.7),0) for j in range(n)]
-        def paint(L,clear):
-            """the wallpaper's own pattern, above the boards, not over what `clear` = (from, to) holds"""
-            def free(x,half): return clear is None or x+half<clear[0] or x-half>clear[1]
+        def paint(L,clear,hidden):
+            """the wallpaper's own pattern, above the boards, not over what `clear` = (from, to) holds;
+            the tiles instead run on to `hidden`, behind the door's or the window's frame"""
+            def free(x,half): return x+half<clear[0] or x-half>clear[1]
             if style=='rose-stripe':
                 for j in range(int(L/.55)):
                     x=-L/2+.3+.55*j
@@ -69,25 +70,25 @@ def build(part,style):
                     x=-L/2+.45+.8*j
                     for k,z in enumerate((1.35,1.95,2.55)):
                         if free(x,.3): tube([(x-.25+.125*i+.4*(k%2),-.012,z+(.07 if i%2 else 0)) for i in range(5)],.018,tint(pl,.84),lw=0)
-            if style=='zellige':   # a tiled band above the boards
-                s=.36
-                for j in range(int(L/s)):
-                    x=-L/2+s/2+s*j
-                    if not free(x,s/2): continue
-                    for z in(.92,1.28):
-                        plate(x,-.012,z,rect(0,0,s-.02,s-.02),[],.02,'#F3E3C0',.4)
-                        for r,cc,y in((.165,'#265965',-.028),(.09,'#3F8C97',-.033),(.035,'#E0B05A',-.038)):
-                            plate(x,y,z+.17,[(0,-r),(r,0),(0,r),(-r,0)],[],.006,cc,.25)
-                for x0,x1 in([(-L/2,L/2)] if clear is None else [(-L/2,clear[0]),(clear[1],L/2)]): box((x0+x1)/2,-.04,1.66,x1-x0,.1,.08,DARK,.7)
+            if style=='zellige':   # a tiled band above the boards, in whole tiles up to what hides its ends
+                for x0,x1 in((-L/2,hidden[0]),(hidden[1],L/2)):
+                    n=round((x1-x0)/.36); s=(x1-x0)/n
+                    for j in range(n):
+                        x=x0+s/2+s*j
+                        for z in(.92,1.28):
+                            plate(x,-.012,z,rect(0,0,s-.02,.34),[],.02,'#F3E3C0',.4)
+                            for r,cc,y in((.165,'#265965',-.028),(.09,'#3F8C97',-.033),(.035,'#E0B05A',-.038)):
+                                plate(x,y,z+.17,[(0,-r),(r,0),(0,r),(-r,0)],[],.006,cc,.25)
+                    box((x0+x1)/2,-.04,1.66,x1-x0,.1,.08,DARK,.7)
         # the left wall (rows), with the door on row 4
         with at(W/2,D,0):
-            dx=(5-4.5)*U; wall(W); paint(W,(dx-.9,dx+.9))
+            dx=(5-4.5)*U; wall(W); paint(W,(dx-.9,dx+.9),(dx-.82,dx+.82))
             with at(dx,0,0):
                 plate(0,-.1,0,arch(0,0,1.7,2.55,.1),[],.24,DARK); plate(0,-.2,0,arch(0,0,1.35,2.3,.1),[],.12,PALE)
                 [box(x,-.27,.03,.035,.02,2.0,tint(WOOD,.7),0) for x in(-.34,0,.34)]; [box(-.12,-.28,z,1.0,.05,.12,'#3B2A20',.6) for z in(.5,1.6)]; ball(.48,-.33,1.1,.08,GOLD,lw=.8)
         # the right wall (columns), with the window between columns 5 and 8, clear of the six wall places
         with at(W,D/2,0,-90):
-            xw=(6.5-7)*U; win=arch(xw,1.05,1.75,1.75,.1); wall(D,[win]); paint(D,(xw-1.6,xw+1.6))
+            xw=(6.5-7)*U; win=arch(xw,1.05,1.75,1.75,.1); wall(D,[win]); paint(D,(xw-1.6,xw+1.6),(xw-.93,xw+.93))
             plate(xw,.42,.6,rect(0,0,3.2,2.6),[],.02,'#A9DBE0',0,em=.12)
             for x,hh,cc in((-.75,.85,'#C8453A'),(-.15,1.1,'#D0703A'),(.5,.8,'#2A8C96'),(1.0,1.0,'#C8453A')):
                 plate(xw+x,.36+.01*hh,.6,[(-.45,0),(.45,0),(.45,hh*.75),(0,hh*.75+.5),(-.45,hh*.75)],[],.02,cc,.6); box(xw+x,.33,.6,.72,.02,hh*.72,'#F3E3BE',.5); box(xw+x,.31,.6+hh*.42,.17,.02,.26,'#FFC24D',.5,em=.5)

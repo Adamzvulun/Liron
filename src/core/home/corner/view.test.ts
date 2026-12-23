@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, VIEW_HEIGHT, viewBoxFor, type Box } from './view.ts';
+import { advance, afterStep, VIEW_HEIGHT, viewBoxFor, type Box } from './view.ts';
 
 const ROOM: Box = [220, 0, 1400, 1010];
 
@@ -42,6 +42,14 @@ describe('the figure’s way (#1015)', () => {
 
   it('turns the corner with what is left of a step', () => {
     expect(advance([0, 0], path, 1.5)).toEqual({ at: [1, 0.5], path: [[1, 1]] });
+  });
+
+  it('finishes the step under way before a new way', () => {
+    expect(afterStep(path, [[2, 0]])).toEqual([
+      [1, 0],
+      [2, 0],
+    ]);
+    expect(afterStep([], path)).toEqual(path);
   });
 
   it('stops at the end', () => {

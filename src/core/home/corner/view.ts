@@ -24,6 +24,10 @@ export function viewBoxFor(focus: Pt, width: number, height: number, room: Box):
   return [along(focus[0], w, room[0], room[2]), along(focus[1], h, room[1], room[3]), w, h];
 }
 
+/** A new way while walking: the step under way is finished first, so no corner is cut. */
+export const afterStep = (walking: readonly Cell[], path: readonly Cell[]): readonly Cell[] =>
+  walking[0] ? [walking[0], ...path] : path;
+
 /** Walks `squares` of the way along `path` from `at`: where that ends, and what is left of it. */
 export function advance(
   at: Pt,

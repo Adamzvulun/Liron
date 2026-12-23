@@ -192,3 +192,33 @@ test('the room shows a gold ring with a dark line when the keyboard reaches it',
   expect(ring[1]).toBe('solid');
   expect(ring[2]).toContain('inset');
 });
+
+test('records that can’t be read are said, with a way to try again', async ({ page }) => {
+  test.setTimeout(60_000);
+  await signedIn(page);
+  await page.route('**/rest/v1/**', (route) => route.fulfill({ status: 503, body: '' }));
+  await page.goto('/house?view=corner');
+  await expect(page.getByRole('alert')).toContainText('Your records couldn’t be read.', {
+    timeout: 30_000,
+  });
+  await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
+});
+
+test('a turned screen gets the view in its new shape, and a tap still finds its square', async ({
+  page,
+}) => {
+  await open(page);
+  const { width = 0, height = 0 } = page.viewportSize() ?? {};
+  await page.setViewportSize({ width: height, height: width });
+  await expect
+    .poll(async () => {
+      const { w, h } = await view(page);
+      return w / h;
+    })
+    .toBeCloseTo(height / width);
+  const { x, y, w, h } = await view(page);
+  // A square near the door, in sight on either shape.
+  const spot = floorPoint(2.5, 5.5);
+  await page.mouse.click(((spot[0] - x) / w) * height, ((spot[1] - y) / h) * width);
+  await expect(scene(page)).toHaveAttribute('data-at', '2,5');
+});
