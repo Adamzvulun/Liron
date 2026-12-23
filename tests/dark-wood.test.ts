@@ -10,12 +10,11 @@ const LIGHTEST = 0.4;
 
 /** What may stay light: the selectors a rule may have, per reason. */
 const MAY_BE_LIGHT: Record<string, RegExp> = {
-  'gold: what is next':
-    /^\.(lesson__key--aux\.words__send:enabled|hall-switch__dot|hall-frame \.dialog__go)$/,
+  'gold: what is next': /^\.(lesson__key--aux\.words__send:enabled|hall-switch__dot|dialog__go)$/,
   'a small light in a picture: a lamp, the brass knob':
     /^\.(lesson__lamp|lesson__gate \.is-lit|ir__lamp(\.is-(right|wrong))?|send__knob|send__keying|wire__state--\w+ \.wire__lamp)$/,
   'paper: the pad you write a letter on': /^\.arabic__pad$/,
-  'the courtyard’s own signs and cards (#1008)': /^\.khan__/,
+  'the halls’ own signs and cards (#1005, #1008)': /^\.(hall|tower|khan)__/,
   'the keeper’s room, which no player sees': /^\.(admin|tool)(__|-)/,
   'the goal chosen, in the hourglass (#1041)': /^\.hud__goalchoice\[aria-pressed='true'\]$/,
   'the block that slides in a switch': /^\.settings__switch::after$/,

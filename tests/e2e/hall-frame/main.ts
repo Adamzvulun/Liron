@@ -2,6 +2,7 @@
 // three rooms a hall has pictures for, with their signs and cut-outs, on the frame.
 import { createElement as el, StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import '../../../src/core/fonts.ts';
 import '../../../src/core/theme.css';
 import '../../../src/core/grounds.css';
 import '../../../src/core/App.css';

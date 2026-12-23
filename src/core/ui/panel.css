@@ -129,6 +129,14 @@ h1.panel__title {
   color: var(--cream);
 }
 
+/* A short screen: wider and closer set, so more shows above the button. */
+@media (max-height: 32em) {
+  .dialog__board {
+    width: min(100%, 36rem);
+    gap: var(--space-1);
+  }
+}
+
 /* What you got: each with its picture. */
 .dialog__rewards {
   display: flex;
@@ -163,6 +171,9 @@ h1.panel__title {
 
 .dialog__go {
   min-width: min(12rem, 100%);
+  /* axe can't read the drawn face (border-image): the gold under the words says what they're on. */
+  background-clip: padding-box;
+  background-color: var(--gold);
 }
 
 @keyframes dialog-fade {

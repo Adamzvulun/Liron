@@ -1,5 +1,39 @@
 /* The hall's frame (#1002). The sizes of the signs come from layout.ts, as custom properties. */
+/* When our font is late or never comes, a system font sized to take no more room: the bars are
+   measured with ours (clearArea() in layout.ts). The wide face is for a Linux without the first. */
+@font-face {
+  font-family: 'Hall fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  font-weight: 100 500;
+  size-adjust: 85%;
+}
+
+@font-face {
+  font-family: 'Hall fallback';
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold');
+  font-weight: 600 900;
+  size-adjust: 82%;
+}
+
+@font-face {
+  font-family: 'Hall fallback wide';
+  src: local('DejaVu Sans');
+  font-weight: 100 500;
+  size-adjust: 75%;
+}
+
+@font-face {
+  font-family: 'Hall fallback wide';
+  src: local('DejaVu Sans Bold'), local('DejaVuSans-Bold');
+  font-weight: 600 900;
+  size-adjust: 70%;
+}
+
 .hall-frame {
+  --font-ui: 'Alegreya Sans', 'Hall fallback', 'Hall fallback wide', system-ui, sans-serif;
+  --font-display: 'Rakkas', 'Alegreya Sans', 'Hall fallback', 'Hall fallback wide', serif;
+  font-family: var(--font-ui);
   --sign-width: var(--sign-wide);
   --sign-gap: var(--gap-wide);
   --sign-board: var(--board-full);
@@ -336,6 +370,9 @@ button.hall-sign:active {
    the focus ring stays off the next step's line; the 44 px to press are around it. */
 .btn.hall-next__chapter {
   position: relative;
+  /* A block, so no line box around it adds a pixel that depends on the font. */
+  display: flex;
+  width: fit-content;
   justify-content: flex-start;
   min-height: 0;
   margin-bottom: var(--space-2);
