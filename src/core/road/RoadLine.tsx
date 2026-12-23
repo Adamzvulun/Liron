@@ -70,7 +70,11 @@ function RoadSoFar({
     <div
       className="road__veil"
       role="presentation"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation(); // a dialog this one was opened from stays open
+        onClose();
+      }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div

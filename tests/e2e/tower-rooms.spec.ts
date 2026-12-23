@@ -332,12 +332,25 @@ test.describe('trials, lamps and the end of the road (#1005)', () => {
     await expect(page.getByRole('dialog').getByText(/The beacon blazes/)).toBeVisible();
   });
 
-  test('at the end of the road there is no Go, and every station still opens', async ({ page }) => {
+  test('at the end of the road Go opens tonight’s practice, and every station opens', async ({
+    page,
+  }) => {
     await arrive(page, END);
     await tab(page, 'Ground floor').click();
     await expect(lamps(page)).toHaveAccessibleName('9 of 9 lamps lit');
     await expect(sign(page, 'Face')).toHaveCount(0);
-    await expect(go(page)).toHaveCount(0);
+    // Past the last step the road still has an answer, with a door (ADR 0048).
+    const { now } = morseRoad(END, {
+      today: localDay(),
+      partner: 'ready',
+      licensee: true,
+      due: 0,
+    });
+    if (now.kind !== 'meanwhile') throw new Error('the road has not ended');
+    await expect(page.getByText(now.line, { exact: true })).toBeVisible();
+    await go(page).click();
+    await expect(toHall(page)).toBeVisible();
+    await toHall(page).click();
     await tab(page, 'Lamp room').click();
     await expect(room(page).getByRole('button')).toHaveCount(3);
     await expect(room(page).getByRole('button', { name: /not open yet$/ })).toHaveCount(0);
@@ -444,6 +457,9 @@ test.describe('the panels (#1005)', () => {
     await arrive(page);
     await chapterButton(page).click();
     const panel = page.getByRole('dialog', { name: 'Chapter 1: Embers' });
+    await expect(panel).toBeVisible();
+    // The panel grows as it opens: measured once it is still.
+    await panel.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     for (const name of [/the road so far/, /^Next:/]) {
       const box = await panel.getByRole('button', { name }).boundingBox();
       expect(box?.height ?? 0, String(name)).toBeGreaterThanOrEqual(24);
@@ -695,6 +711,9 @@ test.describe('the rooms fit the screen (#1005)', () => {
 /** WCAG 2.2 A and AA, as accessibility.spec.ts runs it. */
 async function problems(page: Page): Promise<string[]> {
   await page.waitForLoadState('networkidle');
+  // Half faded or grown in, axe reads the words as standing on the bare ground.
+  await expect(page.locator('.place-picture img')).toHaveCSS('opacity', '1');
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();

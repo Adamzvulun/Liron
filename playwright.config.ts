@@ -42,6 +42,7 @@ export const PHONE_SPECS = [
   'song',
   'sound',
   'square-steady',
+  'tower-rooms',
   'stations',
   'switch-account',
   'welcome',

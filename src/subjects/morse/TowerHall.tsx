@@ -6,6 +6,7 @@ import { HallBackdrop } from '../../core/city/HallBackdrop.tsx';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { paintRadioRoom, RADIO_STAGE } from '../../core/city/paintRadioRoom.ts';
 import { Hall, type HallDoor } from './hall/Hall.tsx';
+import { roomOf, type RoomId } from './hall/rooms.ts';
 import { TOWER_STAGE, wholeTower } from './hall/paintTower.ts';
 import { LISTENING_DESK_STAGE, paintListeningDesk } from './hall/paintListeningDesk.ts';
 import { KochLesson } from './lesson/Lesson.tsx';
@@ -66,6 +67,12 @@ export function TowerHall({ api }: { api: SubjectApi }) {
   const [view, setView] = useState<'hall' | HallDoor>(() =>
     opening === 'rush' ? 'words' : (DOORS.find((d) => d === opening) ?? 'hall'),
   );
+  // Kept here, above the hall, so the way back from a station is to its own room.
+  const [room, setRoom] = useState<RoomId | null>(() => roomOf(view) ?? null);
+  const show = useCallback((door: 'hall' | HallDoor) => {
+    setView(door);
+    setRoom((was) => roomOf(door) ?? was);
+  }, []);
   // Counts doors opened from a result screen, so the same door opens afresh.
   const [round, setRound] = useState(0);
   // The admin check runs once, and only when a level is asked for; the doors wait for it.
@@ -78,10 +85,13 @@ export function TowerHall({ api }: { api: SubjectApi }) {
     [api, asked, admin, opening, view],
   );
   const loadState = useCallback(() => api.loadState(), [api]);
-  const go = useCallback((door: string) => {
-    setView(DOORS.find((d) => d === door) ?? 'hall');
-    setRound((n) => n + 1);
-  }, []);
+  const go = useCallback(
+    (door: string) => {
+      show(DOORS.find((d) => d === door) ?? 'hall');
+      setRound((n) => n + 1);
+    },
+    [show],
+  );
   const toHall = useCallback(() => setView('hall'), []);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
@@ -89,7 +99,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
     return (
       <>
         {firstVisit}
-        <Hall api={api} onOpen={setView} />
+        <Hall api={api} room={room} onRoom={setRoom} onOpen={show} />
       </>
     );
   return (
@@ -118,8 +128,8 @@ export function TowerHall({ api }: { api: SubjectApi }) {
           />
         )}
         {view === 'watch' && <WordDrill api={api} start="watch" />}
-        {view === 'far' && <FarStation api={api} onRoom={() => setView('radio')} />}
-        {view === 'radio' && <RadioRoom api={api} onFar={() => setView('far')} />}
+        {view === 'far' && <FarStation api={api} onRoom={() => show('radio')} />}
+        {view === 'radio' && <RadioRoom api={api} onFar={() => show('far')} />}
         {view === 'beacon' && <FortyWinters api={api} onRoom={() => go('radio')} />}
         {view === 'trial' && <Trial api={levelApi} onLeave={() => setView('hall')} />}
       </Fragment>

@@ -39,6 +39,7 @@ button.road__next {
 }
 
 .road__next {
+  min-height: 24px;
   margin: 0;
   line-height: 1.35;
 }

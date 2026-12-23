@@ -29,7 +29,6 @@ const LEFT: Record<string, [fonts: number, radii: number, pills: number]> = {
   'src/subjects/arabic/finale/stranger.css': [3, 0, 0],
   'src/subjects/arabic/hall/khan.css': [23, 3, 0],
   'src/subjects/arabic/song/song.css': [5, 0, 0],
-  'src/subjects/morse/hall/hall.css': [26, 2, 1],
   'src/subjects/morse/lesson/lesson.css': [10, 0, 0],
   'src/subjects/morse/qso/finale.css': [1, 0, 0],
   'src/subjects/morse/qso/qso.css': [5, 0, 0],

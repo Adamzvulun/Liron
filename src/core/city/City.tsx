@@ -267,6 +267,22 @@ export function City({
   // element's box, unlike innerHeight, holds while a phone's address bar or keyboard comes and goes.
   const [ref, { scale, x, y, pan }] = useStage(START_X, stageFit, document.documentElement);
   const residents = residentsOf(subjects);
+  // So a hall opens with its rooms already there.
+  useEffect(() => {
+    let left = false;
+    let stop: (() => void) | undefined;
+    // Imported here: the list of pictures stays out of the startup script.
+    import('../places/pictures.ts').then(
+      ({ fetchPicturesWhenIdle }) => {
+        if (!left) stop = fetchPicturesWhenIdle(subjects.flatMap((s) => s.hallPlaces ?? []));
+      },
+      (error: unknown) => console.error(error),
+    );
+    return () => {
+      left = true;
+      stop?.();
+    };
+  }, [subjects]);
   return (
     <main className={`city${pan ? ' city--pan' : ''}`}>
       {/* Focusable for a dialog that closes with nowhere to go back to (useDialogFocus). */}

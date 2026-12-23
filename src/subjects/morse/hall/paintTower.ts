@@ -1,8 +1,7 @@
 // Inside the Signal Tower (#33): the painted room behind the hall, in the city's painted style
 // (ADR 0006, ADR 0025): one warm light source per lamp, ink outlines, gradients everywhere.
-// Painted in the browser like the city, deterministic, at 1920×1080. The lamps on the stair
-// change with progress, so they're painted by the hall itself (TowerScene); this paints the
-// room, the stair and each station you can walk up to.
+// Painted in the browser like the city, deterministic, at 1920×1080. The hall itself is two
+// pictures (ADR 0070); this painting is what stands behind a trial.
 //
 // The small helpers below mirror the city painter's (src/core/city/painter.js); that file is a
 // verbatim port of the approved concept tool, so it isn't split up here.
@@ -31,8 +30,8 @@ export interface PaintedTower {
   back: string;
   /** Each station, separately so it can be a button. */
   stations: Record<StationId, PaintedStation>;
-  /** The gate at the top of the stair, shut and open. */
-  gate: { shut: string; open: string; box: Box };
+  /** The gate at the top of the stair, shut. */
+  gate: string;
   /** Light falling across everything, on top. */
   front: string;
 }
@@ -76,33 +75,11 @@ export const STAIR: readonly (readonly [number, number])[] = FLIGHTS.slice(1).fl
   });
 });
 
-/** The eight lamps, evenly spaced along the stair, bottom first. */
-export function lampSpots(count = 8): { x: number; y: number }[] {
-  const segs = STAIR.slice(1).map((p, i) => {
-    const a = STAIR[i] ?? p;
-    return { a, b: p, len: Math.hypot(p[0] - a[0], p[1] - a[1]) };
-  });
-  const total = segs.reduce((s, g) => s + g.len, 0);
-  const spots: { x: number; y: number }[] = [];
-  for (let i = 0; i < count; i++) {
-    let d = total * ((i + 0.6) / (count + 0.4));
-    for (const g of segs) {
-      if (d <= g.len) {
-        const t = d / g.len;
-        spots.push({ x: g.a[0] + (g.b[0] - g.a[0]) * t, y: g.a[1] + (g.b[1] - g.a[1]) * t - 92 });
-        break;
-      }
-      d -= g.len;
-    }
-  }
-  return spots;
-}
-
-export const GATE = { x: 960, y: 236 } as const;
-/** Where the hall writes the chapter: the scroll on the left wall. */
-export const SCROLL = { x: 60, y: 170, w: 500, h: 520 } as const;
-/** Where the hall writes your rank: the guild's banner on the right wall. */
-export const BANNER = { x: 1480, y: 120, w: 210, h: 400 } as const;
+const GATE = { x: 960, y: 236 } as const;
+/** The scroll on the left wall. */
+const SCROLL = { x: 60, y: 170, w: 500, h: 520 } as const;
+/** The guild's banner on the right wall. */
+const BANNER = { x: 1480, y: 120, w: 210, h: 400 } as const;
 
 export function paintTower(): PaintedTower {
   // ---------- helpers ----------
@@ -837,34 +814,18 @@ export function paintTower(): PaintedTower {
   }
 
   // ---------- the gate at the top of the stair ----------
-  const gateBox = { x: GATE.x - 90, y: GATE.y - 190, w: 180, h: 200 };
-  const gate = (open: boolean) => {
+  const gate = () => {
     const x = GATE.x;
     const y = GATE.y;
     let o = '';
-    if (open)
-      o += `<circle cx="${x}" cy="${y - 90}" r="190" fill="${GLOW}" class="tower__gate-glow"></circle>`;
     o += `<path d="M${x - 84} ${y} V${y - 110} Q${x - 84} ${y - 186} ${x} ${y - 186} Q${x + 84} ${y - 186} ${x + 84} ${y - 110} V${y} Z" fill="${lin(
       [
         [0, '#6A5A54'],
         [1, '#3A2E30'],
       ],
     )}" ${OUT(3.5)}></path>`;
-    o += `<path d="M${x - 62} ${y} V${y - 104} Q${x - 62} ${y - 164} ${x} ${y - 164} Q${x + 62} ${y - 164} ${x + 62} ${y - 104} V${y} Z" fill="${
-      open
-        ? rad(
-            [
-              [0, '#FFF6D6'],
-              [0.5, '#FFD36B'],
-              [1, '#C98A2A'],
-            ],
-            0.5,
-            0.7,
-            0.8,
-          )
-        : '#120C10'
-    }" ${OUT(3)}></path>`;
-    const bar = open ? '#5A3A20' : '#7A6A60';
+    o += `<path d="M${x - 62} ${y} V${y - 104} Q${x - 62} ${y - 164} ${x} ${y - 164} Q${x + 62} ${y - 164} ${x + 62} ${y - 104} V${y} Z" fill="#120C10" ${OUT(3)}></path>`;
+    const bar = '#7A6A60';
     for (let i = -2; i <= 2; i++)
       o += `<path d="M${x + i * 24} ${y} V${y - (i === 0 ? 164 : i % 2 ? 158 : 140)}" stroke="${bar}" stroke-width="7" stroke-linecap="round"></path>`;
     o += `<path d="M${x - 62} ${y - 70} H${x + 62}" stroke="${bar}" stroke-width="7"></path>`;
@@ -891,7 +852,7 @@ export function paintTower(): PaintedTower {
     defs: defs.join(''),
     back,
     stations,
-    gate: { shut: gate(false), open: gate(true), box: gateBox },
+    gate: gate(),
     front,
   };
 }
@@ -904,5 +865,5 @@ export const paintedTower = (): PaintedTower => (cached ??= paintTower());
 export function wholeTower(): string {
   const t = paintedTower();
   const stations = Object.values(t.stations).map((s) => s.svg + (s.locked ?? ''));
-  return `<defs>${t.defs}</defs>${t.back}${t.gate.shut}${stations.join('')}${t.front}`;
+  return `<defs>${t.defs}</defs>${t.back}${t.gate}${stations.join('')}${t.front}`;
 }

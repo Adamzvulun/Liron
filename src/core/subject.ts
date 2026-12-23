@@ -8,6 +8,7 @@ import type { SkillRating } from './rating/ratings.ts';
 import type { Item, Lesson } from './content/schema.ts';
 import type { RoadAnswer, RoadContext } from './road/road.ts';
 import type { LedgerAnswer, LedgerLook } from './player/ledger.ts';
+import type { PlaceId as PictureId } from './places/pictures.ts';
 
 export type { ReviewGrade, ReviewPhase, SkillRating };
 
@@ -94,6 +95,8 @@ export interface SubjectInfo {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each subject has its own state
   Hall?: ComponentType<{ api: SubjectApi<any> }>;
+  /** The pictures its hall's rooms are drawn on: the square fetches them when idle. */
+  hallPlaces?: readonly PictureId[];
 }
 
 /** A subject's road as the admin's Test tab uses it. */

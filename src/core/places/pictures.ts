@@ -28,6 +28,25 @@ export function pictureSources(place: PlaceId) {
 }
 
 /**
+ * One of a place's cut-outs (art/README.md) as the wide and the tall picture have it: its file, and
+ * its width as a share of that picture's.
+ */
+export function cutoutSources(place: PlaceId, name: string) {
+  const all: {
+    width: number;
+    height: number;
+    cutouts?: Record<string, { file: string; width: number }>;
+  }[] = places[place].pictures;
+  const of = (wide: boolean) => {
+    const picture = all.find((p) => p.width > p.height === wide) ?? all[0];
+    const cut = picture?.cutouts?.[name];
+    if (!picture || !cut) throw new Error(`places.json has no cut-out "${name}" in ${place}`);
+    return { src: url(cut), share: cut.width / picture.width };
+  };
+  return { wide: of(true), tall: of(false) };
+}
+
+/**
  * Asks for places' pictures once the page is idle, so a hall opens with its rooms already there.
  * Nothing when the browser asks to save data. Returns what calls it off.
  */
