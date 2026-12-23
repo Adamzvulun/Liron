@@ -61,7 +61,7 @@ Buttons: Show me around again · Take me there
 The square always says what to do next: under the top bar on a phone, and in Quests on a wide screen.
 
 - Each guild has a road, a story walked one step at a time.
-- The guild you practiced last comes first.
+- The first step shown is from the guild you practiced last, unless that guild has no new step for you.
 - Every building is open: go in whenever you like.
 
 ### The Notice Board
@@ -77,7 +77,7 @@ Five wares are set out each day, the same for everyone.
 
 - **For your traveler:** Gear from 60 gold up, and a dye.
 - **For your streak:** A streak shield.
-- **For your room:** Something new: furniture, a wallpaper or a floor.
+- **For your room:** Furniture, a wallpaper or a floor.
 
 - You can also buy any of them but the shield as a gift for a friend.
 

@@ -84,7 +84,7 @@
             "lede": "The square always says what to do next: under the top bar on a phone, and in Quests on a wide screen.",
             "facts": [
               "Each guild has a road, a story walked one step at a time.",
-              "The guild you practiced last comes first.",
+              "The first step shown is from the guild you practiced last, unless that guild has no new step for you.",
               "Every building is open: go in whenever you like."
             ]
           },
@@ -121,7 +121,7 @@
               },
               {
                 "title": "For your room",
-                "text": "Something new: furniture, a wallpaper or a floor."
+                "text": "Furniture, a wallpaper or a floor."
               }
             ],
             "facts": ["You can also buy any of them but the shield as a gift for a friend."],

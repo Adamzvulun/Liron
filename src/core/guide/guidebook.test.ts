@@ -46,6 +46,11 @@ describe('the Guidebook', () => {
     }
   });
 
+  it('writes curly quotes and a one-character … all over every page', () => {
+    for (const c of GUIDEBOOK.chapters)
+      expect(`${c.title} ${whole(c.id)}`).not.toMatch(/["']|\.\.\./);
+  });
+
   it('fills every page’s numbers from the code', () => {
     for (const c of GUIDEBOOK.chapters) expect(fill(whole(c.id))).not.toMatch(/[{}]/);
   });
