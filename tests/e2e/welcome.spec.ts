@@ -354,7 +354,7 @@ test('a request on its way says so, the first time and the next, and a double pr
       await button.dblclick();
       await expect.poll(() => held.length).toBe(round);
       // The status is a live region, so a screen reader reads it out wherever focus is.
-      await expect(status).toHaveText(/sending/i);
+      await expect(status).toHaveText('Sending your request…');
       await expect.poll(onScreen).toMatch(/sending/i);
       // Impatient: Enter from a field while it is still on its way.
       await form.getByLabel('Name', { exact: true }).press('Enter');
