@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { paintAvatar } from '../avatar/paint.ts';
+import { paintFigure, type FigureShapes } from '../avatar/figure.ts';
+import head from '../avatar/parts/head.json';
+import average from '../avatar/parts/average.json';
 import { DEFAULT_LOOK } from '../avatar/looks.ts';
 import {
   dayLabel,
@@ -76,7 +78,12 @@ describe('reading a friend’s card (fellowship-build.md §1 traps 3 and 4)', ()
       look: { ...look, gear: { torso: evil, head: '"><img onerror=x>', pet: 'tunic' } },
     });
     expect(card?.look).toEqual({ ...DEFAULT_LOOK, gear: {} });
-    const svg = paintAvatar(card?.look ?? DEFAULT_LOOK, { idPrefix: 'f', shadow: false });
+    const svg = paintFigure(card?.look ?? DEFAULT_LOOK, {
+      body: average,
+      head,
+      pieces: {},
+    } as unknown as FigureShapes);
+    expect(svg).toContain('<path');
     expect(svg).not.toMatch(/script|onerror|<img/);
   });
 

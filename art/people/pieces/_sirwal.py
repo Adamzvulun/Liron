@@ -20,5 +20,6 @@ def sirwal(cloth,cuff,gold=None):
             limb(thigh,[.15*w,.16*w,.14*w],cloth,id=i); limb([low[0],low[1],a.lerp(b,.6)],[.14*w,.155*w,.108],cloth,id=i)
             limb([a.lerp(b,.55),b],[.122,.116],cuff,.7)
             if gold: stripe(thigh,[.15*w,.16*w,.14*w],s)
+            return i                                  # no line round the seat, or it shows as a tab between the thighs
         return stand,sit
     return trousers(build,cloth)

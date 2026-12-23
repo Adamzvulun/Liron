@@ -19,7 +19,7 @@
   },
   "beacon": {
     "ground": "#512e24",
-    "hash": "9ecb74df7903bb5786b57fd13734b1db4343d80793a45c71b125b5403e517a9d",
+    "hash": "03d1831cfe0940a98e69d3d7de21d1c1efb14a9bc41b020b720825a45f3db360",
     "pictures": [
       {
         "boxes": {
@@ -2062,7 +2062,7 @@
   },
   "stranger-table": {
     "ground": "#aa6d3e",
-    "hash": "9ecb74df7903bb5786b57fd13734b1db4343d80793a45c71b125b5403e517a9d",
+    "hash": "03d1831cfe0940a98e69d3d7de21d1c1efb14a9bc41b020b720825a45f3db360",
     "pictures": [
       {
         "file": "stranger-table-1200.avif",
