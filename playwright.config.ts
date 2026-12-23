@@ -18,6 +18,7 @@ export const PHONE_SPECS = [
   'city-speed',
   'city',
   'corner-room',
+  'dialog-focus',
   'dialogs-short',
   'fellowship',
   'forced-colors',
