@@ -439,7 +439,7 @@ test.describe('friends in the square (task 3.3)', () => {
     const basma = page.getByRole('link', { name: 'Basma, a friend: visit their house' });
     await expect(basma).toBeVisible();
     await expect(page.locator('.city__friend')).toHaveCount(2);
-    await basma.click({ force: true }); // the square's sprites never stand still
+    await basma.click();
     await expect(page).toHaveURL(new RegExp(`/house/visit/${BASMA}$`));
   });
 

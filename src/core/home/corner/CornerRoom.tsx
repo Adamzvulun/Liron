@@ -1,16 +1,18 @@
 // Your House seen from the corner (#1015, ADR 0069), shown at /house?view=corner: look only,
 // with today's saved room. The walls, the floor and the furniture are pictures laid on the grid's
-// stage, the figure walks where you tap, around the furniture, and the view follows it.
+// stage, the figure walks where you tap, around the furniture, with its pet behind it, and the
+// view follows it. walk.ts says where everything is; here it is put on the page.
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { Avatar } from '../../avatar/Avatar.tsx';
+import { Figure } from '../../avatar/Figure.tsx';
+import { paintPet } from '../../avatar/figure.ts';
 import type { Look } from '../../avatar/looks.ts';
 import { AVATAR_BOX } from '../../avatar/paint.ts';
+import { shapes } from '../../avatar/shapes.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Reload } from '../../ui/Reload.tsx';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
 import { parseLayout, ROOM, STARTER, type Layout } from '../layout.ts';
 import { findPath, type Cell } from '../path.ts';
-import type { Pt } from '../projection.ts';
 import { cellAt, floorPoint } from './grid.ts';
 import {
   FLOOR_OUTLINE,
@@ -22,12 +24,23 @@ import {
   withFigure,
   type Drawn,
 } from './pictures.ts';
-import { advance, afterStep, SPEED, viewBoxFor } from './view.ts';
+import { viewBoxFor } from './view.ts';
+import {
+  advance,
+  ahead,
+  arrive,
+  FIGURE,
+  pose,
+  standing,
+  UNIT,
+  walkTo,
+  type Pose,
+  type Walk,
+} from './walk.ts';
 import './corner-room.css';
 
-const feet = ([c, r]: Pt) => floorPoint(c + 0.5, r + 0.5);
-/** The figure's size on the stage: about a fifth of the view's height. */
-const FIGURE = 0.75;
+/** Puts the middle of the avatar box's ground at the group's own 0,0. */
+const STOOD = `translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE}) scale(${FIGURE})`;
 /** The lamp's light, across. */
 const POOL = 520;
 
@@ -41,6 +54,16 @@ const STEPS: Record<string, Cell> = {
   a: [-1, 0],
   d: [1, 0],
 };
+
+/** What of a pose is drawn by React, not set on the elements frame by frame. */
+const drawnAs = ({ at, side, flip, pet }: Pose) => ({
+  on: [Math.round(at[0]), Math.round(at[1])] as const,
+  petOn: [Math.round(pet.at[0]), Math.round(pet.at[1])] as const,
+  facing: { side, flip },
+  petFacing: { side: pet.side, flip: pet.flip },
+  // Farther from the eye than the figure: on a shared square it is drawn first.
+  petBehind: pet.at[0] + pet.at[1] < at[0] + at[1],
+});
 
 export function CornerRoom({
   onLoad,
@@ -79,67 +102,112 @@ export function CornerRoom({
 
   const svg = useRef<SVGSVGElement>(null);
   const figure = useRef<SVGGElement>(null);
-  const walk = useRef<{ at: Pt; path: readonly Cell[]; frame: number }>({
-    at: ROOM.door,
-    path: [],
-    frame: 0,
-  });
+  const pet = useRef<SVGGElement>(null);
+  const shadow = useRef<SVGEllipseElement>(null);
+  const petShadow = useRef<SVGEllipseElement>(null);
+  const walk = useRef<Walk>(standing(ROOM.door));
+  const frame = useRef(0);
   // The square you are on, or walking to.
   const [to, setTo] = useState<Cell>(ROOM.door);
-  // The square the figure is on now, also mid-walk: what it goes behind and in front of.
-  const [on, setOn] = useState<Cell>(ROOM.door);
+  // What of the walk React draws: the squares the figure and the pet are on now, for what they go
+  // behind and in front of, and which way each faces. Set only when one of them changes.
+  const [seen, setSeen] = useState(() => drawnAs(pose(standing(ROOM.door))));
+  const last = useRef(JSON.stringify(seen));
 
   // Set on the elements themselves: a frame of walking draws nothing else again.
   const show = () => {
     const el = svg.current;
-    if (!el) return;
-    const [x, y] = feet(walk.current.at);
-    figure.current?.setAttribute('transform', `translate(${x} ${y})`);
-    const [c = 0, r = 0] = walk.current.at.map(Math.round);
-    // The same cell kept: nothing is drawn again until the figure reaches another square.
-    setOn((was) => (was[0] === c && was[1] === r ? was : [c, r]));
+    const p = pose(walk.current);
+    if (!el) return p.moving;
     const { width, height } = el.getBoundingClientRect();
+    const [x, y] = floorPoint(p.at[0] + 0.5, p.at[1] + 0.5);
     el.setAttribute('viewBox', viewBoxFor([x, y - 100], width, height, ROOM_BOX).join(' '));
+    el.toggleAttribute('data-walking', p.moving);
+    figure.current?.setAttribute('transform', `translate(${x} ${y + p.bob})`);
+    shadow.current?.setAttribute('transform', `translate(${x} ${y}) scale(${UNIT})`);
+    // A figure still painted the other way round gets its limbs in the next frame, which runs
+    // before the repaint is shown; standing, a repaint is the rest pose already.
+    if (figure.current?.dataset.facing === `${p.side} ${p.flip}`)
+      for (const [part, transform] of Object.entries(p.limbs))
+        figure.current
+          .querySelector(`[data-part="${part}"] > g`)
+          ?.setAttribute('transform', transform);
+    const [px, py] = floorPoint(p.pet.at[0] + 0.5, p.pet.at[1] + 0.5);
+    // The hop lifts the pet alone: its shadow stays on the floor under it.
+    pet.current?.setAttribute('transform', `translate(${px + p.pet.beside} ${py - p.pet.hop})`);
+    petShadow.current?.setAttribute(
+      'transform',
+      `translate(${px + p.pet.beside} ${py}) scale(${UNIT})`,
+    );
+    const next = drawnAs(p);
+    const key = JSON.stringify(next);
+    if (key !== last.current) {
+      last.current = key;
+      setSeen(next);
+    }
+    return p.moving;
+  };
+
+  const stop = () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+  };
+  // Frames run only while someone walks in a tab that is looked at.
+  const run = () => {
+    if (frame.current || document.hidden || !pose(walk.current).moving) return;
+    let before: number | null = null;
+    const step = (now: number) => {
+      walk.current = advance(walk.current, before === null ? 0 : now - before);
+      before = now;
+      frame.current = show() ? requestAnimationFrame(step) : 0;
+    };
+    frame.current = requestAnimationFrame(step);
   };
 
   useEffect(() => {
-    const state = walk.current;
     show();
-    const observer = new ResizeObserver(show);
-    if (svg.current) observer.observe(svg.current);
+    run();
+    const resized = new ResizeObserver(show);
+    if (svg.current) resized.observe(svg.current);
+    const shownOrHidden = () => (document.hidden ? stop() : run());
+    document.addEventListener('visibilitychange', shownOrHidden);
     return () => {
-      observer.disconnect();
-      cancelAnimationFrame(state.frame);
-      state.frame = 0;
+      resized.disconnect();
+      document.removeEventListener('visibilitychange', shownOrHidden);
+      stop();
     };
+    // `show`, `run` and `stop` read refs alone, so those of the first render with a room serve.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout]);
 
   const go = (cell: Cell) => {
     if (!layout) return;
-    const state = walk.current;
-    const from = state.path[0] ?? (state.at as Cell);
-    const path = findPath(walkable(layout), from, cell);
+    const path = findPath(walkable(layout), ahead(walk.current), cell);
     if (!path) return;
     setTo(cell);
+    walk.current = walkTo(walk.current, path);
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      state.at = cell;
-      state.path = [];
-      show();
-      return;
+      walk.current = arrive(walk.current);
+      stop();
     }
-    state.path = afterStep(state.path, path);
-    if (state.frame) return;
-    let last: number | null = null;
-    const step = (now: number) => {
-      // A tab that was away doesn't leap: at most a tenth of a second at once.
-      const passed = last === null ? 0 : Math.min(now - last, 100);
-      last = now;
-      Object.assign(state, advance(state.at, state.path, (SPEED * passed) / 1000));
-      show();
-      state.frame = state.path.length ? requestAnimationFrame(step) : 0;
-    };
-    state.frame = requestAnimationFrame(step);
+    show();
+    run();
   };
+
+  // The pet is painted apart from the figure, a square behind, once its shapes are in.
+  const petId = look.gear.pet;
+  const [petIn, setPetIn] = useState('');
+  useEffect(() => {
+    let live = true;
+    if (petId) void shapes.load([petId]).then(() => live && setPetIn(petId));
+    return () => {
+      live = false;
+    };
+  }, [petId]);
+  const petArt =
+    petId && (petIn === petId || shapes.ready([petId]))
+      ? paintPet(look, shapes.piece(petId), seen.petFacing)
+      : '';
 
   const tap = (e: MouseEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -160,8 +228,10 @@ export function CornerRoom({
     e.preventDefault();
     // No room to walk in yet: the walk would be cut off as the room arrives.
     if (!layout) return;
+    // A held key keeps only just ahead of the figure, so letting go stops it there.
+    const from = e.repeat ? ahead(walk.current) : to;
     // A square off the floor or taken has no way to it, so nothing happens.
-    go([to[0] + d[0], to[1] + d[1]]);
+    go([from[0] + d[0], from[1] + d[1]]);
   };
 
   const scene = layout && roomScene(layout);
@@ -197,7 +267,9 @@ export function CornerRoom({
       height={height}
     />
   );
-  const order = scene ? withFigure(scene.standing, on) : [];
+  const order = scene
+    ? withFigure(scene.standing, seen.on, petId ? seen.petOn : undefined, seen.petBehind)
+    : [];
   // One path, so shadows that cross are no darker; none for a picture that isn't there.
   const shadows = scene?.standing
     .flatMap((p) => (p.shadow && pictures[p.href] ? [p.shadow] : []))
@@ -244,30 +316,69 @@ export function CornerRoom({
               opacity={scene.light ? 1 : 0}
             />
             {scene.hung.map(piece)}
-            {order.flatMap((p) => (p?.flat ? [piece(p)] : []))}
+            {order.flatMap((p) => (p && p !== 'pet' && p.flat ? [piece(p)] : []))}
             <clipPath id="corner-floor">
               <polygon points={FLOOR_OUTLINE} />
             </clipPath>
             {shown && shadows && (
               <path d={shadows} clipPath="url(#corner-floor)" fill="#2a1810" fillOpacity={0.22} />
             )}
-            {order.map((p) =>
-              p ? (
-                !p.flat && piece(p)
-              ) : (
-                <g key="figure" ref={figure} visibility={ready ? undefined : 'hidden'}>
+            {/* The figure's own, which stays on the floor while the figure rises and falls. No clip:
+                it would move with the ellipse's transform, and the figure keeps to the floor. */}
+            <ellipse
+              ref={shadow}
+              data-shadow=""
+              visibility={shown ? undefined : 'hidden'}
+              cx={4}
+              cy={4}
+              rx={66}
+              ry={14}
+              fill="#2a1810"
+              fillOpacity={0.3}
+            />
+            {petId && (
+              <ellipse
+                ref={petShadow}
+                data-pet-shadow=""
+                visibility={shown && petArt ? undefined : 'hidden'}
+                cx={4}
+                cy={4}
+                rx={38}
+                ry={9}
+                fill="#2a1810"
+                fillOpacity={0.3}
+              />
+            )}
+            {order.map((p) => {
+              if (p === 'pet')
+                return (
+                  <g key="pet" ref={pet} data-pet="" visibility={ready ? undefined : 'hidden'}>
+                    <g transform={STOOD} dangerouslySetInnerHTML={{ __html: petArt }} />
+                  </g>
+                );
+              if (p) return !p.flat && piece(p);
+              return (
+                <g
+                  key="figure"
+                  ref={figure}
+                  data-facing={`${seen.facing.side} ${seen.facing.flip}`}
+                  visibility={ready ? undefined : 'hidden'}
+                >
                   <g
                     transform={`translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE})`}
                   >
-                    <Avatar
+                    <Figure
                       look={look}
+                      {...seen.facing}
+                      shadow={false}
+                      pet={false}
                       width={AVATAR_BOX.width * FIGURE}
                       height={(AVATAR_BOX.height + 10) * FIGURE}
                     />
                   </g>
                 </g>
-              ),
-            )}
+              );
+            })}
           </svg>
         )}
       </div>
