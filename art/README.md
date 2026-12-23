@@ -28,6 +28,8 @@ The Arena and the Notice Board's wall have no stations: the app lays only its bo
 
 In the Tower's lamp room (`lamp`) the great lamp is lit, the Radio Room's door is shut under its padlock and the spark over it is off; `boxes` covers each thing as above. Its `cutouts` have the courtyard's form, one for each thing that changes: `open`, on `doorway`, the door open and the padlock gone, for as long as that station isn't locked; `spark`, on `spark`, the spark lit, for a station that is on the air; and `light`, on `light`, the great lamp at full strength with a glow around it, for the beacon relit. Each can be laid alone, and all three in any order: only the clear edges of `open` and `spark` overlap. The end of the spark's glow falls on the door's stone arch, never on the door itself. `radio`, where its sign hangs, is a little above the door's foot.
 
+The Market (`market`) has no stations: only the wares' board lies over it, in the middle. The stalls, the cloth rail and the goods stand above and beside that board, so start it no higher than 31% of the screen's height on a computer (the goods and the cloth rail end at 335 of 1080 pixels) and 40% on a phone (they end at 650 of 1688, the picture cropped from the middle). On a laptop the board covers part of the two upper stalls. A phone's list is longer than the screen: keep the picture as tall as the screen, behind the scrolling list, or it is stretched over the whole page. The street is in daylight, so cream words never stand on it without a board, the loading and failed lines included.
+
 **After any edit to an `art/*.py` file, redraw every place listed in `places.json`** (and after one to `toon.py`, the people too, below). `tests/places-pictures.test.ts` compares the hashes and fails until you do.
 
 Your House from the corner has its own command, which takes no name and draws the walls for every wallpaper, the floor for every floor style and the lamp's light into `src/assets/corner/`:
@@ -94,6 +96,7 @@ Colors of its own are `PLACES` in the script, written as in `model.py`, each `co
 | `inn_rooms.py` | the Caravanserai's two rooms |
 | `tower_rooms.py` | the Signal Tower's two rooms |
 | `yards.py` | the Arena from inside and the Notice Board's wall |
+| `market.py` | the Market |
 | `places.py`, `toon.py` | the buildings; the model kit and camera |
 | `ink.py` | inks and colors the render |
 | `corner/draw.py` | the command for Your House from the corner |
