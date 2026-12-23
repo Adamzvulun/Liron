@@ -39,6 +39,41 @@ export interface ScheduledReview {
 
 const toJson = (value: object): StoredCard => JSON.parse(JSON.stringify(value)) as StoredCard;
 
+/** FSRS's own number fields of a card. Anything else a stored card holds is left alone. */
+const NUMBERS = [
+  'stability',
+  'difficulty',
+  'elapsed_days',
+  'scheduled_days',
+  'learning_steps',
+  'reps',
+  'lapses',
+  'state',
+] as const;
+
+/** A scheduled card is whole when its numbers are numbers and it has a due date. */
+function isWhole(card: Card): boolean {
+  return !Number.isNaN(card.due.getTime()) && NUMBERS.every((key) => Number.isFinite(card[key]));
+}
+
+/**
+ * The next review of a stored card, or null when it can't be read: it then starts over as new,
+ * rather than failing every later save of its item (review, 2026-11-15).
+ */
+function reschedule(card: Card, now: Date, rating: Grade) {
+  // FSRS's four states; it has no error of its own for any other.
+  if (![0, 1, 2, 3].includes(card.state)) return null;
+  // A clock set back can date an answer before the card's last review. It counts as given at that
+  // review, so the card keeps its history.
+  const last = new Date(card.last_review ?? now);
+  try {
+    const result = scheduler.next(card, last > now ? last : now, rating);
+    return isWhole(result.card) ? result : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Schedules the next review of an item, from its stored card (or null if it's new). */
 export function scheduleReview(
   stored: StoredCard | null,
@@ -47,16 +82,8 @@ export function scheduleReview(
 ): ScheduledReview {
   const rating = GRADES[grade];
   if (rating === undefined) throw new RangeError(`Unknown grade: ${String(grade)}`);
-  const card = stored ? (stored as unknown as Card) : createEmptyCard(now);
-  let result;
-  try {
-    result = scheduler.next(card, now, rating);
-  } catch (e) {
-    // A stored card FSRS can't read (no state, no stability) would fail every later save of
-    // its item; it starts over as new instead (review, 2026-11-15).
-    if (!stored) throw e;
-    result = scheduler.next(createEmptyCard(now), now, rating);
-  }
+  const fresh = () => scheduler.next(createEmptyCard(now), now, rating);
+  const result = (stored && reschedule(stored as unknown as Card, now, rating)) || fresh();
   return {
     due: result.card.due,
     phase: PHASES[result.card.state] ?? 'review',

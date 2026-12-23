@@ -21,9 +21,21 @@ describe('the Market’s labels', () => {
     expect(wareName({ id: 'streak-shield' })).toBe('Streak shield');
   });
 
+  it('says what the streak shield does and how many can be held', () => {
+    expect(wareNote(ware({ id: 'streak-shield', kind: 'functional', slot: null }))).toBe(
+      'Saves your streak on a missed day. Hold up to 2.',
+    );
+  });
+
   it('says what a piece of gear is, and calls a pet a companion', () => {
     expect(wareNote(ware({}))).toBe('Common · head');
     expect(wareNote(ware({ id: 'fennec', slot: 'pet', rarity: 'rare' }))).toBe('Rare · companion');
+  });
+
+  it('says what a dye does', () => {
+    expect(wareNote(ware({ id: 'rose-dye', kind: 'color', slot: null }))).toBe(
+      'Dyes your traveler’s tunic.',
+    );
   });
 
   it('names furniture, and says whether it stands in the room or hangs on the wall (#443)', () => {

@@ -2,7 +2,7 @@
 
 How to add a third guild to Waymark, written from the subject contract ([ADR 0019](../decisions/0019-subject-contract.md)) and from how the Signal Tower and the Caravanserai were actually built (task 4.5, #337). Follow it top to bottom. Where a step forces a change in `src/core/`, the kit has a gap; the gaps known today are listed at the end, and fixing them is part of building the third hall.
 
-**Adam picks the subject.** Nothing here starts until he has (PLAN.md, 4.5's gate).
+**Adam picks the subject.** Nothing here starts until he has ([LATER](LATER.md), task 4.5).
 
 ## 1. Decide, and write it down
 
@@ -46,7 +46,7 @@ One migration per change, each with its own version prefix (`supabase/migrations
 - **Event kinds** (`subject_event_kinds`): every event the subject reports, with a daily cap. Any other kind is ignored. A numbered trial `trial-N` gets its `requires` (trial N−1) by itself.
 - **Contract templates** (`contract_templates`), as in `contracts.json`. Use `requires_kind` for a drill that opens late, and `tier: 1` for the master contracts after the finale (ADR 0048).
 - **Rank gear and achievements:** `items` with a `rank` or `trial` milestone, and `achievements` with an `events` condition. Both are mirrored in `content/core/items.json` and `achievements.json`. Each piece of gear needs its art in `src/core/avatar/paint.ts` and its name in `looks.ts`.
-- Test it with PGlite (`supabase/tests/`), against the shim (`supabase-shim.sql`).
+- Test it with PGlite (`supabase/tests/`): `preparedDatabase()` gives the migrations on the shim (`supabase-shim.sql`).
 
 ## 6. The road
 
@@ -74,7 +74,7 @@ Its tests walk from the first step to the last, with one open next step at every
 
 ## 9. Before the PR
 
-The usual checks (WORKFLOW.md): `tsc -b`, eslint, prettier, vitest (also with `TZ=UTC`), and `npm run e2e` (the whole Playwright suite, then the `@timing` tests alone). Each hall gets an e2e spec for its first chapter, using `signedIn(page, …, state)` from `tests/e2e/fake-supabase.ts`.
+The usual checks ([CI](CI.md#locally)), and `tests/e2e/accessibility.spec.ts` with the new screens added to it: GitHub leaves that one out on a pull request into `dev`. Each hall gets an e2e spec for its first chapter, using `signedIn(page, …, state)` from `tests/e2e/fake-supabase.ts`.
 
 ## Known gaps: where `src/core/` still names the two halls
 

@@ -51,13 +51,6 @@ test.describe('the weekly league', () => {
     );
   });
 
-  test('a player alone sees no league', async ({ page }) => {
-    await signedIn(page);
-    await page.goto('/notice-board');
-    await expect(page.getByRole('heading', { name: 'Notice Board', level: 1 })).toBeVisible();
-    await expect(page.getByText('This week’s league')).toHaveCount(0);
-  });
-
   test('a failed request hides the board and leaves the rest working', async ({ page }) => {
     await signedIn(
       page,

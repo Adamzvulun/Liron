@@ -90,15 +90,20 @@
 .city--pan .hud__compass {
   display: block;
   min-width: 0;
+  /* The line's height, held before it arrives, one line or two (#1127). */
+  min-height: 44px;
 }
 
 .city--pan .hud__compassline {
   display: -webkit-box;
-  /* One line sits in the middle of the 44-pixel button; two make it taller. */
-  padding: 9px 10px;
-  line-height: 19px;
+  /* Two lines fit inside the 44-pixel button, and one sits in its middle. 18.5 rather than 19
+     keeps a single line on the same pixels as before. */
+  padding: 0 10px;
+  line-height: 18.5px;
   white-space: normal;
   -webkit-box-orient: vertical;
+  -webkit-box-pack: center; /* Safari */
+  align-content: center; /* Chromium, which lays a clamped box out as a block */
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }

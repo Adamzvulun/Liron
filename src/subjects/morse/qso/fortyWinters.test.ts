@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { SubjectApi } from '../../../core/subject.ts';
 import { MORSE_CHARS } from '../code.ts';
 import { parseProgress } from '../lesson/progress.ts';
 import {
@@ -6,10 +7,12 @@ import {
   choicesFor,
   FINALE_MESSAGES,
   FINALE_STORY,
+  FINALE_XP,
   finaleOpen,
   finalePassed,
   finaleResult,
   pickMessage,
+  reportFinale,
   REPLY_DIT_MS,
 } from './fortyWinters.ts';
 
@@ -70,5 +73,25 @@ describe('Forty Winters, the Morse capstone', () => {
     const after = applyFinale(p, pass);
     expect(finalePassed(after)).toBe(true);
     expect(applyFinale(after, pass)).toBe(after);
+  });
+});
+
+describe('saving an attempt at Forty Winters', () => {
+  it('pays the pass and its event once, any other try a little', async () => {
+    const saveSession = vi.fn<SubjectApi['saveSession']>().mockResolvedValue(undefined);
+    const api = { saveSession } as unknown as SubjectApi;
+    const before = parseProgress({});
+    const pass = finaleResult(first, right, { text: first.reply, ditMs: 60 });
+    const fail = { ...pass, passed: false };
+    const after = applyFinale(before, pass);
+    await reportFinale(api, before, before, fail, 90);
+    await reportFinale(api, before, after, pass, 120);
+    await reportFinale(api, after, after, pass, 60);
+    expect(saveSession.mock.calls.map(([s]) => [s.xp, s.minutes, s.events])).toEqual([
+      [FINALE_XP.try, 1.5, []],
+      [FINALE_XP.pass, 2, [{ kind: 'trial-forty-winters' }]],
+      [FINALE_XP.try, 1, []],
+    ]);
+    expect([FINALE_XP.try, FINALE_XP.pass]).toEqual([10, 120]);
   });
 });

@@ -52,7 +52,7 @@ test('the HUD shows the streak and today’s goal, and the goal can change', asy
   await expect(page.getByRole('button', { name: /^Daily goal/ })).toBeFocused();
   // The hourglass is the goal's one home (ADR 0068): Settings has nothing to set it with.
   await page.getByRole('link', { name: 'Settings' }).click();
-  const settings = page.getByRole('group', { name: 'Settings' });
+  const settings = page.getByRole('region', { name: 'Settings' });
   await expect(settings.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expect(settings.getByText(/daily goal|minutes a day/i)).toHaveCount(0);
   await expect(settings.getByRole('button', { name: 'Change', exact: true })).toHaveCount(0);
@@ -134,6 +134,7 @@ test('settings are a page of their own: change your name, and go back to the squ
   const name = page.getByLabel('Your name');
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeFocused();
+  await page.getByRole('button', { name: 'Name', exact: true }).click();
   // Nothing of the square is drawn behind it: that is what a phone couldn't hold.
   await expect(page.locator('.city__view')).toHaveCount(0);
   await name.fill('  Adam   Z ');
@@ -386,15 +387,6 @@ test('a phone held sideways sees the square, not the quests over it (2026-11-15)
   await expect(page.getByRole('link', { name: /Notice Board/ })).toBeVisible();
 });
 
-test('on a phone, the settings button still takes a whole thumb (WCAG 2.5.5)', async ({ page }) => {
-  test.skip(test.info().project.name !== 'phone', 'the slim top bar is the phone’s');
-  await signedIn(page);
-  await page.goto('/');
-  const gear = await page.getByRole('link', { name: 'Settings' }).boundingBox();
-  expect(gear?.width).toBeGreaterThanOrEqual(44);
-  expect(gear?.height).toBeGreaterThanOrEqual(44);
-});
-
 test('on the narrowest phone, the top bar and the dock fit: chips on one line, the gear and Market on screen', async ({
   page,
 }) => {
@@ -413,6 +405,9 @@ test('on the narrowest phone, the top bar and the dock fit: chips on one line, t
   expect((bar?.x ?? 999) + (bar?.width ?? 0)).toBeLessThanOrEqual(320);
   const gear = await page.getByRole('link', { name: 'Settings' }).boundingBox();
   expect((gear?.x ?? 999) + (gear?.width ?? 0)).toBeLessThanOrEqual(320);
+  // A whole thumb, even here (WCAG 2.5.5).
+  expect(gear?.width).toBeGreaterThanOrEqual(44);
+  expect(gear?.height).toBeGreaterThanOrEqual(44);
   for (const chip of await page.locator('.hud__chip').all()) {
     expect((await chip.boundingBox())?.height).toBeLessThan(40);
   }
@@ -436,41 +431,4 @@ test('on the narrowest phone, a long-time player’s purse wraps and keeps the g
     expect((box?.x ?? 999) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-});
-
-test('Settings say which services are switched on (#316)', async ({ page }) => {
-  await signedIn(page);
-  let asked = 0;
-  let answer: object = { say: false, talk: false, radio: false, voice: false };
-  await page.route('**/api/services', (route) => {
-    asked++;
-    expect(route.request().headers().authorization).toMatch(/^Bearer \S+/);
-    return route.fulfill({ json: answer });
-  });
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Settings' }).click();
-  const settings = page.getByRole('group', { name: 'Settings' });
-  // A site with no keys says so, for each service by the name its station uses.
-  for (const name of ['Sit and talk', 'Say it', 'Radio operators', 'Regulars’ voices']) {
-    await expect(settings.getByText(`${name}: not set up on this site`)).toBeVisible();
-  }
-  // Leaving and coming back doesn't ask again.
-  await page.getByRole('link', { name: 'Back to the square' }).click();
-  await page.getByRole('link', { name: 'Settings' }).click();
-  await expect(settings.getByText('Sit and talk: not set up on this site')).toBeVisible();
-  expect(asked).toBe(1);
-
-  answer = { say: true, talk: true, radio: true, voice: true };
-  await page.reload();
-  await expect(settings.getByText('Sit and talk: ready')).toBeVisible();
-  await expect(settings.getByText('Radio operators: ready')).toBeVisible();
-  await expect(settings.getByText('Regulars’ voices: ready')).toBeVisible();
-});
-
-test('Settings say so when the services can’t be checked', async ({ page }) => {
-  await signedIn(page);
-  await page.route('**/api/services', (route) => route.fulfill({ status: 502, json: {} }));
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Settings' }).click();
-  await expect(page.getByText('Couldn’t check right now.')).toBeVisible();
 });

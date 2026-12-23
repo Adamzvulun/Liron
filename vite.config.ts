@@ -1,5 +1,5 @@
 import type { Plugin } from 'vite';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -60,9 +60,12 @@ export default defineConfig({
     },
   },
   test: {
-    // The database tests build every migration before their first test: 3 to 7 s, but over 10 (the
-    // default) on one slow CI runner (2026-12-22, #1059).
+    // The database tests' first file builds every migration for all of them (the rest wait for it):
+    // that took 3 to 7 s a file before #1114, over 10 (the default) on one slow CI runner (#1059).
     hookTimeout: 30_000,
+    globalSetup: ['supabase/tests/globalSetup.ts'],
+    // SQL isn't imported, so watch mode has to be told that a change to it matters.
+    forceRerunTriggers: [...configDefaults.forceRerunTriggers, '**/supabase/**/*.sql'],
     include: ['src/**/*.test.{ts,tsx}', 'supabase/tests/**/*.test.ts', 'tests/**/*.test.ts'],
     // `npm run coverage` (ADR 0030): a report to read, not a gate.
     coverage: {
