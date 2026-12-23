@@ -20,7 +20,7 @@ Painted with CSS gradients only: no images, no SVG files, nothing to download. E
 
 | Class | Material | Base | Pattern | Used by |
 |---|---|---|---|---|
-| `ground--wood` | Dark walnut boards | `#2a1a10` to `#3a2416` | plank seams every ~96 px, a darker line 2 px wide; faint grain | **The default** (on `body`, replacing the gradient), the Notice Board's wall, Your House |
+| `ground--wood` | Dark walnut boards | `#2a1a10` to `#3a2416` | plank seams every ~96 px, a darker line 2 px wide; faint grain | **The default** (on `body`, replacing the gradient), Your House |
 | `ground--stone` | The tower's flagstones | `#3b342d` to `#2c2620` | coursed blocks ~120 × 56 px with thin mortar lines `#1f1a16`; one brass inlay line under the painting | The Signal Tower and all its stations |
 | `ground--earth` | The courtyard's packed earth and tile | `#5a3d27` to `#44301f` | square tiles ~72 px set diagonally, seams lighter (`#6d4c31`) | The Caravanserai and all its stations |
 | `ground--cobble` | Street cobbles at dusk | `#4a3c33` to `#352a24` | offset rounded setts ~44 px via two radial-gradient layers | The Market, the square's letterbox edges, "Lost?" and error screens |
