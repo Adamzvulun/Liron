@@ -78,3 +78,87 @@ test('there is no layer for the room, and the way back leads to the house', asyn
   await expect(page).toHaveURL(/\/house$/);
   await expect(page.locator('.room__stage')).toBeVisible();
 });
+
+test('a room that can’t be read shows the plain walls and floor', async ({ page }) => {
+  await signedIn(page);
+  await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto('/house?view=corner');
+  const images = scene(page).locator('> image');
+  await expect(images.nth(0)).toHaveAttribute('href', /floor-planks/);
+  await expect(images.nth(1)).toHaveAttribute('href', /walls-plaster/);
+});
+
+test('with reduced motion the figure is on the new square at once', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await page.getByRole('group', { name: /^Your room, seen/ }).focus();
+  await page.keyboard.press('ArrowRight');
+  // Read once, without waiting: a walk would still be on its way.
+  const [x, y] = floorPoint(1.5, 4.5);
+  expect(await scene(page).locator('> g').getAttribute('transform')).toBe(`translate(${x} ${y})`);
+});
+
+test('an arrow pressed while the room loads does nothing', async ({ page }) => {
+  await signedIn(page);
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route('**/rest/v1/rpc/my_home', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto('/house?view=corner');
+  await page.getByRole('group', { name: /^Your room, seen/ }).press('ArrowRight');
+  arrive();
+  await expect(scene(page)).toHaveAttribute('data-at', '0,4');
+});
+
+test('a direct visit waits for the profile, without showing the old house', async ({ page }) => {
+  await signedIn(page);
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route('**/rest/v1/profiles*', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto('/house?view=corner');
+  await expect(page.getByText('Opening the doors…')).toBeVisible();
+  await expect(page.locator('.place-screen')).toHaveCount(0);
+  arrive();
+  await expect(scene(page)).toBeVisible();
+});
+
+test('a picture that fails to load is hidden, and the room can still be walked', async ({
+  page,
+}) => {
+  await page.route('**/assets/walls-*.avif', (route) => route.abort());
+  await open(page);
+  const images = scene(page).locator('> image');
+  await expect(images.nth(1)).toHaveAttribute('visibility', 'hidden');
+  await expect(images.nth(0)).not.toHaveAttribute('visibility', 'hidden');
+  await expect(scene(page).locator('> g')).not.toHaveAttribute('visibility', 'hidden');
+  await expect(page.getByText('Opening the doors…')).toHaveCount(0);
+  await page.getByRole('group', { name: /^Your room, seen/ }).press('ArrowRight');
+  await expect(scene(page)).toHaveAttribute('data-at', '1,4');
+});
+
+test('the figure waits for the walls, and there are words meanwhile', async ({ page }) => {
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route('**/assets/walls-*.avif', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await open(page);
+  await expect(page.getByText('Opening the doors…')).toBeVisible();
+  await expect(scene(page).locator('> g')).toHaveAttribute('visibility', 'hidden');
+  arrive();
+  await expect(scene(page).locator('> g')).not.toHaveAttribute('visibility', 'hidden');
+  await expect(page.getByText('Opening the doors…')).toHaveCount(0);
+});
+
+test('the title takes focus on arrival without a ring', async ({ page }) => {
+  await open(page);
+  const title = page.getByRole('heading', { name: 'Your House' });
+  await expect(title).toBeFocused();
+  await expect(title).toHaveCSS('outline-style', 'none');
+});

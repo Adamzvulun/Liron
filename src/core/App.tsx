@@ -725,12 +725,20 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     );
   }
   // Your House from the corner (#1015), look only, until it takes the house's place (#1029).
-  if (place === 'house' && state.profile && new URLSearchParams(query).get('view') === 'corner') {
+  // While the profile is on its way it waits, so the old house isn't shown first; if the records
+  // can't be read, the old house says so.
+  if (
+    place === 'house' &&
+    player &&
+    (state.profile || !state.error) &&
+    new URLSearchParams(query).get('view') === 'corner'
+  ) {
+    const opening = <p className="place__loading">Opening the doors…</p>;
     return (
       <>
         <PlaceBoundary key="corner">
-          <Suspense fallback={<p className="place__loading">Opening the doors…</p>}>
-            <CornerRoom onLoad={readHome} look={state.profile.avatar} />
+          <Suspense fallback={opening}>
+            {state.profile ? <CornerRoom onLoad={readHome} look={state.profile.avatar} /> : opening}
           </Suspense>
         </PlaceBoundary>
         {celebrations}

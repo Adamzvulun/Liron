@@ -1,4 +1,4 @@
-// Where the six wall places of a saved room are in the corner view (docs/game/the-home.md §2):
+// Where the six wall places of a saved room are in the corner view (docs/game/the-home.md §3):
 // the three left of the window on the left wall, the three right of it on the right wall, each
 // keeping its number. The window and the door are in the walls' pictures (art/corner/draw.py).
 import type { Pt } from '../projection.ts';

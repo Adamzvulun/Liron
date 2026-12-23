@@ -137,11 +137,25 @@ export function CornerRoom({
     const d = STEPS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
     if (!d) return;
     e.preventDefault();
+    // No room to walk in yet: the walk would be cut off as the room arrives.
+    if (!layout) return;
     const next: Cell = [to[0] + d[0], to[1] + d[1]];
     if (onFloor(...next)) go(next);
   };
 
   const scene = layout && roomScene(layout);
+  // Each picture by its address: in (true) or failed (false). A failed one is hidden, or the
+  // browser stretches its broken-picture icon over the room.
+  const [pictures, setPictures] = useState<Record<string, boolean>>({});
+  const picture = (href: string) => ({
+    href,
+    'aria-hidden': true,
+    visibility: pictures[href] === false ? 'hidden' : undefined,
+    onLoad: () => setPictures((all) => ({ ...all, [href]: true })),
+    onError: () => setPictures((all) => ({ ...all, [href]: false })),
+  });
+  // The figure waits for the walls and the floor, so it never stands in the dark.
+  const ready = !!scene && scene.floor in pictures && scene.walls in pictures;
   const [boxX, boxY, boxW, boxH] = ROOM_BOX;
 
   return (
@@ -160,20 +174,24 @@ export function CornerRoom({
         tabIndex={0}
         onKeyDown={key}
       >
+        {!ready && (
+          <p className="place__loading corner__loading" role="status">
+            Opening the doors…
+          </p>
+        )}
         {scene && (
           <svg ref={svg} className="corner__scene" data-at={to.join(',')} onClick={tap}>
-            <image href={scene.floor} x={boxX} y={boxY} width={boxW} height={boxH} />
-            <image href={scene.walls} x={boxX} y={boxY} width={boxW} height={boxH} />
+            <image {...picture(scene.floor)} x={boxX} y={boxY} width={boxW} height={boxH} />
+            <image {...picture(scene.walls)} x={boxX} y={boxY} width={boxW} height={boxH} />
             <image
-              className="corner__light"
-              href={GLOW}
+              {...picture(GLOW)}
               x={(scene.light?.[0] ?? 0) - POOL / 2}
               y={(scene.light?.[1] ?? 0) - POOL / 2}
               width={POOL}
               height={POOL}
               opacity={scene.light ? 1 : 0}
             />
-            <g ref={figure} aria-hidden="true">
+            <g ref={figure} aria-hidden="true" visibility={ready ? undefined : 'hidden'}>
               <g
                 transform={`translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE})`}
               >
