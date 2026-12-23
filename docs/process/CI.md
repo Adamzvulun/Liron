@@ -101,7 +101,7 @@ Two locks. The first asks for the review and green checks, and works today. The 
 
 ## Planted bugs the tests must catch (#1089, [ADR 0073](../decisions/0073-planted-bugs.md))
 
-[StrykerJS](https://stryker-mutator.io/) puts one small bug at a time into the rules for rewards and reviews (`>` becomes `>=`, `+` becomes `-`, a table is emptied) and runs the rules’ tests. A bug no test notices has “survived”.
+[StrykerJS](https://stryker-mutator.io/) puts one small bug at a time into the rules for rewards, XP, dates, saves and ranks (`>` becomes `>=`, `+` becomes `-`, a table is emptied) and runs the rules’ tests. A bug no test notices has “survived”.
 
 - **Run it:** `scripts/planted-bugs.sh`, no arguments: every listed file, from scratch, four at a time, so a change anywhere they read from (`content/` too) is checked.
 - **In CI:** the job `planted bugs` runs it on every pull request, docs-only and release ones too, and at the checkpoint. It runs four files at a time. Measured on 2026-12-23 (PR #1133): 4 min 48 s for 24 files, 5 min 24 s before the slowest ones went first. The limit is 5 minutes: trim before adding more.

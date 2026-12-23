@@ -66,9 +66,9 @@ for file in "${files[@]}"; do
   name=${file//\//-}
   tests=${ALSO[$file]-}
   beside=${file%.ts}.test.ts
-  if [[ -f $beside ]]; then tests="$beside $tests"; fi
-  # Braces in the lists above are spelled out here; no list holds anything else a shell would run.
-  runs+=("$name" "$file" "$(eval "echo $tests")")
+  if [[ -f $beside ]]; then tests="$beside${tests:+ $tests}"; fi
+  # Vitest reads the braces in these lists itself.
+  runs+=("$name" "$file" "$tests")
 done
 
 # Each run gets its own config, so the runs don't write over each other's reports and working copy.

@@ -486,43 +486,43 @@ describe('the limits on XP, time and what’s due', () => {
   const many = <T>(n: number, x: T) => Array.from({ length: n }, () => x);
 
   it('takes each limit itself and nothing past it', async () => {
-    const cases: [string, Promise<unknown>, boolean][] = [
-      ['10,000 XP at once', api().awardXP(10_000), true],
-      ['1 XP', api().awardXP(1), true],
-      ['no minutes', api().recordPractice(0), true],
-      ['a session of 10,000 XP', api().saveSession({ xp: 10_000 }), true],
-      ['of 10,001 XP', api().saveSession({ xp: 10_001 }), false],
-      ['of -1 XP', api().saveSession({ xp: -1 }), false],
-      ['of -1 minutes', api().saveSession({ minutes: -1 }), false],
-      ['of endless minutes', api().saveSession({ minutes: Infinity }), false],
+    const cases: [string, () => Promise<unknown>, boolean][] = [
+      ['10,000 XP at once', () => api().awardXP(10_000), true],
+      ['1 XP', () => api().awardXP(1), true],
+      ['no minutes', () => api().recordPractice(0), true],
+      ['a session of 10,000 XP', () => api().saveSession({ xp: 10_000 }), true],
+      ['of 10,001 XP', () => api().saveSession({ xp: 10_001 }), false],
+      ['of -1 XP', () => api().saveSession({ xp: -1 }), false],
+      ['of -1 minutes', () => api().saveSession({ minutes: -1 }), false],
+      ['of endless minutes', () => api().saveSession({ minutes: Infinity }), false],
       [
         '200 reviews',
-        api().saveSession({ reviews: many(200, { itemId: 'a', grade: 'good' }) }),
+        () => api().saveSession({ reviews: many(200, { itemId: 'a', grade: 'good' }) }),
         true,
       ],
       [
         '200 results',
-        api().saveSession({ results: many(200, { skill: 'listen', itemId: 'a', score: 1 }) }),
+        () => api().saveSession({ results: many(200, { skill: 'listen', itemId: 'a', score: 1 }) }),
         true,
       ],
       [
         '201 results',
-        api().saveSession({ results: many(201, { skill: 'listen', itemId: 'a', score: 1 }) }),
+        () => api().saveSession({ results: many(201, { skill: 'listen', itemId: 'a', score: 1 }) }),
         false,
       ],
-      ['50 events', api().saveSession({ events: many(50, { kind: 'run' }) }), true],
+      ['50 events', () => api().saveSession({ events: many(50, { kind: 'run' }) }), true],
       [
         'an event counted 100 times',
-        api().saveSession({ events: [{ kind: 'run', count: 100 }] }),
+        () => api().saveSession({ events: [{ kind: 'run', count: 100 }] }),
         true,
       ],
-      ['101 times', api().saveSession({ events: [{ kind: 'run', count: 101 }] }), false],
-      ['500 due', api().dueItems({ limit: 500 }), true],
-      ['501 due', api().dueItems({ limit: 501 }), false],
-      ['200 asked about', api().dueItems({ only: many(200, 'a') }), true],
-      ['201 asked about', api().dueItems({ only: many(201, 'a') }), false],
+      ['101 times', () => api().saveSession({ events: [{ kind: 'run', count: 101 }] }), false],
+      ['500 due', () => api().dueItems({ limit: 500 }), true],
+      ['501 due', () => api().dueItems({ limit: 501 }), false],
+      ['200 asked about', () => api().dueItems({ only: many(200, 'a') }), true],
+      ['201 asked about', () => api().dueItems({ only: many(201, 'a') }), false],
     ];
-    for (const [name, call, ok] of cases) expect.soft(await took(call), name).toBe(ok);
+    for (const [name, call, ok] of cases) expect.soft(await took(call()), name).toBe(ok);
     // Refused here, before the store is asked (which would refuse it too, with a plain Error).
     await expect(api().saveSession({ xp: 10_001 })).rejects.toThrow(RangeError);
   });

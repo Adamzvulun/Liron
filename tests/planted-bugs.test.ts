@@ -158,6 +158,14 @@ describe('scripts/planted-bugs.sh', { timeout: 30_000 }, () => {
     expect(r.stdout).toContain('was not caught');
   });
 
+  it('fails when a Stryker run fails, even with every report written', () => {
+    fakeStryker(100);
+    write('bin/npx', `${readFileSync(join(repo, 'bin/npx'), 'utf8')}process.exit(1);\n`, 0o755);
+    const r = run();
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('a Stryker run failed');
+  });
+
   it('never reads an older report when the run writes none', () => {
     fakeStryker(100);
     expect(run().status).toBe(0);
