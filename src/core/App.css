@@ -178,10 +178,6 @@
   display: contents;
 }
 
-.city--pan .hud__plate--stacked :is(.hud__name, .hud__title, .hud__level) {
-  font-size: 15px;
-}
-
 .city--pan .hud__plate--stacked .hud__title {
   grid-row: 2;
   grid-column: 1 / -1;
