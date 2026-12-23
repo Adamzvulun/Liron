@@ -1,0 +1,731 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
+import { signedIn, type Extras } from './fake-supabase.ts';
+import { localDay, opensAt } from '../../src/core/road/road.ts';
+import { MORSE_ROAD, morseRoad, morseSeed } from '../../src/subjects/morse/road.ts';
+import { CHAPTERS } from '../../src/subjects/morse/questline.ts';
+
+// The Signal Tower in two rooms (#1005, ADR 0070): a ground floor and a lamp room, a sign for
+// each station, the next step in a bar at the bottom, your rank and the chapter's story behind
+// their own buttons.
+
+const KOCH = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X';
+const ALL = { unlocked: 41, met: [...KOCH] };
+
+/** The next step is the brass key, up in the lamp room. */
+const AT_THE_KEY = { unlocked: 6, met: [...'KMURES'], runs: 3 };
+/** The Gatekeeper waits downstairs, while the road's next step is the key upstairs. */
+const TRIAL = { unlocked: 8, met: [...'KMURESNA'], runs: 1 };
+/** Every station open, the Far Station passed. */
+const OPERATOR = {
+  ...ALL,
+  trials: [1, 2, 3, 4, 5],
+  sending: { drills: 20, ditMs: 80 },
+  rankTrials: ['lamp-signal', 'far-station'],
+  ranks: ['listener', 'keyer', 'operator'],
+};
+const LAST_TRIAL = { ...ALL, trials: [1, 2, 3, 4] };
+const RELIT = { ...ALL, trials: [1, 2, 3, 4, 5], ranks: ['listener'] };
+/** Every step of the road done. */
+const END = morseSeed(MORSE_ROAD.length) as object;
+
+type Room = 'Ground floor' | 'Lamp room';
+const DOT = /, your next step is here$/;
+
+const tab = (page: Page, name: Room) => page.getByRole('tab', { name: new RegExp(`^${name}`) });
+const room = (page: Page) => page.getByRole('tabpanel');
+const sign = (page: Page, title: string) =>
+  room(page).getByRole('button', { name: new RegExp(`^${title}\\b`) });
+const go = (page: Page) => page.getByRole('button', { name: 'Go', exact: true });
+const rankButton = (page: Page) => page.getByRole('button', { name: /^Your rank:/ });
+const chapterButton = (page: Page) => page.getByRole('button', { name: /^Chapter \d+: / });
+const toHall = (page: Page) => page.getByRole('button', { name: '← Tower hall' });
+const toSquare = (page: Page) => page.getByRole('link', { name: '← Square', exact: true });
+const lamps = (page: Page) => page.getByRole('img', { name: /lamps lit/ });
+const dial = (within: Locator) =>
+  within.getByRole('group', { name: 'Letter speed in words per minute' });
+
+/** The room is shown and its signs are the chosen tab's. */
+async function inRoom(page: Page, name: Room) {
+  await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name, exact: true })).toBeVisible();
+}
+
+async function arrive(page: Page, state: object | null = null, extras: Extras = {}) {
+  await signedIn(page, [], [], state, [], extras);
+  await page.goto('/signal-tower');
+  await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
+}
+
+/** What a locked sign says, in the road's own count. */
+const lockedNote = (state: object | null, door: string) =>
+  opensAt(
+    morseRoad(state, { today: localDay(), partner: 'ready', licensee: true, due: 0 }),
+    MORSE_ROAD,
+    door,
+  ) ?? `no step for ${door}`;
+
+test.describe('the way in, the two rooms and the way back (#1005)', () => {
+  test('a new player lands on the ground floor, the first lesson marked', async ({ page }) => {
+    await arrive(page);
+    await inRoom(page, 'Ground floor');
+    await expect(page.getByRole('tablist', { name: 'Rooms' }).getByRole('tab')).toHaveCount(2);
+    await expect(tab(page, 'Lamp room')).not.toHaveAccessibleName(DOT);
+    await expect(room(page).getByRole('button')).toHaveCount(2);
+    await expect(sign(page, 'Lessons')).toHaveAccessibleName(
+      /Lesson 1 · Hear K and M.*your next step$/,
+    );
+    await expect(sign(page, 'Instant Recognition')).toHaveAccessibleName(
+      /Name the letter before the lamp fades/,
+    );
+    await expect(sign(page, 'Instant Recognition')).not.toHaveAccessibleName(/your next step/);
+    await expect(lamps(page)).toHaveAccessibleName('2 of 8 lamps lit');
+    await expect(rankButton(page)).toContainText('Initiate');
+    await expect(chapterButton(page)).toHaveAccessibleName('Chapter 1: Embers');
+    await expect(page.getByText('Hear your first two sounds, K and M.')).toBeVisible();
+    await expect(go(page)).toBeVisible();
+    await expect(toSquare(page)).toBeVisible();
+    // Opened by its address, the words for screen readers are still not drawn.
+    const hidden = await rankButton(page).getByText('Your rank:').boundingBox();
+    expect(hidden?.width ?? 0).toBeLessThanOrEqual(1);
+  });
+
+  test('the lamp room has the other three, locked ones saying when they open', async ({ page }) => {
+    await arrive(page);
+    // Twice there and back: the same rooms each time.
+    for (let i = 0; i < 2; i++) {
+      await tab(page, 'Lamp room').click();
+      await inRoom(page, 'Lamp room');
+      await expect(tab(page, 'Ground floor')).toHaveAccessibleName(DOT);
+      await expect(room(page).getByRole('button')).toHaveCount(3);
+      await expect(sign(page, 'Codebook')).toHaveAccessibleName(
+        /Opens at step 11 · The Logbook’s Words.*not open yet$/,
+      );
+      await expect(sign(page, 'Sending')).toHaveAccessibleName(/Key letters with the straight key/);
+      await expect(sign(page, 'Radio Room')).toContainText(lockedNote(null, 'far'));
+      await expect(lamps(page)).toHaveCount(0);
+      await tab(page, 'Ground floor').click();
+      await inRoom(page, 'Ground floor');
+      await expect(lamps(page)).toBeVisible();
+    }
+  });
+
+  test('it opens on the room of the next step, from the square each time', async ({ page }) => {
+    await arrive(page, AT_THE_KEY);
+    await inRoom(page, 'Lamp room');
+    await expect(tab(page, 'Ground floor')).not.toHaveAccessibleName(DOT);
+    await expect(sign(page, 'Sending')).toHaveAccessibleName(/your next step$/);
+    // Left on the other room, out to the square and in again: the next step's room.
+    await tab(page, 'Ground floor').click();
+    await expect(tab(page, 'Lamp room')).toHaveAccessibleName(DOT);
+    await toSquare(page).click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.getByRole('heading', { name: 'Signal Tower' }).click();
+    await inRoom(page, 'Lamp room');
+  });
+
+  // Each from the room the next step is not in, so the way back can't pass by luck.
+  for (const [title, at, state, heading] of [
+    ['Lessons', 'Ground floor', AT_THE_KEY, 'Add S'],
+    ['Instant Recognition', 'Ground floor', AT_THE_KEY, 'Instant Recognition'],
+    ['Codebook', 'Lamp room', OPERATOR, 'The Codebook'],
+    ['Sending', 'Lamp room', null, 'Send with your own hand'],
+    ['Radio Room', 'Lamp room', OPERATOR, 'On the air'],
+  ] as const)
+    test(`${title} opens from the ${at.toLowerCase()} and leads back to it`, async ({ page }) => {
+      await arrive(page, state);
+      for (let i = 0; i < 2; i++) {
+        await tab(page, at).click();
+        await sign(page, title).click();
+        await expect(toHall(page)).toBeVisible();
+        await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+        await expect(page.getByRole('tablist', { name: 'Rooms' })).toHaveCount(0);
+        await toHall(page).click();
+        await inRoom(page, at);
+      }
+    });
+
+  test('a station opened by its address leads back to its room', async ({ page }) => {
+    await signedIn(page);
+    await page.goto('/signal-tower?open=sending');
+    await toHall(page).click();
+    await inRoom(page, 'Lamp room');
+  });
+
+  test('Go opens the next step from either room, and the way back is its room', async ({
+    page,
+  }) => {
+    await arrive(page);
+    for (const from of ['Lamp room', 'Ground floor'] as const) {
+      await tab(page, from).click();
+      await go(page).click();
+      await expect(page.getByRole('heading', { name: 'Hear K and M' })).toBeVisible();
+      await toHall(page).click();
+      await inRoom(page, 'Ground floor');
+    }
+  });
+
+  test('Go on the ground floor reaches the key upstairs', async ({ page }) => {
+    await arrive(page, AT_THE_KEY);
+    await tab(page, 'Ground floor').click();
+    await go(page).click();
+    await expect(page.getByRole('heading', { name: 'Send with your own hand' })).toBeVisible();
+    await toHall(page).click();
+    await inRoom(page, 'Lamp room');
+  });
+
+  test('the switch works by arrow keys, Home and End, and the focus follows', async ({ page }) => {
+    await arrive(page);
+    await tab(page, 'Ground floor').focus();
+    for (const [key, name] of [
+      ['ArrowRight', 'Lamp room'],
+      ['ArrowRight', 'Ground floor'],
+      ['ArrowLeft', 'Lamp room'],
+      ['Home', 'Ground floor'],
+      ['End', 'Lamp room'],
+    ] as const) {
+      await page.keyboard.press(key);
+      await inRoom(page, name);
+      await expect(tab(page, name)).toBeFocused();
+    }
+    await expect(sign(page, 'Sending')).toBeVisible();
+  });
+
+  test('on a phone, Tab goes in the order the top is drawn (from playing #1002)', async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name !== 'phone', 'the rank sits above the switch on a phone');
+    await arrive(page);
+    await toSquare(page).focus();
+    await page.keyboard.press('Tab');
+    await expect(rankButton(page)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(tab(page, 'Ground floor')).toBeFocused();
+  });
+
+  test('while the records load it says so, and a failed load can be tried again', async ({
+    page,
+  }) => {
+    await signedIn(page);
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    let down = true;
+    await page.route('**/rest/v1/subject_progress*', async (route) => {
+      await held;
+      if (down) await route.fulfill({ status: 500, json: { message: 'down' } });
+      else await route.fallback();
+    });
+    await page.goto('/signal-tower');
+    await expect(page.getByText('Lighting the lamps…')).toBeVisible();
+    await expect(go(page)).toHaveCount(0);
+    release();
+    await expect(page.getByText('The tower’s records couldn’t be read.')).toBeVisible();
+    await expect(page.getByRole('link', { name: /square/i })).toBeVisible();
+    down = false;
+    await page.reload();
+    await inRoom(page, 'Ground floor');
+  });
+});
+
+test.describe('trials, lamps and the end of the road (#1005)', () => {
+  test('a waiting trial stands at the gate, downstairs, and opens', async ({ page }) => {
+    await arrive(page, TRIAL);
+    await inRoom(page, 'Ground floor');
+    await expect(tab(page, 'Lamp room')).toHaveAccessibleName(DOT);
+    await expect(lamps(page)).toHaveAccessibleName('8 of 8 lamps lit');
+    await expect(sign(page, 'Lessons')).toHaveAccessibleName(/Practice your letters/);
+    const gate = sign(page, 'Face The Gatekeeper');
+    await expect(gate).toHaveAccessibleName(/Trial · Chapter 1/);
+    // The gate stands open: its picture was fetched.
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          performance.getEntriesByType('resource').some((e) => e.name.includes('/ground-open-')),
+        ),
+      )
+      .toBe(true);
+    await tab(page, 'Lamp room').click();
+    await expect(sign(page, 'Face The Gatekeeper')).toHaveCount(0);
+    await tab(page, 'Ground floor').click();
+    await gate.click();
+    await expect(page.getByRole('heading', { name: 'The Gatekeeper' })).toBeVisible();
+    await expect(page.getByText('50 characters · 90% to pass · +50 XP')).toBeVisible();
+    await page.getByRole('button', { name: 'Face the trial' }).click();
+    await expect(page.getByText(/Listening/)).toBeVisible();
+    await toHall(page).click();
+    await inRoom(page, 'Ground floor');
+  });
+
+  test('when the trial is the next step, Go faces it', async ({ page }) => {
+    await arrive(page, morseSeed(9) as object);
+    await inRoom(page, 'Ground floor');
+    await go(page).click();
+    await expect(page.getByRole('heading', { name: 'The Gatekeeper' })).toBeVisible();
+  });
+
+  test('a passed trial leaves no sign at the gate', async ({ page }) => {
+    await arrive(page, { unlocked: 9, met: [...'KMURESNAP'], trials: [1], runs: 1 });
+    await tab(page, 'Ground floor').click();
+    await expect(sign(page, 'Lessons')).toBeVisible();
+    await expect(sign(page, 'Face')).toHaveCount(0);
+  });
+
+  test('bests and trials keep their words on the signs', async ({ page }) => {
+    await arrive(page, {
+      unlocked: 9,
+      met: [...'KMURESNAP'],
+      trials: [1],
+      recognition: { best: 17, rounds: 2 },
+      words: { rounds: 3, best: 7 },
+      sending: { drills: 5, ditMs: 100 },
+    });
+    await tab(page, 'Ground floor').click();
+    await expect(sign(page, 'Instant Recognition')).toHaveAccessibleName(/Your best: 17/);
+    await tab(page, 'Lamp room').click();
+    await expect(sign(page, 'Codebook')).toHaveAccessibleName(/Your best: 7 of 10/);
+    await expect(sign(page, 'Sending')).toHaveAccessibleName(/Your fist: 12 wpm/);
+  });
+
+  for (const [state, signs] of [
+    [
+      { ...ALL, trials: [1, 2, 3, 4, 5], ranks: ['listener'] },
+      [
+        ['Codebook', 'Trial · The Night Watch'],
+        ['Sending', 'Trial · The Lamp Signal'],
+        ['Radio Room', 'Opens at step'],
+      ],
+    ],
+    [
+      {
+        ...OPERATOR,
+        rankTrials: ['lamp-signal', 'night-watch'],
+        ranks: [...OPERATOR.ranks, 'telegraphist'],
+      },
+      [['Radio Room', 'Trial · The Far Station']],
+    ],
+    [OPERATOR, [['Radio Room', 'On the air · 3 calling']]],
+  ] as const)
+    test(`the lamp room says ${signs.map(([, note]) => note).join(', ')}`, async ({ page }) => {
+      await arrive(page, state);
+      await tab(page, 'Lamp room').click();
+      for (const [title, note] of signs) await expect(sign(page, title)).toContainText(note);
+    });
+
+  test('the last chapter has nine lamps and the Beacon’s Answer at the gate', async ({ page }) => {
+    await arrive(page, { unlocked: 34, met: [...KOCH.slice(0, 34)], trials: [1, 2, 3, 4] });
+    await tab(page, 'Ground floor').click();
+    await expect(chapterButton(page)).toHaveAccessibleName('Chapter 5: The Beacon Speaks');
+    await expect(lamps(page)).toHaveAccessibleName('2 of 9 lamps lit');
+    await arrive(page, LAST_TRIAL);
+    await expect(lamps(page)).toHaveAccessibleName('9 of 9 lamps lit');
+    await sign(page, 'Face The Beacon’s Answer').click();
+    await expect(page.getByText('50 characters · 90% to pass · +150 XP')).toBeVisible();
+  });
+
+  test('after the last trial the story tells how the beacon was relit', async ({ page }) => {
+    await arrive(page, RELIT);
+    await inRoom(page, 'Ground floor');
+    await expect(sign(page, 'Face')).toHaveCount(0);
+    await expect(go(page)).toBeVisible();
+    await chapterButton(page).click();
+    await expect(page.getByRole('dialog').getByText(/The beacon blazes/)).toBeVisible();
+  });
+
+  test('at the end of the road there is no Go, and every station still opens', async ({ page }) => {
+    await arrive(page, END);
+    await tab(page, 'Ground floor').click();
+    await expect(lamps(page)).toHaveAccessibleName('9 of 9 lamps lit');
+    await expect(sign(page, 'Face')).toHaveCount(0);
+    await expect(go(page)).toHaveCount(0);
+    await tab(page, 'Lamp room').click();
+    await expect(room(page).getByRole('button')).toHaveCount(3);
+    await expect(room(page).getByRole('button', { name: /not open yet$/ })).toHaveCount(0);
+    await chapterButton(page).click();
+    await expect(page.getByRole('dialog').getByText(/The beacon blazes/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await rankButton(page).click();
+    const rank = page.getByRole('dialog', { name: 'Ghost of the Ether' });
+    await expect(rank.getByText('The top of the guild')).toBeVisible();
+  });
+
+  test('a rank earned is taken over the hall, and the button carries it', async ({ page }) => {
+    await signedIn(page, [], [], { ...ALL, trials: [1, 2, 3, 4, 5] });
+    await page.goto('/signal-tower');
+    const card = page.getByRole('dialog', { name: 'Listener' });
+    await card.getByRole('button', { name: 'Take the rank' }).click();
+    await expect(card).toHaveCount(0);
+    await expect(rankButton(page)).toContainText('Listener');
+  });
+});
+
+test.describe('the panels (#1005)', () => {
+  test('your rank: what is next, your ratings and speed; Escape and Close give the focus back', async ({
+    page,
+  }) => {
+    await arrive(page);
+    for (const shut of ['Escape', 'Close'] as const) {
+      await rankButton(page).click();
+      const panel = page.getByRole('dialog', { name: 'Initiate' });
+      await expect(panel.getByRole('button', { name: 'Close' })).toBeFocused();
+      await expect(panel).toContainText('Your rank');
+      await expect(panel).toContainText('Listener');
+      await expect(panel).toContainText('Learn all 41 Koch characters');
+      await expect(panel).toContainText('Receive');
+      await expect(panel).toContainText('Send');
+      await expect(panel).toContainText('letters at 20');
+      await expect(dial(panel).getByRole('button')).toHaveText(['18', '20', 'Auto']);
+      if (shut === 'Escape') await page.keyboard.press('Escape');
+      else await panel.getByRole('button', { name: 'Close' }).click();
+      await expect(panel).toHaveCount(0);
+      await expect(rankButton(page)).toBeFocused();
+    }
+  });
+
+  test('a speed that can’t be saved says so and the dial goes back; a second try keeps it', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], { unlocked: 5, met: [...'KMUR'] });
+    let down = true;
+    await page.route('**/rest/v1/rpc/save_subject_state', (route) =>
+      down ? route.fulfill({ status: 500, json: { message: 'offline' } }) : route.fallback(),
+    );
+    await page.goto('/signal-tower');
+    await rankButton(page).click();
+    const panel = page.getByRole('dialog');
+    await dial(panel).getByRole('button', { name: '18' }).click();
+    // In the panel: behind it, the player would never see it.
+    await expect(panel.getByRole('alert')).toContainText('Your speed couldn’t be saved.');
+    await expect(dial(panel).getByRole('button', { name: '18' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await expect(dial(panel).getByRole('button', { name: 'Auto' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    down = false;
+    await dial(panel).getByRole('button', { name: '18' }).click();
+    await expect(panel.getByText('letters at 18').first()).toBeVisible();
+    await expect(panel.getByRole('alert')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await rankButton(page).click();
+    await expect(dial(panel).getByRole('button', { name: '18' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  test('the story: the chapter’s beat and the road; Escape gives the focus back', async ({
+    page,
+  }) => {
+    await arrive(page);
+    for (let i = 0; i < 2; i++) {
+      await chapterButton(page).click();
+      const panel = page.getByRole('dialog', { name: 'Chapter 1: Embers' });
+      await expect(panel.getByRole('button', { name: 'Close' })).toBeFocused();
+      await expect(panel).toContainText('The story');
+      await expect(panel).toContainText(CHAPTERS[0]?.lamps.get('M') ?? 'no beat');
+      await expect(
+        panel.getByRole('button', { name: new RegExp(`^Step 1 of ${MORSE_ROAD.length}`) }),
+      ).toBeVisible();
+      await expect(panel.getByRole('button', { name: /^Next: Hear your first/ })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(panel).toHaveCount(0);
+      await expect(chapterButton(page)).toBeFocused();
+    }
+  });
+
+  test('in the story the step count and Next are 24 px high to click at 1280 (#1186)', async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name !== 'desktop', '1280 px is the desktop’s');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await arrive(page);
+    await chapterButton(page).click();
+    const panel = page.getByRole('dialog', { name: 'Chapter 1: Embers' });
+    for (const name of [/the road so far/, /^Next:/]) {
+      const box = await panel.getByRole('button', { name }).boundingBox();
+      expect(box?.height ?? 0, String(name)).toBeGreaterThanOrEqual(24);
+    }
+  });
+
+  test('the road so far closes back to the story, and Next goes from there', async ({ page }) => {
+    await arrive(page, AT_THE_KEY);
+    await chapterButton(page).click();
+    const panel = page.getByRole('dialog', { name: 'Chapter 1: Embers' });
+    await panel.getByRole('button', { name: /the road so far/ }).click();
+    const book = page.getByRole('dialog', { name: 'The Silent Beacon: the road so far' });
+    await expect(book.getByRole('button', { name: 'Close' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(book).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    await panel.getByRole('button', { name: /^Next: Key your first letters/ }).click();
+    await expect(page.getByRole('heading', { name: 'Send with your own hand' })).toBeVisible();
+    await toHall(page).click();
+    await inRoom(page, 'Lamp room');
+  });
+
+  test('a locked sign says why, by click and by keyboard, and gives the focus back', async ({
+    page,
+  }) => {
+    await arrive(page);
+    await tab(page, 'Lamp room').click();
+    for (const [title, note] of [
+      ['Codebook', 'Opens at step 11 · The Logbook’s Words'],
+      ['Radio Room', lockedNote(null, 'far')],
+      ['Codebook', 'Opens at step 11 · The Logbook’s Words'],
+    ] as const) {
+      const locked = sign(page, title);
+      await locked.focus();
+      await page.keyboard.press('Enter');
+      const panel = page.getByRole('dialog', { name: title });
+      await expect(panel).toContainText('Not open yet');
+      await expect(panel).toContainText(note);
+      await expect(panel.getByRole('button', { name: 'Close' })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(panel).toHaveCount(0);
+      await expect(locked).toBeFocused();
+      await locked.click();
+      await panel.getByRole('button', { name: 'Close' }).click();
+      await expect(panel).toHaveCount(0);
+      await expect(toHall(page)).toHaveCount(0);
+    }
+  });
+
+  test('a double tap on a locked sign leaves its panel open (from playing #1002)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 412, height: 839 });
+    await arrive(page);
+    await tab(page, 'Lamp room').click();
+    for (const title of ['Codebook', 'Radio Room']) {
+      const box = await sign(page, title).boundingBox();
+      if (!box) throw new Error(`no ${title} sign`);
+      await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  test('on a small phone each chapter’s story opens at its title (from playing #1002)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    for (const [state, chapter] of [
+      [{ unlocked: 2, met: [...'KM'] }, 'Chapter 1: Embers'],
+      [{ unlocked: 8, met: [...'KMURESNA'] }, 'Chapter 1: Embers'],
+      // The last chapter's outro, the longest story of all.
+      [RELIT, 'Chapter 5: The Beacon Speaks'],
+    ] as const) {
+      await arrive(page, state);
+      await chapterButton(page).click();
+      const panel = page.getByRole('dialog', { name: chapter });
+      await expect(panel.getByRole('heading', { name: chapter })).toBeInViewport({ ratio: 1 });
+      // The rest is reached from there, down to Close.
+      await panel.getByRole('button', { name: 'Close' }).click();
+      await expect(panel).toHaveCount(0);
+    }
+  });
+});
+
+test.describe('the pictures, asked for from the square (#1005)', () => {
+  const rooms = (page: Page) => {
+    const asked = new Set<string>();
+    page.on('request', (r) => {
+      // Not ground-lamp-*, a cut-out of the ground floor.
+      const found = /\/(ground|lamp)-(1920|780)-[^/]*\.avif$/.exec(new URL(r.url()).pathname);
+      if (found) asked.add(`${found[1]}-${found[2]}`);
+    });
+    return () => [...asked].sort();
+  };
+  const size = () => (test.info().project.name === 'phone' ? '780' : '1920');
+
+  test('both rooms are fetched while the square is idle', async ({ page }) => {
+    const asked = rooms(page);
+    await signedIn(page);
+    await page.goto('/');
+    await expect.poll(asked).toEqual([`ground-${size()}`, `lamp-${size()}`]);
+  });
+
+  test('with save data on neither is, and the tower still shows its own', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'connection', { value: { saveData: true } });
+    });
+    const asked = rooms(page);
+    await signedIn(page);
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    // Past the helper's own longest wait for an idle moment (3 s).
+    await page.waitForTimeout(3500);
+    expect(asked()).toEqual([]);
+    await page.getByRole('heading', { name: 'Signal Tower' }).click();
+    await inRoom(page, 'Ground floor');
+    await expect.poll(asked).toContain(`ground-${size()}`);
+  });
+});
+
+/** Text drawn smaller than 12 px; words only for screen readers don't count. */
+const small = (page: Page) =>
+  page.evaluate(() => {
+    const found: string[] = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const el = node.parentElement;
+      const words = node.textContent?.trim();
+      if (!el || !words || !el.checkVisibility({ checkVisibilityCSS: true })) continue;
+      let clipped = false;
+      for (let up: Element | null = el; up; up = up.parentElement)
+        if (getComputedStyle(up).clip !== 'auto') clipped = true;
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      if (!clipped && size < 12) found.push(`${words}: ${size}px`);
+    }
+    return found;
+  });
+
+/** Signs that something else is drawn over, at any of a grid of points. */
+const covered = (signs: Locator) =>
+  signs.evaluateAll((all) =>
+    all.flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      for (const fx of [0.04, 0.5, 0.96])
+        for (const fy of [0.04, 0.5, 0.96]) {
+          const on = document.elementFromPoint(r.x + r.width * fx, r.y + r.height * fy);
+          if (!el.contains(on)) return [`${el.textContent} at ${fx},${fy}: ${on?.className}`];
+        }
+      return [];
+    }),
+  );
+
+async function laidOut(page: Page, width: number, height: number) {
+  await page.evaluate(() => document.fonts.ready);
+  expect(await small(page), 'text under 12 px').toEqual([]);
+  const signs = room(page).getByRole('button');
+  const boxes = await signs.evaluateAll((all) =>
+    all.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { name: el.textContent, x: r.x, y: r.y, w: r.width, h: r.height };
+    }),
+  );
+  expect(boxes.length).toBeGreaterThanOrEqual(2);
+  for (const [i, a] of boxes.entries())
+    for (const b of boxes.slice(i + 1))
+      expect(
+        a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y,
+        `${a.name} overlaps ${b.name}`,
+      ).toBe(true);
+  expect(await covered(signs), 'signs under a bar or each other').toEqual([]);
+
+  // The bars stay inside what the frame says they cover (layout.ts's clearArea).
+  const clear =
+    width >= 600 ? { top: 76, bottom: 104 } : { top: 117, bottom: width < 412 ? 142 : 114 };
+  for (const [name, thing] of [
+    ['the way back', toSquare(page)],
+    ['the switch', page.getByRole('tablist', { name: 'Rooms' })],
+    ['the rank', rankButton(page)],
+  ] as const) {
+    const box = await thing.boundingBox();
+    expect((box?.y ?? Infinity) + (box?.height ?? 0), name).toBeLessThanOrEqual(clear.top + 0.5);
+  }
+  // Go's parent is the bar.
+  const bar = await go(page).locator('..').boundingBox();
+  expect(bar?.y ?? 0, 'the next step’s bar').toBeGreaterThanOrEqual(height - clear.bottom - 0.5);
+
+  const over = await page.evaluate(() => ({
+    wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    tall: document.documentElement.scrollHeight - innerHeight,
+  }));
+  expect(over, 'scrolls sideways, or taller than one screen').toEqual({ wide: 0, tall: 0 });
+}
+
+test.describe('the rooms fit the screen (#1005)', () => {
+  for (const [width, height, project] of [
+    [360, 640, 'phone'],
+    [412, 839, 'phone'],
+    [1280, 720, 'desktop'],
+  ] as const)
+    for (const [name, state] of [
+      ['a new player', null],
+      ['a trial waiting', TRIAL],
+      // The longest next-step line on the road.
+      ['the longest next step', morseSeed(MORSE_ROAD.length - 1) as object],
+    ] as const)
+      test(`at ${width}x${height}, ${name}`, async ({ page }) => {
+        test.skip(test.info().project.name !== project, `${width} px is the ${project}'s`);
+        await page.setViewportSize({ width, height });
+        await arrive(page, state);
+        for (const at of ['Ground floor', 'Lamp room'] as const) {
+          await tab(page, at).click();
+          await inRoom(page, at);
+          await laidOut(page, width, height);
+        }
+      });
+
+  test('the longest rank does not push the top bar down (from playing #1002)', async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 900 });
+    await arrive(page, END);
+    await expect(rankButton(page)).toContainText('Ghost of the Ether');
+    const box = await rankButton(page).boundingBox();
+    expect((box?.y ?? Infinity) + (box?.height ?? 0)).toBeLessThanOrEqual(76);
+  });
+
+  test('in high contrast the next step’s sign still stands out (from playing #1002)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await arrive(page);
+    // The lines and weights each sign is drawn with; high contrast throws the colors away.
+    const drawn = (s: Locator) =>
+      s.evaluate((el) =>
+        [el, ...el.querySelectorAll('span')]
+          // Not the words for screen readers: the next step has one more of those.
+          .filter((part) => getComputedStyle(part).clip === 'auto')
+          .map((part) => {
+            const c = getComputedStyle(part);
+            return `${c.borderTopStyle} ${c.borderTopWidth} ${c.outlineStyle} ${c.outlineWidth} ${c.textDecorationLine} ${c.fontWeight}`;
+          })
+          .join('|'),
+      );
+    expect(await drawn(sign(page, 'Lessons'))).not.toBe(
+      await drawn(sign(page, 'Instant Recognition')),
+    );
+  });
+});
+
+/** WCAG 2.2 A and AA, as accessibility.spec.ts runs it. */
+async function problems(page: Page): Promise<string[]> {
+  await page.waitForLoadState('networkidle');
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  return violations.flatMap((v) =>
+    v.nodes.map((n) => `${v.id} (${v.impact}): ${n.target.join(' ')}`),
+  );
+}
+
+test.describe('the rooms and their panels pass axe (#1005)', () => {
+  for (const [name, state] of [
+    ['a new player', null],
+    ['a trial waiting', TRIAL],
+  ] as const)
+    test(name, async ({ page }) => {
+      await arrive(page, state);
+      for (const at of ['Ground floor', 'Lamp room'] as const) {
+        await tab(page, at).click();
+        await inRoom(page, at);
+        expect(await problems(page), at).toEqual([]);
+      }
+      const panels: [string, Locator][] = [
+        ['your rank', rankButton(page)],
+        ['the story', chapterButton(page)],
+        ['a locked sign', sign(page, 'Codebook')],
+      ];
+      for (const [what, opener] of panels) {
+        await opener.click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        expect(await problems(page), what).toEqual([]);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      }
+    });
+});

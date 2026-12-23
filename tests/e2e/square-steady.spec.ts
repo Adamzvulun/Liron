@@ -184,7 +184,7 @@ test.describe('the square with the other lines opened by “1”', () => {
 test('coming back from the Signal Tower, the square holds still', async ({ page }) => {
   await setUp(page, '375x548');
   await page.goto('/signal-tower');
-  await page.getByRole('link', { name: 'Back to the square' }).click();
+  await page.getByRole('link', { name: '← Square', exact: true }).click();
   await loaded(page);
   await holdsStill(page);
 });
@@ -220,7 +220,7 @@ test('ten taps on the Signal Tower’s sign open the Signal Tower ten times', as
     await page.waitForURL((url) => url.pathname !== '/', { timeout: 3000 }).catch(() => {});
     landed.push(new URL(page.url()).pathname);
     if (landed.at(-1) !== '/') {
-      await page.getByRole('link', { name: 'Back to the square' }).click();
+      await page.getByRole('link', { name: '← Square', exact: true }).click();
     }
   }
   expect(landed).toEqual(Array<string>(10).fill('/signal-tower'));
@@ -285,7 +285,7 @@ const HELD: Record<string, string> = {
 
 const PLACES = [
   { name: 'the square', url: '/', view: '.city__view' },
-  { name: 'the Signal Tower', url: '/signal-tower', view: '.tower__view' },
+  { name: 'the Signal Tower', url: '/signal-tower', view: '[role="tabpanel"]' },
   { name: 'the courtyard', url: '/caravanserai', view: '.khan__view' },
   { name: 'your room', url: '/house', view: '.room' },
 ];
@@ -301,7 +301,8 @@ for (const [column, place] of PLACES.entries()) {
     const had: Record<string, string> = {};
     const has: Record<string, string> = {};
     for (const [size, layouts] of Object.entries(HELD)) {
-      const layout = layouts[column] as string;
+      // The tower is two rooms that fill the window (#1005): it never pans.
+      const layout = place.url === '/signal-tower' ? 'w' : (layouts[column] as string);
       if (layout === '-') continue;
       await resize(page, size);
       // Two frames for the view to take the new size, one more to draw it.

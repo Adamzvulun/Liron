@@ -112,14 +112,14 @@ test(
       );
 
       await page.goto('/signal-tower');
-      const back = page.getByRole('link', { name: 'Back to the square' });
+      const back = page.getByRole('link', { name: '← Square', exact: true });
       await back.waitFor();
       await page.waitForLoadState('networkidle');
       const returned = await page.evaluate(
         () =>
           new Promise<number>((resolve) => {
-            const link = [...document.querySelectorAll('a')].find((a) =>
-              a.textContent.includes('Back to the square'),
+            const link = [...document.querySelectorAll('a')].find(
+              (a) => a.textContent === '← Square',
             );
             if (!link) throw new Error('no way back');
             const start = performance.now();
