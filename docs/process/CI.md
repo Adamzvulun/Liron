@@ -154,7 +154,7 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 |---|---|---|
 | While building | builder | the test files of the area |
 | Before the pull request | builder, once | lint, types, all unit and database tests once, and the browser specs of the area (more for shared UI, below) |
-| Review | reviewer | only a test that settles a doubt: GitHub runs the rest on that commit |
+| Review | reviewer, or the lead when the reviewer can't | only a test that settles a doubt: GitHub runs the rest on that commit |
 | Players see the change | tester | the journeys and the specs near the change |
 | Pull request into `dev` | GitHub | everything but the accessibility checks and the phone half of most specs; no browser tests when [nothing can reach the app](#what-skips-the-browser-1109) |
 | After merges into `dev` | GitHub | [the checkpoint](#the-checkpoint-on-dev-1109): all of it, phone and computer, and the unit tests in a far time zone |
@@ -167,6 +167,7 @@ The lead runs no suite again.
 - **Code changes** add Playwright on what the change touches: `npx playwright test --only-changed=origin/dev --trace off` (changed spec files) plus the spec files for the area you changed (`npx playwright test tests/e2e/<area>*.spec.ts --trace off`). A change to the shell, routing or shared UI adds what GitHub leaves out on a pull request: `npx playwright test --project=phone --trace off`, then `npx playwright test tests/e2e/accessibility.spec.ts --project=desktop --trace off`. GitHub runs the rest.
 - **A screen restyled** is also looked at at 320 and 375 px, and with larger browser text. Before rewriting a style sheet, list its media queries and `overflow-wrap` rules and keep them. Before changing a shared part's `display`, list the buttons with elements inside and look at each. Grep a new global class name in `welcome/` (the front page). A spec that sets a phone width goes on `PHONE_SPECS`.
 - One full vitest run at a time on a machine (some suites are close to their timeout): `flock` makes the worktrees take turns. Waiting can pass the ten minutes a command may take, so run it in the background. For before-and-after pictures from a copied tree, compare the copy with the tree first.
+- Playwright has three lanes on a machine, so that testers work side by side: `/tmp/waymark-e2e.lock`, `/tmp/waymark-e2e-2.lock` and `/tmp/waymark-e2e-3.lock`. The brief gives each agent one lane and an `E2E_PORT`; every run is `flock <its lock> npx playwright test …`, with two workers at most. `@timing` tests run only while the other lanes are idle. A test that fails on a busy machine is also run alone, and the report gives both results: one that only fails under load still needs its cause found.
 - **Docs-only changes** stop after vitest (the doc-link tests live there); CI skips the browser tests for them on a PR into `dev`.
 - Never run `playwright install`; Chromium is pre-installed.
 - Never call a red result a flake. Reproduce it, find the cause, and fix the cause (with `--trace on` only for the failing test).
