@@ -70,63 +70,66 @@
         </div>
         <div class="viewer">
           <div class="panes">
-            <figure
-              class="pane is-on"
-              id="pane-square"
-              role="tabpanel"
-              aria-labelledby="tab-square"
-            >
-              <img
-                src="/welcome/img/city.webp"
-                width="1280"
-                height="720"
-                fetchpriority="high"
-                alt="The city square, with the Signal Tower and the Caravanserai"
-              />
-              <figcaption>
-                <b>The square.</b> Two halls are open. More are being built. The empty lot is where
-                the next one goes.
-              </figcaption>
-            </figure>
-            <figure class="pane" id="pane-arabic" role="tabpanel" aria-labelledby="tab-arabic">
-              <img
-                src="/welcome/img/caravanserai.webp"
-                width="1280"
-                height="688"
-                loading="lazy"
-                alt="The Caravanserai’s courtyard at night"
-              />
-              <figcaption>
-                <b>The Caravanserai.</b> The Arabic hall. Start with the first letter, then chat
-                with the regulars over coffee.
-              </figcaption>
-            </figure>
-            <figure class="pane" id="pane-morse" role="tabpanel" aria-labelledby="tab-morse">
-              <img
-                src="/welcome/img/signal-tower.webp"
-                width="1280"
-                height="688"
-                loading="lazy"
-                alt="Inside the Signal Tower"
-              />
-              <figcaption>
-                <b>The Signal Tower.</b> The Morse hall. Learn each letter by ear, then send
-                messages on a key.
-              </figcaption>
-            </figure>
-            <figure class="pane" id="pane-house" role="tabpanel" aria-labelledby="tab-house">
-              <img
-                src="/welcome/img/house.webp"
-                width="1100"
-                height="618"
-                loading="lazy"
-                alt="Your house in the city"
-              />
-              <figcaption>
-                <b>Your house.</b> It starts bare and fills up as you learn. Friends can visit and
-                leave a gift.
-              </figcaption>
-            </figure>
+            <div class="pane is-on" id="pane-square" role="tabpanel" aria-labelledby="tab-square">
+              <figure>
+                <img
+                  src="/welcome/img/city.webp"
+                  width="1280"
+                  height="720"
+                  fetchpriority="high"
+                  alt="The city square, with the Signal Tower and the Caravanserai"
+                />
+                <figcaption>
+                  <b>The square.</b> Two halls are open. More are being built. The empty lot is
+                  where the next one goes.
+                </figcaption>
+              </figure>
+            </div>
+            <div class="pane" id="pane-arabic" role="tabpanel" aria-labelledby="tab-arabic">
+              <figure>
+                <img
+                  src="/welcome/img/caravanserai.webp"
+                  width="1280"
+                  height="688"
+                  loading="lazy"
+                  alt="The Caravanserai’s courtyard at night"
+                />
+                <figcaption>
+                  <b>The Caravanserai.</b> The Arabic hall. Start with the first letter, then chat
+                  with the regulars over coffee.
+                </figcaption>
+              </figure>
+            </div>
+            <div class="pane" id="pane-morse" role="tabpanel" aria-labelledby="tab-morse">
+              <figure>
+                <img
+                  src="/welcome/img/signal-tower.webp"
+                  width="1280"
+                  height="688"
+                  loading="lazy"
+                  alt="Inside the Signal Tower"
+                />
+                <figcaption>
+                  <b>The Signal Tower.</b> The Morse hall. Learn each letter by ear, then send
+                  messages on a key.
+                </figcaption>
+              </figure>
+            </div>
+            <div class="pane" id="pane-house" role="tabpanel" aria-labelledby="tab-house">
+              <figure>
+                <img
+                  src="/welcome/img/house.webp"
+                  width="1100"
+                  height="618"
+                  loading="lazy"
+                  alt="Your house in the city"
+                />
+                <figcaption>
+                  <b>Your house.</b> It starts bare and fills up as you learn. Friends can visit and
+                  leave a gift.
+                </figcaption>
+              </figure>
+            </div>
           </div>
           <!-- The tabs need tour.js; without it the square stays on show. -->
           <div class="tabs" role="tablist" aria-label="Places in the city" hidden>
@@ -166,7 +169,7 @@
         <div class="rail">
           <div class="guide" hidden>
             <button type="button" aria-label="Talk to Nour, the lamplighter">
-              <img src="/welcome/nour.svg" width="200" height="330" alt="" />
+              <img src="/welcome/nour.svg" width="240" height="330" alt="" />
             </button>
           </div>
         </div>

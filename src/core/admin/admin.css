@@ -503,8 +503,7 @@
   text-decoration: none;
 }
 
-.admin__tab--go:disabled,
-.admin__tab--primary:disabled,
+.admin__tab:disabled,
 .admin__tab[aria-disabled='true'] {
   background: var(--stone);
   box-shadow: none;
@@ -720,7 +719,7 @@
   place-items: center;
   border: 3px solid var(--ink);
   border-radius: 50%;
-  background: var(--ember-ink);
+  background: var(--wood);
   color: var(--vellum);
   font-weight: 800;
 }
@@ -827,10 +826,6 @@
   font-size: 0.85rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.admin-need h2 {
-  color: var(--ember-ink);
 }
 
 .admin-need ul {
@@ -1091,8 +1086,9 @@
   color: var(--vellum);
 }
 
+/* Still red while it waits; it fades as much as every other disabled button. */
 .admin-danger__go:disabled {
-  opacity: 0.6;
+  background: var(--ember-ink);
 }
 
 @media (min-width: 900px) {
@@ -1108,5 +1104,37 @@
 
   .admin-roads {
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+}
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  /* As specific as the amber and red states, or they stay. */
+  .admin-usage__meter .admin-usage__bar {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  /* On the bar itself: its inner parts ignore it. The frame still takes the system's color. */
+  .admin-roads__bar {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  /* The track too: the site's own cream is too close to the fill in a dark scheme. */
+  .admin-roads__bar::-webkit-progress-bar {
+    background: Canvas;
+  }
+
+  .admin-roads__bar::-webkit-progress-value {
+    background: Highlight;
+  }
+
+  .admin-roads__bar::-moz-progress-bar {
+    background: Highlight;
   }
 }

@@ -2,7 +2,7 @@
 // as a number: a round's score is recorded against the session that saved it, and a challenge
 // names that session. The database checks both (migration 20270101000000_challenges.sql).
 
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 
 /** The rounds friends can challenge each other on. */
 export type RoundKind = 'rush' | 'words';
@@ -37,7 +37,8 @@ export interface Challenge {
   sent: string;
 }
 
-export type ChallengeProblem = 'not-friends' | 'open' | 'daily-limit' | 'closed' | 'failed';
+export type ChallengeProblem =
+  'not-friends' | 'open' | 'daily-limit' | 'closed' | 'sample' | 'failed';
 
 export class ChallengeError extends Error {
   constructor(readonly problem: ChallengeProblem) {
@@ -142,7 +143,7 @@ export function bestLine(c: Challenge): string | null {
 }
 
 export function supabaseChallenges(
-  client: SupabaseClient,
+  client: Db,
   friends: () => Promise<{ id: string; name: string }[]>,
 ): ChallengeSource {
   const call = async (fn: string, args?: Record<string, unknown>) => {

@@ -6,7 +6,11 @@ import { GREETINGS, signedIn } from './fake-supabase.ts';
 test.use({
   permissions: ['microphone'],
   launchOptions: {
-    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+    args: [
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+      '--disable-best-effort-tasks', // as in playwright.config.ts, which this replaces
+    ],
   },
 });
 

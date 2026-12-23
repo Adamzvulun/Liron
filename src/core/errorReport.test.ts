@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from './auth/db.ts';
 import { reportError } from './errorReport.ts';
 
 vi.stubGlobal('__APP_VERSION__', '9.9.9');
@@ -9,7 +9,7 @@ const fake = (session: object | null, rpc = vi.fn().mockResolvedValue({ error: n
   client: {
     auth: { getSession: async () => ({ data: { session } }) },
     rpc,
-  } as unknown as SupabaseClient,
+  } as unknown as Db,
 });
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
@@ -52,6 +52,21 @@ describe('reportError', () => {
     expect(JSON.stringify(args)).not.toContain('secret');
   });
 
+  it('names no sample: not in the route, the message or the stack', async () => {
+    const { rpc, client } = fake({});
+    const id = '5a3b1e00-0000-0000-0000-000000000001';
+    const location = window.location as { pathname: string };
+    const was = location.pathname;
+    location.pathname = `/house/visit/${id}`;
+    const e = new Error(`no room for ${id.toUpperCase()}`);
+    e.stack = `Error\n    at visit (https://x/house/visit/${id}:1:1)`;
+    reportError(e, client);
+    location.pathname = was;
+    await settle();
+    expect(rpc.mock.calls[0]?.[1]).toMatchObject({ p_route: '/house/visit/sample' });
+    expect(JSON.stringify(rpc.mock.calls[0]).toLowerCase()).not.toContain('5a3b1e00');
+  });
+
   it('stays quiet when signed out or without a client', async () => {
     const { rpc, client } = fake(null);
     reportError(new Error('signed out'), client);
@@ -77,9 +92,7 @@ describe('reportError', () => {
     const { client } = fake({}, vi.fn().mockRejectedValue(new Error('down')));
     expect(() => reportError(new Error('failing call'), client)).not.toThrow();
     await settle();
-    expect(() =>
-      reportError('plain string', { auth: null } as unknown as SupabaseClient),
-    ).not.toThrow();
+    expect(() => reportError('plain string', { auth: null } as unknown as Db)).not.toThrow();
   });
 
   it('blanks quoted text in the message and the stack, and caps the stack’s first line', async () => {

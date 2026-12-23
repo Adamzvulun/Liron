@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { everyRow } from '../everyRow.fixture.ts';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { supabaseStore } from './supabaseStore.ts';
 
 type Result = { data: unknown; error: { message: string } | null };
@@ -51,7 +51,7 @@ function fakeClient(opts: {
         data: { session: opts.userId ? { user: { id: opts.userId } } : null },
       }),
     },
-  } as unknown as SupabaseClient;
+  } as unknown as Db;
 }
 
 const date = new Date('2026-12-01T10:00:00Z');
@@ -156,7 +156,7 @@ describe('supabaseStore errors', () => {
             ).then(ok);
           return b;
         },
-      }) as unknown as SupabaseClient;
+      }) as unknown as Db;
     const ids = Array.from({ length: 450 }, (_, i) => `w${i}`);
     const found = await supabaseStore(clientFailing()).reviewCards('arabic', ids);
     expect(asked).toEqual([200, 200, 50]);

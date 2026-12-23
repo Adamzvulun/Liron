@@ -1,6 +1,6 @@
 # 0071 — The city as pictures, its people still painted by the app
 
-- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Being built (#1033): the scripts and their command (#1036), the component that shows a picture (#1037) and the square (#1041) are done; the halls don't use pictures yet.
+- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Being built (#1033): the scripts and their command (#1036) and the component that shows a picture (#1037) are done; the Arena, the Notice Board (#1046) and the square (#1041) show theirs; the halls don't yet.
 - **Date:** 2026-12-22
 - **Look:** [redrawn-v0, B2](../design/redrawn-v0/README.md), Adam approved the redrawn city and its people ([A3](../design/redrawn-v0/README.md#a3-the-approved-look-with-new-signs-paths-and-people-2026-12-22)) on 2026-12-22. B2 puts every screen in the dark wood he asked for, and he said yes to it as drawn the same day.
 - **Replaces:** the main choice of [0025](0025-city-painted-in-the-browser.md), that the app paints the city itself, for places. People stay as 0025 has them. In [0069](0069-your-house-seen-from-the-corner.md) it replaces the painted SVG room and the line that cards and the mirror keep today's front view. In [0070](0070-two-rooms-in-each-hall.md) it replaces painting in the browser. The rest of both stands.
@@ -51,7 +51,7 @@ At an iPhone's size (393 × 852 at 3×), in Chromium, 2026-12-22, with [measure.
 Option 1.
 
 **Places are pictures.**
-- One picture per room and shape of screen: 1920 × 1080 for a computer (2560 × 1440 for the square, on sharp screens and phones), 780 × 1688 for a phone.
+- One picture per room and shape of screen: 1920 × 1080 for a computer (2560 × 1440 for the square, on sharp screens and phones), 780 × 1688 for a phone. A picture shown whole on a card has sizes of its own: the beacon 1200 × 800 and 640 × 800, the Stranger’s table 1200 × 800 and 640 × 640.
 - **AVIF only.** The app's own build already asks for Safari 16.4, Chrome 111, Edge 111 and Firefox 114 (Vite 8's default), and by caniuse's figures 99.5% of the use of those versions can show AVIF. The rest is Edge 111 to 120: they get the plain ground and every working sign. A second format would double the files for them.
 - They are ordinary built files with a hash in the name, so a browser keeps them for good and a changed picture gets a new name. `vercel.json` already allows and caches them.
 

@@ -12,6 +12,23 @@
   outline-offset: 3px;
 }
 
+/* The waiting line shares the empty room's cell, which grows if large text needs it. */
+.room-wait {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.room-wait > * {
+  grid-area: 1 / 1;
+}
+
+.room-wait > .place-wait {
+  position: relative; /* over the box, which is positioned */
+  align-self: start;
+  padding: var(--space-4);
+  color: var(--cream);
+}
+
 @media (max-width: 899px) and (orientation: portrait) {
   .room {
     aspect-ratio: auto;
@@ -29,7 +46,6 @@
   cursor: pointer;
   touch-action: pan-x;
   user-select: none;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .room__layer {

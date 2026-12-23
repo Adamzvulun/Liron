@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { SubjectInfo } from '../subject.ts';
+import { useTitle } from '../useTitle.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { PLAQUES } from './layout.ts';
 import type { PlaceId } from './layout.ts';
@@ -67,17 +68,12 @@ export function PlaceScreen({
   const title = useRef<HTMLHeadingElement>(null);
   const name = named ?? resident?.place ?? (place === 'arena' ? 'The Arena' : PLAQUES[place].title);
   useEffect(() => title.current?.focus(), [place, named]);
-  // The tab and the history list name the place, not only the app.
-  useEffect(() => {
-    document.title = `${name} – Waymark`;
-    return () => {
-      document.title = 'Waymark';
-    };
-  }, [name]);
+  useTitle(name);
   return (
     <main
       className={`place-screen${wide ? ' place-screen--wide' : ''}`}
       data-ground={GROUND[place]}
+      data-place={place}
       // A hall's sounds are its lessons: no clicks over them (task 4.6).
       data-sound={resident ? 'quiet' : undefined}
       style={{ borderTopColor: resident?.guildColor }}

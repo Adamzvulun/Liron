@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import places from '../../src/assets/places/places.json' with { type: 'json' };
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { signedIn } from './fake-supabase.ts';
+import { CONTRACTS, signedIn, TODAY } from './fake-supabase.ts';
 
 const PLACES = [
   ['arena', '/arena'],
@@ -190,6 +191,88 @@ test.describe('the city square (#24)', () => {
         expect(Math.abs(got - want)).toBeLessThan(1);
     });
   }
+
+  // Back from the tower with a step done, the clock held. `readAgain` then has the roads read once
+  // more, as when a contract is paid: a read the test can see, because Morse drops out of it.
+  async function backAfterAStep(page: Page) {
+    const morse = { unlocked: 3, runs: 2 };
+    await signedIn(page, [], [], morse);
+    let pay = () => {};
+    const paid = new Promise<void>((done) => (pay = done));
+    let after = false;
+    let lost = false;
+    await page.route('**/rest/v1/rpc/todays_contracts', async (route) => {
+      if (!after) return route.fallback();
+      await paid;
+      const contracts = CONTRACTS.map((c) => ({
+        ...c,
+        kind: undefined,
+        progress: c.subject === 'morse' ? c.target : 0,
+        paid: c.subject === 'morse',
+      }));
+      await route.fulfill({ json: { day: TODAY.day, contracts, paid_now: [], gold: 0 } });
+    });
+    await page.route('**/rest/v1/subject_progress?*subject_id=eq.morse*', (route) =>
+      lost ? route.fulfill({ status: 400, json: {} }) : route.fallback(),
+    );
+    await page.clock.install();
+    await page.goto('/');
+    const roads = page.getByRole('navigation', { name: 'Next on your road', includeHidden: true });
+    await expect(roads).toContainText('Signal Tower: ');
+    const before = (await roads.textContent()) ?? '';
+    await page.locator('a.city__place--tower').focus();
+    await page.keyboard.press('Enter');
+    const back = page.getByRole('link', { name: 'Back to the square' });
+    await back.waitFor();
+    morse.unlocked = 4;
+    await page.clock.pauseAt(Date.now() + 60_000);
+    after = true;
+    await back.click();
+    await expect(roads).not.toHaveText(before); // the step is in: Morse invites to the next one
+    return {
+      lit: page.locator('a.city__place--tower .city__lit'),
+      readAgain: async () => {
+        lost = true;
+        pay();
+        await expect(roads).not.toContainText('Signal Tower: ');
+      },
+    };
+  }
+
+  // The lamps' timers are on the held clock: step it until they have done their work.
+  const tick = (page: Page, check: () => Promise<void>) =>
+    expect(async () => {
+      await page.clock.runFor(500);
+      await check();
+    }).toPass({ timeout: 10_000 });
+
+  test('the windows light even if the roads are read again first, and leaving puts them out', async ({
+    page,
+  }) => {
+    const { lit, readAgain } = await backAfterAStep(page);
+    await readAgain();
+    await tick(page, () => expect(lit).toBeAttached({ timeout: 100 }));
+    // Out and back well within their 2 s: it is leaving that puts them out.
+    await page.locator('a.city__place--tower').focus();
+    await page.keyboard.press('Enter');
+    const back = page.getByRole('link', { name: 'Back to the square' });
+    // The hall needs the clock to move too, a little at a time.
+    await expect(async () => {
+      await page.clock.runFor(100);
+      await expect(back).toBeVisible({ timeout: 500 });
+    }).toPass();
+    await page.clock.runFor(100); // the lamps go out a moment after the hall is up
+    await back.click();
+    await expect(page.locator('a.city__place--tower')).toBeAttached();
+    await expect(lit).not.toBeAttached();
+  });
+
+  test('lit windows still go out after the roads are read again', async ({ page }) => {
+    const { lit, readAgain } = await backAfterAStep(page);
+    await tick(page, () => expect(lit).toBeAttached({ timeout: 100 }));
+    await readAgain();
+    await tick(page, () => expect(lit).not.toBeAttached({ timeout: 100 }));
+  });
 
   test('a place under the mouse or in focus shows it on its sign, and stays still', async ({
     page,

@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { describe, expect, it, vi } from 'vitest';
 import {
   GONE_AFTER_MS,
@@ -83,14 +83,16 @@ describe('closing the line (review, 2026-11-19)', () => {
     };
     const client = {
       auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }) },
-      realtime: { setAuth: async () => {} },
-      channel: () => channel,
-      // Supabase reports CLOSED to the channel as it's removed.
-      removeChannel: async () => onStatus('CLOSED'),
+      live: async () => ({
+        setAuth: async () => {},
+        channel: () => channel,
+        // Supabase reports CLOSED to the channel as it's removed.
+        removeChannel: async () => onStatus('CLOSED'),
+      }),
     };
     const states: string[] = [];
     const edges: unknown[] = [];
-    const link = supabaseWire(client as unknown as SupabaseClient, async () => []).open('b', {
+    const link = supabaseWire(client as unknown as Db, async () => []).open('b', {
       onState: (s) => states.push(s),
       onEdge: (e) => edges.push(e),
     });
@@ -106,4 +108,23 @@ describe('closing the line (review, 2026-11-19)', () => {
     expect(edges).toHaveLength(1);
     expect(states).toEqual(before);
   });
+});
+
+it('makes no channel on a line closed while the live part was loading (#1063)', async () => {
+  const channel = vi.fn();
+  let arrive: (live: unknown) => void = () => {};
+  const live = vi.fn(() => new Promise((done) => (arrive = done)));
+  const client = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }) },
+    live,
+  };
+  const link = supabaseWire(client as unknown as Db, async () => []).open('b', {
+    onState: () => {},
+    onEdge: () => {},
+  });
+  await vi.waitFor(() => expect(live).toHaveBeenCalled());
+  link.close();
+  arrive({ setAuth: async () => {}, channel });
+  await new Promise((done) => setTimeout(done));
+  expect(channel).not.toHaveBeenCalled();
 });

@@ -584,7 +584,8 @@
 }
 
 .notice-board .hud__quest:hover .hud__questtext {
-  color: #8e2e35;
+  color: var(--ink); /* the dark HUD's hover color can't be read on paper */
+  text-decoration: underline;
 }
 
 .notice-board .hud__questprogress {
@@ -698,4 +699,18 @@
 .hud__compassmore:focus-visible {
   outline: 3px solid var(--lamplight);
   outline-offset: 2px;
+}
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  .hud__fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .hud__goalchoice[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
