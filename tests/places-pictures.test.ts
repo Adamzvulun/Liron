@@ -9,12 +9,21 @@ import places from '../src/assets/places/places.json';
 const art = join(import.meta.dirname, '../art');
 const pictures = join(import.meta.dirname, '../src/assets/places');
 
+/** The places with people in them, as `PEOPLE` in art/draw.py. */
+const PEOPLE = ['beacon', 'stranger-table'];
+const scripts = (folder: string, start = '') =>
+  readdirSync(join(art, folder))
+    .filter((f) => f.startsWith(start) && f.endsWith('.py'))
+    .sort()
+    .map((f) => folder + f);
+
 /** As `scripts_hash` in art/draw.py. */
-function scriptsHash() {
+function scriptsHash(id: string) {
   const hash = createHash('sha256');
-  for (const name of readdirSync(art)
-    .filter((f) => f.endsWith('.py'))
-    .sort())
+  const people = PEOPLE.includes(id)
+    ? [...scripts('people/'), ...scripts('people/pieces/', '_'), 'people/pieces/shawl.py']
+    : [];
+  for (const name of [...scripts(''), ...people])
     hash
       .update(`${name}\0`)
       .update(readFileSync(join(art, name)))
@@ -95,6 +104,6 @@ describe("the places' pictures (#1036)", () => {
   });
 
   it.each(Object.entries(places))('%s was drawn from the scripts as they are', (id, place) => {
-    expect(place.hash, `redraw it: art/draw.py ${id} (art/README.md)`).toBe(scriptsHash());
+    expect(place.hash, `redraw it: art/draw.py ${id} (art/README.md)`).toBe(scriptsHash(id));
   });
 });

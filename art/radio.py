@@ -19,7 +19,7 @@ def walls(c,base,B,L,h,holes):
         with t:
             X=holes(i,w)
             # an opening is a little larger than its window, whose frame hides that: two edges in one place come out torn
-            plate(0,.15,0,rect(0,0,w,h),[arch(x,z-.06,ww+.12,hh+.12,.1) for x,z,ww,hh in X],.3,STONE,inside=tint(STONE,.8)); box(0,.15,h,w+.1,.5,.22,DARK); plate(0,.1,h+.2,rect(0,0,w+.2,9),[],.1,'#5A4A44',0); box(0,-.05,0,w,.14,.16,tint(STONE,.8),.8)
+            wall(w,h,[arch(x,z-.06,ww+.12,hh+.12,.1) for x,z,ww,hh in X],STONE)
     return W
 def here(*p):
     """a point of the model being placed, in the room"""
@@ -84,7 +84,7 @@ def clock(x,z,r=.5):
 def valve(x,y,z,k=1):
     """a radio valve, glowing"""
     cyl(x,y,z,.085*k,.09*k,GOLD,n=12,lw=.6); lathe(x,y,z+.09*k,[(.08*k,0),(.11*k,.08*k),(.11*k,.3*k),(.07*k,.38*k),(.03*k,.41*k),(.02*k,.46*k)],'#FFD679',12,lw=.7,em=.5); lathe(x,y,z+.18*k,[(.111*k,0),(.111*k,.12*k)],'#FF9A3A',12,lw=0,em=.5)
-def radio_set(simple=False):
+def radio_set():
     """a cabinet with its valves on top, the tuning dial and the signal meter"""
     box(0,0,0,1.9,.75,.1,DARK); box(0,0,.1,1.8,.68,.86,WOOD); box(0,0,.96,1.9,.76,.08,DARK); plate(0,-.35,0,rect(0,.17,1.62,.72),[],.03,'#4A3024',.8)
     [valve(-.62+.31*i,.05,1.04,(1.15,.9)[i%2]) for i in range(5)]

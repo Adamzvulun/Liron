@@ -3,7 +3,7 @@ The first two lie under a lesson's cards, so what is worth seeing stands around 
 table is a picture of its own in the finale: 3 by 2, and square on a phone."""
 import sys,os
 if __name__=='__main__':
-    wide=sys.argv[2]=='w'; os.environ['SIZE']=('1200x800' if wide else '640x640') if sys.argv[1]=='stranger_table' else '1920x1080' if wide else '780x1688'
+    wide=sys.argv[2]=='w'; os.environ.setdefault('SIZE',('1200x800' if wide else '640x640') if sys.argv[1]=='stranger_table' else '1920x1080' if wide else '780x1688')
 ART=os.path.dirname(os.path.abspath(__file__)); sys.path[:0]=[ART,os.path.join(ART,'people')]
 from rooms import *
 from tower_rooms import key, drum
@@ -259,7 +259,7 @@ def stranger_table():
         for x,o in folk: seat(x,far,**o)
         with at(0,far+.55,0,0,1.02): person(coat='#C8453A',skin='tan',do='scarf',scarf='#F0E0BC',arms=('open','open'),trim='#F6E6C4',sit=False,extra=apron,nod=6)
         for x,y in((1.65,.3),) if P else ((-.78,.42),(1.45,.36),(1.95,.28)): put(lambda:cup(0,0,0),x*(.62 if P else 1),y,0,1.5)
-        put(lambda:pot(.95),.72 if P else .78,.42); put(lambda:candle(0,0,0,.24),-.62 if P else -.62,.05)
+        put(lambda:pot(.95),.72 if P else .78,.42); put(lambda:candle(0,0,0,.24),-.62,.05)
         nx=-1.05 if P else -2.0
         with at(nx,-td/2-.72): bench(1.2 if P else 1.9)
         seat(nx if P else nx-.42,-td/2-.38,180,coat='#3F7F6A',skin='tan',hair='#2E1C16',do='crop',arms=('table','table'),w=1.05)

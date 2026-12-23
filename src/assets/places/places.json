@@ -1,7 +1,7 @@
 {
   "arena": {
     "ground": "#dbbe90",
-    "hash": "dfd1e54f7eba1a308b9db5eb6b7edb6f89fbe01547762fb0d9e909af42e223e3",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "file": "arena-1920.avif",
@@ -19,7 +19,7 @@
   },
   "beacon": {
     "ground": "#512e24",
-    "hash": "dfd1e54f7eba1a308b9db5eb6b7edb6f89fbe01547762fb0d9e909af42e223e3",
+    "hash": "9ecb74df7903bb5786b57fd13734b1db4343d80793a45c71b125b5403e517a9d",
     "pictures": [
       {
         "boxes": {
@@ -97,7 +97,7 @@
   },
   "common": {
     "ground": "#b17544",
-    "hash": "dfd1e54f7eba1a308b9db5eb6b7edb6f89fbe01547762fb0d9e909af42e223e3",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "boxes": {
@@ -209,7 +209,7 @@
   },
   "court": {
     "ground": "#d6b280",
-    "hash": "dfd1e54f7eba1a308b9db5eb6b7edb6f89fbe01547762fb0d9e909af42e223e3",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "boxes": {
@@ -513,7 +513,7 @@
   },
   "desk": {
     "ground": "#a87349",
-    "hash": "dfd1e54f7eba1a308b9db5eb6b7edb6f89fbe01547762fb0d9e909af42e223e3",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "file": "desk-1920.avif",
@@ -531,7 +531,7 @@
   },
   "ground": {
     "ground": "#9f7e77",
-    "hash": "dfd1e54f7eba1a308b9db5eb6b7edb6f89fbe01547762fb0d9e909af42e223e3",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "boxes": {
@@ -837,7 +837,7 @@
   },
   "inn-table": {
     "ground": "#b0733e",
-    "hash": "dfd1e54f7eba1a308b9db5eb6b7edb6f89fbe01547762fb0d9e909af42e223e3",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "file": "inn-table-1920.avif",
@@ -855,7 +855,7 @@
   },
   "lamp": {
     "ground": "#9b714b",
-    "hash": "dfd1e54f7eba1a308b9db5eb6b7edb6f89fbe01547762fb0d9e909af42e223e3",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "boxes": {
@@ -1021,7 +1021,7 @@
   },
   "market": {
     "ground": "#e4c28e",
-    "hash": "dfd1e54f7eba1a308b9db5eb6b7edb6f89fbe01547762fb0d9e909af42e223e3",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "file": "market-1920.avif",
@@ -1039,7 +1039,7 @@
   },
   "notices": {
     "ground": "#c0855e",
-    "hash": "dfd1e54f7eba1a308b9db5eb6b7edb6f89fbe01547762fb0d9e909af42e223e3",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "file": "notices-1920.avif",
@@ -1057,7 +1057,7 @@
   },
   "radio": {
     "ground": "#9e734c",
-    "hash": "dfd1e54f7eba1a308b9db5eb6b7edb6f89fbe01547762fb0d9e909af42e223e3",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "boxes": {
@@ -1103,7 +1103,7 @@
   },
   "square": {
     "ground": "#ceaa84",
-    "hash": "dfd1e54f7eba1a308b9db5eb6b7edb6f89fbe01547762fb0d9e909af42e223e3",
+    "hash": "313fae199ee168bc1d0f2f2a8b92d4f2a3d26c61d044d49bd8ef97cf38339b87",
     "pictures": [
       {
         "file": "square-1920.avif",
@@ -2062,7 +2062,7 @@
   },
   "stranger-table": {
     "ground": "#aa6d3e",
-    "hash": "dfd1e54f7eba1a308b9db5eb6b7edb6f89fbe01547762fb0d9e909af42e223e3",
+    "hash": "9ecb74df7903bb5786b57fd13734b1db4343d80793a45c71b125b5403e517a9d",
     "pictures": [
       {
         "file": "stranger-table-1200.avif",

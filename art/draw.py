@@ -22,9 +22,12 @@ CUTS=dict(court=gate_and_milestone,ground=gate_and_lamps,lamp=light_spark_and_do
 # a place shown whole on a card has sizes of its own; the rest are 1920 x 1080 and 780 x 1688
 SIZES={'beacon':(('w',1200,800),('p',640,800)),'stranger-table':(('w',1200,800),('p',640,640))}
 
-def scripts_hash():   # tests/places-pictures.test.ts does the same
-    h=hashlib.sha256()
-    for f in sorted(ART.glob('*.py')): h.update(f.name.encode()+b'\0'+f.read_bytes()+b'\0')
+PEOPLE=('beacon','stranger-table')   # places with people in them: their hash covers the people's scripts too
+
+def scripts_hash(place):   # tests/places-pictures.test.ts does the same
+    h=hashlib.sha256(); files=sorted(ART.glob('*.py'))
+    if place in PEOPLE: files+=[*sorted(ART.glob('people/*.py')),*sorted(ART.glob('people/pieces/_*.py')),ART/'people/pieces/shawl.py']
+    for f in files: h.update(f.relative_to(ART).as_posix().encode()+b'\0'+f.read_bytes()+b'\0')
     return h.hexdigest()
 
 def shoot(tmp,out,size,*command):
@@ -67,7 +70,7 @@ def wares(tmp):
     for i in range(5): t=big.crop((i*w,0,(i+1)*w,big.height)); t.crop(t.getbbox()).save(ART/'out'/f'ware{i+1}.png')
 
 def main(place):
-    scripts=scripts_hash()   # before the render: an edit made during it must show
+    scripts=scripts_hash(place)   # before the render: an edit made during it must show
     with tempfile.TemporaryDirectory() as tmp:
         if place=='wares': return wares(tmp)
         OUT.mkdir(parents=True,exist_ok=True); pictures=[]; grounds=[]; extra={}
