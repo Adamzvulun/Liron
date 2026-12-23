@@ -34,6 +34,10 @@ describe('what a piece hides of the bare figure', () => {
     ({ piece }) => piece.covers,
   );
 
+  it('is listed by the robe, among others', () => {
+    expect(covered.map((c) => c.id)).toContain('robe');
+  });
+
   it.each(covered)('is under the $id', ({ piece }) => {
     for (const [build, views] of Object.entries(piece.covers ?? {})) {
       const body = read<Body>(`parts/${build}`);
