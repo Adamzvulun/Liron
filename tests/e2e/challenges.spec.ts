@@ -110,6 +110,18 @@ test.describe('the Arena', () => {
     await expect(page.getByRole('button', { name: 'Start the rush' })).toBeVisible();
   });
 
+  test('with a friend and the Codebook locked, the button goes to the Signal Tower', async ({
+    page,
+  }) => {
+    const extras: Extras = { fellowship: { friends: [friendCard(BASMA, 'Basma')] } };
+    await signedIn(page, [], [], null, [], extras);
+    await page.goto('/arena');
+    await expect(page.getByText(/pass the Gatekeeper/)).toBeVisible();
+    await page.getByRole('link', { name: 'Go to the Signal Tower' }).click();
+    await expect(page).toHaveURL(/\/signal-tower$/);
+    await expect(page.getByRole('button', { name: /the road so far/ })).toBeVisible();
+  });
+
   test('a challenge for you can be taken on: the next rush answers it', async ({ page }) => {
     test.setTimeout(60_000);
     const extras: Extras = {

@@ -217,6 +217,13 @@ const PLACES = new Map(subjects.map((s) => [s.id, `the ${s.place}`]));
 const VISIT = /^\/house\/visit\/([0-9a-f-]{36})\/?$/i;
 /** The Arena beyond the square (task 3.4): challenges between friends. */
 const ARENA = /^\/arena\/?$/;
+/** Whether any guild's challenge round is open to the player (#1000). */
+const canChallenge = async () => {
+  const open = await Promise.all(
+    subjects.map(async (s) => s.challenges?.(await apis.get(s.id)?.loadState())),
+  );
+  return open.includes(true);
+};
 
 /** Settings' Password row (#324): null when saved, else what to tell the player. */
 const changePassword = async (password: string): Promise<string | null> => {
@@ -715,7 +722,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           <PlaceBoundary key="arena">
             <Suspense fallback={<p className="place__loading">Opening the gates…</p>}>
               <ArenaBackdrop />
-              <Arena source={challenges} today={today ?? localDay()} />
+              <Arena source={challenges} today={today ?? localDay()} canPlay={canChallenge} />
             </Suspense>
           </PlaceBoundary>
         </PlaceScreen>

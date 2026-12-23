@@ -136,6 +136,12 @@ test('the hall shows where the road stands, what is next, and the road so far', 
     for (const link of await quest.getByRole('button', { name: /the road so far|^Next:/ }).all()) {
       expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }
+  } else {
+    // The painted scroll has a set room, and 44 px pushed its last line off it.
+    await expect(quest.getByRole('button', { name: /the road so far/ })).toHaveCSS(
+      'min-height',
+      '24px',
+    );
   }
   await expect(quest.getByRole('button', { name: /^Next:/ })).toBeVisible();
   // The road so far: what's ahead by name, and every step walked with its line of the tale.

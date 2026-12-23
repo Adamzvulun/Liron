@@ -201,6 +201,17 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   await page.evaluate(() => ((window as never as { __yt: { time: number } }).__yt.time = 5));
   await expect(second).toHaveClass(/is-lit/);
   await expect(second.locator('.song__word.is-lit')).toHaveText('قمر');
+  // #998: in Windows high contrast the sung word still stands out from the next one.
+  await page.emulateMedia({ forcedColors: 'active' });
+  const [lit, highlight] = await second.locator('.song__word.is-lit').evaluate((e) => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.cssText = 'forced-color-adjust: none; background: Highlight';
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return [getComputedStyle(e).backgroundColor, color];
+  });
+  expect(lit).toBe(highlight);
+  await page.emulateMedia({ forcedColors: 'none' });
 
   // A word tap: its meaning, and that it's new.
   await second.getByRole('button', { name: 'قمر' }).click();

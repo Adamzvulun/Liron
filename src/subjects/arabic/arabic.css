@@ -1192,6 +1192,7 @@
   .arabic__choice.is-right,
   .arabic__choice.is-wrong,
   .arabic__choice[aria-pressed='true'],
+  .arabic__chat-mode button[aria-pressed='true'],
   .arabic__heard.is-right {
     forced-color-adjust: none;
     border-color: Highlight;

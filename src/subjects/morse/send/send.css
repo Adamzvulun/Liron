@@ -341,4 +341,26 @@ kbd {
     text-decoration: underline;
     text-decoration-thickness: 4px;
   }
+
+  .send__fine {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  /* A line of its own color, so it shows on the good range too. */
+  .send__ideal {
+    border-left: 3px solid CanvasText;
+  }
+
+  /* Good is a filled dot, not good a dotted ring. */
+  .send__you {
+    border-style: dotted;
+  }
+
+  .send__you.is-fine {
+    forced-color-adjust: none;
+    border-style: solid;
+    border-color: CanvasText;
+    background: Highlight;
+  }
 }

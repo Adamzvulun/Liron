@@ -2,9 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { OrNothingYet } from './Arena.tsx';
 
-const view = (challenges: number, friends: number) =>
+const view = (challenges: number, friends: number, canPlay = true) =>
   renderToStaticMarkup(
-    <OrNothingYet challenges={challenges} friends={friends}>
+    <OrNothingYet challenges={challenges} friends={friends} canPlay={canPlay}>
       <p>the boards</p>
     </OrNothingYet>,
   );
@@ -16,6 +16,14 @@ describe('the Arena with nothing yet (#1000)', () => {
     expect(html.match(/class="btn /g)).toHaveLength(1);
     expect(html).toContain('Nobody wins or loses');
     expect(html).not.toContain('the boards');
+  });
+
+  it('with friends but the Codebook locked, says what opens it and goes to the Tower', () => {
+    const html = view(0, 2, false);
+    expect(html).toContain('pass the Gatekeeper');
+    expect(html).toContain('href="/signal-tower"');
+    expect(html).not.toContain('open=words');
+    expect(html.match(/class="btn /g)).toHaveLength(1);
   });
 
   it('without friends, has one button to the Fellowship', () => {

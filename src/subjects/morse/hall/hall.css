@@ -522,6 +522,12 @@ button.hall__door:active {
   font-size: 20px;
 }
 
+/* The painted card has a set room: WCAG's 24 px here, the road's 44 px on the cards below. */
+.tower__scroll .road__count,
+.tower__scroll button.road__next {
+  min-height: 24px;
+}
+
 .hall__quest .road {
   font-size: 16px;
   color: #e8d9b8;
