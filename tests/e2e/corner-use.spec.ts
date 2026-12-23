@@ -842,3 +842,72 @@ test('axe finds nothing in the room, with the list open, or with each panel open
     await expect(dialog(page, name)).toHaveCount(0);
   }
 });
+
+// Small screens and large text: the buttons and the coziness line leave the figure in sight.
+for (const [width, height, text] of [
+  [320, 568, 100],
+  [320, 568, 200],
+  [375, 667, 100],
+  [375, 667, 200],
+  [640, 360, 100],
+  [640, 360, 200],
+  [900, 600, 100],
+  [1280, 720, 200],
+] as const) {
+  test(`at ${width}x${height}, text at ${text}%, nothing hides the figure or is cut off`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page);
+    await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
+    const parts = page.locator(
+      '.corner__back, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
+    );
+    const inSight = async () => {
+      await stopped(page);
+      const under = await figure(page)
+        .locator('path, ellipse, circle, rect, polygon')
+        .evaluateAll((all) => {
+          const boxes = all.map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+          const [left, top] = [
+            Math.min(...boxes.map((r) => r.left)),
+            Math.min(...boxes.map((r) => r.top)),
+          ];
+          const right = Math.max(...boxes.map((r) => r.right));
+          const bottom = Math.max(...boxes.map((r) => r.bottom));
+          return [
+            ...document.querySelectorAll(
+              '.corner__back, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
+            ),
+          ].flatMap((el) => {
+            const r = el.getBoundingClientRect();
+            const wide = Math.min(right, r.right) - Math.max(left, r.left);
+            const high = Math.min(bottom, r.bottom) - Math.max(top, r.top);
+            return wide > 0 && high > 0 ? [`${el.textContent}: ${Math.round(wide * high)}px²`] : [];
+          });
+        });
+      expect(under, 'what lies over the figure').toEqual([]);
+      for (const part of await parts.all()) await expect(part).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+    };
+    await inSight();
+    // Round the floor: a press into a thing only turns the figure.
+    for (const [key, times] of [
+      ['ArrowDown', 9],
+      ['ArrowRight', 13],
+      ['ArrowUp', 9],
+      ['ArrowLeft', 13],
+    ] as const) {
+      for (let i = 0; i < times; i++) await walkGroup(page).press(key);
+      await inSight();
+    }
+    await listButton(page).click();
+    const last = list(page).getByRole('button').last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await last.click({ trial: true });
+  });
+}

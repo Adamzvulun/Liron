@@ -21,6 +21,7 @@ import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { blockedCells, parseLayout, ROOM, STARTER, type Layout } from '../layout.ts';
 import { Cozy, PanelDialog } from '../panels.tsx';
+import { coziness } from '../cozy.ts';
 import { isPanel, TITLES, usePanels, type Panel } from '../usePanels.ts';
 import { cellKey, findPath, type Cell } from '../path.ts';
 import { DEFS, OPEN_AFTER_MS, STEPS, thingName } from '../uses.ts';
@@ -61,6 +62,9 @@ const STOOD = `translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY
 const BESIDE = 100 * UNIT;
 /** The lamp's light, across. */
 const POOL = 520;
+
+const lowest = (...all: { current: HTMLElement | null }[]) =>
+  Math.max(0, ...all.map((ref) => ref.current?.getBoundingClientRect().bottom ?? 0));
 
 /** What of a pose is drawn by React, not set on the elements frame by frame. */
 const drawnAs = ({ at, side, flip, pet, moving }: Pose) => ({
@@ -137,6 +141,9 @@ export function CornerRoom({
   }, []);
 
   const svg = useRef<SVGSVGElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLAnchorElement>(null);
+  const listButton = useRef<HTMLButtonElement>(null);
   const figure = useRef<SVGGElement>(null);
   const pet = useRef<SVGGElement>(null);
   const shadow = useRef<SVGEllipseElement>(null);
@@ -164,9 +171,20 @@ export function CornerRoom({
     const el = svg.current;
     const p = pose(walk.current);
     if (!el) return p.moving;
-    const { width, height } = el.getBoundingClientRect();
+    const { left, width, top, height, bottom } = el.getBoundingClientRect();
     const [x, y] = floorPoint(p.at[0] + 0.5, p.at[1] + 0.5);
-    el.setAttribute('viewBox', viewBoxFor([x, y - 100], width, height, ROOM_BOX).join(' '));
+    // A bar across the middle of the room (small screens) lies over it, as the buttons at the top
+    // then do: the figure is kept between them. In a corner, or under the room, it covers none.
+    const under = bar.current?.getBoundingClientRect();
+    const middle = left + width / 2;
+    const covered =
+      under && under.left < middle && under.right > middle && under.top < bottom
+        ? { bottom: bottom - under.top, top: Math.max(0, lowest(back, listButton) - top) }
+        : {};
+    el.setAttribute(
+      'viewBox',
+      viewBoxFor([x, y - 100], width, height, ROOM_BOX, covered).join(' '),
+    );
     el.toggleAttribute('data-walking', p.moving);
     const sat = p.moving ? null : seat.current?.feet;
     figure.current?.setAttribute(
@@ -223,6 +241,7 @@ export function CornerRoom({
     run();
     const resized = new ResizeObserver(show);
     if (svg.current) resized.observe(svg.current);
+    if (bar.current) resized.observe(bar.current);
     const shownOrHidden = () => (document.hidden ? stop() : run());
     document.addEventListener('visibilitychange', shownOrHidden);
     return () => {
@@ -374,7 +393,7 @@ export function CornerRoom({
     return def && def.does !== 'look' ? [def] : [];
   });
   const [listed, setListed] = useState(false);
-  const listButton = useRef<HTMLButtonElement>(null);
+  const next = held === null ? null : coziness(held).next;
   const closeList = () => {
     setListed(false);
     // Focus goes to the list's button: what was pressed in the list is gone.
@@ -431,7 +450,7 @@ export function CornerRoom({
         <h1 className="corner__title" tabIndex={-1} ref={title}>
           Your House
         </h1>
-        <BackLink className="corner__back" href="/house">
+        <BackLink ref={back} className="corner__back" href="/house">
           ← Back to your house
         </BackLink>
         <div
@@ -530,59 +549,71 @@ export function CornerRoom({
             </svg>
           )}
         </div>
-        {(lost || unread) && (
-          <p className="place__loading corner__failed" role="alert">
-            {lost
-              ? 'The room’s pictures couldn’t be loaded.'
-              : 'Your room couldn’t be read, so this one is plain.'}{' '}
-            Check your connection.{' '}
-            <Button kind="plain" onClick={() => window.location.reload()}>
-              Reload
-            </Button>
-          </p>
-        )}
-        <div
-          className="corner__things"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && listed) closeList();
-          }}
-        >
-          <Button
-            ref={listButton}
-            kind="plain"
-            aria-expanded={listed}
-            onClick={() => setListed((was) => !was)}
+        {/* Laid out only while a failure’s line shows: then all of this is under the room. */}
+        <div className="corner__foot">
+          {(lost || unread) && (
+            <p className="place__loading corner__failed" role="alert">
+              {lost
+                ? 'The room’s pictures couldn’t be loaded.'
+                : 'Your room couldn’t be read, so this one is plain.'}{' '}
+              Check your connection.{' '}
+              <Button kind="plain" onClick={() => window.location.reload()}>
+                Reload
+              </Button>
+            </p>
+          )}
+          <div
+            className="corner__things"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && listed) closeList();
+            }}
           >
-            In this room
-          </Button>
-          {listed && (
-            <nav className="corner__list" aria-label="In this room">
-              <ul>
-                {things.map((def) => (
-                  <li key={def.id}>
-                    <Button
-                      kind="plain"
-                      onClick={() => {
-                        closeList();
-                        visit(def.id);
-                      }}
-                    >
-                      {thingName(def)}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          )}
-        </div>
-        <div className="corner__bar">
-          <p className="corner__said" role="status">
-            {say}
-          </p>
-          {held !== null && <Cozy n={held} />}
-          {shown && near && !seen.moving && (
-            <Button onClick={() => visit(near.id)}>{thingName(near)}</Button>
-          )}
+            <Button
+              ref={listButton}
+              kind="plain"
+              aria-expanded={listed}
+              onClick={() => setListed((was) => !was)}
+            >
+              In this room
+            </Button>
+            {listed && (
+              <nav className="corner__list" aria-label="In this room">
+                <ul>
+                  {things.map((def) => (
+                    <li key={def.id}>
+                      <Button
+                        kind="plain"
+                        onClick={() => {
+                          closeList();
+                          visit(def.id);
+                        }}
+                      >
+                        {thingName(def)}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+                {next && (
+                  <p className="corner__next">
+                    {next.more} more new {next.more === 1 ? 'thing' : 'things'} to set out for{' '}
+                    {next.tier.name}
+                  </p>
+                )}
+              </nav>
+            )}
+          </div>
+          <div ref={bar} className="corner__bar">
+            <p className="corner__said" role="status">
+              {say}
+            </p>
+            {held !== null && <Cozy n={held} />}
+            {/* Keeps the button’s room while there is none, so the view doesn’t jump. */}
+            <div className="corner__slot">
+              {shown && near && !seen.moving && (
+                <Button onClick={() => visit(near.id)}>{thingName(near)}</Button>
+              )}
+            </div>
+          </div>
         </div>
       </main>
       {open && (

@@ -3,6 +3,7 @@
 .corner {
   position: fixed;
   inset: 0;
+  container-type: size; /* its height in ems says when large text has filled the screen */
   background: var(--ground);
   color: var(--cream);
 }
@@ -66,19 +67,37 @@
 
 .corner:has(.corner__failed) .corner__back {
   position: static;
+  flex-shrink: 0;
   align-self: flex-start;
   margin: max(8px, env(safe-area-inset-top)) 8px 8px max(12px, env(safe-area-inset-left));
 }
 
-/* The room now comes after the title in the paint order. */
-.corner:has(.corner__failed) .corner__title {
-  z-index: 1;
+/* The line and everything under the room share one strip, which scrolls, so none of it is over
+   the figure or the line. */
+.corner__foot {
+  display: contents;
+}
+
+.corner:has(.corner__failed) .corner__foot {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.corner:has(.corner__failed) .corner__foot > * {
+  flex: none;
+}
+
+.corner:has(.corner__failed) :is(.corner__things, .corner__bar) {
+  position: static;
+  align-items: center;
+  max-width: none;
+  padding: 0 8px 8px;
 }
 
 .corner__failed {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow-y: auto;
   margin: 0;
   line-height: 1.25;
   padding: 8px max(16px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
@@ -175,6 +194,15 @@
   display: none;
 }
 
+.corner__slot {
+  display: flex;
+  justify-content: inherit;
+}
+
+.corner__slot:empty {
+  display: none;
+}
+
 @media (max-width: 899px), (max-height: 500px) {
   .corner__bar {
     right: max(12px, env(safe-area-inset-right));
@@ -182,6 +210,70 @@
     max-width: none;
     text-align: center;
   }
+
+  /* Two lines of the button, kept while there is none: the view is set above the bar. */
+  .corner__slot,
+  .corner__slot:empty {
+    display: flex;
+    align-items: flex-end;
+    min-height: max(46px, calc(2.5 * var(--text-lg) + 2 * var(--space-2)));
+  }
+
+  /* Above the bar, not in it, so a line that comes and goes doesn’t move the view. */
+  .corner__said {
+    position: absolute;
+    bottom: 100%;
+    margin-bottom: var(--space-2);
+  }
+
+  .corner:has(.corner__failed) .corner__slot:empty {
+    display: none;
+  }
+
+  .corner:has(.corner__failed) .corner__said {
+    position: static;
+  }
+}
+
+/* The way back and "In this room" each keep to their half: large text wraps inside them. */
+.corner__back,
+.corner__things > .btn {
+  max-width: calc(50% - 16px);
+}
+
+.corner__things {
+  left: 12px;
+}
+
+.corner__things > .btn {
+  flex-shrink: 0;
+}
+
+.corner__next {
+  display: none;
+  margin: var(--space-2) 0 0;
+  text-align: center;
+}
+
+/* A short screen, or large text: the coziness line is its name alone, and the way to the next one
+   is in "In this room". Screen readers still hear the whole line. */
+@container (max-height: 22em) {
+  .corner__bar .room-cozy__next {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .corner__next {
+    display: block;
+  }
+}
+
+.corner:has(.corner__failed) :is(.corner__back, .corner__things > .btn) {
+  max-width: calc(100% - 24px);
 }
 
 /* As in the halls: on a phone the title is left to screen readers, and the way back names the
@@ -199,5 +291,14 @@
   /* The title is out of sight, so the list's button takes its place. */
   .corner__things {
     top: max(12px, env(safe-area-inset-top));
+  }
+}
+
+/* A phone on its side: coziness and the gold button share a row, to leave the figure its height. */
+@media (max-height: 500px) {
+  .corner:not(:has(.corner__failed)) .corner__bar {
+    flex-flow: row wrap;
+    justify-content: center;
+    align-items: flex-end;
   }
 }

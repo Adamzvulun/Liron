@@ -48,9 +48,11 @@ export function Cozy({ n }: { n: number }) {
   return (
     <p className="room-cozy__line">
       Coziness: <strong>{tier.name}</strong>
-      {next
-        ? ` · ${next.more} more new ${next.more === 1 ? 'thing' : 'things'} to set out for ${next.tier.name}`
-        : ''}
+      {next && (
+        <span className="room-cozy__next">
+          {` · ${next.more} more new ${next.more === 1 ? 'thing' : 'things'} to set out for ${next.tier.name}`}
+        </span>
+      )}
     </p>
   );
 }
