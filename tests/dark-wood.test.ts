@@ -10,7 +10,7 @@ const LIGHTEST = 0.4;
 
 /** What may stay light: the selectors a rule may have, per reason. */
 const MAY_BE_LIGHT: Record<string, RegExp> = {
-  'gold: what is next': /^\.(lesson__key--aux\.words__send:enabled|hall-switch__dot)$/,
+  'gold: what is next': /^\.(lesson__key--aux\.words__send:enabled|hall-switch__dot|dialog__go)$/,
   'a small light in a picture: a lamp, the brass knob':
     /^\.(lesson__lamp|lesson__gate \.is-lit|ir__lamp(\.is-(right|wrong))?|send__knob|send__keying|wire__state--\w+ \.wire__lamp)$/,
   'paper: the pad you write a letter on': /^\.arabic__pad$/,
@@ -162,6 +162,25 @@ describe('dark wood', () => {
       } catch (e) {
         expect.soft(e, file).toBeUndefined(); // a color `light` can't read: name the sheet, go on
       }
+    }
+  });
+
+  it('keeps red, and a guild’s color, off what is only a note (#999)', () => {
+    const all = sheets.map((file) => uncommented(readFileSync(file, 'utf8'))).join('\n');
+    const rules = [...all.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    for (const note of [
+      '.arabic__big',
+      '.arabic__bar span',
+      '.song__dots',
+      '.notice-board .hud__quest:hover .hud__questtext',
+      '.admin-card__av',
+      '.admin-need h2',
+    ]) {
+      const bodies = rules
+        .filter(([, selectors = '']) => selectors.split(',').some((s) => s.trim() === note))
+        .map(([, , body]) => body);
+      expect(bodies, note).not.toEqual([]);
+      expect(bodies.join(), note).not.toMatch(/--(red|coral|ember|guild-)|#8e2e35/);
     }
   });
 
