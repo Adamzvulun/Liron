@@ -1,7 +1,7 @@
 {
   "common": {
     "ground": "#b17544",
-    "hash": "0d652596e1c1462ada7f1ca702cd103ded208d84d07e3d4b0ef88536380ef2f6",
+    "hash": "3f51ed903e6b2a1d32cf1cd354f3a062d4f85260c467ccc4b9effd0b3b1cceb5",
     "pictures": [
       {
         "boxes": {
@@ -113,7 +113,7 @@
   },
   "court": {
     "ground": "#d6b280",
-    "hash": "0d652596e1c1462ada7f1ca702cd103ded208d84d07e3d4b0ef88536380ef2f6",
+    "hash": "3f51ed903e6b2a1d32cf1cd354f3a062d4f85260c467ccc4b9effd0b3b1cceb5",
     "pictures": [
       {
         "boxes": {
@@ -417,7 +417,7 @@
   },
   "ground": {
     "ground": "#9f7e77",
-    "hash": "0d652596e1c1462ada7f1ca702cd103ded208d84d07e3d4b0ef88536380ef2f6",
+    "hash": "3f51ed903e6b2a1d32cf1cd354f3a062d4f85260c467ccc4b9effd0b3b1cceb5",
     "pictures": [
       {
         "boxes": {
@@ -723,7 +723,7 @@
   },
   "square": {
     "ground": "#ceaa84",
-    "hash": "0d652596e1c1462ada7f1ca702cd103ded208d84d07e3d4b0ef88536380ef2f6",
+    "hash": "3f51ed903e6b2a1d32cf1cd354f3a062d4f85260c467ccc4b9effd0b3b1cceb5",
     "pictures": [
       {
         "file": "square-1920.avif",

@@ -3,11 +3,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import places from '../src/assets/places/places.json';
 import questline from '../content/morse/questline.json';
-import { clearArea, onScreen, shapes, signBox } from '../src/core/hall/layout.ts';
+import { shapes, signBox } from '../src/core/hall/layout.ts';
+import { boxOnScreen, clashes, covered, outside, SLIVER, type Box } from './room-boxes.ts';
 
 // The Signal Tower's ground floor (#1003) under the hall's frame: nothing covers anything.
-// The helpers are inn-rooms.test.ts's, copied: a shared file would make that test's change a
-// refactor that CI's red-on-the-old-code gate can't pass once it is on dev.
 
 const SCREENS = [
   [360, 640],
@@ -38,48 +37,17 @@ const pictures = (): Picture[] => {
   return found;
 };
 
-interface Box {
-  name: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-const overlaps = (a: Box, b: Box) =>
-  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-const clashes = (some: Box[], others: Box[]) =>
-  some.flatMap((a) =>
-    others.filter((b) => b !== a && overlaps(a, b)).map((b) => `${a.name} on ${b.name}`),
-  );
-const outside = (boxes: Box[], width: number, height: number) => {
-  const { top, bottom } = clearArea(width);
-  return boxes
-    .filter(
-      (b) => b.x < 0 || b.x + b.width > width || b.y < top || b.y + b.height > height - bottom,
-    )
-    .map((b) => b.name);
-};
-
 /** What each thing in the room covers on a screen: its box in the picture, moved as its point is. */
 function things(names: string[], width: number, height: number): Box[] {
   const found = pictures();
   const { wide, tall } = shapes('ground');
   const picture = height >= width ? tall : wide;
-  const scale = Math.max(width, height * (picture.width / picture.height)) / picture.width;
   const entry = found.find((p) => p.width === picture.width);
   return names.map((name) => {
-    const [left = NaN, top = NaN, right = NaN, bottom = NaN] = entry?.boxes?.[name] ?? [];
-    const [x = NaN, y = NaN] = entry?.stations[name] ?? [];
-    expect(left + top + right + bottom + x + y, `${name} has a box and a point`).not.toBeNaN();
-    const at = onScreen('ground', name, width, height);
-    return {
-      name,
-      x: at.x + (left - x) * scale,
-      y: at.y + (top - y) * scale,
-      width: (right - left) * scale,
-      height: (bottom - top) * scale,
-    };
+    const box = entry?.boxes?.[name] ?? [];
+    const point = entry?.stations[name] ?? [];
+    expect(box.length + point.length, `${name} has a box and a point`).toBe(6);
+    return boxOnScreen('ground', name, box, point, width, height);
   });
 }
 
@@ -87,13 +55,6 @@ const signs = (width: number, height: number): Box[] => {
   pictures();
   return STATIONS.map((name) => ({ name, ...signBox('ground', name, width, height) }));
 };
-
-/** The share of a thing that lies under a sign. */
-function covered(thing: Box, sign: Box) {
-  const across = Math.min(thing.x + thing.width, sign.x + sign.width) - Math.max(thing.x, sign.x);
-  const down = Math.min(thing.y + thing.height, sign.y + sign.height) - Math.max(thing.y, sign.y);
-  return (Math.max(0, across) * Math.max(0, down)) / (thing.width * thing.height);
-}
 
 it('both pictures box each thing and name each point', () => {
   for (const { boxes = {}, stations } of pictures()) {
@@ -110,7 +71,7 @@ describe.each([...SCREENS, [1920, 1080] as const])(
         signs(width, height)
           // the trial's sign hangs on its own gate
           .filter((s) => s.name !== thing.name && !(s.name === 'gate' && thing.name === 'gateway'))
-          .filter((s) => covered(thing, s) > 0.05)
+          .filter((s) => covered(thing, s) > SLIVER)
           .map((s) => `${s.name} on ${thing.name}: ${Math.round(covered(thing, s) * 100)}%`),
       );
       expect(hidden).toEqual([]);
@@ -164,5 +125,29 @@ it('has its three cut-outs, and a lit lamp laid on one point reaches no other la
           reach + (right - left) / 2 - 4,
         );
       }
+  }
+});
+
+it('lays the open gate and the ninth lamp clear of the other lamps', () => {
+  for (const { cutouts = {}, boxes = {}, stations } of pictures()) {
+    /** The lamps whose round the cut-out's rectangle, laid on its point, reaches into. */
+    const reached = (cut: string, on: string) => {
+      const { width = NaN, height = NaN } = cutouts[cut] ?? {};
+      const [x = NaN, y = NaN] = stations[on] ?? [];
+      return LAMPS.filter((name) => {
+        const [lx = NaN, ly = NaN] = stations[name] ?? [];
+        const [left = NaN, , right = NaN] = boxes[name] ?? [];
+        const away = Math.hypot(
+          Math.max(Math.abs(lx - x) - width / 2, 0),
+          Math.max(Math.abs(ly - y) - height / 2, 0),
+        );
+        // not `<`: a size that is missing counts as reached
+        return name !== on && !(away >= (right - left) / 2);
+      });
+    };
+    expect(reached('open', 'gateway')).toEqual([]);
+    // The ninth lamp's rectangle does take in part of lamp2, the next one up. That its pixels there
+    // are clear is asserted only while drawing (gate_and_lamps in art/lit.py).
+    expect(reached('lamp-dark', 'lamp1')).toEqual(['lamp2']);
   }
 });

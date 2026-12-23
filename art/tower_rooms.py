@@ -4,11 +4,8 @@ import sys,os
 if __name__=='__main__': os.environ['SIZE']='1920x1080' if sys.argv[2]=='w' else '780x1688'
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from rooms import *
-from inn_rooms import framed
+from inn_rooms import framed, seen
 
-def seen(c,boxes,name,g):
-    """draws, and boxes what that covers in the picture"""
-    n=len(V); g(); x,y=zip(*(c.px(v) for v in V[n:])); boxes[name]=[min(x),min(y),max(x),max(y)]
 def drum(r,h,cc,a0=-5,a1=185,n=40):
     """the inside of a round stone wall"""
     v=[];f=[]

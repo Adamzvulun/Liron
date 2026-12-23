@@ -8,7 +8,8 @@ from ink import picture
 from lit import lit, gate_and_milestone, gate_and_lamps
 
 ART=Path(__file__).resolve().parent; OUT=ART.parent/'src/assets/places'
-# a place's name in the app, and the function of rooms.py that builds it (the square is scene.py's)
+# a place's name in the app, and the function that builds it, in rooms.py unless OWN names another
+# script (the square is scene.py's)
 ROOMS=dict(court='court',common='common',ground='ground',lamp='lamp',house='house_room',market='market')
 # the rooms that have a script of their own; the rest are rooms.py's
 OWN=dict(court='inn_rooms.py',common='inn_rooms.py',ground='tower_rooms.py')
@@ -45,7 +46,7 @@ def draw(place,tmp,extra):
                 exr,out=shoot(tmp,f'{k}-{shape}',f'{w}x{h}',script,k,shape)
                 return picture(exr,True,2).resize((w,h),Image.LANCZOS),out
             img,out=room(k); boxes=out.pop('_boxes',None)
-            stations={n:[round(v) for v in p] for n,p in out.items() if n!='lamps'}
+            stations={n:[round(v) for v in p] for n,p in out.items()}
             more={'boxes':{n:[round(v) for v in b] for n,b in boxes.items()}} if boxes else {}
             if place in CUTS:
                 more['cutouts']={}
