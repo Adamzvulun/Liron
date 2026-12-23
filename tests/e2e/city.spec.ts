@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import places from '../../src/assets/places/places.json' with { type: 'json' };
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
@@ -116,6 +117,79 @@ test.describe('the city square (#24)', () => {
       expect(wrong, id).toEqual([]);
     }
   });
+
+  test('Tab visits the places in the dock’s order, after the Arena', async ({ page }, info) => {
+    test.skip(info.project.name === 'phone', 'no keyboard on the phone');
+    await signedIn(page);
+    await page.goto('/');
+    await page.getByText('Adam', { exact: true }).waitFor();
+    await page.locator('a.city__place--arena').focus();
+    const visited = ['/arena'];
+    for (let i = 1; i < PLACES.length; i++) {
+      await page.keyboard.press('Tab');
+      visited.push((await page.evaluate(() => document.activeElement?.getAttribute('href'))) ?? '');
+    }
+    expect(visited).toEqual(PLACES.map(([, path]) => path));
+  });
+
+  // After a step the guild's windows light (task 4.6), with a fade only where one is wanted.
+  for (const motion of ['no-preference', 'reduce'] as const) {
+    test(`a road step lights the tower’s windows, motion ${motion}`, async ({ page }, info) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      // The fake answers from this object each time it is asked.
+      const morse = { unlocked: 3, runs: 2 };
+      await signedIn(page, [], [], morse, [], {
+        guideSeen: ['welcome', 'intro:board', 'intro:tower', 'intro:house', 'intro:market'],
+      });
+      // A slow line: the cut-out arrives when the test says.
+      let arrive = () => {};
+      const held = new Promise<void>((done) => (arrive = done));
+      await page.route('**/square-lit-tower*.avif', async (route) => {
+        await held;
+        await route.fallback();
+      });
+      // The lamps go out after 2 s: the clock is held so a slow runner can look at them.
+      await page.clock.install();
+      await page.goto('/');
+      const nextStep = page.getByRole('navigation', {
+        name: 'Next on your road',
+        includeHidden: true,
+      });
+      await expect(nextStep).toBeAttached();
+      await page.locator('a.city__place--tower').focus();
+      await page.keyboard.press('Enter');
+      const back = page.getByRole('link', { name: 'Back to the square' });
+      await back.waitFor();
+      morse.unlocked = 4;
+      await page.clock.pauseAt(Date.now() + 60_000);
+      await back.click();
+
+      const lit = page.locator('a.city__place--tower .city__lit');
+      await expect(async () => {
+        await page.clock.runFor(100);
+        await expect(lit).toBeAttached({ timeout: 100 });
+      }).toPass();
+      // Nothing to fade yet, so the fade hasn't started.
+      await expect(lit).toHaveCSS('animation-name', 'none');
+      arrive();
+      const fades = motion === 'no-preference' && info.project.name !== 'phone';
+      await expect(lit).toHaveClass(/city__lit--in/);
+      await expect(lit).toHaveCSS('animation-name', fades ? 'city-lit' : 'none');
+      await expect(lit).toBeVisible();
+      const stage = await page.locator('.city__stage').boundingBox();
+      const box = await lit.boundingBox();
+      if (!stage || !box) throw new Error('no lit window');
+      const k = stage.width / 1920;
+      const { x, y, width, height } = places.square.stage.places.tower.lit;
+      for (const [got, want] of [
+        [box.x, stage.x + x * k],
+        [box.y, stage.y + y * k],
+        [box.width, width * k],
+        [box.height, height * k],
+      ] as const)
+        expect(Math.abs(got - want)).toBeLessThan(1);
+    });
+  }
 
   test('a place under the mouse or in focus shows it on its sign, and stays still', async ({
     page,

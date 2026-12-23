@@ -37,6 +37,10 @@ export function fetchPicturesWhenIdle(ids: readonly PlaceId[]): () => void {
   if (connection?.saveData) return () => {};
   const fetchAll = () => {
     for (const id of ids) {
+      // The square's lit windows too, so a road step shows them as soon as the player is back.
+      if (id === 'square')
+        for (const place of Object.values(places.square.stage.places))
+          if ('lit' in place) new Image().src = fileUrl(place.lit.file);
       const { srcSet, tall } = pictureSources(id);
       const img = new Image();
       if (tall && window.matchMedia(PORTRAIT).matches) img.src = tall;

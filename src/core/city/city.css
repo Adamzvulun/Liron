@@ -300,7 +300,7 @@
 /* A touch screen shows the lit windows without fading: a fade is a layer, and layers crashed
    Safari on an iPhone (2026-11-21). */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .city__lit {
+  .city__lit--in {
     animation: city-lit 2s ease-out both;
   }
 }

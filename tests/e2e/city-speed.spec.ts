@@ -1,4 +1,4 @@
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 import { cellFeet } from '../../src/core/home/projection.ts';
@@ -19,9 +19,8 @@ type Measured = { p95: number; compositor: number; raster: number };
 
 /**
  * How many times the reference's compositor work the square may cost, still and while hovered.
- * Best of three, 4x CPU, reference 99-164 ms/s:
- * - The square: idle 3.5x locally, 2.5-2.8x on CI; hover 5.2x locally, 3.3-4.0x on CI.
- * - The square before #123: idle 7.2x, hover 8.9x (and hover frame p95 50 ms, raster 76 ms/s).
+ * The ceilings were set for the painted square, which moved and glowed; the one picture
+ * (#1041) is far under them (hover 2 ms/s against a reference of 560).
  * Hover's frame gaps are not compared: CI composites in software, so with the mouse moving they
  * show the runner's compositing speed (33-67 ms for the same square), not the square's.
  */
@@ -29,12 +28,8 @@ const IDLE_RATIO = 5;
 const HOVER_RATIO = 7;
 /**
  * The rasteriser's work while hovering, also against the reference's compositor work, because
- * it too slows with the runner. Since #137 the hover pass points at each place in turn and
- * pauses, as a person does, instead of sweeping across the square. Measured that way, locally:
- * - The square: 0.33-0.41 (50-54 ms/s), nearly all of it the gold glow blurred as it appears.
- * - The square before #137: 0.57-0.67 (91-98 ms/s): each hover made the building a layer of its
- *   own and drew it again. (The old sweep read 0.22-0.25 and missed that; the square before
- *   #123 read 0.72 on the sweep.)
+ * it too slows with the runner. The hover pass points at each place in turn and pauses, as a
+ * person does (#137); a sign's ring is all there is to draw.
  */
 const HOVER_RASTER_RATIO = 0.5;
 /**
@@ -139,7 +134,7 @@ const reference = (page: Page, on: boolean, scene = '.city') =>
 test.describe('the city square stays fast (#123)', () => {
   test('the square is one still picture: nothing on it moves, blends, filters or has a layer', async ({
     page,
-  }) => {
+  }, info) => {
     await openSquare(page);
     await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
     const report = await page.evaluate(() => {
@@ -158,15 +153,38 @@ test.describe('the city square stays fast (#123)', () => {
             .filter((pseudo) => getComputedStyle(el, pseudo).willChange !== 'auto')
             .map((pseudo) => `${el.getAttribute('class')}${pseudo ?? ''}`),
         ),
-        blended: all.filter((el) => getComputedStyle(el).mixBlendMode !== 'normal').length,
+        blended: [...document.querySelectorAll('.city, .city *')].filter(
+          (el) => getComputedStyle(el).mixBlendMode !== 'normal',
+        ).length,
         // The people's own shading is theirs (#1039 redraws them).
         filtered: all.filter(
-          (el) => el.matches('[filter]') && !el.closest('.city__avatar, a, button'),
+          (el) =>
+            (el.matches('[filter]') || getComputedStyle(el).filter !== 'none') &&
+            !el.closest('.city__avatar, .city__friend, .city__nour'),
         ).length,
         pictures: stage.querySelectorAll('img').length,
       };
     });
     expect(report).toEqual({ moving: [], layers: [], blended: 0, filtered: 0, pictures: 1 });
+
+    // Nor when a place answers: a filtered building was drawn again on every hover (#123).
+    if (info.project.name === 'phone') return;
+    const filters = (place: Locator) =>
+      place.evaluate((link) => [
+        ...new Set([link, ...link.querySelectorAll('*')].map((el) => getComputedStyle(el).filter)),
+      ]);
+    const places = await page.locator('a.city__place').all();
+    expect(places).toHaveLength(6);
+    for (const place of places) {
+      await place.locator('h2').hover();
+      expect(await filters(place), 'under the mouse').toEqual(['none']);
+      await page.mouse.move(2, 2);
+      await place.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(place).toBeFocused();
+      expect(await filters(place), 'in focus').toEqual(['none']);
+    }
   });
 
   test(

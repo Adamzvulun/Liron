@@ -69,14 +69,12 @@ function boxOf(id: Spot) {
   return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
 }
 
-/** The places in drawing order: outlines can overlap, and the one that reaches lowest is on top. */
-const SPOTS = (Object.keys(SQUARE.places) as Spot[]).sort((a, b) => {
-  const low = (id: Spot) => Math.max(...SQUARE.places[id].outline.map((p) => p[1] ?? 0));
-  return low(a) - low(b);
-});
-
 /** The dock's order, left to right as a thumb knows it. */
 const DOCK = Object.keys(PLAQUES) as PlaceId[];
+
+/** The places as drawn and as Tab visits them. Outlines can overlap, and the later one is on
+ * top: the Arena goes first, under the House and the Tower. */
+const SPOTS: Spot[] = ['arena', ...DOCK];
 
 /** A building's lit windows, cut out of the picture and faded in over it (a road step). */
 function Lit({ id, box }: { id: Spot; box: { left: number; top: number } }) {
@@ -87,6 +85,8 @@ function Lit({ id, box }: { id: Spot; box: { left: number; top: number } }) {
     <img
       className="city__lit"
       src={fileUrl(file)}
+      // The fade starts when there is something to fade: on a slow line too.
+      onLoad={(e) => e.currentTarget.classList.add('city__lit--in')}
       alt=""
       width={width}
       height={height}
@@ -225,7 +225,7 @@ export function City({
                 key={id}
                 href={id === 'arena' ? '/arena' : PLACE_PATHS[id]}
                 onClick={id === 'arena' ? undefined : walkTo(id, PLACE_PATHS[id])}
-                className={`city__place city__place--${id}${id !== 'arena' && lit.includes(id) ? ' city__place--lit' : ''}`}
+                className={`city__place city__place--${id}`}
                 aria-label={
                   id === 'arena'
                     ? undefined

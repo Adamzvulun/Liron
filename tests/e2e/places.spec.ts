@@ -137,7 +137,7 @@ test.describe('places in the city (#25)', () => {
       })
       .toBe(true);
     await expect(page.getByRole('img', { name: /empty plot/ })).toHaveCount(2);
-    await arena.locator('h2').click({ force: true });
+    await arena.locator('h2').click();
     await expect(page).toHaveURL(/\/arena$/);
   });
 

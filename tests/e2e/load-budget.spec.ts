@@ -131,11 +131,16 @@ test(
             if (!link) throw new Error('no way back');
             const start = performance.now();
             new MutationObserver((_, o) => {
-              if (!document.querySelector('a.city__place')) return;
+              // The links are there before the picture: the square is back once it shows.
+              if (!document.querySelector('.city__stage .place-picture--in')) return;
               o.disconnect();
               // Counted when the square has been painted, not only built.
               requestAnimationFrame(() => setTimeout(() => resolve(performance.now() - start)));
-            }).observe(document, { childList: true, subtree: true });
+            }).observe(document, {
+              childList: true,
+              subtree: true,
+              attributeFilter: ['class'],
+            });
             link.click();
           }),
       );

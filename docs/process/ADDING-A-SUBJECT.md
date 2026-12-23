@@ -84,8 +84,8 @@ A third hall can't be added without touching the platform yet. These are the pla
 |---|---|---|
 | `src/core/subject.ts` | `HALL_BUILDINGS = ['tower', 'caravanserai']` | Buildings by plot: the square's empty plots become `plot-1`, `plot-2`, and a subject claims one |
 | `src/core/city/painter.d.ts`, `layout.ts` | `PlaceId` and `PLACE_PATHS` list the two halls by name | Derive a hall's place and path from its subject (`/<id>`) |
-| `src/core/city/painter.js` | The two halls are painted into the square; the plots are roped-off earth | A subject paints its own building onto its plot (`SubjectInfo.paintBuilding`), in the square's style and light |
-| `src/core/city/City.tsx` | A special case for `caravanserai` | Move it into the subject's building painting |
+| `art/scene.py`, `src/assets/places/` | The square is one picture, the two halls drawn into it and the plots empty ([ADR 0071](../decisions/0071-the-city-in-pictures.md)); each building's outline, sign, path and lights are in `places.json` | Model the building in `art/`, on its plot, and redraw the square ([art/README](../../art/README.md)) |
+| `src/core/city/City.tsx` | A special case for `caravanserai` (the Arabic name on its sign) | Take the sign's second line from the subject |
 | `src/core/App.tsx` | `place === 'tower' \|\| place === 'caravanserai'` (no sound bed in halls) | Ask whether the place has a resident subject |
 
-The painted halls are new city art, so the fix has its own screenshots at every width, and stays inside the square's speed budget (`tests/e2e/city-speed.spec.ts`).
+A new hall is new city art, so the fix has its own screenshots at every width, and stays inside the square's speed budgets (`tests/e2e/load-budget.spec.ts`, `city-speed.spec.ts`).
