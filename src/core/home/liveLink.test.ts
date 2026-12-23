@@ -51,7 +51,7 @@ describe('a visit’s line (task 9.1)', () => {
 // those and not the point, which is a point of today's picture; today's view reads the point.
 describe('a seat’s square and facing (#1026)', () => {
   const PLACE = { point: [812, 701] as [number, number], row: 2 };
-  const ON = { square: [3, 4], facing: [0, -1] };
+  const ON = { square: [3, 4] as [number, number], facing: [0, -1] as [number, number] };
   const SITTING = { room: 'home', at: [2, 4], seat: { ...PLACE, ...ON } } as Standing;
   const OLD = { h: 'h', r: 'home', c: [2, 4], s: [812, 701, 2] };
   const NEW = { ...OLD, q: [3, 4], f: [0, -1] };
