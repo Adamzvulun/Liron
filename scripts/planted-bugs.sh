@@ -43,6 +43,8 @@ printf '%s\n' "${RULES[@]}" | node -e '
   // (a "Stryker disable" comment or option) and any other status fail. None may raise a score.
   const counted = ["Killed", "Timeout", "Survived", "NoCoverage"];
   const errored = ["RuntimeError", "CompileError"];
+  // For the summary CI writes on the pull request (proof-summary.ts).
+  const total = { caught: 0, missed: 0, low: [], canary: !failed };
   for (const file of files) {
     for (const m of results[file]?.mutants ?? []) {
       if (counted.includes(m.status)) continue;
@@ -55,7 +57,12 @@ printf '%s\n' "${RULES[@]}" | node -e '
     const score = caught + missed ? (100 * caught) / (caught + missed) : 0;
     const ok = score >= Number(floors.get(file));
     failed ||= !ok;
+    total.caught += caught;
+    total.missed += missed;
+    if (!ok) total.low.push(file);
     console.log(`${ok ? "ok  " : "LOW "} ${file}: ${score.toFixed(2)}% (floor ${floors.get(file)}%)`);
   }
+  const output = process.env.GITHUB_OUTPUT;
+  if (output) fs.appendFileSync(output, `result=${JSON.stringify(total)}\n`);
   process.exit(failed ? 1 : 0);
 ' "$report" "$canary" "$line" "${files[@]}"

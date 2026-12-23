@@ -14,6 +14,7 @@
 | `browser (changed specs)` | the spec files the PR added or changed, five times each, on their usual projects ([below](#no-hidden-retries-1087)); nothing to do when none changed, or on a release PR | skipped |
 | `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in every listed rule file | runs |
 | `races` | the [race tests](#races-two-calls-at-once-1091-adr-0075) on a Postgres service, when the PR touches `supabase/`, `vitest.races.config.ts`, `ci.yml` or `package-lock.json`; else its steps are skipped and it ends in `success` | runs its steps only under the paths on the left |
+| `proof` | one short [summary of what the others found](#the-proof-written-by-ci-1092) | runs |
 | `all checks` | runs last, whatever happened before, and fails unless every job above ended in `success`; a new job goes into its `needs` (`tests/ci-all-checks.test.ts`) | runs |
 
 “Skipped” means the job’s steps: every job still ends in `success`, so `all checks` passes.
@@ -63,6 +64,13 @@ A test that also passes without the change proves nothing. `check` runs `scripts
 - **Code** is what is in `src/`, `api/`, `scripts/`, `public/`, `welcome/`, `.claude/hooks/` and `supabase/migrations/`.
 - **Code changed and no unit test:** red, unless browser specs changed. Those are not run on the old code, and the summary says so.
 - **The way out** is a line in the message of the PR's newest commit (merges aside): `No behavior change: <why>` for all of it, or `No behavior change in <test file>: <why>` for one file, for a refactor or a test of what already worked; a removal says `Removed: <why>` or `Removed in <test file>: <why>`. A line for one file doesn't excuse code that no other test proves. The reason shows in the job's summary, and the reviewer checks that it is true. A newer commit needs the line again.
+
+## The proof, written by CI (#1092)
+The job `proof` puts one table in the run’s summary (open the run from the pull request’s checks, then **Summary**), made by `scripts/proof-summary.ts` from the other jobs’ outputs: new tests on the old code, unit tests, random cases, planted bugs, races, browser tests and which changed specs ran 5 times, and every changed test, CI file, hook, script or check setting, deletions first.
+- **A job that failed, was cancelled or gave no output** reads so (`FAILED`, `no result`), never as a pass.
+- **It judges nothing:** `all checks` still reads each job itself. A crash of the script is a red `proof`.
+- **What can’t be checked there says so:** a release PR runs no old code and repeats no spec; a checkpoint also lists no changes.
+- **Its own limit:** the scripts that make it are in the repo. A pull request that edits them shows that in its list.
 
 ## Cost
 - **Free since 2026-11-22: the repo is public** ([ADR 0054](../decisions/0054-the-repo-goes-public.md)). GitHub's standard hosted runners, the 2-core arm64 Linux one CI uses among them, cost nothing on a public repo.
