@@ -1,7 +1,7 @@
 {
   "common": {
     "ground": "#b17544",
-    "hash": "c387d7b575b62cbefd2a324a329dd8149680469ae957abbcaa7114086e1a5dcc",
+    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
     "pictures": [
       {
         "boxes": {
@@ -113,7 +113,7 @@
   },
   "court": {
     "ground": "#d6b280",
-    "hash": "c387d7b575b62cbefd2a324a329dd8149680469ae957abbcaa7114086e1a5dcc",
+    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
     "pictures": [
       {
         "boxes": {
@@ -417,7 +417,7 @@
   },
   "ground": {
     "ground": "#9f7e77",
-    "hash": "c387d7b575b62cbefd2a324a329dd8149680469ae957abbcaa7114086e1a5dcc",
+    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
     "pictures": [
       {
         "boxes": {
@@ -723,7 +723,7 @@
   },
   "square": {
     "ground": "#ceaa84",
-    "hash": "c387d7b575b62cbefd2a324a329dd8149680469ae957abbcaa7114086e1a5dcc",
+    "hash": "36a63be890ace70cfca8a35685969bc18e1dfa27d43facdf12ab33b9ce5a63ba",
     "pictures": [
       {
         "file": "square-1920.avif",

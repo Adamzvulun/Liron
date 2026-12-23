@@ -91,9 +91,6 @@ def gate_and_lamps(shut,opened,at,boxes):
     cut,(x,y)=out['open']; laid=shut.convert('RGBA'); laid.alpha_composite(cut,(x-cut.width//2,y-cut.height//2))
     around=(x-cut.width//2-30,y-cut.height//2-30,x+cut.width//2+30,y+cut.height//2+30)
     off=np.abs(np.asarray(laid.convert('RGB').crop(around),'f')-np.asarray(opened.convert('RGB').crop(around),'f')).max(-1)
-    for name in(n for n in at if n.startswith('lamp')):   # no lamp is the gate's to draw
-        ly,lx=np.ogrid[around[1]:around[3],around[0]:around[2]]
-        off[np.hypot(lx-at[name][0],ly-at[name][1])<(boxes[name][2]-boxes[name][0])/2+2]=0
     print(f'open gate, {shut.width} wide: off by {off.max():.0f} at most, {(off>6).sum()} px by over 6')
     assert (off>6).sum()<=8 and off.max()<=16,'the open gate laid on the shut picture is not the open render'
     # each holds its own thing only: laid on its point, no cut-out reaches another lamp
