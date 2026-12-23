@@ -1,8 +1,10 @@
 import { expect, expectCrash, test } from './fixtures.ts';
 import {
   FAKE_SUPABASE_URL,
+  fakeSupabase,
   friendCard,
   GUIDE_SAID,
+  PASSWORD,
   signedIn,
   TODAY,
   WALLET,
@@ -645,6 +647,369 @@ test.describe('the Guidebook', () => {
       // The measure sees real lines, not one letter each.
       expect(line.length, name).toBeGreaterThan(20);
     }
+  });
+});
+
+// A page's own address, and the browser's Back through the book (#1202). One step in, one step
+// out: the contents, then one page, however many pages are turned there.
+test.describe('the Guidebook’s addresses and the browser’s Back', () => {
+  type Page = import('@playwright/test').Page;
+  const link = (id: string) => `/guidebook?page=${id}`;
+  const contentsAddress = /\/guidebook$/;
+  const addressOf = (id: string) => new RegExp(`/guidebook\\?page=${id}$`);
+
+  /** In by the player's own steps: the square, Settings, the Guidebook. */
+  async function fromSettings(page: Page) {
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Guidebook' }).click();
+    await expect(page).toHaveURL(contentsAddress);
+    await expect(book(page).contents.getByRole('heading', { name: 'The guilds' })).toBeVisible();
+  }
+
+  async function outOfTheBook(page: Page) {
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole('link', { name: 'Guidebook' })).toBeVisible();
+  }
+
+  async function onPage(page: Page, id: string, name: string) {
+    await expect(page).toHaveURL(addressOf(id));
+    await expect(book(page).title(name)).toBeInViewport();
+  }
+
+  /** The book as it opened: on a phone the contents alone, wide the first page beside them. */
+  async function atContents(page: Page, phone: boolean) {
+    const { contents, shown, title } = book(page);
+    await expect(page).toHaveURL(contentsAddress);
+    await expect(contents).toBeVisible();
+    if (phone) await expect(shown).toBeHidden();
+    else await expect(title('Finding your way')).toBeVisible();
+  }
+
+  /** The browser's Back from a page: the contents, on the entry of the page just read. */
+  async function backToContents(page: Page, phone: boolean, read: string) {
+    await page.goBack();
+    await atContents(page, phone);
+    await expect(page).toHaveTitle('Guidebook – Waymark');
+    await expect(book(page).entry(read)).toBeFocused();
+    await expect(book(page).entry(read)).toBeInViewport();
+  }
+
+  test('an open page is in the address; Back returns to the contents as left, then leaves', async ({
+    page,
+  }, info) => {
+    const phone = info.project.name === 'phone';
+    await fromSettings(page);
+    const { entry, title } = book(page);
+    const chosen = entry('XP and levels');
+    // Read this far down the contents: Back returns to the same spot, not just somewhere near.
+    await chosen.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    const left = (await chosen.boundingBox())?.y ?? NaN;
+    await chosen.click();
+    await onPage(page, 'xp', 'XP and levels');
+    await expect(title('XP and levels')).toBeFocused();
+    await backToContents(page, phone, 'XP and levels');
+    await expect
+      .poll(async () => Math.abs(((await chosen.boundingBox())?.y ?? NaN) - left))
+      .toBeLessThan(2);
+    await page.goBack();
+    await outOfTheBook(page);
+  });
+
+  test('a reload stays on the page, and Back still goes to the contents, then out', async ({
+    page,
+  }, info) => {
+    const phone = info.project.name === 'phone';
+    await fromSettings(page);
+    await book(page).entry('The Market').click();
+    await onPage(page, 'market', 'The Market');
+    await page.reload();
+    await onPage(page, 'market', 'The Market');
+    await backToContents(page, phone, 'The Market');
+    await page.goBack();
+    await outOfTheBook(page);
+  });
+
+  test('“All pages” leaves no step behind, however often, and after a reload too', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'phone', 'wide, the contents never leave');
+    await fromSettings(page);
+    const { entry, all } = book(page);
+    for (const [id, name] of [
+      ['market', 'The Market'],
+      ['songs', 'Songs'],
+    ] as const) {
+      await entry(name).click();
+      await onPage(page, id, name);
+      await all.click();
+      await atContents(page, true);
+      await expect(entry(name)).toBeFocused();
+    }
+    // What the book knows of the way here must outlast a reload.
+    await entry('Your House').click();
+    await onPage(page, 'house', 'Your House');
+    await page.reload();
+    await onPage(page, 'house', 'Your House');
+    await all.click();
+    await atContents(page, true);
+    await page.goBack();
+    await outOfTheBook(page);
+  });
+
+  test('turning page after page is still one Back from the contents', async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    await fromSettings(page);
+    const { entry, title, turn } = book(page);
+    // Not the first page, which a wide screen shows already: choosing it is a case of its own.
+    await entry('The Notice Board').click();
+    await onPage(page, 'board', 'The Notice Board');
+    for (const [id, name] of [
+      ['market', 'The Market'],
+      ['house', 'Your House'],
+      ['fellowship', 'The Fellowship'],
+      ['arena', 'The Arena'],
+      ['guild-morse', 'The Signal Tower'],
+    ] as const) {
+      await turn.getByRole('button', { name: `After: ${name}`, exact: true }).click();
+      await onPage(page, id, name);
+      await expect(title(name)).toBeFocused();
+    }
+    await turn.getByRole('button', { name: 'Before: The Arena' }).click();
+    await onPage(page, 'arena', 'The Arena');
+    // Wide, the contents beside the page turn it too.
+    let last = 'The Arena';
+    if (!phone) {
+      await entry('Songs').click();
+      await onPage(page, 'songs', 'Songs');
+      await entry('Your streak').click();
+      await onPage(page, 'streak', 'Your streak');
+      last = 'Your streak';
+    }
+    await backToContents(page, phone, last);
+    await page.goBack();
+    await outOfTheBook(page);
+  });
+
+  test('turned far from the entry chosen, Back shows the entry of the page just read', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'phone', 'wide, the contents never leave');
+    await fromSettings(page);
+    const { entry, title, turn } = book(page);
+    // Chosen at the foot of the contents, read back to a page listed well above it.
+    await entry('Your data, and leaving').click();
+    for (const name of PAGES.slice(PAGES.indexOf('The Market'), -1).reverse()) {
+      await turn.getByRole('button', { name: `Before: ${name}`, exact: true }).click();
+      await expect(title(name)).toBeFocused();
+    }
+    await backToContents(page, true, 'The Market');
+    await page.goBack();
+    await outOfTheBook(page);
+  });
+
+  test('wide, choosing the page that is already showing costs no Back', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'a phone shows no page until one is chosen');
+    await fromSettings(page);
+    const { entry, title } = book(page);
+    await entry('Finding your way').click();
+    await expect(title('Finding your way')).toBeFocused();
+    await page.goBack();
+    await outOfTheBook(page);
+  });
+
+  test('a double tap on an entry is one step', async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    await fromSettings(page);
+    // Two real taps in one place: a phone's second one lands on whatever the page put there.
+    await book(page).entry('The Market').dblclick();
+    await onPage(page, 'market', 'The Market');
+    await backToContents(page, phone, 'The Market');
+    await page.goBack();
+    await outOfTheBook(page);
+  });
+
+  test('Forward after Back opens the page again, its title focused', async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    await fromSettings(page);
+    const { entry, title } = book(page);
+    await entry('The Arena').click();
+    await onPage(page, 'arena', 'The Arena');
+    await backToContents(page, phone, 'The Arena');
+    await page.goForward();
+    await onPage(page, 'arena', 'The Arena');
+    await expect(title('The Arena')).toBeFocused();
+    await backToContents(page, phone, 'The Arena');
+    await page.goBack();
+    await outOfTheBook(page);
+  });
+
+  test('“Take me there” and then Back returns to the page it was read on', async ({
+    page,
+  }, info) => {
+    const phone = info.project.name === 'phone';
+    await fromSettings(page);
+    const { shown, entry, all } = book(page);
+    await entry('The Market').click();
+    await shown.getByRole('link', { name: 'Take me there' }).click();
+    await expect(page).toHaveURL(/\/market$/);
+    await page.goBack();
+    await onPage(page, 'market', 'The Market');
+    // The book's own way back still knows the contents are behind it.
+    if (phone) {
+      await all.click();
+      await atContents(page, true);
+    } else await backToContents(page, false, 'The Market');
+    await page.goBack();
+    await outOfTheBook(page);
+  });
+
+  // Holds today: the book starts over after “Back to the square” (the focus test above).
+  test('“Back to the square” from a page leaves no page to go back through', async ({
+    page,
+  }, info) => {
+    const phone = info.project.name === 'phone';
+    await fromSettings(page);
+    const { entry, title, turn } = book(page);
+    await entry('The Market').click();
+    await turn.getByRole('button', { name: 'After: Your House' }).click();
+    await expect(title('Your House')).toBeFocused();
+    await page.getByRole('link', { name: '← Back to the square' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('a.city__place').first()).toBeVisible();
+    await page.goBack();
+    await atContents(page, phone);
+    await page.goBack();
+    await outOfTheBook(page);
+  });
+
+  test('“Show me around again” after reading a page leaves no page to go back through', async ({
+    page,
+  }, info) => {
+    const phone = info.project.name === 'phone';
+    await fromSettings(page);
+    const { entry, title, all } = book(page);
+    await entry('The Market').click();
+    await expect(title('The Market')).toBeFocused();
+    if (phone) await all.click();
+    await page.getByRole('button', { name: 'Show me around again' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(nour(page).getByRole('status')).toHaveText(/I’m Nour; I light the lamps here/);
+    await page.goBack();
+    await atContents(page, phone);
+    await page.goBack();
+    await outOfTheBook(page);
+  });
+
+  for (const [id, name] of [
+    ['market', 'The Market'],
+    ['guild-morse', 'The Signal Tower'],
+  ] as const)
+    test(`a link to ${name}’s page opens it, and its ways back stay in the app`, async ({
+      page,
+    }, info) => {
+      const phone = info.project.name === 'phone';
+      await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+      // The link is followed from another site: nothing of Waymark's is behind it.
+      const elsewhere = 'http://elsewhere.test/';
+      await page.route(elsewhere, (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<title>A message</title>' }),
+      );
+      await page.goto(elsewhere);
+      await page.goto(link(id));
+      await onPage(page, id, name);
+      await expect(page).toHaveTitle(`${name} – Guidebook – Waymark`);
+      const { contents, entry, all } = book(page);
+      if (phone) {
+        await expect(contents).toBeHidden();
+        await all.click();
+        await atContents(page, true);
+        await expect(entry(name)).toBeFocused();
+      } else await expect(entry(name)).toHaveAttribute('aria-current', 'page');
+      // That left no step behind either: one Back is out of the app, to where they were.
+      await page.goBack();
+      await expect(page).toHaveURL(elsewhere);
+    });
+
+  test('a link to a guild’s page waits for the guild’s chapter, then shows it', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    let release = () => {};
+    const line = new Promise<void>((resolve) => (release = resolve));
+    let asked = 0;
+    await page.route('**/assets/guide-*.js', async (route) => {
+      asked++;
+      await line;
+      await route.continue();
+    });
+    await page.goto(link('guild-morse'));
+    await expect.poll(() => asked).toBe(2);
+    await expect(page.getByRole('heading', { level: 1, name: 'Guidebook' })).toBeAttached();
+    release();
+    await onPage(page, 'guild-morse', 'The Signal Tower');
+  });
+
+  test('a friend’s link, opened signed out, shows its page after signing in', async ({ page }) => {
+    await fakeSupabase(page);
+    await page.goto(link('market'));
+    await page.getByLabel('Email').fill('adam@example.com');
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await onPage(page, 'market', 'The Market');
+  });
+
+  // No such page: a made-up one, a guild that isn't there, and an empty name.
+  const NOWHERE = ['nowhere', 'guild-nowhere', ''];
+
+  test('a link to a page that doesn’t exist shows the contents', async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    for (const id of NOWHERE) {
+      await page.goto(link(id));
+      const { contents, shown, title, keeper } = book(page);
+      await expect(contents.getByRole('heading', { name: 'The guilds' })).toBeVisible();
+      await expect(keeper).toBeVisible();
+      if (phone) await expect(shown).toBeHidden();
+      else await expect(title('Finding your way')).toBeVisible();
+      await expect(page.getByText('Something went wrong')).toHaveCount(0);
+    }
+  });
+
+  test('from the contents a dead link showed, a page opens and Back returns to them', async ({
+    page,
+  }, info) => {
+    const phone = info.project.name === 'phone';
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.goto(link('guild-nowhere'));
+    const { contents, shown, entry, title } = book(page);
+    await expect(contents.getByRole('heading', { name: 'The guilds' })).toBeVisible();
+    await entry('Songs').click();
+    await onPage(page, 'songs', 'Songs');
+    await page.goBack();
+    // Whatever the address says now, it is the contents again, and still in the book.
+    await expect(entry('Songs')).toBeFocused();
+    await expect(contents).toBeVisible();
+    if (phone) await expect(shown).toBeHidden();
+    else await expect(title('Finding your way')).toBeVisible();
+  });
+
+  test('a link to a guild’s page whose chapter won’t download shows the contents', async ({
+    page,
+  }, info) => {
+    const phone = info.project.name === 'phone';
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.route('**/assets/guide-*.js', (route) => route.abort());
+    await page.goto(link('guild-morse'));
+    const { contents, shown, title } = book(page);
+    // The guilds' heading is gone only once both downloads have failed, unlike while they load.
+    await expect(contents.getByRole('button', { name: 'Songs' })).toBeVisible();
+    await expect(contents.getByRole('heading')).toHaveText(
+      Object.keys(CONTENTS).filter((g) => g !== 'The guilds'),
+    );
+    if (phone) await expect(shown).toBeHidden();
+    else await expect(title('Finding your way')).toBeVisible();
   });
 });
 
