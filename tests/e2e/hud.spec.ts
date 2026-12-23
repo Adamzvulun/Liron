@@ -70,6 +70,11 @@ test('reaching the daily goal opens the chest and grows the streak', async ({ pa
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByLabel('Streak: 3 days')).toBeVisible();
   await expect(page.getByText('Goal done', { exact: true })).toBeVisible();
+  // The board says it in words, with the minutes.
+  // Gone there inside the app, which keeps what was just saved.
+  await openQuests(page);
+  if (!onPhone()) await page.getByRole('link', { name: /Contracts/ }).click();
+  await expect(page.getByText('Daily goal done! 6 min')).toBeVisible();
 });
 
 test('the HUD shows your name and today’s quests, which lead to their places', async ({ page }) => {

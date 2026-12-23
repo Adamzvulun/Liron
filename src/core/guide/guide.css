@@ -84,6 +84,14 @@
   animation: none;
 }
 
+/* A phone's next-step bar is the window's own width: its ring goes inside too. */
+:root[data-guide-point='compass'] .city--pan .square-next {
+  outline-offset: -6px;
+  box-shadow: none;
+  border-radius: 0;
+  animation: none;
+}
+
 /* A computer's card stands above the next step's bar. */
 .city:not(.city--pan):has(.square-next) .guide {
   bottom: calc(24px + 6rem);

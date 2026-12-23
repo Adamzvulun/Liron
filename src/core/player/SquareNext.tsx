@@ -1,9 +1,8 @@
 // The square's Next bar (#1010): the one thing to do now, and on a computer the whole Quests
 // list behind a button. A phone has the dock's Quests, which leads to the Notice Board.
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
-import { navigate } from '../router.ts';
 import type { SubjectInfo } from '../subject.ts';
-import { Button } from '../ui/Button.tsx';
+import { Button, ButtonLink } from '../ui/Button.tsx';
 import { NextBar } from '../ui/NextBar.tsx';
 import type { CompassLine } from './compass.ts';
 import { QuestTracker } from './Hud.tsx';
@@ -59,9 +58,9 @@ export function SquareNext({
         <Quests today={today} subjects={subjects} compass={compass} contracts={contracts} />
       )}
       {main && (
-        <Button className="hall-next__go" onClick={() => navigate(main.href)}>
+        <ButtonLink className="hall-next__go" href={main.href}>
           Go
-        </Button>
+        </ButtonLink>
       )}
     </NextBar>
   );
@@ -89,7 +88,9 @@ function Quests(props: {
     if (!open) return;
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      button.current?.focus();
+      // Focus the player has since put elsewhere stays there.
+      const at = document.activeElement;
+      if (!at || at === document.body || box.current?.contains(at)) button.current?.focus();
       setOpen(false);
     };
     // On the click, not the press: by then focus has gone where the player sent it, and only a

@@ -91,6 +91,11 @@ test('the bar says the hall, the chapter and the next step, and Go opens it, the
   // The bottom of the window, and on a phone right over the dock.
   const at = await box(bar(page));
   expect(at.y).toBeGreaterThan((page.viewportSize()?.height ?? 0) / 2);
+  // It leads to a page, so it is a link.
+  await expect(bar(page).getByRole('link', { name: 'Go' })).toHaveAttribute(
+    'href',
+    '/signal-tower?open=koch',
+  );
   await goIn(page).click();
   await expect(page).toHaveURL(/\/signal-tower\?open=koch$/);
   // The step is done in the hall: back on the square the bar has moved on.
@@ -308,6 +313,16 @@ test('Nour rings the bar, and her card leaves it in sight', async ({ page }) => 
   await expect(nour.getByRole('status')).toHaveText(/what to do next/);
   await expect(goIn(page)).toBeVisible();
   await expect(bar(page)).toHaveCSS('outline-style', 'solid');
+  // The whole ring is on screen: a phone's bar is the window's own width.
+  const sides = await bar(page).evaluate((el) => {
+    const style = getComputedStyle(el);
+    const out = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    const r = el.getBoundingClientRect();
+    return [r.left - out, innerWidth - r.right - out, innerHeight - r.bottom - out];
+  });
+  expect(Math.min(...sides), `the ring’s room at the left, right and foot`).toBeGreaterThanOrEqual(
+    0,
+  );
   const [card, ringed] = [await box(nour), await box(bar(page))];
   const overlaps =
     card.x < ringed.right &&
@@ -411,6 +426,70 @@ test('at 1280x720 the bar covers no friend’s name tag', async ({ page }) => {
     const covered = t.x < at.right && t.right > at.x && t.y < at.bottom && t.bottom > at.y;
     expect(covered, `the bar covers ${await tag.textContent()}`).toBe(false);
   }
+});
+
+// A phone on its side gets the computer's layout, with no dock: every sign must stay in reach.
+for (const [width, height] of [
+  [640, 360],
+  [667, 375],
+  [844, 390],
+  [915, 412],
+] as const) {
+  test(`on a sideways phone, ${width}x${height}, every sign on screen is the place’s own`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the size is set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] });
+    await page.goto('/');
+    await expect(goIn(page)).toBeVisible();
+    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+    await page.evaluate(() => document.fonts.ready);
+    const signs = await page.evaluate(() =>
+      [...document.querySelectorAll('.city__plaque')].map((sign) => {
+        const r = sign.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        const on = x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight;
+        const top = on ? document.elementFromPoint(x, y) : null;
+        // The top bar lies over the Arena's sign here, with or without this bar (#1011).
+        const hit =
+          !!sign.closest('a')?.contains(top) ||
+          (sign.textContent === 'The Arena' && !!top?.closest('.hud'));
+        return { name: sign.textContent, on, hit };
+      }),
+    );
+    expect(signs.filter((s) => s.on && !s.hit).map((s) => s.name)).toEqual([]);
+    expect(signs.filter((s) => s.on).length).toBeGreaterThanOrEqual(5);
+    await thumbSized(goIn(page));
+    await thumbSized(questsButton(page));
+    const at = await box(bar(page));
+    expect(at.x).toBeGreaterThanOrEqual(0);
+    expect(at.right).toBeLessThanOrEqual(width);
+    expect(at.bottom).toBeLessThanOrEqual(height);
+    // The panel scrolls inside the window, and closes.
+    await questsButton(page).click();
+    const open = await box(page.locator('.square-quests__panel'));
+    expect(open.y).toBeGreaterThanOrEqual(0);
+    expect(open.bottom).toBeLessThanOrEqual(at.y);
+    await panel(page).getByRole('link').last().scrollIntoViewIfNeeded();
+    await expect(panel(page).getByRole('link').last()).toBeInViewport();
+    await questsButton(page).click();
+    await expect(panel(page)).toBeHidden();
+  });
+}
+
+test('Escape closes the panel and leaves focus where the player has since put it', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'no keyboard on the phone');
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] });
+  await page.goto('/');
+  await questsButton(page).click();
+  await goIn(page).focus();
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toBeHidden();
+  await expect(goIn(page)).toBeFocused();
 });
 
 test('at 320 px with 200% text the bar fits: the whole step, and Go to tap', async ({ page }) => {

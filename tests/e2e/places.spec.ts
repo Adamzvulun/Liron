@@ -97,19 +97,20 @@ test.describe('places in the city (#25)', () => {
       load();
       await expect(next).toBeVisible();
       await expect(room).toHaveCSS('outline-style', 'solid');
-      const text = await next.locator('.hall-next__line').evaluate((el) => {
+      const text = await next.locator('.hall-next__words').evaluate((words) => {
+        const [heading, line] = words.children as unknown as [Element, Element];
         const range = document.createRange();
-        range.selectNodeContents(el);
+        range.selectNodeContents(line);
         const rects = [...range.getClientRects()];
-        const box = el.getBoundingClientRect();
+        const box = words.getBoundingClientRect();
         return {
           rows: new Set(rects.map((r) => Math.round(r.top))).size,
-          above: Math.min(...rects.map((r) => r.top)) - box.top,
-          below: box.bottom - Math.max(...rects.map((r) => r.bottom)),
+          above: heading.getBoundingClientRect().top - box.top,
+          below: box.bottom - line.getBoundingClientRect().bottom,
         };
       });
       expect(text.rows).toBe(lines);
-      // In the middle of its own box, one line or two (the font sits a pixel or so high).
+      // Heading and step sit in the middle of the room kept for two lines of step.
       expect(Math.abs(text.above - text.below)).toBeLessThan(2);
       // A line that pushes the square down moves the signs from under a player’s thumb.
       expect(await square.boundingBox()).toEqual(before);

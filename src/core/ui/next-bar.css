@@ -115,9 +115,41 @@
   width: min(max(42vw, 30rem), 800px, 100% - 16px);
 }
 
-/* The room for a step of two lines is kept, so nothing moves when it arrives (#1127). */
+/* The room for a step of two lines is kept, so nothing moves when it arrives (#1127); a one-line
+   step sits in the middle of it. */
 .square-next .hall-next__words {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   min-height: calc(var(--text-sm) * 1.5 + var(--text-md) * 2.4);
+}
+
+/* A short, wide window (a phone on its side) has no dock: the bar stands between the signs of the
+   Notice Board (to 27% of the width) and the Market (from 74%). */
+@media (max-height: 500px) {
+  .city:not(.city--pan) .square-next {
+    bottom: 4px;
+    gap: var(--space-2);
+    width: 46vw;
+  }
+
+  .city:not(.city--pan) .square-next .hall-next__words {
+    flex-basis: 6rem;
+    min-height: 0;
+  }
+
+  .city:not(.city--pan) .square-next .hall-sign__badge {
+    display: none;
+  }
+
+  .city:not(.city--pan) .square-next .hall-next__line {
+    font-size: var(--text-sm);
+  }
+
+  .city:not(.city--pan) .square-next .btn {
+    padding-inline: var(--space-1);
+    font-size: var(--text-md);
+  }
 }
 
 /* Nothing to say yet, or the roads failed to load. */
@@ -155,13 +187,6 @@
     border-image: none;
     background: var(--board);
   }
-}
-
-/* A one-line step sits in the middle of the room kept for two. */
-.square-next .hall-next__words {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
 }
 
 /* Opaque: the signs under it would show through the words. */

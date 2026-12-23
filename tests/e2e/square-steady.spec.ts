@@ -51,7 +51,7 @@ async function holdsStill(page: Page) {
   expect(await changesOver(page), 'layout changes after loading').toBe(0);
 }
 
-// In the page on either layout, shown only on the phone's.
+// The bar's landmark, there on either layout once it has a step.
 const nextStep = (page: Page) =>
   page.getByRole('navigation', { name: 'Next on your road', includeHidden: true });
 const loaded = (page: Page) => expect(nextStep(page)).toBeAttached();
