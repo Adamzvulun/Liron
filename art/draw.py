@@ -5,16 +5,18 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from ink import picture
-from lit import lit, gate_and_milestone, gate_and_lamps, light_spark_and_door
+from lit import lit, gate_and_milestone, gate_and_lamps, light_spark_and_door, beacon_light
 
 ART=Path(__file__).resolve().parent; OUT=ART.parent/'src/assets/places'
 # a place's name in the app, and the function that builds it, in rooms.py unless OWN names another
 # script (the square is scene.py's)
-ROOMS=dict(court='court',common='common',ground='ground',lamp='lamp',house='house_room',market='market')
+ROOMS=dict(court='court',common='common',ground='ground',lamp='lamp',house='house_room',market='market',radio='radio_room',beacon='beacon')
 # the rooms that have a script of their own; the rest are rooms.py's
-OWN=dict(court='inn_rooms.py',common='inn_rooms.py',ground='tower_rooms.py',lamp='tower_rooms.py')
+OWN=dict(court='inn_rooms.py',common='inn_rooms.py',ground='tower_rooms.py',lamp='tower_rooms.py',radio='radio.py',beacon='radio.py')
 # places drawn twice, as <room> and <room>_open, for what changes to be cut out of the difference
-CUTS=dict(court=gate_and_milestone,ground=gate_and_lamps,lamp=light_spark_and_door)
+CUTS=dict(court=gate_and_milestone,ground=gate_and_lamps,lamp=light_spark_and_door,beacon=beacon_light)
+# a place shown whole on a card has shapes of its own; the rest fill the screen
+SIZES=dict(beacon=(('w',1200,800),('p',640,800)))
 
 def scripts_hash():   # tests/places-pictures.test.ts does the same
     h=hashlib.sha256()
@@ -40,7 +42,7 @@ def draw(place,tmp,extra):
             file=f'square-lit-{name}.avif'; img.save(OUT/file,quality=60)
             extra['stage']['places'][name]['lit']=dict(file=file,**box)
     else:
-        for shape,w,h in(('w',1920,1080),('p',780,1688)):
+        for shape,w,h in SIZES.get(place,(('w',1920,1080),('p',780,1688))):
             k=ROOMS[place]; script=OWN.get(place,'rooms.py')
             def room(k):
                 exr,out=shoot(tmp,f'{k}-{shape}',f'{w}x{h}',script,k,shape)

@@ -1,4 +1,82 @@
 {
+  "beacon": {
+    "ground": "#512e24",
+    "hash": "ed0d570693b13491e2275633724e73117d750ec094035db2f232c02dbf121ae0",
+    "pictures": [
+      {
+        "boxes": {
+          "guildmaster": [
+            601,
+            402,
+            1158,
+            763
+          ],
+          "lamp": [
+            181,
+            223,
+            355,
+            458
+          ]
+        },
+        "cutouts": {
+          "light": {
+            "file": "beacon-light-1200.avif",
+            "height": 800,
+            "width": 1200
+          }
+        },
+        "file": "beacon-1200.avif",
+        "height": 800,
+        "stations": {
+          "lamp": [
+            268,
+            340
+          ],
+          "light": [
+            600,
+            400
+          ]
+        },
+        "width": 1200
+      },
+      {
+        "boxes": {
+          "guildmaster": [
+            229,
+            473,
+            675,
+            762
+          ],
+          "lamp": [
+            94,
+            257,
+            250,
+            468
+          ]
+        },
+        "cutouts": {
+          "light": {
+            "file": "beacon-light-640.avif",
+            "height": 800,
+            "width": 640
+          }
+        },
+        "file": "beacon-640.avif",
+        "height": 800,
+        "stations": {
+          "lamp": [
+            172,
+            363
+          ],
+          "light": [
+            320,
+            400
+          ]
+        },
+        "width": 640
+      }
+    ]
+  },
   "common": {
     "ground": "#b17544",
     "hash": "5c114f5cd30a6b112f95ec74a84624b7c517cb18727ada1afba61408c28e3ee8",
@@ -883,6 +961,52 @@
             481
           ]
         },
+        "width": 780
+      }
+    ]
+  },
+  "radio": {
+    "ground": "#9e734c",
+    "hash": "ed0d570693b13491e2275633724e73117d750ec094035db2f232c02dbf121ae0",
+    "pictures": [
+      {
+        "boxes": {
+          "chest": [
+            1582,
+            604,
+            1798,
+            852
+          ],
+          "desk": [
+            59,
+            470,
+            511,
+            877
+          ]
+        },
+        "file": "radio-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "boxes": {
+          "chest": [
+            579,
+            766,
+            731,
+            942
+          ],
+          "desk": [
+            152,
+            1040,
+            648,
+            1394
+          ]
+        },
+        "file": "radio-780.avif",
+        "height": 1688,
+        "stations": {},
         "width": 780
       }
     ]
