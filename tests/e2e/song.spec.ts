@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { ground, ratio } from './contrast.ts';
 import { expect, test } from './fixtures.ts';
 import { signedIn, type Extras } from './fake-supabase.ts';
 
@@ -205,6 +206,25 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   await page.evaluate(() => ((window as never as { __yt: { time: number } }).__yt.time = 5));
   await expect(second).toHaveClass(/is-lit/);
   await expect(second.locator('.song__word.is-lit')).toHaveText('قمر');
+  // #998: in Windows high contrast the sung word still stands out from the next one, in both
+  // schemes (WCAG 1.4.11: 3:1).
+  const lit = second.locator('.song__word.is-lit');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme });
+    const unlit = second.locator('.song__word:not(.is-lit)').first();
+    const stands = ratio(await ground(lit), await ground(unlit));
+    if (process.env.RATIOS) console.log(`RATIO ${colorScheme} song word ${stands.toFixed(2)}`);
+    expect(stands, `${colorScheme} song word`).toBeGreaterThanOrEqual(3);
+    const [background, highlight] = await lit.evaluate((e) => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.cssText = 'forced-color-adjust: none; background: Highlight';
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return [getComputedStyle(e).backgroundColor, color];
+    });
+    expect(background).toBe(highlight);
+  }
+  await page.emulateMedia({ forcedColors: 'none', colorScheme: null });
 
   // A word tap: its meaning, and that it's new.
   await second.getByRole('button', { name: 'قمر' }).click();
