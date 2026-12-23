@@ -13,7 +13,7 @@ import {
   type TodaysContracts,
   type Wallet,
 } from '../progress/store.ts';
-import type { MyAchievements } from '../achievements/achievements.ts';
+import { plaques, type MyAchievements } from '../achievements/achievements.ts';
 
 /** What the level-up card shows. Several level-ups before it's dismissed merge into one. */
 export type LevelUpInfo = Pick<
@@ -75,6 +75,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
   // Loading the wallet and the contracts take tickets too: a purse read before a purchase must
   // not undo it (review, 2026-11-19). `newestGold` is the purse last shown.
   let purseTicket = 0;
+  // The newest save of the look: an older one's read-back, answering late, is dropped.
+  let lookTicket = 0;
   let purseShown = 0;
   let newestGold: number | null = null;
   const newerPurse = (ticket: number, gold: number) => {
@@ -291,10 +293,15 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     async loadAchievements(): Promise<boolean> {
       try {
         const achievements = await store.achievements();
+        const titles = plaques(achievements).flatMap((p) => (p.sample && p.title ? [p.title] : []));
         set({
           achievements,
           wallet: state.wallet && { ...state.wallet, gems: achievements.gems },
-          profile: state.profile && { ...state.profile, title: achievements.title },
+          profile: state.profile && {
+            ...state.profile,
+            title: achievements.title,
+            ...(state.profile.sample && { sample: { ...state.profile.sample, titles } }),
+          },
         });
         return true;
       } catch {
@@ -333,6 +340,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     /** Saves the avatar's look (#29). Returns false, keeping the old look, if it couldn't. */
     async setAvatar(look: Look): Promise<boolean> {
       const before = state.profile;
+      const ticket = ++lookTicket;
       set({
         profile: {
           ...(before ?? { displayName: '', owned: [], title: '', guideSeen: [] }),
@@ -341,6 +349,16 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       });
       try {
         await store.setAvatar(look);
+        // With the keeper's samples, what was saved may not be what was picked: they may have
+        // gone meanwhile (#1216). Read back what the square should wear.
+        if (before?.sample)
+          try {
+            const { avatar, sample } = await store.profile();
+            if (ticket === lookTicket && state.profile)
+              set({ profile: { ...state.profile, avatar, sample } });
+          } catch (e) {
+            console.warn('samples: the saved look couldn’t be read back', e);
+          }
         return true;
       } catch {
         set({ profile: before });

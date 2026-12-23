@@ -29,7 +29,6 @@
     <!-- Vercel Web Analytics, on this page only (ADR 0060): page views need no queue stub. -->
     <script defer src="/_vercel/insights/script.js"></script>
     <script type="module" src="/welcome/tour.js"></script>
-    <script type="module" src="/welcome/form.js"></script>
     <script type="module" src="/welcome/faq.js"></script>
     <script type="module" src="/welcome/morse.js"></script>
   </head>
@@ -407,7 +406,14 @@
                 Waymark is in early, private testing. We’ll send you an invitation when a place
                 opens up.
               </p>
-              <form id="join-form" class="form" action="/api/testing" method="post" novalidate>
+              <form
+                id="join-form"
+                class="form"
+                action="/api/testing"
+                method="post"
+                novalidate
+                hidden
+              >
                 <p class="field">
                   <label for="join-name">Name</label>
                   <input
@@ -450,6 +456,11 @@
                 </p>
                 <p id="join-status" role="status" aria-live="polite"></p>
               </form>
+              <!-- The form comes hidden, and only its script shows it, so it can't be sent without
+                   one (#1231). The script holds the page here, so the line below is never seen
+                   first: keep them in this order. -->
+              <script src="/welcome-form.js"></script>
+              <p class="noform">The form needs JavaScript. Turn it on, or reload the page.</p>
             </div>
             <div class="notes">
               <div class="sheet sheet--wanted">
@@ -468,7 +479,7 @@
                     We use your name and email address only to send your invitation, and we delete
                     them once you’ve been invited or your request is declined. To have them deleted
                     sooner, reply to the invitation or email
-                    <a href="mailto:adam.zvulun@gmail.com">adam.zvulun@gmail.com</a>.
+                    <a href="mailto:adam.zvulun@gmail.com">adam.zvulun@<wbr />gmail.com</a>
                   </li>
                   <li>
                     There are no ads, your data is never sold, and visits to this page are counted

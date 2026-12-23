@@ -19,6 +19,7 @@ import { AVATAR_BOX } from '../../avatar/paint.ts';
 import { shapes, shapesOf, useShapes } from '../../avatar/shapes.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
+import { Reload } from '../../ui/Reload.tsx';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
 import { blockedCells, parseLayout, ROOM, STARTER, type Layout } from '../layout.ts';
 import { Cozy, PanelDialog } from '../panels.tsx';
@@ -598,10 +599,7 @@ export function CornerRoom({
               {lost
                 ? 'The room’s pictures couldn’t be loaded.'
                 : 'Your room couldn’t be read, so this one is plain.'}{' '}
-              Check your connection.{' '}
-              <Button kind="plain" onClick={() => window.location.reload()}>
-                Reload
-              </Button>
+              Check your connection. <Reload />
             </p>
           )}
           <div

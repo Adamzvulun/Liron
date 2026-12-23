@@ -35,8 +35,9 @@
 .lesson__letters span {
   display: grid;
   place-items: center;
-  min-width: 28px;
-  height: 28px;
+  /* 28 px at normal size, and grows with the letter (#1217). */
+  min-width: calc(28rem / 18);
+  height: calc(28rem / 18);
   border-radius: var(--radius-small);
   background: var(--board);
   box-shadow: inset 0 0 0 1px var(--board-edge);
@@ -92,6 +93,10 @@
   ~ :is(.lesson, .lesson__card, .lesson__loading, .lesson__warning) {
   width: min(100%, 760px);
   margin-inline: auto;
+}
+
+.lesson__meet {
+  min-width: 0;
 }
 
 .lesson__start,
@@ -188,6 +193,9 @@
 .lesson__choices {
   display: flex;
   gap: 14px;
+  /* Three 96 px boxes are wider than a 320 px phone's card, so there they narrow (#1251):
+     this, and no minimum width on the card around them. */
+  max-width: 100%;
   margin: 4px 0 16px;
 }
 
