@@ -35,6 +35,8 @@ async function open(page: Page, width: number, height: number, query = 'room=gro
   await page.setViewportSize({ width, height });
   await page.goto(`${address}?${query}`);
   await expect(page.locator('.hall-sign').first()).toBeVisible();
+  // A font that arrives late changes what the bars take.
+  await page.evaluate(() => document.fonts.ready);
 }
 
 /** The text size a player sets in the browser, which `em` in a media query follows. */
@@ -81,8 +83,11 @@ const collisions = (page: Page) =>
         if (l.box.top < band.box.top - 0.5 || l.box.bottom > band.box.bottom + 0.5)
           found.push(`${l.name} cut off the band`);
     }
-    for (const { name, box } of [...signs, ...lamps])
+    for (const { name, box } of [...signs, ...lamps]) {
       if (box.left < -0.5 || box.right > innerWidth + 0.5) found.push(`${name} off the side`);
+      if (!flow && (box.top < -0.5 || box.bottom > innerHeight + 0.5))
+        found.push(`${name} off the top or bottom`);
+    }
     if (document.documentElement.scrollWidth > innerWidth) found.push('scrolls sideways');
     return found;
   });
@@ -104,6 +109,7 @@ for (const [width, height, flow, bigger = 16] of [
   [412, 839, true, 32],
   [1280, 720, true, 32],
   [360, 640, true, 20],
+  [360, 640, true, 32], // a phone with its text at double size
   [768, 1024, true, 24],
   // Narrower than the picture: its sides are cut, but never past a lamp.
   [1280, 800, false],
@@ -324,6 +330,48 @@ test('the bars keep within clearArea()', async ({ page }) => {
     }
 });
 
+// A slow connection, or a font that never comes: the fallback takes no more room than our font.
+test('with the web fonts blocked, the bars still keep clear', async ({ page }) => {
+  /** How wide the next step's words are set, in whatever font the frame ends up with. */
+  const measure = () =>
+    page.locator('.hall-next__line').evaluate((line) => {
+      const words = document.createElement('span');
+      words.textContent = line.textContent;
+      words.style.whiteSpace = 'nowrap';
+      line.append(words);
+      const width = words.getBoundingClientRect().width;
+      words.remove();
+      return width;
+    });
+  await open(page, 1280, 720);
+  const ours = await measure();
+  await page.route(/\.woff2?$/, (route) => route.abort());
+  for (const [width, height] of [
+    [320, 640],
+    [360, 640],
+    [412, 839],
+    [1280, 720],
+  ] as const) {
+    // The first face is what this machine has; then the wide one alone, a Linux without it.
+    for (const only of ['', "'Hall fallback wide'"]) {
+      await open(page, width, height);
+      if (only) await page.addStyleTag({ content: `.hall-frame { --font-ui: ${only} }` });
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.evaluate(() => document.fonts.check('800 16px "Alegreya Sans"'))).toBe(
+        false,
+      );
+      if (width === 1280) expect((await measure()) / ours).toBeLessThan(1.06);
+      expect(await collisions(page), `${width} ${only}`).toEqual([]);
+      const bar = await page.locator('.hall-next').boundingBox();
+      const bottom = await page.evaluate(
+        (w) => (window as unknown as { clearArea: typeof ClearArea }).clearArea(w).bottom,
+        width,
+      );
+      expect(Math.floor(height - (bar?.y ?? 0)), `${width} ${only}`).toBeLessThanOrEqual(bottom);
+    }
+  }
+});
+
 test('in high contrast the next step’s sign stands out', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await open(page, 1280, 720, 'room=court');
@@ -365,4 +413,26 @@ test('axe passes on the picture and on the page that scrolls', async ({ page }) 
     );
     expect(found).toEqual([]);
   }
+});
+
+test('axe reads an open panel’s gold button', async ({ page }) => {
+  await open(page, 1280, 720);
+  await page.getByRole('button', { name: /Ghost of the Ether/ }).click();
+  const dialog = page.getByRole('dialog');
+  // Half faded in, axe reads the words as standing on the picture.
+  await dialog.evaluate((d) =>
+    Promise.all(
+      d
+        .getAnimations({ subtree: true })
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    ),
+  );
+  const { violations } = await new AxeBuilder({ page })
+    .include('[role="dialog"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`))).toEqual(
+    [],
+  );
 });

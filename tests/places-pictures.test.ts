@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import places from '../src/assets/places/places.json';
+import { REACH } from '../src/core/hall/layout.ts';
 
 // The answer to a picture that falls behind its script (ADR 0071): art/draw.py writes each place's
 // hash of the scripts, and it must still be theirs.
@@ -47,5 +48,58 @@ describe("the places' pictures (#1036)", () => {
 
   it.each(Object.entries(places))('%s was drawn from the scripts as they are', (id, place) => {
     expect(place.hash, `redraw it: art/draw.py ${id} (art/README.md)`).toBe(scriptsHash());
+  });
+});
+
+/** The named points each cut-out is shown at (art/README.md). A new cut-out has to be added. */
+const CUT_OUT_AT: Record<string, RegExp> = {
+  milestone: /^milestone\d/,
+  lamp: /^lamp\d/,
+  'lamp-dark': /^lamp1$/,
+  open: /^(doorway|gateway)$/,
+  light: /^light$/,
+  spark: /^spark$/,
+};
+/**
+ * Cut-outs whose file reaches past REACH, and how far each may. What goes past is clear padding;
+ * for the dark lamp it is its bracket's tip and its shadow.
+ */
+const PAST: Record<string, number> = {
+  'ground lamp-dark side': 0.472,
+  'ground open up': 0.282,
+  'court open up': 0.264,
+  'lamp spark up': 0.255,
+};
+
+// The frame never cuts a picture past REACH (#1005): a room's lamps and cut-outs stay within it.
+describe('how far a hall’s lamps and cut-outs reach', () => {
+  const halls = Object.entries(places).filter(([, p]) =>
+    p.pictures.some((picture) => picture.height > picture.width),
+  );
+
+  it.each(halls)('%s keeps within REACH', (id, place) => {
+    const past: string[] = [];
+    for (const picture of place.pictures) {
+      // A wide picture loses only its sides, a tall one only its top and bottom.
+      const way = picture.width > picture.height ? 'side' : 'up';
+      const cutouts = 'cutouts' in picture ? picture.cutouts : {};
+      for (const [name, { width, height }] of Object.entries(
+        cutouts as Record<string, { width: number; height: number }>,
+      )) {
+        const points = Object.entries(picture.stations as Record<string, number[]>).filter(
+          ([point]) => CUT_OUT_AT[name]?.test(point),
+        );
+        expect(points.length, `where does the cut-out ${name} go?`).toBeGreaterThan(0);
+        for (const [point, [x = NaN, y = NaN]] of points) {
+          const reach =
+            way === 'side'
+              ? (Math.abs(x - picture.width / 2) + width / 2) / picture.width
+              : (picture.height / 2 - y + height / 2) / picture.height;
+          if (!(reach <= Math.max(REACH[way], PAST[`${id} ${name} ${way}`] ?? 0)))
+            past.push(`${name} at ${point}: ${way} ${reach.toFixed(3)}`);
+        }
+      }
+    }
+    expect(past).toEqual([]);
   });
 });
