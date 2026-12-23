@@ -9,7 +9,7 @@ type Frame = {
 };
 
 /** The promise's value, or null after `ms` without one. */
-async function within<T>(ms: number, promise: Promise<T>): Promise<{ value: T } | null> {
+export async function within<T>(ms: number, promise: Promise<T>): Promise<{ value: T } | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
