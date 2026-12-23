@@ -78,6 +78,24 @@ describe('the furniture in the corner view (#1017)', () => {
     expect([...scene.hung, ...scene.standing]).toEqual([]);
   });
 
+  it('draws what overlaps on a wall back to front, however it was saved', () => {
+    // Left wall: the lower slot is farther from the back corner. Right wall: the higher one.
+    for (const [back, front] of [
+      [1, 0],
+      [3, 4],
+    ] as const) {
+      const pair = [
+        { id: 'home-clock', slot: back },
+        { id: 'home:letterbox', slot: front },
+      ];
+      for (const saved of [pair, [...pair].reverse()])
+        expect(roomScene(room(...saved)).hung.map((p) => p.id)).toEqual([
+          'home-clock',
+          'home:letterbox',
+        ]);
+    }
+  });
+
   it('draws a floor piece saved with a turn it has no picture for as it stands in the room', () => {
     const [drawn] = roomScene(room({ id: 'home-bench', at: [2, 2], facing: 'away' })).standing;
     expect(drawn?.href).toContain('home-bench.room');
