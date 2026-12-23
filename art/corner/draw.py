@@ -54,22 +54,34 @@ def build(part,style):
     def walls():
         pl={'plaster':'#EFCB90','sea-wash':'#A5CBC2','rose-stripe':'#E8BBA6','zellige':'#F3E3C0'}[style]
         def wall(L,holes=()):
-            plate(0,.15,0,rect(0,-.02,L,h),list(holes),.3,pl,inside=tint(pl,.8))
+            face=plate(0,.15,0,rect(0,-.02,L,h),list(holes),.3,pl,inside=tint(pl,.8))
             box(0,-.03,0,L,.08,.8,'#8A5530',.8); box(0,-.07,.8,L,.16,.1,DARK,.8); box(0,.15,h-.02,L,.5,.24,DARK)
             n=int(L/.6); [box(-L/2+L*(j+1)/(n+1),-.075,.1,.03,.02,.7,tint('#8A5530',.7),0) for j in range(n)]
-        def paint(L,clear,hidden):
-            """the wallpaper's own pattern, above the boards, not over what `clear` = (from, to) holds;
-            the tiles instead run on to `hidden`, behind the door's or the window's frame"""
-            def free(x,half): return x+half<clear[0] or x-half>clear[1]
+            return face
+        def paint(L,face,hidden,hole=None):
+            """the wallpaper's own pattern, above the boards. Stripes and waves are painted on the
+            wall `face`, so they take its outline and break no other, and run on behind whatever
+            stands before it, but not over the window's `hole` = its middle; the tiles run on to
+            `hidden`, behind the door's or the window's frame"""
+            def dab(y,x0,x1,z0,z1,rise,c):
+                """from x0 to x1 and z0 to z1, climbing `rise`; in slices, to go round the window"""
+                for i in range(8):
+                    a,b=x0+(x1-x0)*i/8,x0+(x1-x0)*(i+1)/8; off=(a+b)/2-hole if hole is not None else 9
+                    over=1.93+(.93**2-off*off)**.5 if abs(off)<.93 else None   # under the frame's arch
+                    for lo,hi in((-9,9),) if over is None else((-9,1),(over,9)):
+                        za,zb=(z0+rise*i/8,z0+rise*(i+1)/8); v=[(a,y,max(za,lo)),(b,y,max(zb,lo)),(b,y,min(zb+z1-z0,hi)),(a,y,min(za+z1-z0,hi))]
+                        if v[3][2]>v[0][2] or v[2][2]>v[1][2]: add(v,[(0,1,2,3)],c,.3,id=face)
             if style=='rose-stripe':
                 for j in range(int(L/.55)):
                     x=-L/2+.3+.55*j
-                    if free(x,.1): box(x,-.004,.8,.16,.008,h-.8,tint(pl,1.1),0); box(x+.19,-.004,.8,.035,.008,h-.8,'#B4676A',0)
+                    dab(-.004,x-.08,x+.08,.8,h,0,tint(pl,1.1)); dab(-.008,x+.1725,x+.2075,.8,h,0,'#B4676A')
             if style=='sea-wash':
                 for j in range(int(L/.8)):
                     x=-L/2+.45+.8*j
                     for k,z in enumerate((1.35,1.95,2.55)):
-                        if free(x,.3): tube([(x-.25+.125*i+.4*(k%2),-.012,z+(.07 if i%2 else 0)) for i in range(5)],.018,tint(pl,.84),lw=0)
+                        for i in range(4):
+                            a=x-.25+.125*i+.4*(k%2); low=z+.07*(i%2)-.018
+                            dab(-.012,a,min(a+.125,L/2),low,low+.036,-.07 if i%2 else .07,tint(pl,.84))
             if style=='zellige':   # a tiled band above the boards, in whole tiles up to what hides its ends
                 for x0,x1 in((-L/2,hidden[0]),(hidden[1],L/2)):
                     n=round((x1-x0)/.36); s=(x1-x0)/n
@@ -82,13 +94,13 @@ def build(part,style):
                     box((x0+x1)/2,-.04,1.66,x1-x0,.1,.08,DARK,.7)
         # the left wall (rows), with the door on row 4
         with at(W/2,D,0):
-            dx=(5-4.5)*U; wall(W); paint(W,(dx-.9,dx+.9),(dx-.82,dx+.82))
+            dx=(5-4.5)*U; paint(W,wall(W),(dx-.82,dx+.82))
             with at(dx,0,0):
                 plate(0,-.1,0,arch(0,0,1.7,2.55,.1),[],.24,DARK); plate(0,-.2,0,arch(0,0,1.35,2.3,.1),[],.12,PALE)
                 [box(x,-.27,.03,.035,.02,2.0,tint(WOOD,.7),0) for x in(-.34,0,.34)]; [box(-.12,-.28,z,1.0,.05,.12,'#3B2A20',.6) for z in(.5,1.6)]; ball(.48,-.33,1.1,.08,GOLD,lw=.8)
         # the right wall (columns), with the window between columns 5 and 8, clear of the six wall places
         with at(W,D/2,0,-90):
-            xw=(6.5-7)*U; win=arch(xw,1.05,1.75,1.75,.1); wall(D,[win]); paint(D,(xw-1.6,xw+1.6),(xw-.93,xw+.93))
+            xw=(6.5-7)*U; win=arch(xw,1.05,1.75,1.75,.1); paint(D,wall(D,[win]),(xw-.93,xw+.93),xw)
             plate(xw,.42,.6,rect(0,0,3.2,2.6),[],.02,'#A9DBE0',0,em=.12)
             for x,hh,cc in((-.75,.85,'#C8453A'),(-.15,1.1,'#D0703A'),(.5,.8,'#2A8C96'),(1.0,1.0,'#C8453A')):
                 plate(xw+x,.36+.01*hh,.6,[(-.45,0),(.45,0),(.45,hh*.75),(0,hh*.75+.5),(-.45,hh*.75)],[],.02,cc,.6); box(xw+x,.33,.6,.72,.02,hh*.72,'#F3E3BE',.5); box(xw+x,.31,.6+hh*.42,.17,.02,.26,'#FFC24D',.5,em=.5)

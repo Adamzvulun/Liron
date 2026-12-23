@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { floorPoint } from '../../src/core/home/corner/grid.ts';
 import { STARTER } from '../../src/core/home/layout.ts';
@@ -79,7 +80,9 @@ test('there is no layer for the room, and the way back leads to the house', asyn
   await expect(page.locator('.room__stage')).toBeVisible();
 });
 
-test('a room that can’t be read shows the plain walls and floor', async ({ page }) => {
+test('a room that can’t be read says so over the plain one, with a way to try again', async ({
+  page,
+}) => {
   await signedIn(page);
   await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
   const warned = page.waitForEvent('console', (m) => m.text().includes('couldn’t be read'));
@@ -88,6 +91,124 @@ test('a room that can’t be read shows the plain walls and floor', async ({ pag
   const images = scene(page).locator('> image');
   await expect(images.nth(0)).toHaveAttribute('href', /floor-planks/);
   await expect(images.nth(1)).toHaveAttribute('href', /walls-plaster/);
+  await expect(page.getByRole('alert')).toContainText('Your room couldn’t be read');
+  await page.unroute('**/rest/v1/rpc/my_home');
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await expect(scene(page)).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+for (const part of ['walls', 'floor']) {
+  test(`${part} that fail to load are said, with a way to try again`, async ({ page }) => {
+    await page.route(`**/assets/${part}-*.avif`, (route) => route.abort());
+    await open(page);
+    await expect(page.getByRole('alert')).toContainText('The room’s pictures couldn’t be loaded.');
+    await expect(scene(page).locator('> image').nth(2)).toHaveAttribute('visibility', 'hidden');
+    await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
+    await page.getByRole('link', { name: '← Back to your house' }).click();
+    await expect(page).toHaveURL(/\/house$/);
+  });
+}
+
+test('the lamp’s light stays on the room', async ({ page }) => {
+  await open(page);
+  await expect(scene(page).locator('> g')).not.toHaveAttribute('visibility', 'hidden');
+  // Just past the top of the left wall, inside the light’s square: what a press there meets.
+  const [sx, sy] = floorPoint(-1.2, 1.5);
+  const { x, y, w, h } = await view(page);
+  const size = page.viewportSize() ?? { width: 0, height: 0 };
+  // Its pictures, by their widths: the light’s is the pool’s 520, small enough to be built in.
+  const met = await page.evaluate(
+    ([px, py]) =>
+      document.elementsFromPoint(px ?? 0, py ?? 0).map((el) => el.getAttribute('width')),
+    [((sx - x) / w) * size.width, ((sy - 262 - y) / h) * size.height],
+  );
+  expect(met).not.toContain('520');
+});
+
+test('the lamp’s light waits for the walls it falls on', async ({ page }) => {
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route('**/assets/walls-*.avif', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await open(page);
+  const light = scene(page).locator('> image').nth(2);
+  await expect(light).toHaveAttribute('visibility', 'hidden');
+  arrive();
+  await expect(light).not.toHaveAttribute('visibility', 'hidden');
+});
+
+test('the scene is left out of the accessibility tree: its group already names it', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(scene(page)).toHaveAttribute('aria-hidden', 'true');
+});
+
+test('a striped or waved wall keeps the plain wall’s outlines, and runs on above the door', async ({
+  page,
+}) => {
+  await open(page);
+  const hrefs = Object.fromEntries(
+    ['plaster', 'rose-stripe', 'sea-wash'].map((style) => [
+      style,
+      `data:image/avif;base64,${readFileSync(`src/assets/corner/walls-${style}.avif`, 'base64')}`,
+    ]),
+  );
+  // A patch of the left wall above the door’s arch, in the picture’s own pixels (corner.json’s box).
+  const above = Array.from({ length: 17 }, (_, row) =>
+    Array.from({ length: 80 }, (_, i) => {
+      const [x, y] = floorPoint(0, 3.6 + i * 0.022);
+      return [Math.round((x - 220) * 1.6), Math.round((y - 202 - row * 2) * 1.6)] as const;
+    }),
+  );
+  const found = await page.evaluate(
+    async ([src, spots]) => {
+      const read = async (href: string) => {
+        const image = new Image();
+        image.src = href;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+        g.drawImage(image, 0, 0);
+        return {
+          width: canvas.width,
+          data: g.getImageData(0, 0, canvas.width, canvas.height).data,
+        };
+      };
+      const light = (p: Uint8ClampedArray, i: number) =>
+        ((p[i] ?? 0) + (p[i + 1] ?? 0) + (p[i + 2] ?? 0)) / 3;
+      const plain = await read(src.plaster ?? '');
+      // The middle of the plain wall’s dark lines: dark there and all around.
+      const core: number[] = [];
+      const dark = (i: number) => (plain.data[i + 3] ?? 0) > 250 && light(plain.data, i) < 45;
+      const around = [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) => (y * plain.width + x) * 4));
+      for (let i = 0; i < plain.data.length; i += 4)
+        if (dark(i) && around.every((d) => dark(i + d))) core.push(i);
+      const out: Record<string, { lost: number; changes: number }> = {};
+      for (const style of ['rose-stripe', 'sea-wash']) {
+        const own = await read(src[style] ?? '');
+        const lost = core.filter((i) => light(own.data, i) > 90).length;
+        let changes = 0;
+        for (const row of spots) {
+          const seen = row.map(([x, y]) => light(own.data, (y * own.width + x) * 4));
+          changes += seen.filter((v, i) => i > 0 && Math.abs(v - (seen[i - 1] ?? v)) > 6).length;
+        }
+        out[style] = { lost, changes };
+      }
+      return out;
+    },
+    [hrefs, above] as const,
+  );
+  for (const [style, { lost, changes }] of Object.entries(found)) {
+    // A few stray pixels are the picture’s compression; a dashed trim loses hundreds.
+    expect(lost, `${style}: outline painted out`).toBeLessThan(10);
+    expect(changes, `${style}: pattern above the door`).toBeGreaterThan(5);
+  }
 });
 
 test('with reduced motion the figure is on the new square at once', async ({ page }) => {

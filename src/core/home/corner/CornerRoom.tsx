@@ -6,11 +6,12 @@ import { Avatar } from '../../avatar/Avatar.tsx';
 import type { Look } from '../../avatar/looks.ts';
 import { AVATAR_BOX } from '../../avatar/paint.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
+import { Button } from '../../ui/Button.tsx';
 import { parseLayout, ROOM, STARTER, type Layout } from '../layout.ts';
 import { findPath, type Cell } from '../path.ts';
 import type { Pt } from '../projection.ts';
 import { cellAt, COLS, floorPoint, ROWS } from './grid.ts';
-import { GLOW, ROOM_BOX, roomScene } from './pictures.ts';
+import { GLOW, ROOM_BOX, ROOM_OUTLINE, roomScene } from './pictures.ts';
 import { advance, afterStep, SPEED, viewBoxFor } from './view.ts';
 import './corner-room.css';
 
@@ -39,15 +40,18 @@ export function CornerRoom({
   onLoad: (where: 'home') => Promise<unknown>;
   look: Look;
 }) {
-  // Look only, so a room that can't be read shows the starter's walls and nothing can be lost.
+  // A room that can't be read shows the starter's, and says so: it isn't the player's own.
   const [layout, setLayout] = useState<Layout | null>(null);
+  const [unread, setUnread] = useState(false);
   useEffect(() => {
     let live = true;
     onLoad('home').then(
       (raw) => live && setLayout(parseLayout(raw) ?? STARTER),
       (error: unknown) => {
         console.warn('The room couldn’t be read; showing the starter’s.', error);
-        if (live) setLayout(STARTER);
+        if (!live) return;
+        setLayout(STARTER);
+        setUnread(true);
       },
     );
     return () => {
@@ -158,6 +162,8 @@ export function CornerRoom({
   });
   // The figure waits for the walls and the floor, so it never stands in the dark.
   const ready = !!scene && scene.floor in pictures && scene.walls in pictures;
+  const shown = !!scene && !!pictures[scene.floor] && !!pictures[scene.walls];
+  const lost = !!scene && (pictures[scene.floor] === false || pictures[scene.walls] === false);
   const [boxX, boxY, boxW, boxH] = ROOM_BOX;
 
   return (
@@ -182,11 +188,23 @@ export function CornerRoom({
           </p>
         )}
         {scene && (
-          <svg ref={svg} className="corner__scene" data-at={to.join(',')} onClick={tap}>
+          <svg
+            ref={svg}
+            className="corner__scene"
+            data-at={to.join(',')}
+            onClick={tap}
+            aria-hidden="true"
+          >
+            <clipPath id="corner-outline">
+              <polygon points={ROOM_OUTLINE} />
+            </clipPath>
             <image {...picture(scene.floor)} x={boxX} y={boxY} width={boxW} height={boxH} />
             <image {...picture(scene.walls)} x={boxX} y={boxY} width={boxW} height={boxH} />
             <image
               {...picture(GLOW)}
+              // Light with no room under it would be all there is to see.
+              {...(!shown && { visibility: 'hidden' })}
+              clipPath="url(#corner-outline)"
               x={(scene.light?.[0] ?? 0) - POOL / 2}
               y={(scene.light?.[1] ?? 0) - POOL / 2}
               width={POOL}
@@ -207,6 +225,17 @@ export function CornerRoom({
           </svg>
         )}
       </div>
+      {(lost || unread) && (
+        <p className="place__loading corner__failed" role="alert">
+          {lost
+            ? 'The room’s pictures couldn’t be loaded.'
+            : 'Your room couldn’t be read, so this one is plain.'}{' '}
+          Check your connection.{' '}
+          <Button kind="plain" onClick={() => window.location.reload()}>
+            Reload
+          </Button>
+        </p>
+      )}
     </main>
   );
 }

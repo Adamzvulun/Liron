@@ -51,6 +51,16 @@
   pointer-events: none;
 }
 
+.corner__failed {
+  position: absolute;
+  inset: auto 16px max(16px, env(safe-area-inset-bottom));
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin: 0 auto;
+  padding: 8px 16px;
+  background: var(--ground);
+}
+
 .corner__back {
   position: absolute;
   top: max(12px, env(safe-area-inset-top));
