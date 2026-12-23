@@ -18,6 +18,8 @@ python3.13 -m venv ~/.venvs/waymark-art
 ```
 Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`. A room takes under a minute. It writes the place's AVIF files to `src/assets/places/` (1920 × 1080 and, for a phone, 780 × 1688; the square 1920 × 1080 and 2560 × 1440) and its entry in `places.json`: the color to show until the picture arrives, each picture's size, where its stations are in its pixels, and a hash of the scripts.
 
+The square's entry has no stations but a `stage`, everything the app lays over the picture, in pixels of a 1920 × 1080 stage whatever size is shown: each place's `outline` to tap (outlines can overlap: stack the links so the one that reaches lowest is on top), its name board (`sign`: center and size), the traveler's `path` from the compass to its door, its `lit` cut-out (a file and its box, faded in over the picture, which is already drawn lit), the two free `plots`, where `you`, `nour` and the `friends` (nearest first) stand, and the `bunting` strings (`from`, `to`, `sag`). Outlines, signs, paths and strings come from the scene; where people stand is as the approved picture has it (`scene.py`).
+
 **After any edit to an `art/*.py` file, redraw every place listed in `places.json`.** `tests/places-pictures.test.ts` compares the hashes and fails until you do.
 
 `art/draw.py wares` draws the Market's wares as cut-outs into `art/out/` (not in git). The app has no use for them yet.
@@ -28,3 +30,4 @@ Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`. A room
 | `scene.py`, `rooms.py` | the square; the rooms |
 | `places.py`, `toon.py` | the buildings; the model kit and camera |
 | `ink.py` | inks and colors the render |
+| `lit.py` | cuts out what lights up on the square |
