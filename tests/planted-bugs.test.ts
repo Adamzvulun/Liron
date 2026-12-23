@@ -65,6 +65,7 @@ const fs = require('node:fs');
 const args = process.argv.slice(2);
 fs.appendFileSync('asked', args.join(' ') + ' with ' + process.env.PLANTED_TESTS + '\\n');
 const config = JSON.parse(fs.readFileSync(args[3], 'utf8'));
+fs.appendFileSync('search', config.symlinkNodeModules + '\\n');
 fs.writeFileSync(config.jsonReporter.fileName, ${JSON.stringify(JSON.stringify({ files }))});
 `,
     0o755,
@@ -93,6 +94,13 @@ describe('scripts/planted-bugs.sh', { timeout: 30_000 }, () => {
     // The test beside a file, and the ones listed for it.
     expect(asked).toContain('economy.ts --concurrency 1 with src/core/progress/economy.test.ts\n');
     expect(asked).toContain('src/subjects/morse/qso/chatter.test.ts');
+  });
+
+  // Stryker's search for node_modules reads every folder, also one another run is deleting (#1139).
+  it('has no run search the repo for node_modules, which another run’s clean-up can break', () => {
+    fakeStryker(100);
+    expect(run().status).toBe(0);
+    expect(readFileSync(join(repo, 'search'), 'utf8')).toBe('false\n'.repeat(rules.length));
   });
 
   it('fails a file under its floor, and passes one on it', () => {
