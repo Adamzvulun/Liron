@@ -1,5 +1,9 @@
 {
   "states": [],
+  "size": [
+    3,
+    2
+  ],
   "views": {
     "room": {
       "file": "home-kilim.room.avif",
@@ -11,5 +15,5 @@
       ]
     }
   },
-  "hash": "e03ecc8caac986c6855c52758990de61ecd32e3ff3e0b70b9ad3ad3a18fc6700"
+  "hash": "3e6849d44fd9016ea2fd064069a39a4f540053cc4740d14870249deb76996e87"
 }

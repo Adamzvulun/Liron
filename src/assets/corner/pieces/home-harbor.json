@@ -1,5 +1,9 @@
 {
   "states": [],
+  "size": [
+    1,
+    1
+  ],
   "views": {
     "left": {
       "file": "home-harbor.left.avif",
@@ -20,5 +24,5 @@
       ]
     }
   },
-  "hash": "8fe79a154ca221771aa1348bf24113c2dbd8171ed29a6761a4afed7baa9eaf70"
+  "hash": "66042800a2012884b3c3a38abb238423fbb5b4d56d99d0efcc3f9684655f5729"
 }

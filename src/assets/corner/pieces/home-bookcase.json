@@ -1,5 +1,9 @@
 {
   "states": [],
+  "size": [
+    2,
+    1
+  ],
   "views": {
     "room": {
       "file": "home-bookcase.room.avif",
@@ -45,5 +49,5 @@
       ]
     }
   },
-  "hash": "60e7db8c6a1ae6a2f6f92cfd2345ae17026312a2f1c836f2c59729d484ed14a7"
+  "hash": "0d6e6756a7e95039eebc7a0746dc9e54e2ae93347f312ef5084edb84865635f1"
 }

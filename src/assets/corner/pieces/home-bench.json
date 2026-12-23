@@ -1,5 +1,9 @@
 {
   "states": [],
+  "size": [
+    3,
+    1
+  ],
   "views": {
     "room": {
       "file": "home-bench.room.avif",
@@ -45,5 +49,5 @@
       ]
     }
   },
-  "hash": "5c59a3dc530309b10612dbe29242478d111065f33969ccbfeab0851c0f21132a"
+  "hash": "4c60d7fada37aa5217a8d91966f3c125fd779aa1d9dda43441210a111bd51104"
 }

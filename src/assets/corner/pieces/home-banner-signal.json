@@ -1,5 +1,9 @@
 {
   "states": [],
+  "size": [
+    1,
+    1
+  ],
   "views": {
     "left": {
       "file": "home-banner-signal.left.avif",
@@ -20,5 +24,5 @@
       ]
     }
   },
-  "hash": "7249c4381a3da39d6b0868273ed5875c3b7244754375ea57bb1ccc22ee72c9e2"
+  "hash": "912142d4e4470215544682dedc41f0244b3226cc1adcf40f035f378712f8f3b1"
 }

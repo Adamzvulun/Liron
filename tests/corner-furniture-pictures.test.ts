@@ -29,6 +29,7 @@ const pieces = new Map(
 
 type Listing = {
   states: string[];
+  size?: number[];
   views: Record<string, { file: string; box: [number, number, number, number] }>;
   hash: string;
 };
@@ -36,6 +37,13 @@ const listing = (name: string): Listing => {
   const file = join(pictures, `${name}.json`);
   expect(existsSync(file), `draw it: art/corner/pieces/_make.py ${name}`).toBe(true);
   return JSON.parse(readFileSync(file, 'utf8')) as Listing;
+};
+
+/** The pieces with a second picture, and its state. */
+const STATES: Record<string, string[]> = {
+  'home-lantern': ['lit'],
+  'home-letterbox': ['mail'],
+  'home-shelf': ['trophies'],
 };
 
 /** Stage units a floor picture may pass its squares by, left, right and below: the ink line and a lip. */
@@ -69,10 +77,17 @@ describe("the corner view's furniture (#1017)", () => {
       expect(piece, `no piece in home.json is called ${name}`).toBeDefined();
       const ways = piece?.place === 'wall' ? ['left', 'right'] : ['room', ...(piece?.turns ?? [])];
       const { states, views } = listing(name);
+      expect(states).toEqual(STATES[name] ?? []);
       const wanted = ways.flatMap((w) => [w, ...states.map((s) => `${w}.${s}`)]);
       expect(Object.keys(views).sort()).toEqual(wanted.sort());
       for (const { file } of Object.values(views))
         expect(existsSync(join(pictures, file)), file).toBe(true);
+    });
+
+    it('was drawn at the size it has now', () => {
+      expect(listing(name).size, `redraw it: art/corner/pieces/_make.py ${name}`).toEqual(
+        pieces.get(name)?.size,
+      );
     });
 
     it('stays in its squares’ space, if it stands on the floor', () => {

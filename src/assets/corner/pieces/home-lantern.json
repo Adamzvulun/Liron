@@ -2,6 +2,10 @@
   "states": [
     "lit"
   ],
+  "size": [
+    1,
+    1
+  ],
   "views": {
     "left": {
       "file": "home-lantern.left.avif",
@@ -40,5 +44,5 @@
       ]
     }
   },
-  "hash": "68c533dd14362d269b706b19d9f5f4e8ff594f280dfee65ee06b494c9d38237d"
+  "hash": "6ee57a9feffc3240eb8b615d0fc097414b525b833b7ba526b418a605efea27ed"
 }

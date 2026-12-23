@@ -1,5 +1,9 @@
 {
   "states": [],
+  "size": [
+    1,
+    1
+  ],
   "views": {
     "room": {
       "file": "home-cushion.room.avif",
@@ -189,5 +193,5 @@
       ]
     }
   },
-  "hash": "b9a90c617bbc944c9f6a529a62c96144a1fa3c8d0450fd79e973bfe6009216e7"
+  "hash": "95122ff321bf0d1e6090f25ccb309c04d90356fac3ae607d1165d96952c23ede"
 }
