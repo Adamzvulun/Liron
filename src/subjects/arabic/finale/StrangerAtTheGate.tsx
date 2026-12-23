@@ -8,6 +8,7 @@ import { reloadIfStale } from '../../../core/staleTab.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
 import { loadOwnSentences } from '../core/coreWords.ts';
 import { LineInput } from '../chat/LineInput.tsx';
+import { FitWord } from '../ArabicText.tsx';
 import { lineInHebrew, MAX_LINES, typesHebrew } from '../chat/innChat.ts';
 import { Pad } from '../write/Slate.tsx';
 import { glyphGrid } from '../write/glyph.ts';
@@ -461,7 +462,7 @@ function Story({
                 }
               >
                 <span lang="ar" dir="rtl">
-                  {t.text}
+                  <FitWord>{t.text}</FitWord>
                 </span>
                 {shown.has(i) && (
                   <span lang="he" dir="rtl" className="arabic__bubble-he">
@@ -471,7 +472,7 @@ function Story({
               </button>
             ) : (
               <span lang="ar" dir="rtl">
-                {t.text}
+                <FitWord>{t.text}</FitWord>
               </span>
             )}
           </li>

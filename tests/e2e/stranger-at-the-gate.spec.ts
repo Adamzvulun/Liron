@@ -280,3 +280,30 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     expect(sent).toHaveLength(0);
   });
 });
+
+// At the browser's own size, on each project: the list has a scroll of its own (#1217).
+test('a word too long for its bubble fits in the story chat at 200% text (#1217)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  /** Made up, and wider than a computer's card too: no line holds it. */
+  const endless = 'والمستشفيـاتـنـاوالمايكرووويفاتكم'.repeat(2);
+  await page.route('**/api/partner', (route) =>
+    route.fulfill({ json: { text: `هاد ${endless}`, left: 50 } }),
+  );
+  await signedIn(page, [], [], storyteller);
+  await page.goto('/caravanserai?open=gate');
+  await page.getByRole('button', { name: 'Go to the gate' }).click();
+  await readBook(page);
+  await writeName(page, 'نور');
+  await page.getByRole('button', { name: 'Write it in the book' }).click();
+  await page.getByLabel('Your line, in Arabic').fill(endless);
+  await page.getByRole('button', { name: 'Say it' }).click();
+  await expect(page.locator('.arabic__bubble:not(.arabic__typing)')).toHaveCount(3);
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await expect
+    .poll(() =>
+      page.locator('.arabic__chat-lines').evaluate((el) => el.scrollWidth - el.clientWidth),
+    )
+    .toBe(0);
+});
