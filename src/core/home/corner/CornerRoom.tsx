@@ -1,6 +1,6 @@
 // Your House seen from the corner (#1015, ADR 0069), shown at /house?view=corner: look only,
-// with today's saved room. The walls and the floor are pictures laid on the grid's stage, the
-// figure walks where you tap, and the view follows it. Furniture comes with #1017.
+// with today's saved room. The walls, the floor and the furniture are pictures laid on the grid's
+// stage, the figure walks where you tap, around the furniture, and the view follows it.
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Avatar } from '../../avatar/Avatar.tsx';
 import type { Look } from '../../avatar/looks.ts';
@@ -11,12 +11,20 @@ import { PlaceWait } from '../../ui/PlaceWait.tsx';
 import { parseLayout, ROOM, STARTER, type Layout } from '../layout.ts';
 import { findPath, type Cell } from '../path.ts';
 import type { Pt } from '../projection.ts';
-import { cellAt, COLS, floorPoint, ROWS } from './grid.ts';
-import { GLOW, ROOM_BOX, ROOM_OUTLINE, roomScene } from './pictures.ts';
+import { cellAt, floorPoint } from './grid.ts';
+import {
+  FLOOR_OUTLINE,
+  GLOW,
+  ROOM_BOX,
+  ROOM_OUTLINE,
+  roomScene,
+  walkable,
+  withFigure,
+  type Drawn,
+} from './pictures.ts';
 import { advance, afterStep, SPEED, viewBoxFor } from './view.ts';
 import './corner-room.css';
 
-const onFloor = (x: number, y: number) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
 const feet = ([c, r]: Pt) => floorPoint(c + 0.5, r + 0.5);
 /** The figure's size on the stage: about a fifth of the view's height. */
 const FIGURE = 0.75;
@@ -78,6 +86,8 @@ export function CornerRoom({
   });
   // The square you are on, or walking to.
   const [to, setTo] = useState<Cell>(ROOM.door);
+  // The square the figure is on now, also mid-walk: what it goes behind and in front of.
+  const [on, setOn] = useState<Cell>(ROOM.door);
 
   // Set on the elements themselves: a frame of walking draws nothing else again.
   const show = () => {
@@ -85,6 +95,9 @@ export function CornerRoom({
     if (!el) return;
     const [x, y] = feet(walk.current.at);
     figure.current?.setAttribute('transform', `translate(${x} ${y})`);
+    const [c = 0, r = 0] = walk.current.at.map(Math.round);
+    // The same cell kept: nothing is drawn again until the figure reaches another square.
+    setOn((was) => (was[0] === c && was[1] === r ? was : [c, r]));
     const { width, height } = el.getBoundingClientRect();
     el.setAttribute('viewBox', viewBoxFor([x, y - 100], width, height, ROOM_BOX).join(' '));
   };
@@ -102,9 +115,10 @@ export function CornerRoom({
   }, [layout]);
 
   const go = (cell: Cell) => {
+    if (!layout) return;
     const state = walk.current;
     const from = state.path[0] ?? (state.at as Cell);
-    const path = findPath(onFloor, from, cell);
+    const path = findPath(walkable(layout), from, cell);
     if (!path) return;
     setTo(cell);
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -146,8 +160,8 @@ export function CornerRoom({
     e.preventDefault();
     // No room to walk in yet: the walk would be cut off as the room arrives.
     if (!layout) return;
-    const next: Cell = [to[0] + d[0], to[1] + d[1]];
-    if (onFloor(...next)) go(next);
+    // A square off the floor or taken has no way to it, so nothing happens.
+    go([to[0] + d[0], to[1] + d[1]]);
   };
 
   const scene = layout && roomScene(layout);
@@ -156,7 +170,6 @@ export function CornerRoom({
   const [pictures, setPictures] = useState<Record<string, boolean>>({});
   const picture = (href: string) => ({
     href,
-    'aria-hidden': true,
     visibility: pictures[href] === false ? 'hidden' : undefined,
     onLoad: () => setPictures((all) => ({ ...all, [href]: true })),
     onError: () => setPictures((all) => ({ ...all, [href]: false })),
@@ -164,8 +177,31 @@ export function CornerRoom({
   // The figure waits for the walls and the floor, so it never stands in the dark.
   const ready = !!scene && scene.floor in pictures && scene.walls in pictures;
   const shown = !!scene && !!pictures[scene.floor] && !!pictures[scene.walls];
-  const lost = !!scene && (pictures[scene.floor] === false || pictures[scene.walls] === false);
+  const lost =
+    !!scene &&
+    [scene.floor, scene.walls, ...[...scene.hung, ...scene.standing].map((p) => p.href)].some(
+      (href) => pictures[href] === false,
+    );
   const [boxX, boxY, boxW, boxH] = ROOM_BOX;
+  const piece = ({ id, href, box: [x, y, width, height], state }: Drawn) => (
+    <image
+      key={id}
+      data-piece={id}
+      data-state={state}
+      {...picture(href)}
+      // Nothing hangs or stands on a room that isn't there.
+      {...(!shown && { visibility: 'hidden' })}
+      x={x}
+      y={y}
+      width={width}
+      height={height}
+    />
+  );
+  const order = scene ? withFigure(scene.standing, on) : [];
+  // One path, so shadows that cross are no darker; none for a picture that isn't there.
+  const shadows = scene?.standing
+    .flatMap((p) => (p.shadow && pictures[p.href] ? [p.shadow] : []))
+    .join('');
 
   return (
     <main className="corner">
@@ -207,17 +243,31 @@ export function CornerRoom({
               height={POOL}
               opacity={scene.light ? 1 : 0}
             />
-            <g ref={figure} aria-hidden="true" visibility={ready ? undefined : 'hidden'}>
-              <g
-                transform={`translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE})`}
-              >
-                <Avatar
-                  look={look}
-                  width={AVATAR_BOX.width * FIGURE}
-                  height={(AVATAR_BOX.height + 10) * FIGURE}
-                />
-              </g>
-            </g>
+            {scene.hung.map(piece)}
+            {order.flatMap((p) => (p?.flat ? [piece(p)] : []))}
+            <clipPath id="corner-floor">
+              <polygon points={FLOOR_OUTLINE} />
+            </clipPath>
+            {shown && shadows && (
+              <path d={shadows} clipPath="url(#corner-floor)" fill="#2a1810" fillOpacity={0.22} />
+            )}
+            {order.map((p) =>
+              p ? (
+                !p.flat && piece(p)
+              ) : (
+                <g key="figure" ref={figure} visibility={ready ? undefined : 'hidden'}>
+                  <g
+                    transform={`translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE})`}
+                  >
+                    <Avatar
+                      look={look}
+                      width={AVATAR_BOX.width * FIGURE}
+                      height={(AVATAR_BOX.height + 10) * FIGURE}
+                    />
+                  </g>
+                </g>
+              ),
+            )}
           </svg>
         )}
       </div>
