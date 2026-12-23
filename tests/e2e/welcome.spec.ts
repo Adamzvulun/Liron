@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { expect, expectCrash, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, fakeSupabase, signedIn } from './fake-supabase.ts';
 
 // The landing page (ADR 0060): plain HTML at /welcome/, the front door for signed-out visitors.
@@ -362,6 +363,99 @@ test.describe('without JavaScript', () => {
     await page.getByText('Is it free?').click();
     await expect(page.getByText('There’s nothing to pay for')).toBeVisible();
   });
+});
+
+const NO_SCRIPT_LINE = 'The form needs JavaScript. Turn it on, or reload the page.';
+
+/** No form that can't work, one plain line in its place, and the way to it still lands there. */
+async function saysInsteadOfTheForm(page: Page) {
+  await page.goto('/welcome/');
+  await page.getByRole('link', { name: 'Join the private testing' }).click();
+  await expect(page).toHaveURL(/#join$/);
+  const line = page.getByText(NO_SCRIPT_LINE);
+  await expect(line).toBeInViewport({ ratio: 0.99 }); // the paper is tilted
+  await expect(page.locator('#join')).toMatchAriaSnapshot(`- paragraph: ${NO_SCRIPT_LINE}`);
+  await expect(page.locator('#join-form')).toBeHidden();
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Request an invitation' })).toHaveCount(0);
+}
+
+async function axeFinds(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+}
+
+test.describe('the invitation form without JavaScript (#1231)', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('a line says so where the form would be', async ({ page }) => {
+    await saysInsteadOfTheForm(page);
+  });
+});
+
+// Axe is a script itself, so the page without one is checked with the form's script blocked.
+test('the form’s script blocked: a line says so where the form would be, and axe finds nothing (#1231)', async ({
+  page,
+}) => {
+  await page.route('**/welcome-form.js', (route) => route.abort());
+  await saysInsteadOfTheForm(page);
+  expect(await axeFinds(page)).toEqual([]);
+});
+
+test('the form’s script failing on its way leaves no half a form (#1231)', async ({ page }) => {
+  expectCrash();
+  await page.addInitScript(() => {
+    Element.prototype.after = () => {
+      throw new Error('an old browser');
+    };
+  });
+  await saysInsteadOfTheForm(page);
+});
+
+test('with a slow script, the line is never seen, and #join lands right (#1231)', async ({
+  page,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route('**/welcome-form.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const asked = page.waitForRequest('**/welcome-form.js');
+  await page.goto('/welcome/#join', { waitUntil: 'commit' });
+  await asked;
+  // The page is painted as far as the form's heading, and nothing of the line is there yet.
+  await expect(page.getByRole('heading', { name: 'Request an invitation' })).toBeVisible();
+  await expect(page.getByText(NO_SCRIPT_LINE)).toHaveCount(0);
+  release();
+  await expect(page.locator('#join-form')).toBeVisible();
+  await expect(page.getByText(NO_SCRIPT_LINE)).toBeHidden();
+  await expect
+    .poll(() => page.locator('#join').evaluate((el) => Math.round(el.getBoundingClientRect().top)))
+    .toBeLessThan(40);
+});
+
+test('with the script, the form is there and the page does not jump as it loads (#1231)', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const seen = window as unknown as { shift: number };
+    seen.shift = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as unknown as { value: number }[])
+        seen.shift += entry.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await page.goto('/welcome/');
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator('#join-form')).toBeVisible();
+  await expect(page.getByText(NO_SCRIPT_LINE)).toBeHidden();
+  expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(
+    0.02,
+  );
 });
 
 test('axe finds nothing at all, of any severity', async ({ page }) => {
