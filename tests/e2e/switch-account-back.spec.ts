@@ -40,13 +40,20 @@ test('Back after "Sign in to another account" doesn’t bring back the signed-in
   await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
 
   // The way on still works: the second account signs in and is offered the first.
-  await page.route(/\/auth\/v1\/token\?grant_type=password/, (route) =>
-    route.fulfill({ json: fakeSession(KEEPER_ID) }),
-  );
+  // Held a moment, as a real service is: a page that leaves before the answer signs nobody in.
+  await page.route(/\/auth\/v1\/token\?grant_type=password/, async (route) => {
+    await new Promise((answer) => setTimeout(answer, 500));
+    await route.fulfill({ json: fakeSession(KEEPER_ID) });
+  });
   await page.getByLabel('Email').fill('keeper@example.com');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await signIn.click();
-  await expect(signIn).toHaveCount(0);
+  // Signed in once the session is stored. The button can't say: it reads "Signing in…" meanwhile.
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(localStorage.getItem('sb-127-auth-token') ?? 'null')?.user.id),
+    )
+    .toBe(KEEPER_ID);
   // A full load: where the sign-in lands depends on the address Back left in the bar.
   await page.goto('/settings');
   await expect(page.getByRole('button', { name: 'Switch to Adam' })).toBeVisible();
