@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { endKept } from '../auth/accounts.ts';
+import { asOwner, endKept } from '../auth/accounts.ts';
 import { signInRefused } from '../auth/signIn.ts';
 
 // Take your data and leave (task 10.2, #500): the player's own rows, read with their own session
@@ -126,7 +126,8 @@ export async function deleteAccount(
     const user = data.session?.user;
     const email = user?.email;
     if (!user || !email) return 'Sign in again first, then try once more.';
-    const again = await client.auth.signInWithPassword({ email, password });
+    // Answered after a Sign out or a Switch, it rejects: nothing is signed back in or deleted.
+    const again = await asOwner(() => client.auth.signInWithPassword({ email, password }));
     if (again.error)
       return again.error.code === 'invalid_credentials' || again.error.status === 400
         ? 'That password isn’t right.'
