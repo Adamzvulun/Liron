@@ -68,8 +68,8 @@ import { functionServices } from './services.ts';
 import { ASSUMED_FACTS, readFacts, RoadFactsContext, type RoadFacts } from './road/facts.ts';
 import { functionSpeech } from './speech.ts';
 import { armSound, cue, setAmbient } from './sound/sound.ts';
-import { Button } from './ui/Button.tsx';
 import { PlaceWait } from './ui/PlaceWait.tsx';
+import { Reload } from './ui/Reload.tsx';
 import './App.css';
 
 // Signed out, or choosing a password: most visits need none of these screens (#991).
@@ -805,10 +805,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                 load, say so, rather than leave an empty room (review, 2026-11-17). */}
               {(place === 'house' || place === 'market' || place === 'board') && state.error && (
                 <p className="place__loading" role="alert">
-                  Your records couldn’t be read. Check your connection.{' '}
-                  <Button kind="plain" onClick={() => window.location.reload()}>
-                    Reload
-                  </Button>
+                  Your records couldn’t be read. Check your connection. <Reload />
                 </p>
               )}
               {Hall && api && (
@@ -971,10 +968,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       </>
     );
   }
+  // Each has its own key: Back from a crashed one mustn't find the next one already failed.
   if (path === GUIDEBOOK_PATH) {
     return (
       <>
-        <ErrorBoundary>
+        <ErrorBoundary key="guidebook" inApp>
           <Suspense fallback={null}>
             <Guidebook
               subjects={subjects}
@@ -1009,7 +1007,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (path === SETTINGS_PATH) {
     return (
       <>
-        <ErrorBoundary>
+        <ErrorBoundary key="settings" inApp>
           <Suspense fallback={null}>
             <SettingsPage state={state} {...settingsActions} />
           </Suspense>
@@ -1021,7 +1019,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (path === ADMIN_PATH && listed === null) return null;
   if (path === ADMIN_PATH && !listed) {
     return (
-      <ErrorBoundary>
+      <ErrorBoundary key="admin" inApp>
         <Suspense fallback={null}>
           <Admin client={supabase ?? null} lost={<Lost />} services={services} />
         </Suspense>
