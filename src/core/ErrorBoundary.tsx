@@ -12,7 +12,7 @@ import { reloadIfStale } from './staleTab.ts';
 export class ErrorBoundary extends Component<
   {
     children: ReactNode;
-    /** The app is still running around it, so the browser's Back gets the player out. */
+    /** The app is still running around it, so the player can go on inside it. */
     inApp?: boolean;
   },
   { failed: boolean }
@@ -42,11 +42,13 @@ export class ErrorBoundary extends Component<
             home
             anyway
             calm="Your saved progress is safe."
-            warning={`Your progress isn’t all saved yet. Reloading, or “Back to the square” here, would lose it.${
+            inApp={this.props.inApp}
+            // Around the whole app the square is a fresh page too: nothing to play on.
+            warning={
               this.props.inApp
-                ? ' To keep it, go back with your browser’s Back button and finish another round where you last played.'
-                : ''
-            }`}
+                ? undefined
+                : 'Your progress isn’t all saved yet. Reloading, or “Back to the square” here, would lose it.'
+            }
           />
         </p>
       </main>

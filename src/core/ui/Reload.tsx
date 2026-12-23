@@ -1,4 +1,6 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
+import { navigate } from '../router.ts';
+import { unsentWork } from '../staleTab.ts';
 import { Button } from './Button.tsx';
 import { UNSAVED, useSaveFirst } from './useSaveFirst.ts';
 import './reload.css';
@@ -14,14 +16,20 @@ export function Reload({
   warning = UNSAVED,
   anyway = false,
   home = false,
+  inApp = false,
 }: {
   /** Said only while nothing is known to be unsaved: beside the warning it would contradict it. */
   calm?: string;
   warning?: string;
   /** After a crash the player may not be able to play on, so they can still reload. */
   anyway?: boolean;
-  /** A way to the square that loads the page afresh, so it takes the same care. */
+  /** A way to the square, loading the page afresh. */
   home?: boolean;
+  /**
+   * The app still runs around this: with something unsaved, the way to the square goes there inside
+   * the app and keeps it. Without, loading it takes the same care as "Reload".
+   */
+  inApp?: boolean;
 }) {
   const { unsaved, mayLeave } = useSaveFirst();
   const button = useRef<HTMLButtonElement>(null);
@@ -47,7 +55,10 @@ export function Reload({
             href="/"
             onClick={(e) => {
               // A new tab leaves this page as it is.
-              if (!(e.metaKey || e.ctrlKey || e.shiftKey) && !mayLeave()) e.preventDefault();
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              if (inApp ? !unsentWork() : mayLeave()) return;
+              e.preventDefault();
+              if (inApp) navigate('/');
             }}
           >
             Back to the square

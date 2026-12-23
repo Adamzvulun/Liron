@@ -8,8 +8,6 @@ import { FAKE_SUPABASE_URL, signedIn, type SaveSessionArgs } from './fake-supaba
 const rpc = (name: string) => `${FAKE_SUPABASE_URL}/rest/v1/rpc/${name}`;
 const MORSE = { unlocked: 2, met: ['K', 'M'], runs: 1 };
 const UNSAVED = /Your progress isn’t all saved yet, and reloading now would lose it/;
-const LOST_BY_LEAVING =
-  'Your progress isn’t all saved yet. Reloading, or “Back to the square” here, would lose it. To keep it, go back with your browser’s Back button and finish another round where you last played.';
 const SAFE = 'Your saved progress is safe.';
 
 const reload = (page: Page) => page.getByRole('button', { name: 'Reload', exact: true });
@@ -35,7 +33,7 @@ const WHERE: Where[] = [
     breaks: (page) => page.route('**/assets/Guidebook-*.js', (route) => route.abort()),
     path: '/guidebook',
     alert: /Something went wrong on this screen/,
-    warning: LOST_BY_LEAVING,
+    warning: UNSAVED,
     crash: true,
   },
   {
@@ -178,16 +176,6 @@ test('a save that gets through takes the warning away, and the keyboard goes to 
   await expect(reload(page)).toBeFocused();
 });
 
-test('the crashed screen’s way to the square loads the page too, so it takes the same care', async ({
-  page,
-}) => {
-  await arrive(page, screen, fail);
-  await page.getByRole('link', { name: 'Back to the square', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText(LOST_BY_LEAVING);
-  expect(await stayed(page)).toBe(true);
-  await expect(page).toHaveURL(/\/guidebook$/);
-});
-
 test('at 320 px with 200% text, the warning and both buttons are reachable', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   for (const where of [screen, WHERE[3] as Where]) {
@@ -216,7 +204,11 @@ test('“Reload anyway” works from the keyboard at once', async ({ page }) => 
   await expect.poll(() => stayed(page)).toBe(false);
 });
 
-test('doing what the crashed screen says sends the unsaved round again, as itself', async ({
+const toSquare = (page: Page) =>
+  page.getByRole('link', { name: 'Back to the square', exact: true });
+const crashed = (page: Page) => page.getByRole('heading', { name: /Something went wrong/ });
+
+test('the crashed screen’s way to the square keeps the unsaved round, which the next one sends', async ({
   page,
 }) => {
   const sent: string[] = [];
@@ -225,15 +217,57 @@ test('doing what the crashed screen says sends the unsaved round again, as itsel
     sent.push((route.request().postDataJSON() as SaveSessionArgs).p_session);
     return down ? route.abort() : route.fallback();
   });
-  await reload(page).click();
-  await expect(page.getByRole('alert')).toContainText(LOST_BY_LEAVING);
+  await toSquare(page).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(crashed(page)).toHaveCount(0);
+  expect(await stayed(page)).toBe(true);
+  // The square works: its way into the tower opens it.
+  await page.getByRole('link', { name: 'Signal Tower: Morse code by sound and light' }).click();
+  await expect(page).toHaveURL(/\/signal-tower$/);
   down = false;
-  await page.goBack();
+  await go(page, '/');
+  await go(page, '/signal-tower?open=koch&run=short');
   await playShortRound(page);
   await expect.poll(() => sent.length).toBe(3);
   expect(sent[1]).toBe(sent[0]);
   expect(sent[2]).not.toBe(sent[0]);
   expect(await stayed(page)).toBe(true);
+});
+
+test('with nothing unsaved, the crashed screen’s way to the square loads the page afresh', async ({
+  page,
+}) => {
+  await arrive(page, screen, null);
+  await toSquare(page).click();
+  await expect.poll(() => stayed(page)).toBe(false);
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test('after one crashed screen, the square leads to another screen that draws', async ({
+  page,
+}) => {
+  await arrive(page, screen, fail);
+  await toSquare(page).click();
+  await go(page, '/settings');
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(crashed(page)).toHaveCount(0);
+  expect(await stayed(page)).toBe(true);
+});
+
+test('Back from a crashed screen to another of its kind finds that one drawing', async ({
+  page,
+}) => {
+  expectCrash();
+  await signedIn(page);
+  await screen.breaks(page);
+  await page.goto('/settings');
+  const settings = page.getByRole('heading', { level: 1, name: 'Settings' });
+  await expect(settings).toBeVisible();
+  await page.evaluate(() => sessionStorage.setItem('waymark:reloaded-at', String(Date.now())));
+  await go(page, screen.path);
+  await expect(crashed(page)).toBeVisible();
+  await page.goBack();
+  await expect(settings).toBeVisible();
 });
 
 /** The place opened again inside the app: the same failed screen, not yet warned. */
