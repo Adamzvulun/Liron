@@ -5,7 +5,7 @@ import { BUILDS, GEAR } from '../src/core/avatar/looks';
 import { PAINTED_GEAR } from '../src/core/avatar/paint';
 
 // The pieces held in a hand, and the pets (#1022).
-type Layers = Partial<Record<string, { place: string }[]>>;
+type Layers = Partial<Record<string, { place: string; d: string }[]>>;
 type Views = Partial<Record<'front' | 'back' | 'sit', Layers>>;
 type Piece = Views & { places: Record<string, unknown> } & Partial<Record<string, Views>>;
 
@@ -44,8 +44,9 @@ describe('held pieces and pets (#1022)', () => {
   });
 
   // What a hand holds is on that arm, so it turns with it.
-  it.each(ids('hand'))('%s is held by an arm, in both views, for every build', (id) => {
-    drawn(id, ['armL', 'armR']);
+  // `L` is the viewer's left seen from the front: the hands today's painting uses.
+  it.each(ids('hand'))('%s is held by its arm, in both views, for every build', (id) => {
+    drawn(id, [id === 'staff' || id === 'flags' ? 'armL' : 'armR']);
   });
 
   it.each(ids('pet'))('%s stands in both views', (id) => {
@@ -54,6 +55,12 @@ describe('held pieces and pets (#1022)', () => {
 
   it('keeps the walking staff on the ground sitting down', () => {
     const staff = load('staff');
-    for (const { id } of BUILDS) expect(views(staff, id).sit?.armL?.length, id).toBeGreaterThan(0);
+    for (const { id } of BUILDS) {
+      // The ground is y 0, and down is more: the lowest point of the outlines.
+      const ys = (views(staff, id).sit?.armL ?? []).flatMap((s) =>
+        [...s.d.matchAll(/-?[\d.]+ (-?[\d.]+)/g)].map((m) => Number(m[1])),
+      );
+      expect(Math.abs(Math.max(...ys)), id).toBeLessThanOrEqual(10);
+    }
   });
 });
