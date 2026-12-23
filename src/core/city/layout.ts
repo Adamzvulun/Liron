@@ -3,7 +3,9 @@
 // imports a subject.
 import places from '../../assets/places/places.json';
 import type { SubjectInfo } from '../subject.ts';
-import type { PlaceId } from './painter.js';
+
+/** The buildings on the square that are places to go. */
+export type PlaceId = 'tower' | 'caravanserai' | 'board' | 'house' | 'market';
 
 /** What art/draw.py measured on the square's picture (#1040): outlines, signs, paths, spots. */
 export const SQUARE = places.square.stage;
