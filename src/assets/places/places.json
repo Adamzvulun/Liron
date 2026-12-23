@@ -887,6 +887,24 @@
       }
     ]
   },
+  "market": {
+    "ground": "#e4c28e",
+    "hash": "3eb1062dad8a6e84ccf91262b928715ef9c51a5723ce1340e1de980de7776720",
+    "pictures": [
+      {
+        "file": "market-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "market-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
   "square": {
     "ground": "#ceaa84",
     "hash": "5c114f5cd30a6b112f95ec74a84624b7c517cb18727ada1afba61408c28e3ee8",
