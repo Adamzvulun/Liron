@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deviceStorage } from '../auth/accounts.ts';
 import { deleteAccount, deleteWordOk, MY_TABLES, readMyData } from './account.ts';
+
+afterEach(() => vi.unstubAllGlobals());
 
 /** A client that records what it was asked and answers from `rows` / `rpcs`. */
 function fake(opts: { signIn?: { error: object | null }; rpc?: { error: object | null } } = {}) {
@@ -143,7 +145,6 @@ describe('deleteAccount', () => {
     raw.auth.signOut.mockImplementationOnce(async () => (kept.push(stored.size), {}));
     expect(await deleteAccount(client, 'pw')).toBeNull();
     expect(kept).toEqual([0]);
-    vi.unstubAllGlobals();
   });
 
   it('deletes nothing when the password is wrong', async () => {
@@ -189,6 +190,5 @@ describe('deleteAccount answered late (#1191)', () => {
     expect(await deleteAccount(client, 'pw')).toEqual(expect.stringMatching(/Nothing was removed/));
     expect(raw.rpc).not.toHaveBeenCalled();
     expect(stored.has(KEY)).toBe(false);
-    vi.unstubAllGlobals();
   });
 });

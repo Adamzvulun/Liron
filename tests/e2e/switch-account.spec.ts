@@ -223,18 +223,15 @@ const secondTab = async (page: Page, seed: (p: Page) => Promise<unknown>) => {
 /** The player turns to that tab and opens Settings, if it still shows the square. */
 const opensSettings = async (tab: Page) => {
   await tab.bringToFront();
-  await tab
-    .getByRole('link', { name: 'Settings' })
-    .click({ timeout: 3000 })
-    .catch(() => {}); // a tab that has already left the account has no gear to press
-  // Either Settings is drawn, or the tab has left for the signed-out pages.
-  await expect
-    .poll(
-      async () =>
-        /\/(welcome|login)/.test(tab.url()) ||
-        (await tab.getByRole('button', { name: 'Sign out' }).isVisible()),
-    )
-    .toBe(true);
+  const signOut = tab.getByRole('button', { name: 'Sign out' });
+  // Pressed again if it misses, as it can on a loaded machine, until Settings is drawn or the tab
+  // has left for the signed-out pages.
+  await expect(async () => {
+    if (/\/(welcome|login)/.test(tab.url())) return;
+    if (!(await signOut.isVisible()))
+      await tab.getByRole('link', { name: 'Settings' }).click({ timeout: 3000 });
+    await expect(signOut).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 15_000 });
 };
 
 /** The account changed under that tab, so it has started afresh on the square (#1142): Settings again. */

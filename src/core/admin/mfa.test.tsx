@@ -1,9 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deviceStorage } from '../auth/accounts.ts';
 import { AdminView } from './Admin.tsx';
 import { adminStep, startEnroll, verifyCode, type MfaClient } from './mfa.ts';
 import { CodeForm, EnrollView } from './MfaStep.tsx';
+
+afterEach(() => vi.unstubAllGlobals());
 
 interface Setup {
   admin?: boolean;
@@ -213,6 +215,5 @@ describe('verifyCode answered late (#1191)', () => {
     expect(await verifyCode(client, 'f1', '123456')).toBe(false);
     expect(refreshSession).not.toHaveBeenCalled();
     expect(stored.has(KEY)).toBe(false);
-    vi.unstubAllGlobals();
   });
 });
