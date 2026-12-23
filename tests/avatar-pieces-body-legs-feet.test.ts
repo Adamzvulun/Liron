@@ -8,13 +8,10 @@ import slim from '../src/core/avatar/parts/slim.json';
 import head from '../src/core/avatar/parts/head.json';
 import { paintFigure, type FigureShapes } from '../src/core/avatar/figure';
 import { BUILDS, DYES, GEAR, type Look } from '../src/core/avatar/looks';
-import { PAINTED_GEAR } from '../src/core/avatar/paint';
 
 // The clothes, trousers and footwear of the new people (#1020), from both sides and sitting.
 const written = join(import.meta.dirname, '../src/core/avatar/pieces');
-const ids = GEAR.filter(
-  (g) => ['torso', 'legs', 'feet'].includes(g.slot) && PAINTED_GEAR.includes(g.id),
-);
+const ids = GEAR.filter((g) => ['torso', 'legs', 'feet'].includes(g.slot));
 // The long ones: their skirts need their own shape for a lap.
 const SKIRTED = ['tunic', 'robe', 'coat', 'operator-coat'];
 

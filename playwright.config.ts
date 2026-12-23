@@ -33,6 +33,7 @@ export const PHONE_SPECS = [
   'morse-send',
   'no-deck',
   'one-way-back',
+  'people',
   'place-picture',
   'places',
   'settings',

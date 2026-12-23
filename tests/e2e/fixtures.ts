@@ -78,7 +78,7 @@ export { expect };
  * A release took these files away while the tab was open (#990): they are 404s until the page is
  * loaded a second time. Says how often the page has loaded and how many files were missed.
  */
-export async function removedByRelease(page: Page, files: string, until?: Promise<void>) {
+export async function removedByRelease(page: Page, files: string | RegExp, until?: Promise<void>) {
   const seen = { loads: 0, missed: 0 };
   page.on('request', (r) => {
     if (r.isNavigationRequest()) seen.loads++;

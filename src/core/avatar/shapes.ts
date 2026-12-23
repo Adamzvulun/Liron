@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { reportError } from '../errorReport.ts';
 import type { Body, FigureShapes, Head, Piece, Pole } from './figure.ts';
 import type { Look } from './looks.ts';
@@ -76,3 +77,39 @@ export function shapeStore(sources: Sources) {
 }
 
 export const shapes = shapeStore(SOURCES);
+
+/** The first wait before a failed file is asked for again, and the longest. */
+const RETRY_MS = 2000;
+const RETRY_MOST_MS = 30_000;
+
+/**
+ * Loads these shapes while something on the screen needs them, trying again after a failure,
+ * later each time. True once they are all here, or have been tried.
+ */
+export function useShapes(needs: string[]): boolean {
+  const key = needs.join(' ');
+  // A new object each time, so the same key tried again still draws again.
+  const [tried, setTried] = useState({ key: '' });
+
+  useEffect(() => {
+    let here = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let wait = RETRY_MS;
+    const keys = key.split(' ');
+    const go = () =>
+      void shapes.load(keys).then(() => {
+        if (!here) return;
+        setTried({ key });
+        if (shapes.ready(keys)) return;
+        timer = setTimeout(go, wait);
+        wait = Math.min(wait * 2, RETRY_MOST_MS);
+      });
+    go();
+    return () => {
+      here = false;
+      clearTimeout(timer);
+    };
+  }, [key]);
+
+  return shapes.ready(needs) || tried.key === key;
+}
