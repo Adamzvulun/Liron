@@ -106,6 +106,8 @@ export interface Extras {
   progress?: Record<string, number>;
   /** The title worn at the start ('' for none). */
   title?: string;
+  /** The look saved on the profile, as the database holds it; the default look if absent. */
+  avatar?: unknown;
   /** The player's name, if not PROFILE's ('' for a player who hasn't chosen one). */
   name?: string;
   /**
@@ -165,8 +167,6 @@ export interface Extras {
   held?: string[];
   /** The player's saved room (task 7.3), as `my_home` returns it; `save_home` replaces it. */
   home?: unknown;
-  /** The saved look, if not the starter's. */
-  avatar?: unknown;
 }
 
 /** A friend's card as the database returns it (fellowship-build.md §3). */
@@ -860,10 +860,10 @@ export async function fakeSupabase(
       const profile = {
         ...PROFILE,
         ...(extras.name !== undefined && { display_name: extras.name }),
+        ...(extras.avatar !== undefined && { avatar: extras.avatar }),
         title,
         share_milestones: extras.fellowship?.sharing ?? true,
         guide_seen: guideSeen,
-        ...(extras.avatar !== undefined && { avatar: extras.avatar }),
       };
       return route.fulfill({ json: single ? profile : [profile] });
     }

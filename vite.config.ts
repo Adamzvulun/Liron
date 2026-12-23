@@ -54,8 +54,9 @@ export default defineConfig({
     signInFiles,
   ],
   build: {
-    // A small lit cut-out would otherwise be written into the startup script as text.
-    assetsInlineLimit: (file) => (file.endsWith('.avif') ? false : undefined),
+    // A small lit cut-out would otherwise be written into the startup script as text, and so would a
+    // small shape of the people's, which the content-security rules then won't let be fetched.
+    assetsInlineLimit: (file) => (/\.(avif|json)$/.test(file) ? false : undefined),
     // The landing page (welcome/) is a second page beside the app: plain HTML, no React.
     rolldownOptions: {
       input: { main: resolve('index.html'), welcome: resolve('welcome/index.html') },
