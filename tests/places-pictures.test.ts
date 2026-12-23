@@ -36,6 +36,55 @@ describe("the places' pictures (#1036)", () => {
     ]);
   });
 
+  // Read loosely, so that a missing place or cut-out fails on an assertion, not as a TypeError.
+  const loose: Partial<
+    Record<
+      string,
+      {
+        pictures: {
+          width: number;
+          height: number;
+          cutouts?: Record<string, { width: number; height: number }>;
+        }[];
+      }
+    >
+  > = places;
+  const sizes = (id: string) => loose[id]?.pictures.map((p) => [p.width, p.height]);
+  const SCREEN = [
+    [1920, 1080],
+    [780, 1688],
+  ];
+
+  it.each([
+    ['market', SCREEN],
+    ['radio', SCREEN],
+    ['inn-table', SCREEN],
+    ['desk', SCREEN],
+    [
+      'beacon',
+      [
+        [1200, 800],
+        [640, 800],
+      ],
+    ],
+    [
+      'stranger-table',
+      [
+        [1200, 800],
+        [640, 640],
+      ],
+    ],
+  ])('%s has its wide and its phone picture', (id, expected) => {
+    expect(sizes(id)).toEqual(expected);
+  });
+
+  it('has the beacon’s light in both sizes, each exactly as large as its picture', () => {
+    const found = loose.beacon?.pictures ?? [];
+    expect(found).toHaveLength(2);
+    for (const { width, height, cutouts } of found)
+      expect(cutouts?.light).toMatchObject({ width, height });
+  });
+
   it.each(Object.entries(places))('%s has its files', (_, place) => {
     expect(place.pictures.length).toBeGreaterThan(0);
     const files = place.pictures.flatMap((p) => [
