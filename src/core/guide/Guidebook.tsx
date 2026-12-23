@@ -127,7 +127,7 @@ export function Guidebook({
           <header className="guidebook__front">
             <Avatar look={NOUR_LOOK} view="portrait" className="guidebook__face" />
             <div>
-              <h1>{GUIDEBOOK.title}</h1>
+              <h1 tabIndex={-1}>{GUIDEBOOK.title}</h1>
               <p>{GUIDEBOOK.kept}</p>
             </div>
           </header>
