@@ -1,11 +1,17 @@
-"""The Signal Tower's ground floor: tower_rooms.py <ground|ground_open> <w|p> [supersample].
-ground_open is the same room with its gate open, one lamp lit and the ninth hung: draw.py cuts those out."""
+"""The Signal Tower's two rooms: tower_rooms.py <ground|ground_open|lamp|lamp_open> <w|p> [supersample].
+ground_open is the same room with its gate open, one lamp lit and the ninth hung, and lamp_open has the great
+lamp at full strength, the Radio Room's door open and the spark over it lit: draw.py cuts those out."""
 import sys,os
 if __name__=='__main__': os.environ['SIZE']='1920x1080' if sys.argv[2]=='w' else '780x1688'
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from rooms import *
 from inn_rooms import framed, seen
 
+def key(k=1):
+    """a straight key on its board"""
+    with at(k=k): box(0,0,0,.9,.42,.07,DARK); box(-.02,0,.16,.62,.07,.05,GOLD,.8); [box(x,0,.07,.07,.12,.1,GOLD,.6) for x in(-.2,.1)]; cyl(.32,0,.1,.03,.1,GOLD,n=10,lw=.5); cyl(.34,0,.21,.1,.05,'#22140E',n=16,lw=.8)
+
+# ---- the ground floor
 def drum(r,h,cc,a0=-5,a1=185,n=40):
     """the inside of a round stone wall"""
     v=[];f=[]
@@ -77,6 +83,60 @@ def ground(opened=False):
     else: framed(c,boxes,'lessons',430,770,22,1.2,desk); framed(c,boxes,'instant',1500,770,0,1.3,signal); S.update(lessons=(430,770),instant=(1500,770))
     S['_boxes']=boxes; boards('#A9704A'); return c,SUN,S
 def ground_open(): return ground(True)
+
+# ---- the lamp room
+def lectern():
+    FLAT(0,0,0,[(.5,0),(.5,.12),(.16,.24),(.13,.95),(.2,1.05)],WOOD,n=8)
+    with at(0,0,1.12,0,1,24): box(0,0,0,1.35,.95,.1,WOOD); box(0,-.5,.0,1.35,.08,.17,DARK); book(0,0,.1,1.15,.75,TEAL)
+    add([(.12,-.52,1.0),(.24,-.52,1.0),(.24,-.56,.55),(.18,-.56,.62),(.12,-.56,.55)],[(0,4,3,2,1)],RED,.7)
+def sending():
+    table(2.2,1.0,.85)
+    with at(.1,-.05,.97): key(1.75)
+    paper(-.8,.1,.97,.45,.55,-8,4); stool(0,-1.05,.5,.34,RED)
+DOOR=arch(0,.02,1.5,2.73,.1)
+def radio(opened):
+    """the Radio Room's door: shut under its padlock, or open on the light inside, its leaf out of sight behind the right jamb"""
+    plate(0,-.02,0,arch(0,0,2.0,3.1,.1),[DOOR] if opened else [],.22,'#94897E')
+    if opened: plate(0,.34,0,rect(0,0,2.6,3.1),[],.04,'#FFE08A',0,em=.02); return   # hardly any light of its own (em): more would glow over the wall, which no cut-out can hold
+    plate(0,-.12,0,arch(0,0,1.5,2.75,.1),[],.12,'#8A5530'); [box(x,-.19,.02,.035,.03,2.4,DARK,0) for x in(-.4,0,.4)]
+    for z in(.55,1.75): box(0,-.2,z,1.42,.06,.15,'#3B2A20',.7)
+    box(.42,-.27,1.05,.4,.14,.36,GOLD); tube(curve(lambda t:(.42+.13*math.cos(math.pi*t),-.27,1.4+.2*math.sin(math.pi*t)),8),.035,'#8E8274',lw=.8); disc(.42,-.36,1.23,.05,.03,'#3B2A20',0)
+def spark(lit):
+    """the sign over that door: a gold bolt on teal, or pale on gold while the station is on the air"""
+    disc(0,-.05,3.62,.42,.08,DARK,.9); plate(0,-.1,0,[(.34*math.cos(R(a)),3.62+.34*math.sin(R(a))) for a in range(0,360,12)],[],.05,GOLD if lit else TEAL,.7,em=.02 if lit else 0)
+    plate(0,-.16,3.42,[(-.12,.1),(.08,.62),(.05,.36),(.2,.36),(-.02,-.14),(.02,.18),(-.12,.18)],[],.06,'#FFF8DC' if lit else GOLD,.8,em=.02 if lit else 0)
+def great_lamp(c,boxes,full):
+    """lit, or at full strength: paler glass, with the same light around it, as lit.py adds the rest"""
+    FLAT(0,0,0,[(.95,0),(.95,.2),(.55,.3),(.5,1.0),(.8,1.1),(.8,1.25)],'#7A4A28',n=8); seen(c,boxes,'light',lambda:FLAT(0,0,1.25,[(.6,0),(.74,.4),(.74,1.1),(.6,1.5)],'#FFFBE6' if full else '#FFE08A',n=8,em=1.3))
+    [FLAT(0,0,1.25+z,[(a,0),(a+.08,.05),(a,.1)],GOLD,n=8,lw=.8) for z,a in((0,.62),(.33,.73),(.68,.76),(1.03,.74),(1.4,.62))]; FLAT(0,0,2.75,[(.72,0),(.78,.1),(.3,.45),(.12,.6),(.1,.85)],TEAL,n=8)
+    [beam((.72*math.cos(R(a)),.72*math.sin(R(a)),1.3),(.72*math.cos(R(a)),.72*math.sin(R(a)),2.75),.05,GOLD,lw=.6) for a in range(0,360,45)]
+
+def lamp(opened=False):
+    """the lamp room at the top of the tower: windows over the sea by day, the great lamp, three stations"""
+    B,L,base=(4.4,12,700) if P else (7.4,17,465); c=Cam(p=30,ortho=9.2 if P else 20); W=bay(c,base,B,L); h=5.6 if P else 5.0; st='#BDB0A0'; S={}; boxes={}
+    for i,(w,t) in enumerate(W):
+        with t:
+            if i==0: X=[0] if P else [-1.85,1.85]
+            else: X=[-4.45 if i==2 else -3.9,-1.2,1.5,4.2] if P else [-6.3,-3.2,-.1,3.0,6.1]
+            dr=None if i!=2 else (-4.45 if P else -3.2)
+            ww=2.0 if i else (2.9 if P else 2.5); hs=[arch(x,1.25,ww,3.0,.1) for x in X if x!=dr]+([arch(dr,.01,1.54,2.76,.1)] if opened and dr else [])
+            plate(0,.15,0,rect(0,0,w,h),hs,.3,st,inside=tint(st,.8)); box(0,.15,h,w+.1,.5,.22,DARK); plate(0,.1,h+.2,rect(0,0,w+.2,9),[],.1,'#5A4A44',0); box(0,-.05,0,w,.14,.16,tint(st,.8),.8)
+            for x in X:
+                if x!=dr: pane(x,1.25,ww,3.0,'#7A4A28',pt=.1); continue
+                with at(x,0,0): seen(c,boxes,'radio',lambda:radio(opened)); seen(c,boxes,'spark',lambda:spark(opened))
+                S.update({n:c.px(t.f(np.array([[x,0,z]]))[0]) for n,z in(('radio',.3),('doorway',1.19),('spark',3.62))})   # its sign hangs over the door's foot
+            marks(w,h,tint(st,.87),16 if i else 5,i+3,-.02,lambda x_,z_,X=X,ww=ww:z_<.35 or any(abs(x_-x)<ww/2+.55 for x in X) and z_<4.7)
+    k=1.0 if P else 1.15; x,y=c.G(390,735) if P else c.G(960,540)
+    with at(x,y,0,0,k): great_lamp(c,boxes,opened)
+    S['light']=c.px((x,y,2.0*k))
+    # on a phone the approved picture has the sending desk at 1338, under the next step's bar at 360x640. It stands higher
+    # and further right here, where the Codebook's sign, as wide as half the screen, is beside it and not on it
+    if P: spots=dict(codebook=(175,905,14,1.45,lectern),sending=(572,1085,-14,1.45,sending)); rug_=(560,1055,2.5)
+    else: spots=dict(codebook=(500,740,18,1.35,lectern),sending=(985,768,-12,1.35,sending)); rug_=(975,775,3.0)
+    for n,(px,py,rz,sk,g) in spots.items(): S[n]=(px,py); framed(c,boxes,n,px,py if P or n!='sending' else 778,rz,sk,g)   # the desk stands 10 lower than its sign's point, clear of the great lamp
+    x,y=c.G(*rug_[:2]); round_rug(x,y,rug_[2],'#1F6E78','#2A8C96',GOLD)
+    S['_boxes']=boxes; boards('#A9704A'); return c,SUN,S
+def lamp_open(): return lamp(True)
 
 if __name__=='__main__':
     os.makedirs('out',exist_ok=True); k,s=sys.argv[1:3]; c,sv,S=globals()[k](); json.dump(S,open(f'out/{k}-{s}.json','w')); c.shoot(f'out/{k}-{s}.exr',sv,float(sys.argv[3]) if len(sys.argv)>3 else 2)

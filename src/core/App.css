@@ -379,6 +379,11 @@
   font-size: 18px;
 }
 
+/* 44 px to tap, without moving the lines. */
+.place-screen__soon a {
+  padding-block: 13px;
+}
+
 /* While the sign-in is checked: it fades in only if the wait is long enough to notice. */
 .app__loading {
   margin: 0;

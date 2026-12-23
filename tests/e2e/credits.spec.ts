@@ -22,4 +22,10 @@ test('Settings credit Maknuune and its license', async ({ page }) => {
   await expect(credits).toContainText(
     'The fonts are Rakkas, Cinzel, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew, under the SIL Open Font License.',
   );
+  await expect(page).toHaveTitle('Settings – Waymark');
+  // #1001: WCAG 2.5.8 asks for 24 px to tap.
+  for (const name of ['Maknuune', 'CC BY-SA 4.0']) {
+    const box = await credits.getByRole('link', { name }).boundingBox();
+    expect(box?.height, name).toBeGreaterThanOrEqual(24);
+  }
 });

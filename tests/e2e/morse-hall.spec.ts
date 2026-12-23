@@ -130,6 +130,20 @@ test('the hall shows where the road stands, what is next, and the road so far', 
   await expect(
     page.getByText('Opens at step 11 · The Logbook’s Words').filter({ visible: true }),
   ).toBeVisible();
+  // #1001: both of the road's links are 44 px to tap.
+  // Measured on the phone: on a computer the card is drawn to the painting's scale.
+  if (test.info().project.name === 'phone') {
+    for (const link of await quest.getByRole('button', { name: /the road so far|^Next:/ }).all()) {
+      expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+  } else {
+    // The painted scroll has a set room, and 44 px pushed its last line off it.
+    await expect(quest.getByRole('button', { name: /the road so far/ })).toHaveCSS(
+      'min-height',
+      '24px',
+    );
+  }
+  await expect(quest.getByRole('button', { name: /^Next:/ })).toBeVisible();
   // The road so far: what's ahead by name, and every step walked with its line of the tale.
   await quest.getByRole('button', { name: /the road so far/ }).click();
   const book = page.getByRole('dialog', { name: 'The Silent Beacon: the road so far' });
