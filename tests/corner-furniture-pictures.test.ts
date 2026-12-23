@@ -11,7 +11,8 @@ const art = join(import.meta.dirname, '../art');
 const scripts = join(art, 'corner/pieces');
 const pictures = join(import.meta.dirname, '../src/assets/corner/pieces');
 
-const inScripts = readdirSync(scripts);
+// Empty when the folder is missing, so the first test fails on its assertion, not at collection.
+const inScripts = existsSync(scripts) ? readdirSync(scripts) : [];
 const names = inScripts
   .filter((f) => f.endsWith('.py') && !f.startsWith('_'))
   .map((f) => f.slice(0, -3));
