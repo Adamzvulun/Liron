@@ -10,12 +10,21 @@ import { clearArea, stageWidth } from '../src/core/hall/layout.ts';
 const art = join(import.meta.dirname, '../art');
 const pictures = join(import.meta.dirname, '../src/assets/places');
 
+/** The places with people in them, as `PEOPLE` in art/draw.py. */
+const PEOPLE = ['beacon', 'stranger-table'];
+const scripts = (folder: string, start = '') =>
+  readdirSync(join(art, folder))
+    .filter((f) => f.startsWith(start) && f.endsWith('.py'))
+    .sort()
+    .map((f) => folder + f);
+
 /** As `scripts_hash` in art/draw.py. */
-function scriptsHash() {
+function scriptsHash(id: string) {
   const hash = createHash('sha256');
-  for (const name of readdirSync(art)
-    .filter((f) => f.endsWith('.py'))
-    .sort())
+  const people = PEOPLE.includes(id)
+    ? [...scripts('people/'), ...scripts('people/pieces/', '_'), 'people/pieces/shawl.py']
+    : [];
+  for (const name of [...scripts(''), ...people])
     hash
       .update(`${name}\0`)
       .update(readFileSync(join(art, name)))
@@ -37,6 +46,55 @@ describe("the places' pictures (#1036)", () => {
     ]);
   });
 
+  // Read loosely, so that a missing place or cut-out fails on an assertion, not as a TypeError.
+  const loose: Partial<
+    Record<
+      string,
+      {
+        pictures: {
+          width: number;
+          height: number;
+          cutouts?: Record<string, { width: number; height: number }>;
+        }[];
+      }
+    >
+  > = places;
+  const sizes = (id: string) => loose[id]?.pictures.map((p) => [p.width, p.height]);
+  const SCREEN = [
+    [1920, 1080],
+    [780, 1688],
+  ];
+
+  it.each([
+    ['market', SCREEN],
+    ['radio', SCREEN],
+    ['inn-table', SCREEN],
+    ['desk', SCREEN],
+    [
+      'beacon',
+      [
+        [1200, 800],
+        [640, 800],
+      ],
+    ],
+    [
+      'stranger-table',
+      [
+        [1200, 800],
+        [640, 640],
+      ],
+    ],
+  ])('%s has its wide and its phone picture', (id, expected) => {
+    expect(sizes(id)).toEqual(expected);
+  });
+
+  it('has the beacon’s light in both sizes, each exactly as large as its picture', () => {
+    const found = loose.beacon?.pictures ?? [];
+    expect(found).toHaveLength(2);
+    for (const { width, height, cutouts } of found)
+      expect(cutouts?.light).toMatchObject({ width, height });
+  });
+
   it.each(Object.entries(places))('%s has its files', (_, place) => {
     expect(place.pictures.length).toBeGreaterThan(0);
     const files = place.pictures.flatMap((p) => [
@@ -47,7 +105,7 @@ describe("the places' pictures (#1036)", () => {
   });
 
   it.each(Object.entries(places))('%s was drawn from the scripts as they are', (id, place) => {
-    expect(place.hash, `redraw it: art/draw.py ${id} (art/README.md)`).toBe(scriptsHash());
+    expect(place.hash, `redraw it: art/draw.py ${id} (art/README.md)`).toBe(scriptsHash(id));
   });
 });
 
