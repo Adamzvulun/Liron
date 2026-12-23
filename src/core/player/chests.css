@@ -183,8 +183,8 @@
 /* A short screen: a small chest and the loot in rows, so a panel opens on what it held. */
 @media (max-height: 32em) {
   .dialog .chest {
-    width: 72px;
-    height: 64px;
+    width: 63px;
+    height: 56px;
     margin-top: 0;
   }
 

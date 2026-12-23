@@ -20,7 +20,7 @@ button.road__next {
 }
 
 .road__count {
-  min-height: 24px; /* WCAG 2.2's smallest target (2.5.8) */
+  min-height: 44px;
   font-size: 0.85em;
   font-weight: 800;
   text-decoration: underline;
@@ -42,6 +42,10 @@ button.road__next {
   min-height: 24px;
   margin: 0;
   line-height: 1.35;
+}
+
+button.road__next {
+  min-height: 44px;
 }
 
 button.road__next:hover,

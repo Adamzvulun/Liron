@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
 import { PLACE_PATHS } from '../city/layout.ts';
@@ -202,7 +202,7 @@ const loadRoads = (): Promise<TestSubject[]> =>
     ),
   );
 
-export function Test({ client = supabase }: { client?: Pick<SupabaseClient, 'rpc'> | null }) {
+export function Test({ client = supabase }: { client?: Pick<Db, 'rpc'> | null }) {
   const [roads, setRoads] = useState<TestSubject[] | null | 'error'>(null);
   const [at, setAt] = useState('');
   const [asking, setAsking] = useState<Asking>(null);

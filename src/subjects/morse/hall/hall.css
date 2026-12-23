@@ -80,3 +80,12 @@
   flex-basis: 100%;
   font-size: var(--text-sm);
 }
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  .tower__dial .btn[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

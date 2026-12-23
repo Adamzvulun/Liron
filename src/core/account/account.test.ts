@@ -1,6 +1,9 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { describe, expect, it, vi } from 'vitest';
+import type { Db } from '../auth/db.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deviceStorage } from '../auth/accounts.ts';
 import { deleteAccount, deleteWordOk, MY_TABLES, readMyData } from './account.ts';
+
+afterEach(() => vi.unstubAllGlobals());
 
 /** A client that records what it was asked and answers from `rows` / `rpcs`. */
 function fake(opts: { signIn?: { error: object | null }; rpc?: { error: object | null } } = {}) {
@@ -35,7 +38,7 @@ function fake(opts: { signIn?: { error: object | null }; rpc?: { error: object |
       signOut: vi.fn(() => Promise.resolve({})),
     },
   };
-  return { client: client as unknown as SupabaseClient, calls, raw: client };
+  return { client: client as unknown as Db, calls, raw: client };
 }
 
 describe('readMyData', () => {
@@ -100,7 +103,7 @@ describe('readMyData paging', () => {
         return query;
       },
       rpc: () => Promise.resolve({ data: null, error: null }),
-    } as unknown as SupabaseClient;
+    } as unknown as Db;
     const got = (await readMyData(client)).review_cards as typeof all;
     expect(got).toHaveLength(2500);
     expect(new Set(got.map((r) => r.item_id)).size).toBe(2500);
@@ -142,7 +145,6 @@ describe('deleteAccount', () => {
     raw.auth.signOut.mockImplementationOnce(async () => (kept.push(stored.size), {}));
     expect(await deleteAccount(client, 'pw')).toBeNull();
     expect(kept).toEqual([0]);
-    vi.unstubAllGlobals();
   });
 
   it('deletes nothing when the password is wrong', async () => {
@@ -158,9 +160,48 @@ describe('deleteAccount', () => {
     expect(await deleteAccount(client, 'pw')).toBeNull();
   });
 
+  it('signs out though the browser refuses the goodbye note (#1210)', async () => {
+    vi.stubGlobal('sessionStorage', {
+      setItem: () => {
+        throw new Error('SecurityError');
+      },
+    });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { client, raw } = fake();
+    expect(await deleteAccount(client, 'pw')).toBeNull();
+    expect(raw.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    logged.mockRestore();
+  });
+
   it('stays signed in when the database refuses', async () => {
     const { client, raw } = fake({ rpc: { error: { message: 'x' } } });
     expect(await deleteAccount(client, 'pw')).toMatch(/Nothing was removed/);
     expect(raw.auth.signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('deleteAccount answered late (#1191)', () => {
+  it('signs nobody back in and deletes nothing after a sign-out', async () => {
+    const KEY = 'sb-127-auth-token';
+    const session = JSON.stringify({ user: { id: 'A' } });
+    const stored = new Map([[KEY, session]]);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => void stored.set(k, v),
+      removeItem: (k: string) => void stored.delete(k),
+      get length() {
+        return stored.size;
+      },
+      key: (n: number) => [...stored.keys()][n] ?? null,
+    });
+    const { client, raw } = fake();
+    raw.auth.signInWithPassword.mockImplementationOnce(async () => {
+      stored.clear(); // signed out in another tab meanwhile
+      deviceStorage()?.setItem(KEY, session); // as auth-js stores what it was answered
+      return { error: null };
+    });
+    expect(await deleteAccount(client, 'pw')).toEqual(expect.stringMatching(/Nothing was removed/));
+    expect(raw.rpc).not.toHaveBeenCalled();
+    expect(stored.has(KEY)).toBe(false);
   });
 });

@@ -1,7 +1,25 @@
 {
+  "arena": {
+    "ground": "#dbbe90",
+    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
+    "pictures": [
+      {
+        "file": "arena-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "arena-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
   "common": {
     "ground": "#b17544",
-    "hash": "5c114f5cd30a6b112f95ec74a84624b7c517cb18727ada1afba61408c28e3ee8",
+    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
     "pictures": [
       {
         "boxes": {
@@ -113,7 +131,7 @@
   },
   "court": {
     "ground": "#d6b280",
-    "hash": "5c114f5cd30a6b112f95ec74a84624b7c517cb18727ada1afba61408c28e3ee8",
+    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
     "pictures": [
       {
         "boxes": {
@@ -417,7 +435,7 @@
   },
   "ground": {
     "ground": "#9f7e77",
-    "hash": "5c114f5cd30a6b112f95ec74a84624b7c517cb18727ada1afba61408c28e3ee8",
+    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
     "pictures": [
       {
         "boxes": {
@@ -723,7 +741,7 @@
   },
   "lamp": {
     "ground": "#9b714b",
-    "hash": "5c114f5cd30a6b112f95ec74a84624b7c517cb18727ada1afba61408c28e3ee8",
+    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
     "pictures": [
       {
         "boxes": {
@@ -887,9 +905,27 @@
       }
     ]
   },
+  "notices": {
+    "ground": "#c0855e",
+    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
+    "pictures": [
+      {
+        "file": "notices-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "notices-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
   "square": {
     "ground": "#ceaa84",
-    "hash": "5c114f5cd30a6b112f95ec74a84624b7c517cb18727ada1afba61408c28e3ee8",
+    "hash": "2a04a7876be555566e1b4e091e975db8abf128b6efc858f2502de48cc1c6e826",
     "pictures": [
       {
         "file": "square-1920.avif",

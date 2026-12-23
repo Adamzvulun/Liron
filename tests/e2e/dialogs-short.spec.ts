@@ -65,6 +65,90 @@ test('a rank that couldn’t be saved says so in sight, each time', async ({ pag
   }
 });
 
+// The longest a chest can hold (open_chest; lootOf): the most gold and gems, the widest item a
+// chest can give (never rank gear) new or already owned, and a shield paid in gold.
+for (const [item, itemGold] of [
+  ['wallpaper-rose-stripe', 180],
+  ['wallpaper-rose-stripe', 0],
+  ['gold-sirwal', 450],
+] as const)
+  test(`the longest loot is whole: ${item}, ${itemGold} gold`, async ({ page }) => {
+    await signedIn(page, [], [], null, [], {
+      chests: [{ id: 'c1', kind: 'jeweled', source: 'streak', source_key: '2026-11-02:30' }],
+    });
+    await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/open_chest`, (route) =>
+      route.fulfill({
+        json: {
+          id: 'c1',
+          kind: 'jeweled',
+          gold: 150,
+          gems: 2,
+          item,
+          item_gold: itemGold,
+          shield: true,
+          shield_gold: 40,
+          already_open: false,
+          wallet: { gold: 999, gems: 9, streak_shields: 2 },
+        },
+      }),
+    );
+    await page.goto('/notice-board');
+    await page
+      .getByRole('region', { name: 'Chests' })
+      .getByRole('button', { name: 'Open' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Jeweled chest' });
+    const loot = dialog.getByRole('list', { name: 'Inside' }).getByRole('listitem');
+    await expect(loot).toHaveCount(4);
+    await inSight(dialog, loot);
+  });
+
+/** Focus that leaves the button and comes back must not scroll the card away from its title. */
+test('Tab back to the button leaves the card where it was', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  await signedIn(page, [], [], { lesson: 8, done: true, guest: true });
+  await page.goto('/caravanserai');
+  const dialog = page.getByRole('dialog', { name: 'Guest' });
+  const go = dialog.getByRole('button', { name: 'Take the rank' });
+  await expect(go).toBeFocused();
+  // Opened and still: then a bare click, since locator.click may scroll the card itself.
+  await dialog.evaluate((d) =>
+    Promise.all(
+      d
+        .getAnimations()
+        .filter((x) => x.timeline === document.timeline)
+        .map((x) => x.finished),
+    ),
+  );
+  const box = await dialog.getByRole('heading', { name: 'Guest' }).boundingBox();
+  await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + 10);
+  await expect(go).not.toBeFocused();
+  expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0);
+  await page.keyboard.press('Tab');
+  await expect(go).toBeFocused();
+  expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0);
+});
+
+/** An edge over the button says there is more under it, and goes at the end. */
+test('the button’s strip has an edge only while more lies below', async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  // The harder case: reduced motion stops every animation, and this edge is not motion.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signedIn(page, [], [], { lesson: 8, done: true, guest: true });
+  await page.goto('/caravanserai');
+  const dialog = page.getByRole('dialog', { name: 'Guest' });
+  // Its alpha: the edge there is 0.55, gone is 'none' or a clear one.
+  const edge = () =>
+    dialog.locator('.dialog__foot').evaluate((f) => getComputedStyle(f).boxShadow.includes('0.55'));
+  await expect(dialog).toBeVisible();
+  await expect.poll(edge).toBe(true);
+  await dialog.evaluate((d) => (d.scrollTop = d.scrollHeight));
+  await expect.poll(edge).toBe(false);
+});
+
 /** One Tower round whose save crosses into level 5, as levelup.spec.ts plays it. */
 async function levelUp(page: Page) {
   await signedIn(page);

@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { Item, Lesson } from './schema.ts';
 
 const PAGE = 1000; // PostgREST's default page size on Supabase
@@ -8,7 +8,7 @@ const PAGE = 1000; // PostgREST's default page size on Supabase
  * source. Row-level security returns nothing to logged-out visitors.
  */
 export async function loadPrivatePack(
-  client: SupabaseClient,
+  client: Pick<Db, 'from'>,
   subject: string,
   source: string,
 ): Promise<{ items: Item[]; lessons: Lesson[] }> {
@@ -70,7 +70,7 @@ export async function loadPrivatePack(
  * each last changed. Any upload that adds, removes or changes a row changes it.
  */
 export async function privatePackVersion(
-  client: SupabaseClient,
+  client: Pick<Db, 'from'>,
   subject: string,
   source: string,
 ): Promise<string> {
@@ -98,8 +98,9 @@ export async function privatePackVersion(
 export const MEDIA_LINK_SECONDS = 600;
 
 /** A short-lived link to a private audio file, for an <audio> element. */
-export async function privateMediaUrl(client: SupabaseClient, path: string): Promise<string> {
-  const { data, error } = await client.storage
+export async function privateMediaUrl(client: Db, path: string): Promise<string> {
+  const files = await client.files();
+  const { data, error } = await files
     .from('private-media')
     .createSignedUrl(path, MEDIA_LINK_SECONDS);
   if (error || !data) throw new Error(`Couldn't open ${path}: ${error?.message ?? 'no link'}`);
@@ -108,10 +109,11 @@ export async function privateMediaUrl(client: SupabaseClient, path: string): Pro
 
 /** Short-lived links to several private audio files in one request (#124). */
 export async function privateMediaUrls(
-  client: SupabaseClient,
+  client: Db,
   paths: readonly string[],
 ): Promise<Map<string, string>> {
-  const { data, error } = await client.storage
+  const files = await client.files();
+  const { data, error } = await files
     .from('private-media')
     .createSignedUrls([...paths], MEDIA_LINK_SECONDS);
   if (error || !data) throw new Error(`Couldn't open recordings: ${error?.message ?? 'no links'}`);
@@ -129,7 +131,7 @@ export interface ContentSource {
 }
 
 /** Private content from Supabase, for the signed-in user (ADR 0011, ADR 0023). */
-export function supabaseContent(client: SupabaseClient): ContentSource {
+export function supabaseContent(client: Db): ContentSource {
   return {
     pack: (subject, source) => loadPrivatePack(client, subject, source),
     mediaUrl: (path) => privateMediaUrl(client, path),

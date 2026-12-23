@@ -146,7 +146,9 @@ test.describe('places in the city (#25)', () => {
     await page.goto('/nowhere');
     await expect(page.getByRole('heading', { name: 'Lost?' })).toBeVisible();
     await expect(page).toHaveTitle('Lost? – Waymark');
-    await page.getByRole('link', { name: 'Back to the square' }).click();
+    const home = page.getByRole('link', { name: 'Back to the square' });
+    expect((await home.boundingBox())?.height).toBeGreaterThanOrEqual(44); // #1001
+    await home.click();
     await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
   });
 });
@@ -284,4 +286,48 @@ test('sign-in shows the error page, not a bare form, when only its styles are mi
   await expect(
     page.getByRole('heading', { name: 'Something went wrong on this screen' }),
   ).toBeVisible();
+});
+
+// The Arena and the Notice Board stand before daylight pictures (#1046).
+test.describe('words with no panel before a daylight picture (#1046)', () => {
+  const BOARD = 'rgb(67, 40, 26)';
+
+  test('the title stands on a board', async ({ page }) => {
+    test.skip(test.info().project.name === 'phone', 'the title is hidden on a phone');
+    await signedIn(page);
+    for (const [path, name] of [
+      ['/arena', 'The Arena'],
+      ['/notice-board', 'Notice Board'],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.locator('.hall-backdrop picture img')).toHaveClass(/place-picture--in/);
+      await expect(page.getByRole('heading', { level: 1, name })).toHaveCSS(
+        'background-color',
+        BOARD,
+      );
+    }
+  });
+
+  test('so does a failed Arena’s line', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { fellowship: { refuse: { my_challenges: 'x' } } });
+    await page.goto('/arena');
+    await expect(page.getByRole('alert')).toHaveCSS('background-color', BOARD);
+  });
+
+  test('so does the line while the Arena opens', async ({ page }) => {
+    await signedIn(page);
+    await page.route('**/rest/v1/rpc/my_challenges', () => {});
+    await page.goto('/arena');
+    await expect(page.getByText('Opening the gates…')).toHaveCSS('background-color', BOARD);
+  });
+
+  test('so do records that can’t be read', async ({ page }) => {
+    test.setTimeout(60_000);
+    await signedIn(page);
+    await page.route('**/rest/v1/**', (route) => route.fulfill({ status: 503, body: '' }));
+    await page.goto('/notice-board');
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Your records couldn’t be read.', { timeout: 30_000 });
+    await expect(alert).toHaveCSS('background-color', BOARD);
+  });
 });

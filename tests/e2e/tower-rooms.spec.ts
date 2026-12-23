@@ -460,7 +460,14 @@ test.describe('the panels (#1005)', () => {
     const panel = page.getByRole('dialog', { name: 'Chapter 1: Embers' });
     await expect(panel).toBeVisible();
     // The panel grows as it opens: measured once it is still.
-    await panel.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    await panel.evaluate((el) =>
+      Promise.all(
+        el
+          .getAnimations()
+          .filter((a) => a.timeline === document.timeline)
+          .map((a) => a.finished),
+      ),
+    );
     for (const name of [/the road so far/, /^Next:/]) {
       const box = await panel.getByRole('button', { name }).boundingBox();
       expect(box?.height ?? 0, String(name)).toBeGreaterThanOrEqual(24);
@@ -738,6 +745,7 @@ test.describe('the rooms fit the screen (#1005)', () => {
     [360, 640],
     [360, 640, 32],
     [390, 664],
+    [412, 640],
     [412, 839],
     [640, 360],
     [915, 412],
@@ -859,7 +867,15 @@ async function problems(page: Page): Promise<string[]> {
   await page.waitForLoadState('networkidle');
   // Half faded or grown in, axe reads the words as standing on the bare ground.
   await expect(page.locator('.place-picture img')).toHaveCSS('opacity', '1');
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  // Not the panel's scroll-driven edge (dialog-more), which never finishes.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.timeline === document.timeline)
+        .map((a) => a.finished),
+    ),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();

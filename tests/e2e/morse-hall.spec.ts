@@ -62,6 +62,21 @@ test('the hall shows where the road stands, what is next, and the road so far', 
   await expect(
     page.getByText('Opens at step 11 · The Logbook’s Words').filter({ visible: true }),
   ).toBeVisible();
+  // #1001: both of the road's links are 44 px to tap, on every screen now that the painted scroll
+  // is gone. Measured once the panel is still: it grows as it opens.
+  await quest.evaluate((el) =>
+    Promise.all(
+      el
+        .getAnimations()
+        .filter((a) => a.timeline === document.timeline)
+        .map((a) => a.finished),
+    ),
+  );
+  for (const name of [/the road so far/, /^Next:/]) {
+    const box = await quest.getByRole('button', { name }).boundingBox();
+    expect(box?.height, String(name)).toBeGreaterThanOrEqual(44);
+  }
+  await expect(quest.getByRole('button', { name: /^Next:/ })).toBeVisible();
   // The road so far: what's ahead by name, and every step walked with its line of the tale.
   await quest.getByRole('button', { name: /the road so far/ }).click();
   const book = page.getByRole('dialog', { name: 'The Silent Beacon: the road so far' });
