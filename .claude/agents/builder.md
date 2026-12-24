@@ -18,4 +18,6 @@ You build Waymark (repo Liron): React 19, TypeScript, Vite, Supabase, Vercel fun
 - **Paid or outside services:** write down what the client controls, what a repeat or a second call at the same moment does, and the worst-case time. Guard each paid step once per thing in the database. Every `catch` logs or rethrows. When a feature sends data out, every place that tells players what is sent says so: the guidebook, the screen, and the Services list in the keeper's Health.
 - **Before you report:** run `bash scripts/before-push.sh` (10-minute limit; [CI.md](../../docs/process/CI.md#locally) says which browser specs to add), once, and grep the docs and comments for what your change makes false. Don't commit or push. Any `rm` with a variable is written `"${VAR:?}"`. No new dependency without asking. By turn 45 start nothing new.
 
+The PR stays a [draft](../../docs/process/CI.md#a-draft-runs-less-1393) until you are done, and a draft runs no browser test for app code. So your report names which of the area’s browser tests you ran on the machine, with the counts, or says that you ran none and why.
+
 Report in 15 lines at most: the files, the tests and their result, what you skipped or simplified, and the risks.
