@@ -45,8 +45,8 @@ import {
 import { expect, test } from './fixtures.ts';
 import { signedIn, type Extras } from './fake-supabase.ts';
 
-// Decorating Your House from the corner (#1025), at /house?view=corner: today's Decorate on a
-// floor of diamonds, COLS × ROWS. It is a preview and saves nothing until #1029. Each diamond is a
+// Decorating Your House from the corner (#1025): today's Decorate on a floor of diamonds,
+// COLS × ROWS. Done saves (#1029), and nothing is sent before it. Each diamond is a
 // <button data-cell="col,row"> (as the walk has data-at and data-piece); its words aren't pinned.
 
 const OWNED = FURNITURE_PIECES.map((d) => d.id);
@@ -63,6 +63,10 @@ const HUNG: Layout = {
   ...BARE,
   pieces: [...BARE.pieces.filter((p) => p.id !== 'home:lantern'), hung('home-clock', 0)],
 };
+
+/** What each save sent, read back. */
+const bodies = (sent: string[]) =>
+  sent.map((s) => JSON.parse(s) as { p_room: string; p_layout: Layout });
 
 // ---- What is on the screen ----
 
@@ -138,7 +142,9 @@ test.describe('the way in and back', () => {
       await expect(button(page, 'Decorate')).toBeFocused();
       await expect(button(page, 'In this room')).toBeVisible();
     }
-    expect(sent).toEqual([]);
+    // Each Done sends the room as it stands, here unchanged; Cancel sends nothing.
+    const unchanged = { p_room: 'home', p_layout: STARTER };
+    expect(bodies(sent)).toEqual([unchanged, unchanged]);
   });
 
   test('a double tap on Decorate still opens it, once', async ({ page }) => {
@@ -201,7 +207,10 @@ test.describe('the way in and back', () => {
     await expect(gold).toHaveCount(0);
   });
 
-  test('Done keeps the changed room on screen until you leave', async ({ page, isMobile }) => {
+  test('Done saves the changed room, which is there when you come back', async ({
+    page,
+    isMobile,
+  }) => {
     const sent = saves(page);
     await decorate(page);
     await lift(page, isMobile, STARTER, 'home:chest');
@@ -217,8 +226,12 @@ test.describe('the way in and back', () => {
     await expect(page).toHaveURL(/\/$/);
     await page.goBack();
     await furnished(page, STARTER);
-    await stands(page, 'home:chest', [9, 3]);
-    expect(sent).toEqual([]);
+    await stands(page, 'home:chest', [6, 6]);
+    // The one Done: the Cancel after it sent nothing.
+    expect(bodies(sent)).toHaveLength(1);
+    expect(bodies(sent)[0]?.p_layout.pieces).toContainEqual(
+      expect.objectContaining({ id: 'home:chest', at: [6, 6] }),
+    );
   });
 
   test('Done saves a piece set where only the larger room has a square', async ({
@@ -276,7 +289,12 @@ test.describe('the larger floor', () => {
       await button(page, 'Done').click();
       await expect(button(page, 'Decorate')).toBeFocused();
       await stands(page, 'home-chair', [17, 12]);
-      expect(sent).toEqual([]);
+      expect(bodies(sent)).toEqual([
+        expect.objectContaining({ p_room: where === 'roof' ? 'roof' : 'home' }),
+      ]);
+      expect(bodies(sent)[0]?.p_layout.pieces).toContainEqual(
+        expect.objectContaining({ id: 'home-chair', at: [17, 12] }),
+      );
     });
 
   // The roof's picture is mostly sky and city (#1294): the walls and the floor are what is fitted.
@@ -528,7 +546,7 @@ test.describe('by tap', () => {
     await expect(button(page, 'Pick up the chair')).toHaveCount(0);
   });
 
-  test('Done with a piece still in hand puts it back, and saves nothing', async ({
+  test('Done with a piece still in hand puts it back, and saves it where it stood', async ({
     page,
     isMobile,
   }) => {
@@ -539,7 +557,7 @@ test.describe('by tap', () => {
     await expect(button(page, 'Decorate')).toBeVisible();
     await expect(piece(page, 'home-chair')).toHaveCount(1);
     await stands(page, 'home-chair', [2, 6]);
-    expect(sent).toEqual([]);
+    expect(bodies(sent)).toEqual([{ p_room: 'home', p_layout: CHAIR }]);
   });
 
   test('a wallpaper you own shows, and Cancel takes it down again', async ({ page }) => {
@@ -574,7 +592,10 @@ test.describe('by keyboard alone', () => {
     await tabTo(page, button(page, 'Done'));
     await page.keyboard.press('Enter');
     await expect(button(page, 'Decorate')).toBeFocused();
-    expect(sent).toEqual([]);
+    expect(bodies(sent)).toHaveLength(1);
+    expect(bodies(sent)[0]?.p_layout.pieces).toContainEqual(
+      expect.objectContaining({ id: 'home-chair', at: [4, 6] }),
+    );
   });
 
   test('turn with R or the button, and Escape puts it back', async ({ page }) => {
@@ -1476,7 +1497,7 @@ test.describe('the view keeps the floor in sight', () => {
       });
 });
 
-test.describe('the line that says it is a preview', () => {
+test.describe('the line that says every place is taken', () => {
   for (const [width, height] of [
     [320, 568],
     [390, 844],
