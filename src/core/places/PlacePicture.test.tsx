@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlacePicture } from './PlacePicture.tsx';
+import { StationPicture } from './StationPicture.tsx';
 import places from '../../assets/places/places.json';
 import {
   PORTRAIT,
@@ -54,6 +55,17 @@ describe('a place shown as a picture (#1037)', () => {
     expect(add).not.toHaveBeenCalled();
     img?.props.ref({ complete: true, naturalWidth: 1920, classList: { add } });
     expect(add).toHaveBeenCalledWith('place-picture--in');
+  });
+
+  it('names its room behind a screen, and darkens it unless asked not to', () => {
+    const behind = (el: ReactElement) => /^<div ([^>]*)>/.exec(renderToStaticMarkup(el))?.[1];
+    expect(behind(<StationPicture place="inn-table" />)).toBe(
+      'class="hall-backdrop station-picture" aria-hidden="true" data-hall="inn"',
+    );
+    expect(behind(<StationPicture place="notices" plain />)).toBe(
+      'class="hall-backdrop" aria-hidden="true" data-hall="board"',
+    );
+    expect(behind(<StationPicture place="market" plain />)).toContain('data-hall="market"');
   });
 
   it('knows its places', () => {

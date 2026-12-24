@@ -336,9 +336,8 @@
   pointer-events: none;
 }
 
-/* The house and the Market are still painted in the browser (roadmap A2, A3): still, a little
-   blurred, and darkened toward the bottom so the cards and the text between them stay easy to
-   read. Sepia takes a night sky to lamplit brown: no ground is blue (docs/design/grounds.md). */
+/* Your House is still painted in the browser (roadmap A2): still, a little blurred, and darkened
+   toward the bottom so the cards and the text between them stay easy to read. Sepia takes a night sky to lamplit brown: no ground is blue (docs/design/grounds.md). */
 .hall-backdrop > img {
   width: 100%;
   height: 100%;
