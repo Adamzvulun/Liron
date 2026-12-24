@@ -833,6 +833,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   onLoad={readHome}
                   look={state.profile.avatar}
                   panels={housePanels(state.profile)}
+                  owned={state.profile.owned}
                   onHeld={readHeld}
                   onNotes={readNotes}
                   onTrophies={player.loadAchievements}
