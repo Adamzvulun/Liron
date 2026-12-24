@@ -313,7 +313,8 @@ function SwitchRows({ switching, held }: { switching: Switcher; held: boolean })
   // Read as it is now: another tab can change what is kept while this screen is open.
   const other = useSyncExternalStore(switching.watch, () => switching.other()?.name ?? null);
   const kept = other !== null;
-  const [note, setNote] = useState('');
+  // Held by the switcher, not here: it is still said when Settings is left and opened again.
+  const note = useSyncExternalStore(switching.watch, switching.said);
   const [busy, setBusy] = useState(false);
   const rows = useRef<HTMLDivElement>(null);
   const [gone, setGone] = useState(0);
@@ -324,14 +325,16 @@ function SwitchRows({ switching, held }: { switching: Switcher; held: boolean })
   const go = (run: () => Promise<string | null>) => {
     if (busy || held) return;
     setBusy(true);
-    setNote('');
     void run().then((m) => {
       if (m === null) return; // the page is reloading: the button stays off
       setBusy(false);
-      setNote(m);
       if (kept && !switching.other()) setGone((n) => n + 1);
     });
   };
+  // A failure may stand below the fold of a phone, so bring it into sight.
+  useEffect(() => {
+    if (note) rows.current?.scrollIntoView({ block: 'nearest' });
+  }, [note]);
   return (
     <div ref={rows}>
       {kept ? (
@@ -352,7 +355,6 @@ function SwitchRows({ switching, held }: { switching: Switcher; held: boolean })
             disabled={held}
             onClick={() => {
               switching.forget();
-              setNote('');
               setGone((n) => n + 1);
             }}
           />
