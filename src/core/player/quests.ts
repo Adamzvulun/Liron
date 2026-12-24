@@ -2,7 +2,7 @@
 // platform adds the daily contract. Subject lines carry no reward until quests are real (E10,
 // #46), so the board never promises what nothing pays (2026-11-04 review). Once a subject's road
 // is loaded, its line is the compass instead (docs/game/the-road.md). Below them come today's
-// contracts (#46): each on the Notice Board, one summary line in the HUD.
+// contracts (#46): each on the Notice Board, one summary line in the square's list.
 import { PLACE_PATHS } from '../city/layout.ts';
 import type { TodaysContracts } from '../progress/store.ts';
 import type { SubjectInfo, SubjectQuest } from '../subject.ts';
@@ -80,7 +80,7 @@ export function shieldNote(today: { streak: number; shieldedDays: number }): str
 
 /**
  * Today's contracts (ADR 0032): one line each on the Notice Board (`full`), or one line in the
- * HUD saying how many are done and what's left to earn.
+ * square's list saying how many are done and what's left to earn.
  */
 export function contractQuests(
   subjects: readonly SubjectInfo[],
@@ -116,4 +116,22 @@ export function contractQuests(
       done: c.paid,
     };
   });
+}
+
+/**
+ * The rows of the Quests list. The Notice Board (`full`) has every contract and the daily goal; on
+ * the square the hourglass is the goal's one home (#965).
+ */
+export function questRows(
+  subjects: readonly SubjectInfo[],
+  goalMinutes: number,
+  compass: readonly CompassLine[] | undefined,
+  contracts: TodaysContracts | null,
+  full: boolean,
+): Quest[] {
+  const lines = todaysQuests(subjects, goalMinutes, compass);
+  return [
+    ...(full ? lines : lines.filter((q) => q.giver !== 'Daily goal')),
+    ...contractQuests(subjects, contracts, full),
+  ];
 }

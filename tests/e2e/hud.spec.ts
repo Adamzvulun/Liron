@@ -1,14 +1,13 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { CONTRACTS, signedIn } from './fake-supabase.ts';
+import { openQuests } from './quests.ts';
 import { MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 
-/** Phones show the daily goal as a chip; wider screens in the quest panel (#27). */
 const onPhone = () => test.info().project.name === 'phone';
+/** On the square the hourglass is the daily goal's one home (#965, #1010). */
 const goal = (page: Page, done: number, of: number) =>
-  onPhone()
-    ? page.getByLabel(`Daily goal: ${done}/${of} min`)
-    : page.getByText(`${done} / ${of} min`);
+  page.getByLabel(`Daily goal: ${done}/${of} min`);
 
 test('the lobby shows your level, XP bar, gold and gems', async ({ page }) => {
   await signedIn(page);
@@ -70,11 +69,12 @@ test('reaching the daily goal opens the chest and grows the streak', async ({ pa
   await dialog.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByLabel('Streak: 3 days')).toBeVisible();
-  await expect(
-    onPhone()
-      ? page.getByText('Goal done', { exact: true })
-      : page.getByText('Daily goal done! 6 min'),
-  ).toBeVisible();
+  await expect(page.getByText('Goal done', { exact: true })).toBeVisible();
+  // The board says it in words, with the minutes.
+  // Gone there inside the app, which keeps what was just saved.
+  await openQuests(page);
+  if (!onPhone()) await page.getByRole('link', { name: /Contracts/ }).click();
+  await expect(page.getByText('Daily goal done! 6 min')).toBeVisible();
 });
 
 test('the HUD shows your name and today’s quests, which lead to their places', async ({ page }) => {
@@ -82,18 +82,12 @@ test('the HUD shows your name and today’s quests, which lead to their places',
   await page.goto('/');
   await expect(page.getByText('Adam', { exact: true })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Your portrait' })).toBeVisible();
-  if (onPhone()) {
-    // On the phone the quests are behind the dock's Quests button (#27).
-    await page
-      .getByRole('navigation', { name: 'Places' })
-      .getByRole('link', { name: 'Quests' })
-      .click();
-  }
+  await openQuests(page);
   const quests = page.getByRole('region', { name: 'Quests' });
   await expect(quests).toBeVisible();
-  // Two subjects and the daily goal, then the contracts: a summary in the HUD, each on the
-  // Notice Board (where the phone's Quests button leads).
-  await expect(quests.getByRole('link')).toHaveCount(onPhone() ? 6 : 4);
+  // Two subjects, then the contracts: a summary on the square; on the Notice Board (where the
+  // phone's Quests button leads) each contract, and the daily goal.
+  await expect(quests.getByRole('link')).toHaveCount(onPhone() ? 6 : 3);
   // A guild's line is its compass: the next step of its road, and a link straight to its door.
   await quests.getByRole('link', { name: /Hear your first two sounds, K and M/ }).click();
   await expect(page).toHaveURL(/\/signal-tower\?open=koch$/);
@@ -103,23 +97,18 @@ test('the compass says the next step of your road, and leads to its door', async
   // One run done and six lamps lit: the first step not done is the brass key (step 4).
   await signedIn(page, [], [], { unlocked: 6, runs: 3 });
   await page.goto('/');
-  if (onPhone()) {
-    // On a phone it is one line under the top bar, with the other guild behind a small count.
-    const compass = page.getByRole('navigation', { name: 'Next on your road' });
-    await expect(compass.getByRole('link')).toHaveCount(1);
-    await expect(compass.getByRole('link')).toContainText('Signal Tower: ');
-    await compass.getByRole('button', { name: /^Show the other (1 line|\d+ lines)$/ }).click();
-    await expect(compass.getByRole('link')).toHaveCount(2);
-    await expect(compass.getByRole('link').nth(1)).toContainText('Caravanserai: ');
-    await compass.getByRole('link').first().click();
-  } else {
-    const quests = page.getByRole('region', { name: 'Quests' });
-    const tower = quests.getByRole('link', { name: /Signal Tower/ });
-    await expect(tower).toContainText(`Step 4 of ${MORSE_ROAD.length}`);
-    // The guild with a step done comes first; the one not started is second.
-    await expect(quests.getByRole('link').first()).toContainText('Signal Tower');
-    await tower.click();
-  }
+  const next = page.getByRole('navigation', { name: 'Next on your road' });
+  // One step on the bar; the other guild is in the full list.
+  await expect(next).toContainText('Signal Tower');
+  await expect(next).not.toContainText('Caravanserai');
+  await openQuests(page);
+  const quests = page.getByRole('region', { name: 'Quests' });
+  const tower = quests.getByRole('link', { name: /Signal Tower(?! contract)/ });
+  await expect(tower).toContainText(`Step 4 of ${MORSE_ROAD.length}`);
+  // The guild with a step done comes first; the one not started is second.
+  await expect(quests.getByRole('link').first()).toContainText('Signal Tower');
+  await expect(quests.getByRole('link').nth(1)).toContainText('Caravanserai');
+  await tower.click();
   await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
 });
 
@@ -162,6 +151,7 @@ test("the Notice Board lists today's contracts; the HUD says how many are done (
   await signedIn(page);
   await page.goto('/');
   if (!onPhone()) {
+    await openQuests(page);
     const summary = page
       .getByRole('region', { name: 'Quests' })
       .getByRole('link', { name: /Contracts/ });
@@ -202,15 +192,10 @@ test('chests wait on the Notice Board and open once, paying what they held (ADR 
   });
   await page.goto('/');
   // The city's errand (the-road.md §7): a line after the guilds', on both sizes.
-  if (onPhone()) {
-    const compass = page.getByRole('navigation', { name: 'Next on your road' });
-    await compass.getByRole('button', { name: /^Show the other (1 line|\d+ lines)$/ }).click();
-    await expect(compass.getByRole('link').last()).toContainText('A chest is waiting');
-  } else {
-    await expect(
-      page.getByRole('region', { name: 'Quests' }).getByRole('link', { name: /Notice Board/ }),
-    ).toContainText('A chest is waiting at the Notice Board.');
-  }
+  await openQuests(page);
+  await expect(
+    page.getByRole('region', { name: 'Quests' }).getByRole('link', { name: /Notice Board/ }),
+  ).toContainText('A chest is waiting at the Notice Board.');
   await page.goto('/notice-board');
   const shelf = page.getByRole('region', { name: 'Chests' });
   await expect(shelf).toContainText('Brass chest');
@@ -502,3 +487,16 @@ for (const [who, name, title] of [
     expect(gap).toBeLessThan(16);
   });
 }
+
+test('a phone held sideways keeps the XP inside a long name’s plate (#1011)', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  const name = 'Bartholomew-Maximilian Featherstonehaugh';
+  await signedIn(page, undefined, [], null, [], { name, gold: 999999 });
+  await page.goto('/');
+  await expect(page.locator('.hud__xptext')).toHaveText(/^\d/);
+  await expect(page.locator('.hud__plate--stacked')).toHaveCount(1);
+  const over = await page
+    .locator('.hud__plate')
+    .evaluate((plate) => plate.scrollWidth - plate.clientWidth);
+  expect(over).toBeLessThanOrEqual(0);
+});

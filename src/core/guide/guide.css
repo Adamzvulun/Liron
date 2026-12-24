@@ -66,7 +66,7 @@
 
 /* What a line points at: a thick lamplit ring with a dark edge, so it reads on any ground and
    not by color alone, and a slow pulse (none with reduced motion). */
-:root[data-guide-point='compass'] :is(.hud__compass:not(:empty), .hud__quests),
+:root[data-guide-point='compass'] .square-next.is-in,
 :root[data-guide-point='top-bar'] :is(.hud__player, .hud__purse),
 :root[data-guide-point='places'] :is(.city__plaque, .city__dock) {
   outline: 4px solid var(--lamplight);
@@ -82,6 +82,54 @@
   box-shadow: none;
   border-radius: 0;
   animation: none;
+}
+
+/* A phone's next-step bar is the window's own width: its ring goes inside too. */
+:root[data-guide-point='compass'] .city--pan .square-next {
+  outline-offset: -6px;
+  box-shadow: none;
+  border-radius: 0;
+  animation: none;
+}
+
+/* A computer's card stands above the next step's bar. */
+.city:not(.city--pan):has(.square-next) .guide {
+  bottom: calc(24px + 6rem);
+}
+
+/* A sideways phone has no room above the bar, so the bar steps aside while she rings the places:
+   talking of the top bar she stands low, and ringing the buildings she stands over the top bar,
+   wide and short so no sign is under her (#1011). */
+:root:is([data-guide-point='top-bar'], [data-guide-point='places']) .city--short .square-next {
+  visibility: hidden;
+}
+
+:root[data-guide-point='top-bar'] .city--short:has(.square-next) .guide {
+  bottom: 16px;
+}
+
+:root[data-guide-point='places'] .city--short:has(.square-next) .guide {
+  top: 4px;
+  bottom: auto;
+  width: min(760px, calc(100% - 16px));
+}
+
+/* One row there: the buttons beside the words, not under them. */
+:root[data-guide-point='places'] .city--short .guide__body {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  column-gap: 8px;
+}
+
+:root[data-guide-point='places'] .city--short .guide__body > :not(.guide__buttons) {
+  grid-column: 1;
+  margin-block: 0;
+}
+
+:root[data-guide-point='places'] .city--short .guide__buttons {
+  grid-column: 2;
+  grid-row: 1 / span 2;
 }
 
 /* A phone keeps the card short, so the square shows above it. */
@@ -112,7 +160,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-guide-point='compass'] :is(.hud__compass:not(:empty), .hud__quests),
+  :root[data-guide-point='compass'] .square-next.is-in,
   :root[data-guide-point='top-bar'] :is(.hud__player, .hud__purse),
   :root[data-guide-point='places'] :is(.city__plaque, .city__dock) {
     animation: none;

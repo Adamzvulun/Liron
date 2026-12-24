@@ -3,7 +3,6 @@ import {
   useId,
   useRef,
   useState,
-  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
@@ -13,7 +12,9 @@ import { PlacePicture } from '../places/PlacePicture.tsx';
 import { fetchPicturesAhead, type PlaceId } from '../places/pictures.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { Button } from '../ui/Button.tsx';
+import { NextBar } from '../ui/NextBar.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
+import { useMedia } from '../useMedia.ts';
 import { FLOW, REACH, SIGN, STACK, clearArea, shapes, spotStyle } from './layout.ts';
 import { StationSign, type HallStation } from './StationSign.tsx';
 import './hall-frame.css';
@@ -72,18 +73,6 @@ const SIGN_VARS = {
 /** A line's dot stays with the word before it, so no line starts with one; a chapter with its number. */
 const tied = (note: string) =>
   note.replaceAll(' · ', '\u00a0· ').replace(/Chapter (?=\d)/g, 'Chapter\u00a0');
-
-function useMedia(query: string) {
-  return useSyncExternalStore(
-    (changed) => {
-      const list = window.matchMedia(query);
-      list.addEventListener('change', changed);
-      return () => list.removeEventListener('change', changed);
-    },
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
-}
 
 /**
  * A hall (ADR 0070): the way back, the room switch, the rank, the chosen room's picture with its
@@ -193,22 +182,22 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
     </div>
   );
   const bar = next && (
-    <div key="next" className="hall-next wood-board">
-      <span className="hall-sign__badge" aria-hidden="true">
-        {next.icon}
-      </span>
-      <div className="hall-next__words">
+    <NextBar
+      key="next"
+      icon={next.icon}
+      heading={
         <Button kind="quiet" className="hall-next__chapter" onClick={() => setPanel('story')}>
           <span className="hall-next__name">{next.chapter}</span>
         </Button>
-        <p className="hall-next__line">{next.line}</p>
-      </div>
+      }
+      line={next.line}
+    >
       {next.onGo && (
         <Button className="hall-next__go" onClick={next.onGo}>
           Go
         </Button>
       )}
-    </div>
+    </NextBar>
   );
 
   return (

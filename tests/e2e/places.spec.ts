@@ -29,7 +29,8 @@ test.describe('places in the city (#25)', () => {
       await expect(page).toHaveTitle(`${title} – Waymark`);
     }
     await page.getByRole('link', { name: 'Back to the square' }).click();
-    await expect(page.getByRole('heading', { name: 'Your House' })).toBeVisible();
+    // Its sign may be out of an upright view, and then it hides (#1011): the place is there.
+    await expect(page.getByRole('link', { name: /^Your House: / })).toBeVisible();
     await expect(page).toHaveTitle('Waymark');
   });
 
@@ -70,7 +71,10 @@ test.describe('places in the city (#25)', () => {
     test(`the phone’s square holds still while a ${lines}-line step loads (#1127)`, async ({
       page,
     }) => {
-      test.skip(test.info().project.name !== 'phone', 'the line is in the phone’s top bar only');
+      test.skip(
+        test.info().project.name !== 'phone',
+        'a computer’s bar lies over the square, so it can’t move it',
+      );
       await page.setViewportSize({ width, height: 839 });
       await signedIn(page);
       let load = () => {};
@@ -89,24 +93,25 @@ test.describe('places in the city (#25)', () => {
       // styles come with her card, so they're added here.
       await page.addStyleTag({ path: 'src/core/guide/guide.css' });
       await page.evaluate(() => (document.documentElement.dataset.guidePoint = 'compass'));
-      const room = page.locator('.hud__compass');
+      const room = page.locator('.square-next');
       await expect(room).toHaveCSS('outline-style', 'none');
       load();
       await expect(next).toBeVisible();
       await expect(room).toHaveCSS('outline-style', 'solid');
-      const text = await next.getByRole('link').evaluate((el) => {
+      const text = await next.locator('.hall-next__words').evaluate((words) => {
+        const [heading, line] = words.children as unknown as [Element, Element];
         const range = document.createRange();
-        range.selectNodeContents(el);
+        range.selectNodeContents(line);
         const rects = [...range.getClientRects()];
-        const box = el.getBoundingClientRect();
+        const box = words.getBoundingClientRect();
         return {
           rows: new Set(rects.map((r) => Math.round(r.top))).size,
-          above: Math.min(...rects.map((r) => r.top)) - box.top,
-          below: box.bottom - Math.max(...rects.map((r) => r.bottom)),
+          above: heading.getBoundingClientRect().top - box.top,
+          below: box.bottom - line.getBoundingClientRect().bottom,
         };
       });
       expect(text.rows).toBe(lines);
-      // In the middle of its button, one line or two (the font sits a pixel or so high).
+      // Heading and step sit in the middle of the room kept for two lines of step.
       expect(Math.abs(text.above - text.below)).toBeLessThan(2);
       // A line that pushes the square down moves the signs from under a player’s thumb.
       expect(await square.boundingBox()).toEqual(before);
@@ -120,18 +125,28 @@ test.describe('places in the city (#25)', () => {
     // The page's first load is not part of the 5 seconds below (#1110): on a busy machine it
     // took them all. The name is in the top bar, inside the square.
     await page.getByText('Adam', { exact: true }).waitFor();
-    // On a phone the sign is small on the scaled square; its tap area reaches past the drawn
-    // sign, so a thumb just above or below it still finds it (WCAG 2.5.8, review 2026-11-15).
+    // The sign itself is thumb sized (#1011): 44 px each way around its middle is the Arena's.
     // The phone's square pans, and the Arena starts off-screen. The square can rescale as the
     // top bar fills in, so scroll again on each try until the layout has settled.
     await expect
       .poll(async () => {
         await arena.scrollIntoViewIfNeeded();
         return arena.evaluate((el) => {
-          const r = (el.querySelector('h2') as HTMLElement).getBoundingClientRect();
+          const sign = el.querySelector('h2') as HTMLElement;
+          sign.scrollIntoView({ block: 'nearest', inline: 'center' });
+          const r = sign.getBoundingClientRect();
           const x = r.left + r.width / 2;
-          return [r.top - 3, r.bottom + 3].every((y) =>
-            el.contains(document.elementFromPoint(x, y)),
+          const y = r.top + r.height / 2;
+          return (
+            sign.checkVisibility({ visibilityProperty: true }) &&
+            r.width >= 44 &&
+            r.height >= 44 &&
+            [
+              [x, y - 21],
+              [x, y + 21],
+              [x - 21, y],
+              [x + 21, y],
+            ].every(([px = 0, py = 0]) => el.contains(document.elementFromPoint(px, py)))
           );
         });
       })

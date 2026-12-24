@@ -34,7 +34,7 @@ export function useStage(startX: number, fit: typeof stageFit = stageFit, frame?
     observer.observe(el);
     return () => observer.disconnect();
   }, [fit, frame]);
-  // Keep the same spot in the middle when the scale changes (the HUD loading above shrinks the
+  // Keep the same spot in the middle when the scale changes (the bar loading below shrinks the
   // view); start at `startX`.
   const center = useRef(startX);
   useLayoutEffect(() => {

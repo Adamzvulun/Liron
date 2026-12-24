@@ -452,7 +452,9 @@ function meanwhile(
   }
   // The road waits a day on a word chapter: its regular is at the table.
   const at = steps[position];
-  const who = at?.id.startsWith('pass:') && REGULARS.find((r) => r.number === at.chapter)?.who;
+  // By name alone: with all the story says of them, the line is too long for the square’s bar.
+  const who =
+    at?.id.startsWith('pass:') && REGULARS.find((r) => r.number === at.chapter)?.who.split(',')[0];
   if (who && ctx.partner === 'ready') {
     return {
       door: 'chat',
