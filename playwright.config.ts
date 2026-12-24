@@ -34,6 +34,7 @@ export const PHONE_SPECS = [
   'guide',
   'hall-focus',
   'hall-frame',
+  'hall-story',
   'home',
   'inn-rooms',
   'hud',
