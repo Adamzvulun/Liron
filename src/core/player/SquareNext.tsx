@@ -141,7 +141,8 @@ function Quests(props: {
     };
   }, [open]);
   return (
-    <div className="square-quests" ref={box}>
+    // Nothing to list: no button. Its room stays, so Reload doesn’t come up where it was.
+    <div className={`square-quests${n ? '' : ' square-quests--none'}`} ref={box}>
       <Button
         ref={button}
         kind="plain"

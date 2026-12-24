@@ -444,6 +444,8 @@ const where = (page: Page, stop: Stop) =>
     const scale = stage.width / 1920;
     const half = view.clientWidth / 2 / scale;
     return {
+      // False for a moment after a turn: the view was measured before the dock was there.
+      scaled: Math.abs(stage.height - view.clientHeight) < 1,
       off: Math.abs(
         (view.getBoundingClientRect().x + view.clientWidth / 2 - stage.x) / scale -
           Math.min(Math.max(stop, half), 1920 - half),
@@ -456,7 +458,13 @@ const where = (page: Page, stop: Stop) =>
   }, stop);
 const atStop = (page: Page, stop: Stop) =>
   expect
-    .poll(async () => (await where(page, stop)).off, { message: `the view is at ${stop}` })
+    .poll(
+      async () => {
+        const at = await where(page, stop);
+        return at.scaled ? at.off : Infinity;
+      },
+      { message: `the view is at ${stop}` },
+    )
     .toBeLessThan(5);
 const scrollTo = async (page: Page, stop: Stop) => {
   const { left } = await where(page, stop);

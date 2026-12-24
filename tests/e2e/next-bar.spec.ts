@@ -1197,16 +1197,23 @@ for (const [width, height] of [
   [667, 320],
   [640, 360],
 ] as const) {
-  test(`at ${width}x${height} the unsaved warning leaves the Signal Tower’s sign clear`, async ({
-    page,
-  }) => {
+  test(`at ${width}x${height} the unsaved warning covers no sign`, async ({ page }) => {
     test.skip(onPhone(), 'the sizes are set here; one run is enough');
     await page.setViewportSize({ width, height });
     await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
     await unsavedOnTheSquare(page);
-    await expect
-      .poll(async () => (await underBar(page)).filter((s) => s.startsWith('/signal-tower')))
-      .toEqual([]);
+    // The button is as wide as its word: none of it reaches the edge.
+    const over = await page
+      .locator('.square-next')
+      .getByRole('button', { name: 'Reload' })
+      .evaluate((button) => {
+        const word = document.createRange();
+        word.selectNodeContents(button);
+        const [w, b] = [word.getBoundingClientRect(), button.getBoundingClientRect()];
+        return Math.max(b.left + 3 - w.left, w.right - (b.right - 3));
+      });
+    expect(over, 'px of “Reload” on or past the button’s edge').toBeLessThanOrEqual(0);
+    await expect.poll(() => underBar(page)).toEqual([]);
   });
 }
 
@@ -1239,3 +1246,28 @@ for (const width of [360, 390, 412]) {
     expect(lines).toBeLessThanOrEqual(plain);
   });
 }
+
+test('with the roads unread and no contracts, there is no button for an empty list', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'a phone has the dock’s Quests');
+  await player(page);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/rest/v1/subject_progress*', async (route) => {
+    await held;
+    await route.fulfill({ status: 500, json: { message: 'down' } });
+  });
+  await page.route('**/rest/v1/rpc/todays_contracts', (route) =>
+    route.fulfill({ json: { day: '2026-11-02', contracts: [], paid_now: [] } }),
+  );
+  await page.goto('/');
+  const before = await box(questsButton(page));
+  answer();
+  const again = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+  await expect(again).toBeVisible();
+  await expect(questsButton(page)).toHaveCount(0);
+  // A press meant for the quests as the words came doesn’t reload.
+  const now = await box(again);
+  expect(now.x >= before.right || now.right <= before.x).toBe(true);
+});
