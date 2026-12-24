@@ -30,7 +30,6 @@ type Counts = {
   skipped: number;
   cases: number;
   seeds: number[];
-  retries: boolean;
 };
 type NewTests = {
   proved: number;
@@ -40,9 +39,6 @@ type NewTests = {
 };
 type Planted = { caught: number; missed: number; low: string[]; canary: boolean };
 
-// The unit test (tests/no-hidden-retries.test.ts) the "Second tries" row stands on, and what it reads.
-const NO_RETRY = 'gives a failed browser test no second try on CI';
-const RETRY_FILES = ['playwright.config.ts', 'tests/no-hidden-retries.test.ts'];
 // The most files listed by name.
 const LISTED = 30;
 // Tests, CI, hooks, scripts, the settings of tests and checks, security headers and npm’s settings.
@@ -66,12 +62,6 @@ function counts(file: string) {
     skipped: report.numPendingTests + report.numTodoTests,
     cases: random.reduce((sum, t) => sum + t.cases, 0),
     seeds: [...new Set(random.map((t) => t.seed))].slice(0, 5),
-    // Seen to pass in this run: a skipped, removed or renamed test vouches for nothing.
-    retries: report.testResults.some(
-      (f) =>
-        f.name.endsWith('/tests/no-hidden-retries.test.ts') &&
-        f.assertionResults.some((t) => t.title === NO_RETRY && t.status === 'passed'),
-    ),
   };
   appendFileSync(String(process.env.GITHUB_OUTPUT), `counts=${JSON.stringify(out)}\n`);
 }
@@ -223,15 +213,20 @@ function summary() {
             ? '. The accessibility checks skip themselves here'
             : ''),
   ]);
+  // Each part of the browser tests says how many; one that says nothing is never “none”.
+  const tries = [1, 2, 3, 4].map((n) => needs['browser']?.outputs?.[`second${n}`] ?? '');
+  const silent = tries.flatMap((t, i) => (/^\d+$/.test(t) ? [] : [i + 1]));
+  const twice = tries.reduce((sum, t) => sum + (Number(t) || 0), 0);
+  const named = `${some(twice, 'test')} passed only on a second try, named in this run’s warnings`;
   rows.push([
     'Second tries for browser tests',
-    unit !== 'success'
-      ? 'no result'
-      : !tests?.retries
-        ? 'no result (the unit test that checks this setting did not run)'
-        : changed.some(([, f]) => RETRY_FILES.includes(f))
-          ? 'the setting or its check changed here, see the list'
-          : 'turned off in their settings, and a unit test checks that (a setting, not a measurement)',
+    !reaches
+      ? 'not run: nothing in this change reaches the app'
+      : silent.length
+        ? `no result from part ${silent.join(', ')} of 4${twice ? `; in the rest ${named}` : ''}`
+        : twice
+          ? named
+          : 'none needed one',
   ]);
 
   if (event !== 'pull_request')

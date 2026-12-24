@@ -217,7 +217,7 @@ export function Hall({
           'recognition',
         ),
       ],
-      children: (
+      laid: (
         <>
           {trial && <Cutout place="ground" name="open" at="gateway" />}
           {quest && <Lamps letters={quest.chapter.letters} lit={quest.lit} />}
@@ -262,7 +262,7 @@ export function Hall({
           farOpen(progress) && (farPassed(progress) ? 'radio' : 'far'),
         ),
       ],
-      children: (
+      laid: (
         <>
           {farOpen(progress) && <Cutout place="lamp" name="open" at="doorway" />}
           {farPassed(progress) && <Cutout place="lamp" name="spark" at="spark" />}
