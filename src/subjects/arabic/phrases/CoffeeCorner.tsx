@@ -4,11 +4,14 @@ import { MAX_DUE_ONLY, type ReviewGrade, type SubjectApi } from '../../../core/s
 import { parseProgress, type ArabicProgress } from '../progress.ts';
 import { endsSentence, longChoices, seeded } from '../lesson/questions.ts';
 import { useAudio } from '../lesson/useAudio.ts';
+import { SoundNotice } from '../lesson/Sound.tsx';
+import { useSound, type Play } from '../lesson/useSound.ts';
 import { DECK } from '../words.ts';
 import {
   PHRASE_SETS,
   phrasesOf,
   SET_PASS,
+  setPassed,
   coffeeXp,
   understandQuestions,
   type Phrase,
@@ -27,8 +30,14 @@ const REVIEWS = 5;
 type Stage =
   | { kind: 'start' }
   | { kind: 'meet'; index: number }
-  | { kind: 'understand'; questions: UnderstandQuestion[]; index: number; right: string[] }
-  | { kind: 'say'; index: number; right: string[]; said: string[] }
+  | {
+      kind: 'understand';
+      questions: UnderstandQuestion[];
+      index: number;
+      right: string[];
+      skipped: string[];
+    }
+  | { kind: 'say'; index: number; right: string[]; said: string[]; skipped: string[] }
   | {
       kind: 'result';
       right: string[];
@@ -111,14 +120,12 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
       questions: understandQuestions([...phrases, ...reviews], pool, seeded(now)),
       index: 0,
       right: [],
+      skipped: [],
     });
   };
 
-  const finish = (right: string[], said: string[], asked: number, now: number) => {
-    const passed =
-      !allDone &&
-      right.filter((id) => phrases.some((p) => p.id === id)).length >=
-        Math.ceil(phrases.length * SET_PASS);
+  const finish = (right: string[], said: string[], skipped: string[], now: number) => {
+    const passed = !allDone && setPassed(phrases, right, skipped);
     const next: ArabicProgress = {
       ...progress,
       phraseSet: passed ? progress.phraseSet + 1 : progress.phraseSet,
@@ -127,12 +134,13 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
     };
     setProgress(next);
     // Just reviewed: not due again for "Another round" (review, 2026-11-19).
-    setDue((d) => d.filter((id) => !reviews.some((p) => p.id === id)));
+    const heard = [...phrases, ...reviews].filter((p) => !skipped.includes(p.id));
+    const asked = heard.length;
+    setDue((d) => d.filter((id) => !reviews.some((p) => p.id === id && !skipped.includes(id))));
     // Read the next set's title now: after setProgress, setNo already points past this set.
     const nextTitle = PHRASE_SETS[progress.phraseSet]?.title ?? null;
     setStage({ kind: 'result', right, said, asked, passed, nextTitle });
     const at = new Date();
-    const heard = [...phrases, ...reviews];
     (async () => {
       const reviewGrades = heard.map((p) => {
         const ok = right.includes(p.id);
@@ -159,6 +167,16 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
+  };
+
+  const advance = (
+    at: Extract<Stage, { kind: 'understand' }>,
+    right: string[],
+    skipped: string[],
+  ) => {
+    if (at.index + 1 < at.questions.length)
+      setStage({ ...at, index: at.index + 1, right, skipped });
+    else setStage({ kind: 'say', index: 0, right, said: [], skipped });
   };
 
   const current = stage.kind === 'understand' ? stage.questions[stage.index] : undefined;
@@ -222,13 +240,10 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
           index={stage.index}
           count={stage.questions.length}
           play={play}
-          onAnswered={(ok) => {
-            const q = stage.questions[stage.index];
-            const right = ok && q ? [...stage.right, q.phrase.id] : stage.right;
-            if (stage.index + 1 < stage.questions.length)
-              setStage({ ...stage, index: stage.index + 1, right });
-            else setStage({ kind: 'say', index: 0, right, said: [] });
-          }}
+          onAnswered={(ok) =>
+            advance(stage, ok ? [...stage.right, current.phrase.id] : stage.right, stage.skipped)
+          }
+          onSkip={() => advance(stage, stage.right, [...stage.skipped, current.phrase.id])}
         />
       )}
       {stage.kind === 'say' && (
@@ -244,7 +259,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
             const said = ok && p ? [...stage.said, p.id] : stage.said;
             if (stage.index + 1 < phrases.length)
               setStage({ ...stage, index: stage.index + 1, said });
-            else finish(stage.right, said, phrases.length + reviews.length, now);
+            else finish(stage.right, said, stage.skipped, now);
           }}
         />
       )}
@@ -255,13 +270,15 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
             {stage.right.length} / {stage.asked}
           </p>
           <p>
-            {stage.passed
-              ? stage.nextTitle
-                ? `Set passed! Next: ${stage.nextTitle}.`
-                : 'Set passed! That’s every set: your first week’s Arabic.'
-              : allDone
-                ? 'Every set is passed already: this round was practice.'
-                : `Understood by ear. Reach ${Math.round(SET_PASS * 100)}% to pass the set.`}
+            {stage.asked === 0
+              ? 'Nothing was graded by ear: every question was skipped.'
+              : stage.passed
+                ? stage.nextTitle
+                  ? `Set passed! Next: ${stage.nextTitle}.`
+                  : 'Set passed! That’s every set: your first week’s Arabic.'
+                : allDone
+                  ? 'Every set is passed already: this round was practice.'
+                  : `Understood by ear. Reach ${Math.round(SET_PASS * 100)}% to pass the set.`}
           </p>
           <p className="arabic__xp">
             +{coffeeXp(stage.right.length, stage.said.length, stage.passed)} XP
@@ -275,7 +292,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
 }
 
 /** A phrase's card: the Arabic, the Hebrew bridge, the deck's Latin and the meaning. */
-function PhraseCard({ phrase, play }: { phrase: Phrase; play: (path: string) => void }) {
+function PhraseCard({ phrase, play }: { phrase: Phrase; play: Play }) {
   return (
     <div className="arabic__phrase">
       <button
@@ -302,15 +319,17 @@ function MeetPhrase({
   phrase,
   index,
   count,
-  play,
+  play: rawPlay,
   onNext,
 }: {
   phrase: Phrase;
   index: number;
   count: number;
-  play: (path: string) => void;
+  play: Play;
   onNext: (now: number) => void;
 }) {
+  const sound = useSound(rawPlay);
+  const { play } = sound;
   useEffect(() => {
     play(phrase.audio);
   }, [play, phrase.audio]);
@@ -320,6 +339,7 @@ function MeetPhrase({
         Meet a phrase · {index + 1} of {count}
       </p>
       <PhraseCard phrase={phrase} play={play} />
+      <SoundNotice sound={sound} />
       <Compare audio={phrase.audio} target={phrase.arabic} play={play} />
       <Button onClick={() => onNext(Date.now())}>
         {index + 1 < count ? 'Next' : 'Start practice'}
@@ -332,17 +352,24 @@ function Understand({
   question,
   index,
   count,
-  play,
+  play: rawPlay,
   onAnswered,
+  onSkip,
 }: {
   question: UnderstandQuestion;
   index: number;
   count: number;
-  play: (path: string) => void;
+  play: Play;
   onAnswered: (right: boolean) => void;
+  onSkip: () => void;
 }) {
+  const sound = useSound(rawPlay);
+  const { play } = sound;
   const [picked, setPicked] = useState<string | null>(null);
   const { phrase } = question;
+  const deaf = sound.deaf([phrase.audio]);
+  // An answer picked before the failure was known was a guess: it is taken back.
+  if (deaf && picked !== null) setPicked(null);
   useEffect(() => {
     play(phrase.audio);
   }, [play, phrase.audio]);
@@ -355,6 +382,7 @@ function Understand({
       <button type="button" className="arabic__listen" onClick={() => play(phrase.audio)}>
         ▶ Play it again
       </button>
+      <SoundNotice sound={sound} onSkip={deaf ? onSkip : undefined} />
       <div
         className={`arabic__choices is-meanings${longChoices(question.choices) ? ' is-long' : ''}`}
         role="group"
@@ -365,7 +393,7 @@ function Understand({
             key={c}
             type="button"
             className={`arabic__choice${picked === null ? '' : c === phrase.meaning ? ' is-right' : c === picked ? ' is-wrong' : ''}`}
-            disabled={picked !== null}
+            disabled={picked !== null || deaf}
             onClick={() => setPicked(c)}
           >
             {c}
@@ -393,17 +421,19 @@ function SayIt({
   phrase,
   index,
   count,
-  play,
+  play: rawPlay,
   check,
   onRated,
 }: {
   phrase: Phrase;
   index: number;
   count: number;
-  play: (path: string) => void;
+  play: Play;
   check: (audio: Blob) => Promise<Heard>;
   onRated: (said: boolean, now: number) => void;
 }) {
+  const sound = useSound(rawPlay);
+  const { play } = sound;
   return (
     <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
@@ -411,6 +441,7 @@ function SayIt({
       </p>
       <h2 className="lesson__subtitle">Say “{phrase.meaning}”</h2>
       <PhraseCard phrase={phrase} play={play} />
+      <SoundNotice sound={sound} />
       <Compare audio={phrase.audio} target={phrase.arabic} play={play} check={check} />
       <p className="arabic__note">Did yours sound like the speaker?</p>
       <div className="lesson__actions" data-answers>

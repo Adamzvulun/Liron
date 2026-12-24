@@ -20,7 +20,7 @@ export function Compare({
   audio: string;
   /** What should be said, in Arabic, for the "understood" check. */
   target: string;
-  play: (path: string) => void;
+  play: (path: string) => unknown;
   check?: (audio: Blob) => Promise<Heard>;
 }) {
   const rec = useRecorder();

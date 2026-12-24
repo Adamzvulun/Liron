@@ -202,10 +202,24 @@ function HearQuestion({
         <p className="lesson__kicker">
           Hear it · {index + 1} of {count}
         </p>
-        <p role="alert">This one won’t play.</p>
-        <Button onClick={() => onDone(null)} autoFocus>
-          Next
-        </Button>
+        <p role="alert">This one won’t play. Check your connection.</p>
+        <div className="lesson__actions">
+          <Button
+            kind="plain"
+            onClick={() => {
+              // What was picked without hearing it was a guess.
+              setPicked(null);
+              setPlaced([]);
+              setBroken(false);
+              hear(1);
+            }}
+          >
+            Try again
+          </Button>
+          <Button onClick={() => onDone(null)} autoFocus>
+            Next
+          </Button>
+        </div>
       </div>
     );
 

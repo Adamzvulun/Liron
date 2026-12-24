@@ -1,3 +1,4 @@
+import { enoughAnswered } from '../progress.ts';
 // The coffee corner's survival phrases (#45): small sets of the deck's own phrases, picked for
 // a first week of daily life (content/arabic/phrases.json lists the deck ids, plus our own four
 // under `own`; the deck's phrases stay private, ADR 0011). Each phrase carries its recording, its Arabic, the deck's
@@ -115,3 +116,19 @@ export const SET_BONUS = 20;
 /** About 10 XP a minute over a 6–8 minute round (2026-11-04 review). */
 export const coffeeXp = (understood: number, said: number, passed: boolean) =>
   2 * understood + 2 * said + (passed ? SET_BONUS : 0);
+
+/**
+ * Whether a round passes its set: enough of the set's phrases understood, out of those asked.
+ * A phrase skipped because its recording couldn't play isn't asked (#1373).
+ */
+export function setPassed(
+  phrases: readonly { id: string }[],
+  right: readonly string[],
+  skipped: readonly string[],
+): boolean {
+  const asked = phrases.filter((p) => !skipped.includes(p.id));
+  return (
+    enoughAnswered(asked.length, phrases.length) &&
+    asked.filter((p) => right.includes(p.id)).length >= Math.ceil(asked.length * SET_PASS)
+  );
+}

@@ -50,8 +50,13 @@ export function linkCache(
       }
     }
   };
+  /** A link whose recording wouldn't load: the next play asks for a new one. */
+  one.forget = (path: string) => void links.delete(path);
   return one;
 }
+
+/** `overtaken`: a newer play took its turn, or the screen closed. Not a failure. */
+export type PlayResult = 'played' | 'failed' | 'blocked' | 'overtaken';
 
 /**
  * Plays the deck's recordings by path: one at a time, the newest asked for, and none once the
@@ -87,17 +92,24 @@ export function useAudio(api: SubjectApi, upcoming: readonly string[] = []) {
     [],
   );
   return useCallback(
-    async (path: string) => {
+    async (path: string): Promise<PlayResult> => {
       const mine = ++turn.current;
       try {
         const url = await links()(path);
-        if (mine !== turn.current) return;
+        if (mine !== turn.current) return 'overtaken';
         const audio = new Audio(url);
         playing.current?.pause();
         playing.current = audio;
         await audio.play();
-      } catch {
-        // No sound (offline, or the browser refused): the word is still on screen.
+        return mine === turn.current ? 'played' : 'overtaken';
+      } catch (e) {
+        const name = e instanceof Error || e instanceof DOMException ? e.name : '';
+        if (mine !== turn.current || name === 'AbortError') return 'overtaken';
+        // The browser wants a tap first: nothing is wrong with the recording or the connection.
+        if (name === 'NotAllowedError') return 'blocked';
+        console.warn(`Couldn't play ${path}`, e);
+        links().forget(path);
+        return 'failed';
       }
     },
     [links],

@@ -4,6 +4,8 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { Ar } from '../lesson/ScriptLesson.tsx';
 import { seeded } from '../lesson/questions.ts';
 import { useAudio } from '../lesson/useAudio.ts';
+import { SoundNotice } from '../lesson/Sound.tsx';
+import { useSound, type Play } from '../lesson/useSound.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
 import { DECK, ECHO_POOL, wordsFrom, type Word } from '../words.ts';
 import {
@@ -95,6 +97,11 @@ export function EchoWell({ api }: { api: SubjectApi }) {
     });
 
   const finish = (answers: PairAnswer[], startedAt: number) => {
+    // Every question skipped: nothing is saved.
+    if (!answers.length) {
+      setStage({ kind: 'result', answers, heard: null, next: progress });
+      return;
+    }
     const { next, heard } = applyRound(progress, answers);
     setProgress(next);
     setStage({ kind: 'result', answers, heard, next });
@@ -102,6 +109,11 @@ export function EchoWell({ api }: { api: SubjectApi }) {
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
+  };
+
+  const advance = (at: Extract<Stage, { kind: 'round' }>, answers: PairAnswer[]) => {
+    if (at.index + 1 >= at.questions.length) finish(answers, at.startedAt);
+    else setStage({ ...at, index: at.index + 1, answers });
   };
 
   const current = stage.kind === 'round' ? stage.questions[stage.index] : undefined;
@@ -151,11 +163,8 @@ export function EchoWell({ api }: { api: SubjectApi }) {
           index={stage.index}
           count={stage.questions.length}
           play={play}
-          onAnswered={(right) => {
-            const answers = [...stage.answers, { question: current, right }];
-            if (stage.index + 1 >= stage.questions.length) finish(answers, stage.startedAt);
-            else setStage({ ...stage, index: stage.index + 1, answers });
-          }}
+          onAnswered={(right) => advance(stage, [...stage.answers, { question: current, right }])}
+          onSkip={() => advance(stage, stage.answers)}
         />
       )}
       {stage.kind === 'result' && <Result stage={stage} onAgain={start} />}
@@ -267,17 +276,24 @@ function Ask({
   question,
   index,
   count,
-  play,
+  play: rawPlay,
   onAnswered,
+  onSkip,
 }: {
   question: PairQuestion;
   index: number;
   count: number;
-  play: (path: string) => void;
+  play: Play;
   onAnswered: (right: boolean) => void;
+  onSkip: () => void;
 }) {
+  const sound = useSound(rawPlay);
+  const { play } = sound;
   const [picked, setPicked] = useState<Side | null>(null);
   const audio = audioOf(question);
+  const deaf = sound.deaf([audio]);
+  // An answer picked before the failure was known was a guess: it is taken back.
+  if (deaf && picked !== null) setPicked(null);
   const played = useRef(false);
   useEffect(() => {
     if (!played.current) {
@@ -306,13 +322,14 @@ function Ask({
       <button type="button" className="arabic__listen" onClick={() => play(audio)}>
         ▶ Play it again
       </button>
+      <SoundNotice sound={sound} onSkip={deaf ? onSkip : undefined} />
       <div className="arabic__choices is-words echo__choices" role="group" aria-label="Choices">
         {SIDES.map((s) => (
           <button
             key={s}
             type="button"
             className={`arabic__choice echo__choice${state(s)}`}
-            disabled={picked !== null}
+            disabled={picked !== null || deaf}
             onClick={() => setPicked(s)}
           >
             <Ar className="echo__glyph">
@@ -369,6 +386,15 @@ function Result({
   const { answers, heard, next } = stage;
   const right = answers.filter((a) => a.right).length;
   const pair = currentPair(next);
+  if (!answers.length)
+    return (
+      <div className="lesson__card wood-board lesson__start">
+        <p className="lesson__kicker">Round done</p>
+        <p>Nothing was graded: every question was skipped. Your progress is as it was.</p>
+        <NextStep onHere={onAgain} />
+        <Button onClick={onAgain}>Another round</Button>
+      </div>
+    );
   return (
     <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">Round done</p>

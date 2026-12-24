@@ -156,14 +156,22 @@ function ShadowCard({
   const [takeRate, setTakeRate] = useState(SLOW_RATE);
   const [takes, setTakes] = useState(0);
   const [shadowing, setShadowing] = useState(false);
+  const [broken, setBroken] = useState(false);
+  const hear = async (speed: number) => {
+    const ok = await player.play(line.audio, speed);
+    setBroken(!ok);
+    return ok;
+  };
   const mic = rec.state !== 'unsupported' && rec.state !== 'denied';
 
   const shadow = async () => {
     setShadowing(true);
     if (mic) await rec.start();
-    await player.play(line.audio, rate);
+    const ok = await hear(rate);
     rec.stop();
     setShadowing(false);
+    // Nobody to speak along with: not a take.
+    if (!ok) return;
     setTakes((t) => t + 1);
     setTakeRate(rate);
     setRate(1);
@@ -181,11 +189,7 @@ function ShadowCard({
       <p className="echo__latin">{line.latin}</p>
       <p className="arabic__note">{line.english}</p>
       <div className="arabic__compare">
-        <Button
-          kind="plain"
-          disabled={shadowing}
-          onClick={() => void player.play(line.audio, rate)}
-        >
+        <Button kind="plain" disabled={shadowing} onClick={() => void hear(rate)}>
           ▶ Hear it{rate < 1 ? ' (slower)' : ''}
         </Button>
         {shadowing ? (
@@ -198,6 +202,16 @@ function ShadowCard({
           </Button>
         )}
       </div>
+      {broken && !shadowing && (
+        <div className="lesson__warning arabic__sound-note">
+          <p role="alert">This recording couldn’t play. Check your connection.</p>
+          <div className="lesson__actions">
+            <Button kind="plain" onClick={() => void hear(rate)}>
+              Try again
+            </Button>
+          </div>
+        </div>
+      )}
       {shadowing && (
         <p className="arabic__note" aria-live="polite">
           {mic ? 'Recording: speak along with the speaker.' : 'Speak along with the speaker.'}
@@ -218,7 +232,7 @@ function ShadowCard({
           <Button kind="plain" onClick={() => void player.playMine(rec.url ?? '')}>
             ▶ You
           </Button>
-          <Button kind="plain" onClick={() => void player.play(line.audio, takeRate)}>
+          <Button kind="plain" onClick={() => void hear(takeRate)}>
             ▶ Speaker
           </Button>
           <Button

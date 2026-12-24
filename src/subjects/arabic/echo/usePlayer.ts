@@ -90,13 +90,16 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
     async (path: string, rate = 1) => {
       const mine = stop();
       try {
-        return await start([await speaker(path, rate)], mine);
+        const ok = await start([await speaker(path, rate)], mine);
+        // The next play asks for a new link, or “Try again” would load the same one.
+        if (!ok) links().forget(path);
+        return ok;
       } catch {
         // No link (offline): nothing to play, unless a newer play took over.
         return mine !== turn.current;
       }
     },
-    [speaker, start, stop],
+    [links, speaker, start, stop],
   );
 
   /** Your recording (a blob URL in this tab). */

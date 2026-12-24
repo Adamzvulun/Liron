@@ -106,3 +106,10 @@ export function pickSpellRound(
     rand,
   );
 }
+
+/** The words of a round that were answered: one skipped, its recording not playing, is left out. */
+export const spellAnswered = <W, T>(round: readonly W[], tries: readonly (T | 'skip')[]) =>
+  round.flatMap((word, i) => {
+    const t = tries[i];
+    return t === 'skip' ? [] : [{ word, tries: (t ?? null) as T | null }];
+  });

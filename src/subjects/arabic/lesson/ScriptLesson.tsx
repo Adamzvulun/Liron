@@ -3,7 +3,13 @@ import { FitWord } from '../ArabicText.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { formsOf, LESSONS, LETTERS, type Letter } from '../letters.ts';
 import { marksOfLesson, marksUpTo, withMarks, type Mark } from '../marks.ts';
-import { applySession, parseProgress, PASSES_NEEDED, type ArabicProgress } from '../progress.ts';
+import {
+  applySession,
+  enoughAnswered,
+  parseProgress,
+  PASSES_NEEDED,
+  type ArabicProgress,
+} from '../progress.ts';
 import { DECK, readableWith, spokenHebrew, wordsFrom, type Word } from '../words.ts';
 import {
   LATIN_AFTER,
@@ -17,6 +23,8 @@ import {
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { LESSON_BONUS, reportSession, scoreOf, xpFor, type Answer } from './report.ts';
 import { useAudio } from './useAudio.ts';
+import { SoundNotice } from './Sound.tsx';
+import { useSound, type Play } from './useSound.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
@@ -32,6 +40,7 @@ type Stage =
       /** A second 90% on the same day: it passes only on a later day. */
       sameDay: boolean;
       next: ArabicProgress;
+      skipped: number;
     };
 
 const stripMarks = (w: string) => withMarks(w, []);
@@ -136,7 +145,14 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
     });
   };
 
-  const finish = (answers: Answer[], startedAt: number) => {
+  const finish = (answers: Answer[], asked: number, startedAt: number) => {
+    const skipped = asked - answers.length;
+    // Nothing graded: nothing is saved, and the pass stays where it was.
+    if (!answers.length) {
+      const next = progress;
+      setStage({ kind: 'result', answers, passed: false, sameDay: false, next, skipped });
+      return;
+    }
     const { next, passed, sameDay } = only
       ? {
           next: {
@@ -151,13 +167,20 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
           progress,
           scoreOf(answers),
           cards.map((c) => c.id),
+          undefined,
+          enoughAnswered(answers.length, asked),
         );
     setProgress(next);
-    setStage({ kind: 'result', answers, passed, sameDay, next });
+    setStage({ kind: 'result', answers, passed, sameDay, next, skipped });
     reportSession(api, next, answers, passed ? LESSON_BONUS : 0, secondsSince(startedAt)).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
+  };
+
+  const advance = (at: Extract<Stage, { kind: 'practice' }>, answers: Answer[]) => {
+    if (at.index + 1 >= at.questions.length) finish(answers, at.questions.length, at.startedAt);
+    else setStage({ ...at, index: at.index + 1, answers });
   };
 
   const setKnownChoices = (knownChoices: KnownChoices) => {
@@ -250,11 +273,8 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
           count={stage.questions.length}
           play={play}
           before={stage.answers.map((a) => a.right)}
-          onAnswered={(answer) => {
-            const answers = [...stage.answers, answer];
-            if (stage.index + 1 >= stage.questions.length) finish(answers, stage.startedAt);
-            else setStage({ ...stage, index: stage.index + 1, answers });
-          }}
+          onAnswered={(answer) => advance(stage, [...stage.answers, answer])}
+          onSkip={() => advance(stage, stage.answers)}
         />
       )}
       {stage?.kind === 'result' && (
@@ -401,7 +421,7 @@ function Meet({
   count,
   words,
   known,
-  play,
+  play: rawPlay,
   onNext,
 }: {
   letter: Letter;
@@ -409,9 +429,11 @@ function Meet({
   count: number;
   words: readonly Word[];
   known: number;
-  play: (path: string) => void;
+  play: Play;
   onNext: () => void;
 }) {
+  const sound = useSound(rawPlay);
+  const { play } = sound;
   const forms = formsOf(letter);
   const examples = useMemo(() => {
     const knownIds = new Set(LESSONS.slice(0, known).flatMap((l) => l.letters.map((x) => x.id)));
@@ -480,6 +502,7 @@ function Meet({
           ))}
         </ul>
       )}
+      <SoundNotice sound={sound} />
       <Button onClick={onNext}>{index + 1 < count ? 'Next' : 'Start practice'}</Button>
     </div>
   );
@@ -492,7 +515,7 @@ function MeetMark({
   count,
   words,
   known,
-  play,
+  play: rawPlay,
   onNext,
 }: {
   mark: Mark;
@@ -500,9 +523,11 @@ function MeetMark({
   count: number;
   words: readonly Word[];
   known: number;
-  play: (path: string) => void;
+  play: Play;
   onNext: () => void;
 }) {
+  const sound = useSound(rawPlay);
+  const { play } = sound;
   const carriers = ['ب', 'ت', 'ن'];
   // Tanween sits on a final alif: بًا is how it looks in words like شكراً.
   const onLetter = (c: string) =>
@@ -562,6 +587,7 @@ function MeetMark({
           ))}
         </ul>
       )}
+      <SoundNotice sound={sound} />
       <Button onClick={onNext}>{index + 1 < count ? 'Next' : 'Start practice'}</Button>
     </div>
   );
@@ -589,18 +615,23 @@ export function Practice({
   question,
   index,
   count,
-  play,
+  play: rawPlay,
   before,
   onAnswered,
+  onSkip,
 }: {
   question: Question;
   index: number;
   count: number;
-  play: (path: string) => void;
+  play: Play;
   /** The answers so far, for the combo mark. */
   before: readonly boolean[];
   onAnswered: (a: Answer) => void;
+  /** Leaves the question out, when its recording couldn't play. A trial has none. */
+  onSkip?: () => void;
 }) {
+  const clip = useSound(rawPlay);
+  const { play } = clip;
   const [picked, setPicked] = useState<number | null>(null);
   /** The recording you last played, for a choice of recordings: answered with "This one". */
   const [heard, setHeard] = useState<number | null>(null);
@@ -616,6 +647,12 @@ export function Practice({
     : listen
       ? question.choices.findIndex((c) => c.id === question.answer.id)
       : question.choices.indexOf(question.answer);
+  // Asked by ear: nothing is graded until what has to be heard can be.
+  const byEar =
+    question.kind === 'listen' ? [word.audio] : question.script === 'sound' ? question.choices : [];
+  const deaf = clip.deaf(byEar);
+  // An answer picked before the failure was known was a guess: it is taken back.
+  if (deaf && picked !== null) setPicked(null);
   const played = useRef(false);
   useEffect(() => {
     if (listen && !played.current) {
@@ -668,6 +705,7 @@ export function Practice({
           )}
         </>
       )}
+      {byEar.length > 0 && <SoundNotice sound={clip} onSkip={deaf ? onSkip : undefined} />}
       {aloud ? (
         picked === null && (
           <div className="arabic__aloud">
@@ -744,7 +782,10 @@ export function Practice({
             })}
           </div>
           {picked === null && (
-            <Button disabled={heard === null} onClick={() => heard !== null && choose(heard)}>
+            <Button
+              disabled={heard === null || deaf}
+              onClick={() => heard !== null && choose(heard)}
+            >
               {heard === null ? 'Play the recordings' : `This one: ${heard + 1}`}
             </Button>
           )}
@@ -765,7 +806,7 @@ export function Practice({
                 type="button"
                 className={`arabic__choice${state}`}
                 onClick={() => choose(i)}
-                disabled={picked !== null}
+                disabled={picked !== null || deaf}
                 lang={listen ? 'ar' : question.script === 'latin' ? 'en' : 'he'}
                 dir={!listen && question.script === 'latin' ? 'ltr' : 'rtl'}
               >
@@ -775,6 +816,7 @@ export function Practice({
           })}
         </div>
       )}
+      {byEar.length === 0 && <SoundNotice sound={clip} />}
       {!listen && question.script === 'latin' && <LatinKey choices={question.choices} />}
       {picked !== null && (
         <div className="arabic__feedback" aria-live="polite">
@@ -832,7 +874,7 @@ function Result({
   only?: Only;
   onAgain: () => void;
 }) {
-  const { answers, passed, sameDay, next } = stage;
+  const { answers, passed, sameDay, next, skipped } = stage;
   const score = scoreOf(answers);
   const pct = Math.round(score * 100);
   const missed = [
@@ -840,6 +882,15 @@ function Result({
       answers.filter((a) => !a.right).flatMap((a) => (a.kind === 'listen' ? a.letters : [])),
     ),
   ];
+  if (!answers.length)
+    return (
+      <div className="lesson__card wood-board lesson__start">
+        <p className="lesson__kicker">Session done</p>
+        <p>Nothing was graded: every question was skipped. Your progress is as it was.</p>
+        <NextStep onHere={onAgain} />
+        <Button onClick={onAgain}>Practice again</Button>
+      </div>
+    );
   return (
     <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">Session done</p>
@@ -847,19 +898,21 @@ function Result({
       <p>
         {/* After the last lesson every session is practice: no pass is left to promise
             (review, 2026-11-19). */}
-        {only || (next.done && !passed)
-          ? score >= 0.9
-            ? 'Sharp. Those letters are settling in.'
-            : 'Good practice. The letters you missed are below.'
-          : passed
-            ? next.done
-              ? 'You’ve passed the last script lesson. Every letter is yours.'
-              : `Lesson passed! Next: lesson ${next.lesson}, ${LESSONS[next.lesson - 1]?.title ?? ''}.`
-            : sameDay
-              ? '90% again! Come back tomorrow: one more like this on another day passes the lesson.'
-              : score >= 0.9
-                ? '90% or better: one more like this on another day passes the lesson.'
-                : 'Under 90% this time. Another session will sharpen it.'}
+        {!enoughAnswered(answers.length, answers.length + skipped)
+          ? 'More than half were skipped, so this one doesn’t count toward passing.'
+          : only || (next.done && !passed)
+            ? score >= 0.9
+              ? 'Sharp. Those letters are settling in.'
+              : 'Good practice. The letters you missed are below.'
+            : passed
+              ? next.done
+                ? 'You’ve passed the last script lesson. Every letter is yours.'
+                : `Lesson passed! Next: lesson ${next.lesson}, ${LESSONS[next.lesson - 1]?.title ?? ''}.`
+              : sameDay
+                ? '90% again! Come back tomorrow: one more like this on another day passes the lesson.'
+                : score >= 0.9
+                  ? '90% or better: one more like this on another day passes the lesson.'
+                  : 'Under 90% this time. Another session will sharpen it.'}
       </p>
       {missed.length > 0 && (
         <p className="arabic__note">
