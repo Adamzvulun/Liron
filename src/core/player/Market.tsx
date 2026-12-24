@@ -84,9 +84,11 @@ export function Market({
       </PlaceWait>
     );
   }
-  const buy = async (w: Ware) => {
+  const buy = async (w: Ware, pointer: boolean) => {
     setBuying(w.id);
     const problem = await onBuy(w.id);
+    // A second tap right after the answer isn't the next buy (#1305).
+    if (pointer) moved.current = performance.now();
     setBuying(null);
     setSaid({ id: w.id, text: problem ?? `${wareName(w)} is yours.`, ok: problem === null });
   };
@@ -106,6 +108,8 @@ export function Market({
       <ul
         className="market__wares"
         ref={wares}
+        // A held Enter is one press: the shield's Buy stays on, and would buy the next one.
+        onKeyDownCapture={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
         // For a moment after a press moves the wares no tap or click lands: the second of a double
         // tap would press whatever came under the finger, even a Buy. Each one ignored starts the
         // moment again. Keys work at once.
@@ -137,7 +141,7 @@ export function Market({
                     busy={buying === w.id}
                     disabled={!affordable || (buying !== null && buying !== w.id)}
                     aria-label={`Buy ${wareName(w)} for ${w.price} gold`}
-                    onClick={() => void buy(w)}
+                    onClick={(e) => void buy(w, e.detail > 0)}
                   >
                     <CoinIcon />
                     {buying === w.id ? 'Buying…' : w.price}

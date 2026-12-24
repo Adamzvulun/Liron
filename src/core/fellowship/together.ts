@@ -3,6 +3,7 @@
 // makes the words.
 
 import type { Db } from '../auth/db.ts';
+import { MARKET_UNREACHED, Unreachable } from '../progress/store.ts';
 
 /** This week's quest for you and your friends together. */
 export interface FellowshipQuest {
@@ -180,8 +181,10 @@ const PROBLEMS: readonly TogetherProblem[] = [
 
 export function supabaseTogether(client: Db): TogetherSource {
   const call = async (fn: string, args?: Record<string, unknown>) => {
-    const { data, error } = await client.rpc(fn, args);
+    const { data, error, status } = await client.rpc(fn, args);
     if (error) {
+      // Status 0: the request or its answer was lost, so it may have been done (#1305).
+      if (status === 0) throw new Unreachable(`Fellowship ${fn}: ${error.message}`);
       const hint = (error as { hint?: string }).hint;
       throw new TogetherError(PROBLEMS.find((p) => p === hint) ?? 'failed');
     }
@@ -208,6 +211,7 @@ export function supabaseTogether(client: Db): TogetherSource {
 
 /** What to say when a gift couldn't be given. */
 export function giftProblem(e: unknown, friend: string): string {
+  if (e instanceof Unreachable) return MARKET_UNREACHED;
   const p = e instanceof TogetherError ? e.problem : 'failed';
   switch (p) {
     case 'sample':
