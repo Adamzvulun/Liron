@@ -138,7 +138,7 @@ So the lantern, the picture and the letterbox stay over the bed, and the shelf s
 ## 11. Acceptance, in the browser
 
 - **A new player:**
-  - **Given** a new account, **when** it opens Your House, **then** the room looks as today's painting does, with the avatar inside the door and four things that open something.
+  - **Given** a new account, **when** it opens Your House, **then** the room is the starter room, with the avatar inside the door and four things that open something.
   - **Given** that room, **when** the player taps the cupboard, **then** the avatar walks to it and the wardrobe opens. **When** it closes, focus is back on the room.
 - **Decorating:**
   - **Given** a chair bought at the Market, **when** the player places it and presses Done, **then** it is there after a reload, and on another device.
@@ -146,7 +146,7 @@ So the lantern, the picture and the letterbox stay over the bed, and the shelf s
 - **Visiting and safety:**
   - **Given** two friends, **when** one visits, **then** they walk in as themselves, see the other's layout, and find no Decorate button and nothing that changes it.
   - **Given** a stranger, **when** they open a visit address, **then** "This door is closed", and the database test shows they read no layout.
-- **Phones and speed:** on a phone, the room pans, walking by tapping works, no live filter is drawn, and the frame budget holds while walking.
+- **Phones and speed:** on a phone, the view follows the figure, walking by tapping works, no live filter is drawn, and the frame budget holds while walking.
 
 ## 12. What could go wrong (pre-mortem)
 

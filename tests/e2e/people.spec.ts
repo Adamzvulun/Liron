@@ -11,8 +11,7 @@ import { FAKE_SUPABASE_URL, friendCard, signedIn, STALL, type Extras } from './f
 // - to add in figure.ts: `data-wear="<gear id>"` on a <g> around each worn piece's shapes, in every
 //   layer it is drawn in, the pet included (`paintFigure` and `paintPet`);
 // - kept as they are: the classes wardrobe__figure, wardrobe__option,
-//   fellowship__face, room__avatar, room__host, room__pet, corner__scene, guide__face, hud__face,
-//   city__friend, and the accessible names of what wraps a person;
+//   fellowship__face, corner__scene, guide__face, hud__face, city__friend, and the accessible names of what wraps a person;
 // - the shapes stay one file each, built as assets/<name>-<hash>.json.
 
 const BASMA = '00000000-0000-0000-0000-00000000000b';

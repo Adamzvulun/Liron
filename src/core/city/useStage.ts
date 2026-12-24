@@ -5,7 +5,7 @@ import { STAGE, stageFit } from './layout.ts';
 const panning = (el: Element) => el.clientWidth < 900 && el.clientHeight > el.clientWidth;
 
 /**
- * Scale and position for a painted 1920×1080 stage (the city, the Signal Tower) inside the
+ * Scale and position for a painted 1920×1080 stage (the city) inside the
  * element the returned ref is put on. Wide windows are filled (`stageFit`); upright phones fill
  * the height and scroll sideways, starting with `startX` (a stage x) in the middle.
  *

@@ -12,7 +12,7 @@
     "source": "places/square-2560.avif"
   },
   "crop.py": {
-    "sha256": "7b229c98912273d73500da887db4b39c5ac536a747441e9af24b727f557826ba",
+    "sha256": "6e49e225417b8194fe4f9ef07ba4210da73205593fb17337b573783d4a48b5ce",
     "source": "../../art/guidebook/crop.py"
   },
   "fellowship": {
@@ -58,6 +58,10 @@
   "house:home-shelf.right.avif": {
     "sha256": "5fe7e371519c6450ace39bc0a6c7909cd37e3ea11be1c9e72dbfd89b1111d257",
     "source": "corner/pieces/home-shelf.right.avif"
+  },
+  "house:home.json": {
+    "sha256": "d93214ecf7c63528ef3b6fe3f58424647456e6a6be0142fabe531e93219bb237",
+    "source": "../../content/core/home.json"
   },
   "house:walls-plaster.avif": {
     "sha256": "231b899bff45c6f0c7ede4e13f68d5c4b7d49bfb0104df6670406e5d49522a2d",

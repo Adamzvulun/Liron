@@ -103,6 +103,8 @@ def main():
     OUT.mkdir(exist_ok=True)
     room, laid = house()
     sources = {f'house:{Path(file).name}': stamp(file) for file in laid}
+    # The starter room itself: moved furniture means a new picture.
+    sources['house:home.json'] = stamp('../../content/core/home.json')
     for width, height in SIZES:
         room.resize((width, height), Image.LANCZOS, HOUSE_BOX).save(OUT / f'house-{width}.avif', quality=60)
     for name, (source, box) in [*CROPS.items(), ('fellowship', (LETTERBOX, None))]:
