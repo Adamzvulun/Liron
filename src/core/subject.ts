@@ -226,6 +226,7 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
   /**
    * Items due for review now (or at `now`), most overdue first. `only` asks about those items
    * alone (at most 200), so a station's reviews aren't crowded out by the subject's other due cards.
+   * One whose review still waits to be saved is left out, as `reviewStatus` marks it waiting.
    */
   dueItems(options?: {
     limit?: number;
