@@ -256,6 +256,28 @@ describe('a save that failed goes again (review, 2026-11-19)', () => {
     expect(saved?.due.getTime()).toBeLessThan(later.getTime());
   });
 
+  it('dueItems leaves out what waits, and still fills its limit (#1335)', async () => {
+    const { line, api } = flaky();
+    line.online = true;
+    const good = (...ids: string[]) =>
+      api.saveSession({ reviews: ids.map((itemId) => ({ itemId, grade: 'good' as const })) });
+    await good('a');
+    await good('b');
+    await good('c');
+    const later = new Date(Date.now() + 365 * 86_400_000);
+    const due = async (limit?: number) =>
+      (await api.dueItems({ now: later, limit })).map((d) => d.itemId);
+    expect((await due()).sort()).toEqual(['a', 'b', 'c']);
+    line.online = false;
+    await expect(good('a')).rejects.toThrow('offline');
+    line.online = true;
+    expect((await due()).sort()).toEqual(['b', 'c']);
+    expect((await due(2)).sort()).toEqual(['b', 'c']);
+    expect(await api.dueItems({ now: later, only: ['a'] })).toEqual([]);
+    await good();
+    expect((await due()).sort()).toEqual(['a', 'b', 'c']);
+  });
+
   it('an item is offered again once a newer save drops its review (#1318)', async () => {
     const { line, api } = flaky();
     line.online = true;
