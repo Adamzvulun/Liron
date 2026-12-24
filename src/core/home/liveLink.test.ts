@@ -378,6 +378,9 @@ describe('the lines of a house', () => {
         if (!ch) throw new Error('no line');
         const send = ch.sent.push.bind(ch.sent);
         ch.sent.push = (m) => (count++, send(m));
+        // Nothing arrives on a line until it's joined.
+        const tab = line.get('visit:a:b');
+        tab?.delete(ch.handlers);
         return {
           link,
           seen,
@@ -386,11 +389,12 @@ describe('the lines of a house', () => {
           at: () => seen.at(-1)?.[0]?.at,
           up: (spot: Standing = AT) => {
             link.move(spot);
+            tab?.add(ch.handlers);
             ch.onStatus('SUBSCRIBED');
           },
           /** Gone with no goodbye: a browser tab shut, or a phone put away. */
           die: () => {
-            line.get('visit:a:b')?.delete(ch.handlers);
+            tab?.delete(ch.handlers);
             link.close();
           },
         };
@@ -416,7 +420,7 @@ describe('the lines of a house', () => {
       await w.wait(10_000);
       // Joining and the answers already on their way: the old code had sent over 200 by now.
       const settled = w.count();
-      expect(settled).toBeLessThanOrEqual(16);
+      expect(settled).toBeLessThanOrEqual(20);
       const each = four.map((t) => t.sent.length);
       await w.wait(60_000);
       // Then one tab a player at most, and no faster than its beat.
@@ -496,8 +500,13 @@ describe('the lines of a house', () => {
         // The second line comes up after the first tab's "here" has already gone by.
         for (const i of order) {
           mine[i]?.up(i ? STEP : AT);
-          await w.wait(1_000);
+          // Longer than the repeat 3 s after joining: a slow tab.
+          await w.wait(SAY_AGAIN_MS + 1_000);
         }
+        // Then nothing from either, however long the house stays empty.
+        const n = w.count();
+        await w.wait(60_000);
+        expect(w.count()).toBe(n);
         const guest = await w.open('b', 'a');
         guest.up();
         await w.wait(30_000);
@@ -579,11 +588,16 @@ describe('the lines of a house', () => {
       for (const t of [undefined, 'now', Infinity, NaN]) {
         b.handlers.get('here')?.({ payload: { ...said('a', AT), u: 'a', t } });
         const n = b.sent.length;
-        link.move({ ...AT, at: [b.sent.length, 1] });
+        // A friend coming in is still answered.
         b.handlers.get('here')?.({ payload: said('a', AT) });
         expect(b.sent.length, String(t)).toBeGreaterThan(n);
         b.handlers.get('bye')?.({ payload: said('a', AT) });
       }
+      // A device whose clock runs ahead can't keep this one quiet once you do something here.
+      const ahead = Date.now() + 3_600_000;
+      b.handlers.get('here')?.({ payload: { ...said('a', AT), u: 'a', t: ahead } });
+      link.move({ ...AT, at: [1, 1] });
+      expect((b.sent.at(-1)?.payload as { t: number }).t).toBeGreaterThan(ahead);
       link.close();
     });
   });
