@@ -619,7 +619,7 @@ test('a review that can’t save says a lesson in the Caravanserai saves it, and
   await page.locator('.arabic__choice').filter({ hasText: 'قمر' }).click();
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByRole('alert')).toHaveText(
-    'Your review isn’t saved yet. Finish a lesson in the Caravanserai to save it, before you close or reload this page.',
+    'Your review isn’t saved yet. Check your connection, then finish a lesson in the Caravanserai to save it. Don’t close or reload this page first.',
   );
 
   // What it says, done: the lesson's save sends the review first.
