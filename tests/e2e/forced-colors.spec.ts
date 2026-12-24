@@ -428,6 +428,29 @@ test('the first page, a lesson card, the rooms’ switch and the road book are t
 });
 
 // #1217: on a computer the bar holds its room before the roads are read.
+// An alpha of 0, whatever color the system names.
+const CLEAR = /^rgba\(.*, 0\)$/;
+
+// #1217: a screen's own rule took a board's ground away, and the painting showed through.
+test('every board on the screen has a ground', async ({ page }) => {
+  await signedIn(page);
+  for (const [path, board] of [
+    ['/notice-board', '.hud__quests.wood-board'],
+    ['/market', '.panel.wood-board'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator(board).first()).toBeVisible();
+    const seeThrough = await page
+      .locator('.wood-board')
+      .evaluateAll((boards) =>
+        boards
+          .filter((e) => /^rgba\(.*, 0\)$/.test(getComputedStyle(e).backgroundColor))
+          .map((e) => e.className),
+      );
+    expect.soft(seeThrough, path).toEqual([]);
+  }
+});
+
 test('the Next bar draws nothing over the square before it fills', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a phone held upright hides the unfilled bar');
   await signedIn(page);
@@ -435,8 +458,13 @@ test('the Next bar draws nothing over the square before it fills', async ({ page
   await page.goto('/');
   const bar = page.locator('.square-next:not(.is-in)');
   // See-through, whatever color the system names.
-  await expect(bar).toHaveCSS('background-color', /, 0\)$/);
+  await expect(bar).toHaveCSS('background-color', CLEAR);
   await expect(bar).toHaveCSS('border-image-source', /rgba\(0, 0, 0, 0\)/);
+  // Its button lies on the painted square, so it brings a ground of its own.
+  await expect(bar.getByRole('button', { name: /quests/ })).not.toHaveCSS(
+    'background-color',
+    CLEAR,
+  );
 });
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -463,6 +491,19 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(await background(back)).toMatch(/^rgb\(/);
     await page.goto('/');
     await page.goto('/house#wardrobe');
+    // A phone pins the mirror over the options as they scroll.
+    await expect(page.locator('.wardrobe__mirror')).not.toHaveCSS('background-color', CLEAR);
+    // Scrolled under it, the way back is still on top.
+    await page.locator('.wardrobe__swatch').last().scrollIntoViewIfNeeded();
+    // Polled: a panel just opened takes no press.
+    await expect
+      .poll(() =>
+        back.evaluate((e) => {
+          const r = e.getBoundingClientRect();
+          return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        }),
+      )
+      .toBe(true);
     const swatch = page.locator('.wardrobe__swatch').first();
     await expect(swatch).toHaveCSS('forced-color-adjust', 'none');
     // Its ring is the system's, or a dark color vanishes on the dark board.

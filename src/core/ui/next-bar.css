@@ -299,6 +299,11 @@
     border-image-source: linear-gradient(#0000 0 0);
     background: none;
   }
+
+  /* So its quests button lies on the square itself, and needs a ground. */
+  .city .square-next:not(.is-in) .btn {
+    background: Canvas;
+  }
 }
 
 /* Opaque: the signs under it would show through the words. */
