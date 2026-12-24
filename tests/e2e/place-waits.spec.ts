@@ -149,7 +149,10 @@ test.describe('a place that keeps you waiting (#1204)', () => {
   for (const { name, path, held, words, opened } of HELD) {
     test(`${name} held back: says so after 10 seconds, and still opens`, async ({ page }) => {
       const hold = await visit(page, path, held);
-      await expect(words ? page.getByText(words) : title(page)).toBeVisible();
+      // React keeps the answer's line in the page, hidden, while the code's line stands in for it.
+      await expect(
+        words ? page.getByText(words).filter({ visible: true }) : title(page),
+      ).toBeVisible();
       await turnsLate(page);
       if (words) await expect(lateStatus(page)).toContainText(words);
       // On the screen without scrolling; only the board's chests wait under what is already open.
@@ -308,7 +311,7 @@ test.describe('a place that keeps you waiting (#1204)', () => {
     await again(page).click({ trial: true });
     await page.setViewportSize({ width: 320, height: 640 });
     await page.addStyleTag({ content: ':root { font-size: 225% !important; }' });
-    await page.getByRole('link', { name: 'Back to your house' }).click({ trial: true });
+    await page.getByRole('link', { name: 'Back to the square' }).click({ trial: true });
     await page.evaluate(() => Object.assign(window, { stayed: true }));
     hold.open();
     await again(page).click({ timeout: 5_000 });
@@ -327,7 +330,7 @@ test.describe('a place that keeps you waiting (#1204)', () => {
     await page.route('**/assets/{walls,floor}-*.avif', () => {});
     await page.clock.install();
     await page.goto('/house?view=corner', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('alert')).toContainText('Your room couldn’t be read');
+    await expect(page.getByRole('alert')).toContainText('Your room couldn’t be loaded');
     await page.addStyleTag({ content: ':root { font-size: 225% !important; }' });
     await page.clock.runFor(11_000);
     const ways = page.getByRole('button', { name: /^(Reload|Try again)$/ });
@@ -335,6 +338,6 @@ test.describe('a place that keeps you waiting (#1204)', () => {
     await expect(ways).toBeInViewport({ ratio: 1 });
     // A trial click fails if anything lies over it.
     await ways.click({ trial: true, timeout: 5_000 });
-    await page.getByRole('link', { name: 'Back to your house' }).click({ trial: true });
+    await page.getByRole('link', { name: 'Back to the square' }).click({ trial: true });
   });
 });

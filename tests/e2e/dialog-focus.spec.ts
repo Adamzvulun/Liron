@@ -554,10 +554,13 @@ test('a held Enter on a room panel’s way back doesn’t use the piece again', 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await signedIn(page);
   await page.goto('/house');
-  await expect(page.locator('.room__stage')).toHaveAttribute('data-at', '0,4');
+  const stage = page.locator('.corner__scene');
+  await expect(stage).toHaveAttribute('data-at', '0,4');
   const room = page.getByRole('group', { name: /^Your room/ });
   await room.focus();
-  for (const k of 'dddddddwwwdw') await page.keyboard.press(k);
+  // Along the floor to the desk; the last press is into it, to face it.
+  for (const k of 'ddddddddwwww') await page.keyboard.press(k);
+  await expect(stage).toHaveAttribute('data-at', '8,1');
   await page.keyboard.press('Enter');
   const panel = page.getByRole('dialog', { name: 'Ledger' });
   await expect(panel.getByRole('button', { name: '← Back to the room' })).toBeFocused();
@@ -637,8 +640,9 @@ for (const key of ['Enter', 'Space']) {
 
 // Places with no room or station to name: the focus goes to what can be seen (#1194).
 for (const path of ['/market', '/house', '/arena']) {
-  test(`“Got it” by key on the card at ${path} leaves the focus on the way back`, async ({
+  test(`“Got it” by key on the card at ${path} leaves the focus on the way back, or the house’s title`, async ({
     page,
+    isMobile,
   }) => {
     await signedIn(page, [], [], null, [], { guideSeen: [] });
     await page.goto(path);
@@ -649,8 +653,15 @@ for (const path of ['/market', '/house', '/arena']) {
     await page.keyboard.press('Enter');
     await expect(done).toHaveCount(0);
     const back = page.getByRole('link', { name: '← Back to the square' });
-    await expect(back).toBeFocused();
-    await expect(back).toBeInViewport();
+    // The house's title comes first and shows on a wide screen: the focus is there, as on arrival.
+    const title = path === '/house' && !isMobile;
+    const spot = title ? page.getByRole('heading', { level: 1, name: 'Your House' }) : back;
+    await expect(spot).toBeFocused();
+    await expect(spot).toBeInViewport();
+    if (title) {
+      await page.keyboard.press('Tab');
+      await expect(back).toBeFocused();
+    }
     await expect(page).toHaveURL(new RegExp(`${path}$`));
   });
 }

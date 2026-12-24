@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button } from '../ui/Button.tsx';
 import { giftProblem } from './together.ts';
 import './together.css';
@@ -33,6 +33,8 @@ export function GiftOffer({
   const opener = useRef<HTMLButtonElement>(null);
   // Where the page stood at the press that opened or closed the list; null after a key.
   const pressedAt = useRef<number | null>(null);
+  // How far along its line the opener stood (#1280): Cancel stays there.
+  const [at, setAt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [given, setGiven] = useState<string[]>([]);
@@ -58,6 +60,8 @@ export function GiftOffer({
   const toggle = (e: { detail: number; timeStamp: number }, to: boolean) => {
     pressedAt.current = e.detail > 0 ? window.scrollY : null;
     onMoved(e.detail > 0 ? e.timeStamp : -Infinity);
+    // shortcut: read at the press; a phone turned while the list is open keeps the old spot.
+    if (to) setAt(opener.current?.parentElement?.offsetLeft ?? 0);
     setOpen(to);
   };
 
@@ -88,7 +92,10 @@ export function GiftOffer({
   };
 
   return (
-    <div className="gift">
+    <div
+      className={at ? 'gift gift--beside' : 'gift'}
+      style={{ '--opener-at': `${at}px` } as CSSProperties}
+    >
       {open ? (
         <div
           ref={list}

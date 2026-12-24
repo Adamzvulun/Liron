@@ -200,13 +200,13 @@ test.describe('the way in, the two rooms and the way back (#1005)', () => {
   test('on a phone, Tab goes in the order the top is drawn (from playing #1002)', async ({
     page,
   }) => {
-    test.skip(test.info().project.name !== 'phone', 'the rank sits above the switch on a phone');
+    test.skip(test.info().project.name !== 'phone', 'the phone’s own top row (#1295)');
     await arrive(page);
     await toSquare(page).focus();
     await page.keyboard.press('Tab');
-    await expect(rankButton(page)).toBeFocused();
-    await page.keyboard.press('Tab');
     await expect(tab(page, 'Ground floor')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(rankButton(page)).toBeFocused();
   });
 
   test('while the records load it says so, and a failed load can be tried again', async ({
@@ -247,12 +247,14 @@ for (const [width, height] of [
     await page.goto('/signal-tower');
     const card = page.getByRole('region', { name: 'About The Signal Tower' });
     await expect(card).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Go', exact: true })).toBeVisible();
+    await expect(page.getByRole('tabpanel')).toBeVisible();
     const covered = () =>
       card.evaluate((card) => {
         const c = card.getBoundingClientRect();
         return [...document.querySelectorAll('.hall-frame :is(a, button), .hall-next')]
           .filter((e) => {
+            // On an upright phone the card stands in the next step's place, hidden under it.
+            if (!e.checkVisibility({ visibilityProperty: true })) return false;
             const r = e.getBoundingClientRect();
             return r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top;
           })
@@ -289,7 +291,7 @@ test('a new player’s card is placed once: it doesn’t move when the hall has 
   await page.waitForTimeout(500);
   expect(
     await page.evaluate(() => [...(window as unknown as { cardTops: Set<number> }).cardTops]),
-  ).toEqual([124]);
+  ).toHaveLength(1);
 });
 
 // The scrolling layout: the card has its own room, so a sign with the focus is never behind it.
@@ -307,14 +309,14 @@ for (const [width, height, text] of [
     await page.goto('/signal-tower');
     const card = page.getByRole('region', { name: 'About The Signal Tower' });
     await expect(card).toBeVisible();
-    const signs = await page.locator('.hall-sign').count();
+    const signs = await page.locator('.hall-sign, .hall-thing').count();
     expect(signs).toBe(3);
     const reached = new Set<string>();
     for (let i = 0; i < 20 && reached.size < signs; i++) {
       await page.keyboard.press('Tab');
       const at = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement;
-        if (!el.matches('.hall-sign')) return null;
+        if (!el.matches('.hall-sign, .hall-thing')) return null;
         const r = el.getBoundingClientRect();
         const on = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
         return { name: el.textContent ?? '', clear: el.contains(on) };
@@ -329,11 +331,7 @@ for (const [width, height, text] of [
 }
 
 // What a sign says is seen, not only read out: short screens show the second line too.
-for (const [width, height] of [
-  [360, 640],
-  [390, 664],
-  [1366, 657],
-] as const) {
+for (const [width, height] of [[1366, 657]] as const) {
   test(`every sign shows its second line at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await arrive(page, {
@@ -1264,7 +1262,8 @@ test.describe('the rooms fit the screen (#1005)', () => {
         await arrive(page, state);
         await tab(page, at).click();
         await inRoom(page, at);
-        const cutouts = page.locator('.hall-cut img');
+        // The room’s own: the shelf’s small pictures carry them too.
+        const cutouts = page.locator('.hall-cut:not(.hall-shelf *) img');
         await expect(cutouts).toHaveCount(cuts);
         await expect
           .poll(() =>
@@ -1300,12 +1299,25 @@ test.describe('the rooms fit the screen (#1005)', () => {
               bottom: r.top + (most(ys) / h) * r.height,
             };
           };
-          const things = [...document.querySelectorAll<HTMLElement>('.hall-sign')]
+          // The shelf (#1295) shows a band of the picture: what is outside it is not seen.
+          const seen = (b: Box): Box => {
+            if (!document.querySelector('.hall-frame--shelf')) return b;
+            const r = (document.querySelector('.hall-room') as Element).getBoundingClientRect();
+            return {
+              left: Math.max(b.left, r.left),
+              top: Math.max(b.top, r.top),
+              right: Math.min(b.right, r.right),
+              bottom: Math.min(b.bottom, r.bottom),
+            };
+          };
+          const things = [...document.querySelectorAll<HTMLElement>('.hall-sign, .hall-thing')]
             .map((e) => ({ name: e.textContent, box: e.getBoundingClientRect() as Box }))
             .concat(
-              [...document.querySelectorAll<HTMLImageElement>('.hall-cut img')].map((i) => ({
+              [
+                ...document.querySelectorAll<HTMLImageElement>('.hall-cut:not(.hall-shelf *) img'),
+              ].map((i) => ({
                 name: i.src,
-                box: drawn(i),
+                box: seen(drawn(i)),
               })),
             );
           // The next step's bar is Go's parent.

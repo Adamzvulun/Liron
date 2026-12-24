@@ -19,19 +19,16 @@ import { GRIDS, type Grid } from './corner/grid.ts';
 // first opened to friends (#991).
 import type { RoomId } from './layout.ts';
 import type { Cell } from './path.ts';
-import type { Pt } from './projection.ts';
 
 export { GONE_AFTER_MS, HERE_EVERY_MS };
 
 /**
- * Sitting: the point on the floor and the row it's drawn at (Room's `seated`). The point is one
- * of today's picture, so the corner view goes by the seat's own square and the way faced (#1026).
+ * Sitting: the seat's square and the way faced. A tab from before #1029 also said a point of its
+ * own picture (`s`); nobody goes by it, and one with no square leaves the friend standing.
  */
 export interface Seat {
-  point: Pt;
-  row: number;
-  square?: Cell;
-  facing?: Cell;
+  square: Cell;
+  facing: Cell;
 }
 
 /** Where you are in a house: which room, the cell, and the seat if you're sitting. */
@@ -69,7 +66,6 @@ interface Said {
   h: string;
   r: RoomId;
   c: [number, number];
-  s?: [number, number, number];
   q?: [number, number];
   f?: [number, number];
 }
@@ -79,15 +75,6 @@ export const said = (house: string, spot: Standing): Said => ({
   r: spot.room,
   c: [spot.at[0], spot.at[1]],
   ...(spot.seat
-    ? {
-        s: [Math.round(spot.seat.point[0]), Math.round(spot.seat.point[1]), spot.seat.row] as [
-          number,
-          number,
-          number,
-        ],
-      }
-    : {}),
-  ...(spot.seat?.square && spot.seat.facing
     ? {
         q: [spot.seat.square[0], spot.seat.square[1]] as [number, number],
         f: [spot.seat.facing[0], spot.seat.facing[1]] as [number, number],
@@ -102,12 +89,12 @@ const fine = (n: unknown): n is number =>
 
 const pair = (p: unknown): p is [unknown, unknown] => Array.isArray(p) && p.length === 2;
 
-/** A seat's square and the way faced, or neither: a bad one leaves the point to go by. */
-function heardOn(q: unknown, f: unknown, { cols, rows }: Grid): Pick<Seat, 'square' | 'facing'> {
-  if (!pair(q) || !whole(q[0], cols) || !whole(q[1], rows) || !pair(f)) return {};
+/** A seat's square and the way faced, or no seat: a bad one leaves them standing. */
+function heardSeat(q: unknown, f: unknown, { cols, rows }: Grid): Seat | null {
+  if (!pair(q) || !whole(q[0], cols) || !whole(q[1], rows) || !pair(f)) return null;
   const [x, y] = f;
   // One step along the grid, one way.
-  if (!(x === 0 ? y === 1 || y === -1 : y === 0 && (x === 1 || x === -1))) return {};
+  if (!(x === 0 ? y === 1 || y === -1 : y === 0 && (x === 1 || x === -1))) return null;
   return { square: [q[0], q[1]], facing: [x as number, y as number] };
 }
 
@@ -119,18 +106,13 @@ export function heardSpot(p: unknown): { house: string; spot: Standing } | null 
   if (r !== 'home' && r !== 'roof') return null;
   if (!Array.isArray(c) || c.length !== 2 || !whole(c[0], MOST_CELLS) || !whole(c[1], MOST_CELLS))
     return null;
-  let seat: Seat | null = null;
-  if (s !== undefined) {
-    if (
-      !Array.isArray(s) ||
-      s.length !== 3 ||
-      !fine(s[0]) ||
-      !fine(s[1]) ||
-      !whole(s[2], MOST_CELLS)
-    )
-      return null;
-    seat = { point: [s[0], s[1]], row: s[2], ...heardOn(q, f, GRIDS[r]) };
-  }
+  // An older tab's point: not read, but a message with a broken one is still dropped.
+  if (
+    s !== undefined &&
+    !(Array.isArray(s) && s.length === 3 && fine(s[0]) && fine(s[1]) && whole(s[2], MOST_CELLS))
+  )
+    return null;
+  const seat = heardSeat(q, f, GRIDS[r]);
   return { house: h, spot: { room: r, at: [c[0], c[1]], seat } };
 }
 

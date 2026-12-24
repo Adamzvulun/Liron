@@ -409,6 +409,33 @@ describe('merge gate', () => {
       checkpoints();
     });
 
+    it('records second tries on the way out, and no failure there changes what it decided', () => {
+      // A recorder that says what it was asked and fails.
+      put(
+        'scripts/second-tries.ts',
+        "console.log('record', ...process.argv.slice(3));\nprocess.exit(1);\n",
+      );
+      const first = sha;
+      sha = commit('docs/b.md');
+      git('update-ref', 'refs/heads/feature', sha);
+      verdict(sha);
+      const run = () =>
+        spawnSync(join(repo, 'scripts', 'merge-when-green.sh'), ['1', sha, 'squash', 'Title'], {
+          env: { ...env, PATH: `${join(repo, '.git', 'bin')}:${process.env.PATH}` },
+          encoding: 'utf8',
+          timeout: 20_000,
+        });
+      const ok = run();
+      // The head, then the pull request's commits, newest first.
+      expect(ok.stdout).toContain(`record ${sha} ${sha} ${first}\n`);
+      expect(ok.stdout).toContain('SECOND TRIES NOT RECORDED');
+      expect([ok.status, merged()]).toEqual([0, true]);
+      github({ ...done, lint: 'failure' });
+      const red = run();
+      expect(red.stdout).toContain(`record ${sha}`);
+      expect([red.status, merged()]).toEqual([1, false]);
+    });
+
     it('is asked for a review before it waits for CI', () => {
       expect(merge()).toContain('NOT MERGED: no reviewer PASS');
       expect(readFileSync(calls, 'utf8')).not.toContain('check-runs');
@@ -562,10 +589,20 @@ describe('merge gate', () => {
             start_line: 3,
             title: 'every picture is small',
           },
+          // One with no title, as `::error file=…::message` makes: empty or null.
+          ...['', null].map((title, i) => ({
+            annotation_level: 'failure',
+            path: 'scripts/first-load.ts',
+            start_line: i + 1,
+            title,
+            message: `over by ${i + 1} kB`,
+          })),
         ] as unknown as object);
         const said = merge();
         expect(said).toContain('NOT MERGED: dev and #1 disagree');
         expect(said).toContain('  tests/rule.test.ts:3 every picture is small\n');
+        expect(said).toContain('  scripts/first-load.ts:1 over by 1 kB\n');
+        expect(said).toContain('  scripts/first-load.ts:2 over by 2 kB\n');
         expect(said).not.toContain('exit code 1');
         expect(said).toContain('actions/runs/7');
         expect(merged()).toBe(false);

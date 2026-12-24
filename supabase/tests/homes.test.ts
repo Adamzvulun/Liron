@@ -2,6 +2,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   FURNITURE_PIECES,
+  parseLayout,
   ROOF,
   ROOF_PRICE,
   ROOF_STARTER,
@@ -59,7 +60,7 @@ async function refusal(who: string, layout: unknown, room = 'home'): Promise<unk
     expect(err.message).toBe('home refused');
     return JSON.parse(err.detail ?? 'null');
   }
-  throw new Error('saved');
+  return 'saved';
 }
 
 beforeAll(async () => {
@@ -125,20 +126,11 @@ describe('the room in the database', () => {
 describe('save_home refuses what checkLayout refuses (layouts.fixture.ts)', () => {
   for (const { name, layout } of GOOD)
     it(`saves ${name}`, async () => {
-      await save(A, layout);
+      await expect(save(A, layout)).resolves.toBe('');
       expect(await as(A, 'select my_home()')).toEqual(layout);
     });
 
-  // The database's floor is already 18 × 13 (#1294) and today's view keeps 12 × 5 until #1029:
-  // these two are refused by the browser only until then.
-  const wider = ['off the edge of the floor', 'a chair that walls in the door'];
-  for (const { name, layout } of BAD.filter((b) => wider.includes(b.name)))
-    it(`saves ${name}, in the bigger house`, async () => {
-      await save(A, layout);
-      expect(await as(A, 'select my_home()')).toEqual(layout);
-    });
-
-  for (const { name, layout, refusal: why } of BAD.filter((b) => !wider.includes(b.name)))
+  for (const { name, layout, refusal: why } of BAD)
     it(`refuses ${name}, and saves nothing`, async () => {
       expect(await refusal(A, layout)).toEqual(why);
       expect(await as(A, 'select my_home()')).toEqual(STARTER);
@@ -225,19 +217,6 @@ describe('the larger house and roof (#1016, #1294, ADR 0069)', () => {
       expect(await as(A, read)).toEqual(empty);
     });
   }
-
-  it('still refuses a way that is cut off, with the new floor walled off too', async () => {
-    // The chest below the door and a chair beside it leave the door nowhere to go.
-    const layout = {
-      ...STARTER,
-      pieces: [
-        ...STARTER.pieces.map((p) => (p.id === 'home:chest' ? { ...p, at: [0, 5] } : p)),
-        { id: 'home-chair', at: [1, 4], facing: 'left' },
-      ],
-    };
-    expect(await refusal(A, layout)).toEqual({ why: 'cut-off', id: 'home:desk' });
-    expect(await as(A, 'select my_home()')).toEqual(STARTER);
-  });
 });
 
 describe('reading homes (R9)', () => {
@@ -254,6 +233,25 @@ describe('reading homes (R9)', () => {
     // A friend who never decorated shows the starter room; nobody at all shows nothing.
     expect(await as(A, 'select home_of($1)', [B])).toEqual(STARTER);
     expect(await as(A, 'select home_of($1)', ['00000000-0000-0000-0000-0000000000ff'])).toBeNull();
+  });
+
+  it('reads back a room saved before the rules changed, as it was', async () => {
+    // The starter room of then, the cupboard at column 12, and a room today's rule refuses:
+    // opening checks nothing, so both come back with every piece on its square.
+    const then = {
+      ...STARTER,
+      pieces: STARTER.pieces.map((p) => (p.id === 'home:cupboard' ? { ...p, at: [11, 0] } : p)),
+    };
+    const refused = BAD.find((b) => b.name === 'the lantern on the left wall, cut off')?.layout;
+    for (const old of [then, refused]) {
+      await db.query(
+        `insert into homes (user_id, layout) values ($1, $2::jsonb)
+         on conflict (user_id, room) do update set layout = excluded.layout`,
+        [A, JSON.stringify(old)],
+      );
+      expect(parseLayout(await as(A, 'select my_home()'))).toEqual(old);
+      expect(parseLayout(await as(B, 'select home_of($1)', [A]))).toEqual(old);
+    }
   });
 
   it('keeps the table to its owner, and writes only through save_home', async () => {
@@ -323,7 +321,7 @@ describe('the roof (task 8.4, §16)', () => {
       expect(err.message).toBe('home refused');
       return JSON.parse(err.detail ?? 'null');
     }
-    throw new Error('saved');
+    return 'saved';
   }
 
   it('is the roof and its price in content/core/home.json', async () => {

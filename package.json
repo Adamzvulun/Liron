@@ -17,7 +17,7 @@
     "test:watch": "vitest",
     "test:races": "vitest run -c vitest.races.config.ts",
     "coverage": "vitest run --coverage",
-    "e2e": "playwright test --grep-invert @timing && playwright test --grep @timing --workers 1"
+    "e2e": "playwright test --grep-invert @timing && playwright test --grep @timing --workers 1 && node scripts/first-load.ts"
   },
   "dependencies": {
     "@fontsource/alegreya-sans": "5.3.0",
