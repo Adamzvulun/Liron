@@ -7,14 +7,15 @@ import { walkable } from './pictures.ts';
 import { PLACES } from './places.ts';
 import { besideIn, standsFor } from './use.ts';
 
-const { grid } = PLACES.roof;
+// `?.`: on dev’s code there is no PLACES, and CI needs an assertion to fail there, not a crash.
+const grid = PLACES?.roof.grid;
 const chair = { id: 'home-chair', at: [11, 4] as [number, number], facing: 'right' as const };
 const layout: Layout = { ...ROOF_STARTER, pieces: [chair] };
 
 describe('the roof’s squares (#1027)', () => {
   it('are content’s 12 × 5, and the way in is its hatch', () => {
     expect(grid).toEqual({ cols: ROOF.cols, rows: ROOF.rows });
-    expect(PLACES.roof.door).toEqual(ROOF.door);
+    expect(PLACES?.roof.door).toEqual(ROOF.door);
   });
 
   it('end at its own edges, for a tap and for a walk', () => {
