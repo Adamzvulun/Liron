@@ -94,3 +94,26 @@ Signing in and joining, accounts, Notice Board, Arena, Settings, the keeper, cra
 **Not looked at:** the sweep's pictures at 1280 and zoom, the keeper on a computer and its log, a real server: whether a save still on its way when another tab signs out lands there isn't known.
 
 ![Accounts, Notice Board, Arena, Settings, keeper: pictures of the findings](2026-12-25-full-check/accounts.webp)
+
+## What the three walks left out
+
+On the same commit; no 4s and no 3s.
+
+| Screen | What happens | Severity |
+|---|---|---|
+| Instant Recognition, phone sideways (844x390) | The timed round starts with all 24 keys below the fold; a swipe shows them, but then the score and the time are gone. Rush hides 7 of 23 keys; the sending and lamp keys start hidden | 2 |
+| Words path, a new word, the recording can't load | The play button does nothing and says nothing (part of [#1373](https://github.com/Adamzvulun/Liron/issues/1373)) | 2 |
+| Notice Board, "chests are waiting" | Pressing it does nothing; Open is below the fold at 390x844 (now seen again) | 2 |
+| Chat with Salim, "Three Lines" | Names Samira (now seen again) | 2 |
+| Keeper, errors | "2 players", not who; a player's own page shows no errors | 2 |
+| Keeper, tools | The log sits under everything else and shows internal words (`decline_request`, `src/core/admin/Log.tsx`, line 41); three ways of writing dates; Switch off and Switch on both always show | 1 |
+| Codebook, Rush and Watch | The keys' last row stands to the left, sometimes a single key | 1 |
+| Koch result, wide screen | An empty half under the right card | 1 |
+| Lamp | Gaps between words are barely wider than between letters | 1 |
+| Keeper of the Lens, the trial's first page | "50 characters, 90%" twice | 1 |
+
+**Seen once before, now seen again, ratings as they were:** Take it on without the score to beat, the keeper's failed loads without Try again, joining offline without a word about the connection, access switched off called a wrong email or password.
+**Nothing found:** the results of a passed round (Koch, Recognition, Sending, Codebook, Rush, Watch, Lamp), the Codebook's result by keyboard, Hear a sentence with its recordings blocked (nothing is graded), pasting lyrics, finding a player as the keeper, the other pictures at 412, 768, 1280, zoom and sideways.
+**Not looked at:** a far station's passed result; the recording in Hear it; whether the background on Join at 200% zoom is really flat (seen only in a full-page picture).
+
+![What the three walks left out: pictures of the findings](2026-12-25-full-check/gaps.webp)
