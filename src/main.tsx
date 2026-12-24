@@ -2,6 +2,7 @@ import './core/strictCsp.ts';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './core/fonts.ts';
+import './core/station.ts';
 import './core/theme.css';
 import './core/grounds.css';
 import { App } from './core/App.tsx';

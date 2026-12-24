@@ -1,0 +1,163 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
+import { signedIn } from './fake-supabase.ts';
+import { go } from './play-lesson.ts';
+import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
+
+// The browser's Back and a phone's Back gesture, in and out of a hall's stations (#1385).
+
+const KOCH = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X';
+const OPERATOR = {
+  unlocked: 41,
+  met: [...KOCH],
+  trials: [1, 2, 3, 4, 5],
+  sending: { drills: 20, ditMs: 80 },
+  rankTrials: ['lamp-signal', 'far-station'],
+  ranks: ['listener', 'keyer', 'operator'],
+};
+
+const HALLS = [
+  {
+    name: 'Signal Tower',
+    path: '/signal-tower',
+    wayBack: '← Tower hall',
+    state: OPERATOR as object,
+    room: 'Lamp room',
+    sign: 'Sending',
+    open: 'sending',
+    // A station with a door straight to another.
+    from: 'Radio Room',
+    next: 'The Far Station (trial)',
+    heading: 'The Far Station',
+  },
+  {
+    name: 'Caravanserai',
+    path: '/caravanserai',
+    wayBack: '← Caravanserai',
+    state: arabicSeed(ARABIC_ROAD.length) as object,
+    room: 'Common room',
+    sign: 'The storyteller',
+    open: 'read',
+    from: 'The innkeeper’s table',
+    next: 'Sit and talk',
+    heading: 'Sit and talk',
+  },
+];
+
+for (const hall of HALLS)
+  test.describe(`Back in the ${hall.name} (#1385)`, () => {
+    const at = new RegExp(`${hall.path}$`);
+    const wayBack = (page: Page) => page.getByRole('button', { name: hall.wayBack });
+    const sign = (page: Page, title: string) =>
+      page.getByRole('tabpanel').getByRole('button', { name: new RegExp(`^${title}\\b`) });
+    const square = (page: Page) => expect(page).toHaveURL(/\/$/);
+
+    async function inHall(page: Page, title = hall.sign) {
+      await expect(page).toHaveURL(at);
+      await expect(page.getByRole('tab', { name: new RegExp(`^${hall.room}`) })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      await expect(sign(page, title)).toBeFocused();
+      await expect(wayBack(page)).toHaveCount(0);
+    }
+
+    /** From the square, in by its building, to the room the station is in. */
+    async function walkIn(page: Page) {
+      await signedIn(page, [], [], hall.state);
+      await page.goto('/');
+      await page.getByRole('heading', { name: hall.name }).click();
+      await page.getByRole('tab', { name: new RegExp(`^${hall.room}`) }).click();
+    }
+
+    test('Back is the hall on the station’s sign, again the square; Forward goes in again', async ({
+      page,
+    }) => {
+      await walkIn(page);
+      await sign(page, hall.sign).click();
+      await expect(wayBack(page)).toBeVisible();
+      await page.goBack();
+      await inHall(page);
+      await page.goForward();
+      await expect(wayBack(page)).toBeVisible();
+      await page.goBack();
+      await inHall(page);
+      await page.goBack();
+      await square(page);
+      await page.goForward();
+      await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
+    });
+
+    test('after the way back on the screen, Back leaves the hall', async ({ page }) => {
+      await walkIn(page);
+      for (let i = 0; i < 2; i++) {
+        await sign(page, hall.sign).click();
+        await wayBack(page).dblclick();
+        await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
+      }
+      await page.goBack();
+      await square(page);
+    });
+
+    test('a next door from a station adds nothing: one Back is the hall', async ({ page }) => {
+      await walkIn(page);
+      await sign(page, hall.from).click();
+      await page.getByRole('button', { name: hall.next }).click();
+      await expect(page.getByRole('heading', { name: hall.heading })).toBeVisible();
+      await page.goBack();
+      await expect(wayBack(page)).toHaveCount(0);
+      await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
+      await page.goBack();
+      await square(page);
+    });
+
+    test('opened by its address from outside, Back is the hall', async ({ page }) => {
+      await signedIn(page, [], [], hall.state);
+      await page.goto(`${hall.path}?open=${hall.open}`);
+      await expect(wayBack(page)).toBeVisible();
+      await page.goBack();
+      await inHall(page);
+      await page.goForward();
+      await expect(wayBack(page)).toBeVisible();
+      await wayBack(page).click();
+      await inHall(page);
+    });
+
+    test('opened from another of our pages, one press returns there', async ({ page }) => {
+      await signedIn(page, [], [], hall.state);
+      await page.goto('/notice-board');
+      const board = page.getByRole('heading', { level: 1, name: 'Notice Board' });
+      await expect(board).toBeVisible();
+      await go(page, `${hall.path}?open=${hall.open}`);
+      await expect(wayBack(page)).toBeVisible();
+      await page.goBack();
+      await expect(board).toBeVisible();
+      // And by the way back on the screen first: Back from the hall never enters the station.
+      await page.goForward();
+      await wayBack(page).click();
+      await inHall(page);
+      await page.goBack();
+      await expect(board).toBeVisible();
+    });
+
+    test('a reload in a station shows the hall, and Back leaves it', async ({ page }) => {
+      await walkIn(page);
+      await sign(page, hall.sign).click();
+      await expect(wayBack(page)).toBeVisible();
+      await page.reload();
+      await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
+      await expect(wayBack(page)).toHaveCount(0);
+      await page.goBack();
+      await square(page);
+    });
+
+    test('a reload at a station’s address keeps it, and Back is the hall', async ({ page }) => {
+      await signedIn(page, [], [], hall.state);
+      await page.goto(`${hall.path}?open=${hall.open}`);
+      await expect(wayBack(page)).toBeVisible();
+      await page.reload();
+      await expect(wayBack(page)).toBeVisible();
+      await page.goBack();
+      await inHall(page);
+    });
+  });
