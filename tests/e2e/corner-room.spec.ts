@@ -329,7 +329,10 @@ test('a direct visit waits for the profile, without showing the old house', asyn
   });
   await page.goto('/house?view=corner');
   await expect(page.getByText('Opening the doors…')).toBeVisible();
-  await expect(page.locator('.place-screen')).toHaveCount(0);
+  // The place's heading and way back, and no picture of the old house (#1029).
+  await expect(page.getByRole('heading', { level: 1, name: 'Your House' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to the square' })).toBeVisible();
+  await expect(page.locator('.hall-backdrop, .room:not(.room--loading)')).toHaveCount(0);
   arrive();
   await expect(scene(page)).toBeVisible();
 });

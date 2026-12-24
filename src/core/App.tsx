@@ -1000,7 +1000,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   />
                 </Suspense>
               )}
-              {place === 'house' && (
+              {/* Not while loading: the room that comes is another picture. */}
+              {place === 'house' && state.error && (
                 <Suspense fallback={null}>
                   <HouseBackdrop />
                 </Suspense>
