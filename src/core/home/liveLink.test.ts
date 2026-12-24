@@ -312,8 +312,8 @@ describe('the lines of a house', () => {
       vi.advanceTimersByTime(HERE_EVERY_MS * 3);
       expect(one.here()).toEqual([]);
       expect(two.here()).toEqual([]);
-      // Joining, standing and once more: nothing after that.
-      expect(one.sent().length + two.sent().length).toBeLessThanOrEqual(6);
+      // Each says it on standing and once 3 s later: no answers, no beats.
+      expect(one.sent().length + two.sent().length).toBe(4);
       one.link.close();
       two.link.close();
     } finally {
