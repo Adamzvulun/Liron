@@ -694,37 +694,6 @@ test.describe('the Guidebook', () => {
     }
   });
 
-  test('a book with a guild missing is not remembered: coming back waits for it (#977)', async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== 'desktop', 'only a wide screen shows a page meanwhile');
-    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
-    let missed = 0;
-    await page.route('**/assets/guide-*.js', (route) => {
-      missed++;
-      return route.abort();
-    });
-    await page.goto('/guidebook');
-    await expect.poll(() => missed).toBe(2);
-    const { contents } = book(page);
-    await expect(contents.getByRole('heading', { name: 'The city' })).toBeVisible();
-    await expect(contents.getByRole('heading', { name: 'The guilds' })).toHaveCount(0);
-    await page.getByRole('link', { name: '← Back to the square' }).click();
-    await expect(page).toHaveURL(/\/$/);
-    // Only the wait is checked: whether the guild then comes is the browser's choice. GitHub's
-    // Chromium keeps a failed download until a reload; a newer one asks again.
-    await page.unroute('**/assets/guide-*.js');
-    await page.evaluate(() => {
-      new MutationObserver(() => {
-        if (document.querySelector('.guidebook__waiting')) document.body.dataset.waited = 'yes';
-      }).observe(document.body, { childList: true, subtree: true });
-      history.pushState(null, '', '/guidebook?page=guild-morse');
-      dispatchEvent(new PopStateEvent('popstate'));
-    });
-    await expect(contents).toBeVisible();
-    await expect(page.locator('body')).toHaveAttribute('data-waited', 'yes');
-  });
-
   test('a guild’s chapter that won’t download is left out, heading and all', async ({ page }) => {
     await signedIn(page, [], [], { unlocked: 3, runs: 2 });
     let missed = 0;

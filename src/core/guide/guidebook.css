@@ -83,7 +83,7 @@
   hyphens: auto;
 }
 
-@container (max-width: 8rem) {
+@container (max-width: 9rem) {
   .guidebook__page h2 {
     font-size: var(--text-xl);
   }

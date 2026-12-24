@@ -113,8 +113,7 @@ export function Guidebook({
       ),
     ).then((found) => {
       const chapters = found.filter((g) => g !== null);
-      // With one missing, the next visit waits for it instead of showing a book without it.
-      if (chapters.length === found.length) read.set(subjects, chapters);
+      read.set(subjects, chapters);
       if (live) setGuilds(chapters);
     });
     return () => {
