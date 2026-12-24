@@ -758,7 +758,7 @@ const cornerPlace = async (page: Page, name: string, col: number, row: number) =
   await isDown(page, name);
 };
 
-test('in the new room sample furniture is tried the same way, saves nothing, and goes too', async ({
+test('sample furniture is tried out and goes, and Done saves only the real piece', async ({
   page,
   context,
 }) => {
@@ -807,10 +807,16 @@ test('in the new room sample furniture is tried the same way, saves nothing, and
     tray(page).getByRole('button', { name: /^Pick up the (plant|cushion)\b/ }),
   ).toHaveCount(0);
   await expect(page.getByText(/Sample/)).toHaveCount(0);
+  const reads = () => sent.filter((s) => s.includes('my_home')).length;
+  const before = reads();
   await done(page);
   await expect(inScene(page, 'home-chair')).toBeVisible();
   await expect(inScene(page, 'home-cushion')).toHaveCount(0);
-  expect(sent.filter((s) => s.includes('save_home'))).toEqual([]);
+  const saves = sent.filter((s) => s.includes('save_home'));
+  expect(saves).toHaveLength(1);
+  expect(saves[0]).toContain('"home-chair"');
+  // Read again after the round, so a sample taken away meanwhile isn't put back.
+  await expect.poll(reads).toBeGreaterThan(before);
   expect(unowned(sent, owned)).toEqual([]);
 });
 
@@ -1192,7 +1198,9 @@ test('in the corner view a keeper tries the sample roof, and friends hear nothin
   await page.goto('/house?view=corner');
   await up(page);
   await expect(button(page, 'The roof…')).toHaveCount(0);
-  await expect(cozyLine(page)).toHaveText('Sample roof. It isn’t open yet.');
+  await expect(cozyLine(page)).toHaveText(
+    'Sample roof. It isn’t open yet: what you set out here stays on this device.',
+  );
   await decorate(page);
   await expect(roofNote(page)).toBeVisible();
   await expect(tray(page).getByRole('button', { name: sampled('bench') })).toBeVisible();

@@ -781,7 +781,7 @@ test.describe('screens', () => {
         await reach(name);
         await clearOfFigure(name);
       }
-      await expect(page.getByRole('link', { name: '← Back to your house' })).toBeInViewport({
+      await expect(page.getByRole('link', { name: '← Back to the square' })).toBeInViewport({
         ratio: 1,
       });
     }
@@ -901,7 +901,6 @@ const FEET = [
   [10, 0],
   [11, 0],
 ] as const;
-const PREVIEW_LINE = 'This is a preview: changes here aren’t saved yet.';
 
 async function enterRoof(page: Page) {
   const start = button(page, 'Decorate');
@@ -960,7 +959,6 @@ test.describe('Decorate up there', () => {
       await enterRoof(page);
       await focusKept(page);
       await expect(heading(page, 'Your roof')).toBeAttached();
-      await expect(page.getByText(PREVIEW_LINE, { exact: true })).toBeVisible();
       await expect(region(page).getByRole('heading', { name: 'In the tray' })).toBeVisible();
       await expect(scene(page).locator('image[href*="/roof-"]')).toBeVisible();
       await expect(scene(page).locator('image[href*="walls-"]')).toHaveCount(0);
@@ -1118,8 +1116,8 @@ test.describe('Decorate up there', () => {
     await leaveBy(page, 'Cancel');
     await stands(page, 'home-chair', [8, 3]);
 
-    await page.getByRole('link', { name: '← Back to your house' }).click();
-    await expect(page.locator('.room__stage')).toBeVisible();
+    await page.getByRole('link', { name: '← Back to the square' }).click();
+    await expect(page).toHaveURL(/\/$/);
     await page.goBack();
     await arrivedIn(page, 'home');
     await climbUp(page);

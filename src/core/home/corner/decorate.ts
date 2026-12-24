@@ -1,12 +1,11 @@
 // Decorating seen from the corner (#1025, #1027): the rules of decorate.ts and layout.ts, with a
 // wall place reached by the diamond at its foot. Pure.
-import { floorAt, wallAt } from '../decorate.ts';
+import { floorAt, ownedPieces, wallAt } from '../decorate.ts';
 import {
   cellsOf,
   isFloor,
   ROOM,
   slotsOf,
-  standCells,
   type Facing,
   type Layout,
   type PieceDef,
@@ -53,8 +52,14 @@ export function cellsUnder(p: Placed, def: PieceDef): Cell[] {
   });
 }
 
-/** An alias CornerDecorate still imports (#1029, step 2). */
-export const cornerStands = standCells;
+/**
+ * With the roof unread there is no telling what stands up there: every piece that may, and isn’t
+ * downstairs, is kept out of the room’s tray.
+ */
+export function maybeUpThere(owned: readonly string[], downstairs: Layout): string[] {
+  const here = new Set(downstairs.pieces.map((p) => p.id));
+  return [...ownedPieces(owned, 'roof').keys()].filter((id) => !here.has(id));
+}
 
 /** A wall place's own name: which wall, which place along it, and what hangs there. */
 export function wallName(layout: Layout, slot: number): string {

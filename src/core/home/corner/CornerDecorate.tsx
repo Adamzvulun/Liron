@@ -1,6 +1,6 @@
 // Decorating from the corner (#1025, #1027): today's Decorate (useDecorating) on the floor of
 // diamonds of the room or the roof (places.ts). A diamond is a button; a drag moves the view and never sets a piece down.
-// It is a preview and saves nothing until #1029.
+// Done saves the room, and Decorate stays open until the save has landed.
 import {
   useEffect,
   useRef,
@@ -32,7 +32,7 @@ import { SampleMark, SampleNote } from '../sampleMark.tsx';
 import { StylePickers } from '../StylePickers.tsx';
 import { cap, holding, the, useDecorating } from '../useDecorating.ts';
 import { DEFS, STEPS } from '../uses.ts';
-import { cellName, cellsUnder, cornerStands, footOf, placeAt, wallName } from './decorate.ts';
+import { cellName, cellsUnder, footOf, placeAt, wallName } from './decorate.ts';
 import { cellAt, floorPoint, HALF_H, HALF_W } from './grid.ts';
 import { artOf, pieceAt } from './hit.ts';
 import { roomScene, TOP, type Drawn } from './pictures.ts';
@@ -151,6 +151,7 @@ export function CornerDecorate({
   elsewhere,
   pictures,
   picture: load,
+  onSave,
   onDone,
   onCancel,
   samples = [],
@@ -167,6 +168,8 @@ export function CornerDecorate({
   /** The walking room's: each picture's address, in or failed, and what to set on its image. */
   pictures: Readonly<Record<string, boolean>>;
   picture: (href: string) => SVGProps<SVGImageElement>;
+  /** Saves the room (§6); it rejects when it couldn’t. */
+  onSave: (layout: Layout) => Promise<void>;
   onDone: (layout: Layout) => void;
   onCancel: () => void;
 }) {
@@ -186,9 +189,10 @@ export function CornerDecorate({
     where,
     elsewhere,
     room: place.room,
-    stands: cornerStands,
   });
   const { held, draft } = d;
+  const [saving, setSaving] = useState(false);
+  const doneButton = useRef<HTMLButtonElement>(null);
   const wallHeld = held?.def.place === 'wall' ? held.def : null;
   const room = useRef<HTMLDivElement>(null);
   const tray = useRef<HTMLDivElement>(null);
@@ -223,7 +227,7 @@ export function CornerDecorate({
 
   // Where the focus goes once a control it was on is gone: the diamond, a piece in the tray, or
   // a wall place the held piece can go to.
-  const next = useRef<'cell' | 'place' | { tray: string } | null>(null);
+  const next = useRef<'cell' | 'place' | 'done' | { tray: string } | null>(null);
   const line = useRef<HTMLParagraphElement>(null);
   const shown = useRef<readonly unknown[]>([d.say, held, told]);
   /** Scrolls the controls from their top to the line: the buttons above it stay where they fit. */
@@ -239,6 +243,7 @@ export function CornerDecorate({
     const to = next.current;
     next.current = null;
     if (to === 'cell') diamond(cursor)?.focus();
+    if (to === 'done') doneButton.current?.focus({ preventScroll: true });
     const now = [d.say, held, told];
     if (now.some((v, i) => v !== shown.current[i])) {
       shown.current = now;
@@ -453,6 +458,20 @@ export function CornerDecorate({
     next.current = { tray: held.def.id };
     d.store();
   };
+  const save = async (room: Layout) => {
+    setSaving(true);
+    try {
+      await onSave(room);
+    } catch (error) {
+      console.warn('The room couldn’t be saved.', error);
+      setSaving(false);
+      // Done was disabled meanwhile, which drops its focus.
+      next.current = 'done';
+      tell(`Couldn’t save your ${place.word}. Try again in a moment.`);
+      return;
+    }
+    onDone(room);
+  };
   const marked = held?.at ? cellsUnder(held.at, held.def) : [];
   // The wall places under a held wall piece, drawn stronger.
   const under =
@@ -495,7 +514,7 @@ export function CornerDecorate({
       }}
     >
       <div className="deco__head">
-        <BackLink href="/house">← Back to your house</BackLink>
+        <BackLink href="/">← Back to the square</BackLink>
         <h1 className="deco__title">{place.title}</h1>
       </div>
       <div className="deco__body">
@@ -652,21 +671,23 @@ export function CornerDecorate({
         <section className="deco__side" aria-label="Decorate">
           <div className="deco__actions">
             <Button
+              ref={doneButton}
+              disabled={saving}
               onClick={(e) => {
                 const done = first(e) && d.finish();
-                if (done) onDone(done);
+                if (done) void save(done);
               }}
             >
-              Done
+              {saving ? 'Saving…' : 'Done'}
             </Button>
-            <Button kind="plain" onClick={(e) => first(e) && onCancel()}>
+            <Button kind="plain" disabled={saving} onClick={(e) => first(e) && onCancel()}>
               Cancel
             </Button>
           </div>
           {lost && (
             <p className="deco__say" role="alert">
               The {place.word}’s pictures couldn’t be loaded. Check your connection.{' '}
-              <Reload calm="Reloading clears this preview." />
+              <Reload calm="Reloading loses your changes." />
             </p>
           )}
           <div className="deco__actions deco__actions--piece">
@@ -692,7 +713,6 @@ export function CornerDecorate({
               ? TAKEN
               : d.say || (!held && 'Tap a piece to pick it up.')}
           </p>
-          <p className="deco__preview">This is a preview: changes here aren’t saved yet.</p>
           {/* Scrolls by itself, so the tray keeps its place while the line above is shown. */}
           <div className="deco__more">
             <StylePickers styles={d.styles} draft={draft} onPick={d.setStyle} samples={samples} />

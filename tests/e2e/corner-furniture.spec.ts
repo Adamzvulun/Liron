@@ -335,8 +335,8 @@ test('the starter room shows its nine pieces, each on its own squares, the lante
   await inOrder(page, STARTER);
   await expect(page.getByRole('alert')).toHaveCount(0);
   // Out to the house and back again: the room is furnished as before.
-  await page.getByRole('link', { name: '← Back to your house' }).click();
-  await expect(page.locator('.room__stage')).toBeVisible();
+  await page.getByRole('link', { name: '← Back to the square' }).click();
+  await expect(page).toHaveURL(/\/$/);
   await page.goBack();
   await furnished(page, STARTER);
   await expect(piece(page, 'home:lantern')).toHaveAttribute('data-state', 'lit');
@@ -687,7 +687,7 @@ test('on a very short screen, text at 200%, the way back is whole and Reload can
   await page.goto('/house?view=corner');
   await expect(page.getByRole('alert')).toContainText(says);
   await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-  const back = page.getByRole('link', { name: '← Back to your house' });
+  const back = page.getByRole('link', { name: '← Back to the square' });
   await expect(back).toBeInViewport({ ratio: 1 });
   expect(
     await back.evaluate((el) => el.scrollHeight - el.clientHeight),

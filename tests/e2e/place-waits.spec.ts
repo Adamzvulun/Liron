@@ -304,7 +304,7 @@ test.describe('a place that keeps you waiting (#1204)', () => {
     await again(page).click({ trial: true });
     await page.setViewportSize({ width: 320, height: 640 });
     await page.addStyleTag({ content: ':root { font-size: 225% !important; }' });
-    await page.getByRole('link', { name: 'Back to your house' }).click({ trial: true });
+    await page.getByRole('link', { name: 'Back to the square' }).click({ trial: true });
     await page.evaluate(() => Object.assign(window, { stayed: true }));
     hold.open();
     await again(page).click({ timeout: 5_000 });
@@ -331,6 +331,6 @@ test.describe('a place that keeps you waiting (#1204)', () => {
     await expect(ways).toBeInViewport({ ratio: 1 });
     // A trial click fails if anything lies over it.
     await ways.click({ trial: true, timeout: 5_000 });
-    await page.getByRole('link', { name: 'Back to your house' }).click({ trial: true });
+    await page.getByRole('link', { name: 'Back to the square' }).click({ trial: true });
   });
 });

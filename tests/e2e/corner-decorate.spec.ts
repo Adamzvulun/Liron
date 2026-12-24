@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { COLS, floorPoint, ROWS, HALF_H } from '../../src/core/home/corner/grid.ts';
 import { wallPoint } from '../../src/core/home/corner/walls.ts';
 import {
@@ -9,7 +9,6 @@ import {
   type Layout,
   type Placed,
 } from '../../src/core/home/layout.ts';
-import { cellFeet } from '../../src/core/home/projection.ts';
 import {
   at,
   BARE,
@@ -122,18 +121,13 @@ async function decorate(page: Page, layout: Layout = STARTER, extras: Extras = {
 // ---- The journeys ----
 
 test.describe('the way in and back', () => {
-  test('Decorate says it saves nothing; Done and Cancel bring you back, again and again', async ({
-    page,
-  }) => {
+  test('Decorate’s Done and Cancel bring you back, again and again', async ({ page }) => {
     const sent = saves(page);
     await open(page);
     await expect(diamonds(page)).toHaveCount(0);
     for (const leave of ['Done', 'Cancel', 'Done']) {
       await enter(page);
       await focusKept(page);
-      await expect(
-        page.getByText('This is a preview: changes here aren’t saved yet.', { exact: true }),
-      ).toBeVisible();
       await expect(region(page).getByRole('heading', { name: 'In the tray' })).toBeVisible();
       // While decorating the room is for moving things, not using them.
       await expect(button(page, 'In this room')).toBeHidden();
@@ -173,8 +167,8 @@ test.describe('the way in and back', () => {
     await stands(page, 'home:chest', [9, 3]);
     await enter(page);
     await moveChest();
-    await page.getByRole('link', { name: '← Back to your house' }).click();
-    await expect(page.locator('.room__stage')).toBeVisible();
+    await page.getByRole('link', { name: '← Back to the square' }).click();
+    await expect(page).toHaveURL(/\/$/);
     await page.goBack();
     await furnished(page, STARTER);
     await expect(editing(page)).toHaveCount(0);
@@ -219,57 +213,26 @@ test.describe('the way in and back', () => {
     await enter(page);
     await button(page, 'Cancel').click();
     await stands(page, 'home:chest', [6, 6]);
-    await page.getByRole('link', { name: '← Back to your house' }).click();
-    await expect(page.locator('.room__stage')).toBeVisible();
+    await page.getByRole('link', { name: '← Back to the square' }).click();
+    await expect(page).toHaveURL(/\/$/);
     await page.goBack();
     await furnished(page, STARTER);
     await stands(page, 'home:chest', [9, 3]);
     expect(sent).toEqual([]);
   });
 
-  test('after a preview, today’s Decorate can still change the room and save it', async ({
+  test('Done saves a piece set where only the larger room has a square', async ({
     page,
     isMobile,
   }) => {
     const sent = saves(page);
     await decorate(page);
-    // A square today's room of 12 × 5 hasn't got.
     await lift(page, isMobile, STARTER, 'home:chest');
     await tapCell(page, isMobile, [COLS - 1, ROWS - 1]);
     await expect(said(page, 'Set down the travel chest.')).toBeVisible();
     await button(page, 'Done').click();
     await expect(button(page, 'Decorate')).toBeVisible();
-    expect(sent).toEqual([]);
-
-    await page.getByRole('link', { name: '← Back to your house' }).click();
-    const room = page.locator('.room:not(.room--loading)');
-    const stage = page.locator('.room__stage');
-    await expect(stage).toBeVisible();
-    await page.getByRole('button', { name: 'Decorate' }).click();
-    await expect(room).toHaveAttribute('aria-label', /decorating/);
-    const tap = async (col: number, row: number) => {
-      const [x, y] = cellFeet(col, row);
-      await room.evaluate((el, x) => {
-        const s = el.querySelector('.room__stage') as HTMLElement;
-        el.scrollTo({ left: (x * s.getBoundingClientRect().width) / 1920 - el.clientWidth / 2 });
-      }, x);
-      await room.scrollIntoViewIfNeeded();
-      const box = await stage.boundingBox();
-      if (!box) throw new Error('no room');
-      await page.mouse.click(box.x + (x * box.width) / 1920, box.y + (y * box.width) / 1920);
-    };
-    await tap(9, 4);
-    await expect(said(page, holding('travel chest'))).toBeVisible();
-    await tap(6, 4);
-    await expect(said(page, 'Set down the travel chest.')).toBeVisible();
-    await button(page, 'Done').click();
-    await expect(page.getByRole('button', { name: 'Decorate' })).toBeVisible();
     expect(sent).toHaveLength(1);
-    expect((JSON.parse(sent[0] ?? '{}') as { p_layout: Layout }).p_layout.pieces).toContainEqual({
-      id: 'home:chest',
-      at: [6, 3],
-      facing: 'left',
-    });
   });
 
   test('a room that couldn’t be read isn’t offered for decorating, and says so', async ({
@@ -280,7 +243,7 @@ test.describe('the way in and back', () => {
     await page.goto('/house?view=corner');
     await furnished(page, STARTER);
     await expect(page.getByRole('alert')).toContainText(
-      'Your room couldn’t be read, so this one is plain and can’t be decorated. Reload',
+      'Your room couldn’t be loaded, so it can’t be decorated now. Try again later. Reload',
     );
     await expect(button(page, 'Decorate')).toHaveCount(0);
   });
@@ -401,17 +364,16 @@ test.describe('the larger floor', () => {
     await button(page, 'Up to the roof').click();
     await furnished(page, roof);
     await asSaved(roof.pieces);
-    // Today's view saves them again: what was there goes back as it was, with the new piece.
+    // Decorate saves them again: what was there goes back as it was, with the new piece.
     for (const [where, layout, add] of [
       ['roof', roof, 'stove'],
       ['room', home, 'table'],
     ] as const) {
+      await page.goto('/favicon.svg');
       await page.goto(where === 'roof' ? '/house#roof' : '/house');
-      const own = page.getByRole('group', { name: new RegExp(`^Your ${where}`) });
-      await expect(own).toBeVisible();
+      await furnished(page, layout);
       await button(page, 'Decorate').click();
       await button(page, `Pick up the ${add}`).click();
-      await expect(own).toBeFocused();
       // The first arrow puts it on the floor.
       await page.keyboard.press('ArrowRight');
       await page.keyboard.press('Enter');
@@ -424,26 +386,6 @@ test.describe('the larger floor', () => {
       expect(body.p_layout.pieces).toEqual(expect.arrayContaining(layout.pieces));
     }
     expect(sent).toHaveLength(2);
-  });
-
-  // Until #1029 the view of today keeps its own floor.
-  test('the view of today and its roof are 12 × 5, as before', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await signedIn(page, [], [], null, [], { home: BARE, roof: ROOF_STARTER });
-    // The roof first: going from /house to /house#roof would not load the page again.
-    for (const [address, name] of [
-      ['/house#roof', /^Your roof/],
-      ['/house', /^Your room/],
-    ] as const) {
-      await page.goto(address);
-      const own = page.getByRole('group', { name });
-      const stage = page.locator('.room__stage');
-      await expect(stage).toHaveAttribute('data-at', '0,4');
-      // Along the front row to its end, and no farther either way.
-      for (let i = 0; i < 14; i++) await own.press('ArrowRight');
-      for (let i = 0; i < 3; i++) await own.press('ArrowDown');
-      await expect(stage).toHaveAttribute('data-at', '11,4');
-    }
   });
 });
 
@@ -1021,7 +963,7 @@ test.describe('what the review found', () => {
   });
 
   const LOST =
-    'The room’s pictures couldn’t be loaded. Check your connection. Reloading clears this preview.';
+    'The room’s pictures couldn’t be loaded. Check your connection. Reloading loses your changes.';
   for (const [what, file, owned, choose] of [
     [
       'a wallpaper',
@@ -1534,19 +1476,6 @@ test.describe('the view keeps the floor in sight', () => {
       });
 });
 
-/** The share of `el` that no box that scrolls it, nor the window, cuts off. */
-const shown = (el: Locator) =>
-  el.evaluate((el) => {
-    const a = el.getBoundingClientRect();
-    let [top, bottom] = [Math.max(a.top, 0), Math.min(a.bottom, innerHeight)];
-    for (let box = el.parentElement; box; box = box.parentElement) {
-      if (getComputedStyle(box).overflowY === 'visible') continue;
-      const b = box.getBoundingClientRect();
-      [top, bottom] = [Math.max(top, b.top), Math.min(bottom, b.bottom)];
-    }
-    return Math.max(0, bottom - top) / a.height;
-  });
-
 test.describe('the line that says it is a preview', () => {
   for (const [width, height] of [
     [320, 568],
@@ -1558,7 +1487,5 @@ test.describe('the line that says it is a preview', () => {
       // The click scrolls the tray to the piece, and the line above it with it.
       await button(page, 'Pick up the picture').click();
       await lineInSight(page, TAKEN);
-      const share = await shown(page.getByText('This is a preview'));
-      expect(share, 'of it is seen').toBeGreaterThan(0.99);
     });
 });

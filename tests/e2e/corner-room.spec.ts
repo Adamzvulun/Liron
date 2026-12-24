@@ -121,9 +121,9 @@ test('there is no layer for the room, and the way back leads to the house', asyn
       }),
     ),
   ).toEqual([]);
-  await page.getByRole('link', { name: '← Back to your house' }).click();
+  await page.getByRole('link', { name: '← Back to the square' }).click();
   await expect(page).toHaveURL(/\/house$/);
-  await expect(page.locator('.room__stage')).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test('a room that can’t be read says so over the plain one, with a way to try again', async ({
@@ -137,7 +137,7 @@ test('a room that can’t be read says so over the plain one, with a way to try 
   const images = scene(page).locator('> image');
   await expect(images.nth(0)).toHaveAttribute('href', /floor-planks/);
   await expect(images.nth(1)).toHaveAttribute('href', /walls-plaster/);
-  await expect(page.getByRole('alert')).toContainText('Your room couldn’t be read');
+  await expect(page.getByRole('alert')).toContainText('Your room couldn’t be loaded');
   await page.unroute('**/rest/v1/rpc/my_home');
   await page.getByRole('button', { name: 'Reload' }).click();
   await expect(scene(page)).toBeVisible();
@@ -151,7 +151,7 @@ for (const part of ['walls', 'floor']) {
     await expect(page.getByRole('alert')).toContainText('The room’s pictures couldn’t be loaded.');
     await expect(scene(page).locator('> image').nth(2)).toHaveAttribute('visibility', 'hidden');
     await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
-    await page.getByRole('link', { name: '← Back to your house' }).click();
+    await page.getByRole('link', { name: '← Back to the square' }).click();
     await expect(page).toHaveURL(/\/house$/);
   });
 }
@@ -395,7 +395,7 @@ test('records that can’t be read are said, with a way to try again', async ({ 
   test.setTimeout(60_000);
   await signedIn(page);
   await page.route('**/rest/v1/**', (route) => route.fulfill({ status: 503, body: '' }));
-  await page.goto('/house?view=corner');
+  await page.goto('/house');
   await expect(page.getByRole('alert')).toContainText('Your records couldn’t be read.', {
     timeout: 30_000,
   });

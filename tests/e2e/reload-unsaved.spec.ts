@@ -62,7 +62,7 @@ const WHERE: Where[] = [
     breaks: (page) =>
       page.route(rpc('my_home'), (route) => route.fulfill({ status: 500, json: {} })),
     path: '/house?view=corner',
-    alert: /Your room couldn’t be read/,
+    alert: /Your room couldn’t be loaded/,
     warning: UNSAVED,
   },
 ];

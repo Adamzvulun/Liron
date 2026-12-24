@@ -25,7 +25,7 @@ import type { Rounds } from './fellowship/Arena.tsx';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
 import { Link } from './Link.tsx';
-import { navigate, usePath, useSearch } from './router.ts';
+import { navigate, usePath } from './router.ts';
 import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
@@ -126,7 +126,6 @@ const PartyFeed = lazy(() => views().then((m) => ({ default: m.PartyFeed })));
 const ChestShelf = lazy(() => views().then((m) => ({ default: m.ChestShelf })));
 const HouseBackdrop = lazy(() => views().then((m) => ({ default: m.HouseBackdrop })));
 const CornerHouse = lazy(() => views().then((m) => ({ default: m.CornerHouse })));
-const HouseRoom = lazy(() => views().then((m) => ({ default: m.HouseRoom })));
 const MarketBackdrop = lazy(() => views().then((m) => ({ default: m.MarketBackdrop })));
 const BoardBackdrop = lazy(() => views().then((m) => ({ default: m.BoardBackdrop })));
 const TogetherQuest = lazy(() => views().then((m) => ({ default: m.TogetherQuest })));
@@ -464,7 +463,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     [userId, myName],
   );
   const path = usePath();
-  const query = useSearch();
   // Asked once a session (ADR 0067); /admin opens the sheet for a listed account only.
   const listed = useAdminListed(supabase);
   const [keeperOpened, setKeeperOpened] = useState(false);
@@ -837,14 +835,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       />
     ),
   });
-  // Your House from the corner (#1015), until it takes the house's place (#1029).
-  // While the profile is on its way it waits, so the old house isn't shown first; if the records
-  // can't be read, the old house says so.
-  if (
-    place === 'house' &&
-    (state.profile || !state.error) &&
-    new URLSearchParams(query).get('view') === 'corner'
-  ) {
+  // Your House, seen from the corner (#1015). If the records can't be read at all, the place
+  // screen below says so.
+  if (place === 'house' && (state.profile || !state.error)) {
     const opening = (of: 'code' | 'answer') => (
       <PlaceWait key={of} of={of} className="place__loading">
         Opening the doors…
@@ -852,11 +845,26 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     );
     return (
       <>
-        <PlaceBoundary key="corner">
+        <PlaceBoundary key="house">
           <Suspense fallback={opening('code')}>
             {state.profile ? (
               <GuideContext.Provider value={memory}>
                 <CornerHouse
+                  onSave={saveHome}
+                  notice={
+                    <>
+                      {state.error && (
+                        <p className="place__loading corner__failed" role="alert">
+                          Your records couldn’t be read. Check your connection. <Reload />
+                        </p>
+                      )}
+                      <QuietBoundary>
+                        <Suspense fallback={null}>
+                          <PlaceCard place="house" />
+                        </Suspense>
+                      </QuietBoundary>
+                    </>
+                  }
                   gems={state.wallet?.gems ?? null}
                   onOpenRoof={store ? openRoof : undefined}
                   live={live}
@@ -988,34 +996,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
               {place === 'house' && (
                 <Suspense fallback={null}>
                   <HouseBackdrop />
-                </Suspense>
-              )}
-              {place === 'house' && !state.profile && !state.error && (
-                <PlaceWait of="answer" className="place__loading" quiet>
-                  Opening the doors…
-                </PlaceWait>
-              )}
-              {place === 'house' && state.profile && (
-                <Suspense
-                  fallback={
-                    <PlaceWait of="code" className="place__loading">
-                      Opening the doors…
-                    </PlaceWait>
-                  }
-                >
-                  <HouseRoom
-                    onLoad={readRoom}
-                    onSave={saveHome}
-                    onHeld={readHeld}
-                    gems={state.wallet?.gems ?? null}
-                    onOpenRoof={store ? openRoof : undefined}
-                    live={live}
-                    company={company}
-                    owned={forRooms(state.profile)}
-                    samples={marksFor(state.profile)}
-                    look={state.profile.avatar}
-                    panels={housePanels(state.profile)}
-                  />
                 </Suspense>
               )}
             </PlaceBoundary>

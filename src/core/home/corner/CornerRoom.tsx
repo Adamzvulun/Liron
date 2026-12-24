@@ -130,6 +130,9 @@ const drawnAs = ({ at, side, flip, pet, moving }: Pose) => ({
 export function CornerRoom({
   where = 'home',
   elsewhere = null,
+  onSave,
+  onReread,
+  notice,
   onDecorated,
   onDecorate,
   over,
@@ -156,6 +159,12 @@ export function CornerRoom({
   /** What is in the player's other room. Without it there is no Decorate: null while it is being
    * read, 'unread' when it can't be, which is said here. */
   elsewhere?: readonly string[] | 'unread' | null;
+  /** Saves a decorated room (§6). */
+  onSave?: (room: Layout, where: RoomId) => Promise<void>;
+  /** A round with samples was saved: read the rooms again (#1249). */
+  onReread?: () => void;
+  /** Lines and cards of the app's own, under the room: it covers none of them. */
+  notice?: ReactNode;
   /** Decorate was pressed. */
   onDecorate?: () => void;
   /** The room as Decorate left it, to be shown again after a climb. */
@@ -232,7 +241,8 @@ export function CornerRoom({
     extras ? undefined : onNotes,
     extras ? undefined : onTrophies,
   );
-  const { held, mail } = extras ?? own;
+  const { held, mail, saved } = extras ?? own;
+  const [cozier, setCozier] = useState('');
 
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -377,7 +387,7 @@ export function CornerRoom({
   const [lit, setLit] = useState(true);
   const { open, openPanel, closePanel } = usePanels(panels);
   const [say, setSay] = useState('');
-  const [noted, hushNoted] = useTold(note ?? '', decorating);
+  const [noted, hushNoted] = useTold([cozier, note].filter(Boolean).join(' '), decorating);
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(hush.current), []);
   const tell = (line: string) => {
@@ -516,13 +526,18 @@ export function CornerRoom({
     then.current = null;
     walk.current = arrive(walk.current);
     setListed(false);
+    setCozier('');
     onDecorate?.();
     setDecorating(true);
   };
-  /** The changed room stays on screen until you leave; furniture may stand where you stood. */
+  /** The saved room is on screen; furniture may stand where you stood. */
   const decorated = (room: Layout) => {
     setLayout(room);
     onDecorated?.(room);
+    // Nothing set out on a sample roof is saved, so none of it counts.
+    if (!sampleRoof) setCozier(saved(room, samples ?? []));
+    // Samples taken away while it saved are not put back by it.
+    if (samples?.length || sampleRoof) onReread?.();
     walk.current = standing(door);
     turned.current = null;
     sit(null);
@@ -703,6 +718,7 @@ export function CornerRoom({
         samples={samples}
         sampleRoof={sampleRoof}
         elsewhere={elsewhere}
+        onSave={async (room) => onSave?.(room, where)}
         pictures={pictures}
         picture={picture}
         onDone={decorated}
@@ -730,8 +746,8 @@ export function CornerRoom({
         </h1>
         {/* The ways out, top left: the stairs under the way back, so the right side stays short. */}
         <div ref={ways} className="corner__ways">
-          <BackLink className="corner__back" href="/house">
-            ← Back to your house
+          <BackLink className="corner__back" href={visiting ? '/house' : '/'}>
+            {visiting ? '← Back to your house' : '← Back to the square'}
           </BackLink>
           {!(lost || unread) && more}
         </div>
@@ -849,12 +865,13 @@ export function CornerRoom({
         )}
         {/* Laid out only while a failure’s line shows: then all of this is under the room. */}
         <div className="corner__foot">
+          {notice}
           {(lost || unread) && (
             <p className="place__loading corner__failed" role="alert">
               {lost
                 ? `The ${place.word}’s pictures couldn’t be loaded. Check your connection.`
                 : unreadHere
-                  ? 'Your room couldn’t be read, so this one is plain and can’t be decorated.'
+                  ? 'Your room couldn’t be loaded, so it can’t be decorated now. Try again later.'
                   : 'Your room couldn’t be read, so the roof can’t be decorated.'}{' '}
               <Reload warning={warning} />
             </p>
@@ -912,7 +929,7 @@ export function CornerRoom({
                     </li>
                   ))}
                 </ul>
-                {cozy && (
+                {cozy && !sampleRoof && (
                   <p className="corner__next">
                     {/* With very large text the line at the foot gives way (corner-room.css). */}
                     Coziness now: {cozy.tier.name}. {cozy.next && toSetOut(cozy.next)}
@@ -928,7 +945,9 @@ export function CornerRoom({
             </p>
             {/* Nothing set out on a sample roof counts, so it takes the coziness line's place. */}
             {sampleRoof ? (
-              <p className="room-cozy__line">Sample roof. It isn’t open yet.</p>
+              <p className="room-cozy__line">
+                Sample roof. It isn’t open yet: what you set out here stays on this device.
+              </p>
             ) : (
               held !== null && <Cozy n={held} />
             )}

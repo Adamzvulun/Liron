@@ -15,7 +15,6 @@ import {
   type Placed,
   type Room,
   type RoomId,
-  type standCells,
 } from './layout.ts';
 import type { Cell } from './path.ts';
 
@@ -52,8 +51,6 @@ export function useDecorating({
   elsewhere?: readonly string[];
   /** The floor's size here, if not the saved room's own (the corner view's is larger). */
   room?: Room;
-  /** Unused: CornerDecorate still passes it. Goes with `cornerStands` (#1029, step 2). */
-  stands?: typeof standCells;
 }) {
   const mine = useMemo(() => ownedPieces(owned, where), [owned, where]);
   const styles = useMemo(() => ownedStyles(owned, ROOMS[where]), [owned, where]);

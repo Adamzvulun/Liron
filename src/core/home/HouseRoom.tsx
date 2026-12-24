@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Look } from '../avatar/looks.ts';
 import { parseLayout, STARTER, type Layout, type RoomId } from './layout.ts';
-import { coziness, withHeld } from './cozy.ts';
+import { cozierAfter } from './cozy.ts';
 import { Decorate } from './Decorate.tsx';
 import { companyLine, useCompany, type Company, type LiveApi } from './live.ts';
 import { Cozy, PanelDialog } from './panels.tsx';
@@ -138,20 +138,9 @@ export function HouseRoom({
             // Saved: the database added what the room now holds, so count it here too.
             // Nothing set out on a sample roof is saved, so none of it counts.
             if (held && !(where === 'roof' && climbs.sample)) {
-              // What the database holds already stays, sample or not.
-              const now = withHeld(held, l).filter(
-                (h) => held.includes(h) || !samples.includes(h.replace(':', '-')),
-              );
-              if (now.length > held.length) {
-                const was = coziness(held.length).tier;
-                const is = coziness(now.length).tier;
-                setCozier(
-                  is.at > was.at
-                    ? `Your room is cozier: ${is.name}.`
-                    : 'Your room is a little cozier.',
-                );
-              }
-              setHeld(now);
+              const now = cozierAfter(held, l, samples);
+              if (now.line) setCozier(now.line);
+              setHeld(now.held);
             }
           }}
           onCancel={() => setDecorating(false)}

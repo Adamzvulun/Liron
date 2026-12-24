@@ -533,8 +533,8 @@ test.describe('the lantern and looking', () => {
     await on();
     await pick(page, 'Lantern: light or put out');
     await out();
-    await page.getByRole('link', { name: '← Back to your house' }).click();
-    await expect(page.locator('.room__stage')).toBeVisible();
+    await page.getByRole('link', { name: '← Back to the square' }).click();
+    await expect(page).toHaveURL(/\/$/);
     await page.goBack();
     await furnished(page, STARTER);
     await on();
@@ -548,7 +548,7 @@ test.describe('the lantern and looking', () => {
   test('a piece that opens nothing says its line, each time', async ({ page, isMobile }) => {
     await open(page);
     await tapPiece(page, STARTER, 'home:picture');
-    await expect(said(page, 'The harbor at dawn.')).toBeVisible();
+    await expect(said(page, 'A map, with the way marked in red.')).toBeVisible();
     if (isMobile) await goTo(page, STARTER, [7, 4]);
     else await stopped(page);
     await tapPiece(page, STARTER, 'home:chest');
