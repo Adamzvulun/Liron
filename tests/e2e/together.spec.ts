@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn, TODAY, type Extras } from './fake-supabase.ts';
 
@@ -22,6 +23,9 @@ const withFriend = (more: NonNullable<Extras['fellowship']> = {}): Extras => ({
   gold: 130,
   fellowship: { friends: [friendCard(BASMA, 'Basma')], ...more },
 });
+
+/** A friends list takes no press for its first moment, as a second tap would land there. */
+const pastFirstMoment = (page: Page) => page.waitForTimeout(450);
 
 test.describe('together this week, on the Notice Board', () => {
   test('a player alone sees no quest and no league', async ({ page }) => {
@@ -76,6 +80,7 @@ test.describe('gifts', () => {
     await page.goto('/market');
     const tarboosh = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
     await tarboosh.getByRole('button', { name: 'Give to a friend' }).click();
+    await pastFirstMoment(page);
     const pick = tarboosh.getByRole('group', { name: 'Give Red tarboosh to a friend' });
     await expect(pick).toContainText('For 60 gold, to:');
     await pick.getByRole('button', { name: 'Basma' }).click();
@@ -95,6 +100,7 @@ test.describe('gifts', () => {
     await page.goto('/market');
     const tarboosh = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
     await tarboosh.getByRole('button', { name: 'Give to a friend' }).click();
+    await pastFirstMoment(page);
     await tarboosh.getByRole('button', { name: 'Basma' }).click();
     await expect(tarboosh.getByText('Basma already has it.')).toBeVisible();
   });

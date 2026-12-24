@@ -1,8 +1,12 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { DYES } from '../../src/core/avatar/looks.ts';
 import { ground, ratio } from './contrast.ts';
 import { expect, test } from './fixtures.ts';
-import { signedIn } from './fake-supabase.ts';
+import { friendCard, signedIn } from './fake-supabase.ts';
+
+const withFriend = (name = 'Basma') => ({
+  fellowship: { friends: [friendCard('00000000-0000-0000-0000-0000000000f1', name)] },
+});
 
 /** A wearable is the thing alone, no person in it, whole in its frame and large enough to see. */
 async function expectThing(page: Page, id: string) {
@@ -34,6 +38,20 @@ async function expectThing(page: Page, id: string) {
   expect(drawn.fills, `${id} is small in its frame`).toBeGreaterThan(0.5);
   expect(drawn.size, `${id} is too small to see`).toBeGreaterThan(40);
 }
+
+/** Where it stands on the screen. */
+const boxOf = async (of: Locator) => {
+  const box = await of.boundingBox();
+  if (!box) throw new Error('not on the screen');
+  return box;
+};
+
+/** A real touch on the phone, a mouse click on the computer. */
+const tapAt = (page: Page, isMobile: boolean, x: number, y: number) =>
+  isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+
+/** No press lands for a moment after a list opens or closes, or a gift: a second tap would. */
+const pastFirstMoment = (page: Page) => page.waitForTimeout(450);
 
 test.describe('the Market (#49)', () => {
   test('sells 5 wares; gold buys one, and it goes to the wardrobe', async ({ page, isMobile }) => {
@@ -242,17 +260,544 @@ test.describe('the Market (#49)', () => {
   }) => {
     test.skip(isMobile, 'a phone has one layout');
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await signedIn(page, [], [], null, [], { gold: 130 });
+    // A friend to give to, and too little gold for any ware: the tallest board (#1288).
+    await signedIn(page, [], [], null, [], withFriend());
     await page.goto('/market');
     await expect(page.locator('.market__ware')).toHaveCount(5);
-    // The lowest window that gets the big board, and the picture's own size.
-    for (const height of [880, 1080]) {
-      await page.setViewportSize({ width: 1920, height });
-      const board = await page.getByRole('region', { name: 'Today’s wares' }).boundingBox();
-      expect(board?.width).toBeGreaterThan(1520);
-      expect(board?.width).toBeLessThan(1610);
+    await expect(page.getByRole('button', { name: 'Give to a friend' })).toHaveCount(4);
+    // The lowest window that gets the big board, the picture's own size, and the narrowest.
+    for (const [width, height] of [
+      [1920, 880],
+      [1920, 1080],
+      [1600, 880],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      if (width === 1920) {
+        const board = await page.getByRole('region', { name: 'Today’s wares' }).boundingBox();
+        expect(board?.width).toBeGreaterThan(1520);
+        expect(board?.width).toBeLessThan(1610);
+      }
       await expect(page.getByText('New wares at dawn tomorrow.')).toBeInViewport({ ratio: 1 });
     }
+  });
+
+  test('a 25-letter friend name can be read whole, inside its ware’s column (#1288)', async ({
+    page,
+    isMobile,
+  }) => {
+    const name = 'Wolfeschlegelsteinhausenb';
+    await signedIn(page, [], [], null, [], { gold: 130, ...withFriend(name) });
+    // [width, height, text size in %].
+    const screens = isMobile
+      ? ([
+          [320, 640, 100],
+          [320, 640, 200],
+        ] as const)
+      : ([
+          [1280, 800, 100],
+          [1600, 880, 200],
+        ] as const);
+    for (const [width, height, text] of screens) {
+      const on = `${width} x ${height}, text at ${text}%`;
+      await page.setViewportSize({ width, height });
+      await page.goto('/market');
+      const opens = page.getByRole('button', { name: 'Give to a friend' });
+      await expect(opens).toHaveCount(4);
+      // 200% text: the root is 112.5% of the browser's size, so twice that is 225%.
+      if (text === 200) await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+      await ware.getByRole('button', { name: 'Give to a friend' }).click();
+      await pastFirstMoment(page);
+      const friend = ware.getByRole('button', { name });
+      await expect(friend).toHaveText(name);
+      // Each line with the list open: how far past the ware's column it goes, and whether it is cut.
+      const fits = async (when: string) => {
+        const seen = await ware.evaluate((li) => {
+          const box = li.getBoundingClientRect();
+          const s = getComputedStyle(li);
+          const left = box.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft);
+          const right = box.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight);
+          const lines = '[role="group"] :is(p, button), [role="status"]:not(:empty)';
+          return [...li.querySelectorAll(lines)].map((el) => {
+            const at = el.getBoundingClientRect();
+            return {
+              words: el.textContent,
+              past: Math.round(Math.max(0, left - at.left, at.right - right)),
+              cut: el.scrollWidth > el.clientWidth + 1,
+            };
+          });
+        });
+        expect.soft(seen, when).toEqual(seen.map((each) => ({ ...each, past: 0, cut: false })));
+        expect
+          .soft(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+            `${when}: sideways`,
+          )
+          .toBeLessThanOrEqual(width);
+      };
+      await fits(on);
+      // The list stays open after a gift, and says the name once more.
+      await friend.click();
+      await expect(ware.getByText(`Red tarboosh is on its way to ${name}.`)).toBeVisible();
+      await fits(`${on}, given`);
+    }
+  });
+
+  test('the friends list takes the keyboard, and Cancel or Escape closes it (#1288)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    const open = ware.getByRole('button', { name: 'Give to a friend' });
+    const list = ware.getByRole('group', { name: 'Give Red tarboosh to a friend' });
+    const cancel = ware.getByRole('button', { name: 'Cancel', exact: true });
+    const openByKey = async () => {
+      await page.keyboard.press('Enter');
+      await expect(list).toBeVisible();
+      await expect
+        .poll(() => list.evaluate((el) => el.contains(document.activeElement)), {
+          message: 'the keyboard is not in the friends list',
+        })
+        .toBe(true);
+    };
+    const closed = async () => {
+      await expect(list).toHaveCount(0);
+      await expect(open).toBeFocused();
+      await expect(page).toHaveURL(/\/market$/);
+    };
+
+    await open.focus();
+    await openByKey();
+    await page.keyboard.press('Escape');
+    await closed();
+
+    await openByKey();
+    await cancel.focus();
+    await page.keyboard.press('Enter');
+    await closed();
+
+    // A click on the list's words keeps the keyboard in it.
+    await open.click();
+    await pastFirstMoment(page);
+    await list.getByText('For 60 gold, to:').click();
+    await page.keyboard.press('Escape');
+    await closed();
+
+    // By finger or mouse.
+    await open.click();
+    await pastFirstMoment(page);
+    await cancel.click();
+    await closed();
+
+    // After a gift, with nobody left to pick, it still closes and opens.
+    await openByKey();
+    await list.getByRole('button', { name: 'Basma' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await closed();
+    await openByKey();
+    await page.keyboard.press('Escape');
+    await closed();
+  });
+
+  test('Cancel comes back to “Give to a friend” when the gold ran short (#1288)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, [], { gold: 100, ...withFriend() });
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    const open = ware.getByRole('button', { name: 'Give to a friend' });
+    await open.click();
+    await pastFirstMoment(page);
+    await ware.getByRole('button', { name: 'Basma' }).click();
+    await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+    await pastFirstMoment(page);
+    await ware.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(open).toBeFocused();
+    await expect(open).toHaveAttribute('aria-disabled', 'true');
+    await page.keyboard.press('Enter');
+    await expect(ware.getByRole('group')).toHaveCount(0);
+  });
+
+  test('a repeated Enter gives nothing away (#1288)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], {
+      gold: 500,
+      fellowship: {
+        friends: ['Basma', 'Karim'].map((n, i) =>
+          friendCard(`00000000-0000-0000-0000-0000000000f${i + 1}`, n),
+        ),
+      },
+    });
+    let gifts = 0;
+    page.on('request', (r) => void (r.url().endsWith('/rpc/give_item') && gifts++));
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    const list = ware.getByRole('group', { name: 'Give Red tarboosh to a friend' });
+    await ware.getByRole('button', { name: 'Give to a friend' }).focus();
+    // Held, or pressed twice: the second keydown lands on whatever took the focus.
+    await page.keyboard.down('Enter');
+    await expect(list).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(list).toBeFocused();
+    expect(gifts).toBe(0);
+
+    // Cancel comes first, then the friends.
+    await page.keyboard.press('Tab');
+    await expect(list.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(list.getByRole('button', { name: 'Basma' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+    await expect(list).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(list.getByRole('button', { name: 'Karim' })).toBeEnabled();
+    expect(gifts).toBe(1);
+  });
+
+  const threeFriends = {
+    friends: ['Basma', 'Karim', 'Dana'].map((n, i) =>
+      friendCard(`00000000-0000-0000-0000-0000000000f${i + 1}`, n),
+    ),
+  };
+
+  /** The calls that spend gold. */
+  const spending = (page: Page) => {
+    const calls: string[] = [];
+    page.on('request', (r) => {
+      if (/\/rpc\/(give_item|buy_item)$/.test(r.url())) calls.push(r.url());
+    });
+    return calls;
+  };
+
+  test('a double press on “Give to a friend” gives nothing (#1288)', async ({ page, isMobile }) => {
+    await page.setViewportSize(
+      isMobile ? { width: 320, height: 568 } : { width: 1280, height: 720 },
+    );
+    await signedIn(page, [], [], null, [], { gold: 500, fellowship: threeFriends });
+    const spent = spending(page);
+    // The middle, and the very bottom edge, which the open list's next line comes under.
+    for (const down of [0.5, 0.95]) {
+      await page.goto('/market');
+      const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+      const open = ware.getByRole('button', { name: 'Give to a friend' });
+      await open.scrollIntoViewIfNeeded();
+      const at = await boxOf(open);
+      const y = await page.evaluate(() => scrollY);
+      for (let tap = 0; tap < 2; tap++)
+        await tapAt(page, isMobile, at.x + at.width / 2, at.y + at.height * down);
+      // The second press may rest the focus on a button there, but presses nothing.
+      await expect(ware.getByRole('group')).toBeVisible();
+      expect(await page.evaluate(() => scrollY), 'the page moved under the pointer').toBe(y);
+      expect(spent).toEqual([]);
+    }
+  });
+
+  test('a double press on “Cancel” spends nothing and stays closed (#1288)', async ({
+    page,
+    isMobile,
+  }) => {
+    await signedIn(page, [], [], null, [], { gold: 500, fellowship: threeFriends });
+    const spent = spending(page);
+    const screens = isMobile ? [320, 390] : [1280];
+    for (const width of screens) {
+      await page.setViewportSize({ width, height: isMobile ? 844 : 720 });
+      await page.goto('/market');
+      // The first ware, and the last, at the page's end.
+      for (const name of ['Red tarboosh', 'Chair']) {
+        const ware = page.getByRole('listitem').filter({ hasText: name });
+        const open = ware.getByRole('button', { name: 'Give to a friend' });
+        await open.scrollIntoViewIfNeeded();
+        const was = await boxOf(open);
+        // The first moment of the list just closed holds for the whole board.
+        await pastFirstMoment(page);
+        await open.click();
+        await pastFirstMoment(page);
+        const cancel = ware.getByRole('button', { name: 'Cancel', exact: true });
+        const at = await boxOf(cancel);
+        const shared = {
+          x: Math.min(was.x + was.width, at.x + at.width) - Math.max(was.x, at.x),
+          y: Math.min(was.y + was.height, at.y + at.height) - Math.max(was.y, at.y),
+        };
+        expect(shared.x, `${width}: Cancel stands where the opener stood`).toBeGreaterThan(24);
+        expect(shared.y, `${width}: Cancel stands where the opener stood`).toBeGreaterThan(24);
+        for (let tap = 0; tap < 2; tap++)
+          await tapAt(page, isMobile, at.x + at.width / 2, at.y + at.height / 2);
+        await expect(ware.getByRole('group')).toHaveCount(0);
+        await expect(open, `${width} ${name}`).toBeFocused();
+        expect(spent).toEqual([]);
+      }
+    }
+  });
+
+  test('a friend can’t be pressed in the list’s first moment (#1288)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
+    const spent = spending(page);
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    await ware.getByRole('button', { name: 'Give to a friend' }).click();
+    await ware.getByRole('button', { name: 'Basma' }).click();
+    await expect(ware.getByRole('button', { name: 'Basma' })).toBeEnabled();
+    expect(spent).toEqual([]);
+  });
+
+  test('quick presses on “Cancel” at the page’s end buy nothing (#1288)', async ({
+    page,
+    isMobile,
+  }) => {
+    // Closing shortens the page: what is above comes down under the finger.
+    await page.setViewportSize(
+      isMobile ? { width: 320, height: 568 } : { width: 1280, height: 600 },
+    );
+    await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
+    const spent = spending(page);
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Chair' });
+    const open = ware.getByRole('button', { name: 'Give to a friend' });
+    await expect(open).toBeVisible();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await open.click();
+    await pastFirstMoment(page);
+    await page.evaluate(() => scrollBy(0, 50));
+    const at = await boxOf(ware.getByRole('button', { name: 'Cancel', exact: true }));
+    // Each less than the first moment after the one before it, the last well past it.
+    for (let tap = 0; tap < 3; tap++) {
+      if (tap) await page.waitForTimeout(300);
+      await tapAt(page, isMobile, at.x + at.width / 2, at.y + at.height / 2);
+    }
+    await expect(ware.getByRole('group')).toHaveCount(0);
+    expect(spent).toEqual([]);
+    await expect(page.getByText('500 gold', { exact: true })).toBeVisible();
+  });
+
+  test('the page holds still as a tap opens the list, wherever it is scrolled (#1288)', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.setViewportSize(
+      isMobile ? { width: 320, height: 568 } : { width: 1280, height: 600 },
+    );
+    await signedIn(page, [], [], null, [], { gold: 1000, fellowship: threeFriends });
+    const spent = spending(page);
+    // [ware, how far from the screen's top its opener stands; null: the page's end].
+    for (const [name, top] of [
+      ['Indigo dye', null],
+      ['Red tarboosh', 40],
+      ['Scholar’s robe', 40],
+    ] as const) {
+      await page.goto('/market');
+      const ware = page.getByRole('listitem').filter({ hasText: name.split('’')[0] });
+      const open = ware.getByRole('button', { name: 'Give to a friend' });
+      await expect(open).toBeVisible();
+      if (top === null)
+        await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      else await open.evaluate((el, to) => scrollBy(0, el.getBoundingClientRect().top - to), top);
+      const was = await boxOf(open);
+      const y = await page.evaluate(() => scrollY);
+      const spot = [was.x + was.width / 2, was.y + was.height / 2] as const;
+      await tapAt(page, isMobile, ...spot);
+      await expect(ware.getByRole('group')).toBeVisible();
+      await pastFirstMoment(page);
+      expect(await page.evaluate(() => scrollY), `${name}: opened`).toBe(y);
+      const cancel = ware.getByRole('button', { name: 'Cancel', exact: true });
+      expect((await boxOf(cancel)).y, `${name}: Cancel where the opener was`).toBeCloseTo(was.y, 0);
+      // The same spot again, at leisure: that is Cancel, not a friend.
+      await tapAt(page, isMobile, ...spot);
+      await expect(ware.getByRole('group')).toHaveCount(0);
+      expect(await page.evaluate(() => scrollY), `${name}: closed`).toBe(y);
+      expect((await boxOf(open)).y, `${name}: the opener is back`).toBeCloseTo(was.y, 0);
+      expect(spent).toEqual([]);
+      await expect(page.getByText('1,000 gold', { exact: true })).toBeVisible();
+    }
+  });
+
+  test('the page holds still as a tap on “Cancel” near its top closes the list (#1288)', async ({
+    page,
+    isMobile,
+  }) => {
+    // In one column, where the page stays long enough to hold its place.
+    await page.setViewportSize({ width: 320, height: 568 });
+    const names = Array.from({ length: 18 }, (_, i) => `Friend ${i + 1}`);
+    for (const many of [18, 3]) {
+      await signedIn(page, [], [], null, [], {
+        gold: 1000,
+        fellowship: {
+          friends: names
+            .slice(0, many)
+            .map((n, i) => friendCard(`00000000-0000-0000-0000-${String(i).padStart(12, '0')}`, n)),
+        },
+      });
+      const spent = spending(page);
+      await page.goto('/market');
+      const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+      const open = ware.getByRole('button', { name: 'Give to a friend' });
+      await open.click();
+      await pastFirstMoment(page);
+      const cancel = ware.getByRole('button', { name: 'Cancel', exact: true });
+      await cancel.evaluate((el) => scrollBy(0, el.getBoundingClientRect().top - 8));
+      const was = await boxOf(cancel);
+      const y = await page.evaluate(() => scrollY);
+      await tapAt(page, isMobile, was.x + was.width / 2, was.y + was.height / 2);
+      await expect(ware.getByRole('group')).toHaveCount(0);
+      expect(await page.evaluate(() => scrollY), `${many} friends`).toBe(y);
+      expect((await boxOf(open)).y, `${many} friends`).toBeCloseTo(was.y, 0);
+      expect(spent).toEqual([]);
+      await expect(page.getByText('1,000 gold', { exact: true })).toBeVisible();
+    }
+  });
+
+  test('a second tap on a friend gives nothing more, however late the answer (#1288)', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.setViewportSize(
+      isMobile ? { width: 320, height: 568 } : { width: 1280, height: 600 },
+    );
+    const spent = spending(page);
+    // The server's wait, and the second tap's: during the answer's wait, and just after a slow one.
+    for (const [server, again] of [
+      [120, 200],
+      [600, 0],
+    ]) {
+      // 190 gold: after one Indigo dye a “more gold” line comes above and slides the list.
+      await signedIn(page, [], [], null, [], { gold: 190, fellowship: threeFriends });
+      await page.route('**/rest/v1/rpc/give_item', async (route) => {
+        await new Promise((later) => setTimeout(later, server));
+        await route.fallback();
+      });
+      await page.goto('/market');
+      const ware = page.getByRole('listitem').filter({ hasText: 'Indigo dye' });
+      await ware.getByRole('button', { name: 'Give to a friend' }).click();
+      await pastFirstMoment(page);
+      const karim = ware.getByRole('button', { name: 'Karim' });
+      await karim.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const at = await boxOf(karim);
+      const spot = [at.x + at.width / 2, at.y + at.height * 0.2] as const;
+      spent.length = 0;
+      await tapAt(page, isMobile, ...spot);
+      if (again) await page.waitForTimeout(again);
+      else await expect(ware.getByText('Indigo dye is on its way to Karim.')).toBeVisible();
+      await tapAt(page, isMobile, ...spot);
+      // No answer is still on its way.
+      await expect(ware.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
+      expect(spent, `answered after ${server} ms`).toHaveLength(1);
+      await expect(page.getByText('130 gold', { exact: true })).toBeVisible();
+      await expect(ware.getByText('Indigo dye is on its way to Karim.')).toBeVisible();
+    }
+  });
+
+  test('Escape far down the list brings its opener back into sight (#1288)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 500 });
+    await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    const open = ware.getByRole('button', { name: 'Give to a friend' });
+    await open.focus();
+    await page.keyboard.press('Enter');
+    await expect(ware.getByRole('group')).toBeFocused();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await page.keyboard.press('Escape');
+    await expect(open).toBeFocused();
+    await expect(open).toBeInViewport({ ratio: 1 });
+  });
+
+  test('while a gift is on its way, the list stays open (#1288)', async ({ page }) => {
+    // A short window, so the ware can be scrolled out of sight.
+    await page.setViewportSize({ width: 390, height: 500 });
+    await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/give_item', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    const list = ware.getByRole('group', { name: 'Give Red tarboosh to a friend' });
+    await ware.getByRole('button', { name: 'Give to a friend' }).click();
+    await pastFirstMoment(page);
+    await list.getByRole('button', { name: 'Basma' }).click();
+    await page.keyboard.press('Escape');
+    await expect(list).toBeVisible();
+    await list.getByRole('button', { name: 'Cancel', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(list).toBeVisible();
+    // Back on the friend, whose button the answer turns off.
+    await list.getByRole('button', { name: 'Basma' }).focus();
+    // Gone elsewhere on the page meanwhile: what is read there stays where it is on screen.
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const read = page.getByText('New wares at dawn tomorrow.');
+    const was = (await boxOf(read)).y;
+    answer();
+    await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+    await expect(list).toBeFocused();
+    // Drawn, with its letters: the browser has made up for the new line above by then.
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+    });
+    // A pixel for rounding.
+    expect(Math.abs((await boxOf(read)).y - was)).toBeLessThanOrEqual(1);
+  });
+
+  test('after a buy by keyboard, you are still on that ware (#1288)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 240 });
+    await page.goto('/market');
+    const buy = async (name: string) => {
+      const ware = page.getByRole('listitem').filter({ hasText: name });
+      await ware.getByRole('button', { name: new RegExp(`^Buy ${name} for`) }).focus();
+      await page.keyboard.press('Enter');
+      await expect(ware.getByText(`${name} is yours.`)).toBeVisible();
+      await expect
+        .poll(() => ware.evaluate((li) => li.contains(document.activeElement)), {
+          message: `the keyboard left the ${name}`,
+        })
+        .toBe(true);
+    };
+
+    await buy('Indigo dye');
+    // Tab goes on from there, not from the top of the page.
+    const was = await page.evaluateHandle(() => document.activeElement as Element);
+    await page.keyboard.press('Tab');
+    const onward = await was.evaluate(
+      (el) =>
+        !!(
+          el.compareDocumentPosition(document.activeElement as Element) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+        ),
+    );
+    expect(onward).toBe(true);
+    // And again for the next one.
+    await buy('Chair');
+    // The shield's button stays, turned off once the gold is gone.
+    await buy('Streak shield');
+    await expect(page.locator('[data-price="streak-shield"]')).toBeFocused();
+    await expect(page.getByRole('button', { name: /^Buy Streak shield/ })).toBeDisabled();
+  });
+
+  test('with no connection a buy says so in plain words, and works once it is back (#1288)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, [], { gold: 130 });
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Indigo dye' });
+    const buy = ware.getByRole('button', { name: 'Buy Indigo dye for 60 gold' });
+    await page.route('**/rest/v1/rpc/buy_item', (route) => route.abort('internetdisconnected'));
+    await buy.focus();
+    await page.keyboard.press('Enter');
+    // Not “no gold was spent”: the answer may be what was lost.
+    await expect(ware.getByRole('status')).toHaveText(
+      'We couldn’t reach the Market. Check your connection and try again.',
+    );
+    expect(await ware.evaluate((li) => li.contains(document.activeElement))).toBe(true);
+
+    await page.unroute('**/rest/v1/rpc/buy_item');
+    await expect(buy).toBeEnabled();
+    await buy.click();
+    await expect(ware.getByText('Indigo dye is yours.')).toBeVisible();
+    await expect(page.getByText('70 gold', { exact: true })).toBeVisible();
   });
 
   test('what you own says so instead of a price', async ({ page }) => {
