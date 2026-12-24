@@ -38,6 +38,19 @@ export function ownedPieces(
   );
 }
 
+/**
+ * The room without what is no longer the player's (the keeper's samples, taken away): item ids,
+ * a style as `wallpaper-…` or `floor-…`. A style gone is left blank, for the saved room's own.
+ */
+export function without(layout: Layout, gone: ReadonlySet<string>): Layout {
+  return {
+    ...layout,
+    pieces: layout.pieces.filter((p) => !gone.has(p.id)),
+    wallpaper: gone.has(`wallpaper-${layout.wallpaper}`) ? '' : layout.wallpaper,
+    floor: gone.has(`floor-${layout.floor}`) ? '' : layout.floor,
+  };
+}
+
 export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
 /** A floor's size. The saved room's, unless the corner view's bigger one is given (#1025). */

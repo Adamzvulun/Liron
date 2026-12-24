@@ -122,7 +122,10 @@ export function Room({
   guests = [],
   onMove,
   where = 'home',
+  samples,
 }: {
+  /** The keeper's samples (#1249): friends aren't told you sit on one. */
+  samples?: readonly string[];
   layout: Layout;
   look: Look;
   /** Which room this is: the house, or the roof (task 8.4, §16). */
@@ -182,7 +185,9 @@ export function Room({
   const [walking, setWalking] = useState(false);
   const [say, setSay] = useState('');
   const [lit, setLit] = useState(true);
-  const [seated, setSeated] = useState<Seat | null>(null);
+  const [sat, setSeated] = useState<(Seat & { id: string; unsaid?: boolean }) | null>(null);
+  // A piece taken away from under you (a sample, #1249) stands you up.
+  const seated = sat && layout.pieces.some((p) => p.id === sat.id) ? sat : null;
   const route = useRef<Cell[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -211,7 +216,8 @@ export function Room({
     pending.current = null;
     // A seat: sit on its front edge, in front of it (§5). Any step stands you up.
     if (def.does === 'sit' && isFloor(p)) {
-      setSeated(todaySeat(p, def));
+      // Said or not as it was when you sat: marks go before the piece does.
+      setSeated({ id: p.id, unsaid: samples?.includes(p.id), ...todaySeat(p, def) });
       return;
     }
     // A lantern turns its glow on and off, for you only (§5).
@@ -407,7 +413,8 @@ export function Room({
 
   // Where you are, for the friends in the house (§17).
   useEffect(() => {
-    if (!decor) onMove?.({ room: where, at, seat: seated });
+    // A friend has no sample: told of a seat on one, they'd see you sit in the air.
+    if (!decor) onMove?.({ room: where, at, seat: seated?.unsaid ? null : seated });
   }, [onMove, where, at, seated, decor]);
 
   // A piece set down where you stood (Decorate) sends you back to the door.

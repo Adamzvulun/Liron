@@ -13,7 +13,10 @@ export function StylePickers({
   styles,
   draft,
   onPick,
+  samples = [],
 }: {
+  /** The keeper's samples among the choices: item ids, to mark them. */
+  samples?: readonly string[];
   styles: { wallpapers: string[]; floors: string[] };
   draft: Layout;
   onPick: (part: 'wallpaper' | 'floor', style: string) => void;
@@ -31,6 +34,7 @@ export function StylePickers({
               {list.map((style) => (
                 <option key={style} value={style}>
                   {styleName(part, style)}
+                  {samples.includes(`${part}-${style}`) && ' (Sample)'}
                 </option>
               ))}
             </select>

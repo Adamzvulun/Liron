@@ -1,7 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { ground, ratio } from './contrast.ts';
 import { expect, test } from './fixtures.ts';
-import { signedIn, type Extras } from './fake-supabase.ts';
+import { lessonWord, signedIn, type Extras, type SaveSessionArgs } from './fake-supabase.ts';
+import { openStation } from './inn.ts';
+import { playLesson } from './play-lesson.ts';
 
 // The singer's corner (task 15.4). YouTube's script, /api/song and Supabase are all mocked, and
 // the lyrics are made up. The fake player's clock is window.__yt.time, driven by the test.
@@ -68,7 +70,13 @@ window.YT = { Player: class {
 window.onYouTubeIframeAPIReady();
 `;
 
-async function setup(page: import('@playwright/test').Page, alwaysBusy = false, source = 'heard') {
+async function setup(
+  page: import('@playwright/test').Page,
+  alwaysBusy = false,
+  source = 'heard',
+  state: object = ROAD,
+  words: ReturnType<typeof lessonWord>[] = [],
+) {
   const song: NonNullable<Extras['song']> = {
     songbook: [],
     songbook_lines: [],
@@ -143,7 +151,7 @@ async function setup(page: import('@playwright/test').Page, alwaysBusy = false, 
     }
   });
   await page.clock.install();
-  await signedIn(page, [], [], ROAD, [], { song });
+  await signedIn(page, [], [], state, words, { song });
   return { asked, song, listens: () => listens };
 }
 
@@ -578,6 +586,53 @@ test('a kept line comes back as a card: the line plays from the video, one word 
     .toBe(true);
   const saved = sent.find((s) => s.p_events.some((e) => e.kind === 'song-review'));
   expect(saved?.p_reviews).toMatchObject([{ item: `song:${ID}:1`, rating: 2 }]);
+});
+
+test('a review that can’t save says a lesson in the Caravanserai saves it, and one does', async ({
+  page,
+}) => {
+  // The singer’s player is past the letters: the scribe’s table needs a word of that lesson’s. One
+  // word keeps the practice to picking a choice and reading aloud.
+  const words = [lessonWord(1, 'بيت', 'house', 8)];
+  const { song } = await setup(page, false, 'heard', ROAD, words);
+  song.songs.push({
+    video_id: ID,
+    title: 'Made-up song',
+    state: 'ready',
+    source: 'lrclib',
+    lines: [...LINES, { start: 8, end: 12, ar: 'نجمة بعيدة' }],
+    explained: EXPLAINED,
+    dialect: null,
+  });
+  song.songbook.push({ video_id: ID, opened_at: '2026-11-28T10:00:00Z', nudge: 0 });
+  song.songbook_lines.push({ video_id: ID, line: 1 });
+  let down = true;
+  await page.route('**/rest/v1/rpc/save_session', (r) => (down ? r.abort() : r.fallback()));
+  const through: SaveSessionArgs[] = [];
+  page.on('requestfinished', (r) => {
+    if (r.url().endsWith('/rpc/save_session')) through.push(r.postDataJSON() as SaveSessionArgs);
+  });
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
+  await page.locator('.arabic__choice').filter({ hasText: 'قمر' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'Your review isn’t saved yet. Check your connection, then finish a lesson in the Caravanserai to save it. Don’t close or reload this page first.',
+  );
+
+  // What it says, done: the lesson's save sends the review first.
+  down = false;
+  await playLesson(page, async () => {
+    await page.getByRole('button', { name: '← Caravanserai' }).click();
+    await openStation(page, 'Courtyard', /The scribe’s table/);
+  });
+  await expect.poll(() => through.length).toBe(2);
+  expect(through[0]?.p_events).toMatchObject([{ kind: 'song-review' }]);
+  expect(through[0]?.p_reviews).toMatchObject([{ item: `song:${ID}:1` }]);
+  expect(through[0]?.p_results).toMatchObject([{ item: `song:${ID}:1`, skill: 'listen' }]);
+  expect(through[1]?.p_events).not.toContainEqual(expect.objectContaining({ kind: 'song-review' }));
 });
 
 test('a kept line can be removed from its card, after a confirm', async ({ page }) => {
