@@ -28,4 +28,13 @@ describe('the view that follows (#1015)', () => {
   it('has a view before the screen is measured', () => {
     expect(viewBoxFor([900, 500], 0, 0, ROOM).every(Number.isFinite)).toBe(true);
   });
+
+  it('keeps the figure between the buttons that lie over the room', () => {
+    // A screen of 500 × 1000 px: a stage unit is a px. Buttons take 100 px above, 300 below.
+    const [, y] = viewBoxFor([900, 500], 500, 1000, [0, -500, 1800, 2000], {
+      top: 100,
+      bottom: 300,
+    });
+    expect(500 - y).toBeCloseTo((100 + 700) / 2);
+  });
 });
