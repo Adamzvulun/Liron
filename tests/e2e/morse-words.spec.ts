@@ -1,5 +1,20 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
+
+/** Presses `key` the moment `words` are first drawn, before anything that runs after painting. */
+const pressAsItAppears = (page: Page, words: string, key: string) =>
+  page.evaluate(
+    ([words, key]) => {
+      const seen = new MutationObserver(() => {
+        if (!document.body.textContent?.includes(words)) return;
+        seen.disconnect();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      });
+      seen.observe(document.body, { childList: true, subtree: true, characterData: true });
+    },
+    [words, key] as const,
+  );
 
 test.describe('the Codebook in the Signal Tower (#154)', () => {
   test('is locked until the Gatekeeper is passed', async ({ page }) => {
@@ -33,6 +48,17 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
         window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
     });
     await expect(page.getByText(/^Right\.|You copied A\./)).toBeVisible();
+  });
+
+  test('a letter typed as “type what you heard” appears is kept (#1360)', async ({ page }) => {
+    await signedIn(page, [], [], { unlocked: 9, met: [...'KMURESNAP'], trials: [1] });
+    await page.goto('/signal-tower?open=words&run=short');
+    await pressAsItAppears(page, 'type what you heard', 'a');
+    await page.getByRole('button', { name: 'Start a round' }).click();
+    await expect(page.getByText('Word 1 of 3 · type what you heard')).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(page.getByTestId('copied')).toHaveText('A');
   });
 
   test('a short round: words play, you copy them, the round is saved', async ({ page }) => {
@@ -154,6 +180,16 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
     await expect
       .poll(() => calls.find((c) => c.rpc === 'save_subject_state')?.args)
       .toMatchObject({ p_subject: 'morse', p_state: { rush: { runs: 1 } } });
+  });
+
+  test('a letter typed as “type the call” appears is kept (#1360)', async ({ page }) => {
+    const koch = 'KMURESNAPTLWI.JZ=FOY,VG5';
+    await signedIn(page, [], [], { unlocked: 24, met: [...koch], trials: [1, 2] });
+    await page.goto('/signal-tower?open=words&run=short');
+    await pressAsItAppears(page, 'type the call', 'k');
+    await page.getByRole('button', { name: 'Start the rush' }).click();
+    await expect(page.getByText(/^Call 1 of 3 .* type the call$/)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('copied')).toHaveText('K');
   });
 
   test('before a digit, the rush says when it opens', async ({ page }) => {
