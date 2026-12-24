@@ -536,9 +536,9 @@ const table: [name: string, open: Open][] = [
   ['keeper-tools', keeper('Tools', 'Unlock everything')],
 
   // The Signal Tower: the hall, each floor, each station's first screen, then a step inside.
-  ['tower', at('/signal-tower', 'Go')],
-  ['tower-new', at('/signal-tower', 'Go', { state: null })],
-  ['tower-done', at('/signal-tower', 'Go', DONE)],
+  ['tower', inRoom('/signal-tower', 'Ground floor', /^Instant Recognition/)],
+  ['tower-new', inRoom('/signal-tower', 'Ground floor', /^Instant Recognition/, { state: null })],
+  ['tower-done', inRoom('/signal-tower', 'Ground floor', /^Instant Recognition/, DONE)],
   ['tower-lamp-room', inRoom('/signal-tower', 'Lamp room', /^Radio Room/)],
   ['koch', at('/signal-tower?open=koch&run=short', 'Hear K and M', { state: null })],
   ['koch-meet', morse('koch', 'This is K.', {}, 'Begin')],
@@ -676,4 +676,5 @@ export const NOT_REACHED = [
   'Offline and failed states of the stations, the Guidebook, Settings, the keeper and signed out',
   'The square’s Next bar (#1218) and sitting down in the corner room (#1239): not built yet',
   'Safari, a real phone and its keyboard',
+  'The two halls’ rank, story and locked-sign panels',
 ];
