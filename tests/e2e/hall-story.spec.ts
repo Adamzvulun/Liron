@@ -373,10 +373,12 @@ test('the story never opens over what the player pressed while the hall loaded',
 });
 
 // The second press of a double press on Close lands on whatever the panel covered (#1350).
-for (const { where, size, under, open } of [
+for (const { where, size, high, under, open } of [
   {
     where: 'the Signal Tower',
     size: { width: 1280, height: 800 },
+    // High on Close: its middle is level with the Sending sign’s lower edge.
+    high: 1 / 4,
     under: (page: Page) => page.getByRole('tabpanel').getByRole('button', { name: /^Sending\b/ }),
     // A new player mid-chapter gets the long story, whose Close lies on the Sending sign.
     open: async (page: Page) => {
@@ -389,6 +391,8 @@ for (const { where, size, under, open } of [
   {
     where: 'the Caravanserai',
     size: { width: 360, height: 640 },
+    // Low on Close: higher up, the chapter’s name moves from under the finger and gets no click.
+    high: 3 / 4,
     under: chapterButton,
     open: async (page: Page) => {
       await signedIn(page, [], [], arabicSeed(ARABIC_ROAD.length) as object);
@@ -407,12 +411,9 @@ for (const { where, size, under, open } of [
         await pastTheDoubleTap(page);
         const box = await close(page).boundingBox();
         if (!box) throw new Error('no Close');
-        // High on Close: at 1280x800 its middle is level with the Sending sign's lower edge.
-        const spot = [box.x + box.width / 2, box.y + box.height / 4] as const;
+        const spot = [box.x + box.width / 2, box.y + box.height * high] as const;
         const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
         await press();
-        // The guard ends at 500 ms: a longer wait could pass it on a slow runner.
-        await page.waitForTimeout(150);
         await press();
         // Long enough for what a press would open to show.
         await page.waitForTimeout(600);
