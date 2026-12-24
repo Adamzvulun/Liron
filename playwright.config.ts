@@ -75,6 +75,8 @@ export const PHONE_SPECS = [
   'wire',
 ];
 const phoneAll = !process.env.CI || process.env.PHONE_ALL === '1';
+// The run on Safari's engine (safari.yml), for the iPhones our players use.
+const safari = process.env.SAFARI === '1';
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -98,14 +100,20 @@ export default defineConfig({
   },
   // Phone and desktop count equally (ADR 0005). Both run on Chromium: the cloud session has a
   // pre-installed Chromium only, so never run `playwright install` there.
-  projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    {
-      name: 'phone',
-      use: { ...devices['Pixel 7'] },
-      ...(!phoneAll && { testMatch: PHONE_SPECS.map((name) => `${name}.spec.ts`) }),
-    },
-  ],
+  projects: safari
+    ? [
+        // WebKit, and every spec. Named `phone` because the specs ask for that name. The empty
+        // launchOptions replace the ones above: WebKit can't start with Chromium's switch.
+        { name: 'phone', use: { ...devices['iPhone 15'], launchOptions: {} } },
+      ]
+    : [
+        { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+        {
+          name: 'phone',
+          use: { ...devices['Pixel 7'] },
+          ...(!phoneAll && { testMatch: PHONE_SPECS.map((name) => `${name}.spec.ts`) }),
+        },
+      ],
   // Tests run against the production build, like the deployed site.
   webServer: {
     command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
