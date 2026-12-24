@@ -816,7 +816,9 @@ test.describe('a friend on the corner view’s roof (#1027)', () => {
 
   test('on small phones, with a friend up there, nothing hides your figure', async ({
     browser,
+    isMobile,
   }) => {
+    test.skip(!isMobile, 'a phone’s screens');
     test.setTimeout(90_000);
     const { guest, host } = await pair(browser);
     await host.emulateMedia({ reducedMotion: 'reduce' });
@@ -875,31 +877,22 @@ test.describe('a friend on the corner view’s roof (#1027)', () => {
       .poll(() => relay.sent.filter((m) => m.topic.endsWith(topic)).length)
       .toBeGreaterThan(0);
     const [x, y] = todaysFloorPoint(3.5, 2.7);
-    // Squares the room has and the roof hasn't: past its rows, then past its columns.
-    for (const [c, q] of [
-      [
-        [2, 4],
-        [3, 7],
-      ],
-      [
-        [3, 2],
-        [13, 2],
-      ],
-    ] as const) {
-      relay.say(topic, 'here', {
-        h: BASMA,
-        r: 'roof',
-        c,
-        s: [Math.round(x), Math.round(y), 2],
-        q,
-        f: [0, 1],
-      });
-      await expect(scene(guest, 'corner')).toHaveAttribute('data-host', `live:${c.join(',')}`);
-      await expect
-        .poll(() => numbers(friend(guest, 'corner', 'Basma')), { timeout: 10_000 })
-        .toEqual([...middle(c)]);
-      await expect(friend(guest, 'corner', 'Basma').locator('[data-part="legL"]')).toBeVisible();
-    }
+    // A square the room has and the roof hasn't; past its columns too is liveLink.test.ts's.
+    const c = [2, 4] as [number, number];
+    const q = [3, 7];
+    relay.say(topic, 'here', {
+      h: BASMA,
+      r: 'roof',
+      c,
+      s: [Math.round(x), Math.round(y), 2],
+      q,
+      f: [0, 1],
+    });
+    await expect(scene(guest, 'corner')).toHaveAttribute('data-host', `live:${c.join(',')}`);
+    await expect
+      .poll(() => numbers(friend(guest, 'corner', 'Basma')), { timeout: 10_000 })
+      .toEqual([...middle(c)]);
+    await expect(friend(guest, 'corner', 'Basma').locator('[data-part="legL"]')).toBeVisible();
     await guest.context().close();
     await host.context().close();
   });

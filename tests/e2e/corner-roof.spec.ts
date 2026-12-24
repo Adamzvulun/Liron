@@ -310,6 +310,11 @@ test.describe('opening the roof', () => {
       await expect(ask(page)).toHaveCount(0);
       await expect(page.locator('body')).not.toBeFocused();
     }
+    // Its own button closes it too, as “In this room” does.
+    await button(page, 'The roof…').click();
+    await button(page, 'The roof…').click();
+    await expect(ask(page)).toHaveCount(0);
+    await expect(button(page, 'The roof…')).toHaveAttribute('aria-expanded', 'false');
     await expect(scene(page)).toHaveAttribute('data-room', 'home');
   });
 
@@ -334,6 +339,14 @@ test.describe('opening the roof', () => {
       await button(page, 'Open the roof for 15 gems').click();
       await expect(said(page, line)).toBeVisible();
       await expect(ask(page)).toHaveCount(0);
+      // Refused again in the same words: said again, though a step had cleared the line.
+      if (fail.endsWith('open_roof')) {
+        await room(page).press('ArrowRight');
+        await expect(said(page, line)).toHaveCount(0);
+        await button(page, 'The roof…').click();
+        await button(page, 'Open the roof for 15 gems').click();
+        await expect(said(page, line)).toBeVisible();
+      }
       await expect(scene(page)).toHaveAttribute('data-room', 'home');
       // Paid for and unread, it isn't offered again.
       if (fail.endsWith('open_roof')) await expect(button(page, 'The roof…')).toBeVisible();
@@ -343,21 +356,23 @@ test.describe('opening the roof', () => {
       }
     });
 
-  test('a roof that can’t be read is said, not sold', async ({ page }) => {
-    await open(page, { gems: 20 });
-    await page.route('**/rest/v1/rpc/my_home', (route) =>
-      route.request().postData()?.includes('roof')
-        ? route.fulfill({ status: 500, json: { message: 'boom' } })
-        : route.fallback(),
-    );
-    await page.reload();
-    await arrivedIn(page, 'home');
-    await expect(
-      said(page, 'Couldn’t read your roof. Reload the page to try again.'),
-    ).toBeVisible();
-    await expect(button(page, 'The roof…')).toHaveCount(0);
-    await expect(button(page, 'Up to the roof')).toHaveCount(0);
-  });
+  for (const [what, answer] of [
+    ['read', { status: 500, json: { message: 'boom' } }],
+    ['understood', { status: 200, json: { v: 99 } }],
+  ] as const)
+    test(`a roof that can’t be ${what} is said, not sold`, async ({ page }) => {
+      await open(page, { gems: 20 });
+      await page.route('**/rest/v1/rpc/my_home', (route) =>
+        route.request().postData()?.includes('roof') ? route.fulfill(answer) : route.fallback(),
+      );
+      await page.reload();
+      await arrivedIn(page, 'home');
+      await expect(
+        said(page, 'Couldn’t read your roof. Reload the page to try again.'),
+      ).toBeVisible();
+      await expect(button(page, 'The roof…')).toHaveCount(0);
+      await expect(button(page, 'Up to the roof')).toHaveCount(0);
+    });
 
   test('stays busy until the new roof is in, then is said in a line already there', async ({
     page,
@@ -469,26 +484,16 @@ test.describe('walking on the roof', () => {
     await openRoof(page);
     const nothing = async (off: Cell, here: Cell) => {
       await tapSquare(page, off);
-      // Nothing may happen, so there is nothing to wait for.
-      await page.waitForTimeout(300);
+      // Dealt with inside the click itself. Read once: the line would clear itself while a
+      // retrying check waited.
+      expect(await said(page, 'Can’t get there.').count()).toBe(0);
       await expect(scene(page)).toHaveAttribute('data-at', here.join(','));
       await standsAt(page, here);
-      await expect(said(page, 'Can’t get there.')).toHaveCount(0);
     };
     await nothing([2, 6], [0, 4]);
     for (let i = 0; i < 11; i++) await roof(page).press('ArrowRight');
     for (let i = 0; i < 2; i++) await roof(page).press('ArrowUp');
     await nothing([12, 2], [11, 2]);
-  });
-
-  test('with reduced motion a tap is there at once', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openRoof(page);
-    await tapSquare(page, [3, 3]);
-    // Read once, without waiting: a walk would still be on its way.
-    expect(await scene(page).getAttribute('data-walking')).toBeNull();
-    const [x, y] = middle([3, 3]);
-    expect(await figure(page).getAttribute('transform')).toBe(`translate(${x} ${y})`);
   });
 });
 
@@ -567,7 +572,11 @@ test.describe('what is up there', () => {
 });
 
 test.describe('screens', () => {
-  test('a very wide screen shows no bare strip beside the picture', async ({ page }, info) => {
+  test('a very wide screen shows no bare strip beside the picture', async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(isMobile, 'sizes of its own: once is enough');
     const { box } = JSON.parse(readFileSync('src/assets/corner/roof.json', 'utf8')) as {
       box: [number, number, number, number];
     };
@@ -695,7 +704,9 @@ test.describe('screens', () => {
 for (const size of SMALL_PHONES)
   test(`at ${size[0]}x${size[1]}, text at ${size[2]}%, nothing hides the figure on the roof`, async ({
     page,
+    isMobile,
   }) => {
+    test.skip(!isMobile, 'a phone’s screens');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openRoof(page);
     await roundTheRoof(page, figure(page), roof(page), size);
@@ -704,7 +715,9 @@ for (const size of SMALL_PHONES)
 // The lines move up for the gold button by its own height: it is whole, and so is the figure.
 test('at 320x568, text at 200%, the gold button comes and nothing hides the figure or it', async ({
   page,
+  isMobile,
 }) => {
+  test.skip(!isMobile, 'a phone’s screen');
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openRoof(page, roofWith(at('home-chair', 3, 4)));

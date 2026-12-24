@@ -383,6 +383,15 @@ test.describe('decorating your room (#442)', () => {
 
   test('setting out something new makes the room cozier, for good (#470)', async ({ page }) => {
     await decorate(page, ['wallpaper-zellige', 'floor-dark-oak']);
+    // A roof that can’t be read is said once; what you do next is said after it.
+    await page.route('**/rest/v1/rpc/my_home', (route) =>
+      route.request().postData()?.includes('roof')
+        ? route.fulfill({ status: 500, json: { message: 'boom' } })
+        : route.fallback(),
+    );
+    await page.reload();
+    await expect(page.locator('.room-cozy__said')).toContainText('Couldn’t read your roof.');
+    await page.getByRole('button', { name: 'Decorate' }).click();
     await page.getByLabel('Wallpaper').selectOption({ label: 'Zellige tiles' });
     await page.getByLabel('Floor').selectOption({ label: 'Dark oak floor' });
     await page.getByRole('button', { name: 'Done', exact: true }).click();
