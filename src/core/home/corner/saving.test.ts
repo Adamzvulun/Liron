@@ -13,12 +13,19 @@ describe('what a save says of the room', () => {
   it('says it is cozier once, and counts it without another read', () => {
     const first = cozierAfter([], withRug, []);
     expect(first.held).toEqual(heldOf(withRug));
-    expect(first.line).toMatch(/^Your room is (a little )?cozier/);
+    // The first new thing reaches a tier, which is named; the next one doesn't.
+    expect(first.line).toBe('Your room is cozier: Settling in.');
+    expect(cozierAfter(['home-chair'], withRug, []).line).toBe('Your room is a little cozier.');
     expect(cozierAfter(first.held, withRug, []).line).toBe('');
   });
 
   it('does not count the keeper’s sample', () => {
     expect(cozierAfter([], withRug, ['home-kilim'])).toEqual({ held: [], line: '' });
+    // A style's sample is an item named with a dash, held under a colon.
+    const papered = { ...STARTER, wallpaper: 'zellige' };
+    expect(cozierAfter([], papered, ['wallpaper-zellige'])).toEqual({ held: [], line: '' });
+    // What the database holds already stays, sample or not.
+    expect(cozierAfter(['home-kilim'], withRug, ['home-kilim']).held).toEqual(['home-kilim']);
   });
 });
 
