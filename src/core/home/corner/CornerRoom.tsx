@@ -593,6 +593,8 @@ export function CornerRoom({
         layout={layout}
         owned={owned}
         elsewhere={elsewhere}
+        pictures={pictures}
+        picture={picture}
         onDone={decorated}
         onCancel={() => setDecorating(false)}
       />
@@ -734,7 +736,7 @@ export function CornerRoom({
             <p className="place__loading corner__failed" role="alert">
               {lost
                 ? 'The room’s pictures couldn’t be loaded.'
-                : 'Your room couldn’t be read, so it can’t be decorated.'}{' '}
+                : 'Your room couldn’t be read, so this one is plain and can’t be decorated.'}{' '}
               Check your connection. <Reload />
             </p>
           )}
