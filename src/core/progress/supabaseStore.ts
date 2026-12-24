@@ -9,7 +9,7 @@ import type {
   ProgressStore,
   Today,
 } from './store.ts';
-import { REVIEW_STATE } from './store.ts';
+import { REVIEW_STATE, Unreachable } from './store.ts';
 import type { StoredRating } from '../rating/ratings.ts';
 
 interface RatingRow {
@@ -100,8 +100,10 @@ const toAward = (r: AwardRow): Award => ({
  */
 export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): ProgressStore {
   const call = async <T>(fn: string, args: object, what: string): Promise<T> => {
-    const { data, error } = await client.rpc(fn, args);
-    if (error) throw new Error(`Couldn't ${what}: ${error.message}`);
+    const { data, error, status } = await client.rpc(fn, args);
+    // supabase-js gives status 0 when the request or its answer is lost, in every browser.
+    const CallError = status ? Error : Unreachable;
+    if (error) throw new CallError(`Couldn't ${what}: ${error.message}`);
     return data as T;
   };
   const row = async (subjectId: string) => {

@@ -12,7 +12,9 @@ import {
   type Today,
   type TodaysContracts,
   type Wallet,
+  Unreachable,
 } from '../progress/store.ts';
+import { reportError } from '../errorReport.ts';
 import { plaques, type MyAchievements } from '../achievements/achievements.ts';
 
 /** What the level-up card shows. Several level-ups before it's dismissed merge into one. */
@@ -197,11 +199,15 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         set(next);
         return null;
       } catch (e) {
+        console.warn('buy', e);
+        if (e instanceof Unreachable)
+          return 'We couldn’t reach the Market. Check your connection and try again.';
         const m = (e as Error).message;
         if (/too little gold/.test(m)) return 'Not enough gold yet.';
         if (/already owned/.test(m)) return 'You already have this.';
         if (/not for sale today/.test(m)) return 'That’s gone; the stall has new wares today.';
-        return m;
+        reportError(e);
+        return 'The Market couldn’t do that. Try again in a moment.';
       }
     },
     /**
