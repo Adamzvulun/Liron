@@ -50,13 +50,22 @@
   height: 64px;
 }
 
-/* Furniture, in a small picture of the room (#443). */
+/* What is for your house, in a small picture of your room (#443, #1365). */
 .market__room {
   width: 80px;
   height: 60px;
   border: 2px solid var(--plank-edge);
-  background: var(--cream);
+  background: var(--ground); /* as under the corner room */
   border-radius: var(--radius-small);
+}
+
+.market__lost {
+  font-weight: 700;
+}
+
+/* Still in the page, so what comes is read out, and taking no room until then. */
+.market__lost:empty {
+  position: absolute;
 }
 
 .market__words {
@@ -469,24 +478,55 @@
 }
 
 .tryon__room {
+  /* The picture and its waiting line share one cell. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   aspect-ratio: 4 / 3;
   overflow: hidden;
   border: 2px solid var(--plank-edge);
+  background: var(--ground);
   border-radius: var(--radius-small);
 }
 
 .tryon__room > svg {
+  grid-area: 1 / 1;
+  min-height: 0;
   display: block;
   width: 100%;
   height: 100%;
 }
 
-/* The same box while the picture is on its way. */
-.tryon--wait {
+/* Over the room's picture until it is whole. With large text the box grows rather than cutting its
+   late “Try again” off. */
+.tryon__room:has(> .place-wait) {
+  overflow: visible;
+}
+
+.tryon__room > .place-wait {
+  grid-area: 1 / 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+}
+
+.tryon__unread {
+  text-align: center;
+}
+
+/* The same box while the picture is on its way, or couldn’t come. */
+.tryon--wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Large text makes the box taller rather than cutting its button off. */
+.tryon--wait.tryon__room {
+  overflow: visible;
 }
 
 .tryon__mirror.wardrobe__mirror.tryon--wait {
@@ -498,12 +538,29 @@
   text-wrap: balance;
 }
 
+/* Very large text on a small phone: the words leave the arch, and its room, to fit (#1365). */
+.dialog__board:has(.tryon) {
+  container-type: inline-size;
+}
+
+@container (max-width: 12em) {
+  .tryon__mirror.wardrobe__mirror.tryon--wait {
+    width: 100%;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+}
+
 /* A phone on its side: the picture, then the words and the button beside it. */
 @media (max-height: 32em) and (orientation: landscape) {
   .dialog__board:has(.tryon) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: 1fr repeat(4, auto) 1fr;
+    grid-template-rows: 1fr repeat(5, auto) 1fr;
     column-gap: var(--space-4);
     width: min(100%, 44rem);
   }
@@ -531,12 +588,16 @@
     grid-row: 3;
   }
 
-  .dialog__board:has(.tryon) > .tryon__promise {
+  .dialog__board:has(.tryon) > .tryon__unread {
     grid-row: 4;
   }
 
-  .dialog__board:has(.tryon) > .dialog__foot {
+  .dialog__board:has(.tryon) > .tryon__promise {
     grid-row: 5;
+  }
+
+  .dialog__board:has(.tryon) > .dialog__foot {
+    grid-row: 6;
   }
 
   .tryon__mirror.wardrobe__mirror {
