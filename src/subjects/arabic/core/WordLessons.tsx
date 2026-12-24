@@ -569,7 +569,7 @@ export function WordLessons({
                 <bdi lang="ar" dir="rtl">
                   <FitWord>{a.question.word.arabic}</FitWord>
                 </bdi>{' '}
-                {a.question.word.meaning}
+                {softHyphens(a.question.word.meaning)}
               </li>
             ))}
           </ul>
@@ -580,6 +580,10 @@ export function WordLessons({
     </section>
   );
 }
+
+/** “Congratulations” is wider than its box at large text on a small phone (#1217). Its own soft
+ * hyphen, because not every browser can hyphenate by itself. */
+const softHyphens = (text: string) => text.replace('Congratulations', 'Congratu\u00adlations');
 
 /** A grammar card (#162): the rule in a few lines, then deck sentences that show it. */
 function GrammarCardView({
@@ -670,7 +674,7 @@ function WordCard({
         {word.hebrew}
       </bdi>
       <span className="arabic__phrase-latin">{word.latin}</span>
-      <span className="arabic__phrase-meaning">{word.meaning}</span>
+      <span className="arabic__phrase-meaning">{softHyphens(word.meaning)}</span>
       {word.kin && (
         <span className="arabic__kin" title="This word shares its root with a Hebrew word">
           Same root as{' '}
@@ -779,7 +783,7 @@ function Sentence({ word, play }: { word: CoreWord; play: (path: string) => void
           {w.hebrew}
         </bdi>
         <span className="arabic__sentence-latin">{w.latin}</span>
-        <span className="arabic__sentence-en">{w.english}</span>
+        <span className="arabic__sentence-en">{softHyphens(w.english)}</span>
         <span className="arabic__sentence-note">Our own sentence · no recording</span>
       </div>
     );
@@ -797,7 +801,7 @@ function Sentence({ word, play }: { word: CoreWord; play: (path: string) => void
       <bdi lang="ar" dir="rtl" className="arabic__sentence-ar">
         <FitWord>{s.arabic}</FitWord>
       </bdi>
-      <span className="arabic__sentence-en">{s.english}</span>
+      <span className="arabic__sentence-en">{softHyphens(s.english)}</span>
     </div>
   );
 }
@@ -905,7 +909,9 @@ function Ask({
           <FitWord>{word.arabic}</FitWord>
         </bdi>
       )}
-      {kind === 'recall' && <p className="arabic__word arabic__word--meaning">{word.meaning}</p>}
+      {kind === 'recall' && (
+        <p className="arabic__word arabic__word--meaning">{softHyphens(word.meaning)}</p>
+      )}
       <div
         className={`arabic__choices${kind === 'recall' ? ' is-words' : ' is-meanings'}${longChoices(question.choices) ? ' is-long' : ''}`}
         role="group"
@@ -921,7 +927,7 @@ function Ask({
             disabled={picked !== null}
             onClick={() => pick(c)}
           >
-            {kind === 'recall' ? <FitWord>{c}</FitWord> : c}
+            {kind === 'recall' ? <FitWord>{c}</FitWord> : softHyphens(c)}
           </button>
         ))}
       </div>
@@ -935,11 +941,18 @@ function Ask({
                 Not quite: it was{' '}
                 {endsSentence(question.answer) ? (
                   <>
-                    “<bdi lang={kind === 'recall' ? 'ar' : undefined}>{question.answer}</bdi>”
+                    “
+                    <bdi lang={kind === 'recall' ? 'ar' : undefined}>
+                      {softHyphens(question.answer)}
+                    </bdi>
+                    ”
                   </>
                 ) : (
                   <>
-                    <bdi lang={kind === 'recall' ? 'ar' : undefined}>{question.answer}</bdi>.
+                    <bdi lang={kind === 'recall' ? 'ar' : undefined}>
+                      {softHyphens(question.answer)}
+                    </bdi>
+                    .
                   </>
                 )}
               </>
