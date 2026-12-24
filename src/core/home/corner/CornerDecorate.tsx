@@ -89,9 +89,9 @@ const wallSlot = (def: PieceDef, slot: number) => {
   return isFloor(at) ? slot : at.slot;
 };
 const onTheWall = (def: PieceDef) =>
-  `Holding ${the(def)}. Tap a marked place, or use the arrows and Enter.`;
+  `Holding ${the(def)}. Tap a marked place, or use the arrow keys and Enter.`;
 const notThere = (def: PieceDef) =>
-  `${cap(the(def))} goes on the wall. Tap a marked place, or use the arrows and Enter.`;
+  `${cap(the(def))} goes on the wall. Tap a marked place, or use the arrow keys and Enter.`;
 
 const TAKEN = 'Every wall place is taken. Put it back, then store one from the wall.';
 
@@ -227,7 +227,7 @@ export function CornerDecorate({
 
   // Where the focus goes once a control it was on is gone: the diamond, a piece in the tray, or
   // a wall place the held piece can go to.
-  const next = useRef<'cell' | 'place' | 'done' | { tray: string } | null>(null);
+  const next = useRef<'cell' | 'place' | 'done' | { tray: string; finger?: boolean } | null>(null);
   const line = useRef<HTMLParagraphElement>(null);
   const shown = useRef<readonly unknown[]>([d.say, held, told]);
   /** Scrolls the controls from their top to the line: the buttons above it stay where they fit. */
@@ -267,7 +267,9 @@ export function CornerDecorate({
       // Only where it is in sight already: the focus mustn’t pull the line away.
       if (button && inSight(button)) button.focus({ preventScroll: true });
       else {
-        diamond(cursor)?.focus();
+        // A finger moved nothing: the room takes the focus, which a diamond would scroll to.
+        if (to.finger) room.current?.focus({ preventScroll: true });
+        else diamond(cursor)?.focus();
         showLine();
       }
     }
@@ -332,7 +334,7 @@ export function CornerDecorate({
     const at = kept ? held.at : placeAt(held.def, cell, facing, place.room);
     // Out on the floor there is no wall above.
     if (at) d.setDown(at);
-    else tell(notThere(held.def));
+    else tell(full ? TAKEN : notThere(held.def));
   };
 
   // The second press of a double tap lands on whatever moved under it: it does nothing.
@@ -390,7 +392,7 @@ export function CornerDecorate({
       }
     }
     if (cell) press(cell);
-    else if (wallHeld) tell(notThere(wallHeld));
+    else if (wallHeld) tell(full ? TAKEN : notThere(wallHeld));
   };
 
   /** A wall piece held: the arrows step along the places it fits, left to right on the screen. */
@@ -453,9 +455,9 @@ export function CornerDecorate({
     next.current = held.was ? 'cell' : { tray: held.def.id };
     d.putBack();
   };
-  const store = () => {
+  const store = (finger: boolean) => {
     if (!held) return;
-    next.current = { tray: held.def.id };
+    next.current = { tray: held.def.id, finger };
     d.store();
   };
   const save = async (room: Layout) => {
@@ -697,7 +699,7 @@ export function CornerDecorate({
               </Button>
             )}
             {held && d.storable && (
-              <Button kind="plain" onClick={(e) => first(e) && store()}>
+              <Button kind="plain" onClick={(e) => first(e) && store(e.detail > 0)}>
                 Store {the(held.def)}
               </Button>
             )}

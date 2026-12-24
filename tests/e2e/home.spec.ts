@@ -490,6 +490,10 @@ test.describe('Decorate saves (#442, #1029)', () => {
     expect(sent).toEqual([]);
     // Another piece still moves meanwhile, or two blocked spots would hold each other shut.
     await lift(page, isMobile, walled, 'home:cupboard');
+    // Nothing is crossed out where it may be set down.
+    await keyTo(page, [15, 10]);
+    await page.keyboard.press('ArrowDown');
+    await expect(scene(page).locator('[data-refused]')).toHaveCount(0);
     await tapCell(page, isMobile, [15, 11]);
     await expect(said(page, `Set down the cupboard. ${noWay}`)).toBeVisible();
     await lift(page, isMobile, walled, 'home-plant');

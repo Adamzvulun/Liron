@@ -97,7 +97,12 @@ export function useDecorating({
 
   const with_ = (at: Placed) => ({ ...draft, pieces: [...draft.pieces, at] });
   const check = (l: Layout) => checkLayout(l, mine, room, styles, away);
-  const refusal = (at: Placed) => check(with_(at));
+  // In a room that opened blocked, a move isn’t refused for the way: a second blocked spot would
+  // hold the first one shut. Done still refuses until every way is open.
+  const refusal = (at: Placed) => {
+    const no = check(with_(at));
+    return stuck && no?.why === 'cut-off' ? null : no;
+  };
   const tray = [...mine.values()].filter(
     (d) => d.id !== held?.def.id && !away.has(d.id) && !draft.pieces.some((p) => p.id === d.id),
   );
@@ -132,10 +137,7 @@ export function useDecorating({
       return;
     }
     const no = refusal(at);
-    // In a room that opened blocked, a move isn’t refused for the way: a second blocked spot
-    // would hold the first one shut. Done still refuses until every way is open.
-    const waits = stuck && no?.why === 'cut-off';
-    if (no && !waits) {
+    if (no) {
       // Refused elsewhere: the square it was picked up by no longer stands for where it is. Tried
       // where it already was (the same object), it still does, so a second Enter doesn't move it.
       setHeld({ ...held, at, cell: at === held.at ? held.cell : null });
@@ -145,7 +147,9 @@ export function useDecorating({
     // The pieces alone: a style shown while the room is read again is not the keeper's choice.
     setDraft((l) => ({ ...l, pieces: [...l.pieces, at] }));
     setHeld(null);
-    setSay(`Set down ${the(held.def)}.${waits ? ` ${noWay(no.id)}` : ''}`);
+    const still = stuck ? check(with_(at)) : null;
+    const line = still?.why === 'cut-off' ? ` ${noWay(still.id)}` : '';
+    setSay(`Set down ${the(held.def)}.${line}`);
   };
 
   // Turn the held piece (task 8.3, §15): only one that turns, and only once it is on the floor.

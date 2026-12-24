@@ -70,7 +70,8 @@ const bodies = (sent: string[]) =>
 
 // ---- What is on the screen ----
 
-const ELSEWHERE = 'The clock goes on the wall. Tap a marked place, or use the arrows and Enter.';
+const ELSEWHERE =
+  'The clock goes on the wall. Tap a marked place, or use the arrow keys and Enter.';
 
 /** The room is all in: every piece this build knows. */
 async function furnished(page: Page, layout: Layout) {
@@ -1216,6 +1217,27 @@ test.describe('a tap takes or places one piece, and no more', () => {
     expect(await viewAt(page)).toEqual(was);
   });
 
+  test('a finger stores a piece off the wall, and the view stays where it is', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await decorate(page);
+    const view = editing(page);
+    await view.evaluate((room) => (room.scrollLeft = 0));
+    await lift(page, isMobile, STARTER, 'home:lantern');
+    const where = () => view.evaluate((room) => [room.scrollLeft, room.scrollTop]);
+    // Scrolled to the tray’s end, where the lantern doesn’t come back in sight.
+    await region(page).evaluate((side) =>
+      [...side.querySelectorAll('*')].forEach((el) => (el.scrollTop = el.scrollHeight)),
+    );
+    const before = await where();
+    await button(page, 'Store the lantern').click();
+    await expect(said(page, 'Stored the lantern in the tray.')).toBeVisible();
+    await focusKept(page);
+    expect(await where()).toEqual(before);
+  });
+
   test('a double tap on a hung piece at the edge of the view leaves it on its place', async ({
     page,
     isMobile,
@@ -1284,6 +1306,9 @@ test.describe('the lines', () => {
     await page.keyboard.press('Enter');
     await expect(said(page, 'The lantern already hangs there.')).toBeVisible();
     await expect(piece(page, 'home:picture')).toHaveCount(1);
+    // Out on the floor too: no place is marked to tap.
+    await diamond(page, [6, 7]).click();
+    await expect(said(page, TAKEN)).toBeVisible();
     await tabTo(page, button(page, 'Put it back'));
     await page.keyboard.press('Enter');
     await expect(said(page, 'The picture is back in the tray.')).toBeVisible();
