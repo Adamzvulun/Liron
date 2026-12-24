@@ -13,7 +13,7 @@ all=$(git diff --numstat --no-renames --diff-filter=d "$base" HEAD -- 'tests/e2e
 sed -n "1,${max}p" <<<"$all"
 left=$(sed "1,${max}d" <<<"$all" | tr '\n' ' ')
 if [ -n "$left" ]; then
-  note="More than $max specs changed, so these run once, not 5 times: $left"
+  note="More than $max specs changed, so these are not run 5 times (only the four full parts run them, never on a draft): $left"
   echo "::warning title=Not every changed spec is repeated::$note" >&2
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "**Warning:** $note" >>"$GITHUB_STEP_SUMMARY"; fi
 fi
