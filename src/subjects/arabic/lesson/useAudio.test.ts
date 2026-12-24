@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { heardNothing, noteOf, QUIET } from './soundState.ts';
-import { stallClock, STALL_MS, useAudio } from './useAudio.ts';
+import { linkCache, stallClock, STALL_MS, useAudio } from './useAudio.ts';
+
+/** Another account has taken the device. */
+let behind = false;
+vi.mock('../../../core/auth/pageAccount.ts', () => ({ leftBehind: () => behind }));
 
 /** What unmounting the screen runs. */
 let leave = () => {};
@@ -210,5 +214,19 @@ describe('useAudio, leaving the screen', () => {
     await play('a.mp3', undefined, card);
     play.drop?.(card);
     expect(pause).not.toHaveBeenCalled();
+  });
+});
+
+describe('linkCache on a page left behind', () => {
+  it('says whose a recording’s link is, so nothing blames the connection (#1373)', async () => {
+    const offline = () => Promise.reject(new Error('offline'));
+    const links = linkCache(offline, undefined, offline);
+    await expect(links('deck/a.mp3')).rejects.toThrow('offline');
+    behind = true;
+    const left = { name: 'PageLeftError' };
+    await expect(links('deck/a.mp3')).rejects.toMatchObject(left);
+    links.prepare(['deck/b.mp3']);
+    await expect(links('deck/b.mp3')).rejects.toMatchObject(left);
+    behind = false;
   });
 });

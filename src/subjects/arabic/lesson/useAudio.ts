@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { leftBehind } from '../../../core/auth/pageAccount.ts';
 import { MEDIA_LINK_SECONDS } from '../../../core/content/privateContent.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 
@@ -10,6 +11,13 @@ const isOwnAudio = (path: string) => path.startsWith('/audio/');
 
 /** At most this many links are asked for in one request. */
 const BATCH = 100;
+
+// A link a page left behind can't have is named as such: told as a failure it would blame the
+// connection (#1146, #1373).
+const named = (e: unknown): never => {
+  if (!leftBehind()) throw e;
+  throw new DOMException('This page is for another account', 'PageLeftError');
+};
 
 /**
  * Keeps signed links per path, renewing them before they expire (security review L1).
@@ -30,7 +38,7 @@ export function linkCache(
     if (isOwnAudio(path)) return Promise.resolve(path);
     const hit = fresh(path);
     if (hit) return hit.url;
-    const url = fetch(path);
+    const url = fetch(path).catch(named);
     url.catch(() => links.delete(path));
     links.set(path, { url, at: now() });
     return url;
@@ -44,7 +52,7 @@ export function linkCache(
       const many = fetchMany(batch);
       for (const path of batch) {
         // A path the batch didn't sign is asked for on its own.
-        const url = many.then((m) => m.get(path) ?? fetch(path));
+        const url = many.then((m) => m.get(path) ?? fetch(path)).catch(named);
         url.catch(() => links.delete(path));
         links.set(path, { url, at });
       }

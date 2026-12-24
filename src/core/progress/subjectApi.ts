@@ -117,13 +117,6 @@ export function subjectApi<State extends object>(
       return source;
     });
   };
-  // A link a page left behind can't have is named as such: told as a failure it would blame the
-  // connection (#1146, #1373).
-  const link = <T>(asked: Promise<T>): Promise<T> =>
-    asked.catch((e: unknown) => {
-      if (!leftBehind()) throw e;
-      throw new DOMException('This page is for another account', 'PageLeftError');
-    });
   // Saves still on their way; a load waits for them (see loadState).
   let saving: Promise<unknown> = Promise.resolve();
   let onTheWay = false;
@@ -512,20 +505,19 @@ export function subjectApi<State extends object>(
       return pack;
     },
     mediaUrl(path) {
-      return link(checkedSource(path).then((source) => source.mediaUrl(path)));
+      return checkedSource(path).then((source) => source.mediaUrl(path));
     },
     mediaUrls(paths) {
       if (paths.length > MAX_MEDIA_LINKS) {
         return Promise.reject(new RangeError(`mediaUrls: at most ${MAX_MEDIA_LINKS} at a time`));
       }
       const unique = [...new Set(paths)];
-      const links = Promise.all(unique.map(checkedSource)).then(async ([source]) => {
+      return Promise.all(unique.map(checkedSource)).then(async ([source]) => {
         if (!source) return new Map<string, string>();
         if (source.mediaUrls) return source.mediaUrls(unique);
         const urls = await Promise.all(unique.map((p) => source.mediaUrl(p)));
         return new Map(unique.map((p, i) => [p, urls[i] ?? '']));
       });
-      return link(links);
     },
     transcribe(audio, use) {
       if (!speech) return Promise.reject(new SpeechError('not-set-up'));
