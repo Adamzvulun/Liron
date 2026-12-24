@@ -349,9 +349,20 @@ test.describe('the larger floor', () => {
           const box = pane.getBoundingClientRect();
           const centre = new DOMPoint(box.x + pane.clientWidth / 2, box.y + pane.clientHeight / 2);
           const on = centre.matrixTransform((svg.getScreenCTM() as DOMMatrix).inverse());
-          return { share: floor / pane.clientWidth, y: on.y };
+          const over = [pane.scrollWidth - pane.clientWidth, pane.scrollHeight - pane.clientHeight];
+          const foot = new DOMPoint(box.x, box.y + pane.clientHeight).matrixTransform(
+            (svg.getScreenCTM() as DOMMatrix).inverse(),
+          );
+          return { share: floor / pane.clientWidth, y: on.y, foot: foot.y, over };
         });
         expect(seen.share, `${width}: of the screen’s width`).toBeGreaterThan(0.9);
+        expect(seen.share, `${width}: wider than the screen`).toBeLessThanOrEqual(1);
+        // The room's picture fits whole; the roof's goes on to the city and the sky.
+        if (where === 'room') expect(seen.over, `${width}: to scroll`).toEqual([0, 0]);
+        // The front corner's edge is in view too: the slab indoors, the slabs' margin on the roof.
+        expect(seen.foot - floorPoint(COLS, ROWS)[1], `${width}: under the floor`).toBeGreaterThan(
+          30,
+        );
         expect(Math.abs(seen.y - middle), `${width}: off the middle`).toBeLessThan(30);
       }
     });
