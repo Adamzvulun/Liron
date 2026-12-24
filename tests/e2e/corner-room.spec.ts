@@ -4,6 +4,7 @@ import { floorPoint, HALF_H } from '../../src/core/home/corner/grid.ts';
 import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
+import { viewSet } from './over-figure.ts';
 
 // Your House from the corner (#1015, ADR 0069): look only, at /house?view=corner.
 
@@ -421,4 +422,26 @@ test('a turned screen gets the view in its new shape, and a tap still finds its 
   const spot = floorPoint(2.5, 5.5);
   await page.mouse.click(((spot[0] - x) / w) * height, ((spot[1] - y) / h) * width);
   await expect(scene(page)).toHaveAttribute('data-at', '2,5');
+});
+
+// The first tap closes the guide's card, and the room grows into its place: the tap is still where
+// it was made.
+test('with the guide’s card up, the first tap walks to the square it was on', async ({ page }) => {
+  await signedIn(page, [], [], null, [], { guideSeen: [] });
+  await page.goto('/house');
+  await expect(page.getByRole('button', { name: 'Got it' })).toBeVisible();
+  await expect(scene(page)).toHaveAttribute('data-at', '0,4');
+  await expect(page.locator('.corner__loading')).toHaveCount(0);
+  await viewSet(page);
+  const [x, y] = await scene(page).evaluate(
+    (el, [px, py]) => {
+      const to = (el as SVGSVGElement).getScreenCTM() as DOMMatrix;
+      const p = new DOMPoint(px, py).matrixTransform(to);
+      return [p.x, p.y] as const;
+    },
+    floorPoint(2.5, 6.5),
+  );
+  await page.mouse.click(x, y);
+  await expect(page.getByRole('button', { name: 'Got it' })).toHaveCount(0);
+  await expect(scene(page)).toHaveAttribute('data-at', '2,6');
 });
