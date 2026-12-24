@@ -5,6 +5,8 @@ import type { SubjectInfo } from '../subject.ts';
 import { Button, ButtonLink } from '../ui/Button.tsx';
 import { PLACE_ICONS } from '../ui/icons.ts';
 import { NextBar } from '../ui/NextBar.tsx';
+import '../ui/panel.css';
+import { Reload } from '../ui/Reload.tsx';
 import { nextBuilding, type CompassLine } from './compass.ts';
 import { QuestTracker } from './Hud.tsx';
 import type { PlayerState } from './player.ts';
@@ -15,7 +17,10 @@ export function SquareNext({
   subjects,
   compass,
   contracts,
+  failed,
 }: {
+  /** No road could be read: said here, with a way to try again. */
+  failed: boolean;
   today: PlayerState['today'];
   subjects: readonly SubjectInfo[];
   compass: readonly CompassLine[];
@@ -26,7 +31,8 @@ export function SquareNext({
   const building = nextBuilding(compass, subjects);
   return (
     <NextBar
-      className={`square-next${main ? ' is-in' : ''}`}
+      // Without words there is no board (next-bar.css): none while loading.
+      className={`square-next${main || failed ? ' is-in' : ''}`}
       // Named only once there is a step to say; the same element throughout, so focus stays.
       {...(main && { role: 'navigation', 'aria-label': 'Next on your road' })}
       style={{ '--hall-color': main?.color } as CSSProperties}
@@ -45,10 +51,17 @@ export function SquareNext({
           </p>
         )
       }
-      line={main?.text}
+      line={main?.text ?? (failed && 'Your records couldn’t be read. Check your connection.')}
     >
       {today && (
         <Quests today={today} subjects={subjects} compass={compass} contracts={contracts} />
+      )}
+      {failed && !main && (
+        // Read out as it comes, with what Reload says about unsaved work.
+        <div className="square-next__again" role="alert">
+          <span className="visually-hidden">Your records couldn’t be read.</span>
+          <Reload />
+        </div>
       )}
       {main && (
         <ButtonLink className="hall-next__go" href={main.href}>
