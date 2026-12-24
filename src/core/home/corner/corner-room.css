@@ -78,18 +78,18 @@
 /* A line about a failure has a strip of its own under the room, and the way back one above it: a
    shorter room would put the figure under either. The room keeps a third of the screen; past that
    the line's strip scrolls. */
-.corner:has(.corner__failed, .first-visit) {
+.corner:has(.corner__failed, :where(.corner__foot--upright) > .first-visit) {
   display: flex;
   flex-direction: column;
 }
 
-.corner:has(.corner__failed, .first-visit) .corner__room {
+.corner:has(.corner__failed, :where(.corner__foot--upright) > .first-visit) .corner__room {
   position: relative; /* the focus ring stays off the strip */
   flex: 1 1 0;
   min-height: 33.4%;
 }
 
-.corner:has(.corner__failed, .first-visit) .corner__ways {
+.corner:has(.corner__failed, :where(.corner__foot--upright) > .first-visit) .corner__ways {
   position: static;
   flex-shrink: 0;
   align-self: flex-start;
@@ -102,7 +102,7 @@
   display: contents;
 }
 
-.corner:has(.corner__failed, .first-visit) .corner__foot {
+.corner:has(.corner__failed, :where(.corner__foot--upright) > .first-visit) .corner__foot {
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
@@ -110,11 +110,12 @@
   overflow-y: auto;
 }
 
-.corner:has(.corner__failed, .first-visit) .corner__foot > * {
+.corner:has(.corner__failed, :where(.corner__foot--upright) > .first-visit) .corner__foot > * {
   flex: none;
 }
 
-.corner:has(.corner__failed, .first-visit) :is(.corner__things, .corner__bar) {
+.corner:has(.corner__failed, :where(.corner__foot--upright) > .first-visit)
+  :is(.corner__things, .corner__bar) {
   position: static;
   align-items: center;
   max-width: none;
@@ -129,8 +130,10 @@
   text-align: center;
 }
 
-/* The first-visit card takes the same strip, so it covers no control (guide.css places it). */
-.corner__foot > .first-visit {
+/* Upright, or beside a warning, the first-visit card takes the same strip and covers no control.
+   Else it lies over the room, where guide.css places it, so nothing moves when it closes. */
+.corner__foot--upright > .first-visit,
+.corner:has(.corner__failed) .corner__foot > .first-visit {
   position: static;
   translate: none;
   align-self: center;
@@ -334,11 +337,11 @@
     margin-bottom: var(--space-2);
   }
 
-  .corner:has(.corner__failed, .first-visit) .corner__slot:empty {
+  .corner:has(.corner__failed, :where(.corner__foot--upright) > .first-visit) .corner__slot:empty {
     display: none;
   }
 
-  .corner:has(.corner__failed, .first-visit) .corner__said {
+  .corner:has(.corner__failed, :where(.corner__foot--upright) > .first-visit) .corner__said {
     position: static;
   }
 }
@@ -487,7 +490,8 @@
   }
 }
 
-.corner:has(.corner__failed, .first-visit) :is(.corner__ways, .corner__things > .btn) {
+.corner:has(.corner__failed, :where(.corner__foot--upright) > .first-visit)
+  :is(.corner__ways, .corner__things > .btn) {
   max-width: calc(100% - 24px);
 }
 
@@ -516,10 +520,42 @@
 /* A phone on its side: coziness and the gold button share one row, to leave the figure its height.
    Long names or large text wrap inside it: a second row would lie over the figure. */
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
-  .corner:not(:has(.corner__failed, .first-visit)) .corner__bar {
+  .corner:not(:has(.corner__failed, :where(.corner__foot--upright) > .first-visit)) .corner__bar {
     flex-flow: row nowrap;
     justify-content: center;
     align-items: flex-end;
+  }
+}
+
+/* Wider than tall, the card lies to the right of the figure, clear of the bar at the foot. */
+@media (orientation: landscape) {
+  .corner:not(:has(.corner__failed)) .corner__foot:not(.corner__foot--upright) > .first-visit {
+    right: max(12px, env(safe-area-inset-right));
+    left: auto;
+    translate: none;
+    width: min(50%, 420px);
+    max-height: calc(100% - 24px);
+    overflow-y: auto;
+  }
+}
+
+/* Where the bar is centered, the card lies over the row at its foot, not on it. */
+@media (orientation: landscape) and (max-width: 899px),
+  (orientation: landscape) and (max-height: 500px) {
+  .corner:not(:has(.corner__failed)) .corner__foot:not(.corner__foot--upright) > .first-visit {
+    --foot: calc(
+      max(46px, 2.5 * var(--text-lg) + 2 * var(--space-2)) + max(8px, env(safe-area-inset-bottom)) +
+        8px
+    );
+    bottom: var(--foot);
+    max-height: calc(100% - var(--foot) - 8px);
+  }
+}
+
+/* Taller, the bar stacks its line over the button. */
+@media (orientation: landscape) and (max-width: 899px) and (min-height: 501px) {
+  .corner:not(:has(.corner__failed)) .corner__foot:not(.corner__foot--upright) > .first-visit {
+    bottom: calc(var(--foot) + 4rem);
   }
 }
 

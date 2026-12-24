@@ -24,6 +24,7 @@ import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { Reload } from '../../ui/Reload.tsx';
 import { StillSaving } from '../savesFirst.ts';
+import { useMedia } from '../../useMedia.ts';
 import { reloadWarning } from '../../ui/useSaveFirst.ts';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
 import {
@@ -721,6 +722,8 @@ export function CornerRoom({
         (href) => pictures[href] === false,
       ));
   const strip = lost || unread || cramped;
+  // Upright, the guide’s card has a strip of its own; wider, it lies over the room.
+  const upright = useMedia('(orientation: portrait)');
   const failed = (className: string, ref?: typeof fitLine) => (
     <p ref={ref} className={className} role="alert">
       {lost || !unread
@@ -942,7 +945,7 @@ export function CornerRoom({
           </PlaceWait>
         )}
         {/* Laid out only while a failure’s line shows: then all of this is under the room. */}
-        <div className="corner__foot">
+        <div className={upright ? 'corner__foot corner__foot--upright' : 'corner__foot'}>
           {notice}
           {(lost || unread) && failed('place__loading corner__failed')}
           <div
