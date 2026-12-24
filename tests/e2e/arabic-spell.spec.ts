@@ -56,6 +56,14 @@ test.describe('Spell it (#519)', () => {
     await page.getByRole('button', { name: 'Check' }).click();
     await expect(page.getByRole('group', { name: 'The right spelling' })).toBeVisible();
     expect(await box.evaluate((i) => i.scrollLeft)).toBe(0);
+    // With the caret in the middle, a letter of ours goes there.
+    const before = await box.inputValue();
+    await box.evaluate((i: HTMLInputElement) => {
+      i.focus();
+      i.setSelectionRange(3, 3);
+    });
+    await keys.nth(0).click();
+    await expect(box).toHaveValue(`${before.slice(0, 3)}ا${before.slice(3)}`);
   });
 
   test('a round: marks dropped, a wrong try shows the letters, a second the whole word', async ({
