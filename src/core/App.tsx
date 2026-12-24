@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { subjects } from '../subjects/index.ts';
-import { GOODBYE_KEY, supabaseAccount } from './account/account.ts';
+import { GOODBYE_KEY } from './account/goodbye.ts';
 import { isPageAccount, ownSession } from './auth/pageAccount.ts';
 import { forgetLinkError } from './auth/linkError.ts';
 import { PageNotice } from './auth/PageNotice.tsx';
@@ -69,8 +69,7 @@ import { privatePackVersion, supabaseContent } from './content/privateContent.ts
 import { functionPartner } from './partner.ts';
 import { useTitle } from './useTitle.ts';
 import { supabaseFellowship, type FriendCard } from './fellowship/fellowship.ts';
-import { sampleStore } from './fellowship/sampleGear.ts';
-import { samplesFor, watchSamples } from './fellowship/samples.ts';
+import { lazySampleStore, samplesFor, watchSamples } from './fellowship/samples.ts';
 import { supabaseChallenges, takeOn } from './fellowship/challenges.ts';
 import { giftProblem, supabaseTogether } from './fellowship/together.ts';
 import { laterLive, laterWire } from './fellowship/liveLinks.ts';
@@ -102,8 +101,16 @@ const PlaceCard = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ defaul
 const Guidebook = lazy(() =>
   import('./guide/Guidebook.tsx').then((m) => ({ default: m.Guidebook })),
 );
+// With what its last rows call (#500): your data as a file, and deleting the account.
 const SettingsPage = lazy(() =>
-  import('./player/Settings.tsx').then((m) => ({ default: m.SettingsPage })),
+  Promise.all([import('./player/Settings.tsx'), import('./account/account.ts')]).then(([m, a]) => {
+    const account = supabase ? a.supabaseAccount(supabase) : undefined;
+    return {
+      default: (props: Parameters<typeof m.SettingsPage>[0]) => (
+        <m.SettingsPage account={account} {...props} />
+      ),
+    };
+  }),
 );
 const Admin = lazy(() => import('./admin/Admin.tsx').then((m) => ({ default: m.Admin })));
 const Introduce = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Introduce })));
@@ -172,7 +179,7 @@ const roadFacts = supabase ? factsOf(supabase) : undefined;
 /** The keeper's sample friends (#1216): each source is wrapped; for everyone else it's unchanged. */
 const samples = samplesFor(supabase);
 /** The player's own records, with the keeper's samples when they are on (#1216, #1249). */
-const mine = store ? sampleStore(store, samples.on) : null;
+const mine = store ? lazySampleStore(store, samples.on) : null;
 const player: Player | null = mine ? createPlayer(mine) : null;
 /** Friends (task 3.1): through the database's Fellowship functions only. */
 const fellowship = supabase ? samples.fellowship(supabaseFellowship(supabase)) : null;
@@ -267,9 +274,6 @@ const changePassword = async (password: string): Promise<string | null> => {
     return passwordRefused(undefined);
   }
 };
-
-/** Settings' last rows (#500): your data as a file, and deleting the account. */
-const account = supabase ? supabaseAccount(supabase) : undefined;
 
 /** Each subject's API, bound to its id and reporting awards to the player. */
 const apis = new Map(
@@ -1049,7 +1053,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     onPasswordChange: changePassword,
     sharing,
     invites,
-    account,
     switching,
     onSignOut: () => {
       // AuthGate wipes the kept deck (#124) and starts the page afresh.

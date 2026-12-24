@@ -66,7 +66,7 @@
    it is far wider). Paint only: room made by padding would wrap a title that fills its card. */
 .lesson h2:focus-visible,
 p.lesson__card:focus-visible,
-section.lesson:focus-visible:not(:has(> .lesson__card)),
+section.lesson:focus-visible,
 section.lesson:focus-visible > .lesson__card {
   outline: 3px solid var(--cream-pale);
   outline-offset: 4px;

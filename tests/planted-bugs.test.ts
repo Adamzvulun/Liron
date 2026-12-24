@@ -88,7 +88,7 @@ describe('scripts/planted-bugs.sh', { timeout: 30_000 }, () => {
   it('plants bugs in every listed file', () => {
     fakeStryker(100);
     expect(run().status).toBe(0);
-    expect(rules).toHaveLength(24);
+    expect(rules).toHaveLength(25);
     const asked = readFileSync(join(repo, 'asked'), 'utf8');
     for (const rule of rules) expect.soft(asked, rule).toContain(`--mutate ${rule} `);
     // The test beside a file, and the ones listed for it.
@@ -117,7 +117,7 @@ describe('scripts/planted-bugs.sh', { timeout: 30_000 }, () => {
     expect(run().status).toBe(1);
     expect(existsSync(join(repo, 'output'))).toBe(true);
     expect(readFileSync(join(repo, 'output'), 'utf8')).toBe(
-      'result={"caught":2384,"missed":16,"low":["src/core/progress/economy.ts"],"canary":true}\n',
+      'result={"caught":2484,"missed":16,"low":["src/core/progress/economy.ts"],"canary":true}\n',
     );
   });
 
