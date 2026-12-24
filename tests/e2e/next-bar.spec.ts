@@ -1244,6 +1244,9 @@ test('on a computer the unsaved warning stands beside the buttons, clear of your
   await page.setViewportSize({ width: 1280, height: 800 });
   await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
   await unsavedOnTheSquare(page);
+  await bothHallsUnsaved(page);
+  // Not small print: it warns of losing work.
+  await expect(page.locator('.square-next__again')).toHaveCSS('font-size', '16px');
   const top = (await box(page.locator('.square-next'))).y;
   expect((await box(page.locator('.city__figure'))).bottom).toBeLessThanOrEqual(top);
 });

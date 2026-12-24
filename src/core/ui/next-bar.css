@@ -213,7 +213,7 @@
   flex: 1 1 7em;
 }
 
-/* A computer has the room to say it in body text: it warns of losing work. */
+/* A tall window has the room to say it at 16 px, not small print: it warns of losing work. */
 @media (min-height: 601px) {
   .city:not(.city--pan) .square-next__again:has(.square-next__unsaved) {
     font-size: var(--text-md);

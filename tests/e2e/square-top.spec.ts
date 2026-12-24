@@ -554,23 +554,28 @@ for (const [width, height] of [
 
 // ---------------------------------------------------------------- the dock (rule 6)
 
-for (const [width, height] of [
-  [320, 568],
-  [390, 664],
-  [390, 844],
+for (const [width, height, forcedColors] of [
+  [320, 568, 'none'],
+  [320, 568, 'active'], // high contrast, where the mark is padded more
+  [390, 664, 'none'],
+  [390, 844, 'none'],
 ] as const) {
-  test(`at ${width}x${height} the New mark is whole on any dock item, over no icon or name`, async ({
+  const where = `${width}x${height}${forcedColors === 'active' ? ' in high contrast' : ''}`;
+  test(`at ${where} the New mark is whole on any dock item, over no icon or name`, async ({
     page,
   }) => {
     test.skip(!onPhone(), 'a phone has the dock');
     await page.setViewportSize({ width, height });
+    await page.emulateMedia({ forcedColors });
     await player(page, {}, { guideSeen: ['welcome'] });
     await page.goto('/');
     await card(page).getByRole('button', { name: 'Got it' }).click();
     await expect(dock(page).locator('.city__new')).toHaveCount(1);
     await page.evaluate(() => document.fonts.ready);
     // The mark moves to whichever place is being introduced: each item in turn wears a copy.
-    const wrong = await dock(page).evaluate((nav) => {
+    // High contrast keeps the outline whole around the letters’ plate, so it may graze an icon.
+    const graze = forcedColors === 'active' ? 1.5 : 0.5;
+    const wrong = await dock(page).evaluate((nav, graze) => {
       const mark = nav.querySelector('.city__new') as Element;
       // The dock scrolls sideways, so it clips upward too, at its border.
       const top = nav.getBoundingClientRect().top + nav.clientTop;
@@ -580,20 +585,20 @@ for (const [width, height] of [
         const word = document.createRange();
         word.selectNodeContents([...item.childNodes].find((n) => n.nodeType === 3) as Node);
         // The picture's ink, not its box.
-        const over = [item.querySelector('path') as Element, word].filter((part) => {
+        // How deep the mark reaches into each.
+        const over = [item.querySelector('path') as Element, word].flatMap((part) => {
           const r = part.getBoundingClientRect();
-          return (
-            Math.min(r.right, tag.right) - Math.max(r.left, tag.left) > 0.5 &&
-            Math.min(r.bottom, tag.bottom) - Math.max(r.top, tag.top) > 0.5
-          );
+          const x = Math.min(r.right, tag.right) - Math.max(r.left, tag.left);
+          const y = Math.min(r.bottom, tag.bottom) - Math.max(r.top, tag.top);
+          return x > 0.5 && y > graze ? [Math.round(y * 10) / 10] : [];
         });
         copy.remove();
         const clipped = Math.max(0, top - tag.top);
         return clipped || over.length
-          ? [`${item.textContent}: ${clipped} px clipped, ${over.length} covered`]
+          ? [`${item.textContent}: ${clipped} px clipped, [${over}] px covered`]
           : [];
       });
-    });
+    }, graze);
     expect(wrong).toEqual([]);
   });
 }
