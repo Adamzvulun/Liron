@@ -550,3 +550,29 @@ test('a chest’s gear stands out on the dialog’s board', async ({ page }) => 
   for (let i = 0; i < data.length; i += 4) marks.push(ratio(data.slice(i, i + 3), board));
   expect(Math.max(...marks)).toBeGreaterThanOrEqual(3);
 });
+
+// The scene is pictures, which keep their colors: the ring needs a line of its own inside it.
+test('the corner room’s keyboard ring keeps its inner line (#1332)', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/house?view=corner');
+  const room = page.getByRole('group', { name: /^Your room, seen/ });
+  await expect(page.locator('.corner__loading')).toHaveCount(0);
+  // Reached by the keyboard: from the title, past the way back and the stairs.
+  await expect(page.getByRole('button', { name: 'The roof…' })).toBeVisible();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+  await expect(room).toBeFocused();
+  const ring = await room.evaluate((el) => {
+    const s = getComputedStyle(el, '::after');
+    return {
+      ring: [s.borderTopStyle, s.borderTopColor],
+      line: [s.outlineStyle, s.outlineColor, s.outlineWidth, s.outlineOffset],
+    };
+  });
+  expect(ring.ring[0]).toBe('solid');
+  expect(ring.line[0]).toBe('solid');
+  // Inside the ring, and told apart from it.
+  expect(ring.line[2]).toBe('3px');
+  expect(ring.line[3]).toBe('-9px');
+  const rgb = (color = '') => (color.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+  stands('the ring and its inner line', rgb(ring.ring[1]), rgb(ring.line[1]));
+});

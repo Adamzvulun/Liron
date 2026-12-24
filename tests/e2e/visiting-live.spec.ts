@@ -82,7 +82,7 @@ const me = (page: Page, view: View) =>
     view === 'today' ? '.room__avatar' : '.corner__scene g[data-facing]:not([data-friend])',
   );
 /** The friend's figure: on today's view a guest sees their host, a host their guest. */
-const friend = (page: Page, view: View, name: 'Basma' | 'Adam') =>
+const friend = (page: Page, view: View, name: 'Basma' | 'Adam' | 'Carim') =>
   page.locator(
     view === 'corner'
       ? `.corner__scene g[data-friend="${name}"]`
@@ -270,6 +270,24 @@ test.describe('visiting together, live (#482)', () => {
   });
 });
 
+const CARIM = '00000000-0000-0000-0000-0000000000c3';
+
+/** Basma at home, and two of her friends to come by: Adam (`guest`) and Carim (`other`). */
+async function trio(browser: Browser) {
+  const { relay, guest, host } = await pair(browser);
+  await signedIn(host, [], [], null, [], {
+    me: { id: BASMA, name: 'Basma' },
+    fellowship: { friends: [friendCard(ADAM, 'Adam'), friendCard(CARIM, 'Carim')] },
+  });
+  const other = await (await browser.newContext()).newPage();
+  await relay.connect(other);
+  await signedIn(other, [], [], null, [], {
+    me: { id: CARIM, name: 'Carim' },
+    fellowship: { friends: [friendCard(BASMA, 'Basma')] },
+  });
+  return { relay, guest, other, host };
+}
+
 test.describe('visiting on the corner view (#1026)', () => {
   const view = 'corner';
   test('a friend walks, leaves and comes back, and the lines say so', async ({
@@ -371,18 +389,7 @@ test.describe('visiting on the corner view (#1026)', () => {
 
   test('two friends come by: you see both, and each sees only you', async ({ browser }) => {
     test.setTimeout(60_000);
-    const CARIM = '00000000-0000-0000-0000-0000000000c3';
-    const { relay, guest, host } = await pair(browser);
-    await signedIn(host, [], [], null, [], {
-      me: { id: BASMA, name: 'Basma' },
-      fellowship: { friends: [friendCard(ADAM, 'Adam'), friendCard(CARIM, 'Carim')] },
-    });
-    const other = await (await browser.newContext()).newPage();
-    await relay.connect(other);
-    await signedIn(other, [], [], null, [], {
-      me: { id: CARIM, name: 'Carim' },
-      fellowship: { friends: [friendCard(BASMA, 'Basma')] },
-    });
+    const { guest, other, host } = await trio(browser);
     await home(host, view);
     await visit(guest, view);
     await visit(other, view);
@@ -985,4 +992,155 @@ test.describe('a friend on the corner view’s roof (#1027)', () => {
     await guest.context().close();
     await host.context().close();
   });
+});
+
+/** What of the buttons at the top the lines and the gold button reach. */
+const reached = (page: Page) =>
+  page.evaluate(() => {
+    const boxes = (of: string) =>
+      [...document.querySelectorAll(of)].map((el) => [el, el.getBoundingClientRect()] as const);
+    return boxes('.corner__bar p, .corner .btn--main').flatMap(([line, a]) =>
+      boxes('.corner__ways > .btn, .corner__things > .btn').flatMap(([button, b]) =>
+        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+        Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+          ? [`${line.textContent} reaches ${button.textContent}`]
+          : [],
+      ),
+    );
+  });
+
+test.describe('the corner room before the switch (#1332)', () => {
+  const view = 'corner';
+
+  test('a friend’s house says whose it is while they’re away, on small screens', async ({
+    browser,
+  }) => {
+    const { guest, host } = await pair(browser);
+    await visit(guest, view);
+    for (const [width, height, text] of [
+      [390, 844, 100],
+      [568, 320, 100],
+      [320, 568, 200],
+    ] as const) {
+      await guest.setViewportSize({ width, height });
+      await guest.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
+      const whose = guest.locator('.corner__whose');
+      await expect(whose).toHaveText('Basma’s house');
+      await expect(whose).toBeInViewport({ ratio: 1 });
+      // Nothing lies over it.
+      await whose.click({ trial: true });
+      await viewSet(guest);
+      expect(await overFigure(me(guest, view)), `${width}x${height}`).toEqual([]);
+    }
+    await guest.context().close();
+    await host.context().close();
+  });
+
+  test('two friends on one square are both seen, and both wave', async ({ browser }) => {
+    test.setTimeout(60_000);
+    const { guest, other, host } = await trio(browser);
+    await home(host, view);
+    await visit(guest, view);
+    await visit(other, view);
+    await expect(host.locator('.corner__scene g[data-friend]')).toHaveCount(2, {
+      timeout: 10_000,
+    });
+    const apart = async () => {
+      const at = await Promise.all(
+        [me(host, view), friend(host, view, 'Adam'), friend(host, view, 'Carim')].map(numbers),
+      );
+      return at.every(([x = 0, y = 0], i) =>
+        at.slice(i + 1).every(([a = 0, b = 0]) => Math.hypot(a - x, b - y) > 20),
+      );
+    };
+    // All three came in by the door; then you step away, and they are still on one square.
+    for (const step of [0, 3]) {
+      await press(myRoom(host), 'ArrowRight', step);
+      await expect(scene(host, view)).not.toHaveAttribute('data-walking', /.*/);
+      await expect.poll(apart).toBe(true);
+      for (const name of ['Adam', 'Carim'] as const) {
+        const [x = 0, y = 0] = await numbers(friend(host, view, name));
+        const on = await scene(host, view).evaluate(
+          (el, [px, py]) => {
+            const to = (el as SVGSVGElement).getScreenCTM() as DOMMatrix;
+            const p = new DOMPoint(px, py).matrixTransform(to);
+            return [p.x, p.y] as const;
+          },
+          // On their own middle, at the chest.
+          [x, y - 60] as const,
+        );
+        await host.mouse.click(...on);
+        await expect(host.getByText(`${name} waves.`)).toBeVisible();
+      }
+    }
+    await Promise.all([guest, other, host].map((p) => p.context().close()));
+  });
+
+  test('a screen reader hears who comes and who goes, once each', async ({ browser }) => {
+    test.setTimeout(60_000);
+    const { relay, guest, host } = await pair(browser);
+    await home(host, view);
+    const heard = host.getByRole('log').locator('span');
+    await visit(guest, view);
+    await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 10_000 });
+    // His line drops and comes back: nothing more is said.
+    relay.say(`visit:${ADAM}:${BASMA}`, 'bye', {});
+    await expect(host.getByText('Adam is here.')).toBeHidden();
+    await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 15_000 });
+    await expect(heard).toHaveText(['Adam is here now.']);
+    // He goes home.
+    await guest.getByRole('link', { name: '← Back to your house' }).click();
+    await expect(heard).toHaveText(['Adam is here now.', 'Adam has left.'], { timeout: 15_000 });
+    await guest.context().close();
+    await host.context().close();
+  });
+
+  test('a friend whose shapes fail to load is said, with a way to try again', async ({
+    browser,
+  }) => {
+    const { guest, host } = await pair(browser);
+    await signedIn(host, [], [], null, [], {
+      me: { id: BASMA, name: 'Basma' },
+      fellowship: { friends: [friendCard(ADAM, 'Adam', { look: { build: 'broad' } })] },
+    });
+    await host.route(/\/assets\/broad-[\w-]{8}\.json$/, (route) => route.abort());
+    await home(host, view);
+    await visit(guest, view);
+    await expect(host.getByRole('alert')).toContainText('The room’s pictures couldn’t be loaded.', {
+      timeout: 10_000,
+    });
+    await expect(host.getByRole('button', { name: 'Reload' })).toBeVisible();
+    await guest.context().close();
+    await host.context().close();
+  });
+
+  for (const [width, height] of [
+    [320, 568],
+    [320, 400],
+  ] as const)
+    test(`at ${width}x${height} and 200% text, two friends’ lines leave you in sight`, async ({
+      browser,
+    }) => {
+      test.setTimeout(60_000);
+      const { guest, other, host } = await trio(browser);
+      await host.emulateMedia({ reducedMotion: 'reduce' });
+      await home(host, view);
+      await visit(guest, view);
+      await host.setViewportSize({ width, height });
+      await host.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      const gold = host.locator('.corner .btn--main');
+      const clear = async (who: string) => {
+        await viewSet(host);
+        expect.soft(await overFigure(me(host, view)), `${who}, over you`).toEqual([]);
+        expect.soft(await reached(host), `${who}, at the top`).toEqual([]);
+      };
+      await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 10_000 });
+      // At the door the gold button shows.
+      await expect(gold).toBeVisible();
+      await clear('one friend');
+      await visit(other, view);
+      await expect(host.getByText(/ are here\.$/)).toBeVisible({ timeout: 10_000 });
+      await clear('two friends');
+      await Promise.all([guest, other, host].map((p) => p.context().close()));
+    });
 });

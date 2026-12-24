@@ -836,6 +836,29 @@ test('at 320x568, text at 200%, the gold button comes and nothing hides the figu
   expect(await overFigure(figure(page))).toEqual([]);
 });
 
+// The lowest way out and the lines at the foot keep apart, sat down at very large text (#1332).
+test('at 320x400, text at 200%, “Down to your room” lies over no line while you sit', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openRoof(page, roofWith(at('home-chair', 2, 2)));
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await tapSquare(page, [2, 2]);
+  await expect(scene(page)).toHaveAttribute('data-seated', 'true');
+  const under = await button(page, 'Down to your room').evaluate((down) => {
+    const a = down.getBoundingClientRect();
+    return [...document.querySelectorAll('.corner__bar p, .corner .btn--main')].flatMap((el) => {
+      const b = el.getBoundingClientRect();
+      return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+        Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+        ? [el.textContent]
+        : [];
+    });
+  });
+  expect(under).toEqual([]);
+});
+
 test('a friend’s roof is seen from the corner too, when they have one', async ({ page }) => {
   await signedIn(page, [], [], null, [], {
     fellowship: {
