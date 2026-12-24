@@ -126,7 +126,7 @@ The first time the player opens a place (the Notice Board, the Market, Your Hous
 ## 6. Non-functional requirements
 
 - **Speed:** the guide adds nothing to the square's first paint. Its words load with the square only if a line is due (lazy, like the first page), and the load budget (`tests/e2e/load-budget.spec.ts`: drawn ≤ 3×, back ≤ 2.6×) holds.
-- **Phone first:** every line and card fits a 375 px wide screen without scrolling; the speech card never covers the dock or the compass line; the welcome's highlight works when the square pans.
+- **Phone first:** every line and card fits a 375 px wide screen without scrolling; the speech card never covers the dock or the compass line, except on the welcome’s first step on a narrow or low upright phone, where it lies over the dock; the welcome's highlight works when the square pans.
 - **Memory on iPhone:** the Lamplighter is drawn without new filters or animated layers on touch screens (the v1.2.x crash, report §4dz–4ec).
 - **Accessibility:** the speech card is a live region (`role="status"`), not a modal dialog, so it never traps focus; the welcome's Next/Skip are reachable by keyboard; the highlight doesn't rely on color alone; reduced motion shows no movement; axe passes on the release PR.
 - **Privacy and security:** `guide_seen` holds only ids of lines shown, on the player's own profile row; no new data leaves the app; no new service, no cost.
@@ -134,7 +134,7 @@ The first time the player opens a place (the Notice Board, the Market, Your Hous
 
 ## 7. Acceptance criteria
 
-1. **Given** a new invited friend on a phone who has finished the first lesson, **when** they return to the square, **then** the Lamplighter's welcome shows three lines, each highlighting the compass line, the top bar and the places in turn, and **Skip** ends it.
+1. **Given** a new invited friend on a phone who has finished the first lesson, **when** they return to the square, **then** the Lamplighter’s welcome shows four steps, highlighting Nour, the compass line, the top bar and the places in turn, and **Skip** ends it.
 2. **Given** the welcome is done and the player has a friend, **when** they're next on the square, **then** one introduction shows (the Notice Board first), and only the Notice Board's plaque wears the new mark.
 3. **Given** the Notice Board's introduction is pending, **when** the player opens the Notice Board, **then** its first-visit card shows at the top, the mark is gone from the square, and neither shows again on another device signed in to the same account.
 4. **Given** a level-up card is showing on the square, **when** an introduction is due, **then** nothing from the guide shows until the next visit to the square.

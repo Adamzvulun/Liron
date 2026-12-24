@@ -86,6 +86,9 @@
   width: min(456px, 100% - 32px);
   align-items: flex-start;
   padding: 8px;
+  /* Very large text: the card scrolls; the arrows scroll it from a button. */
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
 }
 
 .guide.guide--meet .guide__face {
@@ -110,8 +113,10 @@
   margin-top: 8px;
 }
 
-.guide--meet .btn {
-  white-space: nowrap;
+/* A button moves down a row, or wraps its words, before it spills. */
+.guide.guide--meet .guide__buttons {
+  flex-wrap: wrap;
+  padding: 0 5px 5px; /* room for the focus ring: a scrolling card clips at its edge */
 }
 
 /* Upright: tight, since Nour stands just above the card. */
@@ -119,6 +124,7 @@
   width: auto;
   padding: 0;
   border-width: 8px; /* the board's frame stays 14 px; the words reach into it */
+  max-height: 100%;
 }
 
 .city--pan .guide--meet .guide__name,
@@ -129,18 +135,14 @@
 }
 
 .city--pan .guide.guide--meet .guide__buttons {
-  margin-top: 4px;
+  margin: 4px 0 0 -105px; /* under the portrait too (92 px and the gap): one row */
 }
 
-/* The narrowest phones: the card lies over the dock for this one step, and the buttons have the
-   card's whole width. */
-@media (max-width: 339px) {
+/* Narrow or low phones: the card lies over the dock for this one step, or it would lie on Nour. */
+@media (max-width: 339px), (max-height: 599px) {
   .city--pan .guide.guide--meet {
     bottom: -62px;
-  }
-
-  .city--pan .guide--meet .guide__buttons {
-    margin-left: -100px;
+    max-height: calc(100% + 62px);
   }
 }
 
@@ -150,6 +152,7 @@
   width: min(760px, 100% - 16px);
   padding: 0;
   border-width: 8px;
+  max-height: calc(100dvh - 8px);
 }
 
 .city--short .guide.guide--meet .guide__face {
@@ -195,6 +198,13 @@
 :root[data-guide-point='nour'] .city__nour:focus-visible {
   outline-color: var(--ink);
   box-shadow: 0 0 0 12px var(--lamplight);
+}
+
+/* High contrast drops the shadow and picks the colors: the shape has to say it. */
+@media (forced-colors: active) {
+  :root[data-guide-point='nour'] .city__nour:focus-visible {
+    outline: 8px double;
+  }
 }
 
 /* The dock sits on the screen's edge: its ring goes inside, and holds still. */
