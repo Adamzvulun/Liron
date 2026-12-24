@@ -116,6 +116,19 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await line.press('End');
     await line.press('Backspace');
     await expect(line).toHaveValue('طالب');
+    // Tabbing through the box selects nothing of yours: our letter still goes on at the end.
+    const ours = keys.getByRole('button', { name: 'ة', exact: true });
+    await page.getByRole('button', { name: 'Hebrew letters' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(line).toBeFocused();
+    await ours.focus();
+    await page.keyboard.press('Enter');
+    await expect(line).toHaveValue('طالبة');
+    // A selection you make is replaced, the whole line too.
+    await line.press('Control+a');
+    await key('ط');
+    await expect(line).toHaveValue('ط');
+    await line.fill('طالب');
     await page.getByRole('button', { name: 'Say it' }).click();
     await expect.poll(() => asked.length).toBe(3);
     await key('ب'); // An emptied box: typing starts over.

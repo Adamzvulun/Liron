@@ -1,4 +1,4 @@
-import { useCallback, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useState, type RefObject } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { SayLine } from './SayLine.tsx';
@@ -141,6 +141,20 @@ export function ArabicKeys({
   /** Space, the question mark and the comma, for a line; a single word has no use for them. */
   punctuation?: boolean;
 }) {
+  // Tabbing into a box selects all of it, unseen once you tab on, and our next letter would replace
+  // the line: put the caret at the end instead. A click or tap places its own after this.
+  useEffect(() => {
+    const input = box.current;
+    if (!input) return;
+    const toEnd = () => {
+      const end = input.value.length;
+      if (input.selectionStart !== 0 || input.selectionEnd !== end) return;
+      input.setSelectionRange(end, end);
+      showCaret(input);
+    };
+    input.addEventListener('focus', toEnd);
+    return () => input.removeEventListener('focus', toEnd);
+  }, [box]);
   return (
     <div className="arabic__keys" role="group" aria-label="Arabic keyboard" dir="rtl" data-answers>
       {LETTERS.map((l) => (
