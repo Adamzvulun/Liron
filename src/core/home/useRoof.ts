@@ -121,21 +121,21 @@ export function useRoof(
     setSaid('');
     const left = gone();
     const why = await onOpenRoof();
-    // The offer stays, and stays busy, until the new roof is read: it can't be bought again.
-    const raw = why
-      ? null
-      : await onLoad('roof').catch((error: unknown) => {
-          console.warn('The new roof couldn’t be read.', error);
-          return null;
-        });
+    // The offer stays, and stays busy, until the new roof is read: it can't be bought again. Read
+    // after a failure too: the roof may be paid for, and only the answer lost.
+    const raw = await onLoad('roof').catch((error: unknown) => {
+      console.warn('The new roof couldn’t be read.', error);
+      return null;
+    });
     const moved = left();
     setOpening(false);
     setAsking(false);
-    if (why) {
+    const l = raw === null ? null : parseLayout(raw);
+    // The keeper's sample roof is nobody's purchase.
+    if (why && (!l || sampleRoofs.has(raw as object))) {
       setSaid(why);
       return;
     }
-    const l = raw === null ? null : parseLayout(raw);
     if (!l) {
       setRoof('unread');
       setSaid('The roof is yours. Reload the page to see it.');
