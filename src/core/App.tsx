@@ -125,7 +125,6 @@ const Fellowship = lazy(() => views().then((m) => ({ default: m.Fellowship })));
 const FriendHouse = lazy(() => views().then((m) => ({ default: m.FriendHouse })));
 const PartyFeed = lazy(() => views().then((m) => ({ default: m.PartyFeed })));
 const ChestShelf = lazy(() => views().then((m) => ({ default: m.ChestShelf })));
-const HouseBackdrop = lazy(() => views().then((m) => ({ default: m.HouseBackdrop })));
 const CornerHouse = lazy(() => views().then((m) => ({ default: m.CornerHouse })));
 const MarketBackdrop = lazy(() => views().then((m) => ({ default: m.MarketBackdrop })));
 const BoardBackdrop = lazy(() => views().then((m) => ({ default: m.BoardBackdrop })));
@@ -762,7 +761,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
               id={visiting}
               source={fellowship}
               look={state.profile?.avatar}
-              backdrop={<HouseBackdrop />}
               live={live}
             />
           </Suspense>
@@ -845,6 +843,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       />
     ),
   });
+  const unreadRecords = (className: string) => (
+    <p className={className} role="alert">
+      Your records couldn’t be read. Check your connection. <Reload />
+    </p>
+  );
   // Your House, seen from the corner (#1015). Until the records are in, and if they can't be read
   // at all, the place screen below stands: it has the heading and the way back.
   if (place === 'house' && state.profile) {
@@ -863,11 +866,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                 onSave={saveHome}
                 notice={
                   <>
-                    {state.error && (
-                      <p className="place__loading corner__failed" role="alert">
-                        Your records couldn’t be read. Check your connection. <Reload />
-                      </p>
-                    )}
+                    {state.error && unreadRecords('place__loading corner__failed')}
                     <QuietBoundary>
                       <Suspense fallback={null}>
                         <PlaceCard place="house" />
@@ -917,11 +916,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             <PlaceBoundary key={place}>
               {/* The house, market and board stand on the player's own records: if those couldn't
                 load, say so, rather than leave an empty room (review, 2026-11-17). */}
-              {(place === 'house' || place === 'market' || place === 'board') && state.error && (
-                <p className="place__loading" role="alert">
-                  Your records couldn’t be read. Check your connection. <Reload />
-                </p>
-              )}
+              {(place === 'house' || place === 'market' || place === 'board') &&
+                state.error &&
+                unreadRecords('place__loading')}
               {Hall && api && (
                 <Suspense fallback={<p className="place__loading">Opening the doors…</p>}>
                   <RoadFactsContext.Provider value={facts}>
@@ -998,12 +995,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     onBuy={buy}
                     giving={giving}
                   />
-                </Suspense>
-              )}
-              {/* Not while loading: the room that comes is another picture. */}
-              {place === 'house' && state.error && (
-                <Suspense fallback={null}>
-                  <HouseBackdrop />
                 </Suspense>
               )}
             </PlaceBoundary>

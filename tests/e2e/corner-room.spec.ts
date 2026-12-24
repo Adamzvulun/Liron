@@ -403,6 +403,9 @@ test('records that can’t be read are said, with a way to try again', async ({ 
     timeout: 30_000,
   });
   await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
+  // Nor the house as it was, painted behind the line: it came with the code, so wait for that.
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.hall-backdrop')).toHaveCount(0);
 });
 
 test('a turned screen gets the view in its new shape, and a tap still finds its square', async ({

@@ -1063,9 +1063,7 @@ test.describe('the corner room before the switch (#1332)', () => {
       me: { id: BASMA, name: 'Basma' },
       fellowship: { friends: [friendCard(ADAM, 'Adam', { look: { build: 'broad' } })] },
     });
-    await host.route('**/rest/v1/rpc/my_home', (route) =>
-      route.fulfill({ status: 500, json: {} }),
-    );
+    await host.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
     await host.route(/\/assets\/broad-[\w-]{8}\.json$/, (route) => route.abort());
     await home(host);
     const failed = host.waitForEvent('requestfailed', (r) => r.url().includes('/assets/broad-'));

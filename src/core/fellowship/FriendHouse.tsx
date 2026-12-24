@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Look } from '../avatar/looks.ts';
 import { PlaceScreen } from '../city/PlaceScreen.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -42,7 +42,6 @@ export function FriendHouse({
   id,
   source,
   look,
-  backdrop,
   live,
 }: {
   id: string;
@@ -51,8 +50,6 @@ export function FriendHouse({
   live?: LiveApi;
   /** Your own look, to walk in as; the room waits for it. */
   look?: Look;
-  /** The house's painted room, behind everything. */
-  backdrop?: ReactNode;
 }) {
   const [visit, setVisit] = useState<Visit | null | 'loading' | 'failed'>('loading');
   const [where, setWhere] = useState<RoomId>('home');
@@ -169,7 +166,6 @@ export function FriendHouse({
       title={card ? `${card.name}’s house` : 'A friend’s house'}
       back={{ href: '/house', to: 'Back to your house' }}
     >
-      {backdrop}
       {(visit === 'loading' || (card && !look)) && (
         <PlaceWait of="answer" className="place__loading">
           Knocking at the door…
