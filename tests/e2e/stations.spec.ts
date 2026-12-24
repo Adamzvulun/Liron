@@ -741,10 +741,11 @@ test('each station’s picture is sharp, screen-wide and dim enough for words (#
       expect.soft(shown.blur, at).toEqual(['none', 'none', 'none']);
       expect.soft(shown.layer, at).toEqual(['none', 'none']);
 
-      // Cream words anywhere between the cards: the picture alone, on its lightest pixel.
-      const cream = await page.evaluate(() => {
+      // Soft cream words anywhere between the cards (the darker cream, so cream passes too):
+      // the picture alone, on its lightest pixel.
+      const soft = await page.evaluate(() => {
         const probe = document.body.appendChild(document.createElement('i'));
-        probe.style.color = 'var(--cream)';
+        probe.style.color = 'var(--cream-soft)';
         const { color } = getComputedStyle(probe);
         probe.remove();
         return color;
@@ -754,7 +755,7 @@ test('each station’s picture is sharp, screen-wide and dim enough for words (#
         style: `body * { visibility: hidden !important }
           body .hall-backdrop, body .hall-backdrop * { visibility: visible !important }`,
       });
-      expect.soft(await contrast(alone, cream), `cream, ${at}`).toBeGreaterThanOrEqual(4.5);
+      expect.soft(await contrast(alone, soft), `soft cream, ${at}`).toBeGreaterThanOrEqual(4.5);
 
       // The hall's small title, where it shows: a computer's screen.
       if (width <= 640) continue;

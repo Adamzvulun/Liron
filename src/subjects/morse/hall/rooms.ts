@@ -28,6 +28,6 @@ export const roomOf = (door: string): RoomId | undefined => {
 
 /** The picture behind a station's screen (#1043, #1044). */
 export const pictureOf = (door: string): PlaceId => {
-  if (door === 'radio' || door === 'far' || door === 'beacon') return 'radio';
+  if (HOME[door] === 'radio') return 'radio';
   return door === 'trial' ? 'ground' : 'desk';
 };
