@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
@@ -293,6 +293,16 @@ test('with every list open, only the wardrobe scrolls, not the panel behind it (
 });
 
 // Upright the wardrobe scrolls and sideways the panel does, so turning the phone lost your place.
+const turnAndBack = async (page: Page, tile: Locator) => {
+  for (const [width, height] of [
+    [844, 390],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => tile.evaluate(onTop)).toBe(true);
+  }
+};
+
 test('turning the phone and back keeps the piece you chose in sight (#1306)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signedIn(page);
@@ -300,11 +310,24 @@ test('turning the phone and back keeps the piece you chose in sight (#1306)', as
   const staff = page.locator('label', { hasText: 'Walking staff' });
   await staff.click();
   await expect(page.getByRole('radio', { name: 'Walking staff' })).toBeChecked();
-  for (const [width, height] of [
-    [844, 390],
-    [390, 844],
-  ] as const) {
-    await page.setViewportSize({ width, height });
-    await expect.poll(() => staff.evaluate(onTop)).toBe(true);
+  // Saving takes the focus off the options; then a tap on bare board, far up, chooses no other
+  // place to come back to.
+  await page.getByRole('button', { name: 'Save my look' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+  await page.getByRole('dialog').getByText('Build', { exact: true }).click();
+  await turnAndBack(page, staff);
+});
+
+test('turning the phone keeps the piece reached by Tab in sight (#1306)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedIn(page);
+  await page.goto('/house#wardrobe');
+  await expect(page.getByRole('button', { name: '← Back to the room' })).toBeFocused();
+  const radio = page.getByRole('radio', { name: 'Courier satchel' });
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab');
+    if (await radio.evaluate((e) => e === document.activeElement)) break;
   }
+  await expect(radio).toBeFocused();
+  await turnAndBack(page, page.locator('label', { hasText: 'Courier satchel' }));
 });
