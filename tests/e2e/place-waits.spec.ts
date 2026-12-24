@@ -298,7 +298,10 @@ test.describe('a place that keeps you waiting (#1204)', () => {
     // At the common text size that sentence put the button under the strip, which lets presses
     // through, so a press wouldn't tell.
     await expect(again(page)).toBeInViewport({ ratio: 1 });
-    await expect(coziness).toBeHidden();
+    // Unseen rather than hidden, so its lines are still read out.
+    const strip = page.locator('.corner__bar');
+    await expect(strip).toHaveCSS('opacity', '0');
+    await again(page).click({ trial: true });
     await page.setViewportSize({ width: 320, height: 640 });
     await page.addStyleTag({ content: ':root { font-size: 225% !important; }' });
     await page.getByRole('link', { name: 'Back to your house' }).click({ trial: true });
@@ -306,7 +309,7 @@ test.describe('a place that keeps you waiting (#1204)', () => {
     hold.open();
     await again(page).click({ timeout: 5_000 });
     await expect(page.locator('.corner__scene')).toBeVisible();
-    await expect(coziness).toBeVisible();
+    await expect(strip).toHaveCSS('opacity', '1');
     expect(await page.evaluate(() => 'stayed' in window)).toBe(false);
   });
 

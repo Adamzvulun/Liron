@@ -240,9 +240,13 @@
   }
 
   /* The late box takes this strip's place, and a long sentence puts its button there. Unseen, not
-     gone: nothing moves when the room comes. */
+     gone: nothing moves when the room comes, and a screen reader still hears its lines. */
   .corner:has(> .place-wait button) .corner__bar {
-    visibility: hidden;
+    opacity: 0;
+  }
+
+  .corner:has(> .place-wait button) .corner__bar * {
+    pointer-events: none;
   }
 
   /* Two lines of the button, kept while there is none: the view is set above the bar. */

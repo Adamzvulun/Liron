@@ -60,7 +60,8 @@ export function Reload({
 }: {
   /** Said only while nothing is known to be unsaved: beside the warning it would contradict it. */
   calm?: string;
-  warning?: string;
+  /** Or built from what would save it, so it follows as halls are saved. */
+  warning?: string | ((lesson: string) => string);
   /** After a crash the player may not be able to play on, so they can still reload. */
   anyway?: boolean;
   /** A way to the square, loading the page afresh. */
@@ -80,7 +81,9 @@ export function Reload({
   }, [warned]);
   return (
     <>
-      {unsaved ? `${warning ?? reloadWarning(unsaved)} ` : calm && `${calm} `}
+      {unsaved
+        ? `${typeof warning === 'string' ? warning : (warning ?? reloadWarning)(unsaved)} `
+        : calm && `${calm} `}
       {home && (
         <>
           <a
