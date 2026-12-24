@@ -446,3 +446,18 @@ export const freePlaces = (page: Page, word: 'room' | 'roof' = 'room') =>
       );
     }).length;
   });
+
+/** What each status line matching `css` holds as it is put on the page, from here on. */
+export async function wordsAsAdded(page: Page, css: string) {
+  await page.evaluate((css) => {
+    const first: string[] = [];
+    Object.assign(window, { first });
+    new MutationObserver((all) => {
+      for (const node of all.flatMap((m) => [...m.addedNodes]))
+        if (node instanceof Element)
+          for (const el of [node, ...node.querySelectorAll('*')])
+            if (el.matches(css)) first.push(el.textContent ?? '');
+    }).observe(document.body, { childList: true, subtree: true });
+  }, css);
+  return () => page.evaluate(() => (window as unknown as { first: string[] }).first);
+}

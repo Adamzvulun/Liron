@@ -37,6 +37,7 @@ import {
   tabTo,
   tapCell,
   holding,
+  wordsAsAdded,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
 import { overFigure, roundTheRoof, SMALL_PHONES } from './over-figure.ts';
@@ -340,6 +341,19 @@ test.describe('opening the roof', () => {
       await expect(ask(page)).toHaveCount(0);
       // Refused again in the same words: said again, though a step had cleared the line.
       if (fail.endsWith('open_roof')) {
+        // Again at once, no step between: the line empties and gets the words again.
+        const words = await page.locator('.corner__said').evaluateHandle((el) => {
+          const seen: string[] = [];
+          new MutationObserver(() => seen.push(el.textContent ?? '')).observe(el, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+          });
+          return seen;
+        });
+        await button(page, 'The roof…').click();
+        await button(page, 'Open the roof for 15 gems').click();
+        await expect.poll(() => words.jsonValue()).toEqual(['', line]);
         await room(page).press('ArrowRight');
         await expect(said(page, line)).toHaveCount(0);
         await button(page, 'The roof…').click();
@@ -371,7 +385,103 @@ test.describe('opening the roof', () => {
       ).toBeVisible();
       await expect(button(page, 'The roof…')).toHaveCount(0);
       await expect(button(page, 'Up to the roof')).toHaveCount(0);
+      // Still so after a round of Decorate, so still said: it is why there is no button.
+      await button(page, 'Decorate').click();
+      await button(page, 'Done').click();
+      await expect(
+        said(page, 'Couldn’t read your roof. Reload the page to try again.'),
+      ).toBeVisible();
     });
+
+  /** Asks to open the roof; the database answers when the test says, and the roof is then read. */
+  async function askSlowly(page: Page) {
+    await open(page, { gems: 20 });
+    await arrivedIn(page, 'home');
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/open_roof', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await button(page, 'The roof…').click();
+    await button(page, 'Open the roof for 15 gems').click();
+    await expect(button(page, 'Opening…')).toBeDisabled();
+    return async () => {
+      const read = page.waitForResponse('**/rest/v1/rpc/my_home');
+      answer();
+      await (await read).finished();
+    };
+  }
+
+  test('a roof that opens while you decorate leaves your round alone', async ({ page }) => {
+    await page.clock.install();
+    const answer = await askSlowly(page);
+    await button(page, 'Decorate').click();
+    await page.locator('[data-cell="9,3"]').press('Enter');
+    await button(page, 'Store the travel chest').click();
+    await answer();
+    // Past the moment a line takes to be put on the page: the round goes on.
+    await page.clock.runFor(1_000);
+    const added = await wordsAsAdded(page, '.corner__said');
+    await button(page, 'Done').click();
+    await expect(button(page, 'Up to the roof')).toBeVisible();
+    await expect(said(page, 'The roof is yours.')).toBeVisible();
+    // Put in once the line is on the page, or a screen reader doesn't say it.
+    expect(await added()).toEqual(['']);
+    await expect(button(page, 'Decorate')).toBeFocused();
+    await expect(scene(page)).toHaveAttribute('data-room', 'home');
+    await expect(piece(page, 'home:chest')).toHaveCount(0);
+  });
+
+  for (const how of ['Not now', 'Escape'] as const)
+    test(`after ${how}, a roof that opens doesn’t carry you up`, async ({ page }) => {
+      await page.clock.install();
+      const answer = await askSlowly(page);
+      if (how === 'Escape') await heading(page, 'The roof').press(how);
+      else await button(page, how).click();
+      await expect(ask(page)).toHaveCount(0);
+      await answer();
+      await expect(said(page, 'The roof is yours.')).toBeVisible();
+      await expect(button(page, 'Up to the roof')).toBeFocused();
+      await expect(scene(page)).toHaveAttribute('data-room', 'home');
+      // Said already, it doesn’t come back after a round of Decorate.
+      await button(page, 'Decorate').click();
+      await button(page, 'Done').click();
+      await expect(button(page, 'Decorate')).toBeFocused();
+      await page.clock.runFor(1_000);
+      expect(await said(page, 'The roof is yours.').count()).toBe(0);
+    });
+
+  for (const what of ['a tap on the offer’s own heading and edge', 'Not now and The roof… again'])
+    test(`after ${what}, you are still at the offer and are taken up`, async ({ page }) => {
+      const answer = await askSlowly(page);
+      if (what.startsWith('Not now')) {
+        await button(page, 'Not now').click();
+        await button(page, 'The roof…').click();
+      } else {
+        await heading(page, 'The roof').click();
+        await page.locator('.corner__offer .panel').click({ position: { x: 3, y: 3 } });
+      }
+      await expect(button(page, 'Opening…')).toBeDisabled();
+      await answer();
+      await expect(scene(page)).toHaveAttribute('data-room', 'roof');
+    });
+
+  // The room’s own line says what to do; one more arriving under it would move it.
+  test('a room that can’t be read says only that, though the roof’s read failed too', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await signedIn(page, [], [], null, [], { owned: OWNED });
+    await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
+    const roofRead = page.waitForResponse((r) => !!r.request().postData()?.includes('roof'));
+    await page.goto('/house?view=corner');
+    await (await roofRead).finished();
+    await expect(page.getByRole('alert')).toContainText('Your room couldn’t be read');
+    // Past the moment a line takes to be put on the page.
+    await page.clock.runFor(1_000);
+    expect(await said(page, 'Couldn’t read your roof.').count()).toBe(0);
+  });
 
   test('stays busy until the new roof is in, then is said in a line already there', async ({
     page,
@@ -388,23 +498,11 @@ test.describe('opening the roof', () => {
     await button(page, 'The roof…').click();
     await button(page, 'Open the roof for 15 gems').click();
     await expect(button(page, 'Opening…')).toBeDisabled();
-    // The first words of each status line that appears from here on.
-    await page.evaluate(() => {
-      const first: string[] = [];
-      Object.assign(window, { first });
-      new MutationObserver((all) => {
-        for (const node of all.flatMap((m) => [...m.addedNodes]))
-          if (node instanceof Element)
-            for (const el of [node, ...node.querySelectorAll('*')])
-              if (el.matches('.corner__said')) first.push(el.textContent ?? '');
-      }).observe(document.body, { childList: true, subtree: true });
-    });
+    const added = await wordsAsAdded(page, '.corner__said');
     answer();
     await arrivedIn(page, 'roof');
     await expect(said(page, 'The roof is yours. Decorate it with anything you own.')).toBeVisible();
-    expect(await page.evaluate(() => (window as unknown as { first: string[] }).first)).toEqual([
-      '',
-    ]);
+    expect(await added()).toEqual(['']);
     // Nothing from the address opens over it.
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await roof(page).press('ArrowRight');
@@ -1070,10 +1168,10 @@ test.describe('Decorate up there', () => {
       [13, 4],
     ] as const) {
       await tapCell(page, isMobile, off);
-      await page.waitForTimeout(300);
-      await expect(said(page, holding('plant'))).toBeVisible();
-      await expect(button(page, 'Put it back')).toBeVisible();
-      await expect(piece(page, 'home-plant')).toHaveCount(0);
+      // Dealt with inside the click itself, so each is read once.
+      expect(await said(page, holding('plant')).isVisible()).toBe(true);
+      expect(await button(page, 'Put it back').isVisible()).toBe(true);
+      expect(await piece(page, 'home-plant').count()).toBe(0);
     }
     await tapCell(page, isMobile, [2, 2]);
     await setDown(page, 'plant');

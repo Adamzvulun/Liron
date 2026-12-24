@@ -22,6 +22,19 @@ describe('Settings’ rows', () => {
     expect(html).not.toMatch(/ disabled/);
   });
 
+  it('a row with a second button keeps it apart, under the row', () => {
+    const html = renderToStaticMarkup(
+      <ActionRow
+        title="Sign out"
+        anyway={{ label: 'Sign out anyway', onPress: () => {} }}
+        onClick={() => {}}
+      />,
+    );
+    expect(html).toMatch(
+      /<\/small>.*<\/div><div class="settings__part"><button[^>]*>Sign out anyway</,
+    );
+  });
+
   it('a switch is named by its title and described by its line', () => {
     const html = renderToStaticMarkup(
       <SwitchRow title="Clicks" note="All of them" checked onChange={() => {}} />,

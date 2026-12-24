@@ -17,7 +17,7 @@ export function PanelDialog({
 }) {
   const close = useDialogFocus();
   // Just as it opens, no pointer can press what is in it (panels.css): the second tap of a double
-  // tap was meant for what opened it. The keyboard and a screen reader press as ever.
+  // tap was meant for what opened it. `useDialogFocus` does the same for Enter and Space.
   const [opening, setOpening] = useState(true);
   useEffect(() => {
     const timer = setTimeout(() => setOpening(false), 500);

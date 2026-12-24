@@ -1,11 +1,10 @@
 import { RankUp } from '../../../core/ranks/RankUp.tsx';
 import { heldRanks, needLine } from '../../../core/ranks/ranks.ts';
 import { MORSE_RANKS, morseStanding } from '../ranks.ts';
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { HallFrame, type HallRoom } from '../../../core/hall/HallFrame.tsx';
-import { spotStyle } from '../../../core/hall/layout.ts';
+import { Cutout } from '../../../core/hall/Cutout.tsx';
 import type { HallStation } from '../../../core/hall/StationSign.tsx';
-import { PORTRAIT, cutoutSources, type PlaceId } from '../../../core/places/pictures.ts';
 import type { SkillRating, SubjectApi } from '../../../core/subject.ts';
 import {
   charWpmOf,
@@ -64,28 +63,6 @@ const ICONS = {
   sending: icon(<path d="M7 15a4 4 0 1 1 0-6 4 4 0 0 1 0 6Zm4-3h10m-3 0v4" />),
   radio: icon(<path d="M12 12v9M12 10h.01M8 14a6 6 0 0 1 0-8M16 6a6 6 0 0 1 0 8" />),
 };
-
-/** One of a picture's cut-outs, laid on a named point at the picture's own scale. */
-function Cutout({ place, name, at }: { place: PlaceId; name: string; at: string }) {
-  const { wide, tall } = cutoutSources(place, name);
-  return (
-    <picture className="tower__cut">
-      <source media={PORTRAIT} srcSet={tall.src} />
-      <img
-        className="hall-spot"
-        src={wide.src}
-        alt=""
-        style={
-          {
-            ...spotStyle(place, at),
-            '--cut': wide.share,
-            '--tcut': tall.share,
-          } as CSSProperties
-        }
-      />
-    </picture>
-  );
-}
 
 /**
  * The chapter's lamps up the stair, first at the bottom. A chapter of N letters takes the last N of

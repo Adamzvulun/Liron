@@ -4,6 +4,51 @@ import { useEffect, useRef, useState } from 'react';
 import { sampleRoofs } from '../fellowship/samples.ts';
 import { parseLayout, type Layout, type RoomId } from './layout.ts';
 
+export const UNREAD_ROOF = 'Couldn’t read your roof. Reload the page to try again.';
+
+/**
+ * Watches, until called, for the player going on to something else than the offer: any press or
+ * key but Tab outside it, or one of its ways to close it. `data-roof` marks the button that
+ * opens it: pressed again after that, the player is back.
+ */
+function gone() {
+  let went = false;
+  const look = (e: Event) => {
+    const on = e.target as Element;
+    const { key } = e as KeyboardEvent;
+    if (on === document.body || key === 'Tab') return;
+    const opener = on.closest('[data-roof]');
+    if (opener) went = opener.getAttribute('aria-expanded') === 'true';
+    else if (
+      key === 'Escape' ||
+      on.closest('button') ||
+      !on.closest('.room-cozy__ask, .corner__offer .panel')
+    )
+      went = true;
+  };
+  document.addEventListener('click', look, true);
+  document.addEventListener('keydown', look, true);
+  return () => {
+    document.removeEventListener('click', look, true);
+    document.removeEventListener('keydown', look, true);
+    return went;
+  };
+}
+
+/**
+ * A line for a status line, given to it once it is on the page, or a screen reader doesn't say
+ * it. `off` while the line isn't there to be seen.
+ */
+export function useTold(line: string, off: boolean) {
+  const [told, setTold] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setTold(off ? '' : line), off ? 0 : 100);
+    return () => clearTimeout(timer);
+  }, [line, off]);
+  // Empty as soon as the line changes: the same words again within the wait are still news.
+  return [told === line ? told : '', setTold] as const;
+}
+
 export function useRoof(
   onLoad: (where: RoomId) => Promise<unknown>,
   onOpenRoof?: () => Promise<string | null>,
@@ -21,27 +66,32 @@ export function useRoof(
   const wasRead = useRef(false);
   useEffect(() => {
     let live = true;
+    // A link to the roof: a first read this late mustn't take you out of what you went on to.
+    const left = gone();
     const untold = () => {
       setRoof('unread');
-      setSaid('Couldn’t read your roof. Reload the page to try again.');
+      setSaid(UNREAD_ROOF);
     };
     onLoad('roof').then(
       (raw) => {
+        const moved = left();
         if (!live) return;
         const l = raw === null ? null : parseLayout(raw);
         if (!l && raw !== null) return untold();
         setRoof(l ?? 'closed');
         setSample(sampleRoofs.has(raw as object));
-        if (l && !wasRead.current && window.location.hash === '#roof') setWhere('roof');
+        if (l && !moved && !wasRead.current && window.location.hash === '#roof') setWhere('roof');
         wasRead.current = true;
       },
       (error: unknown) => {
+        left();
         console.warn('The roof couldn’t be read.', error);
         // A later read that failed leaves the roof that was read.
         if (live && !wasRead.current) untold();
       },
     );
     return () => {
+      left();
       live = false;
     };
   }, [onLoad, reads]);
@@ -53,6 +103,7 @@ export function useRoof(
     setOpening(true);
     // The same refusal twice is still news the second time.
     setSaid('');
+    const left = gone();
     const why = await onOpenRoof();
     // The offer stays, and stays busy, until the new roof is read: it can't be bought again.
     const raw = why
@@ -61,6 +112,7 @@ export function useRoof(
           console.warn('The new roof couldn’t be read.', error);
           return null;
         });
+    const moved = left();
     setOpening(false);
     setAsking(false);
     if (why) {
@@ -75,7 +127,8 @@ export function useRoof(
     }
     setRoof(l);
     setSample(false);
-    setWhere('roof');
+    // Only someone still at the offer is taken up: a round of Decorate must not change rooms.
+    if (!moved) setWhere('roof');
     setSaid('The roof is yours. Decorate it with anything you own.');
   };
 
@@ -85,6 +138,12 @@ export function useRoof(
   };
 
   const reread = () => setReads((n) => n + 1);
+
+  /** An older line gives way to a round of Decorate; why there is no roof button stays. */
+  const hush = () => {
+    if (roof !== 'unread') setSaid('');
+  };
+
   return {
     where,
     roof,
@@ -92,7 +151,7 @@ export function useRoof(
     sample,
     reread,
     said,
-    setSaid,
+    hush,
     asking,
     setAsking,
     opening,

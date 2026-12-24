@@ -90,8 +90,9 @@ export function CornerHouse({
   const asked = useRef(false);
   useEffect(() => {
     if (asking) title.current?.focus();
-    // Bought but unread, there is no button to go back to: the heading takes it.
-    else if (asked.current)
+    // Bought but unread, there is no button to go back to: the heading takes it. Focus that the
+    // player has put elsewhere stays there.
+    else if (asked.current && document.activeElement === document.body)
       (offer.current ?? document.querySelector<HTMLElement>('.corner__title'))?.focus();
     asked.current = asking;
   }, [asking]);
@@ -138,6 +139,7 @@ export function CornerHouse({
       onMove={where === 'roof' && roofs.sample ? undefined : move}
       whoIsHome={companyLine(guests, where)}
       note={roofs.said || (where === 'roof' && roofs.sample ? SAMPLE : '')}
+      onDecorate={roofs.hush}
       more={
         where === 'roof' ? (
           stairs('home', 'Down to your room')
@@ -147,6 +149,7 @@ export function CornerHouse({
           <Button
             ref={offer}
             kind="plain"
+            data-roof
             aria-expanded={asking}
             onClick={() => setAsking(!asking)}
           >
