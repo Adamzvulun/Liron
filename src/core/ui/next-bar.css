@@ -50,7 +50,7 @@
   font-weight: 700;
 }
 
-/* A button: cut to one line, as a press shows it in full. Its box is only as tall as the words, so
+/* A button: cut to one line on the square (a hall shows it all), as a press shows it in full. Its box is only as tall as the words, so
    the focus ring stays off the next step's line; the 44 px to press are around it. */
 .btn.hall-next__chapter {
   position: relative;

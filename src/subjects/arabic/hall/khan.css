@@ -13,7 +13,7 @@
 
 .khan__count.is-under {
   /* Below the sign's board, which grows with the player's text size. */
-  translate: -50% calc(var(--sign-gap) + var(--sign-board) + 8px);
+  translate: -50% calc(var(--sign-gap) + var(--sign-board) + 12px);
 }
 
 /* The scrolling layout keeps the gate's sign under the picture, so the gate is free. */

@@ -43,6 +43,26 @@
   color: var(--cream);
 }
 
+/* A long chapter name takes another line rather than being cut; the bar grows over floor only. */
+.hall-frame .btn.hall-next__chapter .hall-next__name {
+  display: block;
+  /* Nothing to clip, and tight leading must not shave a letter's tail. */
+  overflow: visible;
+}
+
+/* On a phone the second line's room comes from the leading, so the bar reaches no sign at
+   360 × 640 (inn-rooms.spec.ts). */
+@media (max-width: 599px) {
+  .hall-frame .btn.hall-next__chapter {
+    margin-bottom: var(--space-1);
+    line-height: 1.1;
+  }
+
+  .hall-frame .hall-next__line {
+    line-height: 1.12;
+  }
+}
+
 /* The frame has its own way back (BackLink), so the place's screen hides its one. */
 .place-screen:has(> .hall-frame) > .back {
   display: none;
@@ -186,6 +206,14 @@
   border: 0 solid transparent;
   border-width: 0 8px;
   border-image: url('../art/button-plain.svg') 28 fill / 8px;
+}
+
+/* Four lines of words stay off the board's edges. Not on the narrowest phones, where the taller
+   board would reach the sign below. */
+@media (min-width: 360px) {
+  .hall-sign__board {
+    padding-block: 3px;
+  }
 }
 
 .hall-sign__title {
@@ -396,10 +424,6 @@ button.hall-sign:active {
   translate: none;
 }
 
-.hall-frame--flow .hall-next__chapter .hall-next__name {
-  -webkit-line-clamp: none;
-}
-
 .hall-frame--flow .hall-room {
   /* The band is the middle of the picture: all of its width, and the height with things in it. */
   --band: 0.8;
@@ -448,6 +472,11 @@ button.hall-sign:active {
 /* A picture's cut-outs (Cutout.tsx), at the picture's own scale. */
 .hall-cut {
   display: contents;
+}
+
+/* Out of the picture's box, a source would take a cell of the scrolling layout's grid. */
+.hall-cut source {
+  display: none;
 }
 
 .hall-cut img {
