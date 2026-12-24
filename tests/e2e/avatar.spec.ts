@@ -159,14 +159,14 @@ async function walk(page: Page, key: string) {
   throw new Error(`${key} never came round to the way back`);
 }
 
-// A phone pins the mirror, and it once lay over the way back (#1306). A short screen, or large
-// text, pins neither mirror nor buttons: 568×320 and 740×360 are phones held sideways.
+// A phone pins the mirror, and it once lay over the way back (#1306). Large text pins neither
+// mirror nor buttons; 568×320 and 740×360 are phones held sideways, which pin both (#1398).
 for (const { width, height, text = 16, pinned = false, tabbed = false } of [
   { width: 320, height: 568, pinned: true, tabbed: true },
   { width: 390, height: 750, pinned: true },
   { width: 412, height: 839, pinned: true },
-  { width: 568, height: 320, tabbed: true },
-  { width: 740, height: 360 },
+  { width: 568, height: 320, pinned: true, tabbed: true },
+  { width: 740, height: 360, pinned: true },
   { width: 390, height: 750, text: 32 },
   { width: 1280, height: 800, pinned: true, tabbed: true },
 ]) {
@@ -263,6 +263,8 @@ for (const { width, height, text = 16, pinned = false, tabbed = false } of [
       );
     });
     expect(overlap).toBe(false);
+    // A look that isn’t saved would be asked about first (#1398).
+    await panel.getByRole('button', { name: 'Undo changes' }).click();
     await back.click();
     await expect(panel).toBeHidden();
   });
@@ -283,7 +285,7 @@ test('with every list open, only the wardrobe scrolls, not the panel behind it (
   expect(await panel.evaluate((e) => e.scrollHeight - e.clientHeight)).toBe(0);
 });
 
-// Upright the wardrobe scrolls and sideways the panel does, so turning the phone lost your place.
+// Upright and sideways scroll different boxes, so turning the phone lost your place.
 const turnAndBack = async (page: Page, tile: Locator) => {
   for (const [width, height] of [
     [844, 390],
@@ -360,4 +362,228 @@ test('Tab and Shift+Tab reach the last “still to find”, and go round from it
   await expect(last).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(fold).toHaveAttribute('open', '');
+});
+
+const UNSAVED =
+  'Your new look isn’t saved. Press Save my look to keep it, or go back again to leave without it.';
+
+async function openWardrobe(page: Page) {
+  if (page.url().includes('#')) await page.goto('/'); // or the same address doesn’t load again
+  await page.goto('/house#wardrobe');
+  const panel = page.getByRole('dialog', { name: 'Wardrobe' });
+  // A panel just opened takes no press.
+  await expect(panel).toBeVisible();
+  await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+  return {
+    panel,
+    back: panel.getByRole('button', { name: '← Back to the room' }),
+    save: panel.getByRole('button', { name: 'Save my look' }),
+    undo: panel.getByRole('button', { name: 'Undo changes' }),
+    line: panel.getByRole('status').filter({ hasText: UNSAVED }),
+    pick: (name: string) => panel.locator('label', { hasText: name }).first().click(),
+  };
+}
+
+/** A second press counts once the first is too long ago to be a double tap (500 ms). */
+async function aMoment(page: Page) {
+  const then = await page.evaluate(() => performance.now());
+  await page.waitForFunction((t) => performance.now() - t > 600, then);
+}
+
+for (const [width, height] of [
+  [844, 390],
+  [568, 320],
+] as const) {
+  test(`at ${width}×${height}, Save and Undo stay in sight from the first pick (#1398)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await signedIn(page);
+    const { panel, save, undo, pick } = await openWardrobe(page);
+    await pick('Curls');
+    for (const button of [save, undo]) await expect.poll(() => button.evaluate(onTop)).toBe(true);
+    // Whatever scrolls goes to its end.
+    await panel.evaluate((e) => {
+      for (const box of [e, ...e.querySelectorAll('*')]) box.scrollTop = box.scrollHeight;
+    });
+    await expect.poll(() => panel.locator('.wardrobe__tofind').last().evaluate(onTop)).toBe(true);
+    for (const button of [save, undo]) expect(await button.evaluate(onTop)).toBe(true);
+    expect(await panel.locator('.wardrobe__figure').evaluate(onTop)).toBe(true);
+  });
+}
+
+test('at 320×568 the choices get at least 40% of the height (#1398)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await signedIn(page);
+  const { panel, save, undo, pick } = await openWardrobe(page);
+  await pick('Curls');
+  const room = await panel.evaluate((e) => {
+    const box = (s: string) => e.querySelector(s)?.getBoundingClientRect() ?? new DOMRect();
+    return box('.wardrobe__actions').top - box('.wardrobe__mirror').bottom;
+  });
+  expect(room).toBeGreaterThanOrEqual(0.4 * 568);
+  for (const button of [save, undo]) {
+    expect(await button.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    await expect.poll(() => button.evaluate(onTop)).toBe(true);
+  }
+});
+
+test.describe('closing with a look that isn’t saved (#1398)', () => {
+  for (const [width, height, text = 16] of [
+    [390, 844],
+    [844, 390],
+    [568, 320],
+    [320, 568],
+    [1280, 800],
+    [320, 568, 32],
+    [844, 390, 32],
+  ] as const) {
+    test(`at ${width}×${height}, ${text} px text, the first press says so, the second closes`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
+      await signedIn(page);
+      const { panel, back, line, pick } = await openWardrobe(page);
+      await pick('Curls');
+      await back.click();
+      await expect(line).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => line.evaluate(onTop)).toBe(true);
+      await aMoment(page);
+      await back.click();
+      await expect(panel).toBeHidden();
+    });
+  }
+
+  test('a double tap is one press, and a held Escape too', async ({ page }) => {
+    await signedIn(page);
+    const { panel, back, line, pick } = await openWardrobe(page);
+    await pick('Curls');
+    await back.dblclick();
+    await expect(line).toBeVisible();
+    await expect(panel).toBeVisible();
+    await pick('Long');
+    await expect(line).toHaveCount(0);
+    await page.keyboard.down('Escape');
+    await expect(line).toBeVisible();
+    await aMoment(page);
+    // Down again with the key still held: a repeat.
+    await page.keyboard.down('Escape');
+    await page.keyboard.up('Escape');
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+  });
+
+  test('picking again asks again; the saved look, undone or saved, never asks', async ({
+    page,
+  }) => {
+    await signedIn(page);
+    let open = await openWardrobe(page);
+    await open.pick('Curls');
+    await page.keyboard.press('Escape');
+    await expect(open.line).toBeVisible();
+    await aMoment(page);
+    await open.pick('Long');
+    await expect(open.line).toHaveCount(0);
+    await open.back.click();
+    await expect(open.line).toBeVisible();
+    await open.undo.click();
+    await expect(open.line).toHaveCount(0);
+    await open.back.click();
+    await expect(open.panel).toBeHidden();
+
+    open = await openWardrobe(page);
+    await open.pick('Curls');
+    await open.pick('Crop');
+    await open.back.click();
+    await expect(open.panel).toBeHidden();
+
+    open = await openWardrobe(page);
+    await open.pick('Curls');
+    await open.save.click();
+    await expect(open.panel.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+    await open.back.click();
+    await expect(open.panel).toBeHidden();
+  });
+
+  test('while a save is on its way, closing works and the save goes on', async ({ page }) => {
+    const updates: unknown[] = [];
+    await signedIn(page, updates);
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route('**/rest/v1/profiles**', async (route) => {
+      if (route.request().method() === 'PATCH') await held;
+      await route.fallback();
+    });
+    const { panel, back, save, pick } = await openWardrobe(page);
+    await pick('Curls');
+    await save.click();
+    await back.click();
+    await expect(panel).toBeHidden();
+    release();
+    await expect
+      .poll(() => updates)
+      .toContainEqual({ avatar: expect.objectContaining({ hair: 'curly' }) });
+  });
+});
+
+// Large text makes the page an ordinary one, where the answer landed under the fold (#1398).
+for (const [width, height] of [
+  [390, 844],
+  [320, 568],
+] as const) {
+  test(`at ${width}×${height}, 32 px text, a save that fails says so in sight`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    await signedIn(page);
+    await page.route('**/rest/v1/profiles**', (route) =>
+      route.request().method() === 'PATCH'
+        ? route.fulfill({ status: 500, json: { message: 'no' } })
+        : route.fallback(),
+    );
+    const { panel, save, pick } = await openWardrobe(page);
+    await pick('Curls');
+    // Pressed where a thumb finds it: at the bottom edge.
+    await save.evaluate((e) => e.scrollIntoView({ block: 'end' }));
+    await save.click();
+    const line = panel.getByRole('status').filter({ hasText: 'Couldn’t save your look' });
+    await expect(line).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test('a save that fails after you have left is told in the room, each time (#1398)', async ({
+  page,
+}) => {
+  await signedIn(page);
+  let fail = () => {};
+  await page.route('**/rest/v1/profiles**', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    await new Promise<void>((done) => (fail = done));
+    await route.fulfill({ status: 500, json: { message: 'no' } });
+  });
+  const told = page.getByRole('status').filter({ hasText: 'Your new look couldn’t be saved.' });
+  const open = await openWardrobe(page);
+  for (const hair of ['Curls', 'Long']) {
+    await open.pick(hair);
+    await open.save.click();
+    await expect(open.panel.getByRole('button', { name: 'Saving…' })).toBeVisible();
+    await open.back.click();
+    await expect(open.panel).toBeHidden();
+    await expect(told).toHaveCount(0);
+    fail();
+    await expect(told).toBeInViewport({ ratio: 1 });
+    // Back in the Wardrobe, by the room’s own way in: what was told is over.
+    if (hair === 'Curls') {
+      await page.getByRole('button', { name: 'In this room', exact: true }).click();
+      await page.getByRole('button', { name: 'Cupboard: open the wardrobe' }).click();
+      await expect(open.panel).toBeVisible();
+      await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+      await expect(told).toHaveCount(0);
+    }
+  }
 });

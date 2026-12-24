@@ -1,7 +1,8 @@
 // A panel over a room of Your House (§5), and the room's coziness line: both views use them.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useDialogFocus } from '../player/useDialogFocus.ts';
 import { BackLink } from '../ui/BackLink.tsx';
+import { CloseGuardContext } from '../ui/closeGuard.ts';
 import { coziness, toSetOut } from './cozy.ts';
 import './panels.css';
 
@@ -23,6 +24,11 @@ export function PanelDialog({
     const timer = setTimeout(() => setOpening(false), 500);
     return () => clearTimeout(timer);
   }, []);
+  // What is in the panel may hold it open for one more press (the Wardrobe, #1398).
+  const guard = useRef<((at: number) => boolean) | null>(null);
+  const leave = (at: number) => {
+    if (guard.current?.(at) ?? true) onClose();
+  };
   return (
     <div
       className={opening ? 'room-panel room-panel--opening' : 'room-panel'}
@@ -34,14 +40,19 @@ export function PanelDialog({
         if (opening) e.preventDefault();
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
+        // A key held down is one press.
+        if (e.key === 'Escape' && !e.repeat) leave(e.timeStamp);
       }}
     >
       <div className="room-panel__sheet">
-        <BackLink ref={close} className="room-panel__close" onClick={onClose}>
+        <BackLink
+          ref={close}
+          className="room-panel__close"
+          onClick={(e: MouseEvent) => leave(e.timeStamp)}
+        >
           ← Back to the room
         </BackLink>
-        {children}
+        <CloseGuardContext value={guard}>{children}</CloseGuardContext>
       </div>
     </div>
   );
