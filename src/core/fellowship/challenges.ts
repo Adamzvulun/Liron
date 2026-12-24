@@ -3,6 +3,7 @@
 // names that session. The database checks both (migration 20270101000000_challenges.sql).
 
 import type { Db } from '../auth/db.ts';
+import { pageOwner } from '../auth/pageAccount.ts';
 
 /** The rounds friends can challenge each other on. */
 export type RoundKind = 'rush' | 'words';
@@ -94,10 +95,13 @@ const TAKEN_ON = 'waymark:taken-on';
 /** How long after its save the database takes a round's score (record_round_score). */
 const SCORE_WINDOW_MS = 15 * 60_000;
 
-/** Remembers the challenge taken on, for this tab only (it survives the walk to the tower). */
+/**
+ * Remembers the challenge taken on, for this tab only (it survives the walk to the tower) and for
+ * this account only: the tab outlives a sign-out.
+ */
 export function takeOn(c: TakenOn | null): void {
   try {
-    if (c) sessionStorage.setItem(TAKEN_ON, JSON.stringify(c));
+    if (c) sessionStorage.setItem(TAKEN_ON, JSON.stringify({ ...c, account: pageOwner() }));
     else sessionStorage.removeItem(TAKEN_ON);
   } catch {
     // Without storage the answer is simply not sent; the challenge stays open.
@@ -109,6 +113,7 @@ export function takenOn(): TakenOn | null {
     const raw: unknown = JSON.parse(sessionStorage.getItem(TAKEN_ON) ?? 'null');
     if (!raw || typeof raw !== 'object') return null;
     const r = raw as Record<string, unknown>;
+    if (r.account !== pageOwner()) return null;
     const kind = KINDS.find((k) => k === r.kind);
     if (typeof r.id !== 'string' || !kind || typeof r.name !== 'string') return null;
     return { id: r.id, kind, name: r.name, theirs: num(r.theirs) ?? 0 };

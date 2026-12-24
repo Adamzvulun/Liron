@@ -104,7 +104,11 @@ export function ChallengeOffer({ rounds, round }: { rounds: RoundsApi; round: Sc
               {round.score}. <Link href="/arena">See it in the Arena</Link>
             </>
           ) : unsent?.why === 'closed' ? (
-            `${unsent.name}’s challenge has closed, so your answer wasn’t sent.`
+            <>
+              {unsent.name}’s challenge has closed, so your answer wasn’t sent.{' '}
+              {/* An earlier round may have answered it. */}
+              <Link href="/arena">See it in the Arena</Link>
+            </>
           ) : unsent?.why === 'old' ? (
             `This round is too old to send now. ${unsent.name}’s challenge is still open: your next ${NEXT[round.kind]} here answers it.`
           ) : tries ? (

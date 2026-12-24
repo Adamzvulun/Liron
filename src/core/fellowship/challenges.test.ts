@@ -89,6 +89,14 @@ describe('taking a challenge on', () => {
     expect(takenOn()).toBeNull();
   });
 
+  it('ignores one taken on by another account, or kept before accounts were', () => {
+    const one = { id: C, kind: 'rush', name: 'Basma', theirs: 534 };
+    for (const stored of [{ ...one, account: A }, one]) {
+      sessionStorage.setItem('waymark:taken-on', JSON.stringify(stored));
+      expect(takenOn()).toBeNull();
+    }
+  });
+
   it('records a round and answers the challenge taken on with it', async () => {
     takeOn({ id: C, kind: 'rush', name: 'Basma', theirs: 534 });
     const { rpc, client: c } = client({});

@@ -1,6 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, lineEndsSoon, test } from './fixtures.ts';
-import { friendCard, signedIn, TODAY, type Extras } from './fake-supabase.ts';
+import {
+  fakeSession,
+  friendCard,
+  PASSWORD,
+  signedIn,
+  TODAY,
+  type Extras,
+} from './fake-supabase.ts';
 
 // A challenge's answer that doesn't get through (#1377): the result says so and sends it again.
 
@@ -69,18 +76,18 @@ async function database(
 }
 
 /** A player with a friend whose challenge waits in the Arena. */
-async function player(page: Page, kind: Kind = 'rush') {
+async function player(page: Page, kind: Kind = 'rush', name = 'Basma') {
   const challenge = {
     id: '00000000-0000-4000-8000-0000000000c1',
     kind,
     mine: false,
-    from: { id: BASMA, name: 'Basma', score: 534, best: 610 },
+    from: { id: BASMA, name, score: 534, best: 610 },
     to: { id: ME, name: 'Adam', score: null as number | null, best: null as number | null },
     state: 'open',
     sent: TODAY.day,
   };
   const extras: Extras = {
-    fellowship: { friends: [friendCard(BASMA, 'Basma')], challenges: [challenge] },
+    fellowship: { friends: [friendCard(BASMA, name)], challenges: [challenge] },
   };
   await lineEndsSoon(page, 0.2);
   // In a short round every callsign is K5K, so it can be copied right: 20 + 22 + 24.
@@ -233,6 +240,10 @@ test.describe('a challenge’s answer that didn’t get through (#1377)', () => 
     await expect(sendAgain(page)).toHaveCount(0);
     await expect(page.getByText(/You answered|didn’t get through/)).toHaveCount(0);
     await expect(offer(page)).toBeVisible();
+    // An earlier round may have answered it: the Arena says.
+    await expect(
+      says(page, CLOSED).getByRole('link', { name: 'See it in the Arena' }),
+    ).toHaveAttribute('href', '/arena');
 
     // It is forgotten: the next rush says nothing about it.
     await page.getByRole('button', { name: 'Rush again' }).click();
@@ -344,6 +355,51 @@ test.describe('a challenge’s answer that didn’t get through (#1377)', () => 
   });
 });
 
+test.describe('a challenge taken on stays with its account (#1377)', () => {
+  const OTHER = '00000000-0000-0000-0000-0000000000a9';
+
+  /** Takes it on, signs out by Settings, and signs in on the same tab. */
+  async function signInAgain(page: Page, id: string) {
+    await takeOn(page);
+    await page.goto('/settings');
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/welcome\/$/);
+    await page.route(/\/auth\/v1\/token\?grant_type=password/, (route) =>
+      route.fulfill({ json: fakeSession(id) }),
+    );
+    await page.goto('/login');
+    await page.getByLabel('Email').fill('next@example.com');
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCount(0);
+    await page.goto('/signal-tower?open=rush&run=short');
+    await rush(page);
+  }
+
+  test('another account that signs in on the tab hears nothing of it', async ({ page }) => {
+    const { db, challenge } = await player(page);
+    // The database refuses an answer to someone else’s challenge as closed.
+    await page.route(/answer_challenge$/, (route) => {
+      challenge.state = 'expired';
+      return route.fallback();
+    });
+    await signInAgain(page, OTHER);
+    await expect.poll(() => db.calls.length).toBe(1);
+    await expect(offer(page)).toBeVisible();
+    // Nothing is meant to appear, so there is no signal: give the app time to show something.
+    await page.waitForTimeout(1000);
+    await expect(page.getByText(/Basma’s|get through/)).toHaveCount(0);
+    expect(db.calls.map((c) => c.fn)).toEqual(['record_round_score']);
+  });
+
+  test('the same account that signs back in still answers it', async ({ page }) => {
+    const { db } = await player(page);
+    await signInAgain(page, ME);
+    await expect(answered(page, 534, 66)).toBeVisible();
+    expect(db.answers).toHaveLength(1);
+  });
+});
+
 /** Each is all there: inside the result’s board and the screen, and nothing scrolls sideways. */
 async function whole(...parts: Locator[]) {
   for (const part of parts) {
@@ -384,15 +440,19 @@ test.describe('sending again on a small phone with large text (#1377)', () => {
   test('the lines are whole, a double tap sends once, and the keyboard keeps its place', async ({
     page,
   }) => {
-    const { db } = await player(page);
+    // The longest name, with nowhere to break it.
+    const name = 'Basmaaaaaaaaaaaaaaaaaaaa';
+    const { db } = await player(page, 'rush', name);
+    const missed = says(page, `Your answer to ${name}’s challenge didn’t get through.`);
+    const done = says(page, `You answered ${name}’s challenge: ${name} 534, you 66.`);
     db.fail.record_round_score.push('never arrived', 'never arrived');
     await takeOn(page);
     await rush(page);
     // 200% text: the root is 112.5% of the browser's size, so twice that is 225%.
     await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
     await page.evaluate(() => document.fonts.ready);
-    await expect(says(page, MISSED)).toBeVisible();
-    await whole(says(page, MISSED), sendAgain(page));
+    await expect(missed).toBeVisible();
+    await whole(missed, sendAgain(page));
 
     let release = () => {};
     const slowLine = () => (db.hold = new Promise<void>((done) => (release = done)));
@@ -419,11 +479,36 @@ test.describe('sending again on a small phone with large text (#1377)', () => {
       await page.keyboard.press('Enter');
       await expect(page.getByRole('button', { name: 'Sending…' })).toBeFocused();
       release();
-      await expect(answered(page, 534, 66)).toBeVisible();
+      await expect(done).toBeVisible();
       await expect(sendAgain(page)).toHaveCount(0);
       await keptPlace(page);
-      await whole(answered(page, 534, 66));
+      await whole(done);
       expect(db.answers).toHaveLength(1);
+      await offer(page).click();
+      await whole(page.locator('.challenge-offer__friends').getByRole('button', { name }));
+    });
+  });
+
+  test('a challenge closed meanwhile: the line and its link are whole, with the place kept', async ({
+    page,
+  }) => {
+    const { db, challenge } = await player(page);
+    db.fail.answer_challenge.push('never arrived');
+    await takeOn(page);
+    await rush(page);
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await page.evaluate(() => document.fonts.ready);
+    await expect(says(page, MISSED)).toBeVisible();
+
+    await test.step('by keyboard, the focus goes to the line, and Tab to its link', async () => {
+      challenge.state = 'declined';
+      await sendAgain(page).focus();
+      await page.keyboard.press('Enter');
+      await expect(says(page, CLOSED)).toBeFocused();
+      const link = says(page, CLOSED).getByRole('link', { name: 'See it in the Arena' });
+      await whole(says(page, CLOSED), link);
+      await page.keyboard.press('Tab');
+      await expect(link).toBeFocused();
     });
   });
 });

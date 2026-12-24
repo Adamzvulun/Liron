@@ -8,6 +8,8 @@
   margin-top: 14px;
   padding-top: 12px;
   border-top: 2px dashed var(--board-dash);
+  /* A long name with no space breaks, rather than widen the card. */
+  overflow-wrap: anywhere;
 }
 
 .challenge-offer p {
