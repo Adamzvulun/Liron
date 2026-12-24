@@ -41,12 +41,18 @@ function gone() {
  */
 export function useTold(line: string, off: boolean) {
   const [told, setTold] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
-    const timer = setTimeout(() => setTold(off ? '' : line), off ? 0 : 100);
-    return () => clearTimeout(timer);
+    timer.current = setTimeout(() => setTold(off ? '' : line), off ? 0 : 100);
+    return () => clearTimeout(timer.current);
   }, [line, off]);
+  /** Clears the line for good: the words on their way are dropped too. */
+  const hush = () => {
+    clearTimeout(timer.current);
+    setTold('');
+  };
   // Empty as soon as the line changes: the same words again within the wait are still news.
-  return [told === line ? told : '', setTold] as const;
+  return [told === line ? told : '', hush] as const;
 }
 
 export function useRoof(

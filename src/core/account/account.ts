@@ -2,6 +2,7 @@ import { ownSession } from '../auth/pageAccount.ts';
 import type { Db } from '../auth/db.ts';
 import { asOwner, endKept } from '../auth/accounts.ts';
 import { signInRefused } from '../auth/signIn.ts';
+import { GOODBYE_KEY } from './goodbye.ts';
 
 // Take your data and leave (task 10.2, #500): the player's own rows, read with their own session
 // under row-level security, and deleting the account through the database (docs/process/FRIENDS.md).
@@ -105,9 +106,6 @@ export function saveJson(name: string, data: unknown) {
   // Not at once: some browsers start the download after the click returns.
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
-
-/** Set once an account is gone, so the next page shows the goodbye. `public/first.js` reads it too. */
-export const GOODBYE_KEY = 'waymark:goodbye';
 
 /** What the player must type to confirm the deletion. */
 export const DELETE_WORD = 'DELETE';

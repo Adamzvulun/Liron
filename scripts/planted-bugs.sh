@@ -20,6 +20,7 @@ RULES=(
   "src/subjects/arabic/song/review.ts 79"
   "src/core/progress/economy.ts 85"
   "src/core/player/chests.ts 83"
+  "src/core/player/loot.ts 85"
   "src/core/player/ledger.ts 93"
   "src/subjects/morse/qso/fortyWinters.ts 61"
   "src/subjects/morse/send/lampSignal.ts 75"
@@ -44,6 +45,7 @@ arabic=src/subjects/arabic
 declare -A ALSO=(
   [src/core/srs/grades.ts]="src/core/srs/{scheduler,scheduler.random,reviews}.test.ts"
   [src/core/srs/scheduler.ts]="src/core/srs/{scheduler.random,reviews}.test.ts"
+  [src/core/player/loot.ts]="src/core/player/chests.test.ts"
   [src/core/player/market.ts]="src/core/player/chests.test.ts"
   [src/core/progress/store.ts]="src/core/progress/subjectApi.test.ts src/core/srs/reviews.test.ts src/core/player/player.test.ts"
   [src/core/progress/subjectApi.ts]="src/core/srs/reviews.test.ts"

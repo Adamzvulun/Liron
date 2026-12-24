@@ -2,11 +2,13 @@
 // every place that needs a friend can be seen without one. Each friend source is wrapped here.
 // They are drawn only for an account the server lists as a keeper (admin_listed) that has its
 // own flag set in this browser. A call naming a sample never reaches the server, flag or not.
-// The samples themselves (sampleData.ts) load only when they are on.
+// The samples themselves (sampleData.ts), and what the player's own store does with them
+// (sampleGear.ts), load only when they are on.
 
 import { adminListed } from '../admin/keeper.ts';
 import type { Db } from '../auth/db.ts';
 import type { LiveApi } from '../home/liveLink.ts';
+import type { ProgressStore } from '../progress/store.ts';
 import {
   ChallengeError,
   takenOn,
@@ -108,6 +110,42 @@ function guard<T extends object>(real: T, own: Partial<T>): T {
           : (method as (...a: unknown[]) => unknown)(...args)),
   ]);
   return Object.fromEntries(all) as T;
+}
+
+/**
+ * The player's own store, as `sampleStore` wraps it, loaded the first time the samples are on.
+ * One copy from then on, also once they are off: it remembers what it showed and keeps that out
+ * of saves. Until then nothing was shown, so every call is the real store's.
+ */
+export function lazySampleStore(
+  real: ProgressStore,
+  on: () => Promise<SamplesOn | null>,
+  load = () => import('./sampleGear.ts'),
+): ProgressStore {
+  let loaded: ProgressStore | undefined;
+  async function store(): Promise<ProgressStore> {
+    if (loaded || !(await on())) return loaded ?? real;
+    try {
+      const { sampleStore } = await load();
+      // Two calls at once share the first one made.
+      return (loaded ??= sampleStore(real, on));
+    } catch (e) {
+      // shortcut: some browsers keep a failed import() until the page reloads; only the keeper's
+      // samples wait for that.
+      console.warn('samples: not shown', e);
+      return real;
+    }
+  }
+  return {
+    ...real,
+    profile: async () => (await store()).profile(),
+    home: async (where) => (await store()).home(where),
+    // Not through `store`: sampleStore takes its copy of the room, and its place in line, at once.
+    saveHome: (layout, where) => (loaded ?? real).saveHome(layout, where),
+    setAvatar: async (look) => (await store()).setAvatar(look),
+    achievements: async () => (await store()).achievements(),
+    setTitle: async (title) => (await store()).setTitle(title),
+  };
 }
 
 /** The wrappers for one page's sources; they share one set of samples. */
