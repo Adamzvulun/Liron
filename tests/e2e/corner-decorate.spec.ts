@@ -587,7 +587,7 @@ test.describe('the way in and back', () => {
     await page.goto('/house?view=corner');
     await furnished(page, STARTER);
     await expect(page.getByRole('alert')).toContainText(
-      'Your room couldn’t be read, so it’s plain: no changes.',
+      'Your room couldn’t be read, so this one is plain and can’t be decorated. Reload',
     );
     await expect(button(page, 'Decorate')).toHaveCount(0);
   });
