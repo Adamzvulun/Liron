@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 /** Sizes that skip the scale, per file: [font sizes, corner radii, pills among those radii]. */
 const LEFT: Record<string, [fonts: number, radii: number, pills: number]> = {
-  'src/core/App.css': [6, 3, 0],
+  'src/core/App.css': [6, 2, 0],
   'src/core/achievements/achievements.css': [7, 0, 0],
   'src/core/admin/admin.css': [23, 10, 3],
   'src/core/admin/keeper.css': [2, 0, 0],

@@ -837,6 +837,20 @@ const listed = async (page: import('@playwright/test').Page, answer: boolean | '
   );
 };
 
+test('the lost page in the keeper’s room leaves its close button free (#1047)', async ({
+  page,
+}) => {
+  await listed(page, true);
+  await page.goto('/');
+  const button = page.getByRole('button', { name: 'Keeper’s room' });
+  await expect(button).toBeVisible();
+  for (const rpc of ['is_admin', 'admin_listed'])
+    await page.route(`**/rest/v1/rpc/${rpc}`, (r) => r.fulfill({ status: 500, json: {} }));
+  await button.click();
+  await expect(page.getByRole('heading', { name: 'Lost?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close the keeper’s room' }).click({ trial: true });
+});
+
 test('the purse has no keeper button for an account that is not listed, or when asking fails', async ({
   page,
 }) => {
