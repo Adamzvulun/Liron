@@ -1,0 +1,96 @@
+# The full QA, UX and UI check (2026-12-24 and 25)
+
+**Status:** half done. The [plan](2026-12-21-full-check-plan.md) says how it works and what the numbers mean. The first half looked at the places no open pull request touched, on `dev` 489f0545; the rest follows as it lands. The numbers are the walkers' own: the second rating, the counts and the page for Adam come last.
+
+**Still to look at:** the front page, the square, the first visits, the Guidebook, Your House with its pieces and roof, friends' houses, the Market and the Wardrobe, both halls' own rooms, the two journeys of a new player, `waymarrk.com` signed out.
+
+**Never looked at here:** a real phone, a real screen reader, real high contrast on Windows.
+
+## The sweep
+
+69 screens at seven sizes, 483 pictures and lines, none missing, no console error, nothing scrolling sideways and no text cut off by its measure. Four finds, all by axe: three real (the labels on a Koch result, a far station and the send key, in the table for Morse) and one false (the contrast of the Arena's Try again, 7.8 to 1 on the picture).
+
+## Arabic stations
+
+On `dev` 489f0545 (c28d07e6 in the worktree). Every `arabic-*` screen at seven sizes, then by hand mostly at 390x844. All 147 measured lines are empty. No 4s. Each below was made to happen twice unless it says otherwise. Ratings are the walker's; [#985](https://github.com/Adamzvulun/Liron/issues/985) rates them again.
+
+| Screen | What happens | What should happen | Severity |
+|---|---|---|---|
+| Every quiz by ear | The recording can't load: silence, no word about it, and the guess is graded | Say so, offer Try again, don't grade: **[#1373](https://github.com/Adamzvulun/Liron/issues/1373)** | 3 |
+| Storyteller, result under 90% | "The letters you missed are below." Nothing is below (`ScriptLesson.tsx`, about line 853) | List them, or don't say it | 2 |
+| The stranger, the name on the slate | تين is taken for نور (بنت and a scribble are refused) | Refuse another word | 2 |
+| The stranger, the judge fails | "Your story is still yours", but Try again starts all three parts over | Keep what was written | 2 |
+| A chat, the Coach fails | "Try another time", and the button is gone: this chat's corrections are lost (the chat and XP are kept) | Keep the button | 2 |
+| A chat, offline | "Salim the carter has to serve a customer": the rest of the chat is lost, and nothing names the connection | Say it's the connection | 2 |
+| The end of a chat with Salim | The story card "Three Lines" says "You say three things to Samira" (`road.json`, about line 556); the repeat wasn't noted | Fit whoever you sat with | 2 |
+| Empty songbook | Still offers "Sing back your kept lines", which leads to "No kept lines are due" | Offer it when there are some | 2 |
+| Song, server error | Blames your connection | Say it's on our side | 2 |
+| Lessons | The keyboard's focus falls to the page after each Next and at the result; the next Tab lands right | Stay in the lesson | 2 |
+| Coach's phrases that couldn't be saved | "try again", with nothing to try. It is saved with the next round (old note, holds) | Say that | 2 |
+| [#1369](https://github.com/Adamzvulun/Liron/issues/1369), at 320 px | Next jumps 20.6 px; a press on its lower edge was lost both times it jumped (old note, holds) | Stay put | 1 by the walker; to be rated again |
+| Songbook that couldn't be opened | The sentence touches the button above it, 0 px (old note, holds) | Some room | 1 |
+| Fountain result | One letter to listen for again sits alone on a second line | | 1 |
+| Echo well | Arabic and Latin are tight together on the answers | | 1 |
+
+**Nothing found:** the results at the other tables, the slate and spelling, load failures and their Try again at all twelve views, shadowing with its limit and a refused microphone, the guest book, name and story up to the verdict, reduced motion, 200% zoom, the 1280 and zoom pictures.
+**Not looked at:** the recording in Hear it and on the words' path, Hear a sentence, pasting lyrics, the coffee corner without sound. The courtyard and common room wait for [#1353](https://github.com/Adamzvulun/Liron/issues/1353).
+
+![Arabic stations: pictures of the findings](2026-12-25-full-check/arabic.webp)
+
+## Morse stations
+
+On `dev` 489f0545 (c28d07e6 in the worktree). By hand mostly at 390x844 and 320x568. No 4s. Made to happen twice. Ratings are the walker's; [#985](https://github.com/Adamzvulun/Liron/issues/985) rates them again.
+
+| Screen | What happens | What should happen | Severity |
+|---|---|---|---|
+| Radio Room, turn 4, phone | A long town (LLANFAIRPG, JERUSALEM) runs off the screen; the page scrolls sideways by 18 to 128 px. Holds at 200% text too (old note) | The word wraps: **[#1374](https://github.com/Adamzvulun/Liron/issues/1374)** | 3 |
+| Instant Recognition and Codebook, phone, all letters learned | 17 of 41 letters below the fold at 390x844 and 33 at 320x568, in a timed round; the Codebook 11 and 27 of 39 | All in view: **[#1374](https://github.com/Adamzvulun/Liron/issues/1374)** | 3 |
+| Koch result, not passed | "Next: Light the next lamp: learn U" and "Next run" both only start another run | One button, and no promise of U | 2 |
+| The Wire, friends couldn't be read | "The wire is for friends. Add one…", no Try again (old note, holds) | Say it failed, offer Try again | 2 |
+| Level-up, then the daily goal | Two clicks 100 to 120 ms apart close both (old note, holds) | The second is seen | 2 |
+| Koch by keyboard | Focus falls to the page after meeting K; a white ring round the whole lesson and result (old note: seen on Koch, not on the Codebook's word screen) | Focus stays in the lesson, on something small | 2 |
+| Trial passed | The same paragraph twice (`road.ts`, about line 275) | Once | 2 |
+| Long Copy result | A bare "33%", and not which answers were right | Say what it is, and which | 2 |
+| Sending, 320x568 | The key starts below the fold | In view | 2 |
+| Radio Room result, 200% text | Values break in the middle of a word (old note, holds; the temperature label did not collide) | Break between words | 2 |
+| `<BT>` | Sticks out of its box by 22 px (old note, holds) | | 1 |
+| Main buttons | A press on the top 1 px is lost (old note, holds) | | 1 |
+| Screen readers | AGN, the send key, `.lesson__gate` (the sweep's three, all real) | | 1 |
+| Results | The story praises a score of 0 | | 1 |
+| After a reload | A white box round a title or the drill | | 1 |
+| Long Copy | Its buttons float outside the card | | 1 |
+
+**Nothing found:** the other stations' failed and offline states, the message about a round that couldn't be saved, the wire live and dropped, reduced motion, 200% zoom on Koch, a chest from the Notice Board.
+**Not looked at:** the results of a passed round, except the chapter's trial; the sweep's pictures at 412, 768, 1280, zoom and sideways (only their measured findings); the Codebook's result by keyboard. The Tower's own rooms wait for [#1353](https://github.com/Adamzvulun/Liron/issues/1353).
+
+![Morse stations: pictures of the findings](2026-12-25-full-check/morse.webp)
+
+## Accounts, Notice Board, Arena, Settings, keeper
+
+Signing in and joining, accounts, Notice Board, Arena, Settings, the keeper, crash and lost pages, on `dev` 489f0545 (c28d07e6 in the worktree), mostly at 390x844, against the made-up database. Made to happen twice unless marked *once*. Ratings are the walker's; [#985](https://github.com/Adamzvulun/Liron/issues/985) rates them again.
+
+| Screen | What happens | Severity |
+|---|---|---|
+| Two tabs, signing out | A round one tab couldn't save is lost when the other signs out, without a word: **[#1376](https://github.com/Adamzvulun/Liron/issues/1376)** | 4 |
+| Arena, answering a challenge | An answer that doesn't get through is dropped without a word: **[#1377](https://github.com/Adamzvulun/Liron/issues/1377)** | 3 |
+| An expired link from an email, signed out | A plain sign-in page; nothing says the link expired | 2 |
+| Notice Board, a chest with more left, Collect | The keyboard's focus jumps to the title | 2 |
+| Notice Board, "Daily goal" and "chests are waiting" | Pressing them does nothing (the chests' card *once*) | 2 |
+| A second account on one device | Never gets the first page | 2 |
+| Keeper's code, offline | "That code didn't work" | 2 |
+| Keeper | No way to reset a player's password, though sign-in says to ask who invited you (read in the code) | 2 |
+| Notice Board by keyboard | One side of the focus ring is cut off at the window's edge, 320x568 and 1280x800 (old note, holds) | 2 |
+| Notice Board, 320 px, 200% text | Scrolls sideways by 7 px (old note, holds) | 2 |
+| Keeper, Switch off | No confirmation | 1 |
+| Signing in with access switched off | Says the email or password is wrong (*once*; may be on purpose) | 1 |
+| Arena, Take it on | The rush starts at once, with no word of the score to beat (*once*) | 1 |
+| Arena, locked | The same sentence on every challenge | 1 |
+| Keeper, failed loads | No Try again (*once*) | 1 |
+| Keeper, Door | Shows internal ids | 1 |
+| Joining, offline | Doesn't name the connection (*once*) | 1 |
+
+**Dropped:** a quest losing the keyboard's focus when the road's lines arrive (16 tries, never); the contrast of the Arena's Try again (false hit).
+**Nothing found:** changing a password, deleting an account up to the goodbye, a second player's own name after a sign-out, the question before signing out in the tab that holds the round, the crash and lost pages, Settings by keyboard, reduced motion, 200% zoom.
+**Not looked at:** the sweep's pictures at 1280 and zoom, the keeper on a computer and its log, a real server: whether a save still on its way when another tab signs out lands there isn't known.
+
+![Accounts, Notice Board, Arena, Settings, keeper: pictures of the findings](2026-12-25-full-check/accounts.webp)
