@@ -114,7 +114,9 @@ export function FriendHouse({
         : `${card.name} is home.`
       : '';
   const news = useNews(
-    card && host ? [{ id: card.id, name: card.name, words: company.replace(/\.$/, ' now.') }] : [],
+    card && host
+      ? [{ id: card.id, name: card.name, room: host.room, words: company.replace(/\.$/, ' now.') }]
+      : [],
   );
   const stairs = where === 'roof' ? 'Down to their room' : 'Up to their roof';
   const climb = () => setWhere(where === 'roof' ? 'home' : 'roof');

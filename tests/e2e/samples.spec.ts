@@ -4,7 +4,7 @@ import { hangs, lift, pointOn } from './decorating.ts';
 import { wireRelay } from './fake-realtime.ts';
 import { expect, test } from './fixtures.ts';
 import { fakeSession, friendCard, signedIn, type Extras } from './fake-supabase.ts';
-import { roundTheRoof, SMALL_PHONES } from './over-figure.ts';
+import { overFigure, roundTheRoof, SMALL_PHONES } from './over-figure.ts';
 
 // "Unlock everything" shows the keeper sample friends and challenges (#1216), and every piece of
 // furniture and the roof (#1249).
@@ -1227,6 +1227,27 @@ for (const size of [...SMALL_PHONES, [568, 320, 200] as const])
     const figure = page.locator('.corner__scene g[data-facing]:not([data-friend])');
     await roundTheRoof(page, figure, roofRoom(page), size);
   });
+
+// Nothing else says it, so it is never heard only (#1332).
+test('at 320x400, text at 200%, the sample roof’s line is still written', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'a phone’s screens');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await keeper(page, true, { home: STARTER });
+  await switchOn(page);
+  await page.goto('/house?view=corner');
+  await up(page);
+  await page.setViewportSize({ width: 320, height: 400 });
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await expect
+    .poll(async () => (await page.getByText(/^Sample roof/).boundingBox())?.width)
+    .toBeGreaterThan(100);
+  await expect
+    .poll(() => overFigure(page.locator('.corner__scene g[data-facing]:not([data-friend])')))
+    .toEqual([]);
+});
 
 test('the sample roof taken away, up there or decorating there, leaves you in your room', async ({
   page,

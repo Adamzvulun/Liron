@@ -1220,14 +1220,24 @@ for (const [width, height, text] of [
     test.setTimeout(60_000);
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    // One thing to use up there, or the roof has no list.
+    const roof: Layout = {
+      ...ROOF_STARTER,
+      pieces: [{ id: 'home-chair', at: [2, 2], facing: 'right' }],
+    };
     await signedIn(page, [], [], null, [], {
       home: STARTER,
-      roof: ROOF_STARTER,
+      roof,
       fellowship: { friends: [friendCard(BASMA, 'Basma')], roofs: { [BASMA]: ROOF_STARTER } },
     });
-    for (const at of ['/house?view=corner', `/house/visit/${BASMA}?view=corner`]) {
+    for (const [at, room] of [
+      ['/house?view=corner', STARTER],
+      [`/house/visit/${BASMA}?view=corner`, STARTER],
+      // Where “Down to your room” is.
+      ['/house?view=corner#roof', roof],
+    ] as const) {
       await page.goto(at);
-      await furnished(page, STARTER);
+      await furnished(page, room);
       await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
       await listButton(page).click();
       await expect(list(page)).toBeVisible();

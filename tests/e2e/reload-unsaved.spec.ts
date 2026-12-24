@@ -443,38 +443,46 @@ for (const where of [screen, part]) {
   });
 }
 
-// The corner view's strip under the room is small at large text: the warning starts in sight.
-test('at 320x568, text at 200%, the corner’s “Reload” shows the start of its warning (#1332)', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  const room = WHERE.find((w) => w.path === '/house?view=corner') as Where;
-  await arrive(page, room, fail);
-  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-  await reload(page).click();
-  await expect(page.getByRole('alert').filter({ hasText: ANY_WARNING })).toBeVisible();
-  const off = () =>
-    page.locator('.corner__failed').evaluate((line) => {
-      const strip = (line.parentElement as HTMLElement).getBoundingClientRect();
-      const words = 'Your progress';
-      const texts = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
-      for (let text = texts.nextNode(); text; text = texts.nextNode()) {
-        const at = text.textContent?.indexOf(words) ?? -1;
-        if (at < 0) continue;
-        const range = document.createRange();
-        range.setStart(text, at);
-        range.setEnd(text, at + words.length);
-        const r = range.getBoundingClientRect();
-        // Pixels above or below the strip that scrolls.
-        return Math.max(0, strip.top - r.top, r.bottom - strip.bottom);
-      }
-      return NaN;
-    });
-  await expect.poll(off).toBeLessThan(1);
-  // And the button with it, over none of those first words.
-  await expect(reload(page)).toBeInViewport({ ratio: 1 });
-  await reload(page).click({ trial: true });
-});
+// The corner view's strip under the room is small at large text: the warning starts in sight,
+// and “Reload” has a place of its own under it.
+for (const height of [568, 400])
+  test(`at 320x${height}, text at 200%, the corner’s warning starts in sight and “Reload” covers none of it (#1332)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height });
+    const room = WHERE.find((w) => w.path === '/house?view=corner') as Where;
+    await arrive(page, room, fail);
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await reload(page).click();
+    await expect(page.getByRole('alert').filter({ hasText: ANY_WARNING })).toBeVisible();
+    const off = () =>
+      page.locator('.corner__failed').evaluate((line) => {
+        const strip = (line.parentElement as HTMLElement).getBoundingClientRect();
+        const words = 'Your progress';
+        const texts = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+        for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+          const at = text.textContent?.indexOf(words) ?? -1;
+          if (at < 0) continue;
+          const range = document.createRange();
+          range.setStart(text, at);
+          range.setEnd(text, at + words.length);
+          const r = range.getBoundingClientRect();
+          // Pixels above or below the strip that scrolls.
+          return Math.max(0, strip.top - r.top, r.bottom - strip.bottom);
+        }
+        return NaN;
+      });
+    await expect.poll(off).toBeLessThan(1);
+    // And the button with it, under the strip the words scroll in, so it lies over none of them.
+    await expect(reload(page)).toBeInViewport({ ratio: 1 });
+    const lap = await reload(page).evaluate(
+      (button) =>
+        (document.querySelector('.corner__foot') as HTMLElement).getBoundingClientRect().bottom -
+        button.getBoundingClientRect().top,
+    );
+    expect(lap).toBeLessThan(1);
+    await reload(page).click({ trial: true });
+  });
 
 const TOWER_UNREAD = 'The tower’s records couldn’t be read.';
 

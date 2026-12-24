@@ -4,6 +4,7 @@ import { CORNER, floorPoint, GRIDS, HALF_H, HALF_W } from '../../src/core/home/c
 import { ROOF_STARTER, STARTER, STARTER_PIECES, type Layout } from '../../src/core/home/layout.ts';
 import { cellFeet, floorPoint as todaysFloorPoint } from '../../src/core/home/projection.ts';
 import { expect, test } from './fixtures.ts';
+import { at } from './decorating.ts';
 import { wireRelay } from './fake-realtime.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
 import { overFigure, roundTheRoof, SMALL_PHONES, viewSet } from './over-figure.ts';
@@ -310,10 +311,10 @@ test.describe('visiting together, live (#482)', () => {
 const CARIM = '00000000-0000-0000-0000-0000000000c3';
 
 /** Basma at home, and two of her friends to come by: Adam (`guest`) and Carim (`other`). */
-async function trio(browser: Browser) {
+async function trio(browser: Browser, roof = ROOF_STARTER) {
   const { relay, guest, host } = await pair(browser);
   await signedIn(host, [], [], null, [], {
-    roof: ROOF_STARTER,
+    roof,
     me: { id: BASMA, name: 'Basma' },
     fellowship: { friends: [friendCard(ADAM, 'Adam'), friendCard(CARIM, 'Carim')] },
   });
@@ -321,7 +322,7 @@ async function trio(browser: Browser) {
   await relay.connect(other);
   await signedIn(other, [], [], null, [], {
     me: { id: CARIM, name: 'Carim' },
-    fellowship: { friends: [friendCard(BASMA, 'Basma')], roofs: { [BASMA]: ROOF_STARTER } },
+    fellowship: { friends: [friendCard(BASMA, 'Basma')], roofs: { [BASMA]: roof } },
   });
   return { relay, guest, other, host };
 }
@@ -1126,9 +1127,32 @@ test.describe('the corner room before the switch (#1332)', () => {
     await expect(host.getByText('Adam is here.')).toBeHidden();
     await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 15_000 });
     await expect(heard).toHaveText(['Adam is here now.']);
+    // Your own climbs are not their moves, in your house or in theirs.
+    const theirs = guest.getByRole('log').locator('span');
+    await expect(theirs).toHaveText(['Basma is home now.']);
+    await climb(host, 'Up to the roof', 'roof');
+    await expect(host.getByText('Adam is down in your room.')).toBeVisible();
+    await climb(host, 'Down to your room', 'home');
+    await expect(heard).toHaveText(['Adam is here now.']);
+    // Basma did go up and down, and he heard each.
+    const hers = ['Basma is home now.', 'Basma is home, up on the roof now.', 'Basma is home now.'];
+    await expect(theirs).toHaveText(hers);
+    await climb(guest, 'Up to their roof', 'roof');
+    await expect(guest.getByText('Basma is home, down in their room.')).toBeVisible();
+    await expect(theirs).toHaveText(hers);
+    // His is said, once.
+    await expect(host.getByText('Adam is up on your roof.')).toBeVisible();
+    await expect(heard).toHaveText(['Adam is here now.', 'Adam is up on your roof now.']);
+    await climb(guest, 'Down to their room', 'home');
+    await expect(heard).toHaveText([
+      'Adam is here now.',
+      'Adam is up on your roof now.',
+      'Adam is here now.',
+    ]);
+    await expect(theirs).toHaveText(hers);
     // He goes home.
     await guest.getByRole('link', { name: '← Back to your house' }).click();
-    await expect(heard).toHaveText(['Adam is here now.', 'Adam has left.'], { timeout: 15_000 });
+    await expect(heard.last()).toHaveText('Adam has left.', { timeout: 15_000 });
     await guest.context().close();
     await host.context().close();
   });
@@ -1136,10 +1160,15 @@ test.describe('the corner room before the switch (#1332)', () => {
   test('a friend whose shapes fail to load is said, with a way to try again', async ({
     browser,
   }) => {
-    const { guest, host } = await pair(browser);
+    const { guest, other, host } = await trio(browser);
     await signedIn(host, [], [], null, [], {
       me: { id: BASMA, name: 'Basma' },
-      fellowship: { friends: [friendCard(ADAM, 'Adam', { look: { build: 'broad' } })] },
+      fellowship: {
+        friends: [
+          friendCard(ADAM, 'Adam', { look: { build: 'broad' } }),
+          friendCard(CARIM, 'Carim', { look: { build: 'slim' } }),
+        ],
+      },
     });
     await host.route(/\/assets\/broad-[\w-]{8}\.json$/, (route) => route.abort());
     await home(host, view);
@@ -1148,6 +1177,12 @@ test.describe('the corner room before the switch (#1332)', () => {
       timeout: 10_000,
     });
     await expect(host.getByRole('button', { name: 'Reload' })).toBeVisible();
+    // Another friend comes, whose shapes are slow: the failure stays said, not said again.
+    await host.route(/\/assets\/slim-[\w-]{8}\.json$/, () => {});
+    await visit(other, view);
+    await expect(host.getByText('Adam and Carim are here.')).toBeVisible({ timeout: 10_000 });
+    await viewSet(host);
+    expect(await host.getByRole('alert').count()).toBe(1);
     await guest.context().close();
     await host.context().close();
   });
@@ -1187,26 +1222,48 @@ test.describe('the corner room before the switch (#1332)', () => {
       await Promise.all([guest, other, host].map((p) => p.context().close()));
     });
 
-  test('at 320x400 and 200% text, two friends’ names on the roof leave you in sight', async ({
-    browser,
-  }) => {
-    test.setTimeout(60_000);
-    const { guest, other, host } = await trio(browser);
-    await host.emulateMedia({ reducedMotion: 'reduce' });
-    await home(host, view);
-    await climb(host, 'Up to the roof', 'roof');
-    for (const page of [guest, other]) {
-      await visit(page, view);
-      await climb(page, 'Up to their roof', 'roof');
-    }
-    await host.setViewportSize({ width: 320, height: 400 });
-    await host.addStyleTag({ content: ':root { font-size: 225% !important }' });
-    await expect(host.getByText(/ are here\.$/)).toBeVisible({ timeout: 10_000 });
-    await viewSet(host);
-    // The coziness line is heard only here: a pixel of it, which shows nothing.
-    const over = await overFigure(me(host, view));
-    expect(over.filter((line) => !line.startsWith('Coziness:'))).toEqual([]);
-    expect(await reached(host)).toEqual([]);
-    await Promise.all([guest, other, host].map((p) => p.context().close()));
-  });
+  for (const height of [568, 400])
+    test(`at 320x${height} and 200% text, two friends’ names on the roof leave you in sight, and the open list cuts no line`, async ({
+      browser,
+    }) => {
+      test.setTimeout(60_000);
+      // One thing to use, so the list is short and ends near the names.
+      const { guest, other, host } = await trio(browser, {
+        ...ROOF_STARTER,
+        pieces: [at('home-chair', 2, 2)],
+      });
+      await host.emulateMedia({ reducedMotion: 'reduce' });
+      await home(host, view);
+      await climb(host, 'Up to the roof', 'roof');
+      for (const page of [guest, other]) {
+        await visit(page, view);
+        await climb(page, 'Up to their roof', 'roof');
+      }
+      await host.setViewportSize({ width: 320, height });
+      await host.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      await expect(host.getByText(/ are here\.$/)).toBeVisible({ timeout: 10_000 });
+      await viewSet(host);
+      // The coziness line is heard only here: a pixel of it, which shows nothing.
+      const over = await overFigure(me(host, view));
+      expect(over.filter((line) => !/^Coziness:.*: [0-4]px²$/.test(line))).toEqual([]);
+      expect(await reached(host)).toEqual([]);
+      const list = host.getByRole('button', { name: 'In this room' });
+      await list.click();
+      await expect(host.getByRole('navigation', { name: 'In this room' })).toBeVisible();
+      // Each line at the foot shows whole or not at all.
+      const cut = await host.evaluate(() => {
+        const a = (document.querySelector('.corner__list') as HTMLElement).getBoundingClientRect();
+        return [...document.querySelectorAll('.corner__bar p')].flatMap((line) => {
+          const b = line.getBoundingClientRect();
+          const under = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          return getComputedStyle(line).opacity !== '0' && under > 1 && under < b.height - 1
+            ? [line.textContent]
+            : [];
+        });
+      });
+      expect(cut).toEqual([]);
+      await list.click();
+      await expect(host.locator('.corner__company')).toHaveCSS('opacity', '1');
+      await Promise.all([guest, other, host].map((p) => p.context().close()));
+    });
 });

@@ -137,10 +137,22 @@
   margin-block: 4px;
 }
 
-/* With the warning's start at the top of a small strip, the button stays at its foot. */
-.corner__failed:has(.corner__unsaved) .reload-first {
-  position: sticky;
-  bottom: 0;
+/* A short screen, or large text: the strip with a warning scrolls. "Reload" has its own place under
+   it, so it lies over no words. Absolute, it is placed on the screen and doesn't scroll. */
+@container (max-height: 30em) {
+  .corner:has(.corner__unsaved) .corner__foot {
+    margin-bottom: calc(
+      max(46px, 1.25 * var(--text-lg) + 2 * var(--space-2)) +
+        max(8px, env(safe-area-inset-bottom)) + 8px
+    );
+  }
+
+  .corner__failed:has(.corner__unsaved) .reload-first {
+    position: absolute;
+    inset: auto 0 max(8px, env(safe-area-inset-bottom));
+    width: max-content;
+    margin-inline: auto;
+  }
 }
 
 .corner__ways {
@@ -376,6 +388,11 @@
   .corner__next {
     display: block;
   }
+
+  /* The open list ends where it ends: a line under it would show in part. Unseen, still heard. */
+  .corner:has(.corner__list):not(:has(.corner__failed)) .corner__bar p {
+    opacity: 0;
+  }
 }
 
 /* Who has come and gone is only heard. A friend's name over a small screen: below. */
@@ -411,10 +428,13 @@
   }
 }
 
-/* With friends' names to show, the coziness line is heard only; "In this room" says it. A little
-   taller than the rule above: at 175% text 320 × 568 is 18.03em, and the line covered you. */
+/* With friends' names to show, the coziness line is heard only; "In this room" says it. Where there
+   is no such button, or the line says the roof is a sample, nothing else does. A little taller than
+   the rule above: at 175% text 320 × 568 is 18.03em, and the line covered you. */
 @container (max-height: 19em) {
-  .corner__bar:has(.corner__company:not(:empty)) .room-cozy__line {
+  .corner:has(.corner__things [aria-expanded])
+    .corner__bar:has(.corner__company:not(:empty))
+    .room-cozy__line:not(.corner__sample) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -428,7 +448,7 @@
    too. Sideways it has its place in the row. */
 @media (max-aspect-ratio: 1/1) {
   @container (max-height: 12em) {
-    .corner__bar .room-cozy__line,
+    .corner:has(.corner__things [aria-expanded]) .corner__bar .room-cozy__line:not(.corner__sample),
     /* One thing at a time: the names wait while the gold button shows. */
     .corner__bar:has(.corner__slot button) .corner__company {
       position: absolute;
@@ -439,7 +459,9 @@
       clip: rect(0 0 0 0);
     }
 
-    /* Set close, so two lines of names stay under your feet on the roof too. */
+    /* Set close, so two lines stay under your feet on the roof too: names, or a coziness or sample
+       line that nothing else says. */
+    .corner__bar .room-cozy__line,
     .corner__bar .corner__company {
       line-height: 1.1;
     }
