@@ -3,6 +3,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { SayLine } from './SayLine.tsx';
 import { cleanTyped, fromHebrew, MAX_TYPED } from './innChat.ts';
+import { showNewest } from './showNewest.ts';
 
 // Where a line of yours is typed at the inn (E17): in Arabic on the on-screen keyboard, in Hebrew
 // letters turned into Arabic, or said into the microphone. Shared by "Sit and talk" and the
@@ -59,6 +60,7 @@ export function LineInput({
         }}
       >
         <input
+          ref={(el) => showNewest(el)}
           lang={hebrew ? 'he' : 'ar'}
           dir="rtl"
           aria-label={hebrew ? 'Your line, in Hebrew letters' : 'Your line, in Arabic'}

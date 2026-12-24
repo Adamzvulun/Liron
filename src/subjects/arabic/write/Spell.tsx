@@ -3,6 +3,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { ArabicKeys } from '../chat/LineInput.tsx';
+import { showNewest } from '../chat/showNewest.ts';
 import { seeded } from '../lesson/questions.ts';
 import { useAudio } from '../lesson/useAudio.ts';
 import { NoDeck } from '../NoDeck.tsx';
@@ -187,6 +188,7 @@ export function Spell({ api }: { api: SubjectApi }) {
           }}
         >
           <input
+            ref={(el) => showNewest(el)}
             lang="ar"
             dir="rtl"
             aria-label="Your spelling, in Arabic"
