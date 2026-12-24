@@ -73,6 +73,12 @@ describe('the story a hall has shown (#1009)', () => {
     expect(dueStory('b', 'morse', '1:intro')).toBe('1:intro');
   });
 
+  it('doesn’t take a newcomer to the hall mid-chapter for one who was there before', () => {
+    expect(dueStory('a', 'morse', '1:U', true)).toBe('1:intro');
+    holdStory('a', 'morse');
+    expect(dueStory('a', 'morse', '1:R')).toBe('1:intro');
+  });
+
   it('keeps what is stored when holding back, and drops an earlier chapter’s start', () => {
     holdStory('a', 'morse');
     expect(stored.get('waymark:story-seen:a:morse')).toBe('');

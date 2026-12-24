@@ -10,16 +10,22 @@ const seenAt = (at: string) => localStorage.getItem(at)?.split(' ').filter(Boole
 /**
  * The story to open now, if any: an end not seen yet, else this chapter's start until it or the
  * end has been seen, so a start is late rather than lost when the hall missed its first part.
- * A player's first visit, if mid-chapter, marks that chapter's start seen: they were there before
- * stories opened by themselves. Nothing when storage refuses.
+ * With nothing stored and mid-chapter, that start counts as seen: they were there before stories
+ * opened by themselves. Not for a `newcomer` to the hall (Nour's card is up), who may have come
+ * to a station straight from the square. Nothing when storage refuses.
  */
-export function dueStory(userId: string, subject: string, story: string): string | undefined {
+export function dueStory(
+  userId: string,
+  subject: string,
+  story: string,
+  newcomer = false,
+): string | undefined {
   try {
     const at = key(userId, subject);
     const seen = seenAt(at);
     if (story.endsWith(':outro')) return seen.includes(story) ? undefined : story;
     const intro = `${chapterOf(story)}:intro`;
-    if (localStorage.getItem(at) === null && story !== intro) {
+    if (!newcomer && localStorage.getItem(at) === null && story !== intro) {
       localStorage.setItem(at, intro);
       return undefined;
     }

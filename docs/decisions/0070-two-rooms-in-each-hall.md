@@ -26,7 +26,7 @@ Option 3, with one rule everywhere: **the painting holds things, and the words s
 - **The rank** is a button that opens a panel.
 - **A short screen or large text** (2026-12-23, #1005): where the bars would cover the signs, the hall stops being one fixed screen. The same elements go into the page's flow and it scrolls, so nothing is covered or cut (WCAG 1.4.4, 1.4.10, 2.4.11). The threshold and its reasons are `FLOW` in `src/core/hall/layout.ts`.
 - **The hall opens on the room with the next step**, and a dot marks it from the other room. A trial that waits opens its own room instead. Coming back from a station returns to that station's room.
-- **The story opens by itself once** at a chapter's start, and at its end where the hall stays on that chapter (elsewhere the trial's own screen tells it) (#1009), so those aren't missed behind a tap. A start held back (something else in front), or one the hall never visited, opens on a later visit in the same chapter; a player's first visit in the middle of a chapter opens nothing until the next. The parts in between stay behind the chapter's name.
+- **The story opens by itself once** at a chapter's start, and at its end where the hall stays on that chapter (elsewhere the trial's own screen tells it) (#1009), so those aren't missed behind a tap. A start held back (something else in front), or one the hall never visited, opens on a later visit in the same chapter; a player who already knew the hall, mid-chapter with nothing remembered on the device, gets nothing until the next. The parts in between stay behind the chapter's name.
 - **The square:** the Quests panel becomes the bar and a **Quests** button. On a phone the square settles on three stops.
 
 ## Consequences

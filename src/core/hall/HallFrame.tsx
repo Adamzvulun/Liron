@@ -132,13 +132,14 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
   useEffect(() => {
     if (!userId || !subject || !storyId || decided.current) return;
     decided.current = true;
-    const due = dueStory(userId, subject, storyId);
+    const card = document.querySelector('.first-visit');
+    const due = dueStory(userId, subject, storyId, card !== null);
     if (!due) return;
     // Only now known, from the device and the page.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (due !== storyId) setHeld(due);
     // Nour’s card, a level up, a rank up: those come first, and the story waits for a next visit.
-    if (pressed.current || document.querySelector('[aria-modal="true"], .first-visit')) {
+    if (card || pressed.current || document.querySelector('[aria-modal="true"]')) {
       holdStory(userId, subject);
       return;
     }

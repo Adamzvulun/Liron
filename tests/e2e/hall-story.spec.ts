@@ -238,6 +238,20 @@ for (const hall of [
   });
 }
 
+// The square’s Go leads straight to a station, so a new player can be mid-chapter already.
+test('a new player’s first visit to the hall mid-chapter is not taken for an old one', async ({
+  page,
+}) => {
+  await arrive(page, TOWER, { unlocked: 3, met: [...'KMU'], runs: 1 }, { guideSeen: [] });
+  const card = page.getByRole('region', { name: /^About / });
+  await expect(card).toBeVisible();
+  await staysClear(page);
+  await card.getByRole('button', { name: 'Got it' }).click();
+  await page.reload();
+  await opens(page, EMBERS, CHAPTERS[0]?.intro ?? 'no intro');
+  await expect(story(page)).toContainText(lamp('U'));
+});
+
 test('nothing opens in the middle of a chapter, and each player has their own', async ({
   page,
 }) => {
