@@ -97,6 +97,7 @@ test.describe('accessibility (ADR 0051)', () => {
     await page.goto(`/house/visit/${BASMA}`);
     await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
     expect(await problems(page)).toEqual([]);
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
     await page.getByRole('button', { name: 'Shelf: see their trophies' }).click();
     await expect(page.getByRole('dialog', { name: 'Basma’s trophies' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
@@ -127,6 +128,7 @@ test.describe('accessibility (ADR 0051)', () => {
     await expect(page.getByRole('heading', { name: 'Notes in your letterbox' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
     await page.goto(`/house/visit/${BASMA}`);
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
     await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
     await expect(page.getByRole('dialog', { name: 'Basma’s letterbox' })).toBeVisible();
     expect(await problems(page)).toEqual([]);

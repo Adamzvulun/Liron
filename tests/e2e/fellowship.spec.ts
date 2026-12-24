@@ -258,7 +258,8 @@ test.describe('a friend’s house (task 3.2)', () => {
     await letterbox.getByRole('button', { name: 'Back to the room' }).click();
     // Sit in her chair, put her lantern out (for you only), and greet her.
     await use('Lantern: light or put out');
-    await expect(stage.locator('[data-piece="home-lantern"]')).toHaveAttribute('data-state', 'off');
+    await expect(stage.locator('[data-piece="home:lantern"]')).toHaveCount(1);
+    await expect(stage.locator('[data-piece="home:lantern"][data-state="lit"]')).toHaveCount(0);
     await use('Chair: sit down');
     await expect(stage).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
     // Her chair is on its saved square, [6, 1]: you got there from a square beside it.
