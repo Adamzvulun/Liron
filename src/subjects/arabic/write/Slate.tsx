@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useMedia } from '../../../core/useMedia.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { lettersUpTo, LESSONS, type Letter } from '../letters.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
@@ -243,7 +244,11 @@ export function Pad({
   const ref = useRef<HTMLCanvasElement>(null);
   const inkRef = useRef<HTMLCanvasElement | null>(null);
   const drawing = useRef<{ x: number; y: number } | null>(null);
+  const recolored = useRef(false);
   const [inked, setInked] = useState(false);
+  // Either change redraws the pad at once; the second is for a theme changed inside high contrast.
+  const high = useMedia('(forced-colors: active)');
+  useMedia('(prefers-color-scheme: dark)');
 
   // The ink lives on its own canvas at the pad's size, so the check never sees the guide.
   const ink = () => {
@@ -256,14 +261,47 @@ export function Pad({
     return inkRef.current;
   };
 
+  // Windows high contrast (#1314): the browser repaints the pad, never what a canvas drew.
+  // A canvas also keeps the first theme's system colors, so CSS resolves them for it.
+  const system = (name: string) => {
+    const c = ref.current;
+    if (!c) return name;
+    c.style.color = name;
+    const color = getComputedStyle(c).color;
+    // Left on, it colors the pad's forced frame too.
+    c.style.color = '';
+    return color;
+  };
+  const inkColor = () => (high ? system('CanvasText') : '#2a170c');
+
   const paint = () => {
     const c = ref.current;
     const g = c?.getContext('2d');
     if (!c || !g) return;
     g.clearRect(0, 0, PAD, PAD);
-    if (guide || score)
-      drawGlyph(g, letter, score ? 'rgba(46,143,90,0.35)' : 'rgba(42,23,12,0.16)');
+    // High contrast turned on or off, or its theme changed: the ink already drawn follows.
+    const own = ink().getContext('2d');
+    if (own && (high || recolored.current)) {
+      own.save();
+      own.globalCompositeOperation = 'source-in';
+      own.fillStyle = inkColor();
+      own.fillRect(0, 0, PAD, PAD);
+      own.restore();
+      recolored.current = high;
+    }
+    if (!high) {
+      if (guide || score)
+        drawGlyph(g, letter, score ? 'rgba(46,143,90,0.35)' : 'rgba(42,23,12,0.16)');
+      g.drawImage(ink(), 0, 0);
+      return;
+    }
+    // The system's colors can be close to each other, so the shapes differ too: the guide is a
+    // dashed line under your ink, the letter after Check a whole line over it, edged to show.
+    if (guide && !score) drawGlyph(g, letter, system('GrayText'), { width: 3, dash: [8, 6] });
     g.drawImage(ink(), 0, 0);
+    if (!score) return;
+    drawGlyph(g, letter, system('Canvas'), { width: 8 });
+    drawGlyph(g, letter, system('Highlight'), { width: 4 });
   };
 
   useEffect(() => {
@@ -284,7 +322,7 @@ export function Pad({
   const stroke = (from: { x: number; y: number }, to: { x: number; y: number }) => {
     const g = ink().getContext('2d');
     if (!g) return;
-    g.strokeStyle = '#2a170c';
+    g.strokeStyle = inkColor();
     g.lineWidth = INK;
     g.lineCap = 'round';
     g.lineJoin = 'round';
@@ -304,11 +342,13 @@ export function Pad({
         height={PAD}
         aria-label={guide ? 'Trace the letter here' : 'Write the letter here'}
         onPointerDown={(e) => {
-          if (score) return;
+          // Only the main button writes: a right or middle click leaves nothing.
+          if (score || e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           const p = at(e);
           drawing.current = p;
-          stroke(p, p);
+          // A line of no length paints nothing, round caps or not: a hair's length is the dot (#1323).
+          stroke(p, { x: p.x + 0.01, y: p.y });
           setInked(true);
         }}
         onPointerMove={(e) => {
