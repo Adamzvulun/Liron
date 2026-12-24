@@ -273,10 +273,12 @@
   font-size: 9px;
 }
 
-/* High contrast paints a plate behind the letters, over an edge that sits right on them. */
+/* High contrast paints a plate behind the letters, over an edge that sits right on them: the mark
+   goes up as it grows, so its foot stays put (at 320 px it grazes the icon by about 1 px). */
 @media (forced-colors: active) {
   .city__dockitem .city__new {
-    padding-top: 3px;
+    top: -3px;
+    padding-block: 2px;
     line-height: 1;
   }
 }

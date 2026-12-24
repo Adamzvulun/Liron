@@ -1,5 +1,6 @@
 // The roof on small phones (#1027): at its four corners nothing lies over the figure.
 import type { Locator, Page } from '@playwright/test';
+import { GRIDS } from '../../src/core/home/corner/grid.ts';
 import { expect } from './fixtures.ts';
 
 export const SMALL_PHONES = [
@@ -8,6 +9,12 @@ export const SMALL_PHONES = [
   [375, 667, 100],
   [375, 667, 200],
 ] as const;
+
+/** The view is set again a frame after a resize or a change: waits two frames. */
+export const viewSet = (page: Page) =>
+  page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
 
 /** What of the buttons and lines lies over the figure. */
 export const overFigure = (figure: Locator) =>
@@ -39,15 +46,19 @@ export async function roundTheRoof(
   await page.setViewportSize({ width, height });
   await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
   const where = `${width}x${height} at ${text}%`;
+  const { cols, rows } = GRIDS.roof;
   for (const [key, times, end] of [
-    // Back to the way in, from wherever the last round ended.
-    ['ArrowDown', 4, 'the way in'],
-    ['ArrowRight', 11, 'the front corner'],
-    ['ArrowUp', 4, 'the far front'],
-    ['ArrowLeft', 11, 'the back corner'],
+    // From the way in, or from the back corner where the last round ended.
+    ['ArrowDown', 0, 'the start'],
+    ['ArrowDown', rows - 1, 'the left corner'],
+    ['ArrowRight', cols - 1, 'the front corner'],
+    ['ArrowUp', rows - 1, 'the right corner'],
+    ['ArrowLeft', cols - 1, 'the back corner'],
   ] as const) {
     for (let i = 0; i < times; i++) await roof.press(key);
     await expect(page.locator('.corner__scene')).not.toHaveAttribute('data-walking', /.*/);
+    // The start has no step to wait through.
+    await viewSet(page);
     expect.soft(await overFigure(figure), `${where}, over the figure at ${end}`).toEqual([]);
   }
 }

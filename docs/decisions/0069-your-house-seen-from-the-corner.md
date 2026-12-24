@@ -32,8 +32,8 @@ ADR 0055 turned down a view from the corner because it would be a second art sty
 ## Decision
 View 2, drawn with a.
 
-- **The room:** 14 × 10 squares instead of 12 × 5. It fills the screen, and the view follows the figure.
-- **The figure:** about a fifth of the screen's height. Two painted views, front and back at three-quarters, each mirrored, give the four directions the path finder already uses. Legs, arms, body and head move apart.
+- **The room:** 18 × 13 squares instead of 12 × 5, and the roof the same (#1294, Adam, 2026-12-24; [the samples](../design/redrawn-v0/1294-larger-house.md)). It fills the screen, and the view follows the figure, a step back: 1,000 to 1,250 of the stage’s height, twice the screen’s in px, so a phone on its side keeps the nearer view.
+- **The figure:** about a sixth of a tall screen’s height, a fifth on a phone on its side. Two painted views, front and back at three-quarters, each mirrored, give the four directions the path finder already uses. Legs, arms, body and head move apart.
 - **The walk:** distance drives the steps, so a planted foot stays put (measured drift: 0.1 px while the body moves 48). It speeds up and slows down at the ends, and turns at corners.
 - **Order of drawing:** by which piece is behind which, not by row alone.
 - **No blend modes and no filters** (ADR 0025). The mockup uses one for the lamp's glow; the build uses a plain gradient.
@@ -43,7 +43,7 @@ View 2, drawn with a.
 - **Friends' visits:** the live link sends where a seated friend sits as a point on the picture, which means something else in the new view. It must send the square instead, and ignore an older tab's points.
 - **Decorate** keeps its rules. The squares become diamonds, still real buttons of at least 24 px.
 - **Reduced motion:** no walk; the figure appears at the square, as today.
-- **The roof** has its own grid already, so it can follow in a later step (#1027, in two parts: the roof to be in, then Decorate on it). Until then the two look different, so they should be released together.
+- **The roof** follows in its own step (#1027, in two parts: the roof to be in, then Decorate on it), on the house’s grid since #1294. Until then the two look different, so they should be released together.
 - **Every wearable needs a back view and a three-quarter front**, 49 in all. It is the largest part of the work and can be split by kind.
 - The wardrobe's mirror and friends' cards keep today's front view.
 - Taking it back before release is reverting its PRs. After release, a room using the new squares would not fit the old one, so the wider limits must stay.

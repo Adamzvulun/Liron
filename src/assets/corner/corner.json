@@ -1,9 +1,9 @@
 {
   "box": [
-    220,
+    54,
     0,
-    1400,
-    1010
+    1786,
+    1203
   ],
   "top": 262,
   "behind": 0.46,
@@ -20,5 +20,5 @@
     "dark-oak": "floor-dark-oak.avif"
   },
   "glow": "glow.avif",
-  "hash": "114bc6d59603a5dff5215e5fbc29dad5d4e41768d70a79aefbbbea831ebebe19"
+  "hash": "97aa4c429d217514b81e6fbe3a17e7c8d85445a97b485969a7730affee718e61"
 }

@@ -14,6 +14,8 @@ import { BackLink } from '../ui/BackLink.tsx';
 import { Button } from '../ui/Button.tsx';
 import { NextBar } from '../ui/NextBar.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
+import { guardPage } from '../player/useDialogFocus.ts';
+import { isLost, moveFocus, screenSpot } from '../ui/screenFocus.ts';
 import { useMedia } from '../useMedia.ts';
 import { FLOW, REACH, SIGN, STACK, clearArea, shapes, spotStyle } from './layout.ts';
 import { StationSign, type HallStation } from './StationSign.tsx';
@@ -36,6 +38,8 @@ export interface HallFrameProps {
   /** The chosen room's id. The hall keeps it, so a station's way back returns to its room. */
   room: string;
   onRoom: (id: string) => void;
+  /** Back from a station: its sign's id, which takes the focus as the hall comes. */
+  from?: string;
   /** The rank's name on its button, and what its panel shows. */
   rank: { name: string; panel: ReactNode };
   /** The bar at the bottom. Left out while there is nothing to say yet. */
@@ -80,7 +84,7 @@ const tied = (note: ReactNode) =>
  * A hall (ADR 0070): the way back, the room switch, the rank, the chosen room's picture with its
  * signs, and the bar with the next step. It fills the window and names no subject.
  */
-export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameProps) {
+export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: HallFrameProps) {
   const [panel, setPanel] = useState<'rank' | 'story' | HallStation | null>(null);
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -91,6 +95,13 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
   // The other room's picture too, so the switch doesn't show bare ground.
   const [roomPlaces] = useState(() => rooms.map((r) => r.place));
   useEffect(() => fetchPicturesAhead(roomPlaces), [roomPlaces]);
+  // The sign may be gone (a trial passed): then the room's tab.
+  useEffect(() => {
+    if (!from) return;
+    guardPage();
+    if (isLost(document.activeElement))
+      moveFocus(document.querySelector(`[data-spot="${from}"]`) ?? screenSpot());
+  }, [from]);
   const at = Math.max(
     0,
     rooms.findIndex((r) => r.id === room),
@@ -174,6 +185,7 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
         return (
           <StationSign
             key={spot}
+            spot={spot}
             {...sign}
             note={tied(sign.note)}
             style={spotStyle(here.place, spot)}

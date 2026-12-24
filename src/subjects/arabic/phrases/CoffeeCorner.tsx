@@ -216,7 +216,9 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
           }
         />
       )}
-      {stage.kind === 'understand' && stage.questions.length === 0 && <NoDeck what="phrases" />}
+      {stage.kind === 'understand' && stage.questions.length === 0 && (
+        <NoDeck what="phrases" says />
+      )}
       {stage.kind === 'understand' && current && (
         <Understand
           key={stage.index}

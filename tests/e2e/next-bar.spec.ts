@@ -257,6 +257,52 @@ test('turning upright with the quests list open moves focus to Go, not the page'
   await expect(goIn(page)).toBeFocused();
 });
 
+// #1342: the list can open while the roads still load. Their arrival redrew each row, and the
+// focus fell to the page before any turn. `last`: that guild was practiced, so the rows swap too.
+for (const last of ['morse', 'arabic']) {
+  test(`a row keeps its focus as the roads arrive, then turning moves it to Go (${last} last)`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: [last] });
+    let arrive = () => {};
+    const held = new Promise<void>((done) => (arrive = done));
+    await page.route('**/rest/v1/subject_progress*', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/');
+    await questsButton(page).click();
+    const row = panel(page).getByRole('link', { name: /Signal Tower/ });
+    await row.focus();
+    arrive();
+    await expect(goIn(page)).toBeVisible();
+    await expect(row).toBeFocused();
+    await expect(
+      panel(page)
+        .getByRole('link')
+        .nth(last === 'arabic' ? 1 : 0),
+    ).toBeFocused();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(goIn(page)).toBeFocused();
+  });
+}
+
+test('turning upright leaves the focus of a player who has left the quests list', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] });
+  await page.goto('/');
+  await questsButton(page).click();
+  await panel(page).getByRole('link').first().focus();
+  const gear = page.getByRole('link', { name: 'Settings' });
+  await gear.focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('navigation', { name: 'Places' })).toBeVisible();
+  await expect(gear).toBeFocused();
+});
+
 test('while the roads load there is no dead Go; then the bar arrives', async ({ page }) => {
   await player(page);
   let arrive = () => {};
@@ -1200,17 +1246,21 @@ async function unsavedOnTheSquare(page: Page) {
   await expect(page.locator('.square-next')).toContainText('a reload would lose it');
 }
 
-test('at three low sizes the unsaved warning covers no sign', async ({ page }) => {
-  test.skip(onPhone(), 'the sizes are set here; one run is enough');
-  await page.setViewportSize({ width: 740, height: 300 });
-  await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
-  await unsavedOnTheSquare(page);
-  // The longest the warning gets: a round unsaved in each hall (reload-unsaved.spec.ts).
+/** The longest the warning gets: a round unsaved in each hall (reload-unsaved.spec.ts). */
+async function bothHallsUnsaved(page: Page) {
   await page.locator('.square-next__unsaved').evaluate((el) => {
     const one = 'a lesson in the Signal Tower';
     if (!el.textContent.includes(one)) throw new Error(`no hall in: ${el.textContent}`);
     el.textContent = el.textContent.replace(one, `${one} and one in the Caravanserai`);
   });
+}
+
+test('at three low sizes the unsaved warning covers no sign', async ({ page }) => {
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  await page.setViewportSize({ width: 740, height: 300 });
+  await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
+  await unsavedOnTheSquare(page);
+  await bothHallsUnsaved(page);
   for (const [width, height] of [
     [740, 300],
     [667, 320],
@@ -1233,6 +1283,63 @@ test('at three low sizes the unsaved warning covers no sign', async ({ page }) =
       });
     expect(over, 'px of “Reload” on or past the button’s edge').toBeLessThanOrEqual(0);
     await expect.poll(() => underBar(page)).toEqual([]);
+  }
+});
+
+test('on a computer the unsaved warning stands beside the buttons, clear of your figure (#1296)', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'the size is set here; one run is enough');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
+  await unsavedOnTheSquare(page);
+  await bothHallsUnsaved(page);
+  // Not small print: it warns of losing work.
+  await expect(page.locator('.square-next__again')).toHaveCSS('font-size', '16px');
+  const top = (await box(page.locator('.square-next'))).y;
+  expect((await box(page.locator('.city__figure'))).bottom).toBeLessThanOrEqual(top);
+});
+
+test('in a low window the unsaved warning leaves Reload its own room, at large text too (#1296)', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  await page.setViewportSize({ width: 800, height: 560 });
+  await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
+  await unsavedOnTheSquare(page);
+  await bothHallsUnsaved(page);
+  const cdp = await page.context().newCDPSession(page);
+  const reload = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+  for (const size of [16, 32]) {
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: size } });
+    for (const [width, height] of [
+      [800, 560],
+      [640, 520],
+      [540, 520],
+      [501, 501],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      const at = `${width}x${height}, ${size}px text`;
+      const over = await page
+        .locator('.square-next__again')
+        .evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect.soft(over, `px spilling out of the warning, ${at}`).toBeLessThanOrEqual(0);
+      const [a, b] = [await box(reload), await box(questsButton(page))];
+      const shared = Math.min(
+        a.x + a.width - b.x,
+        b.x + b.width - a.x,
+        a.y + a.height - b.y,
+        b.y + b.height - a.y,
+      );
+      expect.soft(shared, `px Reload shares with the quests button, ${at}`).toBeLessThanOrEqual(0);
+      const board = await box(page.locator('.square-next'));
+      const past = a.x + a.width - (board.x + board.width);
+      expect.soft(past, `px of Reload past the board’s edge, ${at}`).toBeLessThanOrEqual(0);
+      await reload.click({ trial: true, timeout: 3000 });
+    }
   }
 });
 
