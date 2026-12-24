@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, roundOver, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
 
 // A panel opens at its top, with its button stuck over the bottom (#1005). On a short screen (640 ×
@@ -162,6 +162,7 @@ test('the button’s strip has an edge only while more lies below', async ({ pag
 
 /** One Tower round whose save crosses into level 5, as levelup.spec.ts plays it. */
 async function levelUp(page: Page) {
+  await page.clock.install();
   await signedIn(page);
   await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session`, (route) =>
     route.fulfill({
@@ -188,6 +189,7 @@ async function levelUp(page: Page) {
   const keys = page.getByRole('group', { name: 'Letter keys' }).or(page.getByLabel('Letter keys'));
   await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
   await keys.getByRole('button', { name: 'K', exact: true }).click();
+  await roundOver(page);
   const dialog = page.getByRole('dialog', { name: 'Level 5' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   return dialog;
