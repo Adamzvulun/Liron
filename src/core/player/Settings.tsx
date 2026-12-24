@@ -44,8 +44,8 @@ export interface SettingsActions {
 
 /** The ways out of this account, which load the page afresh. */
 type Way = 'out' | 'switch' | 'add';
-const wouldLose = (doing: string) =>
-  `Your progress isn’t all saved yet, and ${doing} now would lose it. Finish another round where you last played to save it.`;
+const wouldLose = (doing: string, lesson: string) =>
+  `Your progress isn’t all saved yet, and ${doing} now would lose it. Finish ${lesson} to save it.`;
 
 /**
  * With something unsaved a way out leaves nothing yet (#1244): `warned` is the one pressed last,
@@ -56,6 +56,8 @@ function useWayOut(held: boolean) {
   const [asked, setAsked] = useState<Way | null>(null);
   return {
     warned: unsaved && !held ? asked : null,
+    /** What would save it, for the sentence. */
+    lesson: unsaved,
     leave: (way: Way, go: () => void) => {
       // Asked only when something would be lost: `unsaved` stays on up to 1 s after a save lands.
       const may = mayLeave();
@@ -132,7 +134,7 @@ export function SettingsPage({
                 title="Sign out"
                 disabled={held}
                 onClick={() => out.leave('out', onSignOut)}
-                note={out.warned === 'out' && wouldLose('signing out')}
+                note={out.warned === 'out' && wouldLose('signing out', out.lesson)}
                 anyway={
                   out.warned === 'out'
                     ? {
@@ -393,7 +395,7 @@ function SwitchRows({ switching, held, out }: { switching: Switcher; held: boole
             note={
               busy || held
                 ? 'Switching…'
-                : (out.warned === 'switch' && wouldLose('switching')) ||
+                : (out.warned === 'switch' && wouldLose('switching', out.lesson)) ||
                   note ||
                   'This account stays signed in here until you sign out of it'
             }
@@ -438,7 +440,7 @@ function SwitchRows({ switching, held, out }: { switching: Switcher; held: boole
           </Button>
           {/* There before its words, so they are read out as they come. */}
           <p className="panel__note" role="status">
-            {out.warned === 'add' && wouldLose('switching')}
+            {out.warned === 'add' && wouldLose('switching', out.lesson)}
           </p>
           {out.warned === 'add' && (
             <div className="settings__anyway" ref={intoSight}>
@@ -517,8 +519,8 @@ function Credits() {
         read by a made voice.
       </p>
       <p className="panel__note">
-        The fonts are Rakkas, Cinzel, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew, under
-        the SIL Open Font License.
+        The fonts are Rakkas, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew, under the SIL
+        Open Font License.
       </p>
     </>
   );

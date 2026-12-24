@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { HallBackdrop } from './HallBackdrop.tsx';
 
-describe("a hall's backdrop behind its stations (roadmap A1)", () => {
+describe('a painted room behind a screen (roadmap A2)', () => {
   it('paints the room once into a still image, hidden from screen readers', () => {
     const paint = vi.fn(() => '<rect width="10" height="10"/>');
     const once = renderToStaticMarkup(

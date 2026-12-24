@@ -64,18 +64,23 @@ test.describe('The Radio Room on the air (E16)', () => {
     await expect(
       page.getByText(/come on the air once you’ve worked the Far Station/),
     ).toBeVisible();
-    // Both stand in the Radio Room's own painted room (roadmap A5), not the tower hall.
+    // Both stand in the Radio Room's own picture (#1044), not the tower's.
     const room = page.locator('.hall-backdrop[data-hall="radio"]');
-    await expect(room.locator('img')).toHaveJSProperty('complete', true);
+    await expect(room.locator('picture img')).toHaveClass(/place-picture--in/);
     await page.getByRole('button', { name: 'The Far Station' }).click();
     await expect(page.getByRole('heading', { name: 'The Far Station' })).toBeVisible();
     await expect(room).toHaveCount(1);
     await page.getByRole('button', { name: '← Tower hall' }).click();
-    // The lessons sit at the listening desk (A6); the trials face the tower hall.
-    await page.goto('/signal-tower?open=koch');
-    await expect(page.locator('.hall-backdrop[data-hall="desk"]')).toHaveCount(1);
-    await page.goto('/signal-tower?open=trial');
-    await expect(page.locator('.hall-backdrop[data-hall="tower"]')).toHaveCount(1);
+    // The lessons sit at the listening desk (#1043); the trials face the ground floor.
+    for (const [open, hall] of [
+      ['koch', 'desk'],
+      ['trial', 'ground'],
+    ]) {
+      await page.goto(`/signal-tower?open=${open}`);
+      await expect(page.locator(`.hall-backdrop[data-hall="${hall}"] picture img`)).toHaveClass(
+        /place-picture--in/,
+      );
+    }
   });
 
   test('set up your station, answer a CQ, ask for QRS, and log the try', async ({ page }) => {

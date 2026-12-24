@@ -28,7 +28,7 @@ type Way = {
 
 const lost = (doing: string) =>
   new RegExp(
-    `Your progress isn’t all saved yet, and ${doing} now would lose it\\. Finish another round where you last played to save it\\.`,
+    `Your progress isn’t all saved yet, and ${doing} now would lose it\\. Finish a lesson in the Signal Tower to save it\\.`,
   );
 const ANY_WARNING = /Your progress isn’t all saved yet/;
 
@@ -96,6 +96,41 @@ async function playShortRound(page: Page) {
   for (const c of 'KMKMKK')
     await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
   await sent;
+}
+
+/**
+ * A lesson at the scribe's table, to its end; returns once its save is on its way. The first one
+ * meets lesson 1's eight letters and marks; a later one builds on what that one couldn't save.
+ */
+async function playLesson(page: Page) {
+  await go(page, '/caravanserai?open=lesson');
+  const next = button(page, 'Next');
+  const practice = button(page, 'Practice');
+  await expect(next.or(practice)).toBeVisible();
+  if (await next.isVisible()) {
+    for (let i = 0; i < 7; i++) await next.click();
+    await button(page, 'Start practice').click();
+  } else await practice.click();
+  const sent = page.waitForRequest(rpc, { timeout: 20_000 });
+  const done = page.getByText('Session done');
+  const choice = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
+  while (!(await done.isVisible())) {
+    await choice.click();
+    await next.click();
+  }
+  await sent;
+}
+
+/**
+ * Counts the saves that get through from here on. A round after a failed one sends two, the one
+ * that failed and then its own: wait for both, or the second may still be on its way.
+ */
+function savesThrough(page: Page) {
+  let saved = 0;
+  page.on('requestfinished', (r) => {
+    if (r.url().endsWith('/rpc/save_session')) saved++;
+  });
+  return () => saved;
 }
 
 /** From the square's gear to the button, as the player goes. */
@@ -271,21 +306,42 @@ test(`“${switchTo.anyway}” ignores a double tap’s second tap, then takes a
   await switchTo.done(page);
 });
 
-test('warned, the player finishes another round, which saves both, and then signs out', async ({
+test('with both halls unsaved, the warning names both, then only what is left', async ({
   page,
 }) => {
   let down = true;
-  let saved = 0;
+  await arrive(page, signOut, (route) => (down ? route.abort() : route.fallback()));
+  await playLesson(page);
+  const names = async (halls: string) => {
+    await toSettings(page, signOut);
+    await button(page, signOut.press).click();
+    await expect(page.getByText(ANY_WARNING)).toContainText(`Finish ${halls} to save it.`);
+  };
+  await names('a lesson in the Signal Tower and one in the Caravanserai');
+  down = false;
+  const saved = page.waitForResponse(rpc);
+  await playShortRound(page);
+  await (await saved).finished();
+  await names('a lesson in the Caravanserai');
+  const through = savesThrough(page);
+  await playLesson(page);
+  await expect.poll(through).toBe(2);
+  await toSettings(page, signOut);
+  await button(page, signOut.press).click();
+  await signOut.done(page);
+});
+
+test('warned, the player finishes another lesson, which saves both, and then signs out', async ({
+  page,
+}) => {
+  let down = true;
   await arrive(page, signOut, (route) => (down ? route.abort() : route.fallback()));
   await button(page, signOut.press).click();
   await expect(announced(page, signOut)).toBeVisible();
   down = false;
-  page.on('requestfinished', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) saved++;
-  });
+  const through = savesThrough(page);
   await playShortRound(page);
-  // The one that failed, and this one.
-  await expect.poll(() => saved).toBe(2);
+  await expect.poll(through).toBe(2);
   await toSettings(page, signOut);
   await expect(page.getByText(ANY_WARNING)).toHaveCount(0);
   expect(await stayed(page)).toBe(true);

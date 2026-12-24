@@ -133,6 +133,9 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     await page.goto('/caravanserai?open=gate');
     await expect(page.getByRole('heading', { name: 'The Stranger at the Gate' })).toBeVisible();
     await expect(page.getByText('Opens once you are a Storyteller.')).toBeVisible();
+    await expect(page.locator('.hall-backdrop[data-hall="inn"] picture img')).toHaveClass(
+      /place-picture--in/,
+    );
     await expect(page.getByRole('button', { name: 'Go to the gate' })).toHaveCount(0);
   });
 
@@ -202,6 +205,9 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     expect((sent[0]?.p_state as { finale: boolean }).finale).toBe(true);
     await page.getByRole('button', { name: 'The table is never empty: sit and talk' }).click();
     await expect(page.getByRole('heading', { name: 'Who will you sit with?' })).toBeVisible();
+    await expect(page.locator('.hall-backdrop[data-hall="inn"] picture img')).toHaveClass(
+      /place-picture--in/,
+    );
   });
 
   test('a story that never got going: not tonight, with the judge’s reasons, and no event', async ({
