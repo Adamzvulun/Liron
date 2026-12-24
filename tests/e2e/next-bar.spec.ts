@@ -1201,7 +1201,7 @@ test('on an upright phone the notice stands above the square, its words whole', 
 });
 
 /** A round whose report never gets through, a later one that does, and then the roads are down. */
-async function unsavedOnTheSquare(page: Page) {
+async function unsavedOnTheSquare(page: Page, beforePress?: () => Promise<void>) {
   // The sound is broken on purpose, below.
   expectCrash();
   let first: string | undefined;
@@ -1239,7 +1239,10 @@ async function unsavedOnTheSquare(page: Page) {
     r.fulfill({ status: 500, json: { message: 'down' } }),
   );
   await go('/');
-  await page.locator('.square-next').getByRole('button', { name: 'Reload' }).click();
+  const reload = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+  await expect(reload).toBeVisible();
+  await beforePress?.();
+  await reload.click();
   await expect(page.locator('.square-next')).toContainText('a reload would lose it');
 }
 
@@ -1357,6 +1360,7 @@ for (const [width, height] of [
   [500, 390],
   [568, 320],
   [844, 390],
+  [501, 320],
 ] as const) {
   test(`at ${width}x${height} with 200% text the unsaved warning leaves the halls’ signs clear (#1327)`, async ({
     page,
@@ -1364,18 +1368,24 @@ for (const [width, height] of [
     test.skip(onPhone(), 'the sizes are set here; one run is enough');
     await page.setViewportSize({ width, height });
     await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
-    await unsavedOnTheSquare(page);
-    await bothHallsUnsaved(page);
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
-    await page.evaluate(
-      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-    );
-    await expect
-      .poll(async () =>
-        (await underBar(page)).filter((s) => /^\/(arena|signal-tower|caravanserai) /.test(s)),
-      )
-      .toEqual([]);
+    const largeText = async () => {
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+    };
+    const hallsUnder = async () =>
+      (await underBar(page)).filter((s) => /^\/(arena|signal-tower|caravanserai) /.test(s));
+    await unsavedOnTheSquare(page, async () => {
+      // In these three the bar covers the signs before the press on dev too: not this change’s.
+      if (['501x501', '540x520', '640x520'].includes(`${width}x${height}`)) return;
+      await largeText();
+      await expect.poll(hallsUnder, 'halls’ signs under the bar before the press').toEqual([]);
+    });
+    await bothHallsUnsaved(page);
+    await largeText();
+    await expect.poll(hallsUnder).toEqual([]);
     const board = await box(page.locator('.square-next'));
     expect(board.x, 'the board’s left edge').toBeGreaterThanOrEqual(0);
     expect(board.right, 'the board’s right edge').toBeLessThanOrEqual(width);

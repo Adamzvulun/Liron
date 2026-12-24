@@ -292,6 +292,15 @@
   }
 }
 
+/* Narrower still (528px at 200% text), with no road read and Reload not yet pressed: the line takes
+   a row, so Go’s hidden room stands beside the buttons, not on a blank row of its own over the
+   halls’ signs. */
+@media (min-width: 315px) and (max-width: 16.5em) {
+  .city.city--short .square-next:has(.square-next__again) .hall-next__words {
+    flex-basis: 100%;
+  }
+}
+
 /* Nothing to say yet: no board. Upright it keeps its room (#1127); elsewhere the quests stay. */
 .city--pan .square-next:not(.is-in) {
   visibility: hidden;
