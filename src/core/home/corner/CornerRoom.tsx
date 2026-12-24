@@ -388,12 +388,11 @@ export function CornerRoom({
     // `petId`: a pet just chosen has a new element, with no place yet.
   }, [petTo, petId]);
 
-  const { drawn: inRoom, ref: friendRef } = useFriends(
-    layout,
-    friends,
-    seen.moving || seated ? null : seen.on,
-    petTo,
-  );
+  const {
+    drawn: inRoom,
+    ref: friendRef,
+    squareOf,
+  } = useFriends(layout, friends, seen.moving || seated ? null : seen.on, petTo);
   const [col, row] = seen.on;
   const onSeatId = seen.moving ? undefined : seated?.id;
   useEffect(() => {
@@ -450,7 +449,7 @@ export function CornerRoom({
       (id && pieceAt(scene?.standing ?? [], ...at)
         ? undefined
         : (document.elementsFromPoint(e.clientX, e.clientY).map(over).find(Boolean) ??
-          friends.find((f) => cell && f.at[0] === cell[0] && f.at[1] === cell[1])?.name));
+          friends.find((f) => cell && squareOf(f.id)?.join() === cell.join())?.name));
     if (friend) {
       const away = friends.some((f) => f.name === friend && f.still);
       tell(away ? `${friend} is glad you came by.` : `${friend} waves.`);

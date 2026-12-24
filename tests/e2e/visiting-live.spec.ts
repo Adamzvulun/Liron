@@ -631,3 +631,41 @@ test.describe('a friend in the corner room (#1026)', () => {
     await host.context().close();
   });
 });
+
+test.describe('in the front half of the corner room (#1026)', () => {
+  const FRONT: Layout = {
+    ...STARTER,
+    pieces: [...STARTER.pieces, { id: 'home-chair', at: [3, 8], facing: 'right' }],
+  };
+
+  test('a friend sits down and gets up where the chair is, never at the back', async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const { guest, host } = await pair(browser, FRONT);
+    await home(host, 'corner');
+    await visit(guest, 'corner');
+    await expect(guest.getByText('Basma is home.')).toBeVisible({ timeout: 10_000 });
+    await press(myRoom(host), 'ArrowRight', 2);
+    await press(myRoom(host), 'ArrowDown', 4);
+    const basma = friend(guest, 'corner', 'Basma');
+    await expect.poll(() => numbers(basma), { timeout: 10_000 }).toEqual([...middle([2, 8])]);
+    await watch(guest, 'Basma');
+
+    await sit(host, 'corner');
+    const seat = await numbers(me(host, 'corner'));
+    await expect.poll(() => numbers(basma), { timeout: 10_000 }).toEqual(seat);
+    // The square an older tab is told, at the back of the chair's column, is empty floor.
+    await tapSquare(guest, 'corner', [2, 4]);
+    await expect.soft(scene(guest, 'corner')).toHaveAttribute('data-at', '2,4');
+    await expect.soft(guest.getByText('Basma waves.')).toHaveCount(0);
+
+    await press(myRoom(host), 'ArrowLeft');
+    await expect.poll(() => numbers(basma), { timeout: 10_000 }).toEqual([...middle([1, 8])]);
+    const seen = await watched(guest);
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.filter(([, row]) => row < 7)).toEqual([]);
+    await guest.context().close();
+    await host.context().close();
+  });
+});
