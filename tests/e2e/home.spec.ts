@@ -352,6 +352,34 @@ test.describe('decorating your room (#442)', () => {
     expect(pieces).toContainEqual(expect.objectContaining({ id: 'home:cupboard' }));
   });
 
+  // Done would save the new, bare roof in place of the room’s changes.
+  test('a roof that opens while you decorate leaves your round, and Done saves the room', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, [], { gems: 20 });
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/open_roof', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/house');
+    await page.getByRole('button', { name: 'The roof…' }).click();
+    await page.getByRole('button', { name: 'Open the roof for 15 gems' }).click();
+    await page.getByRole('button', { name: 'Decorate' }).click();
+    await tapCell(page, 9, 4);
+    await page.getByRole('button', { name: 'Store the travel chest' }).click();
+    const read = page.waitForResponse('**/rest/v1/rpc/my_home');
+    answer();
+    await (await read).finished();
+    const req = page.waitForRequest('**/rpc/save_home');
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    const body = (await req).postDataJSON() as { p_layout: { pieces: unknown[] }; p_room: string };
+    expect(body.p_room).toBe('home');
+    expect(body.p_layout.pieces).not.toContainEqual(expect.objectContaining({ id: 'home:chest' }));
+    await expect(page.getByRole('button', { name: 'Up to the roof' })).toBeVisible();
+  });
+
   test('without a style of your own there is nothing to choose, and Cancel changes nothing', async ({
     page,
   }) => {
