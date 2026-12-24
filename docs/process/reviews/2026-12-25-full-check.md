@@ -2,7 +2,7 @@
 
 **Status:** half done. The [plan](2026-12-21-full-check-plan.md) says how it works and what the numbers mean. The first half looked at the places no open pull request touched, on `dev` 489f0545; the rest follows as it lands. The numbers are the walkers' own: the second rating, the counts and the page for Adam come last.
 
-**Still to look at:** the Market and the Wardrobe, `waymarrk.com` signed out.
+**Still to look at:** `waymarrk.com` signed out.
 
 **Never looked at here:** a real phone, a real screen reader, real high contrast on Windows.
 
@@ -224,6 +224,33 @@ On `dev` ab299832, mostly at 390x844, then 320x568, 844x390, 1280x800, 200% text
 **Not looked at:** the other stations' first-visit cards; the Guidebook's ways in and out by tap; Settings' rows; 200% text on a phone for the square, Market and Guidebook; a level-up; whether the goal stays after a reload; real phones, Safari, a screen reader.
 
 ![As a new player: the square that failed, upright and on its side, a chest nobody mentions, the result of a failed run, the run's keys, the Arena](2026-12-25-full-check/new-player.webp)
+
+## The Market and the Wardrobe
+
+On `dev` e5c1858e, mostly at 390x844, then 320x568, 844x390, 1280x800, 1600x880, 200% text, keyboard only. No 4s, one 3. No gold, gem or thing was lost in any buy or gift.
+
+| Screen | What happens | Severity |
+|---|---|---|
+| Wardrobe, Try it on, See it at home | The phone's Back leaves for the square; an unsaved look is dropped: **[#1407](https://github.com/Adamzvulun/Liron/issues/1407)** | 3 |
+| Wardrobe, a piece's shape file fails | The mirror stops changing without a word, and Save saves what you never saw in it | 2 |
+| Wardrobe, 200% text | "Couldn't save your look" and Undo land below the screen (sent to [#1398](https://github.com/Adamzvulun/Liron/issues/1398)) | 2 |
+| Wardrobe, leaving while it saves | The save fails and the new piece is gone without a word (sent to [#1398](https://github.com/Adamzvulun/Liron/issues/1398)) | 2 |
+| Market, a buy that never gets an answer | "Buying…" for good, and the other prices are off until a reload; a look's save and a gift the same (the save *once*) | 2 |
+| After a buy | "Try it on at your house" opens the top of the Wardrobe, far from the new piece; "Place it in your room" says nothing about the piece or Decorate | 2 |
+| Market, stall changed or gold spent elsewhere | It says so, but keeps the old wares, or "Not enough gold" under a purse that shows enough | 2 |
+| Gift whose answer is lost | The gold goes down, and the words say to try again; a retry says the friend already has it | 2 |
+| See it at home, wallpaper and floor | The room is so small that the pattern is a thin band (*once* each) | 1 |
+| Gifts and pets, words | "Cancel" after a gift is sent; a bought companion offers "Try it on"; a long name breaks inside at 200% text (*once*) | 1 |
+
+**Nothing found:** the board for a new player, a regular, one who owns everything and one with 99,999 gold; buying every kind of ware; too little gold; a double tap and two shields (paid once each); a buy that fails, is offline, whose answer is lost, or that is slow while you leave; gifts to someone who has it, over the daily limit, no friend, offline; trying on clothes, dye, held things, pets, furniture, wall pieces and rugs; the Market slow, failed and offline; every choice in the Wardrobe, Undo, Save; the square and the house afterwards; the keyboard through both. The board's pictures of wall pieces are small, as the chair's was.
+
+**The sweep:** 42 pictures, none missing; only Nour's first-visit card over the wares, known.
+
+**Journey, buy and wear:** square, Market, buy a tarboosh, "Try it on at your house", pick, save, house, square, reload: works. Snag: finding the piece in the Wardrobe.
+
+**Not looked at:** real phones, Safari, a screen reader, the real database; receiving a gift; "See it at home" when the room fails; the keeper's samples; saving a title.
+
+![The Market and the Wardrobe: a mirror that stopped, the look the square then shows, large text, a buy without an answer, the house after a lost save, a gift whose answer was lost](2026-12-25-full-check/market-wardrobe.webp)
 
 ## Safari's engine
 
