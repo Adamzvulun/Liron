@@ -12,6 +12,7 @@ import { nextTab } from '../admin/gate.ts';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { LookContext } from '../avatar/lookContext.ts';
 import { AVATAR_BOX } from '../avatar/paint.ts';
+import { useGuide } from '../guide/context.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { fetchPicturesAhead, pictureSources, type PlaceId } from '../places/pictures.ts';
 import { BackLink } from '../ui/BackLink.tsx';
@@ -36,6 +37,7 @@ import {
   youSpot,
 } from './layout.ts';
 import { ShelfStation, StationSign, type HallStation } from './StationSign.tsx';
+import { dueStory, holdStory, newStory } from './storySeen.ts';
 import './hall-frame.css';
 
 export interface HallRoom {
@@ -66,7 +68,13 @@ export interface HallFrameProps {
     icon: ReactNode;
     /** The chapter's name: a press opens its panel, with its story if it has one. */
     chapter: string;
-    story?: ReactNode;
+    /** `heldStart`: the chapter's opening was held back, so it goes above today's line. */
+    story?: (heldStart: boolean) => ReactNode;
+    /**
+     * Which story that is, as ids. A chapter's intro or outro (`2:intro`) that this player hasn't
+     * seen on this device opens by itself (#1009).
+     */
+    storyId?: { subject: string; id: string };
     line: ReactNode;
     /** Left out when there is nowhere to go (the road waits, or has ended). */
     onGo?: () => void;
@@ -159,6 +167,42 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
     if (isLost(document.activeElement))
       moveFocus(document.querySelector(`[data-station="${from}"]`) ?? screenSpot());
   }, [from]);
+  // The story opens by itself (#1009): decided once per visit, when the profile says whether
+  // Nour's card is due, and never over something the player pressed while it was on its way.
+  const userId = useGuide()?.userId;
+  const { subject, id: storyId } = next?.storyId ?? {};
+  const chapterName = useRef<HTMLButtonElement>(null);
+  const pressed = useRef(false);
+  const decided = useRef(false);
+  const [held, setHeld] = useState<string>();
+  useEffect(() => {
+    const press = () => {
+      pressed.current = true;
+    };
+    const events = ['pointerdown', 'keydown'] as const;
+    for (const e of events) document.addEventListener(e, press, true);
+    return () => {
+      for (const e of events) document.removeEventListener(e, press, true);
+    };
+  }, []);
+  // After the sign’s effect above: closing the story returns to where the focus is now.
+  useEffect(() => {
+    if (!userId || !subject || !storyId || decided.current) return;
+    decided.current = true;
+    const due = dueStory(userId, subject, storyId);
+    if (!due) return;
+    // Only now known, from the device and the page.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (due !== storyId) setHeld(due);
+    // Nour’s card, a level up, a rank up: those come first, and the story waits for a next visit.
+    if (pressed.current || document.querySelector('[aria-modal="true"], .first-visit')) {
+      holdStory(userId, subject, due);
+      return;
+    }
+    if (!newStory(userId, subject, due)) return;
+    if (isLost(document.activeElement)) moveFocus(chapterName.current);
+    setPanel('story');
+  }, [userId, subject, storyId]);
   const at = Math.max(
     0,
     rooms.findIndex((r) => r.id === room),
@@ -286,7 +330,16 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
       key="next"
       icon={next.icon}
       heading={
-        <Button kind="quiet" className="hall-next__chapter" onClick={() => setPanel('story')}>
+        <Button
+          ref={chapterName}
+          kind="quiet"
+          className="hall-next__chapter"
+          onClick={() => {
+            // Opened by hand, it is seen.
+            if (userId && subject && storyId) newStory(userId, subject, held ?? storyId);
+            setPanel('story');
+          }}
+        >
           <span className="hall-next__name">{next.chapter}</span>
         </Button>
       }
@@ -318,9 +371,16 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
           title={panel === 'rank' ? rank.name : next?.chapter}
           go="Close"
           settle
+          describedBy={panel === 'story' && next?.story ? `${id}-story` : undefined}
           onClose={() => setPanel(null)}
         >
-          {panel === 'rank' ? rank.panel : next?.story}
+          {panel === 'rank' ? (
+            rank.panel
+          ) : (
+            <div id={`${id}-story`} className="dialog__words">
+              {next?.story?.(held !== undefined)}
+            </div>
+          )}
         </DialogPanel>
       )}
       {typeof panel === 'object' && panel && (

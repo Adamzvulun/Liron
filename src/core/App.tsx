@@ -673,8 +673,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   );
   // First-visit cards in places and halls read it from here (§3.4, #411).
   const memory = useMemo(
-    () => seen && { seen, mark: (id: string) => void player.markGuideSeen([id]) },
-    [seen, player],
+    () => seen && { userId, seen, mark: (id: string) => void player.markGuideSeen([id]) },
+    [userId, seen, player],
   );
   const welcomeDue = Boolean(
     seen && !seen.has(GUIDE_IDS.welcome) && (closed || roads.some((r) => r.started)),

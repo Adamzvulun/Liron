@@ -553,7 +553,7 @@ button.hall-sign:active {
   flex: none;
   min-height: 46px;
   padding: 0 7px;
-  font-size: calc(15rem / 18);
+  font-size: var(--text-sm);
 }
 
 .hall-frame--phone .hall-switch {
@@ -567,7 +567,7 @@ button.hall-sign:active {
 .hall-frame--phone .btn.hall-switch__tab {
   gap: var(--space-1);
   padding: 0 2px;
-  font-size: calc(15rem / 18);
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 
@@ -650,11 +650,11 @@ button.hall-sign:active {
   width: max-content;
   max-width: calc(0.46 * var(--stage));
   line-height: 1.15;
-  font-size: calc(15rem / 18);
+  font-size: var(--text-sm);
   min-height: 0;
   border: 2px solid var(--board-line);
   border-image: none;
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   padding: 1px 5px 2px;
   background: var(--board);
   color: var(--cream);
@@ -664,7 +664,7 @@ button.hall-sign:active {
 
 .hall-frame--phone .hall-tag .hall-sign__title {
   font-family: var(--font-ui);
-  font-size: calc(15rem / 18);
+  font-size: var(--text-sm);
   font-weight: 800;
   line-height: 1.15;
   overflow-wrap: normal;
@@ -793,7 +793,7 @@ button.hall-sign:active {
   border: 0;
   padding: 3px 0 2px;
   color: var(--cream);
-  font-size: calc(13rem / 18);
+  font-size: var(--text-sm);
   font-weight: 700;
   line-height: 1.1;
   text-align: center;
@@ -870,7 +870,7 @@ button.hall-sign:active {
 .place-screen:has(> .hall-frame--phone:not(.hall-frame--shelf))
   > .first-visit
   :is(.first-visit__text, .first-visit__who) {
-  font-size: calc(13rem / 18);
+  font-size: var(--text-sm);
   line-height: 1.2;
 }
 

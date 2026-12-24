@@ -144,7 +144,7 @@ function Page() {
         room: pair[0],
         icon,
         chapter: query.get('chapter') ?? 'Chapter 2: The Upper Stair',
-        story: query.has('nostory') ? undefined : el('p', null, STORY.repeat(8)),
+        story: query.has('nostory') ? undefined : () => el('p', null, STORY.repeat(8)),
         // About 80 characters, what clearArea() holds.
         line: 'Next: lesson 11, where you add W and Y and copy them among the letters you know.',
         onGo: () => location.assign('#go'),

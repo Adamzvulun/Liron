@@ -27,7 +27,7 @@ Option 3, with one rule everywhere: **the painting holds things, and the words s
 - **A short screen or large text** (2026-12-23, #1005; an upright phone has its own answer, below): where the bars would cover the signs, the hall stops being one fixed screen. The same elements go into the page's flow and it scrolls, so nothing is covered or cut (WCAG 1.4.4, 1.4.10, 2.4.11). The threshold and its reasons are `FLOW` in `src/core/hall/layout.ts`.
 - **An upright phone** (2026-12-24, #1295; narrower than 600 px): the room fills the screen with your own figure in it, and the things themselves are the buttons, each with a small name tag (gold and a mark for the next step, gray and a padlock when locked). Where the tags don't fit (larger text, or a window under about 360 px wide or 528 px high), a shelf under the room lists the stations with a small picture and name. It never becomes the scrolling list. The limits are `PHONE` and `SHELF` in `src/core/hall/layout.ts`.
 - **The hall opens on the room with the next step**, and a dot marks it from the other room. A trial that waits opens its own room instead. Coming back from a station returns to that station's room.
-- **The story opens by itself once** when a new part of it arrives, so it isn't missed behind a tap.
+- **The story opens by itself once** at a chapter's start and at its end (#1009), so those aren't missed behind a tap. One held back (something else in front) opens on a later visit in the same chapter. The parts in between stay behind the chapter's name.
 - **The square:** the Quests panel becomes the bar and a **Quests** button. On a phone the square settles on three stops.
 
 ## Consequences
