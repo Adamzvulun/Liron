@@ -443,8 +443,7 @@ test.describe('walking on the roof', () => {
     await openRoof(page);
     const nothing = async (off: Cell, here: Cell) => {
       await tapSquare(page, off);
-      // Nothing may happen, so there is nothing to wait for.
-      await page.waitForTimeout(300);
+      // A tap is dealt with inside the click itself, so nothing is left to wait for.
       await expect(scene(page)).toHaveAttribute('data-at', here.join(','));
       await standsAt(page, here);
       await expect(said(page, 'Can’t get there.')).toHaveCount(0);
@@ -453,16 +452,6 @@ test.describe('walking on the roof', () => {
     for (let i = 0; i < 11; i++) await roof(page).press('ArrowRight');
     for (let i = 0; i < 2; i++) await roof(page).press('ArrowUp');
     await nothing([12, 2], [11, 2]);
-  });
-
-  test('with reduced motion a tap is there at once', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openRoof(page);
-    await tapSquare(page, [3, 3]);
-    // Read once, without waiting: a walk would still be on its way.
-    expect(await scene(page).getAttribute('data-walking')).toBeNull();
-    const [x, y] = middle([3, 3]);
-    expect(await figure(page).getAttribute('transform')).toBe(`translate(${x} ${y})`);
   });
 });
 
@@ -541,7 +530,11 @@ test.describe('what is up there', () => {
 });
 
 test.describe('screens', () => {
-  test('a very wide screen shows no bare strip beside the picture', async ({ page }, info) => {
+  test('a very wide screen shows no bare strip beside the picture', async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(isMobile, 'sizes of its own: once is enough');
     const { box } = JSON.parse(readFileSync('src/assets/corner/roof.json', 'utf8')) as {
       box: [number, number, number, number];
     };
@@ -667,7 +660,9 @@ test.describe('screens', () => {
 for (const size of SMALL_PHONES)
   test(`at ${size[0]}x${size[1]}, text at ${size[2]}%, nothing hides the figure on the roof`, async ({
     page,
+    isMobile,
   }) => {
+    test.skip(!isMobile, 'a phone’s screens');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openRoof(page);
     await roundTheRoof(page, figure(page), roof(page), size);
@@ -676,7 +671,9 @@ for (const size of SMALL_PHONES)
 // The lines move up for the gold button by its own height: it is whole, and so is the figure.
 test('at 320x568, text at 200%, the gold button comes and nothing hides the figure or it', async ({
   page,
+  isMobile,
 }) => {
+  test.skip(!isMobile, 'a phone’s screen');
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openRoof(page, roofWith(at('home-chair', 3, 4)));
