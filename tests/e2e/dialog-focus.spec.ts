@@ -634,3 +634,23 @@ for (const key of ['Enter', 'Space']) {
     if (key === 'Space') expect(await released(page)).toEqual([false, true, false, true]);
   });
 }
+
+// Places with no room or station to name: the focus goes to what can be seen (#1194).
+for (const path of ['/market', '/house', '/arena']) {
+  test(`“Got it” by key on the card at ${path} leaves the focus on the way back`, async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, [], { guideSeen: [] });
+    await page.goto(path);
+    const done = page.getByRole('button', { name: 'Got it' });
+    await done.focus();
+    // Doubled, at once: the second doesn’t follow where the focus went.
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(done).toHaveCount(0);
+    const back = page.getByRole('link', { name: '← Back to the square' });
+    await expect(back).toBeFocused();
+    await expect(back).toBeInViewport();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+  });
+}
