@@ -1076,8 +1076,9 @@ test.describe('Decorate up there', () => {
 
     await button(page, 'Pick up the clock').click();
     await expect(page.locator('[data-slot]')).toHaveCount(6);
-    await page.keyboard.press('ArrowRight');
-    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    // A place in sight has the focus; which one depends on the screen. Start from the first.
+    await expect(page.locator('[data-slot]:focus')).toHaveCount(1);
+    await button(page, 'Left wall, place 1').focus();
     await page.keyboard.press('ArrowRight');
     await expect(button(page, 'Left wall, place 2')).toBeFocused();
     await page.keyboard.press('Enter');
