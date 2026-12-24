@@ -64,7 +64,7 @@ const WHERE: Where[] = [
     breaks: (page) =>
       page.route(rpc('my_home'), (route) => route.fulfill({ status: 500, json: {} })),
     path: '/house?view=corner',
-    alert: /Your room couldn’t be read/,
+    alert: /Your room couldn’t be loaded/,
     warning: UNSAVED,
   },
 ];
@@ -619,3 +619,63 @@ test('by keyboard, a station that couldn’t be read is tried again twice withou
   await expect(page.getByRole('button', { name: 'Begin' })).toBeVisible();
   await focusInSight(page);
 });
+
+// The corner view's strip under the room is small at large text: the warning starts in sight,
+// and “Reload” has a place of its own under it.
+for (const [width, height] of [
+  [320, 568],
+  [320, 400],
+  [568, 320],
+] as const)
+  test(`at ${width}x${height}, text at 200%, the corner’s warning starts in sight, “Reload” covers none of it and the list opens in sight (#1332)`, async ({
+    page,
+    isMobile,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const room = WHERE.find((w) => w.path === '/house?view=corner') as Where;
+    await arrive(page, room, fail);
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await reload(page).click();
+    await expect(page.getByRole('alert').filter({ hasText: ANY_WARNING })).toBeVisible();
+    const off = () =>
+      page.locator('.corner__failed').evaluate((line) => {
+        const strip = (line.parentElement as HTMLElement).getBoundingClientRect();
+        const words = 'Your progress';
+        const texts = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+        for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+          const at = text.textContent?.indexOf(words) ?? -1;
+          if (at < 0) continue;
+          const range = document.createRange();
+          range.setStart(text, at);
+          range.setEnd(text, at + words.length);
+          const r = range.getBoundingClientRect();
+          // Pixels above or below the strip that scrolls.
+          return Math.max(0, strip.top - r.top, r.bottom - strip.bottom);
+        }
+        return NaN;
+      });
+    await expect.poll(off).toBeLessThan(1);
+    // And the button with it, under the strip the words scroll in, so it lies over none of them.
+    await expect(reload(page)).toBeInViewport({ ratio: 1 });
+    const lap = await reload(page).evaluate(
+      (button) =>
+        (document.querySelector('.corner__foot') as HTMLElement).getBoundingClientRect().bottom -
+        button.getBoundingClientRect().top,
+    );
+    expect(lap).toBeLessThan(1);
+    await reload(page).click({ trial: true });
+
+    // The list opens under the strip’s edge: it brings its first thing into sight.
+    const list = page.getByRole('button', { name: 'In this room' });
+    const first = page
+      .getByRole('navigation', { name: 'In this room' })
+      .getByRole('button')
+      .first();
+    await (isMobile ? list.tap() : list.click());
+    await expect(first).toBeInViewport({ ratio: 1 });
+    if (process.env.SHOT)
+      await page.screenshot({ path: `${process.env.SHOT}-list-${width}x${height}.png` });
+    await (isMobile ? list.tap() : list.click());
+    await list.press('Enter');
+    await expect(first).toBeInViewport({ ratio: 1 });
+  });

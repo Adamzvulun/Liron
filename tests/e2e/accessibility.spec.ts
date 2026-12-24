@@ -82,6 +82,22 @@ test.describe('accessibility (ADR 0051)', () => {
     expect(await problems(page)).toEqual([]);
   });
 
+  test('the Market: a ware tried on, and seen at home (#1280)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    await page.goto('/market');
+    for (const [opens, name] of [
+      ['Try it on: Red tarboosh', 'Red tarboosh'],
+      ['See it at home: Chair', 'Chair'],
+    ] as const) {
+      await page.getByRole('button', { name: opens, exact: true }).click();
+      const dialog = page.getByRole('dialog', { name });
+      await expect(dialog.getByRole('img')).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+    }
+  });
+
   test('the home: decorating, a friend’s room and their shelf (v1.4)', async ({ page }) => {
     await signedIn(page, [], [], MORSE, [], {
       owned: ['home-chair', 'wallpaper-zellige'],
@@ -97,6 +113,7 @@ test.describe('accessibility (ADR 0051)', () => {
     await page.goto(`/house/visit/${BASMA}`);
     await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
     expect(await problems(page)).toEqual([]);
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
     await page.getByRole('button', { name: 'Shelf: see their trophies' }).click();
     await expect(page.getByRole('dialog', { name: 'Basma’s trophies' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
@@ -127,6 +144,7 @@ test.describe('accessibility (ADR 0051)', () => {
     await expect(page.getByRole('heading', { name: 'Notes in your letterbox' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
     await page.goto(`/house/visit/${BASMA}`);
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
     await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
     await expect(page.getByRole('dialog', { name: 'Basma’s letterbox' })).toBeVisible();
     expect(await problems(page)).toEqual([]);

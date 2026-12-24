@@ -342,11 +342,19 @@ for (const [hall, start, play, old, again] of [
     page,
   }) => {
     test.setTimeout(90_000);
+    // Once on GitHub (run 51644710510) this ran out its time: when each step ended and what the
+    // page asked to load, printed only if the second round fails.
+    const notes: string[] = [];
+    const t0 = Date.now();
+    const note = (what: string) => notes.push(`${((Date.now() - t0) / 1000).toFixed(2)} ${what}`);
+    for (const on of ['request', 'requestfinished', 'requestfailed'] as const)
+      page.on(on as 'request', (r) => r.isNavigationRequest() && note(`${on} ${r.url()}`));
     await besideKeeperInHall(page);
     await page.route('**/rpc/save_session', (route) => route.abort());
     await start(page);
     await play(page);
     await expect(page.getByText(old)).toBeVisible();
+    note('first round done');
     await page.route(/:\d+\/$/, (route) => route.fulfill({ status: 204 }));
     const other = await page.context().newPage();
     await besideKeeperInHall(other);
@@ -357,8 +365,14 @@ for (const [hall, start, play, old, again] of [
     await other.getByRole('button', { name: 'Switch anyway' }).press('Enter');
     await expect.poll(() => who(other)).toBe(KEEPER_ID);
     await page.bringToFront();
+    note('switched');
 
-    await again(page);
+    try {
+      await again(page);
+    } catch (error) {
+      console.log(`SECOND ROUND failed\n${notes.join('\n')}`);
+      throw error;
+    }
     await inSight(announced(page, /wasn’t saved/));
     await expect(page.getByText(old)).toBeHidden();
     await expect(page.getByRole('alert')).toHaveCount(1);

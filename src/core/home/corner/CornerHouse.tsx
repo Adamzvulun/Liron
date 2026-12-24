@@ -9,7 +9,9 @@ import { companyLine, useCompany, type Company, type LiveApi } from '../live.ts'
 import { RoofOffer } from '../RoofOffer.tsx';
 import { useRoof } from '../useRoof.ts';
 import { CornerRoom } from './CornerRoom.tsx';
+import { maybeUpThere } from './decorate.ts';
 import { useExtras } from './useExtras.ts';
+import { useNews } from './useNews.ts';
 import '../room.css';
 
 const dropHash = () =>
@@ -34,34 +36,46 @@ export function CornerHouse({
   /** Opens the roof for its gems: null, or why not. Without it the roof isn't offered. */
   onOpenRoof?: () => Promise<string | null>;
 }) {
-  const [guests, move] = useCompany(live, company, true);
+  const [guests, move] = useCompany(live, company);
   const roofs = useRoof(onLoad, onOpenRoof);
   // Read once: a climb starts the room afresh.
   const extras = useExtras(room.onHeld, room.onNotes, room.onTrophies);
   const { where, roof, asking, setAsking, climb } = roofs;
   const open = typeof roof === 'object' ? roof : null;
+  const news = useNews(
+    guests.map((g) => ({
+      id: g.id,
+      name: g.name,
+      room: g.room,
+      words: companyLine([g], where).replace(/\.$/, ' now.'),
+    })),
+  );
 
   // Each room as first read, or as Decorate left it: a climb shows it again, from no new read.
   // The room is held twice: the ref keeps `loadHome` the same, the state tells the roof.
   // A new `onLoad` (the keeper's samples switched, #1249) reads it anew.
+  // A round with samples saved reads both again, as a new `onLoad` does.
+  const [saves, setSaves] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `saves` only asks for a new read
+  const readAgain = useCallback((of: RoomId) => onLoad(of), [onLoad, saves]);
   const home = useRef<{ raw: unknown; from: typeof onLoad } | null>(null);
   const reads = useRef(0);
   const [below, setBelow] = useState<{ raw: unknown } | null>(null);
   const [blind, setBlind] = useState(false);
   const keepHome = useCallback(
     (raw: unknown) => {
-      home.current = { raw, from: onLoad };
+      home.current = { raw, from: readAgain };
       setBelow(home.current);
     },
-    [onLoad],
+    [readAgain],
   );
   const loadHome = useCallback(async () => {
-    if (home.current?.from !== onLoad) {
+    if (home.current?.from !== readAgain) {
       const mine = ++reads.current;
       try {
-        const raw = await onLoad('home');
+        const raw = await readAgain('home');
         // Asked twice, a slow first answer can land after Decorate has changed the room.
-        if (home.current?.from !== onLoad && (mine === reads.current || !home.current))
+        if (home.current?.from !== readAgain && (mine === reads.current || !home.current))
           keepHome(raw);
       } catch (error) {
         // A later read that failed keeps the room that was read.
@@ -70,7 +84,7 @@ export function CornerHouse({
       }
     }
     return home.current?.raw;
-  }, [onLoad, keepHome]);
+  }, [readAgain, keepHome]);
   // The roof must know what stands downstairs, also when you open straight on it.
   useEffect(() => {
     if (where !== 'roof') return;
@@ -123,18 +137,26 @@ export function CornerHouse({
       onLoad={where === 'roof' ? loadRoof : loadHome}
       elsewhere={
         where === 'home'
-          ? roof && (open?.pieces.map((p) => p.id) ?? [])
+          ? roof === 'unread'
+            ? below && maybeUpThere(room.owned ?? [], parseLayout(below.raw) ?? STARTER)
+            : roof && (open?.pieces.map((p) => p.id) ?? [])
           : below
             ? (parseLayout(below.raw) ?? STARTER).pieces.map((p) => p.id)
             : blind
               ? 'unread'
               : null
       }
+      roofUnread={where === 'home' && roof === 'unread'}
       onDecorated={where === 'roof' ? roofs.setRoof : keepHome}
+      onReread={() => {
+        setSaves((n) => n + 1);
+        roofs.reread();
+      }}
       friends={guests.filter((g) => g.room === where)}
       // Friends are told nothing of a roof you haven't got.
       onMove={where === 'roof' && roofs.sample ? undefined : move}
       whoIsHome={companyLine(guests, where)}
+      news={news}
       note={roofs.said}
       sampleRoof={where === 'roof' && roofs.sample}
       onDecorate={roofs.hush}
