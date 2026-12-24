@@ -15,6 +15,7 @@ import { Button, ButtonLink } from '../ui/Button.tsx';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { PLACE_PATHS } from '../city/layout.ts';
 import { cameFrom, navigate, useSearch } from '../router.ts';
+import { guardTap } from '../player/useDialogFocus.ts';
 import { isLost, moveFocus } from '../ui/screenFocus.ts';
 import type { GuideChapter, SubjectInfo } from '../subject.ts';
 import { NOUR_LOOK } from './nour.ts';
@@ -222,6 +223,7 @@ export function Guidebook({
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     toContents(() => navigate('/'));
+    guardTap();
   };
   const turn = (to: Page | undefined, way: 'Before' | 'After') =>
     to && (

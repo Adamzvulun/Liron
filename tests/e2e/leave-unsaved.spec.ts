@@ -1,5 +1,5 @@
 import type { Locator, Page, Route } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { KEEPER_ID, signedIn } from './fake-supabase.ts';
 import { go, playLesson } from './play-lesson.ts';
 import { ADAM, besideKeeperInHall, held as heldOnDevice } from './two-accounts.ts';
@@ -265,7 +265,9 @@ test(`“${switchTo.anyway}” ignores a double tap’s second tap, then takes a
   await press(first);
   await expect(button(page, switchTo.anyway)).toBeVisible();
   const second = await boxOf(button(page, switchTo.anyway));
-  // Away and back inside the app: Settings again, not yet warned.
+  // Away and back inside the app: Settings again, not yet warned. The gear is where it was: a
+  // player takes longer than a double tap to come round to it.
+  await pastDoubleTap(page);
   await toSettings(page, switchTo);
   await expect(button(page, switchTo.anyway)).toHaveCount(0);
   expect(await boxOf(button(page, switchTo.press))).toEqual(first);

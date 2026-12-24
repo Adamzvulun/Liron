@@ -14,7 +14,7 @@ import { AVATAR_BOX } from '../avatar/paint.ts';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { Link } from '../Link.tsx';
 import { cameFrom, navigate } from '../router.ts';
-import { guardPage } from '../player/useDialogFocus.ts';
+import { guardPage, guardTap } from '../player/useDialogFocus.ts';
 import { firstSeen, isLost, moveFocus } from '../ui/screenFocus.ts';
 import { visitPath } from '../fellowship/fellowship.ts';
 import type { SubjectInfo } from '../subject.ts';
@@ -268,8 +268,9 @@ export function City({
     // arrive ends, so the avatar stands back in place and the next click walks again.
     const from = window.location.pathname;
     walking.current = setTimeout(() => {
-      if (window.location.pathname === from) navigate(href);
-      else setWalk(null);
+      if (window.location.pathname !== from) return setWalk(null);
+      navigate(href);
+      guardTap();
     }, WALK_MS);
   };
   const walking = useRef<ReturnType<typeof setTimeout>>(undefined);

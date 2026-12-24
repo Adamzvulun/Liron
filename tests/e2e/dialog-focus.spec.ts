@@ -810,3 +810,60 @@ test('after a tap and Escape, a tap on the same spot arrives', async ({ page, ha
   await expect(panel).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { clicks: number }).clicks)).toBe(2);
 });
+
+// A link that changes screen leaves nothing to the second tap (#1194): the dock's Quests went on
+// to a quest, the walk to a sign, and the Guidebook's way back.
+for (const { name, from, to, press } of [
+  {
+    name: 'Quests in the dock',
+    from: '/',
+    to: /\/notice-board$/,
+    press: (page: Page) => page.getByRole('link', { name: /^Quests, the Notice Board/ }),
+  },
+  {
+    name: 'the Market’s sign, after the walk',
+    from: '/',
+    to: /\/market$/,
+    press: (page: Page) => page.locator('a.city__place--market .city__plaque'),
+  },
+  {
+    name: 'the Guidebook’s way back',
+    from: '/guidebook',
+    to: /:\d+\/$/,
+    press: (page: Page) => page.getByRole('link', { name: '← Back to the square' }),
+  },
+]) {
+  test(`a double tap on ${name} presses nothing on the next screen`, async ({ page, hasTouch }) => {
+    test.skip(!hasTouch && from === '/' && name.startsWith('Quests'), 'the dock is a phone’s');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signedIn(page);
+    await page.goto(from);
+    const link = press(page);
+    await link.scrollIntoViewIfNeeded();
+    // A sign is still coming into view as the square arrives.
+    await link.click({ trial: true });
+    const box = await link.boundingBox();
+    if (!box) throw new Error('no link');
+    let spot = [box.x + box.width / 2, box.y + box.height / 2] as [number, number];
+    await page.evaluate(() => {
+      const seen = window as unknown as { downs: number; clicks: number };
+      seen.downs = seen.clicks = 0;
+      addEventListener('mousedown', () => seen.downs++, true);
+      document.addEventListener('click', () => seen.clicks++);
+    });
+    const count = (of: 'downs' | 'clicks') =>
+      page.evaluate((k) => (window as unknown as Record<string, number>)[k], of);
+    const tap = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+    await tap();
+    await expect(page).toHaveURL(to);
+    await expect(page.locator('main h1')).toBeAttached();
+    await tap();
+    await expect.poll(() => count('downs')).toBe(2);
+    expect(await count('clicks')).toBe(1);
+    await expect(page).toHaveURL(to);
+    // A tap elsewhere works at once.
+    spot = [4, 420];
+    await tap();
+    await expect.poll(() => count('clicks')).toBe(2);
+  });
+}

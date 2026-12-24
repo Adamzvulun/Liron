@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { friendCard, signedIn, TODAY as FAKE_TODAY, type Extras } from './fake-supabase.ts';
 
 // Challenges between friends and the Arena (task 3.4, #329; docs/game/challenges.md).
@@ -99,6 +99,8 @@ test.describe('the Arena', () => {
     await expect(page).toHaveURL(/\/arena$/);
     await expect(page.getByRole('heading', { name: 'The Arena', level: 1 })).toBeVisible();
     await expect(page.getByText(/Friends challenge each other here/)).toBeVisible();
+    // The button lies where the sign did, and a player reads the words first.
+    await pastDoubleTap(page);
     await page.getByRole('link', { name: 'Go to your Fellowship' }).click();
     await expect(page).toHaveURL(/\/house#fellowship$/);
   });

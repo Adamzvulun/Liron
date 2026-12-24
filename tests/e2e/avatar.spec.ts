@@ -331,3 +331,42 @@ test('turning the phone keeps the piece reached by Tab in sight (#1306)', async 
   await expect(radio).toBeFocused();
   await turnAndBack(page, page.locator('label', { hasText: 'Courier satchel' }));
 });
+
+// The last thing in the wardrobe is a fold, and Tab jumped over it (#1333).
+test('Tab and Shift+Tab reach the last “still to find”, and go round from it', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/house#wardrobe');
+  const panel = page.getByRole('dialog', { name: 'Wardrobe' });
+  const back = panel.getByRole('button', { name: '← Back to the room' });
+  const fold = panel.locator('.wardrobe__tofind').last();
+  const last = fold.locator('summary');
+  await expect(last).toHaveText(/still to find$/);
+  await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+
+  await back.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(last).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(fold).toHaveAttribute('open', '');
+  await page.keyboard.press('Tab');
+  await expect(back).toBeFocused();
+
+  // Folded again, a control inside it is not the end of the round.
+  await fold.evaluate((d) => {
+    d.removeAttribute('open');
+    d.lastElementChild?.append(document.createElement('button'));
+  });
+  await page.keyboard.press('Shift+Tab');
+  await expect(last).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(back).toBeFocused();
+
+  // Forward too, from the way back, every stop in turn.
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab');
+    if (await last.evaluate((e) => e === document.activeElement)) break;
+  }
+  await expect(last).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(fold).toHaveAttribute('open', '');
+});

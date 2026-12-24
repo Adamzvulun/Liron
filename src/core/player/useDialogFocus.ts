@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as PressEvent } from 'r
 import { isLost, moveFocus, screenSpot } from '../ui/screenFocus.ts';
 
 const FOCUSABLE =
-  'button:not([disabled]), a[href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+  'button:not([disabled]), a[href], input:not([disabled]), select, textarea, summary, [tabindex]:not([tabindex="-1"])';
 
 const MODAL = '[aria-modal="true"]';
 
@@ -104,7 +104,7 @@ function pageUp(e: KeyboardEvent) {
   spaceHeldBack = false;
 }
 
-/** For a card that closes by a tap and is no dialog: the same, under it. */
+/** For what a tap closes or leaves that is no dialog, a card or a screen: the same, under it. */
 export const guardTap = () => {
   closedBy = lastTap;
 };
@@ -210,7 +210,10 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       if (!dialog) return;
       guard.down(e, dialog);
       if (e.key !== 'Tab') return;
-      const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      // What a closed `details` folds away takes no focus, so it is no end of the round.
+      const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (e) => !e.closest('details:not([open]) > :not(summary)'),
+      );
       const first = items[0];
       const last = items.at(-1);
       if (!first || !last) return;
