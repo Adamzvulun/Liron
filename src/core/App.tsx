@@ -1067,7 +1067,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       event={event}
       friends={friends}
       fresh={intro?.spot}
-      speaking={voice === 'guide' && !welcomeDue && asked !== 'welcome' ? intro?.spot : undefined}
+      // The welcome opens on Nour, who stands at the middle stop.
+      speaking={
+        welcomeDue || asked === 'welcome' ? 'tower' : voice === 'guide' ? intro?.spot : undefined
+      }
       next={nextBuilding(compass, subjects)}
       onNour={
         seen

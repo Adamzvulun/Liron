@@ -91,6 +91,7 @@ It opens at 970 for a step in either hall, so the player is always in the first 
 - **Computer and sideways:** one row (face, words, buttons), at most 640 px, in the message's place; sideways 4 px from the top, over the top bar, at most 760 px. `cardSide` can go. While she talks of the top bar on a sideways phone the card is at the foot, as today.
 - **Upright:** in the bar's place, with the bar hidden, name and buttons on the first line and the words under them. While she talks of the bar itself the card stands on it.
 - The message waits while she speaks.
+- **The meeting (#963), the welcome’s first step:** a taller card with a 92 px portrait, the buttons under the words; on a computer 456 px wide, on a low window a 72 px portrait with the buttons beside the words. At 320 × 568 it lies over the dock.
 
 ## Not at zero
 - **The player's boots** behind the bar: 11 px at 740 × 300 and 667 × 320, 5 at 568 × 320, 4 at 844 × 340.

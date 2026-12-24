@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { Button } from '../ui/Button.tsx';
 import { NOUR, NOUR_LOOK } from './nour.ts';
-import type { Point } from './words.ts';
+import { wayOn, type Point } from './words.ts';
 import './guide.css';
 
 export interface Line {
@@ -18,12 +18,15 @@ export interface Line {
  */
 export function SpeechCard({
   lines,
+  begin,
   next,
   done,
   skip,
   onDone,
 }: {
   lines: readonly Line[];
+  /** The button on the meeting, the step that points at Nour. */
+  begin?: string;
   next: string;
   done: string;
   skip?: string;
@@ -43,11 +46,17 @@ export function SpeechCard({
   }, [point]);
   if (!line) return null;
   const last = at === lines.length - 1;
+  // Meeting Nour (#963): the big portrait and their job under the name.
+  const meet = point === 'nour';
   return (
-    <section className="guide wood-board" aria-label={`${NOUR}, the lamplighter`}>
+    <section
+      className={`guide wood-board${meet ? ' guide--meet' : ''}`}
+      aria-label={`${NOUR}, the lamplighter`}
+    >
       <Avatar look={NOUR_LOOK} view="portrait" className="guide__face" />
       <div className="guide__body">
         <p className="guide__name">{NOUR}</p>
+        {meet && <p className="guide__job">The lamplighter</p>}
         <p className="guide__text" role="status">
           {line.text}
         </p>
@@ -57,7 +66,9 @@ export function SpeechCard({
               {skip}
             </Button>
           )}
-          <Button onClick={() => (last ? onDone() : setAt(at + 1))}>{last ? done : next}</Button>
+          <Button onClick={() => (last ? onDone() : setAt(at + 1))}>
+            {wayOn(lines, at, { begin, next, done })}
+          </Button>
         </div>
       </div>
     </section>

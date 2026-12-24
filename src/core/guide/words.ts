@@ -2,15 +2,27 @@ import { z } from 'zod';
 import pack from '../../../content/core/guide.json' with { type: 'json' };
 
 /** What a line of the welcome points at while it shows (the-guide.md §3.2). */
-export const POINTS = ['compass', 'top-bar', 'places'] as const;
+export const POINTS = ['nour', 'compass', 'top-bar', 'places'] as const;
 export type Point = (typeof POINTS)[number];
 
 const Welcome = z.object({
   lines: z.array(z.object({ point: z.enum(POINTS), text: z.string().min(1) })).min(1),
+  /** The button on the first step, the meeting. */
+  begin: z.string().min(1),
   next: z.string().min(1),
   done: z.string().min(1),
   skip: z.string().min(1),
 });
+
+/** The way on from step `at`: the meeting's own, then next, and done on the last. */
+export function wayOn(
+  lines: readonly { point?: Point }[],
+  at: number,
+  words: { begin?: string; next: string; done: string },
+): string {
+  if (at === lines.length - 1) return words.done;
+  return lines[at]?.point === 'nour' ? (words.begin ?? words.next) : words.next;
+}
 
 /** The guide's words (content/core/guide.json): content, not code. */
 export const WELCOME = Welcome.parse(pack.items.find((i) => i.id === 'guide-welcome')?.data);
