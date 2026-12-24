@@ -474,11 +474,13 @@ for (const [width, height] of [
     await page.goto('/');
     await says(page, /I’m Nour/);
     await page.evaluate(() => document.fonts.ready);
-    const c = await box(card(page));
-    expect(c.x).toBeGreaterThanOrEqual(0);
-    expect(c.y).toBeGreaterThanOrEqual(0);
-    expect(c.right).toBeLessThanOrEqual(width);
-    expect(c.bottom).toBeLessThanOrEqual(height);
+    const onScreen = async () => {
+      const c = await box(card(page));
+      expect(c.x).toBeGreaterThanOrEqual(0);
+      expect(c.y).toBeGreaterThanOrEqual(0);
+      expect(c.right).toBeLessThanOrEqual(width);
+      expect(c.bottom).toBeLessThanOrEqual(height);
+    };
     const hung = () =>
       card(page).evaluate((el) =>
         [...el.querySelectorAll('p, button')]
@@ -489,9 +491,11 @@ for (const [width, height] of [
           .map((e) => e.textContent),
       );
     // The meeting first, then an ordinary step.
+    await onScreen();
     expect(await hung()).toEqual([]);
     await card(page).getByRole('button', { name: 'Show me around' }).click();
     await says(page, /what to do next/);
+    await onScreen();
     expect(await hung()).toEqual([]);
     const next = card(page).getByRole('button', { name: 'Next' });
     await next.click();
