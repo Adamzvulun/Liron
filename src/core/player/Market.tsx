@@ -220,7 +220,12 @@ export function Market({
             {says ? (
               <>
                 {says}{' '}
-                <Button kind="plain" onClick={redraw}>
+                <Button
+                  kind="plain"
+                  onClick={redraw}
+                  // Reached but not pressed, it can still go under the keyboard: a late answer.
+                  onFocus={() => (pressedAgain.current = true)}
+                >
                   Try again
                 </Button>
               </>
