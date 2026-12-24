@@ -1,3 +1,4 @@
+import { FitWord } from '../ArabicText.tsx';
 import { useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { ReviewGrade } from '../../../core/srs/grades.ts';
@@ -68,20 +69,20 @@ export function CoachPhrases({
       </p>
       <p>You said:</p>
       <p className="arabic__coach-said-big" lang="ar" dir="rtl">
-        {tip.said}
+        <FitWord>{tip.said}</FitWord>
       </p>
       <h2 className="lesson__subtitle">How would a Palestinian say it?</h2>
       {open ? (
         <>
           <p className="arabic__coach-better" lang="ar" dir="rtl">
-            {tip.better}
+            <FitWord>{tip.better}</FitWord>
           </p>
           <p className="arabic__bubble-he" lang="he" dir="rtl">
             {lineInHebrew(tip.better)}
           </p>
           <Glosses line={tip.better} glossary={glossary} />
           <p className="arabic__coach-why">{tip.why}</p>
-          <div className="lesson__actions">
+          <div className="lesson__actions" data-answers>
             <Button kind="plain" onClick={() => grade('again')}>
               Not yet
             </Button>
