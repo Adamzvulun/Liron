@@ -64,7 +64,11 @@ function tapped(e: MouseEvent) {
     // Cancelled at mousedown too, so nothing there takes the focus.
     e.preventDefault();
     e.stopPropagation();
-  } else if (e.type === 'click') lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+  } else if (e.type === 'click') {
+    // One that gets through ends the double tap: after it, the first spot is a fresh one.
+    closedBy = null;
+    lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+  }
 }
 if (typeof window !== 'undefined') {
   // Before React, and anything else on the page, hears it.
@@ -212,7 +216,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       if (e.key !== 'Tab') return;
       // What a closed `details` folds away takes no focus, so it is no end of the round.
       const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (e) => !e.closest('details:not([open]) > :not(summary)'),
+        (el) => !el.closest('details:not([open]) > :not(summary)'),
       );
       const first = items[0];
       const last = items.at(-1);
