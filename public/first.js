@@ -6,7 +6,7 @@ try {
   const signedIn = Object.keys(localStorage).some(function (k) {
     return /^sb-.*-auth-token$/.test(k);
   });
-  // 'waymark:goodbye' is GOODBYE_KEY (account.ts). Invite links live at /join, never at /.
+  // 'waymark:goodbye' is GOODBYE_KEY (goodbye.ts). Invite links live at /join, never at /.
   if (
     l.pathname === '/' &&
     !l.hash &&

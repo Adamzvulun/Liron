@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
@@ -125,6 +125,14 @@ test('the first visit downloads no more in all than the budget', async ({
   );
   // Nothing counted would pass any limit.
   expect(files.some(([file]) => file.endsWith('.avif'))).toBe(true);
+  // An ordinary player never asks for the keeper's sample store (#1319), found by what it says.
+  const samples = readdirSync('dist/assets').filter(
+    (f) =>
+      f.endsWith('.js') &&
+      readFileSync(`dist/assets/${f}`, 'utf8').includes('what was tried on couldn’t be read'),
+  );
+  expect(samples).toHaveLength(1);
+  expect(files.map(([file]) => file)).not.toContain(`/assets/${samples[0]}`);
   const kb = files.reduce((sum, [, size]) => sum + size, 0) / 1000;
   console.log(
     `first visit ${kb.toFixed(1)} kB: ${files
