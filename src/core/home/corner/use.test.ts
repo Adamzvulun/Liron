@@ -11,7 +11,7 @@ import {
 import type { Cell } from '../path.ts';
 import { thingName } from '../uses.ts';
 import { floorPoint } from './grid.ts';
-import { besideIn, seatOn } from './use.ts';
+import { besideIn, besideSeat, seatOn } from './use.ts';
 
 const def = (id: string) => DEFS.get(id) as PieceDef;
 const DEFS = new Map([...STARTER_PIECES, ...FURNITURE_PIECES].map((d) => [d.id, d]));
@@ -102,5 +102,22 @@ describe('where a sitter is', () => {
     expect(x).toBeLessThan(floorPoint(3, 0)[0]);
     expect(seatOn(floor('home:desk', 0, 0), def('home:desk'))).toBeNull();
     expect(seatOn({ id: 'home:shelf', slot: 3 }, def('home:shelf'))).toBeNull();
+  });
+});
+
+describe('the square a sitter is walked to (#1026)', () => {
+  const layout = room(floor('home-chair', 3, 8));
+
+  it('is where they already are beside the seat, else the nearest such square', () => {
+    expect(besideSeat(layout, [3, 8], [2, 8])).toEqual([2, 8]);
+    // Today's floor ends at row 4, so that is all their own square can say.
+    const near = besideSeat(layout, [3, 8], [2, 4]) as Cell;
+    expect(Math.abs(near[0] - 3) + Math.abs(near[1] - 8)).toBe(1);
+    expect(near).toEqual([3, 7]);
+  });
+
+  it('is nothing where there is no seat', () => {
+    expect(besideSeat(layout, [9, 9], [2, 4])).toBeNull();
+    expect(besideSeat(room(floor('home:desk', 3, 8)), [3, 8], [2, 8])).toBeNull();
   });
 });
