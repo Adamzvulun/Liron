@@ -488,6 +488,7 @@ test.describe('the Market (#49)', () => {
     await buy('Chair');
     // The shield's button stays, turned off once the gold is gone.
     await buy('Streak shield');
+    await expect(page.locator('[data-price="streak-shield"]')).toBeFocused();
     await expect(page.getByRole('button', { name: /^Buy Streak shield/ })).toBeDisabled();
   });
 
