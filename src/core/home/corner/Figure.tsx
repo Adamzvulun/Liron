@@ -9,10 +9,12 @@ export function Figure({
   look,
   facing,
   sit,
+  onDrawn,
 }: {
   look: Look;
   facing: Pick<Pose, 'side' | 'flip'>;
   sit: boolean;
+  onDrawn?: (look: Look) => void;
 }) {
   // No sitting pose from behind (avatar/figure.ts): the body comes down as far, and the legs,
   // which the seat hides, aren't drawn (`data-behind`).
@@ -27,6 +29,7 @@ export function Figure({
         shadow={false}
         pet={false}
         sit={sit}
+        onDrawn={onDrawn}
         width={AVATAR_BOX.width * FIGURE}
         height={(AVATAR_BOX.height + 10) * FIGURE}
       />

@@ -4,12 +4,15 @@ import { ROOF_PRICE } from './layout.ts';
 
 export function RoofOffer({
   gems,
+  unread,
   opening,
   onOpen,
   onLater,
   press,
 }: {
   gems: number | null;
+  /** The gems couldn't be read again: said, in place of a number that may be old. */
+  unread?: boolean;
   opening: boolean;
   onOpen: () => void;
   onLater: () => void;
@@ -35,6 +38,9 @@ export function RoofOffer({
         true,
       )}
       {press({ children: 'Not now', onClick: onLater }, false)}
+      {unread && (
+        <p className="room-cozy__more">Your records couldn’t be read. Check your connection.</p>
+      )}
       {gems !== null && gems < ROOF_PRICE && (
         <p className="room-cozy__more">
           {ROOF_PRICE - gems} more {ROOF_PRICE - gems === 1 ? 'gem' : 'gems'} to go. Achievements

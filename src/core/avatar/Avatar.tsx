@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useState, type CSSProperties } from 'react';
 import { paintFigure, type FigureOptions } from './figure.ts';
 import type { Look } from './looks.ts';
 import { AVATAR_BOX } from './paint.ts';
@@ -29,6 +29,7 @@ export function Avatar({
   sit = false,
   side,
   flip,
+  onDrawn,
 }: {
   look: Look;
   view?: keyof typeof VIEWS;
@@ -46,6 +47,8 @@ export function Avatar({
   /** Seen from behind, or mirrored: walking in Your House from the corner (#1023). */
   side?: FigureOptions['side'];
   flip?: boolean;
+  /** Hears which look is on screen: the old one stays until a new one is whole. */
+  onDrawn?: (look: Look) => void;
 }) {
   const needs = shapesOf(look, pole);
   const settled = useShapes(needs);
@@ -55,14 +58,22 @@ export function Avatar({
   const draws = (full || (settled && !last)) && !!shapes.figure(look, pole);
   if (draws && last !== look) setLast(look);
   const shown = draws ? look : last;
+  useLayoutEffect(() => {
+    if (shown) onDrawn?.(shown);
+  }, [shown, onDrawn]);
+  // Its pieces that are in: one that comes late is painted though the look is the same.
+  const here = shown
+    ? shapesOf(shown, pole)
+        .filter((k) => shapes.ready([k]))
+        .join()
+    : '';
 
   // The markup comes from our own shapes and validated look values, never from free text.
   const svg = useMemo(() => {
     const got = shown && shapes.figure(shown, pole);
     return got ? paintFigure(shown, got, { side, flip, shadow, pole, pet, sit }) : '';
-    // `full`: a piece that came late is painted though the look is the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, full, shadow, pole, pet, sit, side, flip]);
+  }, [shown, here, shadow, pole, pet, sit, side, flip]);
 
   return (
     <svg

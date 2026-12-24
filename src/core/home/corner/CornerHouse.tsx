@@ -6,6 +6,7 @@ import { Panel } from '../../ui/Panel.tsx';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
 import { parseLayout, STARTER, type RoomId } from '../layout.ts';
 import { companyLine, useCompany, type Company, type LiveApi } from '../live.ts';
+import { UNREAD_PURSE } from '../../player/player.ts';
 import { RoofOffer } from '../RoofOffer.tsx';
 import { useRoof } from '../useRoof.ts';
 import { CornerRoom } from './CornerRoom.tsx';
@@ -37,7 +38,7 @@ export function CornerHouse({
   onOpenRoof?: () => Promise<string | null>;
 }) {
   const [guests, move] = useCompany(live, company);
-  const roofs = useRoof(onLoad, onOpenRoof);
+  const roofs = useRoof(onLoad, onOpenRoof, gems);
   // Read once: a climb starts the room afresh.
   const extras = useExtras(room.onHeld, room.onNotes, room.onTrophies);
   const { where, roof, asking, setAsking, climb } = roofs;
@@ -182,7 +183,8 @@ export function CornerHouse({
           <div className="corner__offer" onKeyDown={(e) => e.key === 'Escape' && setAsking(false)}>
             <Panel title="The roof" titleRef={title}>
               <RoofOffer
-                gems={gems}
+                gems={roofs.said === UNREAD_PURSE ? null : gems}
+                unread={roofs.said === UNREAD_PURSE}
                 opening={roofs.opening}
                 onOpen={() => {
                   // A panel named in the address would open again over the new roof.

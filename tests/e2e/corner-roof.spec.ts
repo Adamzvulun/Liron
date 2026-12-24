@@ -331,6 +331,56 @@ test.describe('opening the roof', () => {
       }
     });
 
+  const UNREAD = 'Couldn’t read your roof. Reload the page to try again.';
+  const RECORDS = 'Your records couldn’t be read. Check your connection.';
+
+  test('paid, the answer lost and the roof unread: it says to reload, by no dead button (#1387)', async ({
+    page,
+  }) => {
+    const account: Extras = { owned: OWNED, gems: 20 };
+    await signedIn(page, [], [], null, [], account);
+    await page.goto('/house?view=corner');
+    await arrivedIn(page, 'home');
+    await page.route('**/rest/v1/rpc/open_roof', async (route) => {
+      Object.assign(account, { gems: 5, roof: ROOF_STARTER });
+      await page.route('**/rest/v1/rpc/my_home', (r) => r.abort());
+      await route.abort();
+    });
+    await button(page, 'The roof…').click();
+    await button(page, 'Open the roof for 15 gems').click();
+    await expect(said(page, UNREAD)).toBeVisible();
+    await expect(button(page, 'The roof…')).toHaveCount(0);
+    await expect(page.getByText('try again.', { exact: false })).toHaveCount(1);
+  });
+
+  test('with the gems unread too, the offer says so instead of an old number (#1387)', async ({
+    page,
+  }) => {
+    await open(page, { gems: 20 });
+    await arrivedIn(page, 'home');
+    await page.route('**/rest/v1/rpc/open_roof', async (route) => {
+      await page.route('**/rest/v1/**', (r) => r.abort());
+      await route.abort();
+    });
+    await button(page, 'The roof…').click();
+    await button(page, 'Open the roof for 15 gems').click();
+    await expect(said(page, RECORDS)).toBeVisible();
+    await button(page, 'The roof…').click();
+    await expect(ask(page)).toContainText(RECORDS);
+    await expect(ask(page)).not.toContainText('you have 20');
+  });
+
+  test('“Decorate it” isn’t said where there is no Decorate (#1387)', async ({ page }) => {
+    await page.route(/\/assets\/roof-[\w-]{8}\.avif$/, (route) => route.abort());
+    await open(page, { gems: 20 });
+    await arrivedIn(page, 'home');
+    await button(page, 'The roof…').click();
+    await button(page, 'Open the roof for 15 gems').click();
+    await expect(page.getByRole('alert')).toContainText('The roof’s pictures couldn’t be loaded.');
+    await expect(button(page, 'Decorate')).toHaveCount(0);
+    await expect(said(page, 'The roof is yours.')).toHaveText('The roof is yours.');
+  });
+
   test('waits, with how many gems are missing, and Not now closes the offer', async ({ page }) => {
     await open(page, { gems: 2 });
     await arrivedIn(page, 'home');

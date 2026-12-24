@@ -2,9 +2,11 @@
 // open it, what was said about it, and which of the two rooms you're in.
 import { useEffect, useRef, useState } from 'react';
 import { sampleRoofs } from '../fellowship/samples.ts';
-import { parseLayout, type Layout, type RoomId } from './layout.ts';
+import { parseLayout, ROOF_PRICE, type Layout, type RoomId } from './layout.ts';
 
 export const UNREAD_ROOF = 'Couldn’t read your roof. Reload the page to try again.';
+export const ROOF_YOURS = 'The roof is yours.';
+export const ROOF_OPENED = `${ROOF_YOURS} Decorate it with anything you own.`;
 
 /**
  * Watches, until called, for the player going on to something else than the offer: any press or
@@ -58,7 +60,13 @@ export function useTold(line: string, off: boolean) {
 export function useRoof(
   onLoad: (where: RoomId) => Promise<unknown>,
   onOpenRoof?: () => Promise<string | null>,
+  /** The player's gems, as last read. */
+  gems: number | null = null,
 ) {
+  const purse = useRef(gems);
+  useEffect(() => {
+    purse.current = gems;
+  });
   const [where, setWhere] = useState<RoomId>('home');
   /** Null until read; 'unread' when there is no telling, so it isn't offered for sale. */
   const [roof, setRoof] = useState<Layout | 'closed' | 'unread' | null>(null);
@@ -123,7 +131,9 @@ export function useRoof(
     const why = await onOpenRoof();
     // The offer stays, and stays busy, until the new roof is read: it can't be bought again. Read
     // after a failure too: the roof may be paid for, and only the answer lost.
+    let unread = false;
     const raw = await onLoad('roof').catch((error: unknown) => {
+      unread = true;
       console.warn('The new roof couldn’t be read.', error);
       return null;
     });
@@ -133,7 +143,10 @@ export function useRoof(
     const l = raw === null ? null : parseLayout(raw);
     // The keeper's sample roof is nobody's purchase.
     if (why && (!l || sampleRoofs.has(raw as object))) {
-      setSaid(why);
+      // Paid for, perhaps: with the gems gone and the roof unread there is nothing to press again.
+      const spent = unread && purse.current !== null && purse.current < ROOF_PRICE;
+      if (spent) setRoof('unread');
+      setSaid(spent ? UNREAD_ROOF : why);
       return;
     }
     if (!l) {
@@ -145,7 +158,7 @@ export function useRoof(
     setSample(false);
     // Only someone still at the offer is taken up: a round of Decorate must not change rooms.
     if (!moved) setWhere('roof');
-    setSaid('The roof is yours. Decorate it with anything you own.');
+    setSaid(ROOF_OPENED);
   };
 
   const climb = (to: RoomId) => {

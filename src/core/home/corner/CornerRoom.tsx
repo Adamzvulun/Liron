@@ -72,7 +72,7 @@ import { artOf, pieceAt } from './hit.ts';
 import { CornerDecorate } from './CornerDecorate.tsx';
 import { cellName } from './decorate.ts';
 import { saveLanded, useLostSave } from './lostSave.ts';
-import { UNREAD_ROOF, useTold } from '../useRoof.ts';
+import { ROOF_OPENED, ROOF_YOURS, UNREAD_ROOF, useTold } from '../useRoof.ts';
 import { useCornerDecorate } from './useCornerDecorate.ts';
 import './corner-room.css';
 
@@ -235,7 +235,7 @@ export function CornerRoom({
   const whose = visiting ? `${visiting.name}’s` : 'Your';
   const heading = `${whose} ${where === 'roof' ? 'roof' : visiting ? 'house' : 'House'}`;
   const uses = visiting ? VISITING : USES;
-  // A room that can't be read shows the starter's, and says so: it isn't the player's own.
+  // A room that can't be read shows walls and floor, and says so: no furniture is made up (#1387).
   const [layout, setLayout] = useState<Layout | null>(null);
   const [unreadHere, setUnread] = useState<boolean | 'saving'>(false);
   const wasRead = useRef(false);
@@ -250,9 +250,9 @@ export function CornerRoom({
       },
       (error: unknown) => {
         console.warn('The room couldn’t be read.', error);
-        // A later read that failed keeps the room that was read; before one, the starter’s.
+        // A later read that failed keeps the room that was read; before one, an empty one.
         if (!live || wasRead.current) return;
-        setLayout(STARTER);
+        setLayout({ ...STARTER, pieces: [] });
         setUnread(error instanceof StillSaving ? 'saving' : true);
       },
     );
@@ -523,7 +523,10 @@ export function CornerRoom({
 
   /** The gold button, the list's entry and Enter: on the seat you're on, they get you up. */
   const press = (id: string) => {
-    if (seat.current?.id === id) go(ahead(walk.current));
+    const does = DEFS.get(id)?.does;
+    // With no room read there is nothing to walk to: what opens, opens.
+    if (unreadHere && does && isPanel(does)) openPanel(does);
+    else if (seat.current?.id === id) go(ahead(walk.current));
     else visit(id);
   };
   /** Where an arrow has brought you: what the gold button names, or the square. */
@@ -550,20 +553,23 @@ export function CornerRoom({
 
   // The pet is painted apart from the figure, a square behind, once its shapes are in; a failed
   // file is asked for again, as the figure's are.
-  const petId = look.gear.pet;
-  const handId = look.gear.hand;
+  // It goes by the look the figure is drawn in, which keeps the old one until the new is whole.
+  const [worn, setWorn] = useState<Look>();
+  const dressed = worn ?? look;
+  const petId = dressed.gear.pet;
+  const handId = dressed.gear.hand;
   // Asks for every file of the look, the pet's and the held piece's among them.
   const tried = useShapes(shapesOf(look));
   // And for what is held by itself: the pet moves as it comes, whatever else is still missing.
-  useShapes(handId ? [handId] : []);
+  useShapes(look.gear.hand ? [look.gear.hand] : []);
   const handPiece = handId ? shapes.piece(handId) : undefined;
   // The pet waits for what is held, or the try for it, which says what side is free.
-  const handKnown = !handId || tried || !!handPiece;
-  const petArt = petId && handKnown ? paintPet(look, shapes.piece(petId), seen.petFacing) : '';
+  const handKnown = !!worn || !handId || tried || !!handPiece;
+  const petArt = petId && handKnown ? paintPet(dressed, shapes.piece(petId), seen.petFacing) : '';
   // A pet never covers what is held: it starts beside the empty hand, as in today's room.
   // While what is held isn’t in, the figure may still hold the last thing: the side stays.
   const [petTo, setPetTo] = useState<1 | -1>(1);
-  const free = handId && !handPiece ? petTo : petSide(handPiece, look.build);
+  const free = handId && !handPiece ? petTo : petSide(handPiece, dressed.build);
   if (free !== petTo) setPetTo(free);
   // Before the paint: what is held is never shown with the pet still on its side.
   useLayoutEffect(() => {
@@ -770,9 +776,11 @@ export function CornerRoom({
     layout?.pieces.find((p) => p.id === used)?.id ??
     (layout && besideIn(layout, seen.on, facedDir(seen.facing), grid));
   const near = beside ? DEFS.get(beside) : undefined;
-  const things = (layout?.pieces ?? []).flatMap((p) => {
+  // Unread, the list keeps what opens something: nothing else on the screen leads there.
+  const things = ((unreadHere ? STARTER : layout)?.pieces ?? []).flatMap((p) => {
     const def = DEFS.get(p.id);
-    return def && def.does !== 'look' ? [def] : [];
+    const opens = def && isPanel(def.does) && panels[def.does];
+    return def && (unreadHere ? opens : def.does !== 'look') ? [def] : [];
   });
   /** A thing by what pressing it does now: the seat you're on says “get up”. */
   const named = (def: PieceDef) =>
@@ -819,17 +827,22 @@ export function CornerRoom({
         (href) => pictures[href] === false,
       ));
   const strip = lost || unread || cramped;
+  // Nothing is listed or counted until there is a room to speak of.
+  const loading = !layout || (!ready && !lost && !unread);
+  const canDecorate = !visiting && !!layout && !!elsewhere && !unread && !lost;
   // Upright, the guide’s card has a strip of its own; wider, it lies over the room.
   const upright = useMedia('(orientation: portrait)');
   const failed = (className: string, ref?: typeof fitLine) => (
     <p ref={ref} className={className} role="alert">
-      {lost || !unread
+      {lost
         ? `The ${place.word}’s pictures couldn’t be loaded. Check your connection.`
-        : unreadHere === 'saving'
-          ? 'Your last change may not be saved yet, so your room couldn’t be loaded. Check your connection, then reload to see what was saved.'
-          : unreadHere
-            ? 'Your room couldn’t be loaded, so it can’t be decorated now. Try again later.'
-            : 'Your room couldn’t be read, so the roof can’t be decorated.'}{' '}
+        : !unread
+          ? `${friends.find((f) => f.id === lostNow)?.name}’s figure couldn’t be loaded. Check your connection.`
+          : unreadHere === 'saving'
+            ? 'Your last change may not be saved yet, so your room couldn’t be loaded. Check your connection, then reload to see what was saved.'
+            : unreadHere
+              ? 'Your room couldn’t be loaded, so it can’t be decorated now. Try again later.'
+              : 'Your room couldn’t be read, so the roof can’t be decorated.'}{' '}
       <Reload warning={warning} />
     </p>
   );
@@ -1029,7 +1042,7 @@ export function CornerRoom({
                     data-behind={fromBehind || undefined}
                     visibility={ready ? undefined : 'hidden'}
                   >
-                    <Figure look={look} facing={seen.facing} sit={!!seated} />
+                    <Figure look={look} facing={seen.facing} sit={!!seated} onDrawn={setWorn} />
                   </g>
                 );
               })}
@@ -1054,7 +1067,7 @@ export function CornerRoom({
             }}
           >
             {/* Not over a room that isn’t yours, or isn’t all there. */}
-            {!visiting && layout && elsewhere && !unread && !lost && (
+            {canDecorate && (
               <Button
                 ref={decorateButton}
                 kind="plain"
@@ -1067,7 +1080,7 @@ export function CornerRoom({
             )}
             {/* With a failure’s line up they go under the room, where the strip scrolls. */}
             {strip && more}
-            {(where === 'home' || things.length > 0) && (
+            {!loading && (where === 'home' || things.length > 0) && (
               <Button
                 ref={listButton}
                 kind="plain"
@@ -1100,7 +1113,7 @@ export function CornerRoom({
                     </li>
                   ))}
                 </ul>
-                {cozy && !sampleRoof && (
+                {cozy && !sampleRoof && !unreadHere && (
                   <p className="corner__next">
                     {/* With very large text the line at the foot gives way (corner-room.css). */}
                     Coziness now: {cozy.tier.name}. {cozy.next && toSetOut(cozy.next)}
@@ -1117,7 +1130,13 @@ export function CornerRoom({
               failed(cramped ? 'place__loading corner__failed' : 'corner__friend-lost', fitLine)}
             <p className="corner__said" role="status">
               {/* Under the room’s own failure line, the roof’s would only move it. */}
-              {say || (unreadHere && noted === UNREAD_ROOF ? '' : noted)}
+              {say ||
+                (unreadHere && noted === UNREAD_ROOF
+                  ? ''
+                  : // “Decorate it” only where there is a Decorate to press.
+                    canDecorate
+                    ? noted
+                    : noted.replace(ROOF_OPENED, ROOF_YOURS))}
             </p>
             {/* Nothing set out on a sample roof counts, so it takes the coziness line's place. */}
             {sampleRoof ? (
@@ -1127,7 +1146,7 @@ export function CornerRoom({
                 <span className="corner__more">: what you set out here stays on this device</span>.
               </p>
             ) : (
-              held !== null && <Cozy n={held} />
+              held !== null && !loading && !unreadHere && <Cozy n={held} />
             )}
             {whoIsHome !== undefined && <p className="corner__company">{whoIsHome}</p>}
             {/* Out of sight and of the flow: the height the button’s place takes, for the scale. */}

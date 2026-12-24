@@ -372,3 +372,67 @@ test('the figure is drawn differently in each of the four ways it faces', async 
   }
   expect(drawings.size).toBe(4);
 });
+
+/** In the wardrobe, takes what `pick` names for the hand, saves and goes back to the room. */
+async function changeHand(page: Page, name: string) {
+  await page.locator('label:has(input[name="gear-hand"])', { hasText: name }).click();
+  await page.getByRole('button', { name: 'Save my look' }).click();
+  await expect(page.getByRole('button', { name: 'Save my look' })).toBeDisabled();
+  await page.getByRole('button', { name: '← Back to the room' }).click();
+}
+const side = async (page: Page) =>
+  Math.sign((await feet(pet(page))).x - (await feet(figure(page))).x);
+
+test('the pet stays in sight while a new thing to hold is on its way (#1387)', async ({ page }) => {
+  let come = () => {};
+  const held = new Promise<void>((done) => (come = done));
+  await page.route(/\/assets\/staff-[\w-]{8}\.json$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await signedIn(page, [], [], null, [], withLamp);
+  await page.goto('/house?view=corner#wardrobe');
+  const lamp = figure(page).locator('[data-wear="lamp"]').first();
+  await expect(lamp).toBeAttached();
+  await changeHand(page, 'Walking staff');
+  await expect(pet(page).locator('path').first()).toBeVisible();
+  await expect(lamp).toBeAttached();
+  expect(await side(page)).toBe(-1);
+  come();
+  await expect(figure(page).locator('[data-wear="staff"]').first()).toBeAttached();
+  await expect(pet(page).locator('path').first()).toBeVisible();
+});
+
+test('with another file failing, the pet stays off the lamp the figure still holds (#1387)', async ({
+  page,
+}) => {
+  await page.route(/\/assets\/boots-[\w-]{8}\.json$/, (route) =>
+    route.fulfill({ status: 404, body: 'Not found' }),
+  );
+  await signedIn(page, [], [], null, [], withLamp);
+  await page.goto('/house?view=corner#wardrobe');
+  const lamp = figure(page).locator('[data-wear="lamp"]').first();
+  await expect(lamp).toBeAttached();
+  await changeHand(page, 'Plain');
+  await expect(pet(page).locator('path').first()).toBeVisible();
+  await expect(lamp).toBeAttached();
+  expect(await side(page)).toBe(-1);
+});
+
+test('a lamp that comes late is drawn without a step, though the boots never do (#1387)', async ({
+  page,
+}) => {
+  await page.route(/\/assets\/boots-[\w-]{8}\.json$/, (route) =>
+    route.fulfill({ status: 404, body: 'Not found' }),
+  );
+  let asks = 0;
+  await lampFile(page, (route) =>
+    ++asks <= 2 ? route.fulfill({ status: 404, body: 'Not found' }) : route.continue(),
+  );
+  await signedIn(page, [], [], null, [], withLamp);
+  await page.goto('/house?view=corner');
+  await expect(figure(page).locator('[data-wear="lamp"]').first()).toBeAttached({
+    timeout: 15_000,
+  });
+  expect(await side(page)).toBe(-1);
+});
