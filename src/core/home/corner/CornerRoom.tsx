@@ -53,6 +53,7 @@ import {
 import { besideIn, seatOn, standsFor } from './use.ts';
 import { artOf, pieceAt } from './hit.ts';
 import { CornerDecorate } from './CornerDecorate.tsx';
+import { UNREAD_ROOF } from '../useRoof.ts';
 import { useCornerDecorate } from './useCornerDecorate.ts';
 import './corner-room.css';
 
@@ -804,7 +805,8 @@ export function CornerRoom({
           </div>
           <div ref={bar} className="corner__bar">
             <p className="corner__said" role="status">
-              {say || noted}
+              {/* Under the room’s own failure line, the roof’s would only move it. */}
+              {say || (unreadHere && noted === UNREAD_ROOF ? '' : noted)}
             </p>
             {held !== null && <Cozy n={held} />}
             {whoIsHome !== undefined && (

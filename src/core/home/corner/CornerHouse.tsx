@@ -131,6 +131,7 @@ export function CornerHouse({
           <Button
             ref={offer}
             kind="plain"
+            data-roof
             aria-expanded={asking}
             onClick={() => setAsking(!asking)}
           >

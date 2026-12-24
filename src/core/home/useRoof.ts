@@ -3,16 +3,27 @@
 import { useEffect, useState } from 'react';
 import { parseLayout, type Layout, type RoomId } from './layout.ts';
 
+export const UNREAD_ROOF = 'Couldn’t read your roof. Reload the page to try again.';
+
 /**
  * Watches, until called, for the player going on to something else than the offer: any press or
- * key but Tab, except on the offer's own words (Not now is a button, so it counts).
+ * key but Tab outside it, or one of its ways to close it. `data-roof` marks the button that
+ * opens it: pressed again after that, the player is back.
  */
 function gone() {
   let went = false;
   const look = (e: Event) => {
     const on = e.target as Element;
-    if (on === document.body || (e as KeyboardEvent).key === 'Tab') return;
-    if (!on.closest('.room-cozy__ask') || on.closest('button')) went = true;
+    const { key } = e as KeyboardEvent;
+    if (on === document.body || key === 'Tab') return;
+    const opener = on.closest('[data-roof]');
+    if (opener) went = opener.getAttribute('aria-expanded') === 'true';
+    else if (
+      key === 'Escape' ||
+      on.closest('button') ||
+      !on.closest('.room-cozy__ask, .corner__offer .panel')
+    )
+      went = true;
   };
   document.addEventListener('click', look, true);
   document.addEventListener('keydown', look, true);
@@ -35,24 +46,29 @@ export function useRoof(
   const [opening, setOpening] = useState(false);
   useEffect(() => {
     let live = true;
+    // A link to the roof: a first read this late mustn't take you out of what you went on to.
+    const left = gone();
     const untold = () => {
       setRoof('unread');
-      setSaid('Couldn’t read your roof. Reload the page to try again.');
+      setSaid(UNREAD_ROOF);
     };
     onLoad('roof').then(
       (raw) => {
+        const moved = left();
         if (!live) return;
         const l = raw === null ? null : parseLayout(raw);
         if (!l && raw !== null) return untold();
         setRoof(l ?? 'closed');
-        if (l && window.location.hash === '#roof') setWhere('roof');
+        if (l && !moved && window.location.hash === '#roof') setWhere('roof');
       },
       (error: unknown) => {
+        left();
         console.warn('The roof couldn’t be read.', error);
         if (live) untold();
       },
     );
     return () => {
+      left();
       live = false;
     };
   }, [onLoad]);

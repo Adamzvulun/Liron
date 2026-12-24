@@ -118,8 +118,6 @@ export function HouseRoom({
               if (now.length > held.length) {
                 const was = coziness(held.length).tier;
                 const is = coziness(now.length).tier;
-                // The later word wins over what was said about the roof.
-                climbs.setSaid('');
                 setCozier(
                   is.at > was.at
                     ? `Your room is cozier: ${is.name}.`
@@ -162,7 +160,16 @@ export function HouseRoom({
                 Your room couldn’t be loaded, so it can’t be decorated now. Try again later.
               </p>
             ) : (
-              <button type="button" className="decorate__start" onClick={() => setDecorating(true)}>
+              <button
+                type="button"
+                className="decorate__start"
+                onClick={() => {
+                  // An older line gives way; one that comes during the round shows after it.
+                  climbs.setSaid('');
+                  setCozier('');
+                  setDecorating(true);
+                }}
+              >
                 Decorate
               </button>
             )}
@@ -178,7 +185,12 @@ export function HouseRoom({
               roof === 'closed' &&
               onOpenRoof &&
               !asking && (
-                <button type="button" className="decorate__start" onClick={() => setAsking(true)}>
+                <button
+                  type="button"
+                  className="decorate__start"
+                  data-roof
+                  onClick={() => setAsking(true)}
+                >
                   The roof…
                 </button>
               )
@@ -198,7 +210,7 @@ export function HouseRoom({
             {companyLine(guests, where)}
           </p>
           <p className="room-cozy__said" role="status">
-            {climbs.said || cozier}
+            {[cozier, climbs.said].filter(Boolean).join(' ')}
           </p>
         </div>
       )}

@@ -359,7 +359,8 @@ test.describe('decorating your room (#442)', () => {
   test('a roof that opens while you decorate leaves your round, and Done saves the room', async ({
     page,
   }) => {
-    await signedIn(page, [], [], null, [], { gems: 20 });
+    const owned = ['wallpaper-zellige', 'floor-dark-oak'];
+    await signedIn(page, [], [], null, [], { gems: 20, owned });
     let answer = () => {};
     const held = new Promise<void>((done) => (answer = done));
     await page.route('**/rest/v1/rpc/open_roof', async (route) => {
@@ -372,6 +373,8 @@ test.describe('decorating your room (#442)', () => {
     await page.getByRole('button', { name: 'Decorate' }).click();
     await tapCell(page, 9, 4);
     await page.getByRole('button', { name: 'Store the travel chest' }).click();
+    await page.getByLabel('Wallpaper').selectOption({ label: 'Zellige tiles' });
+    await page.getByLabel('Floor').selectOption({ label: 'Dark oak floor' });
     const read = page.waitForResponse('**/rest/v1/rpc/my_home');
     answer();
     await (await read).finished();
@@ -381,6 +384,30 @@ test.describe('decorating your room (#442)', () => {
     expect(body.p_room).toBe('home');
     expect(body.p_layout.pieces).not.toContainEqual(expect.objectContaining({ id: 'home:chest' }));
     await expect(page.getByRole('button', { name: 'Up to the roof' })).toBeVisible();
+    // What came during the round is said after it, beside what Done has to say.
+    await expect(page.locator('.room-cozy__said')).toHaveText(
+      'Your room is cozier: Settling in. The roof is yours. Decorate it with anything you own.',
+    );
+  });
+
+  test('a roof read that comes while you decorate doesn’t take you up', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { roof: ROOF_STARTER });
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/my_home', async (route) => {
+      if (route.request().postData()?.includes('roof')) await held;
+      await route.fallback();
+    });
+    await page.goto('/house#roof');
+    await page.getByRole('button', { name: 'Decorate' }).click();
+    await tapCell(page, 9, 4);
+    await page.getByRole('button', { name: 'Store the travel chest' }).click();
+    const read = page.waitForResponse((r) => !!r.request().postData()?.includes('roof'));
+    answer();
+    await (await read).finished();
+    const req = page.waitForRequest('**/rpc/save_home');
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    expect(((await req).postDataJSON() as { p_room: string }).p_room).toBe('home');
   });
 
   test('without a style of your own there is nothing to choose, and Cancel changes nothing', async ({
