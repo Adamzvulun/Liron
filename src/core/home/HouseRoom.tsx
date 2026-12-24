@@ -9,7 +9,7 @@ import { RoofOffer } from './RoofOffer.tsx';
 import { Room } from './Room.tsx';
 import { isPanel, TITLES, usePanels, type Panel } from './usePanels.ts';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
-import { useRoof } from './useRoof.ts';
+import { useRoof, useTold } from './useRoof.ts';
 
 /**
  * Your House's room (tasks 7.5 and 7.6): the layout saved with `save_home`, or the starter room
@@ -92,6 +92,8 @@ export function HouseRoom({
   const shown = where === 'roof' && roofOpen ? roof : layout;
   const other = where === 'roof' ? layout : roofOpen ? roof : null;
 
+  const [told] = useTold([cozier, climbs.said].filter(Boolean).join(' '), decorating || !shown);
+
   const climb = (to: RoomId) => {
     climbs.climb(to);
     setCozier('');
@@ -165,7 +167,7 @@ export function HouseRoom({
                 className="decorate__start"
                 onClick={() => {
                   // An older line gives way; one that comes during the round shows after it.
-                  climbs.setSaid('');
+                  climbs.hush();
                   setCozier('');
                   setDecorating(true);
                 }}
@@ -210,7 +212,7 @@ export function HouseRoom({
             {companyLine(guests, where)}
           </p>
           <p className="room-cozy__said" role="status">
-            {[cozier, climbs.said].filter(Boolean).join(' ')}
+            {told}
           </p>
         </div>
       )}

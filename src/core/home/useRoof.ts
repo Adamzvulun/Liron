@@ -34,6 +34,19 @@ function gone() {
   };
 }
 
+/**
+ * A line for a status line, given to it once it is on the page, or a screen reader doesn't say
+ * it. `off` while the line isn't there to be seen.
+ */
+export function useTold(line: string, off: boolean) {
+  const [told, setTold] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setTold(off ? '' : line), off ? 0 : 100);
+    return () => clearTimeout(timer);
+  }, [line, off]);
+  return [told, setTold] as const;
+}
+
 export function useRoof(
   onLoad: (where: RoomId) => Promise<unknown>,
   onOpenRoof?: () => Promise<string | null>,
@@ -111,5 +124,10 @@ export function useRoof(
     setSaid('');
   };
 
-  return { where, roof, setRoof, said, setSaid, asking, setAsking, opening, open, climb };
+  /** An older line gives way to a round of Decorate; why there is no roof button stays. */
+  const hush = () => {
+    if (roof !== 'unread') setSaid('');
+  };
+
+  return { where, roof, setRoof, said, hush, asking, setAsking, opening, open, climb };
 }

@@ -122,6 +122,7 @@ export function CornerHouse({
       onMove={move}
       whoIsHome={companyLine(guests, where)}
       note={roofs.said}
+      onDecorate={roofs.hush}
       more={
         where === 'roof' ? (
           stairs('home', 'Down to your room')

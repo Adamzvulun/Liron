@@ -37,6 +37,7 @@ import {
   tabTo,
   tapCell,
   holding,
+  wordsAsAdded,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
 import { overFigure, roundTheRoof, SMALL_PHONES } from './over-figure.ts';
@@ -371,6 +372,12 @@ test.describe('opening the roof', () => {
       ).toBeVisible();
       await expect(button(page, 'The roof…')).toHaveCount(0);
       await expect(button(page, 'Up to the roof')).toHaveCount(0);
+      // Still so after a round of Decorate, so still said: it is why there is no button.
+      await button(page, 'Decorate').click();
+      await button(page, 'Done').click();
+      await expect(
+        said(page, 'Couldn’t read your roof. Reload the page to try again.'),
+      ).toBeVisible();
     });
 
   /** Asks to open the roof; the database answers when the test says, and the roof is then read. */
@@ -394,14 +401,20 @@ test.describe('opening the roof', () => {
   }
 
   test('a roof that opens while you decorate leaves your round alone', async ({ page }) => {
+    await page.clock.install();
     const answer = await askSlowly(page);
     await button(page, 'Decorate').click();
     await page.locator('[data-cell="9,3"]').press('Enter');
     await button(page, 'Store the travel chest').click();
     await answer();
+    // Past the moment a line takes to be put on the page: the round goes on.
+    await page.clock.runFor(1_000);
+    const added = await wordsAsAdded(page, '.corner__said');
     await button(page, 'Done').click();
     await expect(button(page, 'Up to the roof')).toBeVisible();
     await expect(said(page, 'The roof is yours.')).toBeVisible();
+    // Put in once the line is on the page, or a screen reader doesn't say it.
+    expect(await added()).toEqual(['']);
     await expect(button(page, 'Decorate')).toBeFocused();
     await expect(scene(page)).toHaveAttribute('data-room', 'home');
     await expect(piece(page, 'home:chest')).toHaveCount(0);
@@ -409,6 +422,7 @@ test.describe('opening the roof', () => {
 
   for (const how of ['Not now', 'Escape'] as const)
     test(`after ${how}, a roof that opens doesn’t carry you up`, async ({ page }) => {
+      await page.clock.install();
       const answer = await askSlowly(page);
       if (how === 'Escape') await heading(page, 'The roof').press(how);
       else await button(page, how).click();
@@ -417,6 +431,12 @@ test.describe('opening the roof', () => {
       await expect(said(page, 'The roof is yours.')).toBeVisible();
       await expect(button(page, 'Up to the roof')).toBeFocused();
       await expect(scene(page)).toHaveAttribute('data-room', 'home');
+      // Said already, it doesn’t come back after a round of Decorate.
+      await button(page, 'Decorate').click();
+      await button(page, 'Done').click();
+      await expect(button(page, 'Decorate')).toBeFocused();
+      await page.clock.runFor(1_000);
+      expect(await said(page, 'The roof is yours.').count()).toBe(0);
     });
 
   for (const what of ['a tap on the offer’s own heading and edge', 'Not now and The roof… again'])
@@ -1147,10 +1167,10 @@ test.describe('Decorate up there', () => {
       [13, 4],
     ] as const) {
       await tapCell(page, isMobile, off);
-      await page.waitForTimeout(300);
-      await expect(said(page, holding('plant'))).toBeVisible();
-      await expect(button(page, 'Put it back')).toBeVisible();
-      await expect(piece(page, 'home-plant')).toHaveCount(0);
+      // Dealt with inside the click itself, so each is read once.
+      expect(await said(page, holding('plant')).isVisible()).toBe(true);
+      expect(await button(page, 'Put it back').isVisible()).toBe(true);
+      expect(await piece(page, 'home-plant').count()).toBe(0);
     }
     await tapCell(page, isMobile, [2, 2]);
     await setDown(page, 'plant');

@@ -53,7 +53,7 @@ import {
 import { besideIn, seatOn, standsFor } from './use.ts';
 import { artOf, pieceAt } from './hit.ts';
 import { CornerDecorate } from './CornerDecorate.tsx';
-import { UNREAD_ROOF } from '../useRoof.ts';
+import { UNREAD_ROOF, useTold } from '../useRoof.ts';
 import { useCornerDecorate } from './useCornerDecorate.ts';
 import './corner-room.css';
 
@@ -81,6 +81,7 @@ export function CornerRoom({
   where = 'home',
   elsewhere = null,
   onDecorated,
+  onDecorate,
   over,
   note,
   extras,
@@ -102,6 +103,8 @@ export function CornerRoom({
   /** What is in the player's other room. Without it there is no Decorate: null while it is being
    * read, 'unread' when it can't be, which is said here. */
   elsewhere?: readonly string[] | 'unread' | null;
+  /** Decorate was pressed. */
+  onDecorate?: () => void;
   /** The room as Decorate left it, to be shown again after a climb. */
   onDecorated?: (room: Layout) => void;
   /** Lies over the room (the roof's offer). */
@@ -299,12 +302,7 @@ export function CornerRoom({
   const [used, setUsed] = useState<string | null>(null);
   const { open, openPanel, closePanel } = usePanels(panels);
   const [say, setSay] = useState('');
-  // Put into the status line once it is on the page, or a screen reader doesn't say it.
-  const [noted, setNoted] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setNoted(note ?? ''), 100);
-    return () => clearTimeout(timer);
-  }, [note]);
+  const [noted, setNoted] = useTold(note ?? '', decorating);
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(hush.current), []);
   const tell = (line: string) => {
@@ -429,6 +427,7 @@ export function CornerRoom({
     then.current = null;
     walk.current = arrive(walk.current);
     setListed(false);
+    onDecorate?.();
     setDecorating(true);
   };
   /** The changed room stays on screen until you leave; furniture may stand where you stood. */
