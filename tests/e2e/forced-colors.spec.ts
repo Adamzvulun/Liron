@@ -733,6 +733,28 @@ test('the New mark’s lower edge is clear of the plate behind its letters (#129
   expect(past).toBeLessThanOrEqual(0);
 });
 
+test('on a sign, the New mark’s edges are clear of the plate behind its letters (#1013)', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], undefined, [], { guideSeen: ['welcome'] });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Got it' }).click();
+  const mark = page.locator('.city__plaque .city__new');
+  await expect(mark).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+  const past = await mark.evaluate((el: HTMLElement) => {
+    const letters = document.createRange();
+    letters.selectNodeContents(el);
+    const plate = letters.getBoundingClientRect();
+    const tag = el.getBoundingClientRect();
+    // The mark is scaled (--k, --km): its border in screen pixels.
+    const border = parseFloat(getComputedStyle(el).borderTopWidth) * (tag.height / el.offsetHeight);
+    return { above: tag.top + border - plate.top, below: plate.bottom - (tag.bottom - border) };
+  });
+  expect(past.above, 'over the top edge').toBeLessThanOrEqual(0);
+  expect(past.below, 'over the lower edge').toBeLessThanOrEqual(0);
+});
+
 // #1013: the Arabic line grew, and the plate behind its letters rose into the name over it.
 test('on a sign, the Arabic line’s plate stays under the name', async ({ page }) => {
   await signedIn(page);

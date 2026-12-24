@@ -429,6 +429,12 @@
     padding-bottom: 3px;
   }
 
+  /* A sign's mark has no edge to clip it: it grows upward to hold its plate, and keeps its foot. */
+  .city__plaque .city__new {
+    margin-top: -4px;
+    padding-block: 5px 3px;
+  }
+
   /* The same plate on a sign's Arabic line rose into the name over it. */
   .city__plaque-sub {
     margin-top: 3px;

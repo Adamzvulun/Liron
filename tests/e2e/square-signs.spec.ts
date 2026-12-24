@@ -598,33 +598,46 @@ for (const [id, seen, seed, extras] of [
     await settled(page);
     const mark = sign(page, id).locator('.city__new');
     await expect(mark).toHaveCount(1);
-    await bringIn(page, id);
-    await expect(mark).toBeVisible();
-    const m = await box(mark);
-    const covered = await page.evaluate(
-      ({ m, id }) =>
-        [...document.querySelectorAll('.city__plaque')]
-          .filter((s) => !s.closest(`.city__place--${id}`))
-          .filter((s) => {
-            const texts = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
-            for (let t = texts.nextNode(); t; t = texts.nextNode()) {
-              if (t.parentElement?.closest('.visually-hidden, .city__new')) continue;
-              const words = document.createRange();
-              words.selectNodeContents(t);
-              const r = words.getBoundingClientRect();
-              if (m.x < r.right && m.right > r.left && m.y < r.bottom && m.bottom > r.top) {
-                return true;
+    // The window as the project has it, then the two sideways phones.
+    const asIs = page.viewportSize() ?? { width: 1280, height: 720 };
+    for (const [width, height] of [
+      [asIs.width, asIs.height],
+      [568, 320],
+      [740, 360],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      const at = `${width}×${height}`;
+      await bringIn(page, id);
+      await expect(mark).toBeVisible();
+      const m = await box(mark);
+      const covered = await page.evaluate(
+        ({ m, id }) =>
+          [...document.querySelectorAll('.city__plaque')]
+            .filter((s) => !s.closest(`.city__place--${id}`))
+            .filter((s) => {
+              const texts = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+              for (let t = texts.nextNode(); t; t = texts.nextNode()) {
+                if (t.parentElement?.closest('.visually-hidden, .city__new')) continue;
+                const words = document.createRange();
+                words.selectNodeContents(t);
+                const r = words.getBoundingClientRect();
+                if (m.x < r.right && m.right > r.left && m.y < r.bottom && m.bottom > r.top) {
+                  return true;
+                }
               }
-            }
-            return false;
-          })
-          .map((s) => s.textContent),
-      { m, id },
-    );
-    expect(covered, 'the mark is over another sign’s words').toEqual([]);
-    // Over its own board, not past its end, where the next sign may stand.
-    const own = await box(sign(page, id));
-    expect(m.right).toBeLessThanOrEqual(own.right + 1);
-    expect(m.x).toBeGreaterThanOrEqual(own.x - 1);
+              return false;
+            })
+            .map((s) => s.textContent),
+        { m, id },
+      );
+      expect(covered, `${at}: the mark is over another sign’s words`).toEqual([]);
+      // Over its own board, not past its end, where the next sign may stand.
+      const own = await box(sign(page, id));
+      expect(m.right, at).toBeLessThanOrEqual(own.right + 1);
+      expect(m.x, at).toBeGreaterThanOrEqual(own.x - 1);
+    }
   });
 }

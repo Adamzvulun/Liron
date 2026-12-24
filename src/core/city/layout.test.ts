@@ -137,8 +137,8 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
   });
 
   it('grows the New mark only to keep it at 12 px on a sign', () => {
-    expect(markScale?.(1)).toBe(1);
-    expect(16 * 0.3 * signScale(0.3) * markScale?.(0.3)).toBeCloseTo(12);
+    expect(markScale(1)).toBe(1);
+    expect(16 * 0.3 * signScale(0.3) * markScale(0.3)).toBeCloseTo(12);
   });
 
   it('holds the table’s anchors', () => {
