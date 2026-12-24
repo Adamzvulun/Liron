@@ -53,7 +53,7 @@ On a computer k is always 1, so the signs simply belong to the picture. On phone
 
 ## 3. The bar
 Its design and place stay. Two widths change:
-- sideways: `max(46vw, 17rem)`. Only 568 px wide gains: the longest line is 66 px high instead of 83 and leaves the names free.
+- sideways: `max(46vw, 17rem)`, and never past the window less 8 px a side (#1327). Only 568 px wide gains: the longest line is 66 px high instead of 83 and leaves the names free.
 - computer, 501 to 600 px tall: `min(46vw, 100vh)`, for very wide, low windows.
 
 ## 4. The top
@@ -103,6 +103,11 @@ It opens at 970 for a step in either hall, so the player is always in the first 
 ## Not at zero
 - **The soles of the player's boots** behind the bar: 2 px at 740 × 300, the belt at 227, the hem at 237, the feet at 248 and the bar's top at 246. Nothing is behind it at 667 × 320, 568 × 320, 844 × 340, 640 × 360 or 844 × 390. Nour is clear. To get there, windows up to 360 px high have a 52 px bar (4 px frame, no padding, 44 px buttons) 2 px off the foot.
 - **The warning about unsaved work** (a press on Reload while the roads can't be read) takes the place of the line over it, beside the buttons where there is room, everywhere but an upright phone: at 1280 × 800 it covers no part of your figure (#1296), and no sign is under the bar at 740 × 300, 667 × 320 or 640 × 360. With both halls named the bar is 75 px high at 740 × 300 and 92 px at the other two, against 52 with a step. A notice to the whole page lies over the top bar there until it is closed, so the square keeps its height.
+  - **With large text** (#1327) the warning's words scroll where they must, with a line at their foot while there is more; the keyboard reaches them, and Reload and Quests stay outside what scrolls. At 16 px text nothing scrolls and no bar changes size. Measured with both halls named:
+  - **Computer windows 501 to 600 px tall:** the bar is at most 38% of the window's height and may be up to 53% of its width. At 200% no sign is under it at 501 × 501, 540 × 520, 640 × 520, 800 × 560, 800 × 600 and 1024 × 520.
+  - **Sideways under 628 px wide at 200%:** the bar stays in the window and the words take at most 38% of its height, less 24 px. The halls' signs are clear at 501 × 360, 501 × 390, 501 × 500, 540 × 360, 540 × 412, 580 × 500, 500 × 390 and 568 × 320. Under the bar: House and Market at all of these and at 590 × 500, and the Notice Board at all but 590 × 500.
+  - **Sideways 628 px wide or more at 200%**, the bar is 612 px wide. The Signal Tower's and the Caravanserai's boards are under it at 740 × 300 (also before #1327). The halls' signs are clear at 640 × 360, 667 × 320, 667 × 375, 720 × 480, 800 × 360, 800 × 450, 844 × 340, 844 × 390, 896 × 414, 915 × 412, 932 × 430, 960 × 500, 1024 × 500 and 1280 × 500. At all of these and at 740 × 300 the Notice Board, House or Market are under the bar.
+  - **125% and 150%**, at 540 × 520, 800 × 560 and 540 × 412: the words show in full and the halls' signs are clear; House and Market are under the bar at 540 × 412.
 - **Pennants behind friends' heads** on the right: the string to the Market hangs there. Friends are painted over it, so no face is covered.
 - **Nour's tour, two moments of a first visit.** She speaks of none of the covered things then, and the next tap clears them.
   - "What to do next": upright, her card stands on the bar and covers the House's sign (first stop) or the Market's (last stop); at 320 × 568 also the Notice Board's, two names and 6 px of your face. Sideways it lies over the top bar.

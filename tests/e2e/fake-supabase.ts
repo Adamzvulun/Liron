@@ -88,6 +88,8 @@ export interface Extras {
   unseenStory?: boolean;
   /** Item ids the player owns. */
   owned?: string[];
+  /** `buy_item` or `give_item`: done the first time, but the answer never arrives (#1305). */
+  lose?: string[];
   /** Overrides for today's status, e.g. shields held. */
   today?: Partial<typeof TODAY>;
   /** Unopened chests (ADR 0033). Each opens to 30 gold, a gem, the boots and a shield. */
@@ -257,6 +259,12 @@ export async function fakeSupabase(
   // The Market's purchases (#49): what was bought, and the gold spent.
   const bought: string[] = [];
   let spent = 0;
+  const lost = new Set<string>();
+  const loses = (fn: string) => {
+    if (!extras.lose?.includes(fn) || lost.has(fn)) return false;
+    lost.add(fn);
+    return true;
+  };
   const board = () => {
     const contracts = CONTRACTS.map((c) => {
       const progress = Math.min(c.target, events.get(c.kind) ?? 0);
@@ -304,7 +312,10 @@ export async function fakeSupabase(
       return route.fulfill({ json: extras.licensee ?? true });
     }
     if (url.pathname === '/rest/v1/rpc/today_status') {
-      return route.fulfill({ json: { ...TODAY, ...extras.today } });
+      const streak_shields =
+        (extras.today?.streak_shields ?? TODAY.streak_shields) +
+        bought.filter((b) => b === 'streak-shield').length;
+      return route.fulfill({ json: { ...TODAY, ...extras.today, streak_shields } });
     }
     if (url.pathname === '/rest/v1/chests') {
       return route.fulfill({ json: (extras.chests ?? []).filter((c) => !opened.has(c.id)) });
@@ -493,6 +504,7 @@ export async function fakeSupabase(
         case 'give_item': {
           const ware = STALL.find((w) => w.id === args?.p_item);
           if (ware) spent += ware.price;
+          if (loses('give_item')) return route.abort('connectionreset');
           return route.fulfill({ json: board().gold });
         }
         case 'my_records':
@@ -645,6 +657,7 @@ export async function fakeSupabase(
       }
       bought.push(ware.id);
       spent += ware.price;
+      if (loses('buy_item')) return route.abort('connectionreset');
       const shields =
         (extras.today?.streak_shields ?? TODAY.streak_shields) +
         bought.filter((b) => b === 'streak-shield').length;
