@@ -1,0 +1,51 @@
+# Throwaway probe on claude/safari-probe-next only, never merged: where the #1335 test's press goes.
+name: Safari
+
+on:
+  push:
+    branches: ['claude/safari-probe-next']
+    paths: ['.github/workflows/safari.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: probe (${{ matrix.part }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: alone
+            args: tests/e2e/arabic-words.spec.ts -g 1335 --project=phone --repeat-each 300 --workers 3 --global-timeout 1000000
+          - part: shard 3 of 4
+            args: --grep-invert @timing --shard 3/4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - id: modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - run: timeout -k 10 120 npx playwright install --with-deps chromium || npx playwright install chromium
+      - run: npx playwright test ${{ matrix.args }} --reporter=line
+        env:
+          CI: true
+          PHONE_ALL: '1'
+      - if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: probe-${{ strategy.job-index }}
+          path: test-results/
+          retention-days: 7
