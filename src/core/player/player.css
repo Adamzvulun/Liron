@@ -674,10 +674,6 @@
   color: #3f7a2a;
 }
 
-.notice-board .hud__quest:focus-visible {
-  outline-color: var(--ink);
-}
-
 /* The road's compass (docs/game/the-road.md §6). In the Quests panel a waiting step is a quiet
    line under the invite, and a guild not started yet speaks more softly. */
 .hud__questnote {

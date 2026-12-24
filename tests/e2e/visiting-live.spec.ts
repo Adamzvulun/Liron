@@ -36,13 +36,15 @@ async function pair(browser: Browser, layout?: Layout, roof: Layout = ROOF_START
       ...(layout && { homes: { [BASMA]: layout } }),
     },
   });
-  await signedIn(host, [], [], null, [], {
-    me: { id: BASMA, name: 'Basma' },
-    fellowship: { friends: [friendCard(ADAM, 'Adam')] },
-    roof,
-    ...(layout && { home: layout }),
-  });
-  return { relay, guest, host };
+  const asBasma = (page: Page) =>
+    signedIn(page, [], [], null, [], {
+      me: { id: BASMA, name: 'Basma' },
+      fellowship: { friends: [friendCard(ADAM, 'Adam')] },
+      roof,
+      ...(layout && { home: layout }),
+    });
+  await asBasma(host);
+  return { relay, guest, host, asBasma };
 }
 
 type View = 'today' | 'corner';
@@ -169,6 +171,39 @@ const watched = async (page: Page) =>
   });
 
 test.describe('visiting together, live (#482)', () => {
+  // #1303: with several tabs you're in one place, the tab you last did something in.
+  test('a host with two tabs is seen where they last did something', async ({ browser }) => {
+    test.setTimeout(60_000);
+    const { relay, guest, host, asBasma } = await pair(browser);
+    await host.goto('/house');
+    await guest.goto(`/house/visit/${BASMA}`);
+    await expect(guest.getByText('Basma is home.')).toBeVisible({ timeout: 10_000 });
+    const second = await host.context().newPage();
+    await relay.connect(second);
+    await asBasma(second);
+    await second.goto('/house');
+    await inRoom(second, 'today');
+    await second.getByRole('button', { name: 'Up to the roof' }).click();
+    await expect(guest.getByText('Basma is home, up on the roof.')).toBeVisible();
+    await host.getByRole('group', { name: /^Your room/ }).press('ArrowRight');
+    await expect(guest.locator('.room__stage')).toHaveAttribute('data-host', 'live:1,4');
+    await expect(guest.getByText('Basma is home.')).toBeVisible();
+    // Two beats later (one is every 5 s) the tab on the roof has still said nothing.
+    const said = (room: string) =>
+      relay.sent.filter((m) => {
+        const p = m.payload as { u?: string; r?: string };
+        return p.u === BASMA && p.r === room;
+      }).length;
+    const [below, above] = [said('home'), said('roof')];
+    await expect.poll(() => said('home'), { timeout: 15_000 }).toBeGreaterThanOrEqual(below + 2);
+    expect(said('roof')).toBe(above);
+    await expect(guest.locator('.room__stage')).toHaveAttribute('data-host', 'live:1,4');
+    await expect(guest.getByText('Basma is home.')).toBeVisible();
+    // Leaving the house in one tab leaves you there in the other.
+    await host.getByRole('link', { name: 'Back to the square' }).click();
+    await expect(guest.getByText('Basma is home, up on the roof.')).toBeVisible();
+  });
+
   // The roof's journey: today's view only, until the corner view has a roof (#1027).
   test('a guest and a host at home see each other walk', async ({ browser }) => {
     test.setTimeout(60_000);
@@ -190,12 +225,14 @@ test.describe('visiting together, live (#482)', () => {
     await host.getByRole('group', { name: /^Your room/ }).press('ArrowRight');
     await expect(guestStage).toHaveAttribute('data-host', 'live:1,4');
 
-    // Only whose house, the room, the cell, a seat and who sent it go over the line.
+    // Only whose house, the room, the cell, a seat and who sent it and when go over the line.
     const moves = relay.sent.filter((m) => m.topic.endsWith(`visit:${ADAM}:${BASMA}`));
     expect(moves.length).toBeGreaterThan(0);
     for (const m of moves) {
       expect(Object.keys(m.payload as object).sort()).toEqual(
-        (m.payload as { s?: unknown }).s ? ['c', 'h', 'r', 's', 'u'] : ['c', 'h', 'r', 'u'],
+        (m.payload as { s?: unknown }).s
+          ? ['c', 'h', 'r', 's', 't', 'u']
+          : ['c', 'h', 'r', 't', 'u'],
       );
     }
 
@@ -294,7 +331,7 @@ test.describe('visiting on the corner view (#1026)', () => {
     await press(myRoom(host), 'ArrowRight', 2);
     await expect(scene(guest, view)).toHaveAttribute('data-host', 'live:2,4');
     for (const m of relay.sent.filter((m) => m.topic.endsWith(`visit:${ADAM}:${BASMA}`)))
-      expect(Object.keys(m.payload as object).sort()).toEqual(['c', 'h', 'r', 'u']);
+      expect(Object.keys(m.payload as object).sort()).toEqual(['c', 'h', 'r', 't', 'u']);
 
     if (isMobile)
       for (const line of [guest.getByText('Basma is home.'), host.getByText('Adam is here.')]) {
