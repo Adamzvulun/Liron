@@ -23,7 +23,7 @@ Today Your House is a painted picture with panels stacked over it: the wardrobe,
   - A wall piece hangs in 1 to 3 neighboring places on one wall (the shelf takes 3).
   - You use what hangs there from the first free square straight out from it, in the app and in `save_home`.
 - **The starter room.** Every player starts with the bed, the cupboard (column 13), the chest, the lantern, the rug, the shelf and the picture over the bed, a **writing desk** (the ledger) and a **letterbox** (the fellowship). A room saved earlier is never rewritten.
-- **The old view** (one vanishing point, 12 × 5, `projection.ts`) still draws the Market’s furniture pictures. Its screen files go with #1029’s next step.
+- **The Market** shows what is for your house with this view’s own walls, floor and pieces, on your walls and floor; “See it at home” has your figure in it (#1365). The old view (one vanishing point, 12 × 5, `projection.ts`) draws no screen; its files go with #1029’s next step.
 
 ### What you see
 

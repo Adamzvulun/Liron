@@ -51,8 +51,8 @@ A step he must do himself is checked against today's code and pages first, then 
 
 1. An issue says why, what, and done when; it stands alone. Branch from `dev`.
 2. For what players see, `tester` writes the journeys first.
-3. `builder` builds. The checks in [CI](../docs/process/CI.md#locally) pass. Then open the PR into `dev`, with `Closes #N`: GitHub runs the full unit tests there.
-4. A piece whose `check` is green on GitHub is reviewed first, then played once, on the commit that has the review's fixes. Several can be in review and play side by side, within the four, each in a clean worktree detached at its exact commit, which stays put until the verdicts are in. `reviewer` passes that exact commit; `tester` plays it if players see it. With several reviewers, their areas together cover every changed file, and all have answered before the merge.
+3. `builder` builds. Open the PR into `dev` as a [draft](../docs/process/CI.md#a-draft-runs-less-1393), with `Closes #N`. When the builder is done and the checks in [CI](../docs/process/CI.md#locally) pass, mark it ready: GitHub then runs everything.
+4. A ready piece whose `check` is green on GitHub is reviewed first, then played once, on the commit that has the review's fixes. Several can be in review and play side by side, within the four, each in a clean worktree detached at its exact commit, which stays put until the verdicts are in. `reviewer` passes that exact commit; `tester` plays it if players see it. With several reviewers, their areas together cover every changed file, and all have answered before the merge.
 5. `scripts/merge-when-green.sh` merges it; it refuses without the verdicts and green checks. Never work around it.
 6. Check in Vercel that the dev site took it, give Adam the link in your report, then update STATUS and the ask. Sessions can't open the dev site; the tester plays the same build locally.
 

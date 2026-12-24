@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Button } from '../ui/Button.tsx';
-import { guardPage } from '../player/useDialogFocus.ts';
+import { guardPage, guardTap } from '../player/useDialogFocus.ts';
 import { firstSeen, moveFocus, screenSpot } from '../ui/screenFocus.ts';
 import { useGuide } from './context.ts';
 import './guide.css';
@@ -36,7 +37,12 @@ export function FirstVisit({
       // After the action has had its click: the card gone at once would move what is under the
       // pointer before it is read (a tap on the corner room's floor).
       setTimeout(() => {
-        setClosed(true);
+        const { clientX, clientY } = e as MouseEvent;
+        const was = document.elementFromPoint(clientX, clientY);
+        flushSync(() => setClosed(true));
+        // The screen may reflow as the card goes (the house): then a double tap’s second presses
+        // nothing that moved under the finger. A key tapped twice, unmoved, is left alone.
+        if (document.elementFromPoint(clientX, clientY) !== was) guardTap();
         guide.mark(id);
       });
     };
@@ -59,6 +65,8 @@ export function FirstVisit({
           moveFocus(screenSpot() ?? firstSeen(card.current));
           // A held Enter doesn't follow where the focus went.
           guardPage();
+          // Nor does a double tap press what lay under the card.
+          guardTap();
           setClosed(true);
           guide.mark(id);
         }}

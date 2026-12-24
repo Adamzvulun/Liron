@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
-import { expect, expectCrash, press, test } from './fixtures.ts';
+import { expect, expectCrash, press, test, pastDoubleTap } from './fixtures.ts';
 import { friendCard, type Extras } from './fake-supabase.ts';
 import { box, player } from './square.ts';
 import { QUESTS_BUTTON } from './quests.ts';
@@ -73,6 +73,8 @@ test('the bar says the hall, the chapter and the next step, and Go opens it, the
   Object.assign(morse, { unlocked: 6, runs: 3 });
   await page.goBack();
   await expect(bar(page)).toContainText(KEY_STEP);
+  // The same spot again: a player has been to the hall and back, far longer than a double tap.
+  await pastDoubleTap(page);
   await goIn(page).click();
   await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
   await page.goBack();

@@ -146,3 +146,9 @@ export async function leftBeforeTheMiss(
   await page.waitForTimeout(500);
   expect(seen.loads).toBe(loads);
 }
+
+/** A player’s pause: a tap on the spot just tapped within half a second is a double tap’s second (#1194). */
+export async function pastDoubleTap(page: Page) {
+  const then = await page.evaluate(() => performance.now());
+  await page.waitForFunction((t) => performance.now() - t > 500, then);
+}
