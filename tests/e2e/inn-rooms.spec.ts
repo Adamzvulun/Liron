@@ -10,7 +10,7 @@ import {
   type ContentRow,
   type Extras,
 } from './fake-supabase.ts';
-import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
+import { ARABIC_ROAD, ARABIC_ROAD_CHAPTERS, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import finale from '../../content/arabic/finale.json' with { type: 'json' };
 import questline from '../../content/arabic/questline.json' with { type: 'json' };
@@ -709,18 +709,112 @@ test.describe('accessibility of the two rooms', () => {
   });
 });
 
-// The bar grows with its words and covers more of the room, so the road's longest step is drawn too.
-test('the longest next step covers no sign', async ({ page }) => {
+// The bar grows with its words and covers more of the room, so the road's longest step is drawn
+// too, under the longest chapter's name (#1013).
+test('the longest next step and chapter name are shown whole and cover no sign', async ({
+  page,
+}) => {
   const long = ARABIC_ROAD.reduce((a, s) => (s.invite.length > a.invite.length ? s : a));
-  await page.setViewportSize(
-    test.info().project.name === 'phone'
-      ? { width: 360, height: 640 }
-      : { width: 1366, height: 657 },
+  const chapter = ARABIC_ROAD_CHAPTERS.map((c) => `Chapter ${c.number}: ${c.title}`).reduce(
+    (a, b) => (b.length > a.length ? b : a),
   );
+  const sizes =
+    test.info().project.name === 'phone'
+      ? [
+          { width: 320, height: 640 },
+          { width: 360, height: 640 },
+        ]
+      : [{ width: 1366, height: 657 }];
+  await page.setViewportSize({ width: 360, height: 640 });
   await hall(page, atStep(long.id), WORD_ROWS);
   await expect(page.getByText(long.invite)).toBeVisible();
-  for (const room of [COURT, COMMON] as const) {
-    await tab(page, room).click();
-    await laidOut(page, `${room}: ${long.invite}`);
+  const name = page.locator('.hall-next__name');
+  await name.evaluate((el, words) => (el.textContent = words), chapter);
+  await expect(name).toHaveText(chapter);
+  for (const size of sizes) {
+    await page.setViewportSize(size);
+    for (const room of [COURT, COMMON] as const) {
+      await tab(page, room).click();
+      await laidOut(page, `${room} at ${size.width}: ${chapter}`);
+      expect(await name.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+      // A board can hang lower than its button's box, which is all laidOut() sees.
+      const under = await page.evaluate(() => {
+        const top = (document.querySelector('.hall-next') as Element).getBoundingClientRect().top;
+        return [...document.querySelectorAll('.hall-sign__board')]
+          .filter((el) => el.checkVisibility())
+          .map((el) => Math.round((el.getBoundingClientRect().bottom - top) * 10) / 10);
+      });
+      expect(under.length, `${room} at ${size.width}`).toBeGreaterThan(0);
+      expect(Math.max(...under), `${room} at ${size.width}: ${under}`).toBeLessThanOrEqual(0);
+    }
   }
+});
+
+// Found by looking at the whole (#1013), with the lamps lit and the finale’s sign on the gate.
+test.describe('the finale’s Courtyard', () => {
+  test('its sign has room for its words, and the chapter’s name a 44 px press', async ({
+    page,
+  }) => {
+    await hall(page, atStep('stranger-at-the-gate'));
+    for (const [width, height] of [
+      [360, 640],
+      [390, 844],
+      [412, 839],
+      [768, 1024],
+      [1024, 768],
+      [1280, 720],
+      [1920, 1080],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => document.fonts.ready);
+      // How close the words come to their board’s top or bottom, on the closest sign.
+      const room = await signs(page).evaluateAll((all) =>
+        Math.min(
+          ...all.map((el) => {
+            const box = (s: string) => (el.querySelector(s) as Element).getBoundingClientRect();
+            const board = box('.hall-sign__board');
+            return Math.min(
+              box('.hall-sign__title').top - board.top,
+              board.bottom - box('.hall-sign__note').bottom,
+            );
+          }),
+        ),
+      );
+      expect(room, `${width}`).toBeGreaterThanOrEqual(3);
+      const onCount = await signs(page).evaluateAll((all) => {
+        const c = (document.querySelector('.khan__count') as Element).getBoundingClientRect();
+        return all.filter((el) => {
+          const r = (el.querySelector('.hall-sign__board') as Element).getBoundingClientRect();
+          return r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom;
+        }).length;
+      });
+      expect(onCount, `${width}`).toBe(0);
+      const missed = await page.locator('.hall-next__chapter').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return [-21, 0, 21].filter(
+          (dy) =>
+            !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2 + dy)),
+        );
+      });
+      expect(missed, `${width}`).toEqual([]);
+    }
+  });
+
+  test('the signs follow the picture on the smallest windows', async ({ page }) => {
+    await hall(page, atStep('stranger-at-the-gate'));
+    await expect(cutouts(page)).not.toHaveCount(0);
+    for (const [width, height] of [
+      [320, 568],
+      [568, 320],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator('.hall-frame--flow')).toBeVisible();
+      const gap = await page.evaluate(() => {
+        const picture = document.querySelector('.hall-room > .place-picture') as Element;
+        const sign = document.querySelector('.hall-sign') as Element;
+        return sign.getBoundingClientRect().top - picture.getBoundingClientRect().bottom;
+      });
+      expect(gap, `${width}`).toBeLessThanOrEqual(12);
+    }
+  });
 });

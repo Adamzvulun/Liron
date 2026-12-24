@@ -43,7 +43,7 @@ export interface HallFrameProps {
     /** The room the step is in: the other room's tab gets the dot. */
     room?: string;
     icon: ReactNode;
-    /** The chapter's name: a press shows it in full, with its story if it has one. */
+    /** The chapter's name: a press opens its panel, with its story if it has one. */
     chapter: string;
     story?: ReactNode;
     line: ReactNode;
