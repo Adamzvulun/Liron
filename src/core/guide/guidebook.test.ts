@@ -150,7 +150,8 @@ describe('the Guidebook', () => {
     for (const s of subjects) {
       if (!s.guidebook) continue;
       const chapter = await s.guidebook();
-      expect(chapter.title).not.toBe('');
+      // The room at a page's foot is sized from the place, before the chapter comes (#977).
+      expect(chapter.title).toBe(`The ${s.place}`);
       expect(chapter.stations.length).toBeGreaterThan(0);
       for (const st of chapter.stations) expect(st.text).not.toBe('');
     }

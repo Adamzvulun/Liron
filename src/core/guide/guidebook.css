@@ -93,6 +93,7 @@
 .guidebook h1 {
   /* The focus outline hugs the word, clear of the ribbon. */
   width: fit-content;
+  max-width: 100%;
   font-size: var(--text-xl);
 }
 

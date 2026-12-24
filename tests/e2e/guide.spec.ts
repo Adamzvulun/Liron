@@ -641,7 +641,7 @@ test.describe('the Guidebook', () => {
       ['fellowship', 'Fellowship'],
       ['guild-arabic', 'Caravanserai'],
     ] as const) {
-      for (const width of [320, 360]) {
+      for (const width of [320, 360, 367, 375, 390]) {
         await page.setViewportSize({ width, height: 800 });
         await page.goto(`/guidebook?page=${id}`);
         const title = page.locator('#guidebook-page-title');
@@ -711,6 +711,9 @@ test.describe('the Guidebook', () => {
     await expect(contents.getByRole('heading', { name: 'The guilds' })).toHaveCount(0);
     await page.getByRole('link', { name: '← Back to the square' }).click();
     await expect(page).toHaveURL(/\/$/);
+    // Only the wait is checked: whether the guild then comes is the browser's choice. GitHub's
+    // Chromium keeps a failed download until a reload; a newer one asks again.
+    await page.unroute('**/assets/guide-*.js');
     await page.evaluate(() => {
       new MutationObserver(() => {
         if (document.querySelector('.guidebook__waiting')) document.body.dataset.waited = 'yes';
