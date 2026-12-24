@@ -21,7 +21,13 @@ export function glyphGrid(letter: string) {
   return gridFrom(g.getImageData(0, 0, PAD, PAD).data, PAD, PAD, GRID);
 }
 
-export function drawGlyph(g: CanvasRenderingContext2D, letter: string, color: string) {
+/** Fills the letter; given a line, draws only its outline, dashed if the line has a dash. */
+export function drawGlyph(
+  g: CanvasRenderingContext2D,
+  letter: string,
+  color: string,
+  line?: { width: number; dash?: number[] },
+) {
   g.font = FONT;
   // A word wider than the pad is drawn smaller, to fit (a letter always fits).
   const wide = g.measureText(letter).width;
@@ -34,5 +40,13 @@ export function drawGlyph(g: CanvasRenderingContext2D, letter: string, color: st
   const m = g.measureText(letter);
   const up = m.actualBoundingBoxAscent || PAD * 0.4;
   const down = m.actualBoundingBoxDescent || 0;
-  g.fillText(letter, PAD / 2, PAD / 2 + (up - down) / 2);
+  const y = PAD / 2 + (up - down) / 2;
+  if (!line) return g.fillText(letter, PAD / 2, y);
+  g.save();
+  g.strokeStyle = color;
+  g.lineWidth = line.width;
+  g.lineJoin = 'round';
+  g.setLineDash(line.dash ?? []);
+  g.strokeText(letter, PAD / 2, y);
+  g.restore();
 }
