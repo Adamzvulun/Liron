@@ -119,16 +119,25 @@ async function playShortRound(page: Page) {
   await sent;
 }
 
-/** What a guest of the house has, with one phrase of the Coach's due. */
+/**
+ * What a guest of the house has, with one phrase of the Coach's due. A second one comes due when
+ * the returned function is called.
+ */
 async function coachGuest(page: Page) {
-  const tip = { said: 'نعم أريد قهوة', better: 'آه بدّي قهوة', why: 'Formal.' };
-  const id = tipId(tip.better);
-  const chat = { name: 'Adam', told: {}, chats: 1, tips: [{ ...tip, id }] };
+  const tips = [
+    { said: 'نعم أريد قهوة', better: 'آه بدّي قهوة', why: 'Formal.' },
+    { said: 'شكرا', better: 'شكرًا كتير', why: 'Warmer.' },
+  ].map((tip) => ({ ...tip, id: tipId(tip.better) }));
+  const chat = { name: 'Adam', told: {}, chats: 1, tips };
   const state = { ...MORSE, lesson: 8, done: true, guest: true, ranks: ['guest'], chat };
   await signedIn(page, [], [], state, [pathWord(2, 'قهوة', 'coffee')]);
+  let due = tips[0]?.id;
   await page.route(`${FAKE_SUPABASE_URL}/rest/v1/review_cards*`, (route) =>
-    route.fulfill({ json: [{ item_id: id, due: '2026-01-01T00:00:00Z' }] }),
+    route.fulfill({ json: [{ item_id: due, due: '2026-01-01T00:00:00Z' }] }),
   );
+  return () => {
+    due = tips[1]?.id;
+  };
 }
 
 /** A Caravanserai round from the table's chat; returns once its save is on its way. */
@@ -502,7 +511,7 @@ test('“Try again” opens the innkeeper’s table after its sentences didn’t
   page.on('requestfinished', (r) => {
     if (r.url() === rpc('save_session')) received.push(session(r.postDataJSON()));
   });
-  await coachGuest(page);
+  const nextPhraseDue = await coachGuest(page);
   let saveDown = true;
   await page.route(rpc('save_session'), (route) => {
     tried.push(session(route.request().postDataJSON()));
@@ -525,6 +534,8 @@ test('“Try again” opens the innkeeper’s table after its sentences didn’t
   expect(await stayed(page)).toBe(true);
 
   saveDown = false;
+  // The phrase whose review waits isn't offered again (#1335): another has come due.
+  nextPhraseDue();
   await page.getByRole('button', { name: 'Sit and talk' }).click();
   await coachRound(page);
   // The round that was waiting, then the new one: each received once.
