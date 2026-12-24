@@ -685,26 +685,50 @@ const AT: Record<Stop, string[]> = {
   1600: ['market'],
 };
 
+// The browser’s own snap keeps a resized view on its stop before the app has measured it, and the
+// app ignores a scroll until it has. So note the size the view had when the app last placed it.
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => {
+    const native = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft') as {
+      set: (x: number) => void;
+    };
+    Object.defineProperty(Element.prototype, 'scrollLeft', {
+      ...native,
+      set(this: HTMLElement, x: number) {
+        native.set.call(this, x);
+        if (this.className === 'city__view')
+          this.dataset.placed = `${this.clientWidth}x${this.clientHeight}`;
+      },
+    });
+  }),
+);
+
 /** The stage x in the middle of the view, and the one that stop gives on this screen. */
 const where = (page: Page, stop: Stop) =>
-  page.evaluate((stop) => {
-    const view = document.querySelector('.city__view') as HTMLElement;
-    const stage = (document.querySelector('.city__stage') as Element).getBoundingClientRect();
-    const scale = stage.width / 1920;
-    const half = view.clientWidth / 2 / scale;
-    return {
-      // False for a moment after a turn: the view was measured before the dock was there.
-      scaled: Math.abs(stage.height - view.clientHeight) < 1,
-      off: Math.abs(
-        (view.getBoundingClientRect().x + view.clientWidth / 2 - stage.x) / scale -
-          Math.min(Math.max(stop, half), 1920 - half),
-      ),
-      left: Math.min(
-        Math.max(stop * scale - view.clientWidth / 2, 0),
-        view.scrollWidth - view.clientWidth,
-      ),
-    };
-  }, stop);
+  page.evaluate(
+    ([stop, width]) => {
+      const view = document.querySelector('.city__view') as HTMLElement;
+      const stage = (document.querySelector('.city__stage') as Element).getBoundingClientRect();
+      const scale = stage.width / 1920;
+      const half = view.clientWidth / 2 / scale;
+      return {
+        // False until the page has its new size and the app has placed the view at it.
+        scaled:
+          innerWidth === width &&
+          view.dataset.placed === `${view.clientWidth}x${view.clientHeight}` &&
+          Math.abs(stage.height - view.clientHeight) < 1,
+        off: Math.abs(
+          (view.getBoundingClientRect().x + view.clientWidth / 2 - stage.x) / scale -
+            Math.min(Math.max(stop, half), 1920 - half),
+        ),
+        left: Math.min(
+          Math.max(stop * scale - view.clientWidth / 2, 0),
+          view.scrollWidth - view.clientWidth,
+        ),
+      };
+    },
+    [stop, page.viewportSize()?.width] as const,
+  );
 const atStop = (page: Page, stop: Stop) =>
   expect
     .poll(
