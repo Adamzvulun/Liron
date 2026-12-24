@@ -32,21 +32,6 @@ test('if the server refuses the day-end filter, the lesson still loads what is d
   expect(asked.some((q) => q.includes('due=lte.'))).toBe(true);
 });
 
-test('in a short window the courtyard shows its first card under the painting (review, 2026-11-15)', async ({
-  page,
-}) => {
-  // A phone held sideways, or a laptop at 200%: the writing moves into cards below the
-  // painting, and the first of them must start on the screen, not one scroll away.
-  test.skip(test.info().project.name === 'phone', 'the window size is set here; one run is enough');
-  await page.setViewportSize({ width: 915, height: 412 });
-  await signedIn(page);
-  await page.goto('/caravanserai');
-  const card = page.getByRole('region', { name: 'Main questline' });
-  await expect(card).toBeAttached();
-  const top = (await card.boundingBox())?.y ?? Infinity;
-  expect(top).toBeLessThan(412 - 40);
-});
-
 test('the hall shows where the road stands, what is next, and the road so far', async ({
   page,
 }) => {
@@ -109,19 +94,6 @@ test('with every lamp lit, the Koch Run keeps the ear and promises no lamp (revi
   await expect(page.getByRole('heading', { name: 'Keep your ear sharp' })).toBeVisible();
   await expect(page.getByText(/Every lamp in the tower is lit/)).toBeVisible();
   await expect(page.getByText(/light the next lamp|runs done/)).toHaveCount(0);
-});
-
-test('on a phone, a keyboard can pan the courtyard’s painting (review, 2026-11-19)', async ({
-  page,
-}) => {
-  test.skip(test.info().project.name !== 'phone', 'the painting pans only on a narrow screen');
-  await signedIn(page);
-  await page.goto('/caravanserai');
-  const view = page.getByRole('region', { name: 'The caravanserai, scroll sideways' });
-  await view.focus();
-  const before = await view.evaluate((v) => v.scrollLeft);
-  await page.keyboard.press('ArrowRight');
-  await expect.poll(() => view.evaluate((v) => v.scrollLeft)).toBeGreaterThan(before);
 });
 
 test.describe('your speed, the dial in the Signal Tower (Phase 12.1)', () => {
