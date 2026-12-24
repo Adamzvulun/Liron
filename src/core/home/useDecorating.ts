@@ -128,8 +128,9 @@ export function useDecorating({
     }
     const no = refusal(at);
     if (no) {
-      // Refused: the square it was picked up by no longer stands for where it is.
-      setHeld({ ...held, at, cell: null });
+      // Refused elsewhere: the square it was picked up by no longer stands for where it is. Tried
+      // where it already was (the same object), it still does, so a second Enter doesn't move it.
+      setHeld({ ...held, at, cell: at === held.at ? held.cell : null });
       setSay(refusalText(no, ALL, where));
       return;
     }

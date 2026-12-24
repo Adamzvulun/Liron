@@ -75,7 +75,6 @@ const onWall = (page: Page, name: string) =>
     .and(page.locator(':not([data-cell])'));
 const ELSEWHERE =
   'The clock goes on the wall. Tap a marked place, or use the arrow keys and Enter.';
-const PREVIEW = /preview|nothing[^.]*saved|(\bnot\b|n[’']t)[^.]{0,20}\bsaved?\b/i;
 
 /** The room is all in: every piece this build knows. */
 async function furnished(page: Page, layout: Layout) {
@@ -100,9 +99,25 @@ async function enter(page: Page) {
   await expect(diamonds(page)).toHaveCount(COLS * ROWS);
 }
 
+/** Straight in, where the way in isn't what's tested: then every picture must decode. */
 async function decorate(page: Page, layout: Layout = STARTER, extras: Extras = {}) {
-  await open(page, layout, extras);
-  await enter(page);
+  await signedIn(page, [], [], null, [], { owned: OWNED, home: layout, ...extras });
+  await page.goto('/house?view=corner');
+  // It waits for the button, which comes once the room and the roof are read.
+  await button(page, 'Decorate').click();
+  await expect(diamonds(page)).toHaveCount(COLS * ROWS);
+  const pictures = scene(page).locator('image[data-piece]');
+  await expect(pictures).toHaveCount(layout.pieces.filter((p) => DEFS.has(p.id)).length);
+  for (const p of layout.pieces) await expect(piece(page, p.id)).toBeVisible();
+  await scene(page).evaluate((svg) =>
+    Promise.all(
+      [...svg.querySelectorAll('image')].map((el) => {
+        const image = new Image();
+        image.src = el.getAttribute('href') ?? '';
+        return image.decode();
+      }),
+    ),
+  );
 }
 
 /** Every save the page sends: this view must send none. */
@@ -222,6 +237,22 @@ async function drag(page: Page, mobile: boolean, dx: number, dy: number) {
   await cdp.detach();
 }
 
+/** A thrown view glides: waits until it has stood still for six frames. */
+const atRest = (page: Page) =>
+  editing(page).evaluate(
+    (el) =>
+      new Promise<void>((done) => {
+        let [last, still] = ['', 0];
+        const look = () => {
+          const now = `${el.scrollLeft},${el.scrollTop}`;
+          [last, still] = [now, now === last ? still + 1 : 0];
+          if (still < 6) requestAnimationFrame(look);
+          else done();
+        };
+        look();
+      }),
+  );
+
 /** Moves the view until a point of the stage can be tapped, and says where it is on screen. */
 async function show(page: Page, mobile: boolean, point: readonly [number, number]) {
   for (let i = 0; i < 20; i++) {
@@ -236,8 +267,7 @@ async function show(page: Page, mobile: boolean, point: readonly [number, number
       most(size.width / 2 - xy[0], size.width),
       most(size.height * 0.4 - xy[1], size.height),
     );
-    // A thrown view glides: let it come to rest.
-    await page.waitForTimeout(150);
+    await atRest(page);
   }
   throw new Error(`the view can’t be moved to ${point.join(',')}`);
 }
@@ -408,7 +438,6 @@ test.describe('the way in and back', () => {
     for (const leave of ['Done', 'Cancel', 'Done']) {
       await enter(page);
       await focusKept(page);
-      await expect(page.getByText(PREVIEW).first()).toBeVisible();
       await expect(
         page.getByText('This is a preview: changes here aren’t saved yet.', { exact: true }),
       ).toBeVisible();
@@ -557,7 +586,9 @@ test.describe('the way in and back', () => {
     await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
     await page.goto('/house?view=corner');
     await furnished(page, STARTER);
-    await expect(page.getByText(/can’t be decorated/)).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText(
+      'Your room couldn’t be read, so this one is plain and can’t be decorated.',
+    );
     await expect(button(page, 'Decorate')).toHaveCount(0);
   });
 });
@@ -1172,15 +1203,6 @@ test.describe('what the review found', () => {
     await expect(page.getByRole('button', { name: /^Left wall/ })).toHaveCount(0);
   });
 
-  test('a room that couldn’t be read says the one shown is a plain one', async ({ page }) => {
-    await signedIn(page);
-    await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
-    await page.goto('/house?view=corner');
-    await expect(page.getByRole('alert')).toContainText(
-      'Your room couldn’t be read, so this one is plain and can’t be decorated.',
-    );
-  });
-
   const LOST =
     'The room’s pictures couldn’t be loaded. Check your connection. Reloading clears this preview.';
   for (const [what, file, owned, choose] of [
@@ -1262,5 +1284,47 @@ test.describe('what the review found', () => {
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Enter');
     await expect(said(page, 'The lantern already hangs there.')).toBeVisible();
+  });
+
+  // Held by a back square, a press on the focused diamond would put the piece's front row there.
+  for (const [id, back, keys, refused, stays, on] of [
+    ['home:bed', [0, 0], ['ArrowDown'], 'That would block the door.', [0, 1], [1, 1]],
+    [
+      'home:chest',
+      [9, 3],
+      Array<string>(7).fill('ArrowLeft'),
+      'The travel chest would stand on the bed.',
+      [2, 3],
+      [3, 3],
+    ],
+  ] as const) {
+    test(`Enter twice on a refused spot leaves the ${DEFS.get(id)?.name} where it is`, async ({
+      page,
+    }) => {
+      await decorate(page);
+      await keyTo(page, [...back]);
+      await page.keyboard.press('Enter');
+      await expect(said(page, holding(DEFS.get(id)?.name ?? id))).toBeVisible();
+      for (const key of keys) await page.keyboard.press(key);
+      for (let i = 0; i < 2; i++) {
+        await page.keyboard.press('Enter');
+        await expect(said(page, refused)).toBeVisible();
+        await expect(button(page, 'Put it back')).toBeVisible();
+        await stands(page, id, [...stays]);
+      }
+      await page.keyboard.press('ArrowRight');
+      await stands(page, id, [...on]);
+    });
+  }
+
+  test('a wall piece hangs by Enter on the diamond under its place', async ({ page }) => {
+    await decorate(page, BARE);
+    await tabTo(page, button(page, 'Pick up the clock'));
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    await tabTo(page, diamond(page, [0, 2]));
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'Set down the clock.')).toBeVisible();
+    await hangs(page, 'home-clock', 0);
   });
 });
