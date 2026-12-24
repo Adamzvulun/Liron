@@ -5,10 +5,11 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
   test('is locked until the Gatekeeper is passed', async ({ page }) => {
     await signedIn(page, []);
     await page.goto('/signal-tower');
-    await expect(
-      page.getByText('Opens at step 11 · The Logbook’s Words').filter({ visible: true }),
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: /Codebook/ })).toHaveCount(0);
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
+    await page.getByRole('button', { name: /^Codebook.*not open yet$/ }).click();
+    const why = page.getByRole('dialog', { name: 'Codebook' });
+    await expect(why.getByText('Opens at step 11 · The Logbook’s Words')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'The Codebook' })).toHaveCount(0);
   });
 
   test('a letter and Enter in the same moment still answer (found under load, 2026-11-23)', async ({
@@ -17,6 +18,7 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
     test.setTimeout(60_000);
     await signedIn(page, [], [], { unlocked: 9, met: [...'KMURESNAP'], trials: [1] });
     await page.goto('/signal-tower?run=short');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await page
       .getByRole('button', { name: /Codebook/ })
       .first()
@@ -39,6 +41,7 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
     await signedIn(page, [], calls, { unlocked: 9, met: [...'KMURESNAP'], trials: [1] });
     // run=short: a round of 3 words instead of 10.
     await page.goto('/signal-tower?run=short');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await page
       .getByRole('button', { name: /Codebook/ })
       .first()
@@ -84,6 +87,7 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
     test.setTimeout(60_000);
     await signedIn(page, [], [], { unlocked: 9, met: [...'KMURESNAP'], trials: [1] });
     await page.goto('/signal-tower?run=short');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await page
       .getByRole('button', { name: /Codebook/ })
       .first()

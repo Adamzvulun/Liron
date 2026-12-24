@@ -208,6 +208,7 @@ const readGifts = together ? () => together.gifts() : undefined;
  */
 const readHome = (where: RoomId) => store?.home(where) ?? Promise.resolve(null);
 const readHeld = () => store?.homeHeld() ?? Promise.resolve([]);
+const readNotes = fellowship ? () => fellowship.notes() : undefined;
 const saveHome = (layout: Layout, where: RoomId) =>
   store ? store.saveHome(layout, where) : Promise.reject(new Error('not signed in'));
 
@@ -709,6 +710,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     whoSpeaks({ ...wanting, spokenThisVisit: false }),
   );
   const voice = whoSpeaks({ ...wanting, spokenThisVisit });
+  // One at a time: the level-up first, then the daily goal. Every page that shows it returns
+  // `<>{page}{celebrations}</>`, so it stays mounted when the page changes under it: a copy
+  // mounted anew loses a press already begun.
   const celebrations = state.levelUp ? (
     <LevelUp award={state.levelUp} onDone={player.dismissLevelUp} />
   ) : (
@@ -768,7 +772,53 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       </>
     );
   }
-  // Your House from the corner (#1015), look only, until it takes the house's place (#1029).
+  /** What opens over a room of Your House, in either view of it. */
+  const housePanels = (profile: NonNullable<typeof state.profile>) => ({
+    wardrobe: (
+      <Wardrobe
+        look={profile.avatar}
+        owned={profile.owned}
+        samples={profile.sample?.gear}
+        name={profile.displayName}
+        onSave={player.setAvatar}
+      />
+    ),
+    ledger: today && (
+      <Ledger
+        onLoad={readLedger}
+        roads={roads}
+        check={
+          <Suspense fallback={null}>
+            <MilestoneCheck
+              subjects={subjects.flatMap((info) => {
+                const api = apis.get(info.id);
+                const started = roads.find((r) => r.subject === info.id)?.started;
+                return info.milestone && api && started ? [{ info, api }] : [];
+              })}
+              onSave={saveCheck}
+            />
+          </Suspense>
+        }
+      />
+    ),
+    trophies: (
+      <AchievementWall
+        mine={state.achievements}
+        title={profile.title}
+        onLoad={player.loadAchievements}
+        onWear={player.setTitle}
+      />
+    ),
+    fellowship: fellowship && (
+      <Fellowship
+        source={fellowship}
+        gifts={readGifts}
+        today={today}
+        named={profile.displayName.trim() !== ''}
+      />
+    ),
+  });
+  // Your House from the corner (#1015), until it takes the house's place (#1029).
   // While the profile is on its way it waits, so the old house isn't shown first; if the records
   // can't be read, the old house says so.
   if (
@@ -786,7 +836,17 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
         <PlaceBoundary key="corner">
           <Suspense fallback={opening('code')}>
             {state.profile ? (
-              <CornerRoom onLoad={readHome} look={state.profile.avatar} />
+              <GuideContext.Provider value={memory}>
+                <CornerRoom
+                  onLoad={readHome}
+                  look={state.profile.avatar}
+                  panels={housePanels(state.profile)}
+                  onHeld={readHeld}
+                  onNotes={readNotes}
+                  onTrophies={player.loadAchievements}
+                  trophies={state.achievements?.achievements.some((a) => a.earnedAt !== null)}
+                />
+              </GuideContext.Provider>
             ) : (
               opening('answer')
             )}
@@ -928,51 +988,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     company={company}
                     owned={state.profile.owned}
                     look={state.profile.avatar}
-                    panels={{
-                      wardrobe: (
-                        <Wardrobe
-                          look={state.profile.avatar}
-                          owned={state.profile.owned}
-                          samples={state.profile.sample?.gear}
-                          name={state.profile.displayName}
-                          onSave={player.setAvatar}
-                        />
-                      ),
-                      ledger: today && (
-                        <Ledger
-                          onLoad={readLedger}
-                          roads={roads}
-                          check={
-                            <Suspense fallback={null}>
-                              <MilestoneCheck
-                                subjects={subjects.flatMap((info) => {
-                                  const api = apis.get(info.id);
-                                  const started = roads.find((r) => r.subject === info.id)?.started;
-                                  return info.milestone && api && started ? [{ info, api }] : [];
-                                })}
-                                onSave={saveCheck}
-                              />
-                            </Suspense>
-                          }
-                        />
-                      ),
-                      trophies: (
-                        <AchievementWall
-                          mine={state.achievements}
-                          title={state.profile.title}
-                          onLoad={player.loadAchievements}
-                          onWear={player.setTitle}
-                        />
-                      ),
-                      fellowship: fellowship && (
-                        <Fellowship
-                          source={fellowship}
-                          gifts={readGifts}
-                          today={today}
-                          named={state.profile.displayName.trim() !== ''}
-                        />
-                      ),
-                    }}
+                    panels={housePanels(state.profile)}
                   />
                 </Suspense>
               )}
@@ -1042,7 +1058,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     );
   }
   if (path !== '/' && path !== ADMIN_PATH) return <Lost />;
-  return (
+  const square = (
     <City
       subjects={subjects}
       look={state.profile?.avatar}
@@ -1089,8 +1105,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
         />
         <Announcement client={supabase ?? null} />
       </div>
-      {/* One celebration at a time: the level-up first, then the daily goal. */}
-      {voice === 'celebration' && celebrations}
       {voice === 'guide' && (
         <QuietBoundary>
           <Suspense fallback={null}>
@@ -1124,6 +1138,12 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
         </Suspense>
       )}
     </City>
+  );
+  return (
+    <>
+      {square}
+      {celebrations}
+    </>
   );
 }
 
