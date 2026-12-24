@@ -105,7 +105,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
       </p>
     );
   if (!progress || !all || !set) return <p className="arabic__loading">Brewing the coffee…</p>;
-  if (!phrases.length) return <NoDeck what="phrases" />;
+  if (!phrases.length) return <NoDeck what="phrases" label="Coffee corner" />;
 
   const pool = all.flat();
   const begin = (now: number) => {

@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type KeyboardEvent as PressEvent } from 'react';
+import { isLost, moveFocus, screenSpot } from '../ui/screenFocus.ts';
 
 const FOCUSABLE =
   'button:not([disabled]), a[href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -46,6 +47,38 @@ function pageUp(e: KeyboardEvent) {
   if (e.key !== ' ' || !spaceHeldBack) return;
   e.preventDefault();
   spaceHeldBack = false;
+}
+
+/** After a dialog closed: the press that closed it, doubled, takes nothing on the page. */
+function guardPage() {
+  changedAt = now();
+  // Added once however many close: the same functions.
+  document.addEventListener('keydown', pageDown);
+  document.addEventListener('keyup', pageUp);
+}
+
+/**
+ * For a dialog that keeps its own focus (the Keeper's sheet): the same guard against a held or
+ * doubled Enter or Space, as it opens and as it shuts. Put these on the dialog's element.
+ */
+export function useDoublePress() {
+  useEffect(() => {
+    changedAt = now();
+    return guardPage;
+  }, []);
+  return {
+    onKeyDown(e: PressEvent) {
+      heard = e.key;
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (again(e.nativeEvent) && e.target instanceof Element && e.target.closest('button, a')) {
+        e.preventDefault();
+        changedAt = now();
+      }
+    },
+    onPointerDown() {
+      heard = '';
+    },
+  };
 }
 
 /**
@@ -203,14 +236,11 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       document.removeEventListener('pointerup', release, true);
       document.removeEventListener('pointercancel', release, true);
       changed.disconnect();
-      changedAt = now();
-      // Added once however many close: the same functions.
-      document.addEventListener('keydown', pageDown);
-      document.addEventListener('keyup', pageUp);
-      // The button that opened it may be gone with what it did (a chest opened, a round over):
-      // then the page's title, where a new page's focus starts too.
-      if (before?.isConnected && before !== document.body) before.focus();
-      else document.querySelector<HTMLElement>('h1[tabindex]')?.focus({ preventScroll: true });
+      guardPage();
+      // The button that opened it may be gone with what it did (a chest opened, a round over),
+      // or only a hidden title had the focus: then this screen's own place, else the page's title.
+      if (before?.isConnected && !isLost(before)) before.focus();
+      else moveFocus(screenSpot() ?? document.querySelector('h1[tabindex]'));
     };
   }, []);
   return ref;

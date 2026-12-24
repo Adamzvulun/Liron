@@ -609,3 +609,25 @@ test('after a click on its words, the Keeper’s room still hears Escape and Tab
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
 });
+
+for (const key of ['Enter', 'Space']) {
+  test(`a doubled ${key} neither shuts the Keeper’s room nor opens it again`, async ({ page }) => {
+    await signedIn(page);
+    for (const rpc of ['is_admin', 'admin_listed'])
+      await page.route(`**/rest/v1/rpc/${rpc}`, (route) => route.fulfill({ json: true }));
+    await page.goto('/');
+    const button = page.getByRole('button', { name: 'Keeper’s room' });
+    const sheet = page.getByRole('dialog', { name: 'Keeper’s room' });
+    const twice = async () => {
+      await page.keyboard.press(key);
+      await page.keyboard.press(key);
+      await settle(page);
+    };
+    await button.focus();
+    await twice();
+    await expect(sheet).toBeVisible();
+    await twice(); // on Close
+    await expect(sheet).toHaveCount(0);
+    await expect(button).toBeFocused();
+  });
+}

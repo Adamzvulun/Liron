@@ -92,6 +92,7 @@ export function Courtyard({
   room,
   onRoom,
   onOpen,
+  from,
   firstVisit,
 }: {
   api: SubjectApi;
@@ -99,6 +100,8 @@ export function Courtyard({
   room: RoomId | null;
   onRoom: (room: RoomId) => void;
   onOpen: (door: CourtyardDoor) => void;
+  /** The sign of the station just left. */
+  from?: string;
   /** Comes with the hall, not before it, so it is placed once and never moves. */
   firstVisit?: ReactNode;
 }) {
@@ -333,6 +336,7 @@ export function Courtyard({
           room ?? (tableTrial ? 'common' : quest.trialReady ? 'court' : roomOf(nowDoor)) ?? 'court'
         }
         onRoom={(id) => onRoom(id as RoomId)}
+        from={from}
         rank={{ name: here.rank.name, panel: standing }}
         next={{
           room: roomOf(nowDoor),

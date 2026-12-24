@@ -1,0 +1,287 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
+import { GREETINGS, signedIn } from './fake-supabase.ts';
+
+// Where the focus goes in the halls (#1194 B): a keyboard or screen-reader player keeps their
+// place. A screen's title is its card's heading: the hall's own h1 is hidden on a phone.
+
+const sign = (page: Page, name: string | RegExp) =>
+  page.getByRole('tabpanel').getByRole('button', {
+    name: typeof name === 'string' ? new RegExp(`^${name}`) : name,
+  });
+const tab = (page: Page, room: string) => page.getByRole('tab', { name: new RegExp(`^${room}`) });
+const title = (page: Page, name: string) =>
+  page.getByRole('heading', { level: 2, name, exact: true });
+const goButton = (page: Page) => page.getByRole('button', { name: 'Go', exact: true });
+/** A station's way back to its hall. */
+const wayBack = (page: Page) => page.getByRole('button', { name: /^← (Tower hall|Caravanserai)$/ });
+
+async function press(page: Page, on: Locator) {
+  await on.focus();
+  await page.keyboard.press('Enter');
+}
+
+/** Focused, and on the screen: a real box inside the window, with nothing over its middle. */
+async function focusedInSight(target: Locator) {
+  await expect(target).toBeFocused();
+  await expect
+    .poll(() =>
+      target.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        const inWindow =
+          r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
+        const onTop = e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        return r.width > 20 && r.height > 20 && inWindow && onTop;
+      }),
+    )
+    .toBe(true);
+}
+
+const TOWER = { unlocked: 3, met: ['K', 'M', 'U'] };
+/** Lesson 1's letters met: Go opens the coffee corner, in the Common room. */
+const INN = {
+  lesson: 1,
+  sessions: 1,
+  met: ['letter:alef', 'letter:beh', 'letter:teh', 'letter:noon', 'letter:yeh'],
+};
+
+test('the tower by key: a station’s title on the way in, its sign on the way back', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], TOWER);
+  await page.goto('/signal-tower');
+
+  await press(page, sign(page, 'Instant Recognition'));
+  await focusedInSight(title(page, 'Instant Recognition'));
+  // A slow line back: the focus goes to the sign once the hall has loaded.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  const progress = '**/rest/v1/subject_progress?*';
+  await page.route(progress, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await press(page, wayBack(page));
+  await expect(page.getByText('Lighting the lamps…')).toBeVisible();
+  answer();
+  await focusedInSight(sign(page, 'Instant Recognition'));
+  await page.unroute(progress);
+
+  // The other room's station leads back into that room.
+  await tab(page, 'Lamp room').click();
+  await press(page, sign(page, 'Sending'));
+  await focusedInSight(title(page, 'Send with your own hand'));
+  await press(page, wayBack(page));
+  await focusedInSight(sign(page, 'Sending'));
+
+  // Go, from the other room: back to the sign of what it opened, not to Go.
+  await press(page, goButton(page));
+  await focusedInSight(title(page, 'Add U'));
+  await press(page, wayBack(page));
+  await focusedInSight(sign(page, 'Lessons'));
+});
+
+test('the Caravanserai by key: a station’s title on the way in, its sign on the way back', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], INN, GREETINGS);
+  await page.goto('/caravanserai');
+
+  await press(page, goButton(page));
+  await focusedInSight(title(page, 'At the door'));
+  await press(page, wayBack(page));
+  await focusedInSight(sign(page, 'Coffee corner'));
+
+  await tab(page, 'Courtyard').click();
+  for (let again = 0; again < 2; again++) {
+    await press(page, sign(page, 'The echo well'));
+    await focusedInSight(title(page, 'ḥ or h'));
+    await press(page, wayBack(page));
+    await focusedInSight(sign(page, 'The echo well'));
+  }
+});
+
+test('a station opened by its address leads back to its sign, on a short screen too', async ({
+  page,
+}) => {
+  // A phone on its side: the hall scrolls, so the sign has to be brought into sight.
+  await page.setViewportSize({ width: 740, height: 360 });
+  await signedIn(page, [], [], TOWER);
+  await page.goto('/signal-tower?open=koch');
+  await expect(title(page, 'Add U')).toBeVisible();
+  await press(page, wayBack(page));
+  await focusedInSight(sign(page, 'Lessons'));
+
+  await signedIn(page, [], [], INN, GREETINGS);
+  await page.goto('/caravanserai?open=echo');
+  await expect(title(page, 'ḥ or h')).toBeVisible();
+  await press(page, wayBack(page));
+  // The next step is in the other room: this is the station's own.
+  await focusedInSight(sign(page, 'The echo well'));
+});
+
+for (const hall of [
+  {
+    name: 'Signal Tower',
+    url: '/signal-tower',
+    state: TOWER,
+    room: 'Ground floor',
+    card: 'card:morse:recognition',
+    open: 'recognition',
+    station: 'Instant Recognition',
+    heading: 'Instant Recognition',
+  },
+  {
+    name: 'Caravanserai',
+    url: '/caravanserai',
+    state: INN,
+    room: 'Common room',
+    card: 'card:arabic:well',
+    open: 'echo',
+    station: 'The echo well',
+    heading: 'ḥ or h',
+  },
+]) {
+  test(`${hall.name}: after “Got it” by key, the focus is on the room, or the station’s title`, async ({
+    page,
+  }) => {
+    // A player new to the guide: every first-visit card still waits.
+    await signedIn(page, [], [], hall.state, GREETINGS, { guideSeen: ['welcome'] });
+    await page.goto(hall.url);
+    await expect(sign(page, /./).first()).toBeVisible();
+    const gotIt = page.getByRole('button', { name: 'Got it' });
+    await press(page, gotIt);
+    await expect(gotIt).toHaveCount(0);
+    await focusedInSight(tab(page, hall.room));
+
+    await page.goto(`${hall.url}?open=${hall.open}`);
+    await expect(title(page, hall.heading)).toBeVisible();
+    await expect(page.getByRole('region', { name: `About ${hall.station}` })).toBeVisible();
+    await press(page, gotIt);
+    await expect(gotIt).toHaveCount(0);
+    await focusedInSight(title(page, hall.heading));
+  });
+}
+
+test('a tower trial just passed: the rank taken by key leaves the focus on the room', async ({
+  page,
+}) => {
+  const all = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
+  const lastTrial = { unlocked: 41, met: all, trials: [1, 2, 3, 4] };
+  await signedIn(page, [], [], lastTrial);
+  await page.goto('/signal-tower');
+  await press(page, sign(page, /^Face /));
+  await expect(page.getByRole('button', { name: 'Face the trial' })).toBeVisible();
+
+  // Passed, as far as the hall can tell: the gate's sign is gone and a rank is due.
+  await signedIn(page, [], [], { ...lastTrial, trials: [1, 2, 3, 4, 5] });
+  await page.route('**/rpc/save_session', (route) => route.fulfill({ status: 500, json: {} }), {
+    times: 1,
+  });
+  await press(page, wayBack(page));
+  const card = page.getByRole('dialog', { name: 'Listener' });
+  const take = card.getByRole('button', { name: 'Take the rank' });
+  await expect(take).toBeFocused();
+  // A card takes no Enter in its first moment, so press until it does.
+  const pressUntil = (answered: () => Promise<void>) =>
+    expect(async () => {
+      await page.keyboard.press('Enter');
+      await answered();
+    }).toPass({ intervals: [500] });
+  // A save that fails keeps the card, and a second go works.
+  await pressUntil(() => expect(card.getByRole('alert')).toBeVisible({ timeout: 1000 }));
+  await expect(take).toBeFocused();
+  await pressUntil(() => expect(card).toHaveCount(0, { timeout: 1000 }));
+  await expect(sign(page, /^Face /)).toHaveCount(0);
+  await focusedInSight(tab(page, 'Ground floor'));
+});
+
+test('the Caravanserai’s rank put off with Escape leaves the focus where it can be seen', async ({
+  page,
+}) => {
+  const card = page.getByRole('dialog', { name: 'Guest' });
+  const putOff = async () => {
+    await expect(card.getByRole('button', { name: 'Take the rank' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+  };
+  const waiting = { lesson: 8, done: true };
+  const due = { ...waiting, guest: true };
+
+  // On the way in, only the hidden title had the focus.
+  await signedIn(page, [], [], due);
+  await page.goto('/caravanserai');
+  await putOff();
+  await focusedInSight(page.getByRole('tab', { selected: true }));
+
+  // Back from the gate's trial, passed: its sign is gone.
+  await signedIn(page, [], [], waiting);
+  await page.goto('/caravanserai');
+  await press(page, sign(page, /^(Read )?The Painted Sign/));
+  await expect(wayBack(page)).toBeVisible();
+  await signedIn(page, [], [], due);
+  await press(page, wayBack(page));
+  await putOff();
+  await focusedInSight(tab(page, 'Courtyard'));
+
+  // Back from a station whose sign is still there: the card gives the focus to it.
+  await signedIn(page, [], [], waiting);
+  await page.goto('/caravanserai');
+  await press(page, sign(page, 'The scribe’s table'));
+  await expect(wayBack(page)).toBeVisible();
+  await signedIn(page, [], [], due);
+  await press(page, wayBack(page));
+  await putOff();
+  await focusedInSight(sign(page, 'The scribe’s table'));
+});
+
+test('what stays: the hall’s title on arrival, a first press’s own focus, no ring for a mouse', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], TOWER, [], { guideSeen: ['welcome'] });
+  await page.goto('/');
+  await page.getByRole('link', { name: /^Signal Tower: / }).press('Enter');
+  const hallTitle = page.getByRole('heading', { level: 1, name: 'Signal Tower' });
+  await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
+  await expect(hallTitle).toBeFocused();
+
+  const card = page.getByRole('region', { name: 'About The Signal Tower' });
+  await expect(card).toBeVisible();
+  await press(page, tab(page, 'Lamp room'));
+  await expect(card).toHaveCount(0);
+  await expect(tab(page, 'Lamp room')).toBeFocused();
+
+  // By mouse, on a short screen: Go and back draws no ring and scrolls nothing.
+  await page.setViewportSize({ width: 740, height: 360 });
+  await signedIn(page, [], [], TOWER);
+  await page.goto('/signal-tower');
+  const quiet = () =>
+    page.evaluate(() => ({
+      ring: !!document.activeElement?.matches(':focus-visible'),
+      scrolled: [...document.querySelectorAll('*')]
+        .filter((e) => e.scrollTop > 0 || e.scrollLeft > 0)
+        .map((e) => `${e.tagName} ${e.className}`),
+    }));
+  await goButton(page).click();
+  await expect(title(page, 'Add U')).toBeVisible();
+  expect(await quiet()).toEqual({ ring: false, scrolled: [] });
+  await wayBack(page).click();
+  await expect(sign(page, 'Lessons')).toBeVisible();
+  expect(await quiet()).toEqual({ ring: false, scrolled: [] });
+});
+
+test('a station with nothing to do yet takes the focus on its named card', async ({ page }) => {
+  await signedIn(page, [], [], { lesson: 1 }, GREETINGS);
+  await page.goto('/caravanserai');
+  for (const [name, role] of [
+    ['The slate', 'region'],
+    // With no deck for this account, the card is the status line that says so.
+    ['The fountain', 'status'],
+  ] as const) {
+    await tab(page, 'Courtyard').click();
+    await press(page, sign(page, name));
+    await focusedInSight(page.getByRole(role, { name }));
+    await press(page, wayBack(page));
+    await focusedInSight(sign(page, name));
+  }
+});
