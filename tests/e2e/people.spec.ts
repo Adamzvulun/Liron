@@ -10,7 +10,7 @@ import { FAKE_SUPABASE_URL, friendCard, signedIn, STALL, type Extras } from './f
 // - `[data-part="head"]` inside a drawn figure's <svg> (figure.ts writes it today);
 // - to add in figure.ts: `data-wear="<gear id>"` on a <g> around each worn piece's shapes, in every
 //   layer it is drawn in, the pet included (`paintFigure` and `paintPet`);
-// - kept as they are: the classes wardrobe__figure, wardrobe__option, market__figure,
+// - kept as they are: the classes wardrobe__figure, wardrobe__option,
 //   fellowship__face, room__avatar, room__host, room__pet, corner__scene, guide__face, hud__face,
 //   city__friend, and the accessible names of what wraps a person;
 // - the shapes stay one file each, built as assets/<name>-<hash>.json.
@@ -341,16 +341,17 @@ test.describe('the new people everywhere (#1039)', () => {
     }
   });
 
-  test('in the Market each thing to wear is shown on the new figure', async ({ page }) => {
+  test('in the Market each thing to wear is drawn from the new figure’s pieces', async ({
+    page,
+  }) => {
     const errors = consoleErrors(page);
     await open(page);
     await page.goto('/market');
-    const figures = page.locator('.market__figure');
-    const gear = STALL.filter((w) => w.kind === 'gear');
-    await expect(figures).toHaveCount(gear.length + STALL.filter((w) => w.kind === 'color').length);
-    for (const figure of await figures.all()) await expect(head(figure)).toBeVisible();
-    for (const w of gear)
-      await expect(page.locator(`.market__figure [data-wear="${w.id}"]`).first()).toBeAttached();
+    for (const w of STALL.filter((w) => w.kind === 'gear'))
+      await expect(
+        page.locator(`.market__thing[data-ware="${w.id}"] [data-wear="${w.id}"]`),
+      ).toBeAttached();
+    await expect(page.locator('.market__ware [data-part="head"]')).toHaveCount(0);
     await tidy(page);
     expect(errors).toEqual([]);
   });
