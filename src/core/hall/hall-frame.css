@@ -465,6 +465,11 @@ button.hall-sign:active {
 
 /* High contrast keeps drawn borders as they are and paints over backgrounds. */
 @media (forced-colors: active) {
+  /* A tab's 6px sides would be two black bars: a thin edge all around instead, in the same room. */
+  .btn.hall-switch__tab {
+    border-image: linear-gradient(ButtonBorder 0 0) 1 / 2px;
+  }
+
   .hall-sign__board {
     border: 2px solid CanvasText;
     border-image: none;

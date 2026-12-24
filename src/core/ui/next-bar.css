@@ -292,11 +292,10 @@
   overflow-y: auto;
 }
 
+/* With no board yet, high contrast would turn the frame's clear room into a solid bar (#1217). */
 @media (forced-colors: active) {
-  .square-next {
-    border: 2px solid CanvasText;
-    border-image-source: none;
-    background: var(--board);
+  .city .square-next:not(.is-in) {
+    border-color: Canvas;
   }
 }
 

@@ -358,7 +358,7 @@ for (const scheme of ['light', 'dark'] as const) {
       stands(`${scheme} recognition right from waiting`, fill, waiting);
       stands(`${scheme} recognition lamp on the wall`, fill, wall);
       // Neither the painted wall nor the glow is left around it.
-      await expect(page.locator('.ir__stage')).toHaveCSS('border-image-source', 'none');
+      await expect(page.locator('.ir__stage')).toHaveCSS('border-image-source', /gradient/);
       await expect(lamp).toHaveCSS('box-shadow', 'none');
     });
   });
@@ -378,9 +378,80 @@ test('a dialog’s board is drawn in the system’s colors', async ({ page }) =>
     const c = getComputedStyle(e);
     return { art: c.borderImageSource, board: c.backgroundColor, canvas };
   });
-  expect(drawn.art).toBe('none');
+  expect(drawn.art).toContain('gradient');
   expect(drawn.board).toBe(drawn.canvas);
 });
+
+// #1217: how a board is drawn, and the room its frame and padding leave the words.
+const boardLook = (board: Locator) =>
+  board.evaluate((e) => {
+    const probe = e.appendChild(document.createElement('i'));
+    probe.style.background = 'Canvas';
+    const canvas = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const c = getComputedStyle(e);
+    const sides = ['Top', 'Right', 'Bottom', 'Left'] as const;
+    return {
+      system:
+        c.borderImageSource.includes('gradient') &&
+        c.borderImageWidth === '2px' &&
+        c.backgroundColor === canvas,
+      room: sides.map((s) => [c[`border${s}Width`], c[`padding${s}`]].join(' ')),
+    };
+  });
+
+const drawnBySystem = async (page: Page, board: Locator) => {
+  await expect(board).toBeVisible();
+  const forced = await boardLook(board);
+  expect.soft(forced.system, 'drawn in the system’s colors').toBe(true);
+  await page.emulateMedia({ forcedColors: 'none' });
+  expect.soft((await boardLook(board)).room, 'the same spacing').toEqual(forced.room);
+  await page.emulateMedia({ forcedColors: 'active' });
+};
+
+test('the first page, a lesson card, the rooms’ switch and the road book are the system’s', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], null, [], { firstPage: true });
+  await page.goto('/');
+  await drawnBySystem(page, page.locator('.firstpage__card'));
+  await page.goto('/signal-tower?open=koch');
+  await drawnBySystem(page, page.locator('.lesson__card'));
+  await page.goto('/signal-tower');
+  await drawnBySystem(page, page.getByRole('tablist', { name: 'Rooms' }));
+  await page.getByRole('button', { name: /^Chapter 1: / }).click();
+  await page.getByRole('button', { name: /the road so far/ }).click();
+  await drawnBySystem(page, page.locator('.road__book'));
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the Ledger’s squares, its way back and the swatches show (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+    const check = { subject_id: 'morse', day: '2026-11-01', answers: [2, 2, 1, 2, 2, 1] };
+    await signedIn(page, [], [], { unlocked: 6, runs: 3 }, [], {
+      milestone: { checks: [{ ...check, probe: 80 }], saved: [] },
+    });
+    await page.setViewportSize({ width: 640, height: 400 });
+    await page.goto('/house#ledger');
+    const ledger = page.getByRole('region', { name: 'Ledger' });
+    await drawnBySystem(page, ledger);
+    const square = ledger.locator('.milestone__chart rect');
+    await square.scrollIntoViewIfNeeded();
+    // The board's ground, read off a part of it with nothing but words.
+    stands(
+      `${scheme} probe square`,
+      await at(square, 0.5),
+      await ground(ledger.locator('.milestone__note')),
+    );
+    // Stuck over the list, the way back hides what runs under it.
+    const back = page.getByRole('button', { name: '← Back to the room' });
+    expect(await background(back)).toMatch(/^rgb\(/);
+    await page.goto('/');
+    await page.goto('/house#wardrobe');
+    const swatch = page.locator('.wardrobe__swatch').first();
+    await expect(swatch).toHaveCSS('forced-color-adjust', 'none');
+  });
+}
 
 // #1209: the board is white in a light scheme, and a drawing keeps its own cream.
 test('a chest’s gear stands out on the dialog’s board', async ({ page }) => {

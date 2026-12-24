@@ -131,10 +131,16 @@
   box-shadow: none;
 }
 
-/* High contrast paints over the colors: a double line says which one is chosen. */
+/* High contrast paints over the colors: a double line says which one is chosen, and a swatch keeps
+   its own, which is all it says (#1217). */
 @media (forced-colors: active) {
   .wardrobe__option:has(input:checked) {
     border-style: double;
+  }
+
+  .wardrobe__swatch {
+    forced-color-adjust: none;
+    border-color: CanvasText;
   }
 }
 

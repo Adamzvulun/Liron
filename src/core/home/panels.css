@@ -25,3 +25,10 @@
 .room-panel--opening > * {
   pointer-events: none;
 }
+
+/* High contrast gives the stuck way back no face: the list would run through its words (#1217). */
+@media (forced-colors: active) {
+  .room-panel__close {
+    background: Canvas;
+  }
+}
