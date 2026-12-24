@@ -3,16 +3,27 @@
 import { useEffect, useState } from 'react';
 import { parseLayout, type Layout, type RoomId } from './layout.ts';
 
+export const UNREAD_ROOF = 'Couldn’t read your roof. Reload the page to try again.';
+
 /**
  * Watches, until called, for the player going on to something else than the offer: any press or
- * key but Tab, except on the offer's own words (Not now is a button, so it counts).
+ * key but Tab outside it, or one of its ways to close it. `data-roof` marks the button that
+ * opens it: pressed again after that, the player is back.
  */
 function gone() {
   let went = false;
   const look = (e: Event) => {
     const on = e.target as Element;
-    if (on === document.body || (e as KeyboardEvent).key === 'Tab') return;
-    if (!on.closest('.room-cozy__ask') || on.closest('button')) went = true;
+    const { key } = e as KeyboardEvent;
+    if (on === document.body || key === 'Tab') return;
+    const opener = on.closest('[data-roof]');
+    if (opener) went = opener.getAttribute('aria-expanded') === 'true';
+    else if (
+      key === 'Escape' ||
+      on.closest('button') ||
+      !on.closest('.room-cozy__ask, .corner__offer .panel')
+    )
+      went = true;
   };
   document.addEventListener('click', look, true);
   document.addEventListener('keydown', look, true);
@@ -23,11 +34,23 @@ function gone() {
   };
 }
 
+/**
+ * A line for a status line, given to it once it is on the page, or a screen reader doesn't say
+ * it. `off` while the line isn't there to be seen.
+ */
+export function useTold(line: string, off: boolean) {
+  const [told, setTold] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setTold(off ? '' : line), off ? 0 : 100);
+    return () => clearTimeout(timer);
+  }, [line, off]);
+  // Empty as soon as the line changes: the same words again within the wait are still news.
+  return [told === line ? told : '', setTold] as const;
+}
+
 export function useRoof(
   onLoad: (where: RoomId) => Promise<unknown>,
   onOpenRoof?: () => Promise<string | null>,
-  /** What is said once it's bought. */
-  yours = 'The roof is yours. Decorate it with anything you own.',
 ) {
   const [where, setWhere] = useState<RoomId>('home');
   /** Null until read; 'unread' when there is no telling, so it isn't offered for sale. */
@@ -37,24 +60,29 @@ export function useRoof(
   const [opening, setOpening] = useState(false);
   useEffect(() => {
     let live = true;
+    // A link to the roof: a first read this late mustn't take you out of what you went on to.
+    const left = gone();
     const untold = () => {
       setRoof('unread');
-      setSaid('Couldn’t read your roof. Reload the page to try again.');
+      setSaid(UNREAD_ROOF);
     };
     onLoad('roof').then(
       (raw) => {
+        const moved = left();
         if (!live) return;
         const l = raw === null ? null : parseLayout(raw);
         if (!l && raw !== null) return untold();
         setRoof(l ?? 'closed');
-        if (l && window.location.hash === '#roof') setWhere('roof');
+        if (l && !moved && window.location.hash === '#roof') setWhere('roof');
       },
       (error: unknown) => {
+        left();
         console.warn('The roof couldn’t be read.', error);
         if (live) untold();
       },
     );
     return () => {
+      left();
       live = false;
     };
   }, [onLoad]);
@@ -89,7 +117,7 @@ export function useRoof(
     setRoof(l);
     // Only someone still at the offer is taken up: a round of Decorate must not change rooms.
     if (!moved) setWhere('roof');
-    setSaid(yours);
+    setSaid('The roof is yours. Decorate it with anything you own.');
   };
 
   const climb = (to: RoomId) => {
@@ -97,5 +125,10 @@ export function useRoof(
     setSaid('');
   };
 
-  return { where, roof, setRoof, said, setSaid, asking, setAsking, opening, open, climb };
+  /** An older line gives way to a round of Decorate; why there is no roof button stays. */
+  const hush = () => {
+    if (roof !== 'unread') setSaid('');
+  };
+
+  return { where, roof, setRoof, said, hush, asking, setAsking, opening, open, climb };
 }
