@@ -149,9 +149,8 @@
 }
 
 /* The roof's title lies over the city: the coziness line's backing. */
-.corner__title--roof {
+.corner__title.corner__title--roof {
   padding: 0 12px;
-  border-radius: 12px;
   background: var(--ground);
 }
 
