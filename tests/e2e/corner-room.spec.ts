@@ -166,8 +166,11 @@ test('a figure whose shapes fail to load is said too, with a way to try again', 
   await page.route(HEAD, (route) => (broken ? route.abort() : route.continue()));
   await open(page);
   await expect(page.getByRole('alert')).toContainText('The room’s pictures couldn’t be loaded.');
-  // Mended by the reload, not by a try before it.
-  page.once('request', () => (broken = false));
+  // Mended by the reload, not by a try before it: the app’s own next try would take the line, and
+  // its button, away.
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) broken = false;
+  });
   await page.getByRole('button', { name: 'Reload' }).click();
   await expect(scene(page).locator('g[data-facing] path').first()).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
