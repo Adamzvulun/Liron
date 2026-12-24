@@ -219,7 +219,13 @@ export function Decorate({
                     setFocus((n) => n + 1);
                   }}
                 >
-                  Pick up {the(d)} {samples.includes(d.id) && <SampleMark />}
+                  Pick up {the(d)}
+                  {samples.includes(d.id) && (
+                    <>
+                      {' '}
+                      <SampleMark />
+                    </>
+                  )}
                 </button>
               </li>
             ))}

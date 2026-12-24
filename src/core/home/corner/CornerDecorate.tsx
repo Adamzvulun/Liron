@@ -545,7 +545,13 @@ export function CornerDecorate({
                           next.current = 'cell';
                         }}
                       >
-                        Pick up {the(def)} {samples.includes(def.id) && <SampleMark />}
+                        Pick up {the(def)}
+                        {samples.includes(def.id) && (
+                          <>
+                            {' '}
+                            <SampleMark />
+                          </>
+                        )}
                       </Button>
                     </li>
                   ))}
