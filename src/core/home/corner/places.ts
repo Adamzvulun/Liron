@@ -47,7 +47,7 @@ export const PLACES: Readonly<Record<RoomId, Place>> = {
     door: ROOMS.roof.door,
     box: ROOF_BOX,
     fill: true,
-    sky: '#8c4f6c',
+    sky: '#5f3448',
     backs: () => [ROOF_PICTURE],
     floor: ROOF_FLOOR_OUTLINE,
     outline: null,
