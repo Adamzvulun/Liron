@@ -399,6 +399,12 @@ test.describe('a trial or the finale waits', () => {
     await expect(dotted(page, COMMON)).toBeVisible();
   });
 
+  test('a regular’s waiting trial opens its room, whatever the next step', async ({ page }) => {
+    await hall(page, { ...GUEST, met: [], words: { chapter: 6, trials: [2, 3, 4, 5] } });
+    await inRoom(page, COMMON);
+    await expect(dotted(page, COURT)).toBeVisible();
+  });
+
   test('the count stays in sight under the gate’s sign at larger text', async ({ page }) => {
     test.skip(test.info().project.name !== 'desktop', 'the window size is set here');
     const cdp = await page.context().newCDPSession(page);
