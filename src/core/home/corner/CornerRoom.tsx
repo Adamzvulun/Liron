@@ -30,6 +30,7 @@ import { isPanel, TITLES, usePanels, type Panel } from '../usePanels.ts';
 import { cellKey, findPath, type Cell, type Open } from '../path.ts';
 import { DEFS, OPEN_AFTER_MS, STEPS, thingName, USES, VISITING } from '../uses.ts';
 import type { Standing } from '../liveLink.ts';
+import { meantForDialog } from '../../player/useDialogFocus.ts';
 import { Figure } from './Figure.tsx';
 import { cornerStanding, onSeat, todaySeat } from './friends.ts';
 import { useFriends, type Friend } from './useFriends.ts';
@@ -567,8 +568,8 @@ export function CornerRoom({
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
-      // A key held on a panel’s way back comes on repeating here: it uses nothing.
-      if (!e.repeat && !seen.moving && beside) visit(beside);
+      // A key held or doubled on a panel’s way back arrives here too: it uses nothing.
+      if (!meantForDialog(e.nativeEvent) && !seen.moving && beside) visit(beside);
       return;
     }
     const d = STEPS[e.key.length === 1 ? e.key.toLowerCase() : e.key];

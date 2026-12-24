@@ -14,6 +14,7 @@ import {
   type Placed,
 } from '../../src/core/home/layout.ts';
 import { cellKey, findPath, type Cell } from '../../src/core/home/path.ts';
+import { doubledOnBack } from './doubled-back.ts';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
@@ -260,6 +261,7 @@ test.describe('each piece that opens something', () => {
     test.skip(isMobile, 'no keyboard on the phone');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const layout = room(at('home:bed', 3, 0), ...MUST);
+    await page.clock.install();
     await open(page, layout);
     await walkGroup(page).focus();
     const use = async (name: string, ...keys: string[]) => {
@@ -293,6 +295,7 @@ test.describe('each piece that opens something', () => {
     await page.keyboard.up('Enter');
     await expect(walkGroup(page)).toBeFocused();
     await expect(dialog(page, 'Trophies')).toHaveCount(0);
+    await doubledOnBack(page, walkGroup(page), dialog(page, 'Trophies'));
   });
 
   test('by keyboard: the list opens from its button too', async ({ page, isMobile }) => {
