@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { COLS, floorPoint, ROWS } from '../../src/core/home/corner/grid.ts';
+import { COLS, floorPoint, ROWS, HALF_H } from '../../src/core/home/corner/grid.ts';
 import { wallPoint } from '../../src/core/home/corner/walls.ts';
 import {
   FURNITURE_PIECES,
@@ -45,7 +46,7 @@ import { expect, test } from './fixtures.ts';
 import { signedIn, type Extras } from './fake-supabase.ts';
 
 // Decorating Your House from the corner (#1025), at /house?view=corner: today's Decorate on a
-// 14 × 10 floor of diamonds. It is a preview and saves nothing until #1029. Each diamond is a
+// floor of diamonds, COLS × ROWS. It is a preview and saves nothing until #1029. Each diamond is a
 // <button data-cell="col,row"> (as the walk has data-at and data-piece); its words aren't pinned.
 
 const OWNED = FURNITURE_PIECES.map((d) => d.id);
@@ -234,7 +235,7 @@ test.describe('the way in and back', () => {
     await decorate(page);
     // A square today's room of 12 × 5 hasn't got.
     await lift(page, isMobile, STARTER, 'home:chest');
-    await tapCell(page, isMobile, [13, 9]);
+    await tapCell(page, isMobile, [COLS - 1, ROWS - 1]);
     await expect(said(page, 'Set down the travel chest.')).toBeVisible();
     await button(page, 'Done').click();
     await expect(button(page, 'Decorate')).toBeVisible();
@@ -285,8 +286,169 @@ test.describe('the way in and back', () => {
   });
 });
 
+// The larger house and roof (#1294).
+test.describe('the larger floor', () => {
+  for (const where of ['room', 'roof'] as const)
+    test(`in the ${where}, a piece goes on a new square by tap and by keyboard, and stays after Done`, async ({
+      page,
+      isMobile,
+    }) => {
+      const sent = saves(page);
+      await signedIn(page, [], [], null, [], { owned: ['home-chair'], roof: ROOF_STARTER });
+      await page.goto(`/house?view=corner${where === 'roof' ? '#roof' : ''}`);
+      await button(page, 'Decorate').click();
+      await expect(editing(page, where)).toBeVisible();
+      // 18 × 13, the plan's own numbers.
+      await expect(diamonds(page)).toHaveCount(234);
+      await button(page, 'Pick up the chair').click();
+      await tapCell(page, isMobile, [15, 11]);
+      await expect(said(page, 'Set down the chair.')).toBeVisible();
+      await stands(page, 'home-chair', [15, 11]);
+      await keyTo(page, [15, 11]);
+      await page.keyboard.press('Enter');
+      await expect(said(page, holding('chair'))).toBeVisible();
+      await keyTo(page, [17, 12]);
+      await page.keyboard.press('Enter');
+      await expect(said(page, 'Set down the chair.')).toBeVisible();
+      await button(page, 'Done').click();
+      await expect(button(page, 'Decorate')).toBeFocused();
+      await stands(page, 'home-chair', [17, 12]);
+      expect(sent).toEqual([]);
+    });
+
+  // The roof's picture is mostly sky and city (#1294): the walls and the floor are what is fitted.
+  for (const where of ['room', 'roof'] as const)
+    test(`on a computer the ${where} opens on its walls and floor, as wide as the screen takes`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'a computer’s screens');
+      const { top, behind } = JSON.parse(readFileSync('src/assets/corner/corner.json', 'utf8')) as {
+        top: number;
+        behind: number;
+      };
+      const highest = floorPoint(0, 0)[1] - behind * HALF_H - top;
+      const middle = (highest + floorPoint(COLS, ROWS)[1]) / 2;
+      await signedIn(page, [], [], null, [], { roof: ROOF_STARTER });
+      for (const [width, height] of [
+        [1280, 800],
+        [1920, 1080],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto('/');
+        await page.goto(`/house?view=corner${where === 'roof' ? '#roof' : ''}`);
+        await button(page, 'Decorate').click();
+        await expect(diamonds(page)).toHaveCount(COLS * ROWS);
+        const seen = await page.locator('.corner__room').evaluate((pane) => {
+          const cells = [...pane.querySelectorAll('.deco__cell')].map((c) =>
+            c.getBoundingClientRect(),
+          );
+          const floor =
+            Math.max(...cells.map((c) => c.right)) - Math.min(...cells.map((c) => c.left));
+          const svg = pane.querySelector('svg') as SVGSVGElement;
+          const box = pane.getBoundingClientRect();
+          const centre = new DOMPoint(box.x + pane.clientWidth / 2, box.y + pane.clientHeight / 2);
+          const on = centre.matrixTransform((svg.getScreenCTM() as DOMMatrix).inverse());
+          const over = [pane.scrollWidth - pane.clientWidth, pane.scrollHeight - pane.clientHeight];
+          const foot = new DOMPoint(box.x, box.y + pane.clientHeight).matrixTransform(
+            (svg.getScreenCTM() as DOMMatrix).inverse(),
+          );
+          return { share: floor / pane.clientWidth, y: on.y, foot: foot.y, over };
+        });
+        expect(seen.share, `${width}: of the screen’s width`).toBeGreaterThan(0.9);
+        expect(seen.share, `${width}: wider than the screen`).toBeLessThanOrEqual(1);
+        // The room's picture fits whole; the roof's goes on to the city and the sky.
+        if (where === 'room') expect(seen.over, `${width}: to scroll`).toEqual([0, 0]);
+        // The front corner's edge is in view too: the slab indoors, the slabs' margin on the roof.
+        expect(seen.foot - floorPoint(COLS, ROWS)[1], `${width}: under the floor`).toBeGreaterThan(
+          30,
+        );
+        expect(Math.abs(seen.y - middle), `${width}: off the middle`).toBeLessThan(30);
+      }
+    });
+
+  // What today's view saves is all a player has: 12 × 5, to its far squares and every wall.
+  test('a room and a roof saved before open with each piece where it was, and save again', async ({
+    page,
+  }) => {
+    // The starter's pieces already take all six wall places.
+    const home = plus(at('home-chair', 11, 4, 'left'));
+    const roof: Layout = {
+      ...ROOF_STARTER,
+      pieces: [
+        at('home-plant', 11, 0),
+        at('home-cushion', 11, 4),
+        at('home-bench', 4, 0),
+        hung('home-clock', 5),
+      ],
+    };
+    const saved = [...home.pieces, ...roof.pieces];
+    await signedIn(page, [], [], null, [], {
+      owned: [...saved.map((p) => p.id), 'home-table', 'home-stove'],
+      home,
+      roof,
+    });
+    const sent = saves(page);
+    const asSaved = async (pieces: Placed[]) => {
+      for (const p of pieces)
+        if ('at' in p) await stands(page, p.id, p.at);
+        else await hangs(page, p.id, p.slot);
+    };
+    // The corner view first: nothing moved.
+    await page.goto('/house?view=corner');
+    await furnished(page, home);
+    await asSaved(home.pieces);
+    await button(page, 'Up to the roof').click();
+    await furnished(page, roof);
+    await asSaved(roof.pieces);
+    // Today's view saves them again: what was there goes back as it was, with the new piece.
+    for (const [where, layout, add] of [
+      ['roof', roof, 'stove'],
+      ['room', home, 'table'],
+    ] as const) {
+      await page.goto(where === 'roof' ? '/house#roof' : '/house');
+      const own = page.getByRole('group', { name: new RegExp(`^Your ${where}`) });
+      await expect(own).toBeVisible();
+      await button(page, 'Decorate').click();
+      await button(page, `Pick up the ${add}`).click();
+      await expect(own).toBeFocused();
+      // The first arrow puts it on the floor.
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Enter');
+      await expect(said(page, `Set down the ${add}.`)).toBeVisible();
+      const request = page.waitForRequest('**/rpc/save_home');
+      await button(page, 'Done').click();
+      const body = (await request).postDataJSON() as { p_room: string; p_layout: Layout };
+      expect(body.p_room).toBe(where === 'roof' ? 'roof' : 'home');
+      expect(body.p_layout.pieces).toHaveLength(layout.pieces.length + 1);
+      expect(body.p_layout.pieces).toEqual(expect.arrayContaining(layout.pieces));
+    }
+    expect(sent).toHaveLength(2);
+  });
+
+  // Until #1029 the view of today keeps its own floor.
+  test('the view of today and its roof are 12 × 5, as before', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await signedIn(page, [], [], null, [], { home: BARE, roof: ROOF_STARTER });
+    // The roof first: going from /house to /house#roof would not load the page again.
+    for (const [address, name] of [
+      ['/house#roof', /^Your roof/],
+      ['/house', /^Your room/],
+    ] as const) {
+      await page.goto(address);
+      const own = page.getByRole('group', { name });
+      const stage = page.locator('.room__stage');
+      await expect(stage).toHaveAttribute('data-at', '0,4');
+      // Along the front row to its end, and no farther either way.
+      for (let i = 0; i < 14; i++) await own.press('ArrowRight');
+      for (let i = 0; i < 3; i++) await own.press('ArrowDown');
+      await expect(stage).toHaveAttribute('data-at', '11,4');
+    }
+  });
+});
+
 test.describe('by tap', () => {
-  test('move: tap the drawing, then a diamond anywhere on the 14 × 10 floor', async ({
+  test('move: tap the drawing, then a diamond anywhere on the floor', async ({
     page,
     isMobile,
   }) => {
@@ -302,9 +464,9 @@ test.describe('by tap', () => {
     // Again, to the front corner: the chest keeps on the floor.
     const moved = STARTER.pieces.map((p) => (p.id === 'home:chest' ? at(p.id, 6, 6) : p));
     await lift(page, isMobile, { ...STARTER, pieces: moved }, 'home:chest');
-    await tapCell(page, isMobile, [13, 9]);
+    await tapCell(page, isMobile, [COLS - 1, ROWS - 1]);
     await expect(said(page, 'Set down the travel chest.')).toBeVisible();
-    await stands(page, 'home:chest', [12, 8]);
+    await stands(page, 'home:chest', [COLS - 2, ROWS - 2]);
     await expect(piece(page, 'home:chest')).toHaveCount(1);
     expect(sent).toEqual([]);
   });
@@ -505,10 +667,10 @@ test.describe('by keyboard alone', () => {
     await page.keyboard.press('Enter');
     await expect(said(page, holding('chair'))).toBeVisible();
     await focusKept(page);
-    await keyTo(page, [13, 9]);
+    await keyTo(page, [COLS - 1, ROWS - 1]);
     await page.keyboard.press('Enter');
     await expect(said(page, 'Set down the chair.')).toBeVisible();
-    await stands(page, 'home-chair', [13, 9]);
+    await stands(page, 'home-chair', [COLS - 1, ROWS - 1]);
     await tabTo(page, button(page, 'Cancel'));
     await page.keyboard.press('Enter');
     await expect(button(page, 'Decorate')).toBeFocused();
@@ -584,8 +746,11 @@ test.describe('by keyboard alone', () => {
 });
 
 test.describe('refused, in today’s words', () => {
-  /** The cushion in the front corner has one free neighbor left, [13, 8]. */
-  const layout = plus(at('home-cushion', 13, 9), at('home-chair', 12, 9, 'left'));
+  /** The cushion in the front corner has one free neighbor left, the square behind it. */
+  const layout = plus(
+    at('home-cushion', COLS - 1, ROWS - 1),
+    at('home-chair', COLS - 2, ROWS - 1, 'left'),
+  );
 
   test('on a piece, on the door, on a rug, on the wall, and cutting a piece off', async ({
     page,
@@ -609,7 +774,7 @@ test.describe('refused, in today’s words', () => {
     await tapCell(page, isMobile, [0, 4]);
     await expect(said(page, 'That would block the door.')).toBeVisible();
     await stillHeld();
-    await tapCell(page, isMobile, [13, 8]);
+    await tapCell(page, isMobile, [COLS - 1, ROWS - 2]);
     await expect(said(page, 'That would block the way to the cushion.')).toBeVisible();
     await stillHeld();
     await tapCell(page, isMobile, [6, 7]);
@@ -648,7 +813,7 @@ test.describe('the tray with nothing in it', () => {
 });
 
 test.describe('the diamonds', () => {
-  test('140 named buttons, each 24 px or more at 360 px wide, each brought into view', async ({
+  test(`${COLS * ROWS} named buttons, each 24 px or more at 360 px wide, each brought into view`, async ({
     page,
   }, info) => {
     test.slow();
@@ -666,9 +831,9 @@ test.describe('the diamonds', () => {
     await decorate(page, BARE);
     await button(page, 'Pick up the plant').tap();
     for (const corner of [
-      [13, 9],
-      [13, 0],
-      [0, 9],
+      [COLS - 1, ROWS - 1],
+      [COLS - 1, 0],
+      [0, ROWS - 1],
       [0, 0],
     ] as const) {
       await show(page, true, floorPoint(corner[0] + 0.5, corner[1] + 0.5));
@@ -676,9 +841,9 @@ test.describe('the diamonds', () => {
       await expect(button(page, 'Put it back')).toBeVisible();
       await expect(said(page, 'Set down')).toHaveCount(0);
     }
-    await tapCell(page, true, [0, 9]);
+    await tapCell(page, true, [0, ROWS - 1]);
     await expect(said(page, 'Set down the plant.')).toBeVisible();
-    await stands(page, 'home-plant', [0, 9]);
+    await stands(page, 'home-plant', [0, ROWS - 1]);
   });
 
   for (const [width, height] of [

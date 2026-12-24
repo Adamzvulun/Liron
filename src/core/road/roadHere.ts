@@ -20,6 +20,8 @@ export interface RoadHere {
   read(state: unknown): RoadReading;
   /** Opens a door of the hall, afresh even if it is this one; 'hall' goes back to the hall. */
   go(door: string): void;
+  /** The screen starts its next round itself: the focus goes to its title again. */
+  again(): void;
   /**
    * Tells the hall which steps a result screen has now shown as done, so the next round behind
    * the same door doesn't announce them again.

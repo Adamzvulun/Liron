@@ -42,6 +42,8 @@
 
 /* Gifts in the Market: a quiet way to pick a friend under a ware. */
 .gift {
+  /* A long one-word name breaks inside its ware's column. */
+  overflow-wrap: anywhere;
   display: grid;
   gap: var(--space-1);
   justify-items: inherit;
@@ -59,6 +61,17 @@
   flex-wrap: wrap;
   justify-content: inherit;
   gap: var(--space-2);
+}
+
+/* The ring stands clear of the words. */
+.gift__friends:focus-visible {
+  outline-offset: 4px;
+}
+
+/* In the flow before it has words: a change of `position` as they come stops the browser holding
+   the reader's place, and what is on screen jumps. */
+.gift__friends ~ .market__said:empty {
+  position: static;
 }
 
 .gift__ask {

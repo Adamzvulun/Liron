@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STARTER, type Layout } from '../layout.ts';
-import { floorPoint } from './grid.ts';
+import { COLS, floorPoint } from './grid.ts';
 import { ROOM_OUTLINE, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
 import { wallPoint } from './walls.ts';
 import chest from '../../../assets/corner/pieces/home-chest.json';
@@ -128,7 +128,9 @@ describe('the furniture in the corner view (#1017)', () => {
     expect(open(10, 4)).toBe(false);
     expect(open(4, 2)).toBe(true);
     expect(open(8, 4)).toBe(true);
-    expect(open(14, 0)).toBe(false);
+    expect([open(COLS - 1, 0), open(COLS, 0)]).toEqual([true, false]);
+    // The far corner of the 18 × 13 floor (#1294).
+    expect([open(17, 12), open(18, 12), open(17, 13)]).toEqual([true, false, false]);
   });
 });
 

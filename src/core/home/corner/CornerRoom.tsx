@@ -28,6 +28,7 @@ import { isPanel, TITLES, usePanels, type Panel } from '../usePanels.ts';
 import { cellKey, findPath, type Cell, type Open } from '../path.ts';
 import { DEFS, OPEN_AFTER_MS, STEPS, thingName, USES, VISITING } from '../uses.ts';
 import type { Standing } from '../liveLink.ts';
+import { meantForDialog } from '../../player/useDialogFocus.ts';
 import { Figure } from './Figure.tsx';
 import { cornerStanding, onSeat, todaySeat } from './friends.ts';
 import { useFriends, type Friend } from './useFriends.ts';
@@ -64,6 +65,15 @@ const NOBODY: readonly Friend[] = [];
 type Sat = (NonNullable<ReturnType<typeof seatOn>> & { unsaid?: boolean }) | null;
 /** The lamp's light, across. */
 const POOL = 520;
+
+/** How much taller the bar would be with the gold button’s place in it (corner-room.css). */
+function unshown(bar: HTMLElement | null) {
+  const place = bar?.querySelector<HTMLElement>('.corner__button-room');
+  if (!bar || !place) return 0;
+  const slot = bar.querySelector<HTMLElement>('.corner__slot')?.offsetHeight ?? 0;
+  const gap = parseFloat(getComputedStyle(bar).rowGap) || 0;
+  return place.offsetHeight + gap - (slot && slot + gap);
+}
 
 const lowest = (...all: { current: HTMLElement | null }[]) =>
   Math.max(0, ...all.map((ref) => ref.current?.getBoundingClientRect().bottom ?? 0));
@@ -235,14 +245,22 @@ export function CornerRoom({
     const middle = left + width / 2;
     const covered =
       under && under.left < middle && under.right > middle && under.top < bottom
-        ? { bottom: bottom - under.top, top: Math.max(0, lowest(ways, listButton) - top) }
+        ? {
+            bottom: bottom - under.top,
+            kept: bottom - under.top + unshown(bar.current),
+            top: Math.max(0, lowest(ways, listButton) - top),
+          }
         : {};
     // A sitter can be drawn a way off the square it sat down from (the bed): the view goes there.
     const sat = p.moving ? null : seat.current?.feet;
     const [fx, fy] = sat ?? [x, y];
     el.setAttribute(
       'viewBox',
-      viewBoxFor([fx, fy - 100], width, height, box, { ...covered, fill: place.fill }).join(' '),
+      viewBoxFor([fx, fy - 100], width, height, box, {
+        ...covered,
+        fill: place.fill,
+        floorEnd: floorPoint(grid.cols, grid.rows)[1],
+      }).join(' '),
     );
     el.toggleAttribute('data-walking', p.moving);
     figure.current?.setAttribute(
@@ -509,8 +527,8 @@ export function CornerRoom({
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
-      // A key held on a panel’s way back comes on repeating here: it uses nothing.
-      if (!e.repeat && !seen.moving && beside) visit(beside);
+      // A key held or doubled on a panel’s way back arrives here too: it uses nothing.
+      if (!meantForDialog(e.nativeEvent) && !seen.moving && beside) visit(beside);
       return;
     }
     const d = STEPS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
@@ -652,7 +670,11 @@ export function CornerRoom({
           if (e.target.matches(':focus-visible') && !list?.contains(e.target)) setListed(false);
         }}
       >
-        <h1 className="corner__title" tabIndex={-1} ref={title}>
+        <h1
+          className={`corner__title${where === 'roof' ? ' corner__title--roof' : ''}`}
+          tabIndex={-1}
+          ref={title}
+        >
           {heading}
         </h1>
         {/* The ways out, top left: the stairs under the way back, so the right side stays short. */}
@@ -853,6 +875,8 @@ export function CornerRoom({
                 {whoIsHome}
               </p>
             )}
+            {/* Out of sight and of the flow: the height the button’s place takes, for the scale. */}
+            <i className="corner__button-room" aria-hidden="true" />
             {/* Keeps the button’s room while there is none, so the view doesn’t jump. */}
             <div className="corner__slot">
               {shown && near && !seen.moving && (

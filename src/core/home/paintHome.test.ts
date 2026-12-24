@@ -37,11 +37,24 @@ describe('a piece in the bigger floor the database takes (#1016)', () => {
       [3, 9],
       [3, 5],
       [12, 0],
+      [17, 12],
     ] as [number, number][]) {
       const layout = parseLayout(chairAt(at));
       expect(layout).toEqual(chairAt(at));
       expect(paintHome(chairAt(at), all)).toBe(paintHome(STARTER, all));
       expect(homeLayers(chairAt(at), all)).toEqual(homeLayers(STARTER, all));
+    }
+  });
+
+  it('is left out of today’s roof too (#1294)', () => {
+    for (const at of [
+      [12, 0],
+      [3, 5],
+      [17, 12],
+    ] as [number, number][]) {
+      const far: Layout = { ...ROOF_STARTER, pieces: [{ id: 'home-chair', at, facing: 'left' }] };
+      expect(paintHome(far, all, {}, 'roof')).toBe(paintHome(ROOF_STARTER, all, {}, 'roof'));
+      expect(homeLayers(far, all, 'roof')).toEqual(homeLayers(ROOF_STARTER, all, 'roof'));
     }
   });
 
