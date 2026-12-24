@@ -68,7 +68,7 @@ AGENT='[inputs | fromjson? | select(type == "object")] as $l
       written: ([$l[] | select(.type == "assistant" and (.message.usage.output_tokens | type) == "number")
           | {id: .message.id, t: at, n: .message.usage.output_tokens}]
         | group_by(.id) | map({t: (map(.t) | max), n: (map(.n) | max)})),
-      trees: [$trees[] | . as $t
+      trees: [$trees[0][] | . as $t
         | ([$uses[] | select(split($t.path)[1:] | any(test("^($|[^A-Za-z0-9._-])")))] | length) as $hits
         | select($hits > 0) | {piece: $t.piece, $hits}] }'
 
@@ -92,7 +92,7 @@ agents() {
           [ "$written" -le $(($(stat -c %Y "$meta") + 60)) ]; then
           continue
         fi
-        if one=$(jq -cRn --argjson trees "$1" "$AGENT" "$log" 2>/dev/null); then
+        if one=$(jq -cRn --slurpfile trees <(echo "$1") "$AGENT" "$log" 2>/dev/null); then
           jq -e .stopped >/dev/null <<<"$one" ||
             jq -c --argjson m "$info" '. + {type: $m.agentType, about: ($m.description // "" | tostring)}' <<<"$one"
           continue
@@ -115,9 +115,9 @@ send() {
     | .[0].name // "" | split("#")[-1]' <<<"$o")
   [ -n "$name" ] || die "no ask or part names $me in its Session line"
   [[ $name =~ ^([0-9]+|test)$ ]] || die "usage: pulse.sh send [number | test]"
-  units=$(jq -c --argjson r "$r" --arg me "$me" --arg name "$name" "$UNITS"'
+  units=$(jq -c --slurpfile r <(echo "$r") --arg me "$me" --arg name "$name" "$UNITS"'
     [.[].name | split("#")[-1] | tonumber] as $never
-    | [.[] | select(.session == $me or (.name | split("#")[-1]) == $name) | .pieces[]] | units($r; $never) | .[]' <<<"$o") ||
+    | [.[] | select(.session == $me or (.name | split("#")[-1]) == $name) | .pieces[]] | units($r[0]; $never) | .[]' <<<"$o") ||
     die "can't read the pieces"
   # A new cloud session’s clone is shallow: without the history, origin/dev..branch lists dev’s own commits.
   [ "$(git -C "$root" rev-parse --is-shallow-repository)" != true ] ||
@@ -178,7 +178,7 @@ send() {
     # For the worktrees: whose commits are whose.
     # Lists of commit ids outgrow an argument: jq reads them as files.
     trees=$(jq -c --argjson u "$unit" --rawfile commits <(echo "$commits") \
-      '. + [$u + {commits: ($commits | split("\n") | map(select(. != "")))}]' <<<"$trees")
+      '. + [$u + {commits: ($commits | split("\n") | map(select(. != "")))}]' <<<"$trees") || die "couldn't put the report together"
   done <<<"$units"
 
   # Each worktree but the main one, with its piece: by its branch, else by its commit.
@@ -191,9 +191,9 @@ send() {
           // ([$u[0][] | select(.commits | index($head))] | min_by(.commits | length).id))}]' <<<"$out")
   done < <(awk '/^worktree /{d=$2} /^HEAD /{h=$2} /^branch /{b=$2} /^$/{print d, h, b; b=""}' <<<"$list"$'\n')
 
-  out=$(agents "$out" | jq -cs --slurpfile trees <(echo "$trees") --argjson changed "$changed" --argjson pieces "$pieces" \
-    --argjson verdicts "$verdicts" '
-    $trees[0] as $u | { v: 1, at: (now | floor), $pieces, $verdicts,
+  out=$(agents "$out" | jq -cs --slurpfile trees <(echo "$trees") --slurpfile changed <(echo "$changed") \
+    --slurpfile pieces <(echo "$pieces") --slurpfile verdicts <(echo "$verdicts") '
+    $trees[0] as $u | $changed[0] as $changed | $pieces[0] as $pieces | $verdicts[0] as $verdicts | { v: 1, at: (now | floor), $pieces, $verdicts,
       agents: (if any(.[]; . == null) then null else [.[]
         | . as $a
         | ([(.about // "") | scan("#([0-9]+)")[0] | tonumber] as $said
@@ -408,9 +408,9 @@ look() {
   json=$(get "git/matching-refs/heads/claude" 'type == "array"') || die "can't read the branches"
   refs=$(jq -c 'map({key: .ref, value: .object.sha}) | from_entries' <<<"$json") || die "can't read the branches"
   dev=$(checkpoint) || die "can't read dev's checkpoint"
-  o=$( { echo "$o"; echo "$open"; } | jq -cs --argjson r "$r" "$UNITS"'
+  o=$( { echo "$o"; echo "$open"; } | jq -cs --slurpfile r <(echo "$r") "$UNITS"'
     .[1] as $open | [.[0][].name | split("#")[-1] | tonumber] as $never
-    | [.[0][] | . as $o | . + {units: (.pieces | units($r; $never)),
+    | [.[0][] | . as $o | . + {units: (.pieces | units($r[0]; $never)),
       body: ([$open[] | select("\(.number)" == ($o.name | split("#")[-1])) | .body][0] // "")}]') ||
     die "can't read the pieces"
 
