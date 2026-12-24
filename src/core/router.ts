@@ -13,6 +13,11 @@ function subscribe(onChange: () => void) {
   };
 }
 
+/** The path left by the last `navigate`: null on a page just loaded. */
+export let cameFrom: string | null = null;
+// The browser's Back or Forward: where that left from isn't known.
+if (typeof window !== 'undefined') window.addEventListener?.('popstate', () => (cameFrom = null));
+
 /** The current path, e.g. "/" or "/signal-tower". */
 export function usePath(): string {
   return useSyncExternalStore(subscribe, () => window.location.pathname);
@@ -29,6 +34,7 @@ export function useSearch(): string {
  */
 export function navigate(to: string, { replace = false, state = null as unknown } = {}) {
   if (to === window.location.pathname + window.location.search) return;
+  cameFrom = window.location.pathname;
   window.history[replace ? 'replaceState' : 'pushState'](state, '', to);
   window.dispatchEvent(new Event(NAVIGATE));
 }
