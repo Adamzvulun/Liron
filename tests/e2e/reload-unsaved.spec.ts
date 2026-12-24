@@ -74,16 +74,21 @@ const go = (page: Page, path: string) =>
 /** Plays a short round in the Signal Tower, whose save goes to `save`. */
 async function playRound(page: Page, save: (route: Route) => unknown) {
   await page.route(rpc('save_session'), save);
+  // These tests are about the save, not the sound: with none the run ends at once, as the app
+  // does for a browser that refuses it (1.2 s), instead of sitting through 4 s of Morse.
+  await page.addInitScript(() => {
+    AudioContext.prototype.createOscillator = () => {
+      throw new Error('no sound in this test');
+    };
+  });
   await page.goto('/signal-tower?open=koch&run=short');
   await playShortRound(page);
 }
 
-/** Begins the lesson that is open and copies its short run; returns once a save is on its way. */
+/** Begins the lesson that is open; returns once its short run’s save is on its way. */
 async function playShortRound(page: Page) {
-  await page.getByRole('button', { name: 'Begin' }).click();
   const sent = page.waitForRequest(rpc('save_session'), { timeout: 20_000 });
-  for (const c of 'KMKMKK')
-    await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
+  await page.getByRole('button', { name: 'Begin' }).click();
   await sent;
 }
 

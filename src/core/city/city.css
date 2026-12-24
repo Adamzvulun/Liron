@@ -6,6 +6,8 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* The quests list measures the square's height (next-bar.css). */
+  container-type: size;
   /* Windows taller than 16:9 show a beam above the painting and the street's cobbles below
      it, never the page or a plain color (docs/design/grounds.md). */
   background: linear-gradient(#3a2416, #2a1a10 50%, #4a3c33 50%, #352a24);

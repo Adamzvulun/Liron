@@ -90,6 +90,7 @@
 .hall-next__line {
   font-weight: 800;
   line-height: 1.2;
+  text-wrap: balance; /* no letter alone on the second line */
 }
 
 @media (max-width: 899px) {
@@ -191,6 +192,24 @@
   height: 1rem;
 }
 
+/* Where the bar is low, the warning about unsaved work stands beside the buttons, not above
+   them, and in place of the line over it: the signs stay in sight (#1012). */
+.city.city--short
+  .square-next:has(.square-next__unsaved)
+  :is(.hall-next__words, .square-next__room) {
+  display: none;
+}
+
+.city.city--short .square-next__again:has(.square-next__unsaved) {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: 1.2;
+}
+
 /* The lowest sideways windows: a slimmer frame and foot, so that only the soles of your boots are
    behind the bar. The buttons keep their 44 px. */
 @media (max-height: 360px) {
@@ -210,6 +229,15 @@
 /* Nothing to say yet: no board. Upright it keeps its room (#1127); elsewhere the quests stay. */
 .city--pan .square-next:not(.is-in) {
   visibility: hidden;
+}
+
+.square-next__room {
+  visibility: hidden;
+}
+
+/* Upright the board isn’t drawn until there are words: no room to hold beside Reload. */
+.city--pan .square-next.is-in .square-next__room {
+  display: none;
 }
 
 .city .square-next:not(.is-in) {
@@ -232,15 +260,48 @@
   display: none;
 }
 
+/* More of the list lies below: a light line at its foot under a fade, both gone at the end. A
+   shadow can’t be seen on this wood. A list that fits, or a browser that can’t tie the animation
+   to the scroll, shows neither. */
 .square-quests__panel::after {
-  /* A strip for the scroll hint of panel.css, stuck at the foot. */
   content: '';
   position: sticky;
   bottom: 0;
   display: block;
-  height: 9px;
-  margin-top: -9px;
+  box-sizing: border-box;
+  height: 30px;
+  margin-top: -30px;
   pointer-events: none;
+  /* The line, then the board’s ink, which keeps it apart from the pale ground below. */
+  border-bottom: 3px solid var(--ink);
+  box-shadow: inset 0 -2px 0 var(--cream-soft);
+  background: linear-gradient(transparent, #2a170c);
+  opacity: 0;
+  /* `!important`, as for the dialogs’ hint (panel.css): it’s a state, not motion, so reduced
+     motion keeps it. */
+  animation: quests-more linear !important;
+  animation-timeline: scroll() !important;
+  animation-range: 0 calc(100% - 9px) !important;
+}
+
+@keyframes quests-more {
+  0%,
+  99% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* High contrast paints no fade of its own: only the line. */
+@media (forced-colors: active) {
+  .square-quests__panel::after {
+    border-bottom: 4px dashed CanvasText;
+    background: none;
+    box-shadow: none;
+  }
 }
 
 .square-quests__panel {
@@ -248,8 +309,11 @@
   right: 0;
   bottom: calc(100% + var(--space-3));
   width: min(360px, 100%);
-  max-height: calc(100dvh - 100% - 48px);
+  /* The square's height, not the window's: a notice may stand above the square (#1146). */
+  max-height: calc(100cqh - 100% - 48px);
   overflow-y: auto;
+  /* A focused row stops clear of the fade at the foot. */
+  scroll-padding-bottom: 30px;
 }
 
 @media (forced-colors: active) {
@@ -263,4 +327,11 @@
 /* Opaque: the signs under it would show through the words. */
 .square-quests__panel .hud__quests {
   background: linear-gradient(#4e3220, #2a170c);
+}
+
+/* High contrast drops the gradient: the list would lie on the square. */
+@media (forced-colors: active) {
+  .square-quests__panel .hud__quests {
+    background: Canvas;
+  }
 }

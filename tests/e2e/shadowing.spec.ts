@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures.ts';
 import { deckWord, signedIn, type SubjectCall } from './fake-supabase.ts';
+import { secondTap } from './second-tap.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 
 // Shadowing at the echo well (#194), with Chromium's fake microphone (a beep) allowed without a
@@ -41,6 +42,9 @@ test('shadow two sentences, listen back, judge them, and the round is saved', as
     await expect(page.getByText(`sentence ${i + 1}`, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: '● Shadow at 75%' }).click();
     const judge = page.getByRole('group', { name: 'How did it go?' });
+    await expect(judge).toBeVisible();
+    // A double tap's second half judges nothing (#1217).
+    await secondTap(page, judge.getByRole('button', { name: 'In step' }));
     await expect(judge).toBeVisible();
     // The take is kept in the tab: hear it, the speaker, and both together.
     const back = page.getByRole('group', { name: 'Listen back' });

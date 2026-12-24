@@ -20,7 +20,7 @@ Until now Adam made each friend's account in the Supabase dashboard, made up a p
 ## Amended 2026-11-20: a link that looks like it's from a friend
 
 - The join page says who sent it: "Adam invited you to Waymark." The check in `api/join.ts` also calls `invite_from` (`service_role` only), which gives the inviter's chosen name while the link can still be used, and nothing for a used or expired one. Only whoever holds the link sees it, and the inviter chose to send it.
-- The link shows a preview card in chat apps: `public/og-image.png` (the sign-in gate, drawn by `scripts/og-image.ts`) and Open Graph tags in `index.html`. Apps want the card's whole address, so Vite fills it from Vercel's `VERCEL_PROJECT_PRODUCTION_URL`, which follows the live site's own domain once there is one.
+- The link shows a preview card in chat apps: `public/og-image.png` (the city gate, drawn by `scripts/og-image.ts`) and Open Graph tags in `index.html`. Apps want the card's whole address, so Vite fills it from Vercel's `VERCEL_PROJECT_PRODUCTION_URL`, which follows the live site's own domain once there is one.
 
 ## What it needs, once
 

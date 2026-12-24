@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { navigate } from '../router.ts';
 import { unsentWork } from '../staleTab.ts';
 import { Button } from './Button.tsx';
@@ -20,7 +20,7 @@ export function Reload({
 }: {
   /** Said only while nothing is known to be unsaved: beside the warning it would contradict it. */
   calm?: string;
-  warning?: string;
+  warning?: ReactNode;
   /** After a crash the player may not be able to play on, so they can still reload. */
   anyway?: boolean;
   /** A way to the square, loading the page afresh. */
@@ -48,7 +48,7 @@ export function Reload({
   }, []);
   return (
     <>
-      {unsaved ? `${warning} ` : calm && `${calm} `}
+      {unsaved ? (typeof warning === 'string' ? `${warning} ` : warning) : calm && `${calm} `}
       {home && (
         <>
           <a

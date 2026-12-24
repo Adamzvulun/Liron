@@ -591,7 +591,7 @@ function Result({
           </div>
         )}
       </dl>
-      <p className="lesson__note">+{xp} XP</p>
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         <NextStep onHere={onAgain} />
         <Button onClick={onAgain}>Key another</Button>
@@ -671,7 +671,7 @@ function LampResultCard({
           <dd>{decoded.text || '—'}</dd>
         </div>
       </dl>
-      <p className="lesson__note">+{xp} XP</p>
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         <Button kind="plain" onClick={onPractice}>
           Practice sending
