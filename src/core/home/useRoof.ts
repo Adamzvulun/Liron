@@ -7,8 +7,6 @@ import { parseLayout, type Layout, type RoomId } from './layout.ts';
 export function useRoof(
   onLoad: (where: RoomId) => Promise<unknown>,
   onOpenRoof?: () => Promise<string | null>,
-  /** What is said once it's bought. */
-  yours = 'The roof is yours. Decorate it with anything you own.',
 ) {
   const [where, setWhere] = useState<RoomId>('home');
   /** Null until read; 'unread' when there is no telling, so it isn't offered for sale. */
@@ -73,7 +71,7 @@ export function useRoof(
     setRoof(l);
     setSample(false);
     setWhere('roof');
-    setSaid(yours);
+    setSaid('The roof is yours. Decorate it with anything you own.');
   };
 
   const climb = (to: RoomId) => {
