@@ -12,16 +12,56 @@
     "source": "places/square-2560.avif"
   },
   "crop.py": {
-    "sha256": "9082fef74a16086b1639cdee039f6ddccdacdb6d46e18c5f9eda72adaafc5275",
+    "sha256": "7b229c98912273d73500da887db4b39c5ac536a747441e9af24b727f557826ba",
     "source": "../../art/guidebook/crop.py"
   },
   "fellowship": {
     "sha256": "381fd7d7a9e42ea7dfbd4d85590fe9b9cb385f024752191d6aae8f463ea7086c",
     "source": "corner/pieces/home-letterbox.left.avif"
   },
-  "house": {
-    "sha256": "2d8d710d33d6c0c840a01d9b68c27402b18ecd5510469b59b51471940421ed3c",
-    "source": "places/square-2560.avif"
+  "house:floor-planks.avif": {
+    "sha256": "8c0acf6da825e1802a0313260953b78ee0b33b04a44937745a795c1b75d2a5e1",
+    "source": "corner/floor-planks.avif"
+  },
+  "house:home-bed.room.avif": {
+    "sha256": "87831d9396734b2c97a4fd8f374595819c166b100ed952f30d38bcdbcc70e1ea",
+    "source": "corner/pieces/home-bed.room.avif"
+  },
+  "house:home-chest.room.avif": {
+    "sha256": "62de7fde71443c34f0c11e1507db5ad3c9d58220bba659d3206aa9240295325b",
+    "source": "corner/pieces/home-chest.room.avif"
+  },
+  "house:home-cupboard.room.avif": {
+    "sha256": "bda7f8b4f385ac69b72b2e4b7d39e26cf95348a3a02eaa5b3d4a721967090de1",
+    "source": "corner/pieces/home-cupboard.room.avif"
+  },
+  "house:home-desk.room.avif": {
+    "sha256": "f29b0be376546e5cffa79a3bda3e0fee5f317cb31c3c711a8b5d2cabc04abd27",
+    "source": "corner/pieces/home-desk.room.avif"
+  },
+  "house:home-lantern.left.lit.avif": {
+    "sha256": "6fabd1c05fa8610d0c0575b7d3cb1f188db4bb080605d6f59955bc31d1a50739",
+    "source": "corner/pieces/home-lantern.left.lit.avif"
+  },
+  "house:home-letterbox.left.avif": {
+    "sha256": "381fd7d7a9e42ea7dfbd4d85590fe9b9cb385f024752191d6aae8f463ea7086c",
+    "source": "corner/pieces/home-letterbox.left.avif"
+  },
+  "house:home-picture.left.avif": {
+    "sha256": "8b412d808cf4c85247d088a6de0c8816abef2cb8887ce71852bd384bd120aaa7",
+    "source": "corner/pieces/home-picture.left.avif"
+  },
+  "house:home-rug.room.avif": {
+    "sha256": "25571c2887e7991b53996521b4c6feccc35c7596765b03f59bd157ca093cfe48",
+    "source": "corner/pieces/home-rug.room.avif"
+  },
+  "house:home-shelf.right.avif": {
+    "sha256": "5fe7e371519c6450ace39bc0a6c7909cd37e3ea11be1c9e72dbfd89b1111d257",
+    "source": "corner/pieces/home-shelf.right.avif"
+  },
+  "house:walls-plaster.avif": {
+    "sha256": "231b899bff45c6f0c7ede4e13f68d5c4b7d49bfb0104df6670406e5d49522a2d",
+    "source": "corner/walls-plaster.avif"
   },
   "market": {
     "sha256": "643c4047ec326696087cbd5fbd33f2c126dddf97dbe1cca87e0ebabec9a9eb87",
