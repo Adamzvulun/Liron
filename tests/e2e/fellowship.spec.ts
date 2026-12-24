@@ -387,8 +387,9 @@ test.describe('leaving a note says in sight what became of it', () => {
   const SENT = 'Your note is in Basma’s letterbox.';
   const FAILED = 'Couldn’t reach the letterbox just now. Try again in a moment.';
   const SILENT = 'Your note may not have been sent. Check your connection and try again.';
+  const PHONE = { width: 390, height: 844, text: 100 };
   const SIZES = [
-    { width: 390, height: 844, text: 100 },
+    PHONE,
     { width: 1280, height: 800, text: 100 },
     { width: 320, height: 568, text: 200 },
   ];
@@ -434,6 +435,14 @@ test.describe('leaving a note says in sight what became of it', () => {
     ).toBe(true);
     await expect(box.getByRole('status')).toHaveText(words);
   }
+
+  const nth = (held: Route[], i: number): Route => {
+    const route = held[i];
+    if (!route) throw new Error(`no try ${i}`);
+    return route;
+  };
+
+  const rect = (of: Locator) => of.evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
 
   const shot = async (page: Page, name: string) => {
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
@@ -481,13 +490,13 @@ test.describe('leaving a note says in sight what became of it', () => {
 
   test('an answer after ten seconds tells the truth', async ({ page }) => {
     const held: Route[] = [];
-    const { box, phrases } = await letterboxAt(page, SIZES[0]!, (route) => void held.push(route));
+    const { box, phrases } = await letterboxAt(page, PHONE, (route) => void held.push(route));
     const [first, last] = [phrases.first(), phrases.last()];
     await first.click();
     await expect.poll(() => held.length).toBe(1);
     await page.clock.fastForward(10_000);
     await expect(box.getByRole('status')).toHaveText(SILENT);
-    await held[0]!.fulfill({ json: null });
+    await nth(held, 0).fulfill({ json: null });
     await seenAt(box, first, SENT);
     await expect(first).toHaveAttribute('aria-pressed', 'true');
     // And one that failed after all says that.
@@ -495,23 +504,23 @@ test.describe('leaving a note says in sight what became of it', () => {
     await expect.poll(() => held.length).toBe(2);
     await page.clock.fastForward(10_000);
     await expect(box.getByRole('status')).toHaveText(SILENT);
-    await held[1]!.fulfill({ status: 500, json: {} });
+    await nth(held, 1).fulfill({ status: 500, json: {} });
     await seenAt(box, last, FAILED);
     await expect(first).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('an old try that lands over a newer one is told as it now is', async ({ page }) => {
     const held: Route[] = [];
-    const { box, phrases } = await letterboxAt(page, SIZES[0]!, (route) => void held.push(route));
+    const { box, phrases } = await letterboxAt(page, PHONE, (route) => void held.push(route));
     const [first, last] = [phrases.first(), phrases.last()];
     await first.click();
     await page.clock.fastForward(10_000);
     await last.click();
     await expect.poll(() => held.length).toBe(2);
     // The database takes the newer one first, and the older one after it.
-    await held[1]!.fallback();
+    await nth(held, 1).fallback();
     await expect(box.getByRole('status')).toHaveText(SENT);
-    await held[0]!.fallback();
+    await nth(held, 0).fallback();
     await seenAt(box, last, 'Today you left Basma a note: The tea is very hot.');
     await expect(first).toHaveAttribute('aria-pressed', 'true');
     await expect(last).toHaveAttribute('aria-pressed', 'false');
@@ -553,7 +562,7 @@ test.describe('leaving a note says in sight what became of it', () => {
       page,
     }) => {
       const sent: unknown[] = [];
-      const { box, phrases } = await letterboxAt(page, SIZES[0]!, (route) => {
+      const { box, phrases } = await letterboxAt(page, PHONE, (route) => {
         sent.push(route.request().postDataJSON().p_note);
         return route.fulfill({ json: null });
       });
@@ -561,13 +570,14 @@ test.describe('leaving a note says in sight what became of it', () => {
       await phrase.evaluate((el, px) => {
         el.scrollIntoView({ block: 'end' });
         const hidden = Math.max(0, el.getBoundingClientRect().height - px);
-        el.closest('.room-panel')!.scrollTop -= hidden;
+        const panel = el.closest('.room-panel');
+        if (panel) panel.scrollTop -= hidden;
       }, shown);
-      const at = (await phrase.boundingBox())!;
+      const at = await rect(phrase);
       const [x, y] = [at.x + at.width / 2, Math.min(at.y + at.height, 844) - 3];
       await page.mouse.click(x, y);
       await seenAt(box, phrase, SENT);
-      expect((await phrase.boundingBox())!.y).toBeLessThan(at.y);
+      expect((await rect(phrase)).y).toBeLessThan(at.y);
       // What is under the finger now: this phrase, its line or nothing, never another phrase.
       expect(
         await phrase.evaluate(
