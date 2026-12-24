@@ -125,27 +125,43 @@
 
 /* Upright: tight, since Nour stands just above the card. */
 .city--pan .guide.guide--meet {
-  width: auto;
   padding: 0;
   border-width: 8px; /* the board's frame stays 14 px; the words reach into it */
   max-height: 100%;
 }
 
-.city--pan .guide--meet .guide__name,
 .city--pan .guide--meet .guide__job,
 .city--pan .guide.guide--meet .guide__text {
-  font-size: var(--text-sm);
   line-height: 1.25;
 }
 
+.city--pan .guide--meet .guide__job {
+  font-size: var(--text-sm);
+}
+
+/* The words are the size of the next steps' (15 px), set close so the card stays under Nour. */
+.city--pan .guide.guide--meet .guide__text {
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+/* Except at 348 to 363 px wide and 640 to 719 px high, where they wrap once more and the card
+   would reach the ring: 14 px there. */
+@media (min-width: 21.75em) and (max-width: 22.6875em) and (min-height: 40em) and (max-height: 44.9375em) {
+  .city--pan .guide--meet .guide__name,
+  .city--pan .guide.guide--meet .guide__text {
+    font-size: var(--text-sm);
+  }
+}
+
 .city--pan .guide.guide--meet .guide__buttons {
-  margin: 4px 0 0 -105px; /* under the portrait too (92 px and the gap): one row */
+  margin: 0 0 0 -105px; /* under the portrait too (92 px and the gap): one row */
 }
 
 /* Narrow or low phones: the card lies over the dock for this one step, or it would lie on Nour.
-   In em (339 and 639 px), so larger browser text counts as a lower phone. The covered links leave
+   In em (347 and 639 px), so larger browser text counts as a lower phone. The covered links leave
    the Tab order; the dock stays painted behind the card's edges. */
-@media (max-width: 21.1875em), (max-height: 39.9375em) {
+@media (max-width: 21.6875em), (max-height: 39.9375em) {
   .city--pan .guide.guide--meet {
     bottom: -62px;
     max-height: calc(100% + 62px);
@@ -180,7 +196,6 @@
 
   .city:not(.city--pan) .guide.guide--meet .guide__text {
     grid-area: 3 / 1;
-    font-size: var(--text-sm);
     line-height: 1.25;
   }
 
@@ -190,6 +205,24 @@
     flex-direction: column;
     gap: 4px;
     margin-top: 0;
+  }
+}
+
+/* A sideways phone: at the next steps' 17 px the compact card would cover more of the signs. */
+@media (max-height: 31.25em) {
+  .city:not(.city--pan) .guide.guide--meet .guide__text {
+    font-size: var(--text-sm);
+  }
+}
+
+/* The compact card lies over the top bar, so the bar steps aside for this one step, out of the Tab
+   order too (step two brings it back). From 100em (1600 px) the plate and the purse stand clear. */
+@media (max-height: 500px) and (max-width: 100em),
+  (max-height: 44em) and (max-width: 100em),
+  (min-aspect-ratio: 9/5) and (max-height: 50em) and (max-width: 100em),
+  (max-width: 979px) and (max-height: 52em) {
+  .city:not(.city--pan):has(.guide--meet) .lobby__top {
+    visibility: hidden;
   }
 }
 

@@ -1,4 +1,4 @@
-import { expect, expectCrash, test } from './fixtures.ts';
+import { expect, expectCrash, press, test } from './fixtures.ts';
 import {
   FAKE_SUPABASE_URL,
   fakeSupabase,
@@ -47,7 +47,7 @@ async function walk(page: import('@playwright/test').Page) {
   for (const step of STEPS) {
     await expect(card.getByRole('status')).toHaveText(step.text);
     expect(await point(page)).toBe(step.point);
-    await card.getByRole('button', { name: step.button, exact: true }).click();
+    await press(card.getByRole('button', { name: step.button, exact: true }));
   }
   await expect(card).toHaveCount(0);
   expect(await point(page)).toBeNull();
@@ -76,7 +76,7 @@ test.describe('Nour’s welcome', () => {
     await expect(card.getByRole('button')).toHaveText(['Skip', 'Show me around']);
     // A screen reader hears each new line only if the live region stays the same element.
     await status.evaluate((e) => e.setAttribute('data-same', ''));
-    await card.getByRole('button', { name: 'Show me around' }).click();
+    await press(card.getByRole('button', { name: 'Show me around' }));
     // From here, today's card: no job under the name, the small portrait, Nour not ringed.
     await expect(status).toHaveText('This line always says what to do next.');
     await expect(status).toHaveAttribute('data-same', '');
@@ -85,10 +85,10 @@ test.describe('Nour’s welcome', () => {
     await expect(keeper(page)).toHaveCSS('outline-style', 'none');
     await expect(compassLine(page)).toHaveCSS('outline-style', 'solid');
     await expect(card.getByRole('button')).toHaveText(['Skip', 'Next']);
-    await card.getByRole('button', { name: 'Next' }).click();
+    await press(card.getByRole('button', { name: 'Next' }));
     await expect(status).toHaveText(STEPS[2].text);
     expect(await point(page)).toBe('top-bar');
-    await card.getByRole('button', { name: 'Next' }).click();
+    await press(card.getByRole('button', { name: 'Next' }));
     await expect(status).toHaveText(STEPS[3].text);
     expect(await point(page)).toBe('places');
     // The last line has no Skip: there is nothing left to skip.
@@ -1515,6 +1515,7 @@ test.describe('Nour’s meeting card', () => {
             [390, 664],
             [320, 568],
             [360, 640],
+            [344, 640],
             [412, 839],
             [375, 548],
             [360, 560],
@@ -1554,7 +1555,7 @@ test.describe('Nour’s meeting card', () => {
     }
     // No sign's name is covered that the step about the places, today's card, leaves clear.
     for (const step of STEPS.slice(0, -1))
-      await card.getByRole('button', { name: step.button, exact: true }).click();
+      await press(card.getByRole('button', { name: step.button, exact: true }));
     await expect(card.getByRole('status')).toHaveText(STEPS[3].text);
     for (const [i, [width, height]] of sizes.entries()) {
       await page.setViewportSize({ width, height });
@@ -1591,6 +1592,92 @@ test.describe('Nour’s meeting card', () => {
     // The next step leaves the dock as it was.
     await card.getByRole('button', { name: 'Show me around' }).click();
     for (const link of await links.all()) await expect(link).toBeVisible();
+  });
+
+  // The next card is smaller, or gone: a second press would land on what stood under the first.
+  for (const [width, height, where] of [
+    [320, 568, 0.5],
+    [390, 664, 0.98],
+    [1280, 720, 0.5],
+  ] as const) {
+    for (const name of ['Show me around', 'Skip']) {
+      test(`a double press on ${name} at ${width}x${height} stays in the square`, async ({
+        page,
+      }, info) => {
+        test.skip((info.project.name === 'phone') !== width < 700, 'its own sizes');
+        await page.setViewportSize({ width, height });
+        await newcomer(page);
+        await page.goto('/');
+        const card = nour(page);
+        await expect(card.getByRole('status')).toHaveText(MEET);
+        await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+        const box = await card.getByRole('button', { name }).boundingBox();
+        if (!box) throw new Error('no button');
+        const at = [box.x + box.width * where, box.y + box.height / 2] as const;
+        await page.mouse.click(...at);
+        await page.mouse.click(...at);
+        await page.waitForTimeout(600);
+        await expect(page).toHaveURL(/\/$/);
+        if (name === 'Skip') return expect(card).toHaveCount(0);
+        await expect(card.getByRole('status')).toHaveText(STEPS[1].text);
+        // After the pause a press works again.
+        await card.getByRole('button', { name: 'Next' }).click();
+        await expect(card.getByRole('status')).toHaveText(STEPS[2].text);
+      });
+    }
+  }
+
+  // The compact card lies over the top bar: the bar steps aside, out of the Tab order too.
+  for (const [width, height] of [
+    [1366, 657],
+    [667, 320],
+  ] as const) {
+    test(`at ${width}x${height} no Tab stop lies under the card`, async ({ page }, info) => {
+      test.skip((info.project.name === 'phone') !== width < 700, 'its own sizes');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height });
+      await newcomer(page);
+      await page.goto('/');
+      const card = nour(page);
+      await expect(card.getByRole('status')).toHaveText(MEET);
+      await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+      const bar = page.locator('.lobby__top');
+      await card.getByRole('button', { name: 'Show me around' }).focus();
+      const under: string[] = [];
+      for (let i = 0; i < 40; i++) {
+        await page.keyboard.press('Tab');
+        const hidden = await page.evaluate(() => {
+          const e = document.activeElement;
+          const c = document.querySelector('.guide');
+          if (!c || !e || e === document.body || c.contains(e)) return null;
+          const r = e.getBoundingClientRect();
+          const o = c.getBoundingClientRect();
+          const inside =
+            r.left >= o.left && r.right <= o.right && r.top >= o.top && r.bottom <= o.bottom;
+          return inside ? e.getAttribute('aria-label') || e.textContent : null;
+        });
+        if (hidden) under.push(hidden);
+      }
+      expect(under).toEqual([]);
+      await expect(bar).toBeHidden();
+      await press(card.getByRole('button', { name: 'Show me around' }));
+      await expect(bar).toBeVisible();
+    });
+  }
+
+  test('the meeting’s words are the size of the next step’s', async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    await page.setViewportSize(phone ? { width: 390, height: 664 } : { width: 1366, height: 657 });
+    await newcomer(page);
+    await page.goto('/');
+    const card = nour(page);
+    const text = card.getByRole('status');
+    await expect(text).toHaveText(MEET);
+    const size = () => text.evaluate((e) => getComputedStyle(e).fontSize);
+    const meeting = await size();
+    await press(card.getByRole('button', { name: 'Show me around' }));
+    await expect(text).toHaveText(STEPS[1].text);
+    expect(meeting).toBe(await size());
   });
 
   test('with the browser’s text at 125% the card stays off Nour', async ({ page }, info) => {

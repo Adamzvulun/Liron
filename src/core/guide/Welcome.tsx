@@ -13,6 +13,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
       next={WELCOME.next}
       done={WELCOME.done}
       skip={WELCOME.skip}
+      hold
       onDone={onDone}
     />
   );

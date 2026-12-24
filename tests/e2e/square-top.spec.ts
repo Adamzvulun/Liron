@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, press, test } from './fixtures.ts';
 import type { Extras } from './fake-supabase.ts';
 import { box, player, type Seed } from './square.ts';
 import { arabicSeed } from '../../src/subjects/arabic/road.ts';
@@ -53,7 +53,10 @@ const topBoards = async (page: Page) =>
 async function settled(page: Page, withBar = true) {
   await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
   await expect(page.getByLabel(/^Gold: \d/)).toBeAttached();
-  await expect(goal(page)).toBeAttached();
+  // Hidden too: on a low window the top bar steps aside while Nour is met.
+  await expect(
+    page.getByRole('button', { name: /^Daily goal/, includeHidden: true }),
+  ).toBeAttached();
   if (withBar) await expect(bar(page)).toBeVisible();
   await expect(page.locator('.city__plaque')).toHaveCount(6);
   await page.evaluate(() => document.fonts.ready);
@@ -551,12 +554,12 @@ for (const [width, height] of [
     // The meeting first, then an ordinary step.
     await onScreen();
     expect(await hung()).toEqual([]);
-    await card(page).getByRole('button', { name: 'Show me around' }).click();
+    await press(card(page).getByRole('button', { name: 'Show me around' }));
     await says(page, /what to do next/);
     await onScreen();
     expect(await hung()).toEqual([]);
     const next = card(page).getByRole('button', { name: 'Next' });
-    await next.click();
+    await press(next);
     await says(page, /your level, your gold and gems/);
   });
 }
@@ -575,7 +578,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await player(page, {}, { guideSeen: ['welcome'] });
     await page.goto('/');
-    await card(page).getByRole('button', { name: 'Got it' }).click();
+    await press(card(page).getByRole('button', { name: 'Got it' }));
     await expect(dock(page).locator('.city__new')).toHaveCount(1);
     await page.evaluate(() => document.fonts.ready);
     // The mark moves to whichever place is being introduced: each item in turn wears a copy.
@@ -621,7 +624,7 @@ for (const [width, height] of [
     await player(page, {}, { guideSeen: ['welcome'] });
     await page.goto('/');
     await expect(card(page)).toBeVisible();
-    await card(page).getByRole('button', { name: 'Got it' }).click();
+    await press(card(page).getByRole('button', { name: 'Got it' }));
     await settled(page);
     await expect(dock(page).getByRole('link')).toHaveCount(5);
     const items = await dock(page)
@@ -1089,7 +1092,7 @@ for (const [width, height] of [
     await settled(page, false);
     const before = await standing(page);
     await expect(message(page)).toHaveCount(0);
-    await card(page).getByRole('button', { name: 'Show me around' }).click();
+    await press(card(page).getByRole('button', { name: 'Show me around' }));
     await says(page, /what to do next/);
     // She talks of the bar: her card stands on it.
     await expect(bar(page)).toBeVisible();
@@ -1097,7 +1100,7 @@ for (const [width, height] of [
     expect(Math.abs((await box(bar(page))).y - (await box(card(page))).bottom)).toBeLessThan(10);
 
     for (const line of [/your level, your gold and gems/, /Every building is a place/]) {
-      await card(page).getByRole('button', { name: 'Next' }).click();
+      await press(card(page).getByRole('button', { name: 'Next' }));
       await says(page, line);
       await expect(bar(page)).toBeHidden();
       await expect(message(page)).toHaveCount(0);
@@ -1117,7 +1120,7 @@ for (const [width, height] of [
       }
       expect(await standing(page), 'the square holds still').toEqual(before);
     }
-    await card(page).getByRole('button', { name: 'Got it' }).click();
+    await press(card(page).getByRole('button', { name: 'Got it' }));
     await expect(card(page)).toHaveCount(0);
     await expect(bar(page)).toBeVisible();
     await expect(message(page)).toContainText(NEWS);
@@ -1157,10 +1160,10 @@ for (const [width, height, top, wide] of [
     };
     // The meeting is its own, taller card: guide.spec.ts places it. It too makes the message wait.
     await expect(message(page)).toHaveCount(0);
-    await card(page).getByRole('button', { name: 'Show me around' }).click();
+    await press(card(page).getByRole('button', { name: 'Show me around' }));
     await says(page, /what to do next/);
     await row();
-    await card(page).getByRole('button', { name: 'Next' }).click();
+    await press(card(page).getByRole('button', { name: 'Next' }));
     await says(page, /your level, your gold and gems/);
     if (sideways) {
       // She talks of the top bar: at the foot, so it can be seen.
@@ -1168,10 +1171,10 @@ for (const [width, height, top, wide] of [
       expect(height - c.bottom).toBeLessThan(24);
       for (const b of await topBoards(page)) expect(meet(c, b)).toBe(false);
     } else await row();
-    await card(page).getByRole('button', { name: 'Next' }).click();
+    await press(card(page).getByRole('button', { name: 'Next' }));
     await says(page, /Every building is a place/);
     await row();
-    await card(page).getByRole('button', { name: 'Got it' }).click();
+    await press(card(page).getByRole('button', { name: 'Got it' }));
     await expect(card(page)).toHaveCount(0);
     await expect(message(page)).toContainText(NEWS);
     expect(await standing(page)).toEqual(before);
@@ -1200,9 +1203,9 @@ for (const [width, height] of [
     await page.goto('/');
     await says(page, /I’m Nour/);
     await settled(page, false);
-    await card(page).getByRole('button', { name: 'Show me around' }).click();
-    await card(page).getByRole('button', { name: 'Next' }).click();
-    await card(page).getByRole('button', { name: 'Next' }).click();
+    await press(card(page).getByRole('button', { name: 'Show me around' }));
+    await press(card(page).getByRole('button', { name: 'Next' }));
+    await press(card(page).getByRole('button', { name: 'Next' }));
     await says(page, /Every building is a place/);
     await clear('tower', 'caravanserai');
     // The next visit: she introduces the Notice Board, and the view moves to it.
