@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts';
+import { openStation } from './inn.ts';
 import own from '../../content/arabic/own-sentences.json' with { type: 'json' };
 import questline from '../../content/arabic/questline.json' with { type: 'json' };
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
@@ -138,10 +139,8 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
   test('the courtyard’s gate leads a Storyteller to the finale', async ({ page }) => {
     await signedIn(page, [], [], storyteller);
     await page.goto('/caravanserai');
-    await page
-      .getByRole('button', { name: /The Stranger at the Gate/ })
-      .first()
-      .click();
+    // Anchored: the chapter's name in the bar holds the same words.
+    await openStation(page, 'Courtyard', /^The Stranger at the Gate/);
     await expect(page.getByRole('button', { name: 'Go to the gate' })).toBeVisible();
   });
 
@@ -167,7 +166,7 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     await go.waitFor();
     await leftBeforeTheMiss(page, '**/assets/ownSentences-*.js', {
       open: () => go.click(),
-      leave: () => page.getByRole('button', { name: '← Courtyard' }).click(),
+      leave: () => page.getByRole('button', { name: '← Caravanserai' }).click(),
     });
   });
 

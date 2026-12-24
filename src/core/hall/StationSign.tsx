@@ -7,7 +7,7 @@ export interface HallStation {
   id: string;
   title: string;
   /** The second line. While locked, why, or what opens it. */
-  note: string;
+  note: ReactNode;
   /** A small drawing for the round badge. */
   icon: ReactNode;
   onOpen: () => void;
