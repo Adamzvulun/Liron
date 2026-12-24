@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures.ts';
 import { lessonWord, signedIn, type SaveSessionArgs, type SubjectCall } from './fake-supabase.ts';
+import { secondTap } from './second-tap.ts';
 import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
 import { REVIEWS } from '../../src/subjects/arabic/words.ts';
 
@@ -54,6 +55,9 @@ test.describe('Spell it (#519)', () => {
     const first = arabicOf(await meaning());
     const wrong = first.replace(/^./, first.startsWith('ب') ? 'ت' : 'ب');
     const keys = page.getByRole('group', { name: 'Arabic keyboard' });
+    // A double tap's second half, as after “Next”, types nothing (#1217).
+    await secondTap(page, keys.getByRole('button', { name: 'ب', exact: true }));
+    await expect(box).toHaveValue('');
     for (const c of wrong) await keys.getByRole('button', { name: c, exact: true }).click();
     await expect(box).toHaveValue(wrong);
     await page.getByRole('button', { name: 'Check' }).click();

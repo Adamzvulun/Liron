@@ -108,7 +108,7 @@ export function ArabicKeys({
   punctuation?: boolean;
 }) {
   return (
-    <div className="arabic__keys" role="group" aria-label="Arabic keyboard" dir="rtl">
+    <div className="arabic__keys" role="group" aria-label="Arabic keyboard" dir="rtl" data-answers>
       {LETTERS.map((l) => (
         <button key={l} type="button" onClick={() => onType(l)}>
           {l}
