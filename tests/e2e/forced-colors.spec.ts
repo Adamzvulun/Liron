@@ -576,6 +576,32 @@ const inkAt = (pad: Locator, down: number) =>
     return Array.from(d ?? []);
   }, down);
 
+/** How much of the canvas is this system color, and what it is in the theme of now. */
+const painted = (pad: Locator, name: string) =>
+  pad.evaluate((c: HTMLCanvasElement, name) => {
+    const g = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+    // A see-through color (Highlight) over an edge of Canvas lands as this.
+    for (const paint of ['Canvas', name]) {
+      g.fillStyle = paint;
+      g.fillRect(0, 0, 1, 1);
+    }
+    const want = g.getImageData(0, 0, 1, 1).data;
+    const d = (c.getContext('2d') as CanvasRenderingContext2D).getImageData(
+      0,
+      0,
+      c.width,
+      c.height,
+    ).data;
+    let count = 0;
+    for (let i = 0; i < d.length; i += 4)
+      if (
+        [0, 1, 2].every((k) => Math.abs((d[i + k] ?? 0) - (want[k] ?? 0)) < 8) &&
+        (d[i + 3] ?? 0) > 150
+      )
+        count++;
+    return { color: Array.from(want.slice(0, 3)), count };
+  }, name);
+
 for (const scheme of ['light', 'dark'] as const) {
   test(`the slate’s guide, your ink and the checked letter show (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
@@ -592,44 +618,40 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Check' }).click();
     await expect(page.getByRole('button', { name: 'Next' })).toBeVisible();
     // The letter's own line, over your ink.
-    const highlightPaint = await pad.evaluate((c: HTMLCanvasElement) => {
-      const g = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
-      // Highlight can be see-through: over its edge of Canvas it lands as this.
-      for (const paint of ['Canvas', 'Highlight']) {
-        g.fillStyle = paint;
-        g.fillRect(0, 0, 1, 1);
-      }
-      const want = g.getImageData(0, 0, 1, 1).data;
-      const d = (c.getContext('2d') as CanvasRenderingContext2D).getImageData(
-        0,
-        0,
-        c.width,
-        c.height,
-      ).data;
-      let count = 0;
-      for (let i = 0; i < d.length; i += 4)
-        if (
-          [0, 1, 2].every((k) => Math.abs((d[i + k] ?? 0) - (want[k] ?? 0)) < 8) &&
-          (d[i + 3] ?? 0) > 150
-        )
-          count++;
-      return { color: Array.from(want.slice(0, 3)), count };
-    });
+    const highlightPaint = await painted(pad, 'Highlight');
     expect(highlightPaint.count, 'the checked letter is drawn').toBeGreaterThan(200);
     stands(`${scheme} slate checked letter`, highlightPaint.color, board);
   });
 }
 
-test('high contrast turned on halfway: the ink already drawn follows', async ({ page }) => {
-  await page.emulateMedia({ forcedColors: 'none', colorScheme: 'dark' });
-  const pad = await slate(page);
-  await stroke(page, pad, 0.85);
-  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
-  await stroke(page, pad, 0.95);
-  const first = await inkAt(pad, 0.85);
-  expect(first).toEqual(await inkAt(pad, 0.95));
-  stands('ink drawn before the switch', first.slice(0, 3), await ground(pad));
-});
+// The switch alone redraws: after Check there is no next stroke to do it.
+for (const checked of [false, true]) {
+  const when = checked ? 'after Check' : 'while tracing';
+  test(`high contrast switched ${when}: the slate redraws at once`, async ({ page }) => {
+    // Three screenshots of the pad: on a busy phone run they pass the usual limit.
+    test.slow();
+    await page.emulateMedia({ forcedColors: 'none', colorScheme: 'light' });
+    const pad = await slate(page);
+    await stroke(page, pad, 0.85);
+    if (checked) {
+      await page.getByRole('button', { name: 'Check' }).click();
+      await expect(page.getByRole('button', { name: 'Next' })).toBeVisible();
+    }
+    const letter = checked ? 'Highlight' : 'GrayText';
+    // Light, then dark while high contrast stays on, then off.
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ forcedColors: 'active', colorScheme });
+      const text = colorScheme === 'dark' ? 255 : 0;
+      await expect.poll(() => inkAt(pad, 0.85)).toEqual([text, text, text, 255]);
+      await expect.poll(async () => (await painted(pad, letter)).count).toBeGreaterThan(200);
+      const board = await ground(pad);
+      stands(`${when} ${colorScheme} letter`, (await painted(pad, letter)).color, board);
+    }
+    await page.emulateMedia({ forcedColors: 'none', colorScheme: 'dark' });
+    await expect.poll(() => inkAt(pad, 0.85)).toEqual([42, 23, 12, 255]);
+    expect((await painted(pad, letter)).count).toBeLessThan(200);
+  });
+}
 
 // #1209: the board is white in a light scheme, and a drawing keeps its own cream.
 test('a chest’s gear stands out on the dialog’s board', async ({ page }) => {

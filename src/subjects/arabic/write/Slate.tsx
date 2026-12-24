@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useMedia } from '../../../core/useMedia.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { lettersUpTo, LESSONS, type Letter } from '../letters.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
@@ -13,9 +14,6 @@ import { spellOpen } from './spell.ts';
 /** Letters in a slate session; each is traced, then written from memory. */
 export const SLATE_LETTERS = 5;
 const INK = 22;
-// Windows high contrast (#1314): the browser repaints the pad, never what a canvas drew.
-const highContrast = () => matchMedia('(forced-colors: active)').matches;
-const inkColor = (high: boolean) => (high ? 'CanvasText' : '#2a170c');
 
 type Step = 'trace' | 'free';
 interface Attempt {
@@ -248,6 +246,9 @@ export function Pad({
   const drawing = useRef<{ x: number; y: number } | null>(null);
   const recolored = useRef(false);
   const [inked, setInked] = useState(false);
+  // Either change redraws the pad at once; the second is for a theme changed inside high contrast.
+  const high = useMedia('(forced-colors: active)');
+  useMedia('(prefers-color-scheme: dark)');
 
   // The ink lives on its own canvas at the pad's size, so the check never sees the guide.
   const ink = () => {
@@ -260,18 +261,27 @@ export function Pad({
     return inkRef.current;
   };
 
+  // Windows high contrast (#1314): the browser repaints the pad, never what a canvas drew.
+  // A canvas also keeps the first theme's system colors, so CSS resolves them for it.
+  const system = (name: string) => {
+    const c = ref.current;
+    if (!c) return name;
+    c.style.color = name;
+    return getComputedStyle(c).color;
+  };
+  const inkColor = () => (high ? system('CanvasText') : '#2a170c');
+
   const paint = () => {
     const c = ref.current;
     const g = c?.getContext('2d');
     if (!c || !g) return;
     g.clearRect(0, 0, PAD, PAD);
-    const high = highContrast();
     // High contrast turned on or off, or its theme changed: the ink already drawn follows.
     const own = ink().getContext('2d');
     if (own && (high || recolored.current)) {
       own.save();
       own.globalCompositeOperation = 'source-in';
-      own.fillStyle = inkColor(high);
+      own.fillStyle = inkColor();
       own.fillRect(0, 0, PAD, PAD);
       own.restore();
       recolored.current = high;
@@ -284,11 +294,11 @@ export function Pad({
     }
     // The system's colors can be close to each other, so the shapes differ too: the guide is a
     // dashed line under your ink, the letter after Check a whole line over it, edged to show.
-    if (guide && !score) drawGlyph(g, letter, 'GrayText', { width: 3, dash: [8, 6] });
+    if (guide && !score) drawGlyph(g, letter, system('GrayText'), { width: 3, dash: [8, 6] });
     g.drawImage(ink(), 0, 0);
     if (!score) return;
-    drawGlyph(g, letter, 'Canvas', { width: 8 });
-    drawGlyph(g, letter, 'Highlight', { width: 4 });
+    drawGlyph(g, letter, system('Canvas'), { width: 8 });
+    drawGlyph(g, letter, system('Highlight'), { width: 4 });
   };
 
   useEffect(() => {
@@ -309,7 +319,7 @@ export function Pad({
   const stroke = (from: { x: number; y: number }, to: { x: number; y: number }) => {
     const g = ink().getContext('2d');
     if (!g) return;
-    g.strokeStyle = inkColor(highContrast());
+    g.strokeStyle = inkColor();
     g.lineWidth = INK;
     g.lineCap = 'round';
     g.lineJoin = 'round';
