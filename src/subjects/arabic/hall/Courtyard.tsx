@@ -275,6 +275,12 @@ export function Courtyard({
   const chapter = atGate
     ? `Chapter ${FINALE_CHAPTER}: ${FINALE_STORY.title}`
     : `Chapter ${road?.regular.number ?? 1}: ${road?.regular.title ?? quest.chapter.title}`;
+  /** Which story that is: its chapter and milestone, intro or outro. */
+  const storyId = atGate
+    ? `${FINALE_CHAPTER}:${progress.finale ? 'outro' : 'intro'}`
+    : road
+      ? `${road.regular.number}:${road.passed ? 'outro' : road.lit || 'intro'}`
+      : `${quest.chapter.number}:${quest.guest ? 'outro' : quest.lit || 'intro'}`;
   const story = (
     <>
       <p>Main questline · {quest.chapter.questline}</p>
@@ -343,6 +349,7 @@ export function Courtyard({
           icon: ICONS[HOME[nowDoor] ?? ''] ?? CUP,
           chapter,
           story,
+          storyId: { subject: api.subjectId, id: storyId },
           line: <ArabicText text={way.now.kind === 'step' ? way.now.step.invite : way.now.line} />,
           onGo: nowDoor === HALL_DOOR ? undefined : () => onOpen(nowDoor as CourtyardDoor),
         }}

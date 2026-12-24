@@ -4,6 +4,8 @@
 import { createContext, useContext } from 'react';
 
 export interface GuideMemory {
+  /** Whose memory it is, for what a hall keeps on the device (#1009). */
+  userId?: string;
   /** Ids already shown (seen.ts). */
   seen: ReadonlySet<string>;
   /** Saves an id as shown. */

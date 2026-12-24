@@ -116,7 +116,10 @@ test('a new line opens the story once more, and so does a new chapter and the en
   await backToTower(page);
   await opens(page, EMBERS, lamp('U'));
   await expect(story(page)).not.toContainText(lamp('M'));
-  await shut(page, 'Close');
+  // Back from a station its sign had the focus (#1194), so that is where closing returns.
+  await close(page).click();
+  await expect(dialogs(page)).toHaveCount(0);
+  await expect(page.locator('[data-spot="lessons"]')).toBeFocused();
   await page.reload();
   await staysClear(page);
 

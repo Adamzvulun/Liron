@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { nextTab } from '../admin/gate.ts';
+import { useGuide } from '../guide/context.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { fetchPicturesAhead, type PlaceId } from '../places/pictures.ts';
 import { BackLink } from '../ui/BackLink.tsx';
@@ -18,6 +19,7 @@ import { isLost, moveFocus, screenSpot } from '../ui/screenFocus.ts';
 import { useMedia } from '../useMedia.ts';
 import { FLOW, REACH, SIGN, STACK, clearArea, shapes, spotStyle } from './layout.ts';
 import { StationSign, type HallStation } from './StationSign.tsx';
+import { newStory } from './storySeen.ts';
 import './hall-frame.css';
 
 export interface HallRoom {
@@ -49,6 +51,11 @@ export interface HallFrameProps {
     /** The chapter's name: a press shows it in full, with its story if it has one. */
     chapter: string;
     story?: ReactNode;
+    /**
+     * Which story that is, as ids. One this player hasn't seen on this device opens by itself
+     * (#1009).
+     */
+    storyId?: { subject: string; id: string };
     line: ReactNode;
     /** Left out when there is nowhere to go (the road waits, or has ended). */
     onGo?: () => void;
@@ -99,6 +106,35 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
     if (from && isLost(document.activeElement))
       moveFocus(document.querySelector(`[data-spot="${from}"]`) ?? screenSpot());
   }, [from]);
+  // The story opens by itself (#1009): decided once per visit, when the profile says whether
+  // Nour's card is due, and never over something the player pressed while it was on its way.
+  const userId = useGuide()?.userId;
+  const { subject, id: storyId } = next?.storyId ?? {};
+  const chapterName = useRef<HTMLButtonElement>(null);
+  const pressed = useRef(false);
+  const decided = useRef(false);
+  useEffect(() => {
+    const press = () => {
+      pressed.current = true;
+    };
+    const events = ['pointerdown', 'keydown'] as const;
+    for (const e of events) document.addEventListener(e, press, true);
+    return () => {
+      for (const e of events) document.removeEventListener(e, press, true);
+    };
+  }, []);
+  // After the sign’s effect above: closing the story returns to where the focus is now.
+  useEffect(() => {
+    if (!userId || !subject || !storyId || decided.current) return;
+    decided.current = true;
+    // Nour’s card, a level up, a rank up: those come first, and the story waits for a next visit.
+    if (pressed.current || document.querySelector('[aria-modal="true"], .first-visit')) return;
+    if (!newStory(userId, subject, storyId)) return;
+    if (isLost(document.activeElement)) moveFocus(chapterName.current);
+    // Only now known, from the device and the page.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPanel('story');
+  }, [userId, subject, storyId]);
   const at = Math.max(
     0,
     rooms.findIndex((r) => r.id === room),
@@ -197,7 +233,16 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
       key="next"
       icon={next.icon}
       heading={
-        <Button kind="quiet" className="hall-next__chapter" onClick={() => setPanel('story')}>
+        <Button
+          ref={chapterName}
+          kind="quiet"
+          className="hall-next__chapter"
+          onClick={() => {
+            // Opened by hand, it is seen.
+            if (userId && subject && storyId) newStory(userId, subject, storyId);
+            setPanel('story');
+          }}
+        >
           <span className="hall-next__name">{next.chapter}</span>
         </Button>
       }
@@ -229,9 +274,16 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
           title={panel === 'rank' ? rank.name : next?.chapter}
           go="Close"
           settle
+          describedBy={panel === 'story' && next?.story ? `${id}-story` : undefined}
           onClose={() => setPanel(null)}
         >
-          {panel === 'rank' ? rank.panel : next?.story}
+          {panel === 'rank' ? (
+            rank.panel
+          ) : (
+            <div id={`${id}-story`} className="dialog__words">
+              {next?.story}
+            </div>
+          )}
         </DialogPanel>
       )}
       {typeof panel === 'object' && panel && (

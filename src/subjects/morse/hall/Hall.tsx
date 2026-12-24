@@ -350,6 +350,12 @@ export function Hall({
             ? `Chapter ${quest.chapter.number}: ${quest.chapter.title}`
             : road.questline,
           story,
+          storyId: quest
+            ? {
+                subject: api.subjectId,
+                id: `${quest.chapter.number}:${passed ? 'outro' : quest.beat ? newest : 'intro'}`,
+              }
+            : undefined,
           line: road.now.kind === 'step' ? road.now.step.invite : road.now.line,
           onGo: nowDoor === HALL_DOOR ? undefined : () => onOpen(nowDoor as HallDoor),
         }}
