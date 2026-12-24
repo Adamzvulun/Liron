@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
 import { floorPoint } from '../../src/core/home/corner/grid.ts';
+import { BARE, scene } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
 // The walk in Your House from the corner (#1023, ADR 0069), at /house?view=corner.
 
-const scene = (page: Page) => page.locator('.corner__scene');
 const figure = (page: Page) => scene(page).locator('g[data-facing]');
 const pet = (page: Page) => scene(page).locator('g[data-pet]');
 const room = (page: Page) => page.getByRole('group', { name: /^Your room, seen/ });
@@ -64,6 +64,43 @@ test('a tap walks there on its own legs, and the figure stands still at the end'
       'transform',
       'matrix(1 0 0 1 0 0)',
     );
+});
+
+// The new size, in the plan's own numbers (#1294): 18 × 13.
+test('the house is 18 by 13: the keys stop at its edges, and a tap finds each corner', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // Only the panels' pieces, against the back wall: every corner is floor.
+  await signedIn(page, [], [], null, [], { home: BARE });
+  await page.goto('/house?view=corner');
+  await expect(figure(page).locator('[data-part="legL"]')).toBeVisible();
+  const press = async (key: string, times: number) => {
+    for (let i = 0; i < times; i++) await room(page).press(key);
+  };
+  const at = async (col: number, row: number) => {
+    await expect(scene(page)).toHaveAttribute('data-at', `${col},${row}`);
+    expect(await feet(figure(page))).toEqual(middle(col, row));
+    await expect(figure(page)).toBeInViewport({ ratio: 1 });
+  };
+  // The back corner, from two squares off.
+  await press('ArrowUp', 2);
+  await tap(page, 0, 0);
+  await at(0, 0);
+  // Down the left wall and round: more presses than there are squares, so it stops at the edge,
+  // then two squares back and a tap on the corner.
+  for (const [key, times, corner, back] of [
+    ['ArrowDown', 14, [0, 12], 'ArrowUp'],
+    ['ArrowRight', 20, [17, 12], 'ArrowLeft'],
+    ['ArrowUp', 14, [17, 0], 'ArrowDown'],
+  ] as const) {
+    const [col, row] = corner;
+    await press(key, times);
+    await at(col, row);
+    await press(back, 2);
+    await tap(page, col, row);
+    await at(col, row);
+  }
 });
 
 test('taps and arrows in the middle of a walk end on the last one asked for', async ({ page }) => {

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Browser, Page } from '@playwright/test';
-import { CORNER, floorPoint, HALF_H, HALF_W } from '../../src/core/home/corner/grid.ts';
+import { CORNER, floorPoint, GRIDS, HALF_H, HALF_W } from '../../src/core/home/corner/grid.ts';
 import { ROOF_STARTER, STARTER, STARTER_PIECES, type Layout } from '../../src/core/home/layout.ts';
 import { cellFeet, floorPoint as todaysFloorPoint } from '../../src/core/home/projection.ts';
 import { expect, test } from './fixtures.ts';
@@ -541,8 +541,8 @@ test.describe('a friend in the corner room (#1026)', () => {
     await expect(scene(host, 'corner')).toHaveAttribute('data-guests', 'Adam:0,4');
     // Three across and three down: a straight slide would cut over the squares' corners.
     for (const [walker, watcher, name, to, said] of [
-      [host, guest, 'Basma', [3, 7], 'data-host'],
-      [guest, host, 'Adam', [4, 7], 'data-guests'],
+      [host, guest, 'Basma', [3, 11], 'data-host'],
+      [guest, host, 'Adam', [4, 11], 'data-guests'],
     ] as const) {
       await watch(watcher, name);
       await tapSquare(walker, 'corner', to);
@@ -567,6 +567,36 @@ test.describe('a friend in the corner room (#1026)', () => {
         const [c, r] = places[i - 1] ?? [col, row];
         expect(Math.hypot(col - c, row - r), 'one step between frames').toBeLessThan(2);
       }
+    }
+    await guest.context().close();
+    await host.context().close();
+  });
+
+  test('a friend sits on a square the smaller house didn’t have, seen both ways', async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const far: Layout = {
+      ...STARTER,
+      pieces: [...STARTER.pieces, { id: 'home-chair', at: [15, 11], facing: 'away' }],
+    };
+    const { guest, host } = await pair(browser, far);
+    // The walk is the test before's: here they are there at once.
+    for (const page of [guest, host]) await page.emulateMedia({ reducedMotion: 'reduce' });
+    await home(host, 'corner');
+    await visit(guest, 'corner');
+    await expect(guest.getByText('Basma is home.')).toBeVisible({ timeout: 10_000 });
+    for (const [sitter, watcher, name] of [
+      [host, guest, 'Basma'],
+      [guest, host, 'Adam'],
+    ] as const) {
+      await sit(sitter, 'corner');
+      const [x = 0, y = 0] = await numbers(me(sitter, 'corner'));
+      const [cx, cy] = middle([15, 11]);
+      expect(Math.hypot(x - cx, y - cy), 'sat on the far chair').toBeLessThan(80);
+      await expect
+        .poll(() => drawn(friend(watcher, 'corner', name)), { timeout: 10_000 })
+        .toEqual(await drawn(me(sitter, 'corner')));
     }
     await guest.context().close();
     await host.context().close();
@@ -753,7 +783,7 @@ test.describe('in the front half of the corner room (#1026)', () => {
   });
 });
 
-// The roof seen from the corner (#1027): 12 × 5, and only who is on it is seen on it.
+// The roof seen from the corner (#1027): only who is on it is seen on it.
 const roofOf = (page: Page, whose: 'Your' | 'Basma’s') =>
   page.getByRole('group', { name: new RegExp(`^${whose} roof, seen from the corner`) });
 /** Up or down the stairs, and there: the room's picture is in. */
@@ -762,11 +792,11 @@ async function climb(page: Page, name: string, to: 'home' | 'roof') {
   await expect(scene(page, 'corner')).toHaveAttribute('data-room', to, { timeout: 10_000 });
   await expect(page.locator('.corner__loading')).toHaveCount(0);
 }
-/** A roof with a chair by the way in, turned away. */
-const ROOF_CHAIR: Layout = {
+/** A roof with a chair on it, turned away: by the way in, unless said otherwise. */
+const roofChair = (at: [number, number] = [3, 3]): Layout => ({
   ...ROOF_STARTER,
-  pieces: [{ id: 'home-chair', at: [3, 3], facing: 'away' }],
-};
+  pieces: [{ id: 'home-chair', at, facing: 'away' }],
+});
 
 test.describe('a friend on the corner view’s roof (#1027)', () => {
   test('is seen walking there, only by who is up there too', async ({ browser }) => {
@@ -799,6 +829,17 @@ test.describe('a friend on the corner view’s roof (#1027)', () => {
     await expect
       .poll(() => numbers(friend(host, 'corner', 'Adam')), { timeout: 10_000 })
       .toEqual([...middle([1, 4])]);
+    // On to squares the smaller roof didn't have (#1294), each seen by the other.
+    await press(roofOf(host, 'Your'), 'ArrowDown', 8);
+    await expect(scene(guest, 'corner')).toHaveAttribute('data-host', 'live:2,12');
+    await expect
+      .poll(() => numbers(friend(guest, 'corner', 'Basma')), { timeout: 10_000 })
+      .toEqual([...middle([2, 12])]);
+    await press(roofOf(guest, 'Basma’s'), 'ArrowDown', 8);
+    await expect(scene(host, 'corner')).toHaveAttribute('data-guests', 'Adam:1,12');
+    await expect
+      .poll(() => numbers(friend(host, 'corner', 'Adam')), { timeout: 10_000 })
+      .toEqual([...middle([1, 12])]);
     expect(relay.sent.some((m) => (m.payload as { r?: string }).r === 'roof')).toBe(true);
 
     await climb(guest, 'Down to their room', 'home');
@@ -838,7 +879,10 @@ test.describe('a friend on the corner view’s roof (#1027)', () => {
       browser,
     }) => {
       test.setTimeout(60_000);
-      const { guest, host } = await pair(browser, undefined, ROOF_CHAIR);
+      // Today's view has its 12 × 5 (#1029): the chair the corner shares with it stays there,
+      // and between two corner views it stands where only the larger roof has floor.
+      const chair = roofChair(hostView === 'corner' ? [15, 11] : [3, 3]);
+      const { guest, host } = await pair(browser, undefined, chair);
       await home(host, hostView);
       await visit(guest, 'corner');
       if (hostView === 'corner') await climb(host, 'Up to the roof', 'roof');
@@ -869,7 +913,7 @@ test.describe('a friend on the corner view’s roof (#1027)', () => {
     browser,
   }) => {
     test.setTimeout(45_000);
-    const { relay, guest, host } = await pair(browser, undefined, ROOF_CHAIR);
+    const { relay, guest, host } = await pair(browser, undefined, roofChair());
     const topic = `visit:${ADAM}:${BASMA}`;
     await visit(guest, 'corner');
     await climb(guest, 'Up to their roof', 'roof');
@@ -877,9 +921,9 @@ test.describe('a friend on the corner view’s roof (#1027)', () => {
       .poll(() => relay.sent.filter((m) => m.topic.endsWith(topic)).length)
       .toBeGreaterThan(0);
     const [x, y] = todaysFloorPoint(3.5, 2.7);
-    // A square the room has and the roof hasn't; past its columns too is liveLink.test.ts's.
+    // A row past the roof's last; past its columns is liveLink.test.ts's.
     const c = [2, 4] as [number, number];
-    const q = [3, 7];
+    const q = [3, GRIDS.roof.rows];
     relay.say(topic, 'here', {
       h: BASMA,
       r: 'roof',

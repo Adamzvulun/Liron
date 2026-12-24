@@ -3,8 +3,10 @@ import type { Locator, Page } from '@playwright/test';
 import {
   behind,
   cellAt,
+  COLS,
   CORNER,
   floorPoint,
+  ROWS,
   type Footprint,
 } from '../../src/core/home/corner/grid.ts';
 import { cellKey } from '../../src/core/home/path.ts';
@@ -579,8 +581,8 @@ const box = async (of: Locator) => (await of.boundingBox()) ?? { x: 0, y: 0, wid
 
 /** The squares on screen that the line about a failed picture takes the tap of. */
 async function taken(page: Page) {
-  const spots = Array.from({ length: 14 * 10 }, (_, i) => {
-    const [col, row] = [i % 14, Math.floor(i / 14)];
+  const spots = Array.from({ length: COLS * ROWS }, (_, i) => {
+    const [col, row] = [i % COLS, Math.floor(i / COLS)];
     return { square: `${col},${row}`, point: floorPoint(col + 0.5, row + 0.5) };
   });
   return scene(page).evaluate((svg: SVGSVGElement, spots) => {
@@ -738,8 +740,12 @@ for (const { what, says, last, fail } of FAILURES)
       await expect(scene(page)).toHaveAttribute('data-at', DOOR);
       await uncovered(page, height);
       // To the front corner's square.
-      await press(page, ...Array<string>(5).fill('Down'), ...Array<string>(13).fill('Right'));
-      await expect(scene(page)).toHaveAttribute('data-at', '13,9');
+      await press(
+        page,
+        ...Array<string>(ROWS - 5).fill('Down'),
+        ...Array<string>(COLS - 1).fill('Right'),
+      );
+      await expect(scene(page)).toHaveAttribute('data-at', `${COLS - 1},${ROWS - 1}`);
       await uncovered(page, height);
       await tapAboveStrip(page);
       await expect(page.getByRole('button', { name: 'Reload' })).toBeInViewport({ ratio: 1 });

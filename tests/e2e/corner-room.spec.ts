@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { floorPoint } from '../../src/core/home/corner/grid.ts';
-import { STARTER } from '../../src/core/home/layout.ts';
+import { floorPoint, HALF_H } from '../../src/core/home/corner/grid.ts';
+import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
@@ -62,6 +62,48 @@ test('the figure walks where you tap, and the view follows it on a phone', async
   const spot = floorPoint(6.5, 6.5);
   await page.mouse.click(((spot[0] - x) / w) * size.width, ((spot[1] - y) / h) * size.height);
   await expect(scene(page)).toHaveAttribute('data-at', '6,6');
+});
+
+// The plan's camera (#1294): the view is max(1000, min(1250, 2 × the screen's height)) high, so a
+// phone upright and a computer see a step farther, and a square stays big enough for a finger.
+test('the camera is a step back, in the house and on the roof, and a square stays 24 px high', async ({
+  page,
+  isMobile,
+}) => {
+  await signedIn(page, [], [], null, [], { roof: ROOF_STARTER });
+  await page.goto('/house?view=corner');
+  await expect(scene(page)).toHaveAttribute('data-at', '0,4');
+  const sizes: [number, number][] = isMobile
+    ? [
+        [393, 852],
+        [375, 667],
+        [320, 568],
+      ]
+    : [[1280, 800]];
+  for (const place of ['home', 'roof']) {
+    if (place === 'roof') await page.getByRole('button', { name: 'Up to the roof' }).click();
+    await expect(scene(page)).toHaveAttribute('data-room', place);
+    await expect(page.locator('.corner__loading')).toHaveCount(0);
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      const where = `${place} at ${width}x${height}`;
+      // The scene is the whole screen here, so its height is the screen's.
+      await expect
+        .poll(async () => (await view(page)).h, { message: where })
+        .toBeCloseTo(Math.min(1250, 2 * height), 0);
+      const scale = await scene(page).evaluate(
+        (svg: SVGSVGElement) => (svg.getScreenCTM() as DOMMatrix).d,
+      );
+      expect(2 * HALF_H * scale, `${where}: a square’s height, px`).toBeGreaterThanOrEqual(24);
+    }
+  }
+});
+
+test('a phone on its side keeps today’s camera', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a phone’s screen');
+  await page.setViewportSize({ width: 852, height: 393 });
+  await open(page);
+  await expect.poll(async () => (await view(page)).h).toBe(1000);
 });
 
 test('there is no layer for the room, and the way back leads to the house', async ({ page }) => {
@@ -188,15 +230,21 @@ test('a striped or waved wall keeps the plain wall’s outlines, and runs on abo
       `data:image/avif;base64,${readFileSync(`src/assets/corner/walls-${style}.avif`, 'base64')}`,
     ]),
   );
-  // A patch of the left wall above the door’s arch, in the picture’s own pixels (corner.json’s box).
+  // A patch of the left wall above the door’s arch, from the picture's own corner (corner.json's
+  // box); the page turns it into the picture's pixels.
+  const {
+    box: [bx, by, bw],
+  } = JSON.parse(readFileSync('src/assets/corner/corner.json', 'utf8')) as {
+    box: [number, number, number, number];
+  };
   const above = Array.from({ length: 17 }, (_, row) =>
     Array.from({ length: 80 }, (_, i) => {
       const [x, y] = floorPoint(0, 3.6 + i * 0.022);
-      return [Math.round((x - 220) * 1.6), Math.round((y - 202 - row * 2) * 1.6)] as const;
+      return [x - bx, y - by - 202 - row * 2] as const;
     }),
   );
   const found = await page.evaluate(
-    async ([src, spots]) => {
+    async ([src, spots, wide]) => {
       const read = async (href: string) => {
         const image = new Image();
         image.src = href;
@@ -226,14 +274,17 @@ test('a striped or waved wall keeps the plain wall’s outlines, and runs on abo
         const lost = core.filter((i) => light(own.data, i) > 90).length;
         let changes = 0;
         for (const row of spots) {
-          const seen = row.map(([x, y]) => light(own.data, (y * own.width + x) * 4));
+          const k = own.width / wide;
+          const seen = row.map(([x, y]) =>
+            light(own.data, (Math.round(y * k) * own.width + Math.round(x * k)) * 4),
+          );
           changes += seen.filter((v, i) => i > 0 && Math.abs(v - (seen[i - 1] ?? v)) > 6).length;
         }
         out[style] = { lost, changes };
       }
       return out;
     },
-    [hrefs, above] as const,
+    [hrefs, above, bw] as const,
   );
   for (const [style, { lost, changes }] of Object.entries(found)) {
     // A few stray pixels are the picture’s compression; a dashed trim loses hundreds.
