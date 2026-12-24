@@ -16,7 +16,7 @@ python3.13 -m venv ~/.venvs/waymark-art
 ```bash
 ~/.venvs/waymark-art/bin/python art/draw.py court
 ```
-Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`, `arena`, `notices` (the wall the Notice Board stands at), `radio`, `beacon`, `inn-table`, `desk`, `stranger-table`. A room takes under a minute (the courtyard, the Tower's two rooms and the beacon are drawn twice, shut and open). It writes the place's AVIF files to `src/assets/places/` (1920 × 1080 and, for a phone, 780 × 1688; some places have sizes of their own: the square 1920 × 1080 and 2560 × 1440, the beacon 1200 × 800 and 640 × 800, the Stranger’s table 1200 × 800 and 640 × 640) and its entry in `places.json`: the color to show until the picture arrives, each picture's size, where its stations are in its pixels, and a hash of the scripts.
+Places: `square`, `court`, `common`, `ground`, `lamp`, `house`, `market`, `arena`, `notices` (the wall the Notice Board stands at), `radio`, `beacon`, `inn-table`, `desk`, `stranger-table`, and the city gate, `gate` and `gate-open`. A room takes under a minute (the courtyard, the Tower's two rooms and the beacon are drawn twice, shut and open). It writes the place's AVIF files to `src/assets/places/` (1920 × 1080 and, for a phone, 780 × 1688; some places have sizes of their own: the square 1920 × 1080 and 2560 × 1440, the beacon 1200 × 800 and 640 × 800, the Stranger’s table 1200 × 800 and 640 × 640) and its entry in `places.json`: the color to show until the picture arrives, each picture's size, where its stations are in its pixels, and a hash of the scripts.
 
 The square's entry has no stations but a `stage`, everything the app lays over the picture, in pixels of a 1920 × 1080 stage whatever size is shown: each place's `outline` to tap (outlines can overlap: where two do, the one that reaches lowest belongs on top, which `SPOTS` in `City.tsx` gives today; the app lays each place’s sign over the picture, where `city/layout.ts` says), the traveler's `path` from the compass to its door, where it has lights, its `lit` cut-out (a file and its box, faded in over the picture, which is already drawn lit), the two free `plots`, `smoke` (the mouths of the chimneys smoke rises from, the House’s first), where `you`, `nour` and the `friends` (nearest first) stand, and the `bunting` strings (`from`, `to`, `sag`). Outlines, paths and strings come from the scene; where people stand is as the approved picture has it (`scene.py`).
 
@@ -123,6 +123,7 @@ Colors of its own are `PLACES` in the script, written as in `model.py`, each `co
 |---|---|
 | `draw.py` | the command |
 | `scene.py`, `rooms.py` | the square; the rooms |
+| `gate.py` | the city gate |
 | `inn_rooms.py` | the Caravanserai's two rooms |
 | `tower_rooms.py` | the Signal Tower's two rooms |
 | `yards.py` | the Arena from inside and the Notice Board's wall |
