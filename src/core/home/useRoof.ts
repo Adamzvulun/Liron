@@ -97,6 +97,8 @@ export function useRoof(
   }, [onLoad, reads]);
   // A sample roof taken away from under you: back to the room.
   if (where === 'roof' && roof === 'closed') setWhere('home');
+  // A sample roof that came while the offer was open: a roof you're shown isn't offered.
+  if (asking && sample && !opening) setAsking(false);
 
   const open = async () => {
     if (!onOpenRoof) return;

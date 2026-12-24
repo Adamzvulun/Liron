@@ -1254,3 +1254,21 @@ test('on the corner view’s roof, a good read of your room clears a failed one'
   await expect(button(page, 'Decorate')).toBeVisible();
   await expect(page.getByText(/couldn’t be read/)).toHaveCount(0);
 });
+
+test('a sample roof that comes while its offer is open takes the offer away', async ({
+  page,
+  context,
+}) => {
+  await keeper(page, true);
+  await page.goto('/house');
+  await button(page, 'The roof…').click();
+  const offer = button(page, 'Not now');
+  await expect(offer).toBeVisible();
+
+  const other = await context.newPage();
+  await keeper(other, true);
+  await unlock(other);
+
+  await expect(button(page, 'Up to the roof')).toBeVisible();
+  await expect(offer).toHaveCount(0);
+});
