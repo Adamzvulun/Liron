@@ -1,5 +1,6 @@
 import { expect, roundOver, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
+import { hiddenKeys, PHONES } from './phone-keys.ts';
 
 test.describe('Instant Recognition in the Signal Tower (#32)', () => {
   test('a short round: letters play, answers score, the result lists the letters', async ({
@@ -18,6 +19,9 @@ test.describe('Instant Recognition in the Signal Tower (#32)', () => {
     const keys = page
       .getByRole('group', { name: 'Letter keys' })
       .or(page.getByLabel('Letter keys'));
+    // Two letters: the keys stay big (#1374).
+    const two = await keys.getByRole('button', { name: 'K', exact: true }).boundingBox();
+    expect(two?.height).toBeGreaterThanOrEqual(72);
     for (let i = 0; i < 4; i++) {
       await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
       await keys.getByRole('button', { name: 'K', exact: true }).click();
@@ -72,5 +76,23 @@ test.describe('Instant Recognition in the Signal Tower (#32)', () => {
     await round('Play again');
     await expect(page.getByRole('button', { name: /^Next: / })).toBeVisible();
     await expect(page.getByText('Before the Lamp Fades')).toHaveCount(0);
+  });
+
+  test.describe('with every letter, on a phone', () => {
+    test.use({ hasTouch: true, isMobile: true });
+    for (const size of PHONES)
+      test(`all the keys and the time left are in view at ${size.width}x${size.height} (#1374)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        const met = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
+        await signedIn(page, [], [], { unlocked: met.length, met });
+        await page.goto('/signal-tower');
+        await page.getByRole('button', { name: /Instant Recognition/ }).click();
+        await page.getByRole('button', { name: 'Start round' }).click();
+        await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+        await expect(page.locator('.lesson__pad .lesson__key')).toHaveCount(met.length);
+        expect(await hiddenKeys(page, ['.ir__status', '.ir__stage'])).toEqual([]);
+      });
   });
 });

@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
+import { hiddenKeys, PHONES } from './phone-keys.ts';
 
 test.describe('the Koch lesson in the Signal Tower (#31 concept)', () => {
   test('meet K and M, copy a short run, and see the result', async ({ page }) => {
@@ -82,5 +83,24 @@ test.describe('Morse stations stand in the middle of the screen (#997)', () => {
       await page.setViewportSize({ width: 412, height: 839 });
       await expect.poll(offCenter).toBeLessThanOrEqual(8);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(412);
+    });
+});
+
+test.describe('a Koch run with every letter, on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true });
+  for (const size of PHONES)
+    test(`all the keys and the copy are in view at ${size.width}x${size.height} (#1374)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      const met = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
+      await signedIn(page, [], [], { unlocked: met.length, met, runs: 9 });
+      await page.goto('/signal-tower?open=koch');
+      await page
+        .getByRole('button', { name: /^(Begin|Start)/ })
+        .first()
+        .click();
+      await expect(page.locator('.lesson__pad .lesson__key')).toHaveCount(met.length);
+      expect(await hiddenKeys(page, ['.lesson__copied'])).toEqual([]);
     });
 });

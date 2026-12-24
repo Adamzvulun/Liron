@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
+import { hiddenKeys, PHONES } from './phone-keys.ts';
 
 /** Presses `key` the moment `words` are first drawn, before anything that runs after painting. */
 const pressAsItAppears = (page: Page, words: string, key: string) =>
@@ -197,5 +198,23 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
     await page.goto('/signal-tower?open=words');
     await expect(page.getByText(/Opens with your first digit/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start the rush' })).toHaveCount(0);
+  });
+
+  test.describe('with many letters, on a phone', () => {
+    test.use({ hasTouch: true, isMobile: true });
+    for (const size of PHONES)
+      test(`all the keys and Answer are in view at ${size.width}x${size.height} (#1374)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        const met = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
+        await signedIn(page, [], [], { unlocked: met.length, met, trials: [1, 2, 3, 4, 5] });
+        await page.goto('/signal-tower?open=words');
+        await page.getByRole('button', { name: 'Start a round' }).click();
+        await expect(page.getByText('Word 1 of 10 · type what you heard')).toBeVisible({
+          timeout: 10_000,
+        });
+        expect(await hiddenKeys(page, ['.words__typed', '.words__send'])).toEqual([]);
+      });
   });
 });

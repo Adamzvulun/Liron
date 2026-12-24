@@ -509,6 +509,44 @@
   }
 }
 
+/* Many letters on a phone, upright or sideways (#1374): smaller keys, so a timed round shows
+   them all. Above 16, four to a row no longer fits a small phone. */
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  .lesson__pad:has(> :nth-child(17)) {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: 4px;
+  }
+
+  .lesson__pad:has(> :nth-child(17)) .lesson__key {
+    min-height: max(40px, 5.6vh);
+    padding: 0;
+    font-size: 26px;
+    line-height: 1;
+  }
+}
+
+/* A short phone with many letters: what stands above and below the keys is lower too. */
+@media (max-width: 760px) and (max-height: 700px), (max-height: 500px) and (pointer: coarse) {
+  /* The strip of letters over a run says what the keys already do. */
+  .lesson:has(.lesson__run .lesson__pad > :nth-child(17)) .lesson__top {
+    display: none;
+  }
+
+  .lesson__run:has(.lesson__pad > :nth-child(17)) {
+    gap: 8px;
+
+    .lesson__copied {
+      min-height: 52px;
+      padding: 6px 10px;
+      font-size: 26px;
+    }
+
+    .lesson__aux .lesson__key {
+      min-height: 44px;
+    }
+  }
+}
+
 /* Touch screens have no keyboard: drop the keyboard hint. */
 @media (hover: none) {
   .lesson__copy .lesson__keys {
