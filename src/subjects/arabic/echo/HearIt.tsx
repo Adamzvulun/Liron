@@ -192,7 +192,7 @@ function HearQuestion({
         blocked: () => setBlocked(true),
         stall: fail,
       })
-      .then((ok) => ok || fail());
+      .then((how) => how === 'failed' && fail());
   };
   // “Try again” goes with its card: the keyboard goes back to the play button.
   const again = useRef<HTMLButtonElement>(null);
@@ -270,9 +270,21 @@ function HearQuestion({
         </button>
       </div>
       {broken && (
-        <p className="lesson__warning arabic__sound-note" role="alert">
-          This one won’t play. Check your connection.
-        </p>
+        <div className="lesson__warning arabic__sound-note">
+          <p role="alert">This one won’t play. Check your connection.</p>
+          <div className="lesson__actions">
+            <Button
+              kind="plain"
+              onClick={() => {
+                // This button goes: the keyboard goes to the card’s play button.
+                moveFocus(again.current);
+                hear(1);
+              }}
+            >
+              Try again
+            </Button>
+          </div>
+        </div>
       )}
       {blocked && !heard && (
         <p className="lesson__warning arabic__sound-note" role="alert">

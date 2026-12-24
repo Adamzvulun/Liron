@@ -158,29 +158,23 @@ function ShadowCard({
   const [takes, setTakes] = useState(0);
   const [shadowing, setShadowing] = useState(false);
   const [broken, setBroken] = useState(false);
-  const hear = async (speed: number, take = false) => {
+  /** True when the speaker was heard. */
+  const hear = async (speed: number) => {
     // Unsaid as a new try starts, so a second failure is a new notice and is read out.
     setBroken(false);
-    let gaveUp = false;
-    const ok = await player.play(line.audio, speed, {
+    const how = await player.play(line.audio, speed, {
       start: () => setBroken(false),
-      stall: () => {
-        setBroken(true);
-        // A take waiting on it ends here, and isn’t counted.
-        if (!take) return;
-        gaveUp = true;
-        player.stop();
-      },
+      stall: () => setBroken(true),
     });
-    if (!gaveUp) setBroken(!ok);
-    return ok && !gaveUp;
+    if (how !== 'stopped') setBroken(how === 'failed');
+    return how === 'played';
   };
   const mic = rec.state !== 'unsupported' && rec.state !== 'denied';
 
   const shadow = async () => {
     setShadowing(true);
     if (mic) await rec.start();
-    const ok = await hear(rate, true);
+    const ok = await hear(rate);
     rec.stop();
     setShadowing(false);
     // Nobody to speak along with: not a take.

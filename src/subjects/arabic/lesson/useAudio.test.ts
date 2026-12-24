@@ -1,15 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { heardNothing, noteOf, QUIET } from './soundState.ts';
-import { STALL_MS, useAudio } from './useAudio.ts';
+import { stallClock, STALL_MS, useAudio } from './useAudio.ts';
 
+/** What unmounting the screen runs. */
+let leave = () => {};
 // There is no DOM here: the hook's refs and callback are all it needs to be called once.
 vi.mock('react', async (real) => ({
   ...(await real<typeof import('react')>()),
   useRef: (current: unknown) => ({ current }),
   useCallback: (f: unknown) => f,
   useMemo: (f: () => unknown) => f(),
-  useEffect: () => {},
+  useEffect: (effect: () => () => void) => (leave = effect()),
   useLayoutEffect: () => {},
 }));
 
@@ -19,7 +21,7 @@ vi.stubGlobal(
   'Audio',
   class {
     play = () => next();
-    pause = () => {};
+    pause() {}
   },
 );
 
@@ -158,5 +160,55 @@ describe('what a card knows about its recordings (#1373)', () => {
 
   it('keeps holding when a different recording plays', () => {
     expect(heardNothing(noteOf(failed, 'b', 'played'), ['a', 'b'])).toBe(true);
+  });
+});
+
+describe('stallClock', () => {
+  it('starts afresh once an earlier count has run out unsaid', async () => {
+    vi.useFakeTimers();
+    const clock = stallClock();
+    const stall = vi.fn();
+    clearTimeout(clock.wait('a', stall));
+    await vi.advanceTimersByTimeAsync(STALL_MS + 1);
+    clock.wait('a', stall);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(stall).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+});
+
+// The other ways out, a card going and a second press, are tested above (#1373).
+describe('useAudio, leaving the screen', () => {
+  it.each(['asking for its link', 'loading'])('never sounds a play still %s', async (state) => {
+    let arrive: (url: string) => void = () => {};
+    const mediaUrl = vi.fn(() => new Promise<string>((done) => (arrive = done)));
+    const play = useAudio({ mediaUrl } as unknown as SubjectApi);
+    const sounded = vi.fn(() => Promise.resolve());
+    next = sounded;
+    let finish = () => {};
+    if (state === 'loading') next = () => new Promise<void>((done) => (finish = done));
+    const result = play('a.mp3');
+    if (state === 'loading') {
+      arrive('signed');
+      await Promise.resolve();
+      await Promise.resolve();
+      leave();
+      finish();
+    } else {
+      leave();
+      arrive('signed');
+    }
+    expect(await result).toBe('overtaken');
+    expect(sounded).not.toHaveBeenCalled();
+  });
+
+  it('leaves a recording alone when its card goes after it sounded', async () => {
+    next = () => Promise.resolve();
+    const { play } = useHook();
+    const pause = vi.spyOn(globalThis.Audio.prototype as never, 'pause' as never);
+    const card = {};
+    await play('a.mp3', undefined, card);
+    play.drop?.(card);
+    expect(pause).not.toHaveBeenCalled();
   });
 });

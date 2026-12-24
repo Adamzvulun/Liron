@@ -66,7 +66,9 @@ export function stallClock() {
   let since: { of: unknown; at: number } | null = null;
   return {
     wait(of: unknown, stall: () => void) {
-      if (since?.of !== of || !since) since = { of, at: Date.now() };
+      // A count that ran out with nothing said (its play was settled) is over too.
+      if (!since || since.of !== of || Date.now() - since.at >= STALL_MS)
+        since = { of, at: Date.now() };
       return setTimeout(stall, since.at + STALL_MS - Date.now());
     },
     reset() {

@@ -143,3 +143,31 @@ test('a recording still not there after ten seconds is said, and is no take', as
   await expect(page.getByRole('button', { name: /^● Shadow at/ })).toBeVisible();
   await expect(page.getByRole('group', { name: 'How did it go?' })).toHaveCount(0);
 });
+
+test('Stop and ten seconds both end a take still waiting for its link', async ({ page }) => {
+  await signedIn(page, [], [], { words: { chapter: 3 } }, ROWS);
+  // Neither the link nor the recording ever answers.
+  await page.route('**/object/sign/private-media**', () => {});
+  await page.clock.install();
+  await page.goto('/caravanserai?open=echo');
+  await page
+    .getByRole('region', { name: 'The echo well' })
+    .getByRole('button', { name: 'Shadow sentences' })
+    .click();
+  const shadow = page.getByRole('button', { name: /^● Shadow at/ });
+  const stop = page.getByRole('button', { name: '■ Stop' });
+  await shadow.click();
+  await stop.click();
+  await expect(shadow).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await shadow.click();
+  await expect(stop).toBeVisible();
+  // The microphone is asked for before the play: the ten seconds start once it has answered.
+  await expect(async () => {
+    await page.clock.runFor(10_000);
+    await expect(page.getByRole('alert')).toBeVisible({ timeout: 100 });
+  }).toPass();
+  await expect(page.getByRole('alert')).toContainText('This recording couldn’t play.');
+  await expect(shadow).toBeVisible();
+  await expect(page.getByRole('group', { name: 'How did it go?' })).toHaveCount(0);
+});

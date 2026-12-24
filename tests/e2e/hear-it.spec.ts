@@ -281,4 +281,9 @@ test('an answer stands when a replay asked for before it fails after it', async 
   await expect(page.getByRole('alert')).toContainText('This one won’t play.');
   await expect(meaning).toBeDisabled();
   await expect(page.getByRole('group', { name: 'Words' })).toBeVisible();
+  late = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '▶ Again' })).toBeFocused();
+  await expect(meaning).toBeDisabled();
 });
