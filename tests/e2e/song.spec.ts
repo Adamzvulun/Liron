@@ -622,6 +622,6 @@ test('leaving a song at once still saves the last nudge', async ({ page }) => {
   // The clock stands still from here, so the save's 600 ms wait never ends on its own.
   await page.clock.pauseAt(Date.now() + 60_000);
   await page.getByRole('button', { name: 'Later by half a second' }).click();
-  await page.getByRole('button', { name: '← Courtyard' }).click();
+  await page.getByRole('button', { name: '← Caravanserai' }).click();
   await expect.poll(() => song.songbook[0]?.nudge).toBe(0.5);
 });

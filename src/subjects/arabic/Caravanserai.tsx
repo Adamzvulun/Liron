@@ -5,6 +5,7 @@ import type { SubjectApi } from '../../core/subject.ts';
 import { HallBackdrop } from '../../core/city/HallBackdrop.tsx';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Courtyard, type CourtyardDoor } from './hall/Courtyard.tsx';
+import { roomOf, type RoomId } from './hall/rooms.ts';
 import { KHAN_STAGE, wholeCourtyard } from './hall/paintKhan.ts';
 import { INN_TABLE_STAGE, paintInnTable } from './hall/paintInnTable.ts';
 import { ScriptLesson } from './lesson/ScriptLesson.tsx';
@@ -58,7 +59,7 @@ const VIEWS: readonly View[] = [
 ];
 
 /**
- * Inside the Caravanserai: the painted courtyard (#42), and behind its stations the script
+ * Inside the Caravanserai: the hall's two rooms (#1008), and behind its stations the script
  * lesson, the fountain's listening, the storyteller's reading (#38–#41) and the Painted Sign
  * (#43), the slate's writing (#41), the coffee corner's phrases (#45) and the innkeeper's word
  * lessons (#160) with the regulars' trials (#161) and chats (E17). ?open=lesson (or listen, read, write, phrases,
@@ -72,6 +73,12 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('open'),
   );
   const [view, setView] = useState<View>(() => VIEWS.find((v) => v === opening) ?? 'hall');
+  // Kept here, above the hall, so the way back from a station is to its own room.
+  const [room, setRoom] = useState<RoomId | null>(() => roomOf(view) ?? null);
+  const show = useCallback((door: View) => {
+    setView(door);
+    setRoom((was) => roomOf(door) ?? was);
+  }, []);
   // The admin check runs once, and only when a level is asked for; the doors wait for it.
   const [asked] = useState(() =>
     typeof location === 'undefined' ? undefined : parseLevel(location.search, opening),
@@ -84,10 +91,13 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
   // Counts doors opened from a result screen, so the same door opens afresh.
   const [round, setRound] = useState(0);
   const loadState = useCallback(() => api.loadState(), [api]);
-  const go = useCallback((door: string) => {
-    setView(VIEWS.find((v) => v === door) ?? 'hall');
-    setRound((n) => n + 1);
-  }, []);
+  const go = useCallback(
+    (door: string) => {
+      show(VIEWS.find((v) => v === door) ?? 'hall');
+      setRound((n) => n + 1);
+    },
+    [show],
+  );
   const facts = useRoadFacts();
   const readRoad = useMemo(() => roadReader(facts), [facts]);
   const toHall = useCallback(() => setView('hall'), []);
@@ -95,10 +105,7 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
     return (
-      <>
-        {firstVisit}
-        <Courtyard api={api} onOpen={setView} />
-      </>
+      <Courtyard api={api} room={room} onRoom={setRoom} onOpen={show} firstVisit={firstVisit} />
     );
   return (
     <RoadGuide view={view} loadState={loadState} read={readRoad} go={go} text={beat}>
@@ -113,7 +120,7 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
       ) : (
         <HallBackdrop id="khan" {...KHAN_STAGE} paint={wholeCourtyard} />
       )}
-      <StepBack to="Courtyard" onBack={toHall} />
+      <StepBack to="Caravanserai" onBack={toHall} />
       <Fragment key={round}>
         {view === 'trial' ? (
           <Trial api={api} />
@@ -134,7 +141,7 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
             key={view}
             api={levelApi}
             trial={view === 'regular'}
-            onChat={() => setView('chat')}
+            onChat={() => show('chat')}
           />
         ) : (
           <ScriptLesson

@@ -28,7 +28,7 @@ const ROUTES = [
 ];
 
 /** What counts as the ground being on top at a point: the page or a screen's own frame. */
-const GROUND = 'html, body, #root, main, .city, .tower, .khan, .hall, .lesson';
+const GROUND = 'html, body, #root, main, .city, .tower, .hall-frame, .hall, .lesson';
 
 /** Set `GROUNDS_SHOTS` to a folder to keep the pictures, for looking at them. */
 const SHOTS = process.env.GROUNDS_SHOTS;

@@ -2,8 +2,7 @@
 // (ADR 0006, ADR 0025): ink outlines, gradients, warm light from lamps. Painted in the browser,
 // deterministic, at 1920×1080, with one camera for the whole courtyard: the far wall with the
 // gate to the road, two arcaded side walls, a flagstone floor, and "The Long Road In" as a
-// sandy path with a milestone per script lesson. The milestones change with progress, so
-// they're painted separately (paintMilestones); each station is separate so it can be a button.
+// sandy path. The stations' blurred backdrop (the hall itself is a picture, #1008).
 // Ported from the approved concept (2026-11-04, khan2).
 
 export const KHAN_STAGE = { width: 1920, height: 1080 } as const;
@@ -11,31 +10,13 @@ export const KHAN_STAGE = { width: 1920, height: 1080 } as const;
 export type StationId =
   'scribe' | 'slate' | 'innkeeper' | 'fountain' | 'storyteller' | 'coffee' | 'well';
 
-export interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-export interface PaintedStation {
-  svg: string;
-  box: Box;
-  /** Where its plaque hangs (top centre), in stage pixels. */
-  plaque: { x: number; y: number };
-}
-
 export interface PaintedKhan {
   defs: string;
   /** Sky, walls, floor and the road: everything behind the stations. */
   back: string;
-  stations: Record<StationId, PaintedStation>;
-  /** The gate in the far wall, where the trial waits. */
-  gate: Box;
+  stations: Record<StationId, string>;
   /** Lantern strings, the house banner and the evening light, on top. */
   front: string;
-  /** The banner's cloth, where the hall writes your rank. */
-  banner: Box;
 }
 
 type Pt = readonly [number, number];
@@ -112,51 +93,7 @@ const pathAt = (t: number): Pt => [
   0.95 + (BACK - 0.95) * t,
 ];
 
-export interface MilestoneSpot {
-  /** The stone's foot on the stage. */
-  x: number;
-  y: number;
-  /** Its width and height on the stage. */
-  w: number;
-  h: number;
-}
-
-/** The milestones along the road, one per lesson, nearest (lesson 1) first. */
-export function milestoneSpots(count = 8): MilestoneSpot[] {
-  return Array.from({ length: count }, (_, m) => {
-    const t = (m + 0.6) / (count + 0.6);
-    const [x0, z] = pathAt(t);
-    const [x, y] = P(x0 + (m % 2 ? 0.13 : -0.13), G, z);
-    const s = (FOCAL / z / 1350) * 1.6;
-    return { x, y, w: 34 * s, h: 64 * s };
-  });
-}
-
 const GLOW_STOPS = `<stop offset="0" stop-color="#FFE7A0" stop-opacity=".9"/><stop offset=".4" stop-color="#FFC861" stop-opacity=".35"/><stop offset="1" stop-color="#FFB347" stop-opacity="0"/>`;
-
-/**
- * The milestones, far to near: `lit` lessons passed glow, the next one is ringed in gold. Drawn
- * by the hall over the floor; the classes let CSS make the next one flicker.
- */
-export function paintMilestones(lit: number, count = 8): string {
-  const spots = milestoneSpots(count);
-  let o = `<defs><radialGradient id="khan-ms-glow">${GLOW_STOPS}</radialGradient><linearGradient id="khan-ms-stone" x1="0" x2="1"><stop offset="0" stop-color="#B8A894"/><stop offset="1" stop-color="#7A6A5A"/></linearGradient></defs>`;
-  for (let m = count - 1; m >= 0; m--) {
-    const p = spots[m];
-    if (!p) continue;
-    const { x, y, w, h } = p;
-    const on = m < lit;
-    const next = m === lit;
-    o += `<g class="khan__milestone${on ? ' is-lit' : ''}${next ? ' is-next' : ''}">`;
-    o += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(w * 0.9)}" ry="${f(w * 0.25)}" fill="#2A1610" opacity=".35"/>`;
-    if (on)
-      o += `<circle cx="${f(x)}" cy="${f(y - h * 0.6)}" r="${f(h * 1.3)}" fill="url(#khan-ms-glow)"/>`;
-    o += `<path d="M${f(x - w / 2)} ${f(y)} V${f(y - h * 0.7)} Q${f(x - w / 2)} ${f(y - h)} ${f(x)} ${f(y - h)} Q${f(x + w / 2)} ${f(y - h)} ${f(x + w / 2)} ${f(y - h * 0.7)} V${f(y)} Z" fill="url(#khan-ms-stone)" ${OUT(f(2.5 * Math.max(0.6, w / 54)))}/>`;
-    o += `<circle class="khan__milestone-lamp" cx="${f(x)}" cy="${f(y - h * 0.6)}" r="${f(w * 0.28)}" fill="${on ? '#FFD36B' : '#3A2E26'}" stroke="${next ? '#FFD36B' : INK}" stroke-width="${next ? 4 : 2}"/>`;
-    o += `</g>`;
-  }
-  return o;
-}
 
 export function paintKhan(): PaintedKhan {
   let seed = 7;
@@ -417,7 +354,7 @@ export function paintKhan(): PaintedKhan {
   back += items.map((i) => i[1]).join('');
 
   // ---------- stations ----------
-  const stations = {} as Record<StationId, PaintedStation>;
+  const stations = {} as Record<StationId, string>;
   const shadow = (x: number, y: number, rx: number, ry: number, blur = true) =>
     `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="#2A1610" opacity=".38"${blur ? ' filter="url(#khan-b6)"' : ''}/>`;
 
@@ -446,11 +383,7 @@ export function paintKhan(): PaintedKhan {
     s += `<circle cx="${f(x + 120 * k)}" cy="${f(y - 150 * k)}" r="${f(80 * k)}" fill="${GLOW}"/>`;
     s += `<path d="M${f(x + 112 * k)} ${f(y - 96 * k)} v${f(-40 * k)} h${f(16 * k)} v${f(40 * k)} z" fill="#FBF1D8" ${OUT(2)}/><path d="M${f(x + 120 * k)} ${f(y - 138 * k)} q${f(-8 * k)} ${f(-12 * k)} 0 ${f(-26 * k)} q${f(8 * k)} ${f(14 * k)} 0 ${f(26 * k)} z" fill="#FFD36B" stroke="#E8763A" stroke-width="2"/>`;
     s += `<ellipse cx="${f(x + 170 * k)}" cy="${f(y - 100 * k)}" rx="${f(16 * k)}" ry="${f(8 * k)}" fill="#1A1020" ${OUT(2)}/><path d="M${f(x + 168 * k)} ${f(y - 104 * k)} l${f(30 * k)} ${f(-60 * k)}" stroke="#F3E2BC" stroke-width="${f(3 * k)}"/>`;
-    stations.scribe = {
-      svg: s,
-      box: box(x - 310 * k, y - 240 * k, x + 230 * k, y + 40 * k),
-      plaque: { x, y: y + 18 * k },
-    };
+    stations.scribe = s;
   }
   // the slate (writing): an easel with a blackboard
   {
@@ -461,11 +394,7 @@ export function paintKhan(): PaintedKhan {
     s += `<rect x="${f(x - 90 * k)}" y="${f(y - 300 * k)}" width="${f(180 * k)}" height="${f(130 * k)}" rx="${f(6 * k)}" fill="#8A5A33" ${OUT(3)}/>`;
     s += `<rect x="${f(x - 76 * k)}" y="${f(y - 286 * k)}" width="${f(152 * k)}" height="${f(102 * k)}" fill="#2E3C38" ${OUT(2)}/>`;
     s += `<text x="${f(x)}" y="${f(y - 210 * k)}" font-family="Noto Naskh Arabic" font-weight="700" font-size="${f(60 * k)}" text-anchor="middle" fill="#F3E2BC" opacity=".9">ب</text>`;
-    stations.slate = {
-      svg: s,
-      box: box(x - 120 * k, y - 310 * k, x + 120 * k, y + 20 * k),
-      plaque: { x, y: y - 300 * k - 100 },
-    };
+    stations.slate = s;
   }
   // the innkeeper's table (words, #160): a low table by the left arcade, with her open guest
   // book, a basket of round bread, a water jug, an oil lamp, and cushions for the regulars
@@ -518,12 +447,7 @@ export function paintKhan(): PaintedKhan {
     // an oil lamp with its glow
     s += `<circle cx="${f(x + 10 * k)}" cy="${f(y - 150 * k)}" r="${f(70 * k)}" fill="${GLOW}"/>`;
     s += `<path d="M${f(x - 4 * k)} ${f(y - 104 * k)} q${f(14 * k)} ${f(-14 * k)} ${f(34 * k)} ${f(-4 * k)} l${f(-12 * k)} ${f(6 * k)} q${f(-10 * k)} ${f(6 * k)} ${f(-22 * k)} ${f(-2 * k)} z" fill="#C98A2A" ${OUT(2)}/><path d="M${f(x + 30 * k)} ${f(y - 110 * k)} q${f(-6 * k)} ${f(-10 * k)} 0 ${f(-20 * k)} q${f(6 * k)} ${f(10 * k)} 0 ${f(20 * k)} z" fill="#FFD36B" stroke="#E8763A" stroke-width="1.5"/>`;
-    stations.innkeeper = {
-      svg: s,
-      box: box(x - 260 * k, y - 230 * k, x + 260 * k, y + 40 * k),
-      // Level with the slate's plaque, to its left, so neither covers the other.
-      plaque: { x: x - 30, y: 525 },
-    };
+    stations.innkeeper = s;
   }
   // the fountain (listening): an eight-sided basin in the middle of the courtyard
   {
@@ -559,13 +483,7 @@ export function paintKhan(): PaintedKhan {
     s += `<path d="M${f(cx - 14 * k)} ${f(cy)} v${f(-150 * k)} h${f(28 * k)} v${f(150 * k)} z" fill="${lit(PLASTER, 0.1)}" ${OUT(2.5)}/>`;
     s += `<ellipse cx="${f(cx)}" cy="${f(cy - 150 * k)}" rx="${f(70 * k)}" ry="${f(16 * k)}" fill="${lit(PLASTER, 0.25)}" ${OUT(2.5)}/>`;
     s += `<path d="M${f(cx)} ${f(cy - 160 * k)} v${f(-40 * k)} M${f(cx)} ${f(cy - 196 * k)} q${f(-60 * k)} ${f(-10 * k)} ${f(-74 * k)} ${f(56 * k)} M${f(cx)} ${f(cy - 196 * k)} q${f(60 * k)} ${f(-10 * k)} ${f(74 * k)} ${f(56 * k)}" stroke="#BFE6EE" stroke-width="${f(4 * k)}" fill="none" stroke-linecap="round" opacity=".9"/>`;
-    const xs = [...top, ...bot].map((p) => p[0]);
-    const [, fy] = P(X, G, Z - r);
-    stations.fountain = {
-      svg: s,
-      box: box(Math.min(...xs) - 10, cy - 210 * k, Math.max(...xs) + 10, fy + 20),
-      plaque: { x: cx, y: fy + 14 },
-    };
+    stations.fountain = s;
   }
   // the storyteller (reading): a round rug with cushions and a book stand
   {
@@ -594,19 +512,7 @@ export function paintKhan(): PaintedKhan {
     const [bx, by] = P(X, G, Z + 0.02);
     s += `<path d="M${f(bx - 50 * k)} ${f(by - 40 * k)} l${f(50 * k)} ${f(-24 * k)} l${f(50 * k)} ${f(24 * k)} l${f(-50 * k)} ${f(10 * k)} z" fill="#F3E2BC" ${OUT(2.5)}/><path d="M${f(bx)} ${f(by - 64 * k)} v${f(34 * k)}" stroke="${INK}" stroke-width="2"/>`;
     s += `<path d="M${f(bx - 30 * k)} ${f(by - 30 * k)} l${f(-14 * k)} ${f(30 * k)} M${f(bx + 30 * k)} ${f(by - 30 * k)} l${f(14 * k)} ${f(30 * k)}" stroke="#5A3420" stroke-width="${f(7 * k)}" stroke-linecap="round"/>`;
-    const pts = ell(r);
-    const xs = pts.map((p) => p[0]);
-    const ys = pts.map((p) => p[1]);
-    stations.storyteller = {
-      svg: s,
-      box: box(
-        Math.min(...xs) - 10,
-        Math.min(...ys) - 70 * k,
-        Math.max(...xs) + 10,
-        Math.max(...ys) + 10,
-      ),
-      plaque: { x: P(X, G, Z - r)[0], y: Math.min(...ys) - 70 * k - 70 },
-    };
+    stations.storyteller = s;
   }
   // the echo well (E14, #193): a round stone well with a wooden frame, a rope and a bucket, in
   // the open floor left of the road
@@ -692,13 +598,7 @@ export function paintKhan(): PaintedKhan {
       [1, 0.3],
     ] as const)
       s += `<ellipse cx="${f(gx)}" cy="${f(py - 30 * k - i * 18 * k)}" rx="${f((30 + i * 16) * k)}" ry="${f((7 + i * 3) * k)}" fill="none" stroke="#BFE6EE" stroke-width="${f(2.5 * k)}" opacity="${op}"/>`;
-    const xs = top.map((q) => q[0]);
-    const [, fy] = P(X, G, Z - r);
-    stations.well = {
-      svg: s,
-      box: box(Math.min(...xs) - 30 * k, py - 80 * k, Math.max(...xs) + 30 * k, fy + 20),
-      plaque: { x: gx, y: fy + 14 },
-    };
+    stations.well = s;
   }
   // the coffee corner (phrases): a brass tray with a dallah, by the right wall
   {
@@ -720,16 +620,11 @@ export function paintKhan(): PaintedKhan {
     s += `<path d="M${f(x - 24 * k)} ${f(y - 130 * k)} q${f(-40 * k)} ${f(-10 * k)} ${f(-50 * k)} ${f(-40 * k)}" stroke="#C98A2A" stroke-width="${f(6 * k)}" fill="none"/>`;
     for (const dx of [40, 70])
       s += `<path d="M${f(x + dx * k)} ${f(y - 72 * k)} l${f(-8 * k)} ${f(-22 * k)} h${f(22 * k)} l${f(-6 * k)} ${f(22 * k)} z" fill="#FBF1D8" ${OUT(2)}/>`;
-    stations.coffee = {
-      svg: s,
-      box: box(x - 130 * k, y - 180 * k, x + 130 * k, y + 20 * k),
-      plaque: { x, y: y - 60 * k - 150 },
-    };
+    stations.coffee = s;
   }
 
   // ---------- on top: lantern strings, the house banner, evening light ----------
   let front = '';
-  let banner: Box = { x: 0, y: 0, w: 0, h: 0 };
   for (const [Z, hasBanner] of [
     [2.6, false],
     [1.65, true],
@@ -768,7 +663,6 @@ export function paintKhan(): PaintedKhan {
         1,
         0,
       )}" ${OUT(3.5)}/>`;
-      banner = { x: f(tx - w / 2), y: f(ty + 4), w: f(w), h: f(h - 34 * k) };
     }
   }
   front += `<rect width="1920" height="1080" fill="${rad(
@@ -782,29 +676,7 @@ export function paintKhan(): PaintedKhan {
     0.75,
   )}"/>`;
 
-  const gatePts = gateArch.map(onBack());
-  const gx = gatePts.map((p) => p[0]);
-  const gy = gatePts.map((p) => p[1]);
-  return {
-    defs: defs.join(''),
-    back,
-    stations,
-    gate: box(Math.min(...gx), Math.min(...gy), Math.max(...gx), Math.max(...gy)),
-    front,
-    banner,
-  };
-}
-
-/** A box from its corners, rounded out to whole pixels and kept on the stage. */
-function box(x0: number, y0: number, x1: number, y1: number): Box {
-  const x = Math.max(0, Math.floor(x0));
-  const y = Math.max(0, Math.floor(y0));
-  return {
-    x,
-    y,
-    w: Math.min(KHAN_STAGE.width, Math.ceil(x1)) - x,
-    h: Math.min(KHAN_STAGE.height, Math.ceil(y1)) - y,
-  };
+  return { defs: defs.join(''), back, stations, front };
 }
 
 let cached: PaintedKhan | undefined;
@@ -814,6 +686,5 @@ export const paintedKhan = (): PaintedKhan => (cached ??= paintKhan());
 /** The whole room as one painting, with every station: the stations' backdrop (roadmap A1). */
 export function wholeCourtyard(): string {
   const t = paintedKhan();
-  const stations = Object.values(t.stations).map((s) => s.svg);
-  return `<defs>${t.defs}</defs>${t.back}${stations.join('')}${t.front}`;
+  return `<defs>${t.defs}</defs>${t.back}${Object.values(t.stations).join('')}${t.front}`;
 }
