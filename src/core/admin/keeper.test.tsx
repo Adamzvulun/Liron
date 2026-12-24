@@ -36,9 +36,7 @@ const state: PlayerState = {
   market: null,
 } as unknown as PlayerState;
 const hud = (keeper?: Parameters<typeof Hud>[0]['keeper']) =>
-  renderToStaticMarkup(
-    <Hud state={state} subjects={[]} keeper={keeper} onGoalChange={async () => true} />,
-  );
+  renderToStaticMarkup(<Hud state={state} keeper={keeper} onGoalChange={async () => true} />);
 
 describe('the keeper button in the purse', () => {
   it('is absent without the keeper prop (not listed, an error, a guest)', () => {

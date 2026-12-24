@@ -1,6 +1,7 @@
 import { MORSE_CHARS } from '../../src/subjects/morse/code.ts';
 import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
+import { openQuests } from './quests.ts';
 
 const ALL = MORSE_CHARS.map((c) => c.char);
 const morse = {
@@ -95,13 +96,8 @@ test.describe('the milestone check (#517)', () => {
       milestone: { checks: [], saved: [] },
     });
     await page.goto('/');
-    // The check comes after the guilds' lines, which load a moment later; a phone shows only the
-    // first line until the rest are unfolded.
-    if (test.info().project.name === 'phone') {
-      const more = page.getByRole('button', { name: /^Show the other/ });
-      await expect(more).toBeVisible();
-      await more.click();
-    }
+    // The check comes after the guilds' lines, in the full list.
+    await openQuests(page);
     await expect(
       page
         .getByText(/take the milestone check/)
