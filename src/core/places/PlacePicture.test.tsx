@@ -2,7 +2,14 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlacePicture } from './PlacePicture.tsx';
-import { PORTRAIT, fetchPicturesAhead, fetchPicturesWhenIdle } from './pictures.ts';
+import places from '../../assets/places/places.json';
+import {
+  PORTRAIT,
+  fetchPicturesAhead,
+  fetchPicturesWhenIdle,
+  pictureSources,
+  type PlaceId,
+} from './pictures.ts';
 
 // The fade and which file a real screen takes are tests/e2e/place-picture.spec.ts's.
 describe('a place shown as a picture (#1037)', () => {
@@ -18,6 +25,16 @@ describe('a place shown as a picture (#1037)', () => {
     const html = renderToStaticMarkup(<PlacePicture place="square" />);
     expect(html).not.toContain('<source');
     expect(html).toMatch(/srcSet="[^" ]*square-1920[^" ]* 1920w, [^" ]*square-2560[^" ]* 2560w"/);
+  });
+
+  it('gives a phone a square picture where none is taller than wide, and no other place', () => {
+    expect(pictureSources('stranger-table').tall).toMatch(/stranger-table-640[^ ]*\.avif$/);
+    expect(pictureSources('stranger-table').src).toMatch(/stranger-table-1200[^ ]*\.avif$/);
+    for (const [id, { pictures }] of Object.entries(places)) {
+      const { tall } = pictureSources(id as PlaceId);
+      const taller = pictures.find((p) => p.height > p.width)?.file.replace('.avif', '');
+      if (id !== 'stranger-table') expect(tall?.includes(taller ?? '?') ?? !taller, id).toBe(true);
+    }
   });
 
   it('puts the square’s picture ahead of the rest, and no other', () => {

@@ -26,6 +26,7 @@ export const PHONE_SPECS = [
   'dialog-focus',
   'dialogs-short',
   'fellowship',
+  'finale-picture',
   'first-page-short',
   'forced-colors',
   'grounds',

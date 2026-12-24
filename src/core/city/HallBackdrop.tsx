@@ -2,9 +2,9 @@ import { useMemo } from 'react';
 import { pictureUrl } from './picture.ts';
 
 /**
- * The hall's own painting behind a station's screen (roadmap A1): blurred and darkened, with the
- * station's cards on top. The painting is turned into one still image, so the browser draws it
- * once instead of laying out thousands of shapes on every screen. `paint` gives the room's SVG
+ * A painted room behind a screen, Your House and the Market (roadmap A2, A3): blurred and darkened,
+ * with the screen's cards on top. The painting is turned into one still image, so the browser draws
+ * it once instead of laying out thousands of shapes on every screen. `paint` gives the room's SVG
  * markup, from our own painter (never from user input).
  */
 export function HallBackdrop({
@@ -13,7 +13,7 @@ export function HallBackdrop({
   height,
   paint,
 }: {
-  /** One per hall, e.g. `tower`. */
+  /** One per room, e.g. `house`. */
   id: string;
   width: number;
   height: number;
