@@ -10,7 +10,9 @@ import {
 } from 'react';
 import { subjects } from '../subjects/index.ts';
 import { GOODBYE_KEY, supabaseAccount } from './account/account.ts';
-import { isPageAccount } from './auth/pageAccount.ts';
+import { isPageAccount, ownSession } from './auth/pageAccount.ts';
+import { forgetLinkError } from './auth/linkError.ts';
+import { PageNotice } from './auth/PageNotice.tsx';
 import { inviteCode, supabaseInvites } from './auth/invites.ts';
 import { PlacePicture } from './places/PlacePicture.tsx';
 import { missingConfig, supabase } from './auth/supabase.ts';
@@ -129,9 +131,9 @@ const contentOf = (client: NonNullable<typeof supabase>) =>
     browserPackStore,
   );
 
-/** The current learner's access token, for our own functions. */
+/** The current learner's access token, for our own functions; null for another account's. */
 const accessToken = (client: NonNullable<typeof supabase>) => async () =>
-  (await client.auth.getSession()).data.session?.access_token ?? null;
+  (await ownSession(client))?.access_token ?? null;
 
 /** The "understood" check (ADR 0014), signed in as the current learner. */
 const speechOf = (client: NonNullable<typeof supabase>) => functionSpeech(accessToken(client));
@@ -372,6 +374,7 @@ function AuthGate() {
     const before = was.current;
     was.current = auth.status;
     if (auth.status !== 'signedOut') return;
+    forgetLinkError(); // nobody was signed in: the sign-in page is what this link opened
     const wiped = browserPackStore.clear().catch(() => {});
     if (before === 'signedIn' || before === 'setPassword') {
       void wiped.then(() => window.location.assign('/'));
@@ -408,7 +411,14 @@ function AuthGate() {
       );
     case 'signedIn':
       leaveJoin();
-      return player && <Lobby player={player} userId={auth.session.user.id} />;
+      return (
+        player && (
+          <>
+            <PageNotice />
+            <Lobby player={player} userId={auth.session.user.id} />
+          </>
+        )
+      );
   }
 }
 
@@ -823,6 +833,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   onLoad={readHome}
                   look={state.profile.avatar}
                   panels={housePanels(state.profile)}
+                  owned={state.profile.owned}
                   onHeld={readHeld}
                   onNotes={readNotes}
                   onTrophies={player.loadAchievements}

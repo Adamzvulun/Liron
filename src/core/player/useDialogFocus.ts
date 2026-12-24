@@ -11,7 +11,11 @@ const MODAL = '[aria-modal="true"]';
  */
 const DOUBLE_PRESS_MS = 400;
 let changedAt = -Infinity;
-const again = (e: KeyboardEvent) => e.repeat || performance.now() - changedAt < DOUBLE_PRESS_MS;
+/** The clock an event’s `timeStamp` is on. */
+const now = () => new Event('now').timeStamp;
+// When it was pressed, not handled: a phone busy drawing the next screen handles it late. One
+// pressed before that dialog opened or closed is too soon too.
+const again = (e: KeyboardEvent) => e.repeat || e.timeStamp - changedAt < DOUBLE_PRESS_MS;
 
 /** The fields a finger or pen gets a keyboard for. */
 const TYPED =
@@ -22,20 +26,19 @@ const TYPED =
  * there either (a held Enter on Close opened the panel again). The first fresh press takes this off.
  */
 let spaceHeldBack = false;
-/** The last Enter or Space a dialog heard. After Escape or a click, neither is doubled. */
-let heard = { key: '', at: -Infinity };
+/** The last key a dialog heard, forgotten at a click: after that or Escape, nothing is doubled. */
+let heard = '';
 function pageDown(e: KeyboardEvent) {
   // With a dialog open, its own guard has the key.
   if (topDialog() || (e.key !== 'Enter' && e.key !== ' ')) return;
-  const doubled = e.key === heard.key && performance.now() - heard.at < DOUBLE_PRESS_MS;
-  if (!e.repeat && !doubled) {
+  if (!e.repeat && !(e.key === heard && again(e))) {
     document.removeEventListener('keydown', pageDown);
     document.removeEventListener('keyup', pageUp);
     return;
   }
   if (!(e.target instanceof Element && e.target.closest('button, a'))) return;
   e.preventDefault();
-  heard = { key: e.key, at: performance.now() };
+  changedAt = now();
   if (e.key === ' ') spaceHeldBack = true;
 }
 // Firefox again: a Space held back mustn't click on its release.
@@ -78,20 +81,20 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     // One that opens under another starts no time: the player didn't see it come.
     if (onTop()) {
       ref.current?.focus();
-      changedAt = performance.now();
+      changedAt = now();
     }
     /** A Space this dialog saw go down, and let through. */
     let spaceDown = false;
     const keepInside = (e: KeyboardEvent) => {
       const dialog = onTop();
       if (!dialog) return;
+      heard = e.key;
       if (e.key === 'Enter' || e.key === ' ') {
-        heard = { key: e.key, at: performance.now() };
         const press = e.target instanceof Element ? e.target.closest('button, a') : null;
         const swallow = again(e) && !!press && dialog.contains(press);
         if (swallow) {
           e.preventDefault();
-          changedAt = performance.now();
+          changedAt = now();
         }
         if (e.key === ' ' && !e.repeat) spaceDown = !swallow;
       }
@@ -111,7 +114,6 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     // Firefox has clicked on a Space’s keyup even when its keydown was cancelled.
     const spaceUp = (e: KeyboardEvent) => {
       if (e.key !== ' ') return;
-      heard = { key: ' ', at: performance.now() }; // Space presses on its release
       const button = e.target instanceof Element ? e.target.closest('button') : null;
       if (!spaceDown && button && onTop()?.contains(button)) e.preventDefault();
       spaceDown = false;
@@ -164,6 +166,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     const press = (e: PointerEvent) => {
       pointerDown = true;
       touch = e.pointerType !== 'mouse';
+      heard = '';
     };
     const release = () => {
       pointerDown = false;
@@ -194,7 +197,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       document.removeEventListener('pointerup', release, true);
       document.removeEventListener('pointercancel', release, true);
       changed.disconnect();
-      changedAt = performance.now();
+      changedAt = now();
       // Added once however many close: the same functions.
       document.addEventListener('keydown', pageDown);
       document.addEventListener('keyup', pageUp);

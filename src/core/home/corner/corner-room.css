@@ -274,6 +274,17 @@
 /* A short screen, or large text: the coziness line is its name alone, and the way to the next one
    is in "In this room". Screen readers still hear the whole line. */
 @container (max-height: 22em) {
+  /* Decorate and "In this room" keep to about the way back's height, to leave the figure its own. */
+  .corner__things {
+    gap: 4px;
+  }
+
+  .corner__things > .btn {
+    min-height: 44px;
+    font-size: var(--text-md);
+    line-height: 1.1;
+  }
+
   .corner__bar .room-cozy__next {
     position: absolute;
     width: 1px;

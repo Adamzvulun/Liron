@@ -685,7 +685,12 @@ export function Practice({
                   <bdi lang="he">{word.hebrew}</bdi> · {word.sound}
                   {word.meaning ? ` · ${word.meaning}` : ''}
                 </p>
-                <div className="lesson__actions" role="group" aria-label="Did you read it right?">
+                <div
+                  className="lesson__actions"
+                  role="group"
+                  aria-label="Did you read it right?"
+                  data-answers
+                >
                   <Button kind="plain" onClick={() => setPicked(1)}>
                     Not yet
                   </Button>
@@ -755,7 +760,7 @@ export function Practice({
                 lang={listen ? 'ar' : question.script === 'latin' ? 'en' : 'he'}
                 dir={!listen && question.script === 'latin' ? 'ltr' : 'rtl'}
               >
-                {label}
+                <FitWord>{label}</FitWord>
               </button>
             );
           })}

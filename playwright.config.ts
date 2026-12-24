@@ -18,6 +18,7 @@ export const PHONE_SPECS = [
   'challenges',
   'city-speed',
   'city',
+  'corner-decorate',
   'corner-furniture',
   'corner-room',
   'corner-use',
@@ -59,6 +60,7 @@ export const PHONE_SPECS = [
   'tower-rooms',
   'stations',
   'switch-account',
+  'two-accounts-words',
   'welcome',
   'wire',
 ];
