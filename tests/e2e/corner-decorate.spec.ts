@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { COLS, floorPoint, ROWS } from '../../src/core/home/corner/grid.ts';
+import { COLS, floorPoint, ROWS, HALF_H } from '../../src/core/home/corner/grid.ts';
 import { wallPoint } from '../../src/core/home/corner/walls.ts';
 import {
   FURNITURE_PIECES,
@@ -313,6 +314,46 @@ test.describe('the larger floor', () => {
       await expect(button(page, 'Decorate')).toBeFocused();
       await stands(page, 'home-chair', [17, 12]);
       expect(sent).toEqual([]);
+    });
+
+  // The roof's picture is mostly sky and city (#1294): the walls and the floor are what is fitted.
+  for (const where of ['room', 'roof'] as const)
+    test(`on a computer the ${where} opens on its walls and floor, as wide as the screen takes`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'a computer’s screens');
+      const { top, behind } = JSON.parse(readFileSync('src/assets/corner/corner.json', 'utf8')) as {
+        top: number;
+        behind: number;
+      };
+      const highest = floorPoint(0, 0)[1] - behind * HALF_H - top;
+      const middle = (highest + floorPoint(COLS, ROWS)[1]) / 2;
+      await signedIn(page, [], [], null, [], { roof: ROOF_STARTER });
+      for (const [width, height] of [
+        [1280, 800],
+        [1920, 1080],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto('/');
+        await page.goto(`/house?view=corner${where === 'roof' ? '#roof' : ''}`);
+        await button(page, 'Decorate').click();
+        await expect(diamonds(page)).toHaveCount(COLS * ROWS);
+        const seen = await page.locator('.corner__room').evaluate((pane) => {
+          const cells = [...pane.querySelectorAll('.deco__cell')].map((c) =>
+            c.getBoundingClientRect(),
+          );
+          const floor =
+            Math.max(...cells.map((c) => c.right)) - Math.min(...cells.map((c) => c.left));
+          const svg = pane.querySelector('svg') as SVGSVGElement;
+          const box = pane.getBoundingClientRect();
+          const centre = new DOMPoint(box.x + pane.clientWidth / 2, box.y + pane.clientHeight / 2);
+          const on = centre.matrixTransform((svg.getScreenCTM() as DOMMatrix).inverse());
+          return { share: floor / pane.clientWidth, y: on.y };
+        });
+        expect(seen.share, `${width}: of the screen’s width`).toBeGreaterThan(0.9);
+        expect(Math.abs(seen.y - middle), `${width}: off the middle`).toBeLessThan(30);
+      }
     });
 
   // What today's view saves is all a player has: 12 × 5, to its far squares and every wall.

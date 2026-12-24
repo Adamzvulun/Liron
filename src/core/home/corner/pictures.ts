@@ -36,11 +36,17 @@ const corner = (col: number, row: number, up = 0): Pt => {
   return [x, y - up];
 };
 export const { top: TOP, behind: BEHIND } = listing;
+const boundsOf = (all: readonly Pt[]): Box => {
+  const xs = all.map(([x]) => x);
+  const ys = all.map(([, y]) => y);
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return [x, y, Math.max(...xs) - x, Math.max(...ys) - y];
+};
 /**
  * The walls and the floor as one shape on the stage, which the lamp's light keeps inside. Above
  * the back corner the two top trims leave a notch, which the shape goes around.
  */
-export const ROOM_OUTLINE = points([
+const ROOM_SHAPE: Pt[] = [
   corner(-BEHIND, ROWS, TOP),
   corner(-BEHIND, 0, TOP),
   corner(0, 0, TOP),
@@ -49,7 +55,10 @@ export const ROOM_OUTLINE = points([
   corner(COLS, 0),
   corner(COLS, ROWS),
   corner(0, ROWS),
-]);
+];
+export const ROOM_OUTLINE = points(ROOM_SHAPE);
+/** What Decorate fits to the screen and opens on, the roof's alike: the walls and the floor. */
+export const ROOM_SPAN = boundsOf(ROOM_SHAPE);
 /** The floor alone: the pieces' shadows stay on it. */
 export const FLOOR_OUTLINE = points([
   corner(0, 0),
