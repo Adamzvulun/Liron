@@ -38,11 +38,26 @@ export const shapesOf = (look: Look, pole = false) => [
 export function shapeStore(sources: Sources) {
   const loaded = new Map<string, unknown>();
   const pending = new Map<string, Promise<void>>();
+  const waiting = new Set<() => void>();
   // A piece with no file has nothing to wait for.
   const wanted = (keys: string[]) =>
     keys.filter((k) => Object.hasOwn(sources, k) && !loaded.has(k));
   return {
     ready: (keys: string[]) => wanted(keys).length === 0,
+    /**
+     * Calls once all of these are in, whoever asked for them; never if they are already. In the
+     * same go as the arrival, so what is painted and what is placed by it change together.
+     * Returns how to stop waiting.
+     */
+    whenHere(keys: string[], call: () => void): () => void {
+      const check = () => {
+        if (wanted(keys).length) return;
+        waiting.delete(check);
+        call();
+      };
+      if (wanted(keys).length) waiting.add(check);
+      return () => void waiting.delete(check);
+    },
     /** A loaded piece, for `paintPet`, which needs no body. */
     piece: (id: string) => loaded.get(id) as Piece | undefined,
     /** Never rejects: what fails is left out, and asked for again the next time. */
@@ -53,7 +68,10 @@ export function shapeStore(sources: Sources) {
           const source = sources[key];
           if (!going && source) {
             going = source()
-              .then((data) => void loaded.set(key, data))
+              .then((data) => {
+                loaded.set(key, data);
+                waiting.forEach((check) => check());
+              })
               .catch((error: unknown) => {
                 console.error(`Waymark: the figure’s ${key} did not load`, error);
                 reportError(error);
@@ -88,9 +106,6 @@ export const shapes = shapeStore(SOURCES);
 const RETRY_MS = 2000;
 const RETRY_MOST_MS = 30_000;
 
-/** Everyone waiting on shapes: what one brings in, the others that need it draw with it too. */
-const waiting = new Set<() => void>();
-
 /**
  * Loads these shapes while something on the screen needs them, trying again after a failure,
  * later each time. True once they are all here, or have been tried.
@@ -105,12 +120,10 @@ export function useShapes(needs: string[]): boolean {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let wait = RETRY_MS;
     const keys = key.split(' ');
-    const come = () => void (shapes.ready(keys) && setTried({ key }));
-    waiting.add(come);
+    // What another brought in is drawn at once, not at this one’s own next try.
+    const stop = shapes.whenHere(keys, () => setTried({ key }));
     const go = () =>
       void shapes.load(keys).then(() => {
-        // In one go, so that what is painted and what is placed by it change together.
-        waiting.forEach((other) => other());
         if (!here) return;
         setTried({ key });
         if (shapes.ready(keys)) return;
@@ -120,7 +133,7 @@ export function useShapes(needs: string[]): boolean {
     go();
     return () => {
       here = false;
-      waiting.delete(come);
+      stop();
       clearTimeout(timer);
     };
   }, [key]);
