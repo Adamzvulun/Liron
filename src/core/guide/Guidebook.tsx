@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
   type CSSProperties,
   type MouseEvent,
+  type SyntheticEvent,
 } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { BackLink } from '../ui/BackLink.tsx';
@@ -17,7 +18,9 @@ import { navigate, useSearch } from '../router.ts';
 import type { GuideChapter, SubjectInfo } from '../subject.ts';
 import { NOUR_LOOK } from './nour.ts';
 import { GUIDEBOOK_PATH } from './context.ts';
+import { PAGE_ICONS } from './icons.tsx';
 import { fill } from './numbers.ts';
+import { partPicture, pictureOf } from './pictures.ts';
 import { GUIDEBOOK } from './words.ts';
 import './guidebook.css';
 
@@ -28,10 +31,23 @@ interface Page {
   hue?: string;
   title: string;
   lede: string;
-  parts?: readonly { title: string; text: string }[] | undefined;
+  picture?: ReturnType<typeof pictureOf>;
+  parts?: readonly { title: string; text: string; picture?: string | undefined }[] | undefined;
   facts?: readonly string[] | undefined;
   href?: string;
 }
+
+/** A picture that failed keeps its ground: a clear one stands in, so no broken mark is drawn. */
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const blank = (e: SyntheticEvent<HTMLImageElement>) => {
+  e.currentTarget.src = BLANK;
+};
+
+type Guilds = { subject: SubjectInfo; chapter: GuideChapter }[];
+
+// The chapters as last read: coming back, the contents are at full height at once, so the
+// browser can restore the scroll.
+const read = new WeakMap<readonly SubjectInfo[], Guilds>();
 
 const PLACE_HREF = { ...PLACE_PATHS, arena: '/arena' } as const;
 
@@ -48,13 +64,14 @@ function watchWide(changed: () => void) {
 const isWide = () => window.matchMedia(WIDE).matches;
 
 /** The platform's pages and each guild's, under their groups, in reading order. */
-function pagesOf(guilds: readonly { subject: SubjectInfo; chapter: GuideChapter }[]): Page[] {
+function pagesOf(guilds: Readonly<Guilds>): Page[] {
   const own = GUIDEBOOK.chapters.map((c) => ({
     id: c.id,
     group: c.group,
     title: c.title,
     lede: fill(c.lede),
-    parts: c.parts?.map((p) => ({ title: fill(p.title), text: fill(p.text) })),
+    picture: pictureOf(c.id),
+    parts: c.parts?.map((p) => ({ ...p, title: fill(p.title), text: fill(p.text) })),
     facts: c.facts?.map(fill),
     ...(c.place && { href: PLACE_HREF[c.place] }),
   }));
@@ -65,7 +82,10 @@ function pagesOf(guilds: readonly { subject: SubjectInfo; chapter: GuideChapter 
     title: chapter.title,
     lede: chapter.text,
     parts: chapter.stations,
-    ...(subject.building && { href: PLACE_PATHS[subject.building] }),
+    ...(subject.building && {
+      href: PLACE_PATHS[subject.building],
+      picture: pictureOf(subject.building),
+    }),
   }));
   const all: Page[] = [...own, ...halls];
   return GROUPS.flatMap((group) => all.filter((p) => p.group === group));
@@ -84,9 +104,7 @@ export function Guidebook({
   /** "Show me around again": back to the square, and the welcome once more. */
   onTour: () => void;
 }) {
-  const [guilds, setGuilds] = useState<{ subject: SubjectInfo; chapter: GuideChapter }[] | null>(
-    null,
-  );
+  const [guilds, setGuilds] = useState<Guilds | null>(() => read.get(subjects) ?? null);
   useEffect(() => {
     let live = true;
     void Promise.all(
@@ -101,7 +119,9 @@ export function Guidebook({
           : [],
       ),
     ).then((found) => {
-      if (live) setGuilds(found.filter((g) => g !== null));
+      const chapters = found.filter((g) => g !== null);
+      read.set(subjects, chapters);
+      if (live) setGuilds(chapters);
     });
     return () => {
       live = false;
@@ -253,7 +273,19 @@ export function Guidebook({
                             aria-current={current === p.id ? 'page' : undefined}
                             onClick={() => open(p.id)}
                           >
-                            {p.title}
+                            {p.picture ? (
+                              <img
+                                src={p.picture.tile}
+                                alt=""
+                                width="360"
+                                height="216"
+                                loading="lazy"
+                                onError={blank}
+                              />
+                            ) : (
+                              PAGE_ICONS[p.id]
+                            )}
+                            <span>{p.title}</span>
                           </button>
                         </li>
                       ))}
@@ -280,11 +312,33 @@ export function Guidebook({
             <h2 id="guidebook-page-title" tabIndex={-1}>
               {page.title}
             </h2>
+            {page.picture && (
+              // Keyed: the page before's picture never stands in while this one loads.
+              <img
+                key={page.id}
+                className="guidebook__picture"
+                src={page.picture.large}
+                alt=""
+                width="720"
+                height="432"
+                onError={blank}
+              />
+            )}
             <p>{page.lede}</p>
             {page.parts && page.parts.length > 0 && (
               <dl className="guidebook__parts">
                 {page.parts.map((p) => (
-                  <div key={p.title}>
+                  <div key={p.title} data-pictured={p.picture ? true : undefined}>
+                    {p.picture && (
+                      <img
+                        src={partPicture(p.picture)}
+                        alt=""
+                        width="48"
+                        height="48"
+                        loading="lazy"
+                        onError={blank}
+                      />
+                    )}
                     <dt>{p.title}</dt>
                     <dd>{p.text}</dd>
                   </div>

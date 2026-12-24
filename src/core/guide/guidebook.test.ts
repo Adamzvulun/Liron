@@ -3,6 +3,7 @@ import { subjects } from '../../subjects/index.ts';
 import { FRIEND_SPOTS } from '../city/layout.ts';
 import { ROOM } from '../home/layout.ts';
 import { fill, NUMBERS } from './numbers.ts';
+import { partPicture, pictureOf } from './pictures.ts';
 import { GUIDEBOOK } from './words.ts';
 
 // The Guidebook (the-guide.md §3.5, R14–R17; #412).
@@ -23,6 +24,21 @@ describe('the Guidebook', () => {
     for (const place of ['board', 'market', 'house', 'arena'] as const) {
       expect(GUIDEBOOK.chapters.some((c) => c.place === place)).toBe(true);
     }
+  });
+
+  it('has a picture for every page of the city and every guild with a building (#976)', () => {
+    const city = GUIDEBOOK.chapters.filter((c) => c.group === 'city').map((c) => c.id);
+    const halls = subjects.flatMap((s) => (s.building ? [s.building] : []));
+    expect(city).toContain('way');
+    expect(halls).not.toHaveLength(0);
+    const without = [...city, ...halls].filter((name) => !pictureOf(name));
+    expect(without).toEqual([]);
+  });
+
+  it('has a picture for each of the house’s four pieces (#976)', () => {
+    const named = (page('house').parts ?? []).flatMap((p) => (p.picture ? [p.picture] : []));
+    expect(named).toHaveLength(4);
+    expect(named.filter((name) => !partPicture(name))).toEqual([]);
   });
 
   it('explains every number in the top bar', () => {
