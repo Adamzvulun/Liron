@@ -30,9 +30,16 @@ import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
 import { Hud, QuestTracker } from './player/Hud.tsx';
+import { SquareNext } from './player/SquareNext.tsx';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
-import { cityErrands, useCompass, type CompassSources } from './player/compass.ts';
+import {
+  cityErrands,
+  nextBuilding,
+  useCompass,
+  type CompassLine,
+  type CompassSources,
+} from './player/compass.ts';
 import {
   milestoneDue,
   milestoneErrand,
@@ -111,7 +118,7 @@ const FriendHouse = lazy(() => views().then((m) => ({ default: m.FriendHouse }))
 const PartyFeed = lazy(() => views().then((m) => ({ default: m.PartyFeed })));
 const ChestShelf = lazy(() => views().then((m) => ({ default: m.ChestShelf })));
 const HouseBackdrop = lazy(() => views().then((m) => ({ default: m.HouseBackdrop })));
-const CornerRoom = lazy(() => views().then((m) => ({ default: m.CornerRoom })));
+const CornerHouse = lazy(() => views().then((m) => ({ default: m.CornerHouse })));
 const HouseRoom = lazy(() => views().then((m) => ({ default: m.HouseRoom })));
 const MarketBackdrop = lazy(() => views().then((m) => ({ default: m.MarketBackdrop })));
 const BoardBackdrop = lazy(() => views().then((m) => ({ default: m.BoardBackdrop })));
@@ -289,6 +296,9 @@ const ledgerSources: LedgerSources = {
   activity: () => store?.activity() ?? Promise.resolve([]),
   milestones: () => store?.milestoneChecks() ?? Promise.resolve([]),
 };
+
+/** The same list while the roads are still being read, so no effect runs again for it. */
+const NO_LINES: readonly CompassLine[] = [];
 
 /** What the compass asks about each subject (docs/game/the-road.md §6). */
 const compassSources: CompassSources = {
@@ -551,7 +561,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   }, [player]);
   // Read again on every move, so coming back from a hall shows the step just done.
   const unpaid = state.contracts?.contracts.flatMap((c) => (c.paid || !c.subject ? [] : c.subject));
-  const roads = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path);
+  const read = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path);
+  const roads = read ?? NO_LINES;
+  const roadsFailed = read?.length === 0 && subjects.some((s) => s.road && s.building);
   // The guilds' lines, then the city's own errands (the-road.md §7).
   const compass = [
     ...roads,
@@ -829,10 +841,13 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           <Suspense fallback={opening('code')}>
             {state.profile ? (
               <GuideContext.Provider value={memory}>
-                <CornerRoom
+                <CornerHouse
+                  live={live}
+                  company={company}
                   onLoad={readHome}
                   look={state.profile.avatar}
                   panels={housePanels(state.profile)}
+                  owned={state.profile.owned}
                   onHeld={readHeld}
                   onNotes={readNotes}
                   onTrophies={player.loadAchievements}
@@ -1052,12 +1067,25 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (path !== '/' && path !== ADMIN_PATH) return <Lost />;
   const square = (
     <City
+      bar={
+        !state.error && (
+          <SquareNext
+            today={state.today}
+            subjects={subjects}
+            compass={compass}
+            contracts={state.contracts}
+            failed={roadsFailed}
+            loading={read === null}
+          />
+        )
+      }
       subjects={subjects}
       look={state.profile?.avatar}
       lit={lit}
       event={event}
       friends={friends}
       fresh={intro?.spot}
+      next={nextBuilding(compass, subjects)}
       onNour={
         seen
           ? () => {
@@ -1091,8 +1119,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
               : undefined
           }
           state={state}
-          subjects={subjects}
-          compass={compass}
           onGoalChange={player.setDailyGoal}
         />
         <Announcement client={supabase ?? null} />

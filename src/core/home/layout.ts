@@ -242,6 +242,7 @@ export function checkLayout(
   room: Room = ROOM,
   styles: { wallpapers: readonly string[]; floors: readonly string[] } = room,
   elsewhere: ReadonlySet<string> = new Set(),
+  stands: typeof standCells = standCells,
 ): Refusal | null {
   if (!styles.wallpapers.includes(layout.wallpaper) || !styles.floors.includes(layout.floor))
     return { why: 'style' };
@@ -295,7 +296,7 @@ export function checkLayout(
   for (const p of layout.pieces) {
     const def = owned.get(p.id);
     if (!def || def.does === 'look' || def.place === 'rug') continue;
-    if (!standCells(p, def, room, covered).some((c) => reach.has(cellKey(c))))
+    if (!stands(p, def, room, covered).some((c) => reach.has(cellKey(c))))
       return { why: 'cut-off', id: p.id };
   }
   return null;

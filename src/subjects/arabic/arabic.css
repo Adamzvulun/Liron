@@ -627,14 +627,33 @@
   font-size: var(--text-lg);
 }
 
+/* A soft hyphen breaks its word only where the card is too narrow for it (below). */
+.arabic__phrase-meaning,
+.arabic__words li,
+.arabic__bad,
+.arabic__word--meaning,
+.arabic__sentence-en {
+  hyphens: none;
+}
+
 /* No room for a whole word beside the play button (large text on a small phone): the button goes
    above the words (#1186), in a sentence too (#1217). The card is measured: the phrase itself can
-   be as narrow as its words. */
-.arabic .lesson__card:has(.arabic__phrase, .arabic__sentence) {
+   be as narrow as its words. 9.5rem is what “Congratulations!” needs beside the button at large
+   text: cards of phones up to 425 px wide at 200%. */
+.arabic
+  .lesson__card:has(
+    .arabic__phrase,
+    .arabic__sentence,
+    .arabic__words,
+    .arabic__feedback,
+    .arabic__word--meaning,
+    .arabic__chat-form,
+    .arabic__keys
+  ) {
   container-type: inline-size;
 }
 
-@container (width < 8rem) {
+@container (width < 9.5rem) {
   .arabic__phrase > *,
   .arabic__sentence > * {
     grid-column: 1 / -1;
@@ -644,6 +663,14 @@
   .arabic__sentence > .arabic__play {
     grid-row: auto;
     justify-self: start;
+  }
+
+  /* “Congratulations!” is wider than its box here: it may break at its soft hyphen. */
+  .arabic__phrase-meaning,
+  .arabic__words li,
+  .arabic__bad,
+  .arabic__word--meaning {
+    hyphens: manual;
   }
 }
 
@@ -721,7 +748,7 @@
 
 .arabic__choices.is-meanings .arabic__choice {
   min-height: 64px;
-  padding: 20px 8px; /* clear of the ✕ */
+  padding: max(20px, var(--text-md) + 4px) 8px; /* clear of the ✕, which grows with your text */
   hyphens: auto; /* "granddaughter" on a small phone */
   overflow-wrap: anywhere;
   font-family: var(--font-ui);
@@ -1084,6 +1111,57 @@
 
 .arabic__keys .arabic__key-wide {
   grid-column: span 3;
+}
+
+/* Large text on a phone: the card is measured, as for the phrases, but narrower. 8.25rem is just
+   over what four keys of the width above need: 8.2rem at 175% text, less at 200%. */
+@container (width < 8.25rem) {
+  /* Four keys across instead of three, so your line stays nearer (#1217), and never five, so ⌫ and
+     the space fill their row (the 22%). A key is still wider than its letter: the widest is about
+     1.22 times the text size. */
+  .arabic__keys {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(max(40px, var(--arabic-text) * 1.27, 22%), 1fr)
+    );
+    gap: 2px;
+  }
+
+  .arabic__keys button {
+    padding: 0;
+    border-width: 1px;
+    min-height: 1.3em; /* as tall as before the thinner border */
+  }
+
+  /* ⌫ is in none of our fonts, so each device draws its own, some wider than one of these keys:
+     it takes two columns, and the space starts its row beside it. */
+  .arabic__keys button:last-child {
+    grid-column: span 2;
+  }
+
+  .arabic__keys .arabic__key-wide {
+    grid-column: 1 / span 2;
+  }
+
+  /* Your line gets the whole row, its button under it. */
+  .arabic__chat-form {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .arabic__chat-form input {
+    flex-basis: 100%;
+  }
+  .arabic__chat-mode button {
+    padding-inline: 2px;
+  }
+}
+
+@container (width < 8rem) {
+  /* A word's sentence has room for “Congratulations” from 375 px, so it breaks only below. */
+  .arabic__sentence-en {
+    hyphens: manual;
+  }
 }
 
 .arabic__chat-mode {

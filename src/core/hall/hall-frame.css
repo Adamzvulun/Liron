@@ -176,24 +176,6 @@
   text-decoration: none;
 }
 
-.hall-sign__badge {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--sign-badge, 2.1rem);
-  height: var(--sign-badge, 2.1rem);
-  border: 3px solid var(--board-line);
-  border-radius: 50%;
-  background: var(--hall-color, var(--teal));
-  box-shadow: inset 0 0 0 2px var(--cream);
-  color: var(--cream-pale);
-}
-
-.hall-sign__badge svg {
-  width: 55%;
-  height: 55%;
-}
-
 .hall-sign__board {
   display: flex;
   flex-direction: column;
@@ -342,87 +324,6 @@ button.hall-sign:active {
   background: var(--gold);
 }
 
-.hall-next {
-  position: absolute;
-  z-index: 1;
-  bottom: 12px;
-  left: 50%;
-  translate: -50%;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--space-3);
-  width: min(780px, 100% - 16px);
-  container-type: inline-size;
-  border-width: 9px;
-  border-image-width: 9px;
-}
-
-/* Its own row, with Go under it, once large text leaves no room beside. */
-.hall-next__words {
-  flex: 1 1 9rem;
-  min-width: 0;
-}
-
-.hall-next__words p {
-  margin: 0;
-}
-
-.hall-next__chapter {
-  color: var(--cream-soft);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-
-/* A button: cut to one line, as a press shows it in full. Its box is only as tall as the words, so
-   the focus ring stays off the next step's line; the 44 px to press are around it. */
-.btn.hall-next__chapter {
-  position: relative;
-  /* A block, so no line box around it adds a pixel that depends on the font. */
-  display: flex;
-  width: fit-content;
-  justify-content: flex-start;
-  min-height: 0;
-  margin-bottom: var(--space-2);
-  padding: 0;
-  border: 0;
-  text-align: left;
-}
-
-.btn.hall-next__chapter::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  top: 50%;
-  height: 44px;
-  translate: 0 -50%;
-}
-
-.btn.hall-next__chapter .hall-next__name {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-}
-
-/* Never cut: the bar grows. clearArea() in layout.ts holds about 80 characters. */
-.hall-next__name,
-.hall-next__line {
-  overflow-wrap: anywhere;
-}
-
-.hall-next__line {
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-@media (max-width: 899px) {
-  .hall-next__line {
-    font-size: var(--text-md);
-  }
-}
-
 /* Narrow: the way back and the rank, then the switch (STACK in layout.ts). A long rank wraps its
    words beside the way back; only large text puts it on a row of its own. */
 .hall-frame--stack .hall-frame__top {
@@ -468,17 +369,6 @@ button.hall-sign:active {
 
   .hall-sign__title {
     font-size: var(--text-md);
-  }
-
-  .hall-next {
-    bottom: 8px;
-  }
-}
-
-/* The narrowest phones, and large text, give the badge's room to the words. */
-@container (max-width: 17rem) {
-  .hall-next > .hall-sign__badge {
-    display: none;
   }
 }
 
@@ -553,6 +443,24 @@ button.hall-sign:active {
   width: auto;
   min-height: 0;
   translate: none;
+}
+
+/* A picture's cut-outs (Cutout.tsx), at the picture's own scale. */
+.hall-cut {
+  display: contents;
+}
+
+.hall-cut img {
+  width: calc(var(--cut) * var(--stage));
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+}
+
+@media (orientation: portrait) {
+  .hall-cut img {
+    width: calc(var(--tcut) * var(--stage));
+  }
 }
 
 /* High contrast keeps drawn borders as they are and paints over backgrounds. */

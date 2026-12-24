@@ -48,7 +48,8 @@ export function SpeechCard({
   const last = at === lines.length - 1;
   return (
     <section
-      className={`guide wood-board${side === 'right' ? ' guide--right' : ''}`}
+      // Your House and the Notice Board are bottom left: ringing the places, she stands right.
+      className={`guide wood-board${side === 'right' || point === 'places' ? ' guide--right' : ''}`}
       aria-label={`${NOUR}, the lamplighter`}
     >
       <Avatar look={NOUR_LOOK} view="portrait" className="guide__face" />
