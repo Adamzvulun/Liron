@@ -2,21 +2,15 @@
 // a house's lines (liveLink.ts) while a room is shown.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Look } from '../avatar/looks.ts';
-import { GRIDS } from './corner/grid.ts';
 import { ROOMS, type RoomId } from './layout.ts';
 import type { LiveApi, LiveLink, Mate, Standing } from './liveLink.ts';
 
 export type { LiveApi, Mate, Seat, Standing } from './liveLink.ts';
 
-/**
- * Inside its room's grid: anything else isn't drawn. `corner`: the house and the roof are seen on
- * the corner view's floors (#1026, #1294).
- */
-export const inRoom = (m: Mate, corner = false) => {
-  const r = ROOMS[m.room];
-  const { cols, rows } = corner ? GRIDS[m.room] : r;
-  // A seat's row is today's, which the point is drawn by.
-  return m.at[0] < cols && m.at[1] < rows && (!m.seat || m.seat.row < r.rows);
+/** Inside its room's grid: anything else isn't drawn. */
+export const inRoom = (m: Mate) => {
+  const { cols, rows } = ROOMS[m.room];
+  return m.at[0] < cols && m.at[1] < rows && (!m.seat || m.seat.row < rows);
 };
 
 /**
@@ -27,17 +21,17 @@ export function useGathering(
   api: LiveApi | undefined,
   house: string | null,
   friends: readonly string[] | null,
-  corner = false,
+  /** Unused: FriendHouse still passes it (#1029, step 2). */
+  corner?: boolean,
 ): [Mate[], (spot: Standing) => void] {
+  void corner;
   const [mates, setMates] = useState<Mate[]>([]);
   const link = useRef<LiveLink | null>(null);
   const last = useRef<Standing | null>(null);
   const key = friends?.join(',') ?? null;
   useEffect(() => {
     if (!api || !house || key === null || key === '') return;
-    const l = api.join(house, key.split(','), (m) =>
-      setMates(m.filter((mate) => inRoom(mate, corner))),
-    );
+    const l = api.join(house, key.split(','), (m) => setMates(m.filter(inRoom)));
     link.current = l;
     if (last.current) l.move(last.current);
     return () => {
@@ -45,7 +39,7 @@ export function useGathering(
       link.current = null;
       setMates([]);
     };
-  }, [api, house, key, corner]);
+  }, [api, house, key]);
   const move = useCallback((s: Standing) => {
     last.current = s;
     link.current?.move(s);
@@ -57,7 +51,13 @@ export function useGathering(
 export type Company = () => Promise<{ id: string; name: string; look: Look; me?: boolean }[]>;
 
 /** Your own house's lines: the friends who have come by, and where to tell them you are. */
-export function useCompany(api: LiveApi | undefined, company?: Company, corner = false) {
+export function useCompany(
+  api: LiveApi | undefined,
+  company?: Company,
+  /** Unused: CornerHouse still passes it (#1029, step 2). */
+  corner?: boolean,
+) {
+  void corner;
   const [people, setPeople] = useState<{
     me: string;
     friends: { id: string; name: string; look: Look }[];
@@ -77,7 +77,7 @@ export function useCompany(api: LiveApi | undefined, company?: Company, corner =
     };
   }, [company]);
   const friendIds = useMemo(() => people?.friends.map((f) => f.id) ?? null, [people]);
-  const [mates, move] = useGathering(api, people?.me ?? null, friendIds, corner);
+  const [mates, move] = useGathering(api, people?.me ?? null, friendIds);
   const guests = mates.flatMap((m) => {
     const f = people?.friends.find((p) => p.id === m.id);
     return f ? [{ ...m, name: f.name, look: f.look }] : [];

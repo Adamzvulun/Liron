@@ -9,6 +9,7 @@ import {
   isTurn,
   ROOF,
   ROOM,
+  ROOMS,
   STARTER,
   slotsOf,
   type Facing,
@@ -39,11 +40,15 @@ const PAINT: Record<string, Painted> = {
   'home:letterbox': { paint: house.letterbox },
 };
 
+/** The floor columns under each wall place on the old view's back wall, by the place's number. */
+export const OLD_COLS = [[0], [1], [2, 3], [9], [10], [11]];
+const oldX = (slot: number) => ROOMS.home.slots[slot]?.x ?? 0;
+
 /** The x on the back wall where a wall piece hangs: the middle of the slots it covers. */
 function wallX(slot: number, def: PieceDef): number | null {
   const slots = slotsOf({ slot }, def, ROOM);
   if (!slots) return null;
-  return slots.reduce((sum, s) => sum + s.x, 0) / slots.length;
+  return slots.reduce((sum, s) => sum + oldX(s.slot), 0) / slots.length;
 }
 
 export interface HomeView {
@@ -97,8 +102,7 @@ function placed(layout: Layout, defs: ReadonlyMap<string, PieceDef>) {
       continue;
     }
     if (!('origin' in piece) || !piece.origin) continue;
-    // The database already takes a bigger floor (ADR 0069); past this one's edge the picture
-    // would be drawn huge or nowhere, so it waits for the room that holds it (#1029).
+    // A piece past the room's floor is not drawn.
     if (p.at[0] + def.size[0] > ROOM.cols || p.at[1] + def.size[1] > ROOM.rows) continue;
     const still = !!home && isFloor(home) && home.at[0] === p.at[0] && home.at[1] === p.at[1];
     const svg = wrap(art, still ? '' : moveFloor(piece.origin, p.at, def.size));
@@ -201,7 +205,7 @@ function grid(): string {
   const slots = ROOM.slots
     .map(
       (s) =>
-        `<rect x="${s.x - 34}" y="300" width="68" height="130" rx="8" fill="#FFE7A8" fill-opacity=".14" stroke="#FFE7A8" stroke-dasharray="8 6" stroke-width="2"/>`,
+        `<rect x="${oldX(s.slot) - 34}" y="300" width="68" height="130" rx="8" fill="#FFE7A8" fill-opacity=".14" stroke="#FFE7A8" stroke-dasharray="8 6" stroke-width="2"/>`,
     )
     .join('');
   return (

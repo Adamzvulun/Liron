@@ -4,7 +4,6 @@ import {
   blockedCells,
   isFloor,
   ROOM,
-  slotsOf,
   standCells,
   type Layout,
   type PieceDef,
@@ -29,24 +28,14 @@ export function standsFor(
   blocked: ReadonlyMap<string, string>,
   grid = GRIDS.home,
 ): { cell: Cell; toward: Cell }[] {
-  if (isFloor(p))
-    return standCells(p, def, { ...ROOM, ...grid }, blocked).map((cell) => {
-      const [x, y] = cell;
-      const [w, d] = def.size;
-      const toward: Cell =
-        x < p.at[0] ? [1, 0] : x >= p.at[0] + w ? [-1, 0] : y >= p.at[1] + d ? [0, -1] : [0, 1];
-      return { cell, toward };
-    });
-  return (slotsOf(p, def, ROOM) ?? []).flatMap(({ slot }) => {
-    const place = WALL_PLACES[slot];
-    if (!place) return [];
-    const left = place.wall === 'left';
-    for (let out = 0; out < (left ? grid.cols : grid.rows); out++) {
-      const cell: Cell = left ? [out, place.square] : [place.square, out];
-      if (!blocked.has(cellKey(cell)))
-        return [{ cell, toward: (left ? [-1, 0] : [0, -1]) as Cell }];
-    }
-    return [];
+  const left = !isFloor(p) && WALL_PLACES[p.slot]?.wall === 'left';
+  return standCells(p, def, { ...ROOM, ...grid }, blocked).map((cell) => {
+    if (!isFloor(p)) return { cell, toward: left ? [-1, 0] : [0, -1] };
+    const [x, y] = cell;
+    const [w, d] = def.size;
+    const toward: Cell =
+      x < p.at[0] ? [1, 0] : x >= p.at[0] + w ? [-1, 0] : y >= p.at[1] + d ? [0, -1] : [0, 1];
+    return { cell, toward };
   });
 }
 

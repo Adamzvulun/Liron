@@ -15,9 +15,9 @@ const chair = { id: 'home-chair', at: far, facing: 'right' as const };
 const layout: Layout = { ...ROOF_STARTER, pieces: [chair] };
 
 describe('the roof’s squares (#1027)', () => {
-  it('are the house’s, larger than content’s, and the way in is its hatch', () => {
+  it('are the house’s and content’s, and the way in is its hatch', () => {
     expect(grid).toEqual(GRIDS.home);
-    expect(cols > ROOF.cols && rows > ROOF.rows).toBe(true);
+    expect([cols, rows]).toEqual([ROOF.cols, ROOF.rows]);
     expect(PLACES?.roof.door).toEqual(ROOF.door);
   });
 

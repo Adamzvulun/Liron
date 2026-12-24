@@ -308,7 +308,7 @@ export function Room({
   /** The wall slot at a stage point, if any. */
   const slotAt = (x: number, y: number): number | null => {
     if (y < 250 || y > 600) return null;
-    return ROOM.slots.find((s) => Math.abs(s.x - x) < 56)?.slot ?? null;
+    return ROOMS.home.slots.find((s) => Math.abs(s.x - x) < 56)?.slot ?? null;
   };
 
   /** What hangs on the wall at a stage point, if anything. */

@@ -1,10 +1,9 @@
-// Decorating seen from the corner (#1025, #1027): the rules of decorate.ts and layout.ts on the
-// corner view’s floors (grid.ts). A wall place is reached by the diamond at its foot. Pure.
+// Decorating seen from the corner (#1025, #1027): the rules of decorate.ts and layout.ts, with a
+// wall place reached by the diamond at its foot. Pure.
 import { floorAt, wallAt } from '../decorate.ts';
 import {
   cellsOf,
   isFloor,
-  ROOF,
   ROOM,
   slotsOf,
   standCells,
@@ -16,12 +15,10 @@ import {
 } from '../layout.ts';
 import type { Cell } from '../path.ts';
 import { DEFS } from '../uses.ts';
-import { GRIDS } from './grid.ts';
-import { standsFor } from './use.ts';
 import { WALL_PLACES } from './walls.ts';
 
-export const CORNER_ROOM: Room = { ...ROOM, ...GRIDS.home };
-export const CORNER_ROOF: Room = { ...ROOF, ...GRIDS.roof };
+/** An alias FriendHouse still imports (#1029, step 2). */
+export const CORNER_ROOM: Room = ROOM;
 
 const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
 
@@ -37,7 +34,7 @@ export function placeAt(
   def: PieceDef,
   cell: Cell,
   keep?: Facing,
-  room: Room = CORNER_ROOM,
+  room: Room = ROOM,
 ): Placed | null {
   if (def.place !== 'wall') return floorAt(def, cell, keep, room);
   const slot = ROOM.slots.find((s) => {
@@ -56,9 +53,8 @@ export function cellsUnder(p: Placed, def: PieceDef): Cell[] {
   });
 }
 
-/** The squares a piece is used from, as the walk here has them (use.ts). */
-export const cornerStands: typeof standCells = (p, def, _room, blocked) =>
-  standsFor(p, def, blocked).map((s) => s.cell);
+/** An alias CornerDecorate still imports (#1029, step 2). */
+export const cornerStands = standCells;
 
 /** A wall place's own name: which wall, which place along it, and what hangs there. */
 export function wallName(layout: Layout, slot: number): string {

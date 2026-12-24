@@ -17,7 +17,7 @@ describe('a friend in the corner room (#1026)', () => {
     expect(heardSpot(said('h', cornerStanding([3, 5], seat)))?.spot.seat?.square).toEqual([3, 4]);
   });
 
-  it('keeps a sitter past today’s floor where an older tab still draws them', () => {
+  it('keeps a sitter past the old floor where an older tab still draws them', () => {
     const seat = todaySeat({ id: 'home-chair', at: [13, 9], facing: 'away' }, chair());
     const spot = cornerStanding([13, 8], seat);
     expect(seat.square).toEqual([13, 9]);
@@ -25,7 +25,7 @@ describe('a friend in the corner room (#1026)', () => {
     expect(inRoom({ id: 'a', ...spot })).toBe(true);
   });
 
-  it('is kept past today’s edges in the corner view only, and never off its floor', () => {
+  it('is kept anywhere on its room’s floor, and never off it', () => {
     const at = (col: number, row: number, room: 'home' | 'roof' = 'home') => ({
       id: 'a',
       room,
@@ -34,10 +34,9 @@ describe('a friend in the corner room (#1026)', () => {
     });
     for (const room of ['home', 'roof'] as const) {
       const { cols, rows } = GRIDS[room];
-      expect(inRoom(at(cols - 1, rows - 1, room), true), room).toBe(true);
-      expect(inRoom(at(cols - 1, rows - 1, room)), room).toBe(false);
-      expect(inRoom(at(cols, 0, room), true), room).toBe(false);
-      expect(inRoom(at(0, rows, room), true), room).toBe(false);
+      expect(inRoom(at(cols - 1, rows - 1, room)), room).toBe(true);
+      expect(inRoom(at(cols, 0, room)), room).toBe(false);
+      expect(inRoom(at(0, rows, room)), room).toBe(false);
     }
   });
 

@@ -42,7 +42,6 @@ export function useDecorating({
   where = 'home',
   elsewhere = NONE,
   room = ROOMS[where],
-  stands,
 }: {
   layout: Layout;
   /** The item ids the player owns: the furniture among them can be placed. */
@@ -53,7 +52,7 @@ export function useDecorating({
   elsewhere?: readonly string[];
   /** The floor's size here, if not the saved room's own (the corner view's is larger). */
   room?: Room;
-  /** Where a piece is used from, if not as today's room has it. */
+  /** Unused: CornerDecorate still passes it. Goes with `cornerStands` (#1029, step 2). */
   stands?: typeof standCells;
 }) {
   const mine = useMemo(() => ownedPieces(owned, where), [owned, where]);
@@ -91,7 +90,7 @@ export function useDecorating({
   const draft = { ...changed, wallpaper: style('wallpaper'), floor: style('floor') };
 
   const with_ = (at: Placed) => ({ ...draft, pieces: [...draft.pieces, at] });
-  const check = (l: Layout) => checkLayout(l, mine, room, styles, away, stands);
+  const check = (l: Layout) => checkLayout(l, mine, room, styles, away);
   const refusal = (at: Placed) => check(with_(at));
   const tray = [...mine.values()].filter(
     (d) => d.id !== held?.def.id && !away.has(d.id) && !draft.pieces.some((p) => p.id === d.id),
