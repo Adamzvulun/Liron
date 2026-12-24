@@ -179,7 +179,17 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
 
   const current = stage?.kind === 'practice' ? stage.questions[stage.index] : undefined;
   return (
-    <section className="lesson arabic" aria-label="Script lesson">
+    <section
+      className="lesson arabic"
+      // The station’s name on its sign in the Courtyard.
+      aria-label={
+        only === 'listen'
+          ? 'The fountain'
+          : only === 'read'
+            ? 'The storyteller'
+            : 'The scribe’s table'
+      }
+    >
       {saveFailed && (
         <p className="lesson__warning" role="alert">
           Your session couldn’t be saved. Check your connection and try again.

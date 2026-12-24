@@ -91,6 +91,7 @@ export function Hall({
   room,
   onRoom,
   onOpen,
+  from,
   firstVisit,
 }: {
   api: SubjectApi;
@@ -98,6 +99,8 @@ export function Hall({
   room: RoomId | null;
   onRoom: (room: RoomId) => void;
   onOpen: (door: HallDoor) => void;
+  /** The sign of the station just left. */
+  from?: string;
   /** Comes with the hall, not before it, so it is placed once and never moves. */
   firstVisit?: ReactNode;
 }) {
@@ -338,6 +341,7 @@ export function Hall({
         // A waiting trial stands downstairs, wherever the road points.
         room={room ?? (trial ? 'ground' : (roomOf(nowDoor) ?? 'ground'))}
         onRoom={(id) => onRoom(id as RoomId)}
+        from={from}
         rank={{ name: here.rank.name, panel: standing }}
         next={{
           room: roomOf(nowDoor),

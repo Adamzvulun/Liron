@@ -19,6 +19,7 @@ import { AVATAR_BOX } from '../avatar/paint.ts';
 import { shapes, useShapes } from '../avatar/shapes.ts';
 import { pictureUrl } from '../city/picture.ts';
 import { useStage } from '../city/useStage.ts';
+import { meantForDialog } from '../player/useDialogFocus.ts';
 import {
   blockedCells,
   byTheWindow,
@@ -382,8 +383,8 @@ export function Room({
     }
     if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
-      // A key held on a panel’s way back comes on repeating here: it uses nothing.
-      const id = !e.repeat && !walking && facedPiece();
+      // A key held or doubled on a panel’s way back arrives here too: it uses nothing.
+      const id = !meantForDialog(e.nativeEvent) && !walking && facedPiece();
       if (id) walkToPiece(id);
       return;
     }

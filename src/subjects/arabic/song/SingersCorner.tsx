@@ -146,7 +146,7 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
       )}
       <section className="lesson arabic song" aria-label="Paste a song">
         <form className="lesson__card wood-board song__paste" onSubmit={open}>
-          <p className="lesson__kicker">The singer’s corner</p>
+          <h2 className="lesson__kicker">The singer’s corner</h2>
           <label>
             A YouTube link to a song in Arabic
             <input

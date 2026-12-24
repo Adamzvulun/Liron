@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { MfaClient } from './mfa.ts';
 import type { ServicesSource } from '../services.ts';
+import { useDoublePress } from '../player/useDialogFocus.ts';
 import './keeper.css';
 
 const Admin = lazy(() => import('./Admin.tsx').then((m) => ({ default: m.Admin })));
@@ -12,7 +13,7 @@ const FOCUSABLE =
  * The keeper's room (ADR 0067): a full-screen sheet over the city that hosts the admin steps.
  * Focus starts on the close button and stays inside; Escape and the button call onClose, and the
  * purse puts focus back on its button. Not useDialogFocus: the admin tabs' roving tabindex=-1
- * would count as its first or last stop.
+ * would count as its first or last stop. Its guard against a doubled press it shares.
  */
 export function KeeperSheet({
   client,
@@ -26,10 +27,12 @@ export function KeeperSheet({
   onClose: () => void;
 }) {
   const sheet = useRef<HTMLDivElement>(null);
+  const guard = useDoublePress();
   useEffect(() => {
     sheet.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
   }, []);
   const onKey = (e: KeyboardEvent) => {
+    guard.onKeyDown(e);
     if (e.key === 'Escape') {
       e.stopPropagation();
       onClose();
@@ -63,6 +66,7 @@ export function KeeperSheet({
       // So a click on its words keeps focus in here, where Escape is heard.
       tabIndex={-1}
       onKeyDown={onKey}
+      onKeyUp={guard.onKeyUp}
     >
       <div className="keeper__head">
         <h2 id="keeper-title" className="keeper__title">
