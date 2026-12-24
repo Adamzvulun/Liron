@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
+import { grows } from './grows.ts';
 
 // The Far Station (#178): the Operator's trial, a whole contact. Keying it right in a test is
 // too slow, so this checks the door, the turns (copy, key, AGN?, report, thanks, SK) and a
@@ -66,6 +67,19 @@ test.describe('The Far Station (#178)', () => {
     await expect(over).toBeDisabled();
     await page.getByLabel('Their call').fill('k1abc');
     await expect(page.getByLabel('Their call')).toHaveValue('K1ABC');
+    // On a small phone at 200% text the line naming your call wraps, not the page (#1217).
+    const size = page.viewportSize() ?? { width: 1280, height: 720 };
+    await page.setViewportSize({ width: 320, height: 568 });
+    const doubled = await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      )
+      .toBe(0);
+    await doubled.evaluate((tag) => (tag as Element).remove());
+    await page.setViewportSize(size);
     await over.click();
 
     // 2. Answer with the key; a garbled answer gets one AGN?.
@@ -85,6 +99,7 @@ test.describe('The Far Station (#178)', () => {
     await keyOnce(page);
 
     // 5. Their sign-off: which prosign?
+    await grows(page, '.qso__choices label');
     await page.getByRole('radio', { name: 'SK' }).check();
     await over.click();
 

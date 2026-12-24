@@ -18,6 +18,21 @@ interface InnAsk {
 }
 
 test.describe('Sit and talk at the inn (E17)', () => {
+  test('sitting down by Enter leaves the keyboard at the table (#1194)', async ({ page }) => {
+    await page.route('**/api/partner', (route) =>
+      route.fulfill({ json: { text: 'أهلا وسهلا!', left: 58 } }),
+    );
+    await signedIn(page, [], [], GUEST);
+    await page.goto('/caravanserai?open=chat');
+    await page.getByLabel('The name they know you by').fill('Adam');
+    await page.getByRole('button', { name: /Salim the carter/ }).focus();
+    // The station's own wait for a place to focus may still be on, and would hide the fault: any
+    // change on the screen, with the focus moved on, ends it.
+    await page.evaluate(() => document.body.append(document.createElement('i')));
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('region', { name: 'Talking with Salim the carter' })).toBeFocused();
+  });
+
   test('chat with a regular in Arabic, and it is remembered', async ({ page }) => {
     const asked: InnAsk[] = [];
     await page.route('**/api/partner', async (route) => {

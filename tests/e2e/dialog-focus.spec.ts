@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 import { expect, roundOver, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
 
@@ -715,6 +715,35 @@ test('the house’s roof offer takes the focus, and “Not now” gives it back'
   await expect(offer).toHaveCount(0);
 });
 
+/** Two presses, and whether they came close enough together for the guard: under 500 ms. */
+async function twice(page: Page, press: () => Promise<void>, between: () => Promise<void>) {
+  await page.evaluate(() => {
+    const at: number[] = [];
+    Object.assign(window, { at });
+    // On the window, where the guard doesn't stop it: both presses have arrived.
+    addEventListener('mousedown', (e) => at.push(e.timeStamp), true);
+  });
+  const at = () => page.evaluate(() => (window as unknown as { at: number[] }).at);
+  await press();
+  await between();
+  await press();
+  await expect.poll(async () => (await at()).length).toBe(2);
+  const [first = 0, second = 0] = await at();
+  return second - first < 500;
+}
+
+/**
+ * On a slow machine the second press can come later than a double tap, and then it rightly counts:
+ * `play` starts over, in a context with nothing left from the last go, and says if it was quick.
+ */
+async function untilQuick(browser: Browser, play: (page: Page) => Promise<boolean>) {
+  for (let go = 0; go < 5; go++) {
+    const context = await browser.newContext();
+    if (await play(await context.newPage()).finally(() => context.close())) return;
+  }
+  throw new Error('the two presses never came within half a second');
+}
+
 // The card is no window, and what it lies on differs (#1352 play): a button, a way in, the room.
 for (const [path, width, height] of [
   ['/arena', 0, 0],
@@ -723,35 +752,32 @@ for (const [path, width, height] of [
   ['/caravanserai', 360, 640],
 ] as const) {
   test(`a double tap on “Got it” at ${path} presses nothing under the card`, async ({
-    page,
+    browser,
     hasTouch,
   }) => {
-    if (width) await page.setViewportSize({ width, height });
-    await signedIn(page, [], [], null, [], { guideSeen: [] });
-    await page.goto(path);
-    const done = page.getByRole('button', { name: 'Got it' });
-    await expect(done).toBeVisible();
-    await page.evaluate(() => {
-      const seen = window as unknown as { downs: number; clicks: number };
-      seen.downs = seen.clicks = 0;
-      // On the window, where the guard doesn't stop it: both taps have arrived.
-      addEventListener('mousedown', () => seen.downs++, true);
-      document.addEventListener('click', () => seen.clicks++);
+    test.setTimeout(60_000);
+    await untilQuick(browser, async (page) => {
+      if (width) await page.setViewportSize({ width, height });
+      await signedIn(page, [], [], null, [], { guideSeen: [] });
+      await page.goto(path);
+      const done = page.getByRole('button', { name: 'Got it' });
+      await expect(done).toBeVisible();
+      await page.evaluate(() => {
+        const seen = window as unknown as { clicks: number };
+        seen.clicks = 0;
+        document.addEventListener('click', () => seen.clicks++);
+      });
+      const box = await done.boundingBox();
+      if (!box) throw new Error('no button');
+      const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
+      const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+      // The card is gone between the two, as for a finger: taps with no gap at all can be dropped.
+      if (!(await twice(page, press, () => expect(done).toHaveCount(0)))) return false;
+      expect(await page.evaluate(() => (window as unknown as { clicks: number }).clicks)).toBe(1);
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      return true;
     });
-    const box = await done.boundingBox();
-    if (!box) throw new Error('no button');
-    const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
-    const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
-    await press();
-    // The card is gone between the two, as for a finger: taps with no gap at all can be dropped.
-    await expect(done).toHaveCount(0);
-    await press();
-    const count = (of: 'downs' | 'clicks') =>
-      page.evaluate((k) => (window as unknown as Record<string, number>)[k], of);
-    await expect.poll(() => count('downs')).toBe(2);
-    expect(await count('clicks')).toBe(1);
-    await expect(page).toHaveURL(new RegExp(`${path}$`));
-    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 }
 
@@ -765,27 +791,28 @@ for (const [width, height, text] of [
   [568, 320, 200],
 ] as const) {
   test(`a double tap on a level-up’s Continue leaves the rank untaken ${width} ${text}`, async ({
-    page,
+    browser,
     hasTouch,
   }) => {
-    test.setTimeout(60_000);
-    if (width) await page.setViewportSize({ width, height });
-    const { up, rank, taken } = await levelUpOverRank(page);
-    await page.evaluate((t) => (document.documentElement.style.fontSize = `${t}%`), text);
-    const go = up.getByRole('button', { name: 'Continue' });
-    await go.scrollIntoViewIfNeeded();
-    const box = await go.boundingBox();
-    const take = await rank.getByRole('button', { name: 'Take the rank' }).boundingBox();
-    if (!box || !take) throw new Error('no button');
-    // Low on it: there a short screen has the two buttons over each other.
-    const spot = [box.x + box.width / 2, box.y + box.height * 0.8] as const;
-    const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
-    await press();
-    await expect(up).toHaveCount(0);
-    await press();
-    await settle(page);
-    expect(taken()).toBe(0);
-    await expect(rank).toBeVisible();
+    test.setTimeout(120_000);
+    await untilQuick(browser, async (page) => {
+      if (width) await page.setViewportSize({ width, height });
+      const { up, rank, taken } = await levelUpOverRank(page);
+      await page.evaluate((t) => (document.documentElement.style.fontSize = `${t}%`), text);
+      const go = up.getByRole('button', { name: 'Continue' });
+      await go.scrollIntoViewIfNeeded();
+      const box = await go.boundingBox();
+      const take = await rank.getByRole('button', { name: 'Take the rank' }).boundingBox();
+      if (!box || !take) throw new Error('no button');
+      // Low on it: there a short screen has the two buttons over each other.
+      const spot = [box.x + box.width / 2, box.y + box.height * 0.8] as const;
+      const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+      if (!(await twice(page, press, () => expect(up).toHaveCount(0)))) return false;
+      await settle(page);
+      expect(taken()).toBe(0);
+      await expect(rank).toBeVisible();
+      return true;
+    });
   });
 }
 
@@ -833,37 +860,42 @@ for (const { name, from, to, press } of [
     press: (page: Page) => page.getByRole('link', { name: '← Back to the square' }),
   },
 ]) {
-  test(`a double tap on ${name} presses nothing on the next screen`, async ({ page, hasTouch }) => {
+  test(`a double tap on ${name} presses nothing on the next screen`, async ({
+    browser,
+    hasTouch,
+  }) => {
     test.skip(!hasTouch && from === '/' && name.startsWith('Quests'), 'the dock is a phone’s');
-    await page.setViewportSize({ width: 390, height: 844 });
-    await signedIn(page);
-    await page.goto(from);
-    const link = press(page);
-    await link.scrollIntoViewIfNeeded();
-    // A sign is still coming into view as the square arrives.
-    await link.click({ trial: true });
-    const box = await link.boundingBox();
-    if (!box) throw new Error('no link');
-    let spot = [box.x + box.width / 2, box.y + box.height / 2] as [number, number];
-    await page.evaluate(() => {
-      const seen = window as unknown as { downs: number; clicks: number };
-      seen.downs = seen.clicks = 0;
-      addEventListener('mousedown', () => seen.downs++, true);
-      document.addEventListener('click', () => seen.clicks++);
+    test.setTimeout(60_000);
+    await untilQuick(browser, async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await signedIn(page);
+      await page.goto(from);
+      const link = press(page);
+      await link.scrollIntoViewIfNeeded();
+      // A sign is still coming into view as the square arrives.
+      await link.click({ trial: true });
+      const box = await link.boundingBox();
+      if (!box) throw new Error('no link');
+      let spot = [box.x + box.width / 2, box.y + box.height / 2] as [number, number];
+      await page.evaluate(() => {
+        const seen = window as unknown as { clicks: number };
+        seen.clicks = 0;
+        document.addEventListener('click', () => seen.clicks++);
+      });
+      const clicks = () => page.evaluate(() => (window as unknown as { clicks: number }).clicks);
+      const tap = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+      const arrived = async () => {
+        await expect(page).toHaveURL(to);
+        await expect(page.locator('main h1')).toBeAttached();
+      };
+      if (!(await twice(page, tap, arrived))) return false;
+      expect(await clicks()).toBe(1);
+      await expect(page).toHaveURL(to);
+      // A tap elsewhere works at once.
+      spot = [4, 420];
+      await tap();
+      await expect.poll(clicks).toBe(2);
+      return true;
     });
-    const count = (of: 'downs' | 'clicks') =>
-      page.evaluate((k) => (window as unknown as Record<string, number>)[k], of);
-    const tap = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
-    await tap();
-    await expect(page).toHaveURL(to);
-    await expect(page.locator('main h1')).toBeAttached();
-    await tap();
-    await expect.poll(() => count('downs')).toBe(2);
-    expect(await count('clicks')).toBe(1);
-    await expect(page).toHaveURL(to);
-    // A tap elsewhere works at once.
-    spot = [4, 420];
-    await tap();
-    await expect.poll(() => count('clicks')).toBe(2);
   });
 }

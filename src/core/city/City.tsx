@@ -36,6 +36,7 @@ import {
   UPRIGHT_SIGN_SPOTS,
   nameScale,
   residentsOf,
+  markScale,
   signScale,
   SQUARE,
   STAGE,
@@ -367,7 +368,7 @@ export function City({
             width: STAGE.width,
             height: STAGE.height,
             transform: `translate(${x}px, ${y}px) scale(${scale})`,
-            ...({ '--k': k, '--kn': nameScale(scale) } as CSSProperties),
+            ...({ '--k': k, '--kn': nameScale(scale), '--km': markScale(scale) } as CSSProperties),
           }}
         >
           <PlacePicture place="square" />

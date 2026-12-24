@@ -7,7 +7,6 @@ import {
   useSyncExternalStore,
   type CSSProperties,
   type MouseEvent,
-  type SyntheticEvent,
 } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { BackLink } from '../ui/BackLink.tsx';
@@ -22,7 +21,7 @@ import { NOUR_LOOK } from './nour.ts';
 import { GUIDEBOOK_PATH } from './context.ts';
 import { PAGE_ICONS } from './icons.tsx';
 import { fill } from './numbers.ts';
-import { partPicture, pictureOf } from './pictures.ts';
+import { blank, partPicture, pictureOf } from './pictures.ts';
 import { GUIDEBOOK } from './words.ts';
 import './guidebook.css';
 
@@ -38,12 +37,6 @@ interface Page {
   facts?: readonly string[] | undefined;
   href?: string;
 }
-
-/** A picture that failed keeps its ground: a clear one stands in, so no broken mark is drawn. */
-const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-const blank = (e: SyntheticEvent<HTMLImageElement>) => {
-  e.currentTarget.src = BLANK;
-};
 
 type Guilds = { subject: SubjectInfo; chapter: GuideChapter }[];
 
@@ -225,6 +218,18 @@ export function Guidebook({
     toContents(() => navigate('/'));
     guardTap();
   };
+  // Until the guilds are in, the unseen links take their names from the guilds' places, so the
+  // room they keep is the room the real ones need.
+  const around = guilds
+    ? pages
+    : pagesOf(
+        subjects.flatMap((subject) =>
+          subject.guidebook
+            ? [{ subject, chapter: { title: `The ${subject.place}`, text: '', stations: [] } }]
+            : [],
+        ),
+      );
+  const here = around.findIndex((p) => p.id === current);
   const turn = (to: Page | undefined, way: 'Before' | 'After') =>
     to && (
       <Button
@@ -385,8 +390,8 @@ export function Guidebook({
               aria-label="Before and after"
               data-loading={!guilds || undefined}
             >
-              {turn(pages[at - 1], 'Before')}
-              {turn(pages[at + 1], 'After')}
+              {turn(around[here - 1], 'Before')}
+              {turn(around[here + 1], 'After')}
             </nav>
           </article>
         )}
