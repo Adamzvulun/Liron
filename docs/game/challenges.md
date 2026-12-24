@@ -42,8 +42,9 @@ sent ──▶ answered      (the friend played a round after it was sent)
 ## 4. On screen
 
 - **After a rush or a Codebook round** (only for a player with a friend), a line under the result says "Challenge a friend with this score", with the friends to pick from. Sending says "Sent to Basma."
+- **When the round’s answer doesn’t get through** (#1377), the result says so and whom it was for, with **Send it again**: the same round and score, the score first and then the answer, so it counts once whichever call or reply was lost. The offer to challenge a friend waits until the score is stored. A challenge that closed meanwhile is said, with no button and the way to the Arena. So is a round past the database’s 15 minutes for a score: the challenge stays taken on, and the next round answers it.
 - **The Arena (`/arena`)** stands in its own picture: the amphitheater from inside, by day, with sand, stone tiers and banners (ADR 0071). It holds:
-  - **For you:** "Adam challenges you to a callsign rush: 534" with **Take it on** (it opens the rush, and the next rush you finish in that tab answers it) and **Let it go**. While that round is still locked for you (#1170), the row says what opens it (the Gatekeeper for the Codebook; the first digit for the rush) and has **Go to the Signal Tower** where Take it on was: nothing is marked or sent.
+  - **For you:** "Adam challenges you to a callsign rush: 534" with **Take it on** (it opens the rush, and the next rush you finish in that tab, signed in as you, answers it) and **Let it go**. While that round is still locked for you (#1170), the row says what opens it (the Gatekeeper for the Codebook; the first digit for the rush) and has **Go to the Signal Tower** where Take it on was: nothing is marked or sent.
   - **Yours:** the challenges you sent, with their state.
   - **Done:** finished challenges, each as two scores side by side with the bests ("Adam 534 · best 610 / You 498 · best 498"). The higher number gets no crown. A player who beat their own best gets a small line saying so.
   - **With no challenges yet** (#1000): two short lines and one button. With a friend it says nobody wins or loses and starts a challenge (it opens the Codebook), or, while the Codebook is locked, says the Gatekeeper opens it and goes to the Signal Tower; with none it goes to the Fellowship in Your House.
@@ -58,6 +59,6 @@ sent ──▶ answered      (the friend played a round after it was sent)
   - Only the two players see their challenge.
 - **Browser:**
   - Send from a result.
-  - Take one on, play, and see it answered.
+  - Take one on, play, and see it answered; lose each call and send it again.
   - Let one go.
   - The Arena at 320 pixels and on desktop, screenshotted.
