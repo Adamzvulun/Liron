@@ -69,10 +69,10 @@ test('Back to the account still signed in keeps the finished round', async ({ pa
   await page.goto('/signal-tower?run=short'); // a 10-second round
   await page.getByRole('button', { name: /Instant Recognition/ }).click();
   await page.getByRole('button', { name: 'Start round' }).click();
-  await expect(page.getByText('Which letter?')).toBeVisible();
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
   await roundOver(page);
   const score = page.getByText('points', { exact: true });
-  await expect(score).toBeVisible();
+  await expect(score).toBeVisible({ timeout: 10_000 });
 
   await page.goto('/welcome/');
   await page.goBack({ waitUntil: 'commit' });

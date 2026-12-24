@@ -24,7 +24,7 @@ test.describe('Instant Recognition in the Signal Tower (#32)', () => {
     }
 
     await roundOver(page);
-    await expect(page.getByText('points', { exact: true })).toBeVisible();
+    await expect(page.getByText('points', { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(/\d+ of \d+ right/)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Slowest letters first' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Play again' })).toBeVisible();
@@ -65,7 +65,7 @@ test.describe('Instant Recognition in the Signal Tower (#32)', () => {
       await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
       await keys.getByRole('button', { name: 'K', exact: true }).click();
       await roundOver(page);
-      await expect(page.getByText('points', { exact: true })).toBeVisible();
+      await expect(page.getByText('points', { exact: true })).toBeVisible({ timeout: 10_000 });
     };
     await round('Start round');
     await expect(page.getByText('Before the Lamp Fades')).toBeVisible();

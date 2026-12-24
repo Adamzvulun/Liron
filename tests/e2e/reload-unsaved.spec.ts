@@ -87,8 +87,8 @@ async function playRound(page: Page, save: (route: Route) => unknown) {
 
 /** Begins the lesson that is open; returns once its short run’s save is on its way. */
 async function playShortRound(page: Page) {
-  await page.getByRole('button', { name: 'Begin' }).click();
   const sent = page.waitForRequest(rpc('save_session'), { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Begin' }).click();
   await sent;
 }
 
