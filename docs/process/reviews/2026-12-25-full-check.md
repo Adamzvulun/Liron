@@ -2,7 +2,7 @@
 
 **Status:** half done. The [plan](2026-12-21-full-check-plan.md) says how it works and what the numbers mean. The first half looked at the places no open pull request touched, on `dev` 489f0545; the rest follows as it lands. The numbers are the walkers' own: the second rating, the counts and the page for Adam come last.
 
-**Still to look at:** the front page, the square, the first visits, the Guidebook, Your House with its pieces and roof, friends' houses, the Market and the Wardrobe, both halls' own rooms, the two journeys of a new player, `waymarrk.com` signed out.
+**Still to look at:** the front page, the square, the first visits, the Guidebook, Your House with its pieces and roof, friends' houses, the Market and the Wardrobe, the two journeys of a new player, `waymarrk.com` signed out.
 
 **Never looked at here:** a real phone, a real screen reader, real high contrast on Windows.
 
@@ -117,3 +117,23 @@ On the same commit; no 4s and no 3s.
 **Not looked at:** a far station's passed result; whether the background on Join at 200% zoom is really flat (seen only in a full-page picture).
 
 ![What the three walks left out: pictures of the findings](2026-12-25-full-check/gaps.webp)
+
+## Both halls' own rooms
+
+On `dev` e0b70ead, after their redrawing for phones. No 4s.
+
+| Screen | What happens | Severity |
+|---|---|---|
+| Every station, both halls, Back button or gesture | Skips the hall: the square, or out of Waymark; a round under way is gone without a word: **[#1385](https://github.com/Adamzvulun/Liron/issues/1385)** | 3 |
+| Every station, a round under way, "← Tower hall" | Drops the round without a word (*once*, Tower) | 2 (mine; the walker gave none) |
+| Caravanserai, browser text at 200%, 390x844 and 412x915 | Go is below the fold | 2 |
+| Both halls, phone sideways | No station on the first screen | 1 |
+| "Face The Keeper" | A capital "The" in the middle | 1 |
+| Both halls, tall phones | 185 to 215 px of bare floor (old note, holds) | 1 |
+
+**The sweep:** 84 pictures at seven sizes, none missing; four kinds of contrast, all false: axe doesn't see the gold drawn behind the text, which measures 7.8 to 1.
+**Old notes that no longer hold:** the 16 to 19 px targets (44 and more now), signs cut off at 1280, broken titles, and [#1217](https://github.com/Adamzvulun/Liron/issues/1217)'s last points (the chat's letters stay in their keys at 200% text; the slate's line keeps clear of Clear).
+**Nothing found:** a new, a midway and a finished player, the rank, story and locked-sign panels, the way back on the screen, failed states of both halls, loading and offline of the Caravanserai, order and ring by keyboard, reduced motion.
+**Not looked at:** loading and offline of the Tower by hand, the arrow keys on the rooms' tabs, Safari and a real phone.
+
+![Both halls: pictures of the small findings](2026-12-25-full-check/halls.webp)
