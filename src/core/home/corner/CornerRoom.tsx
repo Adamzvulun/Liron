@@ -321,7 +321,7 @@ export function CornerRoom({
   const [lit, setLit] = useState(true);
   const { open, openPanel, closePanel } = usePanels(panels);
   const [say, setSay] = useState('');
-  const [noted, setNoted] = useTold(note ?? '', decorating);
+  const [noted, hushNoted] = useTold(note ?? '', decorating);
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(hush.current), []);
   const tell = (line: string) => {
@@ -350,7 +350,7 @@ export function CornerRoom({
     sit(null);
     if (path.length) {
       turned.current = null;
-      setNoted('');
+      hushNoted();
     }
     setTo(cell);
     walk.current = walkTo(walk.current, path);
