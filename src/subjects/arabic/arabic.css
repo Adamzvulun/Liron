@@ -424,6 +424,12 @@
   justify-items: center;
 }
 
+/* A written name stands taller than its line: high contrast's plate behind it must miss the
+   pad's buttons above (#1217). */
+.arabic__pad-wrap + .arabic__feedback {
+  margin-top: var(--space-2);
+}
+
 .arabic__good {
   color: var(--cream);
   font-weight: 800;
