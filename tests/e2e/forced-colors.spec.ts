@@ -711,3 +711,24 @@ test('a chest’s gear stands out on the dialog’s board', async ({ page }) => 
   for (let i = 0; i < data.length; i += 4) marks.push(ratio(data.slice(i, i + 3), board));
   expect(Math.max(...marks)).toBeGreaterThanOrEqual(3);
 });
+
+test('the New mark’s lower edge is clear of the plate behind its letters (#1296)', async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== 'phone', 'a phone has the dock');
+  await signedIn(page, [], [], undefined, [], { guideSeen: ['welcome'] });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Got it' }).click();
+  const mark = page.locator('.city__dockitem .city__new');
+  await expect(mark).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  // The plate is as tall as the letters’ box, which is taller than their line.
+  const past = await mark.evaluate((el) => {
+    const letters = document.createRange();
+    letters.selectNodeContents(el);
+    const edge =
+      el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).borderBottomWidth);
+    return letters.getBoundingClientRect().bottom - edge;
+  });
+  expect(past).toBeLessThanOrEqual(0);
+});
