@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_LOOK } from '../avatar/looks.ts';
 import { memoryStore, Unreachable } from '../progress/store.ts';
 import { subjectApi } from '../progress/subjectApi.ts';
 import { createPlayer } from './player.ts';
+import { reportError } from '../errorReport.ts';
+
+vi.mock('../errorReport.ts', () => ({ reportError: vi.fn() }));
 
 describe('player', () => {
   it('loads the wallet, follows awards and holds a level-up until it is dismissed', async () => {
@@ -340,10 +343,12 @@ describe('the Market (#49)', () => {
     expect(await player.buy('tarboosh')).toBe(
       'We couldn’t reach the Market. Check your connection and try again.',
     );
+    expect(reportError).not.toHaveBeenCalled();
     fail = new Error('Couldn’t buy it: permission denied for table wallets');
     expect(await player.buy('tarboosh')).toBe(
       'The Market couldn’t do that. Try again in a moment.',
     );
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(fail);
   });
 });
 

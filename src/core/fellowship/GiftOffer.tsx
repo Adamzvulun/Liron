@@ -33,11 +33,12 @@ export function GiftOffer({
   const [given, setGiven] = useState<string[]>([]);
 
   // The list takes the keyboard, keeps it when a picked friend's button goes off, and gives it back.
+  // Never onto a friend: one more Enter there would spend the gold.
   useEffect(() => {
     if (open === false) opener.current?.focus();
     const at = document.activeElement;
     if (open && (at === document.body || (list.current?.contains(at) && at?.matches(':disabled'))))
-      list.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+      list.current?.focus();
   }, [open, given]);
 
   const give = (f: { id: string; name: string }) => {
@@ -68,6 +69,8 @@ export function GiftOffer({
           className="gift__friends"
           role="group"
           aria-label={`Give ${name} to a friend`}
+          // So a click on its words keeps focus in here, where Escape is heard.
+          tabIndex={-1}
           onKeyDown={(e) => e.key === 'Escape' && !busy && setOpen(false)}
         >
           <p className="gift__ask">For {price} gold, to:</p>

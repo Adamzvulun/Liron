@@ -362,6 +362,12 @@ test.describe('the Market (#49)', () => {
     await page.keyboard.press('Enter');
     await closed();
 
+    // A click on the list's words keeps the keyboard in it.
+    await open.click();
+    await list.getByText('For 60 gold, to:').click();
+    await page.keyboard.press('Escape');
+    await closed();
+
     // By finger or mouse.
     await open.click();
     await cancel.click();
@@ -396,12 +402,67 @@ test.describe('the Market (#49)', () => {
     await expect(ware.getByRole('group')).toHaveCount(0);
   });
 
+  test('a repeated Enter gives nothing away (#1288)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], {
+      gold: 500,
+      fellowship: {
+        friends: ['Basma', 'Karim'].map((n, i) =>
+          friendCard(`00000000-0000-0000-0000-0000000000f${i + 1}`, n),
+        ),
+      },
+    });
+    let gifts = 0;
+    page.on('request', (r) => void (r.url().endsWith('/rpc/give_item') && gifts++));
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    const list = ware.getByRole('group', { name: 'Give Red tarboosh to a friend' });
+    await ware.getByRole('button', { name: 'Give to a friend' }).focus();
+    // Held, or pressed twice: the second keydown lands on whatever took the focus.
+    await page.keyboard.down('Enter');
+    await expect(list).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(list).toBeFocused();
+    expect(gifts).toBe(0);
+
+    await page.keyboard.press('Tab');
+    await expect(list.getByRole('button', { name: 'Basma' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+    await expect(list).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(list.getByRole('button', { name: 'Karim' })).toBeEnabled();
+    expect(gifts).toBe(1);
+  });
+
+  test('while a gift is on its way, the list stays open (#1288)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/give_item', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    const list = ware.getByRole('group', { name: 'Give Red tarboosh to a friend' });
+    await ware.getByRole('button', { name: 'Give to a friend' }).click();
+    await list.getByRole('button', { name: 'Basma' }).click();
+    await page.keyboard.press('Escape');
+    await expect(list).toBeVisible();
+    await list.getByRole('button', { name: 'Cancel', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(list).toBeVisible();
+    answer();
+    await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+  });
+
   test('after a buy by keyboard, you are still on that ware (#1288)', async ({ page }) => {
-    await signedIn(page, [], [], null, [], { gold: 130 });
+    await signedIn(page, [], [], null, [], { gold: 240 });
     await page.goto('/market');
     const buy = async (name: string) => {
       const ware = page.getByRole('listitem').filter({ hasText: name });
-      await ware.getByRole('button', { name: `Buy ${name} for 60 gold` }).focus();
+      await ware.getByRole('button', { name: new RegExp(`^Buy ${name} for`) }).focus();
       await page.keyboard.press('Enter');
       await expect(ware.getByText(`${name} is yours.`)).toBeVisible();
       await expect
@@ -425,6 +486,9 @@ test.describe('the Market (#49)', () => {
     expect(onward).toBe(true);
     // And again for the next one.
     await buy('Chair');
+    // The shield's button stays, turned off once the gold is gone.
+    await buy('Streak shield');
+    await expect(page.getByRole('button', { name: /^Buy Streak shield/ })).toBeDisabled();
   });
 
   test('with no connection a buy says so in plain words, and works once it is back (#1288)', async ({
