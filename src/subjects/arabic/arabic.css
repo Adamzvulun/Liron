@@ -1329,7 +1329,7 @@
 /* Columns that stay in their card, so a long word shrinks instead of widening them (#1217). */
 .arabic__words,
 .arabic__tale,
-.arabic__bubble button,
+.arabic__bubble button:not(.btn),
 .arabic__chat-lines,
 .arabic__coach ol,
 .arabic__coach li,
