@@ -45,6 +45,7 @@ export function CornerHouse({
     guests.map((g) => ({
       id: g.id,
       name: g.name,
+      room: g.room,
       words: companyLine([g], where).replace(/\.$/, ' now.'),
     })),
   );

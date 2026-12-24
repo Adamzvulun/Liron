@@ -506,9 +506,11 @@ export function CornerRoom({
   // Without its body or head the figure paints nothing, and says nothing: the room says it, until
   // a later try brings them.
   const friendsTried = useShapes(friends.flatMap((f) => shapesOf(f.look)));
-  const noFigure =
-    (tried && !shapes.figure(look)) ||
-    (friendsTried && friends.some((f) => !shapes.figure(f.look)));
+  // Stays said while one is missing: another friend’s load starting would say it again.
+  const [friendLost, setFriendLost] = useState(false);
+  const lostNow = (friendsTried || friendLost) && friends.some((f) => !shapes.figure(f.look));
+  if (lostNow !== friendLost) setFriendLost(lostNow);
+  const noFigure = (tried && !shapes.figure(look)) || lostNow;
 
   /** Decorate takes the room's place: a walk under way ends first, with nothing left to do. */
   const startDecorating = () => {
@@ -928,7 +930,7 @@ export function CornerRoom({
             </p>
             {/* Nothing set out on a sample roof counts, so it takes the coziness line's place. */}
             {sampleRoof ? (
-              <p className="room-cozy__line">Sample roof. It isn’t open yet.</p>
+              <p className="room-cozy__line corner__sample">Sample roof. It isn’t open yet.</p>
             ) : (
               held !== null && <Cozy n={held} />
             )}

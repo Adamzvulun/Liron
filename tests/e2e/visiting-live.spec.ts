@@ -1127,9 +1127,32 @@ test.describe('the corner room before the switch (#1332)', () => {
     await expect(host.getByText('Adam is here.')).toBeHidden();
     await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 15_000 });
     await expect(heard).toHaveText(['Adam is here now.']);
+    // Your own climbs are not their moves, in your house or in theirs.
+    const theirs = guest.getByRole('log').locator('span');
+    await expect(theirs).toHaveText(['Basma is home now.']);
+    await climb(host, 'Up to the roof', 'roof');
+    await expect(host.getByText('Adam is down in your room.')).toBeVisible();
+    await climb(host, 'Down to your room', 'home');
+    await expect(heard).toHaveText(['Adam is here now.']);
+    // Basma did go up and down, and he heard each.
+    const hers = ['Basma is home now.', 'Basma is home, up on the roof now.', 'Basma is home now.'];
+    await expect(theirs).toHaveText(hers);
+    await climb(guest, 'Up to their roof', 'roof');
+    await expect(guest.getByText('Basma is home, down in their room.')).toBeVisible();
+    await expect(theirs).toHaveText(hers);
+    // His is said, once.
+    await expect(host.getByText('Adam is up on your roof.')).toBeVisible();
+    await expect(heard).toHaveText(['Adam is here now.', 'Adam is up on your roof now.']);
+    await climb(guest, 'Down to their room', 'home');
+    await expect(heard).toHaveText([
+      'Adam is here now.',
+      'Adam is up on your roof now.',
+      'Adam is here now.',
+    ]);
+    await expect(theirs).toHaveText(hers);
     // He goes home.
     await guest.getByRole('link', { name: '← Back to your house' }).click();
-    await expect(heard).toHaveText(['Adam is here now.', 'Adam has left.'], { timeout: 15_000 });
+    await expect(heard.last()).toHaveText('Adam has left.', { timeout: 15_000 });
     await guest.context().close();
     await host.context().close();
   });
@@ -1137,10 +1160,15 @@ test.describe('the corner room before the switch (#1332)', () => {
   test('a friend whose shapes fail to load is said, with a way to try again', async ({
     browser,
   }) => {
-    const { guest, host } = await pair(browser);
+    const { guest, other, host } = await trio(browser);
     await signedIn(host, [], [], null, [], {
       me: { id: BASMA, name: 'Basma' },
-      fellowship: { friends: [friendCard(ADAM, 'Adam', { look: { build: 'broad' } })] },
+      fellowship: {
+        friends: [
+          friendCard(ADAM, 'Adam', { look: { build: 'broad' } }),
+          friendCard(CARIM, 'Carim', { look: { build: 'slim' } }),
+        ],
+      },
     });
     await host.route(/\/assets\/broad-[\w-]{8}\.json$/, (route) => route.abort());
     await home(host, view);
@@ -1149,6 +1177,12 @@ test.describe('the corner room before the switch (#1332)', () => {
       timeout: 10_000,
     });
     await expect(host.getByRole('button', { name: 'Reload' })).toBeVisible();
+    // Another friend comes, whose shapes are slow: the failure stays said, not said again.
+    await host.route(/\/assets\/slim-[\w-]{8}\.json$/, () => {});
+    await visit(other, view);
+    await expect(host.getByText('Adam and Carim are here.')).toBeVisible({ timeout: 10_000 });
+    await viewSet(host);
+    expect(await host.getByRole('alert').count()).toBe(1);
     await guest.context().close();
     await host.context().close();
   });
@@ -1211,7 +1245,7 @@ test.describe('the corner room before the switch (#1332)', () => {
       await viewSet(host);
       // The coziness line is heard only here: a pixel of it, which shows nothing.
       const over = await overFigure(me(host, view));
-      expect(over.filter((line) => !line.startsWith('Coziness:'))).toEqual([]);
+      expect(over.filter((line) => !/^Coziness:.*: [0-4]px²$/.test(line))).toEqual([]);
       expect(await reached(host)).toEqual([]);
       const list = host.getByRole('button', { name: 'In this room' });
       await list.click();

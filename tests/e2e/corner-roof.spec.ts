@@ -859,6 +859,22 @@ test('at 320x400, text at 200%, “Down to your room” lies over no line while 
   expect(under).toEqual([]);
 });
 
+// With nothing to use there is no “In this room” to read it in (#1332).
+test('at 320x400, text at 200%, a roof with nothing to use still shows its coziness', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  await openRoof(page);
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await expect(button(page, 'In this room')).toHaveCount(0);
+  await expect
+    .poll(async () => (await page.locator('.room-cozy__line').boundingBox())?.width)
+    .toBeGreaterThan(100);
+  await expect
+    .poll(() => overFigure(page.locator('.corner__scene g[data-facing]:not([data-friend])')))
+    .toEqual([]);
+});
+
 test('a friend’s roof is seen from the corner too, when they have one', async ({ page }) => {
   await signedIn(page, [], [], null, [], {
     fellowship: {

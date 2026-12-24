@@ -419,8 +419,11 @@
     display: none;
   }
 
-  /* With friends' names to show, the coziness line is heard only; "In this room" says it. */
-  .corner__bar:has(.corner__company:not(:empty)) .room-cozy__line {
+  /* With friends' names to show, the coziness line is heard only; "In this room" says it. Where
+     there is no such button, or the line says the roof is a sample, nothing else does. */
+  .corner:has(.corner__things [aria-expanded])
+    .corner__bar:has(.corner__company:not(:empty))
+    .room-cozy__line:not(.corner__sample) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -434,7 +437,7 @@
    too. Sideways it has its place in the row. */
 @media (max-aspect-ratio: 1/1) {
   @container (max-height: 12em) {
-    .corner__bar .room-cozy__line,
+    .corner:has(.corner__things [aria-expanded]) .corner__bar .room-cozy__line:not(.corner__sample),
     /* One thing at a time: the names wait while the gold button shows. */
     .corner__bar:has(.corner__slot button) .corner__company {
       position: absolute;
@@ -445,7 +448,9 @@
       clip: rect(0 0 0 0);
     }
 
-    /* Set close, so two lines of names stay under your feet on the roof too. */
+    /* Set close, so two lines stay under your feet on the roof too: names, or a coziness or sample
+       line that nothing else says. */
+    .corner__bar .room-cozy__line,
     .corner__bar .corner__company {
       line-height: 1.1;
     }
