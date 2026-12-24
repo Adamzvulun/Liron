@@ -554,10 +554,13 @@ test('a held Enter on a room panel’s way back doesn’t use the piece again', 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await signedIn(page);
   await page.goto('/house');
-  await expect(page.locator('.room__stage')).toHaveAttribute('data-at', '0,4');
+  const stage = page.locator('.corner__scene');
+  await expect(stage).toHaveAttribute('data-at', '0,4');
   const room = page.getByRole('group', { name: /^Your room/ });
   await room.focus();
-  for (const k of 'dddddddwwwdw') await page.keyboard.press(k);
+  // Along the floor to the desk; the last press is into it, to face it.
+  for (const k of 'ddddddddwwww') await page.keyboard.press(k);
+  await expect(stage).toHaveAttribute('data-at', '8,1');
   await page.keyboard.press('Enter');
   const panel = page.getByRole('dialog', { name: 'Ledger' });
   await expect(panel.getByRole('button', { name: '← Back to the room' })).toBeFocused();
