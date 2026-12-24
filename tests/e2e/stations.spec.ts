@@ -517,10 +517,19 @@ for (const [hall, state, rows, stations] of [
   test(`no station’s title in the ${hall} is cut at 200% text (#1186)`, async ({ page }) => {
     test.setTimeout(90_000);
     await signedIn(page, [], [], state, [...rows]);
-    for (const [open, title] of stations) {
-      await page.goto(`/${hall}?open=${open}`);
+    // One load, then out to Settings and on to the next station inside the app.
+    await page.goto(`/${hall}?open=${stations[0][0]}`);
+    await doubled(page);
+    for (const [i, [open, title]] of stations.entries()) {
+      for (const path of i ? ['/settings', `/${hall}?open=${open}`] : []) {
+        await page.evaluate((to) => {
+          history.pushState(null, '', to);
+          dispatchEvent(new PopStateEvent('popstate'));
+        }, path);
+        if (path === '/settings')
+          await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+      }
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
-      await doubled(page);
       await fits(page, open, /^(broken word|spills)/);
     }
   });
@@ -564,6 +573,7 @@ for (const width of [412, 1280])
 test('the Koch keys stand in the middle of a computer’s screen (#997)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await signedIn(page, []);
+  await page.clock.install();
   await page.goto('/signal-tower?open=koch&run=short');
   await page.getByRole('button', { name: 'Begin' }).click();
   for (const letter of ['K', 'M']) {
@@ -572,6 +582,8 @@ test('the Koch keys stand in the middle of a computer’s screen (#997)', async 
     for (let i = 1; i <= 10; i++) {
       await expect(page.getByText(`Which one was it? ${i} / 10`)).toBeVisible();
       await page.getByRole('button', { name: 'K', exact: true }).click();
+      // The pause after each answer, on the page’s clock: past the longer one, after a wrong answer.
+      await page.clock.runFor(1200);
     }
   }
   const card = await page.locator('.lesson__copy').boundingBox();
@@ -589,6 +601,7 @@ test('the Koch keys stand in the middle of a computer’s screen (#997)', async 
 test('every step of a Koch lesson fits at 200% text (#997)', async ({ page }) => {
   test.setTimeout(90_000);
   await signedIn(page, []);
+  await page.clock.install();
   await page.goto('/signal-tower?open=koch&run=short');
   await expect(page.getByRole('button', { name: 'Begin' })).toBeVisible();
   await doubled(page);
@@ -602,6 +615,8 @@ test('every step of a Koch lesson fits at 200% text (#997)', async ({ page }) =>
     for (let i = 1; i <= 10; i++) {
       await expect(page.getByText(`Which one was it? ${i} / 10`)).toBeVisible();
       await page.getByRole('button', { name: 'K', exact: true }).click();
+      // The pause after each answer, on the page’s clock: past the longer one, after a wrong answer.
+      await page.clock.runFor(1200);
     }
   }
   for (const c of 'KMKMKK')
