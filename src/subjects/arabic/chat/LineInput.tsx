@@ -3,6 +3,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { SayLine } from './SayLine.tsx';
 import { cleanTyped, fromHebrew, MAX_TYPED } from './innChat.ts';
+import { useShowNewest } from './useShowNewest.ts';
 
 // Where a line of yours is typed at the inn (E17): in Arabic on the on-screen keyboard, in Hebrew
 // letters turned into Arabic, or said into the microphone. Shared by "Sit and talk" and the
@@ -31,6 +32,7 @@ export function LineInput({
   onSay: (line: string) => void;
 }) {
   const [typed, setTyped] = useState('');
+  const box = useShowNewest(typed);
   /** What Whisper heard you say: it goes into the text box in Arabic, to fix before sending. */
   const heard = useCallback((text: string) => setTyped(text.slice(0, MAX_TYPED)), []);
   /** What they'll read: what you typed, from Hebrew letters if that's how you type. */
@@ -59,6 +61,7 @@ export function LineInput({
         }}
       >
         <input
+          ref={box}
           lang={hebrew ? 'he' : 'ar'}
           dir="rtl"
           aria-label={hebrew ? 'Your line, in Hebrew letters' : 'Your line, in Arabic'}

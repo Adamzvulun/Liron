@@ -327,6 +327,35 @@ test('the coffee corner’s long phrases fit at 200% text (#1186)', async ({ pag
     seen.push(meaning);
     // A meaning to pick is set to hyphenate.
     await fits(page, `answer ${i}: ${meaning}`, /./, '.is-meanings button');
+    // Any of them may be the wrong one: the ✕ it then gets stands clear of its words.
+    // Past the narrow layout too: 390 and 412 px.
+    for (const width of [320, 390, 412]) {
+      await page.setViewportSize({ width, height: 839 });
+      const crossed = await page
+        .getByRole('group', { name: 'Choices' })
+        .getByRole('button')
+        .evaluateAll((all) =>
+          all.flatMap((button) => {
+            const was = button.classList.contains('is-wrong');
+            button.classList.add('is-wrong');
+            const mark = getComputedStyle(button, '::after');
+            const at = button.getBoundingClientRect();
+            const right = at.right - button.clientLeft - parseFloat(mark.right);
+            const bottom =
+              at.top + button.clientTop + parseFloat(mark.top) + parseFloat(mark.height);
+            const text = document.createRange();
+            text.selectNodeContents(button);
+            const hit = [...text.getClientRects()].some(
+              (r) =>
+                r.right > right - parseFloat(mark.width) && r.left < right && r.top < bottom - 1,
+            );
+            button.classList.toggle('is-wrong', was);
+            return hit ? [button.textContent] : [];
+          }),
+        );
+      expect.soft(crossed, `answer ${i} at ${width}: under the ✕`).toEqual([]);
+    }
+    await page.setViewportSize({ width: 320, height: 839 });
     // The answered box is no wider than the card holds (#1208): `fits` sees only past its padding.
     const over = await page.locator('.arabic__feedback').evaluate((el) => {
       const card = el.closest('.lesson__card') as HTMLElement;
@@ -763,6 +792,8 @@ const spills = (page: Page) =>
       if (scrolls && !el.matches('input, textarea') && el.scrollWidth > el.clientWidth)
         out.push(`${el.className || el.tagName} scrolls ${el.scrollWidth - el.clientWidth}px`);
     }
+    for (const row of document.querySelectorAll('.arabic__chat-mode'))
+      if (row.scrollWidth > row.clientWidth) out.push(`${row.className} sticks out`);
     for (const fit of document.querySelectorAll('.arabic__fit')) {
       for (let el: Element = fit; el.parentElement; el = el.parentElement) {
         const box = el.parentElement.closest('.arabic__bubble, .lesson__card');
@@ -775,7 +806,7 @@ const spills = (page: Page) =>
     return out;
   });
 
-for (const percent of [150, 200])
+for (const percent of [100, 150, 175, 200])
   test(`each letter stays inside its key at ${percent}% text (#1217)`, async ({ page }) => {
     await page.route('**/api/partner', (route) =>
       route.fulfill({ json: { text: 'أهلا', left: 40 } }),
@@ -789,7 +820,8 @@ for (const percent of [150, 200])
     const keys = page.getByRole('group', { name: 'Arabic keyboard' }).getByRole('button');
     await expect(keys.first()).toBeVisible();
     await textAt(page, percent);
-    for (const width of [320, 412, 800, 1280]) {
+    // 340 and 375: where the card was just too wide for one rule and too narrow for the other.
+    for (const width of [320, 340, 375, 412, 800, 1280]) {
       await page.setViewportSize({ width, height: 839 });
       // Each letter's ink against its key's room inside the border.
       const out = await keys.evaluateAll((all) => {
@@ -806,13 +838,45 @@ for (const percent of [150, 200])
       });
       expect.soft(out, `${width} px`).toEqual([]);
       expect.soft(await spills(page), `${width} px`).toEqual([]);
-      // Four across on the smallest phone, so your line stays nearer, and no key too small to tap.
+      // Four across on every phone, so your line stays nearer, and no key too small to tap.
       const boxes = await keys.evaluateAll((all) => all.map((key) => key.getBoundingClientRect()));
       expect
         .soft(Math.min(...boxes.flatMap((b) => [b.width, b.height])))
         .toBeGreaterThanOrEqual(24);
-      if (width === 320)
-        expect.soft(boxes.filter((b) => b.top === boxes[0]?.top).length).toBeGreaterThanOrEqual(4);
+      const across = boxes.filter((b) => b.top === boxes[0]?.top).length;
+      expect.soft(across, `${width} px`).toBeGreaterThanOrEqual(4);
+      // Never five where the narrow layout is, or ⌫ and the space leave a gap.
+      if (percent >= 175 && width <= 375) expect.soft(across, `${width} px`).toBe(4);
+      // Four across, ⌫ and the space fill their row.
+      const [space, del] = boxes.slice(-2);
+      const whole = await keys.first().evaluate((key) => key.parentElement?.clientWidth ?? 0);
+      if (across === 4 && space && del) {
+        expect.soft(del.top, `${width} px`).toBe(space.top);
+        expect.soft(space.right - del.left, `${width} px`).toBeGreaterThanOrEqual(whole - 1);
+      }
+    }
+    if (percent === 100 || percent === 200) {
+      // The line shows the letters you just typed, or what is left after ⌫.
+      const line = page.getByRole('textbox', { name: 'Your line, in Arabic' });
+      const seen = () =>
+        line.evaluate((input: HTMLInputElement) => ({
+          width: input.offsetWidth,
+          row: input.form?.clientWidth ?? 0,
+          over: input.scrollWidth - input.clientWidth,
+          unseen: input.scrollWidth - input.clientWidth - Math.abs(input.scrollLeft),
+        }));
+      for (const width of [320, 375]) {
+        await page.setViewportSize({ width, height: 839 });
+        await line.fill('');
+        for (let i = 0; i < 20; i++) await keys.nth(i).click();
+        const typed = await seen();
+        // On a small phone at large text it has a row of its own.
+        if (percent === 200) expect.soft(typed.width, `${width} px`).toBe(typed.row);
+        expect.soft(typed.over, `${width} px`).toBeGreaterThan(0);
+        expect.soft(typed.unseen, `${width} px`).toBeLessThanOrEqual(1);
+        await keys.last().click();
+        expect.soft((await seen()).unseen, `⌫ at ${width} px`).toBeLessThanOrEqual(1);
+      }
     }
   });
 
