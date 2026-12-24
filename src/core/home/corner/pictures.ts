@@ -12,7 +12,7 @@ import {
 } from '../layout.ts';
 import { cellKey, type Cell, type Open } from '../path.ts';
 import type { Pt } from '../projection.ts';
-import { COLS, drawOrder, floorPoint, ROWS, type Footprint } from './grid.ts';
+import { COLS, drawOrder, floorPoint, GRIDS, ROWS, type Footprint } from './grid.ts';
 import type { Box } from './view.ts';
 import { WALL_PLACES, wallPoint } from './walls.ts';
 
@@ -189,7 +189,7 @@ export function withFigure(
 }
 
 /** The squares the figure can walk on: the floor, less what stands on it (rugs lie flat). */
-export function walkable(layout: Layout): Open {
+export function walkable(layout: Layout, { cols, rows } = GRIDS.home): Open {
   const taken = blockedCells(layout, DEFS);
-  return (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !taken.has(cellKey([x, y]));
+  return (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && !taken.has(cellKey([x, y]));
 }

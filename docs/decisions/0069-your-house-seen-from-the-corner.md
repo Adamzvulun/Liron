@@ -43,7 +43,7 @@ View 2, drawn with a.
 - **Friends' visits:** the live link sends where a seated friend sits as a point on the picture, which means something else in the new view. It must send the square instead, and ignore an older tab's points.
 - **Decorate** keeps its rules. The squares become diamonds, still real buttons of at least 24 px.
 - **Reduced motion:** no walk; the figure appears at the square, as today.
-- **The roof** has its own grid already, so it can follow in a later step. Until then the two look different, so they should be released together.
+- **The roof** has its own grid already, so it can follow in a later step (#1027, in two parts: the roof to be in, then Decorate on it). Until then the two look different, so they should be released together.
 - **Every wearable needs a back view and a three-quarter front**, 49 in all. It is the largest part of the work and can be split by kind.
 - The wardrobe's mirror and friends' cards keep today's front view.
 - Taking it back before release is reverting its PRs. After release, a room using the new squares would not fit the old one, so the wider limits must stay.
