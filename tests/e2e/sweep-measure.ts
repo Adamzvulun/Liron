@@ -80,8 +80,8 @@ const below = () => {
  * for it, then put back to be measured. What is sized by the window's height stretches in that
  * one, so the first screen as a player sees it is kept too, as `<name>-first.png`, and what still lies below as `<name>-end.png`.
  *
- * Never Playwright's `fullPage`: on a page taller than the window, Chromium drops the touch
- * emulation while capturing, so a phone's picture and measurements were a desktop's.
+ * Never Playwright's `fullPage`: on a page taller than the window, some Chromium builds drop the
+ * touch emulation while capturing, so a phone's picture and measurements were a desktop's.
  */
 export async function picture(page: Page, size: Size, path: string) {
   let more = await page.evaluate(below);

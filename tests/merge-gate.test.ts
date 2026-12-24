@@ -266,19 +266,45 @@ describe('merge gate', () => {
     let sha: string;
     let calls: string;
     // What GitHub answers, poll by poll: each run's name and conclusion (null: not finished).
+    // An array is several runs on one commit, each its own check suite.
     type Runs = Record<string, string | null>;
-    const done: Runs = { check: 'success', 'browser (timing)': 'skipped' };
+    // Everything but the gate, as a pull request that isn't a draft makes it.
+    const done: Runs = Object.fromEntries(
+      [
+        'check',
+        'planted bugs',
+        'races',
+        'proof',
+        ...['1 of 4', '2 of 4', '3 of 4', '4 of 4', 'timing', 'changed specs'].map(
+          (part) => `browser (${part})`,
+        ),
+      ].map((name) => [name, 'success']),
+    );
     const green: Runs = { ...done, 'all checks': 'success' };
-    const github = (...polls: Runs[]) => {
+    // A draft's run (#1393): no full browser parts, and no `all checks`.
+    const draftRun: Runs = {
+      check: 'success',
+      'planted bugs': 'success',
+      races: 'success',
+      proof: 'success',
+      'browser (changed specs)': 'success',
+      'draft checks': 'success',
+    };
+    const without = (name: string): Runs =>
+      Object.fromEntries(Object.entries(green).filter(([n]) => n !== name));
+    const github = (...polls: (Runs | Runs[])[]) => {
       rmSync(calls, { force: true });
       rmSync(`${calls}.seen`, { force: true });
       for (let n = 1; n <= 9; n++) rmSync(`${calls}.${n}`, { force: true });
       polls.forEach((runs, i) => {
-        const check_runs = Object.entries(runs).map(([name, conclusion]) => ({
-          name,
-          conclusion,
-          status: conclusion ? 'completed' : 'queued',
-        }));
+        const check_runs = [runs].flat().flatMap((suite, id) =>
+          Object.entries(suite).map(([name, conclusion]) => ({
+            name,
+            conclusion,
+            status: conclusion ? 'completed' : 'queued',
+            check_suite: { id: id + 1 },
+          })),
+        );
         const snapshot = { total_count: check_runs.length, check_runs };
         put(`.git/gh-calls.${i + 1}`, JSON.stringify(snapshot));
       });
@@ -344,6 +370,7 @@ describe('merge gate', () => {
   *mergeable_state*) echo clean ;;
   *base.ref*) echo dev ;;
   *head.ref*) echo feature ;;
+  *.draft*) cat "${calls}.draft" 2>/dev/null || echo false ;;
   *.body*)
   # A review's answer that arrives while the script waits.
   [ ! -f "${calls}.late" ] || cp "${calls}.late" "${repo}/.git/waymark-verdicts/$(cat "${calls}.late-sha").reviewer"
@@ -409,6 +436,33 @@ describe('merge gate', () => {
       checkpoints();
     });
 
+    it('records second tries on the way out, and no failure there changes what it decided', () => {
+      // A recorder that says what it was asked and fails.
+      put(
+        'scripts/second-tries.ts',
+        "console.log('record', ...process.argv.slice(3));\nprocess.exit(1);\n",
+      );
+      const first = sha;
+      sha = commit('docs/b.md');
+      git('update-ref', 'refs/heads/feature', sha);
+      verdict(sha);
+      const run = () =>
+        spawnSync(join(repo, 'scripts', 'merge-when-green.sh'), ['1', sha, 'squash', 'Title'], {
+          env: { ...env, PATH: `${join(repo, '.git', 'bin')}:${process.env.PATH}` },
+          encoding: 'utf8',
+          timeout: 20_000,
+        });
+      const ok = run();
+      // The head, then the pull request's commits, newest first.
+      expect(ok.stdout).toContain(`record ${sha} ${sha} ${first}\n`);
+      expect(ok.stdout).toContain('SECOND TRIES NOT RECORDED');
+      expect([ok.status, merged()]).toEqual([0, true]);
+      github({ ...done, lint: 'failure' });
+      const red = run();
+      expect(red.stdout).toContain(`record ${sha}`);
+      expect([red.status, merged()]).toEqual([1, false]);
+    });
+
     it('is asked for a review before it waits for CI', () => {
       expect(merge()).toContain('NOT MERGED: no reviewer PASS');
       expect(readFileSync(calls, 'utf8')).not.toContain('check-runs');
@@ -432,6 +486,56 @@ describe('merge gate', () => {
       github(done);
       expect(merge()).toContain("NOT MERGED: no 'all checks' run");
       expect(readFileSync(calls, 'utf8')).not.toContain('/merge ');
+    });
+
+    describe('the full checks on a commit (#1393)', () => {
+      beforeEach(() => verdict(sha));
+      const refused = (says: string) => {
+        expect(merge()).toContain(says);
+        expect(merged()).toBe(false);
+      };
+
+      it.each(['skipped', 'neutral'])('refuses a browser part that ended %s', (conclusion) => {
+        github({ ...green, 'browser (3 of 4)': conclusion });
+        refused(`NOT MERGED: the full checks didn't run: browser (3 of 4) (${conclusion})`);
+      });
+
+      it('refuses a missing browser part, and names it', () => {
+        github(without('browser (4 of 4)'));
+        refused("NOT MERGED: the full checks didn't run: browser (4 of 4) (missing)");
+      });
+
+      it('refuses a cancelled browser part', () => {
+        github({ ...green, 'browser (timing)': 'cancelled' });
+        refused('NOT MERGED: red checks: browser (timing)');
+      });
+
+      it('refuses a commit with only a draft’s run', () => {
+        github(draftRun);
+        refused("NOT MERGED: no 'all checks' run");
+      });
+
+      it('merges a draft’s run and a full green run on one commit', () => {
+        github([draftRun, green]);
+        expect(merge()).toContain('merged: true');
+      });
+
+      it('refuses a browser part that is green only in another run', () => {
+        github([{ 'browser (2 of 4)': 'success' }, without('browser (2 of 4)')]);
+        refused("NOT MERGED: the full checks didn't run: browser (2 of 4) (missing)");
+      });
+
+      it('merges two full green runs on one commit', () => {
+        github([green, green]);
+        expect(merge()).toContain('merged: true');
+      });
+
+      // Only a clear `false` goes on.
+      it.each(['true', 'null', ''])('refuses a draft pull request at once (“%s”)', (draft) => {
+        put('.git/gh-calls.draft', `${draft}\n`);
+        refused('NOT MERGED: #1 is a draft');
+        expect(readFileSync(calls, 'utf8')).not.toContain('check-runs');
+      });
     });
 
     it.each([
@@ -562,10 +666,20 @@ describe('merge gate', () => {
             start_line: 3,
             title: 'every picture is small',
           },
+          // One with no title, as `::error file=…::message` makes: empty or null.
+          ...['', null].map((title, i) => ({
+            annotation_level: 'failure',
+            path: 'scripts/first-load.ts',
+            start_line: i + 1,
+            title,
+            message: `over by ${i + 1} kB`,
+          })),
         ] as unknown as object);
         const said = merge();
         expect(said).toContain('NOT MERGED: dev and #1 disagree');
         expect(said).toContain('  tests/rule.test.ts:3 every picture is small\n');
+        expect(said).toContain('  scripts/first-load.ts:1 over by 1 kB\n');
+        expect(said).toContain('  scripts/first-load.ts:2 over by 2 kB\n');
         expect(said).not.toContain('exit code 1');
         expect(said).toContain('actions/runs/7');
         expect(merged()).toBe(false);

@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { GEAR } from '../../src/core/avatar/looks.ts';
 import { STARTER } from '../../src/core/home/layout.ts';
-import { expect, removedByRelease, test } from './fixtures.ts';
+import { expect, removedByRelease, test, pastDoubleTap } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, friendCard, signedIn, STALL, type Extras } from './fake-supabase.ts';
 
 // The new people everywhere (#1039): every place that shows a person draws the new figure.
@@ -206,8 +206,7 @@ test.describe('the new people everywhere (#1039)', () => {
     // The way back, without loading the page again.
     await page.getByRole('button', { name: '← Back to the room' }).click();
     // The link lies under that button: a press within half a second is a double tap’s second.
-    const closed = await page.evaluate(() => performance.now());
-    await page.waitForFunction((t) => performance.now() - t > 500, closed);
+    await pastDoubleTap(page);
     await page.getByRole('link', { name: '← Back to the square' }).click();
     await expect(wears(you(page), 'staff')).toBeAttached();
     await expect(wears(portrait(page), 'staff')).toBeAttached();
@@ -390,23 +389,30 @@ test.describe('the new people everywhere (#1039)', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await open(page);
     await page.goto('/house');
-    const figure = page.locator('.room__avatar');
-    const stage = page.locator('.room__stage');
+    const figure = page.locator('.corner__scene g[data-facing]:not([data-friend])');
+    const seated = page.locator('[data-seated="true"]');
     await expect(head(figure)).toBeVisible();
-    await expect(page.locator('.room__pet [data-wear="fennec"]')).toBeAttached();
-    const standing = await figure.innerHTML();
+    await expect(page.locator('.corner__scene [data-pet] [data-wear="fennec"]')).toBeAttached();
+    // A walk leaves each limb turned by 0 degrees, the same pose as not turned at all.
+    const drawn = async () =>
+      (await figure.innerHTML()).replace(/matrix\(1 0 0 1 0 0\)|rotate\(0 [-\d. ]+\)/g, '');
+    const standing = await drawn();
     await tidy(page);
 
-    await page.getByRole('button', { name: 'Bed: sit down' }).click();
-    await expect(stage).toHaveAttribute('data-seated', 'true');
-    await expect.poll(() => figure.innerHTML()).not.toBe(standing);
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'In this room' })
+      .getByRole('button', { name: 'Bed: sit down' })
+      .click();
+    await expect(seated).toHaveCount(1);
+    await expect.poll(drawn).not.toBe(standing);
     await expect(head(figure)).toBeVisible();
     await expect(wears(figure, 'tunic')).toBeAttached();
 
     await page.getByRole('group', { name: /^Your room/ }).focus();
     await page.keyboard.press('ArrowRight');
-    await expect(stage).not.toHaveAttribute('data-seated');
-    await expect.poll(() => figure.innerHTML()).toBe(standing);
+    await expect(seated).toHaveCount(0);
+    await expect.poll(drawn).toBe(standing);
     expect(errors).toEqual([]);
   });
 
@@ -432,9 +438,12 @@ test.describe('the new people everywhere (#1039)', () => {
       }),
     );
     await page.goto(`/house/visit/${BASMA}`);
-    await expect(head(page.locator('.room__host'))).toBeVisible();
-    await expect(wears(page.locator('.room__host'), 'tunic')).toBeAttached();
-    await expect(head(page.locator('.room__avatar'))).toBeVisible();
+    const host = page.locator('.corner__scene g[data-friend="Basma"]');
+    await expect(head(host)).toBeVisible();
+    await expect(wears(host, 'tunic')).toBeAttached();
+    await expect(
+      head(page.locator('.corner__scene g[data-facing]:not([data-friend])')),
+    ).toBeVisible();
     await tidy(page);
     expect(errors).toEqual([]);
   });

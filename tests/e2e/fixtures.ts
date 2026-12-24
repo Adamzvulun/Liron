@@ -1,4 +1,5 @@
 import { test as base, expect, type CDPSession, type Page } from '@playwright/test';
+import { safari } from './engine.ts';
 import { hangReport } from './hang.ts';
 import { forgetRequests, openReport, watchRequests } from './open-requests.ts';
 
@@ -49,7 +50,8 @@ export const test = base.extend<{ noCrashes: undefined; hangWatch: undefined }>(
     async ({ page }, use, testInfo) => {
       watchRequests(page);
       let cdp: CDPSession | undefined;
-      if (process.env.CI && !testInfo.tags.includes('@timing')) {
+      // Chromium only: on Safari's engine every test would log that it is off.
+      if (process.env.CI && !safari && !testInfo.tags.includes('@timing')) {
         try {
           cdp = await page.context().newCDPSession(page);
           await cdp.send('Debugger.enable');
@@ -144,3 +146,29 @@ export async function leftBeforeTheMiss(
   await page.waitForTimeout(500);
   expect(seen.loads).toBe(loads);
 }
+
+/** A player’s pause: a tap on the spot just tapped within half a second is a double tap’s second (#1194). */
+export async function pastDoubleTap(page: Page) {
+  const then = await page.evaluate(() => performance.now());
+  await page.waitForFunction((t) => performance.now() - t > 500, then);
+}
+
+/**
+ * Before axe: a window or a picture still fading in is read half see-through. Waits for the
+ * animations running now; endless and scroll-driven ones never end.
+ */
+export const fadesDone = (page: Page) =>
+  page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (a) =>
+            a.playState === 'running' &&
+            a.timeline === document.timeline &&
+            a.effect?.getComputedTiming().endTime !== Infinity,
+        )
+        // Cancelled, as by its element leaving, is ended too.
+        .map((a) => a.finished.catch(() => null)),
+    ),
+  );

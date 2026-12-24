@@ -5,7 +5,6 @@
 
 import { ACHIEVEMENTS } from '../achievements/achievements.ts';
 import { DYES, GEAR, type DyeId, type Look, type SlotId } from '../avatar/looks.ts';
-import { COLS, ROWS } from '../home/corner/grid.ts';
 import type { Layout, Placed, RoomId } from '../home/layout.ts';
 import type { ProgressStore } from '../progress/store.ts';
 import { sampleRoofs, triedKey, type SamplesOn } from './samples.ts';
@@ -78,8 +77,7 @@ export function sampleStore(
   async function withExtras(real_: Layout, extras: Extras, where: RoomId, away: Set<string>) {
     const home = await rules();
     const defs = new Map([...home.STARTER_PIECES, ...home.FURNITURE_PIECES].map((d) => [d.id, d]));
-    // The floor as the server has it, house or roof (ADR 0069): the biggest either view places on.
-    const room = { ...(where === 'roof' ? home.ROOF : home.ROOM), cols: COLS, rows: ROWS };
+    const room = where === 'roof' ? home.ROOF : home.ROOM;
     let out = real_;
     for (const part of ['wallpaper', 'floor'] as const) {
       const style = extras[part];

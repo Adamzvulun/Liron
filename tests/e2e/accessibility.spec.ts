@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, test, fadesDone } from './fixtures.ts';
+import { ground, ratio } from './contrast.ts';
 import { emailLinkFragment, fakeSupabase, friendCard, signedIn } from './fake-supabase.ts';
 import { BASMA, MORSE, SCREENS, VIEWS } from './screens.ts';
 import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
@@ -15,6 +16,7 @@ const release = !process.env.CI || process.env.PHONE_ALL === '1';
 async function problems(page: Page): Promise<string[]> {
   // Let the screen settle: paintings fade in, and a door opens after its data arrives.
   await page.waitForLoadState('networkidle');
+  await fadesDone(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -82,6 +84,40 @@ test.describe('accessibility (ADR 0051)', () => {
     expect(await problems(page)).toEqual([]);
   });
 
+  test('the first visit to Your House, with the card up and closed (#1283)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { guideSeen: [] });
+    await page.goto('/house');
+    const got = page.getByRole('button', { name: 'Got it' });
+    await expect(got).toBeVisible();
+    await expect(page.locator('.corner__loading')).toHaveCount(0);
+    // Upright, the gold button stands on the plain ground below the room. Its face is a border
+    // image, which axe can't see, so it measures the words against that ground: read the screen.
+    const gold = page.locator('.corner__slot .btn--main');
+    const words = await gold.evaluate((b) => getComputedStyle(b).color.match(/\d+/g)?.map(Number));
+    expect(ratio(words ?? [], await ground(gold))).toBeGreaterThanOrEqual(4.5);
+    const unseen = 'color-contrast (serious): .btn--main';
+    expect((await problems(page)).filter((line) => line !== unseen)).toEqual([]);
+    await got.click();
+    await expect(got).toHaveCount(0);
+    expect(await problems(page)).toEqual([]);
+  });
+
+  test('the Market: a ware tried on, and seen at home (#1280)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    await page.goto('/market');
+    for (const [opens, name] of [
+      ['Try it on: Red tarboosh', 'Red tarboosh'],
+      ['See it at home: Chair', 'Chair'],
+    ] as const) {
+      await page.getByRole('button', { name: opens, exact: true }).click();
+      const dialog = page.getByRole('dialog', { name });
+      await expect(dialog.getByRole('img')).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+    }
+  });
+
   test('the home: decorating, a friend’s room and their shelf (v1.4)', async ({ page }) => {
     await signedIn(page, [], [], MORSE, [], {
       owned: ['home-chair', 'wallpaper-zellige'],
@@ -97,6 +133,7 @@ test.describe('accessibility (ADR 0051)', () => {
     await page.goto(`/house/visit/${BASMA}`);
     await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
     expect(await problems(page)).toEqual([]);
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
     await page.getByRole('button', { name: 'Shelf: see their trophies' }).click();
     await expect(page.getByRole('dialog', { name: 'Basma’s trophies' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
@@ -127,6 +164,7 @@ test.describe('accessibility (ADR 0051)', () => {
     await expect(page.getByRole('heading', { name: 'Notes in your letterbox' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
     await page.goto(`/house/visit/${BASMA}`);
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
     await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
     await expect(page.getByRole('dialog', { name: 'Basma’s letterbox' })).toBeVisible();
     expect(await problems(page)).toEqual([]);

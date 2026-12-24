@@ -3,7 +3,7 @@
 - **Status:** spec, 2026-11-22. Decided with Adam on 2026-11-22 ([ADR 0053](../decisions/0053-a-guide-for-new-players.md)). Built as Phase 6 of [PLAN](../archive/PLAN.md) (epic in GitHub).
 - **Research:** [new-player-guides.md](../research/new-player-guides.md).
 - **Builds on:** the compass and the city errands ([the-road.md](the-road.md) §6–8), the first page, the subject contract ([ADR 0019](../decisions/0019-subject-contract.md)).
-- **Planned, not built (2026-12-21):** the pictures and subtitles of the illustrated Guidebook (§3.5, #976; the book itself is built, #975): [plan](../research/guide-settings-qa-2026-12-21.md).
+- **Planned, not built (2026-12-21):** the subtitles of the illustrated Guidebook (§3.5; the book and its pictures are built, #975, #976): [plan](../research/guide-settings-qa-2026-12-21.md).
 
 ## 1. Overview
 

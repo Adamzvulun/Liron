@@ -148,9 +148,11 @@ export function subjectApi<State extends object>(
   const settle = <T>(p: Promise<T>): Promise<T> => {
     const all = Promise.allSettled([saving, p]).then(() => {
       if (saving === all) onTheWay = false;
+      tellOtherTabs();
     });
     saving = all;
     onTheWay = true;
+    tellOtherTabs();
     return p;
   };
   /** A report that passed its checks, with its id and time fixed, so it can be sent again. */
@@ -172,7 +174,8 @@ export function subjectApi<State extends object>(
   const onItsWay = new Set<Checked['reviews']>();
   const unsavedReviews = () => [...onItsWay, ...held.map((h) => h.report.reviews)].flat();
   // A page left behind can save nothing, so a reload costs it nothing.
-  holdReloadWhile(
+  // Every change to what is unsaved happens inside a save, so `settle` tells the other tabs.
+  const tellOtherTabs = holdReloadWhile(
     () => !leftBehind() && (onTheWay || unsaved !== null || held.length > 0),
     subject.place ?? id, // only tests build one without a place
   );

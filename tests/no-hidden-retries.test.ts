@@ -1,22 +1,67 @@
 // @vitest-environment node
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// No hidden retries in the browser tests (#1087): a flaky test must fail CI, and the specs a
-// pull request changes are repeated (scripts/changed-specs.sh, ci.yml).
+// No hidden retries in the browser tests (#1087, #1370): only CI's four browser parts give a failed
+// test one more try and each one that passes then is named; the specs a pull request changes are
+// repeated with none (scripts/changed-specs.sh, ci.yml).
 
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();
 });
 
-it('gives a failed browser test no second try on CI', async () => {
+it('gives a failed browser test no second try by its settings, on CI either', async () => {
   vi.stubEnv('CI', 'true');
   const { default: config } = await import('../playwright.config.ts');
   expect(config.retries).toBe(0);
+  // Recorded on a second try only, so nowhere else.
+  expect(config.use?.trace).toBe('on-first-retry');
+});
+
+const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+
+it('gives one second try to the four browser parts and to nothing else', () => {
+  // The matrix as a full run makes it: the second of its two lists (a draft's is the first).
+  const written = /\|\| '(\[[^']*\])'/.exec(ci)?.[1] ?? '[]';
+  const parts = (JSON.parse(written) as { part: string; args?: string }[]).map((p) => [
+    p.part,
+    p.args,
+  ]);
+  expect(parts).toEqual([
+    ...[1, 2, 3, 4].map((n) => [`${n} of 4`, `--grep-invert @timing --shard ${n}/4 --retries 1`]),
+    ['timing', '--grep @timing --workers 1'],
+    ['changed specs', undefined],
+  ]);
+  expect(ci.match(/--retries \d+/g)).toEqual([
+    ...Array<string>(4).fill('--retries 1'),
+    '--retries 0',
+    '--retries 0',
+  ]);
+  const elsewhere = ['checkpoint', 'premerge'].map((n) => `.github/workflows/${n}.yml`);
+  for (const file of [...elsewhere, 'package.json'])
+    expect(readFileSync(file, 'utf8')).not.toContain('--retries');
+});
+
+it('names what a second try passed, after the parts, and keeps the traces', () => {
+  const browser = ci.slice(ci.indexOf('\n  browser:\n'), ci.indexOf('\n  proof:\n'));
+  expect(browser).toContain('npx playwright test ${{ matrix.args }} --reporter=github,json\n');
+  expect(browser).toContain('PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/browser.json\n');
+  expect(browser).toContain(
+    "if: ${{ !cancelled() && steps.scope.outputs.full == 'true' && endsWith(matrix.part, 'of 4') }}\n" +
+      '        run: node scripts/second-tries.ts report "$RUNNER_TEMP/browser.json"\n',
+  );
+  expect(browser).toContain(
+    "if: ${{ failure() || (steps.tries.outputs.count && steps.tries.outputs.count != '0') }}\n" +
+      '        uses: actions/upload-artifact@',
+  );
+  for (const n of [1, 2, 3, 4])
+    expect(browser).toContain(
+      `second${n}: \${{ matrix.part == '${n} of 4' && steps.tries.outputs.count || '' }}`,
+    );
 });
 
 describe('the changed specs', () => {

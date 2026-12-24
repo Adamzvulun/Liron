@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
+import { onChromium } from './engine.ts';
 import { ground, ratio } from './contrast.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, test, fadesDone } from './fixtures.ts';
 import { lessonWord, signedIn, type Extras, type SaveSessionArgs } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 import { expectFailedCard, tryAgain } from './failed-card.ts';
@@ -20,13 +21,13 @@ const ROAD = {
 // Chromium's fake microphone (a beep), allowed without a prompt, for "Sing it" on a kept line.
 test.use({
   permissions: ['microphone'],
-  launchOptions: {
+  launchOptions: onChromium({
     args: [
       '--use-fake-device-for-media-stream',
       '--use-fake-ui-for-media-stream',
       '--disable-best-effort-tasks', // as in playwright.config.ts, which this replaces
     ],
-  },
+  }),
 });
 const LINES = [
   { start: 0, end: 4, ar: 'بيت كبير جدا' },
@@ -327,6 +328,7 @@ test('the nudge is kept, a failed save is said, and nothing covers the player', 
   expect(box?.height).toBeGreaterThanOrEqual(200);
   expect(await overlaps(page)).toEqual([]);
 
+  await fadesDone(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -359,6 +361,7 @@ test('a heard song says so, and refuses lyrics that are too long', async ({ page
   await box.fill('ﷺ'.repeat(500));
   await expect(page.getByText('Too long: 8,000 letters at most.')).toBeVisible();
   await box.fill('');
+  await fadesDone(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
@@ -640,6 +643,7 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   await expect(page.getByText('Heard it', { exact: true })).toBeVisible();
   expect(forms).toEqual(['song', 'song']);
   expect(await overlaps(page)).toEqual([]);
+  await fadesDone(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();

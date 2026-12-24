@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts';
+import { expect, leftBeforeTheMiss, removedByRelease, test, fadesDone } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import { deckWord, listenForAudio, played, signedIn, type SubjectCall } from './fake-supabase.ts';
+import { pressLog, watchPresses } from './press-log.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import mak from '../../content/arabic/maknuune-words.json' with { type: 'json' };
 import grammar from '../../content/arabic/grammar.json' with { type: 'json' };
@@ -414,6 +415,7 @@ test.describe('Arabic word lessons (#160)', () => {
     const shown = (gloss = '') => gloss.replace(/;\s*/g, '; '); // as the path shows Maknuune's glosses
     await expect(page.getByText(shown(one?.gloss), { exact: true })).toBeVisible();
     await expect(page.getByText(shown(two?.gloss), { exact: true })).toBeVisible();
+    await fadesDone(page);
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
@@ -445,65 +447,74 @@ test.describe('Arabic word lessons (#160)', () => {
     await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Roots/ })).toHaveCount(0);
   });
-  test('words whose review waits to be saved are not due until it is (#1335)', async ({ page }) => {
-    const calls: SubjectCall[] = [];
-    const [due, fresh] = [FIRST.slice(0, 3), FIRST.slice(3, 6)];
-    const state = {
-      ...GUEST,
-      words: { chapter: 1, met: due.map((w) => w.deck), cards: ['grammar:no-is'] },
-    };
-    await signedIn(page, [], calls, state, WORDS);
-    // The database, which never got the review, still calls the three words due.
-    await page.route('**/rest/v1/review_cards*', (route) => {
-      const q = new URL(route.request().url()).searchParams;
-      if (q.get('select') !== 'item_id,due' || q.get('subject_id') !== 'eq.arabic')
-        return route.fallback();
-      return route.fulfill({
-        json: due.map((w) => ({ item_id: `word:${w.deck}`, due: '2026-01-01T00:00:00Z' })),
-      });
+  test.describe('a held save, with its presses noted', () => {
+    test.afterEach(async ({ page }, testInfo) => {
+      if (testInfo.status !== testInfo.expectedStatus) await pressLog(page, testInfo);
     });
-    let down = true;
-    await page.route('**/rest/v1/rpc/save_session', (route) =>
-      down ? route.fulfill({ status: 500, json: { message: 'down' } }) : route.fallback(),
-    );
-    const go = (to: string) =>
-      page.evaluate((path) => {
-        history.pushState(null, '', path);
-        dispatchEvent(new PopStateEvent('popstate'));
-      }, to);
-    const answerThree = async () => {
-      for (let i = 0; i < 3; i++) {
-        await expect(page.getByText(new RegExp(` · ${i + 1} of 3$`))).toBeVisible();
-        await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
-        await page.getByRole('button', { name: 'Next', exact: true }).click();
-      }
-    };
 
-    await page.goto('/caravanserai?open=words&run=short');
-    await page.getByRole('button', { name: 'Start a session' }).click();
-    await answerThree();
-    await expect(page.getByText('Your session couldn’t be saved.')).toBeVisible();
+    test('words whose review waits to be saved are not due until it is (#1335)', async ({
+      page,
+    }) => {
+      await watchPresses(page);
+      const calls: SubjectCall[] = [];
+      const [due, fresh] = [FIRST.slice(0, 3), FIRST.slice(3, 6)];
+      const state = {
+        ...GUEST,
+        words: { chapter: 1, met: due.map((w) => w.deck), cards: ['grammar:no-is'] },
+      };
+      await signedIn(page, [], calls, state, WORDS);
+      // The database, which never got the review, still calls the three words due.
+      await page.route('**/rest/v1/review_cards*', (route) => {
+        const q = new URL(route.request().url()).searchParams;
+        if (q.get('select') !== 'item_id,due' || q.get('subject_id') !== 'eq.arabic')
+          return route.fallback();
+        return route.fulfill({
+          json: due.map((w) => ({ item_id: `word:${w.deck}`, due: '2026-01-01T00:00:00Z' })),
+        });
+      });
+      let down = true;
+      await page.route('**/rest/v1/rpc/save_session', (route) =>
+        down ? route.fulfill({ status: 500, json: { message: 'down' } }) : route.fallback(),
+      );
+      const go = (to: string) =>
+        page.evaluate((path) => {
+          history.pushState(null, '', path);
+          dispatchEvent(new PopStateEvent('popstate'));
+        }, to);
+      const answerThree = async () => {
+        for (let i = 0; i < 3; i++) {
+          await expect(page.getByText(new RegExp(` · ${i + 1} of 3$`))).toBeVisible();
+          await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
+          await page.getByRole('button', { name: 'Next', exact: true }).click();
+        }
+      };
 
-    // Elsewhere in the app, no reload: the ledger doesn't count them, and the table, opened
-    // again, brings new words instead of them.
-    await go('/house#ledger');
-    const inn = page.getByRole('region', { name: 'Ledger' });
-    await expect(inn.getByRole('region', { name: 'Caravanserai' })).toContainText('Reviews due0');
-    await go('/caravanserai?open=words&run=short');
-    await page.getByRole('button', { name: 'Start a session' }).click();
-    await expect(page.getByText('New word · 1 of 3')).toBeVisible();
+      await page.goto('/caravanserai?open=words&run=short');
+      await page.getByRole('button', { name: 'Start a session' }).click();
+      await answerThree();
+      await expect(page.getByText('Your session couldn’t be saved.')).toBeVisible();
 
-    down = false;
-    await page.getByRole('button', { name: 'Next word' }).click();
-    await page.getByRole('button', { name: 'Next word' }).click();
-    await page.getByRole('button', { name: 'Practice' }).click();
-    await answerThree();
-    // The held save goes first: each word of both rounds is counted once.
-    const reviewed = () =>
-      calls
-        .filter((c) => c.rpc === 'record_review')
-        .map((c) => (c.args as { p_item: string }).p_item)
-        .sort();
-    await expect.poll(reviewed).toEqual([...due, ...fresh].map((w) => `word:${w.deck}`).sort());
+      // Elsewhere in the app, no reload: the ledger doesn't count them, and the table, opened
+      // again, brings new words instead of them.
+      await go('/house#ledger');
+      const inn = page.getByRole('region', { name: 'Ledger' });
+      await expect(inn.getByRole('region', { name: 'Caravanserai' })).toContainText('Reviews due0');
+      await go('/caravanserai?open=words&run=short');
+      await page.getByRole('button', { name: 'Start a session' }).click();
+      await expect(page.getByText('New word · 1 of 3')).toBeVisible();
+
+      down = false;
+      await page.getByRole('button', { name: 'Next word' }).click();
+      await page.getByRole('button', { name: 'Next word' }).click();
+      await page.getByRole('button', { name: 'Practice' }).click();
+      await answerThree();
+      // The held save goes first: each word of both rounds is counted once.
+      const reviewed = () =>
+        calls
+          .filter((c) => c.rpc === 'record_review')
+          .map((c) => (c.args as { p_item: string }).p_item)
+          .sort();
+      await expect.poll(reviewed).toEqual([...due, ...fresh].map((w) => `word:${w.deck}`).sort());
+    });
   });
 });

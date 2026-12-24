@@ -212,7 +212,8 @@ test.describe('the Market (#49)', () => {
       .getByRole('listitem')
       .filter({ hasText: 'Chair' });
     await expect(chair.getByText('Common · for your room')).toBeVisible();
-    await expect(chair.locator('.market__room image')).toHaveCount(1);
+    // The corner room's own chair (#1365).
+    await expect(chair.locator('.market__room image[href*="home-chair.room"]')).toHaveCount(1);
     await chair.getByRole('button', { name: 'Buy Chair for 60 gold' }).click();
     await expect(page.getByText('Chair is yours.')).toBeVisible();
     await pastFirstMoment(page);

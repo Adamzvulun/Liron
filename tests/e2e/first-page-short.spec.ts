@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, test, fadesDone } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, signedIn } from './fake-supabase.ts';
 
 // #1221: what a short screen or large text did to the first page and a chest's loot.
@@ -20,6 +20,7 @@ for (const [width, height] of [
     await expect(main).toBeInViewport({ ratio: 1 });
     // #1209: axe can't read a drawn face, so the gold under the words says what they're on.
     if (width === 640) {
+      await fadesDone(page);
       const { violations } = await new AxeBuilder({ page })
         .include('.firstpage__foot')
         .withRules(['color-contrast'])
@@ -138,12 +139,12 @@ test('the first page has an edge only while its button is stuck over words', asy
   await expect.poll(() => edge(foot)).toBe(false);
 });
 
-// Upright the box has a height of its own; turned, it has a shape. Each needs its own rule.
+// The room isn't there yet: the words have the screen under the way back, and scroll past that.
 for (const [width, height] of [
   [320, 568],
   [568, 320],
 ] as const)
-  test(`Your House’s empty box holds its longest waiting words at 200% text: ${width} × ${height}`, async ({
+  test(`Your House holds its longest waiting words at 200% text: ${width} × ${height}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -152,8 +153,9 @@ for (const [width, height] of [
     await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/my_home`, () => new Promise(() => {}));
     await page.clock.install();
     await page.goto('/house');
-    const line = page.getByRole('status').filter({ hasText: 'Opening the doors…' });
-    await expect(page.locator('.room-wait').filter({ has: line })).toBeAttached();
+    const wait = page.locator('.corner > .place-wait');
+    const line = wait.getByRole('status').filter({ hasText: 'Opening the doors…' });
+    await expect(line).toBeAttached();
     await page.clock.runFor(11_000);
     await expect(line).toContainText('longer than it should');
     // The longest it gets: the sentence about unsaved progress, as after a press (PlaceWait).
@@ -162,9 +164,21 @@ for (const [width, height] of [
         ' Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish a lesson in the Signal Tower and one in the Caravanserai to save it.',
       ),
     );
-    const room = await page.locator('.room--loading').boundingBox();
-    const button = await page.getByRole('button', { name: 'Try again' }).boundingBox();
-    expect((button?.y ?? 0) + (button?.height ?? 0)).toBeLessThanOrEqual(
-      (room?.y ?? 0) + (room?.height ?? 0),
-    );
+    const box = async (of: Locator) => {
+      const found = await of.boundingBox();
+      if (!found) throw new Error('nothing to measure');
+      return found;
+    };
+    const button = page.getByRole('button', { name: 'Try again' });
+    await expect(button).toBeAttached();
+    // Under the way back, the first words in sight.
+    const ways = await box(page.locator('.corner__ways'));
+    expect((await box(wait)).y).toBeGreaterThanOrEqual(ways.y + ways.height);
+    expect((await box(line)).y).toBeGreaterThanOrEqual((await box(wait)).y);
+    expect(await wait.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    // And the rest a scroll away, “Try again” whole at its end.
+    await wait.hover();
+    await page.mouse.wheel(0, 2000);
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await button.click({ trial: true });
   });

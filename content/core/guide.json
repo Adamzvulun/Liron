@@ -54,7 +54,7 @@
       "data": {
         "board": {
           "title": "The Notice Board",
-          "text": "Today’s quests and daily goal are posted here, with the contracts that pay gold. Chests you’ve earned wait on the shelf."
+          "text": "Today’s quests and daily goal are posted here, with the contracts that pay gold. Chests you’ve earned wait here until you open them."
         },
         "market": {
           "title": "The Market",
@@ -110,7 +110,7 @@
               },
               {
                 "title": "Chests",
-                "text": "Chests wait on the shelf until you open them."
+                "text": "Chests wait on the Notice Board until you open them."
               }
             ],
             "place": "board"
@@ -279,7 +279,7 @@
             "id": "songs",
             "group": "know",
             "title": "Songs",
-            "lede": "In the singer’s corner at the caravanserai, paste a YouTube link to a song in Arabic. Waymark tries to write it down, time it and explain it.",
+            "lede": "In the singer’s corner at the Caravanserai, paste a YouTube link to a song in Arabic. Waymark tries to write it down, time it and explain it.",
             "parts": [
               {
                 "title": "YouTube",

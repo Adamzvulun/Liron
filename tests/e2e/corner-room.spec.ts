@@ -4,6 +4,7 @@ import { floorPoint, HALF_H } from '../../src/core/home/corner/grid.ts';
 import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
+import { viewSet } from './over-figure.ts';
 
 // Your House from the corner (#1015, ADR 0069): look only, at /house?view=corner.
 
@@ -106,7 +107,7 @@ test('a phone on its side keeps today’s camera', async ({ page, isMobile }) =>
   await expect.poll(async () => (await view(page)).h).toBe(1000);
 });
 
-test('there is no layer for the room, and the way back leads to the house', async ({ page }) => {
+test('there is no layer for the room, and the way back leads to the square', async ({ page }) => {
   await open(page);
   // The room is all in first: the loading words leaving between evaluateAll’s two steps (find,
   // then read) read as blank styles, and were counted as a layer.
@@ -121,9 +122,8 @@ test('there is no layer for the room, and the way back leads to the house', asyn
       }),
     ),
   ).toEqual([]);
-  await page.getByRole('link', { name: '← Back to your house' }).click();
-  await expect(page).toHaveURL(/\/house$/);
-  await expect(page.locator('.room__stage')).toBeVisible();
+  await page.getByRole('link', { name: '← Back to the square' }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test('a room that can’t be read says so over the plain one, with a way to try again', async ({
@@ -137,7 +137,7 @@ test('a room that can’t be read says so over the plain one, with a way to try 
   const images = scene(page).locator('> image');
   await expect(images.nth(0)).toHaveAttribute('href', /floor-planks/);
   await expect(images.nth(1)).toHaveAttribute('href', /walls-plaster/);
-  await expect(page.getByRole('alert')).toContainText('Your room couldn’t be read');
+  await expect(page.getByRole('alert')).toContainText('Your room couldn’t be loaded');
   await page.unroute('**/rest/v1/rpc/my_home');
   await page.getByRole('button', { name: 'Reload' }).click();
   await expect(scene(page)).toBeVisible();
@@ -151,8 +151,8 @@ for (const part of ['walls', 'floor']) {
     await expect(page.getByRole('alert')).toContainText('The room’s pictures couldn’t be loaded.');
     await expect(scene(page).locator('> image').nth(2)).toHaveAttribute('visibility', 'hidden');
     await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
-    await page.getByRole('link', { name: '← Back to your house' }).click();
-    await expect(page).toHaveURL(/\/house$/);
+    await page.getByRole('link', { name: '← Back to the square' }).click();
+    await expect(page).toHaveURL(/\/$/);
   });
 }
 
@@ -330,7 +330,10 @@ test('a direct visit waits for the profile, without showing the old house', asyn
   });
   await page.goto('/house?view=corner');
   await expect(page.getByText('Opening the doors…')).toBeVisible();
-  await expect(page.locator('.place-screen')).toHaveCount(0);
+  // The place's heading and way back, and no picture of the old house (#1029).
+  await expect(page.getByRole('heading', { level: 1, name: 'Your House' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to the square' })).toBeVisible();
+  await expect(page.locator('.hall-backdrop, .room:not(.room--loading)')).toHaveCount(0);
   arrive();
   await expect(scene(page)).toBeVisible();
 });
@@ -395,11 +398,14 @@ test('records that can’t be read are said, with a way to try again', async ({ 
   test.setTimeout(60_000);
   await signedIn(page);
   await page.route('**/rest/v1/**', (route) => route.fulfill({ status: 503, body: '' }));
-  await page.goto('/house?view=corner');
+  await page.goto('/house');
   await expect(page.getByRole('alert')).toContainText('Your records couldn’t be read.', {
     timeout: 30_000,
   });
   await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
+  // Nor the house as it was, painted behind the line: it came with the code, so wait for that.
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.hall-backdrop')).toHaveCount(0);
 });
 
 test('a turned screen gets the view in its new shape, and a tap still finds its square', async ({
@@ -420,3 +426,99 @@ test('a turned screen gets the view in its new shape, and a tap still finds its 
   await page.mouse.click(((spot[0] - x) / w) * height, ((spot[1] - y) / h) * width);
   await expect(scene(page)).toHaveAttribute('data-at', '2,5');
 });
+
+// The first tap closes the guide's card, and the room grows into its place: the tap is still where
+// it was made.
+test('with the guide’s card up, the first tap walks to the square it was on', async ({ page }) => {
+  await signedIn(page, [], [], null, [], { guideSeen: [] });
+  await page.goto('/house');
+  await expect(page.getByRole('button', { name: 'Got it' })).toBeVisible();
+  await expect(scene(page)).toHaveAttribute('data-at', '0,4');
+  await expect(page.locator('.corner__loading')).toHaveCount(0);
+  await viewSet(page);
+  const [x, y] = await scene(page).evaluate(
+    (el, [px, py]) => {
+      const to = (el as SVGSVGElement).getScreenCTM() as DOMMatrix;
+      const p = new DOMPoint(px, py).matrixTransform(to);
+      return [p.x, p.y] as const;
+    },
+    floorPoint(2.5, 6.5),
+  );
+  await page.mouse.click(x, y);
+  await expect(page.getByRole('button', { name: 'Got it' })).toHaveCount(0);
+  await expect(scene(page)).toHaveAttribute('data-at', '2,6');
+});
+
+// Wider than tall, the card lies over the room: the room is at its full size from the start.
+for (const [width, height] of [
+  [1280, 720],
+  [1920, 1080],
+  [844, 390],
+  [1024, 768],
+  [800, 600],
+] as const)
+  test(`at ${width}x${height} the guide’s card moves nothing as it closes, and covers no way out (#1283)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await signedIn(page, [], [], null, [], { guideSeen: [] });
+    await page.goto('/house');
+    const card = page.getByRole('region', { name: 'About Your House' });
+    await expect(card).toBeVisible();
+    await expect(page.locator('.corner__loading')).toHaveCount(0);
+    const parts = {
+      room: scene(page),
+      back: page.getByRole('link', { name: 'Back to the square' }),
+      roof: page.getByRole('button', { name: 'The roof…' }),
+      decorate: page.getByRole('button', { name: 'Decorate' }),
+      list: page.getByRole('button', { name: 'In this room' }),
+      cozy: page.locator('.room-cozy__line'),
+      gold: page.locator('.corner__slot button'),
+      me: page.locator('.corner__scene g[data-facing]:not([data-friend])'),
+    };
+    const boxes = async () => {
+      await viewSet(page);
+      const all = Object.entries(parts).map(async ([name, part]) => {
+        await expect(part).toBeVisible();
+        const box = await part.boundingBox();
+        if (!box) throw new Error(`${name} has no box`);
+        return [name, box] as const;
+      });
+      return Object.fromEntries(await Promise.all(all));
+    };
+    const before = await boxes();
+    const over = await card.boundingBox();
+    if (!over) throw new Error('the card has no box');
+    for (const [name, b] of Object.entries(before))
+      if (name !== 'room')
+        expect(
+          b.x < over.x + over.width &&
+            over.x < b.x + b.width &&
+            b.y < over.y + over.height &&
+            over.y < b.y + b.height,
+          `the card lies over ${name}`,
+        ).toBe(false);
+    expect(before.room).toEqual({ x: 0, y: 0, width, height });
+    await page.getByRole('button', { name: 'Got it' }).click();
+    await expect(card).toHaveCount(0);
+    expect(await boxes()).toEqual(before);
+  });
+
+// The card is raised over a stacked bar here: large text must not take its top off the screen.
+for (const [width, height] of [
+  [560, 501],
+  [880, 520],
+] as const)
+  test(`at ${width}x${height} and 200% text the guide’s card stays on the screen (#1283)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await signedIn(page, [], [], null, [], { guideSeen: [] });
+    await page.goto('/house');
+    const card = page.getByRole('region', { name: 'About Your House' });
+    await expect(card).toBeVisible();
+    await page.addStyleTag({ content: ':root { font-size: 200% !important; }' });
+    await expect.poll(async () => (await card.boundingBox())?.y).toBeGreaterThanOrEqual(0);
+    await page.getByRole('button', { name: 'Got it' }).click();
+    await expect(card).toHaveCount(0);
+  });

@@ -9,7 +9,7 @@
 # included, are free.
 #
 # Fast (2026-11-18, Adam: "16 minutes is way too long"): jobs side by side instead of one
-# after another. `check` (lint, types, unit tests, and the new tests on the old code), the browser tests in four parts, the
+# after another. `check` (lint, types, unit tests, the new tests on the old code and the first load), the browser tests in four parts, the
 # `@timing` tests alone, and the specs the PR changed, five times each. Each job pays its own set-up, so the total minutes stay about what one
 # long job cost, while the wait is the longest job's (then `proof` writes its summary). On a PR into `dev` the phone runs only the
 # specs that check the phone (PHONE_SPECS in playwright.config.ts); a release PR into `main`
@@ -17,7 +17,10 @@
 name: CI
 
 on:
+  # A draft (#1393) runs the quick checks and only the browser specs it changed; marking it ready
+  # runs everything on the same commit. Naming the types drops GitHub's defaults, so all are here.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   # The checkpoint, and the test of a merge (premerge.yml): github.event_name is the caller's `push`.
   workflow_call:
     inputs:
@@ -27,7 +30,9 @@ on:
         default: false
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A draft's runs apart: marking it ready must not cancel the one on the same commit, because
+  # scripts/merge-when-green.sh reads a cancelled check as red.
+  group: ci-${{ github.ref }}-${{ github.event.pull_request.draft }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -84,6 +89,14 @@ jobs:
           git rev-parse -q --verify 'HEAD^2' >/dev/null ||
             { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
           node scripts/red-then-green.ts 'HEAD^1' HEAD
+      # The first page's script limit (scripts/first-load.ts), here so that premerge.yml has it too.
+      # The browser tests' build, fake Supabase address and all (playwright.config.ts), without the
+      # `tsc -b` that `typecheck` has done. Also after a failed test, so one run says both.
+      - if: ${{ !cancelled() && steps.unit.outcome != 'skipped' }}
+        run: npx vite build && node scripts/first-load.ts
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_e2e
 
   # Planted bugs the tests must catch (#1089, docs/process/CI.md): every listed rule file, on every
   # pull request. No job-level `if` but premerge.yml's: on a pull request it ends in success, never skipped.
@@ -168,24 +181,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Four parts since 2026-12-24: the tests outgrew three (ADR 0054: another job costs
-          # nothing on a public repo, and the wait is the longest part's).
-          - part: 1 of 4
-            args: --grep-invert @timing --shard 1/4
-          - part: 2 of 4
-            args: --grep-invert @timing --shard 2/4
-          - part: 3 of 4
-            args: --grep-invert @timing --shard 3/4
-          - part: 4 of 4
-            args: --grep-invert @timing --shard 4/4
-          # They measure speed, and tests running beside them would slow the page they time.
-          - part: timing
-            args: --grep @timing --workers 1
-          # The specs this PR changed, five times each with no second try, so a test that
-          # only passes sometimes is seen before it merges (#1087). Nothing to do otherwise.
-          - part: changed specs
+        # A draft makes only `changed specs`. The full parts must not exist there: GitHub counts a
+        # skipped check as passed.
+        # Four parts since 2026-12-24: the tests outgrew three (ADR 0054: another job costs
+        # nothing on a public repo, and the wait is the longest part's). Only these four give a
+        # failed test one more try (#1370): one that passes then leaves the job green, and is named
+        # (scripts/second-tries.ts). `timing` measures speed, and tests running beside it would slow
+        # the page it times. `changed specs` runs the specs this PR changed, five times each with no
+        # second try, so a test that only passes sometimes is seen before it merges (#1087).
+        include: >-
+          ${{ fromJSON(github.event.pull_request.draft && '[{"part":"changed specs"}]' || '[
+          {"part":"1 of 4","args":"--grep-invert @timing --shard 1/4 --retries 1"},
+          {"part":"2 of 4","args":"--grep-invert @timing --shard 2/4 --retries 1"},
+          {"part":"3 of 4","args":"--grep-invert @timing --shard 3/4 --retries 1"},
+          {"part":"4 of 4","args":"--grep-invert @timing --shard 4/4 --retries 1"},
+          {"part":"timing","args":"--grep @timing --workers 1"},
+          {"part":"changed specs"}]') }}
     name: browser (${{ matrix.part }})
+    # For the `proof` job's summary: each part fills its own, and an empty one overwrites none.
+    outputs:
+      second1: ${{ matrix.part == '1 of 4' && steps.tries.outputs.count || '' }}
+      second2: ${{ matrix.part == '2 of 4' && steps.tries.outputs.count || '' }}
+      second3: ${{ matrix.part == '3 of 4' && steps.tries.outputs.count || '' }}
+      second4: ${{ matrix.part == '4 of 4' && steps.tries.outputs.count || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -248,9 +266,10 @@ jobs:
       # Playwright builds the app first (with the fake Supabase address), so the build is checked
       # here too.
       - if: steps.scope.outputs.full == 'true' && matrix.part != 'changed specs'
-        run: npx playwright test ${{ matrix.args }}
+        run: npx playwright test ${{ matrix.args }} --reporter=github,json
         env:
           CI: true
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/browser.json
           PHONE_ALL: ${{ (github.base_ref == 'main' || github.event_name == 'push') && '1' || '' }}
       # The same projects as above (the config picks them). The @timing tests again alone on one
       # worker; a spec may have tests of only one kind, hence --pass-with-no-tests.
@@ -261,7 +280,12 @@ jobs:
         env:
           CI: true
           SPECS: ${{ steps.scope.outputs.specs }}
-      - if: failure()
+      # Names every test that passed only on a second try. No report is red, never “none”.
+      - id: tries
+        if: ${{ !cancelled() && steps.scope.outputs.full == 'true' && endsWith(matrix.part, 'of 4') }}
+        run: node scripts/second-tries.ts report "$RUNNER_TEMP/browser.json"
+      # The traces too when a second try left the job green.
+      - if: ${{ failure() || (steps.tries.outputs.count && steps.tries.outputs.count != '0') }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: playwright-report-${{ strategy.job-index }}
@@ -286,11 +310,13 @@ jobs:
       - run: node scripts/proof-summary.ts
         env:
           NEEDS: ${{ toJSON(needs) }}
+          DRAFT: ${{ github.event.pull_request.draft }}
 
   # The one check GitHub's branch rule requires (.github/rulesets/checked-work-only.json), so a
   # new job needs no change to the rule: it goes into `needs` here (tests/ci-all-checks.test.ts).
+  # On a draft it has another name, so a commit with only a draft's run has no `all checks` (#1393).
   all-checks:
-    name: all checks
+    name: ${{ github.event.pull_request.draft && 'draft checks' || 'all checks' }}
     needs: [check, planted, races, browser, proof]
     # Even after a failure or a cancel: a skipped required check would count as passed. Only
     # premerge.yml leaves it out, on a commit no pull request has.
