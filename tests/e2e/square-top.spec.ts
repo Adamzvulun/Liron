@@ -677,7 +677,7 @@ test('a place reached by keyboard comes into view, sign and all, there and back'
 
 // ---------------------------------------------------------------- Nour's card (rule 8)
 
-/** Back from a first step: the welcome's three lines (the bar, the top, the places). */
+/** Back from a first step: the welcome's four steps (Nour, the bar, the top, the places). */
 const firstStep = (page: Page) =>
   player(page, { morse: { unlocked: 3, runs: 2 }, practiced: ['morse'] }, { guideSeen: [] });
 
@@ -706,8 +706,11 @@ for (const [width, height] of [
     await announce(page, NEWS);
     await page.goto('/');
     await says(page, /I’m Nour/);
-    await settled(page);
+    await settled(page, false);
     const before = await standing(page);
+    await expect(message(page)).toHaveCount(0);
+    await card(page).getByRole('button', { name: 'Show me around' }).click();
+    await says(page, /what to do next/);
     // She talks of the bar: her card stands on it.
     await expect(bar(page)).toBeVisible();
     await expect(message(page)).toHaveCount(0);
@@ -757,7 +760,7 @@ for (const [width, height, top, wide] of [
     await announce(page, NEWS);
     await page.goto('/');
     await says(page, /I’m Nour/);
-    await settled(page);
+    await settled(page, false);
     const before = await standing(page);
     const row = async () => {
       await expect(message(page)).toHaveCount(0);
@@ -772,6 +775,10 @@ for (const [width, height, top, wide] of [
         expect.soft(meet(c, await box(sign)), `on ${await sign.textContent()}`).toBe(false);
       }
     };
+    // The meeting is its own, taller card: guide.spec.ts places it. It too makes the message wait.
+    await expect(message(page)).toHaveCount(0);
+    await card(page).getByRole('button', { name: 'Show me around' }).click();
+    await says(page, /what to do next/);
     await row();
     await card(page).getByRole('button', { name: 'Next' }).click();
     await says(page, /your level, your gold and gems/);
@@ -812,7 +819,8 @@ for (const [width, height] of [
     await firstStep(page);
     await page.goto('/');
     await says(page, /I’m Nour/);
-    await settled(page);
+    await settled(page, false);
+    await card(page).getByRole('button', { name: 'Show me around' }).click();
     await card(page).getByRole('button', { name: 'Next' }).click();
     await card(page).getByRole('button', { name: 'Next' }).click();
     await says(page, /Every building is a place/);

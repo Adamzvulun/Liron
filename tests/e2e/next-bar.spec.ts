@@ -293,6 +293,7 @@ test('Nour rings the bar, and her card leaves it in sight', async ({ page }) => 
   await player(page, { morse: { unlocked: 3, runs: 2 } }, { guideSeen: [] });
   await page.goto('/');
   const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
+  await nour.getByRole('button', { name: 'Show me around' }).click();
   await expect(nour.getByRole('status')).toHaveText(/what to do next/);
   await expect(goIn(page)).toBeVisible();
   await expect(bar(page)).toHaveCSS('outline-style', 'solid');
@@ -568,6 +569,7 @@ for (const [width, height] of [
     await player(page, { morse: { unlocked: 3, runs: 2 } }, { guideSeen: [] });
     await page.goto('/');
     const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
+    await nour.getByRole('button', { name: 'Show me around' }).click();
     await nour.getByRole('button', { name: 'Next' }).click();
     await nour.getByRole('button', { name: 'Next' }).click();
     await expect(nour.getByRole('status')).toHaveText(/Every building/);
@@ -601,6 +603,7 @@ for (const [width, height] of [
         expect.soft(covered, `the card covers ${await thing.textContent()}`).toBe(false);
       }
     };
+    await nour.getByRole('button', { name: 'Show me around' }).click();
     await expect(nour.getByRole('status')).toHaveText(/what to do next/);
     await clearOf('.square-next');
     const bar = page.locator('.square-next');
