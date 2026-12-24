@@ -28,7 +28,9 @@ const ROUTES = [
 ];
 
 /** What counts as the ground being on top at a point: the page or a screen's own frame. */
-const GROUND = 'html, body, #root, main, .city, .tower, .hall-frame, .hall, .lesson';
+// The corner room fills Your House: its ground is what its drawing leaves bare.
+const GROUND =
+  'html, body, #root, main, .city, .tower, .hall-frame, .hall, .lesson, .corner__room, .corner__scene';
 
 /** Set `GROUNDS_SHOTS` to a folder to keep the pictures, for looking at them. */
 const SHOTS = process.env.GROUNDS_SHOTS;
@@ -51,10 +53,26 @@ async function blueSamples(
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
   const points = await page.evaluate(
     ([w, h, ground]) => {
+      // Words the pointer goes through (the room's title and lines) lie on the ground unseen by
+      // the hit test below. Their pixels are letters, not ground: smoothed for a screen's three
+      // colored stripes, as some machines do, a cream letter has blue edges.
+      const words: DOMRect[] = [];
+      const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+        const line = text.parentElement;
+        if (!line || getComputedStyle(line).pointerEvents !== 'none') continue;
+        range.selectNodeContents(text);
+        words.push(...range.getClientRects());
+      }
+      const onWords = (x: number, y: number) =>
+        words.some(
+          (r) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1,
+        );
       const out: [number, number][] = [];
       for (let y = 6; y < h; y += 14) {
         for (let x = 6; x < w; x += 14) {
-          if (document.elementFromPoint(x, y)?.matches(ground)) out.push([x, y]);
+          if (document.elementFromPoint(x, y)?.matches(ground) && !onWords(x, y)) out.push([x, y]);
         }
       }
       return out;
@@ -118,6 +136,11 @@ test('no screen stands on a blue background', async ({ page, context }) => {
       // The square and the two halls can be all painting: no ground need be on top there.
       // '/nowhere' is the gate's picture: the sign-in test below samples it for blue.
       const painted = ['/', '/nowhere', '/signal-tower', '/caravanserai'].includes(route);
+      // The house is sampled with its room drawn, not while it loads.
+      if (route === '/house') {
+        await expect(page.locator('.corner__scene [data-piece]').first()).toBeVisible();
+        await expect(page.locator('.corner__loading')).toHaveCount(0);
+      }
       const market = route === '/market';
       if (market) await expect(page.locator('.place-picture--in')).toHaveCSS('opacity', '1');
       const name = `${project}-${width}-${ROUTES.indexOf(route)}`;

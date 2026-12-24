@@ -6,9 +6,10 @@
 // The 12 × 5 grid spans X = −450 to 450, and its rows are equal in real depth, from the back
 // wall (t = 1) to the front of the floor (t = 2). Cells are given by their column and row, and
 // may be fractional: (0, 0) is the back left corner, (12, 5) the front right one.
-import { ROOM } from './layout.ts';
-
 export type Pt = readonly [x: number, y: number];
+
+/** This view’s own grid, apart from the room’s size: its pictures are painted for it. */
+export const OLD_GRID = { cols: 12, rows: 5 };
 
 export const VP: Pt = [960, 430];
 const FOOT = 720;
@@ -16,10 +17,11 @@ const HALF_WIDTH = 450;
 const FRONT_T = 2;
 
 /** The depth factor at a row line (0 is the back wall, 5 the front of the floor). */
-export const depthAt = (row: number): number => 1 / (1 - (1 - 1 / FRONT_T) * (row / ROOM.rows));
+export const depthAt = (row: number): number => 1 / (1 - (1 - 1 / FRONT_T) * (row / OLD_GRID.rows));
 
 /** The lateral world position of a column line (0 is the left edge of the grid). */
-export const lateralAt = (col: number): number => -HALF_WIDTH + (2 * HALF_WIDTH * col) / ROOM.cols;
+export const lateralAt = (col: number): number =>
+  -HALF_WIDTH + (2 * HALF_WIDTH * col) / OLD_GRID.cols;
 
 /** A point of the floor, by (fractional) column and row, on the stage. */
 export function floorPoint(col: number, row: number): Pt {
@@ -68,7 +70,7 @@ export const moveWall = (from: number, to: number): string =>
  * little flatter than true perspective, so the avatar never fills the stage at the front
  * (checked by eye, 2026-11-22).
  */
-export const avatarScale = (row: number): number => 1.22 + (0.5 * row) / (ROOM.rows - 1);
+export const avatarScale = (row: number): number => 1.22 + (0.5 * row) / (OLD_GRID.rows - 1);
 
 /** Where the avatar's feet go, standing in the middle of a cell. */
 export const cellFeet = (col: number, row: number): Pt => floorPoint(col + 0.5, row + 0.5);
@@ -82,8 +84,8 @@ const r = (n: number) => Math.round(n * 100) / 100;
 export function cellAt(x: number, y: number): readonly [col: number, row: number] | null {
   const t = (y - VP[1]) / (FOOT - VP[1]);
   if (t < 1 || t > FRONT_T) return null;
-  const row = Math.floor(((1 - 1 / t) / (1 - 1 / FRONT_T)) * ROOM.rows);
-  const col = Math.floor((((x - VP[0]) / t + HALF_WIDTH) * ROOM.cols) / (2 * HALF_WIDTH));
-  if (col < 0 || col >= ROOM.cols) return null;
-  return [col, Math.min(row, ROOM.rows - 1)];
+  const row = Math.floor(((1 - 1 / t) / (1 - 1 / FRONT_T)) * OLD_GRID.rows);
+  const col = Math.floor((((x - VP[0]) / t + HALF_WIDTH) * OLD_GRID.cols) / (2 * HALF_WIDTH));
+  if (col < 0 || col >= OLD_GRID.cols) return null;
+  return [col, Math.min(row, OLD_GRID.rows - 1)];
 }

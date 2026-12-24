@@ -1,12 +1,12 @@
 // Layouts the room must accept and refuse (task 7.2), shared with the database's tests (7.3) so
 // the browser and save_home are held to the same cases. Each starts from the starter room.
-// Until #1029 the database's floor is bigger (#1016): homes.test.ts names the cases that differ.
 import { ROOF_STARTER, STARTER, type Layout, type Placed, type Refusal } from './layout.ts';
 
-const move = (id: string, change: Partial<Placed>): Layout => ({
+const moved = (changes: Record<string, Partial<Placed>>): Layout => ({
   ...STARTER,
-  pieces: STARTER.pieces.map((p) => (p.id === id ? ({ ...p, ...change } as Placed) : p)),
+  pieces: STARTER.pieces.map((p) => ({ ...p, ...changes[p.id] }) as Placed),
 });
+const move = (id: string, change: Partial<Placed>): Layout => moved({ [id]: change });
 const without = (id: string): Layout => ({
   ...STARTER,
   pieces: STARTER.pieces.filter((p) => p.id !== id),
@@ -50,6 +50,33 @@ export const GOOD: { name: string; layout: Layout }[] = [
     },
   },
   { name: 'the picture stored', layout: without('home:picture') },
+  // What hangs on a wall is used from the first free square straight out from it. Here the chest
+  // is under the lantern, which is used from past it; the square below it down the back wall
+  // is shut in, and doesn't matter.
+  {
+    name: 'the lantern on the left wall, used from past the chest',
+    layout: {
+      ...STARTER,
+      pieces: [
+        ...moved({
+          'home:bed': { at: [5, 0] },
+          'home:chest': { at: [0, 0] },
+          'home:cupboard': { at: [0, 2] },
+          'home:desk': { at: [2, 2] },
+        }).pieces,
+        { id: 'home-chair', at: [1, 3], facing: 'left' },
+      ],
+    },
+  },
+  {
+    name: 'the shelf on the right wall, used from far out past the bed',
+    layout: moved({
+      'home:bed': { at: [9, 0] },
+      'home:chest': { at: [9, 4] },
+      'home:cupboard': { at: [11, 4] },
+      'home:desk': { at: [3, 5] },
+    }),
+  },
 ];
 
 export const BAD: { name: string; layout: Layout; refusal: Refusal }[] = [
@@ -73,7 +100,7 @@ export const BAD: { name: string; layout: Layout; refusal: Refusal }[] = [
   },
   {
     name: 'off the edge of the floor',
-    layout: move('home:chest', { at: [11, 3] }),
+    layout: move('home:chest', { at: [17, 3] }),
     refusal: { why: 'off-floor', id: 'home:chest' },
   },
   {
@@ -107,9 +134,44 @@ export const BAD: { name: string; layout: Layout; refusal: Refusal }[] = [
     refusal: { why: 'panel-missing', does: 'wardrobe' },
   },
   {
-    name: 'a chair that walls in the door',
-    layout: plus({ id: 'home-chair', at: [1, 4], facing: 'left' }),
+    name: 'a chest and a chair that wall in the door',
+    layout: {
+      ...STARTER,
+      pieces: [
+        ...move('home:chest', { at: [0, 5] }).pieces,
+        { id: 'home-chair', at: [1, 4], facing: 'left' },
+      ],
+    },
     refusal: { why: 'cut-off', id: 'home:desk' },
+  },
+  {
+    // The square straight out from the lantern, past the bed, is shut in.
+    name: 'the lantern on the left wall, cut off',
+    layout: {
+      ...STARTER,
+      pieces: [
+        ...moved({ 'home:chest': { at: [3, 2] }, 'home:desk': { at: [4, 1] } }).pieces,
+        { id: 'home-chair', at: [3, 0], facing: 'left' },
+      ],
+    },
+    refusal: { why: 'cut-off', id: 'home:lantern' },
+  },
+  {
+    // The three squares straight out from the shelf are a pocket of their own.
+    name: 'the shelf on the right wall, cut off',
+    layout: {
+      ...STARTER,
+      pieces: [
+        ...moved({
+          'home:bed': { at: [9, 1] },
+          'home:chest': { at: [13, 5] },
+          'home:cupboard': { at: [12, 0] },
+          'home:desk': { at: [3, 5] },
+        }).pieces,
+        { id: 'home-chair', at: [8, 0], facing: 'left' },
+      ],
+    },
+    refusal: { why: 'cut-off', id: 'home:shelf' },
   },
   {
     name: 'a wallpaper nobody has',
