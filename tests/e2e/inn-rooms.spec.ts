@@ -641,6 +641,33 @@ async function laidOut(page: Page, where: string) {
   expect(faults, where).toEqual([]);
 }
 
+/** A phone's station (#1295): at least 44 px to press, its name tag whole and clear. */
+async function named(page: Page, where: string) {
+  const faults = await signs(page).evaluateAll((all) =>
+    all.flatMap((el) => {
+      const out: string[] = [];
+      const name = (el.textContent ?? '').split('.')[0];
+      const b = el.getBoundingClientRect();
+      if (b.width < 43.5 || b.height < 43.5) out.push(`under 44 px: ${name}`);
+      const tag = el.querySelector('.hall-tag');
+      if (!tag) return [...out, `no name tag: ${name}`];
+      const t = tag.getBoundingClientRect();
+      if (t.left < 0 || t.right > innerWidth || t.top < 0 || t.bottom > innerHeight)
+        out.push(`tag off the screen: ${name}`);
+      if (tag.scrollWidth > tag.clientWidth + 1) out.push(`tag cut: ${name}`);
+      for (const [x, y] of [
+        [t.left + 4, t.top + 4],
+        [t.right - 4, t.top + 4],
+        [t.left + 4, t.bottom - 4],
+        [t.right - 4, t.bottom - 4],
+      ] as const)
+        if (!el.contains(document.elementFromPoint(x, y))) out.push(`tag covered: ${name}`);
+      return out;
+    }),
+  );
+  expect(faults, where).toEqual([]);
+}
+
 test.describe('the layout', () => {
   // States are built when the test runs, so a road that lacks a step fails one test, not the file.
   const STATES = [
@@ -666,8 +693,14 @@ test.describe('the layout', () => {
           await tab(page, room).click();
           await expect(signs(page)).toHaveCount(count);
           await expect(go(page)).toBeInViewport();
-          if (room === COURT) await expect(page.getByText(/of 8 milestones/i)).toBeInViewport();
+          // An upright phone (#1295) draws the lamps alone: the count is read out, not shown.
+          if (room === COURT) {
+            const said = page.getByText(/of 8 milestones/i);
+            if (width < 600) await expect(said).toHaveCount(1);
+            else await expect(said).toBeInViewport();
+          }
           await laidOut(page, `${room} at ${width}×${height}`);
+          if (width < 600) await named(page, `${room} at ${width}×${height}`);
         }
       });
 });
@@ -740,7 +773,8 @@ test('the longest next step and chapter name are shown whole and cover no sign',
       // A board can hang lower than its button's box, which is all laidOut() sees.
       const under = await page.evaluate(() => {
         const top = (document.querySelector('.hall-next') as Element).getBoundingClientRect().top;
-        return [...document.querySelectorAll('.hall-sign__board')]
+        // On the narrowest phone the stations stand on the shelf (#1295).
+        return [...document.querySelectorAll('.hall-sign__board, .hall-thing')]
           .filter((el) => el.checkVisibility())
           .map((el) => Math.round((el.getBoundingClientRect().bottom - top) * 10) / 10);
       });
@@ -767,28 +801,33 @@ test.describe('the finale’s Courtyard', () => {
     ] as const) {
       await page.setViewportSize({ width, height });
       await page.evaluate(() => document.fonts.ready);
-      // How close the words come to their board’s top or bottom, on the closest sign.
-      const room = await signs(page).evaluateAll((all) =>
-        Math.min(
-          ...all.map((el) => {
-            const box = (s: string) => (el.querySelector(s) as Element).getBoundingClientRect();
-            const board = box('.hall-sign__board');
-            return Math.min(
-              box('.hall-sign__title').top - board.top,
-              board.bottom - box('.hall-sign__note').bottom,
-            );
-          }),
-        ),
-      );
-      expect(room, `${width}`).toBeGreaterThanOrEqual(3);
-      const onCount = await signs(page).evaluateAll((all) => {
-        const c = (document.querySelector('.khan__count') as Element).getBoundingClientRect();
-        return all.filter((el) => {
-          const r = (el.querySelector('.hall-sign__board') as Element).getBoundingClientRect();
-          return r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom;
-        }).length;
-      });
-      expect(onCount, `${width}`).toBe(0);
+      await expect(sign(page, FINALE_SIGN)).toBeVisible();
+      // An upright phone (#1295) has a name tag and no count over the picture.
+      if (width < 600) await named(page, `${width}`);
+      if (width >= 600) {
+        // How close the words come to their board’s top or bottom, on the closest sign.
+        const room = await signs(page).evaluateAll((all) =>
+          Math.min(
+            ...all.map((el) => {
+              const box = (s: string) => (el.querySelector(s) as Element).getBoundingClientRect();
+              const board = box('.hall-sign__board');
+              return Math.min(
+                box('.hall-sign__title').top - board.top,
+                board.bottom - box('.hall-sign__note').bottom,
+              );
+            }),
+          ),
+        );
+        expect(room, `${width}`).toBeGreaterThanOrEqual(3);
+        const onCount = await signs(page).evaluateAll((all) => {
+          const c = (document.querySelector('.khan__count') as Element).getBoundingClientRect();
+          return all.filter((el) => {
+            const r = (el.querySelector('.hall-sign__board') as Element).getBoundingClientRect();
+            return r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom;
+          }).length;
+        });
+        expect(onCount, `${width}`).toBe(0);
+      }
       const missed = await page.locator('.hall-next__chapter').evaluate((el) => {
         const r = el.getBoundingClientRect();
         return [-21, 0, 21].filter(
@@ -808,10 +847,16 @@ test.describe('the finale’s Courtyard', () => {
       [568, 320],
     ] as const) {
       await page.setViewportSize({ width, height });
-      await expect(page.locator('.hall-frame--flow')).toBeVisible();
+      // The narrow upright window is the shelf (#1295), the sideways one still scrolls.
+      await expect(
+        page.locator(height > width ? '.hall-frame--shelf' : '.hall-frame--flow'),
+      ).toBeVisible();
       const gap = await page.evaluate(() => {
-        const picture = document.querySelector('.hall-room > .place-picture') as Element;
-        const sign = document.querySelector('.hall-sign') as Element;
+        // The shelf follows the room's band; the flow's signs, its picture.
+        const picture = document.querySelector(
+          '.hall-frame--shelf .hall-room, .hall-frame--flow .hall-room > .place-picture',
+        ) as Element;
+        const sign = document.querySelector('.hall-sign, .hall-shelf') as Element;
         return sign.getBoundingClientRect().top - picture.getBoundingClientRect().bottom;
       });
       expect(gap, `${width}`).toBeLessThanOrEqual(12);

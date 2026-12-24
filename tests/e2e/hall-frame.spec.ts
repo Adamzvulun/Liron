@@ -34,7 +34,7 @@ const ROOMS = ['ground', 'lamp', 'court', 'common'];
 async function open(page: Page, width: number, height: number, query = 'room=ground') {
   await page.setViewportSize({ width, height });
   await page.goto(`${address}?${query}`);
-  await expect(page.locator('.hall-sign').first()).toBeVisible();
+  await expect(page.locator('.hall-sign, .hall-thing').first()).toBeVisible();
   // A font that arrives late changes what the bars take.
   await page.evaluate(() => document.fonts.ready);
 }
@@ -68,8 +68,17 @@ const collisions = (page: Page) =>
       b.left < a.right - 0.5 &&
       a.top < b.bottom - 0.5 &&
       b.top < a.bottom - 0.5;
-    const signs = all('.hall-sign');
-    const lamps = all('.cut-out');
+    // On an upright phone (#1295) the thing is the button, over the picture: its name tag, or its
+    // place on the shelf, is what must be clear.
+    const signs = all(
+      document.querySelector('.hall-frame--shelf')
+        ? '.hall-thing'
+        : document.querySelector('.hall-frame--phone')
+          ? '.hall-tag'
+          : '.hall-sign',
+    );
+    // The shelf shows a band of the picture, which cuts a lamp with it.
+    const lamps = document.querySelector('.hall-frame--shelf') ? [] : all('.cut-out');
     const bars = all('.hall-frame__top .back, .hall-frame__rank, .hall-switch, .hall-next');
     const found: string[] = [];
     for (const a of [...signs, ...lamps])
@@ -88,9 +97,10 @@ const collisions = (page: Page) =>
         if (l.box.top < band.box.top - 0.5 || l.box.bottom > band.box.bottom + 0.5)
           found.push(`${l.name} cut off the band`);
     }
+    const shelf = !!document.querySelector('.hall-frame--shelf');
     for (const { name, box } of [...signs, ...lamps]) {
       if (box.left < -0.5 || box.right > innerWidth + 0.5) found.push(`${name} off the side`);
-      if (!flow && (box.top < -0.5 || box.bottom > innerHeight + 0.5))
+      if (!flow && !shelf && (box.top < -0.5 || box.bottom > innerHeight + 0.5))
         found.push(`${name} off the top or bottom`);
     }
     if (document.documentElement.scrollWidth > innerWidth) found.push('scrolls sideways');
@@ -106,15 +116,15 @@ for (const [width, height, flow, bigger = 16] of [
   [1280, 720, false],
   [1366, 657, false],
   [2560, 1080, false],
-  [320, 640, false],
+  [320, 640, 'shelf'],
   [600, 900, false],
   [640, 360, true], // 1280 × 720 at 200% zoom
   [915, 412, true], // a phone held sideways
   [600, 700, true],
-  [412, 839, true, 32],
+  [412, 839, 'shelf', 32],
   [1280, 720, true, 32],
-  [360, 640, true, 20],
-  [360, 640, true, 32], // a phone with its text at double size
+  [360, 640, 'shelf', 20],
+  [360, 640, 'shelf', 32], // a phone with its text at double size
   [768, 1024, true, 24],
   // Narrower than the picture: its sides are cut, but never past a lamp.
   [1280, 800, false],
@@ -123,7 +133,7 @@ for (const [width, height, flow, bigger = 16] of [
   [1180, 820, false],
   // Phones with the browser's bars.
   [390, 664, false],
-  [412, 620, true],
+  [412, 620, false],
   [412, 640, false],
   [412, 690, false],
 ] as const) {
@@ -131,9 +141,10 @@ for (const [width, height, flow, bigger = 16] of [
     await textSize(page, bigger);
     for (const room of ROOMS) {
       await open(page, width, height, `room=${room}`);
-      expect(await isFlow(page), room).toBe(flow ? 1 : 0);
+      expect(await isFlow(page), room).toBe(flow === true ? 1 : 0);
+      await expect(page.locator('.hall-frame--shelf')).toHaveCount(flow === 'shelf' ? 1 : 0);
       expect(await collisions(page), room).toEqual([]);
-      if (!flow) continue;
+      if (flow !== true) continue;
       // It is a page that scrolls, with every sign's second line on it.
       for (const note of await page.locator('.hall-sign__note').all())
         expect((await note.boundingBox())?.height).toBeGreaterThan(5);
@@ -205,7 +216,7 @@ test('Tab goes in the order the eye reads, on a phone, a computer and a short sc
 }) => {
   const RANK = 'Your rank: Ghost of the Ether';
   for (const [width, height, start] of [
-    [360, 640, ['← Square', RANK, 'Ground floor', 'Lessons']],
+    [360, 640, ['← Square', 'Ground floor', RANK, 'Lessons']],
     [1280, 720, ['← Square', 'Ground floor', RANK, 'Lessons']],
     [915, 412, ['← Square', RANK, 'Ground floor', 'Chapter 2: The Upper Stair', 'Go', 'Lessons']],
   ] as const) {
@@ -303,7 +314,6 @@ test('a double tap on a locked sign leaves its panel open', async ({ page, hasTo
 test('the bars keep within clearArea()', async ({ page }) => {
   // The longest rank, a chapter without a story and a next step of about 80 characters.
   for (const [width, height] of [
-    [320, 640],
     [360, 640],
     [412, 839],
     [600, 900],
@@ -352,7 +362,6 @@ test('with the web fonts blocked, the bars still keep clear', async ({ page }) =
   const ours = await measure();
   await page.route(/\.woff2?$/, (route) => route.abort());
   for (const [width, height] of [
-    [320, 640],
     [360, 640],
     [412, 839],
     [1280, 720],

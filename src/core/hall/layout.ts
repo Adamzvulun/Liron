@@ -7,7 +7,8 @@ import type { PlaceId } from '../places/pictures.ts';
  * numbers from here and repeats the arithmetic, so a test of these boxes is a test of the screen.
  */
 export const SIGN = {
-  /** 600 px wide and up, and below that. `gap` is from the station's point down to the board. */
+  /** 600 px wide and up, and below that where not an upright phone (PHONE). `gap` is from the
+   *  station's point down to the board. */
   wide: { width: 230, gap: 34 },
   phone: { width: 168, gap: 20 },
   /** The round badge over the board. */
@@ -29,7 +30,9 @@ export const SIGN = {
  */
 export function clearArea(width: number) {
   if (width >= 600) return { top: 76, bottom: 104 };
-  return { top: 117, bottom: width < 360 ? 142 : 114 };
+  // An upright phone has one row on top and a bar of up to three lines (#1295, measured at
+  // 360 wide). Under 360 wide it has the shelf, not this picture.
+  return { top: 52, bottom: width < 360 ? 142 : 106 };
 }
 
 /**
@@ -40,7 +43,7 @@ export function clearArea(width: number) {
  * - under 20em of width (320 px) two signs don't fit side by side;
  * - a tablet or small window with larger text (30 to 65em wide, under 46em high) has taller bars;
  * - a window nearly square gets the tall picture so wide that signs and bars meet.
- * A phone from 360 × 640 up, a 1280 × 720 and a 1366 × 657 window keep the picture.
+ * A 1280 × 720 and a 1366 × 657 window keep the picture. An upright phone never flows (PHONE).
  */
 export const FLOW = [
   '(max-height: 39.9em)',
@@ -48,6 +51,17 @@ export const FLOW = [
   '(min-width: 30em) and (max-width: 65em) and (max-height: 45.9em)',
   '(min-aspect-ratio: 19/25) and (max-aspect-ratio: 1/1)',
 ].join(', ');
+/**
+ * An upright phone (#1295): the things in the picture are the buttons, a name tag under each. A
+ * nearly square window is not one, and keeps FLOW's page.
+ */
+export const PHONE = '(max-width: 599px) and (max-aspect-ratio: 19/25)';
+/**
+ * On a phone, where the tags don't fit (under 360 px wide or 528 px high, at the usual text size):
+ * the stations stand in a shelf under the room. In `em`, so larger text gets it too.
+ */
+export const SHELF = '(max-width: 22.4em), (max-height: 32.9em)';
+
 /** Below this the way back and the rank share a row, with the switch under them. */
 export const STACK = '(max-width: 599px)';
 
@@ -73,11 +87,16 @@ interface Picture {
   width: number;
   height: number;
   stations: Record<string, number[]>;
+  /** A tall picture's drawn things, and the area to tap where that differs: left, top, right, bottom. */
+  boxes?: Record<string, number[]>;
+  taps?: Record<string, number[]>;
+  /** Where your own figure's feet stand. */
+  you?: number[];
 }
 
 /** The two pictures a place is drawn as; one without a tall one uses its wide one everywhere. */
 export function shapes(place: PlaceId) {
-  const all: Picture[] = places[place].pictures;
+  const all = places[place].pictures as unknown as Picture[];
   const wide = all.find((p) => p.width > p.height) ?? (all[0] as Picture);
   return { wide, tall: all.find((p) => p.height > p.width) ?? wide };
 }
@@ -130,4 +149,51 @@ export function spotStyle(place: PlaceId, name: string): CSSProperties {
   const [x, y] = share(place, wide, name);
   const [tx, ty] = share(place, tall, name);
   return { '--fx': x, '--fy': y, '--tfx': tx, '--tfy': ty } as CSSProperties;
+}
+
+/** A station's thing in the tall picture, in its px. One without a drawn thing is its point. */
+function thing(place: PlaceId, station: string): [number, number, number, number] {
+  const { tall } = shapes(place);
+  const box = tall.taps?.[station] ?? tall.boxes?.[station];
+  if (box) return box as [number, number, number, number];
+  const [x, y] = share(place, tall, station);
+  return [x * tall.width, y * tall.height, x * tall.width, y * tall.height];
+}
+
+/** For a phone's station button: its thing's sides, as shares of the tall picture. */
+export function thingStyle(place: PlaceId, station: string): CSSProperties {
+  const { width, height } = shapes(place).tall;
+  const [l, t, r, b] = thing(place, station);
+  return {
+    '--l': l / width,
+    '--t': t / height,
+    '--r': r / width,
+    '--b': b / height,
+  } as CSSProperties;
+}
+
+/** Your figure's height in a tall picture's px. */
+const YOU_TALL = 196;
+
+/** Where your figure stands in a phone's room, and how big, as shares of the picture's width. */
+export function youSpot(place: PlaceId) {
+  const { tall } = shapes(place);
+  const [x = tall.width / 2, y = tall.height * 0.7] = tall.you ?? [];
+  return { x: x / tall.width, y: y / tall.height, tall: YOU_TALL / tall.width };
+}
+
+/**
+ * The square piece of the tall picture that shows a station's thing on the shelf, as multiples of
+ * the small picture's side: the whole picture's width, and how far it is moved. None without a
+ * drawn thing.
+ */
+export function crop(place: PlaceId, station: string) {
+  const [l, t, r, b] = thing(place, station);
+  if (l === r) return null;
+  const side = Math.min(Math.max(r - l, b - t), 230);
+  return {
+    size: shapes(place).tall.width / side,
+    x: ((l + r) / 2 - side / 2) / side,
+    y: ((t + b) / 2 - side / 2) / side,
+  };
 }
