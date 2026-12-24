@@ -92,6 +92,12 @@ test.describe('accessibility (ADR 0051)', () => {
       await page.getByRole('button', { name: opens, exact: true }).click();
       const dialog = page.getByRole('dialog', { name });
       await expect(dialog.getByRole('img')).toBeVisible();
+      // Read once the dialog has faded in: half-way, its button's colors are not its own.
+      await dialog.evaluate((el) =>
+        Promise.all(
+          [el, el.parentElement!].flatMap((e) => e.getAnimations()).map((a) => a.finished),
+        ),
+      );
       expect(await problems(page)).toEqual([]);
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);

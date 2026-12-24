@@ -24,6 +24,34 @@ const pressUntilClosed = (dialog: Locator, press: () => Promise<void>) =>
     await expect(dialog).toHaveCount(0, { timeout: 400 });
   }).toPass({ intervals: [500] });
 
+const UNREAD =
+  /^Your room couldn’t be read, so these are the starting walls and floor\. Check your connection\./;
+
+/** The addresses of the pictures in a picture of a room. */
+const hrefs = async (of: Locator) =>
+  (
+    await of.locator('image').evaluateAll((all) => all.map((el) => el.getAttribute('href') ?? ''))
+  ).join(' ');
+
+/** A stall with these wares for the house. */
+const onTheStall = (page: Page, ids: readonly string[]) =>
+  page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/market_today`, (route) =>
+    route.fulfill({
+      json: {
+        day: TODAY.day,
+        wares: ids.map((id) => ({
+          id,
+          kind: id.startsWith('home') ? 'furniture' : 'style',
+          slot: null,
+          rarity: 'common',
+          price: 100,
+          owned: false,
+          affordable: false,
+        })),
+      },
+    }),
+  );
+
 async function box(of: Locator) {
   const found = await of.boundingBox();
   if (!found) throw new Error('not on the page');
@@ -181,7 +209,7 @@ test.describe('trying a ware before buying it (#1280)', () => {
     await expect.poll(() => portrait.innerHTML()).toBe(face);
   });
 
-  test('See it at home waits for your room, and without it shows the piece in a plain one', async ({
+  test('See it at home waits for your room, and says when it couldn’t be read (#1365)', async ({
     page,
     isMobile,
   }) => {
@@ -197,37 +225,118 @@ test.describe('trying a ware before buying it (#1280)', () => {
       await held;
       await route.fulfill({ status: 500, json: { message: 'down' } });
     });
+    await page.goto('/market');
+    const opener = button(page, 'See it at home: Chair');
+    await expect(opener).toHaveText('See it at home');
+    await opener.click();
     const dialog = page.getByRole('dialog', { name: 'Chair' });
-    const open = async () => {
-      await page.goto('/market');
-      const opener = button(page, 'See it at home: Chair');
-      await expect(opener).toHaveText('See it at home');
-      await opener.click();
-    };
-    /** What is painted in the picture. */
-    const painted = (picture: Locator) =>
-      picture.evaluate(async (el) => {
-        const url = el.querySelector('image')?.getAttribute('href');
-        return url ? await (await fetch(url)).text() : el.innerHTML;
-      });
-
-    await open();
     await expect(dialog.getByText('Getting it ready…')).toBeVisible();
     await expect(back(dialog)).toBeFocused();
     fail();
+    // The starting walls and floor, and it says they are not yours.
     const plain = dialog.getByRole('img', { name: 'A room with: Chair', exact: true });
     await expect(plain).toBeVisible();
     await expect(dialog.getByText('Getting it ready…')).toHaveCount(0);
-    const without = await painted(plain);
+    expect(await hrefs(plain)).toMatch(/walls-plaster.*floor-planks|floor-planks.*walls-plaster/);
+    await expect(dialog.getByRole('alert')).toHaveText(UNREAD);
 
-    // With the room read, the walls and floor are yours.
+    // Another go reads it, with the window still open and the keyboard on the way back.
     await page.unroute(MY_HOME);
-    await open();
+    await dialog.getByRole('button', { name: 'Try again' }).click();
     const yours = dialog.getByRole('img', {
       name: 'A room with your wallpaper and floor, and: Chair',
     });
     await expect(yours).toBeVisible();
-    expect(await painted(yours)).not.toBe(without);
+    await expect.poll(() => hrefs(yours)).toMatch(/walls-zellige/);
+    expect(await hrefs(yours)).toMatch(/floor-dark-oak/);
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await expect(back(dialog)).toBeFocused();
+  });
+
+  test('the board and See it at home show the corner room’s own pictures (#1365)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, [], {
+      gold: 10,
+      home: { ...STARTER, wallpaper: 'zellige', floor: 'dark-oak' },
+    });
+    const wares = [
+      ['home-chair', 'Chair', /home-chair\.room/],
+      ['home-clock', 'Clock', /home-clock\.right/],
+      ['home-kilim', 'Kilim', /home-kilim\.room/],
+      ['wallpaper-sea-wash', 'Sea-wash wallpaper', /walls-sea-wash/],
+      ['floor-terracotta', 'Terracotta floor', /floor-terracotta/],
+    ] as const;
+    await onTheStall(
+      page,
+      wares.map(([id]) => id),
+    );
+    await page.goto('/market');
+    for (const [id, name, file] of wares) {
+      const small = ware(page, name).locator('svg.market__room');
+      await expect.poll(() => hrefs(small), name).toMatch(file);
+      // Your walls and floor, but for the part the ware changes.
+      if (!id.startsWith('wallpaper')) expect(await hrefs(small)).toMatch(/walls-zellige/);
+      if (!id.startsWith('floor')) expect(await hrefs(small)).toMatch(/floor-dark-oak/);
+      await expect(small.locator('g[visibility]')).toHaveCount(0);
+
+      await button(page, `See it at home: ${name}`).click();
+      const picture = page.getByRole('dialog', { name }).getByRole('img');
+      await expect(picture).toBeVisible();
+      expect(await hrefs(picture)).toMatch(file);
+      // You stand in it, to show how large it is.
+      await expect(picture.locator('[data-you]')).toBeAttached();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+  });
+
+  test('a picture that can’t load says so, and Try again loads it (#1365)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    // Every load of your own page would set this again: Try again must not be one.
+    let loads = 0;
+    page.on('load', () => loads++);
+    const chair = /\/assets\/home-chair\.room[^/]*\.avif$/;
+    const tarboosh = /\/assets\/tarboosh-[^/]*\.json$/;
+    await page.route(chair, (route) => route.abort());
+    await page.route(tarboosh, (route) => route.abort());
+    await page.goto('/market');
+    const line = page.getByText(
+      'The pictures for your house couldn’t be loaded. Check your connection.',
+    );
+    await expect(line).toBeVisible();
+
+    const open = async (opens: string, name: string) => {
+      await button(page, `${opens}: ${name}`).click();
+      const dialog = page.getByRole('dialog', { name });
+      // At once, not after the ten seconds a slow one is given.
+      await expect(dialog.getByRole('alert')).toHaveText(
+        'The picture couldn’t be loaded. Check your connection.',
+        { timeout: 3000 },
+      );
+      await expect(dialog.getByText('Getting it ready…')).toHaveCount(0);
+      return dialog;
+    };
+    for (const [opens, name, file] of [
+      ['See it at home', 'Chair', chair],
+      ['Try it on', 'Red tarboosh', tarboosh],
+    ] as const) {
+      const dialog = await open(opens, name);
+      // The shapes are asked for again by themselves too: the press follows at once, forced so
+      // that it doesn't wait for the dialog's pop to end.
+      await page.unroute(file);
+      await dialog.getByRole('button', { name: 'Try again' }).click({ force: true });
+      await expect(dialog.getByRole('img')).toBeVisible();
+      await expect(dialog.getByRole('alert')).toHaveCount(0);
+      await expect(back(dialog)).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+    }
+    // And the board's own go.
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(line).toHaveCount(0);
+    await expect(ware(page, 'Chair').locator('svg.market__room g[visibility]')).toHaveCount(0);
+    expect(loads).toBe(1);
   });
 
   test('on a computer the price buttons are level, and the board still fits the screen', async ({

@@ -1,14 +1,14 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import type { Look } from '../avatar/looks.ts';
 import { shapes, shapesOf, useShapes } from '../avatar/shapes.ts';
-import { room, type RoomStyle } from '../city/paintHouse.ts';
-import { FurniturePicture } from '../home/FurniturePicture.tsx';
-import { parseLayout, STARTER, type RoomId } from '../home/layout.ts';
+import { WarePicture } from '../home/corner/WarePicture.tsx';
+import { STARTER, type Layout } from '../home/layout.ts';
 import type { Ware } from '../progress/store.ts';
+import { Button } from '../ui/Button.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
-import { wareName } from './market.ts';
+import { UNREAD_HOME, wareName } from './market.ts';
 import '../avatar/wardrobe.css';
 
 const Wait = ({ className }: { className: string }) => (
@@ -19,12 +19,60 @@ const Wait = ({ className }: { className: string }) => (
   </div>
 );
 
+/** A line about what failed and another go at it, with the window still open. */
+function Lost({
+  says,
+  onAgain,
+  className,
+}: {
+  says: string;
+  onAgain: () => void;
+  className: string;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  // It goes once the go is made, or the picture comes: a keyboard on it goes to the way back.
+  useLayoutEffect(() => {
+    const el = box.current;
+    return () => {
+      if (el?.contains(document.activeElement))
+        el.closest('[role="dialog"]')?.querySelector<HTMLElement>('.dialog__go')?.focus();
+    };
+  }, []);
+  return (
+    <div ref={box} className={className}>
+      <p role="alert">{says}</p>
+      <Button kind="plain" onClick={onAgain}>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
+const NO_PICTURE = 'The picture couldn’t be loaded. Check your connection.';
+
 /** The Wardrobe’s mirror with you in the ware, once every shape of the look is here. */
-function Traveler({ look, described }: { look: Look; described: string }) {
+function Mirror({
+  look,
+  described,
+  onAgain,
+}: {
+  look: Look;
+  described: string;
+  onAgain: () => void;
+}) {
   const needs = shapesOf(look);
-  useShapes(needs);
+  const tried = useShapes(needs);
   // Not `Avatar` alone: it would show you without a ware that failed to load.
-  if (!shapes.ready(needs)) return <Wait className="wardrobe__mirror tryon__mirror" />;
+  if (!shapes.ready(needs))
+    return tried ? (
+      <Lost
+        says={NO_PICTURE}
+        onAgain={onAgain}
+        className="tryon tryon--wait wardrobe__mirror tryon__mirror"
+      />
+    ) : (
+      <Wait className="wardrobe__mirror tryon__mirror" />
+    );
   return (
     <div className="tryon wardrobe__mirror tryon__mirror" role="img" aria-label={described}>
       <div className="wardrobe__room" />
@@ -33,42 +81,67 @@ function Traveler({ look, described }: { look: Look; described: string }) {
   );
 }
 
-/** Your wallpaper and floor with the ware in it. */
-function AtHome({ ware, onRoom }: { ware: Ware; onRoom: (where: RoomId) => Promise<unknown> }) {
-  // undefined while it is read; null when it can’t be.
-  const [yours, setYours] = useState<Parameters<typeof room>[0] | null>();
-  useEffect(() => {
-    let here = true;
-    onRoom('home').then(
-      (raw) => {
-        // Never decorated: the room everyone starts with.
-        const layout = raw === null ? STARTER : parseLayout(raw);
-        if (here)
-          setYours(layout && ({ wallpaper: layout.wallpaper, floor: layout.floor } as RoomStyle));
-      },
-      (error: unknown) => {
-        console.warn('Your room couldn’t be read.', error);
-        if (here) setYours(null);
-      },
+/** A new mirror asks for the files again. */
+function Traveler(props: { look: Look; described: string }) {
+  const [go, setGo] = useState(0);
+  return <Mirror key={go} {...props} onAgain={() => setGo(go + 1)} />;
+}
+
+/** Your walls and floor: undefined while they are read, null when they can’t be. */
+export type Home = Pick<Layout, 'wallpaper' | 'floor'> | null | undefined;
+
+/** Your room with the ware in it. */
+function AtHome({
+  ware,
+  look,
+  home,
+  onReread,
+}: {
+  ware: Ware;
+  look: Look;
+  home: Home;
+  onReread: () => void;
+}) {
+  const [picture, setPicture] = useState<{ go: number; is?: 'in' | 'lost' }>({ go: 0 });
+  if (home === undefined) return <Wait className="tryon__room" />;
+  if (picture.is === 'lost')
+    return (
+      <Lost
+        says={NO_PICTURE}
+        onAgain={() => setPicture({ go: picture.go + 1 })}
+        className="tryon tryon--wait tryon__room"
+      />
     );
-    return () => {
-      here = false;
-    };
-  }, [onRoom]);
-  if (yours === undefined) return <Wait className="tryon__room" />;
   const name = wareName(ware);
+  const shown = picture.is === 'in';
   return (
-    <div
-      className="tryon tryon__room"
-      role="img"
-      aria-label={
-        yours && ware.kind === 'furniture'
-          ? `A room with your wallpaper and floor, and: ${name}`
-          : `A room with: ${name}`
-      }
-    >
-      <FurniturePicture id={ware.id} room={yours ?? undefined} wide />
-    </div>
+    <>
+      <div
+        className="tryon tryon__room"
+        {...(shown && {
+          role: 'img',
+          'aria-label':
+            home && ware.kind === 'furniture'
+              ? `A room with your wallpaper and floor, and: ${name}`
+              : `A room with: ${name}`,
+        })}
+      >
+        <WarePicture
+          key={picture.go}
+          id={ware.id}
+          home={home ?? STARTER}
+          look={look}
+          onIn={() => setPicture((p) => ({ ...p, is: 'in' }))}
+          onLost={() => setPicture((p) => ({ ...p, is: 'lost' }))}
+        />
+        {!shown && (
+          <PlaceWait of="answer" className="tryon__wait">
+            Getting it ready…
+          </PlaceWait>
+        )}
+      </div>
+      {home === null && <Lost says={UNREAD_HOME} onAgain={onReread} className="tryon__unread" />}
+    </>
   );
 }
 
@@ -76,12 +149,15 @@ function AtHome({ ware, onRoom }: { ware: Ware; onRoom: (where: RoomId) => Promi
 export function TryOn({
   ware,
   look,
-  onRoom,
+  home,
+  onReread,
   onClose,
 }: {
   ware: Ware;
   look: Look;
-  onRoom: (where: RoomId) => Promise<unknown>;
+  home: Home;
+  /** Reads your room again, after it couldn’t be. */
+  onReread: () => void;
   onClose: () => void;
 }) {
   const promise = useId();
@@ -98,7 +174,7 @@ export function TryOn({
       describedBy={promise}
     >
       {atHome ? (
-        <AtHome ware={ware} onRoom={onRoom} />
+        <AtHome ware={ware} look={look} home={home} onReread={onReread} />
       ) : ware.kind === 'color' ? (
         // A dye colors only the tunic, so the picture puts it on.
         <Traveler

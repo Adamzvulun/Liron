@@ -50,13 +50,17 @@
   height: 64px;
 }
 
-/* Furniture, in a small picture of the room (#443). */
+/* What is for your house, in a small picture of your room (#443, #1365). */
 .market__room {
   width: 80px;
   height: 60px;
   border: 2px solid var(--plank-edge);
-  background: var(--cream);
+  background: var(--ground); /* as under the corner room */
   border-radius: var(--radius-small);
+}
+
+.market__lost {
+  font-weight: 700;
 }
 
 .market__words {
@@ -471,8 +475,10 @@
 .tryon__room {
   width: 100%;
   aspect-ratio: 4 / 3;
+  position: relative;
   overflow: hidden;
   border: 2px solid var(--plank-edge);
+  background: var(--ground);
   border-radius: var(--radius-small);
 }
 
@@ -482,11 +488,32 @@
   height: 100%;
 }
 
-/* The same box while the picture is on its way. */
-.tryon--wait {
+/* Over the room's picture until it is whole. */
+.tryon__room > .place-wait {
+  position: absolute;
+  inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+}
+
+.tryon__unread {
+  text-align: center;
+}
+
+/* The same box while the picture is on its way, or couldn’t come. */
+.tryon--wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Large text makes the box taller rather than cutting its button off. */
+.tryon--wait.tryon__room {
+  overflow: visible;
 }
 
 .tryon__mirror.wardrobe__mirror.tryon--wait {
@@ -503,7 +530,7 @@
   .dialog__board:has(.tryon) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: 1fr repeat(4, auto) 1fr;
+    grid-template-rows: 1fr repeat(5, auto) 1fr;
     column-gap: var(--space-4);
     width: min(100%, 44rem);
   }
@@ -531,12 +558,16 @@
     grid-row: 3;
   }
 
-  .dialog__board:has(.tryon) > .tryon__promise {
+  .dialog__board:has(.tryon) > .tryon__unread {
     grid-row: 4;
   }
 
-  .dialog__board:has(.tryon) > .dialog__foot {
+  .dialog__board:has(.tryon) > .tryon__promise {
     grid-row: 5;
+  }
+
+  .dialog__board:has(.tryon) > .dialog__foot {
+    grid-row: 6;
   }
 
   .tryon__mirror.wardrobe__mirror {
