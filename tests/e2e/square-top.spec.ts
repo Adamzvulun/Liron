@@ -427,6 +427,19 @@ for (const size of [null, [740, 360], [195, 332]] as const) {
   });
 }
 
+test('the message opens and closes with two presses of Enter', async ({ page }) => {
+  await player(page);
+  await announce(page, LETTER);
+  await page.goto('/');
+  await settled(page);
+  await message(page)
+    .getByRole('button', { name: /^More\b/ })
+    .press('Enter');
+  await expect(message(page).getByRole('button', { name: /^Close\b/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(message(page)).toHaveCount(0);
+});
+
 test('at 195x332 every purse item is whole, and the message starts under the purse', async ({
   page,
 }) => {
