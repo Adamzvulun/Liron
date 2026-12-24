@@ -90,13 +90,13 @@ const faults = (page: Page) =>
         right: Math.max(...parts.map((r) => r.right)),
         bottom: Math.max(...parts.map((r) => r.bottom)),
       };
-      // Words: the name at 14 px; the Arabic line is drawn 21 to the name's 27 (rule 1).
+      // Words: the name at 14 px, the Arabic line at 12 (rule 1).
       const texts = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
       for (let t = texts.nextNode(); t; t = texts.nextNode()) {
         const el = t.parentElement as HTMLElement;
         if (!t.textContent?.trim() || el.closest('.visually-hidden, .city__new')) continue;
         const size = px(el) * zoom(s);
-        if (size < (el.lang === 'ar' ? 10.8 : 13.9)) {
+        if (size < (el.lang === 'ar' ? 11.99 : 13.9)) {
           out.push(`${what}: “${t.textContent}” is ${size.toFixed(1)} px`);
         }
       }
@@ -557,6 +557,19 @@ test('a keyboard sees where a cut sign is', async ({ page }) => {
   // Dragged off again, with the focus still on it: it shows, cut as it is.
   await cut();
   await expect(sign(page, 'market')).toBeVisible();
+});
+
+test('a friend in focus wears the ring Nour wears', async ({ page }) => {
+  await player(page, {}, { fellowship: { friends: FRIENDS.slice(0, 1) } });
+  await page.goto('/');
+  await settled(page);
+  const friend = page.locator('a.city__friend');
+  await expect(friend).toBeVisible();
+  // A key first, so that the browser draws the focus.
+  await page.keyboard.press('Shift');
+  await friend.focus();
+  await expect(friend).toHaveCSS('outline', 'rgb(36, 22, 14) solid 3px');
+  await expect(friend).toHaveCSS('box-shadow', 'rgb(255, 211, 107) 0px 0px 0px 8px');
 });
 
 /** Who gets the “New” mark on each sign (guide/introductions.ts, in its order). */

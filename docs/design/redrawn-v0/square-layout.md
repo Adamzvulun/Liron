@@ -37,7 +37,7 @@ On a computer k is always 1, so the signs simply belong to the picture. On phone
 | Market, small set | 1490, 960 | +52 | +32 |
 
 - The House's sign stands at 924, not 932: a sign is 124 high, and at 118 apart the Notice Board's badge covered the foot of the House's post.
-- At the smallest size, where a name is 14 px, the Arabic line is about 10.9 px. Accepted: the name beside it says the same.
+- The Arabic line is 23.2, not the 21 first drawn: where a name is 14 px on the screen, it is 12 (#1013).
 - The Tower and the Caravanserai grow from one point on a computer, and 12 apart upright, so they never touch.
 - Upright, the Tower's and the House's signs stand close enough (558 across) that both are whole at the west stop on tall phones. On windows narrower in shape than 360 × 800 the House's may hide there: the dock names it. Sideways the House stays at −101: further right it meets the bar.
 - In the small set the Notice Board's sign stands behind its board instead of beside it: beside it are the bar, the house's sign and the free plot.

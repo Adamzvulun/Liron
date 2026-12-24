@@ -1057,11 +1057,15 @@ for (const [name, path, state] of READABLE)
     }
   });
 
-/** The two on the square set under 12 px on purpose (docs/design/redrawn-v0/square-layout.md). */
-const SQUARE_FLOORS = [
-  ['.city__friend-name', 11], // rule 2: no larger, or neighbors' names meet on a phone
-  ['.city__plaque-sub', 10.8], // rule 1: the Arabic line; the name over it says the same
-] as const;
+/** Friends' names may be 11 px: the minimum of rule 2 in docs/design/redrawn-v0/square-layout.md,
+ * and what a small phone draws. */
+const SQUARE_FLOORS = [['.city__friend-name', 11]] as const;
+/** As useStage.ts has it: there the dock stands in for the Quests button. */
+const upright = (width: number, height: number) => width < 900 && height > width;
+const frames = (page: Page) =>
+  page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
 
 // Far along both roads, with every spot on the square taken by a friend.
 test('no text on the square is drawn under 12 px at any size (#1013)', async ({ page }) => {
@@ -1084,21 +1088,44 @@ test('no text on the square is drawn under 12 px at any size (#1013)', async ({ 
   await page.evaluate(() => document.fonts.ready);
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
-    await page.evaluate(
-      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-    );
+    await frames(page);
     // A phone held sideways seats only the back four.
     await expect(page.locator('.city__friend-name')).toHaveCount(height <= 500 ? 4 : 8);
     expect.soft(await small(page, [...SQUARE_FLOORS]), `${width}×${height}`).toEqual([]);
     // The Quests list, behind its button on a computer.
     const quests = page.getByRole('button', { name: /\d quests?$/ });
-    if (await quests.isVisible()) {
+    await expect(quests).toBeVisible({ visible: !upright(width, height) });
+    if (!upright(width, height)) {
       await quests.click();
       await expect(page.getByRole('heading', { name: 'Quests' })).toBeVisible();
       expect.soft(await small(page, [...SQUARE_FLOORS]), `${width}×${height}, quests`).toEqual([]);
       await page.keyboard.press('Escape');
       await expect(quests).toHaveAttribute('aria-expanded', 'false');
     }
+  }
+});
+
+// A new player, whom Nour is still showing around: the “New” mark is on a sign and on the dock.
+test('the New mark on the square is drawn at 12 px at least at any size (#1013)', async ({
+  page,
+}) => {
+  await player(page, {}, { guideSeen: ['welcome'] });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Got it' }).click();
+  const sign = page.locator('.city__plaque:has(.city__new)');
+  await expect(sign).toHaveCount(1);
+  await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await frames(page);
+    // Upright, a sign out of the view hides.
+    await sign.evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
+    await expect(sign.locator('.city__new')).toBeVisible();
+    await expect(page.locator('.city__dockitem .city__new')).toBeVisible({
+      visible: upright(width, height),
+    });
+    expect.soft(await small(page, [...SQUARE_FLOORS]), `${width}×${height}`).toEqual([]);
   }
 });
 

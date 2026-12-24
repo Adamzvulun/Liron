@@ -11,6 +11,7 @@ import {
   nameScale,
   SIGN_SPOTS,
   UPRIGHT_SIGN_SPOTS,
+  markScale,
   signScale,
 } from './layout.ts';
 
@@ -133,6 +134,11 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     expect(27 * 0.3 * signScale(0.3)).toBeCloseTo(14);
     expect(nameScale(1)).toBe(1);
     expect(18 * 0.3 * nameScale(0.3)).toBeCloseTo(11);
+  });
+
+  it('grows the New mark only to keep it at 12 px on a sign', () => {
+    expect(markScale?.(1)).toBe(1);
+    expect(16 * 0.3 * signScale(0.3) * markScale?.(0.3)).toBeCloseTo(12);
   });
 
   it('holds the table’s anchors', () => {

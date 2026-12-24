@@ -732,3 +732,22 @@ test('the New mark’s lower edge is clear of the plate behind its letters (#129
   });
   expect(past).toBeLessThanOrEqual(0);
 });
+
+// #1013: the Arabic line grew, and the plate behind its letters rose into the name over it.
+test('on a sign, the Arabic line’s plate stays under the name', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/');
+  const line = page.locator('.city__plaque-sub');
+  await expect(line).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+  // Where the plate starts, as a share of the name's letters' box: 0.68 before, 0.63 once it
+  // cut the foot of the name.
+  const starts = await line.evaluate((sub) => {
+    const letters = document.createRange();
+    letters.selectNodeContents(sub.parentElement?.firstChild as Node);
+    const name = letters.getBoundingClientRect();
+    letters.selectNodeContents(sub);
+    return (letters.getBoundingClientRect().top - name.top) / name.height;
+  });
+  expect(starts).toBeGreaterThanOrEqual(0.66);
+});
