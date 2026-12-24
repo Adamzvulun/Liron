@@ -120,7 +120,7 @@ test.describe('Skill ratings beside the rank (#180)', () => {
   test('the tower shows the receive rating beside the rank', async ({ page }) => {
     await signedIn(page, [], [], { unlocked: 5 }, [], { ratings: { morse: { receive: 1240 } } });
     await page.goto('/signal-tower');
-    const guild = page.getByLabel('Your standing in the guild').filter({ visible: true }).first();
-    await expect(guild.getByText('1,240')).toBeVisible();
+    await page.getByRole('button', { name: /^Your rank:/ }).click();
+    await expect(page.getByRole('dialog').getByText('1,240')).toBeVisible();
   });
 });

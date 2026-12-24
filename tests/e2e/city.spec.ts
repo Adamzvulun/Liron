@@ -1,6 +1,17 @@
 import AxeBuilder from '@axe-core/playwright';
+import places from '../../src/assets/places/places.json' with { type: 'json' };
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { signedIn } from './fake-supabase.ts';
+import { CONTRACTS, signedIn, TODAY } from './fake-supabase.ts';
+
+const PLACES = [
+  ['arena', '/arena'],
+  ['tower', '/signal-tower'],
+  ['caravanserai', '/caravanserai'],
+  ['board', '/notice-board'],
+  ['house', '/house'],
+  ['market', '/market'],
+] as const;
 
 test.describe('the city square (#24)', () => {
   test('shows every place with its plaque, and your character', async ({ page }) => {
@@ -46,18 +57,266 @@ test.describe('the city square (#24)', () => {
     }
   });
 
-  test('ambient animations stop when the system asks for reduced motion', async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name === 'phone', 'a touch screen keeps the square still anyway');
+  // Signs, names and places must not depend on the picture arriving (ADR 0071).
+  for (const picture of ['there', 'blocked'] as const) {
+    test(`every place opens, by tap or click and by keyboard, with the picture ${picture}`, async ({
+      page,
+    }, info) => {
+      test.slow();
+      await signedIn(page);
+      if (picture === 'blocked') await page.route('**/*.avif', (route) => route.abort());
+      await page.emulateMedia({ reducedMotion: 'reduce' }); // no walk to the door
+      await page.goto('/');
+      const touch = info.project.name === 'phone';
+      for (const [id, path] of PLACES) {
+        await page.getByText('Adam', { exact: true }).waitFor();
+        const place = page.locator(`a.city__place--${id}`);
+        // On its building, not on its sign: where the outline says it is.
+        const at = await place.evaluate((link) => {
+          link.scrollIntoView({ block: 'nearest', inline: 'center' });
+          const r = link.getBoundingClientRect();
+          for (let row = 1; row < 20; row++)
+            for (let col = 1; col < 20; col++) {
+              const x = r.left + (r.width * col) / 20;
+              const y = r.top + (r.height * row) / 20;
+              const hit = document.elementFromPoint(x, y);
+              if (hit?.tagName === 'polygon' && link.contains(hit)) return { x, y };
+            }
+          return null;
+        });
+        if (!at) throw new Error(`no building to press for ${id}`);
+        if (touch) await page.touchscreen.tap(at.x, at.y);
+        else await page.mouse.click(at.x, at.y);
+        await expect(page).toHaveURL(new RegExp(`${path}$`));
+        await page.goBack();
+        await place.focus();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(new RegExp(`${path}$`));
+        await page.goBack();
+      }
+    });
+  }
+
+  // Outlines overlap signs (the Tower's covers the Arena's right edge): the sign must win.
+  test('every sign opens its own place, out to its corners', async ({ page }) => {
     await signedIn(page);
     await page.goto('/');
-    const smoke = page.locator('.city .wm-smoke').first();
-    expect(await smoke.evaluate((el) => getComputedStyle(el).animationName)).toBe('wm-smoke');
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    expect(await smoke.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-    // Still, a piece needs no layer of its own.
-    expect(await smoke.evaluate((el) => getComputedStyle(el).willChange)).toBe('auto');
+    await page.getByText('Adam', { exact: true }).waitFor();
+    for (const [id] of PLACES) {
+      const wrong = await page.locator(`a.city__place--${id}`).evaluate((link) => {
+        const sign = link.querySelector('h2') as HTMLElement;
+        sign.scrollIntoView({ block: 'nearest', inline: 'center' });
+        const r = sign.getBoundingClientRect();
+        const at = [
+          [r.left + 3, r.top + 3],
+          [r.right - 3, r.top + 3],
+          [r.left + 3, r.bottom - 3],
+          [r.right - 3, r.bottom - 3],
+        ];
+        return at.filter(([x = 0, y = 0]) => !link.contains(document.elementFromPoint(x, y)));
+      });
+      expect(wrong, id).toEqual([]);
+    }
+  });
+
+  test('Tab visits the places in the dock’s order, after the Arena', async ({ page }, info) => {
+    test.skip(info.project.name === 'phone', 'no keyboard on the phone');
+    await signedIn(page);
+    await page.goto('/');
+    await page.getByText('Adam', { exact: true }).waitFor();
+    await page.locator('a.city__place--arena').focus();
+    const visited = ['/arena'];
+    for (let i = 1; i < PLACES.length; i++) {
+      await page.keyboard.press('Tab');
+      visited.push((await page.evaluate(() => document.activeElement?.getAttribute('href'))) ?? '');
+    }
+    expect(visited).toEqual(PLACES.map(([, path]) => path));
+  });
+
+  // After a step the guild's windows light (task 4.6), with a fade only where one is wanted.
+  for (const motion of ['no-preference', 'reduce'] as const) {
+    test(`a road step lights the tower’s windows, motion ${motion}`, async ({ page }, info) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      // The fake answers from this object each time it is asked.
+      const morse = { unlocked: 3, runs: 2 };
+      await signedIn(page, [], [], morse, [], {
+        guideSeen: ['welcome', 'intro:board', 'intro:tower', 'intro:house', 'intro:market'],
+      });
+      // A slow line: the cut-out arrives when the test says.
+      let arrive = () => {};
+      const held = new Promise<void>((done) => (arrive = done));
+      await page.route('**/square-lit-tower*.avif', async (route) => {
+        await held;
+        await route.fallback();
+      });
+      // The lamps go out after 2 s: the clock is held so a slow runner can look at them.
+      await page.clock.install();
+      await page.goto('/');
+      const nextStep = page.getByRole('navigation', {
+        name: 'Next on your road',
+        includeHidden: true,
+      });
+      await expect(nextStep).toBeAttached();
+      await page.locator('a.city__place--tower').focus();
+      await page.keyboard.press('Enter');
+      const back = page.getByRole('link', { name: '← Square', exact: true });
+      await back.waitFor();
+      morse.unlocked = 4;
+      await page.clock.pauseAt(Date.now() + 60_000);
+      await back.click();
+
+      const lit = page.locator('a.city__place--tower .city__lit');
+      await expect(async () => {
+        await page.clock.runFor(100);
+        await expect(lit).toBeAttached({ timeout: 100 });
+      }).toPass();
+      // Nothing to fade yet, so the fade hasn't started.
+      await expect(lit).toHaveCSS('animation-name', 'none');
+      arrive();
+      const fades = motion === 'no-preference' && info.project.name !== 'phone';
+      await expect(lit).toHaveClass(/city__lit--in/);
+      await expect(lit).toHaveCSS('animation-name', fades ? 'city-lit' : 'none');
+      await expect(lit).toBeVisible();
+      const stage = await page.locator('.city__stage').boundingBox();
+      const box = await lit.boundingBox();
+      if (!stage || !box) throw new Error('no lit window');
+      const k = stage.width / 1920;
+      const { x, y, width, height } = places.square.stage.places.tower.lit;
+      for (const [got, want] of [
+        [box.x, stage.x + x * k],
+        [box.y, stage.y + y * k],
+        [box.width, width * k],
+        [box.height, height * k],
+      ] as const)
+        expect(Math.abs(got - want)).toBeLessThan(1);
+    });
+  }
+
+  // Back from the tower with a step done, the clock held. `readAgain` then has the roads read once
+  // more, as when a contract is paid: a read the test can see, because Morse drops out of it.
+  async function backAfterAStep(page: Page) {
+    const morse = { unlocked: 3, runs: 2 };
+    await signedIn(page, [], [], morse);
+    let pay = () => {};
+    const paid = new Promise<void>((done) => (pay = done));
+    let after = false;
+    let lost = false;
+    await page.route('**/rest/v1/rpc/todays_contracts', async (route) => {
+      if (!after) return route.fallback();
+      await paid;
+      const contracts = CONTRACTS.map((c) => ({
+        ...c,
+        kind: undefined,
+        progress: c.subject === 'morse' ? c.target : 0,
+        paid: c.subject === 'morse',
+      }));
+      await route.fulfill({ json: { day: TODAY.day, contracts, paid_now: [], gold: 0 } });
+    });
+    await page.route('**/rest/v1/subject_progress?*subject_id=eq.morse*', (route) =>
+      lost ? route.fulfill({ status: 400, json: {} }) : route.fallback(),
+    );
+    await page.clock.install();
+    await page.goto('/');
+    const roads = page.getByRole('navigation', { name: 'Next on your road', includeHidden: true });
+    await expect(roads).toContainText('Signal Tower: ');
+    const before = (await roads.textContent()) ?? '';
+    await page.locator('a.city__place--tower').focus();
+    await page.keyboard.press('Enter');
+    const back = page.getByRole('link', { name: '← Square', exact: true });
+    await back.waitFor();
+    morse.unlocked = 4;
+    await page.clock.pauseAt(Date.now() + 60_000);
+    after = true;
+    await back.click();
+    await expect(roads).not.toHaveText(before); // the step is in: Morse invites to the next one
+    return {
+      lit: page.locator('a.city__place--tower .city__lit'),
+      readAgain: async () => {
+        lost = true;
+        pay();
+        await expect(roads).not.toContainText('Signal Tower: ');
+      },
+    };
+  }
+
+  // The lamps' timers are on the held clock: step it until they have done their work.
+  const tick = (page: Page, check: () => Promise<void>) =>
+    expect(async () => {
+      await page.clock.runFor(500);
+      await check();
+    }).toPass({ timeout: 10_000 });
+
+  test('the windows light even if the roads are read again first, and leaving puts them out', async ({
+    page,
+  }) => {
+    const { lit, readAgain } = await backAfterAStep(page);
+    await readAgain();
+    await tick(page, () => expect(lit).toBeAttached({ timeout: 100 }));
+    // Out and back well within their 2 s: it is leaving that puts them out.
+    await page.locator('a.city__place--tower').focus();
+    await page.keyboard.press('Enter');
+    // Morse can't be read by now, so the tower shows its error page and that page's way back.
+    const back = page.getByRole('link', { name: 'Back to the square' });
+    // The hall needs the clock to move too, a little at a time.
+    await expect(async () => {
+      await page.clock.runFor(100);
+      await expect(back).toBeVisible({ timeout: 500 });
+    }).toPass();
+    await page.clock.runFor(100); // the lamps go out a moment after the hall is up
+    await back.click();
+    await expect(page.locator('a.city__place--tower')).toBeAttached();
+    await expect(lit).not.toBeAttached();
+  });
+
+  test('lit windows still go out after the roads are read again', async ({ page }) => {
+    const { lit, readAgain } = await backAfterAStep(page);
+    await tick(page, () => expect(lit).toBeAttached({ timeout: 100 }));
+    await readAgain();
+    await tick(page, () => expect(lit).not.toBeAttached({ timeout: 100 }));
+  });
+
+  test('a place under the mouse or in focus shows it on its sign, and stays still', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === 'phone', 'no mouse or keyboard on the phone');
+    await signedIn(page);
+    await page.goto('/');
+    const tower = page.locator('a.city__place--tower');
+    const sign = tower.locator('.city__plaque');
+    await expect(sign).toHaveCSS('outline-style', 'none');
+    await sign.hover();
+    await expect(sign).toHaveCSS('outline-style', 'solid');
+    await expect(tower).toHaveCSS('transform', 'none');
+    await page.mouse.move(2, 2);
+    await tower.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(sign).toHaveCSS('outline-style', 'solid');
+
+    // Nour stands on the light plaza: lamplight alone can’t be seen there, so the sign’s ring.
+    const ring = (el: Element) => {
+      const { outlineColor, outlineWidth, boxShadow } = getComputedStyle(el);
+      return { outlineColor, outlineWidth, boxShadow };
+    };
+    const want = await sign.evaluate(ring);
+    const nour = page.locator('button.city__nour');
+    await nour.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(nour).toBeFocused();
+    expect(await nour.evaluate(ring)).toEqual(want);
+  });
+
+  test('the square’s picture is asked for once, and shows', async ({ page }) => {
+    await signedIn(page);
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      if (/square-(1920|2560)[^/]*\.avif/.test(r.url())) asked.push(r.url());
+    });
+    await page.goto('/');
+    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+    await page.getByText('Adam', { exact: true }).waitFor();
+    expect(asked).toHaveLength(1);
   });
 
   test('an upright phone fills the height, pans from the compass, and has a dock', async ({

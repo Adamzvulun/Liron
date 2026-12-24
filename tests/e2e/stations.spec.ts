@@ -1,6 +1,14 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { deckWord, lessonWord, pathWord, signedIn } from './fake-supabase.ts';
+import {
+  deckWord,
+  GREETINGS,
+  lessonWord,
+  listenForAudio,
+  pathWord,
+  played,
+  signedIn,
+} from './fake-supabase.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 
 // Inside a station on a computer the hall's title is one small line, so the work is on the first
@@ -101,12 +109,14 @@ for (const width of [412, 1280])
     }
   });
 
-/** At 320 and 412: nothing scrolls sideways or sticks out of its card, and no answer's word
-    spills or breaks. */
-async function fits(page: Page, step: string) {
+/** At 320 and 412: nothing scrolls sideways or sticks out of its card, and no word of an answer,
+    a title or a phrase spills or breaks. A title or a phrase may break at a hyphen (#1186), and so
+    may an answer that matches `hyphenates`. `about` keeps only the faults it matches. */
+async function fits(page: Page, step: string, about = /./, hyphenates = ':not(*)') {
   for (const width of [412, 320]) {
     await page.setViewportSize({ width, height: 839 });
-    const faults = await page.evaluate(() => {
+    await page.evaluate(() => document.fonts.ready);
+    const faults = await page.evaluate((hyphenates) => {
       const found: string[] = [];
       const over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
       if (over > 0) {
@@ -125,21 +135,29 @@ async function fits(page: Page, step: string) {
       }
       for (const label of document.querySelectorAll('.lesson__bar-pct'))
         if (label.scrollWidth > label.clientWidth) found.push(`spills: ${label.textContent}`);
-      for (const button of document.querySelectorAll('[class*="__choice"]:is(button)')) {
-        if (button.scrollWidth > button.clientWidth) found.push(`spills: ${button.textContent}`);
-        const texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      for (const box of document.querySelectorAll(
+        '[class*="__choice"]:is(button), .lesson__title, .lesson__subtitle, .arabic__phrase > :not(button), .arabic__word',
+      )) {
+        if (box.scrollWidth > box.clientWidth) found.push(`spills: ${box.textContent}`);
+        const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
         for (let node = texts.nextNode(); node; node = texts.nextNode())
           for (const word of (node.textContent ?? '').matchAll(/[^\s-]+/g)) {
             const range = document.createRange();
             range.setStart(node, word.index);
             range.setEnd(node, word.index + word[0].length);
-            const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
-            if (lines.size > 1) found.push(`broken word: ${word[0]}`);
+            const rects = [...range.getClientRects()];
+            const lines = new Set(rects.map((r) => Math.round(r.top))).size;
+            // A hyphen the browser draws has a box of its own: one box a line is a bare cut.
+            // Any other answer's word may not be cut even at a hyphen (#997).
+            const whole = box.matches('button') && !box.matches(hyphenates);
+            if (lines > 1 && (whole || rects.length === lines))
+              found.push(`broken word: ${word[0]}`);
           }
       }
       return found;
-    });
-    expect.soft(faults, `${step} at ${width}`).toEqual([]);
+    }, hyphenates);
+    const kept = faults.filter((fault) => about.test(fault));
+    expect.soft(kept, `${step} at ${width}`).toEqual([]);
   }
 }
 
@@ -281,6 +299,266 @@ test('Recognition’s start fits at 200% text (#997)', async ({ page }) => {
   await fits(page, 'recognition start');
 });
 
+// The first set asks all 15 of its phrases, so our own longest ones are certain to come.
+test('the coffee corner’s long phrases fit at 200% text (#1186)', async ({ page }) => {
+  test.setTimeout(90_000);
+  // One of the deck's ten is a wide word (#1208).
+  const rows = GREETINGS.map((row, i) =>
+    i === 0 ? { ...row, data: { ...row.data, arabic: 'المايْكْروْويْف' } } : row,
+  );
+  await signedIn(page, [], [], { phraseSet: 1 }, rows);
+  await page.goto('/caravanserai?open=phrases');
+  await page.getByRole('button', { name: 'Meet the phrases' }).click();
+  await doubled(page);
+  for (let i = 1; i <= 15; i++) {
+    await expect(page.getByText(`Meet a phrase · ${i} of 15`)).toBeVisible();
+    await fits(page, `meet ${i}`);
+    await page.getByRole('button', { name: i < 15 ? 'Next' : 'Start practice' }).click();
+  }
+  const answered = page.locator('.arabic__feedback .arabic__phrase-meaning');
+  const seen: string[] = [];
+  for (let i = 1; i <= 15; i++) {
+    await expect(page.getByText(`Understand · ${i} of 15`)).toBeVisible();
+    await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
+    await expect(answered).toBeVisible();
+    const meaning = (await answered.textContent()) ?? '';
+    seen.push(meaning);
+    // A meaning to pick is set to hyphenate.
+    await fits(page, `answer ${i}: ${meaning}`, /./, '.is-meanings button');
+    // The answered box is no wider than the card holds (#1208): `fits` sees only past its padding.
+    const over = await page.locator('.arabic__feedback').evaluate((el) => {
+      const card = el.closest('.lesson__card') as HTMLElement;
+      const { paddingLeft, paddingRight } = getComputedStyle(card);
+      const room = card.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+      return el.getBoundingClientRect().width - room;
+    });
+    expect.soft(over, `answer ${i}: ${meaning}, wider than its card`).toBeLessThanOrEqual(1);
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  await expect(page.getByText('Say it · 1 of 15')).toBeVisible();
+  expect(seen).toContain('Goodbye (to a woman)');
+  expect(seen).toContain('And upon you peace (the reply)');
+});
+
+// The answered card is as wide as what it holds, so the Arabic must still count there (#1208).
+test('an answered phrase keeps its size and its one line at the usual text size (#1208)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await listenForAudio(page);
+  await page.setViewportSize({ width: 412, height: 839 });
+  await signedIn(page, [], [], { phraseSet: 1 }, GREETINGS);
+  await page.goto('/caravanserai?open=phrases');
+  await page.getByRole('button', { name: 'Meet the phrases' }).click();
+  const plays = async () => (await played(page)).length;
+  /** The recording of the phrase on screen: asked again, so the newest one is its own. */
+  const heard = async (button: string) => {
+    const before = await plays();
+    await page.getByRole('button', { name: button }).click();
+    await expect.poll(plays).toBeGreaterThan(before);
+    return (await played(page)).at(-1) ?? '';
+  };
+  // The deck's ten, by recording, with the meaning the app gives each.
+  const deck = new Set(GREETINGS.map((row) => (row.media[0] as { path: string }).path));
+  const meanings = new Map<string, string>();
+  for (let i = 1; i <= 15; i++) {
+    await expect(page.getByText(`Meet a phrase · ${i} of 15`)).toBeVisible();
+    const path = await heard('Play the phrase');
+    if (deck.has(path))
+      meanings.set(path, (await page.locator('.arabic__phrase-meaning').textContent()) ?? '');
+    await page.getByRole('button', { name: i < 15 ? 'Next' : 'Start practice' }).click();
+  }
+  const checked: string[] = [];
+  const faults: string[] = [];
+  for (let i = 1; i <= 15; i++) {
+    await expect(page.getByText(`Understand · ${i} of 15`)).toBeVisible();
+    // The right meaning, so no long line widens the card.
+    const meaning = meanings.get(await heard('▶ Play it again'));
+    const choices = page.getByRole('group', { name: 'Choices' });
+    if (meaning) await choices.getByRole('button', { name: meaning, exact: true }).click();
+    else await choices.getByRole('button').first().click();
+    // The line itself: the old code has nothing inside it.
+    const arabic = page.locator('.arabic__feedback .arabic__phrase-ar');
+    await expect(arabic).toBeVisible();
+    if (meaning) {
+      await expect(page.getByText('Right!', { exact: true })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const [size, lines] = await arabic.evaluate((el) => {
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        const tops = [...words.getClientRects()].map((r) => Math.round(r.top));
+        const text = el.firstElementChild ?? el;
+        return [getComputedStyle(text).fontSize, new Set(tops).size];
+      });
+      if (size !== '34px' || lines !== 1) faults.push(`${meaning}: ${size}, ${lines} lines`);
+      checked.push(meaning);
+    }
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  expect(checked).toHaveLength(GREETINGS.length);
+  expect(faults).toEqual([]);
+});
+
+// The letter lessons' big word, in the storyteller's round, which asks from every letter.
+test('a wide word to read stays in its card at 200% text (#1208)', async ({ page }) => {
+  // Wide letters in short words: the Hebrew answers stay narrow, so only the word is measured.
+  const rows = ['شششش', 'سسسس', 'صصصص', 'ضضضض', 'شسشس', 'سشسش'].map((w, i) =>
+    lessonWord(i + 1, w, `word ${i}`),
+  );
+  await page.setViewportSize({ width: 320, height: 839 });
+  await signedIn(page, [], [], guestState, rows);
+  await page.goto('/caravanserai?open=read');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  const word = page.locator('.arabic__word');
+  await expect(word).toBeVisible();
+  await doubled(page);
+  await page.evaluate(() => document.fonts.ready);
+  // How far its letters reach past the lesson, on either side: a card can grow past it.
+  const out = await word.evaluate((el) => {
+    const letters = document.createRange();
+    letters.selectNodeContents(el);
+    const at = letters.getBoundingClientRect();
+    const card = (el.closest('.lesson') as Element).getBoundingClientRect();
+    return Math.max(0, Math.round(card.left - at.left), Math.round(at.right - card.right));
+  });
+  expect(out).toBe(0);
+});
+
+// The widest words of the lexicon (content/arabic/maknuune-words.json) in the app's Arabic font,
+// and the widest one our own lines write, standing in for a longer word of the private deck.
+const WIDE = ['فَلَسْطِينِي', 'مُسْتَشْفَى', 'المايْكْروْويْف', 'مُوسِيقَى', 'شَخْصِيِّة', 'مُسَاعَدِة', 'مُسْتَقْبَل', 'مَوْضُوع'];
+
+test('the widest words fit as the big word and as answers at 200% text (#1208)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const rows = wordRows.map((row, i) => ({
+    ...row,
+    data: { ...row.data, arabic: WIDE[i] ?? '' },
+  }));
+  const state = { ...guestState, words: { chapter: 1, cards: ['grammar:no-is'] } };
+  // A session is shuffled by the clock: this time has the widest word among the answers.
+  await page.clock.setFixedTime(new Date('2026-12-23T10:00:01Z'));
+  await signedIn(page, [], [], state, rows);
+  await page.goto('/caravanserai?open=words');
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  // At the usual text size nothing shrinks: 34 px (--arabic-phrase).
+  const big = page
+    .locator('.arabic__phrase-ar')
+    .getByText(/\S/)
+    .or(page.locator('.arabic__phrase-ar'));
+  await expect(big.last()).toHaveCSS('font-size', '34px');
+  await doubled(page);
+  const seen = new Set<string>();
+  const answers = new Set<string>();
+  const next = page.getByRole('button', { name: /^(Next word|Practice|Next)$/ });
+  const choices = page.getByRole('group', { name: 'Choices' });
+  const done = page.getByRole('button', { name: 'Another session' });
+  for (let i = 1; i <= 40; i++) {
+    await expect(next.or(choices.getByRole('button').first()).or(done).first()).toBeVisible();
+    await fits(page, `step ${i}`);
+    if (await done.isVisible()) break;
+    if (await next.isVisible()) await next.click();
+    else {
+      seen.add((await page.locator('.lesson__kicker').textContent())?.split(' ')[0] ?? '');
+      for (const word of await choices.getByRole('button').allTextContents()) answers.add(word);
+      await choices.getByRole('button').first().click();
+    }
+  }
+  await expect(done).toBeVisible();
+  expect([...seen]).toEqual(expect.arrayContaining(['Read', 'Recall']));
+  expect([...answers]).toEqual(expect.arrayContaining(WIDE.slice(2, 3)));
+});
+
+const morseDone = { unlocked: 24, met: [...'KMURESNAPTLWI.JZ=FOY,VG5'], trials: [1, 2] };
+for (const [hall, state, rows, stations] of [
+  [
+    'caravanserai',
+    {
+      ...guestState,
+      ranks: ['guest', 'storyteller'],
+      words: { chapter: 4, met: [], trials: [2, 3] },
+      chat: { hebrew: false },
+    },
+    [...wordRows, sentence, ...GREETINGS, ...pairs],
+    [
+      ['listen', 'Which letter?'],
+      ['read', 'Short words'],
+      ['phrases', 'At the door'],
+      ['words', 'At the table'],
+      ['regular', 'The Clockmender’s Count'],
+      ['echo', 'ḥ or h'],
+      ['chat', 'Who will you sit with?'],
+      ['gate', 'The Stranger at the Gate'],
+      ['trial', 'The Painted Sign'],
+    ],
+  ],
+  [
+    'signal-tower',
+    morseDone,
+    [],
+    [
+      ['koch', 'Practice your letters'],
+      ['recognition', 'Instant Recognition'],
+      ['sending', 'Send with your own hand'],
+      ['lamp', 'The Lamp Signal'],
+      ['words', 'The Codebook'],
+      ['watch', 'The Night Watch'],
+      ['radio', 'The Radio Room'],
+      ['far', 'The Far Station'],
+      ['wire', 'Key to a friend'],
+      ['beacon', 'Forty Winters'],
+      ['trial', 'The Keeper of the Lens'],
+    ],
+  ],
+] as const)
+  test(`no station’s title in the ${hall} is cut at 200% text (#1186)`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await signedIn(page, [], [], state, [...rows]);
+    for (const [open, title] of stations) {
+      await page.goto(`/${hall}?open=${open}`);
+      await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+      await doubled(page);
+      await fits(page, open, /^(broken word|spills)/);
+    }
+  });
+
+/** Where each letter key stands: how far its middle is from its card's, and how wide it is. */
+async function keysFromMiddle(page: Page, card: string) {
+  const keys = page.getByLabel('Letter keys').getByRole('button');
+  await expect(keys).toHaveText(['K', 'M']);
+  const own = await page.locator(card).boundingBox();
+  return Promise.all(
+    (await keys.all()).map(async (key) => {
+      const at = await key.boundingBox();
+      if (!own || !at) throw new Error('no keys');
+      return [at.x + at.width / 2 - (own.x + own.width / 2), at.width] as const;
+    }),
+  );
+}
+
+for (const width of [412, 1280])
+  test(`Recognition’s keys stand as Koch’s do at ${width} px (#1186)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 839 });
+    // Both letters met already: Begin goes straight to the run and its keys.
+    await signedIn(page, [], [], { met: ['K', 'M'] });
+    await page.goto('/signal-tower?open=koch&run=short');
+    await page.getByRole('button', { name: 'Begin' }).click();
+    const koch = await keysFromMiddle(page, '.lesson__copy');
+    await page.goto('/signal-tower?open=recognition');
+    await page.getByRole('button', { name: 'Start round' }).click();
+    const own = await keysFromMiddle(page, '.ir__stage');
+    koch.forEach(([from, wide], i) => {
+      const [at, size] = own[i] ?? [0, 0];
+      expect
+        .soft(Math.abs(at - from), `${'KM'[i]}: ${at} from the middle, Koch’s ${from}`)
+        .toBeLessThanOrEqual(2);
+      expect
+        .soft(Math.abs(size - wide), `${'KM'[i]}: ${size} wide, Koch’s ${wide}`)
+        .toBeLessThanOrEqual(2);
+    });
+  });
+
 test('the Koch keys stand in the middle of a computer’s screen (#997)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await signedIn(page, []);
@@ -400,3 +678,46 @@ test('the hall’s small title reads at 4.5 to 1 over every painting (#997)', as
       expect.soft(ratio, `${path} at ${width}×${height}`).toBeGreaterThanOrEqual(4.5);
     }
 });
+
+/** Words of a button that no line holds whole. */
+const cut = (page: Page, button: string) =>
+  page.locator(button).evaluateAll((all) =>
+    all.flatMap((box) => {
+      const found: string[] = [];
+      if (box.scrollWidth > box.clientWidth) found.push(`spills: ${box.textContent}`);
+      const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode())
+        for (const word of (node.textContent ?? '').matchAll(/[^\s-]+/g)) {
+          const range = document.createRange();
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1)
+            found.push(`broken word: ${word[0]}`);
+        }
+      return found;
+    }),
+  );
+
+for (const [name, open, state, button] of [
+  [
+    'the word path’s start',
+    'words',
+    { ...guestState, words: { chapter: 4, met: [], trials: [2, 3] } },
+    '.lesson__start .btn',
+  ],
+  [
+    'the chat’s regulars',
+    'chat',
+    { ...guestState, chat: { hebrew: false }, words: { chapter: 4, met: [], trials: [2, 3] } },
+    '.arabic__chat-who button',
+  ],
+] as const)
+  test(`${name} stay on the page at 200% text (#1186)`, async ({ page }) => {
+    await signedIn(page, [], [], state, [...wordRows, sentence]);
+    await page.goto(`/caravanserai?open=${open}`);
+    await expect(page.locator(button).filter({ hasText: 'Clockmender’s' })).toBeVisible();
+    await doubled(page);
+    await fits(page, open, /^(scrolls|out of)/);
+    await page.setViewportSize({ width: 320, height: 839 });
+    expect(await cut(page, button)).toEqual([]);
+  });

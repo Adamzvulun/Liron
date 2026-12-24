@@ -446,7 +446,7 @@ test('a failed save shows an alert, and a retry works', async ({ page }) => {
 // A JWT-shaped token: supabase-js reads the assurance level from the token's own claims.
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (aal: string) =>
-  `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ aal, sub: 'u', exp: 4102444800 })}.c2ln`;
+  `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ aal, sub: fakeSession().user.id, exp: 4102444800 })}.c2ln`;
 
 const atAal1 = async (page: import('@playwright/test').Page, factors: object[]) => {
   await asking(page, false);
@@ -797,6 +797,34 @@ test('a player’s page switches access off and deletes after the name is typed'
   // Back on the list, the deleted player is gone without a reload.
   await panel.getByRole('button', { name: 'Back to players' }).click();
   await expect(panel.getByText('No players yet.')).toBeVisible();
+});
+
+// The first page is painted under the sheet and follows it in the page, so it must wait (#1184).
+test('a first page that comes due under the keeper’s room waits for it to close', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], null, [], { firstPage: true });
+  for (const rpc of ['is_admin', 'admin_listed'])
+    await page.route(`**/rest/v1/rpc/${rpc}`, (route) => route.fulfill({ json: true }));
+  // The roads, which say the first page is due, answer only once the sheet is open.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/rest/v1/subject_progress*', async (route) => {
+    // One road's state; the player's own read, of every subject, goes on.
+    if (route.request().url().includes('subject_id=')) await held;
+    await route.fallback();
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Keeper’s room' }).click();
+  const close = page.getByRole('button', { name: 'Close the keeper’s room' });
+  await expect(close).toBeFocused();
+  answer();
+  await page.waitForLoadState('networkidle');
+  const first = page.getByRole('dialog', { name: 'Waymark' });
+  await expect(first).toHaveCount(0);
+  await expect(close).toBeFocused();
+  await close.click();
+  await expect(first.getByRole('link', { name: 'Climb the Signal Tower' })).toBeFocused();
 });
 
 // The keeper's room (#911, ADR 0067): a sheet over the city, opened from the purse.

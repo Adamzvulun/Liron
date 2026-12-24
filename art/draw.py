@@ -5,20 +5,29 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from ink import picture
-from lit import lit, gate_and_milestone, gate_and_lamps
+from lit import lit, gate_and_milestone, gate_and_lamps, light_spark_and_door, beacon_light
 
 ART=Path(__file__).resolve().parent; OUT=ART.parent/'src/assets/places'
 # a place's name in the app, and the function that builds it, in rooms.py unless OWN names another
 # script (the square is scene.py's)
-ROOMS=dict(court='court',common='common',ground='ground',lamp='lamp',house='house_room',market='market')
+ROOMS=dict(court='court',common='common',ground='ground',lamp='lamp',house='house_room',market='market',arena='stands',notices='notices',
+    radio='radio_room',beacon='beacon',
+    desk='listening_desk',**{'inn-table':'inn_table','stranger-table':'stranger_table'})
 # the rooms that have a script of their own; the rest are rooms.py's
-OWN=dict(court='inn_rooms.py',common='inn_rooms.py',ground='tower_rooms.py')
+OWN=dict(court='inn_rooms.py',common='inn_rooms.py',ground='tower_rooms.py',lamp='tower_rooms.py',market='market.py',arena='yards.py',notices='yards.py',
+    radio='radio.py',beacon='radio.py',
+    desk='close_ups.py',**{'inn-table':'close_ups.py','stranger-table':'close_ups.py'})
 # places drawn twice, as <room> and <room>_open, for what changes to be cut out of the difference
-CUTS=dict(court=gate_and_milestone,ground=gate_and_lamps)
+CUTS=dict(court=gate_and_milestone,ground=gate_and_lamps,lamp=light_spark_and_door,beacon=beacon_light)
+# a place shown whole on a card has sizes of its own; the rest are 1920 x 1080 and 780 x 1688
+SIZES={'beacon':(('w',1200,800),('p',640,800)),'stranger-table':(('w',1200,800),('p',640,640))}
 
-def scripts_hash():   # tests/places-pictures.test.ts does the same
-    h=hashlib.sha256()
-    for f in sorted(ART.glob('*.py')): h.update(f.name.encode()+b'\0'+f.read_bytes()+b'\0')
+PEOPLE=('beacon','stranger-table')   # places with people in them: their hash covers the people's scripts too
+
+def scripts_hash(place):   # tests/places-pictures.test.ts does the same
+    h=hashlib.sha256(); files=sorted(ART.glob('*.py'))
+    if place in PEOPLE: files+=[*sorted(ART.glob('people/*.py')),*sorted(ART.glob('people/pieces/_*.py')),ART/'people/pieces/shawl.py']
+    for f in files: h.update(f.relative_to(ART).as_posix().encode()+b'\0'+f.read_bytes()+b'\0')
     return h.hexdigest()
 
 def shoot(tmp,out,size,*command):
@@ -40,7 +49,7 @@ def draw(place,tmp,extra):
             file=f'square-lit-{name}.avif'; img.save(OUT/file,quality=60)
             extra['stage']['places'][name]['lit']=dict(file=file,**box)
     else:
-        for shape,w,h in(('w',1920,1080),('p',780,1688)):
+        for shape,w,h in SIZES.get(place,(('w',1920,1080),('p',780,1688))):
             k=ROOMS[place]; script=OWN.get(place,'rooms.py')
             def room(k):
                 exr,out=shoot(tmp,f'{k}-{shape}',f'{w}x{h}',script,k,shape)
@@ -61,7 +70,7 @@ def wares(tmp):
     for i in range(5): t=big.crop((i*w,0,(i+1)*w,big.height)); t.crop(t.getbbox()).save(ART/'out'/f'ware{i+1}.png')
 
 def main(place):
-    scripts=scripts_hash()   # before the render: an edit made during it must show
+    scripts=scripts_hash(place)   # before the render: an edit made during it must show
     with tempfile.TemporaryDirectory() as tmp:
         if place=='wares': return wares(tmp)
         OUT.mkdir(parents=True,exist_ok=True); pictures=[]; grounds=[]; extra={}

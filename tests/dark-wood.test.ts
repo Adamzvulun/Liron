@@ -10,7 +10,7 @@ const LIGHTEST = 0.4;
 
 /** What may stay light: the selectors a rule may have, per reason. */
 const MAY_BE_LIGHT: Record<string, RegExp> = {
-  'gold: what is next': /^\.(lesson__key--aux\.words__send:enabled|hall-switch__dot)$/,
+  'gold: what is next': /^\.(lesson__key--aux\.words__send:enabled|hall-switch__dot|dialog__go)$/,
   'a small light in a picture: a lamp, the brass knob':
     /^\.(lesson__lamp|lesson__gate \.is-lit|ir__lamp(\.is-(right|wrong))?|send__knob|send__keying|wire__state--\w+ \.wire__lamp)$/,
   'paper: the pad you write a letter on': /^\.arabic__pad$/,
@@ -18,7 +18,7 @@ const MAY_BE_LIGHT: Record<string, RegExp> = {
   'the keeper’s room, which no player sees': /^\.(admin|tool)(__|-)/,
   'the goal chosen, in the hourglass (#1041)': /^\.hud__goalchoice\[aria-pressed='true'\]$/,
   'the block that slides in a switch': /^\.settings__switch::after$/,
-  'the Guidebook (#975)': /^\.guidebook__/,
+  'paper: the Guidebook’s pages (#975)': /^\.guidebook__leaf$/,
   'the house’s room (#989)': /^\.(room__thing|room-cozy__ask|decorate__|notes(__|$))/,
   'paper pinned to a board': /^\.(notice-board \.hud__quest|notice-board__event|party-feed__slip)$/,
   'a brass pin, dot or rope':
@@ -26,7 +26,7 @@ const MAY_BE_LIGHT: Record<string, RegExp> = {
   'how full a meter is': /^\.hud__fill(--done)?$/,
   'the square’s small signs (#1041)': /^\.city__(new|friend)(?![a-z])/,
   'behind a face, a room or a color to pick':
-    /^\.(fellowship__face|market__room|wardrobe__swatch--teal)$/,
+    /^\.(guidebook__face|fellowship__face|market__room|wardrobe__swatch--teal)$/,
 };
 
 type Rgba = [r: number, g: number, b: number, alpha: number];
@@ -80,9 +80,15 @@ function luminance([r, g, b, alpha]: Rgba): number {
 
 const uncommented = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
+/** High contrast (#998) paints in the system's own colors, which only count inside its block. */
+const highContrast = (css: string) =>
+  css.replace(/@media \(forced-colors: active\) \{(?:[^{}]*\{[^{}]*\})*\s*\}/g, (block) =>
+    block.replace(/background: (?:Highlight|Canvas);/g, ''),
+  );
+
 /** The rules in a sheet with a light background: "selector: value". */
 function light(css: string): string[] {
-  const rules = uncommented(css).matchAll(/([^{}]+)\{([^{}]*)\}/g);
+  const rules = highContrast(uncommented(css)).matchAll(/([^{}]+)\{([^{}]*)\}/g);
   return [...rules].flatMap(([, selectors = '', body = '']) =>
     [...body.matchAll(/(?<![\w-])background(?:-color|-image)?\s*:\s*([^;]+)/g)]
       .map((m) => (m[1] ?? '').trim())
@@ -139,6 +145,12 @@ describe('dark wood', () => {
     for (const value of ['var(--plank)', '#43281a', 'none', 'rgb(255 255 255 / 12%)'])
       expect(light(`.card { background: ${value} }`), value).toEqual([]);
     expect(() => light('.card { background: wheat }')).toThrow('wheat');
+    const forced = (value: string) =>
+      light(`@media (forced-colors: active) { .a { background: ${value}; } }`);
+    expect(forced('Highlight')).toEqual([]);
+    expect(forced('#fff')).toHaveLength(1);
+    expect(() => light('.a { background: Highlight; }')).toThrow('Highlight');
+    expect(() => light('.a { background: Canvas; }')).toThrow('Canvas');
     expect(light('/* .a { background: #fff } */ .b { color: #fff }')).toEqual([]);
   });
 
@@ -150,6 +162,25 @@ describe('dark wood', () => {
       } catch (e) {
         expect.soft(e, file).toBeUndefined(); // a color `light` can't read: name the sheet, go on
       }
+    }
+  });
+
+  it('keeps red, and a guild’s color, off what is only a note (#999)', () => {
+    const all = sheets.map((file) => uncommented(readFileSync(file, 'utf8'))).join('\n');
+    const rules = [...all.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    for (const note of [
+      '.arabic__big',
+      '.arabic__bar span',
+      '.song__dots',
+      '.notice-board .hud__quest:hover .hud__questtext',
+      '.admin-card__av',
+      '.admin-need h2',
+    ]) {
+      const bodies = rules
+        .filter(([, selectors = '']) => selectors.split(',').some((s) => s.trim() === note))
+        .map(([, , body]) => body);
+      expect(bodies, note).not.toEqual([]);
+      expect(bodies.join(), note).not.toMatch(/--(red|coral|ember|guild-)|#8e2e35/);
     }
   });
 

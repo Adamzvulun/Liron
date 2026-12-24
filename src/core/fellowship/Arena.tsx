@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from '../Link.tsx';
-import { Button } from '../ui/Button.tsx';
+import type { ReactNode } from 'react';
+import { Button, ButtonLink } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
+import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { navigate } from '../router.ts';
 import { dayLabel } from './fellowship.ts';
 import {
@@ -12,8 +13,27 @@ import {
   takeOn,
   type Challenge,
   type ChallengeSource,
+  type RoundKind,
 } from './challenges.ts';
 import './arena.css';
+
+interface Records {
+  challenges: Challenge[];
+  friends: number;
+  rounds: Rounds;
+}
+
+/** A guild's answer for each kind of round: `locked` says what opens it, null when open. */
+export type Rounds = Partial<Record<RoundKind, { locked: string | null; place: string }>>;
+
+async function read(source: ChallengeSource, rounds: () => Promise<Rounds>): Promise<Records> {
+  const [challenges, friends] = await Promise.all([source.list(), source.friends()]);
+  // Asked only where it shows: the empty board, or a challenge waiting for this player.
+  const asked = challenges.length
+    ? challenges.some((c) => !c.mine && c.state === 'open')
+    : friends.length > 0;
+  return { challenges, friends: friends.length, rounds: asked ? await rounds() : {} };
+}
 
 /** A round's short name, for a line that already says "a". */
 const SHORT: Record<Challenge['kind'], string> = { rush: 'rush', words: 'Codebook round' };
@@ -22,34 +42,39 @@ const SHORT: Record<Challenge['kind'], string> = { rush: 'rush', words: 'Codeboo
  * The Arena (task 3.4, docs/game/challenges.md §4): challenges for you, the ones you sent, and
  * the finished ones, each as two scores beside their owners' bests. Nobody wins or loses here.
  */
-export function Arena({ source, today }: { source: ChallengeSource; today: string }) {
-  const [data, setData] = useState<{ challenges: Challenge[]; friends: number } | 'failed' | null>(
-    null,
-  );
+export function Arena({
+  source,
+  today,
+  rounds,
+}: {
+  source: ChallengeSource;
+  today: string;
+  rounds: () => Promise<Rounds>;
+}) {
+  const [data, setData] = useState<Records | 'failed' | null>(null);
   const [taken, setTaken] = useState(takenOn);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState(false);
 
-  const load = useCallback(
-    () =>
-      Promise.all([source.list(), source.friends()]).then(
-        ([challenges, friends]) => setData({ challenges, friends: friends.length }),
-        () => setData('failed'),
-      ),
-    [source],
-  );
+  const load = useCallback(() => read(source, rounds), [source, rounds]);
   useEffect(() => {
     let live = true;
-    Promise.all([source.list(), source.friends()]).then(
-      ([challenges, friends]) => live && setData({ challenges, friends: friends.length }),
+    load().then(
+      (d) => live && setData(d),
       () => live && setData('failed'),
     );
     return () => {
       live = false;
     };
-  }, [source]);
+  }, [load]);
 
-  if (data === null) return <p className="arena__note">Opening the gates…</p>;
+  if (data === null) {
+    return (
+      <PlaceWait of="answer" className="arena__note">
+        Opening the gates…
+      </PlaceWait>
+    );
+  }
   if (data === 'failed') {
     return (
       <p className="arena__note" role="alert">
@@ -61,18 +86,8 @@ export function Arena({ source, today }: { source: ChallengeSource; today: strin
   const forYou = data.challenges.filter((c) => !c.mine && c.state === 'open');
   const yours = data.challenges.filter((c) => c.mine && c.state === 'open');
   const done = data.challenges.filter((c) => c.state !== 'open');
-
-  if (data.friends === 0 && data.challenges.length === 0) {
-    return (
-      <div className="arena">
-        <p className="arena__plaque wood-board">
-          The Arena is for friends. Add one with your friend code in{' '}
-          <Link href="/house#fellowship">Your House</Link>, then challenge them from the result of a
-          callsign rush or a Codebook round.
-        </p>
-      </div>
-    );
-  }
+  const firstOpen = forYou.find((c) => !data.rounds[c.kind]?.locked)?.id;
+  const anyOpen = Object.values(data.rounds).some((r) => r.locked === null);
 
   const takeItOn = (c: Challenge) => {
     takeOn({ id: c.id, kind: c.kind, name: c.from.name, theirs: c.from.score ?? 0 });
@@ -87,7 +102,13 @@ export function Arena({ source, today }: { source: ChallengeSource; today: strin
           takeOn(null);
           setTaken(null);
         }
-        return load().then(() => setBusy(null));
+        return load().then(
+          (d) => {
+            setData(d);
+            setBusy(null);
+          },
+          () => setData('failed'),
+        );
       },
       () => {
         setBusy(null);
@@ -97,45 +118,51 @@ export function Arena({ source, today }: { source: ChallengeSource; today: strin
   };
 
   return (
-    <div className="arena">
+    <OrNothingYet challenges={data.challenges.length} friends={data.friends} canPlay={anyOpen}>
       {problem && (
         <p className="arena__note" role="alert">
           That couldn’t be done. Try again in a moment.
         </p>
       )}
-      {data.challenges.length === 0 && (
-        <p className="arena__plaque wood-board">
-          No challenges yet. Finish a callsign rush or a Codebook round in the{' '}
-          <Link href="/signal-tower">Signal Tower</Link>, and challenge a friend from its result.
-        </p>
-      )}
       {forYou.length > 0 && (
         <Panel title="For you">
           <ul className="panel__rows">
-            {forYou.map((c, i) => (
-              <li key={c.id}>
-                <p className="arena__line">
-                  {c.from.name} challenges you to {ROUND_NAMES[c.kind]}:{' '}
-                  <strong className="arena__number">{c.from.score}</strong>
-                </p>
-                <p className="panel__note">
-                  {dayLabel(c.sent, today)}
-                  {taken?.id === c.id && ` · taken on: your next ${SHORT[c.kind]} answers it`}
-                </p>
-                <div className="arena__actions">
-                  <Button
-                    kind={i === 0 ? 'main' : 'plain'}
-                    busy={busy !== null}
-                    onClick={() => takeItOn(c)}
-                  >
-                    Take it on
-                  </Button>
-                  <Button kind="quiet" busy={busy !== null} onClick={() => letGo(c)}>
-                    {busy === c.id ? 'Letting go…' : 'Let it go'}
-                  </Button>
-                </div>
-              </li>
-            ))}
+            {forYou.map((c) => {
+              const round = data.rounds[c.kind];
+              return (
+                <li key={c.id}>
+                  <p className="arena__line">
+                    {c.from.name} challenges you to {ROUND_NAMES[c.kind]}:{' '}
+                    <strong className="arena__number">{c.from.score}</strong>
+                  </p>
+                  <p className="panel__note">
+                    {dayLabel(c.sent, today)}
+                    {!round?.locked &&
+                      taken?.id === c.id &&
+                      ` · taken on: your next ${SHORT[c.kind]} answers it`}
+                  </p>
+                  {round?.locked && <p className="panel__note">{round.locked}</p>}
+                  <div className="arena__actions">
+                    {round?.locked ? (
+                      <ButtonLink kind="plain" href={ROUND_PATHS[c.kind].replace(/\?.*/, '')}>
+                        Go to the {round.place}
+                      </ButtonLink>
+                    ) : (
+                      <Button
+                        kind={c.id === firstOpen ? 'main' : 'plain'}
+                        busy={busy !== null}
+                        onClick={() => takeItOn(c)}
+                      >
+                        Take it on
+                      </Button>
+                    )}
+                    <Button kind="quiet" busy={busy !== null} onClick={() => letGo(c)}>
+                      {busy === c.id ? 'Letting go…' : 'Let it go'}
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </Panel>
       )}
@@ -163,6 +190,49 @@ export function Arena({ source, today }: { source: ChallengeSource; today: strin
           </ul>
         </Panel>
       )}
+    </OrNothingYet>
+  );
+}
+
+/** The Arena's boards, or, before the first challenge, what the place is and the way to one. */
+export function OrNothingYet({
+  challenges,
+  friends,
+  canPlay,
+  children,
+}: {
+  challenges: number;
+  friends: number;
+  canPlay: boolean;
+  children?: ReactNode;
+}) {
+  if (challenges > 0) return <div className="arena">{children}</div>;
+  return (
+    <div className="arena">
+      <div className="arena__empty wood-board">
+        {friends > 0 && !canPlay ? (
+          <>
+            <p>Friends challenge each other here, and nobody wins or loses.</p>
+            <p>
+              Challenges open with the Codebook: pass the Gatekeeper, chapter I’s trial, in the
+              Signal Tower.
+            </p>
+            <ButtonLink href="/signal-tower">Go to the Signal Tower</ButtonLink>
+          </>
+        ) : friends > 0 ? (
+          <>
+            <p>Finish a callsign rush or a Codebook round, then send a friend your score.</p>
+            <p>Nobody wins or loses: the two scores stand side by side.</p>
+            <ButtonLink href="/signal-tower?open=words">Start a challenge</ButtonLink>
+          </>
+        ) : (
+          <>
+            <p>Friends challenge each other here, and nobody wins or loses.</p>
+            <p>Add a friend with your friend code first.</p>
+            <ButtonLink href="/house#fellowship">Go to your Fellowship</ButtonLink>
+          </>
+        )}
+      </div>
     </div>
   );
 }

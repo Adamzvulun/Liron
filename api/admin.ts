@@ -1,7 +1,8 @@
 /**
  * The admin dashboard's actions that need the secret key (ADR 0066): Accept emails a request's
  * address the invite and clears the request; ban and unban switch a player's access off and on;
- * delete removes the account (player tables cascade, as delete_my_account does).
+ * delete removes the account (as delete_my_account does: player tables cascade, and a trigger
+ * deletes the testing request with that email).
  *
  * POST /api/admin, JSON `{ action: 'accept', id }` or `{ action: 'ban' | 'unban' | 'delete', user }`,
  * signed in with the admin's access token. Answers `{ ok: true }`, or `{ already: true }` when

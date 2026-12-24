@@ -1,5 +1,6 @@
 import { test as base, expect, type CDPSession, type Page } from '@playwright/test';
 import { hangReport } from './hang.ts';
+import { forgetRequests, openReport, watchRequests } from './open-requests.ts';
 
 /**
  * Every spec imports `test` from here, so a page that crashes fails its test even when the
@@ -16,6 +17,7 @@ let crashes: string[] = [];
 let expected = false;
 
 export function watchForCrashes(page: Page) {
+  watchRequests(page);
   page.on('pageerror', (e) => crashes.push(`uncaught: ${e.message}`));
   page.on('console', (m) => {
     if (m.type() === 'error' && CAUGHT.test(m.text())) crashes.push(m.text());
@@ -34,6 +36,7 @@ export const test = base.extend<{ noCrashes: undefined; hangWatch: undefined }>(
     async ({}, use) => {
       crashes = [];
       expected = false;
+      forgetRequests();
       await use(undefined);
       if (!expected) expect(crashes, 'the page crashed').toEqual([]);
     },
@@ -44,6 +47,7 @@ export const test = base.extend<{ noCrashes: undefined; hangWatch: undefined }>(
   // Needing `page` gives every test a blank one; pages of a test's own contexts aren't watched.
   hangWatch: [
     async ({ page }, use, testInfo) => {
+      watchRequests(page);
       let cdp: CDPSession | undefined;
       if (process.env.CI && !testInfo.tags.includes('@timing')) {
         try {
@@ -54,6 +58,9 @@ export const test = base.extend<{ noCrashes: undefined; hangWatch: undefined }>(
         }
       }
       await use(undefined);
+      // What a failed test's pages were still waiting for (open-requests.ts).
+      if (testInfo.status !== testInfo.expectedStatus)
+        console.log(await openReport(testInfo.title));
       if (!cdp || testInfo.status === testInfo.expectedStatus || page.isClosed()) return;
       try {
         // Only for the CPU figures: without it the stack is still printed.
@@ -78,7 +85,7 @@ export { expect };
  * A release took these files away while the tab was open (#990): they are 404s until the page is
  * loaded a second time. Says how often the page has loaded and how many files were missed.
  */
-export async function removedByRelease(page: Page, files: string, until?: Promise<void>) {
+export async function removedByRelease(page: Page, files: string | RegExp, until?: Promise<void>) {
   const seen = { loads: 0, missed: 0 };
   page.on('request', (r) => {
     if (r.isNavigationRequest()) seen.loads++;

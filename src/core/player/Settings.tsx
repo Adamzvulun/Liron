@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { DeleteDialog, type AccountSource } from '../account/DeleteDialog.tsx';
 import type { Switcher } from '../auth/accounts.ts';
+import { setMovement, useLively, useMovement } from '../city/movement.ts';
 import { InviteError, inviteLink, type InviteSource } from '../auth/invites.ts';
 import { MIN_PASSWORD, passwordProblem } from '../auth/password.ts';
 import { PasswordField } from '../auth/PasswordField.tsx';
@@ -8,6 +9,7 @@ import { GUIDEBOOK_PATH } from '../guide/context.ts';
 import { MAX_NAME_LENGTH } from '../progress/store.ts';
 import { setSound, useSoundSettings } from '../sound/sound.ts';
 import { BackLink } from '../ui/BackLink.tsx';
+import { useTitle } from '../useTitle.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import type { PlayerState } from './player.ts';
@@ -56,14 +58,11 @@ export function SettingsPage({
   // A new screen takes focus, as the place screens do; the gear that opened it is gone.
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
-  // The tab and the history list name the page, not only the app.
-  useEffect(() => {
-    document.title = 'Settings – Waymark';
-    return () => {
-      document.title = 'Waymark';
-    };
-  }, []);
+  useTitle('Settings');
   const name = state.profile?.displayName ?? '';
+  // No account action during a switch: a sign-out would not be heard (useAuth), and the rest
+  // would act on the account being left (#1111).
+  const held = useSyncExternalStore(switching?.watch ?? noWatch, switching?.held ?? notHeld);
   return (
     <main className="place-screen place-screen--wide" data-ground="wood">
       <BackLink href="/">← Back to the square</BackLink>
@@ -92,15 +91,15 @@ export function SettingsPage({
               </OpenRow>
             </Group>
             <Group title="Account" icon="lock">
-              {onPasswordChange && <PasswordRow onPasswordChange={onPasswordChange} />}
-              {switching && <SwitchRows switching={switching} />}
+              {onPasswordChange && <PasswordRow onPasswordChange={onPasswordChange} held={held} />}
+              {switching && <SwitchRows switching={switching} held={held} />}
               <PlainRow
                 title="What Adam, who runs Waymark, can see"
                 note="Your name, email, progress and activity, never your notes, recordings or pasted lyrics."
               />
               {account && <DownloadRow source={account} />}
-              <ActionRow title="Sign out" onClick={onSignOut} />
-              {account && <DeleteRow source={account} />}
+              <ActionRow title="Sign out" disabled={held} onClick={onSignOut} />
+              {account && <DeleteRow source={account} held={held} />}
             </Group>
           </div>
         </div>
@@ -108,6 +107,9 @@ export function SettingsPage({
     </main>
   );
 }
+
+const noWatch = () => () => {};
+const notHeld = () => false;
 
 /**
  * A save's failure is kept by its row, which outlives the part under it: closing the row doesn't
@@ -149,7 +151,9 @@ function NameRow({
 
 function PasswordRow({
   onPasswordChange,
+  held,
 }: {
+  held: boolean;
   onPasswordChange: NonNullable<SettingsActions['onPasswordChange']>;
 }) {
   const { failed, attempt } = useSaveFailure();
@@ -157,7 +161,7 @@ function PasswordRow({
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const sending = useRef(false);
   const save = async (password: string) => {
-    if (sending.current) return;
+    if (held || sending.current) return; // held: a switch is running, however the form was sent
     sending.current = true;
     setState('saving');
     const refused = await attempt(async () => (await onPasswordChange(password)) ?? '');
@@ -172,6 +176,7 @@ function PasswordRow({
       onToggle={(open) => !open && state === 'saved' && setState('idle')}
     >
       <PasswordForm
+        held={held}
         failed={failed}
         busy={state === 'saving'}
         saved={state === 'saved'}
@@ -181,11 +186,13 @@ function PasswordRow({
   );
 }
 
-/** The city's sound switches (task 4.6), kept on this device. */
+/** The city's switches (task 4.6, #1042), kept on this device. */
 function SoundGroup() {
   const sound = useSoundSettings();
+  const movement = useMovement();
+  const lively = useLively();
   return (
-    <Group title="Sound" icon="sound">
+    <Group title={lively ? 'Sound and movement' : 'Sound'} icon="sound">
       <SwitchRow
         title="Clicks and chimes"
         checked={sound.effects}
@@ -197,6 +204,15 @@ function SoundGroup() {
         checked={sound.ambient}
         onChange={(ambient) => setSound({ ambient })}
       />
+      {/* Only where there is movement to stop: not on touch or with reduced motion. */}
+      {lively && (
+        <SwitchRow
+          title="Movement on the square"
+          note="Smoke and lamplight, on a computer."
+          checked={movement}
+          onChange={setMovement}
+        />
+      )}
     </Group>
   );
 }
@@ -293,58 +309,61 @@ function FriendsGroup({ sharing, invites }: Pick<SettingsActions, 'sharing' | 'i
  * Switching accounts (#925): the other account kept here, one tap away, or a way to keep this one
  * and sign in to another.
  */
-function SwitchRows({ switching }: { switching: Switcher }) {
-  const [other, setOther] = useState(switching.other());
+function SwitchRows({ switching, held }: { switching: Switcher; held: boolean }) {
+  // Read as it is now: another tab can change what is kept while this screen is open.
+  const other = useSyncExternalStore(switching.watch, () => switching.other()?.name ?? null);
+  const kept = other !== null;
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const rows = useRef<HTMLDivElement>(null);
-  const [forgot, setForgot] = useState(false);
+  const [gone, setGone] = useState(0);
   // The row that was pressed is gone: the keyboard goes on from the one in its place.
   useEffect(() => {
-    if (forgot) rows.current?.querySelector('button')?.focus();
-  }, [forgot]);
+    if (gone) rows.current?.querySelector('button')?.focus();
+  }, [gone]);
   const go = (run: () => Promise<string | null>) => {
-    if (busy) return;
+    if (busy || held) return;
     setBusy(true);
     setNote('');
     void run().then((m) => {
       if (m === null) return; // the page is reloading: the button stays off
       setBusy(false);
       setNote(m);
-      const kept = switching.other();
-      setOther(kept);
-      if (other && !kept) setForgot(true);
+      if (kept && !switching.other()) setGone((n) => n + 1);
     });
   };
   return (
     <div ref={rows}>
-      {other ? (
+      {kept ? (
         <>
           <ActionRow
-            title={`Switch to ${other.name || 'the other account'}`}
+            title={`Switch to ${other || 'the other account'}`}
             note={
-              busy
+              busy || held
                 ? 'Switching…'
                 : note || 'This account stays signed in here until you sign out of it'
             }
-            busy={busy}
+            busy={busy || held}
             onClick={() => go(switching.switchTo)}
           />
           <ActionRow
-            title={`Forget ${other.name || 'the other account'}`}
+            title={`Forget ${other || 'the other account'}`}
             note="Takes it off this device"
+            disabled={held}
             onClick={() => {
               switching.forget();
-              setOther(null);
               setNote('');
-              setForgot(true);
+              setGone((n) => n + 1);
             }}
           />
         </>
       ) : (
-        <OpenRow title="Another account" note={note || 'Sign in to a second one on this device'}>
+        <OpenRow
+          title="Another account"
+          note={held ? 'Switching…' : note || 'Sign in to a second one on this device'}
+        >
           <p className="panel__note">This account stays signed in. Switch between the two here.</p>
-          <Button kind="plain" busy={busy} onClick={() => go(switching.addAnother)}>
+          <Button kind="plain" busy={busy || held} onClick={() => go(switching.addAnother)}>
             Sign in to another account
           </Button>
         </OpenRow>
@@ -375,11 +394,11 @@ function DownloadRow({ source }: { source: AccountSource }) {
 }
 
 /** Deleting the account (#500), which is final: the dialog asks for the password and a word. */
-function DeleteRow({ source }: { source: AccountSource }) {
+function DeleteRow({ source, held }: { source: AccountSource; held: boolean }) {
   const [asking, setAsking] = useState(false);
   return (
     <>
-      <ActionRow title="Delete my account" danger onClick={() => setAsking(true)} />
+      <ActionRow title="Delete my account" danger disabled={held} onClick={() => setAsking(true)} />
       {asking && <DeleteDialog source={source} onClose={() => setAsking(false)} />}
     </>
   );
@@ -525,10 +544,12 @@ const PASSWORD_SAVED = 'Password changed. Use it next time you sign in.';
 /** Changing the password (#324). Opening the row again starts over. */
 function PasswordForm({
   failed,
+  held,
   busy,
   saved,
   onSave,
 }: {
+  held: boolean;
   failed: string;
   busy: boolean;
   saved: boolean;
@@ -578,7 +599,7 @@ function PasswordForm({
         onChange={setAgain}
         className="settings__field"
       />
-      <Button type="submit" kind="plain" busy={busy}>
+      <Button type="submit" kind="plain" busy={busy || held}>
         {busy ? 'Saving…' : 'Save new password'}
       </Button>
       <span className="panel__note" role="status">

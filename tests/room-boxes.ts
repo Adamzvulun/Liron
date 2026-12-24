@@ -1,4 +1,4 @@
-import { clearArea, onScreen, shapes } from '../src/core/hall/layout.ts';
+import { clearArea, onScreen, shapes, stageWidth } from '../src/core/hall/layout.ts';
 import type { PlaceId } from '../src/core/places/pictures.ts';
 
 // What a room's layout test measures on a screen (inn-rooms.test.ts, places-tower.test.ts).
@@ -38,7 +38,7 @@ export function boxOnScreen(
 ): Box {
   const { wide, tall } = shapes(place);
   const picture = height >= width ? tall : wide;
-  const scale = Math.max(width, height * (picture.width / picture.height)) / picture.width;
+  const scale = stageWidth(picture.width / picture.height, width, height) / picture.width;
   const [left = NaN, top = NaN, right = NaN, bottom = NaN] = box;
   const [x = NaN, y = NaN] = point;
   const at = onScreen(place, name, width, height);

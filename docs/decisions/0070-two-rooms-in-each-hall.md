@@ -1,6 +1,6 @@
 # 0070 — Two rooms in each hall, and words that don't shrink with the painting
 
-- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Not built yet.
+- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". The Signal Tower is built (#1005); the Caravanserai isn’t yet (#1008).
 - **Date:** 2026-12-21
 - **Look:** [places-v1](../design/places-v1/README.md).
 - **Changes:** how the halls and the square place their words. Keeps [0025](0025-city-painted-in-the-browser.md)'s painting in the browser.
@@ -24,6 +24,7 @@ Option 3, with one rule everywhere: **the painting holds things, and the words s
 - **Signal Tower:** the *Ground floor* (Lessons, Instant Recognition, the stair, its lamps and the trial's gate) and the *Lamp room* (Codebook, Sending, Radio Room).
 - **One bar for the next step**, at the bottom of each hall and of the square, with **Go**. The chapter's name opens the story.
 - **The rank** is a button that opens a panel.
+- **A short screen or large text** (2026-12-23, #1005): where the bars would cover the signs, the hall stops being one fixed screen. The same elements go into the page's flow and it scrolls, so nothing is covered or cut (WCAG 1.4.4, 1.4.10, 2.4.11). The threshold and its reasons are `FLOW` in `src/core/hall/layout.ts`.
 - **The hall opens on the room with the next step**, and a dot marks it from the other room. Coming back from a station returns to that station's room.
 - **The story opens by itself once** when a new part of it arrives, so it isn't missed behind a tap.
 - **The square:** the Quests panel becomes the bar and a **Quests** button. On a phone the square settles on three stops.

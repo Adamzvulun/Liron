@@ -72,6 +72,7 @@ describe('the Guidebook', () => {
     // LRCLIB is asked by title (api/song.ts); shared songs keep a player’s fixes without a name.
     expect(whole('songs')).not.toMatch(/length/);
     expect(whole('leaving')).toMatch(/stay in the shared songs without your name/);
+    expect(whole('leaving')).toMatch(/any request to join the testing made with your email/);
   });
 
   it('says how many friends the square has room for', () => {

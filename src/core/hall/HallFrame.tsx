@@ -1,18 +1,20 @@
 import {
+  useEffect,
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import { nextTab } from '../admin/gate.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
-import type { PlaceId } from '../places/pictures.ts';
+import { fetchPicturesAhead, type PlaceId } from '../places/pictures.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { Button } from '../ui/Button.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
-import { SIGN, shapes, spotStyle } from './layout.ts';
+import { FLOW, REACH, SIGN, STACK, clearArea, shapes, spotStyle } from './layout.ts';
 import { StationSign, type HallStation } from './StationSign.tsx';
 import './hall-frame.css';
 
@@ -40,7 +42,7 @@ export interface HallFrameProps {
     /** The room the step is in: the other room's tab gets the dot. */
     room?: string;
     icon: ReactNode;
-    /** The chapter's name; a button when there is a story to open. */
+    /** The chapter's name: a press shows it in full, with its story if it has one. */
     chapter: string;
     story?: ReactNode;
     line: ReactNode;
@@ -57,10 +59,31 @@ const SIGN_VARS = {
   '--gap-wide': rem(SIGN.wide.gap),
   '--gap-phone': rem(SIGN.phone.gap),
   '--sign-badge': rem(SIGN.badge),
-  '--board-full': rem(SIGN.board),
-  '--board-short': rem(SIGN.shortBoard),
+  '--sign-board': rem(SIGN.board),
   '--sign-edge': `${SIGN.edge}px`,
+  '--reach-side': REACH.side,
+  '--reach-up': REACH.up,
+  '--top-phone': `${clearArea(0).top}px`,
+  '--top-wide': `${clearArea(600).top}px`,
+  '--sign-of-stage': SIGN.ofStage,
+  '--sign-of-screen': `${SIGN.ofScreen * 100}cqw`,
 };
+
+/** A line's dot stays with the word before it, so no line starts with one; a chapter with its number. */
+const tied = (note: string) =>
+  note.replaceAll(' · ', '\u00a0· ').replace(/Chapter (?=\d)/g, 'Chapter\u00a0');
+
+function useMedia(query: string) {
+  return useSyncExternalStore(
+    (changed) => {
+      const list = window.matchMedia(query);
+      list.addEventListener('change', changed);
+      return () => list.removeEventListener('change', changed);
+    },
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+}
 
 /**
  * A hall (ADR 0070): the way back, the room switch, the rank, the chosen room's picture with its
@@ -70,6 +93,13 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
   const [panel, setPanel] = useState<'rank' | 'story' | HallStation | null>(null);
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  // The order on screen is the order in the page, for Tab and a screen reader, so these two move
+  // the elements themselves; CSS order would not. React keeps the focus on a moved one.
+  const flow = useMedia(FLOW);
+  const stacked = useMedia(STACK) || flow;
+  // The other room's picture too, so the switch doesn't show bare ground.
+  const [roomPlaces] = useState(() => rooms.map((r) => r.place));
+  useEffect(() => fetchPicturesAhead(roomPlaces), [roomPlaces]);
   const at = Math.max(
     0,
     rooms.findIndex((r) => r.id === room),
@@ -87,105 +117,118 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
     tabs.current[to]?.focus();
   };
 
+  const switcher = (
+    <div
+      key="switch"
+      role="tablist"
+      aria-label="Rooms"
+      className="hall-switch wood-board"
+      onKeyDown={onKey}
+    >
+      {rooms.map((r, i) => (
+        <Button
+          key={r.id}
+          ref={(el) => {
+            tabs.current[i] = el;
+          }}
+          kind="quiet"
+          role="tab"
+          id={`${id}-${r.id}`}
+          aria-selected={i === at}
+          aria-controls={`${id}-room`}
+          tabIndex={i === at ? 0 : -1}
+          className="hall-switch__tab"
+          onClick={() => onRoom(r.id)}
+        >
+          {r.name}
+          {i !== at && next?.room === r.id && (
+            <>
+              <span className="hall-switch__dot" aria-hidden="true" />
+              <span className="visually-hidden">, your next step is here</span>
+            </>
+          )}
+        </Button>
+      ))}
+    </div>
+  );
+  const slot = (
+    <div key="slot" className="hall-frame__slot">
+      <Button kind="plain" className="hall-frame__rank" onClick={() => setPanel('rank')}>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M5 2h2.4v20H5zM7.4 4l12 4.5-12 5z" />
+        </svg>
+        <span className="visually-hidden">Your rank: </span>
+        {rank.name}
+      </Button>
+    </div>
+  );
+  const picture = (
+    <div
+      key="room"
+      role="tabpanel"
+      id={`${id}-room`}
+      aria-labelledby={`${id}-${here.id}`}
+      className="hall-room"
+      style={
+        {
+          '--wide-ratio': wide.width / wide.height,
+          '--tall-ratio': tall.width / tall.height,
+        } as CSSProperties
+      }
+    >
+      <PlacePicture place={here.place} />
+      {here.children}
+      {here.stations.map((station) => {
+        const { id: spot, ...sign } = station;
+        return (
+          <StationSign
+            key={spot}
+            {...sign}
+            note={tied(sign.note)}
+            style={spotStyle(here.place, spot)}
+            onLocked={() => setPanel(station)}
+          />
+        );
+      })}
+    </div>
+  );
+  const bar = next && (
+    <div key="next" className="hall-next wood-board">
+      <span className="hall-sign__badge" aria-hidden="true">
+        {next.icon}
+      </span>
+      <div className="hall-next__words">
+        <Button kind="quiet" className="hall-next__chapter" onClick={() => setPanel('story')}>
+          <span className="hall-next__name">{next.chapter}</span>
+        </Button>
+        <p className="hall-next__line">{next.line}</p>
+      </div>
+      {next.onGo && (
+        <Button className="hall-next__go" onClick={next.onGo}>
+          Go
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <div
-      className="place-scene hall-frame"
+      className={`place-scene hall-frame${stacked ? ' hall-frame--stack' : ''}${flow ? ' hall-frame--flow' : ''}`}
       style={{ ...SIGN_VARS, '--hall-color': color } as CSSProperties}
     >
       <div className="hall-frame__top">
         <BackLink href="/">← Square</BackLink>
-        <div role="tablist" aria-label="Rooms" className="hall-switch wood-board" onKeyDown={onKey}>
-          {rooms.map((r, i) => (
-            <Button
-              key={r.id}
-              ref={(el) => {
-                tabs.current[i] = el;
-              }}
-              kind="quiet"
-              role="tab"
-              id={`${id}-${r.id}`}
-              aria-selected={i === at}
-              aria-controls={`${id}-room`}
-              tabIndex={i === at ? 0 : -1}
-              className="hall-switch__tab"
-              onClick={() => onRoom(r.id)}
-            >
-              {r.name}
-              {i !== at && next?.room === r.id && (
-                <>
-                  <span className="hall-switch__dot" aria-hidden="true" />
-                  <span className="visually-hidden">, your next step is here</span>
-                </>
-              )}
-            </Button>
-          ))}
-        </div>
-        <div className="hall-frame__slot">
-          <Button kind="plain" className="hall-frame__rank" onClick={() => setPanel('rank')}>
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M5 2h2.4v20H5zM7.4 4l12 4.5-12 5z" />
-            </svg>
-            <span className="visually-hidden">Your rank: </span>
-            {rank.name}
-          </Button>
-        </div>
+        {stacked ? [slot, switcher] : [switcher, slot]}
       </div>
 
-      <div
-        role="tabpanel"
-        id={`${id}-room`}
-        aria-labelledby={`${id}-${here.id}`}
-        className="hall-room"
-        style={
-          {
-            '--wide-ratio': wide.width / wide.height,
-            '--tall-ratio': tall.width / tall.height,
-          } as CSSProperties
-        }
-      >
-        <PlacePicture place={here.place} />
-        {here.children}
-        {here.stations.map((station) => {
-          const { id: spot, ...sign } = station;
-          return (
-            <StationSign
-              key={spot}
-              {...sign}
-              style={spotStyle(here.place, spot)}
-              onLocked={() => setPanel(station)}
-            />
-          );
-        })}
-      </div>
-
-      {next && (
-        <div className="hall-next wood-board">
-          <span className="hall-sign__badge" aria-hidden="true">
-            {next.icon}
-          </span>
-          <div className="hall-next__words">
-            {next.story ? (
-              <Button kind="quiet" className="hall-next__chapter" onClick={() => setPanel('story')}>
-                <span className="hall-next__name">{next.chapter}</span>
-              </Button>
-            ) : (
-              <p className="hall-next__chapter hall-next__name">{next.chapter}</p>
-            )}
-            <p className="hall-next__line">{next.line}</p>
-          </div>
-          {next.onGo && (
-            <Button className="hall-next__go" onClick={next.onGo}>
-              Go
-            </Button>
-          )}
-        </div>
-      )}
+      {flow ? [bar, picture] : [picture, bar]}
 
       {(panel === 'rank' || panel === 'story') && (
         <DialogPanel
-          kicker={panel === 'rank' ? 'Your rank' : 'The story'}
+          kicker={panel === 'rank' ? 'Your rank' : next?.story ? 'The story' : 'The chapter'}
           title={panel === 'rank' ? rank.name : next?.chapter}
           go="Close"
+          settle
           onClose={() => setPanel(null)}
         >
           {panel === 'rank' ? rank.panel : next?.story}
@@ -196,9 +239,10 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
           kicker="Not open yet"
           title={panel.title}
           go="Close"
+          settle
           onClose={() => setPanel(null)}
         >
-          <p>{panel.note}</p>
+          <p>{tied(panel.note)}</p>
         </DialogPanel>
       )}
     </div>

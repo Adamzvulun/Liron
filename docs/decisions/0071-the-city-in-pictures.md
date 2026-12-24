@@ -1,6 +1,6 @@
 # 0071 — The city as pictures, its people still painted by the app
 
-- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Being built (#1033): the scripts and their command (#1036) and the component that shows a picture (#1037) are done; no screen uses them yet.
+- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Being built (#1033): the scripts and their command (#1036) and the component that shows a picture (#1037) are done; the Arena, the Notice Board (#1046) and the square (#1041) show theirs; the halls don't yet.
 - **Date:** 2026-12-22
 - **Look:** [redrawn-v0, B2](../design/redrawn-v0/README.md), Adam approved the redrawn city and its people ([A3](../design/redrawn-v0/README.md#a3-the-approved-look-with-new-signs-paths-and-people-2026-12-22)) on 2026-12-22. B2 puts every screen in the dark wood he asked for, and he said yes to it as drawn the same day.
 - **Replaces:** the main choice of [0025](0025-city-painted-in-the-browser.md), that the app paints the city itself, for places. People stay as 0025 has them. In [0069](0069-your-house-seen-from-the-corner.md) it replaces the painted SVG room and the line that cards and the mirror keep today's front view. In [0070](0070-two-rooms-in-each-hall.md) it replaces painting in the browser. The rest of both stands.
@@ -51,7 +51,7 @@ At an iPhone's size (393 × 852 at 3×), in Chromium, 2026-12-22, with [measure.
 Option 1.
 
 **Places are pictures.**
-- One picture per room and shape of screen: 1920 × 1080 for a computer (2560 × 1440 for the square, on sharp screens and phones), 780 × 1688 for a phone.
+- One picture per room and shape of screen: 1920 × 1080 for a computer (2560 × 1440 for the square, on sharp screens and phones), 780 × 1688 for a phone. A picture shown whole on a card has sizes of its own: the beacon 1200 × 800 and 640 × 800, the Stranger’s table 1200 × 800 and 640 × 640.
 - **AVIF only.** The app's own build already asks for Safari 16.4, Chrome 111, Edge 111 and Firefox 114 (Vite 8's default), and by caniuse's figures 99.5% of the use of those versions can show AVIF. The rest is Edge 111 to 120: they get the plain ground and every working sign. A second format would double the files for them.
 - They are ordinary built files with a hash in the name, so a browser keeps them for good and a changed picture gets a new name. `vercel.json` already allows and caches them.
 
@@ -76,7 +76,7 @@ The approved people are cut 3D shapes, and they can still be SVG. A script turns
 
 **Words are never in a picture.** Signs, names and buttons are page text in their place from the first paint (ADR 0070).
 
-**Slow or broken loading:** the page first shows the ground's color with every sign and link working, then the picture fades in. If it never comes, the page still works. The square's picture is asked for as soon as the app knows a player is signed in. A hall's pictures are fetched when the square is idle, and not when the player's browser asks to save data.
+**Slow or broken loading:** the page first shows the ground's color with every sign and link working, then the picture fades in. If it never comes, the page still works. The square's picture is asked for as soon as the app knows a player is signed in. A hall's pictures are asked for at the first sign that the player is going there: the pointer over its sign, a press or the keyboard's focus; the other room's on entering at the latest. Nothing is asked for ahead when the browser asks to save data. Cut-outs show only with their picture. (Changed 2026-12-23, #1005: the idle square was to fetch them, which put a first visit over its limit and gains almost nothing. Measured with an empty cache, the picture was there when the hall was on slow and normal 4G; only a computer on slow 4G showed the plain color, for 0.12 s. The test's saved state answers at once, and a hall opened by its address wasn't timed.)
 
 **The source lives in the repo, in `art/`:** the scripts, one command that draws a named place, and a list with each picture's size, its places' positions and a hash of the scripts that made it. A unit test compares the hashes, so a changed script with an old picture fails. That is the answer to 0025's "file to keep in step". CI never runs Blender.
 

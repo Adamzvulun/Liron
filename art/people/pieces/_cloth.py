@@ -115,7 +115,8 @@ def standing_leg(s,w):
 def sitting_leg(s,w):
     x=s*.15*w; k=x+s*.05; return [(x,BACK,SEAT),(k,.02,SEAT+.03),(k,-.13,SEAT)],[(k,-.05,SEAT-.02),(k,-.03,.3),(k,0,.17)],k
 def trousers(build,cloth):
-    """build: w -> (standing(s, shoe's x), sitting(s, shoe's x))"""
+    """build: w -> (standing(s, shoe's x), sitting(s, shoe's x)); sitting returns its thigh's id to
+    have the cloth under it drawn as one with it"""
     def one(w):
         stand,sit=build(w); out=dict(front={},back={},sit={})
         for n,s in(('legL',-1),('legR',1)):
@@ -123,8 +124,8 @@ def trousers(build,cloth):
             def behind():
                 seated_torso(w); m.shoe(sitting_leg(s,w)[2],0)
             def covered():
-                sit(s)
-                loft([(SEAT-.11,.092*w,.146,s*.08*w,.17),(SEAT+.098,.092*w,.146,s*.08*w,.17)],cloth,id=newid())
+                thigh=sit(s)
+                loft([(SEAT-.11,.092*w,.146,s*.08*w,.17),(SEAT+.098,.092*w,.146,s*.08*w,.17)],cloth,id=thigh or newid())
             out['sit'][n]=view('front',covered,behind)
         return out
     return pieces(one)

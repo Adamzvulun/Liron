@@ -414,6 +414,11 @@ describe('keep-going.sh', () => {
       expect(setup(mine).stop({ background_tasks: [loop, other] }).status).toBe(0);
   });
 
+  it('doesn’t wait for the watcher either', () => {
+    const watcher = { type: 'shell', status: 'running', command: 'scripts/pulse.sh watch' };
+    expect(setup(mine).stop({ background_tasks: [watcher] }).status).toBe(2);
+  });
+
   it('lets it stop with a note when the asks can’t be read', () => {
     const out = setup(null).stop();
     expect(out.status).toBe(0);
@@ -432,6 +437,20 @@ describe('session-start.sh', () => {
     expect(repo.start(compact).stdout).toMatch('Compacted 3 times');
     expect(repo.start({ ...compact, session_id: 's2' }).stdout).not.toMatch(moved);
     expect(readFileSync(join(repo.state, 'compactions-s1'), 'utf8')).toBe('3\n');
+  }, 30_000);
+
+  it('counts the chat’s own compactions, not a helper’s, which carry the same id', () => {
+    const repo = setup([]);
+    const count = () => readFileSync(join(repo.state, 'compactions-s1'), 'utf8');
+    const own = { source: 'compact', session_id: 's1' };
+    const helper = { ...own, agent_id: 'a1', agent_type: 'builder' };
+    repo.start(own);
+    expect(repo.start(helper).stdout).not.toMatch('Compacted');
+    expect(count()).toBe('1\n');
+    expect(repo.start(own).stdout).toMatch('Compacted 2 times');
+    // A chat started as an agent has the type and no id: still the chat's own.
+    repo.start({ ...own, agent_type: 'builder' });
+    expect(count()).toBe('3\n');
   }, 30_000);
 
   it('keeps the count inside its folder', () => {

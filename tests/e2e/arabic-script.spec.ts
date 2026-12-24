@@ -138,6 +138,9 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
     await openStation(page, 'Common room', /The storyteller/);
     const latin = page.getByLabel(/show Latin letters instead of recordings/);
     await expect(latin).not.toBeChecked();
+    // #1001: the box and its words together are at least 24 px to tap.
+    const label = page.locator('label', { hasText: 'show Latin letters' });
+    expect((await label.boundingBox())?.height).toBeGreaterThanOrEqual(24);
     await page.getByRole('button', { name: 'Begin' }).click();
 
     // Every word here uses lesson 1's letters, taught two lessons ago: all by recording.

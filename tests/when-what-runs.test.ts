@@ -234,3 +234,25 @@ describe('the checkpoint', () => {
     expect(spawnSync('bash', ['-e', '-c', run], { env: { RESULT } }).status).toBe(status);
   });
 });
+
+describe('the test of a merge, before it happens (#1236)', () => {
+  const yml = read('.github/workflows/premerge.yml');
+
+  it('runs ci.yml on a pushed merge only, and reads nothing but the code', () => {
+    expect(yml).toMatch(/^on:\n {2}push:\n {4}branches: \['claude\/premerge-\*'\]$/m);
+    expect(yml).toMatch(/^permissions:\n {2}contents: read$/m);
+    expect(yml).toContain('uses: ./.github/workflows/ci.yml\n    with:\n      unit-only: true');
+    expect(yml).not.toContain('secrets');
+  });
+
+  it('leaves out every job but the unit, database and race tests', () => {
+    const jobs = ci
+      .slice(ci.indexOf('\njobs:\n'))
+      .split(/^ {2}(?=[\w-]+:$)/m)
+      .slice(1);
+    const kept = jobs.filter((job) => !/^ {4}if: .*!inputs\.unit-only/m.test(job));
+    expect(kept.map((job) => job.split(':')[0])).toEqual(['check', 'races']);
+    // Nor the second run in a far time zone: the checkpoint's.
+    expect(ci).toContain("if: github.event_name == 'push' && !inputs.unit-only\n");
+  });
+});
