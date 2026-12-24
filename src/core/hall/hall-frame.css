@@ -51,6 +51,14 @@
     line-height: 1.1;
   }
 
+  /* That margin is shorter than button.css's focus ring, so the ring is drawn closer, off the next
+     step's line: cream alone, the part of it that shows on the bar's dark wood. */
+  .hall-frame .btn.hall-next__chapter:focus-visible {
+    outline: 3px solid var(--cream-pale);
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+
   .hall-frame .hall-next__line {
     line-height: 1.12;
   }

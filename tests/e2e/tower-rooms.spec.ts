@@ -1034,6 +1034,37 @@ for (const [name, path, state] of READABLE)
     }
   });
 
+// The ring reaches past the chapter's name, over the next step's line under it (#1013).
+for (const [name, path, state] of READABLE)
+  test(`the focus ring on the chapter’s name in ${name} stops above the next step`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await signedIn(page, [], [], state);
+    await page.goto(path);
+    const chapter = page.locator('.hall-next__chapter');
+    await expect(chapter).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press('Tab');
+      if (await chapter.evaluate((el) => el === document.activeElement)) break;
+    }
+    await expect(chapter).toBeFocused();
+    await expect(chapter).toHaveCSS('outline-color', 'rgb(255, 246, 220)'); // cream on the wood
+    for (const width of [320, 360, 412]) {
+      await page.setViewportSize({ width, height: 640 });
+      const clear = await chapter.evaluate((el) => {
+        const { outlineStyle, outlineOffset, outlineWidth } = getComputedStyle(el);
+        const ring = parseFloat(outlineOffset) + parseFloat(outlineWidth);
+        const line = document.querySelector('.hall-next__line') as Element;
+        const gap = line.getBoundingClientRect().top - el.getBoundingClientRect().bottom;
+        return outlineStyle === 'none' ? null : gap - ring;
+      });
+      expect(clear, `${width}`).not.toBeNull();
+      expect(clear, `${width}`).toBeGreaterThanOrEqual(-0.01);
+    }
+  });
+
 /** Signs that something else is drawn over, at any of a grid of points. */
 const covered = (signs: Locator) =>
   signs.evaluateAll((all) =>

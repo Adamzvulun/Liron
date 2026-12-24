@@ -760,6 +760,10 @@ test.describe('the finale’s Courtyard', () => {
       [360, 640],
       [390, 844],
       [412, 839],
+      [768, 1024],
+      [1024, 768],
+      [1280, 720],
+      [1920, 1080],
     ] as const) {
       await page.setViewportSize({ width, height });
       await page.evaluate(() => document.fonts.ready);
