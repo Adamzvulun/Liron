@@ -248,6 +248,17 @@
   display: none;
 }
 
+/* Two lines of the button. */
+.corner__bar {
+  --button-room: max(46px, calc(2.5 * var(--text-lg) + 2 * var(--space-2)));
+}
+
+.corner__button-room {
+  position: absolute;
+  height: var(--button-room);
+  visibility: hidden;
+}
+
 @media (max-width: 899px), (max-height: 500px) {
   .corner__bar {
     right: max(12px, env(safe-area-inset-right));
@@ -271,7 +282,7 @@
   .corner__slot:empty {
     display: flex;
     align-items: flex-end;
-    min-height: max(46px, calc(2.5 * var(--text-lg) + 2 * var(--space-2)));
+    min-height: var(--button-room);
   }
 
   /* Above the bar, not in it, so a line that comes and goes doesn’t move the view. */

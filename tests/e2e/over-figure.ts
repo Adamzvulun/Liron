@@ -51,6 +51,10 @@ export async function roundTheRoof(
   ] as const) {
     for (let i = 0; i < times; i++) await roof.press(key);
     await expect(page.locator('.corner__scene')).not.toHaveAttribute('data-walking', /.*/);
+    // The view is set again a frame after a resize, and the start has no step to wait through.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
     expect.soft(await overFigure(figure), `${where}, over the figure at ${end}`).toEqual([]);
   }
 }

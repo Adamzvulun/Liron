@@ -95,6 +95,14 @@ describe('a view that never shows past its picture (#1027)', () => {
     expect(viewBoxFor([0, 0], 375, 667, ROOF, { ...covered, fill: false })[3]).toBe(1250);
   });
 
+  it('keeps one scale whether or not the gold button shows (#1294)', () => {
+    const covered = { top: 170, fill: true, floorEnd: ROOF[1] + ROOF[3] - 450 };
+    const height = (bottom: number) =>
+      viewBoxFor([0, 0], 375, 667, ROOF, { ...covered, bottom, kept: 300 })[3];
+    expect(height(200)).toBeCloseTo(1000.5);
+    expect(height(300)).toBeCloseTo(1000.5);
+  });
+
   it('shows less of the height only where the screen is wider than the picture', () => {
     expect(viewBoxFor([0, 0], 1280, 800, ROOF, { fill: true })[3]).toBe(1250);
     expect(viewBoxFor([0, 0], 3000, 1000, ROOF, { fill: true })[3]).toBe(800);

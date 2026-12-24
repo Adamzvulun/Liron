@@ -65,6 +65,15 @@ type Sat = (NonNullable<ReturnType<typeof seatOn>> & { unsaid?: boolean }) | nul
 /** The lamp's light, across. */
 const POOL = 520;
 
+/** How much taller the bar would be with the gold button’s place in it (corner-room.css). */
+function unshown(bar: HTMLElement | null) {
+  const place = bar?.querySelector<HTMLElement>('.corner__button-room');
+  if (!bar || !place) return 0;
+  const slot = bar.querySelector<HTMLElement>('.corner__slot')?.offsetHeight ?? 0;
+  const gap = parseFloat(getComputedStyle(bar).rowGap) || 0;
+  return place.offsetHeight + gap - (slot && slot + gap);
+}
+
 const lowest = (...all: { current: HTMLElement | null }[]) =>
   Math.max(0, ...all.map((ref) => ref.current?.getBoundingClientRect().bottom ?? 0));
 
@@ -235,7 +244,11 @@ export function CornerRoom({
     const middle = left + width / 2;
     const covered =
       under && under.left < middle && under.right > middle && under.top < bottom
-        ? { bottom: bottom - under.top, top: Math.max(0, lowest(ways, listButton) - top) }
+        ? {
+            bottom: bottom - under.top,
+            kept: bottom - under.top + unshown(bar.current),
+            top: Math.max(0, lowest(ways, listButton) - top),
+          }
         : {};
     // A sitter can be drawn a way off the square it sat down from (the bed): the view goes there.
     const sat = p.moving ? null : seat.current?.feet;
@@ -861,6 +874,8 @@ export function CornerRoom({
                 {whoIsHome}
               </p>
             )}
+            {/* Out of sight and of the flow: the height the button’s place takes, for the scale. */}
+            <i className="corner__button-room" aria-hidden="true" />
             {/* Keeps the button’s room while there is none, so the view doesn’t jump. */}
             <div className="corner__slot">
               {shown && near && !seen.moving && (

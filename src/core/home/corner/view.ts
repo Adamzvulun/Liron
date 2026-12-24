@@ -22,27 +22,29 @@ const along = (focus: number, view: number, start: number, size: number) =>
  * height instead (the roof, whose picture is cut off there). Above it the view passes by what the
  * buttons cover, as the room's does: the caller paints the sky there. It can't pass the bottom,
  * so where the buttons there are tall it steps back less: `floorEnd`, the floor's lowest point,
- * stays above them.
+ * stays above them. `kept` is what they cover with the gold button's place counted whether or not
+ * it shows, so the scale doesn't change at each walk to and from a piece.
  */
 export function viewBoxFor(
   focus: Pt,
   width: number,
   height: number,
   room: Box,
-  { top = 0, bottom = 0, fill = false, floorEnd = NaN } = {},
+  { top = 0, bottom = 0, kept = 0, fill = false, floorEnd = NaN } = {},
 ): Box {
   const sized = width > 0 && height > 0;
   const aspect = sized ? width / height : 16 / 9;
   // A step back (#1294), but never more than 2 stage px to a screen px, so a square stays a
   // finger high: a short screen, such as a phone on its side, keeps the nearer view.
+  const under = Math.max(bottom, kept);
   const clear =
-    fill && bottom > 0 && floorEnd ? ((room[1] + room[3] - floorEnd) * height) / bottom : Infinity;
+    fill && under > 0 && floorEnd ? ((room[1] + room[3] - floorEnd) * height) / under : Infinity;
   const step = Math.max(VIEW_HEIGHT, Math.min(MOST_HEIGHT, 2 * height, clear));
   const h = fill ? Math.min(step, room[2] / aspect, room[3]) : step;
   const w = sized ? (h * width) / height : h * aspect;
   // Stage px to a screen px; the buttons never count for more than 0.85 of the screen.
   const px = height > 0 ? Math.min(h / height, (0.85 * h) / (top + bottom)) : 0;
   const y = along(focus[1], h - (top + bottom) * px, room[1], room[3]) - top * px;
-  const kept = fill ? Math.min(y, room[1] + room[3] - h) : y;
-  return [along(focus[0], w, room[0], room[2]), kept, w, h];
+  const down = fill ? Math.min(y, room[1] + room[3] - h) : y;
+  return [along(focus[0], w, room[0], room[2]), down, w, h];
 }

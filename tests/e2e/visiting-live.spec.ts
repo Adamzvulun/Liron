@@ -6,7 +6,7 @@ import { cellFeet, floorPoint as todaysFloorPoint } from '../../src/core/home/pr
 import { expect, test } from './fixtures.ts';
 import { wireRelay } from './fake-realtime.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
-import { roundTheRoof, SMALL_PHONES } from './over-figure.ts';
+import { overFigure, roundTheRoof, SMALL_PHONES } from './over-figure.ts';
 
 // Visiting together, live (task 9.1, #482; the-home.md §17). Two pages share one fake Realtime
 // relay: Adam visits Basma's house, and Basma is at home. Who may join a `visit:` line is tested
@@ -875,6 +875,48 @@ test.describe('a friend on the corner view’s roof (#1027)', () => {
     await guest.context().close();
     await host.context().close();
   });
+
+  // With very little height for the text, the gold button's place isn't kept (#1294).
+  for (const [width, height] of [
+    [320, 568],
+    [375, 600],
+  ] as const)
+    test(`at ${width}x${height} and 200% text, the gold button coming and going doesn’t rescale the roof`, async ({
+      browser,
+      isMobile,
+    }) => {
+      test.skip(!isMobile, 'a phone’s screens');
+      test.setTimeout(60_000);
+      const { guest, host } = await pair(browser, undefined, roofChair());
+      await host.emulateMedia({ reducedMotion: 'reduce' });
+      await home(host, 'corner');
+      await climb(host, 'Up to the roof', 'roof');
+      await visit(guest, 'corner');
+      await climb(guest, 'Up to their roof', 'roof');
+      await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 10_000 });
+      await host.setViewportSize({ width, height });
+      await host.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      const gold = host.locator('.corner .btn--main');
+      const shown = async () => {
+        const view = await scene(host, 'corner').getAttribute('viewBox');
+        return Number(view?.split(' ')[3]);
+      };
+      const own = roofOf(host, 'Your');
+      await press(own, 'ArrowUp');
+      await expect(gold).toHaveCount(0);
+      const away = await shown();
+      await press(own, 'ArrowRight', 2);
+      await expect(gold).toBeVisible();
+      const beside = await shown();
+      expect(beside).toBeCloseTo(away, 0);
+      // At 320 × 568 the two rows of buttons and lines leave no room for the figure, as before.
+      if (height > 568) expect(await overFigure(me(host, 'corner'))).toEqual([]);
+      await press(own, 'ArrowDown', 3);
+      await expect(gold).toHaveCount(0);
+      expect(await shown()).toBeCloseTo(away, 0);
+      await guest.context().close();
+      await host.context().close();
+    });
 
   for (const hostView of ['today', 'corner'] as const)
     test(`host on ${named(hostView)}, guest on the corner view: each sees the other sit on the roof`, async ({
