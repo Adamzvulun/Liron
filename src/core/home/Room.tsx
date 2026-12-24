@@ -190,7 +190,9 @@ export function Room({
   const [walking, setWalking] = useState(false);
   const [say, setSay] = useState('');
   const [lit, setLit] = useState(true);
-  const [seated, setSeated] = useState<Seat | null>(null);
+  const [sat, setSeated] = useState<(Seat & { id: string }) | null>(null);
+  // A piece taken away from under you (a sample, #1249) stands you up.
+  const seated = sat && layout.pieces.some((p) => p.id === sat.id) ? sat : null;
   const route = useRef<Cell[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -221,7 +223,7 @@ export function Room({
     if (def.does === 'sit' && isFloor(p)) {
       const [w, d] = def.size;
       const row = p.at[1] + d - 1;
-      setSeated({ point: floorPoint(p.at[0] + w / 2, p.at[1] + d - 0.3), row });
+      setSeated({ id: p.id, point: floorPoint(p.at[0] + w / 2, p.at[1] + d - 0.3), row });
       return;
     }
     // A lantern turns its glow on and off, for you only (§5).

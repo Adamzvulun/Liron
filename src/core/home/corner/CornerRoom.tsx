@@ -255,7 +255,13 @@ export function CornerRoom({
     setDecorating,
     button: decorateButton,
   } = useCornerDecorate(onLoad);
+  // What you last went to use: the gold button names it until you walk on or choose another.
+  const [used, setUsed] = useState<string | null>(null);
   useEffect(() => {
+    // A piece taken away (a sample, #1249): nobody sits on it, now or at the end of the walk.
+    const gone = (id?: string | null) => !!id && !layout?.pieces.some((p) => p.id === id);
+    if (gone(used)) then.current = null;
+    if (gone(seat.current?.id)) sit(null);
     show();
     run();
     const resized = new ResizeObserver(show);
@@ -273,8 +279,6 @@ export function CornerRoom({
   }, [layout, decorating]);
 
   const [lit, setLit] = useState(true);
-  // What you last went to use: the gold button names it until you walk on or choose another.
-  const [used, setUsed] = useState<string | null>(null);
   const { open, openPanel, closePanel } = usePanels(panels);
   const [say, setSay] = useState('');
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -437,7 +441,10 @@ export function CornerRoom({
   // Fetched beside the scene's own, for a tap to read.
   for (const p of scene ? [...scene.hung, ...scene.standing] : []) artOf(p.href);
   // What the gold button names: the seat you’re on, or what you face or stand by.
-  const beside = seated?.id ?? used ?? (layout && besideIn(layout, seen.on, facedDir(seen.facing)));
+  const beside =
+    seated?.id ??
+    layout?.pieces.find((p) => p.id === used)?.id ??
+    (layout && besideIn(layout, seen.on, facedDir(seen.facing)));
   const near = beside ? DEFS.get(beside) : undefined;
   const things = (layout?.pieces ?? []).flatMap((p) => {
     const def = DEFS.get(p.id);
