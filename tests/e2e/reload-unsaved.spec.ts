@@ -7,7 +7,9 @@ import { FAKE_SUPABASE_URL, signedIn, type SaveSessionArgs } from './fake-supaba
 
 const rpc = (name: string) => `${FAKE_SUPABASE_URL}/rest/v1/rpc/${name}`;
 const MORSE = { unlocked: 2, met: ['K', 'M'], runs: 1 };
-const UNSAVED = /Your progress isn’t all saved yet, and reloading now would lose it/;
+const ANY_WARNING = /Your progress isn’t all saved yet/;
+const UNSAVED =
+  /Your progress isn’t all saved yet, and reloading now would lose it\. Go back to the square and finish a lesson in the Signal Tower to save it\./;
 const SAFE = 'Your saved progress is safe.';
 
 const reload = (page: Page) => page.getByRole('button', { name: 'Reload', exact: true });
@@ -112,7 +114,7 @@ for (const where of WHERE) {
   test.describe(where.name, () => {
     test('with a round unsaved, “Reload” says so and keeps the page', async ({ page }) => {
       await arrive(page, where, fail);
-      await expect(page.getByText(where.warning)).toHaveCount(0);
+      await expect(page.getByText(ANY_WARNING)).toHaveCount(0);
       if (where.crash) await expect(page.getByRole('alert')).toContainText(SAFE);
       await reload(page).click();
       await expect(page.getByRole('alert').filter({ hasText: where.warning })).toBeVisible();
@@ -177,7 +179,7 @@ test('a save that gets through takes the warning away, and the keyboard goes to 
   await anyway(page).focus();
   await held[0]?.fallback();
   await expect(anyway(page)).toHaveCount(0);
-  await expect(page.getByText(UNSAVED)).toHaveCount(0);
+  await expect(page.getByText(ANY_WARNING)).toHaveCount(0);
   await expect(reload(page)).toBeFocused();
 });
 
