@@ -242,6 +242,7 @@
 }
 
 /* Takes no room, but stays a live region: what lands in it later is still read out. */
+.settings__part > .panel__note:empty,
 .settings__form .panel__note:empty {
   position: absolute;
 }

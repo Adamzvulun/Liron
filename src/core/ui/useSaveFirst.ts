@@ -5,6 +5,9 @@ import { unsentWork } from '../staleTab.ts';
 export const UNSAVED =
   'Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish another round where you last played to save it.';
 
+/** A warning may come below the fold of a phone: what it adds is brought into sight. */
+export const intoSight = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
+
 /**
  * Look before leaving the page: progress that didn't reach the database is kept only while the
  * page is open (#1224). In the startup script, as what uses it shows when other files don't come.

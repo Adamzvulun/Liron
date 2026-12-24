@@ -1,25 +1,12 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { fakeSession, KEEPER_ID, signedIn } from './fake-supabase.ts';
+import { ADAM, held as heldOnDevice, KEPT } from './two-accounts.ts';
 
 // A round that didn't reach the database is kept only while the page is open: signing out and
 // switching accounts don't drop it without saying so first (#1244).
 
-// As in two-accounts.ts (#1248): import these from there once it is on dev.
-const ADAM = fakeSession().user.id;
-const KEPT = 'waymark-other-account';
-const CURRENT = 'sb-127-auth-token';
-/** Who the device holds: [signed in, kept for the next switch]. */
-const held = (page: Page) =>
-  page
-    .evaluate(
-      ([c, k]) => [
-        JSON.parse(localStorage.getItem(c) ?? 'null')?.user?.id ?? null,
-        JSON.parse(localStorage.getItem(k) ?? 'null')?.userId ?? null,
-      ],
-      [CURRENT, KEPT] as const,
-    )
-    .catch(() => null); // the page is loading
+const held = (page: Page) => heldOnDevice(page).catch(() => null); // the page is loading
 
 /** Keeps the keeper's account on the device, once a tab, so a switch isn't undone. */
 const keepKeeper = (page: Page) =>
