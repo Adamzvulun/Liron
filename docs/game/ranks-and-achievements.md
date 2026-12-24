@@ -102,7 +102,7 @@ The first set (my call; about 20 to start):
 The hall shows your **rating** in each skill next to your rank (Glicko-2, already recorded): "Listener · copy 1,240". A rank says what you've done; the rating says how well you do it now. It's read-only, so it needs no new data.
 
 ## 7. Where it shows
-- **The hall:** the rank plaque (the Tower's lamp board, the Caravanserai's banner) shows the rank, the next rank, its conditions as a checklist, and the gate trial's door when the conditions are met.
+- **The hall:** the rank button at the top opens a panel with your rank, the next one and what it still needs, and your ratings. A trial that waits is a sign in the room.
 - **The rank-up moment:** a full card when you take a rank: the title (in Arabic and English for the Caravanserai), the gear you've earned, and what the next rank asks.
 - **The questline tracker (#47):** the rank line moves to the rank system.
 - **Your House:** achievements as a wall of plaques (done and not yet done), and the title picker.

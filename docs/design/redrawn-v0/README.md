@@ -86,7 +86,7 @@ Adam: "A is the best. But i i think that we neeed apace out a little bit. Think 
 - **An open round plaza**, about three times as wide as the compass circle it replaces. All eight friends the square shows at most (`FRIEND_SPOTS`) stand in it with room to spare, and on a phone they all fit in the first view.
 - **The buildings moved to its edge** and are drawn about a fifth smaller; the people stay the same size. Benches, lamps and plants sit on the rim.
 - **Why:** a lobby should hold the most players it can have ([Epic's lobby guide](https://dev.epicgames.com/documentation/fortnite-creative/building-pregame-lobbies-in-fortnite-creative)), and people like to stand and sit at the edges of a square ([Strong Towns on Jan Gehl](https://www.strongtowns.org/journal/2020/6/22/its-in-the-edges)). No source found gives sizes for a game lobby; the proportions are ours.
-- **The friends are examples.** The Quests panel still covers the right side on a computer; [ADR 0070](../../decisions/0070-two-rooms-in-each-hall.md) (accepted) already folds it into a bar.
+- **The friends are examples.** In these pictures the Quests panel still covers the right side on a computer; [ADR 0070](../../decisions/0070-two-rooms-in-each-hall.md) (accepted) already folds it into a bar.
 
 ## The three samples
 
