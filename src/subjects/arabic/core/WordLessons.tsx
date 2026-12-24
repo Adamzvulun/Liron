@@ -251,6 +251,7 @@ export function WordLessons({
     const fresh = answers.map((a) => a.question.word.deck).filter((d) => !met.has(d));
     const nowMet = new Set([...met, ...fresh]);
     const allMet = (chapters[chapterNo - 1] ?? []).every((w) => nowMet.has(w.deck));
+    const counts = enoughAnswered(answers.length, asked);
     const { next, passed, sameDay } = applyWordSession(
       progress,
       scoreOfWords(answers),
@@ -258,13 +259,13 @@ export function WordLessons({
       WORD_CHAPTERS.length,
       undefined,
       allMet,
-      enoughAnswered(answers.length, asked),
+      counts,
     );
     setProgress(next);
     // Just reviewed: not due again for "Another session" (review, 2026-11-15).
     setDue(without(answers));
     setStage({ kind: 'result', answers, passed, sameDay, skipped });
-    reportWords(api, next, answers, passed, (now - started) / 1000).then(
+    reportWords(api, next, answers, passed, (now - started) / 1000, undefined, counts).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );

@@ -109,6 +109,7 @@ export function Spell({ api }: { api: SubjectApi }) {
     if (!graded.length) return;
     const correct = graded.filter((a) => a.tries !== null).length;
     const share = correct / graded.length;
+    const counts = enoughAnswered(graded.length, round.length);
     (async () => {
       await api.saveSession({
         reviews: graded.map((a) => ({
@@ -122,12 +123,12 @@ export function Spell({ api }: { api: SubjectApi }) {
         })),
         xp: correct * XP_PER_WORD,
         minutes: (Date.now() - started) / 60000,
-        events: spellEvents(share),
+        events: spellEvents(share, counts),
         at: new Date(),
       });
       // Three passed rounds open the inn on the Arabic keyboard (EARS 6). If only this write
       // fails, the round is saved but not counted; the player sees the save message.
-      if (share >= SPELL_PASS && enoughAnswered(graded.length, round.length)) {
+      if (share >= SPELL_PASS && counts) {
         const p = parseProgress(await api.loadState());
         await api.saveState({ ...p, spelled: p.spelled + 1 });
       }

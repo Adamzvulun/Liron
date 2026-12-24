@@ -203,6 +203,13 @@ export function applySession(
  */
 export const enoughAnswered = (answered: number, asked: number) => answered * 2 >= asked;
 
+/** A listen-only or read-only round: it counts for its road step only when enough was answered. */
+export const applyOnly = (p: ArabicProgress, only: 'listen' | 'read', counts: boolean) => ({
+  ...p,
+  sessions: p.sessions + 1,
+  only: { ...p.only, [only]: p.only[only] + (counts ? 1 : 0) },
+});
+
 /** After the Painted Sign: passing makes you a guest (once; trying again later is practice). */
 export function applyTrial(
   p: ArabicProgress,
@@ -261,7 +268,7 @@ export function applyWordSession(
 ): { next: ArabicProgress; passed: boolean; sameDay: boolean } {
   const w = p.words;
   if (!counts) {
-    const words = { ...w, met: [...new Set([...w.met, ...met])], sessions: w.sessions + 1 };
+    const words = { ...w, met: [...new Set([...w.met, ...met])] };
     return { next: { ...p, sessions: p.sessions + 1, words }, passed: false, sameDay: false };
   }
   const good = score >= PASS_SCORE;

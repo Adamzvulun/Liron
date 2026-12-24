@@ -128,6 +128,9 @@ describe('spellEvents (spell-90)', () => {
   it('sends only spell-round below 0.9', () => {
     expect(kinds(7 / 8)).toEqual(['spell-round']);
   });
+  it('sends nothing when more than half was skipped', () => {
+    expect(spellEvents(1, false)).toEqual([]);
+  });
   it('adds spell-90 at exactly 0.9 and at a full round', () => {
     expect(kinds(0.9)).toEqual(['spell-round', 'spell-90']);
     expect(kinds(1)).toEqual(['spell-round', 'spell-90']);

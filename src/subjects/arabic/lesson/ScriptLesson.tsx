@@ -4,6 +4,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { formsOf, LESSONS, LETTERS, type Letter } from '../letters.ts';
 import { marksOfLesson, marksUpTo, withMarks, type Mark } from '../marks.ts';
 import {
+  applyOnly,
   applySession,
   enoughAnswered,
   parseProgress,
@@ -153,26 +154,20 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
       setStage({ kind: 'result', answers, passed: false, sameDay: false, next, skipped });
       return;
     }
+    const counts = enoughAnswered(answers.length, asked);
     const { next, passed, sameDay } = only
-      ? {
-          next: {
-            ...progress,
-            sessions: progress.sessions + 1,
-            only: { ...progress.only, [only]: progress.only[only] + 1 },
-          },
-          passed: false,
-          sameDay: false,
-        }
+      ? { next: applyOnly(progress, only, counts), passed: false, sameDay: false }
       : applySession(
           progress,
           scoreOf(answers),
           cards.map((c) => c.id),
           undefined,
-          enoughAnswered(answers.length, asked),
+          counts,
         );
     setProgress(next);
     setStage({ kind: 'result', answers, passed, sameDay, next, skipped });
-    reportSession(api, next, answers, passed ? LESSON_BONUS : 0, secondsSince(startedAt)).then(
+    const bonus = passed ? LESSON_BONUS : 0;
+    reportSession(api, next, answers, bonus, secondsSince(startedAt), undefined, counts).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
