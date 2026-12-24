@@ -208,6 +208,13 @@ async function deleteWindow(page: Page, width: number, height: number, text: num
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.setFontSizes', { fontSizes: { standard: (16 * text) / 100 } });
   await signedIn(page);
+  // What the shared stub doesn't know, or the download fails (delete-account.spec.ts).
+  await page.route(
+    new RegExp(
+      `${FAKE_SUPABASE_URL}/rest/v1/(rating_log|subject_events|daily_chests|daily_contracts|player_achievements|friend_codes|homes)`,
+    ),
+    (route) => route.fulfill({ json: [] }),
+  );
   await page.goto('/');
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Delete my account' }).click();
@@ -234,19 +241,15 @@ for (const [width, height, text] of SIZES) {
     await expect(title).toBeInViewport({ ratio: 1 });
     await expect(dialog.getByText('This removes your progress')).toBeInViewport();
     expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0);
-    // Tab goes on to the first button, and Shift+Tab from the window round to the last.
-    await page.keyboard.press('Tab');
-    await expect(dialog.getByRole('button', { name: 'Download my data first' })).toBeFocused();
-    await dialog.focus();
+    // Shift+Tab from the window goes round to the last button, and Tab on to the first.
     await page.keyboard.press('Shift+Tab');
     await expect(dialog.getByRole('button', { name: 'Keep my account' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Download my data first' })).toBeFocused();
   });
 
-  test(`a refused delete and a failed download say so in sight: ${at}`, async ({ page }) => {
+  test(`what became of a download or a delete comes into sight: ${at}`, async ({ page }) => {
     const dialog = await deleteWindow(page, width, height, text);
-    await page.route(`${FAKE_SUPABASE_URL}/rest/v1/wallets*`, (route) =>
-      route.fulfill({ status: 500, json: { message: 'down' } }),
-    );
     const keep = dialog.getByRole('button', { name: 'Download my data first' });
     const go = dialog.getByRole('button', { name: 'Delete my account for good' });
     /** The space between a button and its message. */
@@ -255,18 +258,36 @@ for (const [width, height, text] of SIZES) {
       if (!x || !y) throw new Error('not there');
       return Math.max(y.y - (x.y + x.height), x.y - (y.y + y.height));
     };
-    const unsaved = dialog.getByText('Couldn’t save your data. Try again.');
-    const refused = dialog.getByText('That password isn’t right.');
-    for (let round = 0; round < 2; round++) {
-      await keep.click();
-      await expect(unsaved).toBeInViewport({ ratio: 1 });
-      expect(await gap(keep, unsaved)).toBeLessThan(24);
-      await dialog.getByLabel('Your password', { exact: true }).fill('not the one');
-      await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
-      await go.click();
-      await expect(refused).toBeInViewport({ ratio: 1 });
-      expect(await gap(go, refused)).toBeLessThan(24);
-    }
+    /** Presses, then presses again with the answer scrolled away: it comes back each time. */
+    const twice = async (button: Locator, message: Locator) => {
+      await button.click();
+      await expect(message).toBeInViewport({ ratio: 1 });
+      expect(await gap(button, message)).toBeLessThan(24);
+      await button.focus();
+      // Scrolled just past the answer, below it or above. A small window at normal text may have
+      // no such place: the answer is then never out of sight.
+      const hidden = await message.evaluate((m: HTMLElement) => {
+        const d = m.closest('[role="dialog"]') as HTMLElement;
+        const from = m.getBoundingClientRect().top - d.getBoundingClientRect().top - d.clientTop;
+        const top = from + d.scrollTop;
+        const below = top - d.clientHeight;
+        const to = below >= 0 ? below : top + m.offsetHeight;
+        d.scrollTop = to;
+        return Math.abs(d.scrollTop - to) < 1;
+      });
+      if (hidden) await expect(message).not.toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Enter');
+      await expect(message).toBeInViewport({ ratio: 1 });
+    };
+    await twice(keep, dialog.getByText('Saved to your downloads.'));
+    await page.route(`${FAKE_SUPABASE_URL}/rest/v1/wallets*`, (route) =>
+      route.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await dialog.evaluate((d) => (d.scrollTop = 0));
+    await twice(keep, dialog.getByText('Couldn’t save your data. Try again.'));
+    await dialog.getByLabel('Your password', { exact: true }).fill('not the one');
+    await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
+    await twice(go, dialog.getByText('That password isn’t right.'));
   });
 
   test(`the delete window’s buttons hold their words: ${at}`, async ({ page }) => {
@@ -283,3 +304,28 @@ for (const [width, height, text] of SIZES) {
     }
   });
 }
+
+test('the wheel over the delete window leaves the page behind where it was', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Delete my account' }).focus();
+  // Room to scroll behind, whatever Settings holds.
+  await page.evaluate(() => {
+    document.body.style.minHeight = '3000px';
+    scrollTo(0, 0);
+  });
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
+  await dialog.evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished)));
+  const before = await page.evaluate(() => scrollY);
+  // Over the window, to its end and past it, then over the backdrop.
+  for (const x of [320, 320, 320, 5]) {
+    await page.mouse.move(x, 180);
+    await page.mouse.wheel(0, 600);
+    // Nothing should happen, so there is nothing to wait for but time.
+    await page.waitForTimeout(300);
+  }
+  expect(await dialog.evaluate((d) => d.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => scrollY)).toBe(before);
+});

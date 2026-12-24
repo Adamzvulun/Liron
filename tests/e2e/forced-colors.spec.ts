@@ -363,3 +363,22 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+// #1209: a drawn board stayed brown, under the system's dark ring and button edges.
+test('a dialog’s board is drawn in the system’s colors', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  const board = page.getByRole('dialog', { name: 'Delete your account?' });
+  const drawn = await board.evaluate((e) => {
+    const probe = e.appendChild(document.createElement('i'));
+    probe.style.background = 'Canvas';
+    const canvas = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const c = getComputedStyle(e);
+    return { art: c.borderImageSource, board: c.backgroundColor, canvas };
+  });
+  expect(drawn.art).toBe('none');
+  expect(drawn.board).toBe(drawn.canvas);
+});

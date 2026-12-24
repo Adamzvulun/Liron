@@ -25,20 +25,18 @@ export function DeleteDialog({ source, onClose }: { source: AccountSource; onClo
   const [password, setPassword] = useState('');
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
+  /** Whether the last download saved; null before and while one is on its way. */
+  const [kept, setKept] = useState<boolean | null>(null);
   const [status, setStatus] = useState('');
-  const [unsaved, setUnsaved] = useState(false);
   const ready = password !== '' && deleteWordOk(typed) && !busy;
   const [saving, setSaving] = useState(false);
   const keep = async () => {
     setSaving(true);
     // Cleared first, so the same answer twice comes into view twice.
-    setSaved(false);
-    setUnsaved(false);
+    setKept(null);
     const ok = await source.download();
     setSaving(false);
-    setSaved(ok);
-    setUnsaved(!ok);
+    setKept(ok);
   };
   const remove = async () => {
     setBusy(true);
@@ -80,14 +78,12 @@ export function DeleteDialog({ source, onClose }: { source: AccountSource; onClo
           {saving ? 'Saving…' : 'Download my data first'}
         </Button>
         <p className="panel__note" role="status">
-          {saved && <span ref={inView}>Saved to your downloads.</span>}
+          {kept !== null && (
+            <span ref={inView}>
+              {kept ? 'Saved to your downloads.' : 'Couldn’t save your data. Try again.'}
+            </span>
+          )}
         </p>
-        {/* Only while there is one, so the form's alert is otherwise the only one. */}
-        {unsaved && (
-          <p ref={inView} className="panel__note" role="alert">
-            Couldn’t save your data. Try again.
-          </p>
-        )}
         <form
           className="delete__form"
           onSubmit={(e) => {

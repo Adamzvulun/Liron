@@ -120,15 +120,6 @@ h1.panel__title {
   flex-shrink: 0;
 }
 
-/* High contrast leaves a drawn board brown, under the system's dark ring and edges. */
-@media (forced-colors: active) {
-  .dialog > .dialog__board {
-    border: 2px solid CanvasText;
-    border-image: none;
-    background: Canvas;
-  }
-}
-
 .dialog__board p {
   margin: 0;
 }

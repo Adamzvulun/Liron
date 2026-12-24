@@ -200,6 +200,15 @@ a:not([class]) {
   color: var(--cream);
 }
 
+/* High contrast leaves a drawn board brown, under the system's dark ring and edges (#1209). */
+@media (forced-colors: active) {
+  .wood-board {
+    border: 2px solid CanvasText;
+    border-image: none;
+    background: Canvas;
+  }
+}
+
 /* The combo mark (ComboMark), in every subject. */
 .combo-mark {
   font-weight: 800;
