@@ -26,12 +26,12 @@ What Adam looks at on the **dev site** (https://dev.waymarrk.com) before 2.0.0 g
 ## 3. Finding your way (5 minutes)
 
 - [ ] **The Guidebook** (from Nour, or Settings → Help). Good: a book with pictures, and pages that are short and true.
-- [ ] **Settings.** Good: five groups, nothing cluttered, the goal's change is at the hourglass on the square.
-- [ ] **A new player's start,** with an account that has never played, if you want to see it. Good: Nour introduces themselves first.
+- [ ] **Settings.** Good: five groups (Friends shows once you have a friend or may invite one), nothing cluttered, the goal's change is at the hourglass on the square.
+- [ ] **A new player's start,** if you want to see it, with a new account (ask Claude for one). Good: the first page, then, after *Look around the square first*, Nour introduces themselves.
 
 ## 4. Two accounts, and the keeper's room (7 minutes)
 
-- [ ] **Switch account** in Settings, there and back. Good: each keeps its own progress.
+- [ ] **Two accounts:** Settings → *Another account*, sign in to a second one, then *Switch to* the other, there and back. Good: each keeps its own progress.
 - [ ] **The keeper's room,** with the keeper account: the key button beside the gear. Good: the four sections open, and the numbers look true.
 
 ## 5. Last line
