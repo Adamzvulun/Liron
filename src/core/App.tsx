@@ -72,7 +72,7 @@ import { functionPartner } from './partner.ts';
 import { useTitle } from './useTitle.ts';
 import { supabaseFellowship, type FriendCard } from './fellowship/fellowship.ts';
 import { lazySampleStore, samplesFor, watchSamples } from './fellowship/samples.ts';
-import { supabaseChallenges, takeOn } from './fellowship/challenges.ts';
+import { supabaseChallenges } from './fellowship/challenges.ts';
 import { giftProblem, supabaseTogether } from './fellowship/together.ts';
 import { laterLive, laterWire } from './fellowship/liveLinks.ts';
 import type { Giving } from './fellowship/GiftOffer.tsx';
@@ -459,10 +459,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             supabase,
             userId,
             () => myName,
-            () => {
-              takeOn(null); // a challenge taken on belongs to the account that took it
-              return browserPackStore.clear();
-            },
+            () => browserPackStore.clear(),
             (to) => window.location.assign(to),
           )
         : undefined,
