@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { setPassed } from './phrases/sets.ts';
 import { applySession, applyWordSession, enoughAnswered, parseProgress } from './progress.ts';
-import { spellAnswered } from './write/spell.ts';
 
 // A question whose recording couldn't play is skipped: it counts neither way (#1373).
 describe('a round with skipped questions', () => {
@@ -23,12 +22,5 @@ describe('a round with skipped questions', () => {
     expect(setPassed(phrases, ['a', 'b', 'c'], ['d'])).toBe(true);
     expect(setPassed(phrases, ['a'], ['b', 'c', 'd'])).toBe(false);
     expect(setPassed(phrases, [], ['a', 'b', 'c', 'd'])).toBe(false);
-  });
-
-  it('leaves a skipped word out of what spelling saves', () => {
-    expect(spellAnswered(['a', 'b', 'c'], [1, 'skip', null])).toEqual([
-      { word: 'a', tries: 1 },
-      { word: 'c', tries: null },
-    ]);
   });
 });

@@ -6,6 +6,7 @@ import {
   isSpelledRight,
   markLetters,
   pickSpellRound,
+  spellAnswered,
   spellEvents,
   spellGrade,
   spellItemId,
@@ -130,5 +131,15 @@ describe('spellEvents (spell-90)', () => {
   it('adds spell-90 at exactly 0.9 and at a full round', () => {
     expect(kinds(0.9)).toEqual(['spell-round', 'spell-90']);
     expect(kinds(1)).toEqual(['spell-round', 'spell-90']);
+  });
+});
+
+describe('spellAnswered (#1373)', () => {
+  it('leaves a skipped word out, and keeps a missed one', () => {
+    expect(spellAnswered(['a', 'b', 'c', 'd'], [1, 'skip', null])).toEqual([
+      { word: 'a', tries: 1 },
+      { word: 'c', tries: null },
+      { word: 'd', tries: null },
+    ]);
   });
 });
