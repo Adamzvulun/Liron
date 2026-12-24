@@ -424,7 +424,7 @@ export function WordLessons({
                       ▶
                     </button>
                     <bdi lang="ar" dir="rtl" className="arabic__sentence-ar">
-                      {x.arabic}
+                      <FitWord>{x.arabic}</FitWord>
                     </bdi>
                     <span className="arabic__sentence-en">{x.meaning}</span>
                   </div>
@@ -567,7 +567,7 @@ export function WordLessons({
             {stage.answers.map((a) => (
               <li key={a.question.word.deck} className={a.right ? 'is-right' : 'is-wrong'}>
                 <bdi lang="ar" dir="rtl">
-                  {a.question.word.arabic}
+                  <FitWord>{a.question.word.arabic}</FitWord>
                 </bdi>{' '}
                 {a.question.word.meaning}
               </li>
@@ -628,7 +628,7 @@ function GrammarCardView({
             ▶
           </button>
           <bdi lang="ar" dir="rtl" className="arabic__sentence-ar">
-            {l.arabic}
+            <FitWord>{l.arabic}</FitWord>
           </bdi>
           <span className="arabic__sentence-latin">{l.latin}</span>
           <span className="arabic__sentence-en">{l.english}</span>
@@ -745,7 +745,7 @@ function TaleView({ tale, children }: { tale: Tale; children: ReactNode }) {
         {tale.lines.map((l) => (
           <li key={l.latin} className="arabic__sentence is-written">
             <bdi lang="ar" dir="rtl" className="arabic__sentence-ar">
-              {l.arabic}
+              <FitWord>{l.arabic}</FitWord>
             </bdi>
             <bdi lang="he" dir="rtl" className="arabic__sentence-he">
               {l.hebrew}
@@ -773,7 +773,7 @@ function Sentence({ word, play }: { word: CoreWord; play: (path: string) => void
     return (
       <div className="arabic__sentence is-written">
         <bdi lang="ar" dir="rtl" className="arabic__sentence-ar">
-          {w.arabic}
+          <FitWord>{w.arabic}</FitWord>
         </bdi>
         <bdi lang="he" dir="rtl" className="arabic__sentence-he">
           {w.hebrew}
@@ -795,7 +795,7 @@ function Sentence({ word, play }: { word: CoreWord; play: (path: string) => void
         ▶
       </button>
       <bdi lang="ar" dir="rtl" className="arabic__sentence-ar">
-        {s.arabic}
+        <FitWord>{s.arabic}</FitWord>
       </bdi>
       <span className="arabic__sentence-en">{s.english}</span>
     </div>
@@ -897,11 +897,13 @@ function Ask({
         </button>
       )}
       {kind === 'read' && (
-        <p className="arabic__word">
-          <bdi lang="ar" dir="rtl">
-            {word.arabic}
-          </bdi>
-        </p>
+        <bdi
+          lang="ar"
+          dir="rtl"
+          className={`arabic__word${longChoices([word.arabic]) ? ' is-long' : ''}`}
+        >
+          <FitWord>{word.arabic}</FitWord>
+        </bdi>
       )}
       {kind === 'recall' && <p className="arabic__word arabic__word--meaning">{word.meaning}</p>}
       <div

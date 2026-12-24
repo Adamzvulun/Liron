@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { ownSession } from '../../../core/auth/pageAccount.ts';
 import { supabase } from '../../../core/auth/supabase.ts';
 import { itemIdOf } from '../core/coreWords.ts';
 import { Button } from '../../../core/ui/Button.tsx';
@@ -54,9 +55,7 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
   const [book, setBook] = useState<Entry[] | 'failed' | null>(null);
   const sing = useMemo(
     () =>
-      functionSong(
-        async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null,
-      ),
+      functionSong(async () => (supabase && (await ownSession(supabase))?.access_token) || null),
     [],
   );
 
