@@ -23,6 +23,7 @@ import { useTitle } from '../../useTitle.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { Reload } from '../../ui/Reload.tsx';
+import { StillSaving } from '../savesFirst.ts';
 import { reloadWarning } from '../../ui/useSaveFirst.ts';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
 import {
@@ -232,7 +233,7 @@ export function CornerRoom({
   const uses = visiting ? VISITING : USES;
   // A room that can't be read shows the starter's, and says so: it isn't the player's own.
   const [layout, setLayout] = useState<Layout | null>(null);
-  const [unreadHere, setUnread] = useState(false);
+  const [unreadHere, setUnread] = useState<boolean | 'saving'>(false);
   const wasRead = useRef(false);
   useEffect(() => {
     let live = true;
@@ -248,7 +249,7 @@ export function CornerRoom({
         // A later read that failed keeps the room that was read; before one, the starter’s.
         if (!live || wasRead.current) return;
         setLayout(STARTER);
-        setUnread(true);
+        setUnread(error instanceof StillSaving ? 'saving' : true);
       },
     );
     return () => {
@@ -724,9 +725,11 @@ export function CornerRoom({
     <p ref={ref} className={className} role="alert">
       {lost || !unread
         ? `The ${place.word}’s pictures couldn’t be loaded. Check your connection.`
-        : unreadHere
-          ? 'Your room couldn’t be loaded, so it can’t be decorated now. Try again later.'
-          : 'Your room couldn’t be read, so the roof can’t be decorated.'}{' '}
+        : unreadHere === 'saving'
+          ? 'Your last change may not be saved yet, so your room couldn’t be loaded. Check your connection, then reload to see what was saved.'
+          : unreadHere
+            ? 'Your room couldn’t be loaded, so it can’t be decorated now. Try again later.'
+            : 'Your room couldn’t be read, so the roof can’t be decorated.'}{' '}
       <Reload warning={warning} />
     </p>
   );

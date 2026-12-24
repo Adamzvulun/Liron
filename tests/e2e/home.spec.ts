@@ -463,6 +463,33 @@ test.describe('Decorate saves (#442, #1029)', () => {
     await stands(page, 'home:chest', [6, 6]);
   });
 
+  test('a save that hangs doesn’t hold the doors for good: it says to reload, and lands later (#1283)', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.clock.install();
+    await openRoom(page);
+    await enter(page);
+    await moveChest(page, isMobile);
+    const answer = await holdSave(page);
+    await button(page, 'Done').click();
+    await expect(button(page, 'Saving…')).toBeVisible();
+    await backToSquare(page).click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goBack();
+    await expect(page.getByText('Opening the doors…')).toBeVisible();
+    await page.clock.runFor(10_000);
+    const stuck = page.getByRole('alert').filter({ hasText: 'may not be saved yet' });
+    await expect(stuck).toContainText('Check your connection, then reload to see what was saved.');
+    await expect(button(page, 'Decorate')).toHaveCount(0);
+    const landed = page.waitForResponse('**/rpc/save_home');
+    answer();
+    await landed;
+    await stuck.getByRole('button', { name: 'Reload' }).click();
+    await arrived(page);
+    await stands(page, 'home:chest', [6, 6]);
+  });
+
   test('a room saved before, that the new rule wouldn’t take, opens and says what to move', async ({
     page,
     isMobile,
