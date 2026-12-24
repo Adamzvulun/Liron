@@ -1414,4 +1414,16 @@ test.describe('what the line says is in view', () => {
     await inSight(page, 'Stored the stove in the tray.');
     await focusSensible(page);
   });
+
+  test('Done with a picture missing leaves the focus on Reload', async ({ page }) => {
+    await page.route('**/assets/home-table*.avif', (route) => route.abort());
+    await decorate(page, BARE);
+    await button(page, 'Pick up the table').click();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('alert')).toBeVisible();
+    await button(page, 'Done').press('Enter');
+    await expect(button(page, 'Reload')).toBeFocused();
+    await expect(button(page, 'Decorate')).toHaveCount(0);
+  });
 });
