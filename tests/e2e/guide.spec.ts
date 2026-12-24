@@ -1620,9 +1620,10 @@ test.describe('Nour’s meeting card', () => {
         await expect(page).toHaveURL(/\/$/);
         if (name === 'Skip') return expect(card).toHaveCount(0);
         await expect(card.getByRole('status')).toHaveText(STEPS[1].text);
-        // After the pause a press works again.
+        // After the pause a press works again, and a key right after it is not held.
         await card.getByRole('button', { name: 'Next' }).click();
-        await expect(card.getByRole('status')).toHaveText(STEPS[2].text);
+        await card.getByRole('button', { name: 'Next' }).press('Enter');
+        await expect(card.getByRole('status')).toHaveText(STEPS[3].text);
       });
     }
   }

@@ -130,13 +130,8 @@
   max-height: 100%;
 }
 
-.city--pan .guide--meet .guide__job,
-.city--pan .guide.guide--meet .guide__text {
-  line-height: 1.25;
-}
-
 .city--pan .guide--meet .guide__job {
-  font-size: var(--text-sm);
+  line-height: 1.25;
 }
 
 /* The words keep the next steps' size (`.city--pan .guide__text`, below), set close so the card
