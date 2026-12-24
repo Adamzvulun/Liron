@@ -363,7 +363,6 @@
 
   .room-panel:has(.wardrobe) .room-panel__close {
     align-self: flex-start;
-    flex-shrink: 0;
   }
 
   .wardrobe {
@@ -372,7 +371,6 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     grid-auto-rows: max-content; /* or the mirror, which clips itself, shrinks to nothing */
-    align-content: start;
     /* Room for a focus ring at either edge, which a box that scrolls would cut off. */
     margin-inline: -6px;
     padding-inline: 6px;

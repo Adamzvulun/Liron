@@ -157,7 +157,7 @@ async function walk(page: Page, key: string) {
     seen++;
     if (at.under !== null) under.push(at.under);
   }
-  return { seen, under };
+  throw new Error(`${key} never came round to the way back`);
 }
 
 // A phone pins the mirror, and it once lay over the way back (#1306). A short screen, or large
@@ -194,6 +194,19 @@ for (const { width, height, text = 16, pinned = false, tabbed = false } of [
       };
     });
     expect(boxes).toEqual({ holds: true, covers: false });
+    const back = panel.getByRole('button', { name: '← Back to the room' });
+    // Polled, and the way back first: a panel just opened takes no press, so nothing is on top yet.
+    await expect.poll(() => back.evaluate(onTop)).toBe(true);
+    // Before any scroll, the buttons are in sight only where they are pinned.
+    await expect.poll(() => save.evaluate(onTop)).toBe(pinned);
+    if (pinned) {
+      // The way back keeps its own width in the column.
+      const [way, column] = await back.evaluate((e) => [
+        e.getBoundingClientRect().width,
+        e.parentElement?.getBoundingClientRect().width ?? 0,
+      ]);
+      expect(way).toBeLessThan(column);
+    }
     const curls = panel.locator('label', { hasText: 'Curls' });
     await curls.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     // Polled: a panel just opened takes no press.
@@ -218,7 +231,6 @@ for (const { width, height, text = 16, pinned = false, tabbed = false } of [
       });
       expect(cut).toBeLessThanOrEqual(0);
     }
-    const back = panel.getByRole('button', { name: '← Back to the room' });
     if (tabbed) {
       for (const key of ['Tab', 'Shift+Tab']) {
         await back.focus();
