@@ -8,7 +8,7 @@ Do the walk on your **iPhone in Safari** first. Then repeat the lines marked �
 
 To start as a new player, use a second account, or ask Claude to reset yours on `waymark-dev`.
 
-- [ ] 🖥 **Sign in.** Good: the gate at dusk behind the form, no blue anywhere, and "Opening the gates…" for at most a moment.
+- [ ] 🖥 **Sign in.** Good: the city gate's picture behind the form, no blue anywhere, and "Opening the gates…" for at most a moment.
 - [ ] **The first page.** Good: it tells you what Waymark is and where to begin, and closing it leaves you on the square.
 - [ ] **Follow the compass for ten minutes without help.** Do only what the line at the top says. Good: you always know what to tap next, and the line changes after each step.
 - [ ] **On the phone, the compass line.** Good: it shows whole words over at most two lines, never cut mid-word.

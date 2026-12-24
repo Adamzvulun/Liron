@@ -12,9 +12,8 @@ export const SIGN = {
   phone: { width: 168, gap: 20 },
   /** The round badge over the board. */
   badge: 38,
-  /** The board with both lines, and below 720 px of height, where only the title shows. */
+  /** The board with both lines. */
   board: 68,
-  shortBoard: 44,
   /** A wide picture's signs are no wider than these shares of the picture and of the screen, so
    *  neighbors stay apart on a low or narrow window. */
   ofStage: 0.168,
@@ -26,11 +25,11 @@ export const SIGN = {
 /**
  * What the frame's bars cover, measured from the screen's top and bottom: no sign, lamp or other
  * thing to see belongs there. Measured with a next step of about 80 characters; the bar grows with
- * its words, so a longer one covers more.
+ * its words, so a longer one covers more. Under 360 px wide it takes a line more (hall-frame.spec.ts).
  */
 export function clearArea(width: number) {
   if (width >= 600) return { top: 76, bottom: 104 };
-  return { top: 117, bottom: width < 412 ? 142 : 114 };
+  return { top: 117, bottom: width < 360 ? 142 : 114 };
 }
 
 /**
@@ -118,7 +117,7 @@ export function signBox(place: PlaceId, station: string, width: number, height: 
     x: Math.min(Math.max(at.x, half + SIGN.edge), width - half - SIGN.edge) - half,
     y: at.y + size.gap - SIGN.badge,
     width: wide,
-    height: SIGN.badge + (height < 720 ? SIGN.shortBoard : SIGN.board),
+    height: SIGN.badge + SIGN.board,
   };
 }
 

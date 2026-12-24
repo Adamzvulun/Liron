@@ -39,9 +39,10 @@ test.describe('The Far Station (#178)', () => {
   test('stays shut until the Lamp Signal is passed', async ({ page }) => {
     await signedIn(page, [], [], listener);
     await page.goto('/signal-tower');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await expect(
       page
-        .getByText(/Opens at step \d+ · .*Far Station/)
+        .getByText(/Opens at step \d+\s· .*Far Station/)
         .filter({ visible: true })
         .first(),
     ).toBeVisible();
@@ -55,6 +56,7 @@ test.describe('The Far Station (#178)', () => {
     const sent = saves(page);
     await signedIn(page, [], [], keyer);
     await page.goto('/signal-tower');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await page.getByRole('button', { name: /Radio Room.*Trial · The Far Station/ }).click();
     await page.getByRole('button', { name: 'Tune in' }).click();
 
@@ -122,6 +124,7 @@ test('leaving mid-turn closes the desk’s sound and opens no more (review, 2026
   });
   await signedIn(page, [], [], keyer);
   await page.goto('/signal-tower');
+  await page.getByRole('tab', { name: /^Lamp room/ }).click();
   await page.getByRole('button', { name: /Radio Room.*Trial · The Far Station/ }).click();
   await page.getByRole('button', { name: 'Tune in' }).click();
   await expect(page.getByText('Turn 1 of 5')).toBeVisible();

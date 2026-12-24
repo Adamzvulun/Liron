@@ -40,7 +40,7 @@ import {
   holding,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
-import { roundTheRoof, SMALL_PHONES } from './over-figure.ts';
+import { overFigure, roundTheRoof, SMALL_PHONES } from './over-figure.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
 // The roof seen from the corner (#1027), at /house?view=corner#roof: what home.spec.ts checks of
@@ -670,6 +670,21 @@ for (const size of SMALL_PHONES)
     await openRoof(page);
     await roundTheRoof(page, figure(page), roof(page), size);
   });
+
+// The lines move up for the gold button by its own height: it is whole, and so is the figure.
+test('at 320x568, text at 200%, the gold button comes and nothing hides the figure or it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openRoof(page, roofWith(at('home-chair', 3, 4)));
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  for (let i = 0; i < 2; i++) await roof(page).press('ArrowRight');
+  const gold = button(page, 'Chair: sit down');
+  await expect(gold).toBeInViewport({ ratio: 1 });
+  await gold.click({ trial: true });
+  expect(await overFigure(figure(page))).toEqual([]);
+});
 
 test('a friend’s roof is seen from the corner too, when they have one', async ({ page }) => {
   await signedIn(page, [], [], null, [], {

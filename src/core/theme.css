@@ -143,7 +143,8 @@ html {
   background: #2a1a10;
 }
 
-/* A station's titles, and its buttons that carry a long name, take the steps under the ceiling. */
+/* A station’s titles, and every button on an Arabic start or result card, take the steps under the
+   ceiling. */
 .lesson__title {
   --text-2xl: var(--title-2xl);
 }

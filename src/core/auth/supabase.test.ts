@@ -206,3 +206,26 @@ describe('the live connection', () => {
     await live.removeChannel(channel);
   });
 });
+
+it('hands an open line its own account’s token, never another’s (#1146)', async () => {
+  stored.set(NAME, JSON.stringify(session()));
+  await open();
+  const { isPageAccount } = await import('./pageAccount.ts');
+  isPageAccount('adam');
+  const live = await db.live();
+  const told = vi.spyOn(live, 'setAuth');
+  /** The sign-in on the device changes: the token endpoint answers with `next`. */
+  const renew = async (next: ReturnType<typeof session>) => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(next)));
+    await db.auth.refreshSession();
+  };
+  await renew(session(2));
+  expect(told).toHaveBeenLastCalledWith(session(2).access_token);
+  const keeper = { ...session(3), access_token: jwt('keeper'), user: { id: 'keeper', email: 'k' } };
+  await renew(keeper);
+  expect(told).toHaveBeenLastCalledWith(KEY);
+  await live.setAuth(); // as on a rejoin or a heartbeat
+  expect(live).toMatchObject({ accessTokenValue: KEY });
+  await db.auth.signOut({ scope: 'local' });
+  expect(told).toHaveBeenLastCalledWith(undefined);
+});

@@ -65,7 +65,7 @@ export function besideSeat(
   const id = blocked.get(cellKey(square));
   const piece = layout.pieces.find((p) => p.id === id);
   const def = piece && DEFS.get(piece.id);
-  if (!piece || !def) return null;
+  if (!piece || def?.does !== 'sit') return null;
   const far = ([x, y]: Cell) => Math.abs(x - end[0]) + Math.abs(y - end[1]);
   const stands = standsFor(piece, def, blocked, grid).map((s) => s.cell);
   return stands.sort((a, b) => far(a) - far(b))[0] ?? null;

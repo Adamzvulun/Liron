@@ -1,5 +1,5 @@
 import type { ContentSource } from '../content/privateContent.ts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { memoryStore, type Award } from './store.ts';
 import { subjectApi } from './subjectApi.ts';
 
@@ -543,5 +543,30 @@ describe('the limits on XP, time and what’s due', () => {
     online = true;
     await late.saveSession({ xp: 5 });
     expect(paid).toEqual([40, 5]);
+  });
+});
+
+describe('a page left behind by a switch (#1146)', () => {
+  it('says so once, and never answers the save as made or as failed', async () => {
+    vi.resetModules();
+    vi.stubGlobal('window', { location: { assign: vi.fn() } });
+    const page = await import('../auth/pageAccount.ts');
+    const { subjectApi: fresh } = await import('./subjectApi.ts');
+    const { unsentWork } = await import('../staleTab.ts');
+    const store = memoryStore();
+    store.saveState = vi.fn(async () => {
+      throw new Error('This page is for another account');
+    });
+    const api = fresh({ id: 'morse' }, store);
+    await expect(api.saveState({ a: 1 })).rejects.toThrow(); // a plain failure still says so
+    page.isPageAccount('A');
+    page.isPageAccount('B');
+    const answered = vi.fn();
+    void api.saveState({ a: 2 }).then(answered, answered);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(page.lostRound()).toBe('morse');
+    expect(answered).not.toHaveBeenCalled();
+    expect(unsentWork()).toBe(false); // nothing here can be saved, so a reload costs nothing
+    vi.unstubAllGlobals();
   });
 });

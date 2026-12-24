@@ -10,7 +10,7 @@ export const SMALL_PHONES = [
 ] as const;
 
 /** What of the buttons and lines lies over the figure. */
-const overFigure = (figure: Locator) =>
+export const overFigure = (figure: Locator) =>
   figure.locator('path, ellipse, circle, rect, polygon').evaluateAll((all) => {
     const boxes = all.map((el) => el.getBoundingClientRect()).filter((r) => r.width);
     const left = Math.min(...boxes.map((r) => r.left));

@@ -221,6 +221,13 @@
   display: none;
 }
 
+/* Kept in the page, out of the flow, so who comes next is read out. */
+.corner__bar .corner__company:empty {
+  display: block;
+  position: absolute;
+  padding: 0;
+}
+
 /* Who is home, to be read: nothing lies over it, so a tap on it doesn’t fall to the floor. */
 .corner__bar .corner__company {
   pointer-events: auto;
@@ -319,6 +326,18 @@
 
   .corner__next {
     display: block;
+  }
+}
+
+/* Very little height for the text’s size: no room to keep the gold button’s place, so the lines
+   sit at the bottom, and move up when it comes, by no more than its own height. */
+@container (max-height: 18em) {
+  .corner__slot {
+    min-height: 0;
+  }
+
+  .corner__slot:empty {
+    display: none;
   }
 }
 

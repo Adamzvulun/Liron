@@ -100,7 +100,8 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
           <h2 className="lesson__title">{trial.name}</h2>
           <p>{trial.text}</p>
           <p className="lesson__note">
-            {trial.chars} characters · {Math.round(trial.accuracy * 100)}% to pass ·{' '}
+            {trial.chars} characters · {Math.round(trial.accuracy * 100)}% to pass
+            <span className="round-xp"> · </span>
             <Xp>{trial.xp}</Xp>
           </p>
           <Button
@@ -138,7 +139,8 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
               <h2 className="lesson__title">The gate opens</h2>
               <p>{chapter.outro}</p>
               <p className="lesson__note">
-                <Xp>{trial.xp}</Xp> ·{' '}
+                <Xp>{trial.xp}</Xp>
+                <span className="round-xp"> ·</span>{' '}
                 {chapter === CHAPTERS[CHAPTERS.length - 1]
                   ? 'every lamp in the tower is lit'
                   : 'a new chapter begins'}

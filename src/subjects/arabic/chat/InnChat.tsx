@@ -1,3 +1,4 @@
+import { FitWord } from '../ArabicText.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { PartnerError, type CoachTip, type InnTurn } from '../../../core/partner.ts';
@@ -144,6 +145,8 @@ export function InnChat({ api }: { api: SubjectApi }) {
   const [shown, setShown] = useState<ReadonlySet<number>>(new Set());
   /** The Coach after a chat (ADR 0007): not asked, asking, the tips, or no answer. */
   const [coach, setCoach] = useState<'idle' | 'asking' | 'failed' | CoachTip[]>('idle');
+  /** Whether the Coach's tips are saved: only then does it say so. */
+  const [kept, setKept] = useState(false);
   /** Review items due now (only the Coach's `tip:` ones matter here). */
   const [due, setDue] = useState<readonly { itemId: string }[]>([]);
   /** Our glosses of the deck words, to show under a regular's line (built here, never sent). */
@@ -371,6 +374,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
   };
   const askCoach = () => {
     setCoach('asking');
+    setKept(false);
     api.partner({ kind: 'inn-coach', turns: s.turns }).then(
       (reply) => {
         // An answer about a chat you've moved on from is dropped.
@@ -389,7 +393,10 @@ export function InnChat({ api }: { api: SubjectApi }) {
             reviews: fresh.map((t) => ({ itemId: t.id, grade: 'good' as const })),
           })
           .then(
-            () => setSaveFailed(false),
+            () => {
+              setSaveFailed(false);
+              if (open.current === s.started) setKept(true);
+            },
             () => setSaveFailed(true),
           );
       },
@@ -426,7 +433,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
               {t.who === 'them' ? (
                 <button type="button" onClick={() => toggle(i)} aria-pressed={shown.has(i)}>
                   <span lang="ar" dir="rtl">
-                    {t.text}
+                    <FitWord>{t.text}</FitWord>
                   </span>
                   {shown.has(i) && (
                     <span lang="he" dir="rtl" className="arabic__bubble-he">
@@ -437,7 +444,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
                 </button>
               ) : (
                 <span lang="ar" dir="rtl">
-                  {t.text}
+                  <FitWord>{t.text}</FitWord>
                 </span>
               )}
               {t.who === 'them' && voiceOn && !hidesVoice(s.turns, i, progress.chat.name) && (
@@ -461,10 +468,10 @@ export function InnChat({ api }: { api: SubjectApi }) {
                     {coach.map((t) => (
                       <li key={t.said}>
                         <span className="arabic__coach-said" lang="ar" dir="rtl">
-                          {t.said}
+                          <FitWord>{t.said}</FitWord>
                         </span>
                         <span className="arabic__coach-better" lang="ar" dir="rtl">
-                          {t.better}
+                          <FitWord>{t.better}</FitWord>
                         </span>
                         <span className="arabic__bubble-he" lang="he" dir="rtl">
                           {lineInHebrew(t.better)}
@@ -475,7 +482,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
                     ))}
                   </ol>
                 )}
-                {coach.length > 0 && (
+                {coach.length > 0 && kept && (
                   <p className="arabic__note">
                     Kept for practice: they’ll come back at this table.
                   </p>
