@@ -842,6 +842,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             {state.profile ? (
               <GuideContext.Provider value={memory}>
                 <CornerHouse
+                  gems={state.wallet?.gems ?? null}
+                  onOpenRoof={store ? openRoof : undefined}
                   live={live}
                   company={company}
                   onLoad={readHome}

@@ -297,6 +297,24 @@ it('makes no channel for a house left while the live part was loading (#1063)', 
   expect(channel).not.toHaveBeenCalled();
 });
 
+describe('a seat’s square on the roof (#1027)', () => {
+  const on = (room: 'home' | 'roof', square: [number, number]) =>
+    heardSpot(
+      said('h', { room, at: [1, 1], seat: { point: [1, 1], row: 1, square, facing: [0, 1] } }),
+    )?.spot.seat;
+
+  it('is checked against the roof’s own 12 × 5: past it, only the square and facing go', () => {
+    expect(on('roof', [11, 4])?.square).toEqual([11, 4]);
+    for (const past of [
+      [12, 2],
+      [3, 5],
+    ] as [number, number][]) {
+      expect(on('roof', past)).toEqual({ point: [1, 1], row: 1 });
+      expect(on('home', past)?.square).toEqual(past);
+    }
+  });
+});
+
 it('joins no visit as another account than the page’s (#1146)', async () => {
   isPageAccount('a');
   const live = vi.fn();
