@@ -863,6 +863,8 @@ test('at 320 px with 200% text the bar fits: the whole step, and Go to tap', asy
   );
   expect(cut).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  // And a ready board doesn’t clip: Go’s focus ring reaches past its edge (#1273).
+  await expect(bar(page)).toHaveCSS('overflow-y', 'visible');
   await goIn(page).click();
   await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
 });
@@ -1200,6 +1202,12 @@ test('at three low sizes the unsaved warning covers no sign', async ({ page }) =
   await page.setViewportSize({ width: 740, height: 300 });
   await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
   await unsavedOnTheSquare(page);
+  // The longest the warning gets: a round unsaved in each hall (reload-unsaved.spec.ts).
+  await page.locator('.square-next__unsaved').evaluate((el) => {
+    const one = 'a lesson in the Signal Tower';
+    if (!el.textContent.includes(one)) throw new Error(`no hall in: ${el.textContent}`);
+    el.textContent = el.textContent.replace(one, `${one} and one in the Caravanserai`);
+  });
   for (const [width, height] of [
     [740, 300],
     [667, 320],

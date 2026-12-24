@@ -11,12 +11,12 @@ import { QuestTracker } from './Hud.tsx';
 import type { PlayerState } from './player.ts';
 import { questRows } from './quests.ts';
 
-/** `UNSAVED` sends the player to the square, where this is. */
-const UNSAVED_HERE = (
+/** The usual warning sends the player to the square, where this is: shorter, to stand beside the
+ * buttons. */
+const warningHere = (lesson: string) => (
   <>
     <span className="square-next__unsaved">
-      Not everything is saved yet, and a reload would lose it. Another round where you last played
-      saves it.
+      Not everything is saved yet, and a reload would lose it. Finish {lesson} to save it.
     </span>{' '}
   </>
 );
@@ -70,7 +70,7 @@ export function SquareNext({
         // it never comes up where their button was: a press meant for that must not reload.
         <div className="square-next__again" role="alert">
           <span className="visually-hidden">Your records couldn’t be read.</span>
-          <Reload warning={UNSAVED_HERE} />
+          <Reload warning={warningHere} />
         </div>
       )}
       {today && (

@@ -48,7 +48,7 @@ The issues name each of these.
 - Looked at only at 1280 × 720, 412 × 839 and 360 × 640.
 
 ## Running it
-It builds only on code from before #1039, which deleted the old painter of people that `painters.ts` imports, and #1055, which deleted the square’s painter: check out commit `35b0cc57`, which has both.
+It builds only on code from before #1039, which deleted the old painter of people that `painters.ts` imports, #1055, which deleted the square’s painter, and #1043, which deleted the halls’ painters: check out commit `35b0cc57`, which has both.
 
 From the repo's root, after `npm ci`:
 
