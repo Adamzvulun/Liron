@@ -37,8 +37,7 @@ export interface Challenge {
   sent: string;
 }
 
-export type ChallengeProblem =
-  'not-friends' | 'open' | 'daily-limit' | 'closed' | 'sample' | 'failed';
+export type ChallengeProblem = 'not-friends' | 'open' | 'daily-limit' | 'sample' | 'failed';
 
 export class ChallengeError extends Error {
   constructor(readonly problem: ChallengeProblem) {
@@ -164,9 +163,7 @@ export function supabaseChallenges(
     if (error) {
       const hint = (error as { hint?: string }).hint;
       throw new ChallengeError(
-        hint === 'not-friends' || hint === 'open' || hint === 'daily-limit' || hint === 'closed'
-          ? hint
-          : 'failed',
+        hint === 'not-friends' || hint === 'open' || hint === 'daily-limit' ? hint : 'failed',
       );
     }
     return data as unknown;

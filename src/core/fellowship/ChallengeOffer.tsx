@@ -15,7 +15,6 @@ const PROBLEM: Record<ChallengeProblem, (name: string) => string> = {
   open: (name) => `${name} already has three of your challenges waiting.`,
   'daily-limit': () => 'That’s ten challenges today. More tomorrow.',
   'not-friends': (name) => `${name} isn’t in your Fellowship any more.`,
-  closed: () => 'That couldn’t be sent. Try again in a moment.',
   sample: (name) => `${name} is only a sample, so nothing was sent.`,
   failed: () => 'That couldn’t be sent. Try again in a moment.',
 };

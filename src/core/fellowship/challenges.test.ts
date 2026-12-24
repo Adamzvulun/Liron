@@ -222,6 +222,17 @@ describe('sending a challenge’s answer again', () => {
     expect(await second?.unsent?.again()).toEqual(answered);
   });
 
+  it('a score stored whose reply was lost counts as stored once it is refused', async () => {
+    takeOn(taken);
+    const { db, record } = database();
+    db.fail[SCORE] = ['reply lost'];
+    const first = await record();
+    db.fail[ANSWER] = ['never arrived'];
+    const second = await first?.unsent?.again();
+    expect(second?.unsent?.why).toBe('missed');
+    expect(second?.scored).toBeUndefined();
+  });
+
   it('the answer’s reply is lost: the list says it was answered', async () => {
     takeOn(taken);
     const { db, record } = database();

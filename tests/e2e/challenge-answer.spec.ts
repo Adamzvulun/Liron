@@ -33,6 +33,8 @@ async function database(
     fail: { record_round_score: [] as Fault[], answer_challenge: [] as Fault[] },
     /** A slow line: calls wait for this. */
     hold: Promise.resolve(),
+    /** The 15 minutes are over: a round without a score gets none. */
+    tooOld: false,
     calls: [] as { fn: Fn; args: { p_session: string; p_score?: number }; fault?: Fault }[],
     scores: new Map<string, number>(),
     answers: [] as { session: string; score: number }[],
@@ -49,6 +51,7 @@ async function database(
     if (fn === 'record_round_score') {
       if (score !== undefined)
         refusal = { code: '22023', message: 'that round already has a score' };
+      else if (db.tooOld) refusal = { code: '22023', message: 'no such round' };
       else db.scores.set(args.p_session, args.p_score ?? 0);
     } else if (challenge.state !== 'open') {
       refusal = { code: 'P0001', message: 'that challenge is closed', hint: 'closed' };
@@ -273,6 +276,57 @@ test.describe('a challenge’s answer that didn’t get through (#1377)', () => 
     expect(db.answers).toHaveLength(1);
   });
 
+  /** Each rush’s score call waits until the test lets it go. */
+  async function slowScores(page: Page) {
+    const release: (() => void)[] = [];
+    await page.route(/\/rest\/v1\/rpc\/record_round_score$/, async (route) => {
+      await new Promise<void>((done) => release.push(done));
+      await route.fallback();
+    });
+    return release;
+  }
+
+  test('an earlier rush’s reply that comes first doesn’t stand in for this rush’s', async ({
+    page,
+  }) => {
+    const { db } = await player(page);
+    const release = await slowScores(page);
+    db.fail.answer_challenge.push('never arrived');
+    await takeOn(page);
+    await rush(page);
+    await page.getByRole('button', { name: 'Rush again' }).click();
+    await rush(page);
+    await expect.poll(() => release.length).toBe(2);
+
+    release[0]?.();
+    await expect.poll(() => db.calls.length).toBe(2);
+    release[1]?.();
+    await expect(answered(page, 534, 66)).toBeVisible();
+    await expect(page.getByText(MISSED)).toHaveCount(0);
+    await expect(sendAgain(page)).toHaveCount(0);
+    expect(db.answers[0]?.session).toBe(db.calls[2]?.args.p_session);
+  });
+
+  test('an earlier rush’s reply that comes last doesn’t replace this rush’s', async ({ page }) => {
+    const { db } = await player(page);
+    const release = await slowScores(page);
+    await takeOn(page);
+    await rush(page);
+    await page.getByRole('button', { name: 'Rush again' }).click();
+    await rush(page);
+    await expect.poll(() => release.length).toBe(2);
+
+    release[1]?.();
+    await expect(answered(page, 534, 66)).toBeVisible();
+    // The earlier rush now finds no challenge taken on, so it only records its score.
+    release[0]?.();
+    await expect.poll(() => db.calls.length).toBe(3);
+    // Nothing is meant to change, so there is no signal: give the app time to get it wrong.
+    await page.waitForTimeout(1000);
+    await expect(answered(page, 534, 66)).toBeVisible();
+    await expect(page.getByText(CLOSED)).toHaveCount(0);
+  });
+
   test('a round without a challenge whose score call fails shows nothing new', async ({ page }) => {
     const { db } = await player(page);
     db.fail.record_round_score.push('never arrived');
@@ -372,4 +426,36 @@ test.describe('sending again on a small phone with large text (#1377)', () => {
       expect(db.answers).toHaveLength(1);
     });
   });
+});
+
+test.describe('a round too old to send, on a small phone with large text (#1377)', () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true });
+
+  for (const [kind, play, next] of [
+    ['rush', rush, 'rush'],
+    ['words', codebook, 'Codebook round'],
+  ] as const) {
+    test(`past 15 minutes the ${next} says so, in whole lines`, async ({ page }) => {
+      await page.clock.install();
+      const { db } = await player(page, kind);
+      db.fail.record_round_score.push('never arrived');
+      await takeOn(page, kind);
+      await play(page);
+      await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      await page.evaluate(() => document.fonts.ready);
+      await expect(says(page, MISSED)).toBeVisible();
+
+      db.tooOld = true;
+      await page.clock.fastForward('16:00');
+      await sendAgain(page).click();
+      const old = says(
+        page,
+        `This round is too old to send now. Basma’s challenge is still open: your next ${next} here answers it.`,
+      );
+      await expect(old).toBeVisible();
+      await expect(sendAgain(page)).toHaveCount(0);
+      await expect(offer(page)).toHaveCount(0);
+      await whole(old);
+    });
+  }
 });
