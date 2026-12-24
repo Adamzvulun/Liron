@@ -100,6 +100,7 @@ export function WordDrill({
   const [longLine, setLongLine] = useState(0);
   /** The last round as scored for challenges (task 3.4); null until it's recorded. */
   const [scored, setScored] = useState<ScoredRound | null>(null);
+  const reports = useRef(0);
   const [rushResult, setRushResult] = useState<{ calls: RushCall[]; bestBefore: number } | null>(
     null,
   );
@@ -153,6 +154,19 @@ export function WordDrill({
     });
   }, [api]);
 
+  const showScored = useCallback((report: Promise<ScoredRound | null>) => {
+    const mine = ++reports.current;
+    setScored(null);
+    report.then(
+      (round) => {
+        setSaveFailed(false);
+        // A reply that comes late must not show, or resend, under a newer round (#1377).
+        if (mine === reports.current) setScored(round);
+      },
+      () => setSaveFailed(true),
+    );
+  }, []);
+
   const finish = useCallback(
     (attempts: WordAttempt[], seconds: number) => {
       const before = latest.current;
@@ -162,16 +176,9 @@ export function WordDrill({
       setProgress(next);
       setRound(null);
       setResult(attempts);
-      setScored(null);
-      reportWords(api, next, attempts, seconds).then(
-        (round) => {
-          setSaveFailed(false);
-          setScored(round);
-        },
-        () => setSaveFailed(true),
-      );
+      showScored(reportWords(api, next, attempts, seconds));
     },
-    [api],
+    [api, showScored],
   );
 
   const beginWatch = useCallback(() => {
@@ -222,16 +229,9 @@ export function WordDrill({
       setProgress(next);
       setRushing(false);
       setRushResult({ calls, bestBefore: before.rush.best });
-      setScored(null);
-      reportRush(api, next, calls, before.rush.best, charWpmOf(before), seconds).then(
-        (round) => {
-          setSaveFailed(false);
-          setScored(round);
-        },
-        () => setSaveFailed(true),
-      );
+      showScored(reportRush(api, next, calls, before.rush.best, charWpmOf(before), seconds));
     },
-    [api],
+    [api, showScored],
   );
 
   if (failed) {
