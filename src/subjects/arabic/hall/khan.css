@@ -12,14 +12,8 @@
 }
 
 .khan__count.is-under {
-  translate: -50% 96px;
-}
-
-/* Wide, the sign hangs lower from its point. */
-@media (min-width: 600px) {
-  .khan__count.is-under {
-    translate: -50% 108px;
-  }
+  /* Below the sign's board, which grows with the player's text size. */
+  translate: -50% calc(var(--sign-gap) + var(--sign-board) + 8px);
 }
 
 /* The scrolling layout keeps the gate's sign under the picture, so the gate is free. */

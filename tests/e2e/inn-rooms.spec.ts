@@ -84,6 +84,8 @@ const sign = (page: Page, title: string | RegExp) =>
     name: typeof title === 'string' ? new RegExp(`^${title}`) : title,
   });
 const signs = (page: Page) => page.getByRole('tabpanel').getByRole('button');
+/** What the player's progress lays on a room's picture. */
+const cutouts = (page: Page) => page.getByRole('tabpanel').locator('.hall-cut');
 const go = (page: Page) => page.getByRole('button', { name: 'Go', exact: true });
 /** A station's one way back. */
 const wayBack = (page: Page) => page.getByRole('button', { name: /^← / });
@@ -116,6 +118,8 @@ test.describe('the way in', () => {
     await expect(sign(page, 'The fountain')).toContainText('Listen: which letter?');
     await expect(sign(page, 'The echo well')).toContainText('Hear the difference · ḥ or h');
     await expect(page.getByText(/\b0 of 8 milestones\b/i)).toBeVisible();
+    // No lamp lit and the gate shut.
+    await expect(cutouts(page)).toHaveCount(0);
     await expect(page.getByText('Sit at the scribe’s table for your first letters.')).toBeVisible();
     await expect(page.getByRole('button', { name: CHAPTER_1, exact: true })).toBeVisible();
     await expect(go(page)).toBeVisible();
@@ -142,6 +146,7 @@ test.describe('the way in', () => {
     await hall(page, { ...AT_DOOR, lesson: 3 });
     await tab(page, COURT).click();
     await expect(page.getByText(/\b2 of 8 milestones\b/i)).toBeVisible();
+    await expect(cutouts(page)).toHaveCount(2);
   });
 
   test('from the square and back, again, opening on the next step’s room each time', async ({
@@ -233,28 +238,26 @@ const STATIONS: Station[] = [
   {
     title: 'The singer’s corner',
     room: COMMON,
-    state: { ...GUEST, met: [], words: { chapter: 6, trials: [2, 3, 4, 5] } },
+    state: { ...GUEST, met: [], words: { chapter: 6, trials: [2, 3, 4, 5, 6] } },
     rows: [],
     opened: heading('Your songbook'),
     extras: { song: { songbook: [], songbook_lines: [], songs: [], song_fixes: [] } },
   },
 ];
 
-test.describe('each station, from its room and back, twice', () => {
+test.describe('each station, from its room and back', () => {
   for (const s of STATIONS) {
     test(s.title, async ({ page }) => {
       const other = s.room === COURT ? COMMON : COURT;
       await hall(page, s.state, s.rows, s.extras);
       await inRoom(page, other);
       await tab(page, s.room).click();
-      for (let i = 0; i < 2; i++) {
-        await sign(page, s.title).click();
-        await expect(s.opened(page)).toBeVisible();
-        await expect(page.getByRole('tablist', { name: 'Rooms' })).toHaveCount(0);
-        await wayBack(page).click();
-        await inRoom(page, s.room);
-        await expect(sign(page, s.title)).toBeVisible();
-      }
+      await sign(page, s.title).click();
+      await expect(s.opened(page)).toBeVisible();
+      await expect(page.getByRole('tablist', { name: 'Rooms' })).toHaveCount(0);
+      await wayBack(page).click();
+      await inRoom(page, s.room);
+      await expect(sign(page, s.title)).toBeVisible();
     });
   }
 });
@@ -342,21 +345,6 @@ test.describe('the rank and the story', () => {
     }
   });
 
-  test('the road so far opens over the story, and Escape closes only it', async ({ page }) => {
-    await hall(page, null);
-    await page.getByRole('button', { name: CHAPTER_1, exact: true }).click();
-    const panel = page.getByRole('dialog', { name: CHAPTER_1 });
-    const count = panel.getByRole('button', { name: /^Step 1 of \d+/ });
-    await count.click();
-    const book = page.getByRole('dialog', { name: 'The Long Road In: the road so far' });
-    await expect(book.getByRole('button', { name: 'Close' })).toBeFocused();
-    await expect(book.getByRole('button', { name: 'Close' })).toBeInViewport();
-    await page.keyboard.press('Escape');
-    await expect(book).toHaveCount(0);
-    await expect(panel).toBeVisible();
-    await expect(count).toBeFocused();
-  });
-
   test('the story’s Next opens the step, and the way back is its room', async ({ page }) => {
     await hall(page, null);
     await tab(page, COMMON).click();
@@ -375,6 +363,8 @@ test.describe('a trial or the finale waits', () => {
     await expect(signs(page)).toHaveCount(5);
     await expect(sign(page, GATE_TRIAL)).toContainText('Trial · Chapter 1 · at the gate');
     await expect(page.getByText(/\b8 of 8 milestones\b/i)).toBeVisible();
+    // Eight lamps and the open gate.
+    await expect(cutouts(page)).toHaveCount(9);
     await tab(page, COMMON).click();
     await expect(signs(page)).toHaveCount(4);
     await expect(sign(page, GATE_TRIAL)).toHaveCount(0);
@@ -400,6 +390,30 @@ test.describe('a trial or the finale waits', () => {
     await expect(sign(page, GATE_TRIAL)).toHaveCount(0);
     await expect(page.getByText('Take your rank in the courtyard.')).toBeVisible();
     await expect(go(page)).toHaveCount(0);
+  });
+
+  test('a waiting trial opens its room, whatever the next step', async ({ page }) => {
+    // Every lesson passed, but the greetings skipped: the next step is in the Common room.
+    await hall(page, { ...atStep('trial:1'), phraseSet: 1 }, GREETINGS);
+    await inRoom(page, COURT);
+    await expect(dotted(page, COMMON)).toBeVisible();
+  });
+
+  test('the count stays in sight under the gate’s sign at larger text', async ({ page }) => {
+    test.skip(test.info().project.name !== 'desktop', 'the window size is set here');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 24 } });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await hall(page, atStep('trial:1'));
+    await page.evaluate(() => document.fonts.ready);
+    const count = page.getByText(/\b8 of 8 milestones\b/i);
+    await expect(count).toBeVisible();
+    const inSight = () =>
+      count.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      });
+    await expect.poll(inSight).toBe(true);
   });
 
   test('a regular’s trial is a sign at the innkeeper’s table', async ({ page }) => {

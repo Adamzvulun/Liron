@@ -191,7 +191,7 @@ export function Courtyard({
           ) : (
             <>
               Lesson {progress.lesson}
-              {' · '}
+              {'\u00a0· '}
               <Ar>{lesson?.letters.map((l) => l.letter).join(' ') ?? ''}</Ar>
               {progress.streak > 0 && `\u00a0· ${progress.streak}/${PASSES_NEEDED}`}
             </>
@@ -328,7 +328,10 @@ export function Courtyard({
       <HallFrame
         color="var(--guild-arabic-ink)"
         rooms={rooms}
-        room={room ?? roomOf(nowDoor) ?? 'court'}
+        // A trial that waits opens its room, as in the Tower.
+        room={
+          room ?? (tableTrial ? 'common' : quest.trialReady ? 'court' : roomOf(nowDoor)) ?? 'court'
+        }
         onRoom={(id) => onRoom(id as RoomId)}
         rank={{ name: here.rank.name, panel: standing }}
         next={{
