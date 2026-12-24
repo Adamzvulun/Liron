@@ -60,7 +60,7 @@ async function refusal(who: string, layout: unknown, room = 'home'): Promise<unk
     expect(err.message).toBe('home refused');
     return JSON.parse(err.detail ?? 'null');
   }
-  throw new Error('saved');
+  return 'saved';
 }
 
 beforeAll(async () => {
@@ -321,7 +321,7 @@ describe('the roof (task 8.4, §16)', () => {
       expect(err.message).toBe('home refused');
       return JSON.parse(err.detail ?? 'null');
     }
-    throw new Error('saved');
+    return 'saved';
   }
 
   it('is the roof and its price in content/core/home.json', async () => {
