@@ -1,7 +1,8 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { LockIcon } from '../player/icons.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
+import { useMedia } from '../useMedia.ts';
 import { Avatar } from './Avatar.tsx';
 import {
   BEARDS,
@@ -63,6 +64,18 @@ export function Wardrobe({
   const changed = lookKey(look) !== lookKey(saved);
   // The look being worn now: a save that answers after another change doesn't say "Saved".
   const current = useRef(look);
+  // Turning the phone changes what scrolls (wardrobe.css, the same query), which loses the place:
+  // the tile or “still to find” last chosen or focused is brought back.
+  const last = useRef<Element>(null);
+  const keep = (e: SyntheticEvent) => {
+    const tile = (e.target as Element).closest('label, summary');
+    if (tile) last.current = tile;
+  };
+  const tall = useMedia('(max-width: 760px) and (min-height: 34em)');
+  useEffect(() => {
+    // Braces: what it returns would be taken for the effect’s cleanup.
+    last.current?.scrollIntoView({ block: 'center' });
+  }, [tall]);
   const choose = (next: Look) => {
     current.current = next;
     setLook(next);
@@ -108,7 +121,7 @@ export function Wardrobe({
         </div>
       </div>
 
-      <div className="wardrobe__options">
+      <div className="wardrobe__options" onFocus={keep} onClick={keep}>
         <Panel title="Look">
           <Choice label="Build">
             {BUILDS.map((b) => (
