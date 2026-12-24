@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import places from '../../../assets/places/places.json';
+import { shapes } from '../../../core/hall/layout.ts';
 import { HOME, roomOf } from './rooms.ts';
 
 describe('which room each door of the inn is in (#1008)', () => {
@@ -7,7 +7,7 @@ describe('which room each door of the inn is in (#1008)', () => {
     for (const [door, point] of Object.entries(HOME)) {
       const room = roomOf(door);
       expect(room, door).toBeDefined();
-      for (const picture of places[room ?? 'court'].pictures)
+      for (const picture of Object.values(shapes(room ?? 'court')))
         expect(Object.keys(picture.stations), `${door} in ${room}`).toContain(point);
     }
   });
