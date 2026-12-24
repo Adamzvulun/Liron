@@ -55,8 +55,14 @@ export function linkCache(
   return one;
 }
 
-/** `overtaken`: a newer play took its turn, or the screen closed. Not a failure. */
-export type PlayResult = 'played' | 'failed' | 'blocked' | 'overtaken';
+/** A recording with no result after this long is treated as one that couldn't play. */
+export const STALL_MS = 10_000;
+
+/**
+ * `overtaken`: a newer play took its turn, or the screen closed. `unsaved`: the page belongs to
+ * another account and can save nothing, so it holds nothing back either. Neither is a failure.
+ */
+export type PlayResult = 'played' | 'failed' | 'blocked' | 'overtaken' | 'unsaved';
 
 /**
  * Plays the deck's recordings by path: one at a time, the newest asked for, and none once the
@@ -92,8 +98,14 @@ export function useAudio(api: SubjectApi, upcoming: readonly string[] = []) {
     [],
   );
   return useCallback(
-    async (path: string): Promise<PlayResult> => {
+    async (path: string, onStall?: () => void): Promise<PlayResult> => {
       const mine = ++turn.current;
+      const stall = setTimeout(() => {
+        if (mine !== turn.current) return;
+        // “Try again” asks for a new link instead of waiting on this one.
+        links().forget(path);
+        onStall?.();
+      }, STALL_MS);
       try {
         const url = await links()(path);
         if (mine !== turn.current) return 'overtaken';
@@ -105,11 +117,14 @@ export function useAudio(api: SubjectApi, upcoming: readonly string[] = []) {
       } catch (e) {
         const name = e instanceof Error || e instanceof DOMException ? e.name : '';
         if (mine !== turn.current || name === 'AbortError') return 'overtaken';
+        if (name === 'PageLeftError') return 'unsaved';
         // The browser wants a tap first: nothing is wrong with the recording or the connection.
         if (name === 'NotAllowedError') return 'blocked';
         console.warn(`Couldn’t play ${path}`, e);
         links().forget(path);
         return 'failed';
+      } finally {
+        clearTimeout(stall);
       }
     },
     [links],

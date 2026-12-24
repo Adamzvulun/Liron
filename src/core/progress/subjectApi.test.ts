@@ -741,7 +741,7 @@ describe('a page left behind by a switch (#1146)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('never answers a recording’s link either, so nothing blames the connection (#1373)', async () => {
+  it('says whose a recording’s link is, so nothing blames the connection (#1373)', async () => {
     vi.resetModules();
     vi.stubGlobal('window', { location: { assign: vi.fn() } });
     const page = await import('../auth/pageAccount.ts');
@@ -755,12 +755,10 @@ describe('a page left behind by a switch (#1146)', () => {
     const api = fresh({ id: 'arabic' }, memoryStore(), undefined, content);
     page.isPageAccount('A');
     page.isPageAccount('B');
-    const answered = vi.fn();
-    // A path no pack names is refused before it is asked for: the same silence.
-    void api.mediaUrl('deck/a.mp3').then(answered, answered);
-    void api.mediaUrls(['deck/a.mp3']).then(answered, answered);
-    await new Promise((done) => setTimeout(done, 20));
-    expect(answered).not.toHaveBeenCalled();
+    // A path no pack names is refused before it is asked for: named the same way.
+    const left = { name: 'PageLeftError' };
+    await expect(api.mediaUrl('deck/a.mp3')).rejects.toMatchObject(left);
+    await expect(api.mediaUrls(['deck/a.mp3'])).rejects.toMatchObject(left);
     vi.unstubAllGlobals();
   });
 });

@@ -1,14 +1,13 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { heardNothing, noteOf, QUIET, type SoundState } from './soundState.ts';
 import type { PlayResult } from './useAudio.ts';
 
-export type Play = (path: string) => Promise<PlayResult>;
+export type Play = (path: string, onStall?: () => void) => Promise<PlayResult>;
 
 /** One card's recordings. `key` starts afresh where a screen keeps one component per round. */
 export function useSound(play: Play, key = '') {
   const [kept, setKept] = useState<{ key: string; s: SoundState }>({ key, s: QUIET });
   const s = kept.key === key ? kept.s : QUIET;
-  const heard = useRef(new Set<string>());
   const hear = useCallback(
     async (path: string) => {
       const update = (next: (s: SoundState) => SoundState) =>
@@ -18,10 +17,10 @@ export function useSound(play: Play, key = '') {
           return now === was && k.key === key ? k : { key, s: now };
         });
       update((was) => (was.last?.path === path ? { ...was, busy: true } : was));
-      const result = await play(path);
+      // A recording still not there after a while is said to have failed; if it then plays, unsaid.
+      const result = await play(path, () => update((was) => noteOf(was, path, 'failed')));
       if (result === 'overtaken') return result;
-      if (result === 'played') heard.current.add(path);
-      update((was) => noteOf(was, path, result, heard.current.has(path)));
+      update((was) => noteOf(was, path, result === 'unsaved' ? 'played' : result));
       return result;
     },
     [play, key],
@@ -29,6 +28,8 @@ export function useSound(play: Play, key = '') {
   const again = s.last?.path ?? s.lost[0];
   return {
     play: hear,
+    /** True once this one has played here: until then an answer to it would be a guess. */
+    heard: (path: string) => s.heard.includes(path),
     /** True while one of these, needed to answer, couldn't play and hasn't since. */
     deaf: (paths: readonly string[]) => heardNothing(s, paths),
     problem: again === undefined ? null : (s.last?.problem ?? 'failed'),

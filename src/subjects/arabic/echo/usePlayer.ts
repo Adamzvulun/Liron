@@ -94,9 +94,10 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
         // The next play asks for a new link, or “Try again” would load the same one.
         if (!ok) links().forget(path);
         return ok;
-      } catch {
-        // No link (offline): nothing to play, unless a newer play took over.
-        return mine !== turn.current;
+      } catch (e) {
+        // No link (offline): nothing to play, unless a newer play took over, or the page was left
+        // behind by a switch and can save nothing anyway.
+        return mine !== turn.current || (e instanceof Error && e.name === 'PageLeftError');
       }
     },
     [links, speaker, start, stop],

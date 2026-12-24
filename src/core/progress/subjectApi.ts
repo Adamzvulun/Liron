@@ -117,12 +117,12 @@ export function subjectApi<State extends object>(
       return source;
     });
   };
-  // A link asked for by a page left behind is never answered, like its saves: a failure would be
-  // told as a lost connection (#1146, #1373).
+  // A link a page left behind can't have is named as such: told as a failure it would blame the
+  // connection (#1146, #1373).
   const link = <T>(asked: Promise<T>): Promise<T> =>
     asked.catch((e: unknown) => {
-      if (leftBehind()) return new Promise<never>(() => {});
-      throw e;
+      if (!leftBehind()) throw e;
+      throw new DOMException('This page is for another account', 'PageLeftError');
     });
   // Saves still on their way; a load waits for them (see loadState).
   let saving: Promise<unknown> = Promise.resolve();

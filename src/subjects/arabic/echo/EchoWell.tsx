@@ -291,9 +291,7 @@ function Ask({
   const { play } = sound;
   const [picked, setPicked] = useState<Side | null>(null);
   const audio = audioOf(question);
-  const deaf = sound.deaf([audio]);
-  // An answer picked before the failure was known was a guess: it is taken back.
-  if (deaf && picked !== null) setPicked(null);
+  const deaf = picked === null && sound.deaf([audio]);
   const played = useRef(false);
   useEffect(() => {
     if (!played.current) {
@@ -329,7 +327,7 @@ function Ask({
             key={s}
             type="button"
             className={`arabic__choice echo__choice${state(s)}`}
-            disabled={picked !== null || deaf}
+            disabled={picked !== null || !sound.heard(audio)}
             onClick={() => setPicked(s)}
           >
             <Ar className="echo__glyph">

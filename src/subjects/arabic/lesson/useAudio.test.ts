@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { heardNothing, noteOf, QUIET } from './soundState.ts';
-import { useAudio } from './useAudio.ts';
+import { STALL_MS, useAudio } from './useAudio.ts';
 
 // There is no DOM here: the hook's refs and callback are all it needs to be called once.
 vi.mock('react', async (real) => ({
@@ -56,6 +56,34 @@ describe('useAudio says how a play ended (#1373)', () => {
     expect(mediaUrl).toHaveBeenCalledTimes(1);
   });
 
+  it('says a recording has stalled after ten seconds, and still says if it then plays', async () => {
+    vi.useFakeTimers();
+    const { play, mediaUrl } = useHook();
+    let arrive = () => {};
+    next = () => new Promise<void>((done) => (arrive = done));
+    const stalled = vi.fn();
+    const result = play('a.mp3', stalled);
+    await vi.advanceTimersByTimeAsync(STALL_MS - 1);
+    expect(stalled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(stalled).toHaveBeenCalledTimes(1);
+    arrive();
+    expect(await result).toBe('played');
+    // The next play doesn’t wait on the link that stalled.
+    next = () => Promise.resolve();
+    await play('a.mp3', stalled);
+    await vi.advanceTimersByTimeAsync(STALL_MS * 2);
+    expect(mediaUrl).toHaveBeenCalledTimes(2);
+    expect(stalled).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it('holds nothing back on a page another account has taken', async () => {
+    const { play, mediaUrl } = useHook();
+    mediaUrl.mockRejectedValueOnce(new DOMException('other', 'PageLeftError'));
+    expect(await play('a.mp3')).toBe('unsaved');
+  });
+
   it('doesn’t count a play that a newer one overtook', async () => {
     const { play } = useHook();
     next = refuses('AbortError');
@@ -67,20 +95,26 @@ describe('useAudio says how a play ended (#1373)', () => {
 });
 
 describe('what a card knows about its recordings (#1373)', () => {
-  const failed = noteOf(QUIET, 'a', 'failed', false);
+  const failed = noteOf(QUIET, 'a', 'failed');
+
+  it('knows what has been heard, which is what a question by ear waits for', () => {
+    expect(QUIET.heard).toEqual([]);
+    expect(noteOf(QUIET, 'a', 'played').heard).toEqual(['a']);
+    expect(noteOf(failed, 'a', 'failed').heard).toEqual([]);
+  });
 
   it('holds a question whose recording was never heard, until it plays', () => {
     expect(heardNothing(failed, ['a'])).toBe(true);
-    const played = noteOf({ ...failed, busy: true }, 'a', 'played', true);
+    const played = noteOf({ ...failed, busy: true }, 'a', 'played');
     expect(heardNothing(played, ['a'])).toBe(false);
     expect(played.last).toBeNull();
   });
 
   it('doesn’t hold one that was heard and only failed to replay', () => {
-    expect(heardNothing(noteOf(QUIET, 'a', 'failed', true), ['a'])).toBe(false);
+    expect(heardNothing(noteOf(noteOf(QUIET, 'a', 'played'), 'a', 'failed'), ['a'])).toBe(false);
   });
 
   it('keeps holding when a different recording plays', () => {
-    expect(heardNothing(noteOf(failed, 'b', 'played', true), ['a', 'b'])).toBe(true);
+    expect(heardNothing(noteOf(failed, 'b', 'played'), ['a', 'b'])).toBe(true);
   });
 });

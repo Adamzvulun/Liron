@@ -367,9 +367,7 @@ function Understand({
   const { play } = sound;
   const [picked, setPicked] = useState<string | null>(null);
   const { phrase } = question;
-  const deaf = sound.deaf([phrase.audio]);
-  // An answer picked before the failure was known was a guess: it is taken back.
-  if (deaf && picked !== null) setPicked(null);
+  const deaf = picked === null && sound.deaf([phrase.audio]);
   useEffect(() => {
     play(phrase.audio);
   }, [play, phrase.audio]);
@@ -393,7 +391,7 @@ function Understand({
             key={c}
             type="button"
             className={`arabic__choice${picked === null ? '' : c === phrase.meaning ? ' is-right' : c === picked ? ' is-wrong' : ''}`}
-            disabled={picked !== null || deaf}
+            disabled={picked !== null || !sound.heard(phrase.audio)}
             onClick={() => setPicked(c)}
           >
             {c}

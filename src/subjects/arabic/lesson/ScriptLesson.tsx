@@ -650,9 +650,10 @@ export function Practice({
   // Asked by ear: nothing is graded until what has to be heard can be.
   const byEar =
     question.kind === 'listen' ? [word.audio] : question.script === 'sound' ? question.choices : [];
-  const deaf = clip.deaf(byEar);
-  // An answer picked before the failure was known was a guess: it is taken back.
-  if (deaf && picked !== null) setPicked(null);
+  // An answer once given stands, whatever plays after it.
+  const deaf = picked === null && clip.deaf(byEar);
+  /** Asked by ear and not heard yet: the choices wait. */
+  const unheard = listen && !clip.heard(word.audio);
   const played = useRef(false);
   useEffect(() => {
     if (listen && !played.current) {
@@ -783,7 +784,7 @@ export function Practice({
           </div>
           {picked === null && (
             <Button
-              disabled={heard === null || deaf}
+              disabled={heard === null || deaf || !clip.heard(question.choices[heard] ?? '')}
               onClick={() => heard !== null && choose(heard)}
             >
               {heard === null ? 'Play the recordings' : `This one: ${heard + 1}`}
@@ -806,7 +807,7 @@ export function Practice({
                 type="button"
                 className={`arabic__choice${state}`}
                 onClick={() => choose(i)}
-                disabled={picked !== null || deaf}
+                disabled={picked !== null || unheard}
                 lang={listen ? 'ar' : question.script === 'latin' ? 'en' : 'he'}
                 dir={!listen && question.script === 'latin' ? 'ltr' : 'rtl'}
               >

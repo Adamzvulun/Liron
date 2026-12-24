@@ -95,3 +95,61 @@ test('a new word says its recording couldn’t play, and plays after Try again',
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('an answer once given stands, when the right recording then can’t play', async ({ page }) => {
+  const done = { lesson: 8, streak: 0, met: [], done: true, sessions: 20 };
+  await signedIn(page, [], [], done, ROWS);
+  let broken = false;
+  await page.route('**/storage/v1/object/sign/private-media/**', (route) =>
+    broken && route.request().method() === 'GET' ? route.abort() : route.fallback(),
+  );
+  await page.goto('/caravanserai?open=trial');
+  await page.getByRole('button', { name: 'Read the sign' }).click();
+  const recordings = page.getByRole('group', { name: 'Recordings' }).getByRole('button');
+  const next = page.getByRole('button', { name: 'Next' });
+  // Which pick is wrong isn't known beforehand: the first wrong one is the case.
+  for (let i = 0; i < 8; i++) {
+    broken = false;
+    await recordings.first().click();
+    const pick = page.getByRole('button', { name: 'This one: 1' });
+    await expect(pick).toBeEnabled();
+    broken = true;
+    await pick.click();
+    await expect(next).toBeVisible();
+    const wrong = await page
+      .getByRole('group', { name: 'Recordings' })
+      .locator('.is-wrong')
+      .count();
+    if (wrong) break;
+    await next.click();
+  }
+  await expect(page.getByRole('alert')).toContainText(LINE);
+  await expect(next).toBeVisible();
+  await expect(
+    page.getByRole('group', { name: 'Recordings' }).locator('.is-wrong'),
+  ).not.toHaveCount(0);
+});
+
+test('a recording still loading holds the choices, and is said after ten seconds', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], { lesson: 2, met: ['alif', 'ba', 'ta', 'tha'] }, ROWS);
+  let arrive = () => {};
+  const arrived = new Promise<void>((done) => (arrive = done));
+  await page.route('**/storage/v1/object/sign/private-media/**', async (route) => {
+    if (route.request().method() === 'GET') await arrived;
+    await route.fallback();
+  });
+  await page.clock.install();
+  await page.goto('/caravanserai?open=listen');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  const choices = page.getByRole('group', { name: 'Choices' }).getByRole('button');
+  await expect(choices.first()).toBeDisabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.clock.runFor(10_000);
+  await expect(page.getByRole('alert')).toContainText(LINE);
+  await expect(page.getByRole('button', { name: 'Skip it' })).toBeVisible();
+  arrive();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(choices.first()).toBeEnabled();
+});

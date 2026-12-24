@@ -913,9 +913,7 @@ function Ask({
   const { play } = sound;
   const [picked, setPicked] = useState<string | null>(null);
   const { word, kind } = question;
-  const deaf = kind === 'listen' && sound.deaf([word.audio]);
-  // An answer picked before the failure was known was a guess: it is taken back.
-  if (deaf && picked !== null) setPicked(null);
+  const deaf = picked === null && kind === 'listen' && sound.deaf([word.audio]);
   useEffect(() => {
     if (kind === 'listen') play(word.audio);
   }, [play, word.audio, kind]);
@@ -962,7 +960,7 @@ function Ask({
             lang={kind === 'recall' ? 'ar' : undefined}
             dir={kind === 'recall' ? 'rtl' : undefined}
             className={`arabic__choice${picked === null ? '' : c === question.answer ? ' is-right' : c === picked ? ' is-wrong' : ''}`}
-            disabled={picked !== null || deaf}
+            disabled={picked !== null || (kind === 'listen' && !sound.heard(word.audio))}
             onClick={() => pick(c)}
           >
             {kind === 'recall' ? <FitWord>{c}</FitWord> : softHyphens(c)}
