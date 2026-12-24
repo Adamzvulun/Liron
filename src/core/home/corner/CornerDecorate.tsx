@@ -191,6 +191,8 @@ export function CornerDecorate({
     where,
     elsewhere,
     roofUnread,
+    placeWords: (room, at) =>
+      isFloor(at) ? cellName(room, at.at, place.room.door) : wallName(room, at.slot),
   });
   const { held, draft } = d;
   const [saving, setSaving] = useState(false);
@@ -220,18 +222,14 @@ export function CornerDecorate({
     room.current?.querySelector<HTMLElement>(`[data-cell="${c},${r}"]`);
 
   const fits = (at: Placed) => !d.refusal(at);
-  // Said again, the same words are still brought into view.
-  const [told, setTold] = useState(0);
-  const tell = (words: string) => {
-    d.setSay(words);
-    setTold((n) => n + 1);
-  };
+  const tell = d.setSay;
 
   // Where the focus goes once a control it was on is gone: the diamond, a piece in the tray, or
   // a wall place the held piece can go to.
   const next = useRef<'cell' | 'place' | 'done' | { tray: string; finger?: boolean } | null>(null);
   const line = useRef<HTMLParagraphElement>(null);
-  const shown = useRef<readonly unknown[]>([d.say, held, told]);
+  // Said again, the same words are still brought into view.
+  const shown = useRef<readonly unknown[]>([d.said, held]);
   /** Scrolls the controls from their top to the line: the buttons above it stay where they fit. */
   const showLine = () => {
     const el = line.current;
@@ -246,7 +244,7 @@ export function CornerDecorate({
     next.current = null;
     if (to === 'cell') diamond(cursor)?.focus();
     if (to === 'done') doneButton.current?.focus({ preventScroll: true });
-    const now = [d.say, held, told];
+    const now = [d.said, held];
     if (now.some((v, i) => v !== shown.current[i])) {
       shown.current = now;
       showLine();
@@ -409,7 +407,7 @@ export function CornerDecorate({
     const foot = footOf(slot);
     if (foot) setCursor(foot);
     d.setHeld({ ...held, at: wallAt(held.def, slot), cell: null });
-    tell(onTheWall(held.def));
+    tell(onTheWall(held.def), d.verdict(wallAt(held.def, slot)));
     room.current?.querySelector<HTMLElement>(`[data-slot="${slot}"]`)?.focus();
   };
 
@@ -436,7 +434,10 @@ export function CornerDecorate({
     if (!from) {
       const to = go(step);
       const at = placeAt(held.def, to, undefined, place.room);
-      if (at) d.setHeld({ ...held, at, cell: to });
+      if (at) {
+        d.setHeld({ ...held, at, cell: to });
+        tell(holding(held.def), d.verdict(at));
+      }
       return;
     }
     // A square from where the piece is, whichever of its squares holds the focus: `placeAt` is
@@ -449,7 +450,7 @@ export function CornerDecorate({
     const moved: Cell = [at.at[0] - from.at[0], at.at[1] - from.at[1]];
     if (!moved[0] && !moved[1]) return tell(`${cap(the(held.def))} can’t go any farther that way.`);
     d.setHeld({ ...held, at, cell: go(moved) });
-    tell(holding(held.def));
+    tell(holding(held.def), d.verdict(at));
   };
 
   const putBack = () => {
@@ -712,10 +713,14 @@ export function CornerDecorate({
             )}
           </div>
           <p ref={line} className="deco__say" role="status">
-            {/* Only in place of the holding line: a refusal or another answer is still heard. */}
-            {full && d.say === onTheWall(wallHeld)
-              ? TAKEN
-              : d.say || (!held && 'Tap a piece to pick it up.')}
+            {/* Put in afresh each time, or the same words again aren't read. */}
+            <span key={d.said}>
+              {/* Only in place of the holding line: a refusal or another answer is still heard. */}
+              {full && d.say === onTheWall(wallHeld)
+                ? TAKEN
+                : d.say || (!held && 'Tap a piece to pick it up.')}
+              {d.heard && <span className="deco__unseen"> {d.heard}</span>}
+            </span>
           </p>
           {/* Scrolls by itself, so the tray keeps its place while the line above is shown. */}
           <div className="deco__more">

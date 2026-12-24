@@ -33,6 +33,7 @@ import {
   parseLayout,
   STARTER,
   type Layout,
+  type PieceDef,
   type RoomId,
 } from '../layout.ts';
 import { Cozy, PanelDialog } from '../panels.tsx';
@@ -49,7 +50,7 @@ import { cellAt, floorPoint } from './grid.ts';
 import { GLOW, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
 import { PLACES } from './places.ts';
 import { useExtras, type Extras } from './useExtras.ts';
-import type { News } from './useNews.ts';
+import { useSaid, type News } from './useNews.ts';
 import { viewBoxFor } from './view.ts';
 import {
   advance,
@@ -69,6 +70,7 @@ import {
 import { besideIn, seatOn, standsFor } from './use.ts';
 import { artOf, pieceAt } from './hit.ts';
 import { CornerDecorate } from './CornerDecorate.tsx';
+import { cellName } from './decorate.ts';
 import { UNREAD_ROOF, useTold } from '../useRoof.ts';
 import { useCornerDecorate } from './useCornerDecorate.ts';
 import './corner-room.css';
@@ -422,6 +424,11 @@ export function CornerRoom({
   }, [layout, decorating]);
 
   const [lit, setLit] = useState(true);
+  const lamp = useRef(true);
+  // What only a screen reader needs to be told (#1387): your own doings, and friends'.
+  const [heard, hear] = useSaid();
+  // An arrow held down has moved you: where you are is said when it is let go.
+  const holding = useRef(false);
   const { open, openPanel, closePanel } = usePanels(panels);
   const [say, setSay] = useState('');
   const [noted, hushNoted] = useTold([cozier, note].filter(Boolean).join(' '), decorating);
@@ -450,6 +457,7 @@ export function CornerRoom({
     if (!path) return false;
     then.current = end;
     // Any walk, even none at all, gets you up.
+    if (seat.current) hear('You get up.');
     sit(null);
     if (path.length) {
       turned.current = null;
@@ -474,7 +482,8 @@ export function CornerRoom({
   const visit = (id: string) => {
     const p = layout?.pieces.find((q) => q.id === id);
     const def = p && DEFS.get(p.id);
-    if (!layout || !p || !def) return;
+    // A tap on the seat you're on leaves you there.
+    if (!layout || !p || !def || seat.current?.id === id) return;
     const open = floorOf(layout);
     const from = ahead(walk.current);
     const best = standsFor(p, def, blockedCells(layout, DEFS), grid)
@@ -490,8 +499,12 @@ export function CornerRoom({
         // Said or not as it was when you sat: marks go before the piece does.
         sit({ ...on, unsaid: samples?.includes(p.id) });
         show();
-      } else if (def.does === 'light') setLit((was) => !was);
-      else if (isPanel(def.does) && panels[def.does]) openPanel(def.does);
+        hear(`You sit down on the ${def.name}.`);
+      } else if (def.does === 'light') {
+        lamp.current = !lamp.current;
+        setLit(lamp.current);
+        hear(lamp.current ? 'The lantern is lit.' : 'The lantern is out.');
+      } else if (isPanel(def.does) && panels[def.does]) openPanel(def.does);
       else tell((visiting && def.visit) || def.line);
     };
     let early = false;
@@ -505,6 +518,33 @@ export function CornerRoom({
       early = true;
       act();
     }
+  };
+
+  /** The gold button, the list's entry and Enter: on the seat you're on, they get you up. */
+  const press = (id: string) => {
+    if (seat.current?.id === id) go(ahead(walk.current));
+    else visit(id);
+  };
+  /** Where an arrow has brought you: what the gold button names, or the square. */
+  const sayWhere = () => {
+    if (!layout) return;
+    const p = pose(walk.current);
+    const on: Cell = [Math.round(p.at[0]), Math.round(p.at[1])];
+    const def = DEFS.get(besideIn(layout, on, facedDir(p), grid) ?? '');
+    hear(def ? `By the ${def.name}.` : cellName(layout, on, door));
+  };
+  /** Why an arrow didn't take you to `cell`. */
+  const whyNot = (room: Layout, [x, y]: Cell) => {
+    const def = DEFS.get(blockedCells(room, DEFS).get(cellKey([x, y])) ?? '');
+    if (def) return `The ${def.name} is in the way.`;
+    const off = x < 0 || y < 0 || x >= grid.cols || y >= grid.rows;
+    return off ? 'You can’t go any farther that way.' : 'Can’t get there.';
+  };
+  const keyUp = (e: KeyboardEvent) => {
+    if (!holding.current || !STEPS[e.key.length === 1 ? e.key.toLowerCase() : e.key]) return;
+    holding.current = false;
+    if (pose(walk.current).moving) then.current = sayWhere;
+    else sayWhere();
   };
 
   // The pet is painted apart from the figure, a square behind, once its shapes are in; a failed
@@ -552,6 +592,21 @@ export function CornerRoom({
     onMove({ room: where, at: [col, row], seat });
   }, [onMove, layout, col, row, onSeatId, decorating, where]);
   const host = friends.find((f) => f.host);
+
+  // A friend sitting down or getting up, as they are drawn; how they were first seen isn't news.
+  const sitting = useRef(new Map<string, boolean>());
+  useEffect(() => {
+    const now = new Map<string, boolean>();
+    for (const f of friends) {
+      const c = inRoom.find((c) => c.id === f.id);
+      if (!c || f.still) continue;
+      const sat = !!c.sat;
+      now.set(f.id, sat);
+      const was = sitting.current.get(f.id);
+      if (was !== undefined && was !== sat) hear(`${f.name} ${sat ? 'sits down' : 'gets up'}.`);
+    }
+    sitting.current = now;
+  }, [friends, inRoom, hear]);
 
   // Without its body or head the figure paints nothing, and says nothing: the room says it, until
   // a later try brings them.
@@ -644,7 +699,7 @@ export function CornerRoom({
     if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
       // A key held or doubled on a panel’s way back arrives here too: it uses nothing.
-      if (!meantForDialog(e.nativeEvent) && !seen.moving && beside) visit(beside);
+      if (!meantForDialog(e.nativeEvent) && !seen.moving && beside) press(beside);
       return;
     }
     const d = STEPS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
@@ -656,7 +711,13 @@ export function CornerRoom({
     // A held key keeps only just ahead of the figure, so letting go stops it there.
     const from = e.repeat ? ahead(walk.current) : to;
     // A square off the floor or taken has no way to it: you turn to face it, if you stand still.
-    if (!go([from[0] + d[0], from[1] + d[1]]) && !seat.current && !pose(walk.current).moving) {
+    const cell: Cell = [from[0] + d[0], from[1] + d[1]];
+    if (go(cell, e.repeat ? null : sayWhere)) {
+      holding.current ||= e.repeat;
+      return;
+    }
+    if (!e.repeat) hear(whyNot(layout, cell));
+    if (!seat.current && !pose(walk.current).moving) {
       turned.current = d;
       show();
     }
@@ -680,6 +741,9 @@ export function CornerRoom({
     const def = DEFS.get(p.id);
     return def && def.does !== 'look' ? [def] : [];
   });
+  /** A thing by what pressing it does now: the seat you're on says “get up”. */
+  const named = (def: PieceDef) =>
+    thingName(def, seated?.id === def.id && !seen.moving ? { ...uses, sit: 'get up' } : uses);
   const [listed, setListed] = useState(false);
   const cozy = held === null ? null : coziness(held);
   useLayoutEffect(() => {
@@ -839,6 +903,7 @@ export function CornerRoom({
           aria-busy={!layout}
           tabIndex={0}
           onKeyDown={key}
+          onKeyUp={keyUp}
         >
           {scene && (
             <svg
@@ -993,10 +1058,10 @@ export function CornerRoom({
                         kind="plain"
                         onClick={() => {
                           closeList();
-                          visit(def.id);
+                          press(def.id);
                         }}
                       >
-                        {thingName(def, uses)}
+                        {named(def)}
                       </Button>
                     </li>
                   ))}
@@ -1039,10 +1104,10 @@ export function CornerRoom({
                 <Button
                   onClick={() => {
                     setListed(false);
-                    visit(near.id);
+                    press(near.id);
                   }}
                 >
-                  {thingName(near, uses)}
+                  {named(near)}
                 </Button>
               )}
             </div>
@@ -1052,6 +1117,9 @@ export function CornerRoom({
         <div className="corner__news" role="log">
           {news?.map((n) => (
             <span key={n.key}>{n.text} </span>
+          ))}
+          {heard.map((n) => (
+            <span key={`own${n.key}`}>{n.text} </span>
           ))}
         </div>
         {over}
