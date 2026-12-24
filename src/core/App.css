@@ -272,7 +272,7 @@
     margin-bottom: 12px;
   }
 
-  .place-screen:has(> .hall-backdrop) > .place-screen__title,
+  .place-screen:has(> .hall-backdrop):not([data-place='market']) > .place-screen__title,
   .place-screen:has(> .hall-backdrop) > .place-screen__tagline {
     position: absolute;
     width: 1px;
@@ -354,12 +354,11 @@
   background: linear-gradient(180deg, rgb(30 18 9 / 62%) 0%, rgb(20 12 6 / 80%) 100%);
 }
 
-/* Your House (A2), the Market (A3), the Radio Room (A5) and the two
+/* Your House (A2), the Radio Room (A5) and the two
    station close-ups (A6: the innkeeper's table, the listening desk) are places of their own,
-   not a hall seen from a station: less blur and a lighter veil, so the room or the lane still
-   reads around the cards. */
+   not a hall seen from a station: less blur and a lighter veil, so the room still reads around
+   the cards. */
 .hall-backdrop[data-hall='house'] img,
-.hall-backdrop[data-hall='market'] img,
 .hall-backdrop[data-hall='radio'] img,
 .hall-backdrop[data-hall='inn'] img,
 .hall-backdrop[data-hall='desk'] img {
@@ -367,7 +366,6 @@
 }
 
 .hall-backdrop[data-hall='house']::after,
-.hall-backdrop[data-hall='market']::after,
 .hall-backdrop[data-hall='radio']::after,
 .hall-backdrop[data-hall='inn']::after,
 .hall-backdrop[data-hall='desk']::after {
@@ -382,8 +380,41 @@
   height: 100lvh;
 }
 
-/* The Arena and the Notice Board stand in daylight: words with no panel get a board (#1046). */
-.place-screen:is([data-place='arena'], [data-place='board']) {
+/* The Market's board heads its own screen (#1045): while it is on the page, the title is for
+   screen readers at every size. Until then, and if the stall can't be read, the title stays, on a
+   board of its own since the street is in daylight. The way back sits as it does on a phone from
+   the start, so it doesn't move when the board arrives. */
+.place-screen[data-place='market']:has(> .hall-backdrop) {
+  padding-top: 12px;
+
+  > .back {
+    margin-bottom: 12px;
+  }
+
+  > .place-screen__title {
+    width: fit-content;
+    max-width: 100%;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-small);
+    background: var(--board);
+    text-shadow: none;
+  }
+}
+
+.place-screen[data-place='market']:has(> .market) > .place-screen__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The Arena, the Notice Board and the Market stand in daylight: words with no panel get a board
+   (#1046, #1045). */
+.place-screen:is([data-place='arena'], [data-place='board'], [data-place='market']) {
   :is(.place__loading, .arena__note) {
     width: fit-content;
     max-width: 100%;
@@ -392,7 +423,8 @@
     background: var(--board);
   }
 
-  /* On a phone the title is for screen readers once the picture is up (above). */
+  /* On a phone the title is for screen readers once the picture is up, the Market's once its
+     board is (above). */
   @media (min-width: 641px) and (min-height: 501px) {
     > .place-screen__title {
       width: fit-content;

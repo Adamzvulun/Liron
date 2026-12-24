@@ -304,7 +304,7 @@ test('sign-in shows the error page, not a bare form, when only its styles are mi
   ).toBeVisible();
 });
 
-// The Arena and the Notice Board stand before daylight pictures (#1046).
+// The Arena, the Notice Board and the Market stand before daylight pictures (#1046, #1045).
 test.describe('words with no panel before a daylight picture (#1046)', () => {
   const BOARD = 'rgb(67, 40, 26)';
 
@@ -324,17 +324,55 @@ test.describe('words with no panel before a daylight picture (#1046)', () => {
     }
   });
 
-  test('so does a failed Arena’s line', async ({ page }) => {
+  test('the Market’s title is for screen readers only: its board heads the screen', async ({
+    page,
+  }) => {
+    await signedIn(page);
+    await page.goto('/market');
+    await expect(page.locator('.hall-backdrop picture img')).toHaveClass(/place-picture--in/);
+    const title = page.getByRole('heading', { level: 1, name: 'Market' });
+    await expect(title).toBeFocused();
+    await expect(page.locator('.market__ware')).toHaveCount(5);
+    const box = await title.boundingBox();
+    expect(box?.width).toBeLessThanOrEqual(1);
+    expect(box?.height).toBeLessThanOrEqual(1);
+  });
+
+  test('with no picture and no stall, the Market still shows its title', async ({ page }) => {
+    await signedIn(page);
+    await page.route(/\/assets\/market-\d+-[\w-]+\.\w+$/, (route) => route.abort());
+    await page.route('**/rest/v1/rpc/market_today', (route) =>
+      route.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await page.goto('/market');
+    await expect(page.getByText('The stall couldn’t be set out.')).toBeVisible();
+    await expect(page.locator('.hall-backdrop[data-hall="market"]')).toBeAttached();
+    const box = await page.getByRole('heading', { level: 1, name: 'Market' }).boundingBox();
+    expect(box?.height).toBeGreaterThan(20);
+  });
+
+  test('so does a failed line: the Arena’s and the Market’s', async ({ page }) => {
     await signedIn(page, [], [], null, [], { fellowship: { refuse: { my_challenges: 'x' } } });
     await page.goto('/arena');
     await expect(page.getByRole('alert')).toHaveCSS('background-color', BOARD);
+    await page.route('**/rest/v1/rpc/market_today', (route) =>
+      route.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await page.goto('/market');
+    await expect(page.getByText('The stall couldn’t be set out.')).toHaveCSS(
+      'background-color',
+      BOARD,
+    );
   });
 
-  test('so does the line while the Arena opens', async ({ page }) => {
+  test('so does the line while the Arena or the Market opens', async ({ page }) => {
     await signedIn(page);
     await page.route('**/rest/v1/rpc/my_challenges', () => {});
     await page.goto('/arena');
     await expect(page.getByText('Opening the gates…')).toHaveCSS('background-color', BOARD);
+    await page.route('**/rest/v1/rpc/market_today', () => {});
+    await page.goto('/market');
+    await expect(page.getByText('Setting out the wares…')).toHaveCSS('background-color', BOARD);
   });
 
   test('so do records that can’t be read', async ({ page }) => {
