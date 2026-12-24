@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { openStation } from './inn.ts';
 import { lessonWord, signedIn } from './fake-supabase.ts';
 import questline from '../../content/arabic/questline.json' with { type: 'json' };
 import { openQuests } from './quests.ts';
@@ -74,11 +75,12 @@ test.describe('an account without the deck (ADR 0050 §3)', () => {
     await expect(line).toContainText('This account can’t read the deck yet');
     await line.click();
 
-    // The courtyard says the same, and counts the whole road.
+    // The hall says the same, and its story counts the whole road.
     await expect(page).toHaveURL(/\/caravanserai$/);
-    await expect(page.getByText('This account can’t read the deck yet')).toBeVisible();
+    await expect(page.getByText('This account can’t read the deck yet').first()).toBeVisible();
     // 275 steps with the 113 deck regulars; each Maknuune regular adds a pass and a trial (#815).
     const regulars = questline.items.filter((i) => i.type === 'regular').length;
+    await page.getByRole('button', { name: /^Chapter 1:/ }).click();
     await expect(page.getByText(`Step 1 of ${275 + 2 * (regulars - 113)}`)).toBeVisible();
 
     // Every door that reads the deck says why it's empty, and the way back is beside it.
@@ -87,10 +89,10 @@ test.describe('an account without the deck (ADR 0050 §3)', () => {
       await page.goto(`/caravanserai?open=${door}`);
       await expect(page.getByText(/come from a deck this account can’t read yet/)).toBeVisible();
       await expect(page.getByText(/haven’t been loaded/)).toHaveCount(0);
-      await expect(page.getByRole('button', { name: '← Courtyard' })).toBeVisible();
+      await expect(page.getByRole('button', { name: '← Caravanserai' })).toBeVisible();
     }
-    await page.getByRole('button', { name: '← Courtyard' }).click();
-    await expect(page.getByText('This account can’t read the deck yet')).toBeVisible();
+    await page.getByRole('button', { name: '← Caravanserai' }).click();
+    await expect(page.getByText('This account can’t read the deck yet').first()).toBeVisible();
   });
 
   test('a guest without the deck finds the innkeeper’s table says why (#779)', async ({ page }) => {
@@ -104,7 +106,7 @@ test.describe('an account without the deck (ADR 0050 §3)', () => {
     await signedIn(page, [], [], null, WORDS);
     await page.goto('/caravanserai');
     await expect(page.getByText(/can’t read the deck/)).toHaveCount(0);
-    await page.getByRole('button', { name: /The scribe’s table/ }).click();
+    await openStation(page, 'Courtyard', /The scribe’s table/);
     await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
   });
 });
@@ -118,6 +120,10 @@ test('a site without Sit and talk doesn’t send the compass to the table (v1 re
   );
   await signedIn(page, [], [], AT_SALIM);
   await page.goto('/caravanserai');
-  await expect(page.getByText('Nobody is at the table on this site yet.')).toBeVisible();
+  // The road's own words are in the story panel.
+  await page.getByRole('button', { name: /^Chapter \d+:/ }).click();
+  await expect(
+    page.getByRole('dialog').getByText('Nobody is at the table on this site yet.'),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: /^Next:/ })).not.toContainText('Sit and talk');
 });

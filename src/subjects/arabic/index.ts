@@ -30,5 +30,6 @@ export const arabic: SubjectInfo = {
   milestone: () => import('./milestone.ts').then((m) => m.kit),
   guidebook: () => import('./guide.ts').then((m) => m.chapter()),
   skills: ['listen', 'read', 'write', 'speak'],
+  hallPlaces: ['court', 'common'],
   Hall: Caravanserai,
 };
