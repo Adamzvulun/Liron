@@ -648,6 +648,27 @@ describe('the lines of a house', () => {
       expect(guest.seen.at(-1)?.map((m) => m.id)).toEqual(['a']);
     });
 
+    it('a friend who never answers, as on an older build, is asked once and goes', async () => {
+      world();
+      const { client, channels } = fakeClient();
+      let mates: Mate[] = [];
+      const link = supabaseLive(client).join('a', ['b'], (m) => (mates = m));
+      await vi.waitFor(() => expect(channels.size).toBe(1));
+      const b = channels.get('visit:a:b');
+      if (!b) throw new Error('no line');
+      b.onStatus('SUBSCRIBED');
+      link.move(AT);
+      b.handlers.get('here')?.({ payload: said('a', AT) });
+      // Your other tab, used later, is in their house.
+      b.handlers.get('here')?.({ payload: { ...said('b', AT), u: 'a', t: Date.now() + 1_000 } });
+      await vi.advanceTimersByTimeAsync(GONE_AFTER_MS + HERE_EVERY_MS);
+      expect(b.sent.filter((m) => m.event === 'who')).toEqual([
+        { event: 'who', payload: { u: 'a' } },
+      ]);
+      expect(mates).toEqual([]);
+      link.close();
+    });
+
     it('an older build’s tab, which can’t fall quiet, silences nobody', async () => {
       const { client, channels } = fakeClient();
       const link = supabaseLive(client).join('a', ['b'], () => {});
