@@ -651,6 +651,9 @@ export function CornerRoom({
                   <polygon points={place.outline} />
                 </clipPath>
               )}
+              {place.sky && shown && (
+                <rect x={boxX} y={boxY - boxH} width={boxW} height={boxH} fill={place.sky} />
+              )}
               {backs.map((href) => (
                 <image key={href} {...picture(href)} x={boxX} y={boxY} width={boxW} height={boxH} />
               ))}

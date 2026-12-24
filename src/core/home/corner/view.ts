@@ -17,8 +17,9 @@ const along = (focus: number, view: number, start: number, size: number) =>
 /**
  * The viewBox for a screen of `width` × `height`, following `focus`, over the room in `room`.
  * `top` and `bottom` are screen px the buttons lie over: the focus is kept between them.
- * `fill`: nothing outside the room is ever shown, so a screen too wide or a button too big shows
- * less of the height instead (the roof, whose picture has nothing around it).
+ * `fill`: nothing beside or below the room is ever shown, so a screen too wide shows less of its
+ * height instead (the roof, whose picture is cut off there). Above it the view passes by what the
+ * buttons cover, as the room's does: the caller paints the sky there.
  */
 export function viewBoxFor(
   focus: Pt,
@@ -34,6 +35,6 @@ export function viewBoxFor(
   // Stage px to a screen px; the buttons never count for more than 0.85 of the screen.
   const px = height > 0 ? Math.min(h / height, (0.85 * h) / (top + bottom)) : 0;
   const y = along(focus[1], h - (top + bottom) * px, room[1], room[3]) - top * px;
-  const kept = fill ? Math.min(Math.max(y, room[1]), room[1] + room[3] - h) : y;
+  const kept = fill ? Math.min(y, room[1] + room[3] - h) : y;
   return [along(focus[0], w, room[0], room[2]), kept, w, h];
 }

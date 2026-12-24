@@ -43,7 +43,8 @@ describe('a view that never shows past its picture (#1027)', () => {
   const ROOF: Box = [-200, -130, 2400, 1080];
   const inside = ([x, y, w, h]: Box) => {
     expect(x).toBeGreaterThanOrEqual(ROOF[0] - 1e-6);
-    expect(y).toBeGreaterThanOrEqual(ROOF[1] - 1e-6);
+    // Above, only as far as the buttons cover (120 px of a screen of `h` stage units).
+    expect(y).toBeGreaterThanOrEqual(ROOF[1] - (120 * h) / 350 - 1e-6);
     expect(x + w).toBeLessThanOrEqual(ROOF[0] + ROOF[2] + 1e-6);
     expect(y + h).toBeLessThanOrEqual(ROOF[1] + ROOF[3] + 1e-6);
   };
@@ -62,6 +63,13 @@ describe('a view that never shows past its picture (#1027)', () => {
       inside(view);
       expect(view[2] / view[3]).toBeCloseTo(width / height);
     }
+  });
+
+  it('passes the top, and only the top, by what the buttons cover', () => {
+    const covered = { top: 120, bottom: 90, fill: true };
+    expect(viewBoxFor([0, -999], 500, 1000, ROOF, covered)[1]).toBe(ROOF[1] - 120);
+    const [, y, , h] = viewBoxFor([0, 9999], 500, 1000, ROOF, covered);
+    expect(y + h).toBe(ROOF[1] + ROOF[3]);
   });
 
   it('shows less of the height only where the screen is wider than the picture', () => {

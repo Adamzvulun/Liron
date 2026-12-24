@@ -11,8 +11,10 @@ export interface Place {
   door: Cell;
   /** What of the stage its pictures cover. */
   box: Box;
-  /** Whether the view must never show past `box` (view.ts). */
+  /** Whether the view must never show past `box`'s sides and bottom (view.ts). */
   fill: boolean;
+  /** Painted above `box`, where the view may go: the color of its top edge. */
+  sky?: string;
   /** The pictures under everything, back to front. */
   backs: (scene: ReturnType<typeof roomScene>) => string[];
   /** The floor alone: the pieces' shadows stay on it. */
@@ -39,6 +41,7 @@ export const PLACES: Readonly<Record<RoomId, Place>> = {
     door: ROOMS.roof.door,
     box: ROOF_BOX,
     fill: true,
+    sky: '#8c4f6c',
     backs: () => [ROOF_PICTURE],
     floor: ROOF_FLOOR_OUTLINE,
     outline: null,
