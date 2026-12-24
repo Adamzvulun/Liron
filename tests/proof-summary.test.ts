@@ -105,7 +105,7 @@ const newTests = (proved: number, excused: number) => ({
     },
   },
 });
-const summary = (needs: object = green, event = 'pull_request', base = 'dev') => {
+const summary = (needs: object = green, event = 'pull_request', base = 'dev', draft = '') => {
   const file = join(dir, '.git', 'summary.md');
   rmSync(file, { force: true });
   const run = spawnSync(process.execPath, [script], {
@@ -116,6 +116,7 @@ const summary = (needs: object = green, event = 'pull_request', base = 'dev') =>
       NEEDS: JSON.stringify(needs),
       GITHUB_EVENT_NAME: event,
       GITHUB_BASE_REF: base,
+      DRAFT: draft,
       GITHUB_STEP_SUMMARY: file,
     },
   });
@@ -126,6 +127,14 @@ const row = (md: string, what: string) =>
   md.split('\n').find((l) => l.startsWith(`| ${what} |`)) ?? `no row: ${what}`;
 
 describe('scripts/proof-summary.ts', () => {
+  it('says on a draft that the full browser tests haven’t run (#1393)', () => {
+    pull(() => write('src/a.ts'));
+    const md = summary(green, 'pull_request', 'dev', 'true');
+    expect(row(md, 'Browser tests')).toContain('the full browser tests have NOT run');
+    expect(row(md, 'Second tries for browser tests')).toContain('not run: this is a draft');
+    expect(ci).toContain('DRAFT: ${{ github.event.pull_request.draft }}');
+  });
+
   it('says what a green run found, and that nothing in tests changed', () => {
     pull(() => write('src/a.ts'));
     const md = summary();
