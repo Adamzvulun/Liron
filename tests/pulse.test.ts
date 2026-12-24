@@ -99,6 +99,17 @@ const run = (dir: string, args: string[], more: object = {}) =>
     timeout: 30_000,
   });
 
+type Checkpoint = {
+  id: number;
+  conclusion: string | null;
+  run_attempt?: number;
+  jobs?: { name: string; conclusion: string; run_attempt?: number }[] | null;
+};
+const job = (conclusion: string, name = 'checkpoint', run_attempt = 1) => ({
+  name,
+  conclusion,
+  run_attempt,
+});
 type World = {
   pieces?: string;
   next?: string;
@@ -112,6 +123,8 @@ type World = {
   checks?: 'green' | 'red' | 'running';
   dirty?: boolean;
   checkpoint?: string;
+  // Newest first, instead of the one run `checkpoint` describes. `jobs` null: they can't be read.
+  checkpoints?: Checkpoint[];
   at?: number;
   raw?: string;
   down?: string[];
@@ -134,6 +147,8 @@ function answers(w: World) {
     conclusion: w.checks === 'red' ? 'failure' : 'success',
   };
   const ownerIssue = owner(w.pieces ?? '#7', w.next);
+  const checkpoint = w.checkpoint ?? 'success';
+  const checkpoints = w.checkpoints ?? [{ id: 5, conclusion: checkpoint, jobs: [job(checkpoint)] }];
   return {
     'labels=ask&': [ownerIssue],
     'labels=part&': [],
@@ -143,11 +158,19 @@ function answers(w: World) {
       ref: `refs/heads/${ref}`,
       object: { sha: sha(99) },
     })),
-    'actions/runs': {
-      workflow_runs: [
-        { id: 5, path: '.github/workflows/checkpoint.yml', conclusion: w.checkpoint ?? 'success' },
-      ],
+    'actions/runs?': {
+      workflow_runs: checkpoints.map(({ id, conclusion, run_attempt = 1 }) => ({
+        id,
+        path: '.github/workflows/checkpoint.yml',
+        conclusion,
+        run_attempt,
+      })),
     },
+    ...Object.fromEntries(
+      checkpoints.flatMap(({ id, jobs = [] }) =>
+        jobs ? [[`actions/runs/${id}/jobs`, { jobs }]] : [],
+      ),
+    ),
     ...(file && {
       'contents/pulse.json?ref=claude/pulse-1080': {
         content: Buffer.from(w.raw ?? JSON.stringify(file)).toString('base64'),
@@ -361,6 +384,44 @@ describe('pulse.sh report: each reason', () => {
     expect(out).toContain('WAITING #7: on the old machine');
     expect(out).toContain(`    Next says: ${next}`);
     expect(report({ ...built, next, heads: head('fix') })).toContain('FORGOT #7: sent back');
+  });
+
+  const green = { id: 4, conclusion: 'success', jobs: [job('success')] };
+  const cancelled = (...jobs: ReturnType<typeof job>[]) => ({
+    id: 5,
+    conclusion: 'cancelled',
+    jobs,
+  });
+
+  // The same runs, the same answer as merge-when-green.sh.
+  it.each<[string, Checkpoint[], string]>([
+    ['cancelled, its checkpoint job failed', [cancelled(job('failure')), green], 'red 5'],
+    ['cancelled, another job timed out', [cancelled(job('timed_out', 'e2e')), green], 'red 5'],
+    ['cancelled, nothing failed', [cancelled(job('cancelled')), green], 'green'],
+    ['cancelled before any job', [cancelled(), green], 'green'],
+    [
+      'cancelled re-run of a failed try',
+      [cancelled(job('failure'), job('cancelled', 'checkpoint', 2)), green],
+      'red 5',
+    ],
+    ['a re-run still going', [{ id: 5, conclusion: null, run_attempt: 2 }, green], 'red 5'],
+    ['a first try still going', [{ id: 5, conclusion: null }, green], 'green'],
+    ['none with a result', [cancelled()], 'unknown'],
+  ])('dev’s checkpoint: %s', (_, checkpoints, dev) => {
+    expect(report({ checkpoints })).toContain(`dev checkpoint: ${dev}\n`);
+  });
+
+  it('a checkpoint whose jobs can’t be read is no answer', () => {
+    const dir = checkout();
+    serve(dir, answers({ checkpoints: [{ ...cancelled(), jobs: null }, green] }));
+    const out = run(dir, ['report']);
+    expect(out.stderr).toContain("can't read dev's checkpoint");
+    expect(out.status).toBe(2);
+  });
+
+  it('“on the old machine” without the mark’s bracket doesn’t hide a piece', () => {
+    const out = report({ next: '#7 is no longer on the old machine; take it.' });
+    expect(out).toContain('FORGOT #7: not started');
   });
 
   it('a passed branch without a pull request doesn’t wait for dev', () => {
