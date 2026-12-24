@@ -109,6 +109,7 @@ test.describe('the Market (#49)', () => {
     await expect(page.getByRole('button', { name: /Buy Streak shield/ })).toBeDisabled();
 
     // The shop points you to the wardrobe to try it on.
+    await pastFirstMoment(page);
     await page.getByRole('link', { name: 'Try it on at your house' }).click();
     await expect(page).toHaveURL(/\/house#wardrobe$/);
     await page.locator('label', { hasText: 'Red tarboosh' }).click();
@@ -214,6 +215,7 @@ test.describe('the Market (#49)', () => {
     await expect(chair.locator('.market__room image')).toHaveCount(1);
     await chair.getByRole('button', { name: 'Buy Chair for 60 gold' }).click();
     await expect(page.getByText('Chair is yours.')).toBeVisible();
+    await pastFirstMoment(page);
     await page.getByRole('link', { name: 'Place it in your room' }).click();
     await expect(page).toHaveURL(/\/house$/);
     await page.getByRole('button', { name: 'Decorate' }).click();
@@ -798,6 +800,84 @@ test.describe('the Market (#49)', () => {
     await buy.click();
     await expect(ware.getByText('Indigo dye is yours.')).toBeVisible();
     await expect(page.getByText('70 gold', { exact: true })).toBeVisible();
+  });
+
+  test('a buy whose answer is lost shows what happened, paid once (#1305)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 500, lose: ['buy_item'] });
+    const spent = spending(page);
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Streak shield' });
+    await ware.getByRole('button', { name: 'Buy Streak shield for 120 gold' }).click();
+    await expect(ware.getByRole('status')).toHaveText('Streak shield is yours.');
+    await expect(page.getByText('380 gold', { exact: true })).toBeVisible();
+    expect(spent).toHaveLength(1);
+  });
+
+  test('a gift whose answer is lost isn’t called unsent (#1305)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], {
+      gold: 500,
+      lose: ['give_item'],
+      fellowship: threeFriends,
+    });
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    await ware.getByRole('button', { name: 'Give to a friend' }).click();
+    await pastFirstMoment(page);
+    await ware.getByRole('button', { name: 'Basma' }).click();
+    await expect(
+      ware.getByText('We couldn’t reach the Market. Check your connection and try again.'),
+    ).toBeVisible();
+    // The purse was read again before another try is offered.
+    await expect(page.getByText('440 gold', { exact: true })).toBeVisible();
+  });
+
+  test('a double tap on the shield’s price buys one (#1305)', async ({ page, isMobile }) => {
+    await signedIn(page, [], [], null, [], { gold: 500 });
+    const spent = spending(page);
+    for (const width of [320, 1280]) {
+      spent.length = 0;
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto('/market');
+      const buy = page.getByRole('button', { name: /^Buy Streak shield/ });
+      // The fake keeps the first pass's shield: the second holds 1 and can buy its second.
+      await buy.scrollIntoViewIfNeeded();
+      const at = await boxOf(buy);
+      const tap = () => tapAt(page, isMobile, at.x + at.width / 2, at.y + at.height / 2);
+      await tap();
+      // The player's own gap between two taps; the answer is back well within it.
+      await page.waitForTimeout(200);
+      await expect(page.getByText('Streak shield is yours.')).toBeVisible();
+      await tap();
+      await expect(page.getByText('Streak shield is yours.')).toBeVisible();
+      expect(spent, `${width} px`).toHaveLength(1);
+    }
+  });
+
+  test('a held Enter on the shield’s price buys one (#1305)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 500 });
+    const spent = spending(page);
+    await page.goto('/market');
+    await page.getByRole('button', { name: /^Buy Streak shield/ }).focus();
+    await page.keyboard.down('Enter');
+    await expect(page.getByText('Streak shield is yours.')).toBeVisible();
+    // The key is still down: it repeats onto the button that stayed.
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(page.getByRole('button', { name: /^Buy Streak shield/ })).toBeFocused();
+    expect(spent).toHaveLength(1);
+  });
+
+  test('with no connection at all, the Market says so (#1288, #1305)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 500 });
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Streak shield' });
+    await expect(ware.getByRole('button')).toBeEnabled();
+    await page.route('**/rest/v1/**', (route) => route.abort('internetdisconnected'));
+    await ware.getByRole('button').click();
+    await expect(ware.getByRole('status')).toHaveText(
+      'We couldn’t reach the Market. Check your connection and try again.',
+    );
+    await expect(page.getByText('500 gold', { exact: true })).toBeVisible();
   });
 
   test('what you own says so instead of a price', async ({ page }) => {

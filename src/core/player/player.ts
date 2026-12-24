@@ -13,6 +13,7 @@ import {
   type TodaysContracts,
   type Wallet,
   Unreachable,
+  MARKET_UNREACHED,
 } from '../progress/store.ts';
 import { reportError } from '../errorReport.ts';
 import { plaques, type MyAchievements } from '../achievements/achievements.ts';
@@ -87,6 +88,29 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     newestGold = gold;
     return true;
   };
+  /** Reads the stall, purse, shields and wardrobe again; null if it couldn't, changing nothing. */
+  const reread = async () => {
+    const ticket = ++purseTicket;
+    try {
+      const [market, wallet, today, profile] = await Promise.all([
+        store.market(),
+        store.wallet(),
+        store.today(),
+        store.profile(),
+      ]);
+      const next: Partial<PlayerState> = { market };
+      if (state.profile) next.profile = { ...state.profile, owned: profile.owned };
+      if (newerPurse(ticket, wallet.gold)) Object.assign(next, { wallet, today });
+      set(next);
+      return { shields: today.shields, owned: profile.owned };
+    } catch (e) {
+      console.warn('market: couldn’t read it again', e);
+      return null;
+    }
+  };
+  // The shields held before a shield buy that got no answer and isn't seen yet. A shield is the
+  // one ware a second call charges for again, so the next press reads before it buys.
+  let lostShield: number | null = null;
   return {
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -169,12 +193,24 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         return false;
       }
     },
+    /** For a gift that got no answer (#1305): shows what the database now says. */
+    reread,
     /**
      * Buys one of today's wares: the database takes the gold and gives the item. The purse,
-     * shields and wardrobe follow. Returns null, or why it couldn't be bought.
+     * shields and wardrobe follow. Returns null, or why it couldn't be bought. With no answer it
+     * reads again, and returns null if the ware turns out to be yours.
      */
     async buy(id: string): Promise<string | null> {
       const ware = state.market?.wares.find((w) => w.id === id);
+      const shield = ware?.kind === 'functional';
+      if (shield && lostShield !== null) {
+        const now = await reread();
+        if (!now) return MARKET_UNREACHED;
+        const landed = now.shields > lostShield;
+        lostShield = null;
+        if (landed) return null;
+      }
+      const shields = state.today?.shields;
       const ticket = ++purseTicket;
       try {
         const w = await store.buyItem(id);
@@ -200,11 +236,21 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         return null;
       } catch (e) {
         console.warn('buy', e);
-        if (e instanceof Unreachable)
-          return 'We couldn’t reach the Market. Check your connection and try again.';
+        if (e instanceof Unreachable) {
+          const now = await reread();
+          if (shield) {
+            if (shields === undefined) return MARKET_UNREACHED;
+            if (now && now.shields > shields) return null;
+            lostShield = shields;
+          } else if (now?.owned.includes(id)) return null;
+          return MARKET_UNREACHED;
+        }
         const m = (e as Error).message;
         if (/too little gold/.test(m)) return 'Not enough gold yet.';
-        if (/already owned/.test(m)) return 'You already have this.';
+        if (/already owned/.test(m)) {
+          await reread();
+          return 'You already have this.';
+        }
         if (/not for sale today/.test(m)) return 'That’s gone; the stall has new wares today.';
         reportError(e);
         return 'The Market couldn’t do that. Try again in a moment.';
