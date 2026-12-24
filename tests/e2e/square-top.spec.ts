@@ -279,6 +279,8 @@ for (const [width, height, top] of [
   [360, 640, 98],
   [412, 839, 98],
   [844, 390, 52],
+  [740, 360, 52],
+  [568, 320, 52],
   [1280, 720, 82],
 ] as const) {
   test(`at ${width}x${height} a late message moves nothing and covers no sign`, async ({
@@ -329,13 +331,29 @@ for (const [width, height, top] of [
 }
 
 // On a very low window the opened card can't hold 280 letters: there it has to scroll.
-// 195×332 is a phone at 200% zoom.
-for (const size of [null, [320, 330], [195, 332]] as const) {
+/** The message's words: how wide, and which of them a line breaks in two. */
+const words = (page: Page) =>
+  message(page)
+    .getByRole('status')
+    .evaluate((p) => {
+      const node = p.firstChild as Text;
+      const range = document.createRange();
+      const broken = [...node.data.matchAll(/\S+/g)].filter((w) => {
+        range.setStart(node, w.index);
+        range.setEnd(node, w.index + w[0].length);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1;
+      });
+      return { width: p.getBoundingClientRect().width, broken: broken.map((w) => w[0]) };
+    });
+
+// 195×332 and 422×195 are phones at 200% zoom.
+for (const size of [null, [320, 330], [195, 332], [740, 360], [568, 320], [422, 195]] as const) {
   const low = size !== null;
-  test(`a long message opens with More ${size ? `and scrolls at ${size.join('x')}` : 'whole'}, closes, and stays closed`, async ({
+  test(`a long message opens with More ${size ? `and is read to its end at ${size.join('x')}` : 'whole'}, closes, and stays closed`, async ({
     page,
   }) => {
-    test.skip(low && !onPhone(), 'a very low upright window');
+    test.skip(low && !onPhone(), 'a low window');
+    const sideways = low && size[0] > size[1];
     const [width, height] = size ?? (onPhone() ? [360, 640] : [1280, 720]);
     await page.setViewportSize({ width, height });
     await player(page);
@@ -347,6 +365,7 @@ for (const size of [null, [320, 330], [195, 332]] as const) {
     await whole(page, more, 44);
     const before = await standing(page);
     const small = await box(message(page));
+    if (sideways) expect((await words(page)).width).toBeGreaterThanOrEqual(90);
     await more.click();
     const close = message(page).getByRole('button', { name: /^Close\b/ });
     await expect(close).toHaveAttribute('aria-expanded', 'true');
@@ -358,7 +377,10 @@ for (const size of [null, [320, 330], [195, 332]] as const) {
     if (!low)
       expect(open.bottom, 'it stops at the bar').toBeLessThanOrEqual((await box(bar(page))).y + 1);
     await expect(message(page)).toContainText(LETTER.trim());
-    if (low) {
+    const read = await words(page);
+    expect(read.width, 'px for the words').toBeGreaterThanOrEqual(90);
+    expect(read.broken).toEqual([]);
+    if (low && !sideways) {
       const over = await message(page).evaluate((card) => card.scrollHeight - card.clientHeight);
       expect(over, 'px of the card to scroll').toBeGreaterThan(0);
     }
@@ -373,6 +395,8 @@ for (const size of [null, [320, 330], [195, 332]] as const) {
     });
     expect(beyond, 'px of the last words below the card').toBeLessThanOrEqual(0);
     expect(await standing(page)).toEqual(before);
+    // At the end of the words the button is still there.
+    await whole(page, close, 44);
     await close.click();
     await expect(message(page)).toHaveCount(0);
     expect(await standing(page)).toEqual(before);
@@ -382,14 +406,93 @@ for (const size of [null, [320, 330], [195, 332]] as const) {
   });
 }
 
-test('a short message has Close at once, and no More', async ({ page }) => {
+for (const size of [null, [740, 360], [195, 332]] as const) {
+  test(`a short message has Close at once, and no More${size ? `, at ${size.join('x')}` : ''}`, async ({
+    page,
+  }) => {
+    test.skip(size !== null && !onPhone(), 'a low window');
+    if (size) await page.setViewportSize({ width: size[0], height: size[1] });
+    await player(page);
+    await announce(page, 'Lamps at nine.');
+    await page.goto('/');
+    await settled(page, size?.[0] !== 195);
+    const close = message(page).getByRole('button', { name: /^Close\b/ });
+    await expect(close).toBeVisible();
+    await expect(message(page).getByRole('button', { name: /^More\b/ })).toHaveCount(0);
+    if (size) {
+      expect((await words(page)).width, 'px for the words').toBeGreaterThanOrEqual(90);
+      expect((await words(page)).broken).toEqual([]);
+      await whole(page, close, 44);
+    }
+  });
+}
+
+test('the message opens and closes with two presses of Enter', async ({ page }) => {
   await player(page);
-  await announce(page, 'Lamps at nine.');
+  await announce(page, LETTER);
   await page.goto('/');
   await settled(page);
-  await expect(message(page).getByRole('button', { name: /^Close\b/ })).toBeVisible();
-  await expect(message(page).getByRole('button', { name: /^More\b/ })).toHaveCount(0);
+  await message(page)
+    .getByRole('button', { name: /^More\b/ })
+    .press('Enter');
+  await expect(message(page).getByRole('button', { name: /^Close\b/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(message(page)).toHaveCount(0);
 });
+
+test('at 195x332 every purse item is whole, and the message starts under the purse', async ({
+  page,
+}) => {
+  test.skip(!onPhone(), 'a very small phone');
+  await page.setViewportSize({ width: 195, height: 332 });
+  await player(page, {}, RICH);
+  await announce(page, LETTER);
+  await page.goto('/');
+  await settled(page, false);
+  await expect.poll(() => seen(goal(page))).toBe('Done');
+  await expect.poll(() => seen(page.getByLabel(/^Gold: /))).toBe('999K');
+  const purse = await box(page.locator('.hud__purse'));
+  for (const chip of chips(page)) {
+    const c = await box(chip);
+    expect.soft(c.x, `${chip} off the left`).toBeGreaterThanOrEqual(purse.x);
+    expect.soft(c.right, `${chip} off the right`).toBeLessThanOrEqual(purse.right);
+  }
+  await whole(page, goal(page), 40);
+  expect((await box(message(page))).y).toBeGreaterThanOrEqual(purse.bottom);
+});
+
+for (const [width, height] of [
+  [195, 332],
+  [280, 600],
+] as const) {
+  test(`at ${width}x${height} Nour’s words wrap in the card, and Next takes a tap`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'a very small phone');
+    await page.setViewportSize({ width, height });
+    await firstStep(page);
+    await page.goto('/');
+    await says(page, /I’m Nour/);
+    await page.evaluate(() => document.fonts.ready);
+    const c = await box(card(page));
+    expect(c.x).toBeGreaterThanOrEqual(0);
+    expect(c.y).toBeGreaterThanOrEqual(0);
+    expect(c.right).toBeLessThanOrEqual(width);
+    expect(c.bottom).toBeLessThanOrEqual(height);
+    const hung = await card(page).evaluate((el) =>
+      [...el.querySelectorAll('p, button')]
+        .filter((e) => {
+          const [r, o] = [e.getBoundingClientRect(), el.getBoundingClientRect()];
+          return r.left < o.left || r.right > o.right || e.scrollWidth > e.clientWidth;
+        })
+        .map((e) => e.textContent),
+    );
+    expect(hung).toEqual([]);
+    const next = card(page).getByRole('button', { name: 'Next' });
+    await next.click();
+    await says(page, /your level, your gold and gems/);
+  });
+}
 
 // ---------------------------------------------------------------- the dock (rule 6)
 

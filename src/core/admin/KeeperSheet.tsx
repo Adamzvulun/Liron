@@ -43,10 +43,12 @@ export function KeeperSheet({
     const last = all[all.length - 1];
     if (!first || !last) return;
     const at = document.activeElement;
-    if (e.shiftKey && (at === first || !sheet.current?.contains(at))) {
+    // The sheet itself, focused by a click on its words, is no place in the order.
+    const outside = at === sheet.current || !sheet.current?.contains(at);
+    if (e.shiftKey && (at === first || outside)) {
       e.preventDefault();
       last.focus();
-    } else if (!e.shiftKey && (at === last || !sheet.current?.contains(at))) {
+    } else if (!e.shiftKey && (at === last || outside)) {
       e.preventDefault();
       first.focus();
     }
@@ -58,6 +60,8 @@ export function KeeperSheet({
       role="dialog"
       aria-modal="true"
       aria-labelledby="keeper-title"
+      // So a click on its words keeps focus in here, where Escape is heard.
+      tabIndex={-1}
       onKeyDown={onKey}
     >
       <div className="keeper__head">

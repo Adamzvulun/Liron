@@ -65,7 +65,8 @@ export function DialogPanel({
   rays?: boolean;
   /**
    * For a panel a press opens: a tap or click on the button in its first moment does nothing, so the
-   * second of a double tap doesn't shut it. Keys work at once.
+   * second of a double tap doesn't shut it. Escape works at once; Enter and Space press nothing in
+   * any dialog’s first moment (`useDialogFocus`).
    */
   settle?: boolean;
   children?: ReactNode;

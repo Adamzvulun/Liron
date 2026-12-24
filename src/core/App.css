@@ -49,6 +49,14 @@
   font-size: 14px;
 }
 
+/* Under 300 px the purse may take a second row, and the message starts below both. */
+@container (max-width: 299px) {
+  .city--pan .lobby__top .hud__purse {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+}
+
 /* A place's screen (#25), until halls and houses get their own content. */
 .place-screen {
   max-width: 720px;
@@ -337,7 +345,7 @@
   left: auto;
   right: 8px;
   translate: none;
-  width: 30vw;
+  width: max(30vw, 13rem);
 }
 
 /* Opened in full, it stops above the next step's bar and scrolls. On a very low window (a phone at
@@ -354,6 +362,55 @@
 
 .city--short .announce--open {
   max-height: max(calc(100% - 52px - 7rem), min(10rem, 100dvh - 52px - 4px));
+}
+
+/* Sideways, opened: a broad card, over the signs and the bar. */
+.city--short .announce--open {
+  width: min(440px, 100% - 16px);
+}
+
+/* The button never scrolls away: board.svg's own color stops the words showing through. */
+.city .announce--open .announce__act {
+  position: sticky;
+  top: 0;
+  bottom: 0;
+  text-align: right;
+  background: #43281a;
+}
+
+/* A narrow sideways phone keeps the card above the signs: two lines, as upright. */
+@container (max-width: 639px) {
+  .city.city--short .announce__text {
+    -webkit-line-clamp: 2;
+  }
+}
+
+/* Under 320 px there is little room beside the button (opened, or Close at once): the words take
+   the full width and the button a row of its own. */
+@container (max-width: 319px) {
+  .city--pan .announce:not(:has([aria-expanded='false'])) {
+    flex-wrap: wrap;
+  }
+
+  .city--pan .announce:not(:has([aria-expanded='false'])) .announce__text {
+    flex: 999 1 12rem;
+  }
+
+  .city--pan .announce:not(:has([aria-expanded='false'])) .announce__act {
+    flex: 1 0 auto;
+    text-align: right;
+  }
+}
+
+/* Below the purse’s second row. */
+@container (max-width: 299px) {
+  .city--pan .announce {
+    top: 142px;
+  }
+
+  .city--pan .announce--open {
+    max-height: max(calc(100% - 142px), min(10rem, 100dvh - 142px - 4px));
+  }
 }
 
 /* It waits while Nour speaks. */

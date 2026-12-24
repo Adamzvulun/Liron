@@ -703,14 +703,21 @@ test.describe('the panels (#1005)', () => {
     }
   });
 
-  test('keys work at once on a panel a press opens (from the review of #1200)', async ({
+  // Once “keys work at once” (#1200): a doubled Enter or Space on the sign now leaves it (#1194).
+  test('Escape works at once on a panel a press opens, a second Enter only after a moment', async ({
     page,
   }) => {
     await arrive(page);
     await tab(page, 'Lamp room').click();
     await sign(page, 'Codebook').focus();
     await page.keyboard.press('Enter');
-    // Straight away: only a tap or click on Close waits out the panel's first moment.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await pastTheDoubleTap(page);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await pastTheDoubleTap(page);
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });

@@ -50,14 +50,17 @@ export function AnnouncementCard({
         {message?.text}
       </p>
       {message && (
-        <Button
-          kind="plain"
-          aria-expanded={long ? open : undefined}
-          onClick={more ? () => setOpen(true) : onClose}
-        >
-          {more ? 'More' : 'Close'}
-          <span className="visually-hidden"> message</span>
-        </Button>
+        // Its own ground: opened, it stays put while the words pass under it.
+        <div className="announce__act">
+          <Button
+            kind="plain"
+            aria-expanded={long ? open : undefined}
+            onClick={more ? () => setOpen(true) : onClose}
+          >
+            {more ? 'More' : 'Close'}
+            <span className="visually-hidden"> message</span>
+          </Button>
+        </div>
       )}
     </aside>
   );

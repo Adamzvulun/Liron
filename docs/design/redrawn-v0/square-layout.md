@@ -72,10 +72,17 @@ Dark boards as approved (`wood.svg`, `wood-mid.svg` for the gear): the plate, th
 - Second line: the XP bar and "Level 3". The exact XP and the exact amounts stay in the labels read out.
 - **Upright, the picture runs behind the top** (the overlay has no box of its own, `display: contents`, and each part stands in the picture’s cell of the grid), as in the approved phone picture. The purse and the message then can't change the square's size (#1130). The bar still can: a three-line step makes the picture about 4% smaller than a two-line one, so draw the bar's real line before the square shows, or keep its room. It also makes the picture larger than today: by 15 to 20% on tall phones and tablets, by 29 to 45% on short ones (measured at nine upright windows, with a short line in the bar).
 
+## How small a window counts
+| Window | What holds |
+|---|---|
+| Upright from 320 px wide, sideways from 568 × 320, every computer | Nothing is cut or covered, except what the notes here name |
+| Smaller, such as a phone at 200% zoom (195 × 332, 422 × 195) | Everything can be read and pressed. It may scroll, take another row, or lie over something else |
+
 ## 5. The keeper's message
 One place: **over the roofs, right under the top.** It is absolute, so nothing moves.
-- Computer: 82 px from the top, in the middle, at most 440 px wide. Upright: 98 px, full width less 16. Sideways: 52 px, at the right edge, 30vw.
+- Computer: 82 px from the top, in the middle, at most 440 px wide. Upright: 98 px, full width less 16 (under 300 px wide, 142: the purse may take a second row). Sideways: 52 px, at the right edge, 30vw and at least 13rem; under 640 px wide two lines, so it stays above the signs.
 - 15 px text, two lines (sideways three) and one 44 px button. If the text fits the button says **Close**. If not it says **More**, which opens it in full (`aria-expanded`, `max-height` to the bar, scrolls) and then says Close. A message can be 280 letters.
+- Opened, the button never scrolls away (sticky, on the card’s own color). Sideways the opened card is broad, `min(440px, 100% - 16px)`, and may lie over signs and the bar. On a very low window it keeps at least 10rem. Under 320 px wide upright, opened or with Close at once, the words take the full width and the button a row of its own.
 
 ## 6. The dock
 A 32 px badge over a 13 px name on one line, 62 px in all: **Tower, Khan, Quests, House, Market**, as approved. "Caravanserai" is 72 px wide at 13 px and a fifth of a 320 px screen is 64. The label read out holds both ("Khan, the Caravanserai").
