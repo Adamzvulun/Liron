@@ -132,6 +132,11 @@ h1.panel__title {
   margin: 0;
 }
 
+/* Named for a screen reader; its parts stay the board’s own. */
+.dialog__words {
+  display: contents;
+}
+
 .dialog__kicker {
   color: var(--cream-soft);
 }
