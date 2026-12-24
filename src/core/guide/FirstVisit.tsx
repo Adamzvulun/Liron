@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/Button.tsx';
+import { moveFocus, screenSpot } from '../ui/screenFocus.ts';
 import { useGuide } from './context.ts';
 import './guide.css';
 
@@ -47,6 +48,8 @@ export function FirstVisit({
         kind="plain"
         className="first-visit__done"
         onClick={() => {
+          // The button goes with the card: the focus stays on this screen.
+          moveFocus(screenSpot());
           setClosed(true);
           guide.mark(id);
         }}

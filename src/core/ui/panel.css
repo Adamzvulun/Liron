@@ -120,15 +120,9 @@ h1.panel__title {
   flex-shrink: 0;
 }
 
-/* High contrast leaves a drawn board brown, under the system's dark ring and edges (#1209). Its
-   cream drawings take the system's words color, or they would vanish on the white. */
+/* High contrast draws the board white in a light scheme (theme.css): a cream drawing takes the
+   system's words color, or it would vanish. */
 @media (forced-colors: active) {
-  .dialog > .dialog__board {
-    border: 2px solid CanvasText;
-    border-image: none;
-    background: Canvas;
-  }
-
   .dialog__board .gear-icon {
     stroke: CanvasText;
   }
@@ -145,7 +139,9 @@ h1.panel__title {
 .dialog__title {
   margin: 0;
   font-family: var(--font-display);
+  /* A long word shrinks to fit large text on a small phone before it breaks (#1217). */
   font-size: var(--text-3xl);
+  overflow-wrap: anywhere;
   font-weight: 400;
   line-height: 1.1;
   color: var(--cream);

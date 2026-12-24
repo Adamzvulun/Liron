@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import listing from '../../../assets/corner/roof.json';
 import { VIEW_HEIGHT, viewBoxFor, type Box } from './view.ts';
 
-const ROOM: Box = [220, 0, 1400, 1010];
+const ROOM: Box = [220, 0, 1400, 1300];
 
 describe('the view that follows (#1015)', () => {
   it('keeps the figure in the middle of a phone’s narrow view', () => {
     const [x, y, w, h] = viewBoxFor([900, 500], 393, 852, ROOM);
-    expect([w, h]).toEqual([(VIEW_HEIGHT * 393) / 852, VIEW_HEIGHT]);
+    expect([w, h]).toEqual([(1250 * 393) / 852, 1250]);
     expect(x + w / 2).toBeCloseTo(900);
     expect(y).toBe(0);
   });
@@ -31,12 +31,24 @@ describe('the view that follows (#1015)', () => {
   });
 
   it('keeps the figure between the buttons that lie over the room', () => {
-    // A screen of 500 × 1000 px: a stage unit is a px. Buttons take 100 px above, 300 below.
+    // A screen of 500 × 1000 px: 1.25 stage units to a px. Buttons take 100 px above, 300 below.
     const [, y] = viewBoxFor([900, 500], 500, 1000, [0, -500, 1800, 2000], {
       top: 100,
       bottom: 300,
     });
-    expect(500 - y).toBeCloseTo((100 + 700) / 2);
+    expect((500 - y) / 1.25).toBeCloseTo((100 + 700) / 2);
+  });
+
+  it.each([
+    [393, 852, 1250],
+    [1280, 800, 1250],
+    [800, 562, 1124],
+    [320, 500, VIEW_HEIGHT],
+    // A phone on its side keeps the nearer view, and so does a screen not measured yet.
+    [852, 393, VIEW_HEIGHT],
+    [0, 0, VIEW_HEIGHT],
+  ])('steps back on %i × %i only while a square stays a finger high (#1294)', (w, h, shown) => {
+    expect(viewBoxFor([900, 500], w, h, ROOM)[3]).toBe(shown);
   });
 });
 
@@ -68,15 +80,33 @@ describe('a view that never shows past its picture (#1027)', () => {
 
   it('passes the top, and only the top, by what the buttons cover', () => {
     const covered = { top: 120, bottom: 90, fill: true };
-    expect(viewBoxFor([0, -999], 500, 1000, ROOF, covered)[1]).toBe(ROOF[1] - 120);
+    expect(viewBoxFor([0, -999], 500, 1000, ROOF, covered)[1]).toBe(ROOF[1] - 120 * 1.25);
     const [, y, , h] = viewBoxFor([0, 9999], 500, 1000, ROOF, covered);
     expect(y + h).toBe(ROOF[1] + ROOF[3]);
   });
 
+  it('steps back less where tall buttons would cover the front of the floor (#1294)', () => {
+    const covered = { top: 170, bottom: 300, fill: true, floorEnd: ROOF[1] + ROOF[3] - 450 };
+    // 450 of the picture under the floor, on 300 px of a 667 px screen: 450 × 667 / 300.
+    expect(viewBoxFor([0, 0], 375, 667, ROOF, covered)[3]).toBeCloseTo(1000.5);
+    expect(viewBoxFor([0, 0], 375, 667, ROOF, { ...covered, bottom: 150 })[3]).toBe(1250);
+    // Never nearer than the view of old; and the house's view passes the bottom instead.
+    expect(viewBoxFor([0, 0], 375, 667, ROOF, { ...covered, bottom: 450 })[3]).toBe(VIEW_HEIGHT);
+    expect(viewBoxFor([0, 0], 375, 667, ROOF, { ...covered, fill: false })[3]).toBe(1250);
+  });
+
+  it('keeps one scale whether or not the gold button shows (#1294)', () => {
+    const covered = { top: 170, fill: true, floorEnd: ROOF[1] + ROOF[3] - 450 };
+    const height = (bottom: number) =>
+      viewBoxFor([0, 0], 375, 667, ROOF, { ...covered, bottom, kept: 300 })[3];
+    expect(height(200)).toBeCloseTo(1000.5);
+    expect(height(300)).toBeCloseTo(1000.5);
+  });
+
   it('shows less of the height only where the screen is wider than the picture', () => {
-    expect(viewBoxFor([0, 0], 1280, 800, ROOF, { fill: true })[3]).toBe(VIEW_HEIGHT);
+    expect(viewBoxFor([0, 0], 1280, 800, ROOF, { fill: true })[3]).toBe(1250);
     expect(viewBoxFor([0, 0], 3000, 1000, ROOF, { fill: true })[3]).toBe(800);
-    // The house's view is as it was: the whole height, however wide.
-    expect(viewBoxFor([0, 0], 3000, 1000, ROOF)[3]).toBe(VIEW_HEIGHT);
+    // The house's view keeps the whole height, however wide.
+    expect(viewBoxFor([0, 0], 3000, 1000, ROOF)[3]).toBe(1250);
   });
 });

@@ -8,6 +8,30 @@ import { signedIn } from './fake-supabase.ts';
 const doubled = (page: Page) =>
   page.addStyleTag({ content: ':root { font-size: 225% !important }' });
 
+test('a long title stands whole in its window at 200% text (#1217)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 839 });
+  await signedIn(page, [], [], { unlocked: 6, runs: 3 });
+  await page.goto('/signal-tower');
+  await page.getByRole('tab', { name: /^Lamp room/ }).click();
+  await doubled(page);
+  await page.getByRole('button', { name: /^Codebook/ }).click();
+  const window = page.getByRole('dialog', { name: 'Codebook' });
+  await expect(window).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const faults = await window.evaluate((board) => {
+    const title = document.createRange();
+    title.selectNodeContents(board.querySelector('h2') as HTMLElement);
+    const inside = board.getBoundingClientRect();
+    const words = [...title.getClientRects()];
+    return {
+      lines: words.length,
+      cut: words.some((w) => w.left < inside.left || w.right > inside.right),
+      sideways: board.scrollWidth - board.clientWidth,
+    };
+  });
+  expect(faults).toEqual({ lines: 1, cut: false, sideways: 0 });
+});
+
 test('Koch’s 23 letters are whole and apart at 200% text (#1217)', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 839 });
   await signedIn(page, [], [], { unlocked: 23, runs: 9 });

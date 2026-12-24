@@ -50,8 +50,8 @@
   font-weight: 700;
 }
 
-/* A button: cut to one line, as a press shows it in full. Its box is only as tall as the words, so
-   the focus ring stays off the next step's line; the 44 px to press are around it. */
+/* A button, in a hall. Its box is only as tall as the words, so the focus ring stays off the next
+   step's line; the 44 px to press are around it. */
 .btn.hall-next__chapter {
   position: relative;
   /* A block, so no line box around it adds a pixel that depends on the font. */
@@ -74,13 +74,6 @@
   translate: 0 -50%;
 }
 
-.btn.hall-next__chapter .hall-next__name {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-}
-
 /* Never cut: the bar grows. clearArea() in layout.ts holds about 80 characters. */
 .hall-next__name,
 .hall-next__line {
@@ -90,6 +83,7 @@
 .hall-next__line {
   font-weight: 800;
   line-height: 1.2;
+  text-wrap: balance; /* no letter alone on the second line */
 }
 
 @media (max-width: 899px) {
@@ -159,6 +153,10 @@
   display: none;
 }
 
+.square-quests--none {
+  visibility: hidden;
+}
+
 /* A sideways phone (SHORT in city/layout.ts): the bar stays under the friends’ names with every road’s longest line. The
    step has the room; the chapter and the word “quests” are still read out. */
 .city.city--short .square-next {
@@ -189,6 +187,29 @@
   display: block;
   width: 1rem;
   height: 1rem;
+}
+
+/* Where the bar is low, the warning about unsaved work stands beside the buttons, not above
+   them, and in place of the line over it: the signs stay in sight (#1012). */
+.city.city--short
+  .square-next:has(.square-next__unsaved)
+  :is(.hall-next__words, .square-next__room, .square-quests--none) {
+  display: none;
+}
+
+.city.city--short .square-next__again:has(.square-next__unsaved) {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: 1.2;
+}
+
+/* The words give way, never the button under its own word. */
+.city.city--short .square-next__again:has(.square-next__unsaved) .btn {
+  flex: none;
 }
 
 /* The lowest sideways windows: a slimmer frame and foot, so that only the soles of your boots are
@@ -228,7 +249,7 @@
 
 .city--pan .square-next {
   position: relative;
-  order: 2;
+  grid-area: 2 / 1;
   flex: none;
   bottom: auto;
   left: auto;
@@ -289,7 +310,9 @@
 /* High contrast paints no fade of its own: only the line. */
 @media (forced-colors: active) {
   .square-quests__panel::after {
+    border-bottom: 4px dashed CanvasText;
     background: none;
+    box-shadow: none;
   }
 }
 
@@ -298,15 +321,24 @@
   right: 0;
   bottom: calc(100% + var(--space-3));
   width: min(360px, 100%);
-  max-height: calc(100dvh - 100% - 48px);
+  /* The square's height, not the window's: a notice may stand above the square (#1146). */
+  max-height: calc(100cqh - 100% - 48px);
   overflow-y: auto;
+  /* A focused row stops clear of the fade at the foot. */
+  scroll-padding-bottom: 30px;
 }
 
+/* No board yet: high contrast would paint a solid slab over the square, frame and ground (#1217).
+   A clear picture, because a clear border color turns solid. */
 @media (forced-colors: active) {
-  .square-next {
-    border: 2px solid CanvasText;
-    border-image-source: none;
-    background: var(--board);
+  .city .square-next:not(.is-in) {
+    border-image-source: linear-gradient(#0000 0 0);
+    background: none;
+  }
+
+  /* So its quests button lies on the square itself, and needs a ground. */
+  .city .square-next:not(.is-in) .btn {
+    background: Canvas;
   }
 }
 

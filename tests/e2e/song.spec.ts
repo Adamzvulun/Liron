@@ -1,7 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { ground, ratio } from './contrast.ts';
 import { expect, test } from './fixtures.ts';
-import { signedIn, type Extras } from './fake-supabase.ts';
+import { lessonWord, signedIn, type Extras, type SaveSessionArgs } from './fake-supabase.ts';
+import { openStation } from './inn.ts';
+import { playLesson } from './play-lesson.ts';
 
 // The singer's corner (task 15.4). YouTube's script, /api/song and Supabase are all mocked, and
 // the lyrics are made up. The fake player's clock is window.__yt.time, driven by the test.
@@ -68,7 +70,13 @@ window.YT = { Player: class {
 window.onYouTubeIframeAPIReady();
 `;
 
-async function setup(page: import('@playwright/test').Page, alwaysBusy = false, source = 'heard') {
+async function setup(
+  page: import('@playwright/test').Page,
+  alwaysBusy = false,
+  source = 'heard',
+  state: object = ROAD,
+  words: ReturnType<typeof lessonWord>[] = [],
+) {
   const song: NonNullable<Extras['song']> = {
     songbook: [],
     songbook_lines: [],
@@ -143,9 +151,21 @@ async function setup(page: import('@playwright/test').Page, alwaysBusy = false, 
     }
   });
   await page.clock.install();
-  await signedIn(page, [], [], ROAD, [], { song });
+  await signedIn(page, [], [], state, words, { song });
   return { asked, song, listens: () => listens };
 }
+
+/** The made-up song heard and explained, as a player gets there from its link. */
+async function heard(page: import('@playwright/test').Page, asked: Record<string, unknown>[]) {
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await expect.poll(() => asked.filter((a) => a.op === 'listen').length).toBe(1);
+  await page.clock.fastForward(30_000);
+  await expect(page.getByText('Moon and sun')).toBeVisible();
+}
+
+// Each test checks one thing: a long one has the least room in its 30 s on a slow runner (#1330).
 
 /** Every visible element that overlaps the player's box, other than its own family. */
 const overlaps = (page: import('@playwright/test').Page) =>
@@ -172,7 +192,7 @@ const overlaps = (page: import('@playwright/test').Page) =>
   });
 
 test('the singer’s corner, from a link to a lit line', async ({ page }) => {
-  const { asked, song } = await setup(page);
+  const { asked } = await setup(page);
   await page.goto('/caravanserai?open=song');
 
   await page.getByLabel('A YouTube link to a song in Arabic').fill('not a link');
@@ -224,7 +244,12 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
     });
     expect(background).toBe(highlight);
   }
-  await page.emulateMedia({ forcedColors: 'none', colorScheme: null });
+});
+
+test('a tapped word says its meaning, and a fix is kept and can be undone', async ({ page }) => {
+  const { asked, song } = await setup(page);
+  await heard(page, asked);
+  const second = page.locator('.song__line').nth(1);
 
   // A word tap: its meaning, and that it's new.
   await second.getByRole('button', { name: 'قمر' }).click();
@@ -250,6 +275,19 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   await expect(second.getByRole('button', { name: 'قمر' })).toBeVisible();
   await expect(second.getByRole('button', { name: 'قمر' })).toBeFocused();
   expect(song.song_fixes).toEqual([]);
+});
+
+test('the nudge is kept, a failed save is said, and nothing covers the player', async ({
+  page,
+}) => {
+  const { asked, song } = await setup(page);
+  await heard(page, asked);
+  // Checked below as a player has it: a line lit and a word's panel open.
+  const second = page.locator('.song__line').nth(1);
+  await page.evaluate(() => ((window as never as { __yt: { time: number } }).__yt.time = 5));
+  await expect(second).toHaveClass(/is-lit/);
+  await second.getByRole('button', { name: 'قمر' }).click();
+  await expect(page.getByRole('group', { name: 'This word' })).toContainText('moon');
 
   // The nudge is kept per song.
   await page.getByRole('button', { name: 'Later by half a second' }).click();
@@ -279,14 +317,9 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
 });
 
-test('a heard song can take pasted lyrics, and says what happened', async ({ page }) => {
+test('a heard song says so, and refuses lyrics that are too long', async ({ page }) => {
   const { asked } = await setup(page);
-  await page.goto('/caravanserai?open=song');
-  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
-  await page.getByRole('button', { name: 'Sing it' }).click();
-  await expect.poll(() => asked.filter((a) => a.op === 'listen').length).toBe(1);
-  await page.clock.fastForward(30_000);
-  await expect(page.getByText('Moon and sun')).toBeVisible();
+  await heard(page, asked);
 
   // Heard by ear: said so, with the doubted word named for a screen reader and marked with dots.
   await expect(
@@ -302,8 +335,8 @@ test('a heard song can take pasted lyrics, and says what happened', async ({ pag
   await page.getByRole('button', { name: 'I have the lyrics' }).click();
   const box = page.getByLabel('The lyrics, pasted here');
   await expect(box).toHaveAttribute('lang', 'ar');
-  // Too long is said, not cut off.
-  await box.fill('ب'.repeat(8001));
+  // Too long is said, not cut off. In words, as lyrics are: one 8,001-letter word is slow to lay out.
+  await box.fill('بيت '.repeat(2000) + 'ب');
   await expect(page.getByText('Too long: 8,000 letters at most.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save lyrics' })).toBeDisabled();
   // Counted as the server counts, after NFKC: one ligature unfolds into 18 letters.
@@ -314,6 +347,13 @@ test('a heard song can take pasted lyrics, and says what happened', async ({ pag
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
+});
+
+test('pasted lyrics that can’t be saved say why, and are kept', async ({ page }) => {
+  const { asked } = await setup(page);
+  await heard(page, asked);
+  await page.getByRole('button', { name: 'I have the lyrics' }).click();
+  const box = page.getByLabel('The lyrics, pasted here');
 
   // Errors keep the form open, with the text kept for another try.
   for (const [lyrics, says] of [
@@ -327,6 +367,13 @@ test('a heard song can take pasted lyrics, and says what happened', async ({ pag
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(box).toBeHidden();
   await expect(page.getByRole('button', { name: 'I have the lyrics' })).toBeFocused();
+  expect(asked.filter((a) => a.op === 'paste')).toHaveLength(2);
+});
+
+test('pasted lyrics change the lines they match, and say so', async ({ page }) => {
+  const { asked } = await setup(page);
+  await heard(page, asked);
+  const box = page.getByLabel('The lyrics, pasted here');
 
   // Words that match nothing change nothing, and say so.
   await page.getByRole('button', { name: 'I have the lyrics' }).click();
@@ -347,7 +394,7 @@ test('a heard song can take pasted lyrics, and says what happened', async ({ pag
   ).toBeVisible();
   await expect(page.locator('.song__line').nth(1)).toContainText('نجم');
   await expect(page.getByRole('button', { name: 'I have the lyrics' })).toBeHidden();
-  expect(asked.filter((a) => a.op === 'paste')).toHaveLength(4);
+  expect(asked.filter((a) => a.op === 'paste')).toHaveLength(2);
 });
 
 test('a song matched to Tarab credits the dataset and still takes pasted lyrics', async ({
@@ -383,9 +430,9 @@ test('a song matched to Tarab credits the dataset and still takes pasted lyrics'
   await expect(page.getByLabel('The lyrics, pasted here')).toBeVisible();
 });
 
-test('each way a song can’t be heard says why, in words', async ({ page }) => {
-  await setup(page);
-  const cases: [string, number, object, string][] = [
+// The API's op, its answer, and the words the corner shows for it.
+const REFUSALS: Record<string, [string, number, object, string][]> = {
+  'a video or a day the singer can’t take': [
     [
       'lookup',
       422,
@@ -396,6 +443,8 @@ test('each way a song can’t be heard says why, in words', async ({ page }) => 
     ['lookup', 429, { error: 'daily-limit' }, 'The singer is resting.'],
     ['lookup', 429, { error: 'site-limit' }, 'The singer is resting.'],
     ['listen', 404, { error: 'not-found' }, 'The singer can’t find that song.'],
+  ],
+  'a request that fails': [
     ['lookup', 503, { error: 'not-set-up' }, 'The singer isn’t set up here yet.'],
     ['lookup', 400, { error: 'bad-request' }, 'The singer couldn’t read that request.'],
     ['lookup', 400, { error: 'bad-link' }, 'That isn’t a YouTube video link.'],
@@ -403,35 +452,43 @@ test('each way a song can’t be heard says why, in words', async ({ page }) => 
     ['lookup', 401, { error: 'signed-out' }, 'needs a connection and your sign-in'],
     // A code the corner doesn't know (a newer function, a proxy's page) reads as a lost connection.
     ['lookup', 502, { error: 'bad-gateway' }, 'The singer needs a connection. Check yours'],
+  ],
+  'a song with nothing to hear': [
     ['listen', 200, { state: 'failed', failure: 'no-singing' }, 'No singing in this one.'],
     ['listen', 200, { state: 'failed', failure: 'not-arabic' }, 'This song isn’t in Arabic.'],
     ['listen', 200, { state: 'failed', failure: 'unheard' }, 'Another upload of the same song'],
-  ];
-  let now = cases[0];
-  // Added after setup's route, so it answers first; other ops fall through to setup's.
-  await page.route('**/api/song', (route) =>
-    route.request().postDataJSON().op === now[0]
-      ? route.fulfill({ status: now[1], json: now[2] })
-      : route.fallback(),
-  );
-  await page.goto('/caravanserai?open=song');
-  for (const [i, c] of cases.entries()) {
-    now = c;
-    // Out to Settings and back, inside the app: a fresh corner without a fresh load.
-    if (i > 0) {
-      for (const path of ['/settings', '/caravanserai?open=song']) {
-        await page.evaluate((to) => {
-          history.pushState(null, '', to);
-          dispatchEvent(new PopStateEvent('popstate'));
-        }, path);
-        await expect(page.getByText(cases[i - 1][3])).toHaveCount(0);
+  ],
+};
+
+for (const [what, cases] of Object.entries(REFUSALS)) {
+  test(`${what} says why, in words`, async ({ page }) => {
+    await setup(page);
+    let now = cases[0];
+    // Added after setup's route, so it answers first; other ops fall through to setup's.
+    await page.route('**/api/song', (route) =>
+      route.request().postDataJSON().op === now[0]
+        ? route.fulfill({ status: now[1], json: now[2] })
+        : route.fallback(),
+    );
+    await page.goto('/caravanserai?open=song');
+    for (const [i, c] of cases.entries()) {
+      now = c;
+      // Out to Settings and back, inside the app: a fresh corner without a fresh load.
+      if (i > 0) {
+        for (const path of ['/settings', '/caravanserai?open=song']) {
+          await page.evaluate((to) => {
+            history.pushState(null, '', to);
+            dispatchEvent(new PopStateEvent('popstate'));
+          }, path);
+          await expect(page.getByText(cases[i - 1][3])).toHaveCount(0);
+        }
       }
+      await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+      await page.getByRole('button', { name: 'Sing it' }).click();
+      await expect(page.getByText(c[3])).toBeVisible();
     }
-    await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
-    await page.getByRole('button', { name: 'Sing it' }).click();
-    await expect(page.getByText(c[3])).toBeVisible();
-  }
-});
+  });
+}
 
 test('a player error other than "can’t embed" says the player couldn’t play it', async ({
   page,
@@ -576,8 +633,75 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   await expect
     .poll(() => sent.some((s) => s.p_events.some((e) => e.kind === 'song-review')))
     .toBe(true);
-  const saved = sent.find((s) => s.p_events.some((e) => e.kind === 'song-review'));
+  const saved = sent.find((s) => s.p_events?.some((e) => e.kind === 'song-review'));
   expect(saved?.p_reviews).toMatchObject([{ item: `song:${ID}:1`, rating: 2 }]);
+});
+
+test('a review that can’t save says a lesson in the Caravanserai saves it, and one does', async ({
+  page,
+}) => {
+  // The singer’s player is past the letters: the scribe’s table needs a word of that lesson’s. One
+  // word keeps the practice to picking a choice and reading aloud.
+  const words = [lessonWord(1, 'بيت', 'house', 8)];
+  const { song } = await setup(page, false, 'heard', ROAD, words);
+  song.songs.push({
+    video_id: ID,
+    title: 'Made-up song',
+    state: 'ready',
+    source: 'lrclib',
+    lines: [...LINES, { start: 8, end: 12, ar: 'نجمة بعيدة' }],
+    explained: EXPLAINED,
+    dialect: null,
+  });
+  song.songbook.push({ video_id: ID, opened_at: '2026-11-28T10:00:00Z', nudge: 0 });
+  song.songbook_lines.push({ video_id: ID, line: 1 });
+  let down = true;
+  await page.route('**/rest/v1/rpc/save_session', (r) => (down ? r.abort() : r.fallback()));
+  const through: SaveSessionArgs[] = [];
+  page.on('requestfinished', (r) => {
+    if (r.url().endsWith('/rpc/save_session')) through.push(r.postDataJSON() as SaveSessionArgs);
+  });
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
+  const choice = page.locator('.arabic__choice').filter({ hasText: 'قمر' });
+  const sing = async () => {
+    await choice.click();
+    await page.getByRole('button', { name: 'Next' }).click();
+  };
+  const warning = page.getByRole('alert');
+  const notSaved =
+    'Your review isn’t saved yet. Check your connection, then finish a lesson in the Caravanserai to save it. Don’t close or reload this page first.';
+  await sing();
+  await expect(warning).toHaveText(notSaved);
+
+  // Opened again while it waits (#1318): the line isn't offered, and the page still says so. If it
+  // is offered, it's sung again, so the count of saves below shows what that costs.
+  await page.getByRole('button', { name: 'Back to the songbook' }).click();
+  await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
+  await expect(choice.or(warning)).toBeVisible();
+  const offeredAgain = await choice.isVisible();
+  if (offeredAgain) await sing();
+  await expect(warning).toHaveText(notSaved);
+
+  // What it says, done: the lesson's save sends the review first.
+  down = false;
+  await playLesson(page, async () => {
+    await page.getByRole('button', { name: '← Caravanserai' }).click();
+    await openStation(page, 'Courtyard', /The scribe’s table/);
+  });
+  const reviewSaves = () =>
+    through.filter((s) => s.p_events?.some((e) => e.kind === 'song-review'));
+  // The lesson's own save is the one without it; it goes after what was held.
+  await expect.poll(() => through.length - reviewSaves().length).toBe(1);
+  expect(reviewSaves()).toHaveLength(1);
+  expect(reviewSaves()[0]).toMatchObject({
+    p_xp: 4,
+    p_reviews: [{ item: `song:${ID}:1`, rating: 3 }],
+    p_results: [{ item: `song:${ID}:1`, skill: 'listen' }],
+  });
+  expect(offeredAgain).toBe(false);
 });
 
 test('a kept line can be removed from its card, after a confirm', async ({ page }) => {

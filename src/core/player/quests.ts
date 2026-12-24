@@ -31,15 +31,17 @@ export interface Quest extends SubjectQuest {
 
 /**
  * The guilds' lines, then the daily goal. A guild whose road is loaded shows its compass (the
- * one thing to do now, docs/game/the-road.md §6) in the compass's order; until then, or without
- * a road, it shows its plain line.
+ * one thing to do now, docs/game/the-road.md §6) in the compass's order. A guild without a road
+ * shows its plain line; one whose road couldn't be read has no row: its opening step
+ * would pass for the player's (#1012).
  */
 export function todaysQuests(
   subjects: readonly SubjectInfo[],
   goalMinutes: number,
-  compass: readonly CompassLine[] = [],
+  /** Undefined until the roads are read. */
+  compass?: readonly CompassLine[],
 ): Quest[] {
-  const onRoad = compass.map((c) => ({
+  const onRoad = (compass ?? []).map((c) => ({
     key: c.subject,
     giver: c.giver,
     text: c.text,
@@ -50,7 +52,7 @@ export function todaysQuests(
     color: c.color,
   }));
   const plain = subjects.flatMap((s) =>
-    s.quest && s.building && !compass.some((c) => c.subject === s.id)
+    s.quest && s.building && !(compass && (s.road || compass.some((c) => c.subject === s.id)))
       ? [{ ...s.quest, giver: s.place, href: PLACE_PATHS[s.building], color: s.guildColor }]
       : [],
   );

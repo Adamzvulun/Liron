@@ -27,6 +27,7 @@ import {
 } from '../layout.ts';
 import type { Cell } from '../path.ts';
 import type { Pt } from '../projection.ts';
+import { SampleMark, SampleNote } from '../sampleMark.tsx';
 import { StylePickers } from '../StylePickers.tsx';
 import { cap, holding, the, useDecorating } from '../useDecorating.ts';
 import { DEFS, STEPS } from '../uses.ts';
@@ -146,8 +147,14 @@ export function CornerDecorate({
   picture: load,
   onDone,
   onCancel,
+  samples = [],
+  sampleRoof,
 }: {
   where: RoomId;
+  /** The keeper's samples among what is owned, to mark them (#1249). */
+  samples?: readonly string[];
+  /** On the keeper's sample of a roof that isn't open: nothing set out is saved. */
+  sampleRoof?: boolean;
   layout: Layout;
   owned: readonly string[];
   elsewhere: readonly string[];
@@ -160,6 +167,7 @@ export function CornerDecorate({
   const place = PLACES[where];
   const { cols, rows } = place.grid;
   const [boxX, boxY, boxW, boxH] = place.box;
+  const [spanX, spanY, spanW, spanH] = place.span;
   const across = (x: number) => `${((x - boxX) / boxW) * 100}%`;
   const down = (y: number) => `${((y - boxY) / boxH) * 100}%`;
   const cells: Cell[] = Array.from({ length: cols * rows }, (_, i) => [
@@ -245,10 +253,14 @@ export function CornerDecorate({
   useEffect(() => {
     const el = room.current;
     if (!el) return;
-    // Opens on the middle of the floor.
-    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
+    // Opens on the middle of the place’s span: on the roof, not of the whole picture.
+    const middle = (start: number, size: number, from: number, all: number) =>
+      (start + size / 2 - from) / all;
+    el.scrollLeft = middle(spanX, spanW, boxX, boxW) * el.scrollWidth - el.clientWidth / 2;
+    el.scrollTop = middle(spanY, spanH, boxY, boxH) * el.scrollHeight - el.clientHeight / 2;
     el.focus({ preventScroll: true });
+    // Once, as the room opens: the place doesn’t change while decorating.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // A press by finger or mouse: its focus must not move the view from under it.
@@ -477,7 +489,10 @@ export function CornerDecorate({
               e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
           }}
         >
-          <div className="deco__plane" style={{ '--w': boxW, '--h': boxH } as CSSProperties}>
+          <div
+            className="deco__plane"
+            style={{ '--w': boxW, '--h': boxH, '--fw': spanW, '--fh': spanH } as CSSProperties}
+          >
             <svg className="corner__scene" viewBox={place.box.join(' ')} aria-hidden="true">
               {place.backs(scene).map((href) => (
                 <image key={href} {...load(href)} x={boxX} y={boxY} width={boxW} height={boxH} />
@@ -628,9 +643,10 @@ export function CornerDecorate({
             {d.say}
           </p>
           <p className="deco__preview">This is a preview: changes here aren’t saved yet.</p>
-          <StylePickers styles={d.styles} draft={draft} onPick={d.setStyle} />
+          <StylePickers styles={d.styles} draft={draft} onPick={d.setStyle} samples={samples} />
           <Panel title="In the tray">
             <div ref={tray}>
+              {(sampleRoof || samples.length > 0) && <SampleNote roof={sampleRoof} />}
               {d.tray.length === 0 ? (
                 <p className="deco__empty">{d.emptyTray}</p>
               ) : (
@@ -648,6 +664,12 @@ export function CornerDecorate({
                         }}
                       >
                         Pick up {the(def)}
+                        {samples.includes(def.id) && (
+                          <>
+                            {' '}
+                            <SampleMark />
+                          </>
+                        )}
                       </Button>
                     </li>
                   ))}

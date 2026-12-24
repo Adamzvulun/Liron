@@ -77,3 +77,10 @@
   margin: 0;
   padding-left: var(--space-5);
 }
+
+/* The probe's cream square would vanish on high contrast's white board (#1217). */
+@media (forced-colors: active) {
+  .milestone__chart rect {
+    fill: CanvasText;
+  }
+}

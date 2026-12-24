@@ -366,11 +366,40 @@ test.describe('the slate (#41)', () => {
     await ink(shape.body);
     await page.getByRole('button', { name: 'Check' }).click();
     await expect(page.getByText('Don’t forget the dots.')).toBeVisible();
+    // A dot is a tap: one press that never moves draws it (#1323).
+    await page.getByRole('button', { name: 'Clear' }).click();
+    await ink(shape.body);
+    const box = await pad.boundingBox();
+    if (!box) throw new Error('no pad');
+    const [x = 0, y = 0] = [0, 1].map(
+      (k) => shape.dots.flat().reduce((sum, c) => sum + (c[k] ?? 0), 0) / shape.dots.flat().length,
+    );
+    await page.mouse.click(box.x + x * box.width, box.y + y * box.height);
+    await page.getByRole('button', { name: 'Check' }).click();
+    await expect(page.getByText('Good shape!')).toBeVisible();
     await page.getByRole('button', { name: 'Next' }).click();
     // From memory: the body and the dot.
-    await expect(page.getByLabel('Write the letter here')).toBeVisible();
+    const memory = page.getByLabel('Write the letter here');
+    await expect(memory).toBeVisible();
     await expect(page.getByText('Don’t forget the dots.')).toBeHidden();
+    // Only the main button writes: a right or middle click leaves nothing.
+    const inked = () =>
+      memory.evaluate(
+        (c: HTMLCanvasElement) =>
+          c.getContext('2d')?.getImageData(c.width * 0.1, c.height * 0.1, 1, 1).data[3],
+      );
+    await memory.scrollIntoViewIfNeeded();
+    const corner = await memory.boundingBox();
+    if (!corner) throw new Error('no pad');
+    const tap = (button: 'left' | 'middle' | 'right') =>
+      page.mouse.click(corner.x + corner.width * 0.1, corner.y + corner.height * 0.1, { button });
+    for (const button of ['right', 'middle'] as const) await tap(button);
+    expect(await inked()).toBe(0);
+    await expect(page.getByRole('button', { name: 'Check' })).toBeDisabled();
     await ink([...shape.body, ...shape.dots.flat()]);
+    // A stray tap in a corner is taken lightly: a few cells outside among hundreds inside.
+    await tap('left');
+    expect(await inked()).toBe(255);
     await page.getByRole('button', { name: 'Check' }).click();
     await expect(page.getByText('Good shape!')).toBeVisible();
   });

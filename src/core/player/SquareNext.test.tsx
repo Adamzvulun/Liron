@@ -1,9 +1,10 @@
 import { isValidElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Reload } from '../ui/Reload.tsx';
 import { SquareNext } from './SquareNext.tsx';
 
-type Props = { warning?: (lesson: string) => string };
+type Props = { warning?: (lesson: string) => ReactNode };
 
 /** The props of the first Reload in what is drawn. */
 function reload(node: ReactNode): Props | undefined {
@@ -24,8 +25,9 @@ describe('the square’s bar when no road could be read', () => {
     });
     const warning = reload(bar)?.warning;
     expect(warning).toBeTypeOf('function');
-    const said = warning?.('a lesson in the Signal Tower');
-    expect(said).toContain('Finish a lesson in the Signal Tower to save it.');
-    expect(said).not.toContain('to the square');
+    const said = renderToStaticMarkup(warning?.('a lesson in the Signal Tower'));
+    expect(said).toBe(
+      '<span class="square-next__unsaved">Not everything is saved yet, and a reload would lose it. Finish a lesson in the Signal Tower to save it.</span> ',
+    );
   });
 });
