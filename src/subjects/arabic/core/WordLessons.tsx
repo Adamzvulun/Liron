@@ -783,7 +783,7 @@ function Sentence({ word, play }: { word: CoreWord; play: (path: string) => void
           {w.hebrew}
         </bdi>
         <span className="arabic__sentence-latin">{w.latin}</span>
-        <span className="arabic__sentence-en">{w.english}</span>
+        <span className="arabic__sentence-en">{softHyphens(w.english)}</span>
         <span className="arabic__sentence-note">Our own sentence · no recording</span>
       </div>
     );
@@ -801,7 +801,7 @@ function Sentence({ word, play }: { word: CoreWord; play: (path: string) => void
       <bdi lang="ar" dir="rtl" className="arabic__sentence-ar">
         <FitWord>{s.arabic}</FitWord>
       </bdi>
-      <span className="arabic__sentence-en">{s.english}</span>
+      <span className="arabic__sentence-en">{softHyphens(s.english)}</span>
     </div>
   );
 }
@@ -909,7 +909,9 @@ function Ask({
           <FitWord>{word.arabic}</FitWord>
         </bdi>
       )}
-      {kind === 'recall' && <p className="arabic__word arabic__word--meaning">{word.meaning}</p>}
+      {kind === 'recall' && (
+        <p className="arabic__word arabic__word--meaning">{softHyphens(word.meaning)}</p>
+      )}
       <div
         className={`arabic__choices${kind === 'recall' ? ' is-words' : ' is-meanings'}${longChoices(question.choices) ? ' is-long' : ''}`}
         role="group"

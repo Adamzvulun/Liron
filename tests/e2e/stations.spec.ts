@@ -1004,13 +1004,18 @@ test('a long word in a chat line and in the Coach’s phrase fits at 200% text (
 test('“Congratulations!” stays in its box, cut only at a hyphen, at 200% text (#1217)', async ({
   page,
 }) => {
-  const rows = (pack.items[91]?.data.words ?? []).slice(18, 22).map((w, i) => ({
-    ...deckWord(i + 1, ['مبروك', 'نعم', 'لا', 'شكرا'][i] ?? '', w.gloss),
-    item_id: w.deck,
-  }));
-  const state = { ...guestState, words: { chapter: 92, met: [], trials: [], cards: [] } };
-  // The questions are shuffled by the clock: this time asks what “Congratulations!” means.
-  await page.clock.setFixedTime('2026-01-01T12:00:00Z');
+  // Two words that mean it, so one is asked as “What does it mean?” and one as “Which one is it?”.
+  const congrats = [pack.items[91]?.data.words?.[18], pack.items[108]?.data.words?.[29]];
+  const others = (pack.items[91]?.data.words ?? []).slice(19, 21);
+  const rows = [...congrats, ...others].flatMap((w, i) =>
+    w
+      ? [{ ...deckWord(i + 1, ['مبروك', 'بركة', 'نعم', 'لا'][i] ?? '', w.gloss), item_id: w.deck }]
+      : [],
+  );
+  const words = { chapter: 109, met: others.map((w) => w.deck), trials: [], cards: [] };
+  const state = { ...guestState, words };
+  // The questions are shuffled by the clock: this time gives both kinds.
+  await page.clock.setFixedTime('2026-01-01T13:00:00Z');
   await page.setViewportSize({ width: 320, height: 839 });
   await signedIn(page, [], [], state, rows);
   await page.goto('/caravanserai?open=words&run=short');
@@ -1042,19 +1047,27 @@ test('“Congratulations!” stays in its box, cut only at a hyphen, at 200% tex
       const found = await page.evaluate(() =>
         [
           ...document.querySelectorAll(
-            '.arabic__phrase-meaning, .arabic__words li, .arabic__bad, .arabic__choice',
+            '.arabic__phrase-meaning, .arabic__words li, .arabic__bad, .arabic__choice, ' +
+              '.arabic__word--meaning, .arabic__sentence-en',
           ),
         ].flatMap((box) => {
           const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
           for (let node = texts.nextNode(); node; node = texts.nextNode()) {
-            const word = /Congratu\u00ad?lations!/.exec(node.textContent ?? '');
+            const word = /Congratu\u00ad?lations!?/.exec(node.textContent ?? '');
             if (!word) continue;
             const range = document.createRange();
             range.setStart(node, word.index);
             range.setEnd(node, word.index + word[0].length);
             const rects = [...range.getClientRects()];
             const lines = new Set(rects.map((r) => Math.round(r.top))).size;
-            const right = box.getBoundingClientRect().right;
+            // Its own box, and inside the card's padding: a box may grow with a long word.
+            const card = box.closest('.lesson__card') as Element;
+            const inner =
+              card.getBoundingClientRect().left +
+              card.clientLeft +
+              card.clientWidth -
+              parseFloat(getComputedStyle(card).paddingRight);
+            const right = Math.min(box.getBoundingClientRect().right, inner);
             return [
               {
                 box: box.className,
@@ -1076,15 +1089,17 @@ test('“Congratulations!” stays in its box, cut only at a hyphen, at 200% tex
     if (await next.isVisible()) await next.click();
     else
       await choices
-        .filter({ hasNotText: /Congratulations|مبروك/ })
+        .filter({ hasNotText: /Congratu\u00ad?lations|مبروك/ })
         .first()
         .click();
   }
-  // The word card, the answer, the verdict and the done list.
+  // The word card and its sentence, both questions, the answer, the verdict and the done list.
   expect([...new Set([...seen].map((c) => c.split(' ')[0]))].sort()).toEqual([
     'arabic__bad',
     'arabic__choice',
     'arabic__phrase-meaning',
+    'arabic__sentence-en',
+    'arabic__word',
     'is-wrong',
   ]);
 });
