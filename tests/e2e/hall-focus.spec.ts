@@ -1,6 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
-import { GREETINGS, signedIn } from './fake-supabase.ts';
+import { expect, roundOver, test } from './fixtures.ts';
+import { GREETINGS, lessonWord, signedIn } from './fake-supabase.ts';
+import { ARABIC_RANKS } from '../../src/subjects/arabic/ranks.ts';
+import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 
 // Where the focus goes in the halls (#1194 B): a keyboard or screen-reader player keeps their
 // place. A screen's title is its card's heading: the hall's own h1 is hidden on a phone.
@@ -37,6 +39,10 @@ async function focusedInSight(target: Locator) {
     .toBe(true);
 }
 
+/** Words of lesson 1’s letters, for a trial that reads them. */
+const LESSON_WORDS = ['بيت', 'تين', 'أنا', 'بنت', 'نبي', 'يابا', 'تبن', 'باب', 'بابا', 'بنّ'].map(
+  (word, i) => lessonWord(i + 1, word, `word ${i + 1}`),
+);
 const TOWER = { unlocked: 3, met: ['K', 'M', 'U'] };
 /** Lesson 1's letters met: Go opens the coffee corner, in the Common room. */
 const INN = {
@@ -270,18 +276,80 @@ test('what stays: the hall’s title on arrival, a first press’s own focus, no
   expect(await quiet()).toEqual({ ring: false, scrolled: [] });
 });
 
-test('a station with nothing to do yet takes the focus on its named card', async ({ page }) => {
+test('a station with nothing to do yet takes the focus on the card that says why', async ({
+  page,
+}) => {
   await signedIn(page, [], [], { lesson: 1 }, GREETINGS);
   await page.goto('/caravanserai');
-  for (const [name, role] of [
-    ['The slate', 'region'],
-    // With no deck for this account, the card is the status line that says so.
-    ['The fountain', 'status'],
+  for (const [name, why] of [
+    ['The slate', 'come back to the slate'],
+    // With no deck for this account.
+    ['The fountain', 'haven’t been loaded'],
   ] as const) {
     await tab(page, 'Courtyard').click();
     await press(page, sign(page, name));
-    await focusedInSight(page.getByRole(role, { name }));
+    await focusedInSight(page.locator('p.lesson__card', { hasText: why }));
     await press(page, wayBack(page));
     await focusedInSight(sign(page, name));
   }
+});
+
+test('the singer’s corner by key: the focus is on its own title, not the songbook’s', async ({
+  page,
+}) => {
+  // The fifth word chapter passed, so the corner is open, and both ranks already taken.
+  const open = {
+    lesson: 8,
+    done: true,
+    guest: true,
+    words: { chapter: 6, trials: [1, 2, 3, 4, 5] },
+  };
+  await signedIn(page, [], [], { ...open, ranks: ARABIC_RANKS.map((r) => r.id) }, GREETINGS);
+  await page.goto('/caravanserai');
+  await tab(page, 'Common room').click();
+  await press(page, sign(page, 'The singer’s corner'));
+  // A kicker’s small line, so not focusedInSight’s 20 px.
+  const own = title(page, 'The singer’s corner');
+  await expect(own).toBeFocused();
+  await expect(own).toBeInViewport({ ratio: 1 });
+});
+
+test('a tower “Next:” by key, to another station: the focus is on its title', async ({ page }) => {
+  test.setTimeout(60_000);
+  await signedIn(page);
+  await page.clock.install();
+  await page.goto('/signal-tower?run=short');
+  await press(page, sign(page, 'Instant Recognition'));
+  await press(page, page.getByRole('button', { name: 'Start round' }));
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+  await page.getByLabel('Letter keys').getByRole('button', { name: 'K', exact: true }).click();
+  await roundOver(page);
+  await press(page, page.getByRole('button', { name: /^Next: Hear your first/ }));
+  await focusedInSight(title(page, 'Hear K and M'));
+});
+
+test('a trial failed, “Next:” by key back onto the trial: the focus is on its title again', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const step = ARABIC_ROAD.findIndex((s) => s.door === 'trial');
+  await signedIn(page, [], [], arabicSeed(step) as object, LESSON_WORDS);
+  await page.goto('/caravanserai');
+  await press(page, goButton(page));
+  await press(page, page.getByRole('button', { name: 'Read the sign' }));
+  // The first choice every time: a fail.
+  const next = page.getByRole('button', { name: /^Next: / });
+  const choice = page.locator('.arabic__question').getByRole('group').getByRole('button').first();
+  const thisOne = page.getByRole('button', { name: /^This one/ });
+  for (;;) {
+    await expect(next.or(choice)).toBeVisible();
+    if (await next.isVisible()) break;
+    await choice.click();
+    // A recording is played first, then confirmed.
+    if (await thisOne.isVisible()) await thisOne.click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  await press(page, next);
+  await expect(page.getByRole('button', { name: 'Read the sign' })).toBeVisible();
+  await focusedInSight(page.getByRole('heading', { level: 2 }));
 });

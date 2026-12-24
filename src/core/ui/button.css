@@ -56,7 +56,8 @@
 }
 
 /* Light and dark together, so the ring shows on wood and on paper. */
-.btn:focus-visible {
+.btn:focus-visible,
+.lesson h2:focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
   box-shadow: 0 0 0 3px var(--cream-pale);

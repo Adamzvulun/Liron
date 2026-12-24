@@ -98,8 +98,7 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
 
   if (failed) return <p className="lesson__card wood-board">{failed}</p>;
   if (!progress || !words) return <p className="arabic__loading">Lighting the lamps…</p>;
-  if (words.length === 0)
-    return <NoDeck what="words" label={only ? ONLY_TEXT[only].place : undefined} />;
+  if (words.length === 0) return <NoDeck what="words" />;
 
   const lesson = LESSONS[progress.lesson - 1];
   if (!lesson) return null;
@@ -112,7 +111,7 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
   const knownLesson = progress.done || metAll ? lesson.order : lesson.order - 1;
   if (only && knownLesson < 1) {
     return (
-      <p className="lesson__card wood-board" role="region" aria-label={ONLY_TEXT[only].place}>
+      <p className="lesson__card wood-board">
         {ONLY_TEXT[only].place} waits for letters you’ve met. Meet the first ones at the scribe’s
         table first, then come back.
       </p>

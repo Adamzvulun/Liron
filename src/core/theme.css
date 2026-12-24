@@ -153,6 +153,12 @@ html {
   --text-xl: var(--title-xl);
 }
 
+/* A focused title’s ring (button.css) stands clear of its letters; they don’t move. */
+.lesson h2:focus-visible {
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}
+
 .arabic .lesson__start .btn {
   --text-lg: var(--title-button);
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent as PressEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as PressEvent } from 'react';
 import { isLost, moveFocus, screenSpot } from '../ui/screenFocus.ts';
 
 const FOCUSABLE =
@@ -68,10 +68,39 @@ function guardPage() {
 }
 
 /**
- * For a dialog that keeps its own focus (the Keeper's sheet): the same guard against a held or
- * doubled Enter or Space, as it opens and as it shuts. Put these on the dialog's element.
+ * The rules inside an open dialog: a held or doubled Enter or Space on a button or link of it
+ * presses nothing. Firefox has clicked on a Space’s keyup even when its keydown was cancelled, so
+ * that release is cancelled too.
+ */
+function dialogGuard() {
+  /** A Space this dialog saw go down, and let through. */
+  let spaceDown = false;
+  return {
+    down(e: KeyboardEvent, dialog: Element) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const press = e.target instanceof Element ? e.target.closest('button, a') : null;
+      const swallow = again(e) && !!press && dialog.contains(press);
+      if (swallow) {
+        e.preventDefault();
+        changedAt = now();
+      }
+      if (e.key === ' ' && !e.repeat) spaceDown = !swallow;
+    },
+    up(e: KeyboardEvent, dialog: Element | null) {
+      if (e.key !== ' ') return;
+      const button = e.target instanceof Element ? e.target.closest('button') : null;
+      if (!spaceDown && button && dialog?.contains(button)) e.preventDefault();
+      spaceDown = false;
+    },
+  };
+}
+
+/**
+ * For a dialog that keeps its own focus (the Keeper’s sheet): the same guard against a held or
+ * doubled press, inside it and as it opens and shuts. Put these on the dialog’s element.
  */
 export function useDoublePress() {
+  const [guard] = useState(dialogGuard);
   useEffect(() => {
     changedAt = now();
     return guardPage;
@@ -79,11 +108,10 @@ export function useDoublePress() {
   return {
     onKeyDown(e: PressEvent) {
       heard = e.key;
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      if (again(e.nativeEvent) && e.target instanceof Element && e.target.closest('button, a')) {
-        e.preventDefault();
-        changedAt = now();
-      }
+      guard.down(e.nativeEvent, e.currentTarget);
+    },
+    onKeyUp(e: PressEvent) {
+      guard.up(e.nativeEvent, e.currentTarget);
     },
     onPointerDown() {
       heard = '';
@@ -126,20 +154,11 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       ref.current?.focus();
       changedAt = now();
     }
-    /** A Space this dialog saw go down, and let through. */
-    let spaceDown = false;
+    const guard = dialogGuard();
     const keepInside = (e: KeyboardEvent) => {
       const dialog = onTop();
       if (!dialog) return;
-      if (e.key === 'Enter' || e.key === ' ') {
-        const press = e.target instanceof Element ? e.target.closest('button, a') : null;
-        const swallow = again(e) && !!press && dialog.contains(press);
-        if (swallow) {
-          e.preventDefault();
-          changedAt = now();
-        }
-        if (e.key === ' ' && !e.repeat) spaceDown = !swallow;
-      }
+      guard.down(e, dialog);
       if (e.key !== 'Tab') return;
       const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
       const first = items[0];
@@ -153,13 +172,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
         (e.shiftKey ? last : first).focus();
       }
     };
-    // Firefox has clicked on a Space’s keyup even when its keydown was cancelled.
-    const spaceUp = (e: KeyboardEvent) => {
-      if (e.key !== ' ') return;
-      const button = e.target instanceof Element ? e.target.closest('button') : null;
-      if (!spaceDown && button && onTop()?.contains(button)) e.preventDefault();
-      spaceDown = false;
-    };
+    const spaceUp = (e: KeyboardEvent) => guard.up(e, onTop() ?? null);
     // In the capture phase: an Escape closes the dialog in its own handler, before the document
     // would hear it on the way up (and the road book stops it there).
     const hear = (e: KeyboardEvent) => {

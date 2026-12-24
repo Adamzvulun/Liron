@@ -6,17 +6,10 @@ import { useRoadFacts } from '../../core/road/facts.ts';
  * (the keeper's step, RUNNING.md). The hall's "← Caravanserai" stays beside it, so it's never a
  * dead end.
  */
-export function NoDeck({
-  what,
-  label,
-}: {
-  what: 'words' | 'phrases' | 'sentences';
-  /** The station's name, where this card is all it shows. */
-  label?: string;
-}) {
+export function NoDeck({ what }: { what: 'words' | 'phrases' | 'sentences' }) {
   const { licensee } = useRoadFacts();
   return (
-    <p className="lesson__card wood-board" role="status" aria-label={label}>
+    <p className="lesson__card wood-board" role="status">
       {licensee
         ? `The deck’s ${what} haven’t been loaded into Waymark yet.`
         : `The ${what} here come from a deck this account can’t read yet. Ask whoever invited you to Waymark to open it; the rest of the city is open to you meanwhile.`}

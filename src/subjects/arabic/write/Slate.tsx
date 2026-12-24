@@ -82,7 +82,7 @@ export function Slate({ api }: { api: SubjectApi }) {
   if (!progress) return <p className="arabic__loading">Lighting the lamps…</p>;
   if (!letters.length)
     return (
-      <p className="lesson__card wood-board" role="region" aria-label="The slate">
+      <p className="lesson__card wood-board">
         Meet your first letters at the scribe’s table, then come back to the slate.
       </p>
     );

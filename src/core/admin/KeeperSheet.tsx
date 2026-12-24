@@ -66,6 +66,7 @@ export function KeeperSheet({
       // So a click on its words keeps focus in here, where Escape is heard.
       tabIndex={-1}
       onKeyDown={onKey}
+      onKeyUp={guard.onKeyUp}
       onPointerDown={guard.onPointerDown}
     >
       <div className="keeper__head">

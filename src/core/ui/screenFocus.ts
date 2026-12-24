@@ -11,7 +11,7 @@ export const isLost = (e: Element | null) =>
   !e || e === document.body || (e.matches('h1[tabindex]') && !shown(e));
 
 /** A station's named region, or the one card it shows when there is nothing to do there. */
-const STATION = 'main :is(section[aria-label]:not(.first-visit), p.lesson__card)';
+const STATION = 'main :is(section.lesson[aria-label], p.lesson__card)';
 
 /** Its visible title; with no heading, the region, so a screen reader says where you are. */
 const stationSpot = () =>
