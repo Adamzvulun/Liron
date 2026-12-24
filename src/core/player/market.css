@@ -458,7 +458,6 @@
   justify-content: center;
   width: min(100%, 280px);
   padding: 20px 10px 8px;
-  border-radius: 140px 140px 18px 18px;
 }
 
 .tryon__mirror .wardrobe__figure {
@@ -471,8 +470,6 @@
   width: 100%;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  /* The plain walls and floor are see-through in a still picture, as on the stall. */
-  background: var(--cream);
   border: 2px solid var(--plank-edge);
   border-radius: var(--radius-small);
 }

@@ -2,7 +2,7 @@
 // stall shows furniture this way, not on the traveler. A still picture, made once a page load.
 import { pictureUrl } from '../city/picture.ts';
 import home from '../../../content/core/home.json' with { type: 'json' };
-import { room, type RoomStyle } from '../city/paintHouse.ts';
+import { defs, room, type RoomStyle } from '../city/paintHouse.ts';
 import { FURNITURE } from './paintFurniture.ts';
 
 const STAGE = { width: 1920, height: 1080 } as const;
@@ -20,6 +20,12 @@ const STYLES = new Map(
 );
 const PLAIN: RoomStyle = { wallpaper: 'plaster', floor: 'planks' };
 
+/**
+ * The room to stand a picture on. The plain walls and floor are the house's own gradients, which
+ * the large picture paints (#1280); the stall's small one leaves them out, on its cream ground.
+ */
+const ground = (style: RoomStyle, wide?: boolean) => (wide ? defs() : '') + room(style);
+
 /** A wallpaper or floor: the empty room in that style, where the back wall meets the floor. */
 function StylePicture({
   id,
@@ -35,8 +41,8 @@ function StylePicture({
   wide?: boolean;
 }) {
   const painted = { ...PLAIN, ...yours, ...style };
-  const url = pictureUrl(`style:${id}:${painted.wallpaper}:${painted.floor}`, STAGE, () =>
-    room(painted),
+  const url = pictureUrl(`style:${id}:${painted.wallpaper}:${painted.floor}:${wide}`, STAGE, () =>
+    ground(painted, wide),
   );
   return (
     <svg
@@ -70,9 +76,10 @@ export function FurniturePicture({
   const wall = 'wallX' in piece;
   const shift = wall ? WALL_SHIFT : 0;
   const base = yours ?? PLAIN;
-  const url = pictureUrl(`furniture:${id}:${base.wallpaper}:${base.floor}`, STAGE, () =>
-    wall ? room(base) + `<g transform="translate(${WALL_SHIFT} 0)">${art}</g>` : room(base) + art,
-  );
+  const url = pictureUrl(`furniture:${id}:${base.wallpaper}:${base.floor}:${wide}`, STAGE, () => {
+    const painted = wall ? `<g transform="translate(${WALL_SHIFT} 0)">${art}</g>` : art;
+    return ground(base, wide) + painted;
+  });
   const least = !wide ? 300 : wall ? 600 : 840;
   // Around what is painted: the corners of its paths and the reach of its circles, with room
   // around it, 4 by 3.
