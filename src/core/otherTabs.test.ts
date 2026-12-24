@@ -113,3 +113,64 @@ it('answers nothing where the browser can’t say', async () => {
   expect(await tab.unsentElsewhere?.()).toEqual([]);
   said.mockRestore();
 });
+
+it('waits a second for the browser’s answer, then takes it as nothing held', async () => {
+  vi.useFakeTimers();
+  const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const query = vi.fn(() => new Promise(() => {}));
+  vi.stubGlobal('navigator', { onLine: true, locks: { query } });
+  const answered = vi.fn();
+  void tab.unsentElsewhere?.().then(answered);
+  await vi.advanceTimersByTimeAsync(999);
+  expect(query).toHaveBeenCalledOnce();
+  expect(answered).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(answered).toHaveBeenCalledWith([]);
+  expect(vi.getTimerCount()).toBe(0);
+  said.mockRestore();
+  vi.useRealTimers();
+});
+
+it('leaves no timer running once the browser has answered', async () => {
+  vi.useFakeTimers();
+  expect(await tab.unsentElsewhere?.()).toEqual([]);
+  expect(vi.getTimerCount()).toBe(0);
+  vi.useRealTimers();
+});
+
+it('answers nothing when asking about other tabs throws', async () => {
+  const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const query = vi.fn(() => {
+    throw new Error('thrown');
+  });
+  vi.stubGlobal('navigator', { onLine: true, locks: { query } });
+  expect(await tab.unsentElsewhere?.()).toEqual([]);
+  expect(query).toHaveBeenCalledOnce();
+  expect(said).toHaveBeenCalledOnce();
+  said.mockRestore();
+});
+
+for (const [how, request] of [
+  ['refuses', () => Promise.reject(new Error('refused'))],
+  [
+    'throws on',
+    () => {
+      throw new Error('thrown');
+    },
+  ],
+] as const) {
+  it(`saves as before in a browser that ${how} asking for the lock`, async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const asked = vi.fn(request);
+    vi.stubGlobal('navigator', { onLine: true, locks: { request: asked } });
+    const { net, api } = hall();
+    await expect(async () => api.saveSession({ xp: 1 })).rejects.toThrow('offline');
+    net.up = true;
+    await expect(api.saveSession({ xp: 1 })).resolves.toBeUndefined();
+    await expect(api.saveState({})).resolves.toBeUndefined();
+    await later();
+    expect(asked).toHaveBeenCalled();
+    expect(said).toHaveBeenCalled();
+    said.mockRestore();
+  });
+}

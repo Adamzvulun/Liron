@@ -41,9 +41,11 @@ function tellOtherTabs(busy: () => boolean, place: string): () => void {
     }
     const until = new Promise<void>((done) => (drop = done));
     const name = `${LOCKS}${pageOwner()}:${thisTab}:${place}`;
-    navigator.locks
-      .request(name, { mode: 'shared' }, () => until)
-      .catch((e: unknown) => console.error('Waymark: other tabs weren’t told of unsaved work', e));
+    // Async, so a browser that throws on asking rejects like one that refuses: the save goes on.
+    const ask = async () => navigator.locks.request(name, { mode: 'shared' }, () => until);
+    ask().catch((e: unknown) =>
+      console.error('Waymark: other tabs weren’t told of unsaved work', e),
+    );
   };
   // A page kept for the Back button isn't an open tab, and a held lock would stop it being kept.
   globalThis.window?.addEventListener?.('pagehide', () => tell(false));
@@ -51,11 +53,21 @@ function tellOtherTabs(busy: () => boolean, place: string): () => void {
   return () => tell();
 }
 
+/** How long a way out waits to hear about other tabs: it may never be answered. */
+const ASK_MS = 1000;
+
 /** The places where other open tabs of this account hold something unsaved. */
 export async function unsentElsewhere(): Promise<string[]> {
   if (!('locks' in navigator)) return [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const { held = [] } = await navigator.locks.query();
+    const late = new Promise<LockManagerSnapshot>((done) => {
+      timer = setTimeout(() => {
+        console.error('Waymark: no answer about other tabs');
+        done({});
+      }, ASK_MS);
+    });
+    const { held = [] } = await Promise.race([navigator.locks.query(), late]);
     const ours = `${LOCKS}${pageOwner()}:`;
     const places = held.flatMap(({ name = '' }) => {
       const [tab, place] = name.startsWith(ours) ? name.slice(ours.length).split(':') : [];
@@ -65,6 +77,8 @@ export async function unsentElsewhere(): Promise<string[]> {
   } catch (e) {
     console.error('Waymark: couldn’t ask about other tabs', e);
     return [];
+  } finally {
+    clearTimeout(timer);
   }
 }
 
