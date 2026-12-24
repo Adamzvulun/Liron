@@ -191,7 +191,7 @@ export function Courtyard({
           ) : (
             <>
               Lesson {progress.lesson}
-              {'\u00a0· '}
+              {' · '}
               <Ar>{lesson?.letters.map((l) => l.letter).join(' ') ?? ''}</Ar>
               {progress.streak > 0 && `\u00a0· ${progress.streak}/${PASSES_NEEDED}`}
             </>
@@ -307,12 +307,13 @@ export function Courtyard({
       <p className="khan__rank-ar">
         <Ar>{here.rank.arabic ?? ''}</Ar>
       </p>
-      {here.next && (
-        <p>
-          Next: <strong>{here.next.name}</strong>
-        </p>
-      )}
       <p>
+        {here.next && (
+          <>
+            Next: <strong>{here.next.name}</strong>
+            {' · '}
+          </>
+        )}
         {progress.guest
           ? needLine(here)
           : `${known} / ${lettersUpTo(LESSONS.length).length} letters`}
