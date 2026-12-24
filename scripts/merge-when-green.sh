@@ -22,12 +22,17 @@ cd "$(dirname "$0")/.."
 git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base" \
   "+refs/heads/$head:refs/remotes/origin/$head" || { echo "NOT MERGED: couldn't fetch $base and $head"; exit 1; }
 scripts/verdict-ok.sh "$sha" "origin/$base"
-# On the way out, merged or not: browser tests that passed only on a second try go into their issue
-# (docs/process/CI.md). It never changes what was decided. Also removes the branch of a merge's test.
+# On the way out from here on, merged or not (not from the refusals above): browser tests that passed
+# only on a second try go into their issue (docs/process/CI.md). It never changes what was decided.
+# Also removes the branch of a merge's test.
 pushed=''
 finish() {
   [ -z "$pushed" ] || git push --quiet origin ":refs/heads/$scratch" 2>/dev/null || echo "Left the branch $scratch"
-  node scripts/second-tries.ts record "$sha" ||
+  # The pull request's own commits too, newest first: an earlier one may have needed a second try.
+  local commits
+  commits=$(git rev-list --first-parent --max-count=20 "origin/$base..$sha") || commits=''
+  # shellcheck disable=SC2086 # one argument to a commit
+  node scripts/second-tries.ts record "$sha" $commits ||
     echo "SECOND TRIES NOT RECORDED (see above). This changes nothing about the merge."
 }
 trap finish EXIT

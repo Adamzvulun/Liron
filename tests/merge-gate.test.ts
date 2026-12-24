@@ -415,6 +415,9 @@ describe('merge gate', () => {
         'scripts/second-tries.ts',
         "console.log('record', ...process.argv.slice(3));\nprocess.exit(1);\n",
       );
+      const first = sha;
+      sha = commit('docs/b.md');
+      git('update-ref', 'refs/heads/feature', sha);
       verdict(sha);
       const run = () =>
         spawnSync(join(repo, 'scripts', 'merge-when-green.sh'), ['1', sha, 'squash', 'Title'], {
@@ -423,7 +426,8 @@ describe('merge gate', () => {
           timeout: 20_000,
         });
       const ok = run();
-      expect(ok.stdout).toContain(`record ${sha}`);
+      // The head, then the pull request's commits, newest first.
+      expect(ok.stdout).toContain(`record ${sha} ${sha} ${first}\n`);
       expect(ok.stdout).toContain('SECOND TRIES NOT RECORDED');
       expect([ok.status, merged()]).toEqual([0, true]);
       github({ ...done, lint: 'failure' });

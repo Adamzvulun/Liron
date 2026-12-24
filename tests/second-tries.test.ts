@@ -110,8 +110,15 @@ describe('report', () => {
 describe('record', () => {
   const flaky = (title = 'opens') =>
     JSON.stringify({ project: 'phone', at: 'tests/e2e/a.spec.ts:7', title, error: 'Error: late' });
+  type World = {
+    notes?: string[];
+    prNotes?: string[];
+    issues?: object[];
+    comments?: object[];
+    slow?: boolean;
+  };
   /** A `gh` that answers from a file, and writes down what it was asked to post. */
-  const github = (world: { notes?: string[]; issues?: object[]; comments?: object[] } | 'down') => {
+  const github = (world: World | 'down') => {
     writeFileSync(at('world.json'), JSON.stringify(world));
     writeFileSync(at('posts'), '');
     writeFileSync(
@@ -120,22 +127,31 @@ describe('record', () => {
 const fs = require('fs');
 const world = JSON.parse(fs.readFileSync(${JSON.stringify(at('world.json'))}));
 if (world === 'down') process.exit(1);
+if (world.slow) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000);
 const args = process.argv.slice(3);
 const path = args.find((a) => a.startsWith('repos/'));
 const out = (x) => process.stdout.write(JSON.stringify(x));
-const lines = (x) => x.forEach((i) => console.log(JSON.stringify(i)));
+// As GitHub: a page at a time.
+const page = (x) => {
+  const n = Number((/[?&]page=(\\d+)/.exec(path) || [0, 1])[1]);
+  return (x || []).slice((n - 1) * 100, n * 100);
+};
+const job = (id, notes) => ({ id, name: 'full / browser (2 of 4)',
+  html_url: 'https://github.com/x/runs/' + id, output: { annotations_count: notes ? 3 : 1 } });
 if (args.includes('POST')) {
-  fs.appendFileSync(${JSON.stringify(at('posts'))}, JSON.stringify(args.slice(2)) + '\\n');
+  fs.appendFileSync(${JSON.stringify(at('posts'))}, JSON.stringify(args) + '\\n');
   out({ number: 9 });
 } else if (path.includes('/workflows/checkpoint.yml/')) out({ workflow_runs: [{ head_sha: 'dddd' }] });
-else if (path.includes('/check-runs?'))
-  out({ check_runs: path.includes('/dddd/') ? [{ id: 5, name: 'full / browser (2 of 4)',
-    html_url: 'https://github.com/x/runs/5', output: { annotations_count: 1 } }] : [] });
-else if (path.includes('/annotations'))
-  out((world.notes || []).map((message) => ({ title: ${JSON.stringify(TITLE)},
-    annotation_level: 'warning', message })));
-else if (path.includes('/comments')) lines(world.comments || []);
-else lines(world.issues || []);
+else if (path.includes('/check-runs?')) {
+  const jobs = path.includes('/dddd/') ? [job(5, world.notes)]
+    : path.includes('/eeee/') && path.includes('filter=all') ? [job(6, world.prNotes)] : [];
+  out({ check_runs: page(jobs) });
+} else if (path.includes('/annotations'))
+  out(page(((path.includes('/6/') ? world.prNotes : world.notes) || []).map((message) => (
+    { title: ${JSON.stringify(TITLE)}, annotation_level: 'warning', message }))));
+else if (path.includes('/comments')) out(page(path.includes('/issues/4/') ? world.comments : []));
+else out(page(path.includes('state=all') ? world.issues
+  : (world.issues || []).filter((i) => i.state === 'open')));
 `,
     );
     chmodSync(at('gh'), 0o755);
@@ -146,14 +162,14 @@ else lines(world.issues || []);
       .filter(Boolean)
       .map((l) => JSON.parse(l) as string[]);
   const own = { author_association: 'OWNER', user: { type: 'User' } };
-  const issue = { number: 4, title: ISSUE, body: '', ...own };
+  const issue = { number: 4, state: 'open', title: ISSUE, body: '', ...own };
 
   it('opens the issue if there is none, and comments the test, commit and run', () => {
     github({ notes: [flaky()] });
     expect(run(['record', 'aaaa']).status).toBe(0);
     const [made, comment] = posts();
     expect(made).toContain(`title=${ISSUE}`);
-    expect(comment?.[0]).toMatch(/issues\/9\/comments$/);
+    expect(comment?.join(' ')).toContain('/issues/9/comments ');
     const body = comment?.at(-1) ?? '';
     expect(body).toContain('`phone` `tests/e2e/a.spec.ts:7` `opens`');
     expect(body).toContain('Commit dddd, [run](https://github.com/x/runs/5)');
@@ -188,6 +204,57 @@ else lines(world.issues || []);
     const line = body.split('\n')[0] ?? '';
     expect(line).toMatch(/^body=`phone` `tests\/e2e\/a\.spec\.ts:7` `' @adam # x [^`]*`$/);
     expect(line.length).toBeLessThan(300);
+  });
+
+  const recorded = () => posts().at(-1)?.at(-1)?.slice('body='.length) ?? '';
+
+  it('reads the commits of the pull request it is given, and the checkpoints', () => {
+    github({ notes: [flaky()], prNotes: [flaky('closes')], issues: [issue] });
+    expect(run(['record', 'aaaa', 'eeee']).status).toBe(0);
+    const said = posts().map((p) => p.at(-1));
+    expect(said).toHaveLength(2);
+    expect(said[0]).toContain('Commit eeee, [run](https://github.com/x/runs/6)');
+    expect(said[1]).toContain('Commit dddd');
+  });
+
+  it('reads past a full first page', () => {
+    const others = Array.from({ length: 100 }, () => ({ ...issue, title: 'another' }));
+    github({ notes: [flaky()], issues: [...others, issue] });
+    run(['record', 'aaaa']);
+    expect(posts().map((p) => p.join(' '))).toEqual([
+      expect.stringContaining('/issues/4/comments '),
+    ]);
+    const chat = Array.from({ length: 100 }, () => ({ body: 'hm', ...own }));
+    github({ notes: [flaky()], issues: [issue] });
+    run(['record', 'aaaa']);
+    const said = recorded();
+    github({ notes: [flaky()], issues: [issue], comments: [...chat, { body: said, ...own }] });
+    run(['record', 'aaaa']);
+    expect(posts()).toEqual([]);
+  });
+
+  it('writes nothing again after its issue is closed, and opens a new one for something new', () => {
+    const closed = { ...issue, state: 'closed' };
+    github({ notes: [flaky()], issues: [issue] });
+    run(['record', 'aaaa']);
+    const comments = [{ body: recorded(), ...own }];
+    github({ notes: [flaky()], issues: [closed], comments });
+    expect(run(['record', 'aaaa']).status).toBe(0);
+    expect(posts()).toEqual([]);
+    github({ notes: [flaky(), flaky('closes')], issues: [closed], comments });
+    run(['record', 'aaaa']);
+    expect(posts()).toHaveLength(2);
+    expect(posts()[0]).toContain(`title=${ISSUE}`);
+    expect(recorded()).toContain('`closes`');
+  });
+
+  it('gives up as a whole, loudly, when GitHub is too slow', () => {
+    github({ slow: true });
+    const done = run(['record', 'aaaa'], { SECOND_TRIES_LIMIT_MS: '500' });
+    expect([done.status, done.stdout.trim()]).toEqual([
+      1,
+      'SECOND TRIES NOT RECORDED: not finished within 0.5 seconds',
+    ]);
   });
 
   it('asks for nothing to be posted when no test needed a second try', () => {
