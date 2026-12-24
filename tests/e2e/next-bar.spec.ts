@@ -1244,6 +1244,43 @@ test('on a computer the unsaved warning stands beside the buttons, clear of your
   expect((await box(page.locator('.city__figure'))).bottom).toBeLessThanOrEqual(top);
 });
 
+test('in a low window the unsaved warning leaves Reload its own room, at large text too (#1296)', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  await page.setViewportSize({ width: 800, height: 560 });
+  await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
+  await unsavedOnTheSquare(page);
+  const cdp = await page.context().newCDPSession(page);
+  const reload = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+  for (const size of [16, 32]) {
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: size } });
+    for (const [width, height] of [
+      [800, 560],
+      [640, 520],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      const at = `${width}x${height}, ${size}px text`;
+      const over = await page
+        .locator('.square-next__again')
+        .evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect.soft(over, `px spilling out of the warning, ${at}`).toBeLessThanOrEqual(0);
+      const [a, b] = [await box(reload), await box(questsButton(page))];
+      const shared = Math.min(
+        a.x + a.width - b.x,
+        b.x + b.width - a.x,
+        a.y + a.height - b.y,
+        b.y + b.height - a.y,
+      );
+      expect.soft(shared, `px Reload shares with the quests button, ${at}`).toBeLessThanOrEqual(0);
+      await reload.click({ trial: true, timeout: 3000 });
+    }
+  }
+});
+
 for (const width of [360, 390, 412]) {
   test(`at ${width} px wide the bar’s words leave no word alone on a line`, async ({ page }) => {
     test.skip(!onPhone(), 'a phone');
