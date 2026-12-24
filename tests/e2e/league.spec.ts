@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from './fixtures.ts';
+import { expect, test, fadesDone } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
 // The weekly league on the Notice Board (#571; docs/game/weekly-league.md).
@@ -29,6 +29,7 @@ test.describe('the weekly league', () => {
       /^Basma · 90 XP$/,
       /^Adam \(you\) · 40 XP.*15 XP behind last week \(55 XP\) so far$/,
     ]);
+    await fadesDone(page);
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();

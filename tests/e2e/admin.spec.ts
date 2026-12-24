@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, test, fadesDone } from './fixtures.ts';
 import { fakeSession, signedIn, type SubjectCall } from './fake-supabase.ts';
 
 // The admin page (#840): the database's is_admin() decides (#839); the page asks nothing else.
@@ -495,6 +495,7 @@ test('an admin with an authenticator is asked for the code; a wrong one says so,
   await page.getByRole('button', { name: 'Verify' }).click();
   await expect(page.getByRole('alert')).toContainText('That code didn’t work');
   await expect(input).toBeFocused();
+  await fadesDone(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -522,6 +523,7 @@ test('an account with no authenticator is shown the setup, and axe is clean', as
   await expect(page.getByText('JBSWY3DPEHPK3PXP')).toBeVisible();
   await expect(page.getByText(/second authenticator on another device/)).toBeVisible();
   await expect(page.getByLabel('6-digit code')).toBeVisible();
+  await fadesDone(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -887,6 +889,7 @@ test('a listed account opens the sheet from the purse, and closing returns to th
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('tab')).toHaveCount(4);
   await expect(page.getByRole('button', { name: 'Close the keeper’s room' })).toBeFocused();
+  await fadesDone(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -985,7 +988,8 @@ test('each section opens from the purse, axe is clean, and nothing spills sidewa
         document.documentElement.scrollWidth > innerWidth ||
         [...el.querySelectorAll('*')].some((e) => e.getBoundingClientRect().right > innerWidth + 1),
     );
-  const clean = async () =>
+  const clean = async () => {
+    await fadesDone(page);
     expect(
       (
         await new AxeBuilder({ page })
@@ -993,6 +997,7 @@ test('each section opens from the purse, axe is clean, and nothing spills sidewa
           .analyze()
       ).violations.map((v) => v.id),
     ).toEqual([]);
+  };
   const walk = async (withAxe: boolean) => {
     for (const name of ['Home', 'People', 'Health', 'Tools']) {
       await sheet.getByRole('tab', { name }).click();
@@ -1270,6 +1275,7 @@ test('a refused gift says why beside Give, and the next answer takes its place',
   await expect(why).toHaveValue('lost a day');
   // Whatever Give did while sending, a keyboard player is still in the card.
   expect(await card.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await fadesDone(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
