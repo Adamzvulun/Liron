@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { ownSession } from '../../../core/auth/pageAccount.ts';
 import { supabase } from '../../../core/auth/supabase.ts';
@@ -13,6 +13,9 @@ import { SongReview } from './SongReview.tsx';
 import { videoId } from './link.ts';
 import { knownShare, lessonKnown } from './plan.ts';
 import './song.css';
+import { moveFocus } from '../../../core/ui/screenFocus.ts';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { useTries } from '../../../core/ui/retry.ts';
 
 interface Entry {
   video: string;
@@ -53,6 +56,9 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
   const [video, setVideo] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [book, setBook] = useState<Entry[] | 'failed' | null>(null);
+  // The songbook reads again by itself, so the link typed and a playing song stay.
+  const { key: bookKey, tries, again, worked } = useTries();
+  const bookTitle = useRef<HTMLHeadingElement>(null);
   const sing = useMemo(
     () =>
       functionSong(async () => (supabase && (await ownSession(supabase))?.access_token) || null),
@@ -99,20 +105,19 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
         return s ? [{ video: id, title: s.title, state: s.state, lines: s.lines }] : [];
       });
     })().then(
-      (b) => live && setBook(b),
+      (b) => {
+        if (!live) return;
+        setBook(b);
+        worked();
+      },
       () => live && setBook('failed'),
     );
     return () => {
       live = false;
     };
-  }, [video]);
+  }, [video, bookKey, worked]);
 
-  if (failed || !supabase)
-    return (
-      <p className="lesson__card wood-board">
-        The singer’s corner needs a connection. Check yours and reload the page.
-      </p>
-    );
+  if (failed || !supabase) return <FailedCard>The singer’s corner couldn’t open.</FailedCard>;
   if (!progress) return <p className="arabic__loading">Tuning the oud…</p>;
   if (!songOpen(progress))
     return (
@@ -176,12 +181,26 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
           </p>
         </form>
         <div className="lesson__card wood-board song__book">
-          <h2 className="lesson__subtitle">Your songbook</h2>
+          <h2 className="lesson__subtitle" ref={bookTitle}>
+            Your songbook
+          </h2>
           <Button kind="plain" onClick={() => setReviewing(true)}>
             Sing back your kept lines
           </Button>
           {book === 'failed' ? (
-            <p>Your songbook needs a connection. Check yours and reload the page.</p>
+            <FailedCard
+              className=""
+              retry={{
+                tries,
+                again: () => {
+                  moveFocus(bookTitle.current);
+                  setBook(null);
+                  again();
+                },
+              }}
+            >
+              Your songbook couldn’t be opened.
+            </FailedCard>
           ) : !book?.length ? (
             <p>{book ? 'No songs yet. Paste a link above.' : 'Opening the songbook…'}</p>
           ) : (

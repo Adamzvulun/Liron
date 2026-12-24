@@ -25,6 +25,7 @@ import './echo.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { NoDeck } from '../NoDeck.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 type Stage =
   | { kind: 'start' }
@@ -79,12 +80,7 @@ export function EchoWell({ api }: { api: SubjectApi }) {
     };
   }, [api]);
 
-  if (failed)
-    return (
-      <p className="lesson__card wood-board">
-        The well’s rope couldn’t be found. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The well’s rope couldn’t be found.</FailedCard>;
   if (!progress || !deck) return <p className="arabic__loading">Lowering the bucket…</p>;
   // Every round and every sentence here is the deck's: without it, say so before the rope.
   if (deck.items.length === 0) return <NoDeck what="words" />;

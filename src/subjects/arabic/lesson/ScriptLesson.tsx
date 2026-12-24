@@ -20,6 +20,7 @@ import { useAudio } from './useAudio.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { NoDeck } from '../NoDeck.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 type Stage =
   | { kind: 'meet'; index: number }
@@ -70,7 +71,7 @@ export const ONLY_COUNT = 12;
 export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [words, setWords] = useState<Word[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage | null>(null);
   const play = useAudio(api, stage?.kind === 'practice' ? sessionAudio(stage.questions) : []);
@@ -87,16 +88,14 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
         const first = cardsOf(p.lesson).findIndex((c) => !p.met.includes(c.id));
         setStage(first >= 0 && !only ? { kind: 'meet', index: first } : null);
       },
-      () =>
-        live &&
-        setFailed('The inn’s ledger couldn’t be read. Check your connection and reload the page.'),
+      () => live && setFailed(true),
     );
     return () => {
       live = false;
     };
   }, [api, only]);
 
-  if (failed) return <p className="lesson__card wood-board">{failed}</p>;
+  if (failed) return <FailedCard>The inn’s ledger couldn’t be read.</FailedCard>;
   if (!progress || !words) return <p className="arabic__loading">Lighting the lamps…</p>;
   if (words.length === 0) return <NoDeck what="words" />;
 

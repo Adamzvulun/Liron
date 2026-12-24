@@ -1,0 +1,13 @@
+/* The ways on from a screen that didn't load (#1311), one under the other. */
+.failed-card__ways {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+/* The flex gap already parts "Reload anyway". */
+.failed-card__ways .reload-anyway {
+  margin-top: 0;
+}

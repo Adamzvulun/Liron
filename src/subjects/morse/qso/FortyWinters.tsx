@@ -27,6 +27,7 @@ import './qso.css';
 import '../../../core/city/finale.css';
 import { Button } from '../../../core/ui/Button.tsx';
 import './finale.css';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // Forty Winters (tasks 4.2 and 4.3; ADR 0047): the Silent Beacon's last step. Hear the far voice
 // once, answer three questions about what it said, key the reply; then the finale screen. The
@@ -63,11 +64,7 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
   }, [api]);
 
   if (failed) {
-    return (
-      <p className="lesson__card wood-board">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Climbing to the lantern room…</p>;
 

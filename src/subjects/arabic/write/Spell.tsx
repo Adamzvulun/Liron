@@ -21,6 +21,7 @@ import {
   XP_PER_WORD,
   type Cluster,
 } from './spell.ts';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 /** A try, 1 or 2, that was right; null if neither was. */
 type Tries = 1 | 2 | null;
@@ -89,12 +90,7 @@ export function Spell({ api }: { api: SubjectApi }) {
   const upcoming = useMemo(() => round?.map((w) => w.audio) ?? [], [round]);
   const play = useAudio(api, upcoming);
 
-  if (failed)
-    return (
-      <p className="lesson__card wood-board">
-        The slate couldn’t be loaded. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The slate couldn’t be loaded.</FailedCard>;
   if (!round) return <p className="arabic__loading">Lighting the lamps…</p>;
   if (empty) return <NoDeck what="words" />;
 

@@ -26,6 +26,7 @@ import { onAirToday, radioDay } from '../qso/onAir.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
 import { SpeedDial } from './SpeedDial.tsx';
 import './hall.css';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // Inside the Signal Tower (#1005, ADR 0070): two rooms in the halls' shared frame. The ground
 // floor has the lessons, Instant Recognition and the trial's gate at the top of the stair, one
@@ -125,11 +126,7 @@ export function Hall({
   }, [api]);
 
   if (failed) {
-    return (
-      <p className="lesson__card wood-board">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Lighting the lamps…</p>;
   const here = morseStanding(progress);

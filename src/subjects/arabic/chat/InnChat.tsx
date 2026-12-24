@@ -29,6 +29,8 @@ import {
 } from './innChat.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // "Sit and talk" at the innkeeper's table (E17, ADR 0038): a short chat in Palestinian Arabic
 // with one of the regulars. Their lines are written live by api/partner.ts on Groq; when it
@@ -132,6 +134,11 @@ function HearIt({
   );
 }
 
+/** The regular pressed is gone: a keyboard goes to the table (#1194). */
+const takeLostFocus = (table: HTMLElement | null) => {
+  if (isLost(document.activeElement)) moveFocus(table);
+};
+
 export function InnChat({ api }: { api: SubjectApi }) {
   const [voiceOn, setVoiceOn] = useState(false);
   const urls = useRef(new Map<string, string>());
@@ -209,12 +216,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
     };
   }, [api]);
 
-  if (failed)
-    return (
-      <p className="lesson__card wood-board">
-        The innkeeper’s table couldn’t load. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The innkeeper’s table couldn’t load.</FailedCard>;
   if (!progress) return <p className="arabic__loading">Setting the table…</p>;
   const regulars = regularsToTalkTo(progress);
   if (!regulars.length)
@@ -412,7 +414,11 @@ export function InnChat({ api }: { api: SubjectApi }) {
     });
 
   return (
-    <section className="lesson arabic" aria-label={`Talking with ${s.regular.who}`}>
+    <section
+      className="lesson arabic"
+      aria-label={`Talking with ${s.regular.who}`}
+      ref={takeLostFocus}
+    >
       {saveFailed && (
         <p className="lesson__warning" role="alert">
           Your chat couldn’t be saved. Check your connection and try again.

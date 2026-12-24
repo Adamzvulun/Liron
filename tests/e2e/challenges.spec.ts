@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { expectFailedCard, tryAgain } from './failed-card.ts';
 import { friendCard, signedIn, TODAY as FAKE_TODAY, type Extras } from './fake-supabase.ts';
 
 // Challenges between friends and the Arena (task 3.4, #329; docs/game/challenges.md).
@@ -101,6 +102,27 @@ test.describe('the Arena', () => {
     await expect(page.getByText(/Friends challenge each other here/)).toBeVisible();
     await page.getByRole('link', { name: 'Go to your Fellowship' }).click();
     await expect(page).toHaveURL(/\/house#fellowship$/);
+  });
+
+  test('records that won’t come are asked for again on “Try again”', async ({ page }) => {
+    const extras: Extras = {
+      fellowship: { friends: [friendCard(BASMA, 'Basma')], challenges: [challenge()] },
+    };
+    await signedIn(page, [], [], RUSH_READY, [], extras);
+    let down = true;
+    await page.route('**/rest/v1/rpc/my_challenges', (route) =>
+      down ? route.fulfill({ status: 500, json: { message: 'down' } }) : route.fallback(),
+    );
+    await page.goto('/arena');
+    await page.evaluate(() => Object.assign(window, { stayed: true }));
+    await expectFailedCard(page, 'The Arena’s records couldn’t be read.');
+    down = false;
+    await tryAgain(page).click();
+    await expect(page.getByRole('region', { name: 'For you' })).toContainText(
+      'Basma challenges you to a callsign rush: 534',
+    );
+    // Read again, on the same page.
+    expect(await page.evaluate(() => 'stayed' in window)).toBe(true);
   });
 
   test('with a friend and no challenges yet, one button starts one', async ({ page }) => {

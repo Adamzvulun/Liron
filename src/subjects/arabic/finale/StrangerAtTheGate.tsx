@@ -33,6 +33,7 @@ import {
 import '../../../core/city/finale.css';
 import { Button } from '../../../core/ui/Button.tsx';
 import './stranger.css';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // The Stranger at the Gate (tasks 4.2 and 4.3; ADR 0047): the Long Road In's last chapter. Read
 // the guest book, write the stranger's name, tell the table your story; then the finale screen.
@@ -95,12 +96,7 @@ export function StrangerAtTheGate({
     };
   }, [api]);
 
-  if (failed)
-    return (
-      <p className="lesson__card wood-board">
-        The innkeeper’s book couldn’t be found. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The innkeeper’s book couldn’t be found.</FailedCard>;
   if (!progress) return <p className="arabic__loading">Lighting the lamps…</p>;
 
   const end = (passed: boolean, started: number, why: string, verdict?: Verdict) => {

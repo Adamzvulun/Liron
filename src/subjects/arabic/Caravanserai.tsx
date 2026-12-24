@@ -25,6 +25,7 @@ import { supabase } from '../../core/auth/supabase.ts';
 import { ARABIC_ROAD, arabicDone, arabicRoad } from './road.ts';
 import { useRoadFacts, type RoadFacts } from '../../core/road/facts.ts';
 import './arabic.css';
+import { RetryBoundary } from '../../core/ui/FailedCard.tsx';
 
 /** Where a saved state stands on the road, for the "Next" button after a session. */
 const roadReader =
@@ -106,50 +107,57 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
     return (
-      <Courtyard
-        api={api}
-        room={room}
-        onRoom={setRoom}
-        onOpen={show}
-        from={HOME[left]}
-        firstVisit={firstVisit}
-      />
+      <RetryBoundary>
+        <Courtyard
+          api={api}
+          room={room}
+          onRoom={setRoom}
+          onOpen={show}
+          from={HOME[left]}
+          firstVisit={firstVisit}
+        />
+      </RetryBoundary>
     );
   return (
-    <RoadGuide view={view} loadState={loadState} read={readRoad} go={go} text={beat}>
+    <>
       {firstVisit}
       <StationPicture place={pictureOf(view)} />
       <StepBack to="Caravanserai" onBack={toHall} />
-      <Fragment key={round}>
-        {view === 'trial' ? (
-          <Trial api={api} />
-        ) : view === 'write' ? (
-          <Slate api={api} />
-        ) : view === 'phrases' ? (
-          <CoffeeCorner api={api} />
-        ) : view === 'echo' ? (
-          <EchoWell api={levelApi} />
-        ) : view === 'chat' ? (
-          <InnChat api={api} />
-        ) : view === 'song' ? (
-          <SingersCorner api={api} />
-        ) : view === 'gate' ? (
-          <StrangerAtTheGate api={api} onTable={() => go('chat')} />
-        ) : view === 'words' || view === 'regular' ? (
-          <WordLessons
-            key={view}
-            api={levelApi}
-            trial={view === 'regular'}
-            onChat={() => show('chat')}
-          />
-        ) : (
-          <ScriptLesson
-            key={view}
-            api={levelApi}
-            only={view === 'listen' || view === 'read' ? view : undefined}
-          />
-        )}
-      </Fragment>
-    </RoadGuide>
+      {/* The road is inside, so it is read again too; a first-visit card is not. */}
+      <RetryBoundary key={view}>
+        <RoadGuide view={view} loadState={loadState} read={readRoad} go={go} text={beat}>
+          <Fragment key={round}>
+            {view === 'trial' ? (
+              <Trial api={api} />
+            ) : view === 'write' ? (
+              <Slate api={api} />
+            ) : view === 'phrases' ? (
+              <CoffeeCorner api={api} />
+            ) : view === 'echo' ? (
+              <EchoWell api={levelApi} />
+            ) : view === 'chat' ? (
+              <InnChat api={api} />
+            ) : view === 'song' ? (
+              <SingersCorner api={api} />
+            ) : view === 'gate' ? (
+              <StrangerAtTheGate api={api} onTable={() => go('chat')} />
+            ) : view === 'words' || view === 'regular' ? (
+              <WordLessons
+                key={view}
+                api={levelApi}
+                trial={view === 'regular'}
+                onChat={() => show('chat')}
+              />
+            ) : (
+              <ScriptLesson
+                key={view}
+                api={levelApi}
+                only={view === 'listen' || view === 'read' ? view : undefined}
+              />
+            )}
+          </Fragment>
+        </RoadGuide>
+      </RetryBoundary>
+    </>
   );
 }

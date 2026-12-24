@@ -46,6 +46,7 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 import { BINYAN } from './verbShapes.ts';
 import { taleOf, talesEarned, type Tale } from './tales.ts';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 /** Focus a view's heading when it opens, so a keyboard or screen-reader player keeps their place (#803). Stable, so it runs once per mount. */
 const focusOnOpen = (el: HTMLElement | null) => el?.focus();
@@ -150,12 +151,7 @@ export function WordLessons({
   }, [stage, chapters, chapterNo, roots]);
   const play = useAudio(api, upcoming);
 
-  if (failed)
-    return (
-      <p className="lesson__card wood-board">
-        The innkeeper’s table couldn’t load. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The innkeeper’s table couldn’t load.</FailedCard>;
   if (!progress || !chapters) return <p className="arabic__loading">Setting the table…</p>;
   if (!wordsOpen(progress))
     return (
