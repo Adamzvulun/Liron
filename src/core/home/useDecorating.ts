@@ -20,8 +20,8 @@ import {
 import type { Cell } from './path.ts';
 
 export const the = (def: PieceDef) => `the ${def.name}`;
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const holding = (def: PieceDef) =>
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const holding = (def: PieceDef) =>
   `Holding ${the(def)}. Tap where it goes, or use the arrow keys and Enter.`;
 
 const NONE: readonly string[] = [];

@@ -1049,4 +1049,59 @@ test.describe('what the review found', () => {
     await expect(said(page, 'Set down the travel chest.')).toBeVisible();
     await stands(page, 'home:chest', [9, 3]);
   });
+
+  // Each held by a back square: the chest is 2 × 2 at [9, 3], the bed 3 × 4 at [0, 0].
+  for (const [id, back, steps] of [
+    [
+      'home:chest',
+      [9, 3],
+      [
+        ['ArrowDown', [9, 4], [9, 4]],
+        ['ArrowUp', [9, 3], [9, 3]],
+        ['ArrowLeft', [8, 3], [8, 3]],
+        ['ArrowRight', [9, 3], [9, 3]],
+      ],
+    ],
+    [
+      'home:bed',
+      [0, 0],
+      [
+        ['ArrowDown', [0, 1], [0, 1]],
+        ['ArrowRight', [1, 1], [1, 1]],
+        ['ArrowUp', [1, 0], [1, 0]],
+        ['ArrowLeft', [0, 0], [0, 0]],
+      ],
+    ],
+  ] as const) {
+    test(`each arrow moves the held ${DEFS.get(id)?.name} one square that way`, async ({
+      page,
+    }) => {
+      await decorate(page);
+      await keyTo(page, [...back]);
+      await page.keyboard.press('Enter');
+      await expect(said(page, holding(DEFS.get(id)?.name ?? id))).toBeVisible();
+      for (const [key, at, focus] of steps) {
+        await page.keyboard.press(key);
+        await stands(page, id, [...at]);
+        await expect(diamond(page, [...focus])).toBeFocused();
+      }
+    });
+  }
+
+  test('an arrow into the edge says why the piece stays', async ({ page }) => {
+    await decorate(page);
+    await keyTo(page, [0, 0]);
+    await page.keyboard.press('Enter');
+    await expect(said(page, holding('bed'))).toBeVisible();
+    for (const key of ['ArrowUp', 'ArrowLeft']) {
+      await page.keyboard.press(key);
+      await expect(said(page, 'The bed can’t go any farther that way.')).toBeVisible();
+      await stands(page, 'home:bed', [0, 0]);
+      await expect(diamond(page, [0, 0])).toBeFocused();
+    }
+    // Off the edge again, the line is the holding one.
+    await page.keyboard.press('ArrowDown');
+    await expect(said(page, holding('bed'))).toBeVisible();
+    await stands(page, 'home:bed', [0, 1]);
+  });
 });

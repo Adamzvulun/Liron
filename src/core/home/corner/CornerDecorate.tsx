@@ -17,7 +17,7 @@ import { clamp, pieceAt as pieceOn } from '../decorate.ts';
 import { isFloor, type Layout, type Placed } from '../layout.ts';
 import type { Cell } from '../path.ts';
 import { StylePickers } from '../StylePickers.tsx';
-import { the, useDecorating } from '../useDecorating.ts';
+import { cap, holding, the, useDecorating } from '../useDecorating.ts';
 import { DEFS, STEPS } from '../uses.ts';
 import { cellName, cellsUnder, CORNER_ROOM, cornerStands, footOf, placeAt } from './decorate.ts';
 import { cellAt, COLS, floorPoint, HALF_H, HALF_W, ROWS } from './grid.ts';
@@ -184,16 +184,31 @@ export function CornerDecorate({
     const step = e.key.startsWith('Arrow') ? STEPS[e.key] : undefined;
     if (!step) return;
     e.preventDefault();
-    const to: Cell = [
-      clamp(cursor[0] + step[0], 0, COLS - 1),
-      clamp(cursor[1] + step[1], 0, ROWS - 1),
-    ];
-    setCursor(to);
-    diamond(to)?.focus();
-    if (!held) return;
-    const facing = held.at && isFloor(held.at) ? held.at.facing : undefined;
-    const at = placeAt(held.def, to, facing);
-    if (at) d.setHeld({ ...held, at, cell: to });
+    const go = ([x, y]: Cell) => {
+      const to: Cell = [clamp(cursor[0] + x, 0, COLS - 1), clamp(cursor[1] + y, 0, ROWS - 1)];
+      setCursor(to);
+      diamond(to)?.focus();
+      return to;
+    };
+    if (!held) return void go(step);
+    const from = held.at && isFloor(held.at) ? held.at : null;
+    if (!from) {
+      const to = go(step);
+      const at = placeAt(held.def, to);
+      if (at) d.setHeld({ ...held, at, cell: to });
+      return;
+    }
+    // A square from where the piece is, whichever of its squares holds the focus: `placeAt` is
+    // asked for the middle of its front row, moved a step.
+    const [w, deep] = held.def.size;
+    const front: Cell = [from.at[0] + Math.floor((w - 1) / 2), from.at[1] + deep - 1];
+    const at = placeAt(held.def, [front[0] + step[0], front[1] + step[1]], from.facing);
+    if (!at || !isFloor(at)) return;
+    const moved: Cell = [at.at[0] - from.at[0], at.at[1] - from.at[1]];
+    if (!moved[0] && !moved[1])
+      return d.setSay(`${cap(the(held.def))} can’t go any farther that way.`);
+    d.setHeld({ ...held, at, cell: go(moved) });
+    d.setSay(holding(held.def));
   };
 
   const putBack = () => {
