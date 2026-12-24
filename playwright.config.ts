@@ -32,6 +32,7 @@ export const PHONE_SPECS = [
   'forced-colors',
   'grounds',
   'guide',
+  'guidebook-pictures',
   'hall-focus',
   'hall-frame',
   'hall-story',
