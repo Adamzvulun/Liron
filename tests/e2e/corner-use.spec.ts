@@ -1221,6 +1221,17 @@ for (const [width, height, text] of [
       // Still a list to use: its first thing can be pressed.
       const first = list(page).getByRole('button').first();
       await first.click({ trial: true });
+      // Fitted again, as when a friend takes a step, it keeps your place in it.
+      if (height === 400) {
+        const [before, after] = await list(page).evaluate((nav) => {
+          nav.scrollTop = nav.scrollHeight;
+          const was = nav.scrollTop;
+          window.dispatchEvent(new Event('resize'));
+          return [was, nav.scrollTop] as const;
+        });
+        expect(before, at).toBeGreaterThan(0);
+        expect.soft(after, at).toBe(before);
+      }
     }
   });
 

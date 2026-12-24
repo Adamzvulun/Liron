@@ -1152,7 +1152,11 @@ test.describe('the corner room before the switch (#1332)', () => {
     await expect(theirs).toHaveText(hers);
     // He goes home.
     await guest.getByRole('link', { name: '← Back to your house' }).click();
-    await expect(heard.last()).toHaveText('Adam has left.', { timeout: 15_000 });
+    // The last four are kept: said twice, “Adam has left.” would push the first out.
+    await expect(heard).toHaveText(
+      ['Adam is here now.', 'Adam is up on your roof now.', 'Adam is here now.', 'Adam has left.'],
+      { timeout: 15_000 },
+    );
     await guest.context().close();
     await host.context().close();
   });
@@ -1183,6 +1187,10 @@ test.describe('the corner room before the switch (#1332)', () => {
     await expect(host.getByText('Adam and Carim are here.')).toBeVisible({ timeout: 10_000 });
     await viewSet(host);
     expect(await host.getByRole('alert').count()).toBe(1);
+    // The one it was about goes home: it goes too, though the other’s shapes are still on their way.
+    await guest.getByRole('link', { name: '← Back to your house' }).click();
+    await expect(host.getByText('Carim is here.')).toBeVisible({ timeout: 10_000 });
+    await expect(host.getByRole('alert')).toHaveCount(0);
     await guest.context().close();
     await host.context().close();
   });

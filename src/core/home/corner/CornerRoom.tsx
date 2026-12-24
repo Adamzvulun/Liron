@@ -506,11 +506,13 @@ export function CornerRoom({
   // Without its body or head the figure paints nothing, and says nothing: the room says it, until
   // a later try brings them.
   const friendsTried = useShapes(friends.flatMap((f) => shapesOf(f.look)));
-  // Stays said while one is missing: another friend’s load starting would say it again.
-  const [friendLost, setFriendLost] = useState(false);
-  const lostNow = (friendsTried || friendLost) && friends.some((f) => !shapes.figure(f.look));
-  if (lostNow !== friendLost) setFriendLost(lostNow);
-  const noFigure = (tried && !shapes.figure(look)) || lostNow;
+  // Stays said while that friend is missing: another’s load starting would say it again.
+  const [lostId, setLostId] = useState<string>();
+  const lostNow = friends.find(
+    (f) => (friendsTried || f.id === lostId) && !shapes.figure(f.look),
+  )?.id;
+  if (lostNow !== lostId) setLostId(lostNow);
+  const noFigure = (tried && !shapes.figure(look)) || !!lostNow;
 
   /** Decorate takes the room's place: a walk under way ends first, with nothing left to do. */
   const startDecorating = () => {
@@ -613,7 +615,11 @@ export function CornerRoom({
     if (!listed) return;
     const refit = () => {
       const list = listButton.current?.parentElement?.querySelector<HTMLElement>('.corner__list');
-      if (list) fit(list, ways.current, bar.current?.querySelector('.corner__slot button'));
+      if (!list) return;
+      // Without its margins, for the measuring, the list is taller and its scroll is pulled back.
+      const top = list.scrollTop;
+      fit(list, ways.current, bar.current?.querySelector('.corner__slot button'));
+      list.scrollTop = top;
     };
     refit();
     window.addEventListener('resize', refit);
