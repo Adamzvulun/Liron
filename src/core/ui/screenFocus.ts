@@ -10,6 +10,12 @@ const shown = (e: Element) => {
 export const isLost = (e: Element | null) =>
   !e || e === document.body || (e.matches('h1[tabindex], .back') && !shown(e));
 
+/** The first title or control of the place that can be seen, outside `but`. */
+export const firstSeen = (but: Element | null) =>
+  [...document.querySelectorAll('main :is(h1[tabindex], a[href], button:not([disabled]))')].find(
+    (e) => shown(e) && !but?.contains(e),
+  ) ?? null;
+
 /** A station's named region, or the one card it shows when there is nothing to do there. */
 const STATION = 'main :is(section.lesson[aria-label], p.lesson__card)';
 
