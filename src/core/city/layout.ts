@@ -108,8 +108,6 @@ export const PLACE_PATHS: Record<PlaceId, string> = {
 
 const stands = ([x = 0, feetY = 0]: readonly number[]) => ({ x, feetY });
 
-/** Where the player's avatar stands: on the compass. The scale sizes today's figures to the
- * picture, about 165 stage pixels tall. */
 /** Where an upright view settles (square-layout.md, rule 7): the stage x in its middle. */
 export const STOPS = { west: 602, middle: 970, east: 1600 } as const;
 /** The stop that shows a place whole, for when Nour speaks of it. */
@@ -122,6 +120,8 @@ export const STOP_OF = {
   market: STOPS.east,
 } as const;
 
+/** Where the player's avatar stands: on the compass. The scale sizes today's figures to the
+ * picture, about 165 stage pixels tall. */
 export const AVATAR_SPOT = { ...stands(SQUARE.you), scale: 0.62 };
 
 /**
