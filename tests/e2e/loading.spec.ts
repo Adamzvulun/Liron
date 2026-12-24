@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures.ts';
+import { openStation } from './inn.ts';
 import { deckWord, signedIn } from './fake-supabase.ts';
 
 // Faster loading (#124): a hall's code loads when you enter it, a session's recordings are
@@ -34,7 +35,7 @@ test('the square loads without the halls, and a hall loads when you enter it', a
   await expect(page.getByRole('link', { name: /Caravanserai/ }).first()).toBeVisible();
   expect(scripts.some((s) => /Caravanserai|TowerHall/.test(s))).toBe(false);
   await page.goto('/caravanserai');
-  await expect(page.getByRole('button', { name: /The scribe’s table/ })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
   expect(scripts.some((s) => /Caravanserai/.test(s))).toBe(true);
   expect(scripts.some((s) => /TowerHall/.test(s))).toBe(false);
 });
@@ -54,7 +55,7 @@ test('a session signs its recordings in one request; the deck downloads once', a
   });
   await signedIn(page, [], [], START, WORDS);
   await page.goto('/caravanserai');
-  await page.getByRole('button', { name: /The scribe’s table/ }).click();
+  await openStation(page, 'Courtyard', /The scribe’s table/);
   await page.getByRole('button', { name: /^Practi[sc]e$/ }).click();
   await expect(page.getByText(/^Listen · 1 of /)).toBeVisible();
   // Answer a few questions: each plays a recording, and none asks for its own link.
@@ -67,7 +68,7 @@ test('a session signs its recordings in one request; the deck downloads once', a
 
   // A new visit: the deck comes from the browser, after a version check.
   await page.reload();
-  await page.getByRole('button', { name: /The scribe’s table/ }).click();
+  await openStation(page, 'Courtyard', /The scribe’s table/);
   await expect(page.getByRole('button', { name: /^Practi[sc]e$/ })).toBeVisible();
   expect(deckLoads).toHaveLength(1);
 });
@@ -91,7 +92,7 @@ test('signing out wipes the deck kept in the browser (ADR 0011)', async ({ page 
     );
   await signedIn(page, [], [], START, WORDS);
   await page.goto('/caravanserai');
-  await page.getByRole('button', { name: /The scribe’s table/ }).click();
+  await openStation(page, 'Courtyard', /The scribe’s table/);
   await expect(page.getByRole('button', { name: /^Practi[sc]e$/ })).toBeVisible();
   await expect.poll(keptPacks).toBeGreaterThan(0);
 

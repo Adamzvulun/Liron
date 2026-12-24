@@ -4,7 +4,7 @@ import { signedIn } from './fake-supabase.ts';
 // One way back at a time, one step up (#996).
 for (const [hall, station, name, inside, out] of [
   ['/signal-tower', 'koch', '← Tower hall', 'Signal Tower', '← Square'],
-  ['/caravanserai', 'lesson', '← Courtyard', 'Caravanserai', '← Back to the square'],
+  ['/caravanserai', 'lesson', '← Caravanserai', 'Caravanserai', '← Square'],
 ] as const)
   test(`${inside}: a lesson leads back to the hall, and the hall to the square`, async ({
     page,
