@@ -546,13 +546,20 @@ test.describe('the Market (#49)', () => {
     await expect(list).toBeVisible();
     // Back on the friend, whose button the answer turns off.
     await list.getByRole('button', { name: 'Basma' }).focus();
-    // Gone elsewhere on the page meanwhile: the answer doesn't pull it back.
+    // Gone elsewhere on the page meanwhile: what is read there stays where it is on screen.
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-    const y = await page.evaluate(() => scrollY);
+    const read = page.getByText('New wares at dawn tomorrow.');
+    const was = (await boxOf(read)).y;
     answer();
     await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
     await expect(list).toBeFocused();
-    expect(await page.evaluate(() => scrollY)).toBe(y);
+    // Drawn, with its letters: the browser has made up for the new line above by then.
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+    });
+    // A pixel for rounding.
+    expect(Math.abs((await boxOf(read)).y - was)).toBeLessThanOrEqual(1);
   });
 
   test('after a buy by keyboard, you are still on that ware (#1288)', async ({ page }) => {

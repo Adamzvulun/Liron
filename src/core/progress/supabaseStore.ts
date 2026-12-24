@@ -102,7 +102,7 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
   const call = async <T>(fn: string, args: object, what: string): Promise<T> => {
     const { data, error, status } = await client.rpc(fn, args);
     // supabase-js gives status 0 when the request or its answer is lost, in every browser.
-    const CallError = status === 0 ? Unreachable : Error;
+    const CallError = status ? Error : Unreachable;
     if (error) throw new CallError(`Couldn't ${what}: ${error.message}`);
     return data as T;
   };

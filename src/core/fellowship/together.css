@@ -68,6 +68,12 @@
   outline-offset: 4px;
 }
 
+/* In the flow before it has words: a change of `position` as they come stops the browser holding
+   the reader's place, and what is on screen jumps. */
+.gift__friends ~ .market__said:empty {
+  position: static;
+}
+
 .gift__ask {
   flex-basis: 100%;
   margin: 0;
