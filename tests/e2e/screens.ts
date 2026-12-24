@@ -105,6 +105,8 @@ export const SCREENS = [
   '/market',
   '/arena',
   '/guidebook',
+  '/guidebook?page=market',
+  '/guidebook?page=guild-arabic',
   '/nowhere',
   '/signal-tower?open=koch',
   '/signal-tower?open=sending',

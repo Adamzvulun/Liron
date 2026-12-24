@@ -609,6 +609,91 @@ test.describe('the Guidebook', () => {
     expect(await room()).toBe(before);
   });
 
+  test('at 320 px the room kept at the foot is the room the links take (#977)', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'sets its own size; one run is enough');
+    await page.setViewportSize({ width: 320, height: 700 });
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    let release = () => {};
+    const line = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/assets/guide-*.js', async (route) => {
+      await line;
+      await route.continue();
+    });
+    await page.goto('/guidebook?page=arena');
+    const { turn } = book(page);
+    await expect(turn).toBeAttached();
+    await page.evaluate(() => document.fonts.ready);
+    const room = async () => (await turn.boundingBox())?.height;
+    const before = await room();
+    release();
+    await expect(turn.getByRole('button', { name: 'After: The Signal Tower' })).toBeVisible();
+    expect(await room()).toBe(before);
+  });
+
+  test('a long name in a page’s title stays whole on a small phone at 200% text (#977)', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'sets its own sizes; one run is enough');
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    for (const [id, word] of [
+      ['fellowship', 'Fellowship'],
+      ['guild-arabic', 'Caravanserai'],
+    ] as const) {
+      for (const width of [320, 360, 367, 375, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(`/guidebook?page=${id}`);
+        const title = page.locator('#guidebook-page-title');
+        await expect(title).toBeVisible();
+        await page.addStyleTag({ content: ':root { font-size: 225%; }' });
+        await page.evaluate(() => document.fonts.ready);
+        const lines = await title.evaluate((h, w) => {
+          const range = document.createRange();
+          const text = h.firstChild as Text;
+          range.setStart(text, text.data.indexOf(w));
+          range.setEnd(text, text.data.indexOf(w) + w.length);
+          return range.getClientRects().length;
+        }, word);
+        expect(lines, `${word} at ${width} px`).toBe(1);
+      }
+    }
+  });
+
+  test('the book’s title wears the headings’ own outline when focus lands on it (#977)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.goto('/guidebook');
+    const name = page.getByRole('heading', { level: 1, name: 'Guidebook' });
+    await expect(name).toBeVisible();
+    // By keyboard, as a closing dialog leaves it.
+    await page.keyboard.press('Tab');
+    await name.focus();
+    await expect(name).toHaveCSS('outline-style', 'solid');
+    await expect(name).toHaveCSS('outline-offset', '3px');
+    // And it stops short of the ribbon, on the smallest phone too.
+    for (const width of [320, 412, 1280]) {
+      await page.setViewportSize({ width, height: 700 });
+      const clear = await name.evaluate((h) => {
+        const book = h.closest('.guidebook__book') as HTMLElement;
+        const ribbon = getComputedStyle(book, '::after');
+        const px = parseFloat;
+        const left =
+          book.getBoundingClientRect().right -
+          px(getComputedStyle(book).borderRightWidth) -
+          px(ribbon.right) -
+          px(ribbon.width) -
+          px(ribbon.borderLeftWidth) -
+          px(ribbon.borderRightWidth);
+        const own = getComputedStyle(h);
+        const ring = h.getBoundingClientRect().right + px(own.outlineOffset) + px(own.outlineWidth);
+        return left - ring;
+      });
+      expect(clear, `at ${width} px`).toBeGreaterThanOrEqual(0);
+    }
+  });
+
   test('a guild’s chapter that won’t download is left out, heading and all', async ({ page }) => {
     await signedIn(page, [], [], { unlocked: 3, runs: 2 });
     let missed = 0;
