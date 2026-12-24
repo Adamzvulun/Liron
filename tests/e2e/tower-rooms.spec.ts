@@ -4,7 +4,7 @@ import { expect, test } from './fixtures.ts';
 import { signedIn, type Extras } from './fake-supabase.ts';
 import { localDay, opensAt } from '../../src/core/road/road.ts';
 import { MORSE_ROAD, morseRoad, morseSeed } from '../../src/subjects/morse/road.ts';
-import { arabicSeed } from '../../src/subjects/arabic/road.ts';
+import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import places from '../../src/assets/places/places.json' with { type: 'json' };
 import { CHAPTERS } from '../../src/subjects/morse/questline.ts';
 
@@ -890,6 +890,26 @@ test.describe('the pictures, asked for on the way in (#1005)', () => {
       await expect(page).toHaveURL(/\/$/);
     });
 
+  test('a pointer only resting where the tower appears asks for none', async ({ page }) => {
+    test.skip(test.info().project.name === 'phone', 'a finger doesn’t rest: there is no pointer');
+    const asked = rooms(page);
+    await signedIn(page);
+    await idle(page);
+    const sign = await tower(page).locator('.city__plaque').boundingBox();
+    if (!sign) throw new Error('no tower sign');
+    // In the app, by keyboard: the pointer comes to rest there while the square is away, and
+    // Back draws the square under it.
+    await page.getByRole('link', { name: 'Settings' }).press('Enter');
+    await expect(page).toHaveURL(/\/settings$/);
+    await page.mouse.move(sign.x + sign.width / 2, sign.y + sign.height / 2);
+    await page.goBack();
+    await expect(tower(page)).toBeVisible();
+    await expect
+      .poll(() => tower(page).evaluate((link) => link.matches(':hover')), 'it rests on the tower')
+      .toBe(true);
+    expect(asked()).toEqual([]);
+  });
+
   test('by its address, both come', async ({ page }) => {
     const asked = rooms(page);
     await arrive(page);
@@ -970,13 +990,99 @@ const small = (page: Page) =>
       const el = node.parentElement;
       const words = node.textContent?.trim();
       if (!el || !words || !el.checkVisibility({ checkVisibilityCSS: true })) continue;
+      // As drawn: the font's size through every scale on the way (a viewBox, a transform).
+      let scale = 1;
+      let up: Element | null = el;
+      if (el instanceof SVGGraphicsElement) {
+        const m = el.getCTM();
+        if (m) scale = Math.hypot(m.c, m.d);
+        up = el.ownerSVGElement;
+      }
+      for (; up; up = up.parentElement) {
+        const { transform, scale: own } = getComputedStyle(up);
+        if (transform !== 'none') {
+          const m = new DOMMatrix(transform);
+          scale *= Math.hypot(m.c, m.d);
+        }
+        if (own !== 'none') scale *= parseFloat(own.split(' ')[1] ?? own);
+      }
       let clipped = false;
       for (let up: Element | null = el; up; up = up.parentElement)
         if (getComputedStyle(up).clip !== 'auto') clipped = true;
-      const size = parseFloat(getComputedStyle(el).fontSize);
-      if (!clipped && size < 12) found.push(`${words}: ${size}px`);
+      const size = parseFloat(getComputedStyle(el).fontSize) * scale;
+      if (!clipped && size < 11.99) found.push(`${words}: ${size}px`);
     }
     return found;
+  });
+
+// The issue's "no text under 12 px" (#1013). One line a screen: its address, and how far along.
+const READABLE = [
+  ['the Signal Tower', '/signal-tower', morseSeed(MORSE_ROAD.length - 1) as object],
+  ['the Caravanserai', '/caravanserai', arabicSeed(ARABIC_ROAD.length - 1) as object],
+] as const;
+const SIZES = [
+  [320, 568],
+  [360, 640],
+  [390, 844],
+  [412, 839],
+  [768, 1024],
+  [1280, 720],
+  [1920, 1080],
+  [740, 360],
+  [568, 320],
+] as const;
+
+for (const [name, path, state] of READABLE)
+  test(`no text in ${name} is drawn under 12 px at any size (#1013)`, async ({ page }) => {
+    await signedIn(page, [], [], state);
+    await page.goto(path);
+    // Go comes with the road, so the screen's words are all there.
+    const ready = page.getByRole('button', { name: 'Go', exact: true });
+    await expect(ready.or(page.getByRole('link', { name: 'Go', exact: true }))).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const rooms = await page.getByRole('tab').all();
+    expect(rooms).toHaveLength(2);
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      for (const room of rooms) {
+        await room.click();
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
+        expect.soft(await small(page), `${width}×${height}`).toEqual([]);
+      }
+    }
+  });
+
+// The ring reaches past the chapter's name, over the next step's line under it (#1013).
+for (const [name, path, state] of READABLE)
+  test(`the focus ring on the chapter’s name in ${name} stops above the next step`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await signedIn(page, [], [], state);
+    await page.goto(path);
+    const chapter = page.locator('.hall-next__chapter');
+    await expect(chapter).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press('Tab');
+      if (await chapter.evaluate((el) => el === document.activeElement)) break;
+    }
+    await expect(chapter).toBeFocused();
+    await expect(chapter).toHaveCSS('outline-color', 'rgb(255, 246, 220)'); // cream on the wood
+    for (const width of [320, 360, 412]) {
+      await page.setViewportSize({ width, height: 640 });
+      const clear = await chapter.evaluate((el) => {
+        const { outlineStyle, outlineOffset, outlineWidth } = getComputedStyle(el);
+        const ring = parseFloat(outlineOffset) + parseFloat(outlineWidth);
+        const line = document.querySelector('.hall-next__line') as Element;
+        const gap = line.getBoundingClientRect().top - el.getBoundingClientRect().bottom;
+        return outlineStyle === 'none' ? null : gap - ring;
+      });
+      expect(clear, `${width}`).not.toBeNull();
+      expect(clear, `${width}`).toBeGreaterThanOrEqual(-0.01);
+    }
   });
 
 /** Signs that something else is drawn over, at any of a grid of points. */

@@ -111,6 +111,7 @@ html {
      less 84px). Only large text on a small phone reaches it (#1186). */
   --title-fit: calc((100vw - 84px) / 6.4);
   /* Scale steps under that ceiling. A button's frame leaves its words less room than a title's. */
+  --title-3xl: min(var(--text-3xl), var(--title-fit));
   --title-2xl: min(var(--text-2xl), var(--title-fit));
   --title-xl: min(var(--text-xl), var(--title-fit));
   --title-button: min(var(--text-lg), var(--title-fit) * 0.8);
@@ -147,6 +148,10 @@ html {
    ceiling. */
 .lesson__title {
   --text-2xl: var(--title-2xl);
+}
+
+.dialog__title {
+  --text-3xl: var(--title-3xl);
 }
 
 .arabic .lesson__subtitle {
@@ -199,6 +204,17 @@ a:not([class]) {
   border: 14px solid transparent;
   border-image: url('./art/board.svg') 28 fill / 14px;
   color: var(--cream);
+}
+
+/* High contrast leaves a drawn board brown, under the system's dark ring and edges (#1217): a thin
+   line in the system's color instead, in the frame's own room. A clear border would turn solid. */
+@media (forced-colors: active) {
+  .wood-board {
+    border-image: linear-gradient(CanvasText 0 0) 1 / 2px;
+    /* Some boards set a frame width of their own, which would be a black bar. */
+    border-image-width: 2px !important;
+    background: Canvas;
+  }
 }
 
 /* The combo mark (ComboMark), in every subject. */

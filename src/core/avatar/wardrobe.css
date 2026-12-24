@@ -171,6 +171,20 @@
   background: linear-gradient(160deg, #5fc0d2, #174e5a);
 }
 
+/* A swatch keeps its own color in high contrast, which is all it says, and the mirror, which a
+   phone pins over the options, gets a ground (#1217). Below the rules they override: they weigh the
+   same. */
+@media (forced-colors: active) {
+  .wardrobe__mirror {
+    background: Canvas;
+  }
+
+  .wardrobe__swatch {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+  }
+}
+
 .wardrobe__label {
   font-weight: 700;
   /* 15px at the usual text size (the root is 18px, theme.css), and it follows the player's, as the
