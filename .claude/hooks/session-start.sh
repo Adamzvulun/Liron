@@ -17,7 +17,8 @@ cd "$ROOT" || exit 0
 # A helper's compaction has the chat's session_id and an agent_id: not the chat's own, so not counted.
 input=''
 [ -t 0 ] || input=$(timeout 2 cat)
-if [ "$(jq -r 'select((.agent_id // "") == "") | .source // empty' <<<"$input" 2>/dev/null)" = compact ]; then
+source=$(jq -r 'select((.agent_id // "") == "") | .source // empty' <<<"$input" 2>/dev/null)
+if [ "$source" = compact ]; then
   id=$(jq -r '.session_id // empty' <<<"$input")
   id=${id//[^A-Za-z0-9_-]/}
   if [ -n "$id" ] && common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) &&
@@ -29,6 +30,33 @@ if [ "$(jq -r 'select((.agent_id // "") == "") | .source // empty' <<<"$input" 2
       echo "Compacted $((count + 1)) times: once the step in hand is done, move to a fresh session."
   fi
 fi
+
+# a1. Ponytail comes from Adam's claude.ai account (synced); a repo can't load a plugin mid-session.
+if ls "$HOME"/.claude/plugins/synced/*/ponytail >/dev/null 2>&1 ||
+  grep -qs '"ponytail@' "$HOME/.claude/plugins/installed_plugins.json"; then
+  ponytail=on
+elif [ -f .claude/skills/ponytail/SKILL.md ]; then
+  # No plugin (e.g. a session started by another session): the repo's copy of its skills
+  # loads anyway, and its rules go into this session's context (printed below), as the plugin's own hook does.
+  ponytail="on (from the repo; the plugin isn't loaded)"
+  rules="PONYTAIL MODE ACTIVE — level: full (from .claude/skills/ponytail)
+$(sed '1,/^---$/{/^---$/!d};1,/^---$/d' .claude/skills/ponytail/SKILL.md)"
+else
+  ponytail="OFF (add it at claude.ai/customize/plugins, then start a new session)"
+fi
+
+# a2. After a compaction or a /clear the chat has only its summary, or nothing: print what GitHub
+# says of its own work. Before the slow steps, which the facts don't need.
+# Claude Code keeps only a preview of output over 10,000 characters, so the facts get what the rules
+# leave, less 800 for the other lines.
+room=$((9200 - ${#rules}))
+[ "$room" -le 9000 ] || room=9000
+case $source in compact | clear)
+  ASKS_TIMEOUT=${ASKS_TIMEOUT:-4} bash "$ROOT/scripts/asks.sh" facts "$room" ||
+    echo "Facts from GitHub: can’t be read now. Check your summary against your ask or part issue before you go on."
+  ;;
+esac
+[ -z "$rules" ] || printf '%s\n' "$rules"
 
 mkdir -p graphify-out
 : >"$LOG"
@@ -82,20 +110,6 @@ if command -v graphify >/dev/null 2>&1; then
   elif ! wait "$pid"; then fail "${build[*]} failed (see $LOG)"; graph_note="build FAILED"; fi
 else
   fail "graphify is not on PATH"
-fi
-
-# e. Ponytail comes from Adam's claude.ai account (synced); a repo can't load a plugin mid-session.
-if ls "$HOME"/.claude/plugins/synced/*/ponytail >/dev/null 2>&1 ||
-  grep -qs '"ponytail@' "$HOME/.claude/plugins/installed_plugins.json"; then
-  ponytail=on
-elif [ -f .claude/skills/ponytail/SKILL.md ]; then
-  # No plugin (e.g. a session started by another session): the repo's copy of its skills
-  # loads anyway, and its rules go into this session's context, as the plugin's own hook does.
-  ponytail="on (from the repo; the plugin isn't loaded)"
-  echo "PONYTAIL MODE ACTIVE — level: full (from .claude/skills/ponytail)"
-  sed '1,/^---$/{/^---$/!d};1,/^---$/d' .claude/skills/ponytail/SKILL.md
-else
-  ponytail="OFF (add it at claude.ai/customize/plugins, then start a new session)"
 fi
 
 # f. One status line.
