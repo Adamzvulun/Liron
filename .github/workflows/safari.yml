@@ -50,7 +50,7 @@ jobs:
       - run: >-
           timeout -k 10 300 npx playwright install --with-deps webkit ||
           timeout -k 10 300 npx playwright install --with-deps webkit
-      - run: npx playwright test tests/e2e/zz-probe.spec.ts --workers=2 --reporter=list --global-timeout 900000 || true
+      - run: npx playwright test tests/e2e/zz-probe.spec.ts tests/e2e/dialog-focus.spec.ts tests/e2e/hear-it.spec.ts:151 tests/e2e/reload-unsaved.spec.ts:505 -g 'email link|module that failed|guidebook page|focus scrolls|probe:|failed to load once|Try again” opens' --workers=2 --reporter=list --global-timeout 900000 || true
         env:
           CI: true
           SAFARI: '1'

@@ -654,3 +654,19 @@ for (const path of ['/market', '/house', '/arena']) {
     await expect(page).toHaveURL(new RegExp(`${path}$`));
   });
 }
+
+test('probe: Enter on a level-up', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { up } = await levelUpOverRank(page);
+  page.on('console', (m) => m.text().startsWith('K ') && console.log('PROBE', m.text()));
+  await page.evaluate(() => {
+    for (const t of ['keydown', 'keyup', 'click'])
+      addEventListener(t, (e) =>
+        setTimeout(() => console.log(`K ${t} key=${(e as KeyboardEvent).key} repeat=${(e as KeyboardEvent).repeat} ts=${Math.round(e.timeStamp)} now=${Math.round(new Event('n').timeStamp)} prevented=${e.defaultPrevented} target=${(e.target as Element).textContent?.slice(0, 20)}`)), true);
+  });
+  for (const n of [1, 2]) {
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(700);
+    console.log('PROBE after press', n, 'level-up dialogs', await up.count());
+  }
+});
