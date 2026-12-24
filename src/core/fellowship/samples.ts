@@ -29,7 +29,31 @@ const namesSample = (v: unknown): boolean =>
 
 type Client = Pick<Db, 'rpc' | 'auth'>;
 
-const flagKey = (account: string) => `waymark:samples:${account}`;
+const PREFIX = 'waymark:samples:';
+const flagKey = (account: string) => `${PREFIX}${account}`;
+/** What the keeper is trying on (sampleGear.ts); it goes when the samples do. */
+export const triedKey = (account: string) => `${flagKey(account)}:tried`;
+
+/** The account the samples are on for, and since when (ISO). */
+export interface SamplesOn {
+  account: string;
+  since: string;
+}
+
+const watchers = new Set<() => void>();
+/** Calls `changed` when the samples are switched, in this tab or another. */
+export function watchSamples(changed: () => void): () => void {
+  const elsewhere = (e: StorageEvent) => {
+    // Only the switch itself: what is tried on changes nothing for another tab.
+    if (e.key?.startsWith(PREFIX) && !e.key.endsWith(':tried')) changed();
+  };
+  watchers.add(changed);
+  window.addEventListener('storage', elsewhere);
+  return () => {
+    watchers.delete(changed);
+    window.removeEventListener('storage', elsewhere);
+  };
+}
 const accountOf = async (client: Client) => (await client.auth.getSession()).data.session?.user.id;
 
 /** When this account's samples were switched on, or null. */
@@ -56,8 +80,10 @@ export async function setSamples(client: Client, on: boolean): Promise<boolean> 
     if (on) localStorage.setItem(flagKey(account), String(Date.now()));
     else {
       localStorage.removeItem(flagKey(account));
+      localStorage.removeItem(triedKey(account));
       if (isSample(takenOn()?.id)) takeOn(null);
     }
+    watchers.forEach((changed) => changed());
     return true;
   } catch (e) {
     console.warn('samples: the switch couldn’t be kept', e);
@@ -88,8 +114,8 @@ export function samplesFor(client: Client | null) {
   let keeper: { account: string; listed: Promise<boolean> } | null = null;
   let kept: { key: string; world: World } | null = null;
 
-  /** The samples, if they are on for whoever is signed in now; else null. */
-  async function world(): Promise<World | null> {
+  /** Whether the samples are on for whoever is signed in now; else null. */
+  async function on(): Promise<SamplesOn | null> {
     if (!client) return null;
     try {
       const account = await accountOf(client);
@@ -100,6 +126,19 @@ export function samplesFor(client: Client | null) {
         keeper = null; // asked again next time: the answer may have been an error
         return null;
       }
+      return { account, since: new Date(Number(since) || 0).toISOString() };
+    } catch (e) {
+      console.warn('samples: not shown', e);
+      return null;
+    }
+  }
+
+  /** The samples themselves, if they are on; else null. */
+  async function world(): Promise<World | null> {
+    const who = await on();
+    if (!who) return null;
+    const { account, since } = who;
+    try {
       const key = `${account}:${since}`;
       if (kept?.key !== key) {
         const { makeWorld } = await import('./sampleData.ts');
@@ -120,6 +159,7 @@ export function samplesFor(client: Client | null) {
   }
 
   return {
+    on,
     fellowship(real: FellowshipSource): FellowshipSource {
       people = real;
       return guard(real, {

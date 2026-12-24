@@ -126,3 +126,4 @@ Tests worth having: `layout.test.ts` with the table's numbers at every window ab
 
 ## Pictures
 The dock's House badge is brown in these; build it `#D9902A` like the sign. At true size, with short names: [320 and 360](build/1011-upright-small.jpg), [390 and 412](build/1011-upright-large.jpg), [sideways, small](build/1011-sideways-short.jpg), [sideways, larger](build/1011-sideways-long.jpg), [tablet and square](build/1011-tablet.jpg), [1024](build/1011-small-computer.jpg), [1280 × 500 and 1366](build/1011-computer.jpg), [1280 × 800](build/1011-computer-1280.jpg), [1920](build/1011-computer-1920.jpg). With everything at its longest: [upright](build/1011-upright-full.jpg), [sideways](build/1011-sideways-full.jpg). [Beside the approved picture](build/1011-beside-approved.jpg).
+- `build/1011-signs.jpg`: as built, in the app: 1280 × 800, 412 × 839 and 740 × 300.

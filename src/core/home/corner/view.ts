@@ -14,9 +14,21 @@ const along = (focus: number, view: number, start: number, size: number) =>
     ? start - (view - size) / 2
     : Math.min(Math.max(focus - view / 2, start), start + size - view);
 
-/** The viewBox for a screen of `width` × `height`, following `focus`, over the room in `room`. */
-export function viewBoxFor(focus: Pt, width: number, height: number, room: Box): Box {
+/**
+ * The viewBox for a screen of `width` × `height`, following `focus`, over the room in `room`.
+ * `top` and `bottom` are screen px the buttons lie over: the focus is kept between them.
+ */
+export function viewBoxFor(
+  focus: Pt,
+  width: number,
+  height: number,
+  room: Box,
+  { top = 0, bottom = 0 } = {},
+): Box {
   const h = VIEW_HEIGHT;
   const w = width > 0 && height > 0 ? (h * width) / height : (h * 16) / 9;
-  return [along(focus[0], w, room[0], room[2]), along(focus[1], h, room[1], room[3]), w, h];
+  // Stage px to a screen px; the buttons never count for more than 0.85 of the screen.
+  const px = height > 0 ? Math.min(h / height, (0.85 * h) / (top + bottom)) : 0;
+  const y = along(focus[1], h - (top + bottom) * px, room[1], room[3]) - top * px;
+  return [along(focus[0], w, room[0], room[2]), y, w, h];
 }
