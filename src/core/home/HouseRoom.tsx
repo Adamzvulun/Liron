@@ -125,13 +125,19 @@ export function HouseRoom({
   const [homeFailed, setHomeFailed] = useState(false);
   const [decorating, setDecorating] = useState(false);
   const { open, openPanel, closePanel } = usePanels(panels);
+  const homeRead = useRef(false);
   useEffect(() => {
     let live = true;
     onLoad('home').then(
-      (raw) => live && setLayout(parseLayout(raw) ?? STARTER),
-      () => {
+      (raw) => {
         if (!live) return;
-        setLayout((old) => old ?? STARTER);
+        homeRead.current = true;
+        setLayout(parseLayout(raw) ?? STARTER);
+      },
+      () => {
+        // A later read that failed leaves the room on screen, which is the saved one.
+        if (!live || homeRead.current) return;
+        setLayout(STARTER);
         setHomeFailed(true);
       },
     );

@@ -60,6 +60,15 @@ export function sampleStore(
   const keep = (account: string, more: Partial<Tried>) =>
     localStorage.setItem(triedKey(account), JSON.stringify({ ...read(account), ...more }));
 
+  /** `keep` beside what the server has saved: a full storage mustn't say the save failed. */
+  const keepBeside = (account: string, more: Partial<Tried>) => {
+    try {
+      keep(account, more);
+    } catch (e) {
+      console.warn('samples: not kept', e);
+    }
+  };
+
   // Once samples have shown, rooms are saved one at a time, so a slow network ends with the last
   // one. Until a save has answered, its room is what is read back.
   let queue: Promise<unknown> = Promise.resolve();
@@ -232,7 +241,7 @@ export function sampleStore(
       }
       const sampleDye = isSample(look.dye);
       await real.setAvatar({ ...look, gear, dye: sampleDye ? now.avatar.dye : look.dye });
-      if (who) keep(who.account, { gear: tried, dye: sampleDye ? look.dye : undefined });
+      if (who) keepBeside(who.account, { gear: tried, dye: sampleDye ? look.dye : undefined });
     },
 
     async achievements() {
@@ -253,7 +262,7 @@ export function sampleStore(
       titles.forEach((t) => shownTitles.add(t));
       const tried = read(who.account).title;
       // Earned since it was tried on: the account's own title shows again.
-      if (tried && !titles.has(tried)) keep(who.account, { title: undefined });
+      if (tried && !titles.has(tried)) keepBeside(who.account, { title: undefined });
       return { ...mine, achievements, title: tried && titles.has(tried) ? tried : mine.title };
     },
 
@@ -266,7 +275,7 @@ export function sampleStore(
         return;
       }
       await real.setTitle(title);
-      if (who) keep(who.account, { title: undefined });
+      if (who) keepBeside(who.account, { title: undefined });
     },
   };
 }

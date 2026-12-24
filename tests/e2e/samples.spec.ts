@@ -970,6 +970,36 @@ test('after #roof and down the stairs, a change of samples elsewhere leaves you 
   await expect(roofRoom(page)).toHaveCount(0);
 });
 
+test('a save whose room can’t be read back leaves the screen as it is', async ({
+  page,
+  context,
+}) => {
+  await keeper(page, true);
+  await switchOn(page);
+  await page.goto('/house');
+  await decorate(page);
+  await place(page, 'chair', 7, 2);
+  // Every read after the server took the save fails.
+  let saved = false;
+  await page.route('**/rest/v1/rpc/save_home', (route) => {
+    saved = true;
+    return route.fallback();
+  });
+  await page.route('**/rest/v1/rpc/my_home', (route) =>
+    saved ? route.fulfill({ status: 500, json: { message: 'boom' } }) : route.fallback(),
+  );
+  const failed = page.waitForResponse((r) => r.url().endsWith('/rpc/my_home') && !r.ok());
+  await done(page);
+  await failed;
+  await expect(thing(page, 'Chair')).toHaveCount(1);
+  await expect(button(page, 'Decorate')).toBeVisible();
+  await expect(page.getByText(/couldn’t be loaded/)).toHaveCount(0);
+  // A later read is right: the samples go, and the sample chair with them.
+  saved = false;
+  await takeAwayElsewhere(context);
+  await expect(thing(page, 'Chair')).toHaveCount(0);
+});
+
 for (const [view, path, choose] of [
   ['today’s room', '/house', async (page: Page) => thing(page, 'Bench').click()],
   [

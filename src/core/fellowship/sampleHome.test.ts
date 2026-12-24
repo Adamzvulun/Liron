@@ -1,4 +1,6 @@
 // The keeper's sample furniture and roof (#1249): what sampleGear.ts keeps and what it sends.
+import { GEAR } from '../avatar/looks.ts';
+import { ACHIEVEMENTS } from '../achievements/achievements.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FURNITURE_PIECES, ROOF_STARTER, STARTER, STYLES, type Layout } from '../home/layout.ts';
 import { memoryStore } from '../progress/store.ts';
@@ -266,6 +268,33 @@ describe('the keeper’s sample furniture (#1249)', () => {
     kept.set(triedKey(WHO.account), stored);
 
     await expect(store.home()).resolves.toEqual(STARTER);
+  });
+
+  it('with storage full, a look and a title the server saved don’t fail; a sample title does', async () => {
+    const { real, store } = await setup();
+    await store.achievements();
+    const sample = ACHIEVEMENTS.find((a) => a.title)?.title ?? '';
+    const hat = GEAR.find((g) => !g.starter && !OWNED.includes(g.id));
+    if (!hat) throw new Error('no sample gear');
+    const setAvatar = vi.spyOn(real, 'setAvatar').mockResolvedValue();
+    const setTitle = vi.spyOn(real, 'setTitle').mockResolvedValue();
+    const { avatar } = await real.profile();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: () => {},
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const worn = { ...avatar, gear: { ...avatar.gear, [hat.slot]: hat.id } };
+    await expect(store.setAvatar(worn)).resolves.toBe(undefined);
+    await expect(store.setTitle('')).resolves.toBe(undefined);
+
+    expect([setAvatar.mock.calls.length, setTitle.mock.calls]).toEqual([1, [['']]]);
+    expect(warn).toHaveBeenCalledTimes(2);
+    await expect(store.setTitle(sample)).rejects.toThrow('Quota');
   });
 
   it('with storage full, a real room’s save succeeds and a sample roof’s fails', async () => {
