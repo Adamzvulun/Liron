@@ -9,6 +9,7 @@ import {
   type Layout,
   type Placed,
 } from '../../src/core/home/layout.ts';
+import { BAD } from '../../src/core/home/layouts.fixture.ts';
 import {
   at,
   BARE,
@@ -404,6 +405,43 @@ test.describe('the larger floor', () => {
       expect(body.p_layout.pieces).toEqual(expect.arrayContaining(layout.pieces));
     }
     expect(sent).toHaveLength(2);
+  });
+});
+
+// The way to what hangs is checked straight out from its own wall (#1029): a room saved before
+// may not pass. It is never rewritten.
+test.describe('a room the new rule won’t take', () => {
+  const blocked = BAD.find((r) => r.name === 'the lantern on the left wall, cut off')
+    ?.layout as Layout;
+  const NO_WAY = 'There’s no way to the lantern now. Move it, or what stands in front of it.';
+
+  test('opens as saved, Decorate says what to move, and it saves once moved', async ({
+    page,
+    isMobile,
+  }) => {
+    const sent = saves(page);
+    await decorate(page, blocked);
+    for (const p of blocked.pieces)
+      if ('at' in p) await stands(page, p.id, p.at);
+      else await hangs(page, p.id, p.slot);
+    await expect(said(page, NO_WAY)).toBeVisible();
+    await button(page, 'Done').click();
+    await expect(said(page, 'That would block the way to the lantern.')).toBeVisible();
+    // Another piece still moves meanwhile, or two blocked spots would hold each other shut.
+    await lift(page, isMobile, blocked, 'home:cupboard');
+    await tapCell(page, isMobile, [15, 11]);
+    await expect(said(page, `Set down the cupboard. ${NO_WAY}`)).toBeVisible();
+    expect(sent).toEqual([]);
+    // The chair out of the way: the lantern is reached again.
+    await keyTo(page, [3, 0]);
+    await page.keyboard.press('Enter');
+    await expect(said(page, holding('chair'))).toBeVisible();
+    await keyTo(page, [10, 10]);
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'Set down the chair.')).toBeVisible();
+    await button(page, 'Done').click();
+    await expect(button(page, 'Decorate')).toBeVisible();
+    expect(bodies(sent)).toHaveLength(1);
   });
 });
 

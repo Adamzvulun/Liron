@@ -23,6 +23,12 @@ export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const holding = (def: PieceDef) =>
   `Holding ${the(def)}. Tap where it goes, or use the arrow keys and Enter.`;
 
+/** A saved room the rule for the way to a piece won’t take (#1029): which to move. */
+const noWay = (id: string) => {
+  const def = ALL.get(id);
+  return `There’s no way to ${def ? the(def) : 'one piece'} now. Move it, or what stands in front of it.`;
+};
+
 const NONE: readonly string[] = [];
 
 export interface Held {
@@ -57,7 +63,10 @@ export function useDecorating({
   const away = useMemo(() => new Set(elsewhere), [elsewhere]);
   const [changed, setDraft] = useState(layout);
   const [held, setHeld] = useState<Held | null>(null);
-  const [say, setSay] = useState('');
+  // A saved room is never rewritten, so one may open with a piece that can’t be reached.
+  const [atOpen] = useState(() => checkLayout(layout, mine, room, styles, away));
+  const stuck = atOpen?.why === 'cut-off';
+  const [say, setSay] = useState(atOpen?.why === 'cut-off' ? noWay(atOpen.id) : '');
 
   // What may be used can shrink while this is open (the samples taken away, in another tab): the
   // changes to your own pieces stay, and Decorate stays open.
@@ -123,7 +132,10 @@ export function useDecorating({
       return;
     }
     const no = refusal(at);
-    if (no) {
+    // In a room that opened blocked, a move isn’t refused for the way: a second blocked spot
+    // would hold the first one shut. Done still refuses until every way is open.
+    const waits = stuck && no?.why === 'cut-off';
+    if (no && !waits) {
       // Refused elsewhere: the square it was picked up by no longer stands for where it is. Tried
       // where it already was (the same object), it still does, so a second Enter doesn't move it.
       setHeld({ ...held, at, cell: at === held.at ? held.cell : null });
@@ -133,7 +145,7 @@ export function useDecorating({
     // The pieces alone: a style shown while the room is read again is not the keeper's choice.
     setDraft((l) => ({ ...l, pieces: [...l.pieces, at] }));
     setHeld(null);
-    setSay(`Set down ${the(held.def)}.`);
+    setSay(`Set down ${the(held.def)}.${waits ? ` ${noWay(no.id)}` : ''}`);
   };
 
   // Turn the held piece (task 8.3, §15): only one that turns, and only once it is on the floor.
