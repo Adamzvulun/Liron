@@ -2,7 +2,7 @@
 
 **Status:** half done. The [plan](2026-12-21-full-check-plan.md) says how it works and what the numbers mean. The first half looked at the places no open pull request touched, on `dev` 489f0545; the rest follows as it lands. The numbers are the walkers' own: the second rating, the counts and the page for Adam come last.
 
-**Still to look at:** the front page, the square, the first visits, the Guidebook, the keeper's room by itself, the Market and the Wardrobe, the two journeys of a new player, `waymarrk.com` signed out.
+**Still to look at:** the Market and the Wardrobe, `waymarrk.com` signed out.
 
 **Never looked at here:** a real phone, a real screen reader, real high contrast on Windows.
 
@@ -162,6 +162,68 @@ On `dev` 02ddc701, by hand at 390x844, 320x568, 844x390 and 1280x800, 200% text 
 **Not looked at:** placing and saving on the roof; the wardrobe's failed save; ledger, trophies and Fellowship loading or failed; several friends at once; waving; a lost live connection; reduced motion; forced colors; turning the phone; real phones, Safari, a real screen reader, the real database.
 
 ![Your House: a note sent and a note that failed, the wardrobe on a phone on its side, a save that hangs, a friend's house that fails, the roof slow to read](2026-12-25-full-check/house.webp)
+
+## The keeper's room
+
+On `dev` ab299832, mostly at 390x844 and 1280x800, with much data, none, and calls that fail, are offline or never answer. No 4s, four 3s. It adds to what stands under Accounts above.
+
+| Screen | What happens | Severity |
+|---|---|---|
+| People, with many requests | The search and an opened player lie far below the requests: **[#1400](https://github.com/Adamzvulun/Liron/issues/1400)** | 3 |
+| Requests, Accept | A failure is said off the screen, a success not at all: **[#1400](https://github.com/Adamzvulun/Liron/issues/1400)** | 3 |
+| Anywhere, the browser's Back | Leaves the room, or Waymark; a half-written message goes too: **[#1400](https://github.com/Adamzvulun/Liron/issues/1400)** | 3 |
+| Tools, "Back to the start", "Unlock everything", "Put me here" | Overwrite the keeper's own progress for good; the question doesn't say so: **[#1400](https://github.com/Adamzvulun/Liron/issues/1400)** | 3 |
+| Reset, Post, "Unlock everything", no answer | No word, and other buttons then do nothing (each *once*, Accept twice) | 2 |
+| Message, Post or Clear offline or signed out | "Check the text and days"; a lost Post did post, so trying again posts twice | 2 |
+| "Unlock everything", offline | "Couldn't save morse: TypeError: Failed to fetch" | 2 |
+| An expired sign-in | Never named, with no way to sign in again from the room | 2 |
+| After Reset, Mark as fixed (*once*), Delete | The screen goes on showing what was there before | 2 |
+| "Put me here", and "Near a limit" on Home | What you pressed for shows far off the screen | 2 |
+| Tools, a message is live | The keeper can't see its text or end; Post replaces it unseen | 2 |
+| Give, too much gold or no reason | Nothing happens, nothing is said | 2 |
+| Home, only the numbers fail | "Needs you" goes too, though it loaded | 2 |
+| The door, the keeper check fails | "Lost?", with no Try again (may be on purpose) | 2 |
+| Home, five things under "Needs you", computer | Narrow columns | 1 |
+| Players, a long name, computer | Scrolls sideways for Level, Access and Last active | 1 |
+| 200% text on a phone; a phone on its side | Labels nearly touch; a thin window | 1 |
+| Errors | "Show stack" keeps its label when open; "Mark as fixed" has no way back | 1 |
+
+**Nothing found:** the way in, wrong and short codes, code setup, someone who isn't a keeper, tabs, charts, road tables, gifts (a double tap gave once), switching access, deleting's question, errors with long text, limits, services, practice, keyboard only.
+**The keeper's journey** (come in, see how things are, help one player, answer a request, check errors): works; it snagged at the 3s above.
+**Not looked at:** real phones, Safari, a screen reader, forced colors, reduced motion, turning the phone, the real database and a real code, two keepers at once, taking samples away, a log over 100 entries, a stack or a player's roads that fail to load.
+
+![The keeper's room: the search under the requests, a player's page, a failed and a good Accept, the question before unlocking, a message that failed offline, Home on a computer](2026-12-25-full-check/keeper.webp)
+
+## As a new player
+
+On `dev` ab299832, mostly at 390x844, then 320x568, 844x390, 1280x800, 200% text on some. No 4s, three 3s.
+
+| Screen | What happens | Severity |
+|---|---|---|
+| Square, progress failed or offline | The message is bare gold on the pale city, with no button: **[#1402](https://github.com/Adamzvulun/Liron/issues/1402)** | 3 |
+| Square, upright phone, a chest waiting | Nothing says so: **[#1403](https://github.com/Adamzvulun/Liron/issues/1403)** | 3 |
+| Koch result, failed or first pass | "Next: … learn U" starts the same run: **[#1404](https://github.com/Adamzvulun/Liron/issues/1404)** | 3 |
+| Both halls, 390, 200% text | The two rooms' tabs print over each other | 2 |
+| Arena | "Nobody wins or loses", yet "beat your score"; "with your friend code" means your friend's | 2 |
+| Copy run | The third key shows only "–"; "Skip one" is only heard | 2 |
+| Copy run, "← Tower hall" | Drops the run without a word (*once*; seen by an earlier walk too) | 2 |
+| Results | A contract paid by the round isn't mentioned (*once*) | 2 |
+| Arena and Notice Board, first visit, 200% text | The card's text stays small (*once* each) | 2 |
+| First Arabic card; a Morse contract | "/ʔ / aː/" and "Pass a Koch run at 90%" mean nothing to a newcomer | 2 |
+| Join, 200% zoom | The picture ends in a plain band | 1 |
+| Lesson start | "20 wpm" | 1 |
+| Chest opened | The boots' icon looks like the Settings gear (*once*) | 1 |
+
+**Nothing found:** the front page (FAQ, no JavaScript, slow line), signing in, joining with a good, expired or unchecked invite, the first page, Nour's welcome, tour and card, the square mid-road, with friends, goal done and loading, meeting a letter, the coffee corner, the Market with no gold, the Notice Board and its chest, the daily goal, Settings' top part, every Guidebook page read at 390, keyboard through welcome, tour, square and Guidebook.
+
+**The sweep:** these screens at 320, 390, sideways, 1280 and zoom, 155 pictures, none missing. One find by axe: a list on the Guidebook's page for Your House isn't built as one (1).
+
+**Journey 1, invite to first lesson done.** Signal Tower: invite, account, first page, lesson card, K, M, a run of about two minutes, result, hall, square. Snags: the "–" key and the gold button. Caravanserai: invite, account, first page, eight cards, 17 questions, result, hall, square. Snags: the sound signs, and a gold button to the next station after 12%.
+**Journey 2, a first full day** (from a player who had met K and M): next step, two runs, coffee corner, three contracts, chest, goal. Snags: the gold button, contracts paid without a word, no sign of the chest on the square.
+
+**Not looked at:** the other stations' first-visit cards; the Guidebook's ways in and out by tap; Settings' rows; 200% text on a phone for the square, Market and Guidebook; a level-up; whether the goal stays after a reload; real phones, Safari, a screen reader.
+
+![As a new player: the square that failed, upright and on its side, a chest nobody mentions, the result of a failed run, the run's keys, the Arena](2026-12-25-full-check/new-player.webp)
 
 ## Safari's engine
 
