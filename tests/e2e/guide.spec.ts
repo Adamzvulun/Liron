@@ -1283,7 +1283,7 @@ test('a level-up has the square to itself, and Nour waits for the next visit', a
   await expect(nour(page)).toHaveCount(0);
   // The next visit to the square is Nour's.
   await page.getByRole('navigation', { name: 'Places' }).getByRole('link').first().click();
-  await page.getByRole('link', { name: /Back to the square/ }).click();
+  await page.getByRole('link', { name: '← Square' }).click();
   await expect(nour(page).getByRole('status')).toHaveText(/The Notice Board has today’s quests/);
 });
 

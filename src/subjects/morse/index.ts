@@ -27,4 +27,5 @@ export const morse: SubjectInfo = {
   guidebook: () => import('./guide.ts').then((m) => m.chapter()),
   skills: ['receive', 'send', 'head-copy'],
   Hall: TowerHall,
+  hallPlaces: ['ground', 'lamp'],
 };
