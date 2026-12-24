@@ -533,7 +533,10 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
+  }
 
+  /* A long copy pushes the keys off from the ninth letter on, sooner than they need shrinking. */
+  .lesson:has(.lesson__run .lesson__pad > :nth-child(9)) {
     /* Once something is typed, the copy box keeps one height and shows its newest rows, whole.
        The empty box's words are left alone: at large text they need more. */
     .lesson__copied:not(:has(.lesson__hint)) {

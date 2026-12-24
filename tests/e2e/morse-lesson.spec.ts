@@ -91,7 +91,7 @@ test.describe('a Koch run with many letters, on a phone', () => {
   const all = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
   for (const [count, sizes] of [
     [41, PHONES],
-    [16, PHONES.slice(1)],
+    [16, PHONES],
   ] as const)
     for (const size of sizes)
       test(`${count} letters: the keys, a long copy, Skip and Delete are in view at ${size.width}x${size.height} (#1374)`, async ({
@@ -108,8 +108,8 @@ test.describe('a Koch run with many letters, on a phone', () => {
         await expect(page.locator('.lesson__pad .lesson__key')).toHaveCount(count);
         // Out of sight at most: a screen reader still gets the speeds.
         await expect(page.locator('.lesson__speed')).toBeVisible();
-        for (let i = 0; i < 25; i++) await page.keyboard.press('k');
-        await expect(page.getByTestId('copied')).toHaveText(/^K{25}$/);
+        for (let i = 0; i < 50; i++) await page.keyboard.press('k');
+        await expect(page.getByTestId('copied')).toHaveText(/^K{50}$/);
         expect(await hiddenKeys(page, ['.lesson__copied', '.lesson__aux'])).toEqual([]);
         // The newest letters show, and no row is cut in half.
         const cut = await page.getByTestId('copied').evaluate((box) => {
