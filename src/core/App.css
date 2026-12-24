@@ -45,7 +45,6 @@
 .city--pan .lobby__top .hud__purse {
   grid-area: purse;
   justify-content: space-between;
-  height: 40px;
   margin: 0;
   font-size: 14px;
 }
@@ -325,7 +324,7 @@
 }
 
 .city--pan .announce {
-  top: 94px;
+  top: 98px;
   left: 8px;
   right: 8px;
   translate: none;

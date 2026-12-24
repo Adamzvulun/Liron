@@ -63,18 +63,18 @@ Dark boards as approved (`wood.svg`, `wood-mid.svg` for the gear): the plate, th
 |---|---|---|
 | Edge | 16 px, 14 px from the top | 8 px, 4 px from the top |
 | Plate | 60 px high, at most 340 px wide | 44 px high, takes the room left |
-| Purse | 48 px | 44 px; upright its own row of 40 px, full width |
+| Purse | 48 px | 44 px; upright its own row of 44 px, full width |
 | Gear | 48 px | 44 px |
 | Text | 17 px, second line 15 px | 15 px, second line 13 px; purse upright 14 px |
 | Numbers | in full, with units | no units; from 10,000 up "12K", "999K", "1.2M"; "Done" |
 
 - **The plate gives way, nothing else does:** `flex: 0 1 auto; min-width: 0`, the name on one line with "…". The purse and the gear never shrink, so the gear is always whole (#1145).
 - Second line: the XP bar and "Level 3". The exact XP and the exact amounts stay in the labels read out.
-- **Upright, the picture runs behind the top** (the overlay is `position: absolute`), as in the approved phone picture. The purse and the message then can't change the square's size (#1130). The bar still can: a three-line step makes the picture about 4% smaller than a two-line one, so draw the bar's real line before the square shows, or keep its room. It also makes the picture larger than today: by 15 to 20% on tall phones and tablets, by 29 to 45% on short ones (measured at nine upright windows, with a short line in the bar).
+- **Upright, the picture runs behind the top** (the overlay has no box of its own, `display: contents`, and each part stands in the picture’s cell of the grid), as in the approved phone picture. The purse and the message then can't change the square's size (#1130). The bar still can: a three-line step makes the picture about 4% smaller than a two-line one, so draw the bar's real line before the square shows, or keep its room. It also makes the picture larger than today: by 15 to 20% on tall phones and tablets, by 29 to 45% on short ones (measured at nine upright windows, with a short line in the bar).
 
 ## 5. The keeper's message
 One place: **over the roofs, right under the top.** It is absolute, so nothing moves.
-- Computer: 82 px from the top, in the middle, at most 440 px wide. Upright: 94 px, full width less 16. Sideways: 52 px, at the right edge, 30vw.
+- Computer: 82 px from the top, in the middle, at most 440 px wide. Upright: 98 px, full width less 16. Sideways: 52 px, at the right edge, 30vw.
 - 15 px text, two lines (sideways three) and one 44 px button. If the text fits the button says **Close**. If not it says **More**, which opens it in full (`aria-expanded`, `max-height` to the bar, scrolls) and then says Close. A message can be 280 letters.
 
 ## 6. The dock
@@ -83,7 +83,7 @@ A 32 px badge over a 13 px name on one line, 62 px in all: **Tower, Khan, Quests
 ## 7. Three stops, upright
 Stops are the stage x in the middle of the view: **602** (house, Notice Board, Arena, tower), **970** (tower, Caravanserai, you and Nour) and **1600** (Market). CSS scroll snap, `proximity`, so dragging stays free. With reduced motion it jumps.
 
-It opens at 970 for a step in either hall, so the player is always in the first view, as in the approved picture. A step at the board or the house opens 602.
+It opens at 970 for a step in either hall, so the player is always in the first view, as in the approved picture. No step opens 602: both halls’ steps open at 970. Coming back from a place opens 970 again.
 
 #1012 has the Notice Board with the Caravanserai instead. Those two signs span 606 stage pixels, and the view is only 572 to 596 wide at 360 × 800, 390 × 844, 412 × 915 and 430 × 932. Where they do fit, Nour is cut off.
 

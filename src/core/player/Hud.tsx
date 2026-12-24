@@ -164,15 +164,19 @@ function Purse({
   };
   return (
     <div className="hud__purse wood-board" ref={purse}>
-      <span className="hud__chip" aria-label={`Gold: ${wallet?.gold ?? '…'}`}>
+      <span className="hud__chip" role="img" aria-label={`Gold: ${wallet?.gold ?? '…'}`}>
         <CoinIcon />
         <Amount value={gold} />
       </span>
-      <span className="hud__chip" aria-label={`Gems: ${wallet?.gems ?? '…'}`}>
+      <span className="hud__chip" role="img" aria-label={`Gems: ${wallet?.gems ?? '…'}`}>
         <GemIcon />
         <Amount value={gems} />
       </span>
-      <span className="hud__chip" aria-label={today ? `Streak: ${days}${held}` : 'Streak: …'}>
+      <span
+        className="hud__chip"
+        role="img"
+        aria-label={today ? `Streak: ${days}${held}` : 'Streak: …'}
+      >
         <FlameIcon lit={Boolean(today?.goalReached)} />
         {today ? (
           <>

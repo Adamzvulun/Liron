@@ -37,24 +37,28 @@ export function AnnouncementCard({
     void document.fonts.ready.then(fit);
     return () => watch.disconnect();
   }, [message, open]);
-  if (!message) return null;
   const more = long && !open;
+  // The status region stands, empty, before its words: one born with them is often not read out.
   return (
     <aside
-      className={`announce wood-board${open ? ' announce--open' : ''}`}
-      aria-label="A message from Waymark"
+      className={
+        message ? `announce wood-board${open ? ' announce--open' : ''}` : 'visually-hidden'
+      }
+      {...(message ? { 'aria-label': 'A message from Waymark' } : { role: 'none' })}
     >
       <p ref={text} className="announce__text" role="status">
-        {message.text}
+        {message?.text}
       </p>
-      <Button
-        kind="plain"
-        aria-expanded={long ? open : undefined}
-        onClick={more ? () => setOpen(true) : onClose}
-      >
-        {more ? 'More' : 'Close'}
-        <span className="visually-hidden"> message</span>
-      </Button>
+      {message && (
+        <Button
+          kind="plain"
+          aria-expanded={long ? open : undefined}
+          onClick={more ? () => setOpen(true) : onClose}
+        >
+          {more ? 'More' : 'Close'}
+          <span className="visually-hidden"> message</span>
+        </Button>
+      )}
     </aside>
   );
 }

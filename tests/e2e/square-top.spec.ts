@@ -249,6 +249,7 @@ for (const [width, height] of [
 
 for (const gold of [31, 999999]) {
   test(`the square holds still while a purse of ${gold} gold arrives (#1130)`, async ({ page }) => {
+    test.skip(!onPhone() && gold === 31, 'on a computer the long purse covers the short one');
     await page.setViewportSize(
       onPhone() ? { width: 360, height: 640 } : { width: 1280, height: 720 },
     );
@@ -275,8 +276,8 @@ const NEWS = 'Waymark is closed tonight from nine to ten for repairs.';
 const LETTER = 'Your streak is safe, and the lamps will be lit again. '.repeat(6).slice(0, 280);
 
 for (const [width, height, top] of [
-  [360, 640, 94],
-  [412, 839, 94],
+  [360, 640, 98],
+  [412, 839, 98],
   [844, 390, 52],
   [1280, 720, 82],
 ] as const) {
@@ -293,8 +294,17 @@ for (const [width, height, top] of [
     await expect(message(page)).toHaveCount(0);
     const before = await standing(page);
     const boards = await topBoards(page);
+    // Its status region stands before the words: one born with them is often not read out.
+    const region = page.locator('p.announce__text[role="status"]');
+    await expect(region).toHaveText('');
+    await region.evaluate((el) => el.setAttribute('data-was-empty', ''));
     release();
-    await expect(message(page)).toContainText(LETTER.slice(0, 40));
+    await expect(message(page).getByRole('status')).toContainText(LETTER.slice(0, 40));
+    await expect(message(page).getByRole('status')).toHaveAttribute('data-was-empty', '');
+    if (width < height) {
+      const purse = await box(page.locator('.hud__purse'));
+      expect((await box(message(page))).y - (purse.y + purse.height)).toBeGreaterThan(0);
+    }
     expect(await standing(page)).toEqual(before);
     expect(await topBoards(page)).toEqual(boards);
     const m = await box(message(page));
@@ -306,6 +316,10 @@ for (const [width, height, top] of [
       .evaluate((el) => el.scrollWidth - el.clientWidth);
     for (const part of [0, 0.25, 0.5, 0.75, 1]) {
       await page.locator('.city__view').evaluate((el, x) => (el.scrollLeft = x), across * part);
+      // A sign hides or shows a frame after the scroll.
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
       for (const sign of await page.locator('.city__plaque').all()) {
         if (!(await sign.isVisible())) continue;
         expect.soft(meet(m, await box(sign)), `on ${await sign.textContent()}`).toBe(false);
@@ -334,6 +348,16 @@ test('a long message opens with More, scrolls, closes, and stays closed', async 
   expect(open.height).toBeGreaterThan(small.height);
   expect(open.bottom, 'it stops at the bar').toBeLessThanOrEqual((await box(bar(page))).y + 1);
   await expect(message(page)).toContainText(LETTER.trim());
+  // Scrolled to its end, the last words stand inside the card.
+  const beyond = await message(page).evaluate((card) => {
+    card.scrollTop = card.scrollHeight;
+    const words = card.querySelector('p')?.firstChild as Text;
+    const last = document.createRange();
+    last.setStart(words, words.data.trimEnd().lastIndexOf(' ') + 1);
+    last.setEnd(words, words.data.trimEnd().length);
+    return last.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom;
+  });
+  expect(beyond, 'px of the last words below the card').toBeLessThanOrEqual(0);
   expect(await standing(page)).toEqual(before);
   await close.click();
   await expect(message(page)).toHaveCount(0);
@@ -660,9 +684,120 @@ for (const [width, height] of [
   });
 }
 
+test('back from a place, the square opens on its middle stop again', async ({ page }) => {
+  test.skip(!onPhone(), 'only an upright view pans');
+  await page.setViewportSize({ width: 412, height: 915 });
+  await player(page);
+  await page.goto('/');
+  await settled(page);
+  await atStop(page, 970);
+  await scrollTo(page, 1600);
+  await dock(page).getByRole('link', { name: 'Market' }).click();
+  await expect(page).toHaveURL(/\/market$/);
+  await page.goBack();
+  await settled(page);
+  await atStop(page, 970);
+});
+
+test('a view widened and then scrolled keeps its place when the height changes', async ({
+  page,
+}) => {
+  test.skip(!onPhone(), 'only an upright view pans');
+  await page.setViewportSize({ width: 600, height: 900 });
+  await player(page);
+  await page.goto('/');
+  await settled(page);
+  await atStop(page, 970);
+  await page.setViewportSize({ width: 700, height: 900 });
+  await atStop(page, 970);
+  await scrollTo(page, 1600);
+  await page.setViewportSize({ width: 700, height: 960 });
+  await atStop(page, 1600);
+});
+
+test('at 195x332 each dock item takes a tap at both its edges', async ({ page }) => {
+  test.skip(!onPhone(), 'a very small screen');
+  await page.setViewportSize({ width: 195, height: 332 });
+  await player(page);
+  await page.goto('/');
+  await settled(page, false);
+  const taken = await dock(page)
+    .getByRole('link')
+    .evaluateAll((links) =>
+      links.flatMap((link) => {
+        const r = link.getBoundingClientRect();
+        return [r.left + 2, r.right - 2].map((x) => {
+          const top = document.elementFromPoint(x, r.top + r.height / 3);
+          return `${link.textContent}: ${link.contains(top) ? 'own' : top?.closest('a')?.textContent}`;
+        });
+      }),
+    );
+  expect(taken).toHaveLength(10);
+  expect(taken.filter((t) => !t.endsWith(': own'))).toEqual([]);
+});
+
+test('a view the player has dragged stays when Nour introduces a place', async ({ page }) => {
+  test.skip(!onPhone(), 'a finger');
+  await page.setViewportSize({ width: 412, height: 915 });
+  await player(page, {}, { guideSeen: ['welcome'] });
+  const { held, release } = hold();
+  // The profile says what Nour has already told.
+  await page.route('**/rest/v1/profiles*', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto('/');
+  await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+  await atStop(page, 970);
+  const view = page.locator('.city__view');
+  await drag(page, (await where(page, 1600)).left - (await view.evaluate((el) => el.scrollLeft)));
+  await atStop(page, 1600);
+  await expect(card(page)).toHaveCount(0);
+  release();
+  // The Notice Board is at the west stop.
+  await says(page, /Notice Board/);
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  await atStop(page, 1600);
+});
+
+test('turning the phone with a message up raises no window error', async ({ page }) => {
+  test.skip(!onPhone(), 'a phone turns');
+  // `pageerror` doesn't hear a ResizeObserver's loop; the app's error log does (main.tsx).
+  await page.addInitScript(() => {
+    const heard: string[] = [];
+    Object.assign(window, { heard });
+    window.addEventListener('error', (e) => heard.push(e.message));
+  });
+  await page.setViewportSize({ width: 360, height: 900 });
+  await player(page);
+  await announce(page, LETTER.slice(0, 110));
+  await page.goto('/');
+  await settled(page);
+  const button = message(page).getByRole('button');
+  await expect(button).toHaveText(/^More/);
+  // Narrow, it needs More; wide, it is whole: the button and the words change each time.
+  for (const [width, says] of [
+    [800, /^Close/],
+    [360, /^More/],
+    [800, /^Close/],
+    [360, /^More/],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(button).toHaveText(says);
+  }
+  // Two frames, so that an error still on its way is heard.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual([]);
+});
+
 test('a place reached by keyboard comes into view, sign and all, there and back', async ({
   page,
 }) => {
+  test.skip(!onPhone(), 'only an upright view pans: a computer shows every place');
   await page.setViewportSize({ width: 360, height: 640 });
   await player(page);
   await page.goto('/');

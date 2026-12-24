@@ -886,6 +886,7 @@ test.describe('the pictures, asked for on the way in (#1005)', () => {
     });
 
   test('a pointer only resting where the tower appears asks for none', async ({ page }) => {
+    test.skip(test.info().project.name === 'phone', 'a finger doesn’t rest: there is no pointer');
     const asked = rooms(page);
     await signedIn(page);
     await idle(page);

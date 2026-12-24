@@ -1,6 +1,6 @@
 // The square's Next bar (#1010): the one thing to do now, and on a computer the whole Quests
 // list behind a button. A phone has the dock's Quests, which leads to the Notice Board.
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { SubjectInfo } from '../subject.ts';
 import { Button, ButtonLink } from '../ui/Button.tsx';
 import { PLACE_ICONS } from '../ui/icons.ts';
@@ -115,6 +115,24 @@ function Quests(props: {
     props.contracts,
     false,
   ).length;
+  // The list emptied (the roads failed) and its button is about to hide: close it, and hand
+  // its focus on to Reload.
+  const [shut, setShut] = useState(false);
+  if (!n && open) {
+    setOpen(false);
+    setShut(true);
+  }
+  if (n && shut) setShut(false);
+  useLayoutEffect(() => {
+    if (n) return;
+    const at = document.activeElement;
+    // Focus that was inside the panel has fallen to the page by now.
+    if (box.current?.contains(at) || (shut && at === document.body)) {
+      box.current?.parentElement
+        ?.querySelector<HTMLElement>('.square-next__again button, .hall-next__go')
+        ?.focus();
+    }
+  }, [n, shut]);
   useEffect(() => {
     if (!open) return;
     const key = (e: KeyboardEvent) => {
