@@ -110,7 +110,7 @@ test.describe('the way in', () => {
     await inRoom(page, COURT);
     await expect(signs(page)).toHaveCount(4);
     await expect(sign(page, 'The scribe’s table')).toHaveAccessibleName(
-      /Lesson 1 .*your next step/,
+      /Lesson 1\s.*your next step/,
     );
     await expect(sign(page, 'The slate')).toContainText('Write the letters you know');
     await expect(sign(page, 'The fountain')).toContainText('Listen: which letter?');
@@ -129,7 +129,7 @@ test.describe('the way in', () => {
     await expect(sign(page, 'Coffee corner')).toContainText('Phrases · At the door');
     await expect(sign(page, 'The storyteller')).toContainText('Read short words');
     await expect(sign(page, 'The innkeeper’s table')).toHaveAccessibleName(
-      /Opens at step 25 · The Innkeeper’s Table.*not open yet/,
+      /Opens at step 25\s· The Innkeeper’s Table.*not open yet/,
     );
     await expect(sign(page, 'The singer’s corner')).toHaveAccessibleName(
       /chapter 5.*not open yet/i,
@@ -286,7 +286,7 @@ test.describe('Go', () => {
 
 test.describe('a locked sign', () => {
   for (const [title, why] of [
-    ['The innkeeper’s table', /Opens at step 25 · The Innkeeper’s Table/],
+    ['The innkeeper’s table', /Opens at step 25\s· The Innkeeper’s Table/],
     ['The singer’s corner', /chapter 5/i],
   ] as const) {
     test(`${title} says what opens it, twice, and opens nothing`, async ({ page }) => {
@@ -482,7 +482,7 @@ test.describe('a trial or the finale waits', () => {
     await hall(page, atStep('stranger-at-the-gate'));
     await inRoom(page, COURT);
     await expect(signs(page)).toHaveCount(5);
-    await expect(sign(page, FINALE_SIGN)).toContainText(/Finale · Chapter \d+ · at the gate/);
+    await expect(sign(page, FINALE_SIGN)).toContainText(/Finale\s· Chapter\s\d+\s· at the gate/);
     await sign(page, FINALE_SIGN).click();
     await expect(page.getByRole('button', { name: 'Go to the gate' })).toBeVisible();
     await wayBack(page).click();
@@ -497,6 +497,8 @@ test.describe('a trial or the finale waits', () => {
   test('after the finale: its sign stays at the gate, the epilogue, the table', async ({
     page,
   }) => {
+    // With the road walked the evening's station goes by the day: a Wednesday's is the table.
+    await page.clock.setFixedTime(new Date('2026-12-23T12:00:00'));
     await hall(page, roadWalked());
     await inRoom(page, COMMON);
     await expect(page.getByText('Tonight: the table is never empty.')).toBeVisible();
@@ -515,7 +517,7 @@ test.describe('a trial or the finale waits', () => {
       'The top of the guild',
     );
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: /^Chapter \d+: The Stranger at the Gate$/ }).click();
+    await page.getByRole('button', { name: /^Chapter\s\d+: The Stranger at the Gate$/ }).click();
     const epilogue = finale.items.find((i) => i.type === 'finale')?.data.epilogue ?? '';
     await expect(page.getByRole('dialog')).toContainText(epilogue.slice(0, 25));
     await page.keyboard.press('Escape');
@@ -721,6 +723,9 @@ test.describe('accessibility of the two rooms', () => {
 
   async function problems(page: Page) {
     await page.waitForLoadState('networkidle');
+    // A panel fades in: axe measures what the player reads, not a frame halfway there.
+    for (const panel of await page.locator('.dialog').all())
+      await expect(panel).toHaveCSS('opacity', '1');
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();

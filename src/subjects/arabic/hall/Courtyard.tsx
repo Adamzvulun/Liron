@@ -325,7 +325,7 @@ export function Courtyard({
     <>
       {firstVisit}
       <HallFrame
-        color="var(--guild-arabic)"
+        color="var(--guild-arabic-ink)"
         rooms={rooms}
         room={room ?? roomOf(nowDoor) ?? 'court'}
         onRoom={(id) => onRoom(id as RoomId)}
