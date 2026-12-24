@@ -1515,7 +1515,15 @@ test.describe('Nour’s meeting card', () => {
             [740, 300],
             [667, 320],
           ]
-        : [[1280, 720]];
+        : [
+            [1280, 720],
+            [1280, 560],
+            [1280, 520],
+            [1093, 510],
+            [1280, 640],
+            [1920, 780],
+            [1093, 720],
+          ];
     // Still, so the ring is measured at one size.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });

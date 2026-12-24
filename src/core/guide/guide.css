@@ -108,13 +108,10 @@
   grid-area: 3 / 1 / auto / -1;
 }
 
+/* A button moves down a row, or wraps its words, before it spills. */
 .guide.guide--meet .guide__buttons {
   grid-area: 4 / 1 / auto / -1;
   margin-top: 8px;
-}
-
-/* A button moves down a row, or wraps its words, before it spills. */
-.guide.guide--meet .guide__buttons {
   flex-wrap: wrap;
   padding: 0 5px 5px; /* room for the focus ring: a scrolling card clips at its edge */
 }
@@ -146,32 +143,36 @@
   }
 }
 
-/* A low window: a smaller portrait and the buttons beside the words, so no sign is covered. */
-.city--short .guide.guide--meet {
-  top: 4px;
-  width: min(760px, 100% - 16px);
-  padding: 0;
-  border-width: 8px;
-  max-height: calc(100dvh - 8px);
-}
+/* A sideways phone, or a computer window where the tall card would lie on Nour's ring or a sign
+   (a wide one shows the signs higher): a smaller portrait, the buttons beside the words. In em,
+   so it follows the browser's text size. */
+@media (max-height: 500px), (max-height: 44em), (min-aspect-ratio: 9/5) and (max-height: 50em) {
+  .city:not(.city--pan) .guide.guide--meet {
+    top: 4px;
+    width: min(760px, 100% - 16px);
+    padding: 0;
+    border-width: 8px;
+    max-height: calc(100dvh - 8px);
+  }
 
-.city--short .guide.guide--meet .guide__face {
-  width: 72px;
-  height: 72px;
-}
+  .city:not(.city--pan) .guide.guide--meet .guide__face {
+    width: 72px;
+    height: 72px;
+  }
 
-.city--short .guide.guide--meet .guide__text {
-  grid-area: 3 / 1;
-  font-size: var(--text-sm);
-  line-height: 1.25;
-}
+  .city:not(.city--pan) .guide.guide--meet .guide__text {
+    grid-area: 3 / 1;
+    font-size: var(--text-sm);
+    line-height: 1.25;
+  }
 
-/* One over the other, so the words get the width. */
-.city--short .guide.guide--meet .guide__buttons {
-  grid-area: 1 / 2 / span 3 / auto;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 0;
+  /* One over the other, so the words get the width. */
+  .city:not(.city--pan) .guide.guide--meet .guide__buttons {
+    grid-area: 1 / 2 / span 3 / auto;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 0;
+  }
 }
 
 /* What a line points at: a thick lamplit ring with a dark edge, so it reads on any ground and
