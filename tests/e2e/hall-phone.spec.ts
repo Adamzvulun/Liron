@@ -137,6 +137,9 @@ const UPRIGHT = [
   [390, 844],
   [412, 839],
   [360, 640],
+  // Low and wide, where the bar comes nearest the lowest tags: seen with three lines in it.
+  [412, 560],
+  [430, 570],
 ] as const;
 /** Where the shelf takes over (check 5): the third number is the browser's text size, 16 usual. */
 const SHELF = [
@@ -423,6 +426,16 @@ async function tapTag(page: Page, button: Locator) {
   return !!b;
 }
 
+/** The longest next step a bar holds: words are added until it takes three lines. */
+const threeLines = (page: Page) =>
+  page.locator('.hall-next__line').evaluate((line) => {
+    const rows = () =>
+      Math.round(
+        line.getBoundingClientRect().height / parseFloat(getComputedStyle(line).lineHeight),
+      );
+    while (rows() < 3) line.textContent += ' and on';
+  });
+
 async function tapThing(page: Page, title: string) {
   const thing = thingOn(await look(page), title);
   if (!thing) return false;
@@ -445,7 +458,58 @@ const onPhoneOnly = () =>
 
 // ---------------------------------------------------------------- the checks
 
-test('check 1: the room fills the screen, every tag whole and clear, on five phones', async ({
+test('check 10: a change of layout keeps the focus and the picture', async ({ page }) => {
+  onPhoneOnly();
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 664 });
+  const text = await textSizer(page);
+  await text(16);
+  await enter(page, 'Common room', null);
+  const spot = page.locator('[data-station="innkeeper"]');
+  const picture = page.locator('.hall-room img').first();
+  const shelf = page.locator('.hall-shelf');
+  await picture.evaluate((img) => (img.dataset.kept = 'yes'));
+  await spot.focus();
+
+  // Tags to shelf and back, then shelf to sideways.
+  for (const [px, width, height, shelved] of [
+    [24, 390, 664, 1],
+    [16, 390, 664, 0],
+    [24, 390, 664, 1],
+    [16, 664, 390, 0],
+  ] as const) {
+    await text(px);
+    // A pixel more first: the new text size is taken up with a change of the window.
+    await size(page, width, height + 1);
+    await size(page, width, height);
+    const at = `${width}x${height}, text ${px}px`;
+    await expect(shelf, at).toHaveCount(shelved);
+    await expect(spot, at).toBeFocused();
+    await expect(picture, at).toHaveAttribute('data-kept', 'yes');
+  }
+
+  // A locked station's panel, open across the change, still closes onto its station.
+  await size(page, 390, 664);
+  await spot.press('Enter');
+  const panel = page.getByRole('dialog');
+  await expect(panel).toBeVisible();
+  await text(24);
+  await size(page, 390, 665);
+  await expect(shelf).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(spot).toBeFocused();
+});
+
+test('the hall’s figure wears the player’s own look', async ({ page }) => {
+  onPhoneOnly();
+  await page.setViewportSize({ width: 390, height: 664 });
+  await enter(page, 'Courtyard', null, LESSON_ROWS, { avatar: { skin: 'ebony' } });
+  // Ebony's light tone (avatar/looks.ts); the usual figure is sand.
+  expect((await page.getByLabel('Your character').innerHTML()).toLowerCase()).toContain('#7e5238');
+});
+
+test('check 1: the room fills the screen, every tag whole and clear, on seven phones', async ({
   page,
 }) => {
   onPhoneOnly();
@@ -457,13 +521,14 @@ test('check 1: the room fills the screen, every tag whole and clear, on five pho
         await enter(page, room, state, WORD_ROWS);
         for (const [width, height] of UPRIGHT) {
           await size(page, width, height);
+          if (height <= 570 && width > 400) await threeLines(page);
           const at = `${room}, ${who}, ${width}x${height}`;
           const seen = await look(page);
           const bad = (fault: string) => found.add(at, fault);
           const onScreen = (b: Box) =>
             b.l >= -0.5 && b.t >= -0.5 && b.r <= width + 0.5 && b.b <= height + 0.5;
           if (seen.high > height || seen.wide > width || seen.scrolls.length) bad('it scrolls');
-          if (seen.open < 70) bad(`${room}: under 70% of the screen is open room`);
+          if (seen.open < 70) bad(`${room}: under 70% of the screen is open room (${seen.open}%)`);
           if (seen.shelf) bad('the shelf is out where the tags fit');
           if (seen.bars.length < 4) bad('a bar is missing');
           const top = seen.bars.slice(0, 3).map((b) => middle(b.box)[1]);
@@ -871,9 +936,11 @@ test('check 6: the first-visit card stands in the next step’s place, over no t
     ['inn', 'The Caravanserai', 'Courtyard'],
     ['tower', 'The Signal Tower', 'Ground floor'],
   ] as const)
+    // The last is the shelf, where the card has no foot of a picture to lie over.
     for (const [width, height] of [
       [375, 553],
       [390, 664],
+      [320, 568],
     ] as const) {
       const at = `${room}, ${width}x${height}`;
       await page.setViewportSize({ width, height });
@@ -893,7 +960,16 @@ test('check 6: the first-visit card stands in the next step’s place, over no t
       if (c.l < 0 || c.r > width || c.b > height || c.t < height / 2)
         bad('the card is not whole in the next step’s place');
       if (seen.high > height) bad('it scrolls');
+      // The innkeeper signs his card; the Tower's has no speaker.
+      for (const who of await card.locator('.first-visit__who').all()) {
+        const name = await who.boundingBox();
+        if (!name || name.y < c.t || name.y + name.height > c.b) bad('the speaker is off the card');
+      }
       for (const s of seen.stations) {
+        if (s.onShelf) {
+          if (overlap(c, s.box)) bad(`the card covers ${s.title}`);
+          continue;
+        }
         const thing = thingOn(seen, s.title);
         if (!s.tag) bad(`${s.title}: no name tag`);
         else if (overlap(c, s.tag.box)) bad(`the card covers ${s.title}’s tag`);

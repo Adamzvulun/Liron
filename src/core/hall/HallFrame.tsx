@@ -2,6 +2,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -85,9 +86,7 @@ const rem = (px: number) => `${px / 18}rem`;
 
 const SIGN_VARS = {
   '--sign-wide': rem(SIGN.wide.width),
-  '--sign-phone': rem(SIGN.phone.width),
   '--gap-wide': rem(SIGN.wide.gap),
-  '--gap-phone': rem(SIGN.phone.gap),
   '--sign-badge': rem(SIGN.badge),
   '--sign-board': rem(SIGN.board),
   '--sign-edge': `${SIGN.edge}px`,
@@ -167,6 +166,25 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
     if (isLost(document.activeElement))
       moveFocus(document.querySelector(`[data-station="${from}"]`) ?? screenSpot());
   }, [from]);
+  // A station redrawn as another element (tags ↔ shelf) would take the focus with it: it is noted
+  // as it goes, and its new button gets it.
+  const kept = useRef<string>(undefined);
+  const keep = (spot: string) => (el: HTMLButtonElement | null) => () => {
+    if (el && el === document.activeElement) kept.current = spot;
+  };
+  useLayoutEffect(() => {
+    const spot = kept.current;
+    kept.current = undefined;
+    if (spot && isLost(document.activeElement))
+      moveFocus(document.querySelector(`[data-station="${spot}"]`));
+  });
+  // A locked station's panel may close onto another drawing of the room. This runs after the
+  // dialog's own way back, which then found no opener.
+  const asked = typeof panel === 'object' ? panel?.id : undefined;
+  useEffect(() => {
+    if (!asked) return;
+    return () => moveFocus(document.querySelector(`[data-station="${asked}"]`));
+  }, [asked]);
   // The story opens by itself (#1009): decided once per visit, when the profile says whether
   // Nour's card is due, and never over something the player pressed while it was on its way.
   const userId = useGuide()?.userId;
@@ -264,7 +282,8 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
           <path d="M5 2h2.4v20H5zM7.4 4l12 4.5-12 5z" />
         </svg>
         <span className="visually-hidden">Your rank: </span>
-        <span className="hall-frame__rank-name">{rank.name}</span>
+        {/* A phone's rank is its flag (#1295): the name is still read out. */}
+        <span className={phone ? 'visually-hidden' : 'hall-frame__rank-name'}>{rank.name}</span>
       </Button>
     </div>
   );
@@ -275,14 +294,13 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
   } as const;
   const scene = (
     <div
-      key="room"
-      {...(shelf ? {} : tabPanel)}
+      {...(!shelf && tabPanel)}
       className="hall-room"
       style={
         {
           '--wide-ratio': wide.width / wide.height,
           '--tall-ratio': tall.width / tall.height,
-          ...(shelf && { '--you-y': youSpot(here.place).y }),
+          ...(phone && { '--you-y': youSpot(here.place).y }),
         } as CSSProperties
       }
     >
@@ -295,6 +313,7 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
           return (
             <StationSign
               key={spot}
+              ref={keep(spot)}
               spot={spot}
               {...sign}
               tag={phone}
@@ -306,27 +325,29 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
         })}
     </div>
   );
-  const picture = shelf ? (
-    <div key="room" {...tabPanel} className="hall-shelved">
+  // One element whatever the layout, so a change of it keeps the picture and the focus.
+  const picture = (
+    <div key="room" {...(shelf && tabPanel)} className={shelf ? 'hall-shelved' : 'hall-stage'}>
       {scene}
-      <div className="hall-shelf wood-board">
-        {here.stations.map((station) => {
-          const { id: spot, ...sign } = station;
-          return (
-            <ShelfStation
-              key={spot}
-              spot={spot}
-              {...sign}
-              note={tied(sign.note)}
-              picture={thumb(here.place, spot)}
-              onLocked={() => setPanel(station)}
-            />
-          );
-        })}
-      </div>
+      {shelf && (
+        <div className="hall-shelf wood-board">
+          {here.stations.map((station) => {
+            const { id: spot, ...sign } = station;
+            return (
+              <ShelfStation
+                key={spot}
+                ref={keep(spot)}
+                spot={spot}
+                {...sign}
+                note={tied(sign.note)}
+                picture={thumb(here.place, spot)}
+                onLocked={() => setPanel(station)}
+              />
+            );
+          })}
+        </div>
+      )}
     </div>
-  ) : (
-    scene
   );
   const bar = next && (
     <NextBar

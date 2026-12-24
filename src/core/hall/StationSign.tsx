@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactNode, Ref } from 'react';
 import { LockIcon } from '../player/icons.tsx';
 import { Button } from '../ui/Button.tsx';
 
@@ -31,7 +31,9 @@ export function StationSign({
   style,
   spot,
   tag,
+  ref,
 }: Omit<HallStation, 'id'> & {
+  ref?: Ref<HTMLButtonElement>;
   /** The station's id, for the way back to find. */
   spot?: string;
   style?: CSSProperties;
@@ -44,6 +46,7 @@ export function StationSign({
       kind="quiet"
       className={`hall-spot hall-sign${locked ? ' is-locked' : next ? ' is-next' : ''}`}
       style={style}
+      ref={ref}
       data-station={spot}
       onClick={locked ? onLocked : onOpen}
     >
@@ -75,7 +78,9 @@ export function ShelfStation({
   next,
   spot,
   picture,
+  ref,
 }: Omit<HallStation, 'id'> & {
+  ref?: Ref<HTMLButtonElement>;
   spot: string;
   onLocked: () => void;
   /** Its piece of the room's picture; without one, its drawing. */
@@ -85,6 +90,7 @@ export function ShelfStation({
     <Button
       kind="quiet"
       className={`hall-thing${locked ? ' is-locked' : next ? ' is-next' : ''}`}
+      ref={ref}
       data-station={spot}
       onClick={locked ? onLocked : onOpen}
     >

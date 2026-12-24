@@ -13,6 +13,8 @@ const SCREENS = [
   [412, 839],
   [1280, 720],
 ] as const;
+/** Where signs stand: an upright phone has tags on its things instead (hall-phone.spec.ts). */
+const SIGNED = [[1280, 720]] as const;
 const LESSONS = questline.items[0]?.data.lessons ?? 0;
 const MILESTONES = Array.from({ length: LESSONS }, (_, i) => `milestone${i + 1}`);
 // `gate` and `trial` are where a trial's or the finale's sign hangs, only while one waits.
@@ -44,7 +46,7 @@ it.each(['court', 'common'] as const)(
 );
 
 const signs = (place: keyof typeof ROOMS, width: number, height: number): Box[] =>
-  ROOMS[place].map((name) => ({ name, ...signBox(place, name, width, height) }));
+  width < 600 ? [] : ROOMS[place].map((name) => ({ name, ...signBox(place, name, width, height) }));
 
 type RoomId = keyof typeof ROOMS;
 
@@ -60,7 +62,7 @@ function things(place: RoomId, width: number, height: number): Box[] {
   );
 }
 
-describe.each([...SCREENS, [1920, 1080] as const])(
+describe.each([...SIGNED, [1920, 1080] as const])(
   'what the signs of the Caravanserai cover at %i × %i',
   (width, height) => {
     it.each(['court', 'common'] as const)('%s: no more than a sliver of another’s', (place) => {
@@ -76,13 +78,16 @@ describe.each([...SCREENS, [1920, 1080] as const])(
   },
 );
 
-describe.each(SCREENS)('the Caravanserai at %i × %i', (width, height) => {
+describe.each(SIGNED)('the Caravanserai’s signs at %i × %i', (width, height) => {
   it.each(['court', 'common'] as const)('%s: every sign is free and can be seen', (place) => {
     const boxes = signs(place, width, height);
+    expect(boxes).toHaveLength(ROOMS[place].length);
     expect(clashes(boxes, boxes)).toEqual([]);
     expect(outside(boxes, width, height)).toEqual([]);
   });
+});
 
+describe.each(SCREENS)('the Caravanserai at %i × %i', (width, height) => {
   it('no milestone is under a sign, on a station or on another one', () => {
     const all = things('court', width, height);
     const milestones = MILESTONES.map((name) => all.find((t) => t.name === name) as Box);

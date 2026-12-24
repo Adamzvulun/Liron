@@ -385,11 +385,6 @@ button.hall-sign:active {
 }
 
 @media (max-width: 599px) {
-  .hall-frame {
-    --sign-width: min(var(--sign-phone), 50vw - 8px);
-    --sign-gap: var(--gap-phone);
-  }
-
   .hall-frame__top {
     top: 8px;
     right: 8px;
@@ -575,21 +570,12 @@ button.hall-sign:active {
   flex: none;
 }
 
-/* The rank is its flag; the name is still read out. */
+/* The rank is its flag. */
 .hall-frame--phone .btn.hall-frame__rank {
   justify-content: center;
   min-width: 46px;
   min-height: 46px;
   padding: 0;
-}
-
-.hall-frame--phone .hall-frame__rank-name {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 
 .hall-frame--phone .hall-next {
@@ -616,6 +602,16 @@ button.hall-sign:active {
   padding-inline: 14px;
 }
 
+/* Low and wide (412 × 560), a long next step would reach your feet: the picture goes up as far as
+   the bar's most, 106 px (clearArea()), needs. The shelf has its own shift, below. */
+.hall-frame--phone .hall-room > * {
+  --shift: min(0px, 50cqh - 112px - max(var(--you-y) - 0.5, 0.195) * var(--stage) / var(--ratio));
+}
+
+.hall-frame--phone .hall-room > .place-picture img {
+  top: calc(50% - var(--stage) / var(--ratio) / 2 + var(--shift));
+}
+
 .hall-you {
   position: absolute;
   left: calc(50cqw + (var(--x) - 0.5) * var(--stage));
@@ -636,7 +632,7 @@ button.hall-sign:active {
   --cx: calc((var(--x1) + var(--x2)) / 2);
   justify-content: flex-end;
   left: var(--x1);
-  top: calc(50cqh + (var(--t) - 0.5) * var(--stage) / var(--ratio));
+  top: calc(50cqh + (var(--t) - 0.5) * var(--stage) / var(--ratio) + var(--shift, 0px));
   width: calc(var(--x2) - var(--x1));
   height: auto;
   min-height: max(44px, (var(--b) - var(--t)) * var(--stage) / var(--ratio) + 1.2rem);
@@ -668,7 +664,6 @@ button.hall-sign:active {
   font-weight: 800;
   line-height: 1.15;
   overflow-wrap: normal;
-  text-wrap: balance;
 }
 
 .hall-frame--phone .hall-tag > svg {
@@ -697,6 +692,11 @@ button.hall-sign:active {
   margin-right: 4px;
   border-block: 5px solid transparent;
   border-left: 7px solid currentColor;
+}
+
+/* The room's wrapper is a box only with the shelf in it. */
+.hall-stage {
+  display: contents;
 }
 
 /* The shelf (SHELF in layout.ts): the room above, the stations under it, then the next step. A
@@ -846,14 +846,6 @@ button.hall-sign:active {
   text-decoration: underline 2px;
 }
 
-/* The ring is on the tag, where it shows: the button is the whole thing. */
-.hall-frame--phone button.hall-sign:focus-visible .hall-tag,
-.hall-thing:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 3px var(--cream-pale);
-}
-
 /* The first-visit card stands in the next step's place, compact, until it is closed. */
 .place-screen:has(> .first-visit) > .hall-frame--phone:not(.hall-frame--shelf) .hall-next {
   visibility: hidden;
@@ -867,33 +859,55 @@ button.hall-sign:active {
   column-gap: 8px;
 }
 
-.place-screen:has(> .hall-frame--phone:not(.hall-frame--shelf))
-  > .first-visit
-  :is(.first-visit__text, .first-visit__who) {
+.place-screen:has(> .hall-frame--phone) > .first-visit :is(.first-visit__text, .first-visit__who) {
   font-size: var(--text-sm);
   line-height: 1.2;
 }
 
-.place-screen:has(> .hall-frame--phone:not(.hall-frame--shelf)) > .first-visit .first-visit__title {
+.place-screen:has(> .hall-frame--phone) > .first-visit .first-visit__title {
   margin: 0;
   font-size: var(--text-md);
 }
 
-.place-screen:has(> .hall-frame--phone:not(.hall-frame--shelf)) > .first-visit .first-visit__who {
+.place-screen:has(> .hall-frame--phone) > .first-visit .first-visit__who {
   position: absolute;
   top: 6px;
   right: 6px;
   margin: 0;
 }
 
-.place-screen:has(> .hall-frame--phone:not(.hall-frame--shelf)) > .first-visit .first-visit__done {
+.place-screen:has(> .hall-frame--phone) > .first-visit .first-visit__done {
   grid-row: 2;
 }
 
-.place-screen:has(> .hall-frame--shelf) > .first-visit {
-  position: static;
+/* The shelf is a page with no foot to lie over: the card takes the next step's room, under it,
+   and the picture gives what else the card needs. */
+.place-screen:has(> .first-visit):has(> .hall-frame--shelf) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.place-screen:has(> .first-visit) > .hall-frame--shelf {
+  flex: 1 0 auto;
+  min-height: 0;
+}
+
+.place-screen:has(> .first-visit) > .hall-frame--shelf .hall-next {
+  display: none;
+}
+
+.place-screen:has(> .first-visit) > .hall-frame--shelf .hall-room {
+  min-height: 20dvh;
+}
+
+.place-screen:has(> .first-visit):has(> .hall-frame--shelf) > .first-visit {
+  /* In the page, and still what holds the speaker's name in its corner. */
+  position: relative;
+  inset: auto;
+  order: 1;
   translate: none;
-  margin: 8px auto 0;
+  margin: 0 auto 6px;
 }
 
 @media (forced-colors: active) {

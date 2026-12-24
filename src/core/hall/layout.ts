@@ -7,10 +7,8 @@ import type { PlaceId } from '../places/pictures.ts';
  * numbers from here and repeats the arithmetic, so a test of these boxes is a test of the screen.
  */
 export const SIGN = {
-  /** 600 px wide and up, and below that where not an upright phone (PHONE). `gap` is from the
-   *  station's point down to the board. */
+  /** `gap` is from the station's point down to the board. An upright phone (PHONE) has no signs. */
   wide: { width: 230, gap: 34 },
-  phone: { width: 168, gap: 20 },
   /** The round badge over the board. */
   badge: 38,
   /** The board with both lines. */
@@ -26,13 +24,13 @@ export const SIGN = {
 /**
  * What the frame's bars cover, measured from the screen's top and bottom: no sign, lamp or other
  * thing to see belongs there. Measured with a next step of about 80 characters; the bar grows with
- * its words, so a longer one covers more. Under 360 px wide it takes a line more (hall-frame.spec.ts).
+ * its words, so a longer one covers more.
  */
 export function clearArea(width: number) {
   if (width >= 600) return { top: 76, bottom: 104 };
   // An upright phone has one row on top and a bar of up to three lines (#1295, measured at
   // 360 wide). Under 360 wide it has the shelf, not this picture.
-  return { top: 52, bottom: width < 360 ? 142 : 106 };
+  return { top: 52, bottom: 106 };
 }
 
 /**
@@ -87,12 +85,29 @@ interface Picture {
   width: number;
   height: number;
   stations: Record<string, number[]>;
-  /** A tall picture's drawn things, and the area to tap where that differs: left, top, right, bottom. */
+  /** A tall picture's drawn things: left, top, right, bottom. */
   boxes?: Record<string, number[]>;
-  taps?: Record<string, number[]>;
-  /** Where your own figure's feet stand. */
-  you?: number[];
 }
+
+/**
+ * A phone's room (#1295), in the tall picture's px: where your figure's feet stand, and the area to
+ * tap where that isn't the thing's box (a name borrows another box's). Set by hand, so here:
+ * art/draw.py rewrites a place's whole entry in places.json.
+ */
+const BY_HAND: Partial<Record<PlaceId, { you: Point; taps?: Record<string, number[] | string> }>> =
+  {
+    court: {
+      you: [398, 1186],
+      taps: {
+        fountain: [575, 561, 777, 784],
+        gate: [289, 418, 491, 660],
+        slate: [70, 579, 206, 774],
+      },
+    },
+    common: { you: [398, 1112] },
+    ground: { you: [370, 1086], taps: { gate: 'gateway' } },
+    lamp: { you: [330, 1190] },
+  };
 
 /** The two pictures a place is drawn as; one without a tall one uses its wide one everywhere. */
 export function shapes(place: PlaceId) {
@@ -121,12 +136,10 @@ export function onScreen(place: PlaceId, name: string, width: number, height: nu
 
 /** The box a station's sign takes on a screen, badge included. */
 export function signBox(place: PlaceId, station: string, width: number, height: number) {
-  const size = width < 600 ? SIGN.phone : SIGN.wide;
+  const size = SIGN.wide;
   const at = onScreen(place, station, width, height);
-  // Two side by side on any phone.
   let wide: number = size.width;
-  if (width < 600) wide = Math.min(wide, width / 2 - 8);
-  else if (height < width) {
+  if (height < width) {
     const picture = shapes(place).wide;
     const stage = stageWidth(picture.width / picture.height, width, height);
     wide = Math.min(wide, SIGN.ofStage * stage, SIGN.ofScreen * width);
@@ -154,7 +167,8 @@ export function spotStyle(place: PlaceId, name: string): CSSProperties {
 /** A station's thing in the tall picture, in its px. One without a drawn thing is its point. */
 function thing(place: PlaceId, station: string): [number, number, number, number] {
   const { tall } = shapes(place);
-  const box = tall.taps?.[station] ?? tall.boxes?.[station];
+  const tap = BY_HAND[place]?.taps?.[station] ?? station;
+  const box = typeof tap === 'string' ? tall.boxes?.[tap] : tap;
   if (box) return box as [number, number, number, number];
   const [x, y] = share(place, tall, station);
   return [x * tall.width, y * tall.height, x * tall.width, y * tall.height];
@@ -178,7 +192,7 @@ const YOU_TALL = 196;
 /** Where your figure stands in a phone's room, and how big, as shares of the picture's width. */
 export function youSpot(place: PlaceId) {
   const { tall } = shapes(place);
-  const [x = tall.width / 2, y = tall.height * 0.7] = tall.you ?? [];
+  const [x, y] = BY_HAND[place]?.you ?? [tall.width / 2, tall.height * 0.7];
   return { x: x / tall.width, y: y / tall.height, tall: YOU_TALL / tall.width };
 }
 

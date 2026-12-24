@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { nextTab } from '../admin/gate.ts';
 import { HallFrame, type HallFrameProps } from './HallFrame.tsx';
 import { clearArea, crop, onScreen, signBox, stageWidth, thingStyle, youSpot } from './layout.ts';
-import { StationSign } from './StationSign.tsx';
+import { ShelfStation, StationSign } from './StationSign.tsx';
 
 const station = (id: string, more = {}) => ({
   id,
@@ -105,6 +105,21 @@ describe('the hall’s frame (#1002)', () => {
   });
 });
 
+describe('a station on the shelf (#1295)', () => {
+  const named = (more = {}) =>
+    buttons(
+      renderToStaticMarkup(
+        <ShelfStation {...station('well', more)} spot="well" picture={{}} onLocked={() => {}} />,
+      ),
+    )[0];
+
+  it('says its second line and where the next step is', () => {
+    expect(named()).toBe('The well. About the well');
+    expect(named({ next: true })).toBe('The well. About the well, your next step');
+    expect(named({ locked: true })).toBe('The well. About the well, not open yet');
+  });
+});
+
 describe('where the signs stand (#1002)', () => {
   it('follows the picture as it covers the screen', () => {
     // 1280 × 720 is the wide picture's own shape: two thirds of each number in places.json.
@@ -137,15 +152,14 @@ describe('where the signs stand (#1002)', () => {
   });
 
   it('keeps a sign on the screen', () => {
-    const box = signBox('court', 'scribe', 360, 640);
+    // The narrowest screen with signs; a phone has tags.
+    const box = signBox('court', 'scribe', 600, 900);
     expect(box.x).toBeGreaterThanOrEqual(5);
-    expect(signBox('court', 'well', 360, 640).x + box.width).toBeLessThanOrEqual(355);
+    expect(signBox('court', 'well', 600, 900).x + box.width).toBeLessThanOrEqual(595);
   });
 
   it.each([
-    [320, 640],
-    [360, 640],
-    [412, 839],
+    [600, 900],
     [1280, 720],
   ])('has the courtyard’s signs apart at %i × %i', (w, h) => {
     const boxes = ['scribe', 'slate', 'fountain', 'well'].map((s) => signBox('court', s, w, h));

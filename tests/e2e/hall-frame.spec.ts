@@ -362,6 +362,7 @@ test('with the web fonts blocked, the bars still keep clear', async ({ page }) =
   const ours = await measure();
   await page.route(/\.woff2?$/, (route) => route.abort());
   for (const [width, height] of [
+    [320, 640],
     [360, 640],
     [412, 839],
     [1280, 720],
@@ -376,6 +377,8 @@ test('with the web fonts blocked, the bars still keep clear', async ({ page }) =
       );
       if (width === 1280) expect((await measure()) / ours).toBeLessThan(1.06);
       expect(await collisions(page), `${width} ${only}`).toEqual([]);
+      // The shelf is a page of its own: its bar stands under the stations, not over the picture.
+      if (await page.locator('.hall-frame--shelf').count()) continue;
       const bar = await page.locator('.hall-next').boundingBox();
       const bottom = await page.evaluate(
         (w) => (window as unknown as { clearArea: typeof ClearArea }).clearArea(w).bottom,
