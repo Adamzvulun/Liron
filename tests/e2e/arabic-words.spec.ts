@@ -280,10 +280,7 @@ test.describe('Arabic word lessons (#160)', () => {
     await expect(
       page.getByRole('button', { name: 'Chapter 2: The Carter’s Greeting' }),
     ).toBeVisible();
-    await page
-      .getByRole('tabpanel')
-      .getByRole('button', { name: /^The Carter’s Roll Call/ })
-      .click();
+    await openStation(page, 'Common room', /^The Carter’s Roll Call/);
     await page.getByRole('button', { name: 'Begin the trial' }).click();
 
     // The trial asks one question a chapter word (8 in the fake deck), answered with the first
