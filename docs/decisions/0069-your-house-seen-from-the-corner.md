@@ -47,3 +47,6 @@ View 2, drawn with a.
 - **Every wearable needs a back view and a three-quarter front**, 49 in all. It is the largest part of the work and can be split by kind.
 - The wardrobe's mirror and friends' cards keep today's front view.
 - Taking it back before release is reverting its PRs. After release, a room using the new squares would not fit the old one, so the wider limits must stay.
+
+## Amendment (2026-12-24, #1029)
+The corner view is the only view, at home and on a visit, and an old `?view=corner` link opens the same. The live link no longer sends a seated friend’s point on a picture: it sends the seat’s square and the way faced (`q`, `f`), and a point from an older tab (`s`) is not gone by. A tab from before stands the friend on their square. A sitter’s own square (`c`) is no longer held to the old 12 × 5 floor, so a tab from before that only knows that floor doesn’t show a friend past it until it is reloaded.

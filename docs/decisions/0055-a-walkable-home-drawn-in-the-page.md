@@ -58,3 +58,6 @@ Your House is a still painting with four panels over it. Adam wants a home you c
 - If the room ever needs hundreds of pieces or real-time crowds, this ADR should be revisited. An engine might then be worth its 178 kB.
 - A visit now shows more about a friend (their arrangement). FRIENDS.md says so before v1.4 ships.
 - Changing a piece's footprint later means a migration, as with any item.
+
+## Amendment (2026-12-24, #1029)
+The room is now seen from the corner ([ADR 0069](0069-your-house-seen-from-the-corner.md)): its grid is 18 × 13, a wall piece hangs on one of the two back walls, and a friend’s house opens in the same view. The one-point view, its 12 × 5 floor and its row of back-wall slots are gone from what players see. The saved layout, `home_of` and what a friend may see are as decided here.
