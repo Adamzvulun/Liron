@@ -11,6 +11,8 @@ const MODAL = '[aria-modal="true"]';
  */
 const DOUBLE_PRESS_MS = 400;
 let closedAt = -Infinity;
+/** The clock an event’s `timeStamp` is on. */
+const now = () => new Event('now').timeStamp;
 
 /**
  * The dialog on top: the last in the page, where celebrations come (App.tsx). One painted over a
@@ -20,7 +22,8 @@ let closedAt = -Infinity;
 const topDialog = () => [...document.querySelectorAll(MODAL)].at(-1);
 
 /**
- * A dialog's focus: its main button takes focus when it opens, Tab and Shift+Tab stay inside
+ * A dialog's focus: its main button (or the dialog itself, where long words come first) takes
+ * focus when it opens, Tab and Shift+Tab stay inside
  * the dialog while it's open (the page behind takes no focus), and focus goes back to where it
  * was when it closes, so a keyboard or screen-reader player isn't dropped at the top of the page
  * or behind the overlay (review, 2026-11-15). With two open, only the one on top takes and holds
@@ -28,7 +31,7 @@ const topDialog = () => [...document.querySelectorAll(MODAL)].at(-1);
  * if that is gone or disabled: Escape is still heard, and Enter presses nothing. A held or doubled
  * Enter or Space presses nothing either (#1194): a level-up over a rank card took the rank unseen.
  * After a finger or pen, a field doesn't get the focus back: its keyboard can be tapped away.
- * Attach the returned ref to the button, inside the `aria-modal` element.
+ * Attach the returned ref to the button, inside the `aria-modal` element, or to that element.
  */
 export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
   const ref = useRef<T>(null);
@@ -46,12 +49,14 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       const dialog = onTop();
       if (!dialog) return;
       if (e.key === 'Enter' || e.key === ' ') {
-        const again = e.repeat || performance.now() - closedAt < DOUBLE_PRESS_MS;
+        // When it was pressed, not handled: a phone busy drawing the next screen handles it late.
+        // One pressed before that dialog closed is too soon too.
+        const again = e.repeat || e.timeStamp - closedAt < DOUBLE_PRESS_MS;
         const press = e.target instanceof Element ? e.target.closest('button, a') : null;
         const swallow = again && !!press && dialog.contains(press);
         if (swallow) {
           e.preventDefault();
-          closedAt = performance.now();
+          closedAt = now();
         }
         if (e.key === ' ' && !e.repeat) spaceDown = !swallow;
       }
@@ -152,7 +157,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       document.removeEventListener('pointerup', release, true);
       document.removeEventListener('pointercancel', release, true);
       changed.disconnect();
-      closedAt = performance.now();
+      closedAt = now();
       // The button that opened it may be gone with what it did (a chest opened, a round over):
       // then the page's title, where a new page's focus starts too.
       if (before?.isConnected && before !== document.body) before.focus();

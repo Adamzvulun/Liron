@@ -4,7 +4,7 @@ import { reloadIfStale } from '../staleTab.ts';
 import { deviceStorage } from './accounts.ts';
 import { readSupabaseConfig, type SupabaseConfig } from './config.ts';
 import type { Db } from './db.ts';
-import { pageFetch } from './pageAccount.ts';
+import { isOwn, ownSession, pageFetch } from './pageAccount.ts';
 
 const result = readSupabaseConfig(import.meta.env);
 
@@ -73,11 +73,15 @@ function connect({ url, publishableKey: key }: SupabaseConfig): Db {
       const { RealtimeClient } = await import('@supabase/realtime-js');
       const live = new RealtimeClient(at('realtime/v1').replace(/^http/, 'ws'), {
         params: { apikey: key },
-        accessToken: token,
+        // A line gets this page's account's token only: for another's, the key, as signed out.
+        accessToken: async () => (await ownSession({ auth }))?.access_token ?? key,
         fetch: signedFetch,
       });
       // An open line is told of a renewed or dropped sign-in, or it is cut off with the old token.
-      auth.onAuthStateChange((_event, session) => void live.setAuth(session?.access_token));
+      auth.onAuthStateChange((_event, session) => {
+        const other = session && !isOwn(session.user.id);
+        void live.setAuth(other ? key : session?.access_token);
+      });
       return live;
       // A visit or a wire can't open without it, so a release that replaced it reloads (#990).
     }, reloadIfStale),

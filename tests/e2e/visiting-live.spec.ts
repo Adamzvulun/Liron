@@ -313,6 +313,8 @@ test.describe('visiting on the corner view (#1026)', () => {
     await expect(host.getByText('Adam is here.')).toBeHidden();
     await expect(scene(host, view)).not.toHaveAttribute('data-guests', /.+/);
     await expect(friend(host, view, 'Adam')).toHaveCount(0);
+    // The empty line stays in the page, so the next one is read out.
+    await expect(host.locator('.corner__company')).toHaveCSS('display', 'block');
     await visit(guest, view);
     await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 10_000 });
     await expect(scene(host, view)).toHaveAttribute('data-guests', 'Adam:0,4');
@@ -662,6 +664,10 @@ test.describe('in the front half of the corner room (#1026)', () => {
     // The square an older tab is told, at the back of the chair's column, is empty floor.
     await tapSquare(guest, 'corner', [2, 4]);
     await expect.soft(scene(guest, 'corner')).toHaveAttribute('data-at', '2,4');
+    await expect.soft(guest.getByText('Basma waves.')).toHaveCount(0);
+    // Where she walked to is empty floor while she sits (the walk to it, not her square).
+    await tapSquare(guest, 'corner', [2, 8]);
+    await expect.soft(scene(guest, 'corner')).toHaveAttribute('data-at', '2,8');
     await expect.soft(guest.getByText('Basma waves.')).toHaveCount(0);
 
     await press(myRoom(host), 'ArrowLeft');

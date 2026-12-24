@@ -26,7 +26,9 @@ export function useCornerDecorate(onLoad: (where: RoomId) => Promise<unknown>) {
   const button = useRef<HTMLButtonElement>(null);
   const was = useRef(false);
   useEffect(() => {
-    if (was.current && !decorating) button.current?.focus();
+    // With a picture missing there is no Decorate: the failure line’s Reload has the focus.
+    if (was.current && !decorating)
+      (button.current ?? document.querySelector<HTMLElement>('.corner__failed button'))?.focus();
     was.current = decorating;
   }, [decorating]);
   return { elsewhere, decorating, setDecorating, button };
