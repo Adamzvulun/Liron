@@ -70,6 +70,12 @@ export function wallName(layout: Layout, slot: number): string {
   return there.length ? `${at}: ${there.join(', ')}` : at;
 }
 
+/** The same for two rooms that look the same: where each piece is, not the order they’re kept in. */
+export function roomKey({ wallpaper, floor, pieces }: Layout): string {
+  const each = pieces.map((p) => (isFloor(p) ? [p.id, ...p.at, p.facing] : [p.id, p.slot]).join());
+  return JSON.stringify([wallpaper, floor, each.sort()]);
+}
+
 /** A diamond's own name: where it is, and what is there. */
 export function cellName(layout: Layout, cell: Cell, door: Cell = ROOM.door): string {
   const there = layout.pieces.flatMap((p) => {

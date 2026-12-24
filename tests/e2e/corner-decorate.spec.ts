@@ -1814,6 +1814,110 @@ test.describe('Back from Decorate', () => {
       await expect(page).toHaveURL(SQUARE);
     });
 
+  const toSquare = (page: Page) => page.getByRole('link', { name: '← Back to the square' });
+
+  test('the way to the square asks once, like Back, and a double click is one press', async ({
+    page,
+  }) => {
+    const sent = saves(page);
+    await fromSquare(page);
+    await moveChest(page);
+    await toSquare(page).dblclick();
+    await expect(page.locator('.deco__say')).toHaveText(UNSAVED);
+    await expect(diamonds(page)).toHaveCount(COLS * ROWS);
+    await expect(page).toHaveURL(HOUSE);
+    await toSquare(page).click();
+    await expect(page).toHaveURL(SQUARE);
+    expect(sent).toEqual([]);
+  });
+
+  test('with nothing changed, the way to the square leaves at once and adds no step', async ({
+    page,
+  }) => {
+    await fromSquare(page);
+    await toSquare(page).click();
+    await expect(page).toHaveURL(SQUARE);
+    await page.goBack();
+    await closed(page);
+    await page.goBack();
+    await expect(page).toHaveURL(SQUARE);
+  });
+
+  test('the way to the square says the room is still being saved, then leaves', async ({
+    page,
+  }) => {
+    await fromSquare(page);
+    await moveChest(page);
+    const answer = await holdSave(page);
+    await button(page, 'Done').click();
+    await toSquare(page).click();
+    await expect(page.locator('.deco__say')).toHaveText(
+      'Your room is still being saved. Go back again to leave.',
+    );
+    await toSquare(page).click();
+    await expect(page).toHaveURL(SQUARE);
+    await answer(true);
+  });
+
+  const UNSURE =
+    'Your room may not be saved yet. Check your connection, then press Done to try again.';
+
+  /** Done, and no answer for as long as the app waits. */
+  async function unanswered(page: Page) {
+    await page.clock.install();
+    await fromSquare(page);
+    await moveChest(page);
+    const answer = await holdSave(page);
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/rpc/save_home')) asked.push(r.postData() ?? '');
+    });
+    await button(page, 'Done').click();
+    await expect(button(page, 'Saving…')).toBeVisible();
+    await page.clock.runFor(10_000);
+    await expect(page.locator('.deco__say')).toHaveText(UNSURE);
+    await expect(button(page, 'Done')).toBeEnabled();
+    await expect(button(page, 'Cancel')).toBeEnabled();
+    return { answer, asked };
+  }
+
+  test('a save with no answer gives the buttons back; answered late, it closes if nothing was done since', async ({
+    page,
+  }) => {
+    const { answer } = await unanswered(page);
+    await answer(true);
+    await closed(page);
+    await stands(page, 'home:chest', [6, 6]);
+  });
+
+  test('a late answer closes nothing done since, and a second Done is sent after the first', async ({
+    page,
+  }) => {
+    const { answer, asked } = await unanswered(page);
+    await setOutChair(page);
+    await button(page, 'Done').click();
+    await expect(button(page, 'Saving…')).toBeVisible();
+    expect(asked).toHaveLength(1);
+    await answer(true);
+    await closed(page);
+    await expect.poll(() => asked.length).toBe(2);
+    expect(asked[1]).toContain('home-chair');
+    await expect(piece(page, 'home-chair')).toHaveCount(1);
+  });
+
+  test('a late answer while you go on decorating leaves you there', async ({ page }) => {
+    const { answer } = await unanswered(page);
+    await setOutChair(page);
+    await answer(true);
+    await expect(diamonds(page)).toHaveCount(COLS * ROWS);
+    await expect(piece(page, 'home-chair')).toHaveCount(1);
+    // The chest is saved now; the chair isn’t.
+    await button(page, 'Cancel').click();
+    await closed(page);
+    await stands(page, 'home:chest', [6, 6]);
+    await expect(piece(page, 'home-chair')).toHaveCount(0);
+  });
+
   test('a reload in Decorate leaves no step behind, and Back works after it', async ({ page }) => {
     await fromSquare(page);
     await moveChest(page);
@@ -1836,8 +1940,14 @@ test.describe('Back from Decorate', () => {
         if (word === 'room') await furnished(page, STARTER);
       };
       const leaveHouse = async () => {
-        await page.getByRole('link', { name: '← Back to the square' }).click();
+        await toSquare(page).click();
         await expect(page).toHaveURL(SQUARE);
+      };
+      // From Decorate with the save under way: the first press says so, the second leaves.
+      const leaveSaving = async () => {
+        await toSquare(page).click();
+        await expect(page.locator('.deco__say')).toContainText('is still being saved');
+        await leaveHouse();
       };
       const goIn = async () => {
         await show();
@@ -1858,7 +1968,7 @@ test.describe('Back from Decorate', () => {
       const answer = await holdSave(page);
       await button(page, 'Done').click();
       await expect(button(page, 'Saving…')).toBeVisible();
-      await leaveHouse();
+      await leaveSaving();
       await answer(false);
       await page.goBack();
       await show();
@@ -1885,7 +1995,7 @@ test.describe('Back from Decorate', () => {
       await goIn();
       const saved = await holdSave(page);
       await button(page, 'Done').click();
-      await leaveHouse();
+      await leaveSaving();
       await saved(true);
       await page.goBack();
       await expect(button(page, 'Decorate')).toBeVisible();

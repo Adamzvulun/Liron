@@ -231,8 +231,10 @@ const marksFor = ({ owned, sample }: { owned: string[]; sample?: { home: string[
   sample?.home.filter((id) => !owned.includes(id));
 const readNotes = fellowship ? () => fellowship.notes() : undefined;
 const saveHome = (layout: Layout, where: RoomId) => {
-  const sent = mine ? mine.saveHome(layout, where) : Promise.reject(new Error('not signed in'));
-  return rooms.save(sent);
+  const to = mine;
+  return rooms.save(() =>
+    to ? to.saveHome(layout, where) : Promise.reject(new Error('not signed in')),
+  );
 };
 
 const sharing = fellowship

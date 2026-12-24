@@ -23,7 +23,7 @@ import { useTitle } from '../../useTitle.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { Reload } from '../../ui/Reload.tsx';
-import { StillSaving } from '../savesFirst.ts';
+import { SAVE_WAIT_MS, StillSaving } from '../savesFirst.ts';
 import { useMedia } from '../../useMedia.ts';
 import { reloadWarning } from '../../ui/useSaveFirst.ts';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
@@ -71,6 +71,7 @@ import { besideIn, seatOn, standsFor } from './use.ts';
 import { artOf, pieceAt } from './hit.ts';
 import { CornerDecorate } from './CornerDecorate.tsx';
 import { cellName } from './decorate.ts';
+import { saveLanded, useLostSave } from './lostSave.ts';
 import { UNREAD_ROOF, useTold } from '../useRoof.ts';
 import { useCornerDecorate } from './useCornerDecorate.ts';
 import './corner-room.css';
@@ -635,8 +636,28 @@ export function CornerRoom({
     };
   }, []);
 
+  useLostSave(where, !!layout && !decorating, () =>
+    setCozier(`Your last changes to the ${place.word} couldn’t be saved.`),
+  );
+  // Left by Back with the save under way.
+  const saving = useRef(false);
+  const save = async (room: Layout) => {
+    saving.current = true;
+    // Past this wait the player may go on: a later save is sent after this one (savesFirst).
+    const free = setTimeout(() => (saving.current = false), SAVE_WAIT_MS);
+    try {
+      await onSave?.(room, where);
+      saveLanded(where);
+    } finally {
+      clearTimeout(free);
+      saving.current = false;
+    }
+  };
+
   /** Decorate takes the room's place: a walk under way ends first, with nothing left to do. */
   const startDecorating = () => {
+    // Not over a room about to change: the next save would undo this one.
+    if (saving.current) return tell(`Your ${place.word} is still being saved.`);
     stop();
     then.current = null;
     walk.current = arrive(walk.current);
@@ -645,20 +666,32 @@ export function CornerRoom({
     onDecorate?.();
     setDecorating(true);
   };
-  /** The saved room is on screen; furniture may stand where you stood. */
-  const decorated = (room: Layout) => {
+  /** The saved room is the room now; furniture may stand where you stood. */
+  const landed = (room: Layout) => {
     setLayout(room);
     onDecorated?.(room);
     // Nothing set out on a sample roof is saved, so none of it counts.
     if (!sampleRoof) setCozier(saved(room, samples ?? []));
     // Samples taken away while it saved are not put back by it.
     if (samples?.length || sampleRoof) onReread?.();
+  };
+  const toDoor = () => {
     walk.current = standing(door);
     turned.current = null;
     sit(null);
     // At the door you have walked on: the gold button names nothing you went to use.
     setUsed(null);
     setTo(door);
+  };
+  /** A save that answers after you have gone on: your walk is left alone, if it still can be. */
+  const lateRoom = (room: Layout) => {
+    landed(room);
+    const [x, y] = walk.current.route.cells.at(-1) ?? door;
+    if (!walkable(room, grid)(x, y)) toDoor();
+  };
+  const decorated = (room: Layout) => {
+    landed(room);
+    toDoor();
     setDecorating(false);
   };
 
@@ -863,10 +896,11 @@ export function CornerRoom({
         sampleRoof={sampleRoof}
         elsewhere={elsewhere}
         roofUnread={roofUnread}
-        onSave={async (room) => onSave?.(room, where)}
+        onSave={save}
         pictures={pictures}
         picture={picture}
         onDone={decorated}
+        onLanded={lateRoom}
         onCancel={() => setDecorating(false)}
       />
     );
