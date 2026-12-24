@@ -211,20 +211,22 @@ export function Courtyard({
           'echo',
         ),
       ],
-      children: (
+      laid: (
         <>
           {progress.done && <Cutout place="court" name="open" at="doorway" />}
           {/* Over the open gate, whose edge reaches two of them on a phone. */}
           {Array.from({ length: quest.lit }, (_, i) => (
             <Cutout key={i} place="court" name="milestone" at={`milestone${i + 1}`} />
           ))}
-          <p
-            className={`hall-spot khan__count wood-board${gate ? ' is-under' : ''}`}
-            style={spotStyle('court', gate ? 'gate' : 'doorway')}
-          >
-            {quest.lit} of {quest.chapter.lessons} milestones
-          </p>
         </>
+      ),
+      children: (
+        <p
+          className={`hall-spot khan__count wood-board${gate ? ' is-under' : ''}`}
+          style={spotStyle('court', gate ? 'gate' : 'doorway')}
+        >
+          {quest.lit} of {quest.chapter.lessons} milestones
+        </p>
       ),
     },
     {

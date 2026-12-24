@@ -694,9 +694,11 @@ button.hall-sign:active {
 .hall-frame--phone .is-next .hall-tag::before {
   content: '';
   display: inline-block;
+  height: 10px;
   margin-right: 4px;
-  border-block: 5px solid transparent;
+  /* Cut to shape: high contrast paints see-through borders, and would make a block of them. */
   border-left: 7px solid currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
 /* The room's wrapper is a box only with the shelf in it. */
@@ -807,14 +809,24 @@ button.hall-sign:active {
 }
 
 .hall-thing__picture {
+  position: relative;
   display: grid;
   place-items: center;
   width: var(--thumb);
   height: var(--thumb);
+  /* Cuts what reaches past it, and leaves nothing to scroll to. */
+  contain: paint;
   background-repeat: no-repeat;
 }
 
-.hall-thing__picture svg {
+/* The room's cut-outs on the small piece: its --stage is the whole picture at the piece's scale. */
+.hall-thing__picture .hall-spot {
+  --stage: calc(var(--size) * var(--thumb));
+  left: calc(var(--x) * var(--stage) - var(--crop-x) * var(--thumb));
+  top: calc(var(--y) * var(--stage) / var(--ratio) - var(--crop-y) * var(--thumb));
+}
+
+.hall-thing__picture > svg {
   width: 60%;
   height: 60%;
 }
@@ -837,9 +849,17 @@ button.hall-sign:active {
   background-blend-mode: luminosity;
 }
 
+.hall-thing.is-locked .hall-thing__picture img {
+  mix-blend-mode: luminosity;
+}
+
 .hall-thing.is-next .hall-thing__frame {
   border: 3px double var(--gold);
   outline: 2px solid var(--gold);
+}
+
+.hall-thing__name {
+  text-wrap: balance;
 }
 
 .hall-thing.is-next .hall-thing__name {
@@ -860,25 +880,46 @@ button.hall-sign:active {
   column-gap: 8px;
 }
 
+/* The speaker stands beside the title where both fit, else on a line of their own; "Got it" stands
+   beside the words until their column would be under 10em, else below them. */
+.place-screen:has(> .hall-frame--phone) > .first-visit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
 .place-screen:has(> .hall-frame--phone) > .first-visit :is(.first-visit__text, .first-visit__who) {
   font-size: var(--text-sm);
   line-height: 1.2;
 }
 
 .place-screen:has(> .hall-frame--phone) > .first-visit .first-visit__title {
+  align-self: baseline;
   margin: 0;
   font-size: var(--text-md);
 }
 
 .place-screen:has(> .hall-frame--phone) > .first-visit .first-visit__who {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  margin: 0;
+  order: 1;
+  align-self: baseline;
+  margin: 0 0 0 auto;
+}
+
+/* The words start a line of their own, under the title and the speaker. */
+.place-screen:has(> .hall-frame--phone) > .first-visit::after {
+  content: '';
+  order: 2;
+  width: 100%;
+}
+
+.place-screen:has(> .hall-frame--phone) > .first-visit .first-visit__text {
+  order: 3;
+  flex: 1 1 10em;
 }
 
 .place-screen:has(> .hall-frame--phone) > .first-visit .first-visit__done {
-  grid-row: 2;
+  order: 4;
+  margin-left: auto;
 }
 
 /* The shelf is a page with no foot to lie over: the card takes the next step's room, under it,

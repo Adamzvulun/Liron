@@ -35,6 +35,8 @@ async function opens(page: Page, chapter: string, line: string) {
 
 /** Nothing had opened it, so the focus goes to the chapter's name, where the story is kept. */
 async function shut(page: Page, by: 'Escape' | 'Close') {
+  // The panel is on screen a moment before its focus is: an Escape in between isn’t heard.
+  await expect(close(page)).toBeFocused();
   if (by === 'Escape') await page.keyboard.press('Escape');
   else await close(page).click();
   await expect(dialogs(page)).toHaveCount(0);

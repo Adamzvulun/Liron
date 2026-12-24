@@ -78,6 +78,7 @@ export function ShelfStation({
   next,
   spot,
   picture,
+  laid,
   ref,
 }: Omit<HallStation, 'id'> & {
   ref?: Ref<HTMLButtonElement>;
@@ -85,6 +86,8 @@ export function ShelfStation({
   onLocked: () => void;
   /** Its piece of the room's picture; without one, its drawing. */
   picture?: CSSProperties;
+  /** The room's cut-outs, laid on the piece as on the room. */
+  laid?: ReactNode;
 }) {
   return (
     <Button
@@ -92,11 +95,13 @@ export function ShelfStation({
       className={`hall-thing${locked ? ' is-locked' : next ? ' is-next' : ''}`}
       ref={ref}
       data-station={spot}
+      // The row is shared by the names' lengths, so a long one breaks less.
+      style={{ flexGrow: title.length }}
       onClick={locked ? onLocked : onOpen}
     >
       <span className="hall-thing__frame" aria-hidden="true">
         <span className="hall-thing__picture" style={picture}>
-          {!picture && icon}
+          {picture ? laid : icon}
         </span>
         {locked && <LockIcon />}
       </span>

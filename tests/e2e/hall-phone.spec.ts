@@ -436,6 +436,73 @@ const threeLines = (page: Page) =>
     while (rows() < 3) line.textContent += ' and on';
   });
 
+/** The words of each drawn line of an element, top to bottom. */
+const drawnLines = (what: Locator) =>
+  what.evaluate((e) => {
+    const lines = new Map<number, string[]>();
+    const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode())
+      for (const word of (n.textContent ?? '').matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(n, word.index);
+        range.setEnd(n, word.index + word[0].length);
+        const top = Math.round(range.getBoundingClientRect().top);
+        lines.set(top, [...(lines.get(top) ?? []), word[0]]);
+      }
+    return [...lines.keys()].sort((a, b) => a - b).map((top) => lines.get(top)?.join(' ') ?? '');
+  });
+
+/**
+ * What the room has laid on each station's piece of the picture, and what its thumbnail has there,
+ * both as shares of the picture.
+ */
+const laidOn = (page: Page) =>
+  page.evaluate(() => {
+    type Picture = { left: number; top: number; width: number; height: number };
+    const room = document.querySelector('.hall-room .place-picture img') as HTMLImageElement;
+    const tall = room.naturalHeight / room.naturalWidth;
+    const at = (e: HTMLImageElement, p: Picture) => {
+      const r = e.getBoundingClientRect();
+      return {
+        src: e.currentSrc.split('/').pop() ?? '',
+        x: (r.left + r.width / 2 - p.left) / p.width,
+        y: (r.top + r.height / 2 - p.top) / p.height,
+        w: r.width / p.width,
+        h: r.height / p.height,
+      };
+    };
+    const inRoom = [...document.querySelectorAll<HTMLImageElement>('.hall-room img.hall-spot')].map(
+      (e) => at(e, room.getBoundingClientRect()),
+    );
+    return [...document.querySelectorAll<HTMLElement>('.hall-thing')].map((button) => {
+      const frame = button.querySelector('.hall-thing__picture') as HTMLElement;
+      const box = frame.getBoundingClientRect();
+      const style = getComputedStyle(frame);
+      const width = parseFloat(style.backgroundSize);
+      const [bx = 0, by = 0] = style.backgroundPosition.split(' ').map(parseFloat);
+      const whole = { left: box.left + bx, top: box.top + by, width, height: width * tall };
+      const shown = {
+        l: -bx / width,
+        t: -by / whole.height,
+        r: (-bx + box.width) / width,
+        b: (-by + box.height) / whole.height,
+      };
+      const onPiece = (c: ReturnType<typeof at>) =>
+        c.x - c.w / 2 < shown.r &&
+        c.x + c.w / 2 > shown.l &&
+        c.y - c.h / 2 < shown.b &&
+        c.y + c.h / 2 > shown.t;
+      return {
+        id: button.getAttribute('data-station') ?? '',
+        room: inRoom.filter(onPiece),
+        thumb: [...frame.querySelectorAll('img')]
+          .filter((e) => e.checkVisibility() && e.complete && e.naturalWidth > 0)
+          .map((e) => at(e, whole))
+          .filter(onPiece),
+      };
+    });
+  });
+
 async function tapThing(page: Page, title: string) {
   const thing = thingOn(await look(page), title);
   if (!thing) return false;
@@ -856,6 +923,12 @@ test('check 5: larger text and the smallest windows get the shelf, every station
         continue;
       }
       if (seen.wide > width) bad('it scrolls sideways');
+      // A name breaks where it reads: two lines, three at most, and never a lone “at”.
+      if (px <= 24)
+        for (const name of await page.locator('.hall-thing__name').all()) {
+          const lines = await drawnLines(name);
+          if (lines.length > 3 || lines.includes('at')) bad(`name on lines ${lines.join(' / ')}`);
+        }
       const shelved = seen.stations.filter((s) => s.onShelf);
       if (shelved.length !== seen.stations.length) bad('a station is still on the picture');
       expect(shelved.length, at).toBeGreaterThanOrEqual(2);
@@ -924,6 +997,100 @@ test('check 5: larger text and the smallest windows get the shelf, every station
     }
   }
   expect(missed).toEqual([]);
+});
+
+test('check 5, the small pictures: what the room has laid on a thing is on them', async ({
+  page,
+}) => {
+  onPhoneOnly();
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 320, height: 568 });
+  // `opened`: the station whose thing the room now draws open, or none while it is shut.
+  for (const [room, state, station, opened] of [
+    ['Courtyard', PLAYERS.inn().finale, 'gate', 'court-open'],
+    ['Courtyard', null, 'scribe', null],
+    ['Lamp room', PLAYERS.tower()['far along'], 'radio', 'lamp-open'],
+    ['Lamp room', null, 'radio', null],
+  ] as const) {
+    const at = `${room}, ${opened ?? 'shut'}`;
+    await enter(page, room, state, WORD_ROWS);
+    await expect(page.locator('.hall-shelf'), at).toBeVisible();
+    await settled(page);
+    const things = await laidOn(page);
+    for (const thing of things) {
+      expect(thing.thumb.map((c) => c.src).sort(), `${at}: ${thing.id}`).toEqual(
+        thing.room.map((c) => c.src).sort(),
+      );
+      for (const c of thing.room) {
+        const near = thing.thumb.filter(
+          (t) => t.src === c.src && Math.hypot(t.x - c.x, t.y - c.y, t.w - c.w) < 0.01,
+        );
+        expect(near, `${at}: ${c.src} on ${thing.id}`).toHaveLength(1);
+      }
+    }
+    const open = things
+      .find((t) => t.id === station)
+      ?.thumb.filter((c) => c.src.includes('-open-'));
+    expect(open?.map((c) => c.src.split('-780')[0]) ?? [], at).toEqual(opened ? [opened] : []);
+  }
+});
+
+test('check 6, larger text: the first-visit card’s words never lie over each other', async ({
+  page,
+}) => {
+  onPhoneOnly();
+  test.setTimeout(120_000);
+  const found = faults();
+  const text = await textSizer(page);
+  for (const [hall, title] of [
+    ['inn', 'The Caravanserai'],
+    ['tower', 'The Signal Tower'],
+  ] as const)
+    for (const px of [16, 24, 32]) {
+      await text(px);
+      await page.setViewportSize({ width: 390, height: 664 });
+      await signedIn(page, [], [], null, LESSON_ROWS, { guideSeen: ['welcome'] });
+      await page.goto(HALLS[hall].path);
+      const card = page.getByRole('region', { name: `About ${title}` });
+      await expect(card).toBeVisible();
+      for (const [width, height] of [
+        [320, 568],
+        [375, 553],
+        [390, 664],
+        [430, 932],
+      ] as const) {
+        await size(page, width, height);
+        const bad = (fault: string) => found.add(`${title}, ${width}x${height}, ${px}px`, fault);
+        const parts = await card.evaluate((c) => {
+          const outer = c.getBoundingClientRect();
+          return [...c.children].map((e) => {
+            // Where the words are drawn, not the box they may be given.
+            const range = document.createRange();
+            range.selectNodeContents(e);
+            const r = e.matches('button')
+              ? e.getBoundingClientRect()
+              : range.getBoundingClientRect();
+            return {
+              name: e.className.replace(/.*first-visit__(\w+).*/, '$1'),
+              box: { l: r.left, t: r.top, r: r.right, b: r.bottom },
+              out: r.left < outer.left - 1 || r.right > outer.right + 1,
+            };
+          });
+        });
+        for (const [i, a] of parts.entries()) {
+          if (a.out) bad(`${a.name} runs off the card`);
+          for (const b of parts.slice(i + 1))
+            if (overlap(a.box, b.box)) bad(`${a.name} lies over ${b.name}`);
+        }
+        const button = card.getByRole('button', { name: 'Got it' });
+        if ((await drawnLines(button)).length !== 1) bad('“Got it” is broken');
+        // At the usual size there is room for both: the card keeps its button beside the words.
+        const words = parts.find((p) => p.name === 'text')?.box;
+        const got = parts.find((p) => p.name === 'done')?.box;
+        if (px === 16 && words && got && got.t >= words.b) bad('“Got it” dropped below the words');
+      }
+    }
+  expect(found.all()).toEqual([]);
 });
 
 test('check 6: the first-visit card stands in the next step’s place, over no tag and no thing', async ({
@@ -1102,6 +1269,12 @@ test('check 7: names say it all, axe passes, high contrast shows it, nothing by 
         }),
       );
       if (!framed) found.push(`${title}: its tag has no edge in high contrast`);
+      // The arrowhead is cut to shape: see-through borders are painted here, and made it a block.
+      const block = await tag.evaluate((t) => {
+        const s = getComputedStyle(t, '::before');
+        return s.content !== 'none' && s.clipPath === 'none';
+      });
+      if (block) found.push(`${title}: its arrowhead is a block in high contrast`);
       const locked = ((await station(page, title).textContent()) ?? '').includes('not open yet');
       if (locked && !(await tag.locator('svg:visible').count()))
         found.push(`${title}: no padlock in high contrast`);

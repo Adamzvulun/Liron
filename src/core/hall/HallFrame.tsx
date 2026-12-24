@@ -47,6 +47,9 @@ export interface HallRoom {
   name: string;
   place: PlaceId;
   stations: readonly HallStation[];
+  /** What is drawn onto the picture as it stands (Cutout): in the room, and on the shelf's small
+   *  pictures of its things. */
+  laid?: ReactNode;
   /** Anything else in the room, each placed with `hall-spot` and `spotStyle`. */
   children?: ReactNode;
 }
@@ -132,11 +135,17 @@ function thumb(place: PlaceId, station: string): CSSProperties | undefined {
   const at = crop(place, station);
   if (!at) return;
   const side = 'var(--thumb)';
+  const { width, height } = shapes(place).tall;
   return {
+    // For what is laid on it (hall-frame.css).
+    '--ratio': width / height,
+    '--size': at.size,
+    '--crop-x': at.x,
+    '--crop-y': at.y,
     backgroundImage: `url("${pictureSources(place).tall}")`,
     backgroundSize: `calc(${at.size} * ${side}) auto`,
     backgroundPosition: `calc(${-at.x} * ${side}) calc(${-at.y} * ${side})`,
-  };
+  } as CSSProperties;
 }
 
 /**
@@ -305,6 +314,7 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
       }
     >
       <PlacePicture place={here.place} />
+      {here.laid}
       {here.children}
       {phone && <You place={here.place} />}
       {!shelf &&
@@ -341,6 +351,7 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
                 {...sign}
                 note={tied(sign.note)}
                 picture={thumb(here.place, spot)}
+                laid={here.laid}
                 onLocked={() => setPanel(station)}
               />
             );

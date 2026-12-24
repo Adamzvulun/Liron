@@ -1187,7 +1187,8 @@ test.describe('the rooms fit the screen (#1005)', () => {
         await arrive(page, state);
         await tab(page, at).click();
         await inRoom(page, at);
-        const cutouts = page.locator('.hall-cut img');
+        // The room’s own: the shelf’s small pictures carry them too.
+        const cutouts = page.locator('.hall-cut:not(.hall-shelf *) img');
         await expect(cutouts).toHaveCount(cuts);
         await expect
           .poll(() =>
@@ -1237,7 +1238,9 @@ test.describe('the rooms fit the screen (#1005)', () => {
           const things = [...document.querySelectorAll<HTMLElement>('.hall-sign, .hall-thing')]
             .map((e) => ({ name: e.textContent, box: e.getBoundingClientRect() as Box }))
             .concat(
-              [...document.querySelectorAll<HTMLImageElement>('.hall-cut img')].map((i) => ({
+              [
+                ...document.querySelectorAll<HTMLImageElement>('.hall-cut:not(.hall-shelf *) img'),
+              ].map((i) => ({
                 name: i.src,
                 box: seen(drawn(i)),
               })),
