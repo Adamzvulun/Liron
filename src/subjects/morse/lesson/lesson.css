@@ -579,7 +579,8 @@
     }
   }
 
-  .lesson__run {
+  /* Only while the keys are up: an answer card keeps its room. */
+  .lesson__run:has(.lesson__pad) {
     gap: 8px;
 
     .lesson__progress {

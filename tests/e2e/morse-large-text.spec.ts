@@ -189,12 +189,15 @@ async function lastWordTyped(page: Page) {
 
 test('a double tap on the last Answer leaves its answer card (#1251)', async ({ page }) => {
   await lastWordTyped(page);
+  // A little shorter, so the next button and Answer share a spot once the card is up.
+  await page.setViewportSize({ width: 320, height: 556 });
   const answer = page.getByRole('button', { name: 'Answer' });
   // Scrolled to the end, as a thumb leaves it: there the next button comes up under Answer.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const at = await answer.evaluate((el): [number, number] => {
     const box = el.getBoundingClientRect();
-    return [box.x + box.width / 2, box.y + box.height / 2];
+    // Low on the button: the spot that a desk browser and a phone both give the next one.
+    return [box.x + box.width / 2, box.y + box.height * 0.8];
   });
   // Two clicks of count 1: a phone does not always say that the second tap is a second one.
   await page.mouse.click(...at);
