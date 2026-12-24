@@ -6,14 +6,14 @@ import { Button, ButtonLink } from '../ui/Button.tsx';
 import { PLACE_ICONS } from '../ui/icons.ts';
 import { NextBar } from '../ui/NextBar.tsx';
 import { Reload } from '../ui/Reload.tsx';
+import { reloadWarning } from '../ui/useSaveFirst.ts';
 import { nextBuilding, type CompassLine } from './compass.ts';
 import { QuestTracker } from './Hud.tsx';
 import type { PlayerState } from './player.ts';
 import { questRows } from './quests.ts';
 
-/** `UNSAVED` sends the player to the square, where this is. */
-const UNSAVED_HERE =
-  'Your progress isn’t all saved yet, and reloading now would lose it. Finish another round where you last played to save it.';
+/** The usual warning sends the player to the square, where this is. */
+const warningHere = (lesson: string) => reloadWarning(lesson, 'Finish');
 
 export function SquareNext({
   today,
@@ -64,7 +64,7 @@ export function SquareNext({
         // it never comes up where their button was: a press meant for that must not reload.
         <div className="square-next__again" role="alert">
           <span className="visually-hidden">Your records couldn’t be read.</span>
-          <Reload warning={UNSAVED_HERE} />
+          <Reload warning={warningHere} />
         </div>
       )}
       {today && (
