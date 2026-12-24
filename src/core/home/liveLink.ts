@@ -281,10 +281,11 @@ export function supabaseLive(client: Db): LiveApi {
           q.since = now();
           // The other tab is elsewhere, so your friend doesn't see you and won't beat: ask, once.
           if (at === undefined || now() - at < MISSED_MS || q.asked === at) continue;
-          q.asked = at;
           const ch = lines.get(f);
-          if (ch?.state === 'joined')
-            void ch.send({ type: 'broadcast', event: 'who', payload: { u: me } });
+          // A line reconnecting keeps the question for the next second.
+          if (ch?.state !== 'joined') continue;
+          q.asked = at;
+          void ch.send({ type: 'broadcast', event: 'who', payload: { u: me } });
         }
       }, 1_000);
       // The beat goes only to friends in this house: an empty line costs nothing. Someone coming

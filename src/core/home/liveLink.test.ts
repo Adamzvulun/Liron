@@ -669,6 +669,38 @@ describe('the lines of a house', () => {
       link.close();
     });
 
+    it('a question due while the line is down goes when it’s back, once, in time', async () => {
+      world();
+      const { client, channels } = fakeClient();
+      let mates: Mate[] = [];
+      const link = supabaseLive(client).join('a', ['b'], (m) => (mates = m));
+      await vi.waitFor(() => expect(channels.size).toBe(1));
+      const b = channels.get('visit:a:b');
+      if (!b) throw new Error('no line');
+      b.onStatus('SUBSCRIBED');
+      link.move(AT);
+      b.handlers.get('here')?.({ payload: said('a', AT) });
+      b.handlers.get('here')?.({ payload: { ...said('b', AT), u: 'a', t: Date.now() + 1_000 } });
+      const asks = () => b.sent.filter((m) => m.event === 'who').length;
+      b.onStatus('CLOSED');
+      await vi.advanceTimersByTimeAsync(13_000);
+      b.onStatus('SUBSCRIBED');
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(asks()).toBe(1);
+      // A line that flaps asks no more for the same message.
+      b.onStatus('CLOSED');
+      await vi.advanceTimersByTimeAsync(500);
+      b.onStatus('SUBSCRIBED');
+      await vi.advanceTimersByTimeAsync(500);
+      expect(asks()).toBe(1);
+      // 16 s of silence not yet up: still shown, and the answer keeps them.
+      expect(mates.map((m) => m.id)).toEqual(['b']);
+      b.handlers.get('here')?.({ payload: said('a', AT) });
+      await vi.advanceTimersByTimeAsync(HERE_EVERY_MS);
+      expect(mates.map((m) => m.id)).toEqual(['b']);
+      link.close();
+    });
+
     it('an older build’s tab, which can’t fall quiet, silences nobody', async () => {
       const { client, channels } = fakeClient();
       const link = supabaseLive(client).join('a', ['b'], () => {});
