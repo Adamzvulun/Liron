@@ -290,7 +290,7 @@ test.describe('a place that keeps you waiting (#1204)', () => {
     // The longest it gets: the line with the sentence about unsaved progress, as after a press.
     await lateStatus(page).evaluate((el) =>
       el.append(
-        ' Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish another round where you last played to save it.',
+        ' Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish a lesson in the Signal Tower and one in the Caravanserai to save it.',
       ),
     );
     await page.getByRole('link', { name: 'Back to your house' }).click({ trial: true });

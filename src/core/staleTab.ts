@@ -11,16 +11,19 @@ const ONCE_A_MINUTE_MS = 60_000;
 /** The errors Vite raised because a script or style file didn't load. */
 const missing = new WeakSet<object>();
 /** Says whether something would be lost by a reload now, one per subject (subjectApi.ts). */
-const unsent = new Set<() => boolean>();
+const unsent = new Map<() => boolean, string>();
 
 // shortcut: only subjects' saves hold it; the room, the look, the milestone row and a song's timing
 // don't. Register those too if one is ever lost to a reload.
-export function holdReloadWhile(busy: () => boolean): void {
-  unsent.add(busy);
+export function holdReloadWhile(busy: () => boolean, place: string): void {
+  unsent.set(busy, place);
 }
 
+/** The places where a reload now would lose something. */
+export const unsentPlaces = () => [...unsent].filter(([busy]) => busy()).map(([, place]) => place);
+
 /** Whether a reload now would lose something. */
-export const unsentWork = () => [...unsent].some((busy) => busy());
+export const unsentWork = () => unsentPlaces().length > 0;
 
 export function watchForMissingFiles(): void {
   window.addEventListener('vite:preloadError', (e) => missing.add(e.payload));

@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, type ReactNode, type RefObject } 
 import { navigate } from '../router.ts';
 import { unsentWork } from '../staleTab.ts';
 import { Button } from './Button.tsx';
-import { UNSAVED, useSaveFirst } from './useSaveFirst.ts';
+import { reloadWarning, useSaveFirst } from './useSaveFirst.ts';
 import './reload.css';
 
 const reload = () => window.location.reload();
@@ -53,7 +53,7 @@ export function Anyway({
  */
 export function Reload({
   calm,
-  warning = UNSAVED,
+  warning,
   anyway = false,
   home = false,
   inApp = false,
@@ -74,12 +74,13 @@ export function Reload({
   const { unsaved, mayLeave } = useSaveFirst();
   const button = useRef<HTMLButtonElement>(null);
   // A small box may scroll: the button stays in sight under the new sentence.
+  const warned = !!unsaved;
   useLayoutEffect(() => {
-    if (unsaved) button.current?.scrollIntoView({ block: 'nearest' });
-  }, [unsaved]);
+    if (warned) button.current?.scrollIntoView({ block: 'nearest' });
+  }, [warned]);
   return (
     <>
-      {unsaved ? `${warning} ` : calm && `${calm} `}
+      {unsaved ? `${warning ?? reloadWarning(unsaved)} ` : calm && `${calm} `}
       {home && (
         <>
           <a
@@ -104,7 +105,7 @@ export function Reload({
       >
         Reload
       </Button>
-      {unsaved && anyway && (
+      {!!unsaved && anyway && (
         // On a line of its own, so it never comes up under a pointer resting on "Reload".
         <span className="reload-anyway">
           <Anyway back={button} onPress={reload}>

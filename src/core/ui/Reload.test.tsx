@@ -14,7 +14,7 @@ vi.mock('react', async (real) => ({
 }));
 
 let busy = false;
-holdReloadWhile(() => busy);
+holdReloadWhile(() => busy, 'Signal Tower');
 
 type Press = (e: object) => void;
 
