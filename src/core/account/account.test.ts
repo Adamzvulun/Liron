@@ -147,6 +147,17 @@ describe('deleteAccount', () => {
     expect(kept).toEqual([0]);
   });
 
+  it('sends no password on a page another account has taken over (#1146)', async () => {
+    vi.resetModules(); // a page of its own
+    const { isPageAccount } = await import('../auth/pageAccount.ts');
+    const { deleteAccount } = await import('./account.ts');
+    isPageAccount('someone-else');
+    const { client, raw } = fake();
+    const said = await deleteAccount(client, 'pw');
+    expect(raw.auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(said).toBe('Sign in again first, then try once more.');
+  });
+
   it('deletes nothing when the password is wrong', async () => {
     const { client, raw } = fake({ signIn: { error: { code: 'invalid_credentials' } } });
     expect(await deleteAccount(client, 'nope')).toBe('That password isn’t right.');

@@ -60,6 +60,7 @@ export const PHONE_SPECS = [
   'tower-rooms',
   'stations',
   'switch-account',
+  'two-accounts-words',
   'welcome',
   'wire',
 ];

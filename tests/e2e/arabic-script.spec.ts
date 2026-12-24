@@ -9,6 +9,7 @@ import {
   signedIn,
   type SubjectCall,
 } from './fake-supabase.ts';
+import { secondTap } from './second-tap.ts';
 
 // Everyday words made of lesson 1's letters (ا ب ت ن ي), shaped like the deck's rows.
 const WORDS = [
@@ -189,6 +190,9 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
     await expect(page.getByRole('button', { name: 'I read it right' })).toHaveCount(0);
     await page.getByRole('button', { name: '▶ Hear it' }).click();
     await expect(page.getByRole('button', { name: '▶ Hear it again' })).toBeVisible();
+    // A double tap's second half says nothing here (#1217).
+    await secondTap(page, page.getByRole('button', { name: 'Not yet' }));
+    await expect(page.getByRole('button', { name: 'Not yet' })).toBeVisible();
     await page.getByRole('button', { name: 'Not yet' }).click();
     await expect(page.getByText('It comes back soon. Read it again as you hear it.')).toBeVisible();
     await page.getByRole('button', { name: 'Next' }).click();
@@ -390,6 +394,8 @@ test.describe('the coffee corner (#45)', () => {
       await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
       await page.getByRole('button', { name: 'Next' }).click();
     }
+    await expect(page.getByText('Say it · 1 of 15')).toBeVisible();
+    await secondTap(page, page.getByRole('button', { name: 'Close enough' })); // #1217
     for (let i = 0; i < 15; i++) {
       await expect(page.getByText(`Say it · ${i + 1} of 15`)).toBeVisible();
       await page.getByRole('button', { name: 'Close enough' }).click();

@@ -57,4 +57,21 @@ describe('a page is for one account (#1142)', () => {
     expect(isPageAccount('B')).toBe(false);
     expect(assign).not.toHaveBeenCalled();
   });
+
+  it('gives our own functions the token of its account only, and reloads nothing (#1146)', async () => {
+    const { isPageAccount, ownSession } = await load();
+    let id = 'A';
+    const client = {
+      auth: {
+        getSession: async () => ({ data: { session: { access_token: id, user: { id } } } }),
+      },
+    } as unknown as Parameters<typeof ownSession>[0];
+    // Before the page knows its account: the stored one, without claiming it.
+    await expect(ownSession(client)).resolves.toMatchObject({ access_token: 'A' });
+    isPageAccount('B');
+    await expect(ownSession(client)).resolves.toBeNull();
+    id = 'B';
+    await expect(ownSession(client)).resolves.toMatchObject({ access_token: 'B' });
+    expect(assign).not.toHaveBeenCalled();
+  });
 });

@@ -61,7 +61,10 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
     }
 
     await expect(page.getByText('Round finished')).toBeVisible();
-    await expect(page.getByText(/\d of 3 words · \+\d+ XP/)).toBeVisible();
+    // Two rows, the count and the XP: a dot between them would stand on a row of its own.
+    await expect(page.locator('.lesson__score')).toHaveText(/^\d of 3 words\n\+\d+ XP$/, {
+      useInnerText: true,
+    });
     // The number and "XP" never break apart on a narrow phone.
     await expect(page.getByText(/^\+\d+ XP$/)).toHaveCSS('white-space', 'nowrap');
     await expect(page.getByRole('button', { name: 'Another round' })).toBeVisible();

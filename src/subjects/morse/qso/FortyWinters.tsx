@@ -269,7 +269,7 @@ function Missed({
           {!result.fast && <small>15 wpm or faster</small>}
         </li>
       </ul>
-      <p className="lesson__note">+{xp} XP</p>
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         <NextStep onHere={onAgain} />
         <Button onClick={onAgain}>Listen again</Button>
@@ -290,7 +290,7 @@ function Finale({ xp, onRoom }: { xp: number; onRoom?: () => void }) {
       <p className="finale__reward">
         You are <strong>Keeper of the Hour</strong>. The beacon lens is in your wardrobe.
       </p>
-      <p className="lesson__note">+{xp} XP</p>
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         {onRoom && <Button onClick={onRoom}>Somebody is calling: the Radio Room</Button>}
       </div>

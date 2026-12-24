@@ -20,6 +20,7 @@ import { StrangerAtTheGate } from './finale/StrangerAtTheGate.tsx';
 import { RoadGuide } from '../../core/road/NextStep.tsx';
 import type { RoadReading } from '../../core/road/roadHere.ts';
 import { ArabicText } from './ArabicText.tsx';
+import { useNoDoubleTap } from './doubleTap.ts';
 import { localDay, parseProgress } from './progress.ts';
 import { adminFor, doorApi, parseLevel } from './level.ts';
 import { supabase } from '../../core/auth/supabase.ts';
@@ -67,6 +68,7 @@ const VIEWS: readonly View[] = [
  * anyone else's is ignored.
  */
 export function Caravanserai({ api }: { api: SubjectApi }) {
+  useNoDoubleTap();
   const [opening] = useState(() =>
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('open'),
   );

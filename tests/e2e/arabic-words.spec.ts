@@ -66,7 +66,7 @@ test.describe('Arabic word lessons (#160)', () => {
           .toBe(true);
         gloss = FIRST[(await lastWord()) - 1]?.gloss ?? '';
       } else if (kind === 'Read') {
-        const arabic = (await page.locator('.arabic__word bdi').textContent()) ?? '';
+        const arabic = (await page.locator('.arabic__word').textContent()) ?? '';
         gloss = FIRST[ARABIC.indexOf(arabic)]?.gloss ?? '';
       } else {
         gloss = (await page.locator('.arabic__word--meaning').textContent()) ?? '';

@@ -35,9 +35,14 @@ async function rush(page: Page) {
 }
 
 test.describe('challenges', () => {
-  test('a rush’s result offers its score to a friend', async ({ page }) => {
+  // One rush for both: each real call plays its audio, which the page's clock can't skip.
+  test('a rush’s result offers its score to a friend; a busy one is named, kindly', async ({
+    page,
+  }) => {
     test.setTimeout(60_000);
-    const extras: Extras = { fellowship: { friends: [friendCard(BASMA, 'Basma')] } };
+    const extras: Extras = {
+      fellowship: { friends: [friendCard(BASMA, 'Basma')], refuse: { send_challenge: 'open' } },
+    };
     await signedIn(page, [], [], RUSH_READY, [], extras);
     await page.goto('/signal-tower?open=words&run=short');
     await page.getByRole('button', { name: 'Start the rush' }).click();
@@ -45,19 +50,31 @@ test.describe('challenges', () => {
     await page.getByRole('button', { name: 'Challenge a friend with this score' }).click();
     const pick = page.getByRole('group', { name: 'Challenge a friend' });
     await expect(pick).toContainText(/Who gets a callsign rush to beat \d+\?/);
-    await pick.getByRole('button', { name: 'Basma' }).click();
-    await expect(page.getByText('Sent to Basma.')).toBeVisible();
-    await expect(pick.getByRole('button', { name: 'Basma' })).toBeDisabled();
-    // The challenge names the session whose score was recorded, never a number.
-    const calls = extras.fellowship?.calls ?? [];
-    const recorded = calls.find((c) => c.fn === 'record_round_score')?.args as {
-      p_session: string;
-      p_kind: string;
-    };
-    expect(recorded.p_kind).toBe('rush');
-    expect(calls.find((c) => c.fn === 'send_challenge')?.args).toEqual({
-      p_friend: BASMA,
-      p_session: recorded.p_session,
+    const sends = () => (extras.fellowship?.calls ?? []).filter((c) => c.fn === 'send_challenge');
+
+    await test.step('a friend who has too many waiting is named', async () => {
+      await pick.getByRole('button', { name: 'Basma' }).click();
+      await expect(page.getByRole('alert')).toHaveText(
+        'Basma already has three of your challenges waiting.',
+      );
+      await expect(page.getByText('Sent to Basma.')).toHaveCount(0);
+    });
+
+    await test.step('once there is room, the score is sent', async () => {
+      delete extras.fellowship?.refuse?.send_challenge;
+      const refused = sends().length;
+      await pick.getByRole('button', { name: 'Basma' }).click();
+      await expect(page.getByText('Sent to Basma.')).toBeVisible();
+      await expect(pick.getByRole('button', { name: 'Basma' })).toBeDisabled();
+      // The challenge names the session whose score was recorded, never a number.
+      const recorded = extras.fellowship?.calls?.find((c) => c.fn === 'record_round_score')
+        ?.args as { p_session: string; p_kind: string };
+      expect(recorded.p_kind).toBe('rush');
+      expect(
+        sends()
+          .slice(refused)
+          .map((c) => c.args),
+      ).toEqual([{ p_friend: BASMA, p_session: recorded.p_session }]);
     });
   });
 
@@ -69,22 +86,6 @@ test.describe('challenges', () => {
     await rush(page);
     await expect(page.getByRole('button', { name: 'Rush again' })).toBeVisible();
     await expect(page.getByText(/challenge/i)).toHaveCount(0);
-  });
-
-  test('a busy friend is named, kindly', async ({ page }) => {
-    test.setTimeout(60_000);
-    const extras: Extras = {
-      fellowship: { friends: [friendCard(BASMA, 'Basma')], refuse: { send_challenge: 'open' } },
-    };
-    await signedIn(page, [], [], RUSH_READY, [], extras);
-    await page.goto('/signal-tower?open=words&run=short');
-    await page.getByRole('button', { name: 'Start the rush' }).click();
-    await rush(page);
-    await page.getByRole('button', { name: 'Challenge a friend with this score' }).click();
-    await page.getByRole('button', { name: 'Basma' }).click();
-    await expect(page.getByRole('alert')).toHaveText(
-      'Basma already has three of your challenges waiting.',
-    );
   });
 });
 
