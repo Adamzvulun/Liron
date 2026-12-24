@@ -49,6 +49,22 @@ export function standsFor(
   });
 }
 
+/**
+ * A sitter's `c` is held on today's floor (`cornerStanding`), so a friend on the seat at `square`
+ * is walked to a square it is used from: `end` if it is one, else the nearest. null: no seat
+ * there, or no way onto it, so their `c` serves.
+ */
+export function besideSeat(layout: Layout, square: Cell, end: Cell): Cell | null {
+  const blocked = blockedCells(layout, DEFS);
+  const id = blocked.get(cellKey(square));
+  const piece = layout.pieces.find((p) => p.id === id);
+  const def = piece && DEFS.get(piece.id);
+  if (!piece || def?.does !== 'sit') return null;
+  const far = ([x, y]: Cell) => Math.abs(x - end[0]) + Math.abs(y - end[1]);
+  const stands = standsFor(piece, def, blocked).map((s) => s.cell);
+  return stands.sort((a, b) => far(a) - far(b))[0] ?? null;
+}
+
 /** The piece the gold button names: the one faced from `here` looking `dir`, or one stood by. */
 export function besideIn(layout: Layout, here: Cell, dir: Cell): string | null {
   const blocked = blockedCells(layout, DEFS);
