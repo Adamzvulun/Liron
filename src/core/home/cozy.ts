@@ -25,6 +25,23 @@ export function heldOf(l: Layout): string[] {
 export const withHeld = (held: readonly string[], l: Layout) =>
   [...new Set([...held, ...heldOf(l)])].sort();
 
+/**
+ * The count after a save, and what to say of it ('' for nothing new). What the database holds
+ * already stays; a keeper's sample set out is never added.
+ */
+export function cozierAfter(held: readonly string[], l: Layout, samples: readonly string[]) {
+  const now = withHeld(held, l).filter(
+    (h) => held.includes(h) || !samples.includes(h.replace(':', '-')),
+  );
+  if (now.length === held.length) return { held: now, line: '' };
+  const is = coziness(now.length).tier;
+  const line =
+    is.at > coziness(held.length).tier.at
+      ? `Your room is cozier: ${is.name}.`
+      : 'Your room is a little cozier.';
+  return { held: now, line };
+}
+
 export interface Tier {
   at: number;
   name: string;

@@ -114,7 +114,6 @@ describe('paintHome (task 7.1)', () => {
       house.bed,
       house.rug,
       house.desk,
-      house.cupboard,
       house.chest,
       house.pictureOverTheBed,
       house.lantern,
@@ -122,6 +121,8 @@ describe('paintHome (task 7.1)', () => {
       house.letterbox,
     ])
       expect(svg).toContain(paint());
+    // The starter cupboard now stands in column 14, past this view’s floor.
+    expect(svg).not.toContain(house.cupboard());
     expect(svg).not.toContain('<g transform');
     expect(svg).not.toMatch(/NaN|undefined|Infinity/);
   });

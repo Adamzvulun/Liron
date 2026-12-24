@@ -1,7 +1,8 @@
 import type { Browser, Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
-import { cellFeet } from '../../src/core/home/projection.ts';
+import { floorPoint } from '../../src/core/home/corner/grid.ts';
+import { onScreen } from './decorating.ts';
 
 // The square's frame budget (#123, ADR 0025 amended). The square was slow because small
 // animations ran under full-stage blend modes and hovering re-filtered a whole building.
@@ -294,30 +295,35 @@ test.describe('the room in Your House stays fast too (#440)', () => {
       test.setTimeout(120_000);
       await signedIn(page);
       await page.goto('/house');
-      const stage = page.locator('.room__stage');
+      const stage = page.locator('.corner__scene');
       await expect(stage).toHaveAttribute('data-at', '0,4');
-      await page.locator('.room').scrollIntoViewIfNeeded();
       await page.waitForTimeout(500);
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-      const box = await stage.boundingBox();
-      if (!box) throw new Error('no room');
-      const scale = box.width / 1920;
-      // Back and forth along the front row and the middle of the room, never standing still.
-      const cells = [cellFeet(9, 4), cellFeet(4, 2), cellFeet(10, 2), cellFeet(3, 4)];
+      // Back and forth across the room, never standing still. On a wide screen the view doesn't
+      // move, so each square's point on the screen is found once.
+      const cells = [
+        [9, 6],
+        [4, 8],
+        [10, 9],
+        [3, 7],
+      ] as const;
+      const points: (readonly [number, number])[] = [];
+      for (const [col, row] of cells)
+        points.push(await onScreen(page, floorPoint(col + 0.5, row + 0.5)));
       const walking = async (i: number) => {
-        const [x, y] = cells[i % cells.length] ?? [960, 900];
-        await page.mouse.click(box.x + x * scale, box.y + y * scale);
+        const [x, y] = points[i % points.length] ?? [0, 0];
+        await page.mouse.click(x, y);
         await page.waitForTimeout(700);
       };
       const still = () => page.waitForTimeout(100);
 
       const runs = { ref: [] as Measured[], walk: [] as Measured[] };
       for (let i = 0; i < 3; i++) {
-        await reference(page, true, '.place-screen');
+        await reference(page, true, '.corner');
         await page.waitForTimeout(500);
         runs.ref.push(await measure(page, browser, 2000, still));
-        await reference(page, false, '.place-screen');
+        await reference(page, false, '.corner');
         await page.waitForTimeout(1000);
         runs.walk.push(await measure(page, browser, 2800, walking));
       }

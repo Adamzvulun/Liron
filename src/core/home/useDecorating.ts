@@ -13,9 +13,7 @@ import {
   type Layout,
   type PieceDef,
   type Placed,
-  type Room,
   type RoomId,
-  type standCells,
 } from './layout.ts';
 import type { Cell } from './path.ts';
 
@@ -23,6 +21,12 @@ export const the = (def: PieceDef) => `the ${def.name}`;
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const holding = (def: PieceDef) =>
   `Holding ${the(def)}. Tap where it goes, or use the arrow keys and Enter.`;
+
+/** A saved room the rule for the way to a piece won’t take (#1029): which to move. */
+const noWay = (id: string) => {
+  const def = ALL.get(id);
+  return `There’s no way to ${def ? the(def) : 'one piece'} now. Move it, or what stands in front of it.`;
+};
 
 const NONE: readonly string[] = [];
 
@@ -41,8 +45,7 @@ export function useDecorating({
   owned,
   where = 'home',
   elsewhere = NONE,
-  room = ROOMS[where],
-  stands,
+  roofUnread,
 }: {
   layout: Layout;
   /** The item ids the player owns: the furniture among them can be placed. */
@@ -51,17 +54,19 @@ export function useDecorating({
   where?: RoomId;
   /** The pieces standing in the player's other room, which stay out of the tray. */
   elsewhere?: readonly string[];
-  /** The floor's size here, if not the saved room's own (the corner view's is larger). */
-  room?: Room;
-  /** Where a piece is used from, if not as today's room has it. */
-  stands?: typeof standCells;
+  /** The roof couldn’t be read: `elsewhere` is only what may be up there. */
+  roofUnread?: boolean;
 }) {
+  const room = ROOMS[where];
   const mine = useMemo(() => ownedPieces(owned, where), [owned, where]);
   const styles = useMemo(() => ownedStyles(owned, ROOMS[where]), [owned, where]);
   const away = useMemo(() => new Set(elsewhere), [elsewhere]);
   const [changed, setDraft] = useState(layout);
   const [held, setHeld] = useState<Held | null>(null);
-  const [say, setSay] = useState('');
+  // A saved room is never rewritten, so one may open with a piece that can’t be reached.
+  const [atOpen] = useState(() => checkLayout(layout, mine, room, styles, away));
+  const stuck = atOpen?.why === 'cut-off';
+  const [say, setSay] = useState(atOpen?.why === 'cut-off' ? noWay(atOpen.id) : '');
 
   // What may be used can shrink while this is open (the samples taken away, in another tab): the
   // changes to your own pieces stay, and Decorate stays open.
@@ -91,8 +96,13 @@ export function useDecorating({
   const draft = { ...changed, wallpaper: style('wallpaper'), floor: style('floor') };
 
   const with_ = (at: Placed) => ({ ...draft, pieces: [...draft.pieces, at] });
-  const check = (l: Layout) => checkLayout(l, mine, room, styles, away, stands);
-  const refusal = (at: Placed) => check(with_(at));
+  const check = (l: Layout) => checkLayout(l, mine, room, styles, away);
+  // In a room that opened blocked, a move isn’t refused for the way: a second blocked spot would
+  // hold the first one shut. Done still refuses until every way is open.
+  const refusal = (at: Placed) => {
+    const no = check(with_(at));
+    return stuck && no?.why === 'cut-off' ? null : no;
+  };
   const tray = [...mine.values()].filter(
     (d) => d.id !== held?.def.id && !away.has(d.id) && !draft.pieces.some((p) => p.id === d.id),
   );
@@ -137,7 +147,9 @@ export function useDecorating({
     // The pieces alone: a style shown while the room is read again is not the keeper's choice.
     setDraft((l) => ({ ...l, pieces: [...l.pieces, at] }));
     setHeld(null);
-    setSay(`Set down ${the(held.def)}.`);
+    const still = stuck ? check(with_(at)) : null;
+    const line = still?.why === 'cut-off' ? ` ${noWay(still.id)}` : '';
+    setSay(`Set down ${the(held.def)}.${line}`);
   };
 
   // Turn the held piece (task 8.3, §15): only one that turns, and only once it is on the floor.
@@ -186,9 +198,11 @@ export function useDecorating({
   const emptyTray =
     mine.size === 0
       ? 'No furniture yet. The Market sells it, and chests hold some.'
-      : away.size > 0
-        ? `Everything else you own is ${where === 'roof' ? 'downstairs' : 'up on the roof'}.`
-        : `Everything you own is ${where === 'roof' ? 'on the roof' : 'in the room'}.`;
+      : away.size > 0 && roofUnread
+        ? 'Your roof couldn’t be read, so what may be up there isn’t offered.'
+        : away.size > 0
+          ? `Everything else you own is ${where === 'roof' ? 'downstairs' : 'up on the roof'}.`
+          : `Everything you own is ${where === 'roof' ? 'on the roof' : 'in the room'}.`;
 
   return {
     styles,

@@ -1,6 +1,6 @@
 // Walking in the home (docs/game/the-home.md §4, ADR 0055): the floor is a grid of cells, and
 // the avatar steps between neighbors, up, down, left and right. Small on purpose: the room is
-// 12 × 5, so a plain A* is instant.
+// 18 × 13, so a plain A* is instant.
 
 export type Cell = readonly [x: number, y: number];
 
