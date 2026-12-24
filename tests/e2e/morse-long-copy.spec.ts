@@ -1,5 +1,5 @@
 import { MORSE_CHARS } from '../../src/subjects/morse/code.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, lineEndsSoon, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
 
 const ALL = MORSE_CHARS.map((c) => c.char);
@@ -18,6 +18,8 @@ test.describe('The Long Copy in the Codebook (#509)', () => {
       effWpm: 25,
       rungs: [22, 25],
     });
+    // The questions and the result are looked at here; the test below listens to a whole line.
+    await lineEndsSoon(page, 3);
     await page.goto('/signal-tower');
     await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await page

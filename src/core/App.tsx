@@ -118,7 +118,7 @@ const FriendHouse = lazy(() => views().then((m) => ({ default: m.FriendHouse }))
 const PartyFeed = lazy(() => views().then((m) => ({ default: m.PartyFeed })));
 const ChestShelf = lazy(() => views().then((m) => ({ default: m.ChestShelf })));
 const HouseBackdrop = lazy(() => views().then((m) => ({ default: m.HouseBackdrop })));
-const CornerRoom = lazy(() => views().then((m) => ({ default: m.CornerRoom })));
+const CornerHouse = lazy(() => views().then((m) => ({ default: m.CornerHouse })));
 const HouseRoom = lazy(() => views().then((m) => ({ default: m.HouseRoom })));
 const MarketBackdrop = lazy(() => views().then((m) => ({ default: m.MarketBackdrop })));
 const BoardBackdrop = lazy(() => views().then((m) => ({ default: m.BoardBackdrop })));
@@ -841,7 +841,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           <Suspense fallback={opening('code')}>
             {state.profile ? (
               <GuideContext.Provider value={memory}>
-                <CornerRoom
+                <CornerHouse
+                  live={live}
+                  company={company}
                   onLoad={readHome}
                   look={state.profile.avatar}
                   panels={housePanels(state.profile)}

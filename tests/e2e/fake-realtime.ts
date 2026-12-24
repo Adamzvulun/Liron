@@ -14,7 +14,7 @@ export function wireRelay() {
   /** Every broadcast seen, for assertions: topic, event and payload. */
   const sent: { topic: string; event: string; payload: unknown }[] = [];
 
-  const pass = (from: WebSocketRoute, topic: string, event: string, payload: unknown) => {
+  const pass = (from: WebSocketRoute | null, topic: string, event: string, payload: unknown) => {
     sent.push({ topic, event, payload });
     for (const ws of rooms.get(topic) ?? []) {
       if (ws === from) continue;
@@ -43,6 +43,10 @@ export function wireRelay() {
 
   return {
     sent,
+    /** Says something as a tab that isn't there (an older build's), to everyone on the topic. */
+    say(topic: string, event: string, payload: unknown) {
+      pass(null, `realtime:${topic}`, event, payload);
+    },
     /** Refuses every join from now on, as Realtime does when a policy says no. */
     refuseJoins(on = true) {
       refuse = on;
