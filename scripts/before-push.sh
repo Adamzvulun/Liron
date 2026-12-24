@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # What ci.yml's `check` job runs on a pull request and a builder can run here (#1379,
-# docs/process/CI.md). Every step runs, then the failed ones are listed. Nothing is committed,
-# staged or merged: uncommitted work is checked as a commit that no branch points to.
+# docs/process/CI.md): types, lint, formatting, unit tests, a build with the first load’s script
+# limit, and the new tests on the old code. Every step runs, then the failed ones are listed.
+# The build goes beside the logs, so `dist/` (which a running E2E preview serves) is left alone.
+# Nothing is committed, staged or merged: uncommitted work is checked as a commit that no branch points to.
 # Usage: before-push.sh ["No behavior change: <why>"]   (the message that commit would have)
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -42,6 +44,15 @@ unit() {
   flock "$lock" npx vitest run $(printf '%s\n' "$found" "$readers" "$reached" | sed "s|^$PWD/||" | sort -u) --maxWorkers=2
 }
 
+# ci.yml's build and size step, with its fake database address.
+size() {
+  VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_e2e \
+    npx vite build --outDir "$logs/dist" --emptyOutDir && node scripts/first-load.ts "$logs/dist"
+  local status=$?
+  rm -rf "${logs:?}/dist"
+  return $status
+}
+
 # red-then-green reads commits, so uncommitted work becomes one, through a copy of the index.
 red() {
   local head=HEAD dirty tree
@@ -60,6 +71,7 @@ step types 'error TS' npm run typecheck
 step lint '^/' npx eslint .
 step format '^\[warn\]' npx prettier --check .
 step 'unit tests' 'Failed (Suites|Tests)|Unhandled Error|Startup Error' unit
+step 'first load size' '^::error' size
 step 'new tests on old code' '^::error' red
 
 echo

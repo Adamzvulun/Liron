@@ -52,10 +52,11 @@ function checkout() {
     writeFileSync(
       fake,
       `#!/bin/sh
-echo "${name} $*" >>"${dir}/calls"
+echo "${name} $*\${VITE_SUPABASE_URL:+ with $VITE_SUPABASE_URL $VITE_SUPABASE_PUBLISHABLE_KEY}" >>"${dir}/calls"
 case "$*" in
   "vitest list"*) echo "$PWD/src/reached.test.ts" ;;
   eslint*) echo "/made/up/file.ts: what eslint found" ;;
+  scripts/first-load.ts*) echo "::error file=scripts/first-load.ts::first load: over the limit" ;;
 esac
 if [ -n "$FAIL" ] && echo "$*" | grep -qE "$FAIL"; then echo "boom in $1"; exit 1; fi
 `,
@@ -69,13 +70,14 @@ if [ -n "$FAIL" ] && echo "$*" | grep -qE "$FAIL"; then echo "boom in $1"; exit 
       env: {
         ...process.env,
         PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
+        VITE_SUPABASE_URL: '',
         VITEST_LOCK: join(dir, 'lock'),
         TMPDIR: dir,
         FAIL: fail,
       },
     });
     const calls = readFileSync(join(dir, 'calls'), 'utf8').trim().split('\n');
-    const judged = calls.find((c) => c.startsWith('node ')) ?? '';
+    const judged = calls.find((c) => c.startsWith('node scripts/red-then-green.ts')) ?? '';
     return { out: result.stdout, code: result.status, calls, head: judged.split(' ').at(-1) ?? '' };
   };
   const drop = (path: string) => rmSync(join(repo, path), { recursive: true });
@@ -86,12 +88,14 @@ describe('before-push.sh', () => {
   it('runs every step after a failure and names what failed', () => {
     const { run } = checkout();
     const { out, code, calls } = run('typecheck|prettier');
-    expect(calls.map((c) => c.split(' ').slice(0, 3).join(' '))).toEqual([
+    expect(calls.map((c) => c.split(' ').slice(0, 3).join(' ').split(' /')[0])).toEqual([
       'npm run typecheck',
       'npx eslint .',
       'npx prettier --check',
       'npx vitest list',
       'npx vitest run',
+      'npx vite build',
+      'node scripts/first-load.ts',
       'node scripts/red-then-green.ts origin/dev',
     ]);
     expect(out).toContain('boom in run');
@@ -103,6 +107,38 @@ describe('before-push.sh', () => {
     const { run } = checkout();
     const { out } = run('^eslint');
     expect(out).toContain('/made/up/file.ts: what eslint found');
+  });
+
+  it('builds beside the logs as ci.yml does, and shows what the size limit said', () => {
+    const { run } = checkout();
+    const { out, code, calls } = run('first-load');
+    const build = calls.find((c) => c.startsWith('npx vite build')) ?? '';
+    expect(build).toMatch(/ --outDir \S+\/before-push\.\w+\/dist /);
+    expect(build).toContain('with http://127.0.0.1:54321 sb_publishable_e2e');
+    expect(out).toContain('::error file=scripts/first-load.ts::first load: over the limit');
+    expect(out).toContain('Failed: first load size\n');
+    expect(code).toBe(1);
+  });
+
+  // A new one goes into scripts/before-push.sh, or into this list because it can't run there
+  // (`npm ci`, the audit of the registry, the second zone and the counts for GitHub’s summary).
+  it('knows every command of ci.yml’s check job', () => {
+    const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
+    const check = ci.slice(ci.indexOf('\n  check:'), ci.indexOf('\n  planted:'));
+    const commands = check
+      .replace(/^\s*#.*$/gm, '')
+      .match(/\bnpm (run )?[\w:-]+|\bnpx [\w-]+( [\w-]+)?|\bscripts\/[\w-]+\.(ts|sh)/g);
+    expect([...new Set(commands)].sort()).toEqual([
+      'npm audit',
+      'npm ci',
+      'npm run lint',
+      'npm run typecheck',
+      'npm test',
+      'npx vite build',
+      'scripts/first-load.ts',
+      'scripts/proof-summary.ts',
+      'scripts/red-then-green.ts',
+    ]);
   });
 
   it.each([
