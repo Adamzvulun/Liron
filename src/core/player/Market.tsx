@@ -126,24 +126,35 @@ export function Market({
   // A picture on the board that couldn't load; each go draws them all anew.
   const [lost, setLost] = useState(false);
   const [drawn, setDrawn] = useState(0);
-  const troubled = needsHome && (lost || home === null);
-  const wasTroubled = useRef(false);
+  // What the line over the wares says about your house’s pictures; nothing when all is well.
+  const says =
+    !needsHome || !(lost || home === null)
+      ? ''
+      : lost
+        ? 'The pictures for your house couldn’t be loaded. Check your connection.'
+        : reading
+          ? READING_HOME
+          : UNREAD_HOME;
+  const lineWas = useRef('');
   const pressedAgain = useRef(false);
   const firstHome = stall?.wares.find(forHome)?.id;
-  // As the line goes, at the press or once the room is read, the wares move up.
+  // As a line that was showing changes its words or goes, the wares move. Before the next press is
+  // heard (a layout effect), so also at a press that changes them.
   useLayoutEffect(() => {
-    const went = wasTroubled.current && !troubled;
-    wasTroubled.current = troubled;
-    if (!went) return;
-    // A second tap right after isn't a buy (#1305).
+    const was = lineWas.current;
+    lineWas.current = says;
+    if (!was || was === says) return;
+    // A second tap right after isn’t a buy (#1305).
     moved.current = performance.now();
+    // Still there: the focus stays on its button.
+    if (says) return;
     // The keyboard was on the line's button: it goes to the first ware for the house.
     if (pressedAgain.current && document.activeElement === document.body)
       wares.current
         ?.querySelector<HTMLElement>(`[data-price="${firstHome}"]`)
         ?.focus({ preventScroll: true });
     pressedAgain.current = false;
-  }, [troubled, firstHome]);
+  }, [says, firstHome]);
   const redraw = () => {
     pressedAgain.current = true;
     setLost(false);
@@ -194,16 +205,17 @@ export function Market({
         }
       >
         <p className="panel__note">Five wares a day. Gold only, earned by learning.</p>
-        {troubled && (
+        {/* In the page before it has words, so they are said as they come. */}
+        {needsHome && (
           <p className="market__lost" role="status">
-            {lost
-              ? 'The pictures for your house couldn’t be loaded. Check your connection.'
-              : reading
-                ? READING_HOME
-                : UNREAD_HOME}{' '}
-            <Button kind="plain" busy={reading} onClick={redraw}>
-              Try again
-            </Button>
+            {says ? (
+              <>
+                {says}{' '}
+                <Button kind="plain" onClick={redraw}>
+                  Try again
+                </Button>
+              </>
+            ) : null}
           </p>
         )}
         <ul

@@ -63,6 +63,11 @@
   font-weight: 700;
 }
 
+/* Still in the page, so what comes is read out, and taking no room until then. */
+.market__lost:empty {
+  position: absolute;
+}
+
 .market__words {
   display: flex;
   flex-direction: column;

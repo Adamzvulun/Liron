@@ -23,12 +23,10 @@ const Wait = ({ className }: { className: string }) => (
 function Lost({
   says,
   onAgain,
-  busy,
   className,
 }: {
   says: string;
   onAgain: () => void;
-  busy?: boolean;
   className: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -43,7 +41,7 @@ function Lost({
   return (
     <div ref={box} className={className}>
       <p role="alert">{says}</p>
-      <Button kind="plain" busy={busy} onClick={onAgain}>
+      <Button kind="plain" onClick={onAgain}>
         Try again
       </Button>
     </div>
@@ -147,7 +145,6 @@ function AtHome({
       {home === null && (
         <Lost
           says={reading ? READING_HOME : UNREAD_HOME}
-          busy={reading}
           onAgain={onReread}
           className="tryon__unread"
         />
