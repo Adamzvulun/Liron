@@ -117,6 +117,9 @@ export const SET_BONUS = 20;
 export const coffeeXp = (understood: number, said: number, passed: boolean) =>
   2 * understood + 2 * said + (passed ? SET_BONUS : 0);
 
+/** A round's daily contract and event: none when too few of the set's phrases were answered. */
+export const coffeeEvents = (counts: boolean) => (counts ? [{ kind: 'coffee' }] : []);
+
 /**
  * Whether a round passes its set: enough of the set's phrases understood, out of those asked.
  * A phrase skipped because its recording couldn't play isn't asked (#1373).

@@ -130,6 +130,8 @@ export function HearIt({
       api,
       all.map((a) => ({ sentence: a.card.sentence, meaning: a.meaning, order: a.order })),
       (performance.now() - startedAt) / 1000,
+      undefined,
+      cards.length,
     ).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
@@ -165,13 +167,34 @@ function HearQuestion({
   const [picked, setPicked] = useState<string | null>(null);
   const [placed, setPlaced] = useState<number[]>([]);
   const [broken, setBroken] = useState(false);
+  /** It has started to sound once: until then a meaning picked would be a guess. */
+  const [heard, setHeard] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const played = useRef(false);
   const bank$ = useRef<HTMLDivElement>(null);
   const refocus = useRef(false);
   // A failed replay after answering keeps the answer; only an unanswered sentence is skipped.
   // Which it is goes by when the play was asked for, so “Try again” says it is unanswered.
-  const hear = (rate: number, answered = picked !== null) =>
-    void player.play(line.audio, rate).then((ok) => ok || answered || setBroken(true));
+  const hear = (rate: number, answered = picked !== null) => {
+    const fail = () => {
+      if (answered) return;
+      // The card that says so goes again if the recording then plays, or on “Try again”.
+      retried.current = true;
+      setBroken(true);
+    };
+    void player
+      .play(line.audio, rate, {
+        start: () => {
+          setHeard(true);
+          setBlocked(false);
+          // One said to have stalled that plays after all: its card goes.
+          setBroken(false);
+        },
+        blocked: () => setBlocked(true),
+        stall: fail,
+      })
+      .then((ok) => ok || fail());
+  };
   // “Try again” goes with its card: the keyboard goes back to the play button.
   const again = useRef<HTMLButtonElement>(null);
   const retried = useRef(false);
@@ -221,7 +244,6 @@ function HearQuestion({
               setPicked(null);
               setPlaced([]);
               setBroken(false);
-              retried.current = true;
               hear(1, false);
             }}
           >
@@ -250,6 +272,11 @@ function HearQuestion({
           ▶ Slower
         </button>
       </div>
+      {blocked && !heard && (
+        <p className="lesson__warning arabic__sound-note" role="alert">
+          Your browser didn’t start the sound by itself. Press play to hear it.
+        </p>
+      )}
       <h2 className="lesson__subtitle">What did it say?</h2>
       <div className="echo__meanings" role="group" aria-label="Meanings">
         {choices.map((c) => (
@@ -266,7 +293,7 @@ function HearQuestion({
                     ? ' is-wrong'
                     : ''
             }`}
-            disabled={picked !== null}
+            disabled={picked !== null || !heard}
             onClick={() => setPicked(c)}
           >
             {c}

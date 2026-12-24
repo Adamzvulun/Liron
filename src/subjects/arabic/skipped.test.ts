@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { SubjectApi } from '../../core/subject.ts';
 import { reportWords, type WordAnswer } from './core/report.ts';
 import { reportSession, type Answer } from './lesson/report.ts';
-import { setPassed } from './phrases/sets.ts';
+import type { HearSentence } from './echo/hear.ts';
+import type { SoundPair } from './echo/pairs.ts';
+import { reportHear, reportRound } from './echo/report.ts';
+import { coffeeEvents, setPassed } from './phrases/sets.ts';
 import {
   applyOnly,
   applySession,
@@ -61,6 +64,28 @@ describe('the events of a round with more than half skipped', () => {
 
   it('has no word-session or word-90', async () => {
     expect(await sent((api) => reportWords(api, p, [answer], false, 60, at, false))).toEqual([]);
+  });
+
+  it('has no coffee', () => {
+    expect(coffeeEvents(false)).toEqual([]);
+    expect(coffeeEvents(true)).toEqual([{ kind: 'coffee' }]);
+  });
+
+  it('has no pairs-round, and keeps a pair that was heard', async () => {
+    const heard = { id: 'hah-heh' } as SoundPair;
+    expect(await sent((api) => reportRound(api, p, [], null, 60, at, false))).toEqual([]);
+    expect(await sent((api) => reportRound(api, p, [], heard, 60, at, false))).toEqual([
+      'heard-hah-heh',
+    ]);
+  });
+
+  it('has no hear-round or hear-90', async () => {
+    const one = { sentence: { itemId: 'h' } as HearSentence, meaning: true, order: true };
+    expect(await sent((api) => reportHear(api, [one], 60, at, 4))).toEqual([]);
+    expect(await sent((api) => reportHear(api, [one], 60, at, 2))).toEqual([
+      'hear-round',
+      'hear-90',
+    ]);
   });
 
   it('has no spell-round or spell-90', () => {

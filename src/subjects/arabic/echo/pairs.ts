@@ -222,6 +222,8 @@ export function roundQuestions(
 export function applyRound(
   p: ArabicProgress,
   answers: readonly { question: PairQuestion; right: boolean }[],
+  /** False when too many were skipped: the round isn’t counted. */
+  counts = true,
 ): { next: ArabicProgress; heard: SoundPair | null } {
   const current = currentPair(p);
   let streak = p.echo.streak;
@@ -240,7 +242,7 @@ export function applyRound(
         ...p.echo,
         streak: heard ? 0 : streak,
         heard: heard ? [...p.echo.heard, heard.id] : p.echo.heard,
-        rounds: p.echo.rounds + 1,
+        rounds: p.echo.rounds + (counts ? 1 : 0),
       },
     },
   };

@@ -12,6 +12,7 @@ import {
   PHRASE_SETS,
   phrasesOf,
   SET_PASS,
+  coffeeEvents,
   setPassed,
   coffeeXp,
   understandQuestions,
@@ -166,7 +167,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
         })),
         xp: coffeeXp(right.length, said.length, passed),
         minutes: (now - started) / 60000,
-        events: [{ kind: 'coffee' }],
+        events: coffeeEvents(!short),
         at,
       });
     })().then(

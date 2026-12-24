@@ -65,7 +65,7 @@ A round is **8 sentences**. Each one goes like this:
 ### A recording that can’t play, on any Arabic screen
 
 - **Skipping:** a question asked by ear is never graded unheard. Its choices wait for the recording; after a failure, or 10 seconds with nothing, the player can *Try again* or *Skip it* (a trial has no skip). A skipped question counts neither way, and an answer already given stands.
-- **More than half skipped:** when fewer than half of a round was answered (at the coffee corner, of the set’s phrases), the answers are saved but the round passes nothing. A letters, word or spelling round then also counts for no road step and sends no events.
+- **More than half skipped:** when fewer than half of a round was answered (at the coffee corner, of the set’s phrases), the answers are saved but the round passes nothing. No such round counts for a road step or a daily contract (letters, words, spelling, coffee corner, sound pairs, *Hear it*); a sound pair heard by right answers stays heard. *Hear it*’s meanings wait for the recording like any question by ear.
 
 ## Out of scope (kept, not dropped)
 

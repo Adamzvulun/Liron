@@ -175,7 +175,7 @@ test('Hear it is locked in chapter 1, with the line that says when it opens', as
   await expect(page.getByRole('button', { name: 'Hear sentences' })).toHaveCount(0);
 });
 
-test('Try again that fails again says so, and nothing picked unheard stands', async ({ page }) => {
+test('Try again that fails again says so, and nothing can be picked unheard', async ({ page }) => {
   await signedIn(page, [], [], { words: { chapter: 3 } }, ROWS);
   // Every recording fails, and only when the test says so.
   const held: (() => Promise<void>)[] = [];
@@ -196,16 +196,63 @@ test('Try again that fails again says so, and nothing picked unheard stands', as
     .click();
   const meaning = page.getByRole('group', { name: 'Meanings' }).getByRole('button').first();
   const again = page.getByRole('button', { name: 'Try again' });
-  // Picked before the failure arrived: a guess.
-  await meaning.click();
+  // Still loading: nothing to pick yet.
+  await expect(meaning).toBeDisabled();
   await fail();
   await expect(page.getByText('This one won’t play.')).toBeVisible();
   await again.click();
-  await meaning.click();
+  await expect(meaning).toBeDisabled();
   await fail();
   await expect(page.getByText('This one won’t play.')).toBeVisible();
   mended = true;
   await again.click();
   await expect(page.getByRole('button', { name: '▶ Again' })).toBeFocused();
+  await expect(meaning).toBeEnabled();
+});
+
+test('meanings wait for the recording, and after ten seconds it is said', async ({ page }) => {
+  await signedIn(page, [], [], { words: { chapter: 3 } }, ROWS);
+  let arrive = () => {};
+  const arrived = new Promise<void>((done) => (arrive = done));
+  await page.route('**/object/sign/private-media/**', async (route) => {
+    if (route.request().method() === 'GET') await arrived;
+    await route.fallback();
+  });
+  await page.clock.install();
+  await page.goto('/caravanserai?open=echo');
+  await page
+    .getByRole('region', { name: 'The echo well' })
+    .getByRole('button', { name: 'Hear sentences' })
+    .click();
+  const meaning = page.getByRole('group', { name: 'Meanings' }).getByRole('button').first();
+  await expect(meaning).toBeDisabled();
+  await page.clock.runFor(10_000);
+  await expect(page.getByText('This one won’t play.')).toBeVisible();
+  arrive();
+  await expect(page.getByText('This one won’t play.')).toHaveCount(0);
+  await expect(meaning).toBeEnabled();
+});
+
+test('a browser that didn’t start the sound says to press play', async ({ page }) => {
+  await signedIn(page, [], [], { words: { chapter: 3 } }, ROWS);
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    let refused = false;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (refused) return play.call(this);
+      refused = true;
+      return Promise.reject(new DOMException('no gesture', 'NotAllowedError'));
+    };
+  });
+  await page.goto('/caravanserai?open=echo');
+  await page
+    .getByRole('region', { name: 'The echo well' })
+    .getByRole('button', { name: 'Hear sentences' })
+    .click();
+  const meaning = page.getByRole('group', { name: 'Meanings' }).getByRole('button').first();
+  await expect(page.getByRole('alert')).toContainText('Press play to hear it.');
+  await expect(meaning).toBeDisabled();
+  await page.getByRole('button', { name: '▶ Again' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(meaning).toBeEnabled();
 });

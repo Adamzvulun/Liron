@@ -6,7 +6,7 @@ import { seeded } from '../lesson/questions.ts';
 import { useAudio } from '../lesson/useAudio.ts';
 import { SoundNotice } from '../lesson/Sound.tsx';
 import { useSound, type Play } from '../lesson/useSound.ts';
-import { parseProgress, type ArabicProgress } from '../progress.ts';
+import { enoughAnswered, parseProgress, type ArabicProgress } from '../progress.ts';
 import { DECK, ECHO_POOL, wordsFrom, type Word } from '../words.ts';
 import {
   applyRound,
@@ -96,23 +96,25 @@ export function EchoWell({ api }: { api: SubjectApi }) {
       startedAt: performance.now(),
     });
 
-  const finish = (answers: PairAnswer[], startedAt: number) => {
+  const finish = (answers: PairAnswer[], asked: number, startedAt: number) => {
     // Every question skipped: nothing is saved.
     if (!answers.length) {
       setStage({ kind: 'result', answers, heard: null, next: progress });
       return;
     }
-    const { next, heard } = applyRound(progress, answers);
+    const counts = enoughAnswered(answers.length, asked);
+    const { next, heard } = applyRound(progress, answers, counts);
     setProgress(next);
     setStage({ kind: 'result', answers, heard, next });
-    reportRound(api, next, answers, heard, secondsSince(startedAt)).then(
+    const seconds = secondsSince(startedAt);
+    reportRound(api, next, answers, heard, seconds, undefined, counts).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
   };
 
   const advance = (at: Extract<Stage, { kind: 'round' }>, answers: PairAnswer[]) => {
-    if (at.index + 1 >= at.questions.length) finish(answers, at.startedAt);
+    if (at.index + 1 >= at.questions.length) finish(answers, at.questions.length, at.startedAt);
     else setStage({ ...at, index: at.index + 1, answers });
   };
 
