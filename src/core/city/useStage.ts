@@ -7,13 +7,12 @@ const panning = (el: Element) => el.clientWidth < 900 && el.clientHeight > el.cl
 /**
  * Scale and position for a painted 1920×1080 stage (the city, the Signal Tower) inside the
  * element the returned ref is put on. Wide windows are filled (`stageFit`); upright phones fill
- * the height and scroll sideways, starting with `startX` (a stage x) in the middle. `fit` can
- * replace the city's rule for wide windows.
+ * the height and scroll sideways, starting with `startX` (a stage x) in the middle.
  *
  * `frame` is the element whose shape picks the layout, the view itself by default. A view whose
  * size depends on the layout needs another, or each choice undoes itself (#1132).
  */
-export function useStage(startX: number, fit: typeof stageFit = stageFit, frame?: Element) {
+export function useStage(startX: number, frame?: Element) {
   const ref = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ scale: 1, x: 0, y: 0, pan: false, size: '' });
   useLayoutEffect(() => {
@@ -31,7 +30,7 @@ export function useStage(startX: number, fit: typeof stageFit = stageFit, frame?
             // A new size re-places the view, and listens for scrolls at that size.
             size: `${el.clientWidth}x${el.clientHeight}`,
           }
-        : { ...fit(el.clientWidth, el.clientHeight), pan, size: '' };
+        : { ...stageFit(el.clientWidth, el.clientHeight), pan, size: '' };
       // The same view again draws nothing new: a fresh object would redraw the whole stage on every resize note.
       setView((v) =>
         v.scale === next.scale &&
@@ -47,7 +46,7 @@ export function useStage(startX: number, fit: typeof stageFit = stageFit, frame?
     const observer = new ResizeObserver(resize);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [fit, frame]);
+  }, [frame]);
   // Keep the same spot in the middle when the scale changes (the bar loading below shrinks the
   // view); start at `startX`.
   const center = useRef(startX);

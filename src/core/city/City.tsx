@@ -24,7 +24,6 @@ import {
   SHORT,
   SHORT_FRIEND_SPOTS,
   NOUR_SPOT,
-  stageFit,
   stepToward,
   WALK_MS,
   PLACE_LABELS,
@@ -275,11 +274,7 @@ export function City({
   useEffect(() => () => clearTimeout(walking.current), []);
   // The window picks the layout: the phone's bar and dock change the view's own height. The root
   // element's box, unlike innerHeight, holds while a phone's address bar or keyboard comes and goes.
-  const [ref, { scale, x, y, pan }, center] = useStage(
-    STOPS.middle,
-    stageFit,
-    document.documentElement,
-  );
+  const [ref, { scale, x, y, pan }, center] = useStage(STOPS.middle, document.documentElement);
   const short = useMedia(SHORT) && !pan;
   const narrow = useMedia('(max-width: 899px)');
   useStops(ref, center, pan, scale, speaking);

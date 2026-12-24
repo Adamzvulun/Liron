@@ -7,6 +7,8 @@ import {
   ROOMS,
   STARTER,
   STARTER_PIECES,
+  ownedStyles,
+  STYLES,
   standCells,
   blockedCells,
   byTheWindow,
@@ -14,8 +16,10 @@ import {
   ROOF,
   ROOF_PRICE,
   ROOF_STARTER,
+  type Layout,
   type PieceDef,
 } from './layout.ts';
+import items from '../../../content/core/items.json' with { type: 'json' };
 import { GRIDS } from './corner/grid.ts';
 import { BAD, EXTRA, GOOD, ROOF_BAD, ROOF_GOOD } from './layouts.fixture.ts';
 import { cellKey, findPath, reachable } from './path.ts';
@@ -111,6 +115,14 @@ describe('parseLayout', () => {
       parseLayout({ ...STARTER, pieces: [{ id: 'home:bed', at: [0, 0], facing: 'up' }] }),
     ).toBeNull();
     expect(parseLayout(null)).toBeNull();
+  });
+
+  it('keeps a piece anywhere on the floor the database takes (#1016)', () => {
+    const far: Layout = {
+      ...STARTER,
+      pieces: [{ id: 'home-chair', at: [17, 12], facing: 'left' }],
+    };
+    expect(parseLayout(far)).toEqual(far);
   });
 });
 
@@ -263,5 +275,21 @@ describe('the roof (task 8.4, §16)', () => {
     expect(await store.home('roof')).toBeNull();
     await expect(store.saveHome(ROOF_STARTER, 'roof')).rejects.toThrow(/roof closed/);
     await expect(store.openRoof()).rejects.toThrow(/too few gems/);
+  });
+});
+
+describe('the wallpapers and floors', () => {
+  it('sells every style of the house but the plain ones, each an item of kind style (#443)', () => {
+    const sold = items.items.filter((i) => i.data.kind === 'style').map((i) => i.id);
+    expect(sold.sort()).toEqual(STYLES.map((s) => s.id).sort());
+    for (const s of STYLES) expect(s.id).toBe(`${s.part}-${s.style}`);
+  });
+
+  it('lets a player use the plain room and the styles they own', () => {
+    expect(ownedStyles([])).toEqual({ wallpapers: ['plaster'], floors: ['planks'] });
+    expect(ownedStyles(['wallpaper-zellige', 'floor-dark-oak', 'home-chair'])).toEqual({
+      wallpapers: ['plaster', 'zellige'],
+      floors: ['planks', 'dark-oak'],
+    });
   });
 });
