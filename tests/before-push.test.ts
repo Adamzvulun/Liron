@@ -115,6 +115,8 @@ describe('before-push.sh', () => {
     const build = calls.find((c) => c.startsWith('npx vite build')) ?? '';
     expect(build).toMatch(/ --outDir \S+\/before-push\.\w+\/dist /);
     expect(build).toContain('with http://127.0.0.1:54321 sb_publishable_e2e');
+    const built = / --outDir (\S+)/.exec(build)?.[1];
+    expect(calls).toContain(`node scripts/first-load.ts ${built}`);
     expect(out).toContain('::error file=scripts/first-load.ts::first load: over the limit');
     expect(out).toContain('Failed: first load size\n');
     expect(code).toBe(1);
@@ -145,6 +147,7 @@ describe('before-push.sh', () => {
     ['red-then-green', 'new tests on old code'],
     ['^vitest list', 'unit tests'],
     ['^vitest run', 'unit tests'],
+    ['^vite build', 'first load size'],
   ])('fails when %s fails', (fail, name) => {
     const { run } = checkout();
     const { out, code } = run(fail);
