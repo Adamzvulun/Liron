@@ -13,11 +13,17 @@ const jobs = new Map<string, string>();
 for (let i = 1; i < parts.length; i += 2) jobs.set(parts[i] ?? '', parts[i + 1] ?? '');
 const gate = jobs.get('all-checks') ?? '';
 
-/** The check names a job makes on a pull request: its name, once per matrix part. */
+/** The browser matrix as written: what a draft makes, then what every other run makes. */
+const [draftParts = [], fullParts = []] = [
+  ...(jobs.get('browser') ?? '').matchAll(/'(\[[^']*\])'/g),
+].map((m) => (JSON.parse(m[1] ?? '') as { part: string }[]).map((p) => p.part));
+
+const GATE_NAME = "${{ github.event.pull_request.draft && 'draft checks' || 'all checks' }}";
+
+/** The check names a job makes on a pull request that isn't a draft. */
 const checkNames = ([id, body]: [string, string]) => {
-  const name = /^ {4}name: (.+)$/m.exec(body)?.[1] ?? id;
-  const each = [...body.matchAll(/^ +- part: (.+)$/gm)].map((m) => m[1] ?? '');
-  return each.length ? each.map((p) => name.replace('${{ matrix.part }}', p)) : [name];
+  const name = (/^ {4}name: (.+)$/m.exec(body)?.[1] ?? id).replace(GATE_NAME, 'all checks');
+  return id === 'browser' ? fullParts.map((p) => name.replace('${{ matrix.part }}', p)) : [name];
 };
 
 describe('the `all checks` job', () => {
@@ -62,6 +68,39 @@ describe('the `all checks` job', () => {
     expect(made).toContain('browser (timing)');
     for (const name of required) expect(made, `the rule asks for “${name}”`).toContain(name);
     expect(required).toEqual(['all checks']);
+  });
+});
+
+describe('a draft pull request (#1393)', () => {
+  it('starts the full run when it is marked ready', () => {
+    expect(yml).toContain('types: [opened, synchronize, reopened, ready_for_review]');
+  });
+
+  // GitHub's rule asks for `all checks`, so a commit with only a draft's run can't merge.
+  it('ends in `draft checks`, never `all checks`', () => {
+    expect(/^ {4}name: (.+)$/m.exec(gate)?.[1]).toBe(GATE_NAME);
+  });
+
+  // GitHub counts a skipped check as passed, so the full parts must not exist at all.
+  it('makes no browser job but the changed specs', () => {
+    expect(jobs.get('browser')).toContain('fromJSON(github.event.pull_request.draft &&');
+    expect(draftParts).toEqual(['changed specs']);
+    expect(fullParts).toEqual(['1 of 4', '2 of 4', '3 of 4', '4 of 4', 'timing', 'changed specs']);
+  });
+
+  // Marking ready must not cancel the draft's run on the same commit: cancelled reads as red.
+  it('has its own concurrency group', () => {
+    expect(yml).toContain(
+      'group: ci-${{ github.ref }}-${{ github.event.pull_request.draft }}\n' +
+        "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n",
+    );
+  });
+
+  it('is judged by the merge script on every check a full run makes', () => {
+    const script = readFileSync('scripts/merge-when-green.sh', 'utf8');
+    const list = JSON.parse(/^full='(.*)'$/m.exec(script)?.[1] ?? '[]') as string[];
+    const made = [...jobs].filter(([id]) => id !== 'all-checks').flatMap(checkNames);
+    expect(list.sort(), 'Keep `full` in merge-when-green.sh like ci.yml.').toEqual(made.sort());
   });
 });
 

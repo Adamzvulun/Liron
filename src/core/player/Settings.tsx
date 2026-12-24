@@ -13,7 +13,7 @@ import { useTitle } from '../useTitle.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { Anyway } from '../ui/Reload.tsx';
-import { intoSight, useSaveFirst } from '../ui/useSaveFirst.ts';
+import { intoSight, useSaveFirstInEveryTab, type Unsaved } from '../ui/useSaveFirst.ts';
 import type { PlayerState } from './player.ts';
 import { ActionRow, Group, LinkRow, OpenRow, PlainRow, SwitchRow } from './SettingsRows.tsx';
 import './settings.css';
@@ -44,25 +44,38 @@ export interface SettingsActions {
 
 /** The ways out of this account, which load the page afresh. */
 type Way = 'out' | 'switch' | 'add';
-const wouldLose = (doing: string, lesson: string) =>
-  `Your progress isn’t all saved yet, and ${doing} now would lose it. Finish ${lesson} to save it.`;
+function wouldLose(doing: string, { here, there }: Unsaved) {
+  const whose = here ? 'Your progress' : 'Your progress in another tab';
+  const finish = !there
+    ? here
+    : !here
+      ? `${there} there`
+      : `${here} in this tab, and ${there} in another tab,`;
+  return `${whose} isn’t all saved yet, and ${doing} now would lose it. Finish ${finish} to save it.`;
+}
 
 /**
- * With something unsaved a way out leaves nothing yet (#1244): `warned` is the one pressed last,
+ * With something unsaved, in this tab or another (#1376), a way out leaves nothing yet (#1244): `warned` is the one pressed last,
  * whose row says so. A page left behind by another tab holds nothing unsent, so it isn't asked.
  */
 function useWayOut(held: boolean) {
-  const { unsaved, mayLeave } = useSaveFirst();
+  const { unsaved, mayLeave } = useSaveFirstInEveryTab();
   const [asked, setAsked] = useState<Way | null>(null);
+  // Looking at the other tabs takes a moment, in which a second tap must not go twice.
+  const looking = useRef(false);
   return {
     warned: unsaved && !held ? asked : null,
-    /** What would save it, for the sentence. */
-    lesson: unsaved,
+    /** The sentence under the row pressed. */
+    warning: (doing: string) => unsaved && wouldLose(doing, unsaved),
     leave: (way: Way, go: () => void) => {
+      if (looking.current) return;
+      looking.current = true;
       // Asked only when something would be lost: `unsaved` stays on up to 1 s after a save lands.
-      const may = mayLeave();
-      setAsked(may ? null : way);
-      if (may) go();
+      void mayLeave().then((may) => {
+        looking.current = false;
+        setAsked(may ? null : way);
+        if (may) go();
+      });
     },
     /** Takes the warning away: before going on anyway, which may fail and warn again. */
     drop: () => setAsked(null),
@@ -134,7 +147,7 @@ export function SettingsPage({
                 title="Sign out"
                 disabled={held}
                 onClick={() => out.leave('out', onSignOut)}
-                note={out.warned === 'out' && wouldLose('signing out', out.lesson)}
+                note={out.warned === 'out' && out.warning('signing out')}
                 anyway={
                   out.warned === 'out'
                     ? {
@@ -395,7 +408,7 @@ function SwitchRows({ switching, held, out }: { switching: Switcher; held: boole
             note={
               busy || held
                 ? 'Switching…'
-                : (out.warned === 'switch' && wouldLose('switching', out.lesson)) ||
+                : (out.warned === 'switch' && out.warning('switching')) ||
                   note ||
                   'This account stays signed in here until you sign out of it'
             }
@@ -440,7 +453,7 @@ function SwitchRows({ switching, held, out }: { switching: Switcher; held: boole
           </Button>
           {/* There before its words, so they are read out as they come. */}
           <p className="panel__note" role="status">
-            {out.warned === 'add' && wouldLose('switching', out.lesson)}
+            {out.warned === 'add' && out.warning('switching')}
           </p>
           {out.warned === 'add' && (
             <div className="settings__anyway" ref={intoSight}>

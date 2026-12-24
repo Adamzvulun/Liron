@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, expectCrash, test } from './fixtures.ts';
+import { expect, expectCrash, test, fadesDone } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, fakeSupabase, signedIn } from './fake-supabase.ts';
 
 // The landing page (ADR 0060): plain HTML at /welcome/, the front door for signed-out visitors.
@@ -425,6 +425,7 @@ async function saysInsteadOfTheForm(page: Page) {
 }
 
 async function axeFinds(page: Page) {
+  await fadesDone(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();

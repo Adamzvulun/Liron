@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Merges a PR whose head commit was passed by review (scripts/verdict-ok.sh), once every check
 # on it has finished green, unless the last checkpoint on dev is red, and, when the base has moved
-# since those checks, once the tests pass on the two together (docs/process/CI.md).
+# since those checks, once the tests pass on the two together (docs/process/CI.md). Never a draft,
+# nor a commit on which a full check didn't run.
 # usage: scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>" ["<message>"]
 # Cloud sessions reach GitHub only through `gh api` REST. Run it in the background: it waits.
 set -euo pipefail
@@ -15,6 +16,9 @@ for _ in 1 2 3 4 5 6; do
   sleep 10
 done
 if [ "$state" = dirty ]; then echo "NOT MERGED: #$pr conflicts with its base; merge the base in first"; exit 1; fi
+# A draft's CI leaves the full browser tests out (#1393). Only a clear "false" goes on.
+draft=$(gh api "repos/$repo/pulls/$pr" --jq .draft)
+if [ "$draft" != false ]; then echo "NOT MERGED: #$pr is a draft; mark it ready, which runs the full checks"; exit 1; fi
 # No merge without a review of this exact commit.
 base=$(gh api "repos/$repo/pulls/$pr" --jq .base.ref)
 head=$(gh api "repos/$repo/pulls/$pr" --jq .head.ref)
@@ -39,6 +43,11 @@ trap finish EXIT
 # `all checks` needs the other jobs, so GitHub makes its run only once they are done: "every run
 # has finished" isn't enough, and it is waited for by name. Each poll judges one snapshot as a
 # whole, so a run made between two calls can't be half seen.
+# What ci.yml makes on a pull request that isn't a draft, besides `all checks` itself
+# (tests/ci-all-checks.test.ts keeps the two alike). Each must have run and ended in success, in the
+# same run as `all checks`: GitHub counts a skipped check as passed, and one commit can hold a
+# draft's run too (#1393).
+full='["check","planted bugs","races","proof","browser (1 of 4)","browser (2 of 4)","browser (3 of 4)","browser (4 of 4)","browser (timing)","browser (changed specs)"]'
 idle=0
 while :; do
   verdict=$(api 'if .total_count > (.check_runs | length) then "unseen: \(.total_count)"
@@ -48,8 +57,15 @@ while :; do
             else .conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral" end)
         | .name] as $bad
       | if ($bad | length) > 0 then "red: " + ($bad | join(", "))
-        elif any(.check_runs[]; .name == "all checks") then "green"
-        else "nogate" end
+        elif any(.check_runs[]; .name == "all checks") | not then "nogate"
+        else .check_runs as $runs
+          | [ ($runs[] | select(.name == "all checks") | .check_suite.id) as $suite
+              | ('"$full"')[] as $name
+              | [$runs[] | select(.check_suite.id == $suite and .name == $name) | .conclusion] as $ends
+              | select($ends == [] or any($ends[]; . != "success"))
+              | $name + " (" + (if $ends == [] then "missing" else $ends | join(", ") end) + ")" ]
+          | if length > 0 then "unrun: " + (unique | join(", ")) else "green" end
+        end
     end') || verdict=wait
   case $verdict in
     green) break ;;
@@ -58,6 +74,10 @@ while :; do
       exit 1
       ;;
     red:*) echo "NOT MERGED: red checks: ${verdict#red: }"; exit 1 ;;
+    unrun:*)
+      echo "NOT MERGED: the full checks didn't run: ${verdict#unrun: }; merge $base into the branch to run CI again"
+      exit 1
+      ;;
     nogate)
       idle=$((idle + 1))
       if [ "$idle" -ge 15 ]; then
