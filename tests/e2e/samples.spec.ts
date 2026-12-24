@@ -157,7 +157,7 @@ test('a keeper tries on sample gear and a sample title, and none of it is ever s
   await page.goto('/');
   const title = page.locator('.hud__title');
   await expect(title).toHaveText('the Quick-Eared (Sample)');
-  // The mark makes the line longer: the XP stays on a phone’s screen.
+  // The mark makes the line longer: the level stays on a phone’s screen.
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(page.locator('.hud__level')).toBeInViewport({ ratio: 1 });
 

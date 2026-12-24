@@ -328,44 +328,59 @@ for (const [width, height, top] of [
   });
 }
 
-test('a long message opens with More, scrolls, closes, and stays closed', async ({ page }) => {
-  await page.setViewportSize(
-    onPhone() ? { width: 360, height: 640 } : { width: 1280, height: 720 },
-  );
-  await player(page);
-  await announce(page, LETTER);
-  await page.goto('/');
-  await settled(page);
-  const more = message(page).getByRole('button', { name: /^More\b/ });
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
-  await whole(page, more, 44);
-  const before = await standing(page);
-  const small = await box(message(page));
-  await more.click();
-  const close = message(page).getByRole('button', { name: /^Close\b/ });
-  await expect(close).toHaveAttribute('aria-expanded', 'true');
-  const open = await box(message(page));
-  expect(open.height).toBeGreaterThan(small.height);
-  expect(open.bottom, 'it stops at the bar').toBeLessThanOrEqual((await box(bar(page))).y + 1);
-  await expect(message(page)).toContainText(LETTER.trim());
-  // Scrolled to its end, the last words stand inside the card.
-  const beyond = await message(page).evaluate((card) => {
-    card.scrollTop = card.scrollHeight;
-    const words = card.querySelector('p')?.firstChild as Text;
-    const last = document.createRange();
-    last.setStart(words, words.data.trimEnd().lastIndexOf(' ') + 1);
-    last.setEnd(words, words.data.trimEnd().length);
-    return last.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom;
+// On a very low window the opened card can't hold 280 letters: there it has to scroll.
+// 195×332 is a phone at 200% zoom.
+for (const size of [null, [320, 330], [195, 332]] as const) {
+  const low = size !== null;
+  test(`a long message opens with More ${size ? `and scrolls at ${size.join('x')}` : 'whole'}, closes, and stays closed`, async ({
+    page,
+  }) => {
+    test.skip(low && !onPhone(), 'a very low upright window');
+    const [width, height] = size ?? (onPhone() ? [360, 640] : [1280, 720]);
+    await page.setViewportSize({ width, height });
+    await player(page);
+    await announce(page, LETTER);
+    await page.goto('/');
+    await settled(page, !low);
+    const more = message(page).getByRole('button', { name: /^More\b/ });
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await whole(page, more, 44);
+    const before = await standing(page);
+    const small = await box(message(page));
+    await more.click();
+    const close = message(page).getByRole('button', { name: /^Close\b/ });
+    await expect(close).toHaveAttribute('aria-expanded', 'true');
+    const open = await box(message(page));
+    expect(open.height).toBeGreaterThan(small.height);
+    expect(open.y).toBeGreaterThanOrEqual(0);
+    expect(open.bottom, 'it stays in the window').toBeLessThanOrEqual(height);
+    await whole(page, close, 44);
+    if (!low)
+      expect(open.bottom, 'it stops at the bar').toBeLessThanOrEqual((await box(bar(page))).y + 1);
+    await expect(message(page)).toContainText(LETTER.trim());
+    if (low) {
+      const over = await message(page).evaluate((card) => card.scrollHeight - card.clientHeight);
+      expect(over, 'px of the card to scroll').toBeGreaterThan(0);
+    }
+    // Scrolled to its end, the last words stand inside the card.
+    const beyond = await message(page).evaluate((card) => {
+      card.scrollTop = card.scrollHeight;
+      const words = card.querySelector('p')?.firstChild as Text;
+      const last = document.createRange();
+      last.setStart(words, words.data.trimEnd().lastIndexOf(' ') + 1);
+      last.setEnd(words, words.data.trimEnd().length);
+      return last.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom;
+    });
+    expect(beyond, 'px of the last words below the card').toBeLessThanOrEqual(0);
+    expect(await standing(page)).toEqual(before);
+    await close.click();
+    await expect(message(page)).toHaveCount(0);
+    expect(await standing(page)).toEqual(before);
+    await page.reload();
+    await settled(page, !low);
+    await expect(message(page)).toHaveCount(0);
   });
-  expect(beyond, 'px of the last words below the card').toBeLessThanOrEqual(0);
-  expect(await standing(page)).toEqual(before);
-  await close.click();
-  await expect(message(page)).toHaveCount(0);
-  expect(await standing(page)).toEqual(before);
-  await page.reload();
-  await settled(page);
-  await expect(message(page)).toHaveCount(0);
-});
+}
 
 test('a short message has Close at once, and no More', async ({ page }) => {
   await player(page);

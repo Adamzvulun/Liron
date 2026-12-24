@@ -1200,6 +1200,10 @@ test('at three low sizes the unsaved warning covers no sign', async ({ page }) =
     [640, 360],
   ] as const) {
     await page.setViewportSize({ width, height });
+    // Two frames, so that what is measured is the new window’s painting.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
     // The button is as wide as its word: none of it reaches the edge.
     const over = await page
       .locator('.square-next')
