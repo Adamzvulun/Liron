@@ -87,7 +87,7 @@ export function HouseRoom({
       live = false;
     };
   }, [onLoad]);
-  const roofOpen = roof !== null && roof !== 'closed';
+  const roofOpen = typeof roof === 'object' && roof !== null;
   // The room shown, and the one below or above it, whose pieces can't stand here too.
   const shown = where === 'roof' && roofOpen ? roof : layout;
   const other = where === 'roof' ? layout : roofOpen ? roof : null;

@@ -33,6 +33,7 @@ import { useFriends, type Friend } from './useFriends.ts';
 import { cellAt, floorPoint } from './grid.ts';
 import { GLOW, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
 import { PLACES } from './places.ts';
+import { useExtras, type Extras } from './useExtras.ts';
 import { viewBoxFor } from './view.ts';
 import {
   advance,
@@ -81,6 +82,7 @@ export function CornerRoom({
   onDecorated,
   over,
   note,
+  extras,
   onLoad,
   look,
   panels = {},
@@ -103,8 +105,9 @@ export function CornerRoom({
   onDecorated?: (room: Layout) => void;
   /** Lies over the room (the roof's offer). */
   over?: ReactNode;
-  /** A line that stays until the next climb. */
+  /** A line that stays until you walk or climb. */
   note?: string;
+  extras?: Extras;
   onLoad: (where: RoomId) => Promise<unknown>;
   look: Look;
   panels?: Partial<Record<Panel, ReactNode>>;
@@ -153,22 +156,13 @@ export function CornerRoom({
   }, [onLoad, where]);
   const unread = unreadHere || elsewhere === 'unread';
 
-  // Extras the room does without: unread, the shelf and letterbox stay plain and no line shows.
-  const [held, setHeld] = useState<number | null>(null);
-  const [mail, setMail] = useState(false);
-  useEffect(() => {
-    let live = true;
-    const unreadable = (error: unknown) =>
-      console.warn('Part of the room couldn’t be read.', error);
-    onHeld?.().then((h) => live && setHeld(h.length), unreadable);
-    onNotes?.().then((n) => live && setMail(n.length > 0), unreadable);
-    return () => {
-      live = false;
-    };
-  }, [onHeld, onNotes]);
-  useEffect(() => {
-    void onTrophies?.();
-  }, [onTrophies]);
+  // A holder that keeps the extras across a climb hands them in; else they are read here.
+  const own = useExtras(
+    extras ? undefined : onHeld,
+    extras ? undefined : onNotes,
+    extras ? undefined : onTrophies,
+  );
+  const { held, mail } = extras ?? own;
 
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -304,6 +298,12 @@ export function CornerRoom({
   const [used, setUsed] = useState<string | null>(null);
   const { open, openPanel, closePanel } = usePanels(panels);
   const [say, setSay] = useState('');
+  // Put into the status line once it is on the page, or a screen reader doesn't say it.
+  const [noted, setNoted] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setNoted(note ?? ''), 100);
+    return () => clearTimeout(timer);
+  }, [note]);
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(hush.current), []);
   const tell = (line: string) => {
@@ -330,7 +330,10 @@ export function CornerRoom({
     then.current = end;
     // Any walk, even none at all, gets you up.
     sit(null);
-    if (path.length) turned.current = null;
+    if (path.length) {
+      turned.current = null;
+      setNoted('');
+    }
     setTo(cell);
     walk.current = walkTo(walk.current, path);
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -654,6 +657,9 @@ export function CornerRoom({
                   <polygon points={place.outline} />
                 </clipPath>
               )}
+              {place.sky && shown && (
+                <rect x={boxX} y={boxY - boxH} width={boxW} height={boxH} fill={place.sky} />
+              )}
               {backs.map((href) => (
                 <image key={href} {...picture(href)} x={boxX} y={boxY} width={boxW} height={boxH} />
               ))}
@@ -738,7 +744,7 @@ export function CornerRoom({
           {(lost || unread) && (
             <p className="place__loading corner__failed" role="alert">
               {lost
-                ? 'The room’s pictures couldn’t be loaded.'
+                ? `The ${place.word}’s pictures couldn’t be loaded.`
                 : 'Your room couldn’t be read, so this one is plain and can’t be decorated.'}{' '}
               Check your connection. <Reload />
             </p>
@@ -796,7 +802,7 @@ export function CornerRoom({
           </div>
           <div ref={bar} className="corner__bar">
             <p className="corner__said" role="status">
-              {say || note}
+              {say || noted}
             </p>
             {held !== null && <Cozy n={held} />}
             {whoIsHome !== undefined && (

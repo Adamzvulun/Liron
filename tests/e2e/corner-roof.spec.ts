@@ -284,7 +284,7 @@ test.describe('opening the roof', () => {
     ['the gems were spent elsewhere', 'Not enough gems yet.', '**/rest/v1/rpc/open_roof'],
     [
       'the new roof can’t be read',
-      'Couldn’t open the roof. Try again in a moment.',
+      'The roof is yours. Reload the page to see it.',
       '**/rest/v1/rpc/my_home',
     ],
   ] as const)
@@ -302,8 +302,97 @@ test.describe('opening the roof', () => {
       await expect(said(page, line)).toBeVisible();
       await expect(ask(page)).toHaveCount(0);
       await expect(scene(page)).toHaveAttribute('data-room', 'home');
-      await expect(button(page, 'The roof…')).toBeVisible();
+      // Paid for and unread, it isn't offered again.
+      if (fail.endsWith('open_roof')) await expect(button(page, 'The roof…')).toBeVisible();
+      else {
+        await expect(button(page, 'The roof…')).toHaveCount(0);
+        await expect(heading(page, 'Your House')).toBeFocused();
+      }
     });
+
+  test('a roof that can’t be read is said, not sold', async ({ page }) => {
+    await open(page, { gems: 20 });
+    await page.route('**/rest/v1/rpc/my_home', (route) =>
+      route.request().postData()?.includes('roof')
+        ? route.fulfill({ status: 500, json: { message: 'boom' } })
+        : route.fallback(),
+    );
+    await page.reload();
+    await arrivedIn(page, 'home');
+    await expect(
+      said(page, 'Couldn’t read your roof. Reload the page to try again.'),
+    ).toBeVisible();
+    await expect(button(page, 'The roof…')).toHaveCount(0);
+    await expect(button(page, 'Up to the roof')).toHaveCount(0);
+  });
+
+  test('stays busy until the new roof is in, then is said in a line already there', async ({
+    page,
+  }) => {
+    await open(page, { gems: 20 }, '#wardrobe');
+    await arrivedIn(page, 'home');
+    await page.keyboard.press('Escape');
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/my_home', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await button(page, 'The roof…').click();
+    await button(page, 'Open the roof for 15 gems').click();
+    await expect(button(page, 'Opening…')).toBeDisabled();
+    // The first words of each status line that appears from here on.
+    await page.evaluate(() => {
+      const first: string[] = [];
+      Object.assign(window, { first });
+      new MutationObserver((all) => {
+        for (const node of all.flatMap((m) => [...m.addedNodes]))
+          if (node instanceof Element)
+            for (const el of [node, ...node.querySelectorAll('*')])
+              if (el.matches('.corner__said')) first.push(el.textContent ?? '');
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    answer();
+    await arrivedIn(page, 'roof');
+    await expect(said(page, 'The roof is yours. Decorate it with anything you own.')).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { first: string[] }).first)).toEqual([
+      '',
+    ]);
+    // Nothing from the address opens over it.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await roof(page).press('ArrowRight');
+    await expect(said(page, 'The roof is yours.')).toHaveCount(0);
+  });
+});
+
+test('a climb reads nothing again, and two quick taps on the stairs climb once', async ({
+  page,
+  isMobile,
+}) => {
+  await openRoof(page);
+  // Each floor is read the first time it is seen.
+  await button(page, 'Down to your room').click();
+  await arrivedIn(page, 'home');
+  await button(page, 'Up to the roof').click();
+  await arrivedIn(page, 'roof');
+  const asked: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/rest/v1/')) asked.push(r.url());
+  });
+  const down = button(page, 'Down to your room');
+  if (isMobile) {
+    const box = await down.boundingBox();
+    if (!box) throw new Error('no stairs');
+    const xy = [box.x + box.width / 2, box.y + box.height / 2] as const;
+    await page.touchscreen.tap(...xy);
+    await page.touchscreen.tap(...xy);
+  } else await down.dblclick();
+  await arrivedIn(page, 'home');
+  await expect(cozy(page)).toBeVisible();
+  await button(page, 'Up to the roof').click();
+  await arrivedIn(page, 'roof');
+  await expect(cozy(page)).toBeVisible();
+  expect(asked).toEqual([]);
 });
 
 test.describe('walking on the roof', () => {
@@ -433,7 +522,7 @@ test.describe('what is up there', () => {
   test('a picture that fails to load is said, and the way down still works', async ({ page }) => {
     await page.route(/\/assets\/roof-[\w-]+\.avif$/, (route) => route.abort());
     await open(page, { roof: roofWith(at('home-chair', 2, 2)) }, '#roof');
-    await expect(page.getByRole('alert')).toContainText('pictures couldn’t be loaded.');
+    await expect(page.getByRole('alert')).toContainText('The roof’s pictures couldn’t be loaded.');
     await expect(scene(page)).toHaveAttribute('data-room', 'roof');
     await expect(button(page, 'Reload')).toBeVisible();
     // Nothing stands in the sky.
@@ -460,7 +549,7 @@ test.describe('screens', () => {
       [412, 839],
     ] as const) {
       await page.setViewportSize({ width, height });
-      // To each corner of the roof, where the view stops at the picture's edges.
+      // To each corner of the roof, where the view stops at what is painted.
       for (const [key, times] of [
         ['ArrowUp', 4],
         ['ArrowRight', 11],
@@ -477,7 +566,8 @@ test.describe('screens', () => {
                   const back = (svg.getScreenCTM() as DOMMatrix).inverse();
                   const a = new DOMPoint(0, 0).matrixTransform(back);
                   const b = new DOMPoint(innerWidth, innerHeight).matrixTransform(back);
-                  return Math.max(bx - a.x, by - a.y, b.x - bx - bw, b.y - by - bh);
+                  // Above the picture the sky goes on, a picture’s height of it.
+                  return Math.max(bx - a.x, by - bh - a.y, b.x - bx - bw, b.y - by - bh);
                 },
                 [bx, by, bw, bh] as const,
               ),
@@ -566,6 +656,47 @@ test.describe('screens', () => {
     await arrivedIn(page, 'roof');
     await check('the roof');
   });
+});
+
+/** What of the buttons and lines lies over the figure. */
+const overFigure = (page: Page) =>
+  figure(page)
+    .locator('path, ellipse, circle, rect, polygon')
+    .evaluateAll((all) => {
+      const boxes = all.map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+      const left = Math.min(...boxes.map((r) => r.left));
+      const top = Math.min(...boxes.map((r) => r.top));
+      const right = Math.max(...boxes.map((r) => r.right));
+      const bottom = Math.max(...boxes.map((r) => r.bottom));
+      return [
+        ...document.querySelectorAll(
+          '.corner__ways > .btn, .corner__things > .btn, .room-cozy__line, .corner__company, .corner .btn--main',
+        ),
+      ].flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        const wide = Math.min(right, r.right) - Math.max(left, r.left);
+        const high = Math.min(bottom, r.bottom) - Math.max(top, r.top);
+        return wide > 0 && high > 0 ? [`${el.textContent}: ${Math.round(wide * high)}px²`] : [];
+      });
+    });
+
+// Above, the view passes the picture’s edge by what the buttons cover, and the sky goes on there.
+test('the back corner comes out from under the stairs on a small phone at 200% text', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openRoof(page);
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  for (const [key, times] of [
+    ['ArrowUp', 4],
+    ['ArrowRight', 1],
+    ['ArrowLeft', 1],
+  ] as const)
+    for (let i = 0; i < times; i++) await roof(page).press(key);
+  await stopped(page);
+  await standsAt(page, [0, 0]);
+  expect(await overFigure(page)).toEqual([]);
 });
 
 test('a friend’s roof is seen from the corner too, when they have one', async ({ page }) => {
