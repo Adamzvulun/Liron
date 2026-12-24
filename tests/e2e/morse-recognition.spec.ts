@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures.ts';
+import { expect, roundOver, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
 
 test.describe('Instant Recognition in the Signal Tower (#32)', () => {
@@ -8,7 +8,8 @@ test.describe('Instant Recognition in the Signal Tower (#32)', () => {
     test.setTimeout(60_000);
     const calls: SubjectCall[] = [];
     await signedIn(page, [], calls);
-    // run=short: a 10-second round instead of 60.
+    // run=short: a 10-second round instead of 60, its end skipped on the page’s clock.
+    await page.clock.install();
     await page.goto('/signal-tower?run=short');
     await page.getByRole('button', { name: /Instant Recognition/ }).click();
     await expect(page.getByText('Your letters: K M')).toBeVisible();
@@ -22,7 +23,8 @@ test.describe('Instant Recognition in the Signal Tower (#32)', () => {
       await keys.getByRole('button', { name: 'K', exact: true }).click();
     }
 
-    await expect(page.getByText('points', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await roundOver(page);
+    await expect(page.getByText('points', { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(/\d+ of \d+ right/)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Slowest letters first' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Play again' })).toBeVisible();
@@ -52,6 +54,7 @@ test.describe('Instant Recognition in the Signal Tower (#32)', () => {
   }) => {
     test.setTimeout(90_000);
     await signedIn(page, []);
+    await page.clock.install();
     await page.goto('/signal-tower?run=short');
     await page.getByRole('button', { name: /Instant Recognition/ }).click();
     const keys = page
@@ -61,7 +64,8 @@ test.describe('Instant Recognition in the Signal Tower (#32)', () => {
       await page.getByRole('button', { name: start }).click();
       await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
       await keys.getByRole('button', { name: 'K', exact: true }).click();
-      await expect(page.getByText('points', { exact: true })).toBeVisible({ timeout: 20_000 });
+      await roundOver(page);
+      await expect(page.getByText('points', { exact: true })).toBeVisible({ timeout: 10_000 });
     };
     await round('Start round');
     await expect(page.getByText('Before the Lamp Fades')).toBeVisible();

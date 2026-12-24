@@ -68,7 +68,7 @@ AGENT='[inputs | fromjson? | select(type == "object")] as $l
       written: ([$l[] | select(.type == "assistant" and (.message.usage.output_tokens | type) == "number")
           | {id: .message.id, t: at, n: .message.usage.output_tokens}]
         | group_by(.id) | map({t: (map(.t) | max), n: (map(.n) | max)})),
-      trees: [$trees[] | . as $t
+      trees: [$trees[0][] | . as $t
         | ([$uses[] | select(split($t.path)[1:] | any(test("^($|[^A-Za-z0-9._-])")))] | length) as $hits
         | select($hits > 0) | {piece: $t.piece, $hits}] }'
 
@@ -92,7 +92,7 @@ agents() {
           [ "$written" -le $(($(stat -c %Y "$meta") + 60)) ]; then
           continue
         fi
-        if one=$(jq -cRn --argjson trees "$1" "$AGENT" "$log" 2>/dev/null); then
+        if one=$(jq -cRn --slurpfile trees <(echo "$1") "$AGENT" "$log" 2>/dev/null); then
           jq -e .stopped >/dev/null <<<"$one" ||
             jq -c --argjson m "$info" '. + {type: $m.agentType, about: ($m.description // "" | tostring)}' <<<"$one"
           continue
@@ -115,10 +115,13 @@ send() {
     | .[0].name // "" | split("#")[-1]' <<<"$o")
   [ -n "$name" ] || die "no ask or part names $me in its Session line"
   [[ $name =~ ^([0-9]+|test)$ ]] || die "usage: pulse.sh send [number | test]"
-  units=$(jq -c --argjson r "$r" --arg me "$me" --arg name "$name" "$UNITS"'
+  units=$(jq -c --slurpfile r <(echo "$r") --arg me "$me" --arg name "$name" "$UNITS"'
     [.[].name | split("#")[-1] | tonumber] as $never
-    | [.[] | select(.session == $me or (.name | split("#")[-1]) == $name) | .pieces[]] | units($r; $never) | .[]' <<<"$o") ||
+    | [.[] | select(.session == $me or (.name | split("#")[-1]) == $name) | .pieces[]] | units($r[0]; $never) | .[]' <<<"$o") ||
     die "can't read the pieces"
+  # A new cloud session’s clone is shallow: without the history, origin/dev..branch lists dev’s own commits.
+  [ "$(git -C "$root" rev-parse --is-shallow-repository)" != true ] ||
+    git -C "$root" fetch -q --unshallow origin || echo "pulse: couldn't get the whole history; pieces may be wrong" >&2
   git -C "$root" fetch -q origin || echo "pulse: couldn't fetch; verdicts may be unknown" >&2
   common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir) || die "not a git checkout"
 
@@ -173,8 +176,9 @@ send() {
       done
     done
     # For the worktrees: whose commits are whose.
-    trees=$(jq -c --argjson u "$unit" --arg commits "$commits" \
-      '. + [$u + {commits: ($commits | split("\n") | map(select(. != "")))}]' <<<"$trees")
+    # Lists of commit ids outgrow an argument: jq reads them as files.
+    trees=$(jq -c --argjson u "$unit" --rawfile commits <(echo "$commits") \
+      '. + [$u + {commits: ($commits | split("\n") | map(select(. != "")))}]' <<<"$trees") || die "couldn't put the report together"
   done <<<"$units"
 
   # Each worktree but the main one, with its piece: by its branch, else by its commit.
@@ -182,14 +186,14 @@ send() {
   out='[]'
   while read -r dir head branch; do
     [ -n "$main" ] || { main=$dir; continue; }
-    out=$(jq -c --arg path "$dir" --arg head "$head" --arg branch "${branch#refs/heads/}" --argjson u "$trees" \
-      '. + [{$path, piece: ([$u[] | select(.branch == $branch)][0].id
-          // ([$u[] | select(.commits | index($head))] | min_by(.commits | length).id))}]' <<<"$out")
+    out=$(jq -c --arg path "$dir" --arg head "$head" --arg branch "${branch#refs/heads/}" --slurpfile u <(echo "$trees") \
+      '. + [{$path, piece: ([$u[0][] | select(.branch == $branch)][0].id
+          // ([$u[0][] | select(.commits | index($head))] | min_by(.commits | length).id))}]' <<<"$out")
   done < <(awk '/^worktree /{d=$2} /^HEAD /{h=$2} /^branch /{b=$2} /^$/{print d, h, b; b=""}' <<<"$list"$'\n')
 
-  out=$(agents "$out" | jq -cs --argjson u "$trees" --argjson changed "$changed" --argjson pieces "$pieces" \
-    --argjson verdicts "$verdicts" '
-    { v: 1, at: (now | floor), $pieces, $verdicts,
+  out=$(agents "$out" | jq -cs --slurpfile trees <(echo "$trees") --slurpfile changed <(echo "$changed") \
+    --slurpfile pieces <(echo "$pieces") --slurpfile verdicts <(echo "$verdicts") '
+    $trees[0] as $u | $changed[0] as $changed | $pieces[0] as $pieces | $verdicts[0] as $verdicts | { v: 1, at: (now | floor), $pieces, $verdicts,
       agents: (if any(.[]; . == null) then null else [.[]
         | . as $a
         | ([(.about // "") | scan("#([0-9]+)")[0] | tonumber] as $said
@@ -303,7 +307,7 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           | ($o.body | says($u.ids)) as $says
           | ([$says[] | {s: ., on: (held($u.ids; $never) | map(select(isopen)) | unique)} | select(.on != [])][0]) as $held
           # Kept by a chat that has handed over (run-asks).
-          | ([$says[] | select(test("on the old machine"; "i"))][0]) as $kept
+          | ([$says[] | select(test("on the old machine \\("; "i"))][0]) as $kept
           | ($w.refs["refs/heads/" + .branch] // null) as $tip
           | ([$p.pieces[] | select(.sha == ($u.sha // $tip) and (.piece as $n | $u.ids | index($n)))][0].need) as $need
           | (if .pr then $w.checks[$u.sha // ""] // {} else {} end) as $c
@@ -365,13 +369,34 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
                    | {kind, who: "#\(.id)", step}] end) end) }
     end]'
 
-# The newest checkpoint on dev with a result, as merge-when-green.sh reads it: "green" or "red <id>".
+# The newest checkpoint on dev with a result, by the rules of checkpoint() in merge-when-green.sh:
+# "green", "red <id>", or "unknown" when none has one. Change the two together.
 checkpoint() {
-  local runs
+  local runs list run id conclusion attempt jobs job failed
   runs=$(get "actions/runs?branch=dev&event=push&per_page=100" '.workflow_runs | type == "array"') || return 1
-  jq -r '[.workflow_runs[] | select((.path | startswith(".github/workflows/checkpoint.yml"))
-      and (.conclusion | IN("success", "failure", "timed_out", "startup_failure")))][0]
-    | if . == null then "unknown" elif .conclusion == "success" then "green" else "red \(.id)" end' <<<"$runs"
+  list=$(jq -r '.workflow_runs[] | select(.path | startswith(".github/workflows/checkpoint.yml"))
+    | "\(.id):\(.conclusion):\(.run_attempt)"' <<<"$runs") || return 1
+  for run in $list; do
+    IFS=: read -r id conclusion attempt <<<"$run"
+    if [ "$conclusion" = null ]; then
+      # Still going: a first try says nothing yet, a re-run counts as red.
+      [ "$attempt" != 1 ] || continue
+    else
+      # The run's own conclusion can be `cancelled` over a failed job.
+      jobs=$(get "actions/runs/$id/jobs?filter=all&per_page=100" '.jobs | type == "array"') || return 1
+      jobs=$(jq -r '([.jobs[] | select(.name == "checkpoint")] | max_by(.run_attempt) | .conclusion // "none")
+        + ":" + (any(.jobs[]; .conclusion == "failure" or .conclusion == "timed_out") | tostring)' <<<"$jobs") ||
+        return 1
+      IFS=: read -r job failed <<<"$jobs"
+      case $job/$conclusion/$failed in
+        success/*) echo green && return ;;
+        failure/*) ;;
+        */cancelled/false | */skipped/false) continue ;;
+      esac
+    fi
+    echo "red $id" && return
+  done
+  echo unknown
 }
 
 # {dev, chats: [{name, session, reason, facts, items}]}
@@ -383,9 +408,9 @@ look() {
   json=$(get "git/matching-refs/heads/claude" 'type == "array"') || die "can't read the branches"
   refs=$(jq -c 'map({key: .ref, value: .object.sha}) | from_entries' <<<"$json") || die "can't read the branches"
   dev=$(checkpoint) || die "can't read dev's checkpoint"
-  o=$( { echo "$o"; echo "$open"; } | jq -cs --argjson r "$r" "$UNITS"'
+  o=$( { echo "$o"; echo "$open"; } | jq -cs --slurpfile r <(echo "$r") "$UNITS"'
     .[1] as $open | [.[0][].name | split("#")[-1] | tonumber] as $never
-    | [.[0][] | . as $o | . + {units: (.pieces | units($r; $never)),
+    | [.[0][] | . as $o | . + {units: (.pieces | units($r[0]; $never)),
       body: ([$open[] | select("\(.number)" == ($o.name | split("#")[-1])) | .body][0] // "")}]') ||
     die "can't read the pieces"
 

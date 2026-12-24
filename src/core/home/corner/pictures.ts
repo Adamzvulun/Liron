@@ -12,7 +12,7 @@ import {
 } from '../layout.ts';
 import { cellKey, type Cell, type Open } from '../path.ts';
 import type { Pt } from '../projection.ts';
-import { COLS, drawOrder, floorPoint, ROWS, type Footprint } from './grid.ts';
+import { COLS, drawOrder, floorPoint, GRIDS, ROWS, type Footprint } from './grid.ts';
 import type { Box } from './view.ts';
 import { WALL_PLACES, wallPoint } from './walls.ts';
 
@@ -35,7 +35,7 @@ const corner = (col: number, row: number, up = 0): Pt => {
   const [x, y] = floorPoint(col, row);
   return [x, y - up];
 };
-const { top: TOP, behind: BEHIND } = listing;
+export const { top: TOP, behind: BEHIND } = listing;
 /**
  * The walls and the floor as one shape on the stage, which the lamp's light keeps inside. Above
  * the back corner the two top trims leave a notch, which the shape goes around.
@@ -158,20 +158,38 @@ export function withFigure(
   standing: readonly Drawn[],
   on: Cell,
   petOn?: Cell,
+  petBehind?: boolean,
+): (Drawn | 'pet' | null)[];
+export function withFigure(
+  standing: readonly Drawn[],
+  on: Cell,
+  petOn: Cell | undefined,
+  petBehind: boolean,
+  others: readonly Cell[],
+): (Drawn | 'pet' | number | null)[];
+export function withFigure(
+  standing: readonly Drawn[],
+  on: Cell,
+  petOn?: Cell,
   petBehind = false,
-): (Drawn | 'pet' | null)[] {
+  /** Friends' squares, each given back as its number here; behind you on a shared square. */
+  others: readonly Cell[] = [],
+): (Drawn | 'pet' | number | null)[] {
   const one = (at: Cell) => ({ at, size: [1, 1] as const, flat: false });
   const figure = one(on);
   const pet = petOn && one(petOn);
   // `drawOrder` leaves two on one square as they are given.
   const both = !pet ? [figure] : petBehind ? [pet, figure] : [figure, pet];
-  return drawOrder<Footprint>([...standing, ...both]).map((p) =>
-    p === figure ? null : p === pet ? 'pet' : (p as Drawn),
-  );
+  const friends = others.map(one);
+  return drawOrder<Footprint>([...standing, ...friends, ...both]).map((p) => {
+    const friend = friends.indexOf(p as (typeof friends)[number]);
+    if (friend >= 0) return friend;
+    return p === figure ? null : p === pet ? 'pet' : (p as Drawn);
+  });
 }
 
 /** The squares the figure can walk on: the floor, less what stands on it (rugs lie flat). */
-export function walkable(layout: Layout): Open {
+export function walkable(layout: Layout, { cols, rows } = GRIDS.home): Open {
   const taken = blockedCells(layout, DEFS);
-  return (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !taken.has(cellKey([x, y]));
+  return (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && !taken.has(cellKey([x, y]));
 }

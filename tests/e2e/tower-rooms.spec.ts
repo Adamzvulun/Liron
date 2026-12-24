@@ -648,8 +648,7 @@ test.describe('the panels (#1005)', () => {
     }) => {
       await signedIn(page);
       await page.goto(path);
-      const tower = path === '/signal-tower';
-      if (tower) await chapterButton(page).click();
+      await chapterButton(page).click();
       const opener = page.getByRole('button', { name: /the road so far/ });
       await opener.click();
       const book = page.getByRole('dialog', { name: /the road so far$/ });
@@ -657,8 +656,7 @@ test.describe('the panels (#1005)', () => {
       await page.keyboard.press('Escape');
       await expect(book).toHaveCount(0);
       // The story it was opened from is still there, and the focus is back on what opened it.
-      if (tower)
-        await expect(page.getByRole('dialog', { name: 'Chapter 1: Embers' })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: /^Chapter 1: / })).toBeVisible();
       await expect(opener).toBeFocused();
     });
 
@@ -705,14 +703,21 @@ test.describe('the panels (#1005)', () => {
     }
   });
 
-  test('keys work at once on a panel a press opens (from the review of #1200)', async ({
+  // Once “keys work at once” (#1200): a doubled Enter or Space on the sign now leaves it (#1194).
+  test('Escape works at once on a panel a press opens, a second Enter only after a moment', async ({
     page,
   }) => {
     await arrive(page);
     await tab(page, 'Lamp room').click();
     await sign(page, 'Codebook').focus();
     await page.keyboard.press('Enter');
-    // Straight away: only a tap or click on Close waits out the panel's first moment.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await pastTheDoubleTap(page);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await pastTheDoubleTap(page);
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
@@ -731,7 +736,7 @@ test.describe('the panels (#1005)', () => {
         await page.setViewportSize({ width: 360, height: 640 });
         await signedIn(page, [], [], state);
         await page.goto(path);
-        if (path === '/signal-tower') await chapterButton(page).click();
+        await chapterButton(page).click();
         await page.getByRole('button', { name: /the road so far/ }).click();
         const book = page.getByRole('dialog', { name: /the road so far$/ });
         await expect(book.getByRole('button', { name: 'Close' })).toBeFocused();
@@ -777,7 +782,7 @@ test.describe('the panels (#1005)', () => {
         await page.setViewportSize({ width, height });
         await signedIn(page, [], [], state);
         await page.goto(path);
-        if (path === '/signal-tower') await chapterButton(page).click();
+        await chapterButton(page).click();
         await page.getByRole('button', { name: /the road so far/ }).click();
         const book = page.getByRole('dialog', { name: /the road so far$/ });
         const close = book.getByRole('button', { name: 'Close' });
@@ -839,10 +844,13 @@ test.describe('the pictures, asked for on the way in (#1005)', () => {
   const ROOMS = /\/(ground|lamp)-(1920|780)-[^/]*\.avif$/;
   const tower = (page: Page) => page.getByRole('link', { name: /^Signal Tower/ }).first();
   const idle = async (page: Page) => {
+    await page.clock.install();
     await page.goto('/');
     await page.waitForLoadState('networkidle');
-    // Past the helper's own longest wait for an idle moment (3 s).
-    await page.waitForTimeout(3500);
+    // Past the helper's own longest wait for an idle moment (3 s), on the page's clock.
+    await page.clock.runFor(3500);
+    // A picture asked for then has a moment to reach the list.
+    await page.waitForTimeout(200);
   };
   const saveData = (page: Page) =>
     page.addInitScript(() => {
@@ -1075,7 +1083,7 @@ test.describe('the rooms fit the screen (#1005)', () => {
         await arrive(page, state);
         await tab(page, at).click();
         await inRoom(page, at);
-        const cutouts = page.locator('.tower__cut img');
+        const cutouts = page.locator('.hall-cut img');
         await expect(cutouts).toHaveCount(cuts);
         await expect
           .poll(() =>
@@ -1114,7 +1122,7 @@ test.describe('the rooms fit the screen (#1005)', () => {
           const things = [...document.querySelectorAll<HTMLElement>('.hall-sign')]
             .map((e) => ({ name: e.textContent, box: e.getBoundingClientRect() as Box }))
             .concat(
-              [...document.querySelectorAll<HTMLImageElement>('.tower__cut img')].map((i) => ({
+              [...document.querySelectorAll<HTMLImageElement>('.hall-cut img')].map((i) => ({
                 name: i.src,
                 box: drawn(i),
               })),

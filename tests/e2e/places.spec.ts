@@ -29,7 +29,8 @@ test.describe('places in the city (#25)', () => {
       await expect(page).toHaveTitle(`${title} – Waymark`);
     }
     await page.getByRole('link', { name: 'Back to the square' }).click();
-    await expect(page.getByRole('heading', { name: 'Your House' })).toBeVisible();
+    // Its sign may be out of an upright view, and then it hides (#1011): the place is there.
+    await expect(page.getByRole('link', { name: /^Your House: / })).toBeVisible();
     await expect(page).toHaveTitle('Waymark');
   });
 
@@ -70,7 +71,10 @@ test.describe('places in the city (#25)', () => {
     test(`the phone’s square holds still while a ${lines}-line step loads (#1127)`, async ({
       page,
     }) => {
-      test.skip(test.info().project.name !== 'phone', 'the line is in the phone’s top bar only');
+      test.skip(
+        test.info().project.name !== 'phone',
+        'a computer’s bar lies over the square, so it can’t move it',
+      );
       await page.setViewportSize({ width, height: 839 });
       await signedIn(page);
       let load = () => {};
@@ -89,24 +93,25 @@ test.describe('places in the city (#25)', () => {
       // styles come with her card, so they're added here.
       await page.addStyleTag({ path: 'src/core/guide/guide.css' });
       await page.evaluate(() => (document.documentElement.dataset.guidePoint = 'compass'));
-      const room = page.locator('.hud__compass');
+      const room = page.locator('.square-next');
       await expect(room).toHaveCSS('outline-style', 'none');
       load();
       await expect(next).toBeVisible();
       await expect(room).toHaveCSS('outline-style', 'solid');
-      const text = await next.getByRole('link').evaluate((el) => {
+      const text = await next.locator('.hall-next__words').evaluate((words) => {
+        const [heading, line] = words.children as unknown as [Element, Element];
         const range = document.createRange();
-        range.selectNodeContents(el);
+        range.selectNodeContents(line);
         const rects = [...range.getClientRects()];
-        const box = el.getBoundingClientRect();
+        const box = words.getBoundingClientRect();
         return {
           rows: new Set(rects.map((r) => Math.round(r.top))).size,
-          above: Math.min(...rects.map((r) => r.top)) - box.top,
-          below: box.bottom - Math.max(...rects.map((r) => r.bottom)),
+          above: heading.getBoundingClientRect().top - box.top,
+          below: box.bottom - line.getBoundingClientRect().bottom,
         };
       });
       expect(text.rows).toBe(lines);
-      // In the middle of its button, one line or two (the font sits a pixel or so high).
+      // Heading and step sit in the middle of the room kept for two lines of step.
       expect(Math.abs(text.above - text.below)).toBeLessThan(2);
       // A line that pushes the square down moves the signs from under a player’s thumb.
       expect(await square.boundingBox()).toEqual(before);
@@ -120,18 +125,28 @@ test.describe('places in the city (#25)', () => {
     // The page's first load is not part of the 5 seconds below (#1110): on a busy machine it
     // took them all. The name is in the top bar, inside the square.
     await page.getByText('Adam', { exact: true }).waitFor();
-    // On a phone the sign is small on the scaled square; its tap area reaches past the drawn
-    // sign, so a thumb just above or below it still finds it (WCAG 2.5.8, review 2026-11-15).
+    // The sign itself is thumb sized (#1011): 44 px each way around its middle is the Arena's.
     // The phone's square pans, and the Arena starts off-screen. The square can rescale as the
     // top bar fills in, so scroll again on each try until the layout has settled.
     await expect
       .poll(async () => {
         await arena.scrollIntoViewIfNeeded();
         return arena.evaluate((el) => {
-          const r = (el.querySelector('h2') as HTMLElement).getBoundingClientRect();
+          const sign = el.querySelector('h2') as HTMLElement;
+          sign.scrollIntoView({ block: 'nearest', inline: 'center' });
+          const r = sign.getBoundingClientRect();
           const x = r.left + r.width / 2;
-          return [r.top - 3, r.bottom + 3].every((y) =>
-            el.contains(document.elementFromPoint(x, y)),
+          const y = r.top + r.height / 2;
+          return (
+            sign.checkVisibility({ visibilityProperty: true }) &&
+            r.width >= 44 &&
+            r.height >= 44 &&
+            [
+              [x, y - 21],
+              [x, y + 21],
+              [x - 21, y],
+              [x + 21, y],
+            ].every(([px = 0, py = 0]) => el.contains(document.elementFromPoint(px, py)))
           );
         });
       })
@@ -146,6 +161,7 @@ test.describe('places in the city (#25)', () => {
     await page.goto('/nowhere');
     await expect(page.getByRole('heading', { name: 'Lost?' })).toBeVisible();
     await expect(page).toHaveTitle('Lost? – Waymark');
+    await expect(page.locator('.place-picture img')).toBeAttached();
     const home = page.getByRole('link', { name: 'Back to the square' });
     expect((await home.boundingBox())?.height).toBeGreaterThanOrEqual(44); // #1001
     await home.click();
@@ -255,7 +271,7 @@ test('the error page needs no download: it shows when every later script is miss
   await expect(
     page.getByRole('heading', { name: 'Something went wrong on this screen' }),
   ).toBeVisible();
-  await expect(page.locator('.scene--post')).toBeVisible();
+  await expect(page.locator('.place-picture img')).toBeAttached();
 });
 
 test('the sign-in screens load beside the app when signed out, and not at all signed in (#991)', async ({
@@ -288,7 +304,7 @@ test('sign-in shows the error page, not a bare form, when only its styles are mi
   ).toBeVisible();
 });
 
-// The Arena and the Notice Board stand before daylight pictures (#1046).
+// The Arena, the Notice Board and the Market stand before daylight pictures (#1046, #1045).
 test.describe('words with no panel before a daylight picture (#1046)', () => {
   const BOARD = 'rgb(67, 40, 26)';
 
@@ -308,17 +324,55 @@ test.describe('words with no panel before a daylight picture (#1046)', () => {
     }
   });
 
-  test('so does a failed Arena’s line', async ({ page }) => {
+  test('the Market’s title is for screen readers only: its board heads the screen', async ({
+    page,
+  }) => {
+    await signedIn(page);
+    await page.goto('/market');
+    await expect(page.locator('.hall-backdrop picture img')).toHaveClass(/place-picture--in/);
+    const title = page.getByRole('heading', { level: 1, name: 'Market' });
+    await expect(title).toBeFocused();
+    await expect(page.locator('.market__ware')).toHaveCount(5);
+    const box = await title.boundingBox();
+    expect(box?.width).toBeLessThanOrEqual(1);
+    expect(box?.height).toBeLessThanOrEqual(1);
+  });
+
+  test('with no picture and no stall, the Market still shows its title', async ({ page }) => {
+    await signedIn(page);
+    await page.route(/\/assets\/market-\d+-[\w-]+\.\w+$/, (route) => route.abort());
+    await page.route('**/rest/v1/rpc/market_today', (route) =>
+      route.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await page.goto('/market');
+    await expect(page.getByText('The stall couldn’t be set out.')).toBeVisible();
+    await expect(page.locator('.hall-backdrop[data-hall="market"]')).toBeAttached();
+    const box = await page.getByRole('heading', { level: 1, name: 'Market' }).boundingBox();
+    expect(box?.height).toBeGreaterThan(20);
+  });
+
+  test('so does a failed line: the Arena’s and the Market’s', async ({ page }) => {
     await signedIn(page, [], [], null, [], { fellowship: { refuse: { my_challenges: 'x' } } });
     await page.goto('/arena');
     await expect(page.getByRole('alert')).toHaveCSS('background-color', BOARD);
+    await page.route('**/rest/v1/rpc/market_today', (route) =>
+      route.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await page.goto('/market');
+    await expect(page.getByText('The stall couldn’t be set out.')).toHaveCSS(
+      'background-color',
+      BOARD,
+    );
   });
 
-  test('so does the line while the Arena opens', async ({ page }) => {
+  test('so does the line while the Arena or the Market opens', async ({ page }) => {
     await signedIn(page);
     await page.route('**/rest/v1/rpc/my_challenges', () => {});
     await page.goto('/arena');
     await expect(page.getByText('Opening the gates…')).toHaveCSS('background-color', BOARD);
+    await page.route('**/rest/v1/rpc/market_today', () => {});
+    await page.goto('/market');
+    await expect(page.getByText('Setting out the wares…')).toHaveCSS('background-color', BOARD);
   });
 
   test('so do records that can’t be read', async ({ page }) => {

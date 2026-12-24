@@ -35,8 +35,8 @@ permissions:
 
 jobs:
   check:
-    # A standard runner: 2 CPUs and 8 GB, free on a public repo (and $0.005 a minute on a private
-    # one, against $0.006 for x64). Playwright ships Chromium for arm64 Ubuntu 24.04.
+    # A standard runner: 4 CPUs and 16 GB, free on a public repo (2 and 8 on a private one, at
+    # $0.005 a minute, against $0.006 for x64). Playwright ships Chromium for arm64 Ubuntu 24.04.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     # For the `proof` job's summary.

@@ -1,18 +1,18 @@
-// Your House seen from the corner (#1015, ADR 0069), shown at /house?view=corner with today's
-// saved room. The walls, the floor and the furniture are pictures laid on the grid's stage, the
+// Your House and its roof seen from the corner (#1015, #1027, ADR 0069), shown at
+// /house?view=corner with today's saved rooms. The walls, the floor and the furniture are pictures laid on the grid's stage, the
 // figure walks where you tap, around the furniture, with its pet behind it, and the view follows
 // it; the pieces do what they do in today's room (#1024). walk.ts and use.ts say where everything
 // is; here it is put on the page.
 import {
   Suspense,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { Avatar } from '../../avatar/Avatar.tsx';
 import { paintPet, petSide } from '../../avatar/figure.ts';
 import type { Look } from '../../avatar/looks.ts';
 import { AVATAR_BOX } from '../../avatar/paint.ts';
@@ -21,23 +21,20 @@ import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { Reload } from '../../ui/Reload.tsx';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
-import { blockedCells, parseLayout, ROOM, STARTER, type Layout } from '../layout.ts';
+import { blockedCells, parseLayout, STARTER, type Layout, type RoomId } from '../layout.ts';
 import { Cozy, PanelDialog } from '../panels.tsx';
 import { coziness, toSetOut } from '../cozy.ts';
 import { isPanel, TITLES, usePanels, type Panel } from '../usePanels.ts';
-import { cellKey, findPath, type Cell } from '../path.ts';
-import { DEFS, OPEN_AFTER_MS, STEPS, thingName } from '../uses.ts';
+import { cellKey, findPath, type Cell, type Open } from '../path.ts';
+import { DEFS, OPEN_AFTER_MS, STEPS, thingName, USES, VISITING } from '../uses.ts';
+import type { Standing } from '../liveLink.ts';
+import { Figure } from './Figure.tsx';
+import { cornerStanding, onSeat, todaySeat } from './friends.ts';
+import { useFriends, type Friend } from './useFriends.ts';
 import { cellAt, floorPoint } from './grid.ts';
-import {
-  FLOOR_OUTLINE,
-  GLOW,
-  ROOM_BOX,
-  ROOM_OUTLINE,
-  roomScene,
-  walkable,
-  withFigure,
-  type Drawn,
-} from './pictures.ts';
+import { GLOW, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
+import { PLACES } from './places.ts';
+import { useExtras, type Extras } from './useExtras.ts';
 import { viewBoxFor } from './view.ts';
 import {
   advance,
@@ -54,12 +51,16 @@ import {
   type Pose,
   type Walk,
 } from './walk.ts';
-import { besideIn, seatOn, SIT_DROP, standsFor } from './use.ts';
+import { besideIn, seatOn, standsFor } from './use.ts';
 import { artOf, pieceAt } from './hit.ts';
+import { CornerDecorate } from './CornerDecorate.tsx';
+import { UNREAD_ROOF, useTold } from '../useRoof.ts';
+import { useCornerDecorate } from './useCornerDecorate.ts';
 import './corner-room.css';
 
 /** Puts the middle of the avatar box's ground at the group's own 0,0. */
 const STOOD = `translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE}) scale(${FIGURE})`;
+const NOBODY: readonly Friend[] = [];
 /** The lamp's light, across. */
 const POOL = 520;
 
@@ -76,18 +77,47 @@ const drawnAs = ({ at, side, flip, pet, moving }: Pose) => ({
   petBehind: pet.farther,
 });
 
+/** Its holder gives it `key={where}`: a climb starts everything afresh at the other room's door. */
 export function CornerRoom({
+  where = 'home',
+  elsewhere = null,
+  onDecorated,
+  onDecorate,
+  over,
+  note,
+  extras,
   onLoad,
   look,
   panels = {},
+  owned = [],
   onHeld,
   onNotes,
   onTrophies,
   trophies = false,
+  friends = NOBODY,
+  onMove,
+  whoIsHome,
+  visit: visiting,
+  more,
 }: {
-  onLoad: (where: 'home') => Promise<unknown>;
+  where?: RoomId;
+  /** What is in the player's other room. Without it there is no Decorate: null while it is being
+   * read, 'unread' when it can't be, which is said here. */
+  elsewhere?: readonly string[] | 'unread' | null;
+  /** Decorate was pressed. */
+  onDecorate?: () => void;
+  /** The room as Decorate left it, to be shown again after a climb. */
+  onDecorated?: (room: Layout) => void;
+  /** Lies over the room (the roof's offer). */
+  over?: ReactNode;
+  /** A line that stays until you walk or climb. */
+  note?: string;
+  extras?: Extras;
+  onLoad: (where: RoomId) => Promise<unknown>;
   look: Look;
   panels?: Partial<Record<Panel, ReactNode>>;
+  /** The item ids the player owns, for the furniture they may place. */
+  owned?: readonly string[];
   /** What the room has ever held, for its coziness; without it, none is shown. */
   onHeld?: () => Promise<string[]>;
   /** Friends' notes: any one puts mail in the letterbox. */
@@ -95,13 +125,28 @@ export function CornerRoom({
   /** Reads the achievements, so `trophies` can say whether any is earned. */
   onTrophies?: () => Promise<unknown>;
   trophies?: boolean;
+  /** Friends in this room, live (§17, #1026): walking through them is fine. */
+  friends?: readonly Friend[];
+  /** Hears where you are, whenever it changes, for the friends in the house. */
+  onMove?: (spot: Standing) => void;
+  /** Who else is home, said under the room. */
+  whoIsHome?: string;
+  /** A friend's house: named theirs, only `panels` open, and nothing to decorate. */
+  visit?: { name: string; titles: Partial<Record<Panel, string>> };
+  /** More buttons under the way back: the stairs. */
+  more?: ReactNode;
 }) {
+  const place = PLACES[where];
+  const { grid, door, box } = place;
+  const whose = visiting ? `${visiting.name}’s` : 'Your';
+  const heading = `${whose} ${where === 'roof' ? 'roof' : visiting ? 'house' : 'House'}`;
+  const uses = visiting ? VISITING : USES;
   // A room that can't be read shows the starter's, and says so: it isn't the player's own.
   const [layout, setLayout] = useState<Layout | null>(null);
-  const [unread, setUnread] = useState(false);
+  const [unreadHere, setUnread] = useState(false);
   useEffect(() => {
     let live = true;
-    onLoad('home').then(
+    onLoad(where).then(
       (raw) => live && setLayout(parseLayout(raw) ?? STARTER),
       (error: unknown) => {
         console.warn('The room couldn’t be read; showing the starter’s.', error);
@@ -113,50 +158,44 @@ export function CornerRoom({
     return () => {
       live = false;
     };
-  }, [onLoad]);
+  }, [onLoad, where]);
+  const unread = unreadHere || elsewhere === 'unread';
 
-  // Extras the room does without: unread, the shelf and letterbox stay plain and no line shows.
-  const [held, setHeld] = useState<number | null>(null);
-  const [mail, setMail] = useState(false);
-  useEffect(() => {
-    let live = true;
-    const unreadable = (error: unknown) =>
-      console.warn('Part of the room couldn’t be read.', error);
-    onHeld?.().then((h) => live && setHeld(h.length), unreadable);
-    onNotes?.().then((n) => live && setMail(n.length > 0), unreadable);
-    return () => {
-      live = false;
-    };
-  }, [onHeld, onNotes]);
-  useEffect(() => {
-    void onTrophies?.();
-  }, [onTrophies]);
+  // A holder that keeps the extras across a climb hands them in; else they are read here.
+  const own = useExtras(
+    extras ? undefined : onHeld,
+    extras ? undefined : onNotes,
+    extras ? undefined : onTrophies,
+  );
+  const { held, mail } = extras ?? own;
 
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     title.current?.focus();
-    document.title = 'Your House – Waymark';
+  }, []);
+  useEffect(() => {
+    document.title = `${heading} – Waymark`;
     return () => {
       document.title = 'Waymark';
     };
-  }, []);
+  }, [heading]);
 
   const svg = useRef<SVGSVGElement>(null);
   const bar = useRef<HTMLDivElement>(null);
-  const back = useRef<HTMLAnchorElement>(null);
+  const ways = useRef<HTMLDivElement>(null);
   const listButton = useRef<HTMLButtonElement>(null);
   const figure = useRef<SVGGElement>(null);
   const pet = useRef<SVGGElement>(null);
   const shadow = useRef<SVGEllipseElement>(null);
   const petShadow = useRef<SVGEllipseElement>(null);
   const emptyHand = useRef<1 | -1>(1);
-  const walk = useRef<Walk>(standing(ROOM.door));
+  const walk = useRef<Walk>(standing(door));
   const frame = useRef(0);
   // The square you are on, or walking to.
-  const [to, setTo] = useState<Cell>(ROOM.door);
+  const [to, setTo] = useState<Cell>(door);
   // What of the walk React draws: the squares the figure and the pet are on now, for what they go
   // behind and in front of, and which way each faces. Set only when one of them changes.
-  const [seen, setSeen] = useState(() => drawnAs(pose(standing(ROOM.door))));
+  const [seen, setSeen] = useState(() => drawnAs(pose(standing(door))));
   const last = useRef(JSON.stringify(seen));
   // The way the figure is turned where it stands, if not the way it last walked.
   const turned = useRef<Cell | null>(null);
@@ -182,14 +221,14 @@ export function CornerRoom({
     const middle = left + width / 2;
     const covered =
       under && under.left < middle && under.right > middle && under.top < bottom
-        ? { bottom: bottom - under.top, top: Math.max(0, lowest(back, listButton) - top) }
+        ? { bottom: bottom - under.top, top: Math.max(0, lowest(ways, listButton) - top) }
         : {};
     // A sitter can be drawn a way off the square it sat down from (the bed): the view goes there.
     const sat = p.moving ? null : seat.current?.feet;
     const [fx, fy] = sat ?? [x, y];
     el.setAttribute(
       'viewBox',
-      viewBoxFor([fx, fy - 100], width, height, ROOM_BOX, covered).join(' '),
+      viewBoxFor([fx, fy - 100], width, height, box, { ...covered, fill: place.fill }).join(' '),
     );
     el.toggleAttribute('data-walking', p.moving);
     figure.current?.setAttribute(
@@ -241,6 +280,7 @@ export function CornerRoom({
     frame.current = requestAnimationFrame(step);
   };
 
+  const { decorating, setDecorating, button: decorateButton } = useCornerDecorate();
   useEffect(() => {
     show();
     run();
@@ -256,13 +296,14 @@ export function CornerRoom({
     };
     // `show`, `run` and `stop` read refs alone, so those of the first render with a room serve.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout]);
+  }, [layout, decorating]);
 
   const [lit, setLit] = useState(true);
   // What you last went to use: the gold button names it until you walk on or choose another.
   const [used, setUsed] = useState<string | null>(null);
   const { open, openPanel, closePanel } = usePanels(panels);
   const [say, setSay] = useState('');
+  const [noted, setNoted] = useTold(note ?? '', decorating);
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(hush.current), []);
   const tell = (line: string) => {
@@ -271,15 +312,28 @@ export function CornerRoom({
     hush.current = setTimeout(() => setSay(''), 2500);
   };
 
+  /** Where you can walk: a friend who isn't home stands in the way, as in today's room. */
+  const floorOf = (room: Layout): Open => {
+    const open = walkable(room, grid);
+    const host = friends.find((f) => f.still)?.at;
+    // You may have stood there while they were home: then you can walk off it.
+    const from = ahead(walk.current);
+    const blocks = host && !(host[0] === from[0] && host[1] === from[1]) ? host : null;
+    return (x, y) => open(x, y) && !(blocks && blocks[0] === x && blocks[1] === y);
+  };
+
   /** Walks to `cell`; false when there is no way. `end` is what to do there. */
   const go = (cell: Cell, end: (() => void) | null = null): boolean => {
     if (!layout) return false;
-    const path = findPath(walkable(layout), ahead(walk.current), cell);
+    const path = findPath(floorOf(layout), ahead(walk.current), cell);
     if (!path) return false;
     then.current = end;
     // Any walk, even none at all, gets you up.
     sit(null);
-    if (path.length) turned.current = null;
+    if (path.length) {
+      turned.current = null;
+      setNoted('');
+    }
     setTo(cell);
     walk.current = walkTo(walk.current, path);
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -300,9 +354,9 @@ export function CornerRoom({
     const p = layout?.pieces.find((q) => q.id === id);
     const def = p && DEFS.get(p.id);
     if (!layout || !p || !def) return;
-    const open = walkable(layout);
+    const open = floorOf(layout);
     const from = ahead(walk.current);
-    const best = standsFor(p, def, blockedCells(layout, DEFS))
+    const best = standsFor(p, def, blockedCells(layout, DEFS), grid)
       .map((s) => ({ ...s, path: findPath(open, from, s.cell) }))
       .filter((s) => s.path)
       .sort((a, b) => (a.path?.length ?? 0) - (b.path?.length ?? 0))[0];
@@ -316,7 +370,7 @@ export function CornerRoom({
         show();
       } else if (def.does === 'light') setLit((was) => !was);
       else if (isPanel(def.does) && panels[def.does]) openPanel(def.does);
-      else tell(def.line);
+      else tell((visiting && def.visit) || def.line);
     };
     let early = false;
     go(best.cell, () => {
@@ -337,19 +391,67 @@ export function CornerRoom({
   const handId = look.gear.hand;
   // Asks for every file of the look, the pet's and the held piece's among them.
   const tried = useShapes(shapesOf(look));
-  const petArt = petId ? paintPet(look, shapes.piece(petId), seen.petFacing) : '';
+  // And for what is held by itself: the pet moves as it comes, whatever else is still missing.
+  useShapes(handId ? [handId] : []);
+  const handPiece = handId ? shapes.piece(handId) : undefined;
+  // The pet waits for what is held, or the try for it, which says what side is free.
+  const handKnown = !handId || tried || !!handPiece;
+  const petArt = petId && handKnown ? paintPet(look, shapes.piece(petId), seen.petFacing) : '';
   // A pet never covers what is held: it starts beside the empty hand, as in today's room.
-  const petTo = petSide(handId ? shapes.piece(handId) : undefined, look.build);
-  useEffect(() => {
+  // While what is held isn’t in, the figure may still hold the last thing: the side stays.
+  const [petTo, setPetTo] = useState<1 | -1>(1);
+  const free = handId && !handPiece ? petTo : petSide(handPiece, look.build);
+  if (free !== petTo) setPetTo(free);
+  // Before the paint: what is held is never shown with the pet still on its side.
+  useLayoutEffect(() => {
     emptyHand.current = petTo;
     show();
     // `show` reads refs alone, so this render's will do.
     // `petId`: a pet just chosen has a new element, with no place yet.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [petTo, petId]);
+
+  const {
+    drawn: inRoom,
+    ref: friendRef,
+    squareOf,
+  } = useFriends(layout, friends, seen.moving || seated ? null : seen.on, petTo, grid);
+  const [col, row] = seen.on;
+  const onSeatId = seen.moving ? undefined : seated?.id;
+  useEffect(() => {
+    // While decorating you aren't walking in the room, as in today's.
+    if (!onMove || decorating) return;
+    const p = layout?.pieces.find((q) => q.id === onSeatId);
+    const def = p && DEFS.get(p.id);
+    onMove(cornerStanding([col, row], p && def ? todaySeat(p, def) : null, where));
+  }, [onMove, layout, col, row, onSeatId, decorating, where]);
+  const host = friends.find((f) => f.host);
 
   // Without its body or head the figure paints nothing, and says nothing: the room says it, until
   // a later try brings them.
   const noFigure = tried && !shapes.figure(look);
+
+  /** Decorate takes the room's place: a walk under way ends first, with nothing left to do. */
+  const startDecorating = () => {
+    stop();
+    then.current = null;
+    walk.current = arrive(walk.current);
+    setListed(false);
+    onDecorate?.();
+    setDecorating(true);
+  };
+  /** The changed room stays on screen until you leave; furniture may stand where you stood. */
+  const decorated = (room: Layout) => {
+    setLayout(room);
+    onDecorated?.(room);
+    walk.current = standing(door);
+    turned.current = null;
+    sit(null);
+    // At the door you have walked on: the gold button names nothing you went to use.
+    setUsed(null);
+    setTo(door);
+    setDecorating(false);
+  };
 
   const tap = (e: MouseEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -361,11 +463,22 @@ export function CornerRoom({
       y + ((e.clientY - box.top) / box.height) * h,
     ] as const;
     setListed(false);
-    const cell = cellAt(...at);
+    const cell = cellAt(...at, grid);
     const id =
       (layout && scene && pieceAt([...scene.hung, ...scene.standing], ...at)) ??
       (cell && layout && blockedCells(layout, DEFS).get(cellKey(cell)));
-    if (id) visit(id);
+    // A friend's painted body, or their square where no piece is painted: they wave.
+    const over = (el: Element) => el.closest('[data-friend]')?.getAttribute('data-friend');
+    const friend =
+      over(e.target as Element) ??
+      (id && pieceAt(scene?.standing ?? [], ...at)
+        ? undefined
+        : (document.elementsFromPoint(e.clientX, e.clientY).map(over).find(Boolean) ??
+          friends.find((f) => cell && squareOf(f.id)?.join() === cell.join())?.name));
+    if (friend) {
+      const away = friends.some((f) => f.name === friend && f.still);
+      tell(away ? `${friend} is glad you came by.` : `${friend} waves.`);
+    } else if (id) visit(id);
     else if (cell) {
       setUsed(null);
       if (!go(cell)) tell('Can’t get there.');
@@ -376,7 +489,8 @@ export function CornerRoom({
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
-      if (!seen.moving && beside) visit(beside);
+      // A key held on a panel’s way back comes on repeating here: it uses nothing.
+      if (!e.repeat && !seen.moving && beside) visit(beside);
       return;
     }
     const d = STEPS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
@@ -403,7 +517,8 @@ export function CornerRoom({
   // Fetched beside the scene's own, for a tap to read.
   for (const p of scene ? [...scene.hung, ...scene.standing] : []) artOf(p.href);
   // What the gold button names: the seat you’re on, or what you face or stand by.
-  const beside = seated?.id ?? used ?? (layout && besideIn(layout, seen.on, facedDir(seen.facing)));
+  const beside =
+    seated?.id ?? used ?? (layout && besideIn(layout, seen.on, facedDir(seen.facing), grid));
   const near = beside ? DEFS.get(beside) : undefined;
   const things = (layout?.pieces ?? []).flatMap((p) => {
     const def = DEFS.get(p.id);
@@ -426,15 +541,16 @@ export function CornerRoom({
     onError: () => setPictures((all) => ({ ...all, [href]: false })),
   });
   // The figure waits for the walls and the floor, so it never stands in the dark.
-  const ready = !!scene && scene.floor in pictures && scene.walls in pictures;
-  const shown = !!scene && !!pictures[scene.floor] && !!pictures[scene.walls];
+  const backs = scene ? place.backs(scene) : [];
+  const ready = !!scene && backs.every((href) => href in pictures);
+  const shown = !!scene && backs.every((href) => pictures[href]);
   const lost =
     noFigure ||
     (!!scene &&
-      [scene.floor, scene.walls, ...[...scene.hung, ...scene.standing].map((p) => p.href)].some(
+      [...backs, ...[...scene.hung, ...scene.standing].map((p) => p.href)].some(
         (href) => pictures[href] === false,
       ));
-  const [boxX, boxY, boxW, boxH] = ROOM_BOX;
+  const [boxX, boxY, boxW, boxH] = box;
   const piece = ({ id, href, box: [x, y, width, height], state }: Drawn) => (
     <image
       key={id}
@@ -450,19 +566,56 @@ export function CornerRoom({
     />
   );
   const order = scene
-    ? withFigure(scene.standing, seen.on, petId ? seen.petOn : undefined, seen.petBehind)
+    ? withFigure(
+        scene.standing,
+        seen.on,
+        petId ? seen.petOn : undefined,
+        seen.petBehind,
+        inRoom.map((c) => c.on),
+      )
     : [];
+  inRoom.forEach((c, i) => c.sat && onSeat(order, i, c.sat.id, c.sat.front));
   // A sitter is drawn over a seat seen from the front, and behind one that faces away.
-  if (seated) {
-    order.splice(order.indexOf(null), 1);
-    const at = order.findIndex((p) => p && p !== 'pet' && p.id === seated.id);
-    order.splice(seated.dir[0] + seated.dir[1] > 0 ? at + 1 : at, 0, null);
-  }
+  if (seated) onSeat(order, null, seated.id, seated.dir[0] + seated.dir[1] > 0);
   const fromBehind = !!seated && seen.facing.side === 'back';
+  const friendAt = (i: number) => {
+    const c = inRoom[i];
+    const f = friends.find((f) => f.id === c?.id);
+    return (
+      c &&
+      f && (
+        <g
+          key={f.id}
+          ref={friendRef(f.id)}
+          data-friend={f.name}
+          data-facing={`${c.side} ${c.flip}`}
+          data-behind={(c.sat && c.side === 'back') || undefined}
+          visibility={ready ? undefined : 'hidden'}
+        >
+          {!c.sat && <ellipse cx={3} cy={3} rx={50} ry={11} fill="#2a1810" fillOpacity={0.3} />}
+          <Figure look={f.look} facing={c} sit={!!c.sat} />
+        </g>
+      )
+    );
+  };
   // One path, so shadows that cross are no darker; none for a picture that isn't there.
   const shadows = scene?.standing
     .flatMap((p) => (p.shadow && pictures[p.href] ? [p.shadow] : []))
     .join('');
+
+  if (layout && decorating && elsewhere && elsewhere !== 'unread')
+    return (
+      <CornerDecorate
+        where={where}
+        layout={layout}
+        owned={owned}
+        elsewhere={elsewhere}
+        pictures={pictures}
+        picture={picture}
+        onDone={decorated}
+        onCancel={() => setDecorating(false)}
+      />
+    );
 
   return (
     <>
@@ -476,15 +629,19 @@ export function CornerRoom({
         }}
       >
         <h1 className="corner__title" tabIndex={-1} ref={title}>
-          Your House
+          {heading}
         </h1>
-        <BackLink ref={back} className="corner__back" href="/house">
-          ← Back to your house
-        </BackLink>
+        {/* The ways out, top left: the stairs under the way back, so the right side stays short. */}
+        <div ref={ways} className="corner__ways">
+          <BackLink className="corner__back" href="/house">
+            ← Back to your house
+          </BackLink>
+          {!(lost || unread) && more}
+        </div>
         <div
           className="corner__room"
           role="group"
-          aria-label="Your room, seen from the corner. Tap the floor, or use the arrow keys, to walk."
+          aria-label={`${whose} ${place.word}, seen from the corner. Tap the floor, or use the arrow keys, to walk.`}
           aria-busy={!layout}
           tabIndex={0}
           onKeyDown={key}
@@ -493,21 +650,35 @@ export function CornerRoom({
             <svg
               ref={svg}
               className="corner__scene"
+              data-room={where}
               data-at={to.join(',')}
               data-seated={seated && !seen.moving ? 'true' : undefined}
+              data-host={host && `${host.still ? 'still' : 'live'}:${cellKey(host.at)}`}
+              data-guests={
+                friends
+                  .filter((f) => !f.host)
+                  .map((f) => `${f.name}:${cellKey(f.at)}`)
+                  .join(' ') || undefined
+              }
               onClick={tap}
               aria-hidden="true"
             >
-              <clipPath id="corner-outline">
-                <polygon points={ROOM_OUTLINE} />
-              </clipPath>
-              <image {...picture(scene.floor)} x={boxX} y={boxY} width={boxW} height={boxH} />
-              <image {...picture(scene.walls)} x={boxX} y={boxY} width={boxW} height={boxH} />
+              {place.outline && (
+                <clipPath id="corner-outline">
+                  <polygon points={place.outline} />
+                </clipPath>
+              )}
+              {place.sky && shown && (
+                <rect x={boxX} y={boxY - boxH} width={boxW} height={boxH} fill={place.sky} />
+              )}
+              {backs.map((href) => (
+                <image key={href} {...picture(href)} x={boxX} y={boxY} width={boxW} height={boxH} />
+              ))}
               <image
                 {...picture(GLOW)}
                 // Light with no room under it would be all there is to see.
                 {...(!shown && { visibility: 'hidden' })}
-                clipPath="url(#corner-outline)"
+                clipPath={place.outline ? 'url(#corner-outline)' : undefined}
                 x={(scene.light?.[0] ?? 0) - POOL / 2}
                 y={(scene.light?.[1] ?? 0) - POOL / 2}
                 width={POOL}
@@ -515,9 +686,9 @@ export function CornerRoom({
                 opacity={scene.light ? 1 : 0}
               />
               {scene.hung.map(piece)}
-              {order.flatMap((p) => (p && p !== 'pet' && p.flat ? [piece(p)] : []))}
+              {order.flatMap((p) => (p && typeof p === 'object' && p.flat ? [piece(p)] : []))}
               <clipPath id="corner-floor">
-                <polygon points={FLOOR_OUTLINE} />
+                <polygon points={place.floor} />
               </clipPath>
               {shown && shadows && (
                 <path d={shadows} clipPath="url(#corner-floor)" fill="#2a1810" fillOpacity={0.22} />
@@ -555,6 +726,7 @@ export function CornerRoom({
                       <g transform={STOOD} dangerouslySetInnerHTML={{ __html: petArt }} />
                     </g>
                   );
+                if (typeof p === 'number') return friendAt(p);
                 if (p) return !p.flat && piece(p);
                 return (
                   <g
@@ -564,21 +736,7 @@ export function CornerRoom({
                     data-behind={fromBehind || undefined}
                     visibility={ready ? undefined : 'hidden'}
                   >
-                    <g
-                      // No sitting pose from behind (avatar/figure.ts): the body comes down as far,
-                      // and the legs, which the seat hides, aren't drawn.
-                      transform={`translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE + (fromBehind ? SIT_DROP : 0)})`}
-                    >
-                      <Avatar
-                        look={look}
-                        {...seen.facing}
-                        shadow={false}
-                        pet={false}
-                        sit={!!seated}
-                        width={AVATAR_BOX.width * FIGURE}
-                        height={(AVATAR_BOX.height + 10) * FIGURE}
-                      />
-                    </g>
+                    <Figure look={look} facing={seen.facing} sit={!!seated} />
                   </g>
                 );
               })}
@@ -597,9 +755,11 @@ export function CornerRoom({
           {(lost || unread) && (
             <p className="place__loading corner__failed" role="alert">
               {lost
-                ? 'The room’s pictures couldn’t be loaded.'
-                : 'Your room couldn’t be read, so this one is plain.'}{' '}
-              Check your connection. <Reload />
+                ? `The ${place.word}’s pictures couldn’t be loaded. Check your connection.`
+                : unreadHere
+                  ? 'Your room couldn’t be read, so this one is plain and can’t be decorated.'
+                  : 'Your room couldn’t be read, so the roof can’t be decorated.'}{' '}
+              <Reload />
             </p>
           )}
           <div
@@ -608,14 +768,30 @@ export function CornerRoom({
               if (e.key === 'Escape' && listed) closeList();
             }}
           >
-            <Button
-              ref={listButton}
-              kind="plain"
-              aria-expanded={listed}
-              onClick={() => setListed((was) => !was)}
-            >
-              In this room
-            </Button>
+            {/* Not over a room that isn’t yours, or isn’t all there. */}
+            {!visiting && layout && elsewhere && !unread && !lost && (
+              <Button
+                ref={decorateButton}
+                kind="plain"
+                onClick={(e) => {
+                  if (e.detail < 2) startDecorating();
+                }}
+              >
+                Decorate
+              </Button>
+            )}
+            {/* With a failure’s line up they go under the room, where the strip scrolls. */}
+            {(lost || unread) && more}
+            {(where === 'home' || things.length > 0) && (
+              <Button
+                ref={listButton}
+                kind="plain"
+                aria-expanded={listed}
+                onClick={() => setListed((was) => !was)}
+              >
+                In this room
+              </Button>
+            )}
             {listed && (
               <nav className="corner__list" aria-label="In this room">
                 <ul>
@@ -628,7 +804,7 @@ export function CornerRoom({
                           visit(def.id);
                         }}
                       >
-                        {thingName(def)}
+                        {thingName(def, uses)}
                       </Button>
                     </li>
                   ))}
@@ -639,9 +815,15 @@ export function CornerRoom({
           </div>
           <div ref={bar} className="corner__bar">
             <p className="corner__said" role="status">
-              {say}
+              {/* Under the room’s own failure line, the roof’s would only move it. */}
+              {say || (unreadHere && noted === UNREAD_ROOF ? '' : noted)}
             </p>
             {held !== null && <Cozy n={held} />}
+            {whoIsHome !== undefined && (
+              <p className="corner__company" role="status">
+                {whoIsHome}
+              </p>
+            )}
             {/* Keeps the button’s room while there is none, so the view doesn’t jump. */}
             <div className="corner__slot">
               {shown && near && !seen.moving && (
@@ -651,15 +833,16 @@ export function CornerRoom({
                     visit(near.id);
                   }}
                 >
-                  {thingName(near)}
+                  {thingName(near, uses)}
                 </Button>
               )}
             </div>
           </div>
         </div>
+        {over}
       </main>
       {open && (
-        <PanelDialog title={TITLES[open]} onClose={closePanel}>
+        <PanelDialog title={visiting?.titles[open] ?? TITLES[open]} onClose={closePanel}>
           <Suspense fallback={null}>{panels[open]}</Suspense>
         </PanelDialog>
       )}

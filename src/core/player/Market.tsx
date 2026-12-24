@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Avatar } from '../avatar/Avatar.tsx';
 import { FurniturePicture } from '../home/FurniturePicture.tsx';
-import type { Look, SlotId } from '../avatar/looks.ts';
+import type { Look } from '../avatar/looks.ts';
 import type { MarketStall, Ware } from '../progress/store.ts';
 import { Link } from '../Link.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -10,9 +9,10 @@ import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { CoinIcon, ShieldIcon } from './icons.tsx';
 import { wareName, wareNote } from './market.ts';
 import { GiftOffer, type Giving } from '../fellowship/GiftOffer.tsx';
+import { DyeCloth, WareThing } from './WareThing.tsx';
 import './market.css';
 
-/** The ware, drawn: your traveler wearing the gear, a dyed tunic, the shield, or the furniture in a room. */
+/** The ware as a thing: the piece of gear, a dyed cloth, the shield, or the furniture in a room. */
 function WareArt({ ware, look }: { ware: Ware; look: Look }) {
   if (ware.kind === 'furniture' || ware.kind === 'style')
     return <FurniturePicture id={ware.id} className="market__room" />;
@@ -23,11 +23,8 @@ function WareArt({ ware, look }: { ware: Ware; look: Look }) {
       </span>
     );
   }
-  const worn: Look =
-    ware.kind === 'color'
-      ? { ...look, dye: ware.id as Look['dye'], gear: { ...look.gear, torso: 'tunic' } }
-      : { ...look, gear: { ...look.gear, [ware.slot as SlotId]: ware.id } };
-  return <Avatar look={worn} className="market__figure" width={96} height={124} />;
+  if (ware.kind === 'color') return <DyeCloth id={ware.id} />;
+  return <WareThing id={ware.id} look={look} />;
 }
 
 /**
@@ -106,26 +103,28 @@ export function Market({
                 <span className="market__name">{wareName(w)}</span>
                 <span className="panel__note">{wareNote(w)}</span>
               </div>
-              {w.owned ? (
-                <span className="market__owned">
-                  {w.kind === 'functional' ? 'You hold 2' : 'Yours'}
-                </span>
-              ) : (
-                <Button
-                  className="market__buy"
-                  busy={buying === w.id}
-                  disabled={!affordable || (buying !== null && buying !== w.id)}
-                  aria-label={`Buy ${wareName(w)} for ${w.price} gold`}
-                  onClick={() => void buy(w)}
-                >
-                  <CoinIcon />
-                  {buying === w.id ? 'Buying…' : w.price}
-                </Button>
-              )}
-              <div className="market__more">
+              <div className="market__price">
+                {w.owned ? (
+                  <span className="market__owned">
+                    {w.kind === 'functional' ? 'You hold 2' : 'Yours'}
+                  </span>
+                ) : (
+                  <Button
+                    className="market__buy"
+                    busy={buying === w.id}
+                    disabled={!affordable || (buying !== null && buying !== w.id)}
+                    aria-label={`Buy ${wareName(w)} for ${w.price} gold`}
+                    onClick={() => void buy(w)}
+                  >
+                    <CoinIcon />
+                    {buying === w.id ? 'Buying…' : w.price}
+                  </Button>
+                )}
                 {!w.owned && !affordable && gold !== null && (
                   <span className="market__short">{w.price - gold} more gold</span>
                 )}
+              </div>
+              <div className="market__more">
                 <span className="market__said" role="status">
                   {said?.id === w.id ? said.text : ''}
                 </span>

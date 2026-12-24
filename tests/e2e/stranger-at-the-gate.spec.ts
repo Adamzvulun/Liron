@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test';
 import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts';
+import { openStation } from './inn.ts';
 import own from '../../content/arabic/own-sentences.json' with { type: 'json' };
 import questline from '../../content/arabic/questline.json' with { type: 'json' };
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
+import { secondTap } from './second-tap.ts';
 
 // The Stranger at the Gate (tasks 4.2 and 4.3, #334, #335; ADR 0047): the Long Road In's finale.
 // The partner function is mocked: the innkeeper's lines and the judge's verdict here are ours.
@@ -131,16 +133,17 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     await page.goto('/caravanserai?open=gate');
     await expect(page.getByRole('heading', { name: 'The Stranger at the Gate' })).toBeVisible();
     await expect(page.getByText('Opens once you are a Storyteller.')).toBeVisible();
+    await expect(page.locator('.hall-backdrop[data-hall="inn"] picture img')).toHaveClass(
+      /place-picture--in/,
+    );
     await expect(page.getByRole('button', { name: 'Go to the gate' })).toHaveCount(0);
   });
 
   test('the courtyard’s gate leads a Storyteller to the finale', async ({ page }) => {
     await signedIn(page, [], [], storyteller);
     await page.goto('/caravanserai');
-    await page
-      .getByRole('button', { name: /The Stranger at the Gate/ })
-      .first()
-      .click();
+    // Anchored: the chapter's name in the bar holds the same words.
+    await openStation(page, 'Courtyard', /^The Stranger at the Gate/);
     await expect(page.getByRole('button', { name: 'Go to the gate' })).toBeVisible();
   });
 
@@ -166,7 +169,7 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     await go.waitFor();
     await leftBeforeTheMiss(page, '**/assets/ownSentences-*.js', {
       open: () => go.click(),
-      leave: () => page.getByRole('button', { name: '← Courtyard' }).click(),
+      leave: () => page.getByRole('button', { name: '← Caravanserai' }).click(),
     });
   });
 
@@ -178,6 +181,10 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     await page.goto('/caravanserai?open=gate');
     await expect(page.getByText(/the judge are an AI \(Groq\)/)).toBeVisible();
     await page.getByRole('button', { name: 'Go to the gate' }).click();
+    // A double tap's second half ticks nothing in the book (#1217).
+    const tick = page.locator('fieldset label').first();
+    await secondTap(page, tick);
+    await expect(tick.getByRole('radio')).not.toBeChecked();
     await readBook(page);
 
     await expect(page.getByText('My name is Nūr', { exact: false })).toBeVisible();
@@ -198,6 +205,9 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     expect((sent[0]?.p_state as { finale: boolean }).finale).toBe(true);
     await page.getByRole('button', { name: 'The table is never empty: sit and talk' }).click();
     await expect(page.getByRole('heading', { name: 'Who will you sit with?' })).toBeVisible();
+    await expect(page.locator('.hall-backdrop[data-hall="inn"] picture img')).toHaveClass(
+      /place-picture--in/,
+    );
   });
 
   test('a story that never got going: not tonight, with the judge’s reasons, and no event', async ({
@@ -273,5 +283,32 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     await page.getByRole('button', { name: 'Back to the gate' }).click();
     await expect(page.getByRole('button', { name: 'Go to the gate' })).toBeVisible();
     expect(sent).toHaveLength(0);
+  });
+
+  // At the browser's own size, on each project: the list has a scroll of its own (#1217).
+  test('a word too long for its bubble fits in the story chat at 200% text (#1217)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    /** Made up, and wider than a computer's card too: no line holds it. */
+    const endless = 'والمستشفيـاتـنـاوالمايكرووويفاتكم'.repeat(2);
+    await page.route('**/api/partner', (route) =>
+      route.fulfill({ json: { text: `هاد ${endless}`, left: 50 } }),
+    );
+    await signedIn(page, [], [], storyteller);
+    await page.goto('/caravanserai?open=gate');
+    await page.getByRole('button', { name: 'Go to the gate' }).click();
+    await readBook(page);
+    await writeName(page, 'نور');
+    await page.getByRole('button', { name: 'Write it in the book' }).click();
+    await page.getByLabel('Your line, in Arabic').fill(endless);
+    await page.getByRole('button', { name: 'Say it' }).click();
+    await expect(page.locator('.arabic__bubble:not(.arabic__typing)')).toHaveCount(3);
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await expect
+      .poll(() =>
+        page.locator('.arabic__chat-lines').evaluate((el) => el.scrollWidth - el.clientWidth),
+      )
+      .toBe(0);
   });
 });

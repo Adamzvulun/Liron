@@ -1,7 +1,7 @@
 {
   "arena": {
     "ground": "#dbbe90",
-    "hash": "01772fe6de026c50a87879b9d89ae3c20773a0d53283dbe754c36ec70ee07f17",
+    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
     "pictures": [
       {
         "file": "arena-1920.avif",
@@ -19,7 +19,7 @@
   },
   "beacon": {
     "ground": "#512e24",
-    "hash": "3b47888f3b82cbb6d94868e9c7a26ab94d148b4be58fcd0c8124771992eac291",
+    "hash": "6609728acabc93e6536a2509375b27a718dd7e636c7c5f4cdb6fb5e5b3c989bb",
     "pictures": [
       {
         "boxes": {
@@ -97,7 +97,7 @@
   },
   "common": {
     "ground": "#b17544",
-    "hash": "01772fe6de026c50a87879b9d89ae3c20773a0d53283dbe754c36ec70ee07f17",
+    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
     "pictures": [
       {
         "boxes": {
@@ -209,7 +209,7 @@
   },
   "court": {
     "ground": "#d6b280",
-    "hash": "01772fe6de026c50a87879b9d89ae3c20773a0d53283dbe754c36ec70ee07f17",
+    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
     "pictures": [
       {
         "boxes": {
@@ -513,7 +513,7 @@
   },
   "desk": {
     "ground": "#a87349",
-    "hash": "01772fe6de026c50a87879b9d89ae3c20773a0d53283dbe754c36ec70ee07f17",
+    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
     "pictures": [
       {
         "file": "desk-1920.avif",
@@ -529,9 +529,45 @@
       }
     ]
   },
+  "gate": {
+    "ground": "#c9a480",
+    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "pictures": [
+      {
+        "file": "gate-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "gate-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
+  "gate-open": {
+    "ground": "#cca682",
+    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "pictures": [
+      {
+        "file": "gate-open-1920.avif",
+        "height": 1080,
+        "stations": {},
+        "width": 1920
+      },
+      {
+        "file": "gate-open-780.avif",
+        "height": 1688,
+        "stations": {},
+        "width": 780
+      }
+    ]
+  },
   "ground": {
     "ground": "#9f7e77",
-    "hash": "01772fe6de026c50a87879b9d89ae3c20773a0d53283dbe754c36ec70ee07f17",
+    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
     "pictures": [
       {
         "boxes": {
@@ -837,7 +873,7 @@
   },
   "inn-table": {
     "ground": "#b0733e",
-    "hash": "01772fe6de026c50a87879b9d89ae3c20773a0d53283dbe754c36ec70ee07f17",
+    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
     "pictures": [
       {
         "file": "inn-table-1920.avif",
@@ -855,7 +891,7 @@
   },
   "lamp": {
     "ground": "#9b714b",
-    "hash": "01772fe6de026c50a87879b9d89ae3c20773a0d53283dbe754c36ec70ee07f17",
+    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
     "pictures": [
       {
         "boxes": {
@@ -1021,7 +1057,7 @@
   },
   "market": {
     "ground": "#e4c28e",
-    "hash": "01772fe6de026c50a87879b9d89ae3c20773a0d53283dbe754c36ec70ee07f17",
+    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
     "pictures": [
       {
         "file": "market-1920.avif",
@@ -1039,7 +1075,7 @@
   },
   "notices": {
     "ground": "#c0855e",
-    "hash": "01772fe6de026c50a87879b9d89ae3c20773a0d53283dbe754c36ec70ee07f17",
+    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
     "pictures": [
       {
         "file": "notices-1920.avif",
@@ -1057,7 +1093,7 @@
   },
   "radio": {
     "ground": "#9e734c",
-    "hash": "01772fe6de026c50a87879b9d89ae3c20773a0d53283dbe754c36ec70ee07f17",
+    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
     "pictures": [
       {
         "boxes": {
@@ -1102,8 +1138,8 @@
     ]
   },
   "square": {
-    "ground": "#ceaa84",
-    "hash": "01772fe6de026c50a87879b9d89ae3c20773a0d53283dbe754c36ec70ee07f17",
+    "ground": "#cfac84",
+    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
     "pictures": [
       {
         "file": "square-1920.avif",
@@ -1156,36 +1192,36 @@
       ],
       "friends": [
         [
-          778,
-          782
+          905,
+          770
         ],
         [
-          1248,
-          788
+          1262,
+          770
         ],
         [
-          692,
-          928
+          755,
+          770
         ],
         [
-          1302,
-          990
+          1412,
+          770
         ],
         [
-          848,
-          757
+          700,
+          1000
         ],
         [
-          1322,
-          795
+          1320,
+          1000
         ],
         [
-          848,
-          996
+          890,
+          1000
         ],
         [
-          1160,
-          1010
+          1130,
+          1000
         ]
       ],
       "height": 1080,
@@ -1462,13 +1498,7 @@
               470,
               500
             ]
-          ],
-          "sign": {
-            "height": 34,
-            "width": 111,
-            "x": 545,
-            "y": 468
-          }
+          ]
         },
         "board": {
           "outline": [
@@ -1534,13 +1564,7 @@
               590,
               990
             ]
-          ],
-          "sign": {
-            "height": 38,
-            "width": 147,
-            "x": 428,
-            "y": 1010
-          }
+          ]
         },
         "caravanserai": {
           "lit": {
@@ -1641,13 +1665,7 @@
               1092,
               560
             ]
-          ],
-          "sign": {
-            "height": 58,
-            "width": 153,
-            "x": 975,
-            "y": 586
-          }
+          ]
         },
         "house": {
           "lit": {
@@ -1744,13 +1762,7 @@
               345,
               812
             ]
-          ],
-          "sign": {
-            "height": 38,
-            "width": 131,
-            "x": 412,
-            "y": 884
-          }
+          ]
         },
         "market": {
           "lit": {
@@ -1807,13 +1819,7 @@
               1610,
               915
             ]
-          ],
-          "sign": {
-            "height": 38,
-            "width": 99,
-            "x": 1502,
-            "y": 980
-          }
+          ]
         },
         "tower": {
           "lit": {
@@ -1966,13 +1972,7 @@
               668,
               600
             ]
-          ],
-          "sign": {
-            "height": 38,
-            "width": 141,
-            "x": 808,
-            "y": 590
-          }
+          ]
         }
       },
       "plots": [
@@ -2068,7 +2068,7 @@
   },
   "stranger-table": {
     "ground": "#aa6d3e",
-    "hash": "3b47888f3b82cbb6d94868e9c7a26ab94d148b4be58fcd0c8124771992eac291",
+    "hash": "6609728acabc93e6536a2509375b27a718dd7e636c7c5f4cdb6fb5e5b3c989bb",
     "pictures": [
       {
         "file": "stranger-table-1200.avif",

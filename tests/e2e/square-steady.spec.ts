@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
+import { openQuests } from './quests.ts';
 
 /**
  * The square picks one layout for a window and keeps it (#1132): the phone's, which pans
@@ -50,7 +51,7 @@ async function holdsStill(page: Page) {
   expect(await changesOver(page), 'layout changes after loading').toBe(0);
 }
 
-// In the page on either layout, shown only on the phone's.
+// The bar's landmark, there on either layout once it has a step.
 const nextStep = (page: Page) =>
   page.getByRole('navigation', { name: 'Next on your road', includeHidden: true });
 const loaded = (page: Page) => expect(nextStep(page)).toBeAttached();
@@ -151,16 +152,18 @@ test.describe('the square while the next step is missing', () => {
   });
 });
 
-test.describe('the square with the other lines opened by “1”', () => {
+test.describe('the square after a look at the quests', () => {
   const opened = async (page: Page) => {
     await loaded(page);
     await holdsStill(page);
+    await openQuests(page);
+    const quests = page.getByRole('region', { name: 'Quests' });
+    await expect(quests.getByRole('link', { name: /Caravanserai/ }).first()).toBeVisible();
+    await page.goBack();
+    await loaded(page);
     const before = await changes(page);
-    await page.getByRole('button', { name: 'Show the other 1 line' }).tap();
     await page.waitForTimeout(1500);
-    expect((await changes(page)) - before, 'layout changes after “1”').toBe(0);
-    await expect(nextStep(page).getByRole('link')).toHaveCount(2);
-    await expect(nextStep(page).getByRole('link').nth(1)).toBeVisible();
+    expect((await changes(page)) - before, 'layout changes back from the quests').toBe(0);
   };
 
   for (const size of ['390x664', '360x640', '320x568']) {
@@ -174,7 +177,7 @@ test.describe('the square with the other lines opened by “1”', () => {
   // one and a half times as many dots.
   test.describe('at 150% zoom on a 412x839 phone', () => {
     test.use({ deviceScaleFactor: 2.625 * 1.5 });
-    test('holds still just opened, and after “1”', async ({ page }) => {
+    test('holds still just opened, and after the quests', async ({ page }) => {
       await openSquare(page, '275x559');
       await opened(page);
     });
@@ -228,7 +231,7 @@ test('ten taps on the Signal Tower’s sign open the Signal Tower ten times', as
 
 /**
  * The sizes that held still, and the layout each place had there, measured before the fix
- * (a182039). Three letters: the square, the courtyard, your room.
+ * (a182039). Three letters: the square, the old courtyard (gone, #1008), your room.
  * p = pans sideways, w = holds wide, - = the square flickered there, so it had none to keep.
  */
 const HELD: Record<string, string> = {
@@ -284,12 +287,11 @@ const HELD: Record<string, string> = {
 };
 
 const PLACES = [
-  { name: 'the square', url: '/', view: '.city__view' },
-  { name: 'the courtyard', url: '/caravanserai', view: '.khan__view' },
-  { name: 'your room', url: '/house', view: '.room' },
+  { name: 'the square', url: '/', view: '.city__view', column: 0 },
+  { name: 'your room', url: '/house', view: '.room', column: 2 },
 ];
 
-for (const [column, place] of PLACES.entries()) {
+for (const { column, ...place } of PLACES) {
   test(`${place.name} keeps the layout it had at sizes that held still`, async ({ page }) => {
     test.slow();
     await signedIn(page);
@@ -325,77 +327,81 @@ for (const [column, place] of PLACES.entries()) {
   });
 }
 
-// The Signal Tower is two rooms in the halls' frame (#1005): it never pans, so what it has to hold
-// is that nothing runs off a side, nothing flickers, and a size looks the same however you got there.
-test('the Signal Tower holds still at every size, and nothing runs off a side', async ({
-  page,
-}) => {
-  test.slow();
-  await signedIn(page);
-  await page.goto('/signal-tower');
-  await expect(page.locator('[role="tabpanel"]')).toBeVisible();
+// The halls are two rooms in a shared frame (#1005, #1008): they never pan, so what they have to
+// hold is that nothing runs off a side, nothing flickers, and a size looks the same however you got
+// there.
+for (const [hall, url] of [
+  ['the Signal Tower', '/signal-tower'],
+  ['the Caravanserai', '/caravanserai'],
+]) {
+  test(`${hall} holds still at every size, and nothing runs off a side`, async ({ page }) => {
+    test.slow();
+    await signedIn(page);
+    await page.goto(url as string);
+    await expect(page.locator('[role="tabpanel"]')).toBeVisible();
 
-  const settle = () =>
-    page.evaluate(
-      () =>
-        new Promise((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 100))),
-        ),
-    );
-  // Where everything stands, on every frame for `ms`: each different arrangement once.
-  const looks = (ms: number) =>
-    page.evaluate(
-      (ms) =>
-        new Promise<string[]>((done) => {
-          const seen = new Set<string>();
-          const until = performance.now() + ms;
-          const frame = () => {
-            const all = document.querySelectorAll(
-              '.hall-frame, .hall-switch, .hall-sign, .hall-next',
-            );
-            seen.add(
-              [...all]
-                .map((e) => {
-                  const r = e.getBoundingClientRect();
-                  return `${e.className}: ${[r.x, r.y, r.width, r.height].map(Math.round).join(' ')}`;
-                })
-                .join('; '),
-            );
-            if (performance.now() < until) requestAnimationFrame(frame);
-            else done([...seen]);
-          };
-          requestAnimationFrame(frame);
-        }),
-      ms,
-    );
-  const off = () =>
-    page.evaluate(() => [
-      ...(document.documentElement.scrollWidth > document.documentElement.clientWidth
-        ? ['the page scrolls sideways']
-        : []),
-      ...[...document.querySelectorAll('.hall-sign, .hall-switch, .hall-next')]
-        .filter((e) => {
-          const r = e.getBoundingClientRect();
-          return r.left < -0.5 || r.right > document.documentElement.clientWidth + 0.5;
-        })
-        .map((e) => `off a side: ${e.textContent}`),
-    ]);
+    const settle = () =>
+      page.evaluate(
+        () =>
+          new Promise((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 100))),
+          ),
+      );
+    // Where everything stands, on every frame for `ms`: each different arrangement once.
+    const looks = (ms: number) =>
+      page.evaluate(
+        (ms) =>
+          new Promise<string[]>((done) => {
+            const seen = new Set<string>();
+            const until = performance.now() + ms;
+            const frame = () => {
+              const all = document.querySelectorAll(
+                '.hall-frame, .hall-switch, .hall-sign, .hall-next',
+              );
+              seen.add(
+                [...all]
+                  .map((e) => {
+                    const r = e.getBoundingClientRect();
+                    return `${e.className}: ${[r.x, r.y, r.width, r.height].map(Math.round).join(' ')}`;
+                  })
+                  .join('; '),
+              );
+              if (performance.now() < until) requestAnimationFrame(frame);
+              else done([...seen]);
+            };
+            requestAnimationFrame(frame);
+          }),
+        ms,
+      );
+    const off = () =>
+      page.evaluate(() => [
+        ...(document.documentElement.scrollWidth > document.documentElement.clientWidth
+          ? ['the page scrolls sideways']
+          : []),
+        ...[...document.querySelectorAll('.hall-sign, .hall-switch, .hall-next')]
+          .filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.left < -0.5 || r.right > document.documentElement.clientWidth + 0.5;
+          })
+          .map((e) => `off a side: ${e.textContent}`),
+      ]);
 
-  const wrong: Record<string, unknown> = {};
-  for (const size of Object.keys(HELD)) {
-    await resize(page, size);
-    await settle();
-    const first = await looks(300);
-    const sides = await off();
-    // Away to a size laid out the other way, and back.
-    await resize(page, size === '640x360' ? '360x640' : '640x360');
-    await settle();
-    await resize(page, size);
-    await settle();
-    const again = await looks(0);
-    if (first.length > 1) wrong[`${size} flickers`] = first;
-    if (sides.length) wrong[`${size} sides`] = sides;
-    if (again[0] !== first[0]) wrong[`${size} came back different`] = { first, again };
-  }
-  expect(wrong).toEqual({});
-});
+    const wrong: Record<string, unknown> = {};
+    for (const size of Object.keys(HELD)) {
+      await resize(page, size);
+      await settle();
+      const first = await looks(300);
+      const sides = await off();
+      // Away to a size laid out the other way, and back.
+      await resize(page, size === '640x360' ? '360x640' : '640x360');
+      await settle();
+      await resize(page, size);
+      await settle();
+      const again = await looks(0);
+      if (first.length > 1) wrong[`${size} flickers`] = first;
+      if (sides.length) wrong[`${size} sides`] = sides;
+      if (again[0] !== first[0]) wrong[`${size} came back different`] = { first, again };
+    }
+    expect(wrong).toEqual({});
+  });
+}

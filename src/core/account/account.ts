@@ -1,3 +1,4 @@
+import { ownSession } from '../auth/pageAccount.ts';
 import type { Db } from '../auth/db.ts';
 import { asOwner, endKept } from '../auth/accounts.ts';
 import { signInRefused } from '../auth/signIn.ts';
@@ -119,8 +120,8 @@ export const deleteWordOk = (typed: string) => typed.trim() === DELETE_WORD;
  */
 export async function deleteAccount(client: Db, password: string): Promise<string | null> {
   try {
-    const { data } = await client.auth.getSession();
-    const user = data.session?.user;
+    // Null on a page another account has taken over: no password goes out for that one (#1146).
+    const user = (await ownSession(client))?.user;
     const email = user?.email;
     if (!user || !email) return 'Sign in again first, then try once more.';
     // Answered after a Sign out or a Switch, it rejects: nothing is signed back in or deleted.

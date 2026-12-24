@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Look } from '../avatar/looks.ts';
-import { parseLayout, ROOF_PRICE, STARTER, type Layout, type RoomId } from './layout.ts';
+import { parseLayout, STARTER, type Layout, type RoomId } from './layout.ts';
 import { coziness, withHeld } from './cozy.ts';
 import { Decorate } from './Decorate.tsx';
-import { useGathering, type LiveApi } from './live.ts';
+import { companyLine, useCompany, type Company, type LiveApi } from './live.ts';
 import { Cozy, PanelDialog } from './panels.tsx';
-import { Room, type Guest } from './Room.tsx';
+import { RoofOffer } from './RoofOffer.tsx';
+import { Room } from './Room.tsx';
 import { isPanel, TITLES, usePanels, type Panel } from './usePanels.ts';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
+import { useRoof, useTold } from './useRoof.ts';
 
 /**
  * Your House's room (tasks 7.5 and 7.6): the layout saved with `save_home`, or the starter room
@@ -48,52 +50,11 @@ export function HouseRoom({
   /** Friends who come by, seen walking in your rooms (task 9.1, §17). */
   live?: LiveApi;
   /** You and your friends: your id (`me`), and each friend's name and look. */
-  company?: () => Promise<{ id: string; name: string; look: Look; me?: boolean }[]>;
+  company?: Company;
 }) {
-  const [people, setPeople] = useState<{
-    me: string;
-    friends: { id: string; name: string; look: Look }[];
-  } | null>(null);
-  useEffect(() => {
-    if (!company) return;
-    let on = true;
-    company().then(
-      (all) => {
-        const me = all.find((c) => c.me)?.id;
-        if (on && me) setPeople({ me, friends: all.filter((c) => !c.me) });
-      },
-      () => undefined,
-    );
-    return () => {
-      on = false;
-    };
-  }, [company]);
-  const friendIds = useMemo(() => people?.friends.map((f) => f.id) ?? null, [people]);
-  const [mates, move] = useGathering(live, people?.me ?? null, friendIds);
-  const guests: Guest[] = mates.flatMap((m) => {
-    const f = people?.friends.find((p) => p.id === m.id);
-    return f ? [{ ...m, name: f.name, look: f.look }] : [];
-  });
-  const [where, setWhere] = useState<RoomId>('home');
-  const [roof, setRoof] = useState<Layout | 'closed' | null>(null);
-  const [roofSaid, setRoofSaid] = useState('');
-  const [asking, setAsking] = useState(false);
-  const [opening, setOpening] = useState(false);
-  useEffect(() => {
-    let live = true;
-    onLoad('roof').then(
-      (raw) => {
-        if (!live) return;
-        const l = raw === null ? null : parseLayout(raw);
-        setRoof(l ?? 'closed');
-        if (l && window.location.hash === '#roof') setWhere('roof');
-      },
-      () => live && setRoof('closed'),
-    );
-    return () => {
-      live = false;
-    };
-  }, [onLoad]);
+  const [guests, move] = useCompany(live, company);
+  const climbs = useRoof(onLoad, onOpenRoof);
+  const { where, roof, setRoof, asking, setAsking, opening } = climbs;
   const [held, setHeld] = useState<string[] | null>(null);
   const [cozier, setCozier] = useState('');
   useEffect(() => {
@@ -126,35 +87,15 @@ export function HouseRoom({
       live = false;
     };
   }, [onLoad]);
-  const roofOpen = roof !== null && roof !== 'closed';
+  const roofOpen = typeof roof === 'object' && roof !== null;
   // The room shown, and the one below or above it, whose pieces can't stand here too.
   const shown = where === 'roof' && roofOpen ? roof : layout;
   const other = where === 'roof' ? layout : roofOpen ? roof : null;
 
-  const openRoof = async () => {
-    if (!onOpenRoof) return;
-    setOpening(true);
-    const why = await onOpenRoof();
-    setOpening(false);
-    setAsking(false);
-    if (why) {
-      setRoofSaid(why);
-      return;
-    }
-    const raw = await onLoad('roof').catch(() => null);
-    const l = raw === null ? null : parseLayout(raw);
-    if (!l) {
-      setRoofSaid('Couldn’t open the roof. Try again in a moment.');
-      return;
-    }
-    setRoof(l);
-    setWhere('roof');
-    setRoofSaid('The roof is yours. Decorate it with anything you own.');
-  };
+  const [told] = useTold([cozier, climbs.said].filter(Boolean).join(' '), decorating || !shown);
 
   const climb = (to: RoomId) => {
-    setWhere(to);
-    setRoofSaid('');
+    climbs.climb(to);
     setCozier('');
   };
 
@@ -221,7 +162,16 @@ export function HouseRoom({
                 Your room couldn’t be loaded, so it can’t be decorated now. Try again later.
               </p>
             ) : (
-              <button type="button" className="decorate__start" onClick={() => setDecorating(true)}>
+              <button
+                type="button"
+                className="decorate__start"
+                onClick={() => {
+                  // An older line gives way; one that comes during the round shows after it.
+                  climbs.hush();
+                  setCozier('');
+                  setDecorating(true);
+                }}
+              >
                 Decorate
               </button>
             )}
@@ -237,44 +187,32 @@ export function HouseRoom({
               roof === 'closed' &&
               onOpenRoof &&
               !asking && (
-                <button type="button" className="decorate__start" onClick={() => setAsking(true)}>
+                <button
+                  type="button"
+                  className="decorate__start"
+                  data-roof
+                  onClick={() => setAsking(true)}
+                >
                   The roof…
                 </button>
               )
             )}
           </div>
           {asking && (
-            <div className="room-cozy__ask" role="group" aria-label="Open the roof">
-              <p>
-                Stairs lead up to a flat roof over the city, a second room to set out what you own.
-                It opens for {ROOF_PRICE} gems, once
-                {gems === null ? '' : `; you have ${gems}`}.
-              </p>
-              <button
-                type="button"
-                className="decorate__start"
-                onClick={() => void openRoof()}
-                disabled={opening || (gems !== null && gems < ROOF_PRICE)}
-              >
-                {opening ? 'Opening…' : `Open the roof for ${ROOF_PRICE} gems`}
-              </button>
-              <button type="button" className="decorate__start" onClick={() => setAsking(false)}>
-                Not now
-              </button>
-              {gems !== null && gems < ROOF_PRICE && (
-                <p className="room-cozy__more">
-                  {ROOF_PRICE - gems} more {ROOF_PRICE - gems === 1 ? 'gem' : 'gems'} to go.
-                  Achievements and chests give gems.
-                </p>
-              )}
-            </div>
+            <RoofOffer
+              gems={gems}
+              opening={opening}
+              onOpen={() => void climbs.open()}
+              onLater={() => setAsking(false)}
+              press={(props) => <button type="button" className="decorate__start" {...props} />}
+            />
           )}
           {held && <Cozy n={held.length} />}
           <p className="room-cozy__company" role="status">
             {companyLine(guests, where)}
           </p>
           <p className="room-cozy__said" role="status">
-            {roofSaid || cozier}
+            {told}
           </p>
         </div>
       )}
@@ -285,24 +223,4 @@ export function HouseRoom({
       )}
     </>
   );
-}
-
-/** Who has come by (§17): here, or in your other room. */
-function companyLine(guests: readonly Guest[], where: RoomId): string {
-  const names = (gs: readonly Guest[]) =>
-    gs.length === 1
-      ? (gs[0]?.name ?? '')
-      : `${gs
-          .slice(0, -1)
-          .map((g) => g.name)
-          .join(', ')} and ${gs.at(-1)?.name ?? ''}`;
-  const here = guests.filter((g) => g.room === where);
-  const there = guests.filter((g) => g.room !== where);
-  const lines: string[] = [];
-  if (here.length) lines.push(`${names(here)} ${here.length === 1 ? 'is' : 'are'} here.`);
-  if (there.length)
-    lines.push(
-      `${names(there)} ${there.length === 1 ? 'is' : 'are'} ${where === 'roof' ? 'down in your room' : 'up on your roof'}.`,
-    );
-  return lines.join(' ');
 }

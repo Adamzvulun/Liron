@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, roundOver, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
 
 /** One Tower round, on a page already in the app, whose save crosses into level 5. */
@@ -28,6 +28,7 @@ async function roundThatLevelsUp(page: Page) {
   const keys = page.getByRole('group', { name: 'Letter keys' }).or(page.getByLabel('Letter keys'));
   await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
   await keys.getByRole('button', { name: 'K', exact: true }).click();
+  await roundOver(page);
   const dialog = page.getByRole('dialog', { name: 'Level 5' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   return dialog;
@@ -46,6 +47,7 @@ test('a round that crosses a level shows the celebration, its new title and what
   page,
 }) => {
   test.setTimeout(60_000);
+  await page.clock.install();
   await signedIn(page);
   await page.goto('/signal-tower?run=short');
   const dialog = await roundThatLevelsUp(page);
@@ -70,6 +72,7 @@ for (const [path, name] of [
 ] as const) {
   test(`Back to ${name} under a level-up: focus stays in the dialog`, async ({ page }) => {
     test.setTimeout(60_000);
+    await page.clock.install();
     await signedIn(page);
     await page.goto('/');
     await go(page, path);
@@ -85,6 +88,7 @@ for (const [path, name] of [
     await expect(button).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(button).toBeFocused();
+    await page.waitForTimeout(400); // in a dialog’s first moment a key presses nothing (#1194)
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(title).toBeFocused();
@@ -93,6 +97,7 @@ for (const [path, name] of [
 
 test('a level-up closed on the square leaves focus on its title', async ({ page }) => {
   test.setTimeout(60_000);
+  await page.clock.install();
   await signedIn(page);
   await page.goto('/signal-tower?run=short');
   const dialog = await roundThatLevelsUp(page);
@@ -110,6 +115,7 @@ test('a press on Continue held while the square draws still closes the level-up'
   page,
 }) => {
   test.setTimeout(60_000);
+  await page.clock.install();
   await signedIn(page);
   await page.goto('/signal-tower?run=short');
   const dialog = await roundThatLevelsUp(page);
@@ -132,6 +138,7 @@ for (const [what, path, under, button, state] of [
 ] as const) {
   test(`${what} under a level-up: only the top dialog acts`, async ({ page }) => {
     test.setTimeout(60_000);
+    await page.clock.install();
     await signedIn(page, [], [], state);
     await page.goto('/');
     await go(page, path);
@@ -157,6 +164,7 @@ for (const [what, path, under, button, state] of [
 
 test('a level-up closed on the Guidebook leaves focus on its title', async ({ page }) => {
   test.setTimeout(60_000);
+  await page.clock.install();
   await signedIn(page);
   await page.goto('/signal-tower?run=short');
   const dialog = await roundThatLevelsUp(page);
@@ -170,6 +178,7 @@ test('a level-up closed on the Guidebook leaves focus on its title', async ({ pa
 // Back reaches the book's page under the dialog (#1202): the page's title takes nothing from it.
 test('Back to a Guidebook page under a level-up: focus stays in the dialog', async ({ page }) => {
   test.setTimeout(60_000);
+  await page.clock.install();
   await signedIn(page);
   await page.goto('/guidebook?page=market');
   const title = page.getByRole('heading', { name: 'The Market', exact: true });

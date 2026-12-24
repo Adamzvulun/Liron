@@ -2,12 +2,19 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { emailLinkFragment, fakeSession, KEEPER_ID, PASSWORD, signedIn } from './fake-supabase.ts';
+import {
+  ADAM,
+  besideKeeper,
+  CURRENT,
+  held,
+  KEPT,
+  keeperToken,
+  REFRESH,
+  runOut,
+  slowSwitch,
+} from './two-accounts.ts';
 
 // Switching between the learning account and the keeper's account in one tap (#925).
-const keeperToken = fakeSession(KEEPER_ID).access_token;
-
-const KEPT = 'waymark-other-account';
-const CURRENT = 'sb-127-auth-token';
 
 test('switches to the other account and back, and forgetting removes it', async ({ page }) => {
   await signedIn(page);
@@ -90,10 +97,14 @@ test('a refused switch says why on the row in its place, which takes the keyboar
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Switch to Keeper' }).click();
   const row = page.getByRole('button', { name: 'Another account' });
-  await expect(page.getByText('That account needs you to sign in again.')).toBeVisible();
+  await expect(
+    page.getByText('Keeper needs to sign in again. Choose Another account to sign in.'),
+  ).toBeVisible();
   // Focus reads the line out: it is the row's description.
   await expect(row).toBeFocused();
-  await expect(row).toHaveAccessibleDescription('That account needs you to sign in again.');
+  await expect(row).toHaveAccessibleDescription(
+    'Keeper needs to sign in again. Choose Another account to sign in.',
+  );
 });
 
 test('signing out leaves the other account kept', async ({ page }) => {
@@ -136,62 +147,6 @@ test('"Sign in to another account" keeps this one and opens sign-in', async ({ p
 
 // The rarer ways to lose an account or leave one behind (#1111). The third one, Back out of the
 // browser's memory, is in switch-account-back.spec.ts.
-const ADAM = fakeSession().user.id;
-
-/** Who the device holds: [signed in, kept for the next switch]. */
-const held = (page: Page) =>
-  page.evaluate(
-    ([c, k]) => [
-      JSON.parse(localStorage.getItem(c) ?? 'null')?.user?.id ?? null,
-      JSON.parse(localStorage.getItem(k) ?? 'null')?.userId ?? null,
-    ],
-    [CURRENT, KEPT] as const,
-  );
-
-/** Signed in as Adam, with the keeper kept: seeded once a tab, so a switch isn't undone. */
-const besideKeeper = async (page: Page, token = keeperToken) => {
-  await signedIn(page);
-  await page.addInitScript(
-    ([key, token, id]) => {
-      if (sessionStorage.getItem('kept-seeded')) return;
-      localStorage.setItem(
-        key,
-        JSON.stringify({ userId: id, name: 'Keeper', access_token: token, refresh_token: 'r' }),
-      );
-      sessionStorage.setItem('kept-seeded', '1');
-    },
-    [KEPT, token, KEEPER_ID] as const,
-  );
-};
-
-/** The keeper's token once its hour is up, as a kept one usually is. */
-const runOut = () => {
-  const [head, , sig] = keeperToken.split('.');
-  const old = Buffer.from(JSON.stringify({ sub: KEEPER_ID, exp: 1 })).toString('base64url');
-  return `${head}.${old}.${sig}`;
-};
-const REFRESH = /\/auth\/v1\/token\?grant_type=refresh_token/;
-
-/**
- * A slow network: the sign-in service doesn't answer the switch until `answer()`, or gives up on
- * it with `answer('offline')`.
- */
-const slowSwitch = async (page: Page, inSettings = async () => {}) => {
-  let answer: (how?: 'offline') => void = () => {};
-  const answered = new Promise<'offline' | undefined>((done) => (answer = done));
-  // Registered after the fake database's, so it answers first, then hands on.
-  await page.route('**/auth/v1/user', async (route) => {
-    if ((await answered) === 'offline') await route.abort();
-    else await route.fallback();
-  });
-  await page.getByRole('link', { name: 'Settings' }).click();
-  await inSettings();
-  const asked = page.waitForRequest('**/auth/v1/user');
-  await page.getByRole('button', { name: 'Switch to Keeper' }).click();
-  await asked;
-  return answer;
-};
-
 /** The next password typed on this page signs in the account `id`. */
 const signsIn = async (page: Page, id: string) => {
   await page.route(/\/auth\/v1\/token\?grant_type=password/, (route) =>
@@ -354,6 +309,7 @@ test('account actions wait while a switch runs', async ({ page }) => {
 // Sign out can't wait for another tab's switch, and the answer that comes after it is dropped.
 for (const how of ['fails', 'works'] as const) {
   test(`Sign out in a second tab during a slow switch that then ${how}`, async ({ page }) => {
+    await page.clock.install();
     await besideKeeper(page);
     const other = await secondTab(page, besideKeeper);
     await page.goto('/');
@@ -363,7 +319,7 @@ for (const how of ['fails', 'works'] as const) {
     // Adam is signed out while the switch still waits; the keeper is still kept (#1134).
     await expect.poll(() => held(other)).toEqual([null, KEEPER_ID]);
     // The screen doesn't wait for that answer for ever either.
-    await expect(other).toHaveURL(/\/welcome\//, { timeout: 15_000 });
+    await afterTheWait(other, () => expect(other).toHaveURL(/\/welcome\//, { timeout: 100 }));
     await page.bringToFront();
     const fresh = page.waitForEvent('load');
     answer(how === 'fails' ? 'offline' : undefined);
@@ -680,7 +636,9 @@ test('a kept session the service no longer knows is dropped, and Adam stays', as
   await expect.poll(() => asked).toBe(true);
   await other.waitForTimeout(1000); // the other tab has heard: it must not take it for a sign-out
   putBack();
-  await expect(page.getByText('That account needs you to sign in again.')).toBeVisible();
+  await expect(
+    page.getByText('Keeper needs to sign in again. Choose Another account to sign in.'),
+  ).toBeVisible();
   expect(await held(page)).toEqual([ADAM, null]);
   await other.waitForTimeout(500); // and hears that Adam is back
   await expect(other.getByRole('link', { name: 'Settings' })).toBeVisible();
@@ -741,10 +699,26 @@ const endsAtService = (page: Page) => {
   return ended;
 };
 
+/**
+ * A tab waits 5 s for another tab’s switch before it goes on alone. That wait is played on the
+ * pages’ clock (`page.clock.install()` first), half a second at a time until the tab has moved on:
+ * one long jump would also pass the 10 s a request is given. Sat through for real in “a switch in a
+ * second tab gives up”.
+ */
+const afterTheWait = (tab: Page, movedOn: () => Promise<void>) => {
+  let played = 0;
+  // At most 6 s of jumps; a wait much over 13 s still fails.
+  return expect(async () => {
+    if (played < 6000) await tab.clock.runFor(500);
+    played += 500;
+    await movedOn();
+  }).toPass({ intervals: [100], timeout: 8000 });
+};
+
 const signOutThere = async (tab: Page) => {
   await opensSettings(tab);
   await tab.getByRole('button', { name: 'Sign out' }).click();
-  await expect(tab).toHaveURL(/\/welcome\//, { timeout: 15_000 });
+  await afterTheWait(tab, () => expect(tab).toHaveURL(/\/welcome\//, { timeout: 100 }));
 };
 
 const noamSignsInThere = async (tab: Page) => {
@@ -762,7 +736,8 @@ const deleteThere = async (tab: Page) => {
   await dialog.getByLabel('Your password', { exact: true }).fill(PASSWORD);
   await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
   await dialog.getByRole('button', { name: 'Delete my account for good' }).click();
-  await expect(tab.getByRole('heading', { name: 'Goodbye' })).toBeVisible({ timeout: 15_000 });
+  const goodbye = tab.getByRole('heading', { name: 'Goodbye' });
+  await afterTheWait(tab, () => expect(goodbye).toBeVisible({ timeout: 100 }));
 };
 
 const forgetThere = async (tab: Page) => {
@@ -780,6 +755,7 @@ for (const [meanwhile, act, after] of [
   ['the other account was forgotten', forgetThere, ADAM],
 ] as const) {
   test(`a switch answered after ${meanwhile} in a second tab is dropped`, async ({ page }) => {
+    await page.clock.install();
     await besideKeeper(page);
     const other = await secondTab(page, besideKeeper);
     await page.goto('/');
@@ -800,6 +776,7 @@ for (const [meanwhile, act, after] of [
 
 // auth-js drops the stored session on this refusal, whoever's it is by then.
 test('a switch refused after someone else signed in leaves them signed in', async ({ page }) => {
+  await page.clock.install();
   await besideKeeper(page);
   const other = await secondTab(page, besideKeeper);
   await page.goto('/');
@@ -899,6 +876,7 @@ test('a switch with a run-out token, answered after Forget in a second tab, is d
 
 // The refusal takes Adam's session away, and putting it back is a request that can stall too.
 test('a sign-in put back very late isn’t written over someone else', async ({ page }) => {
+  await page.clock.install();
   await besideKeeper(page);
   const other = await secondTab(page, besideKeeper);
   await page.goto('/');
@@ -920,7 +898,7 @@ test('a sign-in put back very late isn’t written over someone else', async ({ 
   await page.getByRole('button', { name: 'Switch to Keeper' }).click();
   await expect.poll(() => puttingBack).toBe(true);
   // The second tab hears that Adam's session is gone, and after its wait shows nobody.
-  await expect(other).toHaveURL(/\/welcome\//, { timeout: 15_000 });
+  await afterTheWait(other, () => expect(other).toHaveURL(/\/welcome\//, { timeout: 100 }));
   await other.goto('/login');
   await signsIn(other, NOAM);
   await page.bringToFront();

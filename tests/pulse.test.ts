@@ -99,6 +99,17 @@ const run = (dir: string, args: string[], more: object = {}) =>
     timeout: 30_000,
   });
 
+type Checkpoint = {
+  id: number;
+  conclusion: string | null;
+  run_attempt?: number;
+  jobs?: { name: string; conclusion: string; run_attempt?: number }[] | null;
+};
+const job = (conclusion: string, name = 'checkpoint', run_attempt = 1) => ({
+  name,
+  conclusion,
+  run_attempt,
+});
 type World = {
   pieces?: string;
   next?: string;
@@ -112,6 +123,8 @@ type World = {
   checks?: 'green' | 'red' | 'running';
   dirty?: boolean;
   checkpoint?: string;
+  // Newest first, instead of the one run `checkpoint` describes. `jobs` null: they can't be read.
+  checkpoints?: Checkpoint[];
   at?: number;
   raw?: string;
   down?: string[];
@@ -134,6 +147,8 @@ function answers(w: World) {
     conclusion: w.checks === 'red' ? 'failure' : 'success',
   };
   const ownerIssue = owner(w.pieces ?? '#7', w.next);
+  const checkpoint = w.checkpoint ?? 'success';
+  const checkpoints = w.checkpoints ?? [{ id: 5, conclusion: checkpoint, jobs: [job(checkpoint)] }];
   return {
     'labels=ask&': [ownerIssue],
     'labels=part&': [],
@@ -143,11 +158,19 @@ function answers(w: World) {
       ref: `refs/heads/${ref}`,
       object: { sha: sha(99) },
     })),
-    'actions/runs': {
-      workflow_runs: [
-        { id: 5, path: '.github/workflows/checkpoint.yml', conclusion: w.checkpoint ?? 'success' },
-      ],
+    'actions/runs?': {
+      workflow_runs: checkpoints.map(({ id, conclusion, run_attempt = 1 }) => ({
+        id,
+        path: '.github/workflows/checkpoint.yml',
+        conclusion,
+        run_attempt,
+      })),
     },
+    ...Object.fromEntries(
+      checkpoints.flatMap(({ id, jobs = [] }) =>
+        jobs ? [[`actions/runs/${id}/jobs?filter=all`, { jobs }]] : [],
+      ),
+    ),
     ...(file && {
       'contents/pulse.json?ref=claude/pulse-1080': {
         content: Buffer.from(w.raw ?? JSON.stringify(file)).toString('base64'),
@@ -361,6 +384,58 @@ describe('pulse.sh report: each reason', () => {
     expect(out).toContain('WAITING #7: on the old machine');
     expect(out).toContain(`    Next says: ${next}`);
     expect(report({ ...built, next, heads: head('fix') })).toContain('FORGOT #7: sent back');
+  });
+
+  const green = { id: 4, conclusion: 'success', jobs: [job('success')] };
+  const cancelled = (...jobs: ReturnType<typeof job>[]) => ({
+    id: 5,
+    conclusion: 'cancelled',
+    jobs,
+  });
+
+  // The same runs, the same answer as merge-when-green.sh.
+  it.each<[string, Checkpoint[], string]>([
+    ['cancelled, its checkpoint job failed', [cancelled(job('failure')), green], 'red 5'],
+    ['cancelled, another job timed out', [cancelled(job('timed_out', 'e2e')), green], 'red 5'],
+    ['cancelled, nothing failed', [cancelled(job('cancelled')), green], 'green'],
+    ['cancelled before any job', [cancelled(), green], 'green'],
+    [
+      'cancelled re-run of a failed try',
+      [cancelled(job('failure'), job('cancelled', 'checkpoint', 2)), green],
+      'red 5',
+    ],
+    [
+      'a failed try re-run to green',
+      [
+        {
+          id: 5,
+          conclusion: 'success',
+          run_attempt: 2,
+          jobs: [job('failure'), job('success', 'checkpoint', 2)],
+        },
+      ],
+      'green',
+    ],
+    ['a startup failure', [{ id: 5, conclusion: 'startup_failure' }, green], 'red 5'],
+    ['skipped, no jobs', [{ id: 5, conclusion: 'skipped' }, green], 'green'],
+    ['a re-run still going', [{ id: 5, conclusion: null, run_attempt: 2 }, green], 'red 5'],
+    ['a first try still going', [{ id: 5, conclusion: null }, green], 'green'],
+    ['none with a result', [cancelled()], 'unknown'],
+  ])('dev’s checkpoint: %s', (_, checkpoints, dev) => {
+    expect(report({ checkpoints })).toContain(`dev checkpoint: ${dev}\n`);
+  });
+
+  it('a checkpoint whose jobs can’t be read is no answer', () => {
+    const dir = checkout();
+    serve(dir, answers({ checkpoints: [{ ...cancelled(), jobs: null }, green] }));
+    const out = run(dir, ['report']);
+    expect(out.stderr).toContain("can't read dev's checkpoint");
+    expect(out.status).toBe(2);
+  });
+
+  it('“on the old machine” without the mark’s bracket doesn’t hide a piece', () => {
+    const out = report({ next: '#7 is no longer on the old machine; take it.' });
+    expect(out).toContain('FORGOT #7: not started');
   });
 
   it('a passed branch without a pull request doesn’t wait for dev', () => {
@@ -683,6 +758,11 @@ describe('pulse.sh send', () => {
       join(dir, '.git', 'waymark-verdicts', `${tip}.reviewer`),
       `CHANGES NEEDED\n${iso(3)}\nid\n`,
     );
+    return { dir, git, origin, tree, tip, ...chatIn(dir, origin, pieces) };
+  }
+
+  // What a test does with a chat's checkout: GitHub's answers, its agents' files, `send`.
+  function chatIn(dir: string, origin: string, pieces: string) {
     serve(dir, {
       'labels=ask&': [owner(pieces)],
       'labels=part&': [],
@@ -703,9 +783,11 @@ describe('pulse.sh send', () => {
       const out = run(dir, ['send']);
       expect(out.stderr).toBe('');
       expect(out.status).toBe(0);
-      return git('--git-dir', origin, 'show', 'claude/pulse-1080:pulse.json');
+      return execFileSync('git', ['--git-dir', origin, 'show', 'claude/pulse-1080:pulse.json'], {
+        encoding: 'utf8',
+      });
     };
-    return { dir, git, origin, tree, tip, add, sent };
+    return { add, sent };
   }
 
   it('publishes the running agents and verdicts, in numbers only', () => {
@@ -902,5 +984,108 @@ describe('pulse.sh send', () => {
     });
     expect(run(chat.dir, ['send']).status).toBe(2);
     expect(chat.git('ls-remote', 'origin', 'refs/heads/claude/pulse-*')).toBe('');
+  });
+
+  // `count` empty commits on top of `branch`: one process, not one for each.
+  const pile = (dir: string, branch: string, count: number) => {
+    const commit = `commit refs/heads/${branch}\ncommitter t <t@t> ${ago(400)} +0000\ndata 1\nx\n`;
+    const input = `${commit}from refs/heads/${branch}^0\n${commit.repeat(count - 1)}`;
+    execFileSync('git', ['-C', dir, 'fast-import', '--quiet'], { input });
+  };
+  // More commit ids than one argument holds on Linux (128 KiB, about 3,200 of them).
+  const MANY = 3400;
+  const touching = (tree: string) => [
+    brief(12, 'go'),
+    wrote(11, 'm1', 20, [{ type: 'tool_use', name: 'Bash', input: { command: `cd ${tree}` } }]),
+  ];
+
+  it('sends for a branch with more commits than fit in an argument', () => {
+    const chat = workChat('#9 claude/9-other');
+    pile(chat.dir, 'claude/9-other', MANY);
+    chat.git('push', '-q', 'origin', 'claude/9-other');
+    // Detached at an early commit of the branch: only the list of its commits says whose it is.
+    const old = join(chat.dir, 'old');
+    chat.git('worktree', 'add', '-q', '--detach', old, `claude/9-other~${MANY - 100}`);
+    chat.add('a', { agentType: 'tester' }, touching(old));
+    expect(JSON.parse(chat.sent())).toMatchObject({
+      agents: [{ type: 'tester', piece: 9 }],
+      verdicts: [{ sha: chat.tip, piece: 9 }],
+    });
+  });
+
+  // As on 2026-12-24, in a new cloud session: dev and the branches had no history in common.
+  function shallowChat() {
+    const chat = workChat('#9 claude/9-other');
+    pile(chat.dir, 'dev', MANY);
+    chat.git('-C', chat.tree, 'reset', '-q', '--hard', 'dev');
+    chat.git('-C', chat.tree, 'commit', '-q', '--allow-empty', '-m', 'work');
+    pile(chat.dir, 'dev', MANY + 100);
+    chat.git('push', '-q', '-f', 'origin', 'dev', 'claude/9-other');
+
+    const dir = join(mkdtempSync(join(tmp, 'shallow-')), 'repo');
+    const url = `file://${chat.origin}`;
+    execFileSync('git', [
+      'clone',
+      '-q',
+      '-b',
+      'dev',
+      '--depth',
+      `${MANY}`,
+      '--no-single-branch',
+      url,
+      dir,
+    ]);
+    const git = (...args: string[]) => execFileSync('git', ['-C', dir, ...args], { env: env(dir) });
+    const [own, old] = [join(dir, 'own'), join(dir, 'old')];
+    git('worktree', 'add', '-q', own, 'claude/9-other');
+    // A commit of dev’s, from before the piece began.
+    git('worktree', 'add', '-q', '--detach', old, 'claude/9-other~5');
+    return { dir, origin: chat.origin, own, old, ...chatIn(dir, chat.origin, '#9 claude/9-other') };
+  }
+
+  it('sends from a shallow clone, with only a piece’s own commits as its own', () => {
+    const there = shallowChat();
+    there.add('a', { agentType: 'builder' }, touching(there.own));
+    there.add('b', { agentType: 'tester' }, touching(there.old));
+    expect(JSON.parse(there.sent())).toMatchObject({
+      agents: [
+        { type: 'builder', piece: 9 },
+        { type: 'tester', piece: null },
+      ],
+    });
+  });
+
+  it('says so and sends all the same when the history can’t be fetched', () => {
+    const there = shallowChat();
+    const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+    script(
+      join(there.dir, 'git'),
+      `for a; do [ "$a" != --unshallow ] || exit 1; done\nexec ${real} "$@"\n`,
+    );
+    const out = run(there.dir, ['send']);
+    expect(out.stderr).toContain("couldn't get the whole history");
+    expect(out.status).toBe(0);
+    const heads = execFileSync('git', ['--git-dir', there.origin, 'for-each-ref'], {
+      encoding: 'utf8',
+    });
+    expect(heads).toContain('refs/heads/claude/pulse-1080');
+  });
+
+  // One pull request’s title alone is longer than an argument may be.
+  const long = { title: 'x'.repeat(140_000) };
+
+  it('sends when the open pull requests don’t fit in an argument', () => {
+    const chat = workChat('#9 claude/9-other');
+    serve(chat.dir, {
+      'labels=ask&': [owner('#9 claude/9-other')],
+      'labels=part&': [],
+      'pulls?state=open': [pr(9, long)],
+      'commits/': [],
+    });
+    expect(JSON.parse(chat.sent())).toMatchObject({ pieces: [{ piece: 9 }] });
+  });
+
+  it('reports when the open pull requests don’t fit in an argument', () => {
+    expect(reason(report({ ...built, prs: [pr(7, long)] }))).toBeDefined();
   });
 });

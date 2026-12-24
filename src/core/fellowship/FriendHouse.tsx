@@ -1,9 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Look } from '../avatar/looks.ts';
 import { PlaceScreen } from '../city/PlaceScreen.tsx';
+import { Button } from '../ui/Button.tsx';
 import { coziness } from '../home/cozy.ts';
 import { PanelDialog } from '../home/panels.tsx';
-import { parseLayout, STARTER, type Layout, type RoomId } from '../home/layout.ts';
+import { byTheWindow, parseLayout, STARTER, type Layout, type RoomId } from '../home/layout.ts';
+import { CornerRoom } from '../home/corner/CornerRoom.tsx';
+import { CORNER_ROOM } from '../home/corner/decorate.ts';
+import { walkable } from '../home/corner/pictures.ts';
+import type { Friend } from '../home/corner/useFriends.ts';
 import { useGathering, type LiveApi } from '../home/live.ts';
 import { Room } from '../home/Room.tsx';
 import { LeaveNote } from './Notes.tsx';
@@ -80,10 +85,72 @@ export function FriendHouse({
 
   const card = typeof visit === 'object' && visit ? visit.card : null;
   const friend = card?.id ?? null;
-  const [mates, move] = useGathering(live, friend, friend ? [friend] : null);
+  // The corner view (#1026), their roof too (#1027).
+  const corner = new URLSearchParams(window.location.search).get('view') === 'corner';
+  const [mates, move] = useGathering(live, friend, friend ? [friend] : null, corner);
   const host = mates.find((m) => m.id === friend);
   const elsewhere = host && host.room !== where;
   const title = card ? `${card.name}’s house` : 'A friend’s house';
+  const theirs = typeof visit === 'object' && visit ? visit.layout : null;
+  const theirRoof = typeof visit === 'object' && visit ? visit.roof : null;
+  const load = useMemo(
+    () => (of: RoomId) => Promise.resolve(of === 'roof' ? theirRoof : theirs),
+    [theirs, theirRoof],
+  );
+  // Where they stand in the corner room while they aren't home.
+  const byWindow = useMemo(() => theirs && byTheWindow(walkable(theirs), CORNER_ROOM), [theirs]);
+  const company = !card
+    ? ''
+    : host
+      ? elsewhere
+        ? host.room === 'roof'
+          ? `${card.name} is home, up on the roof.`
+          : `${card.name} is home, down in their room.`
+        : `${card.name} is home.`
+      : '';
+  const stairs = where === 'roof' ? 'Down to their room' : 'Up to their roof';
+  const climb = () => setWhere(where === 'roof' ? 'home' : 'roof');
+  if (corner && card && look && byWindow) {
+    const them = { id: card.id, name: card.name, look: card.look, host: true };
+    // Not home, they stand by their window: never up on the roof.
+    const friends: Friend[] = !host
+      ? where === 'home'
+        ? [{ ...them, at: byWindow, seat: null, still: true }]
+        : []
+      : host.room === where
+        ? [{ ...them, at: host.at, seat: host.seat }]
+        : [];
+    return (
+      <CornerRoom
+        key={where}
+        where={where}
+        onLoad={load}
+        look={look}
+        visit={{
+          name: card.name,
+          titles: {
+            trophies: `${card.name}’s trophies`,
+            fellowship: `${card.name}’s letterbox`,
+          },
+        }}
+        panels={{
+          trophies: <Shelf card={card} />,
+          fellowship: <LeaveNote friend={card.id} name={card.name} source={source} />,
+        }}
+        friends={friends}
+        onMove={move}
+        whoIsHome={company}
+        more={
+          theirRoof && (
+            // The second tap of a double tap would take you straight back.
+            <Button kind="plain" onClick={(e) => e.detail < 2 && climb()}>
+              {stairs}
+            </Button>
+          )
+        }
+      />
+    );
+  }
   return (
     <PlaceScreen
       place="house"
@@ -124,24 +191,14 @@ export function FriendHouse({
           }}
         />
       )}
-      {typeof visit === 'object' && visit?.roof && look && (
-        <button
-          type="button"
-          className="decorate__start"
-          onClick={() => setWhere(where === 'roof' ? 'home' : 'roof')}
-        >
-          {where === 'roof' ? 'Down to their room' : 'Up to their roof'}
+      {theirRoof && look && (
+        <button type="button" className="decorate__start" onClick={climb}>
+          {stairs}
         </button>
       )}
       {card && look && (
         <p className="friend-house__company" role="status">
-          {host
-            ? elsewhere
-              ? host.room === 'roof'
-                ? `${card.name} is home, up on the roof.`
-                : `${card.name} is home, down in their room.`
-              : `${card.name} is home.`
-            : ''}
+          {company}
         </p>
       )}
       {panel === 'shelf' && card && (

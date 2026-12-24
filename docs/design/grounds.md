@@ -62,10 +62,12 @@ Also required: each ground and the gate scene screenshotted and looked at on a p
 
 ## 7. As built (2026-11-16)
 
+Since #1047 the gate and the lost page's post are no longer painted by the app: the sign-in screens, goodbye, the lost page and the error screen stand in front of the city gate's picture (`art/gate.py`, [ADR 0071](../decisions/0071-the-city-in-pictures.md)), so the rows and lines here about the gate at dusk and the post are history.
+
 Built in task 1.5. Where the build differs from the brief above:
 
 - **The page wears the ground.** The four materials are on `body`, chosen with `body:has([data-ground])`, as well as being classes. Nothing can show a plain color behind a screen.
-- **A station keeps its hall's blurred painting**, tinted with `sepia()` under a brown veil, instead of swapping to the flat material. It keeps the sense of place and has no blue.
+- **A station keeps a picture of its room**, sharp, under one plain brown layer (`StationPicture`), instead of swapping to the flat material. It keeps the sense of place. The Market, the Notice Board and the Arena stand in their pictures without that layer (`plain`).
 - **The sign-in notice is centered over the gate**, not nailed to the left door, and there is no lantern under the keystone (it sat behind the name). On a phone the wall and the light between the doors show around the notice.
 - **"Lost?" keeps its link's words**, "Back to the square"; the post stands above it.
 - **Your House has no plaster band:** its own painting fills the screen at every size.

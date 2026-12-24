@@ -84,6 +84,9 @@ async function arrived(page: Page, [col, row]: Cell) {
 /** Walks to a square by arrow presses, round what stands: for getting there, on either screen. */
 async function goTo(page: Page, layout: Layout, to: Cell) {
   await stopped(page);
+  // The walk itself isn't what's looked at here: each step lands at once, as under reduced motion.
+  const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (!reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
   const taken = blockedCells(layout, DEFS);
   const free = (x: number, y: number) =>
     x >= 0 && y >= 0 && x < COLS && y < ROWS && !taken.has(cellKey([x, y]));
@@ -98,6 +101,7 @@ async function goTo(page: Page, layout: Layout, to: Cell) {
     from = [next[0], next[1]];
   }
   await arrived(page, to);
+  if (!reduced) await page.emulateMedia({ reducedMotion: 'no-preference' });
 }
 
 /** The screen point of a point of the stage, through the view as it stands. */
@@ -279,6 +283,15 @@ test.describe('each piece that opens something', () => {
     // Up to the back wall, under the shelf: facing the wall, what hangs there wins.
     await use('Trophies', 'ArrowUp');
     await expect(scene(page)).toHaveAttribute('data-at', '10,0');
+    // Held on the way back, Enter doesn’t use the piece again (#1194).
+    await page.keyboard.press('Enter');
+    await expect(back(page, 'Trophies')).toBeFocused();
+    await page.waitForTimeout(400); // past the panel’s first moment
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter'); // the key repeats while held
+    await page.keyboard.up('Enter');
+    await expect(walkGroup(page)).toBeFocused();
+    await expect(dialog(page, 'Trophies')).toHaveCount(0);
   });
 
   test('by keyboard: the list opens from its button too', async ({ page, isMobile }) => {
@@ -287,6 +300,7 @@ test.describe('each piece that opens something', () => {
     await listButton(page).press('Enter');
     await list(page).getByRole('button', { name: 'Desk: read your ledger' }).press('Enter');
     await expect(back(page, 'Ledger')).toBeFocused();
+    await page.waitForTimeout(400); // in a dialog’s first moment a key presses nothing (#1194)
     await back(page, 'Ledger').press('Enter');
     await expect(dialog(page, 'Ledger')).toHaveCount(0);
   });
@@ -868,7 +882,7 @@ for (const [width, height, text, layout = STARTER] of [
     await open(page, layout);
     await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
     const parts = page.locator(
-      '.corner__back, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
+      '.corner__ways > .btn, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
     );
     const inSight = async () => {
       await stopped(page);
@@ -884,7 +898,7 @@ for (const [width, height, text, layout = STARTER] of [
           const bottom = Math.max(...boxes.map((r) => r.bottom));
           return [
             ...document.querySelectorAll(
-              '.corner__back, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
+              '.corner__ways > .btn, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
             ),
           ].flatMap((el) => {
             const r = el.getBoundingClientRect();

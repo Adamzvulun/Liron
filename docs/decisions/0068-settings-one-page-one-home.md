@@ -23,7 +23,7 @@ Today the page is 1,749 px tall on a phone, with ten sections and no groups. The
    - b. Keep it. Players can't act on it, and each feature already says so when it isn't available.
 
 ## Decision
-1a, 2a and 3a. The page has five headed groups of rows (You, Sound, Friends, Help, Account). A long part opens in place under its row. From now on a setting has one home: anywhere else may show its value or link to it, never edit it.
+1a, 2a and 3a. The page has five headed groups of rows (You, Sound, Friends, Help, Account; the Sound group reads “Sound and movement” where the square moves). A long part opens in place under its row. From now on a setting has one home: anywhere else may show its value or link to it, never edit it.
 
 ## Consequences
 - A player who looks for the goal in Settings won't find it. The Guidebook's goal page says where it is.

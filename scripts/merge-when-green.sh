@@ -145,6 +145,7 @@ test_merge() {
 # The last checkpoint on dev with a result (checkpoint.yml), asked for after the wait. None yet
 # doesn't block; an answer that can't be read does, hence the "read" each one must start with. The
 # pull request that repairs dev says so.
+# pulse.sh's checkpoint() follows these rules: change the two together.
 checkpoint() {
   body=$(gh api "repos/$repo/pulls/$pr" --jq '"read\n" + (.body // "")') && [[ $body == read* ]] ||
     unread "the text of #$pr"

@@ -12,6 +12,8 @@ import { BackLink } from '../ui/BackLink.tsx';
 import { useTitle } from '../useTitle.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
+import { Anyway } from '../ui/Reload.tsx';
+import { intoSight, useSaveFirst } from '../ui/useSaveFirst.ts';
 import type { PlayerState } from './player.ts';
 import { ActionRow, Group, LinkRow, OpenRow, PlainRow, SwitchRow } from './SettingsRows.tsx';
 import './settings.css';
@@ -40,6 +42,35 @@ export interface SettingsActions {
   switching?: Switcher;
 }
 
+/** The ways out of this account, which load the page afresh. */
+type Way = 'out' | 'switch' | 'add';
+const wouldLose = (doing: string, lesson: string) =>
+  `Your progress isn’t all saved yet, and ${doing} now would lose it. Finish ${lesson} to save it.`;
+
+/**
+ * With something unsaved a way out leaves nothing yet (#1244): `warned` is the one pressed last,
+ * whose row says so. A page left behind by another tab holds nothing unsent, so it isn't asked.
+ */
+function useWayOut(held: boolean) {
+  const { unsaved, mayLeave } = useSaveFirst();
+  const [asked, setAsked] = useState<Way | null>(null);
+  return {
+    warned: unsaved && !held ? asked : null,
+    /** What would save it, for the sentence. */
+    lesson: unsaved,
+    leave: (way: Way, go: () => void) => {
+      // Asked only when something would be lost: `unsaved` stays on up to 1 s after a save lands.
+      const may = mayLeave();
+      setAsked(may ? null : way);
+      if (may) go();
+    },
+    /** Takes the warning away: before going on anyway, which may fail and warn again. */
+    drop: () => setAsked(null),
+  };
+}
+
+type WayOut = ReturnType<typeof useWayOut>;
+
 /**
  * Settings, a page of its own (not an overlay on the square, which a phone can't hold): five
  * groups of rows, and a long part opens under its row (ADR 0068). A setting is set here or
@@ -63,6 +94,7 @@ export function SettingsPage({
   // No account action during a switch: a sign-out would not be heard (useAuth), and the rest
   // would act on the account being left (#1111).
   const held = useSyncExternalStore(switching?.watch ?? noWatch, switching?.held ?? notHeld);
+  const out = useWayOut(held);
   return (
     <main className="place-screen place-screen--wide" data-ground="wood">
       <BackLink href="/">← Back to the square</BackLink>
@@ -92,13 +124,29 @@ export function SettingsPage({
             </Group>
             <Group title="Account" icon="lock">
               {onPasswordChange && <PasswordRow onPasswordChange={onPasswordChange} held={held} />}
-              {switching && <SwitchRows switching={switching} held={held} />}
+              {switching && <SwitchRows switching={switching} held={held} out={out} />}
               <PlainRow
                 title="What Adam, who runs Waymark, can see"
                 note="Your name, email, progress and activity, never your notes, recordings or pasted lyrics."
               />
               {account && <DownloadRow source={account} />}
-              <ActionRow title="Sign out" disabled={held} onClick={onSignOut} />
+              <ActionRow
+                title="Sign out"
+                disabled={held}
+                onClick={() => out.leave('out', onSignOut)}
+                note={out.warned === 'out' && wouldLose('signing out', out.lesson)}
+                anyway={
+                  out.warned === 'out'
+                    ? {
+                        label: 'Sign out anyway',
+                        onPress: () => {
+                          out.drop();
+                          onSignOut();
+                        },
+                      }
+                    : undefined
+                }
+              />
               {account && <DeleteRow source={account} held={held} />}
             </Group>
           </div>
@@ -309,13 +357,15 @@ function FriendsGroup({ sharing, invites }: Pick<SettingsActions, 'sharing' | 'i
  * Switching accounts (#925): the other account kept here, one tap away, or a way to keep this one
  * and sign in to another.
  */
-function SwitchRows({ switching, held }: { switching: Switcher; held: boolean }) {
+function SwitchRows({ switching, held, out }: { switching: Switcher; held: boolean; out: WayOut }) {
   // Read as it is now: another tab can change what is kept while this screen is open.
   const other = useSyncExternalStore(switching.watch, () => switching.other()?.name ?? null);
   const kept = other !== null;
-  const [note, setNote] = useState('');
+  // Held by the switcher, not here: it is still said when Settings is left and opened again.
+  const note = useSyncExternalStore(switching.watch, switching.said);
   const [busy, setBusy] = useState(false);
   const rows = useRef<HTMLDivElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const [gone, setGone] = useState(0);
   // The row that was pressed is gone: the keyboard goes on from the one in its place.
   useEffect(() => {
@@ -324,14 +374,18 @@ function SwitchRows({ switching, held }: { switching: Switcher; held: boolean })
   const go = (run: () => Promise<string | null>) => {
     if (busy || held) return;
     setBusy(true);
-    setNote('');
     void run().then((m) => {
       if (m === null) return; // the page is reloading: the button stays off
       setBusy(false);
-      setNote(m);
       if (kept && !switching.other()) setGone((n) => n + 1);
     });
   };
+  const switchNow = () => go(switching.switchTo);
+  const addNow = () => go(switching.addAnother);
+  // A failure may stand below the fold of a phone, so bring it into sight.
+  useEffect(() => {
+    if (note) rows.current?.scrollIntoView({ block: 'nearest' });
+  }, [note]);
   return (
     <div ref={rows}>
       {kept ? (
@@ -341,18 +395,31 @@ function SwitchRows({ switching, held }: { switching: Switcher; held: boolean })
             note={
               busy || held
                 ? 'Switching…'
-                : note || 'This account stays signed in here until you sign out of it'
+                : (out.warned === 'switch' && wouldLose('switching', out.lesson)) ||
+                  note ||
+                  'This account stays signed in here until you sign out of it'
             }
             busy={busy || held}
-            onClick={() => go(switching.switchTo)}
+            onClick={() => out.leave('switch', switchNow)}
+            anyway={
+              out.warned === 'switch'
+                ? {
+                    label: 'Switch anyway',
+                    onPress: () => {
+                      out.drop();
+                      switchNow();
+                    },
+                  }
+                : undefined
+            }
           />
           <ActionRow
             title={`Forget ${other || 'the other account'}`}
             note="Takes it off this device"
             disabled={held}
             onClick={() => {
+              out.drop();
               switching.forget();
-              setNote('');
               setGone((n) => n + 1);
             }}
           />
@@ -363,9 +430,31 @@ function SwitchRows({ switching, held }: { switching: Switcher; held: boolean })
           note={held ? 'Switching…' : note || 'Sign in to a second one on this device'}
         >
           <p className="panel__note">This account stays signed in. Switch between the two here.</p>
-          <Button kind="plain" busy={busy || held} onClick={() => go(switching.addAnother)}>
+          <Button
+            kind="plain"
+            ref={addButton}
+            busy={busy || held}
+            onClick={() => out.leave('add', addNow)}
+          >
             Sign in to another account
           </Button>
+          {/* There before its words, so they are read out as they come. */}
+          <p className="panel__note" role="status">
+            {out.warned === 'add' && wouldLose('switching', out.lesson)}
+          </p>
+          {out.warned === 'add' && (
+            <div className="settings__anyway" ref={intoSight}>
+              <Anyway
+                back={addButton}
+                onPress={() => {
+                  out.drop();
+                  addNow();
+                }}
+              >
+                Go on anyway
+              </Anyway>
+            </div>
+          )}
         </OpenRow>
       )}
     </div>
@@ -430,8 +519,8 @@ function Credits() {
         read by a made voice.
       </p>
       <p className="panel__note">
-        The fonts are Rakkas, Cinzel, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew, under
-        the SIL Open Font License.
+        The fonts are Rakkas, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew, under the SIL
+        Open Font License.
       </p>
     </>
   );

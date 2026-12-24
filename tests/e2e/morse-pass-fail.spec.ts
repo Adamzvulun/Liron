@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, lineEndsSoon, test } from './fixtures.ts';
 import characters from '../../content/morse/characters.json' with { type: 'json' };
 import { listenForMorse, morseRuns, signedIn, type SubjectCall } from './fake-supabase.ts';
 
@@ -17,6 +17,8 @@ const LESSON_1 = { unlocked: 2, met: ['K', 'M'] };
  */
 async function run(page: Page, start: 'Begin' | 'Next run', right: boolean) {
   const before = (await morseRuns(page, DIT)).length;
+  // Held from here: the pause after the line, when the last keys still count, ends when this says.
+  await page.clock.pauseAt(Date.now() + 60_000 * (before + 1));
   await page.getByRole('button', { name: start }).click();
   await expect(page.getByLabel('Run')).toBeVisible();
   await expect.poll(async () => (await morseRuns(page, DIT)).length).toBeGreaterThan(before);
@@ -29,9 +31,19 @@ async function run(page: Page, start: 'Begin' | 'Next run', right: boolean) {
   if (right)
     for (const c of played)
       await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
-  await expect(page.locator('.lesson__pct')).toHaveText(right ? '100%' : '0%', {
-    timeout: 20_000,
-  });
+  // The line’s end is real; the 1.2 s after it is played on the page’s clock, once it has begun.
+  await expect(async () => {
+    await page.clock.runFor(1200);
+    await expect(page.locator('.lesson__pct')).toHaveText(right ? '100%' : '0%', { timeout: 100 });
+  }).toPass({ intervals: [100], timeout: 20_000 });
+  await page.clock.resume();
+}
+
+/** Listens for what a run schedules, and lets its line end soon. Before the page is opened. */
+async function readyToRun(page: Page) {
+  await page.clock.install();
+  await listenForMorse(page);
+  await lineEndsSoon(page, 1);
 }
 
 /** The last saved state, or undefined until the first save arrives (polls wait for it). */
@@ -47,7 +59,7 @@ test.describe('the Koch gate: passing and failing (review item 7)', () => {
 
   test('two runs in a row at 90% light the next lamp', async ({ page }) => {
     const calls: SubjectCall[] = [];
-    await listenForMorse(page);
+    await readyToRun(page);
     await signedIn(page, [], calls, LESSON_1);
     await page.goto('/signal-tower?open=koch&run=short');
 
@@ -68,7 +80,7 @@ test.describe('the Koch gate: passing and failing (review item 7)', () => {
 
   test('a bad run in between restarts the count', async ({ page }) => {
     const calls: SubjectCall[] = [];
-    await listenForMorse(page);
+    await readyToRun(page);
     await signedIn(page, [], calls, LESSON_1);
     await page.goto('/signal-tower?open=koch&run=short');
 
@@ -91,7 +103,7 @@ test('a second day at 90% opens the 22 wpm rung, which the next lessons play at 
 }) => {
   test.setTimeout(90_000);
   const calls: SubjectCall[] = [];
-  await listenForMorse(page);
+  await readyToRun(page);
   await signedIn(page, [], calls, {
     ...LESSON_1,
     rankTrials: ['forty-winters'],

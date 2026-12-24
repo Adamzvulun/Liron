@@ -27,17 +27,17 @@ import {
   ROOMS,
   slotsOf,
   standCells,
-  type Does,
   type Layout,
   type PieceDef,
   type Placed,
   type RoomId,
 } from './layout.ts';
+import { todaySeat } from './corner/friends.ts';
 import { decorOverlay, homeLayers, type HomeView } from './paintHome.ts';
 import type { Seat, Standing } from './live.ts';
 import { cellKey, findPath, type Cell } from './path.ts';
-import { avatarScale, cellAt, cellFeet, floorPoint, type Pt } from './projection.ts';
-import { DEFS, faced, OPEN_AFTER_MS, STEPS, thingName, USES } from './uses.ts';
+import { avatarScale, cellAt, cellFeet, type Pt } from './projection.ts';
+import { DEFS, faced, OPEN_AFTER_MS, STEPS, thingName, USES, VISITING } from './uses.ts';
 import './room.css';
 
 const STAGE = { width: 1920, height: 1080 } as const;
@@ -51,15 +51,6 @@ const contain = (width: number, height: number) => {
     x: (width - STAGE.width * scale) / 2,
     y: (height - STAGE.height * scale) / 2,
   };
-};
-
-/** The same in a friend's room, where only their shelf opens (§8). */
-const VISITING: Record<Does, string> = {
-  ...USES,
-  wardrobe: 'look',
-  trophies: 'see their trophies',
-  ledger: 'look',
-  fellowship: 'leave a note',
 };
 
 const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -219,9 +210,7 @@ export function Room({
     pending.current = null;
     // A seat: sit on its front edge, in front of it (§5). Any step stands you up.
     if (def.does === 'sit' && isFloor(p)) {
-      const [w, d] = def.size;
-      const row = p.at[1] + d - 1;
-      setSeated({ point: floorPoint(p.at[0] + w / 2, p.at[1] + d - 0.3), row });
+      setSeated(todaySeat(p, def));
       return;
     }
     // A lantern turns its glow on and off, for you only (§5).
@@ -387,7 +376,8 @@ export function Room({
     }
     if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
-      const id = !walking && facedPiece();
+      // A key held on a panel’s way back comes on repeating here: it uses nothing.
+      const id = !e.repeat && !walking && facedPiece();
       if (id) walkToPiece(id);
       return;
     }

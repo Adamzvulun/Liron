@@ -1,11 +1,51 @@
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { navigate } from '../router.ts';
 import { unsentWork } from '../staleTab.ts';
 import { Button } from './Button.tsx';
-import { UNSAVED, useSaveFirst } from './useSaveFirst.ts';
+import { reloadWarning, useSaveFirst } from './useSaveFirst.ts';
 import './reload.css';
 
 const reload = () => window.location.reload();
+
+/**
+ * The second button under a warning that something isn't saved (#1224, #1244): goes on anyway.
+ * Once it is gone (the save got through), a keyboard on it goes `back`.
+ */
+export function Anyway({
+  back,
+  onPress,
+  children,
+}: {
+  back: RefObject<HTMLElement | null>;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  const shownAt = useRef(0);
+  // Notes when it came.
+  const came = useCallback(
+    (el: HTMLButtonElement | null) => {
+      shownAt.current = performance.now();
+      return () => {
+        if (el === document.activeElement) back.current?.focus();
+      };
+    },
+    [back],
+  );
+  return (
+    // A tap or click in its first moment does nothing: the second of a double tap may land here as
+    // the lines move (as Panel's `settle`). Keys work at once.
+    <Button
+      kind="plain"
+      ref={came}
+      onClick={(e) => {
+        if (e.detail > 0 && e.timeStamp - shownAt.current < 400) return;
+        onPress();
+      }}
+    >
+      {children}
+    </Button>
+  );
+}
 
 /**
  * "Reload", beside a message about something that failed: with something unsaved it says so
@@ -13,14 +53,15 @@ const reload = () => window.location.reload();
  */
 export function Reload({
   calm,
-  warning = UNSAVED,
+  warning,
   anyway = false,
   home = false,
   inApp = false,
 }: {
   /** Said only while nothing is known to be unsaved: beside the warning it would contradict it. */
   calm?: string;
-  warning?: string;
+  /** Or built from what would save it, so it follows as halls are saved. */
+  warning?: string | ((lesson: string) => string);
   /** After a crash the player may not be able to play on, so they can still reload. */
   anyway?: boolean;
   /** A way to the square, loading the page afresh. */
@@ -34,21 +75,15 @@ export function Reload({
   const { unsaved, mayLeave } = useSaveFirst();
   const button = useRef<HTMLButtonElement>(null);
   // A small box may scroll: the button stays in sight under the new sentence.
+  const warned = !!unsaved;
   useLayoutEffect(() => {
-    if (unsaved) button.current?.scrollIntoView({ block: 'nearest' });
-  }, [unsaved]);
-  const shownAt = useRef(0);
-  // Notes when "Reload anyway" came. Once the save gets through it goes, and a keyboard on it
-  // goes to "Reload".
-  const anywayRef = useCallback((el: HTMLButtonElement | null) => {
-    shownAt.current = performance.now();
-    return () => {
-      if (el === document.activeElement) button.current?.focus();
-    };
-  }, []);
+    if (warned) button.current?.scrollIntoView({ block: 'nearest' });
+  }, [warned]);
   return (
     <>
-      {unsaved ? `${warning} ` : calm && `${calm} `}
+      {unsaved
+        ? `${typeof warning === 'string' ? warning : (warning ?? reloadWarning)(unsaved)} `
+        : calm && `${calm} `}
       {home && (
         <>
           <a
@@ -73,21 +108,12 @@ export function Reload({
       >
         Reload
       </Button>
-      {unsaved && anyway && (
+      {!!unsaved && anyway && (
         // On a line of its own, so it never comes up under a pointer resting on "Reload".
         <span className="reload-anyway">
-          {/* A tap or click in its first moment does nothing: the second of a double tap may land
-              here as the lines move (as Panel's `settle`). Keys work at once. */}
-          <Button
-            kind="plain"
-            ref={anywayRef}
-            onClick={(e) => {
-              if (e.detail > 0 && e.timeStamp - shownAt.current < 400) return;
-              reload();
-            }}
-          >
+          <Anyway back={button} onPress={reload}>
             Reload anyway
-          </Button>
+          </Anyway>
         </span>
       )}
     </>

@@ -321,7 +321,9 @@ test('the room shows a gold ring with a dark line when the keyboard reaches it',
   page,
 }) => {
   await open(page);
-  // From the title: the way back, then the room.
+  // From the title: the way back, the stairs under it (#1027, a roof not opened yet), then the room.
+  await expect(page.getByRole('button', { name: 'The roof…' })).toBeVisible();
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   const room = page.getByRole('group', { name: /^Your room, seen/ });

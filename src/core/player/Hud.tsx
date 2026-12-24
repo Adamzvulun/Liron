@@ -24,7 +24,7 @@ import {
 import type { SubjectInfo } from '../subject.ts';
 import type { PlayerState } from './player.ts';
 import type { CompassLine } from './compass.ts';
-import { contractQuests, shieldNote, todaysQuests } from './quests.ts';
+import { questRows, shieldNote } from './quests.ts';
 import { useCountUp } from './useCountUp.ts';
 import './player.css';
 
@@ -44,18 +44,9 @@ export interface HudActions {
 
 /**
  * The HUD from the city concept (#26): portrait, name, title, level and XP on the left; the
- * Waymark banner; gold, gems, streak and settings on the right; today's quests below them.
+ * Waymark banner; gold, gems, streak and settings on the right.
  */
-export function Hud({
-  state,
-  subjects,
-  compass,
-  ...actions
-}: {
-  state: PlayerState;
-  subjects: readonly SubjectInfo[];
-  compass?: readonly CompassLine[];
-} & HudActions) {
+export function Hud({ state, ...actions }: { state: PlayerState } & HudActions) {
   if (state.error) {
     return (
       <p className="hud__error" role="status">
@@ -63,7 +54,7 @@ export function Hud({
       </p>
     );
   }
-  const { wallet, today, profile } = state;
+  const { wallet, profile } = state;
   return (
     <div className="hud" aria-busy={!wallet}>
       <PlayerPlate
@@ -78,20 +69,6 @@ export function Hud({
         Waymark
       </div>
       <Purse state={state} {...actions} />
-      {compass && compass.length > 0 ? (
-        <Compass lines={compass} />
-      ) : (
-        // Its room is kept while the guilds' roads load, so the phone's square doesn't move.
-        <div className="hud__compass" />
-      )}
-      {today && (
-        <QuestTracker
-          today={today}
-          subjects={subjects}
-          compass={compass}
-          contracts={state.contracts}
-        />
-      )}
     </div>
   );
 }
@@ -169,54 +146,6 @@ function useFittedPlate() {
     return () => watch.disconnect();
   }, []);
   return ref;
-}
-
-/**
- * The compass on a phone, where the Quests panel is behind the dock: one line under the top bar
- * saying the one thing to do now, and a small count that opens the other guilds' lines.
- */
-function Compass({ lines }: { lines: readonly CompassLine[] }) {
-  const [all, setAll] = useState(false);
-  const listId = useId();
-  const [main, ...others] = lines;
-  if (!main) return null;
-  const row = (c: CompassLine) => (
-    <Link
-      className={`hud__compassline${c.quiet ? ' is-quiet' : ''}`}
-      href={c.href}
-      style={{ borderLeftColor: c.color }}
-    >
-      <span className="hud__compassgiver">{c.giver}: </span>
-      {c.text}
-    </Link>
-  );
-  return (
-    <nav className="hud__compass" aria-label="Next on your road">
-      <div className="hud__compassrow">
-        {row(main)}
-        {others.length > 0 && (
-          <button
-            type="button"
-            className="hud__compassmore"
-            aria-expanded={all}
-            aria-controls={listId}
-            // The count it shows is part of its name (WCAG 2.5.3, label in name).
-            aria-label={`${all ? 'Hide' : 'Show'} the other ${others.length} ${others.length === 1 ? 'line' : 'lines'}`}
-            onClick={() => setAll((a) => !a)}
-          >
-            {others.length}
-          </button>
-        )}
-      </div>
-      {all && (
-        <ul id={listId} className="hud__compassrest">
-          {others.map((c) => (
-            <li key={c.subject}>{row(c)}</li>
-          ))}
-        </ul>
-      )}
-    </nav>
-  );
 }
 
 /** Head and shoulders of the player's avatar (#28). */
@@ -489,7 +418,7 @@ function GoalPanel({
   );
 }
 
-/** Today's quests and the daily goal bar, in the HUD and on the Notice Board. */
+/** Today's quests: the square's panel, and in full, with the daily goal, on the Notice Board. */
 export function QuestTracker({
   today,
   subjects,
@@ -503,7 +432,7 @@ export function QuestTracker({
   compass?: readonly CompassLine[];
   /** Today's contracts (#46). */
   contracts?: PlayerState['contracts'];
-  /** On the Notice Board: every contract, not just how many are done. */
+  /** On the Notice Board: the daily goal, and every contract rather than how many are done. */
   full?: boolean;
 }) {
   const shown = Math.min(today.minutes, today.goalMinutes);
@@ -514,25 +443,29 @@ export function QuestTracker({
         <h2 id="hud-quests" className="hud__queststitle">
           Quests
         </h2>
-        <span className="hud__goalnums">
-          {today.goalReached
-            ? `Daily goal done! ${today.minutes} min`
-            : `Daily goal ${today.minutes} / ${today.goalMinutes} min`}
-        </span>
+        {full && (
+          <span className="hud__goalnums">
+            {today.goalReached
+              ? `Daily goal done! ${today.minutes} min`
+              : `Daily goal ${today.minutes} / ${today.goalMinutes} min`}
+          </span>
+        )}
       </div>
-      <div
-        className="hud__bar hud__bar--goal"
-        role="progressbar"
-        aria-label="Daily goal progress"
-        aria-valuemin={0}
-        aria-valuemax={today.goalMinutes}
-        aria-valuenow={shown}
-      >
+      {full && (
         <div
-          className={`hud__fill${today.goalReached ? ' hud__fill--done' : ''}`}
-          style={{ width: `${Math.round((shown / today.goalMinutes) * 100)}%` }}
-        />
-      </div>
+          className="hud__bar hud__bar--goal"
+          role="progressbar"
+          aria-label="Daily goal progress"
+          aria-valuemin={0}
+          aria-valuemax={today.goalMinutes}
+          aria-valuenow={shown}
+        >
+          <div
+            className={`hud__fill${today.goalReached ? ' hud__fill--done' : ''}`}
+            style={{ width: `${Math.round((shown / today.goalMinutes) * 100)}%` }}
+          />
+        </div>
+      )}
       {note && (
         <p className="hud__shieldnote">
           <ShieldIcon />
@@ -540,10 +473,7 @@ export function QuestTracker({
         </p>
       )}
       <ul className="hud__questlist">
-        {[
-          ...todaysQuests(subjects, today.goalMinutes, compass),
-          ...contractQuests(subjects, contracts, full),
-        ].map((q) => (
+        {questRows(subjects, today.goalMinutes, compass, contracts, full).map((q) => (
           <li key={q.key ?? q.giver}>
             <Link
               className={`hud__quest${q.done ? ' is-done' : ''}${q.quiet ? ' is-quiet' : ''}`}

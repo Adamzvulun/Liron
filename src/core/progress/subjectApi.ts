@@ -1,3 +1,4 @@
+import { leftBehind, tellLost } from '../auth/pageAccount.ts';
 import {
   SUBJECT_ID,
   type ReviewStatus,
@@ -65,7 +66,7 @@ const statusOf = (card: StoredCard): ReviewStatus => ({
  * subject's private content; without it, asking for content fails.
  */
 export function subjectApi<State extends object>(
-  subject: Pick<SubjectInfo, 'id' | 'skills'>,
+  subject: Pick<SubjectInfo, 'id' | 'skills'> & Partial<Pick<SubjectInfo, 'place'>>,
   store: ProgressStore,
   onAward: (award: Award) => void = () => {},
   content: ContentSource | null = null,
@@ -125,11 +126,21 @@ export function subjectApi<State extends object>(
   let unsaved: { state: object } | null = null;
   /** Sends a state to the database, remembering it if that fails. */
   const sending = async <T>(state: object | undefined, send: () => Promise<T>): Promise<T> => {
+    // The device moved to another account: one notice says it for every hall, and no answer
+    // comes, so none adds its own "check your connection" or calls the round saved (#1146).
+    const lost = (e?: unknown) => {
+      console.error('Waymark: not saved, this page is for another account', e ?? '');
+      tellLost(id);
+      return new Promise<never>(() => {});
+    };
+    // Known already: don't wait for the reads to be refused and retried.
+    if (leftBehind()) return lost();
     try {
       const done = await send();
       if (state !== undefined) unsaved = null;
       return done;
     } catch (e) {
+      if (leftBehind()) return lost(e);
       if (state !== undefined) unsaved = { state: structuredClone(state) };
       throw e;
     }
@@ -157,7 +168,11 @@ export function subjectApi<State extends object>(
   // - The oldest are kept when there are too many: they hold the rewards that were lost first.
   // - Saves that start together share one resend, and a resend that hangs is given up on.
   let held: { report: Checked; refused: number }[] = [];
-  holdReloadWhile(() => onTheWay || unsaved !== null || held.length > 0);
+  // A page left behind can save nothing, so a reload costs it nothing.
+  holdReloadWhile(
+    () => !leftBehind() && (onTheWay || unsaved !== null || held.length > 0),
+    subject.place ?? id, // only tests build one without a place
+  );
   const HOLD_AT_MOST = 20;
   const TRIES = 3;
   const RESEND_WAIT_MS = 15_000;
@@ -245,7 +260,7 @@ export function subjectApi<State extends object>(
     }
 
     const report: Checked = { state, reviews, results, events, xp, minutes, at, sessionId };
-    const stuck = await sendHeld();
+    const stuck = leftBehind() ? null : await sendHeld();
     let award: Award | null;
     try {
       award = await sending(state, () => deliver(report));

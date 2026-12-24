@@ -9,6 +9,11 @@
   color: #f6e7c4;
 }
 
+/* The lost page shows here when the admin check fails: its gate would cover the × (#1047). */
+.keeper .place-picture {
+  display: none;
+}
+
 .keeper__head {
   display: flex;
   align-items: center;

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, signedIn } from './fake-supabase.ts';
@@ -17,6 +18,14 @@ for (const [width, height] of [
     await expect(main).toBeFocused();
     await expect(first.getByRole('heading', { name: 'Waymark' })).toBeInViewport({ ratio: 1 });
     await expect(main).toBeInViewport({ ratio: 1 });
+    // #1209: axe can't read a drawn face, so the gold under the words says what they're on.
+    if (width === 640) {
+      const { violations } = await new AxeBuilder({ page })
+        .include('.firstpage__foot')
+        .withRules(['color-contrast'])
+        .analyze();
+      expect(violations).toEqual([]);
+    }
     // The rest is reached by Tab, whole.
     await page.keyboard.press('Tab');
     await expect(first.getByRole('link', { name: /Caravanserai/ })).toBeInViewport({ ratio: 1 });
@@ -150,7 +159,7 @@ for (const [width, height] of [
     // The longest it gets: the sentence about unsaved progress, as after a press (PlaceWait).
     await line.evaluate((el) =>
       el.append(
-        ' Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish another round where you last played to save it.',
+        ' Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish a lesson in the Signal Tower and one in the Caravanserai to save it.',
       ),
     );
     const room = await page.locator('.room--loading').boundingBox();

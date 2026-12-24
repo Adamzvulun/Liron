@@ -28,12 +28,26 @@ const ROUTES = [
 ];
 
 /** What counts as the ground being on top at a point: the page or a screen's own frame. */
-const GROUND = 'html, body, #root, main, .city, .tower, .khan, .hall, .lesson, .scene, .scene *';
+const GROUND = 'html, body, #root, main, .city, .tower, .hall-frame, .hall, .lesson';
 
 /** Set `GROUNDS_SHOTS` to a folder to keep the pictures, for looking at them. */
 const SHOTS = process.env.GROUNDS_SHOTS;
 
-async function blueSamples(page: Page, reader: Page, name: string) {
+/**
+ * The Market's picture has a purple stall (#1045), #7A5A9C, and purple is not blue. There alone a
+ * blue-led sample isn't counted when its red is well ahead of its green (a plain blue's isn't)
+ * and its blue stays near its red (a violet's doesn't). The picture's own purples, edges and
+ * shadows too, have red 18 or more ahead and blue at most 49 over red.
+ */
+const PURPLE = { overGreen: 17, underBlue: 49 };
+
+async function blueSamples(
+  page: Page,
+  reader: Page,
+  name: string,
+  ground = GROUND,
+  purple?: typeof PURPLE,
+) {
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
   const points = await page.evaluate(
     ([w, h, ground]) => {
@@ -45,7 +59,7 @@ async function blueSamples(page: Page, reader: Page, name: string) {
       }
       return out;
     },
-    [width, height, GROUND] as const,
+    [width, height, ground] as const,
   );
   // Still: the lamps' flicker and a screen's entrance would otherwise be caught halfway.
   const shot = await page.screenshot({
@@ -53,7 +67,7 @@ async function blueSamples(page: Page, reader: Page, name: string) {
     ...(SHOTS ? { path: `${SHOTS}/${name}.png` } : {}),
   });
   const blue = await reader.evaluate(
-    async ([png, pts, w]) => {
+    async ([png, pts, w, purple]) => {
       const bitmap = await createImageBitmap(await (await fetch(png)).blob());
       const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
       const ctx = canvas.getContext('2d');
@@ -70,15 +84,18 @@ async function blueSamples(page: Page, reader: Page, name: string) {
           ).data;
           return { x, y, r, g, b };
         })
-        .filter(({ r, g, b }) => b > r + 12 && b > g + 12);
+        .filter(({ r, g, b }) => b > r + 12 && b > g + 12)
+        .filter(
+          ({ r, g, b }) => !(purple && r - g > purple.overGreen && b - r <= purple.underBlue),
+        );
     },
-    [`data:image/png;base64,${shot.toString('base64')}`, points, width] as const,
+    [`data:image/png;base64,${shot.toString('base64')}`, points, width, purple] as const,
   );
   return { sampled: points.length, blue };
 }
 
-async function check(page: Page, reader: Page, name: string, least = 20) {
-  const { sampled, blue } = await blueSamples(page, reader, name);
+async function check(page: Page, reader: Page, name: string, least = 20, purple?: typeof PURPLE) {
+  const { sampled, blue } = await blueSamples(page, reader, name, GROUND, purple);
   expect(sampled, `${name}: ground samples`).toBeGreaterThanOrEqual(least);
   expect(blue.slice(0, 5), `${name}: blue-led ground`).toEqual([]);
 }
@@ -99,8 +116,12 @@ test('no screen stands on a blue background', async ({ page, context }) => {
       await expect(page.locator('main, .city').first()).toBeVisible();
       await page.waitForLoadState('networkidle');
       // The square and the two halls can be all painting: no ground need be on top there.
-      const painted = ['/', '/signal-tower', '/caravanserai'].includes(route);
-      await check(page, reader, `${project}-${width}-${ROUTES.indexOf(route)}`, painted ? 0 : 20);
+      // '/nowhere' is the gate's picture: the sign-in test below samples it for blue.
+      const painted = ['/', '/nowhere', '/signal-tower', '/caravanserai'].includes(route);
+      const market = route === '/market';
+      if (market) await expect(page.locator('.place-picture--in')).toHaveCSS('opacity', '1');
+      const name = `${project}-${width}-${ROUTES.indexOf(route)}`;
+      await check(page, reader, name, painted ? 0 : 20, market ? PURPLE : undefined);
     }
   }
 });
@@ -111,6 +132,24 @@ test('the gate stands behind sign-in, and no blue', async ({ page, context }) =>
   await fakeSupabase(page);
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-  await expect(page.locator('.scene--gate')).toBeVisible();
-  await check(page, reader, `${test.info().project.name}-signin`);
+  const picture = page.locator('.place-picture img');
+  await expect(picture).toHaveClass('place-picture--in');
+  // The picture is most of what stands behind, so it is sampled too: its purple roofs lead blue,
+  // and each limit sits just above what they make at that width (mostly blue would be 0.66 up).
+  const phone = test.info().project.name === 'phone';
+  for (const [width, limit] of phone
+    ? ([[412, 0.065]] as const)
+    : ([
+        [1280, 0.05],
+        [320, 0.085],
+      ] as const)) {
+    if (!phone) await page.setViewportSize({ width, height: width === 320 ? 640 : 720 });
+    // The picture fills the window.
+    await expect.poll(() => picture.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+    await expect(picture).toHaveJSProperty('complete', true);
+    const ground = `${GROUND}, .place-picture img`;
+    const { sampled, blue } = await blueSamples(page, reader, `signin-${width}`, ground);
+    expect(sampled, `${width}: samples`).toBeGreaterThanOrEqual(150);
+    expect(blue.length / sampled, `${width}: blue-led share`).toBeLessThanOrEqual(limit);
+  }
 });

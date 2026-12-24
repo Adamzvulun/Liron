@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts';
+import { openStation } from './inn.ts';
 import { deckWord, listenForAudio, played, signedIn, type SubjectCall } from './fake-supabase.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import mak from '../../content/arabic/maknuune-words.json' with { type: 'json' };
@@ -24,12 +25,11 @@ test.describe('Arabic word lessons (#160)', () => {
   test('are locked until the Painted Sign is passed', async ({ page }) => {
     await signedIn(page, [], [], { lesson: 3 }, WORDS);
     await page.goto('/caravanserai');
-    await expect(
-      page.getByText('Opens at step 25 · The Innkeeper’s Table').filter({ visible: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: /The innkeeper’s table/ }).filter({ visible: true }),
-    ).toHaveCount(0);
+    // Its sign says what opens it, and a press says the same instead of opening it.
+    await openStation(page, 'Common room', /The innkeeper’s table/);
+    const panel = page.getByRole('dialog', { name: 'The innkeeper’s table' });
+    await expect(panel).toContainText('Opens at step 25 · The Innkeeper’s Table');
+    await panel.getByRole('button', { name: 'Close' }).click();
     // Asked for by address, the shut table says so on a wooden board, not bare on the wall.
     await page.goto('/caravanserai?open=words');
     const shut = page.getByText(/opens once you’re a guest of the house/);
@@ -66,7 +66,7 @@ test.describe('Arabic word lessons (#160)', () => {
           .toBe(true);
         gloss = FIRST[(await lastWord()) - 1]?.gloss ?? '';
       } else if (kind === 'Read') {
-        const arabic = (await page.locator('.arabic__word bdi').textContent()) ?? '';
+        const arabic = (await page.locator('.arabic__word').textContent()) ?? '';
         gloss = FIRST[ARABIC.indexOf(arabic)]?.gloss ?? '';
       } else {
         gloss = (await page.locator('.arabic__word--meaning').textContent()) ?? '';
@@ -126,10 +126,7 @@ test.describe('Arabic word lessons (#160)', () => {
     const calls: SubjectCall[] = [];
     await signedIn(page, [], calls, GUEST, ROWS);
     await page.goto('/caravanserai');
-    await page
-      .getByRole('button', { name: /The innkeeper’s table/ })
-      .filter({ visible: true })
-      .click();
+    await openStation(page, 'Common room', /The innkeeper’s table/);
     await expect(page.getByRole('heading', { name: 'Hello, me and you' })).toBeVisible();
     await page.goto('/caravanserai?open=words&run=short');
     await page.getByRole('button', { name: 'Start a session' }).click();
@@ -233,7 +230,7 @@ test.describe('Arabic word lessons (#160)', () => {
     await signedIn(page, [], [], GUEST, ROWS);
     await leftBeforeTheMiss(page, '**/assets/ownSentences-*.js', {
       open: () => page.goto('/caravanserai?open=words'),
-      leave: () => page.getByRole('button', { name: '← Courtyard' }).click(),
+      leave: () => page.getByRole('button', { name: '← Caravanserai' }).click(),
     });
   });
 
@@ -241,10 +238,9 @@ test.describe('Arabic word lessons (#160)', () => {
     const state = { ...GUEST, words: { chapter: 1, cards: ['grammar:no-is'] } };
     await signedIn(page, [], [], state, ROWS);
     await page.goto('/caravanserai?open=words');
-    // The word lessons sit at the innkeeper's table, painted up close (roadmap A6).
-    await expect(page.locator('.hall-backdrop[data-hall="inn"] img')).toHaveJSProperty(
-      'complete',
-      true,
+    // The word lessons sit at the innkeeper's table, seen up close (#1043).
+    await expect(page.locator('.hall-backdrop[data-hall="inn"] picture img')).toHaveClass(
+      /place-picture--in/,
     );
     await page.getByRole('button', { name: 'Grammar book · 1' }).click();
     // Focus follows the view (#803): its heading on open, its button on the way back.
@@ -281,12 +277,9 @@ test.describe('Arabic word lessons (#160)', () => {
     await signedIn(page, [], calls, state, ROWS);
     await page.goto('/caravanserai');
     await expect(
-      page.getByRole('heading', { name: 'Chapter 2: The Carter’s Greeting' }).first(),
+      page.getByRole('button', { name: 'Chapter 2: The Carter’s Greeting' }),
     ).toBeVisible();
-    await page
-      .getByRole('button', { name: /The Carter’s Roll Call/ })
-      .filter({ visible: true })
-      .click();
+    await openStation(page, 'Common room', /^The Carter’s Roll Call/);
     await page.getByRole('button', { name: 'Begin the trial' }).click();
 
     // The trial asks one question a chapter word (8 in the fake deck), answered with the first

@@ -10,9 +10,11 @@ import {
 } from 'react';
 import { subjects } from '../subjects/index.ts';
 import { GOODBYE_KEY, supabaseAccount } from './account/account.ts';
-import { isPageAccount } from './auth/pageAccount.ts';
+import { isPageAccount, ownSession } from './auth/pageAccount.ts';
+import { forgetLinkError } from './auth/linkError.ts';
+import { PageNotice } from './auth/PageNotice.tsx';
 import { inviteCode, supabaseInvites } from './auth/invites.ts';
-import { WaymarkPost } from './auth/Scenes.tsx';
+import { PlacePicture } from './places/PlacePicture.tsx';
 import { missingConfig, supabase } from './auth/supabase.ts';
 import { useAuth } from './auth/useAuth.ts';
 import { passwordRefused } from './auth/password.ts';
@@ -28,9 +30,16 @@ import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
 import { Hud, QuestTracker } from './player/Hud.tsx';
+import { SquareNext } from './player/SquareNext.tsx';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
-import { cityErrands, useCompass, type CompassSources } from './player/compass.ts';
+import {
+  cityErrands,
+  nextBuilding,
+  useCompass,
+  type CompassLine,
+  type CompassSources,
+} from './player/compass.ts';
 import {
   milestoneDue,
   milestoneErrand,
@@ -83,9 +92,6 @@ const loadGateScreens = () =>
 /** public/first.js found nobody signed in, and is fetching them already: have them ready for the form. */
 const nobodyIn = document.querySelector('link[data-sign-in]') !== null;
 if (nobodyIn) loadGateScreens().catch(() => {});
-const GateScene = lazy(() =>
-  import('./auth/GateScene.tsx').then((m) => ({ default: m.GateScene })),
-);
 
 // The house, the market and the board load when you go there, not with the square (#137).
 const views = () => import('./placeViews.tsx');
@@ -112,7 +118,7 @@ const FriendHouse = lazy(() => views().then((m) => ({ default: m.FriendHouse }))
 const PartyFeed = lazy(() => views().then((m) => ({ default: m.PartyFeed })));
 const ChestShelf = lazy(() => views().then((m) => ({ default: m.ChestShelf })));
 const HouseBackdrop = lazy(() => views().then((m) => ({ default: m.HouseBackdrop })));
-const CornerRoom = lazy(() => views().then((m) => ({ default: m.CornerRoom })));
+const CornerHouse = lazy(() => views().then((m) => ({ default: m.CornerHouse })));
 const HouseRoom = lazy(() => views().then((m) => ({ default: m.HouseRoom })));
 const MarketBackdrop = lazy(() => views().then((m) => ({ default: m.MarketBackdrop })));
 const BoardBackdrop = lazy(() => views().then((m) => ({ default: m.BoardBackdrop })));
@@ -132,9 +138,9 @@ const contentOf = (client: NonNullable<typeof supabase>) =>
     browserPackStore,
   );
 
-/** The current learner's access token, for our own functions. */
+/** The current learner's access token, for our own functions; null for another account's. */
 const accessToken = (client: NonNullable<typeof supabase>) => async () =>
-  (await client.auth.getSession()).data.session?.access_token ?? null;
+  (await ownSession(client))?.access_token ?? null;
 
 /** The "understood" check (ADR 0014), signed in as the current learner. */
 const speechOf = (client: NonNullable<typeof supabase>) => functionSpeech(accessToken(client));
@@ -291,6 +297,9 @@ const ledgerSources: LedgerSources = {
   milestones: () => store?.milestoneChecks() ?? Promise.resolve([]),
 };
 
+/** The same list while the roads are still being read, so no effect runs again for it. */
+const NO_LINES: readonly CompassLine[] = [];
+
 /** What the compass asks about each subject (docs/game/the-road.md §6). */
 const compassSources: CompassSources = {
   loadState: (id) => apis.get(id)?.loadState() ?? Promise.resolve(null),
@@ -337,16 +346,11 @@ const toLanding = () =>
 
 function LoadingScene() {
   return (
+    // Words only: a kept login is read at once, so a picture here would load and hardly ever show.
     <div className="app__loading">
-      {/* On the way to the sign-in form it would only flash by, and hold the form up. */}
-      {!nobodyIn && (
-        <QuietBoundary>
-          <Suspense fallback={null}>
-            <GateScene open />
-          </Suspense>
-        </QuietBoundary>
-      )}
-      <p role="status">Opening the gates…</p>
+      <p className="wood-board" role="status">
+        Opening the gates…
+      </p>
     </div>
   );
 }
@@ -380,6 +384,7 @@ function AuthGate() {
     const before = was.current;
     was.current = auth.status;
     if (auth.status !== 'signedOut') return;
+    forgetLinkError(); // nobody was signed in: the sign-in page is what this link opened
     const wiped = browserPackStore.clear().catch(() => {});
     if (before === 'signedIn' || before === 'setPassword') {
       void wiped.then(() => window.location.assign('/'));
@@ -416,7 +421,14 @@ function AuthGate() {
       );
     case 'signedIn':
       leaveJoin();
-      return player && <Lobby player={player} userId={auth.session.user.id} />;
+      return (
+        player && (
+          <>
+            <PageNotice />
+            <Lobby player={player} userId={auth.session.user.id} />
+          </>
+        )
+      );
   }
 }
 
@@ -549,7 +561,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   }, [player]);
   // Read again on every move, so coming back from a hall shows the step just done.
   const unpaid = state.contracts?.contracts.flatMap((c) => (c.paid || !c.subject ? [] : c.subject));
-  const roads = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path);
+  const read = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path);
+  const roads = read ?? NO_LINES;
+  const roadsFailed = read?.length === 0 && subjects.some((s) => s.road && s.building);
   // The guilds' lines, then the city's own errands (the-road.md §7).
   const compass = [
     ...roads,
@@ -827,10 +841,15 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           <Suspense fallback={opening('code')}>
             {state.profile ? (
               <GuideContext.Provider value={memory}>
-                <CornerRoom
+                <CornerHouse
+                  gems={state.wallet?.gems ?? null}
+                  onOpenRoof={store ? openRoof : undefined}
+                  live={live}
+                  company={company}
                   onLoad={readHome}
                   look={state.profile.avatar}
                   panels={housePanels(state.profile)}
+                  owned={state.profile.owned}
                   onHeld={readHeld}
                   onNotes={readNotes}
                   onTrophies={player.loadAchievements}
@@ -1050,12 +1069,25 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (path !== '/' && path !== ADMIN_PATH) return <Lost />;
   const square = (
     <City
+      bar={
+        !state.error && (
+          <SquareNext
+            today={state.today}
+            subjects={subjects}
+            compass={compass}
+            contracts={state.contracts}
+            failed={roadsFailed}
+            loading={read === null}
+          />
+        )
+      }
       subjects={subjects}
       look={state.profile?.avatar}
       lit={lit}
       event={event}
       friends={friends}
       fresh={intro?.spot}
+      next={nextBuilding(compass, subjects)}
       onNour={
         seen
           ? () => {
@@ -1089,8 +1121,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
               : undefined
           }
           state={state}
-          subjects={subjects}
-          compass={compass}
           onGoalChange={player.setDailyGoal}
         />
         <Announcement client={supabase ?? null} />
@@ -1141,9 +1171,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
 function Lost() {
   useTitle('Lost?');
   return (
-    <main className="place-screen" data-ground="cobble">
-      <h1 className="place-screen__title">Lost?</h1>
-      <WaymarkPost />
+    <main className="place-screen behind-window" data-ground="cobble">
+      <PlacePicture place="gate" />
+      <h1 className="place-screen__title wood-board">Lost?</h1>
       <p className="place-screen__soon wood-board">
         There’s no such place in Waymark. <Link href="/">Back to the square</Link>
       </p>
