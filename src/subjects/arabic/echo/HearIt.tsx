@@ -173,15 +173,14 @@ function HearQuestion({
   const played = useRef(false);
   const bank$ = useRef<HTMLDivElement>(null);
   const refocus = useRef(false);
-  // A failed replay after answering keeps the answer; only an unanswered sentence is skipped.
-  // Which it is goes by when the play was asked for, so “Try again” says it is unanswered.
-  const hear = (rate: number, answered = picked !== null) => {
+  const hear = (rate: number) => {
     const fail = () => {
-      if (answered) return;
       // The card that says so goes again if the recording then plays, or on “Try again”.
       retried.current = true;
       setBroken(true);
     };
+    // Unsaid as a new try starts, so a second failure is read out again.
+    if (picked !== null) setBroken(false);
     void player
       .play(line.audio, rate, {
         start: () => {
@@ -229,7 +228,8 @@ function HearQuestion({
     (bank$.current?.querySelector('button') ?? bank$.current)?.focus();
   }, [placed, full]);
 
-  if (broken)
+  // An answer once given stands: a replay that fails after it is only said, beside it.
+  if (broken && picked === null)
     return (
       <div className="lesson__card wood-board arabic__question">
         <p className="lesson__kicker">
@@ -240,11 +240,8 @@ function HearQuestion({
           <Button
             kind="plain"
             onClick={() => {
-              // What was picked without hearing it was a guess.
-              setPicked(null);
-              setPlaced([]);
               setBroken(false);
-              hear(1, false);
+              hear(1);
             }}
           >
             Try again
@@ -272,6 +269,11 @@ function HearQuestion({
           ▶ Slower
         </button>
       </div>
+      {broken && (
+        <p className="lesson__warning arabic__sound-note" role="alert">
+          This one won’t play. Check your connection.
+        </p>
+      )}
       {blocked && !heard && (
         <p className="lesson__warning arabic__sound-note" role="alert">
           Your browser didn’t start the sound by itself. Press play to hear it.

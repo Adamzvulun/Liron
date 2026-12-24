@@ -256,3 +256,29 @@ test('a browser that didn’t start the sound says to press play', async ({ page
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(meaning).toBeEnabled();
 });
+
+test('an answer stands when a replay asked for before it fails after it', async ({ page }) => {
+  await signedIn(page, [], [], { words: { chapter: 3 } }, ROWS);
+  let late = false;
+  let fail: (() => Promise<void>) | undefined;
+  await page.route('**/object/sign/private-media/**', (route) =>
+    late && route.request().method() === 'GET'
+      ? void (fail = () => route.abort())
+      : route.fallback(),
+  );
+  await page.goto('/caravanserai?open=echo');
+  await page
+    .getByRole('region', { name: 'The echo well' })
+    .getByRole('button', { name: 'Hear sentences' })
+    .click();
+  const meaning = page.getByRole('group', { name: 'Meanings' }).getByRole('button').first();
+  await expect(meaning).toBeEnabled();
+  late = true;
+  await page.getByRole('button', { name: '▶ Again' }).click();
+  await expect.poll(() => fail !== undefined).toBe(true);
+  await meaning.click();
+  await fail?.();
+  await expect(page.getByRole('alert')).toContainText('This one won’t play.');
+  await expect(meaning).toBeDisabled();
+  await expect(page.getByRole('group', { name: 'Words' })).toBeVisible();
+});

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
-import { linkCache, STALL_MS } from '../lesson/useAudio.ts';
+import { linkCache, stallClock } from '../lesson/useAudio.ts';
 
 /** What a play says on its way: it resolves only when the recording has ended. */
 export interface PlayNews {
@@ -8,7 +8,7 @@ export interface PlayNews {
   start?: () => void;
   /** The browser didn't start it by itself. */
   blocked?: () => void;
-  /** Nothing after STALL_MS. */
+  /** Nothing STALL_MS after the first try of this recording. */
   stall?: () => void;
 }
 
@@ -66,6 +66,7 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
     [stop],
   );
 
+  const clock = useRef(stallClock());
   /** False when a recording wouldn't play (not when the browser held back an autoplay). */
   const start = useCallback(async (audios: HTMLAudioElement[], mine: number, news?: PlayNews) => {
     if (mine !== turn.current) return true;
@@ -104,31 +105,38 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
       const mine = stop();
       const stall =
         news?.stall &&
-        setTimeout(() => {
+        clock.current.wait(path, () => {
           if (mine !== turn.current) return;
+          clock.current.reset();
           // “Try again” asks for a new link instead of waiting on this one.
           links().forget(path);
           news.stall?.();
-        }, STALL_MS);
+        });
       const settled = () => clearTimeout(stall);
       try {
         const ok = await start([await speaker(path, rate)], mine, {
           start: () => {
             settled();
+            clock.current.reset();
             news?.start?.();
           },
           blocked: () => {
             settled();
+            clock.current.reset();
             news?.blocked?.();
           },
         });
         // The next play asks for a new link, or “Try again” would load the same one.
-        if (!ok) links().forget(path);
+        if (!ok) {
+          clock.current.reset();
+          links().forget(path);
+        }
         return ok;
       } catch (e) {
         // No link (offline): nothing to play, unless a newer play took over, or the page was left
         // behind by a switch and can save nothing anyway.
         const left = e instanceof Error && e.name === 'PageLeftError';
+        if (mine === turn.current) clock.current.reset();
         if (left && mine === turn.current) news?.start?.();
         return mine !== turn.current || left;
       } finally {

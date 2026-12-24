@@ -367,3 +367,41 @@ test('a listen-only round with more than half skipped says it was only practice'
     page.getByText('More than half were skipped, so this round counts only as practice.'),
   ).toBeVisible();
 });
+
+test('a skipped word’s recording doesn’t sound later, over the next one', async ({ page }) => {
+  await signedIn(page, [], [], ALL_MET, SPELT);
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    const sounded = window as unknown as { sounded: number };
+    sounded.sounded = 0;
+    HTMLMediaElement.prototype.play = async function (this: HTMLMediaElement) {
+      await play.call(this);
+      sounded.sounded += 1;
+    };
+  });
+  let arrive = () => {};
+  const arrived = new Promise<void>((done) => (arrive = done));
+  let asked = 0;
+  await page.route('**/storage/v1/object/sign/private-media/**', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    asked += 1;
+    await arrived;
+    await route.fallback();
+  });
+  await page.clock.install();
+  await page.goto('/caravanserai?open=write');
+  await page.getByRole('button', { name: 'Spell it' }).click();
+  await page.getByRole('button', { name: '▶ Hear it' }).click();
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  await page.clock.runFor(10_000);
+  await page.getByRole('button', { name: 'Skip it' }).click();
+  await expect(page.getByText('Spell it · word 2 of 8')).toBeVisible();
+  const arrival = page.waitForResponse('**/object/sign/private-media/**').catch(() => null);
+  arrive();
+  await arrival;
+  // The next word’s own recording is the one and only that sounds.
+  await page.getByRole('button', { name: 'Check' }).waitFor();
+  await page.getByRole('button', { name: '▶ Hear it' }).click();
+  const sounded = () => page.evaluate(() => (window as unknown as { sounded: number }).sounded);
+  await expect.poll(sounded).toBe(1);
+});

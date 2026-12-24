@@ -8,6 +8,7 @@ vi.mock('react', async (real) => ({
   ...(await real<typeof import('react')>()),
   useRef: (current: unknown) => ({ current }),
   useCallback: (f: unknown) => f,
+  useMemo: (f: () => unknown) => f(),
   useEffect: () => {},
   useLayoutEffect: () => {},
 }));
@@ -54,6 +55,47 @@ describe('useAudio says how a play ended (#1373)', () => {
     expect(await play('a.mp3')).toBe('blocked');
     await play('a.mp3');
     expect(mediaUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts the ten seconds from the card’s first try, however often Play is pressed', async () => {
+    vi.useFakeTimers();
+    const { play } = useHook();
+    next = () => new Promise<void>(() => {});
+    const card = {};
+    const stalled = vi.fn();
+    void play('a.mp3', stalled, card);
+    for (let i = 0; i < 3; i++) {
+      await vi.advanceTimersByTimeAsync(3000);
+      void play('a.mp3', stalled, card);
+    }
+    await vi.advanceTimersByTimeAsync(STALL_MS - 9000);
+    expect(stalled).toHaveBeenCalledTimes(1);
+    // Once said, the next try has its ten seconds afresh.
+    void play('a.mp3', stalled, card);
+    await vi.advanceTimersByTimeAsync(STALL_MS - 1);
+    expect(stalled).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(stalled).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it('stops a play still waiting when its card goes, and only that card’s', async () => {
+    const { play } = useHook();
+    let abort = () => {};
+    let sound = () => {};
+    next = () =>
+      new Promise<void>((done, fail) => {
+        sound = done;
+        abort = () => fail(new DOMException('paused', 'AbortError'));
+      });
+    const card = {};
+    const result = play('a.mp3', undefined, card);
+    await vi.waitFor(() => expect(sound).not.toBe(undefined));
+    await Promise.resolve();
+    play.drop?.({});
+    play.drop?.(card);
+    abort();
+    expect(await result).toBe('overtaken');
   });
 
   it('says a recording has stalled after ten seconds, and still says if it then plays', async () => {

@@ -124,3 +124,22 @@ test('a recording that fails twice says so twice, and Try again keeps the keyboa
   await expect(alert).toHaveCount(0);
   await expect(hear).toBeFocused();
 });
+
+test('a recording still not there after ten seconds is said, and is no take', async ({ page }) => {
+  await signedIn(page, [], [], { words: { chapter: 3 } }, ROWS);
+  await page.route('**/object/sign/private-media/**', (route) =>
+    route.request().method() === 'GET' ? undefined : route.fallback(),
+  );
+  await page.clock.install();
+  await page.goto('/caravanserai?open=echo');
+  await page
+    .getByRole('region', { name: 'The echo well' })
+    .getByRole('button', { name: 'Shadow sentences' })
+    .click();
+  await page.getByRole('button', { name: /^● Shadow at/ }).click();
+  await expect(page.getByRole('button', { name: '■ Stop' })).toBeVisible();
+  await page.clock.runFor(10_000);
+  await expect(page.getByRole('alert')).toContainText('This recording couldn’t play.');
+  await expect(page.getByRole('button', { name: /^● Shadow at/ })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'How did it go?' })).toHaveCount(0);
+});
