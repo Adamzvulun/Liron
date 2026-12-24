@@ -9,7 +9,7 @@
 # included, are free.
 #
 # Fast (2026-11-18, Adam: "16 minutes is way too long"): jobs side by side instead of one
-# after another. `check` (lint, types, unit tests, and the new tests on the old code), the browser tests in four parts, the
+# after another. `check` (lint, types, unit tests, the new tests on the old code and the first load), the browser tests in four parts, the
 # `@timing` tests alone, and the specs the PR changed, five times each. Each job pays its own set-up, so the total minutes stay about what one
 # long job cost, while the wait is the longest job's (then `proof` writes its summary). On a PR into `dev` the phone runs only the
 # specs that check the phone (PHONE_SPECS in playwright.config.ts); a release PR into `main`
@@ -84,6 +84,14 @@ jobs:
           git rev-parse -q --verify 'HEAD^2' >/dev/null ||
             { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
           node scripts/red-then-green.ts 'HEAD^1' HEAD
+      # The first page's script limit (scripts/first-load.ts), here so that premerge.yml has it too.
+      # The browser tests' build, fake Supabase address and all (playwright.config.ts), without the
+      # `tsc -b` that `typecheck` has done. Also after a failed test, so one run says both.
+      - if: ${{ !cancelled() && steps.unit.outcome != 'skipped' }}
+        run: npx vite build && node scripts/first-load.ts
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_e2e
 
   # Planted bugs the tests must catch (#1089, docs/process/CI.md): every listed rule file, on every
   # pull request. No job-level `if` but premerge.yml's: on a pull request it ends in success, never skipped.
