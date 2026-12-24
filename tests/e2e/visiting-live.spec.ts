@@ -668,4 +668,42 @@ test.describe('in the front half of the corner room (#1026)', () => {
     await guest.context().close();
     await host.context().close();
   });
+
+  test('a visitor on the host’s window square walks on when the host leaves', async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const { relay, guest, host } = await pair(browser);
+    await visit(guest, 'corner');
+    const stage = scene(guest, 'corner');
+    await expect(stage).toHaveAttribute('data-host', /^still:\d+,\d+$/);
+    const at = (await stage.getAttribute('data-host')) ?? '';
+    const [col = 0, row = 0] = at.replace('still:', '').split(',').map(Number);
+    let [x, y] = [0, 4];
+    const onto = async () => {
+      await home(host, 'corner');
+      await expect(stage).toHaveAttribute('data-host', /^live:/, { timeout: 10_000 });
+      // Back along the door’s row first: the way up from the window square’s column is clear.
+      await press(theirRoom(guest), y > row ? 'ArrowUp' : 'ArrowDown', Math.abs(y - row));
+      await press(theirRoom(guest), x > col ? 'ArrowLeft' : 'ArrowRight', Math.abs(x - col));
+      await expect(stage).toHaveAttribute('data-at', `${col},${row}`);
+      await expect(stage).not.toHaveAttribute('data-walking', /.*/, { timeout: 10_000 });
+      // Gone as a closed tab goes, and the goodbye said for it.
+      await host.goto('/');
+      relay.say(`visit:${ADAM}:${BASMA}`, 'bye', {});
+      await expect(stage).toHaveAttribute('data-host', at, { timeout: 10_000 });
+    };
+    // From the door the walk goes along its row, then up.
+    await press(theirRoom(guest), 'ArrowRight', col);
+    [x, y] = [col, 4];
+    await onto();
+    await press(theirRoom(guest), 'ArrowDown');
+    await expect(stage).toHaveAttribute('data-at', `${col},${row + 1}`);
+    [x, y] = [col, row + 1];
+    await onto();
+    await tapSquare(guest, 'corner', [col, row + 2]);
+    await expect(stage).toHaveAttribute('data-at', `${col},${row + 2}`);
+    await guest.context().close();
+    await host.context().close();
+  });
 });

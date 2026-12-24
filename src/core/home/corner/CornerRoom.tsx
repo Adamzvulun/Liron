@@ -309,7 +309,10 @@ export function CornerRoom({
   const floorOf = (room: Layout): Open => {
     const open = walkable(room);
     const host = friends.find((f) => f.still)?.at;
-    return (x, y) => open(x, y) && !(host && host[0] === x && host[1] === y);
+    // You may have stood there while they were home: then you can walk off it.
+    const from = ahead(walk.current);
+    const blocks = host && !(host[0] === from[0] && host[1] === from[1]) ? host : null;
+    return (x, y) => open(x, y) && !(blocks && blocks[0] === x && blocks[1] === y);
   };
 
   /** Walks to `cell`; false when there is no way. `end` is what to do there. */
