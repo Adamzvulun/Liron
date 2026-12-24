@@ -642,6 +642,7 @@ for (const key of ['Enter', 'Space']) {
 for (const path of ['/market', '/house', '/arena']) {
   test(`“Got it” by key on the card at ${path} leaves the focus on the way back`, async ({
     page,
+    isMobile,
   }) => {
     await signedIn(page, [], [], null, [], { guideSeen: [] });
     await page.goto(path);
@@ -652,8 +653,15 @@ for (const path of ['/market', '/house', '/arena']) {
     await page.keyboard.press('Enter');
     await expect(done).toHaveCount(0);
     const back = page.getByRole('link', { name: '← Back to the square' });
-    await expect(back).toBeFocused();
-    await expect(back).toBeInViewport();
+    // The house's title comes first and shows on a wide screen: the focus is there, as on arrival.
+    const title = path === '/house' && !isMobile;
+    const spot = title ? page.getByRole('heading', { level: 1, name: 'Your House' }) : back;
+    await expect(spot).toBeFocused();
+    await expect(spot).toBeInViewport();
+    if (title) {
+      await page.keyboard.press('Tab');
+      await expect(back).toBeFocused();
+    }
     await expect(page).toHaveURL(new RegExp(`${path}$`));
   });
 }

@@ -28,7 +28,9 @@ const ROUTES = [
 ];
 
 /** What counts as the ground being on top at a point: the page or a screen's own frame. */
-const GROUND = 'html, body, #root, main, .city, .tower, .hall-frame, .hall, .lesson';
+// The corner room fills Your House: its ground is what its drawing leaves bare.
+const GROUND =
+  'html, body, #root, main, .city, .tower, .hall-frame, .hall, .lesson, .corner__room, .corner__scene';
 
 /** Set `GROUNDS_SHOTS` to a folder to keep the pictures, for looking at them. */
 const SHOTS = process.env.GROUNDS_SHOTS;
@@ -118,6 +120,11 @@ test('no screen stands on a blue background', async ({ page, context }) => {
       // The square and the two halls can be all painting: no ground need be on top there.
       // '/nowhere' is the gate's picture: the sign-in test below samples it for blue.
       const painted = ['/', '/nowhere', '/signal-tower', '/caravanserai'].includes(route);
+      // The house is sampled with its room drawn, not while it loads.
+      if (route === '/house') {
+        await expect(page.locator('.corner__scene [data-piece]').first()).toBeVisible();
+        await expect(page.locator('.corner__loading')).toHaveCount(0);
+      }
       const market = route === '/market';
       if (market) await expect(page.locator('.place-picture--in')).toHaveCSS('opacity', '1');
       const name = `${project}-${width}-${ROUTES.indexOf(route)}`;
