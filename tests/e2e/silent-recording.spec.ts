@@ -1,7 +1,17 @@
 import type { Page, Route } from '@playwright/test';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import { expect, test } from './fixtures.ts';
-import { deckWord, lessonWord, signedIn, type SubjectCall } from './fake-supabase.ts';
+import {
+  deckWord,
+  GREETINGS,
+  lessonWord,
+  signedIn,
+  type SaveSessionArgs,
+  type SubjectCall,
+} from './fake-supabase.ts';
+import { openStation } from './inn.ts';
+import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
+import { REVIEWS } from '../../src/subjects/arabic/words.ts';
 
 // A recording that couldn't play (#1373): said, never graded, and it plays after "Try again".
 const ROWS = ['بيت', 'تين', 'أنا', 'بنت', 'نبي', 'يابا', 'بنّ', 'تبن', 'باب', 'بابا'].map((a, i) =>
@@ -152,4 +162,208 @@ test('a recording still loading holds the choices, and is said after ten seconds
   arrive();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(choices.first()).toBeEnabled();
+});
+
+/** The first recording asked for never arrives; the rest play, until `all` is set. */
+async function breakFirst(page: Page) {
+  const state = { all: false };
+  let first = '';
+  await page.route('**/storage/v1/object/sign/private-media/**', (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const path = new URL(route.request().url()).pathname;
+    first ||= path;
+    return state.all || path === first ? route.abort() : route.fallback();
+  });
+  return state;
+}
+
+function savedSessions(page: Page) {
+  const sent: SaveSessionArgs[] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON() as SaveSessionArgs);
+  });
+  return sent;
+}
+
+for (const answered of [14, 1]) {
+  test(`the coffee corner saves the ${answered} of 15 phrases that were heard`, async ({
+    page,
+  }) => {
+    const sent = savedSessions(page);
+    await signedIn(page, [], [], null, GREETINGS);
+    const broken = await breakFirst(page);
+    // Our own phrases are served by the site, not by storage.
+    await page.route('**/audio/**', (route) => (broken.all ? route.abort() : route.fallback()));
+    await page.goto('/caravanserai');
+    await openStation(page, 'Common room', /Coffee corner/);
+    await page.getByRole('button', { name: 'Meet the phrases' }).click();
+    // The first recording is the first phrase's, met here: skipped when it is asked by ear.
+    const next = page.getByRole('button', { name: 'Next' });
+    for (let i = 0; i < 14; i++) await next.click();
+    await page.getByRole('button', { name: 'Start practice' }).click();
+    const choices = page.getByRole('group', { name: 'Choices' }).getByRole('button');
+    const skip = page.getByRole('button', { name: 'Skip it' });
+    let done = 0;
+    for (let i = 0; i < 15; i++) {
+      await expect(page.getByText(`Understand · ${i + 1} of 15`)).toBeVisible();
+      await expect(choices.first().and(page.locator(':enabled')).or(skip)).toBeVisible();
+      if (await skip.isVisible()) await skip.click();
+      else {
+        await choices.first().click();
+        // Heard and answered: what follows can fail for the rest of the round.
+        broken.all = ++done === answered && answered === 1;
+        await next.click();
+      }
+    }
+    for (let i = 0; i < 15; i++) {
+      await expect(page.getByText(`Say it · ${i + 1} of 15`)).toBeVisible();
+      await page.getByRole('button', { name: 'Close enough' }).click();
+    }
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]?.p_reviews).toHaveLength(answered);
+    expect(sent[0]?.p_results).toHaveLength(answered);
+    const short = page.getByText(
+      'More than half of this set’s phrases were skipped, so it doesn’t pass this time.',
+    );
+    await expect(short).toHaveCount(answered === 1 ? 1 : 0);
+  });
+}
+
+const SPELT = ROWS.slice(0, 9);
+const ALL_MET = { lesson: 8, done: true, met: SLATE_IDS, sessions: 9 };
+
+for (const answered of [7, 1]) {
+  test(`Spell it saves the ${answered} of 8 words that were heard`, async ({ page }) => {
+    const sent = savedSessions(page);
+    const calls: SubjectCall[] = [];
+    await signedIn(page, [], calls, ALL_MET, SPELT);
+    const broken = await breakFirst(page);
+    await page.goto('/caravanserai?open=write');
+    await page.getByRole('button', { name: 'Spell it' }).click();
+    const box = page.getByRole('textbox', { name: 'Your spelling, in Arabic' });
+    const glosses = REVIEWS.find((r) => r.lesson === 1)?.words ?? [];
+    // Spell it plays on a press only.
+    const hearIt = page.getByRole('button', { name: '▶ Hear it' });
+    const skip = page.getByRole('button', { name: 'Skip it' });
+    await hearIt.click();
+    await skip.click();
+    let done = 0;
+    for (let i = 2; i <= 8; i++) {
+      await expect(page.getByText(`Spell it · word ${i} of 8`)).toBeVisible();
+      if (done === answered) {
+        await hearIt.click();
+        await skip.click();
+        continue;
+      }
+      const title = (await page.getByRole('heading', { level: 2 }).textContent()) ?? '';
+      const meaning = title.replace(/^Spell “|”$/g, '');
+      const at = glosses.findIndex((w) => w.gloss === meaning);
+      await box.fill((SPELT[at]?.data as { arabic: string }).arabic);
+      await page.getByRole('button', { name: 'Check' }).click();
+      await expect(page.getByText('Right!')).toBeVisible();
+      // Heard and answered: what follows can fail for the rest of the round.
+      broken.all = ++done === answered && answered === 1;
+      await page.getByRole('button', { name: 'Next' }).click();
+    }
+    await expect(page.getByText('Spell it · done')).toBeVisible();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]?.p_reviews).toHaveLength(answered);
+    expect(sent[0]?.p_results).toHaveLength(answered);
+    if (answered === 7) {
+      await expect.poll(() => calls.filter((c) => c.rpc === 'save_subject_state').length).toBe(1);
+    } else {
+      expect(sent[0]?.p_events).toEqual([]);
+      expect(calls.filter((c) => c.rpc === 'save_subject_state')).toEqual([]);
+    }
+  });
+}
+
+test('a browser that didn’t start the sound says to press play, and holds the choices', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], { lesson: 2, met: ['alif', 'ba', 'ta', 'tha'] }, ROWS);
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    let refused = false;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (refused) return play.call(this);
+      refused = true;
+      return Promise.reject(new DOMException('no gesture', 'NotAllowedError'));
+    };
+  });
+  await page.goto('/caravanserai?open=listen');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  const choices = page.getByRole('group', { name: 'Choices' }).getByRole('button');
+  await expect(page.getByRole('alert')).toContainText(
+    'Your browser didn’t start the sound by itself. Press play to hear it.',
+  );
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await expect(choices.first()).toBeDisabled();
+  await page.getByRole('button', { name: 'Play the word again' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(choices.first()).toBeEnabled();
+});
+
+test('the notice is whole at 320 px with text at 200%', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signedIn(page, [], [], { lesson: 2, met: ['alif', 'ba', 'ta', 'tha'] }, ROWS);
+  await breakRecordings(page, (r) => r.abort('internetdisconnected'));
+  await page.goto('/caravanserai?open=listen');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText(LINE);
+  await page.addStyleTag({ content: 'html { font-size: 225% }' });
+  for (const part of [
+    alert,
+    page.getByRole('button', { name: 'Try again' }),
+    page.getByRole('button', { name: 'Skip it' }),
+  ]) {
+    await part.scrollIntoViewIfNeeded();
+    await expect(part).toBeInViewport({ ratio: 1 });
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('a miss at Spell it stands: no skip once something is shown', async ({ page }) => {
+  await signedIn(page, [], [], ALL_MET, SPELT);
+  await breakRecordings(page, (r) => r.abort('internetdisconnected'));
+  await page.goto('/caravanserai?open=write');
+  await page.getByRole('button', { name: 'Spell it' }).click();
+  const box = page.getByRole('textbox', { name: 'Your spelling, in Arabic' });
+  await box.fill('ككك');
+  await page.getByRole('button', { name: 'Check' }).click();
+  await page.getByRole('button', { name: '▶ Hear it' }).click();
+  await expect(page.getByRole('alert')).toContainText(LINE);
+  await expect(page.getByRole('button', { name: 'Skip it' })).toHaveCount(0);
+  await box.fill('ككك');
+  await expect(page.getByRole('button', { name: 'Check' })).toBeEnabled();
+});
+
+test('a listen-only round with more than half skipped says it was only practice', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], { lesson: 2, met: ['alif', 'ba', 'ta', 'tha'] }, ROWS);
+  const broken = await breakFirst(page);
+  await page.goto('/caravanserai?open=listen');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  const choices = page.getByRole('group', { name: 'Choices' }).getByRole('button');
+  const skip = page.getByRole('button', { name: 'Skip it' });
+  const done = page.getByText('Session done');
+  let answered = false;
+  while (!(await done.isVisible())) {
+    await expect(choices.and(page.locator(':enabled')).first().or(skip)).toBeVisible();
+    const kicker = await page.getByText(/^Listen · /).textContent();
+    if (await skip.isVisible()) await skip.click();
+    else {
+      await choices.first().click();
+      answered = true;
+      broken.all = true;
+      await page.getByRole('button', { name: 'Next' }).click();
+    }
+    await expect(page.getByText(kicker ?? '', { exact: true })).toHaveCount(0);
+  }
+  expect(answered).toBe(true);
+  await expect(
+    page.getByText('More than half were skipped, so this round counts only as practice.'),
+  ).toBeVisible();
 });
