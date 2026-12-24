@@ -287,6 +287,7 @@ test.describe('each piece that opens something', () => {
     await listButton(page).press('Enter');
     await list(page).getByRole('button', { name: 'Desk: read your ledger' }).press('Enter');
     await expect(back(page, 'Ledger')).toBeFocused();
+    await page.waitForTimeout(400); // in a dialog’s first moment a key presses nothing (#1194)
     await back(page, 'Ledger').press('Enter');
     await expect(dialog(page, 'Ledger')).toHaveCount(0);
   });

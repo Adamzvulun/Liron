@@ -6,11 +6,44 @@ const FOCUSABLE =
 const MODAL = '[aria-modal="true"]';
 
 /**
- * A second Enter or Space this soon after a dialog closed was meant for that dialog. A press
- * swallowed for it starts the time again, so a mashed key takes a pause.
+ * A second Enter or Space this soon after a dialog opened or closed was meant for what opened or
+ * closed it. A press swallowed for it starts the time again, so a mashed key takes a pause.
  */
 const DOUBLE_PRESS_MS = 400;
-let closedAt = -Infinity;
+let changedAt = -Infinity;
+const again = (e: KeyboardEvent) => e.repeat || performance.now() - changedAt < DOUBLE_PRESS_MS;
+
+/** The fields a finger or pen gets a keyboard for. */
+const TYPED =
+  'textarea, input:not([type="radio"], [type="checkbox"], [type="range"], [type="button"], [type="submit"])';
+
+/**
+ * The page after a dialog closed: the key that closed it, still held or doubled, presses nothing
+ * there either (a held Enter on Close opened the panel again). The first fresh press takes this off.
+ */
+let spaceHeldBack = false;
+/** The last Enter or Space a dialog heard. After Escape or a click, neither is doubled. */
+let heard = { key: '', at: -Infinity };
+function pageDown(e: KeyboardEvent) {
+  // With a dialog open, its own guard has the key.
+  if (topDialog() || (e.key !== 'Enter' && e.key !== ' ')) return;
+  const doubled = e.key === heard.key && performance.now() - heard.at < DOUBLE_PRESS_MS;
+  if (!e.repeat && !doubled) {
+    document.removeEventListener('keydown', pageDown);
+    document.removeEventListener('keyup', pageUp);
+    return;
+  }
+  if (!(e.target instanceof Element && e.target.closest('button, a'))) return;
+  e.preventDefault();
+  heard = { key: e.key, at: performance.now() };
+  if (e.key === ' ') spaceHeldBack = true;
+}
+// Firefox again: a Space held back mustn't click on its release.
+function pageUp(e: KeyboardEvent) {
+  if (e.key !== ' ' || !spaceHeldBack) return;
+  e.preventDefault();
+  spaceHeldBack = false;
+}
 
 /**
  * The dialog on top: the last in the page, where celebrations come (App.tsx). One painted over a
@@ -27,8 +60,10 @@ const topDialog = () => [...document.querySelectorAll(MODAL)].at(-1);
  * or behind the overlay (review, 2026-11-15). With two open, only the one on top takes and holds
  * the focus. Focus that falls out of it goes back to where it was inside, or to the dialog itself
  * if that is gone or disabled: Escape is still heard, and Enter presses nothing. A held or doubled
- * Enter or Space presses nothing either (#1194): a level-up over a rank card took the rank unseen.
- * After a finger or pen, a field doesn't get the focus back: its keyboard can be tapped away.
+ * Enter or Space presses nothing either (#1194): a level-up over a rank card took the rank unseen,
+ * and what opened a dialog shut it again. After a finger or pen, a field doesn't get the focus
+ * back: its keyboard can be tapped away. Nor does one while words are selected, which focusing it
+ * would clear.
  * Attach the returned ref to the button, inside the `aria-modal` element, or to that element.
  */
 export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
@@ -40,19 +75,23 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       const dialog = ref.current?.closest(MODAL);
       return dialog && dialog === topDialog() ? dialog : null;
     };
-    if (onTop()) ref.current?.focus();
+    // One that opens under another starts no time: the player didn't see it come.
+    if (onTop()) {
+      ref.current?.focus();
+      changedAt = performance.now();
+    }
     /** A Space this dialog saw go down, and let through. */
     let spaceDown = false;
     const keepInside = (e: KeyboardEvent) => {
       const dialog = onTop();
       if (!dialog) return;
       if (e.key === 'Enter' || e.key === ' ') {
-        const again = e.repeat || performance.now() - closedAt < DOUBLE_PRESS_MS;
+        heard = { key: e.key, at: performance.now() };
         const press = e.target instanceof Element ? e.target.closest('button, a') : null;
-        const swallow = again && !!press && dialog.contains(press);
+        const swallow = again(e) && !!press && dialog.contains(press);
         if (swallow) {
           e.preventDefault();
-          closedAt = performance.now();
+          changedAt = performance.now();
         }
         if (e.key === ' ' && !e.repeat) spaceDown = !swallow;
       }
@@ -72,6 +111,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     // Firefox has clicked on a Space’s keyup even when its keydown was cancelled.
     const spaceUp = (e: KeyboardEvent) => {
       if (e.key !== ' ') return;
+      heard = { key: ' ', at: performance.now() }; // Space presses on its release
       const button = e.target instanceof Element ? e.target.closest('button') : null;
       if (!spaceDown && button && onTop()?.contains(button)) e.preventDefault();
       spaceDown = false;
@@ -84,12 +124,15 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     const bringBack = () => {
       const dialog = ref.current?.closest<HTMLElement>(MODAL);
       const to = held ?? ref.current;
-      // The dialog takes the focus for a button that is gone (“Remove”) or disabled (“Save”), and
-      // for a field a finger or pen tapped away from, so its keyboard stays away.
+      // The dialog takes the focus for a button that is gone (“Remove”) or disabled (“Save”), for a
+      // field a finger or pen tapped away from, so its keyboard stays away, and for a field while
+      // words are selected, so they stay.
       if (
         dialog &&
         to &&
-        (!to.isConnected || to.matches(':disabled') || (touch && to.matches('input, textarea')))
+        (!to.isConnected ||
+          to.matches(':disabled') ||
+          (to.matches(TYPED) && (touch || getSelection()?.isCollapsed === false)))
       ) {
         if (!dialog.hasAttribute('tabindex')) {
           dialog.tabIndex = -1;
@@ -115,10 +158,8 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     // or a click where nothing takes focus. Escape would no longer be heard.
     const fallen = () => {
       const dialog = onTop();
-      // The body, or the backdrop around the dialog. Not a field over selected words: focusing
-      // it would clear them.
-      if (!dialog || !document.activeElement?.contains(dialog)) return;
-      if (getSelection()?.isCollapsed !== false || !held?.matches('input, textarea')) bringBack();
+      // The body, or the backdrop around the dialog.
+      if (dialog && document.activeElement?.contains(dialog)) bringBack();
     };
     const press = (e: PointerEvent) => {
       pointerDown = true;
@@ -153,7 +194,10 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       document.removeEventListener('pointerup', release, true);
       document.removeEventListener('pointercancel', release, true);
       changed.disconnect();
-      closedAt = performance.now();
+      changedAt = performance.now();
+      // Added once however many close: the same functions.
+      document.addEventListener('keydown', pageDown);
+      document.addEventListener('keyup', pageUp);
       // The button that opened it may be gone with what it did (a chest opened, a round over):
       // then the page's title, where a new page's focus starts too.
       if (before?.isConnected && before !== document.body) before.focus();

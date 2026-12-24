@@ -328,6 +328,7 @@ test('closing a celebration from the keyboard puts focus back where it was (revi
     .getByRole('dialog', { name: '3 days' })
     .getByRole('button', { name: 'Continue' });
   await expect(onward).toBeFocused();
+  await page.waitForTimeout(400); // in a dialog’s first moment a key presses nothing (#1194)
   // Tab stays inside the dialog: the page behind it can't take focus while it's open.
   await page.keyboard.press('Tab');
   await expect(onward).toBeFocused();

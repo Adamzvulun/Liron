@@ -46,6 +46,7 @@ async function levelUpOverRank(page: Page) {
   const rank = page.getByRole('dialog', { name: 'Guest' });
   await expect(rank).toBeVisible();
   await expect(up.getByRole('button', { name: 'Continue' })).toBeFocused();
+  await settle(page); // past the moment after it opened, when a key presses nothing
   const before = saves;
   return { up, rank, taken: () => saves - before };
 }
@@ -53,23 +54,31 @@ async function levelUpOverRank(page: Page) {
 /** Long enough for a save that had been sent to be counted. */
 const settle = (page: Page) => page.waitForTimeout(500);
 
+/** Notes whether each Space’s release was cancelled: Firefox may press on it. */
+const spaceReleases = (page: Page) =>
+  page.evaluate(() => {
+    const ups: boolean[] = [];
+    Object.assign(window, { ups });
+    addEventListener('keyup', (e) => e.key === ' ' && ups.push(e.defaultPrevented));
+  });
+const released = (page: Page) => page.evaluate(() => (window as unknown as { ups: boolean[] }).ups);
+
+/** Enter held past the double-press time, with its repeats. */
+async function holdEnter(page: Page) {
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter'); // the key repeats while held
+  await settle(page); // still the same press
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+}
+
 for (const how of ['held Enter', 'doubled Enter', 'doubled Space'] as const) {
   test(`a ${how} on a level-up leaves the rank card waiting`, async ({ page }) => {
     test.setTimeout(60_000);
     const { up, rank, taken } = await levelUpOverRank(page);
-    // Whether each Space’s release was cancelled: Firefox may press on it.
-    await page.evaluate(() => {
-      const ups: boolean[] = [];
-      Object.assign(window, { ups });
-      addEventListener('keyup', (e) => e.key === ' ' && ups.push(e.defaultPrevented));
-    });
-    if (how === 'held Enter') {
-      await page.keyboard.down('Enter');
-      await page.keyboard.down('Enter'); // the key repeats while held
-      await page.waitForTimeout(600); // past the double-press window: still the same press
-      await page.keyboard.down('Enter');
-      await page.keyboard.up('Enter');
-    } else {
+    await spaceReleases(page);
+    if (how === 'held Enter') await holdEnter(page);
+    else {
       const key = how === 'doubled Enter' ? 'Enter' : 'Space';
       await page.keyboard.press(key);
       await page.keyboard.press(key);
@@ -77,11 +86,7 @@ for (const how of ['held Enter', 'doubled Enter', 'doubled Space'] as const) {
     await expect(up).toHaveCount(0);
     await settle(page);
     expect(taken()).toBe(0);
-    if (how === 'doubled Space')
-      expect(await page.evaluate(() => (window as unknown as { ups: boolean[] }).ups)).toEqual([
-        false,
-        true,
-      ]);
+    if (how === 'doubled Space') expect(await released(page)).toEqual([false, true]);
     const take = rank.getByRole('button', { name: 'Take the rank' });
     await expect(take).toBeFocused();
     // A press of its own takes it.
@@ -174,6 +179,7 @@ async function fellowshipPanel(page: Page) {
   await page.goto('/house#fellowship');
   const panel = page.getByRole('dialog', { name: 'Fellowship' });
   await expect(panel.getByRole('button', { name: 'Back to the room' })).toBeFocused();
+  await settle(page); // past the moment after it opened, when a key presses nothing
   return panel;
 }
 
@@ -197,22 +203,6 @@ test('a tap on a room panel’s words leaves its field, and Tab and Escape still
   await expect(panel).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
-});
-
-test('words dragged over while a field is in use stay selected', async ({ page }) => {
-  const dialog = await deleteWindow(page);
-  await dialog.getByLabel('Type DELETE to confirm').fill('DEL');
-  const words = dialog.getByText('It is final.');
-  // Still: the panel pops in.
-  await dialog.evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished)));
-  const box = await words.boundingBox();
-  if (!box) throw new Error('no words');
-  await page.mouse.move(box.x + 2, box.y + 4);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width - 2, box.y + box.height - 4, { steps: 5 });
-  await page.mouse.up();
-  await settle(page);
-  expect(await page.evaluate(() => getSelection()?.toString())).toContain('final');
 });
 
 test('a doubled Enter on “Make a new code” leaves the panel open', async ({ page }) => {
@@ -245,6 +235,41 @@ test('after “Make a new code”, a later Enter keeps the question, and Tab sho
   ).toBe(true);
 });
 
+/** Windows with a field, and words above it. */
+const WORDY = {
+  'the delete window': async (page: Page) => {
+    const panel = await deleteWindow(page);
+    const field = panel.getByLabel('Type DELETE to confirm');
+    return { panel, field, words: panel.getByText('It is final.') };
+  },
+  'a room’s panel': async (page: Page) => {
+    const panel = await fellowshipPanel(page);
+    const field = panel.getByLabel('Add a friend');
+    return { panel, field, words: panel.getByText('Type the 8-letter code a friend gave you.') };
+  },
+};
+
+for (const [name, open] of Object.entries(WORDY)) {
+  test(`words dragged over in ${name} stay selected, and Escape closes`, async ({ page }) => {
+    const { panel, field, words } = await open(page);
+    await field.fill('DEL');
+    // Still: the panel pops in.
+    await panel.evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished)));
+    const box = await words.boundingBox();
+    if (!box) throw new Error('no words');
+    await page.mouse.move(box.x + 2, box.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width - 2, box.y + box.height - 4, { steps: 5 });
+    await page.mouse.up();
+    await settle(page);
+    // The dialog holds the focus: the field would clear the selection, the page hears no Escape.
+    await expect(panel).toBeFocused();
+    expect(await page.evaluate(() => getSelection()?.toString())).not.toBe('');
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+  });
+}
+
 /** A panel over the room after pressing a button that then stays disabled. */
 const SPENT = {
   'Send a request': async (page: Page) => {
@@ -260,6 +285,8 @@ async function wardrobe(page: Page) {
   await signedIn(page);
   await page.goto('/house#wardrobe');
   const panel = page.getByRole('dialog');
+  await expect(panel.getByRole('button', { name: 'Back to the room' })).toBeFocused();
+  await settle(page);
   await panel.locator('label', { hasText: 'Curls' }).click();
   return { panel, words: panel.getByRole('heading').first() };
 }
@@ -345,4 +372,133 @@ test('words that change while the mouse is held don’t take the focus', async (
   await expect(word).not.toBeFocused();
   await page.mouse.up();
   await expect(word).toBeFocused();
+});
+
+/** What opens a dialog, and that dialog's main button. */
+const OPENERS = {
+  'the road book': async (page: Page) => {
+    await signedIn(page, [], [], { unlocked: 6, runs: 3 });
+    await page.goto('/signal-tower');
+    await page.getByRole('button', { name: /^Chapter 1: / }).click();
+    await settle(page); // the chapter’s panel has only just opened
+    const book = page.getByRole('dialog', { name: /the road so far$/ });
+    return {
+      opener: page.getByRole('button', { name: /· the road so far$/ }),
+      dialog: book,
+      go: book.getByRole('button', { name: 'Close' }),
+    };
+  },
+  '“5 minutes a day”': async (page: Page) => {
+    await signedIn(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Daily goal/ }).click();
+    const reached = page.getByRole('dialog', { name: '3 days' });
+    return {
+      opener: page.getByRole('button', { name: '5 minutes a day', exact: true }),
+      dialog: reached,
+      go: reached.getByRole('button', { name: 'Continue' }),
+    };
+  },
+};
+
+for (const [name, at] of Object.entries(OPENERS)) {
+  test(`a doubled Enter on ${name} leaves what it opened open`, async ({ page }) => {
+    const { opener, dialog, go } = await at(page);
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    await expect(go).toBeFocused();
+    await page.keyboard.press('Enter');
+    await settle(page);
+    await expect(dialog).toBeVisible();
+    // A press of its own closes it.
+    await page.keyboard.press('Enter');
+    await expect(dialog).toHaveCount(0);
+  });
+}
+
+test('a held or doubled press on a panel’s Close doesn’t open it again', async ({ page }) => {
+  await signedIn(page, [], [], { unlocked: 6, runs: 3 });
+  await page.goto('/signal-tower');
+  const opener = page.getByRole('button', { name: /^Chapter 1: / });
+  const panel = page.getByRole('dialog', { name: 'Chapter 1: Embers' });
+  const open = async () => {
+    await settle(page);
+    // One plain press works at once.
+    await page.keyboard.press('Enter');
+    await expect(panel.getByRole('button', { name: 'Close' })).toBeFocused();
+    await settle(page);
+  };
+  await spaceReleases(page);
+  await opener.focus();
+
+  await open();
+  await holdEnter(page);
+  await expect(panel).toHaveCount(0);
+  await expect(opener).toBeFocused();
+
+  for (const key of ['Enter', 'Space']) {
+    await open();
+    await page.keyboard.press(key);
+    await page.keyboard.press(key);
+    await expect(panel).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  }
+  expect(await released(page)).toEqual([false, true]);
+
+  // The delete window too: its opener is on the page behind.
+  await page.getByRole('link', { name: '← Square' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  const remove = page.getByRole('button', { name: 'Delete my account' });
+  const keep = page.getByRole('dialog', { name: 'Delete your account?' });
+  await remove.focus();
+  await settle(page);
+  await page.keyboard.press('Enter');
+  await keep.getByRole('button', { name: 'Keep my account' }).focus();
+  await settle(page);
+  await holdEnter(page);
+  await expect(keep).toHaveCount(0);
+  await expect(remove).toBeFocused();
+});
+
+test('after a tap, a title chosen by key keeps the focus and its ring', async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, 'a finger: the phone project');
+  await signedIn(page, [], [], null, [], { earned: ['overspeed'] });
+  await page.goto('/house#trophies');
+  const panel = page.getByRole('dialog');
+  const title = panel.getByRole('radio', { name: 'the Quick-Eared' });
+  await expect(title).toBeEnabled();
+  await settle(page); // a room panel takes no finger just as it opens
+  await panel.getByText('Your title', { exact: true }).tap();
+  // By key from here: Tab to the titles, an arrow chooses one, which disables them while saving.
+  await page.keyboard.press('Tab'); // from the panel itself: the way back comes first
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('radio', { name: 'Your level’s title' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(title).toBeChecked();
+  await expect(title).toBeEnabled();
+  await expect(title).toBeFocused();
+  expect(await title.evaluate((e) => e.matches(':focus-visible'))).toBe(true);
+});
+
+test('after a click on its words, the Keeper’s room still hears Escape and Tab', async ({
+  page,
+}) => {
+  await signedIn(page);
+  for (const rpc of ['is_admin', 'admin_listed'])
+    await page.route(`**/rest/v1/rpc/${rpc}`, (route) => route.fulfill({ json: true }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Keeper’s room' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Keeper’s room' });
+  const title = sheet.getByRole('heading', { name: 'Keeper’s room' });
+  for (const key of ['Tab', 'Shift+Tab']) {
+    await title.click();
+    await page.keyboard.press(key);
+    await expect(sheet.locator(':focus')).toHaveCount(1);
+  }
+  await title.click();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
 });
