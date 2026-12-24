@@ -39,13 +39,13 @@ test.describe('places in the city (#25)', () => {
   }) => {
     await signedIn(page);
     // Each place's view loads on its own (#137): wait for it before walking out.
-    for (const [path, ready] of [
-      ['/house', 'In this room'],
-      ['/market', 'Market'],
-      ['/notice-board', 'Chests'],
+    for (const [path, role, ready] of [
+      ['/house', 'button', 'In this room'],
+      ['/market', 'heading', 'Market'],
+      ['/notice-board', 'heading', 'Chests'],
     ] as const) {
       await page.goto(path);
-      await page.getByRole('heading', { name: ready, exact: true }).first().waitFor();
+      await page.getByRole(role, { name: ready, exact: true }).first().waitFor();
       await page.getByRole('link', { name: 'Back to the square' }).click();
       await expect(page.getByRole('link', { name: /^Caravanserai: / })).toBeVisible();
       await expect(page.getByText('Something went wrong')).toHaveCount(0);

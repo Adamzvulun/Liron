@@ -106,7 +106,7 @@ test('a phone on its side keeps today’s camera', async ({ page, isMobile }) =>
   await expect.poll(async () => (await view(page)).h).toBe(1000);
 });
 
-test('there is no layer for the room, and the way back leads to the house', async ({ page }) => {
+test('there is no layer for the room, and the way back leads to the square', async ({ page }) => {
   await open(page);
   // The room is all in first: the loading words leaving between evaluateAll’s two steps (find,
   // then read) read as blank styles, and were counted as a layer.
@@ -122,7 +122,6 @@ test('there is no layer for the room, and the way back leads to the house', asyn
     ),
   ).toEqual([]);
   await page.getByRole('link', { name: '← Back to the square' }).click();
-  await expect(page).toHaveURL(/\/house$/);
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -152,7 +151,7 @@ for (const part of ['walls', 'floor']) {
     await expect(scene(page).locator('> image').nth(2)).toHaveAttribute('visibility', 'hidden');
     await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
     await page.getByRole('link', { name: '← Back to the square' }).click();
-    await expect(page).toHaveURL(/\/house$/);
+    await expect(page).toHaveURL(/\/$/);
   });
 }
 

@@ -569,7 +569,7 @@ const FAILURES = [
   },
   {
     what: 'a room that can’t be read',
-    says: 'couldn’t be read',
+    says: 'couldn’t be loaded',
     // Its read fails with the room’s, and says nothing under this line: no more is to come.
     last: (page: Page) => page.getByRole('alert'),
     fail: (page: Page) =>
