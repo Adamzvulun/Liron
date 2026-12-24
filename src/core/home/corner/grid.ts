@@ -14,7 +14,7 @@ export interface Grid {
   cols: number;
   rows: number;
 }
-/** Each room's squares here. Today's view keeps content's smaller ones (`ROOMS`) until #1029. */
+/** Each room's squares: `ROOMS`' own, as numbers, so this loads without home.json (#991). */
 export const GRIDS: Readonly<Record<RoomId, Grid>> = {
   home: { cols: COLS, rows: ROWS },
   roof: { cols: COLS, rows: ROWS },

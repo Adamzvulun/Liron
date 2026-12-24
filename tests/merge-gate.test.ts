@@ -589,10 +589,20 @@ describe('merge gate', () => {
             start_line: 3,
             title: 'every picture is small',
           },
+          // One with no title, as `::error file=…::message` makes: empty or null.
+          ...['', null].map((title, i) => ({
+            annotation_level: 'failure',
+            path: 'scripts/first-load.ts',
+            start_line: i + 1,
+            title,
+            message: `over by ${i + 1} kB`,
+          })),
         ] as unknown as object);
         const said = merge();
         expect(said).toContain('NOT MERGED: dev and #1 disagree');
         expect(said).toContain('  tests/rule.test.ts:3 every picture is small\n');
+        expect(said).toContain('  scripts/first-load.ts:1 over by 1 kB\n');
+        expect(said).toContain('  scripts/first-load.ts:2 over by 2 kB\n');
         expect(said).not.toContain('exit code 1');
         expect(said).toContain('actions/runs/7');
         expect(merged()).toBe(false);

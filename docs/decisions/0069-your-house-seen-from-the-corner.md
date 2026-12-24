@@ -1,6 +1,6 @@
 # 0069 — Your House seen from the corner, with a figure that walks
 
-- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Being built in `src/core/home/corner/`; its walls and floor show only at `/house?view=corner` (#1015).
+- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Built in `src/core/home/corner/`: the only view of a house, yours or a friend’s (#1029). The old view’s files go in a later pull request (step 3 of #1029).
 - **Date:** 2026-12-21
 - **Look:** [home-v1](../design/home-v1/README.md), pictures and two clips.
 - **Replaces:** the *Perspective* choice and the room's size in [0055](0055-a-walkable-home-drawn-in-the-page.md). Keeps its *Drawing* and *Storing* choices.
@@ -47,3 +47,6 @@ View 2, drawn with a.
 - **Every wearable needs a back view and a three-quarter front**, 49 in all. It is the largest part of the work and can be split by kind.
 - The wardrobe's mirror and friends' cards keep today's front view.
 - Taking it back before release is reverting its PRs. After release, a room using the new squares would not fit the old one, so the wider limits must stay.
+
+## Amendment (2026-12-24, #1029)
+The corner view is the only view, at home and on a visit, and an old `?view=corner` link opens the same. The live link no longer sends a seated friend’s point on a picture: it sends the seat’s square and the way faced (`q`, `f`), and a point from an older tab (`s`) is not gone by. A tab from before stands the friend on their square. A sitter’s own square (`c`) is no longer held to the old 12 × 5 floor, so a tab from before that only knows that floor doesn’t show a friend past it until it is reloaded.
