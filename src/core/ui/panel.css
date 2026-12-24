@@ -179,8 +179,7 @@ h1.panel__title {
    scrolls, or the browser can't tell. The last 9 px hide only blank space. `!important`: it's a
    state, not motion, so reduced motion keeps it. */
 .dialog__foot,
-.firstpage__foot,
-.square-quests__panel::after {
+.firstpage__foot {
   animation: dialog-more linear !important;
   animation-timeline: scroll() !important;
   animation-range: 0 calc(100% - 9px) !important;
@@ -216,8 +215,7 @@ h1.panel__title {
 /* High contrast draws no shadow: a line instead, taking no room. */
 @media (forced-colors: active) {
   .dialog__foot,
-  .firstpage__foot,
-  .square-quests__panel::after {
+  .firstpage__foot {
     border-top: 0 solid CanvasText;
   }
 

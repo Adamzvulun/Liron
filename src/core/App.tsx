@@ -1070,6 +1070,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             compass={compass}
             contracts={state.contracts}
             failed={roadsFailed}
+            loading={read === null}
           />
         )
       }

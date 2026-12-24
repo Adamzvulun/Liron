@@ -903,6 +903,7 @@ for (const [width, height] of [
     await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
     expect(await wood(page)).toBe('none');
     await expect(page.getByText(FAILED)).toHaveCount(0);
+    const before = width === 390 ? undefined : await box(questsButton(page));
     answer();
     await expect(page.locator('.square-next')).toContainText(FAILED);
     expect(await wood(page)).not.toBe('none');
@@ -910,6 +911,11 @@ for (const [width, height] of [
     const again = page.locator('.square-next').getByRole('button', { name: 'Reload' });
     await expect(again).toBeInViewport({ ratio: 1 });
     await thumbSized(again);
+    // A press meant for the quests as the words came doesn't reload.
+    if (before) {
+      const now = await box(again);
+      expect(now.x >= before.right || now.right <= before.x).toBe(true);
+    }
     down = false;
     await again.click();
     await expect(goIn(page)).toBeVisible();
@@ -917,9 +923,64 @@ for (const [width, height] of [
   });
 }
 
-/** The scroll hint of the app’s dialogs (panel.css): a shadow over the edge while more lies below. */
-const hint = (page: Page) =>
-  page.locator('.square-quests__panel').evaluate((el) => getComputedStyle(el, '::after').boxShadow);
+for (const [width, height] of [
+  [667, 320],
+  [740, 300],
+  [1280, 800],
+] as const) {
+  test(`at ${width}x${height} the quests button holds still as the step arrives`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page);
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/subject_progress*', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/');
+    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+    await page.evaluate(() => document.fonts.ready);
+    const before = await box(questsButton(page));
+    answer();
+    await expect(goIn(page)).toBeVisible();
+    const after = await box(questsButton(page));
+    expect(Math.abs(after.x - before.x), 'it moved sideways').toBeLessThanOrEqual(1);
+    expect(Math.abs(after.y - before.y), 'it moved up or down').toBeLessThanOrEqual(1);
+  });
+}
+
+/**
+ * The scroll hint as painted: the contrast of the list’s foot (where its line is) against the
+ * plain board above the fade, read at the left edge, where no words are.
+ */
+async function hint(page: Page) {
+  const b = await box(page.locator('.square-quests__panel'));
+  const png = await page.screenshot({
+    clip: { x: b.x + 9, y: b.y + b.height - 45, width: 1, height: 45 },
+    scale: 'css',
+    animations: 'allow',
+  });
+  return page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const draw = new OffscreenCanvas(1, image.height).getContext(
+      '2d',
+    ) as OffscreenCanvasRenderingContext2D;
+    draw.drawImage(image, 0, 0);
+    const light = (y: number) => {
+      const [r = 0, g = 0, b = 0] = [...draw.getImageData(0, y, 1, 1).data].map((v) => {
+        const c = v / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const foot = Math.max(...[1, 2, 3, 4, 5, 6].map((n) => light(image.height - n)));
+    return (foot + 0.05) / (light(0) + 0.05);
+  }, png.toString('base64'));
+}
 const scrolled = (page: Page) =>
   page.locator('.square-quests__panel').evaluate((el) => el.scrollTop);
 
@@ -937,7 +998,26 @@ test('a short sideways list of quests says it scrolls, and a finger scrolls it',
 }) => {
   test.skip(!onPhone(), 'a finger');
   await shortList(page);
-  await expect.poll(() => hint(page)).not.toBe('none');
+  await expect.poll(() => hint(page), 'a line that shows').toBeGreaterThanOrEqual(3);
+  // With less motion asked for too: the line says there is more, it doesn’t move.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => hint(page), 'with reduced motion').toBeGreaterThanOrEqual(3);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('.square-quests__panel')).toBeVisible();
+  // High contrast: the strip keeps its height, so its line crosses no row higher up.
+  await page.emulateMedia({ forcedColors: 'active' });
+  expect(
+    await page
+      .locator('.square-quests__panel')
+      .evaluate((el) => getComputedStyle(el, '::after').boxSizing),
+  ).toBe('border-box');
+  // The list keeps a ground of its own: the square doesn’t show through it.
+  expect(
+    await page
+      .locator('.square-quests__panel .hud__quests')
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+  ).not.toMatch(/, 0\)$/);
+  await page.emulateMedia({ forcedColors: 'none' });
   const b = await box(page.locator('.square-quests__panel'));
   const cdp = await page.context().newCDPSession(page);
   const x = b.x + b.width / 2;
@@ -957,7 +1037,8 @@ test('a short sideways list of quests says it scrolls, and a finger scrolls it',
   }).toPass();
   expect(await scrolled(page)).toBeGreaterThan(0);
   // At the end there is nothing more to hint at.
-  await expect.poll(() => hint(page)).toBe('none');
+  // Under 3:1: what is left there is the board’s own frame.
+  await expect.poll(() => hint(page), 'gone at the end').toBeLessThan(3);
   await expect(panel(page)).toBeVisible();
 });
 
