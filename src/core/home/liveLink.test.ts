@@ -25,11 +25,15 @@ describe('a visit’s line (task 9.1)', () => {
     expect(visitTopic('a', 'b')).toBe('visit:a:b');
   });
 
-  it('says only whose house, which room, the cell and the seat, and reads it back', () => {
-    const sitting: Standing = { room: 'roof', at: [4, 1], seat: { point: [812.4, 700.6], row: 2 } };
-    expect(said('h', sitting)).toEqual({ h: 'h', r: 'roof', c: [4, 1], s: [812, 701, 2] });
+  it('says only whose house, which room, the cell and the seat’s square, and reads it back', () => {
+    const sitting: Standing = {
+      room: 'roof',
+      at: [4, 1],
+      seat: { square: [3, 1], facing: [0, 1] },
+    };
+    expect(said('h', sitting)).toEqual({ h: 'h', r: 'roof', c: [4, 1], q: [3, 1], f: [0, 1] });
     expect(heardSpot(said('h', AT))).toEqual({ house: 'h', spot: AT });
-    expect(heardSpot(said('h', sitting))?.spot.seat).toEqual({ point: [812, 701], row: 2 });
+    expect(heardSpot(said('h', sitting))).toEqual({ house: 'h', spot: sitting });
   });
 
   it('ignores anything else a friend might send', () => {
@@ -50,45 +54,27 @@ describe('a visit’s line (task 9.1)', () => {
   });
 });
 
-// #1026: the seat's square and facing go beside the point, as `q` and `f`. The corner view reads
-// those and not the point, which is a point of today's picture; today's view reads the point.
-describe('a seat’s square and facing (#1026)', () => {
-  const PLACE = { point: [812, 701] as [number, number], row: 2 };
-  const ON = { square: [3, 4] as [number, number], facing: [0, -1] as [number, number] };
-  const SITTING = { room: 'home', at: [2, 4], seat: { ...PLACE, ...ON } } as Standing;
-  const OLD = { h: 'h', r: 'home', c: [2, 4], s: [812, 701, 2] };
-  const NEW = { ...OLD, q: [3, 4], f: [0, -1] };
+// #1029: the seat is its square and the way faced, as `q` and `f`. A tab from before said a point
+// of its own picture too (`s`), and one older still said only that.
+describe('a seat’s square and facing (#1026, #1029)', () => {
+  const SITTING: Standing = { room: 'home', at: [2, 4], seat: { square: [3, 4], facing: [0, -1] } };
+  const NEW = { h: 'h', r: 'home', c: [2, 4], q: [3, 4], f: [0, -1] };
   const seat = (p: unknown) => heardSpot(p)?.spot.seat;
-  const square = (p: unknown) => (seat(p) as { square?: unknown } | null | undefined)?.square;
 
-  it('says them beside the point, and the new view reads them back', () => {
-    expect(said('h', SITTING)).toEqual(NEW);
-    expect(heardSpot(said('h', SITTING))).toEqual({ house: 'h', spot: SITTING });
+  it('reads the message of seven fields, with a sender and a time and no point', () => {
+    expect(heardSpot({ ...NEW, u: 'b', t: 1 })).toEqual({ house: 'h', spot: SITTING });
   });
 
-  it('is read by today’s parser as the same cell and point', () => {
-    // What a tab from before this change takes from a message: `heardSpot` as it was.
-    const today = (p: unknown) => {
-      const { h, r, c, s } = p as { h: string; r: string; c: number[]; s: number[] };
-      const whole = (n: number | undefined) =>
-        Number.isInteger(n) && Number(n) >= 0 && Number(n) < 64;
-      if (r !== 'home' && r !== 'roof') return null;
-      if (c.length !== 2 || !c.every(whole)) return null;
-      if (s.length !== 3 || !s.slice(0, 2).every(Number.isFinite) || !whole(s[2])) return null;
-      return { house: h, room: r, at: c, point: [s[0], s[1]], row: s[2] };
-    };
-    const message = said('h', SITTING);
-    expect(message).toEqual(NEW);
-    expect(today(message)).toEqual({ house: 'h', room: 'home', at: [2, 4], ...PLACE });
-  });
-
-  it('takes an old tab’s message as a point with no square', () => {
-    expect(seat(NEW)).toEqual({ ...PLACE, ...ON });
-    expect(heardSpot(OLD)).toEqual({ house: 'h', spot: { room: 'home', at: [2, 4], seat: PLACE } });
+  it('takes an older tab’s message by its square, whatever its point says', () => {
+    expect(seat({ ...NEW, s: [812, 701, 2] })).toEqual(SITTING.seat);
+    expect(heardSpot({ h: 'h', r: 'home', c: [2, 4], s: [812, 701, 2] })).toEqual({
+      house: 'h',
+      spot: { room: 'home', at: [2, 4], seat: null },
+    });
   });
 
   it('never takes nonsense for a square or a facing', () => {
-    expect(square(NEW)).toEqual([3, 4]);
+    expect(seat(NEW)).toEqual(SITTING.seat);
     for (const bad of [
       { q: 'here' },
       { q: [3] },
@@ -103,14 +89,16 @@ describe('a seat’s square and facing (#1026)', () => {
       { f: [2, 0] },
       { f: [0] },
     ]) {
-      expect(square({ ...NEW, ...bad }), JSON.stringify(bad)).toBeUndefined();
+      expect(seat({ ...NEW, ...bad }), JSON.stringify(bad)).toBeNull();
     }
   });
 
-  it('drops a square outside the room', () => {
-    expect(square({ ...NEW, q: [17, 12] })).toEqual([17, 12]);
-    expect(square({ ...NEW, q: [18, 0] })).toBeUndefined();
-    expect(square({ ...NEW, q: [0, 13] })).toBeUndefined();
+  it('is checked against the room’s 18 × 13: past it, they stand', () => {
+    for (const r of ['home', 'roof']) {
+      expect(seat({ ...NEW, r, q: [17, 12] })).not.toBeNull();
+      expect(seat({ ...NEW, r, q: [18, 0] })).toBeNull();
+      expect(seat({ ...NEW, r, q: [0, 13] })).toBeNull();
+    }
   });
 });
 
@@ -769,22 +757,6 @@ it('makes no channel for a house left while the live part was loading (#1063)', 
   arrive({ setAuth: async () => {}, channel });
   await new Promise((done) => setTimeout(done));
   expect(channel).not.toHaveBeenCalled();
-});
-
-describe('a seat’s square on the roof (#1027)', () => {
-  const on = (room: 'home' | 'roof', square: [number, number]) =>
-    heardSpot(
-      said('h', { room, at: [1, 1], seat: { point: [1, 1], row: 1, square, facing: [0, 1] } }),
-    )?.spot.seat;
-
-  it('is checked against the roof’s 18 × 13: past it, only the square and facing go', () => {
-    expect(on('roof', [17, 12])?.square).toEqual([17, 12]);
-    for (const past of [
-      [18, 2],
-      [3, 13],
-    ] as [number, number][])
-      expect(on('roof', past)).toEqual({ point: [1, 1], row: 1 });
-  });
 });
 
 it('joins no visit as another account than the page’s (#1146)', async () => {

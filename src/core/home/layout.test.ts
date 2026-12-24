@@ -4,6 +4,7 @@ import {
   parseLayout,
   refusalText,
   ROOM,
+  ROOMS,
   STARTER,
   STARTER_PIECES,
   standCells,
@@ -15,6 +16,7 @@ import {
   ROOF_STARTER,
   type PieceDef,
 } from './layout.ts';
+import { GRIDS } from './corner/grid.ts';
 import { BAD, EXTRA, GOOD, ROOF_BAD, ROOF_GOOD } from './layouts.fixture.ts';
 import { cellKey, findPath, reachable } from './path.ts';
 
@@ -34,8 +36,12 @@ describe('the starter room (the-home.md §3)', () => {
       expect(STARTER_PIECES.filter((d) => d.does === does)).toHaveLength(1);
   });
 
-  it('is a 12 × 5 floor with 6 wall slots and the door on the floor', () => {
-    expect([ROOM.cols, ROOM.rows, ROOM.slots.length]).toEqual([12, 5, 6]);
+  it('is an 18 × 13 floor with 6 wall slots and the door on the floor', () => {
+    expect([ROOM.cols, ROOM.rows, ROOM.slots.length]).toEqual([18, 13, 6]);
+    // grid.ts keeps its own numbers, to load without home.json (#991).
+    expect([GRIDS.home, GRIDS.roof]).toEqual(
+      [ROOMS.home, ROOMS.roof].map(({ cols, rows }) => ({ cols, rows })),
+    );
     const [x, y] = ROOM.door;
     expect(x < ROOM.cols && y < ROOM.rows).toBe(true);
   });
@@ -75,7 +81,7 @@ describe('checkLayout (the-home.md §6, R6)', () => {
       ...ROOM,
       slots: [
         ...ROOM.slots,
-        ...many.map((_, i) => ({ slot: 10 + i, zone: 'left' as const, x: 0, cols: [] })),
+        ...many.map((_, i) => ({ slot: 10 + i, wall: 'left' as const, square: i })),
       ],
     };
     const layout = {
@@ -115,8 +121,8 @@ describe('walking (the-home.md §4, path.ts)', () => {
 
   it('finds the shortest way around the pieces', () => {
     const path = findPath(open, ROOM.door, [11, 4]);
-    // Along the front, then up and round the chest in the corner.
-    expect(path).toHaveLength(15);
+    // Along the front, stepping round the chest.
+    expect(path).toHaveLength(13);
     expect(path?.at(-1)).toEqual([11, 4]);
     for (const [x, y] of path ?? []) expect(open(x, y)).toBe(true);
   });
@@ -130,7 +136,7 @@ describe('walking (the-home.md §4, path.ts)', () => {
   it('gives no way to a covered cell, and none out of a closed corner', () => {
     expect(findPath(open, ROOM.door, [0, 0])).toBeNull();
     const shut = (x: number, y: number) =>
-      open(x, y) && !(x === 1 && y === 4) && !(x === 0 && y === 3);
+      open(x, y) && !(x === 1 && y === 4) && !(x === 0 && (y === 3 || y === 5));
     expect(findPath(shut, ROOM.door, [5, 4])).toBeNull();
     expect(reachable(shut, ROOM.door).size).toBe(1);
   });
@@ -153,9 +159,9 @@ describe('walking (the-home.md §4, path.ts)', () => {
       STARTER.pieces.find((p) => p.id === 'home:lantern'),
       'lantern',
     );
-    // The bed stands under the lantern, so you reach up from the foot of the bed.
+    // The bed stands under the lantern, so you reach it from past the bed, straight out.
     expect(standCells(lantern, must(owned.get('home:lantern'), 'lantern'), ROOM, blocked)).toEqual([
-      [1, 4],
+      [3, 1],
     ]);
   });
 
@@ -189,12 +195,12 @@ describe('the home in the progress store (task 7.3)', () => {
 describe('byTheWindow (the-home.md §8)', () => {
   it('stands a host under the window, in the starter room', () => {
     const blocked = blockedCells(STARTER, owned);
-    expect(byTheWindow((x, y) => !blocked.has(cellKey([x, y])))).toEqual([5, 0]);
+    expect(byTheWindow((x, y) => !blocked.has(cellKey([x, y])))).toEqual([7, 0]);
   });
 
   it('steps aside, then forward, when the cells under the window are taken', () => {
-    expect(byTheWindow((x, y) => y > 0 || (x !== 5 && x !== 6))).toEqual([4, 0]);
-    expect(byTheWindow((_, y) => y > 1)).toEqual([5, 2]);
+    expect(byTheWindow((x, y) => y > 0 || (x !== 8 && x !== 9))).toEqual([7, 0]);
+    expect(byTheWindow((_, y) => y > 1)).toEqual([8, 2]);
   });
 });
 

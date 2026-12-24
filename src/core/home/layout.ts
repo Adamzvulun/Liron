@@ -40,11 +40,10 @@ export interface Room {
   door: Cell;
   caps: { floor: number; wall: number };
   /**
-   * The back wall's slots, either side of the window (`zone`), where they hang (`x`, on the
-   * 1920 × 1080 stage), and the floor columns below them: you use what hangs there from the
-   * first free cell of a column, walking out from the wall.
+   * The wall places: which wall each is on, and its square along it (the row on the left wall,
+   * the column on the right). You use what hangs there from the first free square straight out.
    */
-  slots: { slot: number; zone: 'left' | 'right'; x: number; cols: number[] }[];
+  slots: { slot: number; wall: 'left' | 'right'; square: number }[];
   wallpapers: string[];
   floors: string[];
 }
@@ -171,7 +170,7 @@ export function slotsOf(p: { slot: number }, def: PieceDef, room: Room): Room['s
   const out: Room['slots'] = [];
   for (let i = 0; i < def.size[0]; i++) {
     const s = room.slots.find((t) => t.slot === p.slot + i);
-    if (!s || s.zone !== first.zone) return null;
+    if (!s || s.wall !== first.wall) return null;
     out.push(s);
   }
   return out;
@@ -192,9 +191,9 @@ export function blockedCells(
 }
 
 /**
- * The cells you can stand on to use a piece: the free cells beside a floor piece, or the first
- * free cell of each column below what hangs on the wall. In order of preference: in front first (toward the viewer), then the sides,
- * then behind.
+ * The cells you can stand on to use a piece: the free cells beside a floor piece, in front first
+ * (toward the viewer), then the sides, then behind; or the first free cell straight out from each
+ * wall place a wall piece covers.
  */
 export function standCells(
   p: Placed,
@@ -206,14 +205,16 @@ export function standCells(
     x >= 0 && y >= 0 && x < room.cols && y < room.rows && !blocked.has(cellKey([x, y]));
   if (!isFloor(p)) {
     const out: Cell[] = [];
-    for (const slot of slotsOf(p, def, room) ?? [])
-      for (const x of slot.cols) {
-        for (let y = 0; y < room.rows; y++)
-          if (free([x, y])) {
-            out.push([x, y]);
-            break;
-          }
+    for (const { wall, square } of slotsOf(p, def, room) ?? []) {
+      const left = wall === 'left';
+      for (let far = 0; far < (left ? room.cols : room.rows); far++) {
+        const cell: Cell = left ? [far, square] : [square, far];
+        if (free(cell)) {
+          out.push(cell);
+          break;
+        }
       }
+    }
     return out;
   }
   const own = new Set(cellsOf(p, def).map(cellKey));
@@ -242,7 +243,6 @@ export function checkLayout(
   room: Room = ROOM,
   styles: { wallpapers: readonly string[]; floors: readonly string[] } = room,
   elsewhere: ReadonlySet<string> = new Set(),
-  stands: typeof standCells = standCells,
 ): Refusal | null {
   if (!styles.wallpapers.includes(layout.wallpaper) || !styles.floors.includes(layout.floor))
     return { why: 'style' };
@@ -285,8 +285,7 @@ export function checkLayout(
   }
   if (floor > room.caps.floor) return { why: 'too-many', place: 'floor' };
   if (wall > room.caps.wall) return { why: 'too-many', place: 'wall' };
-  // By its wall places, as the corner view's roof is a copy of ROOF with a bigger floor.
-  for (const does of room.slots === ROOF.slots ? [] : PANELS)
+  for (const does of room === ROOF ? [] : PANELS)
     if (!layout.pieces.some((p) => owned.get(p.id)?.does === does))
       return { why: 'panel-missing', does };
 
@@ -297,7 +296,7 @@ export function checkLayout(
   for (const p of layout.pieces) {
     const def = owned.get(p.id);
     if (!def || def.does === 'look' || def.place === 'rug') continue;
-    if (!stands(p, def, room, covered).some((c) => reach.has(cellKey(c))))
+    if (!standCells(p, def, room, covered).some((c) => reach.has(cellKey(c))))
       return { why: 'cut-off', id: p.id };
   }
   return null;

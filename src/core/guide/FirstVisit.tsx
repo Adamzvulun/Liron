@@ -32,8 +32,13 @@ export function FirstVisit({
     if (!showing || !guide) return;
     const close = (e: Event) => {
       if (e.target instanceof Node && card.current?.contains(e.target)) return;
-      setClosed(true);
-      guide.mark(id);
+      document.removeEventListener('click', close, true);
+      // After the action has had its click: the card gone at once would move what is under the
+      // pointer before it is read (a tap on the corner room's floor).
+      setTimeout(() => {
+        setClosed(true);
+        guide.mark(id);
+      });
     };
     // Capture, so the first action closes the card even if it stops the click going further.
     document.addEventListener('click', close, true);

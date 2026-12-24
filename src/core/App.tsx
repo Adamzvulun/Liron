@@ -27,7 +27,7 @@ import type { Rounds } from './fellowship/Arena.tsx';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
 import { Link } from './Link.tsx';
-import { navigate, usePath, useSearch } from './router.ts';
+import { navigate, usePath } from './router.ts';
 import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
@@ -127,9 +127,7 @@ const Fellowship = lazy(() => views().then((m) => ({ default: m.Fellowship })));
 const FriendHouse = lazy(() => views().then((m) => ({ default: m.FriendHouse })));
 const PartyFeed = lazy(() => views().then((m) => ({ default: m.PartyFeed })));
 const ChestShelf = lazy(() => views().then((m) => ({ default: m.ChestShelf })));
-const HouseBackdrop = lazy(() => views().then((m) => ({ default: m.HouseBackdrop })));
 const CornerHouse = lazy(() => views().then((m) => ({ default: m.CornerHouse })));
-const HouseRoom = lazy(() => views().then((m) => ({ default: m.HouseRoom })));
 const MarketBackdrop = lazy(() => views().then((m) => ({ default: m.MarketBackdrop })));
 const BoardBackdrop = lazy(() => views().then((m) => ({ default: m.BoardBackdrop })));
 const TogetherQuest = lazy(() => views().then((m) => ({ default: m.TogetherQuest })));
@@ -221,7 +219,9 @@ const readGifts = together ? () => together.gifts() : undefined;
  * Your House's saved rooms; null, as for a player who never decorated (and a roof never opened),
  * without a store.
  */
-const readHome = (where: RoomId) => mine?.home(where) ?? Promise.resolve(null);
+const readHome = (where: RoomId) => saving.then(() => mine?.home(where) ?? null);
+/** Saves still on their way: a room is read after them, or one you left and came back to is old. */
+let saving: Promise<unknown> = Promise.resolve();
 const readHeld = () => store?.homeHeld() ?? Promise.resolve([]);
 /** What may be placed in a room: what is owned, and the keeper's samples when they are on. */
 const forRooms = ({ owned, sample }: { owned: string[]; sample?: { home: string[] } }) =>
@@ -230,8 +230,11 @@ const forRooms = ({ owned, sample }: { owned: string[]; sample?: { home: string[
 const marksFor = ({ owned, sample }: { owned: string[]; sample?: { home: string[] } }) =>
   sample?.home.filter((id) => !owned.includes(id));
 const readNotes = fellowship ? () => fellowship.notes() : undefined;
-const saveHome = (layout: Layout, where: RoomId) =>
-  mine ? mine.saveHome(layout, where) : Promise.reject(new Error('not signed in'));
+const saveHome = (layout: Layout, where: RoomId) => {
+  const sent = mine ? mine.saveHome(layout, where) : Promise.reject(new Error('not signed in'));
+  saving = Promise.allSettled([saving, sent]);
+  return sent;
+};
 
 const sharing = fellowship
   ? {
@@ -467,7 +470,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     [userId, myName],
   );
   const path = usePath();
-  const query = useSearch();
   // Asked once a session (ADR 0067); /admin opens the sheet for a listed account only.
   const listed = useAdminListed(supabase);
   const [keeperOpened, setKeeperOpened] = useState(false);
@@ -761,7 +763,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
               id={visiting}
               source={fellowship}
               look={state.profile?.avatar}
-              backdrop={<HouseBackdrop />}
               live={live}
             />
           </Suspense>
@@ -844,44 +845,52 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       />
     ),
   });
-  // Your House from the corner (#1015), until it takes the house's place (#1029).
-  // While the profile is on its way it waits, so the old house isn't shown first; if the records
-  // can't be read, the old house says so.
-  if (
-    place === 'house' &&
-    (state.profile || !state.error) &&
-    new URLSearchParams(query).get('view') === 'corner'
-  ) {
-    const opening = (of: 'code' | 'answer') => (
-      <PlaceWait key={of} of={of} className="place__loading">
-        Opening the doors…
-      </PlaceWait>
-    );
+  const unreadRecords = (className: string) => (
+    <p className={className} role="alert">
+      Your records couldn’t be read. Check your connection. <Reload />
+    </p>
+  );
+  // Your House, seen from the corner (#1015). Until the records are in, and if they can't be read
+  // at all, the place screen below stands: it has the heading and the way back.
+  if (place === 'house' && state.profile) {
     return (
       <>
-        <PlaceBoundary key="corner">
-          <Suspense fallback={opening('code')}>
-            {state.profile ? (
-              <GuideContext.Provider value={memory}>
-                <CornerHouse
-                  gems={state.wallet?.gems ?? null}
-                  onOpenRoof={store ? openRoof : undefined}
-                  live={live}
-                  company={company}
-                  onLoad={readRoom}
-                  look={state.profile.avatar}
-                  panels={housePanels(state.profile)}
-                  owned={forRooms(state.profile)}
-                  samples={marksFor(state.profile)}
-                  onHeld={readHeld}
-                  onNotes={readNotes}
-                  onTrophies={player.loadAchievements}
-                  trophies={state.achievements?.achievements.some((a) => a.earnedAt !== null)}
-                />
-              </GuideContext.Provider>
-            ) : (
-              opening('answer')
-            )}
+        <PlaceBoundary key="house">
+          <Suspense
+            fallback={
+              <PlaceWait of="code" className="place__loading">
+                Opening the doors…
+              </PlaceWait>
+            }
+          >
+            <GuideContext.Provider value={memory}>
+              <CornerHouse
+                onSave={saveHome}
+                notice={
+                  <>
+                    {state.error && unreadRecords('place__loading corner__failed')}
+                    <QuietBoundary>
+                      <Suspense fallback={null}>
+                        <PlaceCard place="house" />
+                      </Suspense>
+                    </QuietBoundary>
+                  </>
+                }
+                gems={state.wallet?.gems ?? null}
+                onOpenRoof={store ? openRoof : undefined}
+                live={live}
+                company={company}
+                onLoad={readRoom}
+                look={state.profile.avatar}
+                panels={housePanels(state.profile)}
+                owned={forRooms(state.profile)}
+                samples={marksFor(state.profile)}
+                onHeld={readHeld}
+                onNotes={readNotes}
+                onTrophies={player.loadAchievements}
+                trophies={state.achievements?.achievements.some((a) => a.earnedAt !== null)}
+              />
+            </GuideContext.Provider>
           </Suspense>
         </PlaceBoundary>
         {celebrations}
@@ -909,11 +918,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             <PlaceBoundary key={place}>
               {/* The house, market and board stand on the player's own records: if those couldn't
                 load, say so, rather than leave an empty room (review, 2026-11-17). */}
-              {(place === 'house' || place === 'market' || place === 'board') && state.error && (
-                <p className="place__loading" role="alert">
-                  Your records couldn’t be read. Check your connection. <Reload />
-                </p>
-              )}
+              {(place === 'house' || place === 'market' || place === 'board') &&
+                state.error &&
+                unreadRecords('place__loading')}
               {Hall && api && (
                 <Suspense fallback={<p className="place__loading">Opening the doors…</p>}>
                   <RoadFactsContext.Provider value={facts}>
@@ -971,9 +978,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   <MarketBackdrop />
                 </Suspense>
               )}
-              {place === 'market' && !state.profile && !state.error && (
+              {(place === 'market' || place === 'house') && !state.profile && !state.error && (
                 <PlaceWait of="answer" className="place__loading" quiet>
-                  Setting out the wares…
+                  {place === 'market' ? 'Setting out the wares…' : 'Opening the doors…'}
                 </PlaceWait>
               )}
               {place === 'market' && state.profile && (
@@ -992,39 +999,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     onBuy={buy}
                     onRoom={readRoom}
                     giving={giving}
-                  />
-                </Suspense>
-              )}
-              {place === 'house' && (
-                <Suspense fallback={null}>
-                  <HouseBackdrop />
-                </Suspense>
-              )}
-              {place === 'house' && !state.profile && !state.error && (
-                <PlaceWait of="answer" className="place__loading" quiet>
-                  Opening the doors…
-                </PlaceWait>
-              )}
-              {place === 'house' && state.profile && (
-                <Suspense
-                  fallback={
-                    <PlaceWait of="code" className="place__loading">
-                      Opening the doors…
-                    </PlaceWait>
-                  }
-                >
-                  <HouseRoom
-                    onLoad={readRoom}
-                    onSave={saveHome}
-                    onHeld={readHeld}
-                    gems={state.wallet?.gems ?? null}
-                    onOpenRoof={store ? openRoof : undefined}
-                    live={live}
-                    company={company}
-                    owned={forRooms(state.profile)}
-                    samples={marksFor(state.profile)}
-                    look={state.profile.avatar}
-                    panels={housePanels(state.profile)}
                   />
                 </Suspense>
               )}
