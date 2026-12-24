@@ -1,9 +1,10 @@
 // Decorating seen from the corner (#1025, #1027): the rules of decorate.ts and layout.ts on the
-// room’s 14 × 10 floor or the roof’s 12 × 5. A wall place is reached by the diamond at its foot. Pure.
+// corner view’s floors (grid.ts). A wall place is reached by the diamond at its foot. Pure.
 import { floorAt, wallAt } from '../decorate.ts';
 import {
   cellsOf,
   isFloor,
+  ROOF,
   ROOM,
   slotsOf,
   standCells,
@@ -15,11 +16,12 @@ import {
 } from '../layout.ts';
 import type { Cell } from '../path.ts';
 import { DEFS } from '../uses.ts';
-import { COLS, ROWS } from './grid.ts';
+import { GRIDS } from './grid.ts';
 import { standsFor } from './use.ts';
 import { WALL_PLACES } from './walls.ts';
 
-export const CORNER_ROOM: Room = { ...ROOM, cols: COLS, rows: ROWS };
+export const CORNER_ROOM: Room = { ...ROOM, ...GRIDS.home };
+export const CORNER_ROOF: Room = { ...ROOF, ...GRIDS.roof };
 
 const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
 

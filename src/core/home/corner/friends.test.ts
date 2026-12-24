@@ -4,6 +4,7 @@ import { inRoom } from '../live.ts';
 import type { PieceDef } from '../layout.ts';
 import { DEFS } from '../uses.ts';
 import { cornerStanding, onSeat, todaySeat } from './friends.ts';
+import { GRIDS } from './grid.ts';
 import { withFigure } from './pictures.ts';
 
 // Asked for in each test: the old code has no list to ask.
@@ -31,11 +32,13 @@ describe('a friend in the corner room (#1026)', () => {
       at: [col, row] as const,
       seat: null,
     });
-    expect(inRoom(at(13, 9), true)).toBe(true);
-    expect(inRoom(at(13, 9))).toBe(false);
-    expect(inRoom(at(14, 0), true)).toBe(false);
-    expect(inRoom(at(0, 10), true)).toBe(false);
-    expect(inRoom(at(13, 9, 'roof'), true)).toBe(false);
+    for (const room of ['home', 'roof'] as const) {
+      const { cols, rows } = GRIDS[room];
+      expect(inRoom(at(cols - 1, rows - 1, room), true), room).toBe(true);
+      expect(inRoom(at(cols - 1, rows - 1, room)), room).toBe(false);
+      expect(inRoom(at(cols, 0, room), true), room).toBe(false);
+      expect(inRoom(at(0, rows, room), true), room).toBe(false);
+    }
   });
 
   it('is drawn over a seat seen from the front, and behind one turned away', () => {
