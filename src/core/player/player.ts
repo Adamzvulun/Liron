@@ -89,7 +89,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     return true;
   };
   /** Reads the stall, purse, shields and wardrobe again; null if it couldn't, changing nothing. */
-  const reread = async () => {
+  const reread = async (): Promise<{ shields: number; owned: string[] } | null> => {
     const ticket = ++purseTicket;
     try {
       const [market, wallet, today, profile] = await Promise.all([
@@ -98,9 +98,10 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         store.today(),
         store.profile(),
       ]);
-      const next: Partial<PlayerState> = { market };
+      // Something newer was shown while this read: its stall and wardrobe stand, so read again.
+      if (!newerPurse(ticket, wallet.gold)) return reread();
+      const next: Partial<PlayerState> = { market, wallet, today };
       if (state.profile) next.profile = { ...state.profile, owned: profile.owned };
-      if (newerPurse(ticket, wallet.gold)) Object.assign(next, { wallet, today });
       set(next);
       return { shields: today.shields, owned: profile.owned };
     } catch (e) {
@@ -110,7 +111,68 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
   };
   // The shields held before a shield buy that got no answer and isn't seen yet. A shield is the
   // one ware a second call charges for again, so the next press reads before it buys.
+  // shortcut: a lost buy the server still hasn’t applied when we read again can be paid a second
+  // time; give `buy_item` a key per try to close it.
   let lostShield: number | null = null;
+  // The buys on their way: the Market forgets “Buying…” when you leave it, so a second press of
+  // the same ware gets the first one’s answer.
+  const buys = new Map<string, Promise<string | null>>();
+  const buyOnce = async (id: string): Promise<string | null> => {
+    const ware = state.market?.wares.find((w) => w.id === id);
+    const shield = ware?.kind === 'functional';
+    if (shield && lostShield !== null) {
+      const now = await reread();
+      if (!now) return MARKET_UNREACHED;
+      const landed = now.shields > lostShield;
+      lostShield = null;
+      if (landed) return null;
+    }
+    const shields = state.today?.shields;
+    const ticket = ++purseTicket;
+    try {
+      const w = await store.buyItem(id);
+      const next: Partial<PlayerState> = {};
+      const newer = newerPurse(ticket, w.gold);
+      if (state.wallet && newer) next.wallet = { ...state.wallet, gold: w.gold, gems: w.gems };
+      if (state.today && newer) next.today = { ...state.today, shields: w.shields };
+      if (ware?.kind !== 'functional' && state.profile && !state.profile.owned.includes(id)) {
+        next.profile = { ...state.profile, owned: [...state.profile.owned, id] };
+      }
+      const gold = newer ? w.gold : (state.wallet?.gold ?? w.gold);
+      if (state.market) {
+        next.market = {
+          ...state.market,
+          wares: state.market.wares.map((x) => ({
+            ...x,
+            owned: x.id === id ? x.kind !== 'functional' || w.shields >= 2 : x.owned,
+            affordable: gold >= x.price,
+          })),
+        };
+      }
+      set(next);
+      return null;
+    } catch (e) {
+      console.warn('buy', e);
+      if (e instanceof Unreachable) {
+        const now = await reread();
+        if (shield) {
+          if (shields === undefined) return MARKET_UNREACHED;
+          if (now && now.shields > shields) return null;
+          lostShield = shields;
+        } else if (now?.owned.includes(id)) return null;
+        return MARKET_UNREACHED;
+      }
+      const m = (e as Error).message;
+      if (/too little gold/.test(m)) return 'Not enough gold yet.';
+      if (/already owned/.test(m)) {
+        await reread();
+        return 'You already have this.';
+      }
+      if (/not for sale today/.test(m)) return 'That’s gone; the stall has new wares today.';
+      reportError(e);
+      return 'The Market couldn’t do that. Try again in a moment.';
+    }
+  };
   return {
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -165,6 +227,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       try {
         const c = await store.openChest(id);
         const next: Partial<PlayerState> = { chests: state.chests.filter((x) => x.id !== id) };
+        // A shield from a chest isn’t the lost buy landing.
+        if (lostShield !== null && c.shield && !c.shieldGold) lostShield++;
         if (c.wallet && newerPurse(ticket, c.wallet.gold)) {
           if (state.wallet) {
             next.wallet = { ...state.wallet, gold: c.wallet.gold, gems: c.wallet.gems };
@@ -200,61 +264,13 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
      * shields and wardrobe follow. Returns null, or why it couldn't be bought. With no answer it
      * reads again, and returns null if the ware turns out to be yours.
      */
-    async buy(id: string): Promise<string | null> {
-      const ware = state.market?.wares.find((w) => w.id === id);
-      const shield = ware?.kind === 'functional';
-      if (shield && lostShield !== null) {
-        const now = await reread();
-        if (!now) return MARKET_UNREACHED;
-        const landed = now.shields > lostShield;
-        lostShield = null;
-        if (landed) return null;
+    buy(id: string): Promise<string | null> {
+      let running = buys.get(id);
+      if (!running) {
+        running = buyOnce(id).finally(() => buys.delete(id));
+        buys.set(id, running);
       }
-      const shields = state.today?.shields;
-      const ticket = ++purseTicket;
-      try {
-        const w = await store.buyItem(id);
-        const next: Partial<PlayerState> = {};
-        const newer = newerPurse(ticket, w.gold);
-        if (state.wallet && newer) next.wallet = { ...state.wallet, gold: w.gold, gems: w.gems };
-        if (state.today && newer) next.today = { ...state.today, shields: w.shields };
-        if (ware?.kind !== 'functional' && state.profile && !state.profile.owned.includes(id)) {
-          next.profile = { ...state.profile, owned: [...state.profile.owned, id] };
-        }
-        const gold = newer ? w.gold : (state.wallet?.gold ?? w.gold);
-        if (state.market) {
-          next.market = {
-            ...state.market,
-            wares: state.market.wares.map((x) => ({
-              ...x,
-              owned: x.id === id ? x.kind !== 'functional' || w.shields >= 2 : x.owned,
-              affordable: gold >= x.price,
-            })),
-          };
-        }
-        set(next);
-        return null;
-      } catch (e) {
-        console.warn('buy', e);
-        if (e instanceof Unreachable) {
-          const now = await reread();
-          if (shield) {
-            if (shields === undefined) return MARKET_UNREACHED;
-            if (now && now.shields > shields) return null;
-            lostShield = shields;
-          } else if (now?.owned.includes(id)) return null;
-          return MARKET_UNREACHED;
-        }
-        const m = (e as Error).message;
-        if (/too little gold/.test(m)) return 'Not enough gold yet.';
-        if (/already owned/.test(m)) {
-          await reread();
-          return 'You already have this.';
-        }
-        if (/not for sale today/.test(m)) return 'That’s gone; the stall has new wares today.';
-        reportError(e);
-        return 'The Market couldn’t do that. Try again in a moment.';
-      }
+      return running;
     },
     /**
      * Opens the roof (task 8.4): the database takes the gems and gives an empty roof. The purse

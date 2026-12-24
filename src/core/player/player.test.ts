@@ -335,7 +335,13 @@ describe('the Market (#49)', () => {
     /** A server that keeps what it did; `net` says what gets through. */
     async function shop() {
       const server = { gold: 500, shields: 1, owned: [] as string[], calls: 0 };
-      const net = { buy: 'lost' as 'lost' | 'ok' | 'never', reads: true };
+      const net = {
+        buy: 'lost' as 'lost' | 'ok' | 'never',
+        reads: true,
+        /** Held back: the answer to `buy_item`, or to the next read of the stall. */
+        buyHeld: null as Promise<void> | null,
+        stallHeld: null as Promise<void> | null,
+      };
       const take = (id: string) => {
         if (server.owned.includes(id)) throw new Error('Couldn’t buy it: already owned');
         server.gold -= 60;
@@ -350,19 +356,38 @@ describe('the Market (#49)', () => {
       const player = createPlayer(
         {
           ...base,
-          market: () =>
-            read({
+          market: async () => {
+            const held = net.stallHeld;
+            net.stallHeld = null;
+            const seen = await read({
               ...stall,
               wares: wares.map((w) => ({
                 ...w,
                 owned: w.kind === 'functional' ? server.shields >= 2 : server.owned.includes(w.id),
               })),
-            }),
+            });
+            await held;
+            return seen;
+          },
+          openChest: async () => {
+            server.shields++;
+            return {
+              kind: 'brass',
+              gold: 0,
+              gems: 0,
+              item: null,
+              itemGold: 0,
+              shield: true,
+              shieldGold: 0,
+              wallet: { gold: server.gold, gems: 0, shields: server.shields },
+            };
+          },
           wallet: () => read({ xp: 0, gold: server.gold, gems: 0 }),
           today: async () => read({ ...(await base.today()), shields: server.shields }),
           profile: async () => read({ ...(await base.profile()), owned: [...server.owned] }),
           buyItem: async (id) => {
             server.calls++;
+            await net.buyHeld;
             if (net.buy !== 'never') take(id);
             if (net.buy !== 'ok') throw new Unreachable('Couldn’t buy it: TypeError');
             return { gold: server.gold, gems: 0, shields: server.shields };
@@ -417,6 +442,76 @@ describe('the Market (#49)', () => {
       expect(await player.buy('streak-shield')).toBeNull();
       expect(server.calls).toBe(2);
       expect(state().wallet?.gold).toBe(440);
+    });
+
+    const gate = () => {
+      let open = () => {};
+      const held = new Promise<void>((done) => (open = done));
+      return { held, open };
+    };
+
+    it('sends one buy for a second press while the first runs', async () => {
+      const { player, server, net } = await shop();
+      const answer = gate();
+      net.buyHeld = answer.held;
+      net.buy = 'ok';
+      const both = [player.buy('streak-shield'), player.buy('streak-shield')];
+      answer.open();
+      expect(await Promise.all(both)).toEqual([null, null]);
+      expect(server.calls).toBe(1);
+      // Settled: the next press is a new buy.
+      await player.buy('streak-shield');
+      expect(server.calls).toBe(2);
+    });
+
+    it('pays once when pressed again while a lost buy is read back', async () => {
+      const { player, server, net } = await shop();
+      const stallRead = gate();
+      net.stallHeld = stallRead.held;
+      const first = player.buy('streak-shield');
+      await vi.waitFor(() => expect(net.stallHeld).toBeNull());
+      const second = player.buy('streak-shield');
+      stallRead.open();
+      expect(await Promise.all([first, second])).toEqual([null, null]);
+      expect(server.calls).toBe(1);
+      expect(server.gold).toBe(440);
+    });
+
+    it('keeps a newer buy when a slow read answers after it', async () => {
+      const { player, net, state } = await shop();
+      const stallRead = gate();
+      net.stallHeld = stallRead.held;
+      const slow = player.reread();
+      net.buy = 'ok';
+      await player.buy('tarboosh');
+      stallRead.open();
+      await slow;
+      expect(state().market?.wares[0]?.owned).toBe(true);
+      expect(state().profile?.owned).toEqual(['tarboosh']);
+    });
+
+    it('still shows a lost buy when a newer purse arrives during the read', async () => {
+      const { player, net, state } = await shop();
+      const stallRead = gate();
+      net.stallHeld = stallRead.held;
+      const buying = player.buy('tarboosh');
+      await vi.waitFor(() => expect(net.stallHeld).toBeNull());
+      player.purse()(440);
+      stallRead.open();
+      expect(await buying).toBeNull();
+      expect(state().market?.wares[0]?.owned).toBe(true);
+    });
+
+    it('doesn’t take a chest’s shield for the lost buy', async () => {
+      const { player, server, net } = await shop();
+      server.shields = 0;
+      await player.load();
+      net.buy = 'never';
+      expect(await player.buy('streak-shield')).toBe(lost);
+      await player.openChest('c1');
+      net.buy = 'ok';
+      expect(await player.buy('streak-shield')).toBeNull();
+      expect(server.calls).toBe(2);
     });
 
     it('brings the button and purse up to date on “already have this”', async () => {

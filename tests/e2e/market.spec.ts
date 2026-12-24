@@ -831,15 +831,17 @@ test.describe('the Market (#49)', () => {
     await expect(page.getByText('440 gold', { exact: true })).toBeVisible();
   });
 
-  test('a double tap on the shield’s price buys one (#1305)', async ({ page, isMobile }) => {
-    await signedIn(page, [], [], null, [], { gold: 500 });
-    const spent = spending(page);
-    for (const width of [320, 1280]) {
-      spent.length = 0;
+  // One test per width: the fake keeps what was bought, and a second shield can’t be bought twice.
+  for (const width of [320, 1280]) {
+    test(`a double tap on the shield’s price buys one, ${width} px (#1305)`, async ({
+      page,
+      isMobile,
+    }) => {
+      await signedIn(page, [], [], null, [], { gold: 500 });
+      const spent = spending(page);
       await page.setViewportSize({ width, height: 720 });
       await page.goto('/market');
       const buy = page.getByRole('button', { name: /^Buy Streak shield/ });
-      // The fake keeps the first pass's shield: the second holds 1 and can buy its second.
       await buy.scrollIntoViewIfNeeded();
       const at = await boxOf(buy);
       const tap = () => tapAt(page, isMobile, at.x + at.width / 2, at.y + at.height / 2);
@@ -849,9 +851,9 @@ test.describe('the Market (#49)', () => {
       await expect(page.getByText('Streak shield is yours.')).toBeVisible();
       await tap();
       await expect(page.getByText('Streak shield is yours.')).toBeVisible();
-      expect(spent, `${width} px`).toHaveLength(1);
-    }
-  });
+      expect(spent).toHaveLength(1);
+    });
+  }
 
   test('a held Enter on the shield’s price buys one (#1305)', async ({ page }) => {
     await signedIn(page, [], [], null, [], { gold: 500 });
