@@ -50,8 +50,8 @@
   font-weight: 700;
 }
 
-/* A button: cut to one line, as a press shows it in full. Its box is only as tall as the words, so
-   the focus ring stays off the next step's line; the 44 px to press are around it. */
+/* A button, in a hall. Its box is only as tall as the words, so the focus ring stays off the next
+   step's line; the 44 px to press are around it. */
 .btn.hall-next__chapter {
   position: relative;
   /* A block, so no line box around it adds a pixel that depends on the font. */
@@ -72,13 +72,6 @@
   top: 50%;
   height: 44px;
   translate: 0 -50%;
-}
-
-.btn.hall-next__chapter .hall-next__name {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
 }
 
 /* Never cut: the bar grows. clearArea() in layout.ts holds about 80 characters. */
