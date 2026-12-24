@@ -98,8 +98,11 @@ export interface Pose extends View {
   bob: number;
   /** A `transform` for the inner group of each `data-part`; the legs' allow for `bob`. */
   limbs: Record<LimbName, string>;
-  /** `hop`: stage px the pet is off the floor. `beside`: stage px right of its place. */
-  pet: View & { hop: number; beside: number };
+  /**
+   * `hop`: stage px the pet is off the floor. `beside`: stage px right of its place. `farther`:
+   * from the eye than the figure, so it is drawn first on a shared square.
+   */
+  pet: View & { hop: number; beside: number; farther: boolean };
   /** False: this is the rest pose, and frames may stop. */
   moving: boolean;
 }
@@ -168,11 +171,16 @@ function along(route: Route, s: number): { at: Pt; dir: Pt } {
 
 // The art's front faces down and right, its back up and left (art/people/model.py's `VIEWS`);
 // mirrored, they are the two directions along the rows.
-const view = ({ at, dir }: { at: Pt; dir: Pt }): View => ({
-  at,
-  side: dir[0] + dir[1] > 0 ? 'front' : 'back',
-  flip: dir[1] !== 0,
+export const faceTo = ([x, y]: Pt): Pick<View, 'side' | 'flip'> => ({
+  side: x + y > 0 ? 'front' : 'back',
+  flip: y !== 0,
 });
+/** The grid direction a figure facing so looks. */
+export const facedDir = ({ side, flip }: Pick<View, 'side' | 'flip'>): Cell => {
+  const ahead = side === 'front' ? 1 : -1;
+  return flip ? [0, ahead] : [ahead, 0];
+};
+const view = ({ at, dir }: { at: Pt; dir: Pt }): View => ({ at, ...faceTo(dir) });
 
 /** Standing on `cell`, nowhere come from. */
 export const standing = (cell: Cell): Walk => ({
@@ -246,6 +254,8 @@ function step(stride: Stride, s: number, end: number): Stride {
 export function walkTo(walk: Walk, path: readonly Cell[]): Walk {
   const { route, s } = walk;
   const was = lay(route);
+  // Standing, and no way on: laid again, rounding would make a moment’s walk of it.
+  if (!path.length && !going(s, was.length, walk.up)) return walk;
   const i = turnAt(was.enter, walk);
   // A turn there now begins `round` before its square's middle; a square walked straight over
   // begins at the middle, whatever its `round`.
@@ -379,8 +389,8 @@ export function pose({ route, s, v, stride, up }: Walk): Pose {
 
   const behind = view(along(route, s - PET));
   // The pet starts beside the figure. As the figure walks its first square, the pet hops from there
-  // to the middle of the square it leaves, then follows. By the way gone, which only grows (what is
-  // forgotten is further back than that square): the figure passing by later moves nothing.
+  // to the middle of the square it leaves, then follows. By the way gone, which grows as the figure
+  // walks; forgetting old way shortens it but leaves more than 2, so `setOff` stays 1.
   const setOff = Math.min(1, Math.max(0, (s - GROUND) / (1 - 2 * GROUND)));
   const aside = setOff < 1 ? HOP * Math.sin(Math.PI * setOff) ** 2 : 0;
 
@@ -398,7 +408,12 @@ export function pose({ route, s, v, stride, up }: Walk): Pose {
       armL: arm('armL', r),
       armR: arm('armR', l),
     },
-    pet: { ...behind, hop: Math.max(aside, hopAt(behind.at)), beside: BESIDE * (1 - setOff) },
+    pet: {
+      ...behind,
+      hop: Math.max(aside, hopAt(behind.at)),
+      beside: BESIDE * (1 - setOff),
+      farther: behind.at[0] + behind.at[1] < at[0] + at[1],
+    },
     moving,
   };
 }

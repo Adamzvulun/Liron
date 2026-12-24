@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Look } from '../avatar/looks.ts';
 import { PlaceScreen } from '../city/PlaceScreen.tsx';
 import { coziness } from '../home/cozy.ts';
-import { PanelDialog } from '../home/HouseRoom.tsx';
+import { PanelDialog } from '../home/panels.tsx';
 import { parseLayout, STARTER, type Layout, type RoomId } from '../home/layout.ts';
 import { useGathering, type LiveApi } from '../home/live.ts';
 import { Room } from '../home/Room.tsx';

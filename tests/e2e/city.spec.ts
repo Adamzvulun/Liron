@@ -159,7 +159,7 @@ test.describe('the city square (#24)', () => {
       await expect(nextStep).toBeAttached();
       await page.locator('a.city__place--tower').focus();
       await page.keyboard.press('Enter');
-      const back = page.getByRole('link', { name: 'Back to the square' });
+      const back = page.getByRole('link', { name: '← Square', exact: true });
       await back.waitFor();
       morse.unlocked = 4;
       await page.clock.pauseAt(Date.now() + 60_000);
@@ -222,7 +222,7 @@ test.describe('the city square (#24)', () => {
     const before = (await roads.textContent()) ?? '';
     await page.locator('a.city__place--tower').focus();
     await page.keyboard.press('Enter');
-    const back = page.getByRole('link', { name: 'Back to the square' });
+    const back = page.getByRole('link', { name: '← Square', exact: true });
     await back.waitFor();
     morse.unlocked = 4;
     await page.clock.pauseAt(Date.now() + 60_000);
@@ -255,6 +255,7 @@ test.describe('the city square (#24)', () => {
     // Out and back well within their 2 s: it is leaving that puts them out.
     await page.locator('a.city__place--tower').focus();
     await page.keyboard.press('Enter');
+    // Morse can't be read by now, so the tower shows its error page and that page's way back.
     const back = page.getByRole('link', { name: 'Back to the square' });
     // The hall needs the clock to move too, a little at a time.
     await expect(async () => {

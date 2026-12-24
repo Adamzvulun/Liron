@@ -9,8 +9,8 @@ import { expect, test } from './fixtures.ts';
 // The type alone: the module reads JSON as the app's build does, which Node does not.
 import type { clearArea as ClearArea } from '../../src/core/hall/layout.ts';
 
-// The halls' frame (#1002, #1005) on a page of its own, as place-picture.spec.ts does: no screen of
-// the app shows it yet.
+// The halls' frame (#1002, #1005) on a page of its own, as place-picture.spec.ts does, with stand-in
+// signs and words. The Signal Tower's own hall is tower-rooms.spec.ts.
 const root = resolve('tests/e2e/hall-frame');
 let out: string;
 let server: PreviewServer;
@@ -29,7 +29,7 @@ test.afterAll(async () => {
   rmSync(out, { recursive: true, force: true });
 });
 
-const ROOMS = ['ground', 'court', 'common'];
+const ROOMS = ['ground', 'lamp', 'court', 'common'];
 
 async function open(page: Page, width: number, height: number, query = 'room=ground') {
   await page.setViewportSize({ width, height });
@@ -53,10 +53,15 @@ const collisions = (page: Page) =>
   page.evaluate(() => {
     const flow = !!document.querySelector('.hall-frame--flow');
     const all = (s: string) =>
-      [...document.querySelectorAll<HTMLElement>(s)].map((e) => ({
-        name: e.dataset.spot ?? (e.innerText.split('\n')[0] || e.className),
-        box: e.getBoundingClientRect(),
-      }));
+      [...document.querySelectorAll<HTMLElement>(s)].map((e) => {
+        const r = e.getBoundingClientRect();
+        // `data-clear`: the share of a cut-out's height, at its top, that its file leaves empty.
+        const top = r.top + r.height * Number(e.dataset.clear ?? 0);
+        return {
+          name: e.dataset.spot ?? (e.innerText.split('\n')[0] || e.className),
+          box: new DOMRect(r.left, top, r.width, r.bottom - top),
+        };
+      });
     type Thing = ReturnType<typeof all>[number];
     const hit = ({ box: a }: Thing, { box: b }: Thing) =>
       a.left < b.right - 0.5 &&

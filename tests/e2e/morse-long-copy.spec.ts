@@ -19,6 +19,7 @@ test.describe('The Long Copy in the Codebook (#509)', () => {
       rungs: [22, 25],
     });
     await page.goto('/signal-tower');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await page
       .getByRole('button', { name: /Codebook/ })
       .first()
@@ -55,6 +56,7 @@ test.describe('The Long Copy in the Codebook (#509)', () => {
       rungs: [22, 25, 28],
     });
     await page.goto('/signal-tower');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await page
       .getByRole('button', { name: /Codebook/ })
       .first()

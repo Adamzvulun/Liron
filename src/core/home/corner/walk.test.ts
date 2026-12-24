@@ -94,6 +94,16 @@ const expectBootsKept = (walk: Walk, turned: Walk) =>
 const square = ([x, y]: readonly [number, number]) => `${Math.round(x)},${Math.round(y)}`;
 
 describe('the walk', () => {
+  // Or the gold button would go and come back under the press that asked for it (#1239 play).
+  it('to where you already stand is no walk, however far you have been', () => {
+    let walk = standing([0, 4]);
+    for (let i = 1; i <= 60; i++) {
+      walk = go(walk, [(i * 5) % 7, (i * 3) % 8]);
+      while (pose(walk).moving) walk = advance(walk, 16);
+      expect(pose(walkTo(walk, [])).moving, `after walk ${i}`).toBe(false);
+    }
+  });
+
   it.each<[string, Cell]>([
     ['front', [9, 2]],
     ['front, mirrored', [2, 9]],
@@ -346,6 +356,36 @@ describe('the walk', () => {
       }
   });
 
+  // In a tick a boot moves at most about 5 stage px. A turn mirrors the art under it too: a lifted
+  // boot then goes up to 11.5, in a plain walk as well (11), and the standing one keeps to 9.5.
+  it('moves and lifts each boot only a little, through hundreds of new ways in a hurry', () => {
+    let seed = 1024;
+    const any = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    let walk = standing([6, 4]);
+    for (let i = 0; i < 1500; i++) {
+      const here = posed(walk).at.map(Math.round) as unknown as Cell;
+      const to = [
+        ahead(walk), // stop
+        here,
+        walk.route.cells[0] as Cell, // back
+        [any(14), any(10)] as Cell,
+      ][any(4)] as Cell;
+      let next = go(walk, to);
+      expectBootsKept(walk, next);
+      for (let frame = any(12); frame >= 0; frame--) {
+        walk = next;
+        next = advance(walk, 4);
+        const far = moved(walk, next);
+        const turned = facing(walk) !== facing(next);
+        expect(Math.max(...far)).toBeLessThan(turned ? 12 : 6);
+        if (turned) expect(Math.min(...far)).toBeLessThan(9.5);
+        for (const foot of [0, 1] as const)
+          expect(Math.abs(next.up[foot] - walk.up[foot])).toBeLessThan(1.5);
+      }
+      walk = next;
+    }
+  });
+
   it('doesn’t leap after a tab was away', () => {
     const walk = advance(from([0, 0], [13, 0]), 200);
     expect(posed(advance(walk, 10_000)).at[0] - posed(walk).at[0]).toBeLessThan(0.6);
@@ -449,6 +489,14 @@ describe('the walk', () => {
       expect(beside).toBe(0);
       expect(hop).toBe(0);
     }
+  });
+
+  it('draws the pet behind early in a walk down the rows, in front in one up them', () => {
+    for (const [to, farther] of [
+      [[1, 4], true],
+      [[0, 3], false],
+    ] as [Cell, boolean][])
+      expect(posed(frames(from([0, 4], to))[20] as Walk).pet.farther).toBe(farther);
   });
 
   it('turns the figure back past the pet without a jerk, standing or mid-walk', () => {

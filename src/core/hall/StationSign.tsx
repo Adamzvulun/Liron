@@ -18,7 +18,7 @@ export interface HallStation {
 
 /**
  * A station's sign over the room: badge, title, second line. A locked one wears a padlock, and a
- * press shows why, for the screens too short to show its second line.
+ * press says why in a panel.
  */
 export function StationSign({
   title,
