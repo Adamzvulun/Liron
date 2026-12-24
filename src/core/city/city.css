@@ -158,7 +158,7 @@
 .city__plaque-sub {
   color: #6b4a2e;
   font-family: var(--font-arabic);
-  font-size: 21px;
+  font-size: 23.2px; /* 12 on the screen where the name over it is 14 */
 }
 
 .city__plaque--next .city__plaque-sub {
@@ -254,33 +254,35 @@
 .city__plaque .city__new {
   top: 16px;
   right: 0;
+  padding: 2px 5px;
+  letter-spacing: 0;
+  scale: var(--km, 1); /* at least 12 px on the screen (layout.ts) */
+  transform-origin: bottom right; /* grows up beside the badge, off the board's words */
 }
 
-/* Upright, the House's sign stands close to the Notice Board's: its mark goes on the left. */
-.city--pan .city__plaque--house .city__new {
+/* A short name leaves no room beside the badge: the mark sits on its shoulder, off its picture. */
+.city__plaque:is(.city__plaque--house, .city__plaque--market, .city__plaque--arena) .city__new {
+  top: -14px;
+}
+
+/* On a phone the House's sign stands close to the Notice Board's: its mark goes on the left. */
+:is(.city--pan, .city--short) .city__plaque--house .city__new {
   right: auto;
   left: 0;
+  transform-origin: bottom left;
 }
 
 /* The dock scrolls sideways, so it clips upward too: the mark reaches no higher than its 3 px of
    padding, and is flat enough to stay off the icon below. */
 .city__dockitem .city__new {
   position: absolute;
-  top: -2px;
+  top: -3px;
   right: 0;
-  padding: 0 5px;
+  padding: 0 3px;
   border-width: 1px;
-  font-size: 9px;
-}
-
-/* High contrast paints a plate behind the letters, over an edge that sits right on them: the mark
-   goes up as it grows, so its foot stays put (at 320 px it grazes the icon by about 1 px). */
-@media (forced-colors: active) {
-  .city__dockitem .city__new {
-    top: -3px;
-    padding-block: 2px;
-    line-height: 1;
-  }
+  font-size: 12px;
+  letter-spacing: 0;
+  line-height: 1;
 }
 
 /* It breathes only with a mouse: a touch screen's square holds still (HANDOFF item 143). */
@@ -415,6 +417,30 @@
   outline-offset: 2px;
 }
 
+/* High contrast paints a plate behind the letters, taller than their line: the mark takes more
+   room under them, and the dock as much over it, so its foot stays where it was. */
+@media (forced-colors: active) {
+  .city__dock {
+    padding-top: 6px;
+  }
+
+  .city__dockitem .city__new {
+    top: -6px;
+    padding-bottom: 3px;
+  }
+
+  /* A sign's mark has no edge to clip it: it grows upward to hold its plate, and keeps its foot. */
+  .city__plaque .city__new {
+    margin-top: -4px;
+    padding-block: 5px 3px;
+  }
+
+  /* The same plate on a sign's Arabic line rose into the name over it. */
+  .city__plaque-sub {
+    margin-top: 3px;
+  }
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -503,6 +529,7 @@
   overflow: visible;
 }
 
+.city__friend:focus-visible,
 .city__nour:focus-visible {
   outline: 3px solid var(--ink);
   box-shadow: 0 0 0 8px var(--lamplight);

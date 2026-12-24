@@ -756,6 +756,8 @@ test.describe('the finale’s Courtyard', () => {
     page,
   }) => {
     await hall(page, atStep('stranger-at-the-gate'));
+    // Without it this could pass with no finale’s sign on the gate.
+    await expect(sign(page, FINALE_SIGN)).toBeVisible();
     for (const [width, height] of [
       [360, 640],
       [390, 844],

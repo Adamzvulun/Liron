@@ -78,6 +78,8 @@ export const UPRIGHT_SIGN_SPOTS: (typeof SIGN_SPOTS)['small'] = {
 export const signScale = (scale: number) => Math.max(1, 14 / (27 * scale));
 /** A friend's name (18) stays at least 11 px. */
 export const nameScale = (scale: number) => Math.max(1, 11 / (18 * scale));
+/** The “New” mark (16) on a sign stays at least 12 px. */
+export const markScale = (scale: number) => Math.max(1, 12 / (16 * scale * signScale(scale)));
 
 /** Name shown on a place's sign when no subject lives there. */
 export const PLAQUES: Record<PlaceId, { title: string }> = {
