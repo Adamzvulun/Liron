@@ -4,6 +4,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { lettersUpTo, LESSONS, type Letter } from '../letters.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
 import { seeded } from '../lesson/questions.ts';
+import { isSecondTap } from '../doubleTap.ts';
 import { dilate, FREE_PASS, gridFrom, scoreTrace, TRACE_PASS, type TraceScore } from './trace.ts';
 import { drawGlyph, FONT, GRID, glyphGrid, PAD } from './glyph.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
@@ -15,6 +16,8 @@ import { spellOpen } from './spell.ts';
 /** Letters in a slate session; each is traced, then written from memory. */
 export const SLATE_LETTERS = 5;
 const INK = 22;
+/** How far (CSS px) a second tap’s finger can wobble before it is a stroke. */
+const WOBBLE = 10;
 
 type Step = 'trace' | 'free';
 interface Attempt {
@@ -239,7 +242,13 @@ export function Pad({
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const inkRef = useRef<HTMLCanvasElement | null>(null);
-  const drawing = useRef<{ x: number; y: number } | null>(null);
+  /** The one pointer writing: where it last was, and where a held-back press began. */
+  const drawing = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    held: { x: number; y: number } | null;
+  } | null>(null);
   const recolored = useRef(false);
   const [inked, setInked] = useState(false);
   // Either change redraws the pad at once; the second is for a theme changed inside high contrast.
@@ -328,6 +337,15 @@ export function Pad({
     g.stroke();
     paint();
   };
+  const dot = (p: { x: number; y: number }) => {
+    // A line of no length paints nothing, round caps or not: a hair's length is the dot (#1323).
+    stroke(p, { x: p.x + 0.01, y: p.y });
+    setInked(true);
+  };
+  // Up, canceled or capture lost: the pad is free again.
+  const lift = (e: React.PointerEvent) => {
+    if (drawing.current?.id === e.pointerId) drawing.current = null;
+  };
 
   return (
     <div className="arabic__pad-wrap">
@@ -340,21 +358,32 @@ export function Pad({
         onPointerDown={(e) => {
           // Only the main button writes: a right or middle click leaves nothing.
           if (score || e.button !== 0) return;
+          // A second finger or a resting palm waits (#1329). Capture, not the ref, says whether
+          // the first is still there, so a lift that never arrived can't block the pad.
+          const writing = drawing.current;
+          if (writing && e.currentTarget.hasPointerCapture(writing.id)) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           const p = at(e);
-          drawing.current = p;
-          // A line of no length paints nothing, round caps or not: a hair's length is the dot (#1323).
-          stroke(p, { x: p.x + 0.01, y: p.y });
-          setInked(true);
+          // A double tap on “Next” lands here: no dot, unless it moves off and is a stroke.
+          const held = isSecondTap(e) ? { x: e.clientX, y: e.clientY } : null;
+          drawing.current = { id: e.pointerId, ...p, held };
+          if (!held) dot(p);
         }}
         onPointerMove={(e) => {
-          if (!drawing.current) return;
+          const from = drawing.current;
+          if (from?.id !== e.pointerId) return;
+          if (from.held) {
+            if (Math.hypot(e.clientX - from.held.x, e.clientY - from.held.y) < WOBBLE) return;
+            from.held = null;
+            setInked(true);
+          }
           const p = at(e);
-          stroke(drawing.current, p);
-          drawing.current = p;
+          stroke(from, p);
+          drawing.current = { ...from, ...p };
         }}
-        onPointerUp={() => (drawing.current = null)}
-        onPointerCancel={() => (drawing.current = null)}
+        onPointerUp={lift}
+        onPointerCancel={lift}
+        onLostPointerCapture={lift}
       />
       <div className="lesson__actions">
         <Button

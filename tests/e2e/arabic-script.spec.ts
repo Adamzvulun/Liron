@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import {
@@ -291,6 +291,113 @@ test.describe('the slate (#41)', () => {
     const rated = calls.filter((c) => c.rpc === 'record_result');
     expect(rated).toHaveLength(5);
     expect(rated.every((c) => (c.args as { p_skill: string }).p_skill === 'write')).toBe(true);
+  });
+
+  /** Ink is solid; the guide under it is faint. Counts it right of `from` (0 to 1) on the pad. */
+  const solid = (pad: Locator, from = 0) =>
+    pad.evaluate((c: HTMLCanvasElement, from) => {
+      const d = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data ?? [];
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4)
+        if (d[i] === 255 && ((i - 3) / 4) % c.width >= from * c.width) n++;
+      return n;
+    }, from);
+  const openTracing = async (page: Page) => {
+    const state = {
+      lesson: 1,
+      streak: 0,
+      met: ['letter:beh', 'letter:teh'],
+      done: false,
+      sessions: 1,
+    };
+    await signedIn(page, [], [], state, WORDS);
+    await page.goto('/caravanserai');
+    await openStation(page, 'Courtyard', /The slate/);
+    const pad = page.getByLabel('Trace the letter here');
+    await pad.scrollIntoViewIfNeeded();
+    return pad;
+  };
+
+  test('a second finger or a resting palm draws nothing (#1329)', async ({ page }) => {
+    const pad = await openTracing(page);
+    const box = await pad.boundingBox();
+    if (!box) throw new Error('no pad');
+    const cdp = await page.context().newCDPSession(page);
+    const at = (id: number, x: number, y: number) => ({
+      id,
+      x: box.x + x * box.width,
+      y: box.y + y * box.height,
+    });
+    const touch = (
+      type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
+      ...touchPoints: ReturnType<typeof at>[]
+    ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    // The first finger writes down the left side; a palm lands on the right and slides.
+    await touch('touchStart', at(1, 0.2, 0.2));
+    await touch('touchMove', at(1, 0.2, 0.4));
+    await touch('touchStart', at(1, 0.2, 0.4), at(2, 0.8, 0.4));
+    await touch('touchMove', at(1, 0.2, 0.6), at(2, 0.8, 0.6));
+    await touch('touchMove', at(1, 0.2, 0.8), at(2, 0.8, 0.8));
+    await expect.poll(() => solid(pad)).toBeGreaterThan(0);
+    expect(await solid(pad, 0.5)).toBe(0);
+    // The first lifts while the palm stays: the palm still draws nothing, a new finger does.
+    await touch('touchEnd', at(1, 0.2, 0.8));
+    await touch('touchMove', at(2, 0.8, 0.7));
+    expect(await solid(pad, 0.5)).toBe(0);
+    await touch('touchStart', at(2, 0.8, 0.7), at(3, 0.6, 0.2));
+    await touch('touchMove', at(2, 0.8, 0.7), at(3, 0.6, 0.5));
+    await expect.poll(() => solid(pad, 0.5)).toBeGreaterThan(0);
+    // A stroke the system takes away (pointercancel) leaves the pad free for the next one.
+    await touch('touchCancel');
+    await page.getByRole('button', { name: 'Clear' }).click();
+    await touch('touchStart', at(4, 0.7, 0.3));
+    await touch('touchMove', at(4, 0.7, 0.7));
+    await touch('touchEnd');
+    await expect.poll(() => solid(pad, 0.5)).toBeGreaterThan(0);
+  });
+
+  test('a double-click on Next leaves the new pad clean (#1329)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 520 });
+    let pad = await openTracing(page);
+    /** A stroke downward from a point of the window. */
+    const drag = async (x: number, y: number) => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + 40, { steps: 4 });
+      await page.mouse.up();
+    };
+    const checked = async () => {
+      await pad.scrollIntoViewIfNeeded();
+      const box = await pad.boundingBox();
+      if (!box) throw new Error('no pad');
+      await drag(box.x + box.width / 2, box.y + box.height / 4);
+      await page.getByRole('button', { name: 'Check' }).click();
+      const next = page.getByRole('button', { name: 'Next' });
+      await next.scrollIntoViewIfNeeded();
+      const b = await next.boundingBox();
+      if (!b) throw new Error('no Next');
+      return [b.x + b.width / 2, b.y + b.height / 2] as const;
+    };
+    let spot = await checked();
+    await page.mouse.dblclick(...spot);
+    pad = page.getByLabel('Write the letter here');
+    await expect(pad).toBeVisible();
+    // The second click did land on the new pad.
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, spot)).toBe(
+      'CANVAS',
+    );
+    expect(await solid(pad)).toBe(0);
+    await expect(page.getByRole('button', { name: 'Check' })).toBeDisabled();
+    // A stroke begun at once, on that very spot, draws.
+    await drag(...spot);
+    await expect(page.getByRole('button', { name: 'Check' })).toBeEnabled();
+    // And with one click on Next: the stroke right after it is not taken for a second click.
+    await page.getByRole('button', { name: 'Clear' }).click();
+    spot = await checked();
+    await page.mouse.click(...spot);
+    await expect(page.getByRole('heading', { name: 'Trace the letter' })).toBeVisible();
+    await drag(...spot);
+    await expect(page.getByRole('button', { name: 'Check' })).toBeEnabled();
   });
 
   test('a letter written without its dots isn’t passed (review concern 4)', async ({ page }) => {
