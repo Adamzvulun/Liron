@@ -4,11 +4,12 @@ Made from `content/` by `tests/guide-words.test.ts`; edit the content, not this 
 
 ## The welcome (§3.2)
 
-1. Welcome to Waymark. I’m Nour; I light the lamps here. This is where you always see what to do next.
-2. Up top: your level, your gold and gems, and your streak, the days in a row you’ve met your daily goal.
-3. Every building is a place you can go into. I’ll show you each one when it’s useful.
+1. I’m Nour. I light the lamps in Waymark, and I show new travelers around. Whenever you wonder what something is, tap me, here by the compass.
+2. This line always says what to do next.
+3. Up top: your level, your gold and gems, and your streak, the days in a row you’ve met your daily goal.
+4. Every building is a place you can go into. I’ll show you each one when it’s useful.
 
-Buttons: Next · Got it · Skip
+Buttons: Show me around · Next · Got it · Skip
 
 ## Introductions, one at a time (§3.3)
 

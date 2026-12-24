@@ -3,7 +3,7 @@
 - **Status:** spec, 2026-11-22. Decided with Adam on 2026-11-22 ([ADR 0053](../decisions/0053-a-guide-for-new-players.md)). Built as Phase 6 of [PLAN](../archive/PLAN.md) (epic in GitHub).
 - **Research:** [new-player-guides.md](../research/new-player-guides.md).
 - **Builds on:** the compass and the city errands ([the-road.md](the-road.md) §6–8), the first page, the subject contract ([ADR 0019](../decisions/0019-subject-contract.md)).
-- **Planned, not built (2026-12-21):** Nour's own first step in the welcome (§3.2, #961) and the pictures and subtitles of the illustrated Guidebook (§3.5, #976; the book itself is built, #975): [plan](../research/guide-settings-qa-2026-12-21.md).
+- **Planned, not built (2026-12-21):** the pictures and subtitles of the illustrated Guidebook (§3.5, #976; the book itself is built, #975): [plan](../research/guide-settings-qa-2026-12-21.md).
 
 ## 1. Overview
 
@@ -28,7 +28,7 @@ Waymark has grown into a big world: five places and the Arena on the square, two
 - **Why a lamplighter:** lamps already mean progress in Waymark (the Signal Tower's lamps, a lamp lighting when a step is done). It belongs to both guilds and to neither, and it gives the guide something to do in the painting: the guide is a figure with a pole by the compass, not a floating mascot.
 - **Name: Nour** (نور, Arabic for "light"; used for girls and boys). Adam chose it on 2026-11-22 from three Claude offered (Siraj, "lamp"; Nour; Hesper, Greek for "evening star"). Players meet them as "Nour, the lamplighter". The look is Adam's: the blue robe (2026-11-22), and a lantern hung from a crook on a wooden staff, after the first pole read as "a long long candle".
 - **Voice:** warm, brief, a little dry. One or two sentences at a time. Never system words ("unlock", "feature", "tap here to"). Says what a place is *for*, in the world's terms: "The Market sells gear for your traveler. Gold buys it; you've earned some." American English (CLAUDE.md).
-- **Where they appear:** standing by the compass on the square, a little behind and beside the player (`NOUR_SPOT`). **As built (#406):** drawn like the friends in the square, with the avatar painter, over the square's picture; that keeps them a button. Tapping Nour brings back the line they were quieted on, or with nothing new, the Guidebook (#412). Their lines appear in a speech card with their small portrait: on a wide screen and a phone held sideways, one row under the top (low on a sideways phone while they speak of the top bar); on an upright phone, in the next step’s place, over the dock (`docs/design/redrawn-v0/square-layout.md`, rule 8).
+- **Where they appear:** standing by the compass on the square, a little behind and beside the player (`NOUR_SPOT`). **As built (#406):** drawn like the friends in the square, with the avatar painter, over the square's picture; that keeps them a button. Tapping Nour brings back the line they were quieted on, or with nothing new, the Guidebook (#412). Their lines appear in a speech card with their small portrait (a large one when you meet them, §3.2): on a wide screen and a phone held sideways, one row under the top (low on a sideways phone while they speak of the top bar); on an upright phone, in the next step’s place, over the dock (`docs/design/redrawn-v0/square-layout.md`, rule 8).
 
 ## 3. What the newcomer meets, in order
 
@@ -37,15 +37,16 @@ Waymark has grown into a big world: five places and the Arena on the square, two
 1. **The first page** (exists): the story card, "Climb the Signal Tower", "Or sit down at the Caravanserai", "Look around the square first".
 2. **The first lesson** (exists). The guide says nothing inside a lesson or before the first one: the research is clear that the fun comes first.
 
-### 3.2 The welcome: three lines, back on the square
+### 3.2 The welcome: four steps, back on the square
 
-Shown once, the first time the player is on the square after finishing their first step, or after closing the first page with "Look around the square first". Each line points at one thing, and the thing glows softly while the line is showing:
+Shown once, the first time the player is on the square after finishing their first step, or after closing the first page with "Look around the square first". Each step points at one thing, and the thing glows softly while the step is showing:
 
-1. **Who they are, and the compass line.** "Welcome to Waymark. I light the lamps here. This is where you always see what to do next."
-2. **The top bar.** "Up top: your level, your gold and gems, and your streak: days in a row you've met your daily goal."
-3. **The places.** "Every building is a place you can go into. I'll show you each one when it's useful. And if you ever wonder what something is, ask me: tap me, by the compass." (On a phone, "the buttons at the bottom" too.)
+1. **Meeting Nour** (#962, #963): a bigger card with a large portrait and "The lamplighter" under the name; Nour is ringed. "I’m Nour. I light the lamps in Waymark, and I show new travelers around. Whenever you wonder what something is, tap me, here by the compass." On an upright phone the square stands at its middle stop, so Nour is in sight.
+2. **The compass line.** "This line always says what to do next."
+3. **The top bar.** "Up top: your level, your gold and gems, and your streak, the days in a row you’ve met your daily goal."
+4. **The places.** "Every building is a place you can go into. I’ll show you each one when it’s useful."
 
-Buttons: **Next** (then **Got it** on the last line) and **Skip**. Skip ends the welcome for good. It never comes back by itself, but the Guidebook has it.
+Buttons: **Show me around**, then **Next** (**Got it** on the last step), and **Skip** on every step but the last. Skip ends the welcome for good. It never comes back by itself, but the Guidebook has it.
 
 ### 3.3 Introductions, one at a time
 
@@ -125,7 +126,7 @@ The first time the player opens a place (the Notice Board, the Market, Your Hous
 ## 6. Non-functional requirements
 
 - **Speed:** the guide adds nothing to the square's first paint. Its words load with the square only if a line is due (lazy, like the first page), and the load budget (`tests/e2e/load-budget.spec.ts`: drawn ≤ 3×, back ≤ 2.6×) holds.
-- **Phone first:** every line and card fits a 375 px wide screen without scrolling; the speech card never covers the dock or the compass line; the welcome's highlight works when the square pans.
+- **Phone first:** every line and card fits a 375 px wide screen without scrolling; the speech card never covers the dock or the compass line, except on the welcome’s first step on a narrow or low upright phone, where it lies over the dock; the welcome's highlight works when the square pans.
 - **Memory on iPhone:** the Lamplighter is drawn without new filters or animated layers on touch screens (the v1.2.x crash, report §4dz–4ec).
 - **Accessibility:** the speech card is a live region (`role="status"`), not a modal dialog, so it never traps focus; the welcome's Next/Skip are reachable by keyboard; the highlight doesn't rely on color alone; reduced motion shows no movement; axe passes on the release PR.
 - **Privacy and security:** `guide_seen` holds only ids of lines shown, on the player's own profile row; no new data leaves the app; no new service, no cost.
@@ -133,7 +134,7 @@ The first time the player opens a place (the Notice Board, the Market, Your Hous
 
 ## 7. Acceptance criteria
 
-1. **Given** a new invited friend on a phone who has finished the first lesson, **when** they return to the square, **then** the Lamplighter's welcome shows three lines, each highlighting the compass line, the top bar and the places in turn, and **Skip** ends it.
+1. **Given** a new invited friend on a phone who has finished the first lesson, **when** they return to the square, **then** the Lamplighter’s welcome shows four steps, highlighting Nour, the compass line, the top bar and the places in turn, and **Skip** ends it.
 2. **Given** the welcome is done and the player has a friend, **when** they're next on the square, **then** one introduction shows (the Notice Board first), and only the Notice Board's plaque wears the new mark.
 3. **Given** the Notice Board's introduction is pending, **when** the player opens the Notice Board, **then** its first-visit card shows at the top, the mark is gone from the square, and neither shows again on another device signed in to the same account.
 4. **Given** a level-up card is showing on the square, **when** an introduction is due, **then** nothing from the guide shows until the next visit to the square.
@@ -163,7 +164,7 @@ The first time the player opens a place (the Notice Board, the Market, Your Hous
 
 Run with `the-fool` (failure modes) on 2026-11-22. Imagine it shipped and a friend still felt lost, or annoyed:
 
-1. **Pop-up fatigue.** The friend sees the first page, then the welcome's three lines, then a hall card, then a station card: six things to close before they've heard a sound, so they close all of them unread. *Prevention:* nothing before the first lesson (R5); the welcome only after it; first-visit cards don't block and close on the first action (R12); at most one introduction per visit (R6).
+1. **Pop-up fatigue.** The friend sees the first page, then the welcome's four steps, then a hall card, then a station card: six things to close before they've heard a sound, so they close all of them unread. *Prevention:* nothing before the first lesson (R5); the welcome only after it; first-visit cards don't block and close on the first action (R12); at most one introduction per visit (R6).
 2. **Everything says "new".** Five plaques and a dozen stations wear a mark on day one, and the mark means nothing, as the six "the road comes here" plaques did on 2026-11-16. *Prevention:* one mark at a time (R7).
 3. **The guide talks over a celebration.** A level-up, a goal reached and an introduction stack on a phone, and focus traps fight. *Prevention:* the guide yields (R9), and it is a status card, never a modal (§6).
 4. **The Guidebook lies.** A price or a rule changes and the page still says the old one. *Prevention:* numbers come from code (R16); a test checks that every place and station has a page and no page is orphaned (R15).
