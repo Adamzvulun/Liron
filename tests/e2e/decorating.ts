@@ -411,3 +411,38 @@ export async function everyDiamond(page: Page, cols: number, rows: number) {
       }).toPass({ timeout: 3000 });
     }
 }
+
+/** The line lies within what is really seen of the controls: their own box, in the window. */
+export async function lineInSight(page: Page, line: string) {
+  const status = said(page, line);
+  await expect(status).toBeVisible();
+  await expect
+    .poll(() =>
+      status.evaluate((el) => {
+        const a = el.getBoundingClientRect();
+        const b = (el.closest('section') as HTMLElement).getBoundingClientRect();
+        return Math.max(Math.max(b.top, 0) - a.top, a.bottom - Math.min(b.bottom, innerHeight), 0);
+      }),
+    )
+    .toBeLessThan(1);
+}
+
+/** How many free wall places are whole in what is seen of the room. */
+export const freePlaces = (page: Page, word: 'room' | 'roof' = 'room') =>
+  editing(page, word).evaluate((room) => {
+    const b = room.getBoundingClientRect();
+    return [...room.querySelectorAll('[data-panel]')].filter((el) => {
+      const taken = room
+        .querySelector(`[data-slot="${el.getAttribute('data-panel')}"]`)
+        ?.getAttribute('aria-label')
+        ?.includes('hangs here');
+      const a = el.getBoundingClientRect();
+      return (
+        !taken &&
+        a.left >= Math.max(b.left, 0) - 1 &&
+        a.top >= Math.max(b.top, 0) - 1 &&
+        a.right <= Math.min(b.right, innerWidth) + 1 &&
+        a.bottom <= Math.min(b.bottom, innerHeight) + 1
+      );
+    }).length;
+  });

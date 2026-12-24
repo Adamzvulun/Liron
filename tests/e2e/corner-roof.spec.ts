@@ -18,6 +18,8 @@ import {
   button,
   diamond,
   diamonds,
+  freePlaces,
+  lineInSight,
   editing,
   everyDiamond,
   focusKept,
@@ -1119,6 +1121,20 @@ test.describe('Decorate up there', () => {
     await setDown(page, 'clock');
     await hangs(page, 'home-clock', 4);
     await expect(page.locator('[data-slot]')).toHaveCount(0);
+  });
+
+  test('a clock from low in the tray brings the line and a free place of the roof’s into view', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await decorateRoof(page);
+    // Looked away: down to the front of the house, where no wall place is in view.
+    await page.locator('.corner__room').evaluate((el) => el.scrollTo(1e5, 1e5));
+    await button(page, 'Pick up the clock').click();
+    await lineInSight(page, 'Holding the clock.');
+    await expect(button(page, 'Put it back')).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => freePlaces(page, 'roof')).toBeGreaterThan(0);
+    await expect(page.locator('[data-slot]:focus')).toHaveAttribute('aria-label', /place \d$/);
   });
 
   test('by keyboard alone: place, turn, put back, put away and hang', async ({ page }) => {

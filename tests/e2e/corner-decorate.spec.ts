@@ -17,6 +17,8 @@ import {
   scene,
   piece,
   diamonds,
+  freePlaces,
+  lineInSight,
   diamond,
   button,
   region,
@@ -277,7 +279,7 @@ test.describe('the way in and back', () => {
     await page.goto('/house?view=corner');
     await furnished(page, STARTER);
     await expect(page.getByRole('alert')).toContainText(
-      'Your room couldn’t be read, so this one is plain and can’t be decorated.',
+      'Your room couldn’t be read, so this one is plain and can’t be decorated. Reload',
     );
     await expect(button(page, 'Decorate')).toHaveCount(0);
   });
@@ -518,7 +520,6 @@ test.describe('by keyboard alone', () => {
     await tabTo(page, button(page, 'Pick up the clock'));
     await page.keyboard.press('Enter');
     await expect(said(page, holding('clock'))).toBeVisible();
-    await page.keyboard.press('ArrowRight');
     await expect(button(page, 'Left wall, place 1')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(said(page, 'Set down the clock.')).toBeVisible();
@@ -570,7 +571,7 @@ test.describe('by keyboard alone', () => {
     await tabTo(page, button(page, 'Pick up the clock'));
     await page.keyboard.press('Enter');
     await expect(said(page, holding('clock'))).toBeVisible();
-    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(button(page, 'Left wall, place 2')).toBeFocused();
     await page.keyboard.press('Enter');
@@ -832,12 +833,13 @@ test.describe('what the review found', () => {
     await focusSensible(page);
   });
 
-  test('by keyboard the wall places are named buttons, a Tab from the floor', async ({ page }) => {
+  test('by keyboard the wall places are named buttons, one with the focus from the start', async ({
+    page,
+  }) => {
     await decorate(page, BARE);
     await tabTo(page, button(page, 'Pick up the clock'));
     await page.keyboard.press('Enter');
     await expect(said(page, holding('clock'))).toBeVisible();
-    await page.keyboard.press('Tab');
     await expect(button(page, 'Left wall, place 1')).toBeFocused();
     await axe(page);
     // Taken: it says by what, and stays in hand.
@@ -913,7 +915,7 @@ test.describe('what the review found', () => {
     await decorate(page, BARE);
     await tabTo(page, button(page, 'Pick up the clock'));
     await page.keyboard.press('Enter');
-    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
     await page.keyboard.press('ArrowLeft');
     await expect(said(page, 'The clock can’t go any farther that way.')).toBeVisible();
     await expect(button(page, 'Left wall, place 1')).toBeFocused();
@@ -971,10 +973,70 @@ test.describe('what the review found', () => {
     await decorate(page, BARE);
     await tabTo(page, button(page, 'Pick up the clock'));
     await page.keyboard.press('Enter');
-    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
     await tabTo(page, diamond(page, [0, 2]));
     await page.keyboard.press('Enter');
     await expect(said(page, 'Set down the clock.')).toBeVisible();
     await hangs(page, 'home-clock', 0);
+  });
+});
+
+test.describe('what the line says is in view', () => {
+  for (const [width, height, text, name] of [
+    [360, 740, 100, 'clock'],
+    [320, 568, 100, 'clock'],
+    [360, 740, 200, 'clock'],
+    [1280, 800, 100, 'Crossing banner'],
+  ] as const) {
+    test(`${name} from low in the tray, ${width} × ${height}, text at ${text}%`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await decorate(page, BARE);
+      if (text > 100)
+        await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
+      await button(page, `Pick up the ${name}`).click();
+      await lineInSight(page, `Holding the ${name}.`);
+      if (text === 100) await expect(button(page, 'Put it back')).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => freePlaces(page)).toBeGreaterThan(0);
+      // The ring is on a free place, and the arrows go on from it.
+      await expect(page.locator('[data-slot]:focus')).toHaveAttribute('aria-label', /place \d$/);
+    });
+  }
+
+  const toEnd = (page: Page) => region(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+
+  test('a refusal in the room, with the controls scrolled down', async ({ page, isMobile }) => {
+    await decorate(page);
+    await lift(page, isMobile, STARTER, 'home:chest');
+    await toEnd(page);
+    await tapCell(page, isMobile, [1, 3]);
+    await lineInSight(page, 'The travel chest would stand on the bed.');
+    // The same again: the same words, and in view again.
+    await toEnd(page);
+    await tapCell(page, isMobile, [1, 3]);
+    await lineInSight(page, 'The travel chest would stand on the bed.');
+  });
+
+  test('a stored piece says so where it can be seen', async ({ page, isMobile }) => {
+    const layout = plus(at('home-stove', 6, 7));
+    await page.setViewportSize({ width: 360, height: 640 });
+    await decorate(page, layout);
+    await lift(page, isMobile, layout, 'home-stove');
+    await button(page, 'Store the stove').click();
+    await lineInSight(page, 'Stored the stove in the tray.');
+    await focusSensible(page);
+  });
+
+  test('Done with a picture missing leaves the focus on Reload', async ({ page }) => {
+    await page.route('**/assets/home-table*.avif', (route) => route.abort());
+    await decorate(page, BARE);
+    await button(page, 'Pick up the table').click();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('alert')).toBeVisible();
+    await button(page, 'Done').press('Enter');
+    await expect(button(page, 'Reload')).toBeFocused();
+    await expect(button(page, 'Decorate')).toHaveCount(0);
   });
 });
