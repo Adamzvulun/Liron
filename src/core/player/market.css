@@ -544,7 +544,7 @@
 }
 
 @container (max-width: 12em) {
-  .tryon__mirror.wardrobe__mirror.tryon--wait:has([role='alert']) {
+  .tryon__mirror.wardrobe__mirror.tryon--wait:has(button) {
     width: 100%;
     min-height: 0;
     padding: 0;

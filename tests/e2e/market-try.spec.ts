@@ -539,10 +539,11 @@ test.describe('trying a ware before buying it (#1280)', () => {
     await expect(line).toHaveCount(0);
   });
 
-  for (const moved of [false, true]) {
-    const name = moved
-      ? 'a late answer doesn’t pull back a focus that moved on (#1365)'
-      : 'a late answer keeps the keyboard that was on Try again (#1365)';
+  for (const [moved, name] of [
+    ['', 'a late answer keeps the keyboard that was on Try again (#1365)'],
+    ['link', 'a late answer doesn’t pull back a focus that moved on (#1365)'],
+    ['blank', 'a late answer doesn’t pull back after a click on blank space (#1365)'],
+  ] as const) {
     test(name, async ({ page }) => {
       await page.clock.install();
       await signedIn(page, [], [], null, [], { gold: 10 });
@@ -561,11 +562,14 @@ test.describe('trying a ware before buying it (#1280)', () => {
       await again.focus();
       const next = button(page, 'Buy Red tarboosh for 60 gold');
       const elsewhere = page.getByRole('link', { name: 'Back to the square' });
-      if (moved) await elsewhere.focus();
+      if (moved === 'link') await elsewhere.focus();
+      if (moved === 'blank') await page.locator('.panel__note').first().click();
       arrive();
       await expect(again).toHaveCount(0);
       await expect(next).toBeVisible();
-      await expect(moved ? elsewhere : ware(page, 'Chair').locator('[data-price]')).toBeFocused();
+      const price = ware(page, 'Chair').locator('[data-price]');
+      if (moved === 'blank') await expect(page.locator('body')).toBeFocused();
+      else await expect(moved ? elsewhere : price).toBeFocused();
     });
   }
 
@@ -603,6 +607,25 @@ test.describe('trying a ware before buying it (#1280)', () => {
     const dialog = page.getByRole('dialog', { name: 'Red tarboosh' });
     await expect(dialog.getByText('Getting it ready…')).toBeVisible();
     await expect(dialog.locator('.tryon__mirror')).not.toHaveCSS('min-height', '0px');
+  });
+
+  test('a late picture’s Try again is whole with very large text (#1365)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'sets a phone size; one run is enough');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.clock.install();
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    await page.route(/\/assets\/tarboosh-[^/]*\.json$/, () => {});
+    await page.goto('/market');
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await button(page, 'Try it on: Red tarboosh').click();
+    const dialog = page.getByRole('dialog', { name: 'Red tarboosh' });
+    await expect(dialog.getByText('Getting it ready…')).toBeVisible();
+    await page.clock.fastForward(10_000);
+    await expect(dialog.locator('.tryon__mirror')).toHaveCSS('border-top-left-radius', '0px');
+    await expect(dialog.getByRole('button', { name: 'Try again' })).toBeInViewport({ ratio: 1 });
   });
 
   test('a failed picture’s words and Try again are clear on a small phone with large text (#1365)', async ({
