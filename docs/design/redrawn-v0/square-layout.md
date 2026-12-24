@@ -91,7 +91,7 @@ It opens at 970 for a step in either hall, so the player is always in the first 
 - **Computer and sideways:** one row (face, words, buttons), at most 640 px, in the message's place; sideways 4 px from the top, over the top bar, at most 760 px. `cardSide` can go. While she talks of the top bar on a sideways phone the card is at the foot, as today.
 - **Upright:** in the bar's place, with the bar hidden, name and buttons on the first line and the words under them. While she talks of the bar itself the card stands on it.
 - The message waits while she speaks.
-- **The meeting (#963), the welcome’s first step:** a taller card with a 92 px portrait, the buttons under the words; on a computer 456 px wide, on a low window a 72 px portrait with the buttons beside the words. On an upright phone under 340 px wide or under 600 px high it lies over the dock.
+- **The meeting (#963), the welcome’s first step:** a taller card with a 92 px portrait, the buttons under the words; on a computer 456 px wide, on a low window a 72 px portrait with the buttons beside the words. On an upright phone under 340 px wide or under 640 px high it lies over the dock.
 
 ## Not at zero
 - **The soles of the player's boots** behind the bar: 2 px at 740 × 300, the belt at 227, the hem at 237, the feet at 248 and the bar's top at 246. Nothing is behind it at 667 × 320, 568 × 320, 844 × 340, 640 × 360 or 844 × 390. Nour is clear. To get there, windows up to 360 px high have a 52 px bar (4 px frame, no padding, 44 px buttons) 2 px off the foot.

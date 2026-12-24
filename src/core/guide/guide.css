@@ -139,7 +139,7 @@
 }
 
 /* Narrow or low phones: the card lies over the dock for this one step, or it would lie on Nour. */
-@media (max-width: 339px), (max-height: 599px) {
+@media (max-width: 339px), (max-height: 639px) {
   .city--pan .guide.guide--meet {
     bottom: -62px;
     max-height: calc(100% + 62px);
