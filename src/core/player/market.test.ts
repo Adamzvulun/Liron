@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ware } from '../progress/store.ts';
-import { wareName, wareNote } from './market.ts';
+import { isFurniture, READING_HOME, UNREAD_HOME, wareName, wareNote } from './market.ts';
 
 const ware = (over: Partial<Ware>): Ware =>
   ({
@@ -51,5 +51,19 @@ describe('the Market’s labels', () => {
     expect(
       wareNote(ware({ id: 'home-clock', kind: 'furniture', slot: null, rarity: 'rare' })),
     ).toBe('Rare · for your wall');
+  });
+
+  it('takes only furniture and room styles as for the room', () => {
+    expect(isFurniture('home-chair')).toBe(true);
+    expect(isFurniture('wallpaper-zellige')).toBe(true);
+    // The content lists more than what is sold: the rooms, their old pieces, the notes.
+    expect(isFurniture('home:bed')).toBe(false);
+  });
+
+  it('says that your room is being read, or couldn’t be (#1365)', () => {
+    expect(READING_HOME).toBe('Reading your room…');
+    expect(UNREAD_HOME).toBe(
+      'Your room couldn’t be read, so these are the starting walls and floor. Check your connection.',
+    );
   });
 });

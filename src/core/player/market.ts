@@ -38,3 +38,10 @@ export function wareNote(w: Ware): string {
   const slot = SLOTS.find((s) => s.id === w.slot)?.label.toLowerCase() ?? w.slot;
   return `${rarity} · ${slot}`;
 }
+
+/** Said while another go at them is on its way. */
+export const READING_HOME = 'Reading your room…';
+
+/** Said when your walls and floor can’t be read, on the board and in “See it at home”. */
+export const UNREAD_HOME =
+  'Your room couldn’t be read, so these are the starting walls and floor. Check your connection.';
