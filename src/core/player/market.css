@@ -270,6 +270,10 @@
     width: 100%;
   }
 
+  .market .gift__friends {
+    justify-content: center;
+  }
+
   .market__owned {
     line-height: 46px;
   }
@@ -339,5 +343,12 @@
 
   .market__owned {
     line-height: 56px;
+  }
+}
+
+/* A low big window: the board starts higher still, so its last line is on screen (#1288). */
+@media (min-width: 1600px) and (min-height: 880px) and (orientation: landscape) {
+  .hall-backdrop[data-hall='market'] + .market {
+    margin-top: max(0px, min(31lvh - var(--above), 100svh - 700px));
   }
 }

@@ -42,6 +42,8 @@
 
 /* Gifts in the Market: a quiet way to pick a friend under a ware. */
 .gift {
+  /* A long one-word name breaks inside its ware's column. */
+  overflow-wrap: anywhere;
   display: grid;
   gap: var(--space-1);
   justify-items: inherit;

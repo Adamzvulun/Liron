@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/Button.tsx';
 import { giftProblem } from './together.ts';
 import './together.css';
@@ -24,10 +24,21 @@ export function GiftOffer({
   affordable: boolean;
   giving: Giving;
 }) {
-  const [open, setOpen] = useState(false);
+  // null until first opened.
+  const [open, setOpen] = useState<boolean | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [given, setGiven] = useState<string[]>([]);
+
+  // The list takes the keyboard, keeps it when a picked friend's button goes off, and gives it back.
+  useEffect(() => {
+    if (open === false) opener.current?.focus();
+    const at = document.activeElement;
+    if (open && (at === document.body || (list.current?.contains(at) && at?.matches(':disabled'))))
+      list.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+  }, [open, given]);
 
   const give = (f: { id: string; name: string }) => {
     setBusy(true);
@@ -52,7 +63,13 @@ export function GiftOffer({
   return (
     <div className="gift">
       {open ? (
-        <div className="gift__friends" role="group" aria-label={`Give ${name} to a friend`}>
+        <div
+          ref={list}
+          className="gift__friends"
+          role="group"
+          aria-label={`Give ${name} to a friend`}
+          onKeyDown={(e) => e.key === 'Escape' && !busy && setOpen(false)}
+        >
           <p className="gift__ask">For {price} gold, to:</p>
           {giving.friends.map((f) => (
             <Button
@@ -65,13 +82,20 @@ export function GiftOffer({
               {f.name}
             </Button>
           ))}
+          {/* Waits while a gift is on its way: closing must not look like calling it back. */}
+          <Button kind="quiet" busy={busy} onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
         </div>
       ) : (
+        // Once opened it stays reachable when the gold runs short, so the keyboard can come back.
         <Button
+          ref={opener}
           kind="quiet"
           className="gift__open"
-          disabled={!affordable}
-          onClick={() => setOpen(true)}
+          disabled={!affordable && open === null}
+          aria-disabled={!affordable || undefined}
+          onClick={() => affordable && setOpen(true)}
         >
           Give to a friend
         </Button>

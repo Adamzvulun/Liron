@@ -379,6 +379,23 @@ test.describe('the Market (#49)', () => {
     await closed();
   });
 
+  test('Cancel comes back to “Give to a friend” when the gold ran short (#1288)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, [], { gold: 100, ...withFriend() });
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    const open = ware.getByRole('button', { name: 'Give to a friend' });
+    await open.click();
+    await ware.getByRole('button', { name: 'Basma' }).click();
+    await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+    await ware.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(open).toBeFocused();
+    await expect(open).toHaveAttribute('aria-disabled', 'true');
+    await page.keyboard.press('Enter');
+    await expect(ware.getByRole('group')).toHaveCount(0);
+  });
+
   test('after a buy by keyboard, you are still on that ware (#1288)', async ({ page }) => {
     await signedIn(page, [], [], null, [], { gold: 130 });
     await page.goto('/market');
