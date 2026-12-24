@@ -88,6 +88,7 @@ for (const [path, name] of [
     await expect(button).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(button).toBeFocused();
+    await page.waitForTimeout(400); // in a dialog’s first moment a key presses nothing (#1194)
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(title).toBeFocused();
