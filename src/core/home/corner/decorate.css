@@ -52,15 +52,27 @@
   content: none;
 }
 
-/* The place’s span (--fw by --fh of the picture) whole where it fits: the room’s whole picture;
-   on the roof the floor and its margin, the sky and city past the edges; never so small that a diamond is under 24 px high (55 of the stage's
-   units, so half a pixel to a unit). */
-.deco__plane {
+/* The span (--fw by --fh of the picture) whole where it fits, the sky and city round a roof past
+   the edges; never so small that a diamond is under 24 px high (55 of the stage's units, so half a
+   pixel to a unit). A drag stops at the span's edges (--cx, --cy its middle in the picture), so
+   floor stays in sight; where the span is smaller than the room, the picture fills it around. */
+.deco__reach {
+  --s: max(0.5px, min(100cqw / var(--fw), 100cqh / var(--fh)));
+
   position: relative;
   flex: none;
-  width: max(var(--w) * 0.5px, var(--w) * min(100cqw / var(--fw), 100cqh / var(--fh)));
-  aspect-ratio: var(--w) / var(--h);
+  width: max(var(--fw) * var(--s), 100cqw);
+  height: max(var(--fh) * var(--s), 100cqh);
   margin: auto;
+  overflow: clip;
+}
+
+.deco__plane {
+  position: absolute;
+  top: calc(50% - var(--cy) * var(--s));
+  left: calc(50% - var(--cx) * var(--s));
+  width: calc(var(--w) * var(--s));
+  aspect-ratio: var(--w) / var(--h);
   touch-action: manipulation;
   user-select: none;
 }
@@ -91,6 +103,20 @@
   fill: #a2231d;
   stroke: #fff;
   stroke-dasharray: 16 10;
+}
+
+.deco__cross,
+.deco__cross-rim {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 6;
+  stroke-dasharray: 16 10;
+}
+
+.deco__cross-rim {
+  stroke: #2a1810;
+  stroke-width: 12;
+  stroke-dasharray: none;
 }
 
 /* A wall place, in the diamonds’ own gold and ink; the one under the held piece is .deco__mark. */
@@ -163,6 +189,8 @@
   flex-direction: column;
   gap: var(--space-2);
   max-height: 50%;
+  /* With large text on a small screen, up to 60%, so a line is seen whole; the room keeps 40%. */
+  max-height: max(50%, min(60%, 8lh));
   overflow-y: auto;
   padding: var(--space-2) max(12px, env(safe-area-inset-right))
     max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
@@ -174,6 +202,29 @@
 
 .deco__side p {
   margin: 0;
+}
+
+/* Its own scroll, so the tray keeps its place while the controls go back to their line. Where
+   there is too little height for both, the controls scroll as well. The padding keeps a focus
+   ring from being cut. */
+.deco__side > .deco__more {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: min(7rem, 30dvh);
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.deco__more > * {
+  flex: none;
+}
+
+/* Scrolled to, a piece keeps clear of the edge, its focus ring whole. */
+.deco__tray .btn {
+  scroll-margin: 4px;
 }
 
 .deco__preview {

@@ -5,6 +5,7 @@ import {
   GONE_AFTER_MS,
   heardSpot,
   HERE_EVERY_MS,
+  MISSED_MS,
   MOST_LINES,
   said,
   SAY_AGAIN_MS,
@@ -421,10 +422,16 @@ describe('the lines of a house', () => {
       // Joining and the answers already on their way: the old code had sent over 200 by now.
       const settled = w.count();
       expect(settled).toBeLessThanOrEqual(20);
-      const each = four.map((t) => t.sent.length);
+      // A quiet tab's "who" shows nobody anything (#1324); everything else does.
+      const shows = () => four.map((t) => t.sent.filter((m) => m.event !== 'who').length);
+      const asks = () => four.flatMap((t) => t.sent.filter((m) => m.event === 'who')).length;
+      const each = shows();
+      const asked = asks();
       await w.wait(60_000);
       // Then one tab a player at most, and no faster than its beat.
-      const talked = four.map((t, i) => t.sent.length - (each[i] ?? 0));
+      const talked = shows().map((n, i) => n - (each[i] ?? 0));
+      // Both home tabs still show the friend, who is in the other room of each: they ask.
+      expect(asks() - asked).toBeLessThanOrEqual(2 * Math.ceil(60_000 / MISSED_MS));
       expect(talked.slice(0, 2).filter(Boolean).length).toBeLessThanOrEqual(1);
       expect(talked.slice(2).filter(Boolean).length).toBeLessThanOrEqual(1);
       expect(w.count() - settled).toBeLessThanOrEqual(2 * (60_000 / HERE_EVERY_MS));
@@ -549,6 +556,52 @@ describe('the lines of a house', () => {
       expect(guest.at()).toEqual(AT.at);
     });
 
+    // #1324: the friend beats only to someone in their house, so a quiet tab has to ask.
+    it('a quiet tab keeps a friend who is still there, and drops one who has gone', async () => {
+      const w = world();
+      const home = await w.open('a', 'a');
+      home.up();
+      await w.wait(1_000);
+      const visiting = await w.open('a', 'b');
+      visiting.up();
+      await w.wait(1_000);
+      const friend = await w.open('b', 'a');
+      friend.up();
+      await w.wait(1_000);
+      const seen = home.seen.length;
+      const n = w.count();
+      await w.wait(60_000);
+      expect(home.seen.slice(seen)).toEqual([]);
+      expect(home.at()).toEqual(AT.at);
+      // A question and its answer every two beats or so, and your friend still sees you elsewhere.
+      expect(w.count() - n).toBeLessThanOrEqual(12);
+      expect(friend.seen).toEqual([]);
+      friend.die();
+      await w.wait(GONE_AFTER_MS + HERE_EVERY_MS);
+      expect(home.seen.at(-1)).toEqual([]);
+    });
+
+    // #1324: both gave up after the same silence, each on its own one-second tick.
+    it.each([0, 250, 500, 750])(
+      'a friend never loses you while another tab takes over (ticks %i ms apart)',
+      async (apart) => {
+        const w = world();
+        const old = await w.open('a', 'a');
+        old.up();
+        await w.wait(1_000);
+        const late = await w.open('a', 'a');
+        late.up(STEP);
+        await w.wait(1_000 + apart);
+        const guest = await w.open('b', 'a');
+        guest.up();
+        await w.wait(30_000);
+        const seen = guest.seen.length;
+        late.die();
+        await w.wait(GONE_AFTER_MS + HERE_EVERY_MS);
+        expect(guest.seen.slice(seen).map((m) => m[0]?.at)).toEqual([AT.at]);
+      },
+    );
+
     it('a friend who comes after the speaking tab died is answered too', async () => {
       const w = world();
       const old = await w.open('a', 'a');
@@ -593,6 +646,59 @@ describe('the lines of a house', () => {
       lookedAt();
       await w.wait(LAG);
       expect(guest.seen.at(-1)?.map((m) => m.id)).toEqual(['a']);
+    });
+
+    it('a friend who never answers, as on an older build, is asked once and goes', async () => {
+      world();
+      const { client, channels } = fakeClient();
+      let mates: Mate[] = [];
+      const link = supabaseLive(client).join('a', ['b'], (m) => (mates = m));
+      await vi.waitFor(() => expect(channels.size).toBe(1));
+      const b = channels.get('visit:a:b');
+      if (!b) throw new Error('no line');
+      b.onStatus('SUBSCRIBED');
+      link.move(AT);
+      b.handlers.get('here')?.({ payload: said('a', AT) });
+      // Your other tab, used later, is in their house.
+      b.handlers.get('here')?.({ payload: { ...said('b', AT), u: 'a', t: Date.now() + 1_000 } });
+      await vi.advanceTimersByTimeAsync(GONE_AFTER_MS + HERE_EVERY_MS);
+      expect(b.sent.filter((m) => m.event === 'who')).toEqual([
+        { event: 'who', payload: { u: 'a' } },
+      ]);
+      expect(mates).toEqual([]);
+      link.close();
+    });
+
+    it('a question due while the line is down goes when it’s back, once, in time', async () => {
+      world();
+      const { client, channels } = fakeClient();
+      let mates: Mate[] = [];
+      const link = supabaseLive(client).join('a', ['b'], (m) => (mates = m));
+      await vi.waitFor(() => expect(channels.size).toBe(1));
+      const b = channels.get('visit:a:b');
+      if (!b) throw new Error('no line');
+      b.onStatus('SUBSCRIBED');
+      link.move(AT);
+      b.handlers.get('here')?.({ payload: said('a', AT) });
+      b.handlers.get('here')?.({ payload: { ...said('b', AT), u: 'a', t: Date.now() + 1_000 } });
+      const asks = () => b.sent.filter((m) => m.event === 'who').length;
+      b.onStatus('CLOSED');
+      await vi.advanceTimersByTimeAsync(13_000);
+      b.onStatus('SUBSCRIBED');
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(asks()).toBe(1);
+      // A line that flaps asks no more for the same message.
+      b.onStatus('CLOSED');
+      await vi.advanceTimersByTimeAsync(500);
+      b.onStatus('SUBSCRIBED');
+      await vi.advanceTimersByTimeAsync(500);
+      expect(asks()).toBe(1);
+      // 16 s of silence not yet up: still shown, and the answer keeps them.
+      expect(mates.map((m) => m.id)).toEqual(['b']);
+      b.handlers.get('here')?.({ payload: said('a', AT) });
+      await vi.advanceTimersByTimeAsync(HERE_EVERY_MS);
+      expect(mates.map((m) => m.id)).toEqual(['b']);
+      link.close();
     });
 
     it('an older build’s tab, which can’t fall quiet, silences nobody', async () => {

@@ -8,6 +8,7 @@ import { dilate, FREE_PASS, gridFrom, scoreTrace, TRACE_PASS, type TraceScore } 
 import { drawGlyph, FONT, GRID, glyphGrid, PAD } from './glyph.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { Spell } from './Spell.tsx';
 import { spellOpen } from './spell.ts';
 
@@ -74,12 +75,7 @@ export function Slate({ api }: { api: SubjectApi }) {
     };
   }, [api]);
 
-  if (failed)
-    return (
-      <p className="lesson__card wood-board">
-        The inn’s ledger couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The inn’s ledger couldn’t be read.</FailedCard>;
   if (!progress) return <p className="arabic__loading">Lighting the lamps…</p>;
   if (!letters.length)
     return (

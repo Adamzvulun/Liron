@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { ArabicKeys } from '../chat/LineInput.tsx';
 import { useShowNewest } from '../chat/useShowNewest.ts';
 import { seeded } from '../lesson/questions.ts';
@@ -89,12 +90,7 @@ export function Spell({ api }: { api: SubjectApi }) {
   const upcoming = useMemo(() => round?.map((w) => w.audio) ?? [], [round]);
   const play = useAudio(api, upcoming);
 
-  if (failed)
-    return (
-      <p className="lesson__card wood-board">
-        The slate couldn’t be loaded. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The slate couldn’t be loaded.</FailedCard>;
   if (!round) return <p className="arabic__loading">Lighting the lamps…</p>;
   if (empty) return <NoDeck what="words" />;
 
