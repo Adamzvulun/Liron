@@ -12,7 +12,7 @@ export { Ledger } from './player/Ledger.tsx';
 export { MilestoneCheck } from './milestone/MilestoneCheck.tsx';
 export { Fellowship } from './fellowship/Fellowship.tsx';
 export { FriendHouse } from './fellowship/FriendHouse.tsx';
-export { CornerRoom } from './home/corner/CornerRoom.tsx';
+export { CornerHouse } from './home/corner/CornerHouse.tsx';
 export { HouseRoom } from './home/HouseRoom.tsx';
 export { PartyFeed } from './fellowship/PartyFeed.tsx';
 export { Arena } from './fellowship/Arena.tsx';
