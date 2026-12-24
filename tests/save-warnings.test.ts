@@ -16,8 +16,16 @@ const sources = ['subjects', 'core/ranks'].flatMap((dir) =>
 );
 
 it('every hall’s line about a save is one a page left behind takes away', () => {
-  const css = readFileSync(join(root, 'core/auth/pageNotice.css'), 'utf8');
-  for (const name of HIDDEN) expect(css).toContain(`.${name}`);
+  // Every stylesheet there, so that a tree without the notice fails here, not on a missing file.
+  const auth = join(root, 'core/auth');
+  const css = readdirSync(auth)
+    .filter((f) => f.endsWith('.css'))
+    .map((f) => readFileSync(join(auth, f), 'utf8'))
+    .join('\n');
+  // What the rule for a lost round takes off the page: the classes in its own selector.
+  const hidden =
+    /\.page-notice--lost\)\s*:is\(([^)]*)\)\s*\{\s*display:\s*none/.exec(css)?.[1] ?? '';
+  for (const name of HIDDEN) expect(hidden.split(/,\s*/)).toContain(`.${name}`);
   let found = 0;
   const bare: string[] = [];
   for (const file of sources) {
