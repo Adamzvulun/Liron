@@ -131,6 +131,164 @@ describe('taking a challenge on', () => {
   });
 });
 
+// #1377: the answer that doesn't get through, and sending it again.
+describe('sending a challenge’s answer again', () => {
+  beforeEach(() => {
+    vi.stubGlobal('sessionStorage', storage());
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const taken = { id: C, kind: 'rush', name: 'Basma', theirs: 534 } as const;
+  const answered = { answered: { name: 'Basma', theirs: 534 } };
+  type Fault = 'never arrived' | 'reply lost';
+
+  /** The database: one score to a round, one answer to a challenge, none without a score. */
+  function database() {
+    const db = {
+      fail: {} as Record<string, Fault[] | undefined>,
+      state: 'open',
+      scored: false,
+      tooOld: false,
+      calls: [] as string[],
+    };
+    const no = (message: string, code: string, hint?: string) => ({
+      data: null,
+      error: { message, code, hint },
+    });
+    const lost = () => no('TypeError: Failed to fetch', '');
+    const run = (fn: string) => {
+      if (fn === 'my_challenges')
+        return {
+          data: [{ ...raw, state: db.state, to: { ...raw.to, score: 66, best: 66 } }],
+          error: null,
+        };
+      if (fn === 'record_round_score') {
+        if (db.scored) return no('that round already has a score', '22023');
+        if (db.tooOld) return no('no such round', '22023');
+        db.scored = true;
+      } else {
+        if (db.state !== 'open') return no('that challenge is closed', 'P0001', 'closed');
+        if (!db.scored) return no('no such round', 'P0001', 'no-round');
+        db.state = 'answered';
+      }
+      return { data: null, error: null };
+    };
+    const rpc = vi.fn(async (fn: string) => {
+      db.calls.push(fn);
+      const fault = db.fail[fn]?.shift();
+      if (fault === 'never arrived') return lost();
+      const out = run(fn);
+      return fault ? lost() : out;
+    });
+    const source = supabaseChallenges({ rpc } as unknown as Db, async () => []);
+    return { db, record: () => source.record(S, 'rush', 66) };
+  }
+
+  const SCORE = 'record_round_score';
+  const ANSWER = 'answer_challenge';
+
+  for (const fault of ['never arrived', 'reply lost'] as const)
+    it(`the score’s call, ${fault}: says so, then answers once`, async () => {
+      takeOn(taken);
+      const { db, record } = database();
+      db.fail[SCORE] = [fault];
+      const first = await record();
+      expect(db.calls).toEqual([SCORE]);
+      expect(first).toMatchObject({
+        unsent: { name: 'Basma', why: 'missed' },
+        scored: false,
+      });
+      expect(await first?.unsent?.again()).toEqual(answered);
+      expect(db.calls).toEqual([SCORE, SCORE, ANSWER]);
+      expect(takenOn()).toBeNull();
+    });
+
+  it('the answer’s call never arrives, twice: the score stays offered, the third try answers', async () => {
+    takeOn(taken);
+    const { db, record } = database();
+    db.fail[ANSWER] = ['never arrived', 'never arrived'];
+    const first = await record();
+    expect(db.calls).toEqual([SCORE, ANSWER]);
+    expect(first?.unsent?.why).toBe('missed');
+    expect(first?.scored).toBeUndefined();
+    const second = await first?.unsent?.again();
+    expect(second?.unsent?.why).toBe('missed');
+    expect(takenOn()?.id).toBe(C);
+    expect(await second?.unsent?.again()).toEqual(answered);
+  });
+
+  it('the answer’s reply is lost: the list says it was answered', async () => {
+    takeOn(taken);
+    const { db, record } = database();
+    db.fail[ANSWER] = ['reply lost'];
+    const first = await record();
+    expect(first?.unsent?.why).toBe('missed');
+    expect(await first?.unsent?.again()).toEqual(answered);
+    expect(db.calls).toEqual([SCORE, ANSWER, SCORE, ANSWER, 'my_challenges']);
+    expect(takenOn()).toBeNull();
+  });
+
+  it('closed before the first try: says so and forgets it', async () => {
+    takeOn(taken);
+    const { db, record } = database();
+    db.state = 'expired';
+    const first = await record();
+    expect(db.calls).toEqual([SCORE, ANSWER]);
+    expect(first?.unsent?.why).toBe('closed');
+    expect(first?.scored).toBeUndefined();
+    expect(takenOn()).toBeNull();
+  });
+
+  it('closed before a later try: says so, and one taken on since stays', async () => {
+    takeOn(taken);
+    const { db, record } = database();
+    db.fail[ANSWER] = ['never arrived'];
+    const first = await record();
+    db.state = 'declined';
+    takeOn({ ...taken, id: B });
+    expect((await first?.unsent?.again())?.unsent?.why).toBe('closed');
+    expect(takenOn()?.id).toBe(B);
+  });
+
+  it('closed, but the list can’t be read: still not through, and still taken on', async () => {
+    takeOn(taken);
+    const { db, record } = database();
+    db.fail[ANSWER] = ['reply lost'];
+    db.fail.my_challenges = ['never arrived'];
+    const second = await (await record())?.unsent?.again();
+    expect(second?.unsent?.why).toBe('missed');
+    expect(takenOn()?.id).toBe(C);
+  });
+
+  it('a refused score is “too old” only once the 15 minutes are over', async () => {
+    vi.useFakeTimers();
+    takeOn(taken);
+    const { db, record } = database();
+    db.fail[SCORE] = ['never arrived'];
+    const first = await record();
+    db.tooOld = true;
+    vi.advanceTimersByTime(15 * 60_000 - 1);
+    const early = await first?.unsent?.again();
+    expect(early?.unsent?.why).toBe('missed');
+    vi.advanceTimersByTime(1);
+    const late = await early?.unsent?.again();
+    expect(late).toMatchObject({ unsent: { why: 'old' }, scored: false });
+    expect(takenOn()?.id).toBe(C);
+  });
+
+  it('a round for no challenge whose score call fails says nothing, as before', async () => {
+    const { db, record } = database();
+    db.fail[SCORE] = ['never arrived'];
+    expect(await record()).toBeNull();
+    expect(db.calls).toEqual([SCORE]);
+  });
+});
+
 describe('supabaseChallenges', () => {
   it('maps the database’s hints to problems', async () => {
     for (const hint of ['not-friends', 'open', 'daily-limit']) {

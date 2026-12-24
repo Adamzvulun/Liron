@@ -16,6 +16,11 @@
   line-height: 1.45;
 }
 
+/* The line takes the focus when “Send it again” goes; keep the ring off the words. */
+.challenge-offer p:focus-visible {
+  outline-offset: 4px;
+}
+
 .challenge-offer__answered {
   color: var(--cream-soft);
 }
