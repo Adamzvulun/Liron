@@ -42,6 +42,7 @@ export const PHONE_SPECS = [
   'home',
   'inn-rooms',
   'hud',
+  'hall-phone',
   'inn-chat',
   'leave-unsaved',
   'ledger',

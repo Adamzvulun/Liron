@@ -14,6 +14,8 @@ const SCREENS = [
   [412, 839],
   [1280, 720],
 ] as const;
+/** Where signs stand: an upright phone has tags on its things instead (hall-phone.spec.ts). */
+const SIGNED = [[1280, 720]] as const;
 /** As many as the longest chapter has letters. */
 const LAMPS = Array.from(
   { length: Math.max(...questline.items.map((i) => i.data.letters?.length ?? 0)) },
@@ -68,6 +70,7 @@ function things(place: RoomId, names: string[], width: number, height: number): 
 
 const signs = (place: RoomId, width: number, height: number): Box[] => {
   pictures(place);
+  if (width < 600) return [];
   return STATIONS[place].map((name) => ({ name, ...signBox(place, name, width, height) }));
 };
 
@@ -79,7 +82,7 @@ it.each(ROOMS)('%s: both pictures box each thing and name each point', (place) =
   }
 });
 
-describe.each([...SCREENS, [1920, 1080] as const])(
+describe.each([...SIGNED, [1920, 1080] as const])(
   'what the signs of the Signal Tower cover at %i × %i',
   (width, height) => {
     it.each(ROOMS)('%s: no more than a sliver of another station’s', (place) => {
@@ -95,13 +98,16 @@ describe.each([...SCREENS, [1920, 1080] as const])(
   },
 );
 
-describe.each(SCREENS)('the Signal Tower at %i × %i', (width, height) => {
+describe.each(SIGNED)('the Signal Tower’s signs at %i × %i', (width, height) => {
   it.each(ROOMS)('%s: every sign is free and can be seen', (place) => {
     const boxes = signs(place, width, height);
+    expect(boxes).toHaveLength(STATIONS[place].length);
     expect(clashes(boxes, boxes)).toEqual([]);
     expect(outside(boxes, width, height)).toEqual([]);
   });
+});
 
+describe.each(SCREENS)('the Signal Tower at %i × %i', (width, height) => {
   it('nothing in the lamp room is under the frame’s bars', () => {
     expect(outside(things('lamp', THINGS.lamp, width, height), width, height)).toEqual([]);
   });
