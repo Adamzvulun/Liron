@@ -111,12 +111,16 @@ test.describe('a Koch run with many letters, on a phone', () => {
         for (let i = 0; i < 25; i++) await page.keyboard.press('k');
         await expect(page.getByTestId('copied')).toHaveText(/^K{25}$/);
         expect(await hiddenKeys(page, ['.lesson__copied', '.lesson__aux'])).toEqual([]);
-        // The newest letters are the ones that show.
-        const below = await page.getByTestId('copied').evaluate((box) => {
-          const last = box.lastElementChild?.getBoundingClientRect();
+        // The newest letters show, and no row is cut in half.
+        const cut = await page.getByTestId('copied').evaluate((box) => {
           const at = box.getBoundingClientRect();
-          return !last || last.bottom > at.bottom + 1 || last.top < at.top - 1;
+          const rows = [...box.children].map((row) => row.getBoundingClientRect());
+          const last = rows.at(-1);
+          return {
+            newest: !last || last.bottom > at.bottom + 1 || last.top < at.top - 1,
+            half: rows.some((row) => row.top < at.top && row.bottom > at.top + 4),
+          };
         });
-        expect(below).toBe(false);
+        expect(cut).toEqual({ newest: false, half: false });
       });
 });

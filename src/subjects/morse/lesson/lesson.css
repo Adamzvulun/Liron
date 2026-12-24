@@ -534,11 +534,15 @@
       white-space: nowrap;
     }
 
-    /* The copy box keeps its height as the copy grows, and shows its newest row. */
-    .lesson__copied {
-      height: 92px;
+    /* Once something is typed, the copy box keeps one height and shows its newest rows, whole.
+       The empty box's words are left alone: at large text they need more. */
+    .lesson__copied:not(:has(.lesson__hint)) {
+      height: 93px; /* two rows of 1.35 × 30px, their gap and the border */
       align-content: flex-end;
       overflow: hidden;
+      row-gap: 8px;
+      padding-block: 0;
+      line-height: 1.35;
     }
   }
 }
@@ -578,19 +582,22 @@
     }
 
     .lesson__copied {
-      height: 46px;
+      min-height: 46px;
+      padding: 0 10px;
+    }
+
+    .lesson__copied:has(.lesson__hint) {
+      padding-block: 6px;
+    }
+
+    .lesson__copied:not(:has(.lesson__hint)) {
+      height: 46px; /* one row */
       min-height: 0;
       align-content: flex-end;
       overflow: hidden;
       row-gap: 8px;
-      padding: 0 10px;
+      padding-block: 0;
       line-height: 1.35;
-    }
-
-    /* The empty box's words may need two rows at large text: don't cut them. */
-    .lesson__copied:has(.lesson__hint) {
-      height: auto;
-      min-height: 46px;
     }
 
     .lesson__aux .lesson__key {
