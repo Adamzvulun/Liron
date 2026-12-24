@@ -137,9 +137,10 @@ const onTop = (e: Element) => {
 };
 
 /** Tab (or Shift+Tab) once round the panel: the tiles and summaries that took the focus under
-    something else. */
+    something else, or with the tile or its ring past the window’s edge. */
 async function walk(page: Page, key: string) {
   const under: string[] = [];
+  const cut: string[] = [];
   let seen = 0;
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press(key);
@@ -150,12 +151,19 @@ async function walk(page: Page, key: string) {
       if (!tile) return null;
       const r = tile.getBoundingClientRect();
       const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-      return { under: tile.contains(top) ? null : (tile.textContent ?? '') };
+      const look = getComputedStyle(tile);
+      const ring = parseFloat(look.outlineWidth) + parseFloat(look.outlineOffset);
+      const name = tile.textContent ?? '';
+      return {
+        under: tile.contains(top) ? null : name,
+        cut: r.top - ring >= 0 && r.bottom + ring <= innerHeight ? null : name,
+      };
     });
-    if (at === 'round') return { seen, under };
+    if (at === 'round') return { seen, under, cut };
     if (!at) continue;
     seen++;
     if (at.under !== null) under.push(at.under);
+    if (at.cut !== null) cut.push(at.cut);
   }
   throw new Error(`${key} never came round to the way back`);
 }
@@ -169,6 +177,7 @@ for (const { width, height, text = 16, pinned = false, tabbed = false } of [
   { width: 568, height: 320, tabbed: true },
   { width: 740, height: 360 },
   { width: 390, height: 750, text: 32 },
+  { width: 1280, height: 800, pinned: true, tabbed: true },
 ]) {
   test(`at ${width}×${height}, ${text} px text, the wardrobe and its way back work (#1306)`, async ({
     page,
@@ -190,7 +199,8 @@ for (const { width, height, text = 16, pinned = false, tabbed = false } of [
       const you = box('.wardrobe__figure');
       return {
         holds: you.height > 0 && you.top >= m.top && you.bottom <= m.bottom,
-        covers: m.bottom > box('.wardrobe__options').top,
+        covers:
+          m.bottom > box('.wardrobe__options').top && m.right > box('.wardrobe__options').left,
       };
     });
     expect(boxes).toEqual({ holds: true, covers: false });
@@ -234,8 +244,9 @@ for (const { width, height, text = 16, pinned = false, tabbed = false } of [
     if (tabbed) {
       for (const key of ['Tab', 'Shift+Tab']) {
         await back.focus();
-        const { seen, under } = await walk(page, key);
+        const { seen, under, cut } = await walk(page, key);
         expect(under).toEqual([]);
+        expect(cut).toEqual([]);
         expect(seen).toBeGreaterThan(15);
       }
     }
@@ -265,3 +276,35 @@ for (const { width, height, text = 16, pinned = false, tabbed = false } of [
     await expect(panel).toBeHidden();
   });
 }
+
+// Words said only to screen readers once stretched the panel behind the wardrobe by screens.
+test('with every list open, only the wardrobe scrolls, not the panel behind it (#1306)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedIn(page);
+  await page.goto('/house#wardrobe');
+  const panel = page.getByRole('dialog', { name: 'Wardrobe' });
+  const lists = panel.locator('.wardrobe__tofind');
+  await expect(lists.first()).toBeAttached();
+  await lists.evaluateAll((all) => all.forEach((d) => d.setAttribute('open', '')));
+  await expect(panel.getByText('Signaler’s headset (locked)')).toBeAttached();
+  expect(await panel.evaluate((e) => e.scrollHeight - e.clientHeight)).toBe(0);
+});
+
+// Upright the wardrobe scrolls and sideways the panel does, so turning the phone lost your place.
+test('turning the phone and back keeps the piece you chose in sight (#1306)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedIn(page);
+  await page.goto('/house#wardrobe');
+  const staff = page.locator('label', { hasText: 'Walking staff' });
+  await staff.click();
+  await expect(page.getByRole('radio', { name: 'Walking staff' })).toBeChecked();
+  for (const [width, height] of [
+    [844, 390],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => staff.evaluate(onTop)).toBe(true);
+  }
+});

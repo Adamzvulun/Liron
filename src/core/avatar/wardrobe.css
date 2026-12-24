@@ -3,6 +3,8 @@
    scroll beneath it. */
 
 .wardrobe {
+  /* Holds the words said only to screen readers: let out, they stretch the panel behind. */
+  position: relative;
   display: grid;
   grid-template-columns: minmax(260px, 380px) 1fr;
   gap: 20px 28px;
@@ -127,6 +129,8 @@
   width: 100%;
   height: 100%;
   margin: 0;
+  /* Room past a focused tile for its border and ring. */
+  scroll-margin: 12px 0;
   opacity: 0;
   pointer-events: none;
 }
@@ -224,6 +228,7 @@
 }
 
 .wardrobe__tofind summary {
+  scroll-margin: 12px 0;
   display: inline-flex;
   align-items: center;
   gap: 8px;
