@@ -315,6 +315,8 @@ test('a sign cut by an upright view hides, its building still opens, and it come
   page,
 }) => {
   test.skip(!onPhone(), 'only an upright view pans');
+  // The snap (rule 7) would pull half a sign back to a stop; reduced motion has no CSS snap.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 360, height: 640 });
   await player(page);
   await page.goto('/');

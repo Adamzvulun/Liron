@@ -22,7 +22,13 @@ export function useStage(startX: number, fit: typeof stageFit = stageFit, frame?
     const resize = () => {
       const pan = panning(frame ?? el);
       const next = pan
-        ? { scale: el.clientHeight / STAGE.height, x: 0, y: 0, pan }
+        ? // The height, unless a very short window would leave a band beside the picture.
+          {
+            scale: Math.max(el.clientHeight / STAGE.height, el.clientWidth / STAGE.width),
+            x: 0,
+            y: 0,
+            pan,
+          }
         : { ...fit(el.clientWidth, el.clientHeight), pan };
       // The same view again draws nothing new: a fresh object would redraw the whole stage on every resize note.
       setView((v) =>
@@ -41,11 +47,14 @@ export function useStage(startX: number, fit: typeof stageFit = stageFit, frame?
     const el = ref.current;
     if (!el || !view.pan) return;
     el.scrollLeft = center.current * view.scale - el.clientWidth / 2;
+    const [width, height] = [el.clientWidth, el.clientHeight];
     const remember = () => {
+      // A turned phone scrolls before this view is measured again: not the player's choice.
+      if (el.clientWidth !== width || el.clientHeight !== height) return;
       center.current = (el.scrollLeft + el.clientWidth / 2) / view.scale;
     };
     el.addEventListener('scroll', remember, { passive: true });
     return () => el.removeEventListener('scroll', remember);
   }, [view.pan, view.scale]);
-  return [ref, view] as const;
+  return [ref, view, center] as const;
 }

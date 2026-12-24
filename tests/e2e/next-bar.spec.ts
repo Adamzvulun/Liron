@@ -314,7 +314,8 @@ test('Nour rings the bar, and her card leaves it in sight', async ({ page }) => 
     card.bottom > ringed.y;
   expect(overlaps, 'Nour’s card covers the bar').toBe(false);
   await nour.getByRole('button', { name: 'Next' }).click();
-  await expect(bar(page)).toHaveCSS('outline-style', 'none');
+  // Upright, the bar gives her card its place here, so it is hidden from roles.
+  await expect(page.locator('.square-next')).toHaveCSS('outline-style', 'none');
 });
 
 /** A long name and big numbers, which make the top bar as tall as it gets. */

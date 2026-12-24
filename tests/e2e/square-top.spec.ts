@@ -461,21 +461,33 @@ const atStop = (page: Page, stop: Stop) =>
 const scrollTo = async (page: Page, stop: Stop) => {
   const { left } = await where(page, stop);
   await page.locator('.city__view').evaluate((el, x) => (el.scrollLeft = x), left);
+  // The scroll event comes a frame later: the app must hear it before the window changes.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
   await atStop(page, stop);
 };
 
-/** A finger drags the view `by` px onward (back when negative) and lifts without a flick. */
+/** A finger drags the view `by` px onward (back when negative), stops, and lifts: no flick.
+ * Raw touches: a synthesized scroll gesture does not scroll in the headless shell. */
 async function drag(page: Page, by: number) {
   const view = await box(page.locator('.city__view'));
+  const y = view.y + view.height * 0.75;
+  // From the edge it moves away from, so one swipe covers as much as it can.
+  const from = by > 0 ? view.right - 5 : view.x + 5;
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.synthesizeScrollGesture', {
-    x: view.x + view.width / 2,
-    y: view.y + view.height * 0.75,
-    xDistance: -by,
-    gestureSourceType: 'touch',
-    preventFling: true,
-    speed: 300,
-  });
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: x === undefined ? [] : [{ x, y }],
+    });
+  await touch('touchStart', from);
+  for (let i = 1; i <= 16; i += 1) {
+    await touch('touchMove', from - (by * i) / 16);
+    await page.waitForTimeout(30);
+  }
+  await page.waitForTimeout(150);
+  await touch('touchEnd');
   await cdp.detach();
 }
 
@@ -603,22 +615,34 @@ test('with reduced motion a drag jumps to the stop, without a glide', async ({ p
   expect(new Set(trail).size, `positions after the finger lifts: ${trail}`).toBeLessThanOrEqual(2);
 });
 
-test('turning the phone and back returns to the same stop', async ({ page }) => {
-  test.skip(!onPhone(), 'a phone turns');
-  await page.setViewportSize({ width: 412, height: 915 });
-  await player(page);
-  await page.goto('/');
-  await settled(page);
-  await atStop(page, 970);
-  for (const stop of [970, 602, 1600, 602] as const) {
-    await scrollTo(page, stop);
-    await page.setViewportSize({ width: 915, height: 412 });
-    await expect(dock(page)).toHaveCount(0);
-    await page.setViewportSize({ width: 412, height: 915 });
-    await expect(dock(page)).toBeVisible();
-    await atStop(page, stop);
-  }
-});
+for (const [width, height] of [
+  [360, 640],
+  [412, 915],
+] as const) {
+  test(`at ${width}x${height} turning the phone and back returns to the same stop`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'a phone turns');
+    await page.setViewportSize({ width, height });
+    await player(page);
+    await page.goto('/');
+    await settled(page);
+    await atStop(page, 970);
+    const turn = async (stop: Stop) => {
+      await page.setViewportSize({ width: height, height: width });
+      await expect(dock(page)).toHaveCount(0);
+      await page.setViewportSize({ width, height });
+      await expect(dock(page)).toBeVisible();
+      await atStop(page, stop);
+    };
+    // A first load, nothing touched: then from each stop.
+    await turn(970);
+    for (const stop of [602, 1600, 602] as const) {
+      await scrollTo(page, stop);
+      await turn(stop);
+    }
+  });
+}
 
 test('a place reached by keyboard comes into view, sign and all, there and back', async ({
   page,
@@ -764,6 +788,42 @@ for (const [width, height, top, wide] of [
     await expect(card(page)).toHaveCount(0);
     await expect(message(page)).toContainText(NEWS);
     expect(await standing(page)).toEqual(before);
+  });
+}
+
+for (const [width, height] of [
+  [360, 640],
+  [360, 740],
+  [375, 667],
+  [390, 664],
+] as const) {
+  test(`at ${width}x${height} Nour covers no sign she speaks of`, async ({ page }) => {
+    test.skip(!onPhone(), 'upright');
+    await page.setViewportSize({ width, height });
+    const clear = async (...ids: string[]) => {
+      for (const id of ids) {
+        const sign = page.locator(`a.city__place--${id} .city__plaque`);
+        await expect(sign).toBeVisible();
+        await expect
+          .poll(async () => meet(await box(card(page)), await box(sign)), `on the ${id}`)
+          .toBe(false);
+      }
+    };
+    await firstStep(page);
+    await page.goto('/');
+    await says(page, /I’m Nour/);
+    await settled(page);
+    await card(page).getByRole('button', { name: 'Next' }).click();
+    await card(page).getByRole('button', { name: 'Next' }).click();
+    await says(page, /Every building is a place/);
+    await clear('tower', 'caravanserai');
+    // The next visit: she introduces the Notice Board, and the view moves to it.
+    await player(page, {}, { guideSeen: ['welcome'] });
+    await page.reload();
+    await expect(card(page)).toBeVisible();
+    await settled(page, false);
+    await atStop(page, 602);
+    await clear('board');
   });
 }
 

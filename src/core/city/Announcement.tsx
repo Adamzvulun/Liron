@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Db } from '../auth/db.ts';
 import { Button } from '../ui/Button.tsx';
 import { loadAnnouncement, type Message } from './loadAnnouncement.ts';
@@ -21,12 +21,38 @@ export function AnnouncementCard({
   message: Message | null;
   onClose: () => void;
 }) {
+  // Two lines (sideways three); a longer message has More, which opens it in full.
+  const text = useRef<HTMLParagraphElement>(null);
+  const [long, setLong] = useState(false);
+  const [open, setOpen] = useState(false);
+  useLayoutEffect(() => {
+    const el = text.current;
+    if (!el || open) return;
+    const fit = () => setLong(el.scrollHeight > el.clientHeight + 1);
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    // A turned phone, larger text, a font arriving late, or Nour's card gone.
+    const watch = new ResizeObserver(() => requestAnimationFrame(fit));
+    watch.observe(el);
+    void document.fonts.ready.then(fit);
+    return () => watch.disconnect();
+  }, [message, open]);
   if (!message) return null;
+  const more = long && !open;
   return (
-    <aside className="announce wood-board" aria-label="A message from Waymark">
-      <p className="announce__text">{message.text}</p>
-      <Button kind="plain" onClick={onClose}>
-        Close
+    <aside
+      className={`announce wood-board${open ? ' announce--open' : ''}`}
+      aria-label="A message from Waymark"
+    >
+      <p ref={text} className="announce__text" role="status">
+        {message.text}
+      </p>
+      <Button
+        kind="plain"
+        aria-expanded={long ? open : undefined}
+        onClick={more ? () => setOpen(true) : onClose}
+      >
+        {more ? 'More' : 'Close'}
         <span className="visually-hidden"> message</span>
       </Button>
     </aside>

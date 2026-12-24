@@ -10,6 +10,7 @@ import {
   SHORT_FRIEND_SPOTS,
   nameScale,
   SIGN_SPOTS,
+  UPRIGHT_SIGN_SPOTS,
   signScale,
 } from './layout.ts';
 
@@ -156,6 +157,10 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
       board: [558, 806, 0, 0],
       market: [1490, 960, 52, 32],
     });
+    expect([UPRIGHT_SIGN_SPOTS.tower, UPRIGHT_SIGN_SPOTS.house].map((s) => [s.x, s.mid])).toEqual([
+      [796, 0],
+      [478, -73],
+    ]);
   });
 
   it('stands the upright friends in two rows, the first four where a sideways phone seats them', () => {
@@ -229,7 +234,8 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
 
   it.each(windows)('at $w × $h no sign meets another, or a face', ({ scale, mode }) => {
     const k = signScale(scale);
-    const set = SIGN_SPOTS[mode === 'computer' ? 'wide' : 'small'];
+    const set =
+      mode === 'upright' ? UPRIGHT_SIGN_SPOTS : SIGN_SPOTS[mode === 'computer' ? 'wide' : 'small'];
     // A sign is three boxes: its badge, its board and its post.
     const signs = Object.entries(SIZES).map(([id, [width, height]]) => {
       const { x, y, mid, foot } = set[id as keyof typeof SIZES];

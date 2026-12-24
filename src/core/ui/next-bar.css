@@ -198,7 +198,7 @@
 
 .city--pan .square-next {
   position: relative;
-  order: 2;
+  grid-area: 2 / 1;
   flex: none;
   bottom: auto;
   left: auto;
