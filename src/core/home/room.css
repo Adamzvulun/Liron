@@ -163,29 +163,6 @@
   background: #fff3d6;
 }
 
-/* A panel opened from the room: over it, with the room dimmed behind. */
-.room-panel {
-  position: fixed;
-  inset: 0;
-  z-index: 9;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 16px;
-  background: rgb(20 14 10 / 94%);
-}
-
-.room-panel__sheet {
-  max-width: 1140px;
-  margin: 0 auto;
-}
-
-.room-panel__close {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  margin: 0 0 12px;
-}
-
 /* Decorate (§6): the grid over the light, and no panning under a held piece. */
 .room__grid {
   z-index: 101;
