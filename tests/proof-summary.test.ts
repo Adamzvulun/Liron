@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { check } from './random';
 
 // The summary CI writes on each pull request (#1092): scripts/proof-summary.ts, on small repos.
-const root = resolve('.');
 const script = resolve('scripts/proof-summary.ts');
 const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
 
@@ -55,7 +54,6 @@ const green = {
         skipped: 4,
         cases: 4600,
         seeds: [1090],
-        retries: true,
       }),
       newtests: JSON.stringify({
         proved: 1,
@@ -70,10 +68,11 @@ const green = {
     outputs: { result: JSON.stringify({ caught: 570, missed: 13, low: [], canary: true }) },
   },
   races: { result: 'success', outputs: { run: 'true' } },
-  browser: { result: 'success' },
+  browser: {
+    result: 'success',
+    outputs: { second1: '0', second2: '0', second3: '0', second4: '0' },
+  },
 };
-// The test the "Second tries" row stands on, by the name vitest reports it under.
-const NO_RETRY = 'gives a failed browser test no second try on CI';
 const report = (assertionResults: object[], name = '/r/src/a.test.ts') => ({
   numPassedTests: 2,
   numFailedTests: 1,
@@ -139,7 +138,7 @@ describe('scripts/proof-summary.ts', () => {
     expect(row(md, 'Two calls at once (database)')).toContain('passed');
     expect(row(md, 'Browser tests')).toContain('accessibility checks');
     expect(row(md, 'Browser tests')).not.toContain('all on');
-    expect(row(md, 'Second tries for browser tests')).toContain('a unit test checks that');
+    expect(row(md, 'Second tries for browser tests')).toContain('| none needed one |');
     expect(row(md, 'Changed browser tests, 5 times each')).toContain('none changed');
     expect(row(md, 'Changes to tests, CI or guards')).toContain('| none |');
     expect(md).toContain('Not proven here');
@@ -155,7 +154,7 @@ describe('scripts/proof-summary.ts', () => {
       browser: { result: 'failure' },
     });
     expect(row(md, 'The main check job (audit, lint, types, tests)')).toContain('FAILED');
-    expect(row(md, 'Second tries for browser tests')).toContain('| no result |');
+    expect(row(md, 'Second tries for browser tests')).toContain('| not run: nothing');
     expect(row(md, 'Unit and database tests')).toContain('FAILED');
     expect(row(md, 'Random made-up cases')).toContain('no pass');
     expect(row(md, 'New tests fail without the change')).toContain('no result');
@@ -226,7 +225,7 @@ describe('scripts/proof-summary.ts', () => {
     Object.assign(t.task.meta, { cases: 0 });
     expect(count()).toBe('');
     expect(count(report([{ meta: { cases: 7, seed: 5 } }, { meta: {} }]))).toBe(
-      'counts={"passed":2,"failed":1,"skipped":4,"cases":7,"seeds":[5],"retries":false}\n',
+      'counts={"passed":2,"failed":1,"skipped":4,"cases":7,"seeds":[5]}\n',
     );
   });
 
@@ -250,36 +249,28 @@ describe('scripts/proof-summary.ts', () => {
     expect(row(md, 'Random made-up cases')).toContain('2 passed (seed 0)');
   });
 
-  it('vouches for no second tries only when the test of that ran and passed', () => {
+  it('says how many tests needed a second try, and “none” only when all four parts said so', () => {
     pull(() => write('src/a.ts'));
-    const real = readFileSync(join(root, 'tests/no-hidden-retries.test.ts'), 'utf8');
-    expect(real).toContain(`\nit('${NO_RETRY}', async () => {`);
-    const file = '/r/tests/no-hidden-retries.test.ts';
-    const second = (unit: object) =>
-      row(
-        summary(withCounts(count(unit).slice('counts='.length))),
-        'Second tries for browser tests',
-      );
-    const ran = { title: NO_RETRY, status: 'passed' };
-    expect(second(report([ran], file))).toContain('a unit test checks that');
-    // Skipped, emptied or renamed, and the file gone.
-    for (const unit of [
-      report([{ ...ran, status: 'skipped' }], file),
-      report([{ title: 'another', status: 'passed' }], file),
-      report([ran]),
-    ])
-      expect(second(unit)).toContain('| no result (the unit test that checks');
+    const said = (outputs?: Record<string, string>, result = 'success') =>
+      row(summary({ ...green, browser: { result, outputs } }), 'Second tries for browser tests');
+    const zero = green.browser.outputs;
+    expect(said({ ...zero, second2: '2', second4: '1' })).toContain(
+      '| 3 tests passed only on a second try',
+    );
+    expect(said({ ...zero, second3: '1' }, 'failure')).toContain('| 1 test passed only');
+    expect(said({ ...zero, second3: '' })).toContain('| no result from part 3 of 4 |');
+    expect(said({ second1: '1' }, 'failure')).toContain(
+      '| no result from part 2, 3, 4 of 4; in the rest 1 test passed only',
+    );
+    expect(said(undefined, 'cancelled')).toContain('| no result from part 1, 2, 3, 4 of 4 |');
+    expect(said({ ...zero, second1: 'x | passed' })).toContain('| no result from part 1 of 4 |');
   });
 
-  it('says so when the setting of second tries, or its check, changed here', () => {
-    for (const file of ['playwright.config.ts', 'tests/no-hidden-retries.test.ts']) {
-      pull(() => write(file, `// ${file}\n`));
-      expect(row(summary(), 'Second tries for browser tests')).toContain(
-        '| the setting or its check changed here, see the list |',
-      );
-      git('reset', '-q', '--hard', 'HEAD^1');
-      git('branch', '-qD', 'pr');
-    }
+  it('claims nothing of second tries when the browser tests did not run', () => {
+    pull(() => write('docs/a.md'));
+    expect(
+      row(summary({ ...green, browser: { result: 'success' } }), 'Second tries for browser tests'),
+    ).toContain('| not run: nothing in this change');
   });
 
   it('says “for some changes” only when something else was proven', () => {

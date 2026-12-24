@@ -1,3 +1,4 @@
+import { onChromium } from './engine.ts';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
@@ -5,13 +6,13 @@ import { signedIn } from './fake-supabase.ts';
 // allowed without a prompt. Our functions are faked: Whisper "hears" a line, the regular answers.
 test.use({
   permissions: ['microphone'],
-  launchOptions: {
+  launchOptions: onChromium({
     args: [
       '--use-fake-device-for-media-stream',
       '--use-fake-ui-for-media-stream',
       '--disable-best-effort-tasks', // as in playwright.config.ts, which this replaces
     ],
-  },
+  }),
 });
 
 const GUEST = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
