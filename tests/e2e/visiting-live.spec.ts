@@ -4,6 +4,7 @@ import { CORNER, floorPoint, GRIDS, HALF_H, HALF_W } from '../../src/core/home/c
 import { ROOF_STARTER, STARTER, STARTER_PIECES, type Layout } from '../../src/core/home/layout.ts';
 import { cellFeet, floorPoint as todaysFloorPoint } from '../../src/core/home/projection.ts';
 import { expect, test } from './fixtures.ts';
+import { at } from './decorating.ts';
 import { wireRelay } from './fake-realtime.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
 import { overFigure, roundTheRoof, SMALL_PHONES, viewSet } from './over-figure.ts';
@@ -310,10 +311,10 @@ test.describe('visiting together, live (#482)', () => {
 const CARIM = '00000000-0000-0000-0000-0000000000c3';
 
 /** Basma at home, and two of her friends to come by: Adam (`guest`) and Carim (`other`). */
-async function trio(browser: Browser) {
+async function trio(browser: Browser, roof = ROOF_STARTER) {
   const { relay, guest, host } = await pair(browser);
   await signedIn(host, [], [], null, [], {
-    roof: ROOF_STARTER,
+    roof,
     me: { id: BASMA, name: 'Basma' },
     fellowship: { friends: [friendCard(ADAM, 'Adam'), friendCard(CARIM, 'Carim')] },
   });
@@ -321,7 +322,7 @@ async function trio(browser: Browser) {
   await relay.connect(other);
   await signedIn(other, [], [], null, [], {
     me: { id: CARIM, name: 'Carim' },
-    fellowship: { friends: [friendCard(BASMA, 'Basma')], roofs: { [BASMA]: ROOF_STARTER } },
+    fellowship: { friends: [friendCard(BASMA, 'Basma')], roofs: { [BASMA]: roof } },
   });
   return { relay, guest, other, host };
 }
@@ -1187,26 +1188,48 @@ test.describe('the corner room before the switch (#1332)', () => {
       await Promise.all([guest, other, host].map((p) => p.context().close()));
     });
 
-  test('at 320x400 and 200% text, two friends’ names on the roof leave you in sight', async ({
-    browser,
-  }) => {
-    test.setTimeout(60_000);
-    const { guest, other, host } = await trio(browser);
-    await host.emulateMedia({ reducedMotion: 'reduce' });
-    await home(host, view);
-    await climb(host, 'Up to the roof', 'roof');
-    for (const page of [guest, other]) {
-      await visit(page, view);
-      await climb(page, 'Up to their roof', 'roof');
-    }
-    await host.setViewportSize({ width: 320, height: 400 });
-    await host.addStyleTag({ content: ':root { font-size: 225% !important }' });
-    await expect(host.getByText(/ are here\.$/)).toBeVisible({ timeout: 10_000 });
-    await viewSet(host);
-    // The coziness line is heard only here: a pixel of it, which shows nothing.
-    const over = await overFigure(me(host, view));
-    expect(over.filter((line) => !line.startsWith('Coziness:'))).toEqual([]);
-    expect(await reached(host)).toEqual([]);
-    await Promise.all([guest, other, host].map((p) => p.context().close()));
-  });
+  for (const height of [568, 400])
+    test(`at 320x${height} and 200% text, two friends’ names on the roof leave you in sight, and the open list cuts no line`, async ({
+      browser,
+    }) => {
+      test.setTimeout(60_000);
+      // One thing to use, so the list is short and ends near the names.
+      const { guest, other, host } = await trio(browser, {
+        ...ROOF_STARTER,
+        pieces: [at('home-chair', 2, 2)],
+      });
+      await host.emulateMedia({ reducedMotion: 'reduce' });
+      await home(host, view);
+      await climb(host, 'Up to the roof', 'roof');
+      for (const page of [guest, other]) {
+        await visit(page, view);
+        await climb(page, 'Up to their roof', 'roof');
+      }
+      await host.setViewportSize({ width: 320, height });
+      await host.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      await expect(host.getByText(/ are here\.$/)).toBeVisible({ timeout: 10_000 });
+      await viewSet(host);
+      // The coziness line is heard only here: a pixel of it, which shows nothing.
+      const over = await overFigure(me(host, view));
+      expect(over.filter((line) => !line.startsWith('Coziness:'))).toEqual([]);
+      expect(await reached(host)).toEqual([]);
+      const list = host.getByRole('button', { name: 'In this room' });
+      await list.click();
+      await expect(host.getByRole('navigation', { name: 'In this room' })).toBeVisible();
+      // Each line at the foot shows whole or not at all.
+      const cut = await host.evaluate(() => {
+        const a = (document.querySelector('.corner__list') as HTMLElement).getBoundingClientRect();
+        return [...document.querySelectorAll('.corner__bar p')].flatMap((line) => {
+          const b = line.getBoundingClientRect();
+          const under = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          return getComputedStyle(line).opacity !== '0' && under > 1 && under < b.height - 1
+            ? [line.textContent]
+            : [];
+        });
+      });
+      expect(cut).toEqual([]);
+      await list.click();
+      await expect(host.locator('.corner__company')).toHaveCSS('opacity', '1');
+      await Promise.all([guest, other, host].map((p) => p.context().close()));
+    });
 });

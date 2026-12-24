@@ -129,10 +129,22 @@
   text-align: center;
 }
 
-/* With the warning's start at the top of a small strip, the button stays at its foot. */
-.corner__failed:has(.corner__unsaved) .reload-first {
-  position: sticky;
-  bottom: 0;
+/* A short screen, or large text: the strip with a warning scrolls. "Reload" has its own place under
+   it, so it lies over no words. Absolute, it is placed on the screen and doesn't scroll. */
+@container (max-height: 30em) {
+  .corner:has(.corner__unsaved) .corner__foot {
+    margin-bottom: calc(
+      max(46px, 1.25 * var(--text-lg) + 2 * var(--space-2)) +
+        max(8px, env(safe-area-inset-bottom)) + 8px
+    );
+  }
+
+  .corner__failed:has(.corner__unsaved) .reload-first {
+    position: absolute;
+    inset: auto 0 max(8px, env(safe-area-inset-bottom));
+    width: max-content;
+    margin-inline: auto;
+  }
 }
 
 .corner__ways {
@@ -367,6 +379,11 @@
 
   .corner__next {
     display: block;
+  }
+
+  /* The open list ends where it ends: a line under it would show in part. Unseen, still heard. */
+  .corner:has(.corner__list):not(:has(.corner__failed)) .corner__bar p {
+    opacity: 0;
   }
 }
 
