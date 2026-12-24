@@ -19,8 +19,6 @@ const dropHash = () =>
     window.location.pathname + window.location.search,
   );
 
-/** Decorating here saves nothing yet (#1029), so nothing is said to stay. */
-
 export function CornerHouse({
   live,
   company,
