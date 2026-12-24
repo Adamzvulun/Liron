@@ -349,11 +349,11 @@ test.describe('the slate (#41)', () => {
     await expect.poll(() => solid(pad, 0.5)).toBeGreaterThan(0);
     // A stroke the system takes away (pointercancel) leaves the pad free for the next one.
     await touch('touchCancel');
-    await page.getByRole('button', { name: 'Clear' }).click();
+    const before = await solid(pad, 0.5);
     await touch('touchStart', at(4, 0.7, 0.3));
     await touch('touchMove', at(4, 0.7, 0.7));
     await touch('touchEnd');
-    await expect.poll(() => solid(pad, 0.5)).toBeGreaterThan(0);
+    await expect.poll(() => solid(pad, 0.5)).toBeGreaterThan(before);
   });
 
   test('a pen takes over from a resting palm, whose ink goes (#1329)', async ({ page }) => {
@@ -391,7 +391,7 @@ test.describe('the slate (#41)', () => {
     await touch('touchMove', 0.8, 0.8);
     await pen('mouseMoved', 0.4, 0.7);
     await expect.poll(() => solid(pad, 0.6)).toBe(0);
-    expect(await solid(pad)).toBeGreaterThan(earlier);
+    expect((await solid(pad)) - (await solid(pad, 0.3))).toBe(earlier);
     // The pen lifts; the palm, still there, leaves nothing.
     await pen('mouseReleased', 0.4, 0.7);
     await touch('touchMove', 0.8, 0.6);
@@ -402,6 +402,66 @@ test.describe('the slate (#41)', () => {
     await touch('touchStart', 0.8, 0.3);
     await touch('touchMove', 0.8, 0.5);
     expect(await solid(pad, 0.6)).toBe(0);
+  });
+
+  /** A palm that stays down at the pad’s right, and a pen. */
+  const palmAndPen = async (page: Page, pad: Locator) => {
+    const box = await pad.boundingBox();
+    if (!box) throw new Error('no pad');
+    const cdp = await page.context().newCDPSession(page);
+    const at = (x: number, y: number) => ({ x: box.x + x * box.width, y: box.y + y * box.height });
+    return {
+      touch: (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [{ id: 1, ...at(x, y) }] }),
+      pen: (type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', x: number, y: number) =>
+        cdp.send('Input.dispatchMouseEvent', {
+          type,
+          ...at(x, y),
+          pointerType: 'pen',
+          button: 'left',
+          buttons: type === 'mouseReleased' ? 0 : 1,
+          clickCount: 1,
+        }),
+    };
+  };
+
+  test('after Clear, a pen brings back nothing from before a palm (#1329)', async ({ page }) => {
+    const pad = await openTracing(page);
+    const { touch, pen } = await palmAndPen(page, pad);
+    await touch('touchStart', 0.2, 0.2);
+    await touch('touchMove', 0.2, 0.4);
+    await touch('touchEnd', 0.2, 0.4);
+    await touch('touchStart', 0.8, 0.3);
+    await touch('touchMove', 0.8, 0.5);
+    await expect.poll(() => solid(pad, 0.6)).toBeGreaterThan(0);
+    // By keyboard: a second finger can't click while the palm is down.
+    await page.getByRole('button', { name: 'Clear' }).press('Enter');
+    await expect.poll(() => solid(pad)).toBe(0);
+    await pen('mousePressed', 0.4, 0.2);
+    await pen('mouseMoved', 0.4, 0.5);
+    await expect.poll(() => solid(pad)).toBeGreaterThan(0);
+    expect((await solid(pad)) - (await solid(pad, 0.3))).toBe(0);
+  });
+
+  test('a touch whose lift never arrived keeps its ink when a pen writes (#1329)', async ({
+    page,
+  }) => {
+    const pad = await openTracing(page);
+    const { touch, pen } = await palmAndPen(page, pad);
+    // The page never hears this touch end.
+    await page.evaluate(() => {
+      for (const type of ['pointerup', 'lostpointercapture'])
+        window.addEventListener(type, (e) => e.stopPropagation(), { capture: true, once: true });
+    });
+    await touch('touchStart', 0.8, 0.3);
+    await touch('touchMove', 0.8, 0.5);
+    await touch('touchEnd', 0.8, 0.5);
+    await expect.poll(() => solid(pad, 0.6)).toBeGreaterThan(0);
+    const finished = await solid(pad, 0.6);
+    await pen('mousePressed', 0.4, 0.2);
+    await pen('mouseMoved', 0.4, 0.5);
+    await expect.poll(() => solid(pad)).toBeGreaterThan(finished);
+    expect(await solid(pad, 0.6)).toBe(finished);
   });
 
   test('a double-click on Next leaves the new pad clean (#1329)', async ({ page }) => {
@@ -439,7 +499,7 @@ test.describe('the slate (#41)', () => {
     // A stroke begun at once, on that very spot, draws.
     await drag(...spot);
     await expect(page.getByRole('button', { name: 'Check' })).toBeEnabled();
-    // And with one click on Next: the stroke right after it is not taken for a second click.
+    // And with one click on Next: a press there at once is held, then drawn because it moves.
     await page.getByRole('button', { name: 'Clear' }).click();
     spot = await checked();
     await page.mouse.click(...spot);

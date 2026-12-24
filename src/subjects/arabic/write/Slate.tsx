@@ -364,8 +364,9 @@ export function Pad({
           // the first is still there, so a lift that never arrived can't block the pad.
           const writing = drawing.current;
           // A pen takes over from a touch: the palm usually lands first, and its ink goes.
-          const palm = e.pointerType === 'pen' ? writing?.before : null;
-          if (writing && !palm && e.currentTarget.hasPointerCapture(writing.id)) return;
+          const busy = !!writing && e.currentTarget.hasPointerCapture(writing.id);
+          const palm = busy && e.pointerType === 'pen' ? writing?.before : null;
+          if (busy && !palm) return;
           const g = ink().getContext('2d');
           if (palm) {
             g?.putImageData(palm.ink, 0, 0);
