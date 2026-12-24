@@ -36,6 +36,7 @@ export const PHONE_SPECS = [
   'inn-rooms',
   'hud',
   'inn-chat',
+  'leave-unsaved',
   'ledger',
   'levelup',
   'load-budget',
@@ -80,9 +81,10 @@ export default defineConfig({
   // Kept at 0 rather than one retry with --fail-on-flaky-tests: no trace is recorded here, so
   // the retry would add time and tell nothing, and the @timing job would time a second go.
   retries: 0,
-  // CI's runner has 2 CPUs: two workers took about 40% less time than one; three starved the
-  // tests that wait in real time (2026-11-18). The @timing tests run alone (ci.yml).
-  workers: process.env.CI ? 2 : undefined,
+  // CI's runner has 4 CPUs since the repo is public: three workers, and the fourth for the
+  // pages, the preview server and the tests that wait in real time. The @timing tests run alone
+  // (ci.yml).
+  workers: process.env.CI ? 3 : undefined,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
