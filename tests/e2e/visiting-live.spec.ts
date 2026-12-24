@@ -706,4 +706,42 @@ test.describe('in the front half of the corner room (#1026)', () => {
     await guest.context().close();
     await host.context().close();
   });
+
+  test('a visitor finds no Decorate, and goes up to their roof and comes back down', async ({
+    browser,
+  }) => {
+    const { guest, host } = await pair(browser);
+    await visit(guest, 'corner');
+    await expect(theirRoom(guest)).toBeVisible();
+    await expect(guest.getByRole('button', { name: 'Decorate' })).toHaveCount(0);
+    await guest.getByRole('button', { name: 'Up to their roof' }).click();
+    await guest.getByRole('button', { name: 'Down to their room' }).click();
+    await inRoom(guest, 'corner');
+    await expect(guest.getByRole('button', { name: 'Up to their roof' })).toBeVisible();
+    await guest.context().close();
+    await host.context().close();
+  });
+
+  test('at 360 px with 200% text the stairs leave the way back uncovered', async ({ browser }) => {
+    const { guest, host } = await pair(browser);
+    await guest.setViewportSize({ width: 360, height: 640 });
+    await visit(guest, 'corner');
+    await guest.addStyleTag({ content: ':root { font-size: 200% !important; }' });
+    const back = guest.getByRole('link', { name: 'Back to your house' });
+    const up = guest.getByRole('button', { name: 'Up to their roof' });
+    await expect(up).toBeVisible();
+    const [a, b] = [await back.boundingBox(), await up.boundingBox()];
+    console.log(`BOXES back ${JSON.stringify(a)} stairs ${JSON.stringify(b)}`);
+    if (!a || !b) throw new Error('not drawn');
+    const apart =
+      a.x + a.width <= b.x ||
+      b.x + b.width <= a.x ||
+      a.y + a.height <= b.y ||
+      b.y + b.height <= a.y;
+    expect(apart).toBe(true);
+    await back.click({ trial: true });
+    await guest.screenshot({ path: process.env.SHOT ?? 'test-results/stairs.png' });
+    await guest.context().close();
+    await host.context().close();
+  });
 });

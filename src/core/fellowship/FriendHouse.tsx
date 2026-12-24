@@ -13,6 +13,7 @@ import { Room } from '../home/Room.tsx';
 import { LeaveNote } from './Notes.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
+import { Button } from '../ui/Button.tsx';
 import { FlameIcon } from '../player/icons.tsx';
 import {
   achievementNames,
@@ -103,15 +104,9 @@ export function FriendHouse({
           : `${card.name} is home, down in their room.`
         : `${card.name} is home.`
       : '';
-  const roofButton = typeof visit === 'object' && visit?.roof && look && (
-    <button
-      type="button"
-      className="decorate__start"
-      onClick={() => setWhere(where === 'roof' ? 'home' : 'roof')}
-    >
-      {where === 'roof' ? 'Down to their room' : 'Up to their roof'}
-    </button>
-  );
+  const theirRoof = typeof visit === 'object' && !!visit?.roof;
+  const stairs = where === 'roof' ? 'Down to their room' : 'Up to their roof';
+  const climb = () => setWhere(where === 'roof' ? 'home' : 'roof');
   if (corner && where === 'home' && card && look && byWindow) {
     const them = { id: card.id, name: card.name, look: card.look, host: true };
     const friends: Friend[] = !host
@@ -137,7 +132,14 @@ export function FriendHouse({
         friends={friends}
         onMove={move}
         whoIsHome={company}
-        more={roofButton}
+        more={
+          theirRoof && (
+            // The second tap of a double tap would take you straight back.
+            <Button kind="plain" onClick={(e) => e.detail < 2 && climb()}>
+              {stairs}
+            </Button>
+          )
+        }
       />
     );
   }
@@ -181,7 +183,11 @@ export function FriendHouse({
           }}
         />
       )}
-      {roofButton}
+      {theirRoof && look && (
+        <button type="button" className="decorate__start" onClick={climb}>
+          {stairs}
+        </button>
+      )}
       {card && look && (
         <p className="friend-house__company" role="status">
           {company}
