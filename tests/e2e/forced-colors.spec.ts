@@ -367,8 +367,7 @@ for (const scheme of ['light', 'dark'] as const) {
 // #1209: a drawn board stayed brown, under the system's dark ring and button edges.
 test('a dialog’s board is drawn in the system’s colors', async ({ page }) => {
   await signedIn(page);
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.goto('/settings');
   await page.getByRole('button', { name: 'Delete my account' }).click();
   const board = page.getByRole('dialog', { name: 'Delete your account?' });
   const drawn = await board.evaluate((e) => {

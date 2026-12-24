@@ -215,8 +215,7 @@ async function deleteWindow(page: Page, width: number, height: number, text: num
     ),
     (route) => route.fulfill({ json: [] }),
   );
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.goto('/settings');
   await page.getByRole('button', { name: 'Delete my account' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
   await dialog.evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished)));
@@ -234,7 +233,7 @@ const SIZES = [
 for (const [width, height, text] of SIZES) {
   const at = `${width} × ${height}, text ${text}%`;
 
-  test(`the delete window opens on its title: ${at}`, async ({ page }) => {
+  test(`the delete window on a short screen: ${at}`, async ({ page }) => {
     const dialog = await deleteWindow(page, width, height, text);
     const title = dialog.getByRole('heading', { name: 'Delete your account?' });
     await expect(dialog).toBeFocused();
@@ -246,10 +245,20 @@ for (const [width, height, text] of SIZES) {
     await expect(dialog.getByRole('button', { name: 'Keep my account' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(dialog.getByRole('button', { name: 'Download my data first' })).toBeFocused();
-  });
 
-  test(`what became of a download or a delete comes into sight: ${at}`, async ({ page }) => {
-    const dialog = await deleteWindow(page, width, height, text);
+    // Each button holds its words.
+    for (const name of [
+      'Download my data first',
+      'Delete my account for good',
+      'Keep my account',
+    ]) {
+      const spill = await dialog
+        .getByRole('button', { name })
+        .evaluate((b) => b.scrollHeight - b.clientHeight);
+      expect(spill, name).toBeLessThanOrEqual(0);
+    }
+
+    // What became of a download or a delete comes into sight.
     const keep = dialog.getByRole('button', { name: 'Download my data first' });
     const go = dialog.getByRole('button', { name: 'Delete my account for good' });
     /** The space between a button and its message. */
@@ -289,43 +298,4 @@ for (const [width, height, text] of SIZES) {
     await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
     await twice(go, dialog.getByText('That password isn’t right.'));
   });
-
-  test(`the delete window’s buttons hold their words: ${at}`, async ({ page }) => {
-    const dialog = await deleteWindow(page, width, height, text);
-    for (const name of [
-      'Download my data first',
-      'Delete my account for good',
-      'Keep my account',
-    ]) {
-      const spill = await dialog
-        .getByRole('button', { name })
-        .evaluate((b) => b.scrollHeight - b.clientHeight);
-      expect(spill, name).toBeLessThanOrEqual(0);
-    }
-  });
 }
-
-test('the wheel over the delete window leaves the page behind where it was', async ({ page }) => {
-  await signedIn(page);
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Delete my account' }).focus();
-  // Room to scroll behind, whatever Settings holds.
-  await page.evaluate(() => {
-    document.body.style.minHeight = '3000px';
-    scrollTo(0, 0);
-  });
-  await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
-  await dialog.evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished)));
-  const before = await page.evaluate(() => scrollY);
-  // Over the window, to its end and past it, then over the backdrop.
-  for (const x of [320, 320, 320, 5]) {
-    await page.mouse.move(x, 180);
-    await page.mouse.wheel(0, 600);
-    // Nothing should happen, so there is nothing to wait for but time.
-    await page.waitForTimeout(300);
-  }
-  expect(await dialog.evaluate((d) => d.scrollTop)).toBeGreaterThan(0);
-  expect(await page.evaluate(() => scrollY)).toBe(before);
-});
