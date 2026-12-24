@@ -118,6 +118,7 @@ describe('the square a sitter is walked to (#1026)', () => {
 
   it('is nothing where there is no seat', () => {
     expect(besideSeat(layout, [9, 9], [2, 4])).toBeNull();
+    expect(besideSeat(room(floor('home:desk', 3, 8)), [3, 8], [2, 8])).toBeNull();
   });
 });
 

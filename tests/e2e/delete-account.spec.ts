@@ -42,7 +42,7 @@ test('deleting needs the password and the word, says it is final, then says good
   const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
   await expect(dialog).toContainText('your progress, your room, your notes and chats');
   await expect(dialog).toContainText('no undo');
-  await expect(dialog.getByRole('button', { name: 'Download my data first' })).toBeFocused();
+  await expect(dialog).toBeFocused();
   const go = dialog.getByRole('button', { name: 'Delete my account for good' });
   await expect(go).toBeDisabled();
   await dialog.getByLabel('Your password', { exact: true }).fill('not the one');
@@ -62,7 +62,17 @@ test('deleting needs the password and the word, says it is final, then says good
 });
 
 test('Keep my account closes the dialog and deletes nothing', async ({ page }) => {
+  // Room to scroll behind, whatever Settings holds (#1209).
+  await page.evaluate(() => (document.body.style.minHeight = '3000px'));
   await page.getByRole('button', { name: 'Delete my account' }).click();
+  const before = await page.evaluate(() => scrollY);
+  await page.mouse.move(5, 180);
+  await page.mouse.wheel(0, 600);
+  // Two frames, so a scroll that was going to happen has.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  expect(await page.evaluate(() => scrollY)).toBe(before);
   await page.getByRole('button', { name: 'Keep my account' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Delete my account' })).toBeFocused();

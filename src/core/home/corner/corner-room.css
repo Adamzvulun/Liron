@@ -221,6 +221,13 @@
   display: none;
 }
 
+/* Kept in the page, out of the flow, so who comes next is read out. */
+.corner__bar .corner__company:empty {
+  display: block;
+  position: absolute;
+  padding: 0;
+}
+
 /* Who is home, to be read: nothing lies over it, so a tap on it doesn’t fall to the floor. */
 .corner__bar .corner__company {
   pointer-events: auto;

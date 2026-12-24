@@ -84,6 +84,9 @@ async function arrived(page: Page, [col, row]: Cell) {
 /** Walks to a square by arrow presses, round what stands: for getting there, on either screen. */
 async function goTo(page: Page, layout: Layout, to: Cell) {
   await stopped(page);
+  // The walk itself isn't what's looked at here: each step lands at once, as under reduced motion.
+  const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (!reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
   const taken = blockedCells(layout, DEFS);
   const free = (x: number, y: number) =>
     x >= 0 && y >= 0 && x < COLS && y < ROWS && !taken.has(cellKey([x, y]));
@@ -98,6 +101,7 @@ async function goTo(page: Page, layout: Layout, to: Cell) {
     from = [next[0], next[1]];
   }
   await arrived(page, to);
+  if (!reduced) await page.emulateMedia({ reducedMotion: 'no-preference' });
 }
 
 /** The screen point of a point of the stage, through the view as it stands. */

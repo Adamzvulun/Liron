@@ -177,7 +177,10 @@ export function useFriends(
     if (el) els.current.set(id, el);
     else els.current.delete(id);
   };
-  /** The square a friend is walked to, which is where a tap finds them. */
-  const squareOf = (id: string) => walks.current.get(id)?.walk.route.cells.at(-1);
+  /** The square a friend is walked to, where a tap finds them. A sitter is off it, on their seat. */
+  const squareOf = (id: string) =>
+    drawn.some((p) => p.id === id && p.sat)
+      ? undefined
+      : walks.current.get(id)?.walk.route.cells.at(-1);
   return { drawn, ref, squareOf };
 }

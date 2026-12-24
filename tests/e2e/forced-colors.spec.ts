@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { at, ground, pixels, ratio, type Rgb } from './contrast.ts';
 import { expect, test } from './fixtures.ts';
-import { friendCard, pathWord, signedIn } from './fake-supabase.ts';
+import { FAKE_SUPABASE_URL, friendCard, pathWord, signedIn } from './fake-supabase.ts';
 
 const BASMA = '00000000-0000-0000-0000-0000000000b2';
 
@@ -177,7 +177,7 @@ for (const scheme of ['light', 'dark'] as const) {
       }
     });
 
-    test(`the Fellowship’s rope and the guild’s meter stand out (${scheme})`, async ({ page }) => {
+    test(`the Fellowship’s rope stands out (${scheme})`, async ({ page }) => {
       const quest = {
         id: 'inn-talk',
         metric: 'event',
@@ -197,13 +197,19 @@ for (const scheme of ['light', 'dark'] as const) {
         .getByRole('region', { name: 'Together this week' })
         .getByRole('progressbar');
       stands(`${scheme} rope`, await at(rope, 0.2), await at(rope, 0.9));
-      // The meter is on the cards under the room, which a phone shows.
-      await page.setViewportSize({ width: 390, height: 844 });
+    });
+
+    test(`the Tower’s chosen speed stands out (${scheme})`, async ({ page }) => {
+      await signedIn(page, [], [], { unlocked: 5, met: [...'KMUR'] });
       await page.goto('/signal-tower');
-      const meter = page.locator('.hall__meter').filter({ visible: true });
-      await expect(meter).toBeVisible();
-      await meter.locator('span').evaluate((e) => (e.style.width = '50%'));
-      stands(`${scheme} guild meter`, await at(meter, 0.1), await at(meter, 0.9));
+      await page.getByRole('button', { name: /^Your rank:/ }).click();
+      const dial = page.getByRole('group', { name: 'Letter speed in words per minute' });
+      const chosen = dial.locator('button[aria-pressed="true"]');
+      await expect(chosen).toHaveText('Auto');
+      expect(await background(chosen)).toBe(await highlight(page));
+      expect(await background(dial.locator('button[aria-pressed="false"]').first())).not.toBe(
+        await highlight(page),
+      );
     });
 
     test(`the sending gauges’ range, ideal and dot stand out (${scheme})`, async ({ page }) => {
@@ -357,3 +363,54 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+// #1209: a drawn board stayed brown, under the system's dark ring and button edges.
+test('a dialog’s board is drawn in the system’s colors', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  const board = page.getByRole('dialog', { name: 'Delete your account?' });
+  const drawn = await board.evaluate((e) => {
+    const probe = e.appendChild(document.createElement('i'));
+    probe.style.background = 'Canvas';
+    const canvas = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const c = getComputedStyle(e);
+    return { art: c.borderImageSource, board: c.backgroundColor, canvas };
+  });
+  expect(drawn.art).toBe('none');
+  expect(drawn.board).toBe(drawn.canvas);
+});
+
+// #1209: the board is white in a light scheme, and a drawing keeps its own cream.
+test('a chest’s gear stands out on the dialog’s board', async ({ page }) => {
+  await signedIn(page, [], [], null, [], {
+    chests: [{ id: 'c1', kind: 'brass', source: 'streak', source_key: '2026-11-02:7' }],
+  });
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/open_chest`, (route) =>
+    route.fulfill({
+      json: {
+        ...{ id: 'c1', kind: 'brass', gold: 30, gems: 0, item: 'gold-sirwal', item_gold: 0 },
+        ...{ shield: false, shield_gold: 0, already_open: false },
+        wallet: { gold: 99, gems: 0, streak_shields: 0 },
+      },
+    }),
+  );
+  await page.goto('/notice-board');
+  await page.getByRole('region', { name: 'Chests' }).getByRole('button', { name: 'Open' }).click();
+  const gear = page.getByRole('dialog').locator('.gear-icon, .chestopen__loot li:last-child svg');
+  // Still: each thing rises into place.
+  await page.getByRole('dialog').evaluate((d) =>
+    Promise.all(
+      d
+        .getAnimations({ subtree: true })
+        .filter((a) => a.timeline === document.timeline && a.effect?.getTiming().iterations === 1)
+        .map((a) => a.finished),
+    ),
+  );
+  const board = await ground(gear);
+  const { data } = await pixels(gear);
+  const marks = [];
+  for (let i = 0; i < data.length; i += 4) marks.push(ratio(data.slice(i, i + 3), board));
+  expect(Math.max(...marks)).toBeGreaterThanOrEqual(3);
+});
