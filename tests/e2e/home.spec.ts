@@ -251,16 +251,16 @@ test.describe('your house, seen from the corner (#1029)', () => {
     expect(report.styled).toBe(0);
   });
 
-  test('a room that can’t be read can be walked in but not decorated, so the real one is kept', async ({
+  test('a room that can’t be read isn’t shown as the starter’s nor decorated, so the real one is kept', async ({
     page,
   }) => {
     await signedIn(page);
     await unreadable(page, 'home');
     await page.goto('/house');
-    await arrived(page);
     await expect(page.getByRole('alert')).toContainText(
       'Your room couldn’t be loaded, so it can’t be decorated now. Try again later.',
     );
+    await expect(scene(page).locator('image[data-piece]')).toHaveCount(0);
     await room(page).press('ArrowRight');
     await expect(scene(page)).toHaveAttribute('data-at', '1,4');
     await expect(button(page, 'Decorate')).toHaveCount(0);

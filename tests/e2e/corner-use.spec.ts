@@ -15,6 +15,7 @@ import {
 } from '../../src/core/home/layout.ts';
 import { cellKey, findPath, type Cell } from '../../src/core/home/path.ts';
 import { doubledOnBack } from './doubled-back.ts';
+import { linesSaid } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
@@ -58,6 +59,9 @@ const back = (page: Page, name: string) =>
   dialog(page, name).getByRole('button', { name: 'Back to the room' });
 const said = (page: Page, line: string) => page.getByRole('status').filter({ hasText: line });
 const cozy = (page: Page) => page.locator('p', { hasText: /^Coziness:/ });
+
+/** What the room says to a screen reader, line by line, from here on (#1387). */
+const newsOf = (page: Page) => linesSaid(page, '.corner__news');
 
 /** The room is all in: every piece this build knows, and the figure. */
 async function furnished(page: Page, layout: Layout) {
@@ -353,7 +357,6 @@ test.describe('each piece that opens something', () => {
     await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
     await page.goto('/house?view=corner');
     await expect(page.getByRole('alert')).toContainText('Your room couldn’t be loaded');
-    await furnished(page, STARTER);
     await pick(page, 'Desk: read your ledger');
     await expect(back(page, 'Ledger')).toBeFocused();
   });
@@ -463,8 +466,12 @@ test.describe('sitting', () => {
     }, info) => {
       await open(page, layout);
       await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+      const news = await newsOf(page);
+      const down = `You sit down on the ${name.toLowerCase()}.`;
       await tapPiece(page, layout, id);
       await sitting(page, layout, id, faces);
+      await expect.poll(news).toEqual([down]);
+      await expect(gold(page)).toHaveText(`${name}: get up`);
       // Seen from the front, the sitter is in front of the seat.
       if (faces.source.startsWith('^front'))
         expect(
@@ -485,10 +492,48 @@ test.describe('sitting', () => {
       await sitting(page, layout, id, faces);
       await tapFloor(page, DOOR);
       await standingOn(page, DOOR);
+      await expect.poll(news).toEqual([down, 'You get up.']);
       await pick(page, `${name}: sit down`);
       await sitting(page, layout, id, faces);
+      await expect.poll(news).toEqual([down, 'You get up.', down]);
     });
   }
+
+  test('while you sit, the gold button and the list say “get up”, and each gets you up (#1387)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'the same on both');
+    const layout = room(at('home-chair', 2, 2, 'left'), at('home-cushion', 5, 4), ...MUST);
+    const entry = (name: string) => list(page).getByRole('button', { name, exact: true });
+    const up = () => expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+    await open(page, layout);
+    const news = await newsOf(page);
+    const down = 'You sit down on the chair.';
+    await pick(page, 'Chair: sit down');
+    await sitting(page, layout, 'home-chair', /^front true$/);
+    // The button, by keyboard: it keeps the focus and says what it does next.
+    await expect(gold(page)).toHaveText('Chair: get up');
+    await gold(page).press('Enter');
+    await up();
+    await expect(gold(page)).toHaveText('Chair: sit down');
+    await expect(gold(page)).toBeFocused();
+    await expect.poll(news).toEqual([down, 'You get up.']);
+    // And again, by the list: only the seat you are on says it.
+    await gold(page).click();
+    await sitting(page, layout, 'home-chair', /^front true$/);
+    await listButton(page).click();
+    await expect(entry('Chair: get up')).toBeVisible();
+    await expect(entry('Chair: sit down')).toHaveCount(0);
+    await expect(entry('Cushion: sit down')).toBeVisible();
+    await entry('Chair: get up').click();
+    await up();
+    await stopped(page);
+    await expect(gold(page)).toHaveText('Chair: sit down');
+    await expect.poll(news).toEqual([down, 'You get up.', down, 'You get up.']);
+    await pick(page, 'Chair: sit down');
+    await sitting(page, layout, 'home-chair', /^front true$/);
+  });
 
   // Walking moves the view at most 8 stage px a frame; so does sitting down (#1029).
   test('sitting down glides the view onto the seat, no jump', async ({ page, isMobile }) => {
@@ -506,6 +551,9 @@ test.describe('sitting', () => {
         seen.push(read(svg.getAttribute('viewBox') ?? ''));
       }).observe(svg, { attributeFilter: ['viewBox'], attributeOldValue: true });
     });
+    await expect(gold(page)).toHaveText('Bed: get up');
+    await gold(page).click();
+    await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
     await expect(gold(page)).toHaveText('Bed: sit down');
     await gold(page).click();
     await sitting(page, STARTER, 'home:bed', /^front/);
@@ -525,10 +573,16 @@ test.describe('sitting', () => {
     await walkGroup(page).focus();
     for (const k of ['ArrowUp', 'ArrowUp', 'ArrowRight', 'ArrowRight'])
       await page.keyboard.press(k);
+    const news = await newsOf(page);
     await page.keyboard.press('Enter');
     await sitting(page, layout, 'home-chair', /^front true$/);
+    await expect.poll(news).toEqual(['You sit down on the chair.']);
     await page.keyboard.press('ArrowLeft');
     await standingOn(page, [0, 2]);
+    // Where the walk ended may follow it.
+    await expect
+      .poll(async () => (await news()).filter((l) => l === 'You get up.'))
+      .toHaveLength(1);
   });
 });
 
@@ -547,12 +601,17 @@ test.describe('the lantern and looking', () => {
       await expect(lantern).toHaveAttribute('data-state', 'lit');
       await expect.poll(() => lit(page)).toBe(true);
     };
+    // Nothing is said of it until it is touched.
+    const news = await newsOf(page);
+    const [OUT, LIT] = ['The lantern is out.', 'The lantern is lit.'];
     await tapPiece(page, STARTER, 'home:lantern');
     await stopped(page);
     await out();
+    await expect.poll(news).toEqual([OUT]);
     await tapPiece(page, STARTER, 'home:lantern');
     await stopped(page);
     await on();
+    await expect.poll(news).toEqual([OUT, LIT]);
     // Twice in a hurry, from the list: out, and lit again.
     await pick(page, 'Lantern: light or put out');
     await pick(page, 'Lantern: light or put out');
@@ -567,6 +626,8 @@ test.describe('the lantern and looking', () => {
     await on();
     await pick(page, 'Lantern: light or put out');
     await out();
+    // Coming back to it lit again said nothing: each touch, and only those.
+    await expect.poll(news).toEqual([OUT, LIT, OUT, LIT, OUT, OUT]);
     await page.reload();
     await furnished(page, STARTER);
     await on();
@@ -849,6 +910,57 @@ test.describe('walking, as today’s room has it', () => {
     await arrived(page, [2, 4]);
     for (const k of ['a', 's']) await page.keyboard.press(k);
     await arrived(page, [1, 5]);
+  });
+
+  test('a walk by arrow is said once it ends: the square or the thing, what is in the way, the wall (#1387)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'no keyboard on the phone');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page, room(at('home-chair', 3, 4, 'left'), ...MUST));
+    await walkGroup(page).focus();
+    const news = await newsOf(page);
+    const lines: string[] = [];
+    const press = async (key: string, line: string) => {
+      await page.keyboard.press(key);
+      lines.push(line);
+      await expect.poll(news).toEqual(lines);
+    };
+    await press('ArrowRight', 'Column 2, row 5');
+    await press('ArrowRight', 'By the chair.');
+    // Each press into it is answered, a second one too.
+    await press('ArrowRight', 'The chair is in the way.');
+    await press('ArrowRight', 'The chair is in the way.');
+    await arrived(page, [2, 4]);
+    await press('ArrowLeft', 'Column 2, row 5');
+    await press('ArrowLeft', 'Column 1, row 5: the door');
+    await press('ArrowLeft', 'You can’t go any farther that way.');
+    await press('ArrowLeft', 'You can’t go any farther that way.');
+    await arrived(page, DOOR);
+  });
+
+  test('a held arrow key is said once, where the walk ends (#1387)', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'no keyboard on the phone');
+    await open(page, room(...MUST));
+    await walkGroup(page).focus();
+    const news = await newsOf(page);
+    const column = async () =>
+      Number((await scene(page).getAttribute('data-at'))?.split(',')[0] ?? 0);
+    // Down again before it is up repeats it, as a held key does.
+    await expect
+      .poll(
+        async () => {
+          await page.keyboard.down('ArrowRight');
+          return column();
+        },
+        { intervals: [50] },
+      )
+      .toBeGreaterThanOrEqual(6);
+    await page.keyboard.up('ArrowRight');
+    await stopped(page);
+    const at = await column();
+    await expect.poll(news).toEqual([`Column ${at + 1}, row 5`]);
   });
 
   test('a saved room it can’t read is the starter’s', async ({ page }) => {

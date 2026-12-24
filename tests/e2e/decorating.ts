@@ -467,3 +467,23 @@ export async function wordsAsAdded(page: Page, css: string) {
   }, css);
   return () => page.evaluate(() => (window as unknown as { first: string[] }).first);
 }
+
+/** Every line put into what matches `css`, in order, from here on: for a line that is said once, or
+ * said again in the same words (a live region is read only when what it holds changes). */
+export async function linesSaid(page: Page, css: string) {
+  await page.evaluate((css) => {
+    const lines: string[] = [];
+    Object.assign(window, { lines });
+    new MutationObserver((all) => {
+      for (const m of all) {
+        const at = m.target instanceof Element ? m.target : m.target.parentElement;
+        if (!at?.closest(css)) continue;
+        for (const node of m.type === 'characterData' ? [m.target] : m.addedNodes) {
+          const line = node.textContent?.trim();
+          if (line) lines.push(line);
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }, css);
+  return () => page.evaluate(() => (window as unknown as { lines: string[] }).lines);
+}
