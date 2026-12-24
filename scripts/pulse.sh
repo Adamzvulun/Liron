@@ -2,7 +2,8 @@
 # Are the work chats working, and if not, why? It observes and explains; it never starts, stops or
 # tells a chat anything.
 #   send    on a work chat's machine, in its backup loop: the running agents, the review and play
-#           verdicts and how often the chat was compacted, as one small file on
+#           verdicts, how often the chat was compacted, and what the lead and each agent of the
+#           session used (tokens, time, waiting), as one small file on
 #           claude/pulse-<its ask or part>. The repo is public: numbers, agent types, commit ids
 #           and times only.
 #   report  at the front desk: each work chat's reason (FINISHED, WAITING, FORGOT, STUCK, SILENT,
@@ -47,12 +48,43 @@ made_for() {
   echo "$n"
 }
 
-# One agent's log: when this turn began, its last line, what it wrote, which worktrees it touched.
+# One agent's (or the lead's) log: when this turn began, its last line, what it wrote, which worktrees
+# it touched, and what it used since it began.
+# Usage: tokens count each message once, at its largest numbers. `seconds` runs from the first line to
+# the last step, without the gaps between a finished turn and the message that woke it. `waiting` is
+# the part of it spent in calls that only wait: a sleep or a `--watch` in a command, a wait tool. A
+# background command returns at once, so counts as it is. What the log doesn't say is null, not 0.
 AGENT='[inputs | fromjson? | select(type == "object")] as $l
   | def at: (.timestamp // empty) | sub("\\.[0-9]+Z$"; "Z") | (try fromdateiso8601 catch empty);
     def content: .message.content? // empty;
     def ended: .type == "assistant" and (.message.stop_reason == "end_turn"
       or any(content | arrays | .[]; .type == "tool_use" and .name == "SubagentHandback"));
+    def interrupted: .type == "user" and (.interruptedBySystem == true
+      or any(content | if type == "string" then . else (arrays | .[] | select(.type == "text") | .text) end;
+        test("^\\[Request interrupted by user( for tool use)?\\]$")));
+    def result: any(content | arrays | .[]; .type == "tool_result");
+    def waits: (.name | IN("Sleep", "Wait")) or (.name == "TaskOutput" and .input.block? != false)
+      or (.name == "Bash" and (.input.command? // "" | tostring
+        | test("(^|[;&|({\n]|\\b(do|then))\\s*sleep\\s+[0-9$\"]|\\bgh\\s+(run|pr)\\s[^\n;|&]*(watch)\\b")));
+    def spent:
+      (reduce ($l[] | select(.type == "user" or .type == "assistant")
+          | at as $t | {$t, over: (ended or interrupted), back: result, user: (.type == "user")}) as $x
+        ({seconds: null, t: null, over: false};
+          if .t == null then .seconds = 0
+          elif .over and $x.user and ($x.back | not) then .
+          else .seconds += ([$x.t - .t, 0] | max) end
+          | .t = $x.t | if $x.back then . else .over = $x.over end) | .seconds) as $seconds
+      | ([$l[] | select(.type == "user") | at as $t | content | arrays | .[] | select(.type == "tool_result")
+          | {key: (.tool_use_id // "" | tostring), value: $t}] | from_entries) as $back
+      | ([$l[] | select(.type == "assistant") | at as $t | content | arrays | .[]
+          | select(.type == "tool_use" and waits) | (.id // "" | tostring) as $id | select($back[$id])
+          | {$id, n: ([$back[$id] - $t, 0] | max)}] | unique_by(.id) | map(.n) | add // 0) as $waiting
+      | ([$l[] | select(.type == "assistant" and (.message.usage | type) == "object")
+          | {id: (.message.id // .uuid), u: .message.usage}] | group_by(.id)) as $messages
+      | def total($k): [$messages[] | [.[].u[$k] | numbers] | max | numbers] | if . == [] then null else add end;
+        {$seconds, waiting: (if $seconds then [$waiting, $seconds] | min else null end),
+          input: total("input_tokens"), cache_read: total("cache_read_input_tokens"),
+          cache_write: total("cache_creation_input_tokens"), output: total("output_tokens")};
     ([range($l | length) | select($l[.] | ended)]) as $ends
   # A resumed agent is timed from the message that woke it, not from its first brief.
   | (if $ends == [] then $l else $l[($ends | last) + 1:] end) as $turn
@@ -60,9 +92,8 @@ AGENT='[inputs | fromjson? | select(type == "object")] as $l
       | .input | tostring] as $uses
   # TaskStop leaves no `finished` in the meta: the log ends with this row.
   | { stopped: ([$l[] | select(.type == "user" or .type == "assistant")] | last
-        | .type == "user" and (.interruptedBySystem == true
-          or any(content | if type == "string" then . else (arrays | .[] | select(.type == "text") | .text) end;
-            test("^\\[Request interrupted by user( for tool use)?\\]$")))),
+        | interrupted),
+      usage: spent,
       start: ([$turn[] | select(.type == "user" and (content | type) == "string") | at][0]
         // [$turn[] | at][0] // [$l[] | at][0]),
       last: ([$l[] | at] | max),
@@ -73,33 +104,44 @@ AGENT='[inputs | fromjson? | select(type == "object")] as $l
         | ([$uses[] | select(split($t.path)[1:] | any(test("^($|[^A-Za-z0-9._-])")))] | length) as $hits
         | select($hits > 0) | {piece: $t.piece, $hits}] }'
 
-# The running agents of this session, one JSON line each; "null" if they can't be found at all.
+# The lead and every agent of this session, one JSON line each: {usage: {type, about, trees, ...what
+# AGENT counted}} for all of them, and {running: {...}} for each agent still at work. "null" if the
+# session's files can't be found at all.
 agents() {
-  local sid=${CLAUDE_CODE_SESSION_ID:-} dir found='' meta log info written booted one
+  local sid=${CLAUDE_CODE_SESSION_ID:-} dir found='' meta log info written booted one running
   [[ $sid =~ ^[A-Za-z0-9-]+$ ]] || { echo null; return; }
   booted=$(awk '/^btime/{print $2}' /proc/stat 2>/dev/null)
   for dir in "$HOME"/.claude/projects/*/"$sid"; do
     [ -e "$dir.jsonl" ] || [ -d "$dir" ] || continue
     found=1
+    # The lead works in every worktree: no piece is its own.
+    if [ -e "$dir.jsonl" ]; then
+      one=$(jq -cRn --argjson trees '[[]]' "$AGENT" "$dir.jsonl" 2>/dev/null) || one=''
+      jq -c '{usage: ((.usage // {}) + {type: "lead"})}' <<<"${one:-null}"
+    fi
     for log in "$dir"/subagents/agent-*.jsonl; do
       [ -e "$log" ] || continue
       meta=${log%.jsonl}.meta.json
       written=$(stat -c %Y "$log") || written=0
+      info=$(jq -ce 'select(type == "object" and (.agentType | type) == "string")' "$meta" 2>/dev/null) || info=''
+      one=$(jq -cRn --slurpfile trees <(echo "$1") "$AGENT" "$log" 2>/dev/null) || one=''
+      jq -c --argjson m "${info:-null}" '{usage: ((.usage // {}) + {type: ($m.agentType // "unknown"),
+        about: ($m.description // "" | tostring), trees: (.trees // [])})}' <<<"${one:-null}"
+      running=1
       # Untouched since the machine started: left over, its process is gone.
-      [ "$written" -ge "${booted:-0}" ] || continue
-      if info=$(jq -ce 'select(type == "object" and (.agentType | type) == "string")' "$meta" 2>/dev/null); then
-        # `finished`, unless the log went on afterwards (resumed).
-        if jq -e '.finished == true' >/dev/null <<<"$info" &&
-          [ "$written" -le $(($(stat -c %Y "$meta") + 60)) ]; then
-          continue
-        fi
-        if one=$(jq -cRn --slurpfile trees <(echo "$1") "$AGENT" "$log" 2>/dev/null); then
-          jq -e .stopped >/dev/null <<<"$one" ||
-            jq -c --argjson m "$info" '. + {type: $m.agentType, about: ($m.description // "" | tostring)}' <<<"$one"
-          continue
-        fi
+      [ "$written" -ge "${booted:-0}" ] || running=''
+      # `finished`, unless the log went on afterwards (resumed).
+      if [ -n "$info" ] && jq -e '.finished == true' >/dev/null <<<"$info" &&
+        [ "$written" -le $(($(stat -c %Y "$meta") + 60)) ]; then
+        running=''
       fi
-      echo '{"type":"unknown"}'
+      [ -n "$running" ] || continue
+      if [ -n "$info" ] && [ -n "$one" ]; then
+        jq -e .stopped >/dev/null <<<"$one" ||
+          jq -c --argjson m "$info" '{running: (del(.usage) + {type: $m.agentType, about: ($m.description // "" | tostring)})}' <<<"$one"
+        continue
+      fi
+      echo '{"running":{"type":"unknown"}}'
     done
   done
   [ -n "$found" ] || echo null
@@ -201,17 +243,21 @@ send() {
 
   out=$(agents "$out" | jq -cs --argjson compacted "$compacted" --slurpfile trees <(echo "$trees") --slurpfile changed <(echo "$changed") \
     --slurpfile pieces <(echo "$pieces") --slurpfile verdicts <(echo "$verdicts") '
-    $trees[0] as $u | $changed[0] as $changed | $pieces[0] as $pieces | $verdicts[0] as $verdicts | { v: 1, at: (now | floor), $pieces, $verdicts, $compacted,
-      agents: (if any(.[]; . == null) then null else [.[]
-        | . as $a
-        | ([(.about // "") | scan("#([0-9]+)")[0] | tonumber] as $said
-          | [$said[] as $n | $u[] | select(.ids | index($n)) | .id][0]
-            // [$said[] as $n | $u[] | select(.also | index($n)) | .id][0]
-            // ([(.trees // [])[] | select(.piece)] | max_by(.hits).piece)) as $piece
+    $trees[0] as $u | $changed[0] as $changed | $pieces[0] as $pieces | $verdicts[0] as $verdicts
+    | def kind: if test("^[A-Za-z0-9_:-]{1,40}$") then . else "other" end;
+      def piece: [(.about // "") | scan("#([0-9]+)")[0] | tonumber] as $said
+        | [$said[] as $n | $u[] | select(.ids | index($n)) | .id][0]
+          // [$said[] as $n | $u[] | select(.also | index($n)) | .id][0]
+          // ([(.trees // [])[] | select(.piece)] | max_by(.hits).piece);
+      any(.[]; . == null) as $lost
+    | { v: 1, at: (now | floor), $pieces, $verdicts, $compacted,
+      agents: (if $lost then null else [.[] | .running | values
+        | piece as $piece
         | (if $piece then $changed["\($piece)"] else null end) as $at
-        | { type: (.type | if test("^[A-Za-z0-9_:-]{1,40}$") then . else "other" end),
-            $piece, start: (.start // null), last: (.last // null), changed: $at,
-            tokens: (if $at then [(.written // [])[] | select(.t > $at) | .n] | add // 0 else null end) }] end) }') ||
+        | { type: (.type | kind), $piece, start: (.start // null), last: (.last // null), changed: $at,
+            tokens: (if $at then [(.written // [])[] | select(.t > $at) | .n] | add // 0 else null end) }] end),
+      usage: (if $lost then null else [.[] | .usage | values
+        | { type: (.type | kind), piece: piece, seconds, waiting, input, cache_read, cache_write, output }] end) }') ||
     die "couldn't put the report together"
 
   ref_to=refs/heads/claude/pulse-$name
@@ -234,7 +280,11 @@ SHAPE='def int: type == "number" and . == floor and . >= 0 and . < 1e12;
   def maybe: . == null or int;
   def sha: type == "string" and test("^[0-9a-f]{40}$");
   def only($k): type == "object" and keys == ($k | sort);
-  (del(.compacted) | only(["v","at","agents","pieces","verdicts"])) and (.compacted | maybe) and .v == 1 and (.at | int) and .at <= now + 300
+  (del(.compacted, .usage) | only(["v","at","agents","pieces","verdicts"])) and (.compacted | maybe) and .v == 1 and (.at | int) and .at <= now + 300
+  and (.usage | . == null or (type == "array" and all(.[];
+        only(["type","piece","seconds","waiting","input","cache_read","cache_write","output"])
+        and (.type | type == "string" and test("^[A-Za-z0-9_:-]{1,40}$"))
+        and all(.piece, .seconds, .waiting, .input, .cache_read, .cache_write, .output; maybe))))
   and (.agents == null or (.agents | type == "array" and all(.[];
         only(["type","piece","start","last","changed","tokens"])
         and (.type | type == "string" and test("^[A-Za-z0-9_:-]{1,40}$"))
@@ -267,6 +317,12 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
     + (if .last then "last step \($at - .last | mins) min before the report" else "last step unknown" end) + ", "
     + (if .changed then "last change \($at - .changed | mins) min ago, \(.tokens // "unknown") tokens since"
        else "last change unknown" end);
+  def short: if . == null then "unknown" elif . >= 999500 then "\(. / 100000 | round / 10)M"
+    elif . >= 1000 then "\(. / 1000 | round)k" else "\(.)" end;
+  def span: if . == null then "unknown" else "\(mins) min" end;
+  def used: "  used: \(.type) on \(if .piece then "#\(.piece)" else "piece unknown" end): "
+    + "time \(.seconds | span), waiting \(.waiting | span), input \(.input | short), "
+    + "cache read \(.cache_read | short), cache write \(.cache_write | short), output \(.output | short)";
   def trouble($at): . as $a | (.type | IN("builder", "designer")) as $writes
     | (if .piece then "#\(.piece)" else "piece unknown" end) as $on
     | if $at - .last > 900 then ["silent", "silent for \($at - .last | mins) min"]
@@ -380,6 +436,10 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
         ($p.compacted > 2) as $over
         | .facts = ["  compacted \($p.compacted) times" + (if $over then ": OVER, hand over now" else "" end)] + .facts
         | .items += (if $over then [item("OVER"; "hand over now")] else [] end)
+      else . end
+    # Last, and no part of the reason: a file from before this has no `usage`, and says nothing.
+    | if .reason != "NOCHAT" and $p != null and ($p | has("usage")) then
+        .facts += (if $p.usage == null then ["  used: unknown"] else [$p.usage[] | used] end)
       else . end]'
 
 # The newest checkpoint on dev with a result, by the rules of checkpoint() in merge-when-green.sh:
@@ -431,7 +491,7 @@ look() {
     file=''
     if json=$(get "contents/pulse.json?ref=claude/pulse-$n" '.content | type == "string"' 2>/dev/null); then
       # Exactly one value: more would break the reading of every chat's file.
-      file=$(jq -r .content <<<"$json" | base64 -d 2>/dev/null | head -c 100000 |
+      file=$(jq -r .content <<<"$json" | base64 -d 2>/dev/null | head -c 500000 |
         jq -cse "select(length == 1) | .[0] | select($SHAPE)" 2>/dev/null) || file=''
     fi
     [ -z "$file" ] || pulse=$(printf '%s\n' "$pulse" "$file" | jq -cs --arg name "$name" '.[0] + {($name): .[1]}')

@@ -755,6 +755,58 @@ describe('pulse.sh: compactions', () => {
   });
 });
 
+describe('pulse.sh report: usage', () => {
+  const used = (extra: object = {}) => ({
+    type: 'builder',
+    piece: 7,
+    seconds: 720,
+    waiting: 180,
+    input: 999,
+    cache_read: 1_234_000,
+    cache_write: 340_400,
+    output: null,
+    ...extra,
+  });
+  const file = (usage: object[] | null) => ({
+    v: 1,
+    at: now(),
+    agents: [],
+    pieces: [],
+    verdicts: [],
+    usage,
+  });
+
+  it('prints one line for each, and leaves the reason alone', () => {
+    const unread = { type: 'lead', piece: null, seconds: null, waiting: null };
+    const out = report({ file: file([used(), used(unread)]) });
+    expect(out).toContain(
+      '  used: builder on #7: time 12 min, waiting 3 min, input 999, cache read 1.2M, cache write 340k, output unknown\n',
+    );
+    expect(out).toContain(
+      '  used: lead on piece unknown: time unknown, waiting unknown, input 999',
+    );
+    expect(reason(out)).toBe('FORGOT');
+    expect(out).toContain('0 of 4 agents work');
+  });
+
+  it('says unknown when the chat couldn’t tell, and nothing for an older file', () => {
+    expect(report({ file: file(null) })).toContain('  used: unknown\n');
+    const old = report({});
+    expect(reason(old)).toBe('FORGOT');
+    expect(old).not.toContain('used:');
+  });
+
+  it.each<[string, object]>([
+    ['text', { type: 'run this; rm' }],
+    ['text for a number', { output: 'run this' }],
+    ['another field', { note: 'run this' }],
+  ])('drops a file whose usage holds %s', (_, extra) => {
+    const out = report({ file: file([used(extra)]) });
+    expect(reason(out)).toBe('SILENT');
+    expect(out).not.toContain('run this');
+  });
+});
+
 describe('pulse.sh send', () => {
   const line = (minutes: number, type: string, message: object, extra: object = {}) =>
     JSON.stringify({ timestamp: iso(minutes), type, message, ...extra });
@@ -811,6 +863,8 @@ describe('pulse.sh send', () => {
       if (written !== undefined) utimesSync(log, ago(written), ago(written));
       return info;
     };
+    const lead = (lines: string[]) =>
+      writeFileSync(join(subagents, '..', '..', 'sid-1.jsonl'), `${lines.join('\n')}\n`);
     const sent = () => {
       const out = run(dir, ['send']);
       expect(out.stderr).toBe('');
@@ -819,8 +873,114 @@ describe('pulse.sh send', () => {
         encoding: 'utf8',
       });
     };
-    return { add, sent };
+    return { add, lead, sent };
   }
+
+  type Used = Record<string, number | string | null>;
+  const usage = (text: string) => (JSON.parse(text) as { usage: Used[] }).usage;
+  // A message's line, with all four counts; one message is written on several lines.
+  const said = (minutes: number, id: string, n: number[], content: object[] = [], end = false) =>
+    line(minutes, 'assistant', {
+      id,
+      content,
+      stop_reason: end ? 'end_turn' : null,
+      usage: {
+        input_tokens: n[0],
+        cache_read_input_tokens: n[1],
+        cache_creation_input_tokens: n[2],
+        output_tokens: n[3],
+      },
+    });
+  const call = (id: string, name: string, input: object) => ({ type: 'tool_use', id, name, input });
+  const back = (minutes: number, id: string) =>
+    blocks(minutes, [{ type: 'tool_result', tool_use_id: id, content: 'ok' }]);
+  const blocks = (minutes: number, content: object[]) => line(minutes, 'user', { content });
+
+  it('sends the tokens of the lead and each agent, each message once', () => {
+    const chat = workChat();
+    chat.lead([
+      brief(30, 'go'),
+      said(29, 'm1', [2, 100, 10, 5]),
+      said(29, 'm1', [2, 100, 10, 40]),
+      said(20, 'm2', [3, 200, 20, 7], [], true),
+    ]);
+    chat.add('a', { agentType: 'builder', description: '#9', finished: true }, [
+      brief(10, 'go'),
+      said(8, 'm1', [1, 2, 3, 4]),
+    ]);
+    const text = chat.sent();
+    expect(usage(text)).toEqual([
+      expect.objectContaining({ type: 'lead', piece: null, seconds: 600 }),
+      expect.objectContaining({ type: 'builder', piece: 9, seconds: 120 }),
+    ]);
+    expect(usage(text)[0]).toMatchObject({
+      input: 5,
+      cache_read: 300,
+      cache_write: 30,
+      output: 47,
+    });
+    expect(usage(text)[1]).toMatchObject({ input: 1, cache_read: 2, cache_write: 3, output: 4 });
+    // Finished: counted, and not at work.
+    expect((JSON.parse(text) as { agents: object[] }).agents).toEqual([]);
+  }, 30_000);
+
+  it('doesn’t count the gap before a resumed agent was woken', () => {
+    const chat = workChat();
+    chat.add('a', { agentType: 'builder', description: '#9' }, [
+      brief(300, 'go'),
+      said(296, 'm1', [1, 1, 1, 1], [call('h', 'SubagentHandback', {})]),
+      back(296, 'h'),
+      brief(20, 'The coordinator sent a message'),
+      said(18, 'm2', [1, 1, 1, 1], [], true),
+      blocks(5, [{ type: 'text', text: 'and again' }]),
+      said(4, 'm3', [1, 1, 1, 1]),
+    ]);
+    expect(usage(chat.sent())).toMatchObject([{ seconds: (4 + 2 + 1) * 60 }]);
+  }, 30_000);
+
+  it('counts as waiting only the calls that wait, and sends no word of them', () => {
+    const chat = workChat();
+    const bash = (id: string, command: string, more: object = {}) =>
+      call(id, 'Bash', { command, description: 'private words', ...more });
+    chat.add('a', { agentType: 'builder', description: 'Secret words for #9' }, [
+      brief(60, 'private brief'),
+      said(59, 'm1', [1, 1, 1, 1], [bash('s', 'cd /home/private && sleep 240; tail log')]),
+      back(55, 's'),
+      said(54, 'm2', [1, 1, 1, 1], [bash('l', 'until test -f x; do sleep "$n"; done')]),
+      back(52, 'l'),
+      said(51, 'm3', [1, 1, 1, 1], [call('t', 'TaskOutput', { task_id: 'private' })]),
+      back(50, 't'),
+      // Work, a search for the word, and a command sent to the background.
+      said(49, 'm4', [1, 1, 1, 1], [bash('w', 'npx vitest run; grep "sleep 5" notes')]),
+      back(40, 'w'),
+      said(39, 'm5', [1, 1, 1, 1], [bash('g', 'sleep 900', { run_in_background: true })]),
+      back(39, 'g'),
+    ]);
+    const text = chat.sent();
+    expect(usage(text)).toMatchObject([{ piece: 9, seconds: 21 * 60, waiting: 7 * 60 }]);
+    expect(text).not.toMatch(/private|Secret|sleep|vitest|home|\//);
+  }, 30_000);
+
+  it('says unknown, never zero, of a log it can’t read, and keeps the others', () => {
+    const chat = workChat();
+    chat.add('a', 'not json', ['garbage']);
+    chat.add('b', { agentType: 'tester', finished: true }, ['garbage']);
+    chat.add('c', { agentType: 'builder', description: '#9' }, [brief(5, 'go')]);
+    const nothing = {
+      piece: null,
+      seconds: null,
+      waiting: null,
+      input: null,
+      cache_read: null,
+      cache_write: null,
+      output: null,
+    };
+    expect(usage(chat.sent())).toEqual([
+      { type: 'unknown', ...nothing },
+      { type: 'tester', ...nothing },
+      { ...nothing, type: 'builder', piece: 9, seconds: 0, waiting: 0 },
+    ]);
+  }, 30_000);
 
   it('sends how often this session was compacted, from the hook’s count', () => {
     const chat = workChat();
