@@ -51,9 +51,12 @@ made_for() {
 # One agent's (or the lead's) log: when this turn began, its last line, what it wrote, which worktrees
 # it touched, and what it used since it began.
 # Usage: tokens count each message once, at its largest numbers. `seconds` runs from the first line to
-# the last step, without the gaps between a finished turn and the message that woke it. `waiting` is
-# the part of it spent in calls that only wait: a sleep or a `--watch` in a command, a wait tool. A
-# background command returns at once, so counts as it is. What the log doesn't say is null, not 0.
+# the last step, without the gaps between the message that woke it and a turn that had finished, was
+# interrupted or ended in an API error (usage limit): the `isApiErrorMessage` row, not seen in a real
+# log yet. `waiting` is the time in calls known to wait: a command with a `sleep` or a
+# `gh … watch` in it (whole, though it may also work), merge-when-green.sh, a wait tool; calls that
+# overlap count once. A script that polls inside itself otherwise isn't seen. A background command
+# returns at once, so counts as it is. What the log doesn't say is null, not 0.
 AGENT='[inputs | fromjson? | select(type == "object")] as $l
   | def at: (.timestamp // empty) | sub("\\.[0-9]+Z$"; "Z") | (try fromdateiso8601 catch empty);
     def content: .message.content? // empty;
@@ -64,11 +67,12 @@ AGENT='[inputs | fromjson? | select(type == "object")] as $l
         test("^\\[Request interrupted by user( for tool use)?\\]$")));
     def result: any(content | arrays | .[]; .type == "tool_result");
     def waits: (.name | IN("Sleep", "Wait")) or (.name == "TaskOutput" and .input.block? != false)
-      or (.name == "Bash" and (.input.command? // "" | tostring
-        | test("(^|[;&|({\n]|\\b(do|then))\\s*sleep\\s+[0-9$\"]|\\bgh\\s+(run|pr)\\s[^\n;|&]*(watch)\\b")));
+      or (.name == "Bash" and .input.run_in_background? != true and (.input.command? // "" | tostring
+        | test("(^|[;&|({\n]|\\b(do|then))\\s*(sleep\\s+[0-9$\"]|((bash|timeout\\s+\\S+)\\s+)*[^\\s;&|]*merge-when-green\\.sh)|\\bgh\\s+(run|pr)\\s[^\n;|&]*(watch)\\b")));
     def spent:
       (reduce ($l[] | select(.type == "user" or .type == "assistant")
-          | at as $t | {$t, over: (ended or interrupted), back: result, user: (.type == "user")}) as $x
+          | at as $t | {$t, over: (ended or interrupted or .isApiErrorMessage == true), back: result,
+            user: (.type == "user")}) as $x
         ({seconds: null, t: null, over: false};
           if .t == null then .seconds = 0
           elif .over and $x.user and ($x.back | not) then .
@@ -78,7 +82,10 @@ AGENT='[inputs | fromjson? | select(type == "object")] as $l
           | {key: (.tool_use_id // "" | tostring), value: $t}] | from_entries) as $back
       | ([$l[] | select(.type == "assistant") | at as $t | content | arrays | .[]
           | select(.type == "tool_use" and waits) | (.id // "" | tostring) as $id | select($back[$id])
-          | {$id, n: ([$back[$id] - $t, 0] | max)}] | unique_by(.id) | map(.n) | add // 0) as $waiting
+          | {$id, from: $t, to: $back[$id]}] | unique_by(.id)
+          # Calls that overlap are one wait.
+          | reduce sort_by(.from)[] as $w ({n: 0, to: 0};
+              .n += ([$w.to - ([$w.from, .to] | max), 0] | max) | .to = ([.to, $w.to] | max)) | .n) as $waiting
       | ([$l[] | select(.type == "assistant" and (.message.usage | type) == "object")
           | {id: (.message.id // .uuid), u: .message.usage}] | group_by(.id)) as $messages
       | def total($k): [$messages[] | [.[].u[$k] | numbers] | max | numbers] | if . == [] then null else add end;
@@ -439,7 +446,7 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
       else . end
     # Last, and no part of the reason: a file from before this has no `usage`, and says nothing.
     | if .reason != "NOCHAT" and $p != null and ($p | has("usage")) then
-        .facts += (if $p.usage == null then ["  used: unknown"] else [$p.usage[] | used] end)
+        .used = (if $p.usage == null then ["  used: unknown"] else [$p.usage[] | used] end)
       else . end]'
 
 # The newest checkpoint on dev with a result, by the rules of checkpoint() in merge-when-green.sh:
@@ -491,7 +498,7 @@ look() {
     file=''
     if json=$(get "contents/pulse.json?ref=claude/pulse-$n" '.content | type == "string"' 2>/dev/null); then
       # Exactly one value: more would break the reading of every chat's file.
-      file=$(jq -r .content <<<"$json" | base64 -d 2>/dev/null | head -c 500000 |
+      file=$(jq -r .content <<<"$json" | base64 -d 2>/dev/null | head -c 100000 |
         jq -cse "select(length == 1) | .[0] | select($SHAPE)" 2>/dev/null) || file=''
     fi
     [ -z "$file" ] || pulse=$(printf '%s\n' "$pulse" "$file" | jq -cs --arg name "$name" '.[0] + {($name): .[1]}')
@@ -520,10 +527,11 @@ look() {
     die "couldn't work out the reasons"
 }
 
+# $2: `.used` for the usage lines too (`report`).
 show() {
   jq -r '"dev checkpoint: \(.dev)", (.chats[]
     | "\n\(.name): \(if .reason == "NOCHAT" then "no chat has it" else .reason end)"
-      + (if .session then " (\(.session))" else "" end), .facts[])' <<<"$1"
+      + (if .session then " (\(.session))" else "" end), .facts[], ('"${2:-empty}"')[]?)' <<<"$1"
 }
 
 # memory: {"<chat> <reason> <piece or agent>: <step>": {since, at, n}}: what is there, since when, and
@@ -582,7 +590,7 @@ case ${1:-} in
 send) send "${2:-}" ;;
 report)
   seen=$(look) || exit 2
-  show "$seen"
+  show "$seen" .used
   ;;
 watch) watch || exit ;;
 *) die "usage: pulse.sh send [name] | report | watch" ;;
