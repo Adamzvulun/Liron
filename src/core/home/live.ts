@@ -2,19 +2,19 @@
 // a house's lines (liveLink.ts) while a room is shown.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Look } from '../avatar/looks.ts';
-import { COLS, ROWS } from './corner/grid.ts';
+import { GRIDS } from './corner/grid.ts';
 import { ROOMS, type RoomId } from './layout.ts';
 import type { LiveApi, LiveLink, Mate, Standing } from './liveLink.ts';
 
 export type { LiveApi, Mate, Seat, Standing } from './liveLink.ts';
 
 /**
- * Inside its room's grid: anything else isn't drawn. `corner`: the house is seen on the corner
- * view's floor (#1026); the roof keeps its own.
+ * Inside its room's grid: anything else isn't drawn. `corner`: the house and the roof are seen on
+ * the corner view's floors (#1026, #1294).
  */
 export const inRoom = (m: Mate, corner = false) => {
   const r = ROOMS[m.room];
-  const [cols, rows] = corner && m.room === 'home' ? [COLS, ROWS] : [r.cols, r.rows];
+  const { cols, rows } = corner ? GRIDS[m.room] : r;
   // A seat's row is today's, which the point is drawn by.
   return m.at[0] < cols && m.at[1] < rows && (!m.seat || m.seat.row < r.rows);
 };

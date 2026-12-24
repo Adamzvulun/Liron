@@ -10,6 +10,8 @@ import {
   type Layout,
   type PieceDef,
   type Placed,
+  ownedStyles,
+  ROOF,
 } from './layout.ts';
 
 // Where a held piece goes, and what a press picks up (task 7.7, the-home.md §6).
@@ -106,9 +108,9 @@ describe('turning a piece (task 8.3)', () => {
   });
 });
 
-describe('on the 14 × 10 floor of the corner view (#1025)', () => {
+describe('on the larger floor of the corner view (#1025, #1294)', () => {
   it('keeps a floor piece on the bigger floor, and faces it to that floor’s middle', () => {
-    expect(floorAt(def('home:chest'), [13, 9], undefined, CORNER_ROOM).at).toEqual([12, 8]);
+    expect(floorAt(def('home:chest'), [17, 12], undefined, CORNER_ROOM).at).toEqual([16, 11]);
     const chair = floorAt(def('home-chair'), [6, 7], undefined, CORNER_ROOM);
     expect(chair).toMatchObject({ at: [6, 7], facing: 'right' });
     expect(turn(def('home-chair'), chair, CORNER_ROOM)?.facing).toBe('to-right');
@@ -122,7 +124,7 @@ describe('on the 14 × 10 floor of the corner view (#1025)', () => {
     expect(placeAt(def('home:lantern'), [10, 0])).toEqual({ id: 'home:lantern', slot: 4 });
     expect(placeAt(def('home:shelf'), [11, 0])).toEqual({ id: 'home:shelf', slot: 3 });
     expect(placeAt(def('home:lantern'), [6, 7])).toBeNull();
-    expect(placeAt(def('home:chest'), [13, 9])).toMatchObject({ at: [12, 8] });
+    expect(placeAt(def('home:chest'), [17, 12])).toMatchObject({ at: [16, 11] });
   });
 
   it('uses what hangs on the left wall from the first free square out from it', () => {
@@ -138,9 +140,9 @@ describe('on the 14 × 10 floor of the corner view (#1025)', () => {
       return checkLayout(layout, mine, CORNER_ROOM, ROOM, new Set(), cornerStands)?.why ?? null;
     };
     const chair = (at: [number, number]): Placed => ({ id: 'home-chair', at, facing: 'right' });
-    expect(why(chair([13, 9]))).toBeNull();
-    expect(why(chair([14, 9]))).toBe('off-floor');
-    expect(why(chair([13, 10]))).toBe('off-floor');
+    expect(why(chair([17, 12]))).toBeNull();
+    expect(why(chair([18, 12]))).toBe('off-floor');
+    expect(why(chair([17, 13]))).toBe('off-floor');
     expect(why({ id: 'home-chair', slot: 4 })).toBe('wrong-place');
     expect(why({ id: 'home-clock', at: [6, 6], facing: 'right' })).toBe('wrong-place');
     expect(why({ id: 'home-clock', slot: 9 })).toBe('slot');
@@ -154,7 +156,7 @@ describe('on the 14 × 10 floor of the corner view (#1025)', () => {
   });
 
   it('names every diamond by its place, and by what is on it', () => {
-    expect(cellName(STARTER, [13, 9])).toBe('Column 14, row 10');
+    expect(cellName(STARTER, [17, 12])).toBe('Column 18, row 13');
     expect(cellName(STARTER, [9, 3])).toBe('Column 10, row 4: travel chest');
     expect(cellName(STARTER, [0, 4])).toBe('Column 1, row 5: the door');
   });
@@ -178,11 +180,19 @@ describe('what was taken away while decorating (#1249)', () => {
   });
 });
 
-describe('on the roof’s 12 × 5 (#1027)', () => {
+describe('on the roof of the corner view (#1027, #1294)', () => {
   const { room } = PLACES.roof;
 
+  it('takes a piece in the far corner, and asks for none of the house’s panels', () => {
+    const table = placeAt(def('home-table'), [17, 12], undefined, room);
+    expect(table).toMatchObject({ at: [16, 11] });
+    const layout = { ...ROOF_STARTER, pieces: [table as Placed] };
+    const mine = new Map([['home-table', def('home-table')]]);
+    expect(checkLayout(layout, mine, room, ownedStyles([], ROOF))).toBeNull();
+  });
+
   it('keeps a piece on the roof, and hangs one at the same wall feet', () => {
-    expect(placeAt(def('home-table'), [11, 4], undefined, room)).toMatchObject({ at: [10, 3] });
+    expect(placeAt(def('home-table'), [17, 0], undefined, room)).toMatchObject({ at: [16, 0] });
     expect(placeAt(def('home:lantern'), [11, 0], undefined, room)).toEqual({
       id: 'home:lantern',
       slot: 5,

@@ -107,9 +107,9 @@ describe('a seat’s square and facing (#1026)', () => {
   });
 
   it('drops a square outside the room', () => {
-    expect(square({ ...NEW, q: [13, 9] })).toEqual([13, 9]);
-    expect(square({ ...NEW, q: [14, 0] })).toBeUndefined();
-    expect(square({ ...NEW, q: [0, 10] })).toBeUndefined();
+    expect(square({ ...NEW, q: [17, 12] })).toEqual([17, 12]);
+    expect(square({ ...NEW, q: [18, 0] })).toBeUndefined();
+    expect(square({ ...NEW, q: [0, 13] })).toBeUndefined();
   });
 });
 
@@ -386,15 +386,13 @@ describe('a seat’s square on the roof (#1027)', () => {
       said('h', { room, at: [1, 1], seat: { point: [1, 1], row: 1, square, facing: [0, 1] } }),
     )?.spot.seat;
 
-  it('is checked against the roof’s own 12 × 5: past it, only the square and facing go', () => {
-    expect(on('roof', [11, 4])?.square).toEqual([11, 4]);
+  it('is checked against the roof’s 18 × 13: past it, only the square and facing go', () => {
+    expect(on('roof', [17, 12])?.square).toEqual([17, 12]);
     for (const past of [
-      [12, 2],
-      [3, 5],
-    ] as [number, number][]) {
+      [18, 2],
+      [3, 13],
+    ] as [number, number][])
       expect(on('roof', past)).toEqual({ point: [1, 1], row: 1 });
-      expect(on('home', past)?.square).toEqual(past);
-    }
   });
 });
 

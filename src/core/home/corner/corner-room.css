@@ -148,6 +148,12 @@
   pointer-events: none;
 }
 
+/* The roof's title lies over the city: the coziness line's backing. */
+.corner__title--roof {
+  padding: 0 12px;
+  background: var(--ground);
+}
+
 /* Seen from behind, a sitter's legs are under the seat. */
 .corner__scene [data-behind] [data-part^='leg'] {
   display: none;

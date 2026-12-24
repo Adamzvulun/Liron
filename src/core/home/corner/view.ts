@@ -2,8 +2,9 @@
 // figure, so the room never becomes a layer of its own.
 import type { Pt } from '../projection.ts';
 
-/** The height of the stage a screen shows, so the figure is about a fifth of it. */
+/** The least and the most of the stage's height a screen shows. */
 export const VIEW_HEIGHT = 1000;
+const MOST_HEIGHT = 1250;
 
 export type Box = readonly [x: number, y: number, width: number, height: number];
 
@@ -30,7 +31,10 @@ export function viewBoxFor(
 ): Box {
   const sized = width > 0 && height > 0;
   const aspect = sized ? width / height : 16 / 9;
-  const h = fill ? Math.min(VIEW_HEIGHT, room[2] / aspect, room[3]) : VIEW_HEIGHT;
+  // A step back (#1294), but never more than 2 stage px to a screen px, so a square stays a
+  // finger high: a short screen, such as a phone on its side, keeps the nearer view.
+  const step = Math.max(VIEW_HEIGHT, Math.min(MOST_HEIGHT, 2 * height));
+  const h = fill ? Math.min(step, room[2] / aspect, room[3]) : step;
   const w = sized ? (h * width) / height : h * aspect;
   // Stage px to a screen px; the buttons never count for more than 0.85 of the screen.
   const px = height > 0 ? Math.min(h / height, (0.85 * h) / (top + bottom)) : 0;

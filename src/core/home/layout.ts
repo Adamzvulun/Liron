@@ -285,7 +285,8 @@ export function checkLayout(
   }
   if (floor > room.caps.floor) return { why: 'too-many', place: 'floor' };
   if (wall > room.caps.wall) return { why: 'too-many', place: 'wall' };
-  for (const does of room === ROOF ? [] : PANELS)
+  // By its wall places, as the corner view's roof is a copy of ROOF with a bigger floor.
+  for (const does of room.slots === ROOF.slots ? [] : PANELS)
     if (!layout.pieces.some((p) => owned.get(p.id)?.does === does))
       return { why: 'panel-missing', does };
 

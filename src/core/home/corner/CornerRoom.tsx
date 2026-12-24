@@ -652,7 +652,11 @@ export function CornerRoom({
           if (e.target.matches(':focus-visible') && !list?.contains(e.target)) setListed(false);
         }}
       >
-        <h1 className="corner__title" tabIndex={-1} ref={title}>
+        <h1
+          className={`corner__title${where === 'roof' ? ' corner__title--roof' : ''}`}
+          tabIndex={-1}
+          ref={title}
+        >
           {heading}
         </h1>
         {/* The ways out, top left: the stairs under the way back, so the right side stays short. */}

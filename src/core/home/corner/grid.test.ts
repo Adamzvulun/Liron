@@ -12,12 +12,15 @@ import {
   ROWS,
   type Footprint,
 } from './grid.ts';
+import { ROOM_BOX } from './pictures.ts';
 
 const squares = Array.from({ length: COLS * ROWS }, (_, i) => [i % COLS, Math.floor(i / COLS)]);
 
 describe('the corner grid', () => {
-  it('turns each of the 140 squares into a point and back', () => {
-    expect(squares).toHaveLength(140);
+  it('turns each of the 234 squares into a point and back', () => {
+    // 18 × 13, the plan’s own numbers (#1294).
+    expect([COLS, ROWS]).toEqual([18, 13]);
+    expect(squares).toHaveLength(234);
     for (const [c = 0, r = 0] of squares) {
       expect(cellAt(...floorPoint(c + 0.5, r + 0.5))).toEqual([c, r]);
       // Just inside each of the diamond's four corners.
@@ -48,9 +51,12 @@ describe('the corner grid', () => {
         expect(cellAt(...floorPoint(c + 0.5, r + 0.5))).toEqual([c, r]);
   });
 
-  it('is seen from the corner: diamonds twice as wide as high, the floor on the stage', () => {
+  it('is seen from the corner: diamonds twice as wide as high, the floor on the picture', () => {
     expect(HALF_W).toBeCloseTo(55.19, 2);
     const [x, y] = floorPoint(0, 0);
+    // The back corner stays where the smaller floors had it, so nothing saved moves.
+    expect(x).toBeCloseTo(805.6, 0);
+    expect(y).toBeCloseTo(293.8, 0);
     expect(floorPoint(1, 0)).toEqual([x + HALF_W, y + HALF_H]);
     expect(floorPoint(0, 1)).toEqual([x - HALF_W, y + HALF_H]);
     for (const [px, py] of [
@@ -59,10 +65,11 @@ describe('the corner grid', () => {
       floorPoint(0, ROWS),
       floorPoint(COLS, ROWS),
     ]) {
-      expect(px).toBeGreaterThan(0);
-      expect(px).toBeLessThan(1920);
-      expect(py).toBeGreaterThan(0);
-      expect(py).toBeLessThan(1080);
+      const [left, top, width, height] = ROOM_BOX;
+      expect(px).toBeGreaterThan(left);
+      expect(px).toBeLessThan(left + width);
+      expect(py).toBeGreaterThan(top);
+      expect(py).toBeLessThan(top + height);
     }
   });
 });

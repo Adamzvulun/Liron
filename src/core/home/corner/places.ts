@@ -1,7 +1,7 @@
 // The two rooms the corner view shows (#1027): what differs between the house and the roof.
 import { ROOMS, type Room, type RoomId } from '../layout.ts';
 import type { Cell } from '../path.ts';
-import { CORNER_ROOM } from './decorate.ts';
+import { CORNER_ROOF, CORNER_ROOM } from './decorate.ts';
 import { GRIDS, type Grid } from './grid.ts';
 import { FLOOR_OUTLINE, ROOM_BOX, ROOM_OUTLINE, type roomScene } from './pictures.ts';
 import { ROOF_BOX, ROOF_FLOOR_OUTLINE, ROOF_PICTURE } from './roof.ts';
@@ -52,7 +52,7 @@ export const PLACES: Readonly<Record<RoomId, Place>> = {
     floor: ROOF_FLOOR_OUTLINE,
     outline: null,
     word: 'roof',
-    room: ROOMS.roof,
+    room: CORNER_ROOF,
     title: 'Your roof',
   },
 };
