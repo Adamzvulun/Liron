@@ -87,7 +87,7 @@ The job `proof` puts one table in the run’s summary (open the run from the pul
 - **Its own limit:** the scripts that make it are in the repo. A pull request that edits them shows that in its list.
 
 ## Safari’s engine (#981)
-`.github/workflows/safari.yml` runs the browser tests on WebKit as an iPhone (`SAFARI=1`: one project, every spec, the accessibility checks too, all but `@timing`). It reports, it doesn’t judge: a failed test leaves its job green. It is red when there is no report or no test passed. Each of its six jobs writes its counts and the failed tests to its log and summary, and keeps the JSON report. Read them for the full check (#978).
+`.github/workflows/safari.yml` runs the browser tests on WebKit as an iPhone (`SAFARI=1`: every spec, the accessibility checks too, all but `@timing`; the only project is `phone`, so tests written for a computer skip there). It reports, it doesn’t judge: a failed test leaves its job green. It is red when there is no report or no test passed. Each of its six jobs writes its counts and the failed tests to its log and summary, and keeps the JSON report. Read them for the full check (#978).
 - **To start it from a session,** push a change to that file on a branch named `claude/safari-<anything>`. No other branch starts it, and nor does a merge. That commit’s checks then include it until it ends.
 - Tests that drive Chromium’s DevTools fail there, each saying “CDP session is only available in Chromium”: that is the test, not the app. So is “Unknown permission” from `invite.spec.ts`: WebKit refuses its `clipboard-write`.
 - It is WebKit on Linux, **not a real iPhone**: it can’t show the phone’s memory limit, and its sound, microphone and keyboard are not the phone’s.

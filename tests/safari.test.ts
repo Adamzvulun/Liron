@@ -115,6 +115,19 @@ describe('the summary of a run', () => {
     expect(out.status).toBe(1);
   });
 
+  it('keeps untrusted names and messages harmless', () => {
+    const bad = 'a\n::error::x ##[y] <b>';
+    const message = 'boom ##[y] <b>';
+    const out = run(
+      [spec('works', test('expected')), spec(bad, test('unexpected', 'passed', message))],
+      [{ message }],
+    );
+    expect(out.log).toContain('FAILED a.spec.ts:3');
+    expect(out.log).not.toMatch(/^::error::x|##\[/m);
+    expect(out.summary).toContain('- ERROR boom');
+    expect(out.summary).not.toMatch(/##\[|<b>/);
+  });
+
   it('shows what went wrong outside the tests', () => {
     const out = run([spec('works', test('expected'))], [{ message: 'Timed out\nmore' }]);
     expect(out.log).toContain('ERROR Timed out\n');
