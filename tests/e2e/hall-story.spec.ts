@@ -344,3 +344,64 @@ test('the story never opens over what the player pressed while the hall loaded',
   await page.reload();
   await opens(page, EMBERS, lamp('M'));
 });
+
+// The second press of a double press on Close lands on whatever the panel covered (#1350).
+for (const { where, size, under, open } of [
+  {
+    where: 'the Signal Tower',
+    size: { width: 1280, height: 800 },
+    under: (page: Page) => page.getByRole('tabpanel').getByRole('button', { name: /^Sending\b/ }),
+    // A new player mid-chapter gets the long story, whose Close lies on the Sending sign.
+    open: async (page: Page) => {
+      const state = { unlocked: 4, met: [...'KMUR'], runs: 1 };
+      await arrive(page, TOWER, state, { guideSeen: [] });
+      await page.getByRole('button', { name: 'Got it' }).click();
+      await page.reload();
+    },
+  },
+  {
+    where: 'the Caravanserai',
+    size: { width: 360, height: 640 },
+    under: chapterButton,
+    open: async (page: Page) => {
+      await signedIn(page, [], [], arabicSeed(ARABIC_ROAD.length) as object);
+      await page.goto('/caravanserai');
+      await chapterButton(page).click();
+    },
+  },
+]) {
+  for (const hasTouch of [false, true]) {
+    test.describe(`${where}, by ${hasTouch ? 'touch' : 'mouse'}`, () => {
+      test.use({ viewport: size, hasTouch });
+
+      for (const gap of [60, 150, 300]) {
+        test(`a double press on Close, ${gap} ms apart, presses nothing beneath`, async ({
+          page,
+        }) => {
+          await open(page);
+          await expect(story(page)).toBeVisible();
+          await pastTheDoubleTap(page);
+          const box = await close(page).boundingBox();
+          if (!box) throw new Error('no Close');
+          // High on Close: at 1280x800 its middle is level with the Sending sign's lower edge.
+          const spot = [box.x + box.width / 2, box.y + box.height / 4] as const;
+          const press = () =>
+            hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot);
+          await press();
+          await page.waitForTimeout(gap);
+          await press();
+          // Long enough for what a press would open to show.
+          await page.waitForTimeout(600);
+          await expect(dialogs(page)).toHaveCount(0);
+          // Still the hall, with something to press where Close was: or this proves nothing.
+          await expect(under(page)).toBeEnabled();
+          const covered = await under(page).evaluate(
+            (e, [x, y]) => e.contains(document.elementFromPoint(x, y)),
+            spot,
+          );
+          expect(covered, 'pressable under Close').toBe(true);
+        });
+      }
+    });
+  }
+}
