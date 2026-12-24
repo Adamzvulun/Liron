@@ -48,7 +48,7 @@
   color: var(--cream);
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: 24px;
+  font-size: calc(24rem / 18);
   font-weight: 900;
   letter-spacing: 0.12em;
 }
@@ -78,7 +78,7 @@
   background: var(--board-deep);
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: 20px;
+  font-size: calc(20rem / 18);
   font-weight: 900;
   cursor: pointer;
 }
@@ -180,7 +180,7 @@
 .qso__count strong {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: 28px;
+  font-size: calc(28rem / 18);
 }
 
 @media (max-width: 520px) {
@@ -202,7 +202,8 @@
   opacity: 0.75;
 }
 
-/* A callsign stays with the words that name it ("your call K4ADM"), never alone on a line. */
+/* A callsign stays with the words that name it ("your call K4ADM"): the phrase moves down whole,
+   and wraps inside only when it's wider than the screen, as at large text on a phone (#1217). */
 .qso__nowrap {
-  white-space: nowrap;
+  display: inline-block;
 }

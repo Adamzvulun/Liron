@@ -27,6 +27,7 @@ export const PHONE_SPECS = [
   'corner-walk',
   'dialog-focus',
   'dialogs-short',
+  'far-station',
   'fellowship',
   'finale-picture',
   'first-page-short',

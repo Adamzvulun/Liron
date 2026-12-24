@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
+import { grows } from './grows.ts';
 
 // The Radio Room on the air (E16): after the Far Station, operators call CQ each day. Keying a
 // whole contact right is too slow for a test, so this checks the door, setting up your station,
@@ -58,7 +59,7 @@ async function keyThree(page: Page) {
 }
 
 test.describe('The Radio Room on the air (E16)', () => {
-  test('an operator’s name grows with the text around it (#1217)', async ({ page }) => {
+  test('names, the log’s count and the copy field grow with the text (#1217)', async ({ page }) => {
     const radio = {
       call: 'MI2RK',
       name: 'ADAM',
@@ -69,13 +70,12 @@ test.describe('The Radio Room on the air (E16)', () => {
     };
     await signedIn(page, [], [], { ...operator, radio });
     await page.goto('/signal-tower?open=radio');
-    const name = page.locator('.qso__op h3').first();
-    const size = () => name.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    await expect(name).toBeVisible();
-    const before = await size();
-    // 200% text: the root is 112.5% of the browser's size, so twice that is 225%.
-    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-    await expect.poll(size).toBeCloseTo(before * 2, 1);
+    await grows(page, '.qso__op h3', '.qso__count strong');
+    await page
+      .getByRole('button', { name: /^Answer / })
+      .first()
+      .click();
+    await grows(page, '.qso__field input');
   });
 
   test('stays shut until the Far Station is passed', async ({ page }) => {
