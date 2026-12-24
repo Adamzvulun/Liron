@@ -121,6 +121,18 @@ async function playLesson(page: Page) {
   await sent;
 }
 
+/**
+ * Counts the saves that get through from here on. A round after a failed one sends two, the one
+ * that failed and then its own: wait for both, or the second may still be on its way.
+ */
+function savesThrough(page: Page) {
+  let saved = 0;
+  page.on('requestfinished', (r) => {
+    if (r.url().endsWith('/rpc/save_session')) saved++;
+  });
+  return () => saved;
+}
+
 /** From the square's gear to the button, as the player goes. */
 async function toSettings(page: Page, way: Way) {
   await go(page, '/');
@@ -307,13 +319,13 @@ test('with both halls unsaved, the warning names both, then only what is left', 
   };
   await names('a lesson in the Signal Tower and one in the Caravanserai');
   down = false;
-  let saved = page.waitForResponse(rpc);
+  const saved = page.waitForResponse(rpc);
   await playShortRound(page);
   await (await saved).finished();
   await names('a lesson in the Caravanserai');
-  saved = page.waitForResponse(rpc);
+  const through = savesThrough(page);
   await playLesson(page);
-  await (await saved).finished();
+  await expect.poll(through).toBe(2);
   await toSettings(page, signOut);
   await button(page, signOut.press).click();
   await signOut.done(page);
@@ -323,17 +335,13 @@ test('warned, the player finishes another lesson, which saves both, and then sig
   page,
 }) => {
   let down = true;
-  let saved = 0;
   await arrive(page, signOut, (route) => (down ? route.abort() : route.fallback()));
   await button(page, signOut.press).click();
   await expect(announced(page, signOut)).toBeVisible();
   down = false;
-  page.on('requestfinished', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) saved++;
-  });
+  const through = savesThrough(page);
   await playShortRound(page);
-  // The one that failed, and this one.
-  await expect.poll(() => saved).toBe(2);
+  await expect.poll(through).toBe(2);
   await toSettings(page, signOut);
   await expect(page.getByText(ANY_WARNING)).toHaveCount(0);
   expect(await stayed(page)).toBe(true);
