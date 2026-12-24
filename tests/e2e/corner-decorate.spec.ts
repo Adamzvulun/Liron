@@ -1263,4 +1263,46 @@ test.describe('what the review found', () => {
     await page.keyboard.press('Enter');
     await expect(said(page, 'The lantern already hangs there.')).toBeVisible();
   });
+
+  // Held by a back square, a press on the focused diamond would put the piece's front row there.
+  for (const [id, back, keys, refused, stays, on] of [
+    ['home:bed', [0, 0], ['ArrowDown'], 'That would block the door.', [0, 1], [1, 1]],
+    [
+      'home:chest',
+      [9, 3],
+      Array<string>(7).fill('ArrowLeft'),
+      'The travel chest would stand on the bed.',
+      [2, 3],
+      [3, 3],
+    ],
+  ] as const) {
+    test(`Enter twice on a refused spot leaves the ${DEFS.get(id)?.name} where it is`, async ({
+      page,
+    }) => {
+      await decorate(page);
+      await keyTo(page, [...back]);
+      await page.keyboard.press('Enter');
+      await expect(said(page, holding(DEFS.get(id)?.name ?? id))).toBeVisible();
+      for (const key of keys) await page.keyboard.press(key);
+      for (let i = 0; i < 2; i++) {
+        await page.keyboard.press('Enter');
+        await expect(said(page, refused)).toBeVisible();
+        await expect(button(page, 'Put it back')).toBeVisible();
+        await stands(page, id, [...stays]);
+      }
+      await page.keyboard.press('ArrowRight');
+      await stands(page, id, [...on]);
+    });
+  }
+
+  test('a wall piece hangs by Enter on the diamond under its place', async ({ page }) => {
+    await decorate(page, BARE);
+    await tabTo(page, button(page, 'Pick up the clock'));
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    await tabTo(page, diamond(page, [0, 2]));
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'Set down the clock.')).toBeVisible();
+    await hangs(page, 'home-clock', 0);
+  });
 });
