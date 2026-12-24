@@ -1272,8 +1272,7 @@ test('the second tap of a double tap on the way back presses nothing beneath', a
     };
     for (const [, name, title] of PANELS) {
       await later(); // what opens the next one may lie on the spot just pressed
-      if (address.includes('corner')) await pick(page, name);
-      else await page.getByRole('button', { name }).first().click();
+      await pick(page, name);
       await expect(back(page, title)).toBeVisible();
       await expect(page.locator('.room-panel--opening')).toHaveCount(0);
       const box = await back(page, title).boundingBox();
