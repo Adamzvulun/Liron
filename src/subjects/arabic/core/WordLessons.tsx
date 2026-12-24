@@ -872,8 +872,8 @@ function MeetWord({
         New word · {index + 1} of {count}
       </p>
       <WordCard word={word} play={play} pool={pool} />
-      <Sentence word={word} play={play} />
       <SoundNotice sound={sound} />
+      <Sentence word={word} play={play} />
       <div className="lesson__actions">
         <Button onClick={() => onNext(Date.now())} autoFocus>
           {index + 1 < count ? 'Next word' : 'Practice'}

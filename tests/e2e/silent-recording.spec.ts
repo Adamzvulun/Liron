@@ -1,11 +1,13 @@
 import type { Page, Route } from '@playwright/test';
+import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import { expect, test } from './fixtures.ts';
-import { lessonWord, signedIn, type SubjectCall } from './fake-supabase.ts';
+import { deckWord, lessonWord, signedIn, type SubjectCall } from './fake-supabase.ts';
 
 // A recording that couldn't play (#1373): said, never graded, and it plays after "Try again".
 const ROWS = ['بيت', 'تين', 'أنا', 'بنت', 'نبي', 'يابا', 'بنّ', 'تبن', 'باب', 'بابا'].map((a, i) =>
   lessonWord(i + 1, a, `word ${i + 1}`),
 );
+const ROWS_AR = ['نعم', 'لا', 'شكرا', 'عفوا', 'آسف', 'مرحبا', 'صباح', 'أهلا'];
 const LINE = 'This recording couldn’t play. Check your connection.';
 
 /** Recordings fail this way until `mend` is called. */
@@ -71,4 +73,25 @@ test('a trial has no skip: nothing is graded until the recording plays', async (
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.getByRole('button', { name: 'This one: 1' }).click();
   await expect(page.getByRole('button', { name: 'Next' })).toBeVisible();
+});
+
+test('a new word says its recording couldn’t play, and plays after Try again', async ({ page }) => {
+  const words = (pack.items[0]?.data.words ?? []).slice(0, 8).map((w, i) => ({
+    ...deckWord(i + 1, ROWS_AR[i] ?? '', w.gloss),
+    item_id: w.deck,
+  }));
+  const state = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
+  await signedIn(page, [], [], { ...state, words: { cards: ['grammar:no-is'] } }, words);
+  // Nothing from storage at all: not even the link.
+  let broken = true;
+  await page.route('**/storage/v1/**', (route) => (broken ? route.abort() : route.fallback()));
+  await page.goto('/caravanserai?open=words');
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  await expect(page.getByText(/^New word · 1 of/)).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText(LINE);
+  await page.getByRole('button', { name: 'Play the word' }).click();
+  await expect(page.getByRole('alert')).toBeInViewport();
+  broken = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });

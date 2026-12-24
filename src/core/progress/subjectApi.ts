@@ -117,6 +117,13 @@ export function subjectApi<State extends object>(
       return source;
     });
   };
+  // A link asked for by a page left behind is never answered, like its saves: a failure would be
+  // told as a lost connection (#1146, #1373).
+  const link = <T>(asked: Promise<T>): Promise<T> =>
+    asked.catch((e: unknown) => {
+      if (leftBehind()) return new Promise<never>(() => {});
+      throw e;
+    });
   // Saves still on their way; a load waits for them (see loadState).
   let saving: Promise<unknown> = Promise.resolve();
   let onTheWay = false;
@@ -502,19 +509,20 @@ export function subjectApi<State extends object>(
       return pack;
     },
     mediaUrl(path) {
-      return checkedSource(path).then((source) => source.mediaUrl(path));
+      return link(checkedSource(path).then((source) => source.mediaUrl(path)));
     },
     mediaUrls(paths) {
       if (paths.length > MAX_MEDIA_LINKS) {
         return Promise.reject(new RangeError(`mediaUrls: at most ${MAX_MEDIA_LINKS} at a time`));
       }
       const unique = [...new Set(paths)];
-      return Promise.all(unique.map(checkedSource)).then(async ([source]) => {
+      const links = Promise.all(unique.map(checkedSource)).then(async ([source]) => {
         if (!source) return new Map<string, string>();
         if (source.mediaUrls) return source.mediaUrls(unique);
         const urls = await Promise.all(unique.map((p) => source.mediaUrl(p)));
         return new Map(unique.map((p, i) => [p, urls[i] ?? '']));
       });
+      return link(links);
     },
     transcribe(audio, use) {
       if (!speech) return Promise.reject(new SpeechError('not-set-up'));

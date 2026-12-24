@@ -740,4 +740,27 @@ describe('a page left behind by a switch (#1146)', () => {
     expect(unsentWork()).toBe(false); // nothing here can be saved, so a reload costs nothing
     vi.unstubAllGlobals();
   });
+
+  it('never answers a recording’s link either, so nothing blames the connection (#1373)', async () => {
+    vi.resetModules();
+    vi.stubGlobal('window', { location: { assign: vi.fn() } });
+    const page = await import('../auth/pageAccount.ts');
+    const { subjectApi: fresh } = await import('./subjectApi.ts');
+    const content = {
+      pack: async () => ({ items: [], lessons: [] }),
+      mediaUrl: async () => {
+        throw new Error('This page is for another account');
+      },
+    };
+    const api = fresh({ id: 'arabic' }, memoryStore(), undefined, content);
+    page.isPageAccount('A');
+    page.isPageAccount('B');
+    const answered = vi.fn();
+    // A path no pack names is refused before it is asked for: the same silence.
+    void api.mediaUrl('deck/a.mp3').then(answered, answered);
+    void api.mediaUrls(['deck/a.mp3']).then(answered, answered);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(answered).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
 });
