@@ -289,13 +289,16 @@ for (const turning of ['off', 'on'] as const)
       await expect(share).not.toBeChecked();
       lost = true;
     }
+    await page.clock.install();
     await share.click();
-    // supabase-js tries a failed read again, waiting longer each time, before it gives up.
-    await expect(
-      page.getByText('Couldn’t check whether that saved, so you may be sharing.'),
-    ).toBeVisible({
-      timeout: 15_000,
-    });
+    // supabase-js tries a failed read again, waiting longer each time, before it gives up. Those
+    // waits are the page’s own timers: each try must answer before the next wait starts.
+    await expect(async () => {
+      await page.clock.runFor(2_000);
+      await expect(
+        page.getByText('Couldn’t check whether that saved, so you may be sharing.'),
+      ).toBeVisible({ timeout: 100 });
+    }).toPass({ timeout: 15_000 });
     await expect(share).toBeChecked();
     await expect(share).not.toHaveAttribute('aria-busy');
   });
