@@ -26,6 +26,7 @@ import { farOpen, farPassed } from '../qso/farStation.ts';
 import { onAirToday, radioDay } from '../qso/onAir.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
 import { SpeedDial } from './SpeedDial.tsx';
+import { morseStoryId } from './storyId.ts';
 import './hall.css';
 
 // Inside the Signal Tower (#1005, ADR 0070): two rooms in the halls' shared frame. The ground
@@ -275,20 +276,26 @@ export function Hall({
 
   /** The chapter's trial is behind you: only after the last chapter, the beacon relit. */
   const passed = !!quest && progress.trials.includes(quest.chapter.number);
-  const story = quest && (
-    <>
-      <p>Main questline · {quest.chapter.questline}</p>
-      <blockquote className="tower__beat">
-        {passed ? quest.chapter.outro : (quest.beat ?? quest.chapter.intro)}
-      </blockquote>
-      <RoadLine
-        answer={road}
-        steps={MORSE_ROAD}
-        done={(step) => morseDone(step, progress)}
-        onOpen={(door) => onOpen(door as HallDoor)}
-      />
-    </>
-  );
+  const storyId = morseStoryId(progress);
+  const story = (heldStart: boolean) =>
+    quest && (
+      <>
+        <p>Main questline · {quest.chapter.questline}</p>
+        {/* At its start the chapter's opening comes before the first lamp's line (#1009). */}
+        {(heldStart || storyId?.endsWith(':intro')) && quest.beat && (
+          <blockquote className="tower__beat">{quest.chapter.intro}</blockquote>
+        )}
+        <blockquote className="tower__beat">
+          {passed ? quest.chapter.outro : (quest.beat ?? quest.chapter.intro)}
+        </blockquote>
+        <RoadLine
+          answer={road}
+          steps={MORSE_ROAD}
+          done={(step) => morseDone(step, progress)}
+          onOpen={(door) => onOpen(door as HallDoor)}
+        />
+      </>
+    );
 
   const standing = (
     <>
@@ -347,6 +354,7 @@ export function Hall({
             ? `Chapter ${quest.chapter.number}: ${quest.chapter.title}`
             : road.questline,
           story,
+          storyId: storyId ? { subject: api.subjectId, id: storyId } : undefined,
           line: road.now.kind === 'step' ? road.now.step.invite : road.now.line,
           onGo: nowDoor === HALL_DOOR ? undefined : () => onOpen(nowDoor as HallDoor),
         }}
