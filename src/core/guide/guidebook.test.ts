@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { subjects } from '../../subjects/index.ts';
 import { FRIEND_SPOTS } from '../city/layout.ts';
 import { ROOM } from '../home/layout.ts';
 import { fill, NUMBERS } from './numbers.ts';
-import { partPicture, pictureOf } from './pictures.ts';
+import { blank, partPicture, pictureOf } from './pictures.ts';
 import { GUIDEBOOK } from './words.ts';
 
 // The Guidebook (the-guide.md §3.5, R14–R17; #412).
@@ -51,6 +51,45 @@ describe('the Guidebook', () => {
 
   it('gives every guild with a hall a chapter of its own', () => {
     for (const s of subjects.filter((s) => s.building)) expect(s.guidebook).toBeDefined();
+  });
+
+  it('stands a clear picture in for a failed one once, even if that fails too (#977)', () => {
+    let src = 'gone.avif';
+    const set = vi.fn((to: string) => (src = to));
+    const img = {
+      get src() {
+        return src;
+      },
+      set src(to: string) {
+        set(to);
+      },
+    };
+    blank({ currentTarget: img });
+    blank({ currentTarget: img });
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(src).toMatch(/^data:image/);
+  });
+
+  // A hall's own list of signs (hall/rooms.ts) against the cards in its guide.json.
+  it('puts every station of each guild’s hall on the guild’s page (#977)', async () => {
+    // No card of their own: a trial explains itself, and songs have their own page.
+    const elsewhere = ['gate', 'trial', 'singer'];
+    for (const s of subjects) {
+      if (!s.building) continue;
+      const { HOME } = (await import(`../../subjects/${s.id}/hall/rooms.ts`)) as {
+        HOME: Record<string, string>;
+      };
+      const { cardFor } = (await import(`../../subjects/${s.id}/guide.ts`)) as {
+        cardFor: (view: string) => { title: string } | null;
+      };
+      const shown = (await s.guidebook?.())?.stations.map((st) => st.title) ?? [];
+      for (const sign of new Set(Object.values(HOME))) {
+        if (elsewhere.includes(sign)) continue;
+        const doors = Object.keys(HOME).filter((door) => HOME[door] === sign);
+        const title = doors.map((door) => cardFor(door)?.title).find(Boolean);
+        expect(shown, `${s.id}: ${sign}`).toContain(title);
+      }
+    }
   });
 
   it('opens every page with one or two sentences, and keeps each fact to one', () => {
@@ -111,7 +150,8 @@ describe('the Guidebook', () => {
     for (const s of subjects) {
       if (!s.guidebook) continue;
       const chapter = await s.guidebook();
-      expect(chapter.title).not.toBe('');
+      // The room at a page's foot is sized from the place, before the chapter comes (#977).
+      expect(chapter.title).toBe(`The ${s.place}`);
       expect(chapter.stations.length).toBeGreaterThan(0);
       for (const st of chapter.stations) expect(st.text).not.toBe('');
     }

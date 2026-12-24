@@ -19,3 +19,10 @@ export function pictureOf(name: string) {
 
 /** A part's small picture, as content names it. */
 export const partPicture = (name: string) => pieces[`../../assets/corner/pieces/${name}.avif`];
+
+/** A picture that failed keeps its ground: a clear one stands in, so no broken mark is drawn. */
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+export const blank = ({ currentTarget }: { currentTarget: { src: string } }) => {
+  // Only once: a stand-in that failed too would otherwise be set again without end.
+  if (currentTarget.src !== BLANK) currentTarget.src = BLANK;
+};
