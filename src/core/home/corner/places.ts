@@ -1,9 +1,9 @@
 // The two rooms the corner view shows (#1027): what differs between the house and the roof.
 import { ROOMS, type Room, type RoomId } from '../layout.ts';
 import type { Cell } from '../path.ts';
-import { CORNER_ROOM } from './decorate.ts';
-import { GRIDS, type Grid } from './grid.ts';
-import { FLOOR_OUTLINE, ROOM_BOX, ROOM_OUTLINE, type roomScene } from './pictures.ts';
+import { CORNER_ROOF, CORNER_ROOM } from './decorate.ts';
+import { GRIDS, HALF_H, type Grid } from './grid.ts';
+import { FLOOR_OUTLINE, ROOM_BOX, ROOM_OUTLINE, ROOM_SPAN, type roomScene } from './pictures.ts';
 import { ROOF_BOX, ROOF_FLOOR_OUTLINE, ROOF_PICTURE } from './roof.ts';
 import type { Box } from './view.ts';
 
@@ -12,6 +12,8 @@ export interface Place {
   door: Cell;
   /** What of the stage its pictures cover. */
   box: Box;
+  /** What Decorate fits to the screen and opens on. */
+  span: Box;
   /** Whether the view must never show past `box`'s sides and bottom (view.ts). */
   fill: boolean;
   /** Painted above `box`, where the view may go: the color of its top edge. */
@@ -29,11 +31,15 @@ export interface Place {
   title: string;
 }
 
+const [spanX, spanY, spanW, spanH] = ROOM_SPAN;
+
 export const PLACES: Readonly<Record<RoomId, Place>> = {
   home: {
     grid: GRIDS.home,
     door: ROOMS.home.door,
     box: ROOM_BOX,
+    // All of it: the walls, the floor and the slab under the floor.
+    span: ROOM_BOX,
     fill: false,
     backs: (scene) => [scene.floor, scene.walls],
     floor: FLOOR_OUTLINE,
@@ -46,13 +52,16 @@ export const PLACES: Readonly<Record<RoomId, Place>> = {
     grid: GRIDS.roof,
     door: ROOMS.roof.door,
     box: ROOF_BOX,
+    // The walls' span, which the floor shares, and in front the slabs outside the grid (roof.py's
+    // MARGIN, .6 of a square); the sky and the city are past it.
+    span: [spanX, spanY, spanW, spanH + 0.6 * 2 * HALF_H],
     fill: true,
-    sky: '#8c4f6c',
+    sky: '#5f3448',
     backs: () => [ROOF_PICTURE],
     floor: ROOF_FLOOR_OUTLINE,
     outline: null,
     word: 'roof',
-    room: ROOMS.roof,
+    room: CORNER_ROOF,
     title: 'Your roof',
   },
 };

@@ -98,7 +98,11 @@ export function FriendHouse({
     [theirs, theirRoof],
   );
   // Where they stand in the corner room while they aren't home.
-  const byWindow = useMemo(() => theirs && byTheWindow(walkable(theirs), CORNER_ROOM), [theirs]);
+  // The window didn’t move when the house grew (#1294): it is the middle of the first 14 columns.
+  const byWindow = useMemo(
+    () => theirs && byTheWindow(walkable(theirs), { ...CORNER_ROOM, cols: 14 }),
+    [theirs],
+  );
   const company = !card
     ? ''
     : host
