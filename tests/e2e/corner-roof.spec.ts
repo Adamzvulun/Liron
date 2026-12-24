@@ -443,10 +443,11 @@ test.describe('walking on the roof', () => {
     await openRoof(page);
     const nothing = async (off: Cell, here: Cell) => {
       await tapSquare(page, off);
-      // A tap is dealt with inside the click itself, so nothing is left to wait for.
+      // Dealt with inside the click itself. Read once: the line would clear itself while a
+      // retrying check waited.
+      expect(await said(page, 'Can’t get there.').count()).toBe(0);
       await expect(scene(page)).toHaveAttribute('data-at', here.join(','));
       await standsAt(page, here);
-      await expect(said(page, 'Can’t get there.')).toHaveCount(0);
     };
     await nothing([2, 6], [0, 4]);
     for (let i = 0; i < 11; i++) await roof(page).press('ArrowRight');
