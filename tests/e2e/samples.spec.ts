@@ -630,10 +630,13 @@ test('two quick saves on a slow network end with the last, and name no sample', 
   await button(page, 'Done').click();
   await expect.poll(() => saves.length).toBe(1);
 
-  // Out and back while it is still on its way, and another change.
+  // Out and back while it is still on its way: the room waits for it, then another change.
   await page.getByRole('link', { name: /Back to the square/ }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goBack();
+  await expect(page.getByText('Opening the doors…')).toBeVisible();
+  await expect(button(page, 'Decorate')).toHaveCount(0);
+  answer();
   await decorate(page);
   await tapCell(page, 4, 4);
   await isHeld(page, 'cushion');
@@ -643,11 +646,7 @@ test('two quick saves on a slow network end with the last, and name no sample', 
   await isHeld(page, 'bench');
   await tapCell(page, 5, 4);
   await isDown(page, 'bench');
-  await button(page, 'Done').click();
-  // Asked for while the first is still unanswered.
-  await expect(button(page, 'Saving…')).toBeVisible();
-  answer();
-  await expect(button(page, 'Decorate')).toBeVisible();
+  await done(page);
   await expect.poll(() => saves.length).toBe(2);
 
   await page.reload();
@@ -892,11 +891,12 @@ for (const where of ['house', 'roof'] as const)
     await save.arrived;
     const reread = roomRead(page, 'home');
     await takeAwayElsewhere(context);
-    await reread;
+    // The tab has heard; the room’s fresh read waits for the save.
     await expect(tray(page).getByRole('button', { name: /Sample/ })).toHaveCount(0);
     save.go();
+    await reread;
     await expect(button(page, 'Decorate')).toBeVisible();
-    await expect(thing(page, 'Chair')).toHaveCount(0);
+    await expect(inScene(page, 'home-chair')).toHaveCount(0);
     // And the next Done is taken.
     await decorate(page);
     if (where === 'house') await expect(tray(page).getByLabel('Wallpaper')).toHaveCount(0);
