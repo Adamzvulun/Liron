@@ -26,8 +26,8 @@ import '../send/send.css';
 import './qso.css';
 import '../../../core/city/finale.css';
 import { Button } from '../../../core/ui/Button.tsx';
-import './finale.css';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import './finale.css';
 
 // Forty Winters (tasks 4.2 and 4.3; ADR 0047): the Silent Beacon's last step. Hear the far voice
 // once, answer three questions about what it said, key the reply; then the finale screen. The

@@ -43,10 +43,10 @@ import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { reloadIfStale } from '../../../core/staleTab.ts';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 import { BINYAN } from './verbShapes.ts';
 import { taleOf, talesEarned, type Tale } from './tales.ts';
-import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 /** Focus a view's heading when it opens, so a keyboard or screen-reader player keeps their place (#803). Stable, so it runs once per mount. */
 const focusOnOpen = (el: HTMLElement | null) => el?.focus();

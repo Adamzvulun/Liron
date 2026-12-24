@@ -26,10 +26,10 @@ import { HALL_DOOR, opensAt } from '../../../core/road/road.ts';
 import { RoadLine } from '../../../core/road/RoadLine.tsx';
 import { ARABIC_ROAD, arabicDone, arabicRoad, FINALE_CHAPTER } from '../road.ts';
 import { useRoadFacts } from '../../../core/road/facts.ts';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { FINALE_STORY, finaleOpen } from '../finale/stranger.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
 import './khan.css';
-import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // Inside the Caravanserai (#1008, ADR 0070): two rooms in the halls' shared frame. The courtyard
 // has the letters and the gate, where a chapter's trial and the finale hang, and a lamp by the

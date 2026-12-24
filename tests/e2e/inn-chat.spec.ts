@@ -26,6 +26,9 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await page.goto('/caravanserai?open=chat');
     await page.getByLabel('The name they know you by').fill('Adam');
     await page.getByRole('button', { name: /Salim the carter/ }).focus();
+    // The station's own wait for a place to focus may still be on, and would hide the fault: any
+    // change on the screen, with the focus moved on, ends it.
+    await page.evaluate(() => document.body.append(document.createElement('i')));
     await page.keyboard.press('Enter');
     await expect(page.getByRole('region', { name: 'Talking with Salim the carter' })).toBeFocused();
   });

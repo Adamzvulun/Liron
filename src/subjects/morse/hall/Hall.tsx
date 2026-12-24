@@ -15,6 +15,7 @@ import {
 } from '../lesson/progress.ts';
 import { HALL_DOOR, localDay, opensAt } from '../../../core/road/road.ts';
 import { RoadLine } from '../../../core/road/RoadLine.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { MORSE_ROAD, morseDone, morseRoad } from '../road.ts';
 import { questStatus } from '../questline.ts';
 import { wordsOpen } from '../words/drill.ts';
@@ -26,7 +27,6 @@ import { onAirToday, radioDay } from '../qso/onAir.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
 import { SpeedDial } from './SpeedDial.tsx';
 import './hall.css';
-import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // Inside the Signal Tower (#1005, ADR 0070): two rooms in the halls' shared frame. The ground
 // floor has the lessons, Instant Recognition and the trial's gate at the top of the stair, one

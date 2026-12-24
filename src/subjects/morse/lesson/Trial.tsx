@@ -18,8 +18,8 @@ import type { RunScore } from './score.ts';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
-import { CHAPTERS } from '../questline.ts';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { CHAPTERS } from '../questline.ts';
 
 // A chapter's trial (#34): with every lamp lit, copy the trial's characters (50) at its accuracy
 // (90%) to open the gate. Passing unlocks the next chapter's first character and pays the

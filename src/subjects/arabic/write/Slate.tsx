@@ -8,9 +8,9 @@ import { dilate, FREE_PASS, gridFrom, scoreTrace, TRACE_PASS, type TraceScore } 
 import { drawGlyph, FONT, GRID, glyphGrid, PAD } from './glyph.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { Spell } from './Spell.tsx';
 import { spellOpen } from './spell.ts';
-import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 /** Letters in a slate session; each is traced, then written from memory. */
 export const SLATE_LETTERS = 5;

@@ -18,8 +18,8 @@ import { Compare } from './Compare.tsx';
 import type { Heard } from '../../../core/speech.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
-import { NoDeck } from '../NoDeck.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { NoDeck } from '../NoDeck.tsx';
 
 /** Due phrases from earlier sets mixed into a session. */
 const REVIEWS = 5;

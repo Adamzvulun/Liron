@@ -8,8 +8,9 @@ import './failed-card.css';
 // A screen that couldn’t load what it needs reads again without loading the page (#1311): a round
 // that didn’t reach the database is kept only while the page is open.
 
-const WARNING =
-  'Your progress isn’t all saved yet, and reloading now would lose it. Try again, then finish a lesson in the Signal Tower to save it.';
+/** As `reloadWarning`, with the way on that works here. */
+const warning = (lesson: string) =>
+  `Your progress isn’t all saved yet, and reloading now would lose it. Try again, then finish ${lesson} to save it.`;
 
 /** “Try again” on a card inside mounts all of this afresh, so it reads again. */
 export function RetryBoundary({ children }: { children: ReactNode }) {
@@ -46,7 +47,7 @@ export function FailedCard({
       {children} Check your connection.
       <span className="failed-card__ways">
         <Button onClick={again}>Try again</Button>
-        {tries > 0 && <Reload warning={WARNING} />}
+        {tries > 0 && <Reload warning={warning} />}
       </span>
     </p>
   );

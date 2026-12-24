@@ -20,10 +20,10 @@ import { localDay } from '../../core/road/road.ts';
 import type { RoadReading } from '../../core/road/roadHere.ts';
 import { parseProgress } from './lesson/progress.ts';
 import { supabase } from '../../core/auth/supabase.ts';
+import { RetryBoundary } from '../../core/ui/FailedCard.tsx';
 import { adminFor, doorApi, parseLevel } from './level.ts';
 import { MORSE_ROAD, morseDone, morseRoad } from './road.ts';
 import './hall/hall.css';
-import { RetryBoundary } from '../../core/ui/FailedCard.tsx';
 
 /** Where a saved state stands on the road, for the "Next" button after a session. */
 function readRoad(state: unknown): RoadReading {

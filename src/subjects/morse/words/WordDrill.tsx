@@ -54,8 +54,8 @@ import { NextStep } from '../../../core/road/NextStep.tsx';
 import { ChallengeOffer } from '../../../core/fellowship/ChallengeOffer.tsx';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
 import { Button } from '../../../core/ui/Button.tsx';
-import { BookIcon } from '../../../core/player/icons.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { BookIcon } from '../../../core/player/icons.tsx';
 
 // The Codebook (#154): head copy of whole words. A word plays once; you type it when the sound
 // has ended. AGN plays it again, once, for half credit. Q-codes, abbreviations and prosigns show

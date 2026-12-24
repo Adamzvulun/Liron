@@ -4,6 +4,9 @@ import { ownSession } from '../../../core/auth/pageAccount.ts';
 import { supabase } from '../../../core/auth/supabase.ts';
 import { itemIdOf } from '../core/coreWords.ts';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { useTries } from '../../../core/ui/retry.ts';
+import { moveFocus } from '../../../core/ui/screenFocus.ts';
 import { typesHebrew } from '../chat/innChat.ts';
 import { parseProgress, songOpen, SONG_CHAPTER, type ArabicProgress } from '../progress.ts';
 import { DECK, REVIEWS } from '../words.ts';
@@ -13,9 +16,6 @@ import { SongReview } from './SongReview.tsx';
 import { videoId } from './link.ts';
 import { knownShare, lessonKnown } from './plan.ts';
 import './song.css';
-import { moveFocus } from '../../../core/ui/screenFocus.ts';
-import { FailedCard } from '../../../core/ui/FailedCard.tsx';
-import { useTries } from '../../../core/ui/retry.ts';
 
 interface Entry {
   video: string;

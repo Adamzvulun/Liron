@@ -24,8 +24,8 @@ import { Shadowing } from './Shadowing.tsx';
 import './echo.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
-import { NoDeck } from '../NoDeck.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { NoDeck } from '../NoDeck.tsx';
 
 type Stage =
   | { kind: 'start' }

@@ -11,8 +11,8 @@ import { Practice } from './ScriptLesson.tsx';
 import { useAudio } from './useAudio.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
-import { NoDeck } from '../NoDeck.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { NoDeck } from '../NoDeck.tsx';
 
 type Stage =
   | { kind: 'start' }

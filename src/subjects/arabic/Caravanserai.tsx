@@ -24,8 +24,8 @@ import { adminFor, doorApi, parseLevel } from './level.ts';
 import { supabase } from '../../core/auth/supabase.ts';
 import { ARABIC_ROAD, arabicDone, arabicRoad } from './road.ts';
 import { useRoadFacts, type RoadFacts } from '../../core/road/facts.ts';
-import './arabic.css';
 import { RetryBoundary } from '../../core/ui/FailedCard.tsx';
+import './arabic.css';
 
 /** Where a saved state stands on the road, for the "Next" button after a session. */
 const roadReader =

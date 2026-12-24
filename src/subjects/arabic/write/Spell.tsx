@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { ArabicKeys } from '../chat/LineInput.tsx';
 import { useShowNewest } from '../chat/useShowNewest.ts';
 import { seeded } from '../lesson/questions.ts';
@@ -21,7 +22,6 @@ import {
   XP_PER_WORD,
   type Cluster,
 } from './spell.ts';
-import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 /** A try, 1 or 2, that was right; null if neither was. */
 type Tries = 1 | 2 | null;
