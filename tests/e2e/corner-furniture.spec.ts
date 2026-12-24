@@ -646,6 +646,7 @@ async function uncovered(page: Page, height: number) {
   expect(said.y, 'the line starts under the scene').toBeGreaterThanOrEqual(
     seen.y + seen.height - 1,
   );
+  expect(back.height, 'the way back is there').toBeGreaterThan(0);
   expect(back.y + back.height, 'the way back ends over the scene').toBeLessThanOrEqual(seen.y + 1);
   expect(said.y + said.height, 'the line is on screen').toBeLessThanOrEqual(height + 1);
   expect(seen.height, 'the scene’s height').toBeGreaterThanOrEqual(height / 3);
