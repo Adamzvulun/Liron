@@ -173,7 +173,11 @@ export function Spell({ api }: { api: SubjectApi }) {
               <p className="arabic__pct">
                 {right} / {answered.length}
               </p>
-              <p>Words spelled right. Spelling helps you read and write them.</p>
+              <p>
+                {enoughAnswered(answered.length, round.length)
+                  ? 'Words spelled right. Spelling helps you read and write them.'
+                  : 'More than half were skipped, so this round counts only as practice.'}
+              </p>
               <p className="arabic__xp">+{right * XP_PER_WORD} XP</p>
             </>
           ) : (

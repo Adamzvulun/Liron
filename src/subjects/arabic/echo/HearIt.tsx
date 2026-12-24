@@ -170,6 +170,13 @@ function HearQuestion({
   /** It has started to sound once: until then a meaning picked would be a guess. */
   const [heard, setHeard] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  // A line once shown keeps its place, unseen, so nothing below moves under a finger.
+  const [said, setSaid] = useState({ broken: false, blocked: false });
+  if ((broken && picked !== null && !said.broken) || (blocked && !heard && !said.blocked))
+    setSaid({
+      broken: said.broken || (broken && picked !== null),
+      blocked: said.blocked || (blocked && !heard),
+    });
   const played = useRef(false);
   const bank$ = useRef<HTMLDivElement>(null);
   const refocus = useRef(false);
@@ -235,10 +242,14 @@ function HearQuestion({
         <p className="lesson__kicker">
           Hear it · {index + 1} of {count}
         </p>
-        <p role="alert">This one won’t play. Check your connection.</p>
+        <p role="alert">
+          This one won’t play. Check your connection. Skipping doesn’t count for or against you.
+        </p>
         <div className="lesson__actions">
+          {/* Focused, so a failed try leaves the keyboard here and not on the way past. */}
           <Button
             kind="plain"
+            autoFocus
             onClick={() => {
               setBroken(false);
               hear(1);
@@ -246,8 +257,8 @@ function HearQuestion({
           >
             Try again
           </Button>
-          <Button onClick={() => onDone(null)} autoFocus>
-            Next
+          <Button kind="plain" data-skip onClick={() => onDone(null)}>
+            Skip it
           </Button>
         </div>
       </div>
@@ -269,8 +280,11 @@ function HearQuestion({
           ▶ Slower
         </button>
       </div>
-      {broken && (
-        <div className="lesson__warning arabic__sound-note">
+      {said.broken && (
+        <div
+          className="lesson__warning arabic__sound-note"
+          style={broken ? undefined : { visibility: 'hidden' }}
+        >
           <p role="alert">This one won’t play. Check your connection.</p>
           <div className="lesson__actions">
             <Button
@@ -286,8 +300,12 @@ function HearQuestion({
           </div>
         </div>
       )}
-      {blocked && !heard && (
-        <p className="lesson__warning arabic__sound-note" role="alert">
+      {said.blocked && (
+        <p
+          className="lesson__warning arabic__sound-note"
+          role="alert"
+          style={blocked && !heard ? undefined : { visibility: 'hidden' }}
+        >
           Your browser didn’t start the sound by itself. Press play to hear it.
         </p>
       )}

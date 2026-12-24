@@ -273,9 +273,11 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
       {stage.kind === 'result' && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Coffee corner · done</p>
-          <p className="arabic__pct">
-            {stage.right.length} / {stage.asked}
-          </p>
+          {stage.asked > 0 && (
+            <p className="arabic__pct">
+              {stage.right.length} / {stage.asked}
+            </p>
+          )}
           <p>
             {stage.asked === 0
               ? 'Nothing was graded by ear: every question was skipped.'

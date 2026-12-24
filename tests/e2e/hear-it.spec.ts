@@ -90,7 +90,7 @@ test('a sentence whose audio fails is skipped, not graded or saved', async ({ pa
     .getByRole('button', { name: 'Hear sentences' })
     .click();
   await expect(page.getByText('This one won’t play.')).toBeVisible();
-  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Skip it' }).click();
   for (let i = 1; i < 4; i++) {
     await expect(page.getByText(`Hear it · ${i + 1} of 4`)).toBeVisible();
     await page.getByRole('group', { name: 'Meanings' }).getByRole('button').first().click();
@@ -140,7 +140,8 @@ test('file storage that can’t load skips the sentences, and the lesson isn’t
   for (let i = 0; i < 4; i++) {
     await expect(page.getByText(`Hear it · ${i + 1} of 4`)).toBeVisible();
     await expect(page.getByText('This one won’t play.')).toBeVisible();
-    await page.getByRole('button', { name: 'Next' }).click();
+    // By the keyboard: taps this fast would be a double tap's second half.
+    await page.getByRole('button', { name: 'Skip it' }).press('Enter');
   }
   await expect(page.getByText('None of these played. Try again later.')).toBeVisible();
   expect(lost.count).toBeGreaterThan(0);
@@ -160,7 +161,7 @@ test('file storage that failed to load once is asked for again, and the next sen
     .click();
   await expect(page.getByText('This one won’t play.')).toBeVisible();
   const signed = page.waitForRequest('**/object/sign/private-media**');
-  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Skip it' }).click();
   await signed;
   await expect(page.getByText('Hear it · 2 of 4')).toBeVisible();
   await expect(page.getByRole('group', { name: 'Meanings' })).toBeVisible();
@@ -286,4 +287,30 @@ test('an answer stands when a replay asked for before it fails after it', async 
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '▶ Again' })).toBeFocused();
   await expect(meaning).toBeDisabled();
+});
+
+test('a failed Try again keeps the keyboard there, and the way past says it doesn’t count', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], { words: { chapter: 3 } }, ROWS);
+  let asked = 0;
+  await page.route('**/object/sign/private-media/**', (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    asked += 1;
+    return route.abort();
+  });
+  await page.goto('/caravanserai?open=echo');
+  await page
+    .getByRole('region', { name: 'The echo well' })
+    .getByRole('button', { name: 'Hear sentences' })
+    .click();
+  const again = page.getByRole('button', { name: 'Try again' });
+  await expect(again).toBeFocused();
+  const before = asked;
+  await page.keyboard.press('Enter');
+  await expect.poll(() => asked).toBeGreaterThan(before);
+  await expect(page.getByText('This one won’t play.')).toBeVisible();
+  await expect(again).toBeFocused();
+  await expect(page.getByText('Skipping doesn’t count for or against you.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Skip it' })).toBeVisible();
 });

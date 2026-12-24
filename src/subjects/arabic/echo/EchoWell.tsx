@@ -40,7 +40,14 @@ type Stage =
       answers: PairAnswer[];
       startedAt: number;
     }
-  | { kind: 'result'; answers: PairAnswer[]; heard: SoundPair | null; next: ArabicProgress };
+  | {
+      kind: 'result';
+      answers: PairAnswer[];
+      heard: SoundPair | null;
+      next: ArabicProgress;
+      /** More than half skipped: it isn’t counted as a round. */
+      short: boolean;
+    };
 
 const secondsSince = (t: number) => (performance.now() - t) / 1000;
 const SIDES: readonly Side[] = ['a', 'b'];
@@ -99,13 +106,13 @@ export function EchoWell({ api }: { api: SubjectApi }) {
   const finish = (answers: PairAnswer[], asked: number, startedAt: number) => {
     // Every question skipped: nothing is saved.
     if (!answers.length) {
-      setStage({ kind: 'result', answers, heard: null, next: progress });
+      setStage({ kind: 'result', answers, heard: null, next: progress, short: true });
       return;
     }
     const counts = enoughAnswered(answers.length, asked);
     const { next, heard } = applyRound(progress, answers, counts);
     setProgress(next);
-    setStage({ kind: 'result', answers, heard, next });
+    setStage({ kind: 'result', answers, heard, next, short: !counts });
     const seconds = secondsSince(startedAt);
     reportRound(api, next, answers, heard, seconds, undefined, counts).then(
       () => setSaveFailed(false),
@@ -401,6 +408,9 @@ function Result({
       <p className="arabic__pct">
         {right} / {answers.length}
       </p>
+      {stage.short && !heard && (
+        <p>More than half were skipped, so this round counts only as practice.</p>
+      )}
       {heard ? (
         <>
           <p className="echo__heard">You hear {heard.title} apart now!</p>

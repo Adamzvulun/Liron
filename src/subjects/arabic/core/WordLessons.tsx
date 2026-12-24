@@ -628,7 +628,7 @@ function GrammarCardView({
   play: Play;
   children: ReactNode;
 }) {
-  const sound = useSound(rawPlay);
+  const sound = useSound(rawPlay, card.id);
   const { play } = sound;
   return (
     <div className="lesson__card wood-board arabic__grammar">

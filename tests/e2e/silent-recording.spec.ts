@@ -10,6 +10,10 @@ import {
   type SubjectCall,
 } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
+import { secondTap } from './second-tap.ts';
+import grammar from '../../content/arabic/grammar.json' with { type: 'json' };
+import mak from '../../content/arabic/maknuune-words.json' with { type: 'json' };
+import voiced from '../../content/arabic/maknuune-voiced.json' with { type: 'json' };
 import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
 import { REVIEWS } from '../../src/subjects/arabic/words.ts';
 
@@ -75,7 +79,9 @@ test('a trial has no skip: nothing is graded until the recording plays', async (
   await page.getByRole('button', { name: 'Read the sign' }).click();
   const recordings = page.getByRole('group', { name: 'Recordings' }).getByRole('button');
   await recordings.first().click();
-  await expect(page.getByRole('alert')).toContainText(LINE);
+  await expect(page.getByRole('alert')).toContainText(
+    'Recording 1 couldn’t play. Check your connection.',
+  );
   await expect(page.getByRole('button', { name: 'This one: 1' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Skip it' })).toHaveCount(0);
   mend();
@@ -133,7 +139,7 @@ test('an answer once given stands, when the right recording then can’t play', 
     if (wrong) break;
     await next.click();
   }
-  await expect(page.getByRole('alert')).toContainText(LINE);
+  await expect(page.getByRole('alert')).toContainText(/Recording \d couldn’t play\./);
   await expect(next).toBeVisible();
   await expect(
     page.getByRole('group', { name: 'Recordings' }).locator('.is-wrong'),
@@ -185,13 +191,14 @@ function savedSessions(page: Page) {
   return sent;
 }
 
-for (const answered of [14, 1]) {
+for (const answered of [14, 1, 0]) {
   test(`the coffee corner saves the ${answered} of 15 phrases that were heard`, async ({
     page,
   }) => {
     const sent = savedSessions(page);
     await signedIn(page, [], [], null, GREETINGS);
     const broken = await breakFirst(page);
+    broken.all = answered === 0;
     // Our own phrases are served by the site, not by storage.
     await page.route('**/audio/**', (route) => (broken.all ? route.abort() : route.fallback()));
     await page.goto('/caravanserai');
@@ -207,7 +214,7 @@ for (const answered of [14, 1]) {
     for (let i = 0; i < 15; i++) {
       await expect(page.getByText(`Understand · ${i + 1} of 15`)).toBeVisible();
       await expect(choices.first().and(page.locator(':enabled')).or(skip)).toBeVisible();
-      if (await skip.isVisible()) await skip.click();
+      if (await skip.isVisible()) await skip.press('Enter');
       else {
         await choices.first().click();
         // Heard and answered: what follows can fail for the rest of the round.
@@ -226,6 +233,12 @@ for (const answered of [14, 1]) {
       'More than half of this set’s phrases were skipped, so it doesn’t pass this time.',
     );
     await expect(short).toHaveCount(answered === 1 ? 1 : 0);
+    await expect(
+      page.getByText('Nothing was graded by ear: every question was skipped.'),
+    ).toHaveCount(answered === 0 ? 1 : 0);
+    // No score where nothing was graded; the phrases said still earn.
+    await expect(page.locator('.arabic__pct')).toHaveCount(answered === 0 ? 0 : 1);
+    await expect(page.locator('.arabic__xp')).toBeVisible();
   });
 }
 
@@ -252,7 +265,7 @@ for (const answered of [7, 1]) {
       await expect(page.getByText(`Spell it · word ${i} of 8`)).toBeVisible();
       if (done === answered) {
         await hearIt.click();
-        await skip.click();
+        await skip.press('Enter');
         continue;
       }
       const title = (await page.getByRole('heading', { level: 2 }).textContent()) ?? '';
@@ -269,6 +282,9 @@ for (const answered of [7, 1]) {
     await expect.poll(() => sent.length).toBe(1);
     expect(sent[0]?.p_reviews).toHaveLength(answered);
     expect(sent[0]?.p_results).toHaveLength(answered);
+    await expect(
+      page.getByText('More than half were skipped, so this round counts only as practice.'),
+    ).toHaveCount(answered === 1 ? 1 : 0);
     if (answered === 7) {
       await expect.poll(() => calls.filter((c) => c.rpc === 'save_subject_state').length).toBe(1);
     } else {
@@ -353,7 +369,7 @@ test('a listen-only round with more than half skipped says it was only practice'
   while (!(await done.isVisible())) {
     await expect(choices.and(page.locator(':enabled')).first().or(skip)).toBeVisible();
     const kicker = await page.getByText(/^Listen · /).textContent();
-    if (await skip.isVisible()) await skip.click();
+    if (await skip.isVisible()) await skip.press('Enter');
     else {
       await choices.first().click();
       answered = true;
@@ -404,4 +420,119 @@ test('a skipped word’s recording doesn’t sound later, over the next one', as
   // The next word’s own recording is the one and only that sounds.
   await expect.poll(async () => (await sounded()).length).toBeGreaterThan(0);
   expect(await sounded()).not.toContain(asked[0]);
+});
+
+for (const [name, state, late] of [
+  ['the next letter, after it failed', 'fails', false],
+  ['the next letter, pressed before it came', 'slow', true],
+] as const) {
+  test(`a recording’s notice doesn’t follow to ${name}`, async ({ page }) => {
+    await signedIn(page, [], [], { lesson: 1 }, ROWS);
+    let arrive = () => {};
+    const arrived = new Promise<void>((done) => (arrive = done));
+    await page.route('**/storage/v1/object/sign/private-media/**', async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      if (state === 'fails') return route.abort();
+      await arrived;
+      await route.fallback();
+    });
+    await page.clock.install();
+    await page.goto('/caravanserai?open=lesson');
+    await expect(page.getByText(/^Meet a letter · 1 of/)).toBeVisible();
+    await page.locator('.arabic__play').first().click();
+    if (!late) await expect(page.getByRole('alert')).toContainText(LINE);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByText(/^Meet a letter · 2 of/)).toBeVisible();
+    await page.clock.runFor(10_000);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    arrive();
+  });
+}
+
+test('the roots’ notice is gone on coming back to them', async ({ page }) => {
+  const bare = (a: string) => a.replace(/[\u064b-\u0652\u0670\u0640]/g, '');
+  const said = mak.words.filter((w) => voiced.ids.includes(w.id) && w.root !== 'NTWS');
+  const single = said.filter(
+    (a) => said.filter((b) => bare(b.lemma) === bare(a.lemma)).length === 1,
+  );
+  const one = single.find((a) => single.filter((b) => b.root === a.root).length === 2);
+  const both = single.filter((w) => w.root === one?.root);
+  const words = (pack.items[0]?.data.words ?? []).slice(0, 8).map((w, i) => ({
+    ...deckWord(i + 1, ROWS_AR[i] ?? '', w.gloss),
+    item_id: w.deck,
+  }));
+  await signedIn(
+    page,
+    [],
+    [],
+    {
+      lesson: 8,
+      done: true,
+      guest: true,
+      ranks: ['guest'],
+      words: {
+        chapter: 114,
+        met: both.map((w) => `mak:${w.id}`),
+        sessions: 0,
+        cards: grammar.items.map((g) => g.id),
+      },
+    },
+    words,
+  );
+  await page.route('**/audio/**', (route) => route.abort());
+  await page.goto('/caravanserai?open=words');
+  const roots = page.getByRole('button', { name: 'Roots · 1' });
+  await roots.click();
+  await page.locator('.arabic__play').first().click();
+  await expect(page.getByRole('alert')).toContainText(LINE);
+  await page.getByRole('button', { name: 'Back to the table' }).click();
+  await roots.click();
+  await expect(page.getByRole('heading', { name: 'Roots', exact: true })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('with several recordings out, the line says which are missing', async ({ page }) => {
+  const done = { lesson: 8, streak: 0, met: [], done: true, sessions: 20 };
+  await signedIn(page, [], [], done, ROWS);
+  const mend = await breakRecordings(page, (r) => r.abort('internetdisconnected'));
+  await page.goto('/caravanserai?open=trial');
+  await page.getByRole('button', { name: 'Read the sign' }).click();
+  const recordings = page.getByRole('group', { name: 'Recordings' }).getByRole('button');
+  const alert = page.getByRole('alert');
+  await recordings.nth(0).click();
+  await expect(alert).toContainText('Recording 1 couldn’t play.');
+  await recordings.nth(1).click();
+  await expect(alert).toContainText('Recordings 1 and 2 couldn’t play.');
+  mend();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(alert).toContainText('Recording 1 couldn’t play.');
+});
+
+test('a double tap on Skip it leaves out one question', async ({ page }) => {
+  await signedIn(page, [], [], { lesson: 2, met: ['alif', 'ba', 'ta', 'tha'] }, ROWS);
+  await breakRecordings(page, (r) => r.abort('internetdisconnected'));
+  await page.goto('/caravanserai?open=listen');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  const skip = page.getByRole('button', { name: 'Skip it' });
+  await expect(skip).toBeVisible();
+  await secondTap(page, skip);
+  await expect(page.getByText(/^Listen · 1 of \d+$/)).toBeVisible();
+});
+
+test('the choices stay where they are when the notice goes', async ({ page }) => {
+  await signedIn(page, [], [], { lesson: 2, met: ['alif', 'ba', 'ta', 'tha'] }, ROWS);
+  const mend = await breakRecordings(page, (r) => r.abort('internetdisconnected'));
+  await page.goto('/caravanserai?open=listen');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await expect(page.getByRole('alert')).toContainText(LINE);
+  const first = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
+  // The place in the page, however far it has scrolled.
+  const top = () => first.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const before = await top();
+  mend();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(first).toBeEnabled();
+  expect(await top()).toBe(before);
 });

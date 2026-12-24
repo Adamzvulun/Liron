@@ -427,7 +427,7 @@ function Meet({
   play: Play;
   onNext: () => void;
 }) {
-  const sound = useSound(rawPlay);
+  const sound = useSound(rawPlay, letter.id);
   const { play } = sound;
   const forms = formsOf(letter);
   const examples = useMemo(() => {
@@ -521,7 +521,7 @@ function MeetMark({
   play: Play;
   onNext: () => void;
 }) {
-  const sound = useSound(rawPlay);
+  const sound = useSound(rawPlay, mark.id);
   const { play } = sound;
   const carriers = ['ب', 'ت', 'ن'];
   // Tanween sits on a final alif: بًا is how it looks in words like شكراً.
@@ -588,6 +588,10 @@ function MeetMark({
   );
 }
 
+/** 2, or 1 and 3, or 1, 2 and 3. */
+const inWords = (n: readonly number[]) =>
+  n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : String(n[0]);
+
 /** The deck's special Latin letters that appear in these choices, with their Arabic letters. */
 function LatinKey({ choices }: { choices: readonly string[] }) {
   const used = LETTERS.filter((l) => l.latin && choices.some((c) => c.includes(l.latin ?? '')));
@@ -649,6 +653,8 @@ export function Practice({
   const deaf = picked === null && clip.deaf(byEar);
   /** Asked by ear and not heard yet: the choices wait. */
   const unheard = listen && !clip.heard(word.audio);
+  // Where a choice of recordings has several, the notice says which are missing.
+  const missing = sound ? question.choices.flatMap((c, i) => (clip.deaf([c]) ? [i + 1] : [])) : [];
   const played = useRef(false);
   useEffect(() => {
     if (listen && !played.current) {
@@ -701,7 +707,17 @@ export function Practice({
           )}
         </>
       )}
-      {byEar.length > 0 && <SoundNotice sound={clip} onSkip={deaf ? onSkip : undefined} />}
+      {byEar.length > 0 && (
+        <SoundNotice
+          sound={clip}
+          onSkip={deaf ? onSkip : undefined}
+          what={
+            missing.length
+              ? `Recording${missing.length > 1 ? 's' : ''} ${inWords(missing)}`
+              : undefined
+          }
+        />
+      )}
       {aloud ? (
         picked === null && (
           <div className="arabic__aloud">
