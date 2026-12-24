@@ -246,6 +246,20 @@ test('an ordinary player on the keeper’s browser gets no sample gear or title'
 
 // ---- Furniture and the roof (#1249) ----
 
+/**
+ * The samples on from the first page load, as the button leaves them (the first journey presses
+ * it). Once per tab, so a later load doesn’t switch them back on after they were taken away.
+ */
+const switchOn = (page: Page) =>
+  page.addInitScript((id) => {
+    if (sessionStorage.getItem('switched')) return;
+    sessionStorage.setItem('switched', '1');
+    localStorage.setItem(`waymark:samples:${id}`, '1');
+  }, fakeSession().user.id);
+
+const switchAgain = (page: Page) =>
+  page.evaluate((id) => localStorage.setItem(`waymark:samples:${id}`, '2'), fakeSession().user.id);
+
 /** A real piece’s button in Decorate’s tray. */
 const offered = (name: string) => `Pick up the ${name}`;
 /** A sample’s: the same words, marked as the Wardrobe marks gear. */
@@ -345,12 +359,17 @@ test('a keeper places, turns and stores sample furniture; the room keeps it, the
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
       .toBeLessThanOrEqual(0);
-    for (const b of await tray(page)
+    const outside = await tray(page)
       .getByRole('button', { name: /^Pick up/ })
-      .all()) {
-      const box = await b.boundingBox();
-      expect(box && box.x >= 0 && box.x + box.width <= 320, await b.innerText()).toBe(true);
-    }
+      .evaluateAll((all) =>
+        all
+          .filter((b) => {
+            const { left, right, width } = b.getBoundingClientRect();
+            return !width || left < 0 || right > 320;
+          })
+          .map((b) => b.textContent),
+      );
+    expect(outside).toEqual([]);
     if (was) await page.setViewportSize(was);
   });
 
@@ -432,7 +451,7 @@ test('sample furniture is the keeper’s own to see, and goes with the samples, 
   const extras: Extras = { owned, gold: 500 };
   await keeper(page, true, extras);
   const sent = sends(page);
-  await unlock(page);
+  await switchOn(page);
   await page.goto('/house');
   await decorate(page);
   await place(page, 'bench', 5, 1);
@@ -492,7 +511,7 @@ test('sample furniture is the keeper’s own to see, and goes with the samples, 
   await expect(page.getByText(/Sample/)).toHaveCount(0);
 
   // Unlocked again: a fresh start, the real room with the samples in the tray.
-  await unlock(page);
+  await switchAgain(page);
   await page.goto('/house');
   await decorate(page);
   await expect(tray(page).getByRole('button', { name: sampled('chair') })).toBeVisible();
@@ -507,7 +526,7 @@ test('Decorate left open drops sample furniture taken away in another tab, keepi
   const owned = ['home-bench'];
   await keeper(page, true, { owned });
   const sent = sends(page);
-  await unlock(page);
+  await switchOn(page);
   await page.goto('/house');
   await decorate(page);
   await place(page, 'cushion', 4, 4);
@@ -544,7 +563,7 @@ test('a sample wallpaper is marked, stays at home, counts for nothing and goes',
   const owned = ['floor-terracotta'];
   await keeper(page, true, { owned });
   const sent = sends(page);
-  await unlock(page);
+  await switchOn(page);
   await page.goto('/house');
   const cozy = page.locator('.room-cozy__line');
   const before = await cozy.innerText();
@@ -589,7 +608,7 @@ test('two quick saves on a slow network end with the last, and name no sample', 
       ? route.fallback()
       : route.fulfill({ json: kept }),
   );
-  await unlock(page);
+  await switchOn(page);
   await page.goto('/house');
   await decorate(page);
   await place(page, 'cushion', 4, 4);
@@ -611,7 +630,8 @@ test('two quick saves on a slow network end with the last, and name no sample', 
   await tapCell(page, 5, 4);
   await isDown(page, 'bench');
   await button(page, 'Done').click();
-  await page.waitForTimeout(500);
+  // Asked for while the first is still unanswered.
+  await expect(button(page, 'Saving…')).toBeVisible();
   answer();
   await expect(button(page, 'Decorate')).toBeVisible();
   await expect.poll(() => saves.length).toBe(2);
@@ -635,7 +655,7 @@ test('a keeper climbs to a sample roof without paying, and it goes with the samp
   const extras: Extras = { owned, gems: 2 };
   await keeper(page, true, extras);
   const sent = sends(page);
-  await unlock(page);
+  await switchOn(page);
   await page.goto('/house');
   await page.getByRole('button', { name: /^Up to the roof\b/ }).click();
   await expect(roofRoom(page)).toBeVisible();
@@ -691,7 +711,7 @@ test('on a roof the keeper really has, only the real pieces are saved', async ({
   const extras: Extras = { owned, roof: ROOF_STARTER };
   await keeper(page, true, extras);
   const sent = sends(page);
-  await unlock(page);
+  await switchOn(page);
   await page.goto('/house#roof');
   await expect(roofRoom(page)).toBeVisible();
   // It is theirs: nothing marks it.
@@ -730,7 +750,7 @@ test('in the new room sample furniture is tried the same way, saves nothing, and
   const owned = ['home-chair'];
   await keeper(page, true, { owned });
   const sent = sends(page);
-  await unlock(page);
+  await switchOn(page);
   await page.goto('/house?view=corner');
   await decorate(page);
   await expect(button(page, offered('chair'))).toBeVisible();
@@ -757,7 +777,7 @@ test('in the new room sample furniture is tried the same way, saves nothing, and
   await expect(inScene(page, 'home-window-seat')).toHaveCount(0);
 
   // And in the middle of Decorate, with one set out and one in hand.
-  await unlock(page);
+  await switchAgain(page);
   await page.goto('/house?view=corner');
   await decorate(page);
   await cornerPlace(page, 'plant', 5, 7);
