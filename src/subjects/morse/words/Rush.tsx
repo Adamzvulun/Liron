@@ -1,5 +1,5 @@
 import { Xp } from '../../../core/player/Xp.tsx';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { unlockedChars, type MorseProgress } from '../lesson/progress.ts';
 import { MorsePlayer } from '../player.ts';
 import {
@@ -89,7 +89,8 @@ export function Rush({
     [submit, listening, keys],
   );
 
-  useEffect(() => {
+  // Layout effect: a key can arrive as soon as typing is on screen, before a plain effect runs.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Enter on a focused button presses it, except a letter key: after tapping letters, Enter

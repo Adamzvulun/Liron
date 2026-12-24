@@ -4,6 +4,17 @@ import { useEffect } from 'react';
 const WITHIN_MS = 500;
 const WITHIN_PX = 40;
 
+type Press = { target: Node; answer: boolean; at: number; x: number; y: number };
+let last: Press | null = null;
+
+/** Is this press on the spot, and right after a click, of a button that is gone? */
+export const isSecondTap = (e: { timeStamp: number; clientX: number; clientY: number }) =>
+  !!last &&
+  !last.answer &&
+  !last.target.isConnected &&
+  e.timeStamp - last.at < WITHIN_MS &&
+  Math.hypot(e.clientX - last.x, e.clientY - last.y) < WITHIN_PX;
+
 /**
  * The second half of a double tap on "Next" answers nothing (#1217): "Next" goes away under the
  * finger and a new question's answer stands where it was. Only an answer is held back, and only on
@@ -14,19 +25,11 @@ const WITHIN_PX = 40;
  */
 export function useNoDoubleTap() {
   useEffect(() => {
-    let last: { target: Node; answer: boolean; at: number; x: number; y: number } | null = null;
     const onClick = (e: MouseEvent) => {
       // A click from the keyboard has no taps to count.
       if (e.detail === 0 || !(e.target instanceof Element)) return;
       const answer = !!e.target.closest('.arabic__choice, [data-answers]');
-      if (
-        answer &&
-        last &&
-        !last.answer &&
-        !last.target.isConnected &&
-        e.timeStamp - last.at < WITHIN_MS &&
-        Math.hypot(e.clientX - last.x, e.clientY - last.y) < WITHIN_PX
-      ) {
+      if (answer && isSecondTap(e)) {
         e.preventDefault();
         e.stopPropagation();
         return;
