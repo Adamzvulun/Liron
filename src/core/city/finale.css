@@ -8,15 +8,45 @@
   text-align: center;
 }
 
-.finale__picture {
-  display: block;
+/* The picture's frame. The lit beacon's cut-out lies on it, in the same box. */
+.finale__scene {
+  position: relative;
   width: 100%;
-  height: auto;
-  aspect-ratio: 3 / 2;
   margin: 0 0 16px;
+  overflow: hidden;
   border: var(--outline-ui);
   border-radius: 10px;
   box-shadow: 0 4px 0 var(--ink);
+}
+
+.finale__scene img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.finale__scene .finale__light {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+}
+
+.finale__scene .finale__light--on {
+  opacity: 1;
+}
+
+/* An animation, not a transition: it runs even when both files were already there. */
+@media (prefers-reduced-motion: no-preference) {
+  .finale__light--on {
+    animation: finale-light 1.6s ease;
+  }
+}
+
+@keyframes finale-light {
+  from {
+    opacity: 0;
+  }
 }
 
 .finale__epilogue {

@@ -866,6 +866,8 @@ test('at 320 px with 200% text the bar fits: the whole step, and Go to tap', asy
   );
   expect(cut).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  // And a ready board doesn’t clip: Go’s focus ring reaches past its edge (#1273).
+  await expect(bar(page)).toHaveCSS('overflow-y', 'visible');
   await goIn(page).click();
   await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
 });

@@ -236,6 +236,16 @@
   width: auto;
 }
 
+/* A long warning in large text scrolls inside the board; the dock below stays whole. */
+.city--pan .square-next:has(.square-next__again) {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* A scroll box cuts what passes it: room for a button's focus ring. */
+  padding: 6px;
+  scroll-padding: 6px;
+}
+
 /* The dock has Quests. */
 .city--pan .square-quests {
   display: none;

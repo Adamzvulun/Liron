@@ -19,7 +19,9 @@ const url = ({ file }: { file: string }) => fileUrl(file);
 export function pictureSources(place: PlaceId) {
   const { pictures, ground } = places[place];
   const wide = pictures.filter((p) => p.width > p.height);
-  const tall = pictures.find((p) => p.height > p.width);
+  // A square picture is for a phone too, where there is none taller than wide (the Stranger's table).
+  const tall =
+    pictures.find((p) => p.height > p.width) ?? pictures.find((p) => p.height === p.width);
   return {
     ground,
     src: wide.map(url)[0],
