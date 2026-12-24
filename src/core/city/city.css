@@ -193,8 +193,20 @@
   visibility: hidden;
 }
 
+/* Badges alone, the Arena’s and the Notice Board’s 44 px would meet: the Board’s moves 28 px of
+   the screen down (54 × --k × the stage’s scale). */
+.city--tiny .city__plaque--board {
+  margin-top: calc(var(--k) * 54px);
+}
+
+/* The hidden board's box, and the air beside it, would take the next badge's taps. */
+.city--tiny .city__plaque {
+  pointer-events: none;
+}
+
 .city--tiny .city__badge {
   position: relative;
+  pointer-events: auto;
 }
 
 .city--tiny .city__badge::after {

@@ -179,9 +179,17 @@ const faults = (page: Page) =>
     for (const f of others) {
       if (meet(f.body, nextBar)) out.push(`the Next bar is over ${f.body.what}`);
     }
-    // Only your boots may be behind the bar.
-    const boots = you.body.bottom - (you.body.bottom - you.body.top) * 0.25;
-    if (meet({ ...you.body, bottom: boots }, nextBar)) out.push('the Next bar is over your legs');
+    // Only the soles of your boots may be behind the bar: measured on what is painted (the shadow
+    // is an ellipse, the figure is paths), as the drawing's box has air around it.
+    const drawn = [...document.querySelectorAll('.city__figure path')]
+      .filter((p) => !p.closest('defs, clipPath, mask'))
+      .map((p) => p.getBoundingClientRect())
+      .filter((r) => r.height > 0);
+    const feet = Math.max(...drawn.map((r) => r.bottom));
+    const hidden = feet - nextBar.top;
+    if (meet({ ...you.body, bottom: feet }, nextBar) && hidden > 3) {
+      out.push(`the Next bar is over your legs: ${hidden.toFixed(1)} px`);
+    }
 
     // Nothing runs off the screen. An upright view pans, so there only top and bottom count.
     const seen = upright
@@ -274,6 +282,7 @@ for (const [width, height, mode] of [
   [844, 340, 'sideways'],
   [863, 360, 'sideways'],
   [844, 390, 'sideways'],
+  [900, 700, 'computer'],
   [1024, 768, 'computer'],
   [1280, 720, 'computer'],
   [1920, 1080, 'computer'],
@@ -472,6 +481,71 @@ test('with the picture blocked every sign still reads on its board', async ({ pa
   await bringIn(page, 'tower');
   await sign(page, 'tower').click();
   await expect(page).toHaveURL(/\/signal-tower$/);
+});
+
+for (const [width, height] of [
+  [360, 400],
+  [320, 256],
+] as const) {
+  test(`at ${width}x${height} a badge takes its whole 44 px tap, with no board over it`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'sizes for the phone; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page);
+    await page.goto('/');
+    await settled(page);
+    // Today's top and a message lie over signs this small (square-layout.md, “Not at zero”): this
+    // is about what the signs themselves take from each other.
+    await page.addStyleTag({ content: '.lobby__top { display: none }' });
+    for (const [id] of PLACES) {
+      await bringIn(page, id);
+      await expect(sign(page, id).locator('.city__board')).toBeHidden();
+      await expect(sign(page, id).locator('.city__badge')).toBeVisible();
+      const missed = () =>
+        sign(page, id).evaluate((s) => {
+          const b = (s.querySelector('.city__badge') as Element).getBoundingClientRect();
+          const [x, y] = [b.left + b.width / 2, b.top + b.height / 2];
+          const out: string[] = [];
+          for (const [dx, dy] of [
+            [0, 0],
+            [-21, 0],
+            [21, 0],
+            [0, -21],
+            [0, 21],
+          ] as const) {
+            // The picture's edge can cut a badge's margin off the screen.
+            if (x + dx < 0 || x + dx >= innerWidth) continue;
+            const hit = document.elementFromPoint(x + dx, y + dy);
+            if (hit?.closest('a') !== s.closest('a')) {
+              out.push(
+                `${dx},${dy} is ${hit?.closest('a')?.className ?? hit?.getAttribute('class')}`,
+              );
+            }
+          }
+          return out;
+        });
+      await expect.poll(missed, id).toEqual([]);
+    }
+  });
+}
+
+test('a keyboard sees where a cut sign is', async ({ page }) => {
+  test.skip(!onPhone(), 'only an upright view pans');
+  await page.setViewportSize({ width: 360, height: 640 });
+  await player(page);
+  await page.goto('/');
+  await settled(page);
+  const [s, v] = [await box(sign(page, 'market')), await box(page.locator('.city__view'))];
+  await page
+    .locator('.city__view')
+    .evaluate((el, by) => (el.scrollLeft += by), s.x + s.width / 2 - v.right);
+  await expect(sign(page, 'market')).toBeHidden();
+  // A key first, so that the browser draws the focus; no scroll, so that the sign stays cut.
+  await page.keyboard.press('Shift');
+  await link(page, 'market').evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+  await expect(sign(page, 'market')).toHaveAttribute('data-cut', '');
+  await expect(sign(page, 'market')).toBeVisible();
 });
 
 /** Who gets the “New” mark on each sign (guide/introductions.ts, in its order). */

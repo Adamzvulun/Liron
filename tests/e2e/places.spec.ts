@@ -219,9 +219,9 @@ test("a place whose code won't download says so inside the place (review, 2026-1
 });
 
 // Inside a place the place's boundary asks for the reload, on a page of its own the outer one.
-for (const [path, file, heading] of [
-  ['/signal-tower', 'TowerHall', 'Chapter 1: Embers'],
-  ['/guidebook', 'Guidebook', 'Guidebook'],
+for (const [path, file, role, shown] of [
+  ['/signal-tower', 'TowerHall', 'button', 'Chapter 1: Embers'],
+  ['/guidebook', 'Guidebook', 'heading', 'Guidebook'],
 ] as const) {
   test(`${path} opens after one reload when a release removed its script (#990)`, async ({
     page,
@@ -230,7 +230,7 @@ for (const [path, file, heading] of [
     await signedIn(page);
     const seen = await removedByRelease(page, `**/assets/${file}-*.js`);
     await page.goto(path);
-    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+    await expect(page.getByRole(role, { name: shown, exact: true })).toBeVisible();
     expect(seen.loads).toBe(2);
   });
 }

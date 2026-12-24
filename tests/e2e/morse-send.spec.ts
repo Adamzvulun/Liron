@@ -18,6 +18,7 @@ test.describe('Sending at the telegraph table (#35, #36, #37)', () => {
     const calls: SubjectCall[] = [];
     await signedIn(page, [], calls);
     await page.goto('/signal-tower');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await page.getByRole('button', { name: /Sending/ }).click();
     await page.getByRole('button', { name: 'Sit at the key' }).click();
     await expect(page.getByText('Key this')).toBeVisible();

@@ -90,12 +90,12 @@ It opens at 970 for a step in either hall, so the player is always in the first 
 - The message waits while she speaks.
 
 ## Not at zero
-- **The player's boots** behind the bar: 11 px at 740 × 300 and 667 × 320, 5 at 568 × 320, 4 at 844 × 340.
+- **The soles of the player's boots** behind the bar: 2 px at 740 × 300, the belt at 227, the hem at 237, the feet at 248 and the bar's top at 246. Nothing is behind it at 667 × 320, 568 × 320, 844 × 340, 640 × 360 or 844 × 390. Nour is clear. To get there, windows up to 360 px high have a 52 px bar (4 px frame, no padding, 44 px buttons) 2 px off the foot.
 - **Pennants behind friends' heads** on the right: the string to the Market hangs there. Friends are painted over it, so no face is covered.
 - **Nour's tour, two moments of a first visit.** She speaks of none of the covered things then, and the next tap clears them.
   - "What to do next": upright, her card stands on the bar and covers the House's sign (first stop) or the Market's (last stop); at 320 × 568 also the Notice Board's, two names and 6 px of your face. Sideways it lies over the top bar.
   - "Up top": sideways, her card is at the foot and covers the House's and the Market's signs, and at most sizes part of two names and Nour's feet. At 320 × 568 it covers 14 px of the Market's sign.
-- **360 × 400** (half a phone's screen): boards go, badges stay (44 px to tap needs an unseen margin), and a message covers them until it is closed.
+- **360 × 400** and **320 × 256** (half a phone's screen, or large zoom): boards go and badges stay, and the Notice Board's moves 28 px down so that each badge has its 44 px. Today's top covers some badges upright, and a message covers them until it is closed. At 320 × 256 the picture's edge cuts 4 px off the House's badge, and the name plate is squeezed behind the purse.
 - At the edges of an upright view a friend or a name can be cut by the screen, as in the approved picture. A drag shows them.
 - Dark bands beside or above the picture in very wide or nearly square windows are today's and stay.
 

@@ -82,13 +82,12 @@ The Signal Tower's second tab (Adam approved the design on 2026-11-03). Code: `s
 
 ## The tower hall and "The Silent Beacon" (#33, #34)
 Adam approved the hall, the story text and the trial rewards on 2026-11-03.
-- **The hall** (`src/subjects/morse/hall/`) opens when you enter the tower. It is a **painted room** in the city's style (`paintTower.ts`, painted in the browser, ADR 0025). Claude painted it overnight on 2026-11-03 while Adam was away, on his instruction to make the calls he would make; it awaits his review.
-  - **Depth (2026-11-04, after Adam's review: "the room needs more depth"):** the room is painted in true perspective. `project()` maps every wall, stair and door point from the round tower (a cylinder, seen from just outside its open front) to the screen. So the stone courses curve, near blocks are bigger than far ones, the floor boards converge on the far wall, the ceiling beams radiate from a hub overhead, the stair is solid steps built out from the wall (treads seen from above below eye level, the slab's underside above it), and the Radio Room door sits deep in the wall.
-  - **The questline:** a stone stair climbs around the back wall, with one brass lamp per letter of the current chapter (lit lamps glow, the next one flickers) and the trial's gate at the top. The gate glows, and a plaque opens the trial, when every lamp is lit.
-  - **The scroll** on the left wall carries the chapter, the newest lamp's story line, and the trial.
-  - **The guild's banner** on the right wall carries your rank (Initiate → Listener at all 26 letters, discovery 04), receive and send ratings, and speed.
-  - **The stations** on the floor: the listening desk (the Koch lesson), the signal lamp (Instant Recognition), the telegraph table with its straight key (sending, E7) and the Radio Room door, padlocked until the Far Station is passed. The painting and its plaque are one button.
-  - **Window shapes:** windows narrower than 16:9 show the whole room, and the ceiling fills the space above it; wider windows crop a little from the top and bottom. On an upright phone the room pans sideways (as the city does), and the scroll, the stations and the banner follow below it as cards. The same happens whenever the room is drawn too small to read.
+- **The hall** (`src/subjects/morse/hall/`) opens when you enter the tower: two rooms in the halls’ shared frame, each a picture drawn by `art/` with a sign for each station (#1005, [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md), [ADR 0071](../decisions/0071-the-city-in-pictures.md)).
+  - **The ground floor:** the Koch lessons, Instant Recognition and the stair, with one lamp per letter of the current chapter (dark until its letter is met) and the trial’s gate at the top. While a trial waits, the gate stands open with its sign.
+  - **The lamp room:** the Codebook, sending and the Radio Room, whose door stays padlocked until the Far Station opens. The great lamp shines at full strength once the beacon is relit.
+  - **The bar at the bottom** has the next step and Go; the chapter’s name opens its story and the road so far. The rank button opens your rank, receive and send ratings and speed.
+  - **It opens** on the room of the next step (a waiting trial: the ground floor), and the way back from a station returns to that station’s room.
+  - `paintTower.ts` still paints the tower that stands, blurred, behind a trial.
 - **The story** lives in `content/morse/questline.json`, a content pack: each chapter is an item (letters, intro, trial, outro), each lamp's line is an item, and each chapter is a lesson. Five chapters cover the whole Koch order:
 
   | Chapter | Characters | Trial | XP |

@@ -191,6 +191,22 @@
   height: 1rem;
 }
 
+/* The lowest sideways windows: a slimmer frame and foot, so that only the soles of your boots are
+   behind the bar. The buttons keep their 44 px. */
+@media (max-height: 360px) {
+  .city.city--short .square-next {
+    bottom: 2px;
+    border-width: 4px;
+    border-image-width: 4px;
+    padding-block: 0;
+  }
+
+  .city.city--short .square-next .btn {
+    min-height: 44px;
+    padding-block: 0;
+  }
+}
+
 /* Nothing to say yet, or the roads failed to load. */
 .city--pan .square-next:not(.is-in) {
   visibility: hidden;

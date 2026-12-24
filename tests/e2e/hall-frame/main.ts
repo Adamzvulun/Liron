@@ -1,5 +1,5 @@
 // A test page for hall-frame.spec.ts, built by that spec alone: never part of the app's build. The
-// three rooms a hall has pictures for, with their signs and cut-outs, on the frame.
+// four rooms a hall has pictures for, with their signs and cut-outs, on the frame.
 import { createElement as el, StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../../src/core/fonts.ts';
@@ -9,6 +9,9 @@ import '../../../src/core/App.css';
 import '../../../src/core/city/city.css';
 import type { CSSProperties } from 'react';
 import lamp from '../../../src/assets/places/ground-lamp-1920.avif';
+import door from '../../../src/assets/places/lamp-open-1920.avif';
+import light from '../../../src/assets/places/lamp-light-1920.avif';
+import spark from '../../../src/assets/places/lamp-spark-1920.avif';
 import milestone from '../../../src/assets/places/court-milestone-1920.avif';
 import { HallFrame, type HallRoom } from '../../../src/core/hall/HallFrame.tsx';
 import { clearArea, spotStyle } from '../../../src/core/hall/layout.ts';
@@ -48,6 +51,18 @@ const spots = (place: PlaceId, name: string, src: string, count: number, size: [
     }),
   );
 
+/** One cut-out on a named point, sizes as `spots` takes them. */
+const cutOut = (point: string, src: string, wide: number, tall: number, clear = 0) =>
+  el('img', {
+    key: point,
+    className: 'hall-spot cut-out',
+    'data-spot': point,
+    'data-clear': clear,
+    src,
+    alt: '',
+    style: { ...spotStyle('lamp', point), '--w': wide / 1920, '--t': tall / 780 } as CSSProperties,
+  });
+
 const rooms: Record<string, HallRoom> = {
   ground: {
     id: 'ground',
@@ -58,6 +73,22 @@ const rooms: Record<string, HallRoom> = {
       station('lessons', 'Lessons', 'Lesson 11: add W and Y', { next: true }),
       station('instant', 'Instant Recognition', 'Your best: 14 in a row'),
       station('gate', 'The trial', 'Opens at step 25', { locked: true }),
+    ],
+  },
+  lamp: {
+    id: 'lamp',
+    name: 'Lamp room',
+    place: 'lamp',
+    children: [
+      cutOut('doorway', door, 146, 126),
+      // The top of its file shows nothing (0.19 of the phone's): the spec leaves that out.
+      cutOut('spark', spark, 130, 120, 0.18),
+      cutOut('light', light, 270, 236),
+    ],
+    stations: [
+      station('codebook', 'Codebook', 'Your best: 7 of 10', { next: true }),
+      station('sending', 'Sending', 'Key letters with the straight key'),
+      station('radio', 'Radio Room', 'Opens at step 60 · Trial: The Far Station', { locked: true }),
     ],
   },
   court: {
@@ -89,8 +120,14 @@ const STORY = 'The keeper lifts the lamp and points up the stair, where the wire
 
 function Page() {
   const [room, setRoom] = useState(query.get('room') ?? 'ground');
-  // The Tower pairs its ground floor with a lamp room; the courtyard with the common room.
-  const [pair] = useState(() => (room === 'ground' ? ['ground', 'common'] : ['court', 'common']));
+  // Each room beside one more, for the switch.
+  const [pair] = useState(() =>
+    room === 'lamp'
+      ? ['ground', 'lamp']
+      : room === 'ground'
+        ? ['ground', 'common']
+        : ['court', 'common'],
+  );
   return el(
     'div',
     { className: 'place-screen' },
