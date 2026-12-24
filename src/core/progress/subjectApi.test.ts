@@ -278,6 +278,46 @@ describe('a save that failed goes again (review, 2026-11-19)', () => {
     expect((await due()).sort()).toEqual(['a', 'b', 'c']);
   });
 
+  it('dueItems leaves out a save that ends or starts during its read (#1335)', async () => {
+    const base = memoryStore();
+    let gate: Promise<void> | null = null;
+    let stall = false;
+    const api = subjectApi(
+      { id: 'morse' },
+      {
+        ...base,
+        saveSession: (...args: Parameters<typeof base.saveSession>) =>
+          stall ? new Promise<never>(() => {}) : base.saveSession(...args),
+        // The gated read answers late, with what the database held when it was asked.
+        dueCards: async (...args: Parameters<typeof base.dueCards>) => {
+          const wait = gate;
+          gate = null;
+          const cards = await base.dueCards(...args);
+          await wait;
+          return cards;
+        },
+      },
+    );
+    const good = (itemId: string) => api.saveSession({ reviews: [{ itemId, grade: 'good' }] });
+    await good('a');
+    await good('b');
+    const later = new Date(Date.now() + 365 * 86_400_000);
+    const slowRead = async (during: () => unknown) => {
+      let open = () => {};
+      gate = new Promise<void>((r) => (open = r));
+      const due = api.dueItems({ now: later });
+      await during();
+      open();
+      return (await due).map((d) => d.itemId);
+    };
+    // On its way before the read, through before the answer.
+    const save = good('a');
+    expect(await slowRead(() => save)).toEqual(['b']);
+    // Started during the read, and still on its way at the answer.
+    stall = true;
+    expect(await slowRead(() => void good('b'))).toEqual(['a']);
+  });
+
   it('an item is offered again once a newer save drops its review (#1318)', async () => {
     const { line, api } = flaky();
     line.online = true;
