@@ -1,8 +1,11 @@
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page, Route } from '@playwright/test';
+import { FURNITURE_PIECES, ROOF_STARTER, ROOMS } from '../../src/core/home/layout.ts';
 import { expect, test } from './fixtures.ts';
-import { fakeSession, signedIn, type Extras } from './fake-supabase.ts';
+import { fakeSession, friendCard, signedIn, type Extras } from './fake-supabase.ts';
+import { tapCell, tapStage } from './room-tap.ts';
 
-// "Unlock everything" shows the keeper sample friends and challenges (#1216).
+// "Unlock everything" shows the keeper sample friends and challenges (#1216), and every piece of
+// furniture and the roof (#1249).
 const SAMPLE = '5a3b1e00-0000-0000-0000-';
 
 const keeper = async (page: Page, listed: boolean, extras?: Extras, updates?: unknown[]) => {
@@ -27,7 +30,7 @@ const unlock = async (page: Page) => {
   await testTab(page);
   await page.getByRole('button', { name: 'Unlock everything' }).click();
   await expect(
-    page.getByText('Sample friends, challenges, achievements, titles and gear will show too'),
+    page.getByText(/Sample friends, challenges, achievements, titles.*gear.*will show too/),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Yes, do it' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'for you only' })).toBeVisible();
@@ -239,4 +242,531 @@ test('an ordinary player on the keeper’s browser gets no sample gear or title'
   await expect(page.getByText(/Sample/)).toHaveCount(0);
   await page.goto('/');
   await expect(page.locator('.hud__title')).toHaveText('Wanderer');
+});
+
+// ---- Furniture and the roof (#1249) ----
+
+/** A real piece’s button in Decorate’s tray. */
+const offered = (name: string) => `Pick up the ${name}`;
+/** A sample’s: the same words, marked as the Wardrobe marks gear. */
+const sampled = (name: string) => new RegExp(`^Pick up the ${name}\\W+Sample\\)?$`);
+
+/** Every body the page sends to the server. */
+const sends = (page: Page) => {
+  const sent: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes(':54321') && r.method() !== 'GET')
+      sent.push(`${r.url()} ${r.postData() ?? ''}`);
+  });
+  return sent;
+};
+/** The furniture not really owned that was named to the server: there must be none. */
+const unowned = (sent: string[], owned: string[]) =>
+  FURNITURE_PIECES.filter(
+    (d) => !owned.includes(d.id) && sent.some((s) => s.includes(`"${d.id}"`)),
+  ).map((d) => d.id);
+
+const tray = (page: Page) => page.getByRole('region', { name: 'Decorate' });
+const said = (page: Page) => tray(page).getByRole('status');
+const inThisRoom = (page: Page) => page.getByRole('navigation', { name: 'In this room' });
+const thing = (page: Page, name: string) =>
+  inThisRoom(page).getByRole('button', { name: new RegExp(`^${name}:`) });
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const roofRoom = (page: Page) => page.getByRole('group', { name: /^Your roof/ });
+
+const decorate = async (page: Page) => {
+  await button(page, 'Decorate').click();
+  await expect(tray(page)).toBeVisible();
+};
+const pickUp = (page: Page, name: string) =>
+  tray(page)
+    .getByRole('button', { name: new RegExp(`^Pick up the ${name}\\b`) })
+    .click();
+const isDown = (page: Page, name: string) =>
+  expect(said(page)).toHaveText(new RegExp(`^Set down the ${name}\\b`));
+const isHeld = (page: Page, name: string) =>
+  expect(said(page)).toHaveText(new RegExp(`^Holding the ${name}\\b`));
+
+/** From the tray to a cell of today’s room. */
+const place = async (page: Page, name: string, col: number, row: number) => {
+  await pickUp(page, name);
+  await tapCell(page, col, row);
+  await isDown(page, name);
+};
+/** Done, over once the room is walked in again. */
+const done = async (page: Page) => {
+  await button(page, 'Done').click();
+  await expect(button(page, 'Decorate')).toBeVisible();
+};
+
+/** Takes the samples away in a second tab, which leaves the first one as it is. */
+const takeAwayElsewhere = async (context: BrowserContext) => {
+  const other = await context.newPage();
+  await keeper(other, true);
+  await testTab(other);
+  await other.getByRole('button', { name: 'Take the samples away' }).click();
+  await expect(other.getByRole('status').filter({ hasText: 'the samples are gone' })).toBeVisible();
+  await other.close();
+};
+
+test('a keeper places, turns and stores sample furniture; the room keeps it, the server never gets it', async ({
+  page,
+}) => {
+  const owned = ['home-plant'];
+  const extras: Extras = { owned };
+  await keeper(page, true, extras);
+  const sent = sends(page);
+  await testTab(page);
+  await page.getByRole('button', { name: 'Unlock everything' }).click();
+  // The question says all that will show.
+  const asked = page.getByText(/will show too/);
+  await expect(asked).toContainText(/furniture/i);
+  await expect(asked).toContainText(/roof/i);
+  await page.getByRole('button', { name: 'Yes, do it' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'for you only' })).toBeVisible();
+
+  await page.goto('/house');
+  await decorate(page);
+  await test.step('the tray has every piece: the real one plain, the rest marked Sample', async () => {
+    for (const d of FURNITURE_PIECES)
+      await expect(
+        tray(page).getByRole('button', {
+          name: owned.includes(d.id) ? offered(d.name) : sampled(d.name),
+          exact: true,
+        }),
+      ).toBeVisible();
+    await expect(tray(page).getByRole('button', { name: /^Pick up/ })).toHaveCount(
+      FURNITURE_PIECES.length,
+    );
+  });
+  await test.step('on a narrow phone the marked pieces still fit', async () => {
+    const was = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 700 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
+      .toBeLessThanOrEqual(0);
+    for (const b of await tray(page)
+      .getByRole('button', { name: /^Pick up/ })
+      .all()) {
+      const box = await b.boundingBox();
+      expect(box && box.x >= 0 && box.x + box.width <= 320, await b.innerText()).toBe(true);
+    }
+    if (was) await page.setViewportSize(was);
+  });
+
+  // A real change, to be saved as chosen: the travel chest moves.
+  await tapCell(page, 9, 4);
+  await tapCell(page, 8, 4);
+  await isDown(page, 'travel chest');
+  // The real plant stands on a sample rug.
+  await place(page, 'kilim', 5, 1);
+  await place(page, 'plant', 5, 1);
+  await place(page, 'cushion', 4, 4);
+  await test.step('a sample turns', async () => {
+    await place(page, 'window seat', 4, 0);
+    await tapCell(page, 4, 0);
+    await isHeld(page, 'window seat');
+    await page.getByRole('button', { name: /^Turn the window seat\b/ }).click();
+    await expect(said(page)).toContainText('facing the wall');
+    await tapCell(page, 4, 0);
+    await isDown(page, 'window seat');
+  });
+  await test.step('a sample is put away, and is a sample still', async () => {
+    await place(page, 'bench', 5, 3);
+    await tapCell(page, 5, 3);
+    await page.getByRole('button', { name: /^Store the bench\b/ }).click();
+    await expect(tray(page).getByRole('button', { name: sampled('bench') })).toBeVisible();
+  });
+  await test.step('a sample hangs where a real picture did', async () => {
+    const [first] = ROOMS.home.slots;
+    if (!first) throw new Error('no wall place');
+    await tapStage(page, first.x, 420);
+    await page.getByRole('button', { name: /^Store the picture\b/ }).click();
+    await pickUp(page, 'clock');
+    await tapStage(page, first.x, 420);
+    await isDown(page, 'clock');
+  });
+
+  // A save that fails says so, and keeps what was set out.
+  await page.route(
+    '**/rest/v1/rpc/save_home',
+    (route) => route.fulfill({ status: 500, json: { message: 'boom' } }),
+    { times: 1 },
+  );
+  await button(page, 'Done').click();
+  await expect(said(page)).toHaveText('Couldn’t save your room. Try again in a moment.');
+  const saving = page.waitForRequest('**/rpc/save_home');
+  await done(page);
+  const { p_layout } = (await saving).postDataJSON() as {
+    p_layout: { pieces: { id: string }[] };
+  };
+  expect(p_layout.pieces).toContainEqual({ id: 'home:chest', at: [8, 3], facing: 'left' });
+  expect(p_layout.pieces).toContainEqual(expect.objectContaining({ id: 'home-plant', at: [5, 1] }));
+  expect(p_layout.pieces.map((p) => p.id)).not.toContain('home:picture');
+
+  const shows = async () => {
+    await expect(thing(page, 'Cushion')).toBeVisible();
+    await expect(thing(page, 'Window seat')).toBeVisible();
+    await expect(thing(page, 'Bench')).toHaveCount(0);
+    await tapStage(page, ROOMS.home.slots[0]?.x ?? 0, 420);
+    await expect(
+      page.getByRole('status').filter({ hasText: 'It ticks a little slow.' }),
+    ).toBeVisible();
+  };
+  await shows();
+  await page.reload();
+  await shows();
+  // Where they were put, too.
+  await decorate(page);
+  await tapCell(page, 4, 4);
+  await isHeld(page, 'cushion');
+  expect(unowned(sent, owned)).toEqual([]);
+});
+
+test('sample furniture is the keeper’s own to see, and goes with the samples, in an open tab too', async ({
+  page,
+  context,
+  browser,
+}) => {
+  const owned = ['home-bench'];
+  const extras: Extras = { owned, gold: 500 };
+  await keeper(page, true, extras);
+  const sent = sends(page);
+  await unlock(page);
+  await page.goto('/house');
+  await decorate(page);
+  await place(page, 'bench', 5, 1);
+  await place(page, 'chair', 4, 4);
+  await place(page, 'cushion', 7, 4);
+  await done(page);
+  await expect(thing(page, 'Chair')).toBeVisible();
+
+  await test.step('a friend sees the real room: what the server got', async () => {
+    const elsewhere = await browser.newContext();
+    const friend = await elsewhere.newPage();
+    const adam = fakeSession().user.id;
+    await signedIn(friend, [], [], null, [], {
+      me: { id: '00000000-0000-0000-0000-0000000000b2', name: 'Basma' },
+      fellowship: { friends: [friendCard(adam, 'Adam')], homes: { [adam]: extras.home } },
+    });
+    await friend.goto(`/house/visit/${adam}`);
+    await expect(thing(friend, 'Bench')).toBeVisible();
+    await expect(thing(friend, 'Chair')).toHaveCount(0);
+    await expect(thing(friend, 'Cushion')).toHaveCount(0);
+    await elsewhere.close();
+  });
+  await test.step('the Market still sells the chair: a sample isn’t owned', async () => {
+    await page.goto('/market');
+    const wares = page.getByRole('region', { name: 'Today’s wares' });
+    await expect(wares.getByRole('button', { name: 'Buy Chair for 60 gold' })).toBeEnabled();
+    await expect(wares.getByRole('button', { name: /Buy Scholar.s robe for 180/ })).toBeVisible();
+    await expect(wares.getByText(/Sample/)).toHaveCount(0);
+  });
+  await test.step('the new room shows the same room', async () => {
+    await page.goto('/house?view=corner');
+    await expect(page.locator('.corner__scene image[data-piece="home-chair"]')).toBeVisible();
+  });
+  await test.step('no longer a keeper, the same browser shows the real room', async () => {
+    const no = (route: Route) => route.fulfill({ json: false });
+    await page.route('**/rest/v1/rpc/admin_listed', no);
+    const answered = page.waitForResponse('**/rest/v1/rpc/admin_listed');
+    await page.goto('/house');
+    await answered;
+    await expect(thing(page, 'Bench')).toBeVisible();
+    await expect(thing(page, 'Chair')).toHaveCount(0);
+    await decorate(page);
+    await expect(tray(page)).toContainText('Everything you own is in the room.');
+    await expect(page.getByText(/Sample/)).toHaveCount(0);
+    await page.unroute('**/rest/v1/rpc/admin_listed', no);
+  });
+
+  await page.goto('/house');
+  await expect(thing(page, 'Chair')).toBeVisible();
+  await takeAwayElsewhere(context);
+  // The tab left open, without a reload.
+  await expect(thing(page, 'Chair')).toHaveCount(0);
+  await expect(thing(page, 'Cushion')).toHaveCount(0);
+  await expect(thing(page, 'Bench')).toBeVisible();
+  await decorate(page);
+  await expect(tray(page)).toContainText('Everything you own is in the room.');
+  await expect(page.getByText(/Sample/)).toHaveCount(0);
+
+  // Unlocked again: a fresh start, the real room with the samples in the tray.
+  await unlock(page);
+  await page.goto('/house');
+  await decorate(page);
+  await expect(tray(page).getByRole('button', { name: sampled('chair') })).toBeVisible();
+  await expect(tray(page).getByRole('button', { name: sampled('cushion') })).toBeVisible();
+  expect(unowned(sent, owned)).toEqual([]);
+});
+
+test('Decorate left open drops sample furniture taken away in another tab, keeping the real change', async ({
+  page,
+  context,
+}) => {
+  const owned = ['home-bench'];
+  await keeper(page, true, { owned });
+  const sent = sends(page);
+  await unlock(page);
+  await page.goto('/house');
+  await decorate(page);
+  await place(page, 'cushion', 4, 4);
+  await done(page);
+  await decorate(page);
+  await place(page, 'chair', 7, 2);
+  await place(page, 'bench', 5, 1); // real, not saved yet
+  // A saved sample in hand: putting it back must not bring it back.
+  await tapCell(page, 4, 4);
+  await isHeld(page, 'cushion');
+
+  await takeAwayElsewhere(context);
+  await expect(page.getByRole('button', { name: /^Store the cushion\b/ })).toHaveCount(0);
+  await expect(
+    tray(page).getByRole('button', { name: /^Pick up the (chair|cushion)\b/ }),
+  ).toHaveCount(0);
+  await expect(page.getByText(/Sample/)).toHaveCount(0);
+  const saving = page.waitForRequest('**/rpc/save_home');
+  await done(page);
+  const { p_layout } = (await saving).postDataJSON() as {
+    p_layout: { pieces: { id: string }[] };
+  };
+  expect(p_layout.pieces).toContainEqual(expect.objectContaining({ id: 'home-bench', at: [4, 1] }));
+  await expect(thing(page, 'Bench')).toBeVisible();
+  await expect(thing(page, 'Chair')).toHaveCount(0);
+  await expect(thing(page, 'Cushion')).toHaveCount(0);
+  expect(unowned(sent, owned)).toEqual([]);
+});
+
+test('two quick saves on a slow network end with the last, and name no sample', async ({
+  page,
+}) => {
+  const owned = ['home-bench'];
+  await keeper(page, true, { owned });
+  // A server that takes each save as it arrives, and is slow to answer the first.
+  let kept: unknown = null;
+  const saves: string[] = [];
+  let answer = () => {};
+  const slow = new Promise<void>((go) => (answer = go));
+  await page.route('**/rest/v1/rpc/save_home', async (route) => {
+    kept = (route.request().postDataJSON() as { p_layout: unknown }).p_layout;
+    if (saves.push(route.request().postData() ?? '') === 1) await slow;
+    await route.fulfill({ json: null });
+  });
+  await page.route('**/rest/v1/rpc/my_home', (route) =>
+    (route.request().postDataJSON() as { p_room?: string }).p_room === 'roof'
+      ? route.fallback()
+      : route.fulfill({ json: kept }),
+  );
+  await unlock(page);
+  await page.goto('/house');
+  await decorate(page);
+  await place(page, 'cushion', 4, 4);
+  await place(page, 'bench', 5, 1);
+  await button(page, 'Done').click();
+  await expect.poll(() => saves.length).toBe(1);
+
+  // Out and back while it is still on its way, and another change.
+  await page.getByRole('link', { name: /Back to the square/ }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goBack();
+  await decorate(page);
+  await tapCell(page, 4, 4);
+  await isHeld(page, 'cushion');
+  await tapCell(page, 7, 1);
+  await isDown(page, 'cushion');
+  await tapCell(page, 5, 1);
+  await isHeld(page, 'bench');
+  await tapCell(page, 5, 4);
+  await isDown(page, 'bench');
+  await button(page, 'Done').click();
+  await page.waitForTimeout(500);
+  answer();
+  await expect(button(page, 'Decorate')).toBeVisible();
+  await expect.poll(() => saves.length).toBe(2);
+
+  await page.reload();
+  await decorate(page);
+  await tapCell(page, 7, 1);
+  await isHeld(page, 'cushion');
+  await button(page, 'Put it back').click();
+  await tapCell(page, 5, 4);
+  await isHeld(page, 'bench');
+  expect(unowned(saves, owned)).toEqual([]);
+});
+
+test('a keeper climbs to a sample roof without paying, and it goes with the samples', async ({
+  page,
+  context,
+}) => {
+  const owned = ['home-plant'];
+  // Too few gems to open a roof.
+  const extras: Extras = { owned, gems: 2 };
+  await keeper(page, true, extras);
+  const sent = sends(page);
+  await unlock(page);
+  await page.goto('/house');
+  await page.getByRole('button', { name: /^Up to the roof\b/ }).click();
+  await expect(roofRoom(page)).toBeVisible();
+  await expect(page.getByText(/\bSample\b/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'The roof…' })).toHaveCount(0);
+  await expect(page.getByText(/15 gems/)).toHaveCount(0);
+
+  await decorate(page);
+  await expect(tray(page).getByRole('button', { name: sampled('bench') })).toBeVisible();
+  await expect(button(page, offered('plant'))).toBeVisible();
+  await expect(button(page, offered('travel chest'))).toHaveCount(0);
+  await place(page, 'bench', 5, 2);
+  await place(page, 'plant', 8, 2); // the real one
+  await done(page);
+  await expect(roofRoom(page)).toBeVisible();
+  await page.goto('/house#roof');
+  await page.reload();
+  await expect(roofRoom(page)).toBeVisible();
+  await expect(thing(page, 'Bench')).toBeVisible();
+  // A piece stands in one room at a time, a sample too.
+  await page.getByRole('button', { name: 'Down to your room' }).click();
+  await decorate(page);
+  await expect(tray(page).getByRole('button', { name: sampled('chair') })).toBeVisible();
+  await expect(
+    tray(page).getByRole('button', { name: /^Pick up the (bench|plant)\b/ }),
+  ).toHaveCount(0);
+  await button(page, 'Cancel').click();
+
+  // Taken away while the sample roof is being decorated, with a sample in hand.
+  await page.getByRole('button', { name: /^Up to the roof\b/ }).click();
+  await decorate(page);
+  await tapCell(page, 5, 2);
+  await isHeld(page, 'bench');
+  await takeAwayElsewhere(context);
+  await expect(page.getByRole('button', { name: 'The roof…' })).toBeVisible();
+  await expect(roofRoom(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Up to the roof\b/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'The roof…' }).click();
+  await expect(page.getByRole('group', { name: 'Open the roof' })).toContainText(
+    'It opens for 15 gems, once; you have 2.',
+  );
+  // The real plant is not lost with the roof it stood on.
+  await decorate(page);
+  await expect(button(page, offered('plant'))).toBeVisible();
+  await expect(page.getByText(/Sample/)).toHaveCount(0);
+  await done(page);
+  expect(sent.filter((s) => /open_roof|buy_item|save_home.*"p_room":"roof"/.test(s))).toEqual([]);
+  expect(unowned(sent, owned)).toEqual([]);
+});
+
+test('on a roof the keeper really has, only the real pieces are saved', async ({ page }) => {
+  const owned = ['home-plant'];
+  const extras: Extras = { owned, roof: ROOF_STARTER };
+  await keeper(page, true, extras);
+  const sent = sends(page);
+  await unlock(page);
+  await page.goto('/house#roof');
+  await expect(roofRoom(page)).toBeVisible();
+  // It is theirs: nothing marks it.
+  await expect(page.getByText(/\bSample\b/)).toHaveCount(0);
+  await decorate(page);
+  await place(page, 'bench', 5, 2);
+  await place(page, 'plant', 8, 2);
+  const saving = page.waitForRequest('**/rpc/save_home');
+  await done(page);
+  const body = (await saving).postDataJSON() as {
+    p_room: string;
+    p_layout: { pieces: { id: string }[] };
+  };
+  expect(body.p_room).toBe('roof');
+  expect(body.p_layout.pieces.map((p) => p.id)).toEqual(['home-plant']);
+  await page.reload();
+  await expect(thing(page, 'Bench')).toBeVisible();
+  expect(unowned(sent, owned)).toEqual([]);
+});
+
+// The new room (#1025). Its roof comes with #1027, so no sample roof here.
+const inScene = (page: Page, id: string) =>
+  page.locator(`.corner__scene image[data-piece="${id}"]`);
+const diamond = (page: Page, col: number, row: number) =>
+  page.locator(`[data-cell="${col},${row}"]`);
+const cornerPlace = async (page: Page, name: string, col: number, row: number) => {
+  await pickUp(page, name);
+  await diamond(page, col, row).click();
+  await isDown(page, name);
+};
+
+test('in the new room sample furniture is tried the same way, saves nothing, and goes too', async ({
+  page,
+  context,
+}) => {
+  const owned = ['home-chair'];
+  await keeper(page, true, { owned });
+  const sent = sends(page);
+  await unlock(page);
+  await page.goto('/house?view=corner');
+  await decorate(page);
+  await expect(button(page, offered('chair'))).toBeVisible();
+  for (const name of ['plant', 'bench', 'clock', 'kilim'])
+    await expect(tray(page).getByRole('button', { name: sampled(name) })).toBeVisible();
+  await cornerPlace(page, 'plant', 5, 7);
+  await cornerPlace(page, 'window seat', 5, 8);
+  await diamond(page, 5, 8).click();
+  await page.getByRole('button', { name: /^Turn the window seat\b/ }).click();
+  await expect(said(page)).toContainText('facing the wall');
+  await diamond(page, 5, 8).click();
+  await isDown(page, 'window seat');
+  await cornerPlace(page, 'bench', 9, 7);
+  await diamond(page, 9, 7).click();
+  await page.getByRole('button', { name: /^Store the bench\b/ }).click();
+  await expect(tray(page).getByRole('button', { name: sampled('bench') })).toBeVisible();
+  await cornerPlace(page, 'chair', 8, 6);
+  await done(page);
+  await expect(inScene(page, 'home-plant')).toBeVisible();
+
+  // The room kept on screen, in a tab left open.
+  await takeAwayElsewhere(context);
+  await expect(inScene(page, 'home-plant')).toHaveCount(0);
+  await expect(inScene(page, 'home-window-seat')).toHaveCount(0);
+
+  // And in the middle of Decorate, with one set out and one in hand.
+  await unlock(page);
+  await page.goto('/house?view=corner');
+  await decorate(page);
+  await cornerPlace(page, 'plant', 5, 7);
+  await cornerPlace(page, 'chair', 8, 6); // real
+  await pickUp(page, 'cushion');
+  await isHeld(page, 'cushion');
+  await takeAwayElsewhere(context);
+  await expect(inScene(page, 'home-plant')).toHaveCount(0);
+  await expect(inScene(page, 'home-chair')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Put it back' })).toHaveCount(0);
+  await expect(
+    tray(page).getByRole('button', { name: /^Pick up the (plant|cushion)\b/ }),
+  ).toHaveCount(0);
+  await expect(page.getByText(/Sample/)).toHaveCount(0);
+  await done(page);
+  await expect(inScene(page, 'home-chair')).toBeVisible();
+  await expect(inScene(page, 'home-cushion')).toHaveCount(0);
+  expect(sent.filter((s) => s.includes('save_home'))).toEqual([]);
+  expect(unowned(sent, owned)).toEqual([]);
+});
+
+test('an ordinary player who sets the flag by hand keeps their own room and roof offer', async ({
+  page,
+}) => {
+  await keeper(page, false, { gems: 2 });
+  await page.addInitScript(
+    (id) => localStorage.setItem(`waymark:samples:${id}`, '1'),
+    fakeSession().user.id,
+  );
+  const asked = page.waitForResponse('**/rest/v1/rpc/admin_listed');
+  await page.goto('/house');
+  await asked;
+  await page.getByRole('button', { name: 'The roof…' }).click();
+  await expect(page.getByRole('group', { name: 'Open the roof' })).toContainText(
+    'It opens for 15 gems, once; you have 2.',
+  );
+  await expect(page.getByRole('button', { name: /^Up to the roof\b/ })).toHaveCount(0);
+  for (const path of ['/house', '/house?view=corner']) {
+    await page.goto(path);
+    await decorate(page);
+    await expect(tray(page)).toContainText('Everything you own is in the room.');
+    await expect(page.getByText(/Sample/)).toHaveCount(0);
+  }
 });
