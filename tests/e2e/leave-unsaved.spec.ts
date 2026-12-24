@@ -207,7 +207,11 @@ for (const way of WAYS) {
     }) => {
       await page.setViewportSize({ width: 320, height: 568 });
       await arrive(page, way, fail);
+      // Pressed at the foot of the screen, what comes under it brings itself into sight. Before
+      // anything here scrolls; the click doesn't, as its button is in view.
+      await button(page, way.press).evaluate((b) => b.scrollIntoView({ block: 'end' }));
       await button(page, way.press).click();
+      await expect(button(page, way.anyway)).toBeInViewport({ ratio: 0.9 });
       await expect(announced(page, way)).toBeVisible();
       for (const text of [100, 200]) {
         // Twice the city's own 112.5%.
