@@ -845,54 +845,51 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       />
     ),
   });
-  // Your House, seen from the corner (#1015). If the records can't be read at all, the place
-  // screen below says so.
-  if (place === 'house' && (state.profile || !state.error)) {
-    const opening = (of: 'code' | 'answer') => (
-      <PlaceWait key={of} of={of} className="place__loading">
-        Opening the doors…
-      </PlaceWait>
-    );
+  // Your House, seen from the corner (#1015). Until the records are in, and if they can't be read
+  // at all, the place screen below stands: it has the heading and the way back.
+  if (place === 'house' && state.profile) {
     return (
       <>
         <PlaceBoundary key="house">
-          <Suspense fallback={opening('code')}>
-            {state.profile ? (
-              <GuideContext.Provider value={memory}>
-                <CornerHouse
-                  onSave={saveHome}
-                  notice={
-                    <>
-                      {state.error && (
-                        <p className="place__loading corner__failed" role="alert">
-                          Your records couldn’t be read. Check your connection. <Reload />
-                        </p>
-                      )}
-                      <QuietBoundary>
-                        <Suspense fallback={null}>
-                          <PlaceCard place="house" />
-                        </Suspense>
-                      </QuietBoundary>
-                    </>
-                  }
-                  gems={state.wallet?.gems ?? null}
-                  onOpenRoof={store ? openRoof : undefined}
-                  live={live}
-                  company={company}
-                  onLoad={readRoom}
-                  look={state.profile.avatar}
-                  panels={housePanels(state.profile)}
-                  owned={forRooms(state.profile)}
-                  samples={marksFor(state.profile)}
-                  onHeld={readHeld}
-                  onNotes={readNotes}
-                  onTrophies={player.loadAchievements}
-                  trophies={state.achievements?.achievements.some((a) => a.earnedAt !== null)}
-                />
-              </GuideContext.Provider>
-            ) : (
-              opening('answer')
-            )}
+          <Suspense
+            fallback={
+              <PlaceWait of="code" className="place__loading">
+                Opening the doors…
+              </PlaceWait>
+            }
+          >
+            <GuideContext.Provider value={memory}>
+              <CornerHouse
+                onSave={saveHome}
+                notice={
+                  <>
+                    {state.error && (
+                      <p className="place__loading corner__failed" role="alert">
+                        Your records couldn’t be read. Check your connection. <Reload />
+                      </p>
+                    )}
+                    <QuietBoundary>
+                      <Suspense fallback={null}>
+                        <PlaceCard place="house" />
+                      </Suspense>
+                    </QuietBoundary>
+                  </>
+                }
+                gems={state.wallet?.gems ?? null}
+                onOpenRoof={store ? openRoof : undefined}
+                live={live}
+                company={company}
+                onLoad={readRoom}
+                look={state.profile.avatar}
+                panels={housePanels(state.profile)}
+                owned={forRooms(state.profile)}
+                samples={marksFor(state.profile)}
+                onHeld={readHeld}
+                onNotes={readNotes}
+                onTrophies={player.loadAchievements}
+                trophies={state.achievements?.achievements.some((a) => a.earnedAt !== null)}
+              />
+            </GuideContext.Provider>
           </Suspense>
         </PlaceBoundary>
         {celebrations}
@@ -980,9 +977,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   <MarketBackdrop />
                 </Suspense>
               )}
-              {place === 'market' && !state.profile && !state.error && (
+              {(place === 'market' || place === 'house') && !state.profile && !state.error && (
                 <PlaceWait of="answer" className="place__loading" quiet>
-                  Setting out the wares…
+                  {place === 'market' ? 'Setting out the wares…' : 'Opening the doors…'}
                 </PlaceWait>
               )}
               {place === 'market' && state.profile && (

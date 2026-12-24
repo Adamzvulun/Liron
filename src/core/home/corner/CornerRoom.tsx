@@ -965,7 +965,9 @@ export function CornerRoom({
             {/* Nothing set out on a sample roof counts, so it takes the coziness line's place. */}
             {sampleRoof ? (
               <p className="room-cozy__line corner__sample">
-                Sample roof. It isn’t open yet: what you set out here stays on this device.
+                Sample roof. It isn’t open yet
+                {/* Heard only where the line would cover you; Decorate says it too. */}
+                <span className="corner__more">: what you set out here stays on this device</span>.
               </p>
             ) : (
               held !== null && <Cozy n={held} />
