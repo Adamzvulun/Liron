@@ -501,6 +501,8 @@ export function CornerRoom({
         layout={layout}
         owned={owned}
         elsewhere={elsewhere}
+        pictures={pictures}
+        picture={picture}
         onDone={decorated}
         onCancel={() => setDecorating(false)}
       />

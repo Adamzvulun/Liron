@@ -9,10 +9,12 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  type SVGProps,
 } from 'react';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { Panel } from '../../ui/Panel.tsx';
+import { Reload } from '../../ui/Reload.tsx';
 import { clamp, pieceAt as pieceOn, wallAt } from '../decorate.ts';
 import { isFloor, type Layout, type PieceDef, type Placed } from '../layout.ts';
 import type { Cell } from '../path.ts';
@@ -84,12 +86,17 @@ export function CornerDecorate({
   layout,
   owned,
   elsewhere,
+  pictures,
+  picture: load,
   onDone,
   onCancel,
 }: {
   layout: Layout;
   owned: readonly string[];
   elsewhere: readonly string[];
+  /** The walking room's: each picture's address, in or failed, and what to set on its image. */
+  pictures: Readonly<Record<string, boolean>>;
+  picture: (href: string) => SVGProps<SVGImageElement>;
   onDone: (layout: Layout) => void;
   onCancel: () => void;
 }) {
@@ -295,7 +302,10 @@ export function CornerDecorate({
   const tone = held?.at && d.refusal(held.at) ? 'no' : 'ok';
 
   const picture = ({ id, href, box: [x, y, width, height] }: Drawn) => (
-    <image key={id} data-piece={id} href={href} x={x} y={y} width={width} height={height} />
+    <image key={id} data-piece={id} {...load(href)} x={x} y={y} width={width} height={height} />
+  );
+  const lost = [scene.floor, scene.walls, ...drawn.map((p) => p.href)].some(
+    (href) => pictures[href] === false,
   );
 
   return (
@@ -330,8 +340,8 @@ export function CornerDecorate({
         >
           <div className="deco__plane" style={{ '--w': BOX_W, '--h': BOX_H } as CSSProperties}>
             <svg className="corner__scene" viewBox={ROOM_BOX.join(' ')} aria-hidden="true">
-              <image href={scene.floor} x={BOX_X} y={BOX_Y} width={BOX_W} height={BOX_H} />
-              <image href={scene.walls} x={BOX_X} y={BOX_Y} width={BOX_W} height={BOX_H} />
+              <image {...load(scene.floor)} x={BOX_X} y={BOX_Y} width={BOX_W} height={BOX_H} />
+              <image {...load(scene.walls)} x={BOX_X} y={BOX_Y} width={BOX_W} height={BOX_H} />
               <clipPath id="deco-floor">
                 <polygon points={FLOOR_OUTLINE} />
               </clipPath>
@@ -352,7 +362,9 @@ export function CornerDecorate({
                 />
               ))}
               <path
-                d={scene.standing.map((p) => p.shadow ?? '').join('')}
+                d={scene.standing
+                  .map((p) => (pictures[p.href] === false ? '' : (p.shadow ?? '')))
+                  .join('')}
                 clipPath="url(#deco-floor)"
                 fill="#2a1810"
                 fillOpacity={0.22}
@@ -431,6 +443,12 @@ export function CornerDecorate({
               Cancel
             </Button>
           </div>
+          {lost && (
+            <p className="deco__say" role="alert">
+              The room’s pictures couldn’t be loaded. Check your connection.{' '}
+              <Reload calm="Reloading clears this preview." />
+            </p>
+          )}
           <div className="deco__actions deco__actions--piece">
             {d.turnable && held && (
               <Button kind="plain" onClick={d.spin}>

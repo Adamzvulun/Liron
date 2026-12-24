@@ -1174,4 +1174,37 @@ test.describe('what the review found', () => {
       'Your room couldn’t be read, so this one is plain and can’t be decorated.',
     );
   });
+
+  const LOST =
+    'The room’s pictures couldn’t be loaded. Check your connection. Reloading clears this preview.';
+  for (const [what, file, owned, choose] of [
+    [
+      'a wallpaper',
+      'walls-zellige*',
+      ['wallpaper-zellige'],
+      (page: Page) => page.getByLabel('Wallpaper').selectOption({ label: 'Zellige tiles' }),
+    ],
+    [
+      'a piece from the tray',
+      'home-chair*',
+      [],
+      async (page: Page) => {
+        await button(page, 'Pick up the chair').click();
+        await page.keyboard.press('ArrowDown');
+      },
+    ],
+  ] as const) {
+    test(`${what} whose picture fails to load is hidden and said`, async ({ page }) => {
+      await page.route(`**/assets/${file}.avif`, (route) => route.abort());
+      await decorate(page, BARE, { owned: [...OWNED, ...owned] });
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await choose(page);
+      await expect(page.getByRole('alert')).toContainText(LOST);
+      await expect(page.getByRole('alert').getByRole('button', { name: 'Reload' })).toBeVisible();
+      await expect(scene(page).locator('image[visibility="hidden"]')).toHaveCount(1);
+      // Still decorating: nothing was thrown away, and Cancel is the way out.
+      await button(page, 'Cancel').click();
+      await expect(button(page, 'In this room')).toBeVisible();
+    });
+  }
 });
