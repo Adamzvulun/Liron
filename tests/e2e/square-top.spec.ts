@@ -479,15 +479,20 @@ for (const [width, height] of [
     expect(c.y).toBeGreaterThanOrEqual(0);
     expect(c.right).toBeLessThanOrEqual(width);
     expect(c.bottom).toBeLessThanOrEqual(height);
-    const hung = await card(page).evaluate((el) =>
-      [...el.querySelectorAll('p, button')]
-        .filter((e) => {
-          const [r, o] = [e.getBoundingClientRect(), el.getBoundingClientRect()];
-          return r.left < o.left || r.right > o.right || e.scrollWidth > e.clientWidth;
-        })
-        .map((e) => e.textContent),
-    );
-    expect(hung).toEqual([]);
+    const hung = () =>
+      card(page).evaluate((el) =>
+        [...el.querySelectorAll('p, button')]
+          .filter((e) => {
+            const [r, o] = [e.getBoundingClientRect(), el.getBoundingClientRect()];
+            return r.left < o.left || r.right > o.right || e.scrollWidth > e.clientWidth;
+          })
+          .map((e) => e.textContent),
+      );
+    // The meeting first, then an ordinary step.
+    expect(await hung()).toEqual([]);
+    await card(page).getByRole('button', { name: 'Show me around' }).click();
+    await says(page, /what to do next/);
+    expect(await hung()).toEqual([]);
     const next = card(page).getByRole('button', { name: 'Next' });
     await next.click();
     await says(page, /your level, your gold and gems/);

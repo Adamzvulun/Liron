@@ -283,6 +283,28 @@
   }
 }
 
+/* The meeting there too: the small face beside the name and the job, the buttons under the words. */
+@container (max-width: 309px) {
+  .city--pan .guide.guide--meet .guide__face {
+    grid-area: 1 / 1 / span 2;
+    width: 44px;
+    height: 44px;
+  }
+
+  .city--pan .guide--meet .guide__job {
+    grid-area: 2 / 2;
+  }
+
+  .city--pan .guide.guide--meet .guide__text {
+    grid-area: 3 / 1 / auto / -1;
+  }
+
+  .city--pan .guide.guide--meet .guide__buttons {
+    grid-area: 4 / 1 / auto / -1;
+    margin: 4px 0 0;
+  }
+}
+
 @keyframes guide-point {
   50% {
     outline-offset: 8px;

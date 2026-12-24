@@ -1550,55 +1550,77 @@ test.describe('Nour’s meeting card', () => {
     }
   });
 
-  test('with very large text the card stays on screen, and both buttons can be reached', async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== 'phone', 'phone sizes');
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.setViewportSize({ width: 320, height: 568 });
-    await newcomer(page);
-    await page.goto('/');
-    const card = nour(page);
-    await expect(card.getByRole('status')).toHaveText(MEET);
-    await page.addStyleTag({ content: ':root { font-size: 225% }' });
-    await page.evaluate(() => document.fonts.ready);
-    for (const [width, height] of [
-      [320, 568],
-      [390, 664],
-      [667, 320],
-    ] as const) {
-      const at = `at ${width}x${height}`;
-      await page.setViewportSize({ width, height });
-      const wrong = () =>
-        card.evaluate((c) => {
-          const bad: string[] = [];
-          const r = c.getBoundingClientRect();
-          if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5) bad.push('off screen');
-          if (r.bottom > innerHeight + 0.5) bad.push('off the bottom');
-          const scrolls = c.scrollHeight > c.clientHeight + 1;
-          if (scrolls && !['auto', 'scroll'].includes(getComputedStyle(c).overflowY))
-            bad.push('spills without scrolling');
-          if (c.scrollWidth > c.clientWidth + 1) bad.push('too wide');
-          for (const b of c.querySelectorAll('button')) {
-            b.scrollIntoView({ block: 'nearest' });
-            const box = b.getBoundingClientRect();
-            const hit = document.elementFromPoint(
-              box.left + box.width / 2,
-              box.top + box.height / 2,
-            );
-            if (!b.contains(hit)) bad.push(`${b.textContent} cannot be reached`);
-            if (b.scrollWidth > b.clientWidth) bad.push(`${b.textContent} spills`);
-          }
-          return bad;
-        });
-      await expect.poll(wrong, { message: at }).toEqual([]);
-      // By keyboard: from a button, the arrows bring the card's first words back.
-      await card.getByRole('button', { name: 'Show me around' }).focus();
-      for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowUp');
-      await expect.poll(() => card.evaluate((c) => c.scrollTop), { message: at }).toBe(0);
-      await page.screenshot({ path: `test-results/large-${width}x${height}.png` });
-    }
-  });
+  // Very large text, and windows smaller than the layout’s table counts (a phone zoomed in): the
+  // card may scroll, and everything on it can still be read and pressed.
+  for (const [what, css, sizes] of [
+    [
+      'with very large text',
+      ':root { font-size: 225% }',
+      [
+        [320, 568],
+        [390, 664],
+        [667, 320],
+      ],
+    ],
+    [
+      'on a very small window',
+      '',
+      [
+        [195, 332],
+        [280, 600],
+        [422, 195],
+      ],
+    ],
+  ] as const) {
+    test(`${what} the card stays on screen, and both buttons can be reached`, async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name !== 'phone', 'phone sizes');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: 320, height: 568 });
+      await newcomer(page);
+      await page.goto('/');
+      const card = nour(page);
+      await expect(card.getByRole('status')).toHaveText(MEET);
+      await page.addStyleTag({ content: css || '/* as it is */' });
+      await page.evaluate(() => document.fonts.ready);
+      for (const [width, height] of sizes) {
+        const at = `at ${width}x${height}`;
+        await page.setViewportSize({ width, height });
+        const wrong = () =>
+          card.evaluate((c) => {
+            const bad: string[] = [];
+            const r = c.getBoundingClientRect();
+            if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5) bad.push('off screen');
+            if (document.documentElement.scrollWidth > innerWidth) bad.push('the page is too wide');
+            if (r.bottom > innerHeight + 0.5) bad.push('off the bottom');
+            const scrolls = c.scrollHeight > c.clientHeight + 1;
+            if (scrolls && !['auto', 'scroll'].includes(getComputedStyle(c).overflowY))
+              bad.push('spills without scrolling');
+            if (c.scrollWidth > c.clientWidth + 1) bad.push('too wide');
+            for (const b of c.querySelectorAll('button')) {
+              b.scrollIntoView({ block: 'nearest' });
+              const box = b.getBoundingClientRect();
+              const hit = document.elementFromPoint(
+                box.left + box.width / 2,
+                box.top + box.height / 2,
+              );
+              if (!b.contains(hit)) bad.push(`${b.textContent} cannot be reached`);
+              if (b.scrollWidth > b.clientWidth) bad.push(`${b.textContent} spills`);
+              if (box.left < r.left - 0.5 || box.right > r.right + 0.5)
+                bad.push(`${b.textContent} sticks out of the card`);
+            }
+            return bad;
+          });
+        await expect.poll(wrong, { message: at }).toEqual([]);
+        // By keyboard: from a button, the arrows bring the card's first words back.
+        await card.getByRole('button', { name: 'Show me around' }).focus();
+        for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowUp');
+        await expect.poll(() => card.evaluate((c) => c.scrollTop), { message: at }).toBe(0);
+        await page.screenshot({ path: `test-results/small-${width}x${height}.png` });
+      }
+    });
+  }
 
   test('the upright view stands where Nour can be seen, wherever it was left', async ({
     page,
