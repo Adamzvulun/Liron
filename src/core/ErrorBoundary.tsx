@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { WaymarkPost } from './auth/Scenes.tsx';
 import { reportError } from './errorReport.ts';
+import { PlacePicture } from './places/PlacePicture.tsx';
 import { Reload } from './ui/Reload.tsx';
 import { reloadIfStale } from './staleTab.ts';
 
@@ -32,11 +32,11 @@ export class ErrorBoundary extends Component<
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <main className="place-screen" data-ground="cobble" role="alert">
-        <h1 className="place-screen__title" tabIndex={-1}>
+      <main className="place-screen behind-window" data-ground="cobble" role="alert">
+        <PlacePicture place="gate" />
+        <h1 className="place-screen__title wood-board" tabIndex={-1}>
           Something went wrong on this screen
         </h1>
-        <WaymarkPost lit={false} />
         <p className="place-screen__soon wood-board">
           <Reload
             home

@@ -145,6 +145,8 @@ export function InnChat({ api }: { api: SubjectApi }) {
   const [shown, setShown] = useState<ReadonlySet<number>>(new Set());
   /** The Coach after a chat (ADR 0007): not asked, asking, the tips, or no answer. */
   const [coach, setCoach] = useState<'idle' | 'asking' | 'failed' | CoachTip[]>('idle');
+  /** Whether the Coach's tips are saved: only then does it say so. */
+  const [kept, setKept] = useState(false);
   /** Review items due now (only the Coach's `tip:` ones matter here). */
   const [due, setDue] = useState<readonly { itemId: string }[]>([]);
   /** Our glosses of the deck words, to show under a regular's line (built here, never sent). */
@@ -372,6 +374,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
   };
   const askCoach = () => {
     setCoach('asking');
+    setKept(false);
     api.partner({ kind: 'inn-coach', turns: s.turns }).then(
       (reply) => {
         // An answer about a chat you've moved on from is dropped.
@@ -390,7 +393,10 @@ export function InnChat({ api }: { api: SubjectApi }) {
             reviews: fresh.map((t) => ({ itemId: t.id, grade: 'good' as const })),
           })
           .then(
-            () => setSaveFailed(false),
+            () => {
+              setSaveFailed(false);
+              if (open.current === s.started) setKept(true);
+            },
             () => setSaveFailed(true),
           );
       },
@@ -476,7 +482,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
                     ))}
                   </ol>
                 )}
-                {coach.length > 0 && (
+                {coach.length > 0 && kept && (
                   <p className="arabic__note">
                     Kept for practice: they’ll come back at this table.
                   </p>
