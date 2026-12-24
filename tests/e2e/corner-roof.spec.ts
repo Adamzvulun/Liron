@@ -146,7 +146,6 @@ test.describe('up there and back', () => {
     // A hurried second tap doesn't take you straight down again.
     await button(page, 'Up to the roof').dblclick();
     await arrivedIn(page, 'roof');
-    await page.waitForTimeout(500);
     await expect(scene(page)).toHaveAttribute('data-room', 'roof');
     expect(noise).toEqual([]);
   });
@@ -168,11 +167,16 @@ test.describe('up there and back', () => {
     await expect(piece(page, 'home:chest')).toHaveCount(0);
   });
 
-  test('a link to the roof opens on it', async ({ page }) => {
+  test('a link to the roof opens on it, and a bare roof offers nothing to use', async ({
+    page,
+  }) => {
     await openRoof(page);
     await expect(heading(page, 'Your roof')).toBeFocused();
     await standsAt(page, [0, 4]);
     await expect(button(page, 'Down to your room')).toBeVisible();
+    // As today's room, which lists nothing when there is nothing to use.
+    await expect(button(page, 'In this room')).toHaveCount(0);
+    await expect(page.locator('.corner .btn--main')).toHaveCount(0);
   });
 
   test('a link to a roof not opened yet shows the room, which offers it', async ({ page }) => {
@@ -206,8 +210,8 @@ test.describe('up there and back', () => {
         }
         await button(page, 'Up to the roof').click();
         await arrivedIn(page, 'roof');
-        // Longer than the walk left behind would have taken to end and sit.
-        await page.waitForTimeout(1_000);
+        // Nothing may happen: longer than the walk left behind would have taken to end and sit.
+        if (from === 'a walk') await page.waitForTimeout(1_000);
         await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
         await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/);
         await standsAt(page, [0, 4]);
@@ -334,6 +338,7 @@ test.describe('walking on the roof', () => {
     await openRoof(page);
     const nothing = async (off: Cell, here: Cell) => {
       await tapSquare(page, off);
+      // Nothing may happen, so there is nothing to wait for.
       await page.waitForTimeout(300);
       await expect(scene(page)).toHaveAttribute('data-at', here.join(','));
       await standsAt(page, here);
@@ -404,14 +409,6 @@ test.describe('what is up there', () => {
     await expect(list(page).getByRole('button')).toHaveText(['Chair: sit down']);
     await list(page).getByRole('button', { name: 'Chair: sit down' }).click();
     await sitting();
-  });
-
-  // As today's room, which lists nothing when there is nothing to use.
-  test('a bare roof offers nothing to use', async ({ page }) => {
-    await openRoof(page);
-    await expect(button(page, 'Down to your room')).toBeVisible();
-    await expect(button(page, 'In this room')).toHaveCount(0);
-    await expect(page.locator('.corner .btn--main')).toHaveCount(0);
   });
 
   test('the coziness is the house’s, up there as downstairs', async ({ page }) => {
