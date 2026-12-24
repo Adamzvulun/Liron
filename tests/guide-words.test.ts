@@ -24,7 +24,7 @@ async function page(): Promise<string> {
     '',
     ...WELCOME.lines.map((l, n) => `${n + 1}. ${l.text}`),
     '',
-    `Buttons: ${WELCOME.next} · ${WELCOME.done} · ${WELCOME.skip}`,
+    `Buttons: ${WELCOME.begin} · ${WELCOME.next} · ${WELCOME.done} · ${WELCOME.skip}`,
     '',
     '## Introductions, one at a time (§3.3)',
     '',

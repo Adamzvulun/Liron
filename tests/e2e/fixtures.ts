@@ -83,6 +83,12 @@ export const test = base.extend<{ noCrashes: undefined; hangWatch: undefined }>(
 
 export { expect };
 
+/** A press on a button of Nour’s welcome, and the pause in which a second press does nothing. */
+export async function press(button: import('@playwright/test').Locator) {
+  await button.click();
+  await button.page().waitForTimeout(600);
+}
+
 /**
  * Plays out a `?run=short` Recognition round (10 s of the page's own timers) without sitting
  * through it. `page.clock.install()` comes before the page is opened.
