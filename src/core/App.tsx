@@ -53,7 +53,7 @@ import { SETTINGS_PATH } from './player/path.ts';
 import { KeeperSheet } from './admin/KeeperSheet.tsx';
 import { useAdminListed } from './admin/keeper.ts';
 import { GUIDEBOOK_PATH, GuideContext } from './guide/context.ts';
-import { cardSide, isForRoom, isInside, nextIntroduction } from './guide/introductions.ts';
+import { isForRoom, isInside, nextIntroduction } from './guide/introductions.ts';
 import { GUIDE_IDS, guideSeen } from './guide/seen.ts';
 import { useSpokenThisVisit, whoSpeaks } from './guide/voice.ts';
 import { localDay } from './road/road.ts';
@@ -169,8 +169,9 @@ const factsOf = (client: NonNullable<typeof supabase>) =>
 const roadFacts = supabase ? factsOf(supabase) : undefined;
 /** The keeper's sample friends (#1216): each source is wrapped; for everyone else it's unchanged. */
 const samples = samplesFor(supabase);
-/** The player reads through it too, for the keeper's sample gear and titles. */
-const player: Player | null = store ? createPlayer(sampleStore(store, samples.on)) : null;
+/** The player's own records, with the keeper's samples when they are on (#1216, #1249). */
+const mine = store ? sampleStore(store, samples.on) : null;
+const player: Player | null = mine ? createPlayer(mine) : null;
 /** Friends (task 3.1): through the database's Fellowship functions only. */
 const fellowship = supabase ? samples.fellowship(supabaseFellowship(supabase)) : null;
 /** Settings' sharing switch (task 3.3). */
@@ -210,11 +211,17 @@ const readGifts = together ? () => together.gifts() : undefined;
  * Your House's saved rooms; null, as for a player who never decorated (and a roof never opened),
  * without a store.
  */
-const readHome = (where: RoomId) => store?.home(where) ?? Promise.resolve(null);
+const readHome = (where: RoomId) => mine?.home(where) ?? Promise.resolve(null);
 const readHeld = () => store?.homeHeld() ?? Promise.resolve([]);
+/** What may be placed in a room: what is owned, and the keeper's samples when they are on. */
+const forRooms = ({ owned, sample }: { owned: string[]; sample?: { home: string[] } }) =>
+  sample ? [...owned, ...sample.home] : owned;
+/** Which of those are samples, to mark: one a chest has since given is owned. */
+const marksFor = ({ owned, sample }: { owned: string[]; sample?: { home: string[] } }) =>
+  sample?.home.filter((id) => !owned.includes(id));
 const readNotes = fellowship ? () => fellowship.notes() : undefined;
 const saveHome = (layout: Layout, where: RoomId) =>
-  store ? store.saveHome(layout, where) : Promise.reject(new Error('not signed in'));
+  mine ? mine.saveHome(layout, where) : Promise.reject(new Error('not signed in'));
 
 const sharing = fellowship
   ? {
@@ -468,6 +475,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       live = false;
     };
   }, [path]);
+  // A new reader when the samples are switched, so a room left open is read again (#1249).
+  const sampled = !!state.profile?.sample;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `sampled` only asks for a new read
+  const readRoom = useCallback((where: RoomId) => readHome(where), [sampled]);
   // Both at once (#137): the player keeps the contracts' purse, which is never older. Again when
   // you come back to the tab on a new day, so the top bar doesn't show yesterday's goal and
   // contracts after midnight (review, 2026-11-15).
@@ -846,10 +857,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   onOpenRoof={store ? openRoof : undefined}
                   live={live}
                   company={company}
-                  onLoad={readHome}
+                  onLoad={readRoom}
                   look={state.profile.avatar}
                   panels={housePanels(state.profile)}
-                  owned={state.profile.owned}
+                  owned={forRooms(state.profile)}
+                  samples={marksFor(state.profile)}
                   onHeld={readHeld}
                   onNotes={readNotes}
                   onTrophies={player.loadAchievements}
@@ -918,7 +930,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   <QuestTracker
                     today={state.today}
                     subjects={subjects}
-                    compass={compass}
+                    compass={read === null ? undefined : compass}
                     contracts={state.contracts}
                     full
                   />
@@ -988,14 +1000,15 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   }
                 >
                   <HouseRoom
-                    onLoad={readHome}
+                    onLoad={readRoom}
                     onSave={saveHome}
                     onHeld={readHeld}
                     gems={state.wallet?.gems ?? null}
                     onOpenRoof={store ? openRoof : undefined}
                     live={live}
                     company={company}
-                    owned={state.profile.owned}
+                    owned={forRooms(state.profile)}
+                    samples={marksFor(state.profile)}
                     look={state.profile.avatar}
                     panels={housePanels(state.profile)}
                   />
@@ -1087,6 +1100,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       event={event}
       friends={friends}
       fresh={intro?.spot}
+      speaking={voice === 'guide' && !welcomeDue && asked !== 'welcome' ? intro?.spot : undefined}
       next={nextBuilding(compass, subjects)}
       onNour={
         seen
@@ -1123,8 +1137,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           state={state}
           onGoalChange={player.setDailyGoal}
         />
-        <Announcement client={supabase ?? null} />
       </div>
+      {/* Beside the top, not in it: it lies over the square and moves nothing (#1130). */}
+      <Announcement client={supabase ?? null} />
       {voice === 'guide' && (
         <QuietBoundary>
           <Suspense fallback={null}>
@@ -1140,7 +1155,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
               intro && (
                 <Introduce
                   id={intro.id}
-                  side={cardSide(intro.spot)}
                   onDone={() => {
                     setHushed(true);
                     setAsked(null);

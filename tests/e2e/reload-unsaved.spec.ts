@@ -265,8 +265,8 @@ test('on the square at 320 px with 200% text, a warning for two halls leaves the
   const dock = page.locator('.city__dockitem');
   for (const button of [
     reload(page),
-    dock.filter({ hasText: /Signal/ }),
-    dock.filter({ hasText: /Caravan/ }),
+    dock.filter({ hasText: 'Tower' }),
+    dock.filter({ hasText: 'Khan' }),
   ]) {
     // Looked at first: a trial click would scroll a hidden box to reach it.
     await expect(button).toBeInViewport({ ratio: 1 });

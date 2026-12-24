@@ -1,6 +1,7 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { KEEPER_ID, signedIn } from './fake-supabase.ts';
+import { go, playLesson } from './play-lesson.ts';
 import { ADAM, besideKeeperInHall, held as heldOnDevice } from './two-accounts.ts';
 
 // A round that didn't reach the database is kept only while the page is open: signing out and
@@ -78,13 +79,6 @@ const WAYS: Way[] = [
 
 const rpc = '**/rest/v1/rpc/save_session';
 
-/** Changes screen as the app does, without loading the page again. */
-const go = (page: Page, path: string) =>
-  page.evaluate((to) => {
-    history.pushState(null, '', to);
-    dispatchEvent(new PopStateEvent('popstate'));
-  }, path);
-
 /** Whether this is still the page that was marked: a reload makes a new one. */
 const stayed = (page: Page) => page.evaluate(() => 'stayed' in window).catch(() => null);
 
@@ -95,29 +89,6 @@ async function playShortRound(page: Page) {
   const sent = page.waitForRequest(rpc, { timeout: 20_000 });
   for (const c of 'KMKMKK')
     await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
-  await sent;
-}
-
-/**
- * A lesson at the scribe's table, to its end; returns once its save is on its way. The first one
- * meets lesson 1's eight letters and marks; a later one builds on what that one couldn't save.
- */
-async function playLesson(page: Page) {
-  await go(page, '/caravanserai?open=lesson');
-  const next = button(page, 'Next');
-  const practice = button(page, 'Practice');
-  await expect(next.or(practice)).toBeVisible();
-  if (await next.isVisible()) {
-    for (let i = 0; i < 7; i++) await next.click();
-    await button(page, 'Start practice').click();
-  } else await practice.click();
-  const sent = page.waitForRequest(rpc, { timeout: 20_000 });
-  const done = page.getByText('Session done');
-  const choice = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
-  while (!(await done.isVisible())) {
-    await choice.click();
-    await next.click();
-  }
   await sent;
 }
 

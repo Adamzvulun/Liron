@@ -7,6 +7,7 @@ import {
   type CSSProperties,
   type MouseEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { AVATAR_BOX } from '../avatar/paint.ts';
@@ -30,11 +31,14 @@ import {
   PLACE_PATHS,
   PLAQUES,
   SIGN_SPOTS,
+  UPRIGHT_SIGN_SPOTS,
   nameScale,
   residentsOf,
   signScale,
   SQUARE,
   STAGE,
+  STOP_OF,
+  STOPS,
   type PlaceId,
 } from './layout.ts';
 import { useStage } from './useStage.ts';
@@ -47,23 +51,14 @@ import { fetchPicturesAhead, fileUrl } from '../places/pictures.ts';
 import { SquareLife } from './SquareLife.tsx';
 import './city.css';
 
-/** Short names for the phone's dock, where space is tight. */
-const DOCK_LABELS: Partial<Record<PlaceId, string>> = { board: 'Quests', house: 'House' };
-
-// "Caravanserai" may break after "Caravan" on a narrow phone, as "Signal Tower" breaks at its
-// space. The link keeps its whole name for screen readers (Chrome reads the break as a gap).
-const DOCK_BREAKS: Partial<Record<PlaceId, ReactNode>> = {
-  caravanserai: (
-    <>
-      Caravan
-      <wbr />
-      serai
-    </>
-  ),
+/** The dock: the word under each picture, and the name read out, which begins with it. */
+const DOCK_NAMES: Record<PlaceId, readonly [word: string, rest: string]> = {
+  tower: ['Tower', ', the Signal Tower'],
+  caravanserai: ['Khan', ', the Caravanserai'],
+  board: ['Quests', ', the Notice Board'],
+  house: ['House', ', your house'],
+  market: ['Market', ''],
 };
-
-/** Where the view starts when it pans on a phone: the compass in the middle of the square. */
-const START_X = AVATAR_SPOT.x;
 
 /** The new mark: a small lit lamp with "New", on the place Nour is introducing. */
 function NewMark() {
@@ -76,6 +71,77 @@ function NewMark() {
 
 type Point = readonly number[];
 const points = (ring: readonly Point[]) => ring.map((p) => p.join(',')).join(' ');
+
+/**
+ * The upright view's three stops: it opens in the middle, or at the place Nour is introducing
+ * unless the player has already dragged. CSS snaps a drag; with reduced motion a
+ * script jumps there instead, since a snap glides.
+ */
+function useStops(
+  ref: RefObject<HTMLDivElement | null>,
+  centerRef: RefObject<number>,
+  pan: boolean,
+  scale: number,
+  fresh: Spot | undefined,
+) {
+  const dragged = useRef(false);
+  const jumps = useMedia('(prefers-reduced-motion: reduce)');
+  useLayoutEffect(() => {
+    const view = ref.current;
+    if (!view || !pan || !fresh || dragged.current) return;
+    centerRef.current = STOP_OF[fresh];
+    view.scrollLeft = centerRef.current * scale - view.clientWidth / 2;
+  }, [ref, centerRef, pan, scale, fresh]);
+  useEffect(() => {
+    const view = ref.current;
+    if (!view || !pan) return;
+    let touched = false;
+    let held = false;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    // Once the finger is up and the view is still.
+    const settle = () => {
+      clearTimeout(wait);
+      if (!jumps || !touched || held) return;
+      wait = setTimeout(() => {
+        touched = false;
+        const half = view.clientWidth / 2;
+        const last = view.scrollWidth - view.clientWidth;
+        const to = Object.values(STOPS)
+          .map((stop) => Math.min(Math.max(stop * scale - half, 0), last))
+          .sort((a, b) => Math.abs(a - view.scrollLeft) - Math.abs(b - view.scrollLeft))[0];
+        // The same reach as CSS proximity: further off, the view stays where it was left.
+        if (to !== undefined && Math.abs(to - view.scrollLeft) < half / 1.5) view.scrollLeft = to;
+      }, 120);
+    };
+    const down = () => {
+      held = true;
+      clearTimeout(wait);
+    };
+    const move = () => {
+      touched = dragged.current = true;
+    };
+    const up = () => {
+      held = false;
+      settle();
+    };
+    const wheel = () => {
+      dragged.current = true;
+    };
+    const on = [
+      ['touchstart', down],
+      ['touchmove', move],
+      ['touchend', up],
+      ['touchcancel', up],
+      ['scroll', settle],
+      ['wheel', wheel],
+    ] as const;
+    on.forEach(([type, fn]) => view.addEventListener(type, fn, { passive: true }));
+    return () => {
+      clearTimeout(wait);
+      on.forEach(([type, fn]) => view.removeEventListener(type, fn));
+    };
+  }, [ref, pan, scale, jumps]);
+}
 
 /** The box around a place's outline, in stage pixels: what its link covers. */
 function boxOf(id: Spot) {
@@ -162,6 +228,7 @@ export function City({
   event = null,
   friends = [],
   fresh,
+  speaking,
   next,
   onNour,
 }: {
@@ -179,6 +246,8 @@ export function City({
   friends?: readonly { id: string; name: string; look: Look }[];
   /** The place Nour is introducing, which wears the new mark (the-guide.md §3.3, #410). */
   fresh?: Spot | undefined;
+  /** The place Nour is speaking of right now: the upright view moves to it. */
+  speaking?: Spot | undefined;
   /** The hall the next step is in, whose sign is gold. */
   next?: PlaceId | undefined;
   /** Tapping Nour, who stands by the compass (the-guide.md §2, #406); no Nour without it. */
@@ -205,8 +274,14 @@ export function City({
   useEffect(() => () => clearTimeout(walking.current), []);
   // The window picks the layout: the phone's bar and dock change the view's own height. The root
   // element's box, unlike innerHeight, holds while a phone's address bar or keyboard comes and goes.
-  const [ref, { scale, x, y, pan }] = useStage(START_X, stageFit, document.documentElement);
+  const [ref, { scale, x, y, pan }, center] = useStage(
+    STOPS.middle,
+    stageFit,
+    document.documentElement,
+  );
   const short = useMedia(SHORT) && !pan;
+  const narrow = useMedia('(max-width: 899px)');
+  useStops(ref, center, pan, scale, speaking);
   const seats = pan ? FRIEND_SPOTS : short ? SHORT_FRIEND_SPOTS : WIDE_FRIEND_SPOTS;
   // Turning the phone takes four friends off the square: focus on one of them goes to the heading.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -241,7 +316,7 @@ export function City({
       signs.forEach((sign) => sign.removeAttribute('data-cut'));
     };
   }, [pan, ref]);
-  const signs = SIGN_SPOTS[pan || short ? 'small' : 'wide'];
+  const signs = pan ? UPRIGHT_SIGN_SPOTS : SIGN_SPOTS[short ? 'small' : 'wide'];
   const k = signScale(scale);
   const residents = residentsOf(subjects);
   // The pointer over a place's way in, a press or the keyboard's focus: its rooms are wanted now.
@@ -255,7 +330,7 @@ export function City({
     <main
       ref={city}
       // Past twice its size a sign is its badge alone (half a phone's screen).
-      className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}${k > 2 ? ' city--tiny' : ''}`}
+      className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}${k > 2 ? ' city--tiny' : ''}${pan || short || narrow ? ' city--slim' : ''}`}
     >
       {/* Focusable for a dialog that closes with nowhere to go back to (useDialogFocus). */}
       <h1 ref={heading} className="visually-hidden" tabIndex={-1}>
@@ -266,7 +341,11 @@ export function City({
           <div
             className="city__sizer"
             style={{ width: STAGE.width * scale, height: STAGE.height * scale }}
-          />
+          >
+            {Object.values(STOPS).map((stop) => (
+              <span key={stop} className="city__stop" style={{ left: stop * scale }} />
+            ))}
+          </div>
         )}
         <div
           className="city__stage"
@@ -298,13 +377,21 @@ export function City({
             const box = boxOf(id);
             const resident = id === 'arena' ? undefined : residents.get(id);
             const name = resident?.place ?? (id === 'arena' ? 'The Arena' : PLAQUES[id].title);
+            const ahead = id === 'arena' ? undefined : headingTo(id);
             return (
               <Link
                 key={id}
-                {...(id !== 'arena' && headingTo(id))}
+                {...ahead}
                 href={id === 'arena' ? '/arena' : PLACE_PATHS[id]}
                 onClick={id === 'arena' ? undefined : walkTo(id, PLACE_PATHS[id])}
                 className={`city__place city__place--${id}`}
+                // Upright, a keyboard brings the sign into the view: the outline alone may leave it cut.
+                onFocus={(e) => {
+                  ahead?.onFocus();
+                  if (!pan || !e.currentTarget.matches(':focus-visible')) return;
+                  const plaque = e.currentTarget.querySelector('.city__plaque');
+                  plaque?.scrollIntoView({ inline: 'center', block: 'nearest' });
+                }}
                 // Named here too: an upright phone hides a cut sign, words and all.
                 aria-label={`${id === 'arena' ? name : `${name}: ${resident?.tagline ?? PLACE_LABELS[id]}`}${fresh === id ? ', new' : ''}`}
                 style={box}
@@ -419,21 +506,31 @@ export function City({
       </div>
       {pan && (
         <nav className="city__dock" aria-label="Places">
-          {DOCK.map((id) => (
-            <Link
-              key={id}
-              {...headingTo(id)}
-              href={PLACE_PATHS[id]}
-              className="city__dockitem"
-              style={{ borderTopColor: residents.get(id)?.guildColor }}
-              aria-label={
-                DOCK_BREAKS[id] ? `${PLAQUES[id].title}${fresh === id ? ', new' : ''}` : undefined
-              }
-            >
-              {DOCK_BREAKS[id] ?? DOCK_LABELS[id] ?? residents.get(id)?.place ?? PLAQUES[id].title}
-              {fresh === id && <NewMark />}
-            </Link>
-          ))}
+          {DOCK.map((id) => {
+            const [word, rest] = DOCK_NAMES[id];
+            return (
+              <Link
+                key={id}
+                href={PLACE_PATHS[id]}
+                {...headingTo(id)}
+                className={`city__dockitem city__dockitem--${id}`}
+                aria-label={`${word}${rest}${fresh === id ? ', new' : ''}`}
+              >
+                <span className="city__badge">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    fillRule="evenodd"
+                    aria-hidden="true"
+                  >
+                    <path d={PLACE_ICONS[id]} />
+                  </svg>
+                </span>
+                {word}
+                {fresh === id && <NewMark />}
+              </Link>
+            );
+          })}
         </nav>
       )}
       <div className="city__overlay">{children}</div>

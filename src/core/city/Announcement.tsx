@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Db } from '../auth/db.ts';
 import { Button } from '../ui/Button.tsx';
 import { loadAnnouncement, type Message } from './loadAnnouncement.ts';
@@ -21,14 +21,57 @@ export function AnnouncementCard({
   message: Message | null;
   onClose: () => void;
 }) {
-  if (!message) return null;
+  // Two lines (sideways three); a longer message has More, which opens it in full.
+  const text = useRef<HTMLParagraphElement>(null);
+  const [long, setLong] = useState(false);
+  const [open, setOpen] = useState(false);
+  /** When More was pressed, on the clock of an event’s `timeStamp`. */
+  const openedAt = useRef(-Infinity);
+  useLayoutEffect(() => {
+    const el = text.current;
+    if (!el || open) return;
+    const fit = () => setLong(el.scrollHeight > el.clientHeight + 1);
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    // A turned phone, larger text, a font arriving late, or Nour's card gone.
+    const watch = new ResizeObserver(() => requestAnimationFrame(fit));
+    watch.observe(el);
+    void document.fonts.ready.then(fit);
+    return () => watch.disconnect();
+  }, [message, open]);
+  const more = long && !open;
+  // The status region stands, empty, before its words: one born with them is often not read out.
   return (
-    <aside className="announce wood-board" aria-label="A message from Waymark">
-      <p className="announce__text">{message.text}</p>
-      <Button kind="plain" onClick={onClose}>
-        Close
-        <span className="visually-hidden"> message</span>
-      </Button>
+    <aside
+      className={
+        message ? `announce wood-board${open ? ' announce--open' : ''}` : 'visually-hidden'
+      }
+      {...(message ? { 'aria-label': 'A message from Waymark' } : { role: 'none' })}
+    >
+      <p ref={text} className="announce__text" role="status">
+        {message?.text}
+      </p>
+      {message && (
+        // Its own ground: opened, it stays put while the words pass under it.
+        <div className="announce__act">
+          <Button
+            kind="plain"
+            aria-expanded={long ? open : undefined}
+            // A double press meant for More must not close the message unread (as Panel’s
+            // `settle`). Nor does a held Enter, which repeats past that.
+            onKeyDown={(e) => e.repeat && e.key === 'Enter' && e.preventDefault()}
+            onClick={(e) => {
+              if (more) {
+                openedAt.current = e.timeStamp;
+                setOpen(true);
+              } else if (e.timeStamp - openedAt.current >= 400) onClose();
+            }}
+          >
+            {more ? 'More' : 'Close'}
+            <span className="visually-hidden"> message</span>
+          </Button>
+        </div>
+      )}
     </aside>
   );
 }

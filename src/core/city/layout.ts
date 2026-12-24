@@ -51,7 +51,7 @@ const shared = {
   tower: { x: 808, y: 648, mid: 0, foot: 0 },
   caravanserai: { x: 808, y: 650, mid: 182, foot: 0 },
 };
-/** `wide` for a computer; `small` for a phone, held upright or sideways. */
+/** `wide` for a computer; `small` for a phone held sideways. */
 export const SIGN_SPOTS: Record<'wide' | 'small', Record<PlaceId | 'arena', SignSpot>> = {
   wide: {
     ...shared,
@@ -65,6 +65,13 @@ export const SIGN_SPOTS: Record<'wide' | 'small', Record<PlaceId | 'arena', Sign
     board: { x: 558, y: 806, mid: 0, foot: 0 },
     market: { x: 1490, y: 960, mid: 52, foot: 32 },
   },
+};
+/** Upright: the small set, with the Tower and the House close enough that both are whole at the
+ * west stop (rule 7). Sideways the House stays put: further right it meets the next step's bar. */
+export const UPRIGHT_SIGN_SPOTS: (typeof SIGN_SPOTS)['small'] = {
+  ...SIGN_SPOTS.small,
+  tower: { x: 796, y: 648, mid: 0, foot: 0 },
+  house: { x: 478, y: 965, mid: -73, foot: 0 },
 };
 
 /** A sign is drawn at the approved size (name 27) and grows only to keep its name at 14 px. */
@@ -100,6 +107,18 @@ export const PLACE_PATHS: Record<PlaceId, string> = {
 };
 
 const stands = ([x = 0, feetY = 0]: readonly number[]) => ({ x, feetY });
+
+/** Where an upright view settles (square-layout.md, rule 7): the stage x in its middle. */
+export const STOPS = { west: 602, middle: 970, east: 1600 } as const;
+/** The stop that shows a place whole, for when Nour speaks of it. */
+export const STOP_OF = {
+  arena: STOPS.west,
+  board: STOPS.west,
+  house: STOPS.west,
+  tower: STOPS.middle,
+  caravanserai: STOPS.middle,
+  market: STOPS.east,
+} as const;
 
 /** Where the player's avatar stands: on the compass. The scale sizes today's figures to the
  * picture, about 165 stage pixels tall. */

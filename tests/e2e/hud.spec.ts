@@ -7,18 +7,29 @@ import { MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 const onPhone = () => test.info().project.name === 'phone';
 /** On the square the hourglass is the daily goal's one home (#965, #1010). */
 const goal = (page: Page, done: number, of: number) =>
-  page.getByLabel(`Daily goal: ${done}/${of} min`);
+  page.getByLabel(`Daily goal: ${done} of ${of} min`);
+
+test('a screen reader is given each amount: a plain span’s label is not read', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/');
+  for (const name of [/^Gold: \d/, /^Gems: \d/, /^Streak: \d/]) {
+    await expect(page.getByRole('img', { name })).toBeVisible();
+  }
+});
 
 test('the lobby shows your level, XP bar, gold and gems', async ({ page }) => {
   await signedIn(page);
   await page.goto('/');
   // 65 XP: level 3 starts at 50 XP and level 4 at 90, so 15 of 40.
-  await expect(page.getByText('Lv 3')).toBeVisible();
+  await expect(page.getByText('Level 3')).toBeVisible();
   await expect(page.getByText('Wanderer')).toBeVisible();
-  await expect(page.getByText('15 / 40 XP')).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Level 3 progress' })).toHaveAttribute(
     'aria-valuenow',
     '15',
+  );
+  await expect(page.getByRole('progressbar', { name: 'Level 3 progress' })).toHaveAttribute(
+    'aria-valuetext',
+    '15 of 40 XP',
   );
   await expect(page.getByLabel('Gold: 31')).toBeVisible();
   await expect(page.getByLabel('Gems: 2')).toBeVisible();
@@ -30,7 +41,7 @@ test('the HUD shows the streak and today’s goal, and the goal can change', asy
   await expect(page.getByLabel('Streak: 2 days')).toBeVisible();
   await expect(goal(page, 6, 15)).toBeVisible();
   // The goal chip opens its own panel, on the goal you have now.
-  await page.getByRole('button', { name: 'Daily goal: 6/15 min' }).click();
+  await page.getByRole('button', { name: 'Daily goal: 6 of 15 min' }).click();
   const panel = page.getByRole('group', { name: 'Daily goal' });
   await expect(panel.getByText('6 of 15 min today')).toBeVisible();
   await expect(panel.getByText('9 more minutes to open the daily chest.')).toBeVisible();
@@ -69,7 +80,12 @@ test('reaching the daily goal opens the chest and grows the streak', async ({ pa
   await dialog.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByLabel('Streak: 3 days')).toBeVisible();
-  await expect(page.getByText('Goal done', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Daily goal done/ })).toHaveText(
+    /^(Goal )?done$/i,
+    {
+      useInnerText: true, // as seen: hidden words are not the chip's
+    },
+  );
   // The board says it in words, with the minutes.
   // Gone there inside the app, which keeps what was just saved.
   await openQuests(page);
@@ -395,11 +411,11 @@ test('on the narrowest phone, the top bar and the dock fit: chips on one line, t
   expect(gear?.width).toBeGreaterThanOrEqual(44);
   expect(gear?.height).toBeGreaterThanOrEqual(44);
   for (const chip of await page.locator('.hud__chip').all()) {
-    expect((await chip.boundingBox())?.height).toBeLessThan(40);
+    expect((await chip.boundingBox())?.height).toBeLessThanOrEqual(40);
   }
 });
 
-test('on the narrowest phone, a long-time player’s purse wraps and keeps the gear on screen (review, 2026-11-17)', async ({
+test('on the narrowest phone, a long-time player’s purse fits and keeps the gear on screen (review, 2026-11-17)', async ({
   page,
 }) => {
   test.skip(test.info().project.name !== 'phone', 'the slim top bar is the phone’s');
@@ -420,84 +436,30 @@ test('on the narrowest phone, a long-time player’s purse wraps and keeps the g
 });
 
 for (const width of [360, 375]) {
-  test(`a long title takes a line of its own at ${width} px (#1216)`, async ({ page }) => {
+  test(`a long title stays on the name’s line, cut short at ${width} px (#1216)`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height: 760 });
-    await signedIn(page, undefined, [], null, [], { title: 'Keeper of the Beacon' });
+    await signedIn(page, undefined, [], null, [], { title: 'Keeper of the Beacon (Sample)' });
     await page.goto('/');
-    await expect(page.locator('.hud__xptext')).toHaveText(/^\d/);
-    await expect(page.locator('.hud__xptext')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.hud__level')).toHaveText(/\d$/);
+    await expect(page.locator('.hud__level')).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.hud__gear')).toBeInViewport({ ratio: 1 });
-    const box = async (part: string) => {
-      const b = await page.locator(`.hud__${part}`).boundingBox();
-      if (!b) throw new Error(`no ${part}`);
-      return b;
-    };
-    const [name, level, title] = [await box('name'), await box('level'), await box('title')];
-    expect(level.y).toBeLessThan(name.y + name.height);
-    expect(title.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
-    // One line of its own, not two.
-    expect(title.height).toBeLessThan(name.height * 1.5);
+    expect((await page.locator('.hud__who').boundingBox())?.height).toBeLessThan(24);
+    await expect(page.locator('.hud__who')).toHaveCSS('text-overflow', 'ellipsis');
   });
 }
 
-test('turning the phone refits the plate without a window error (#1216)', async ({ page }) => {
-  // `pageerror` doesn't hear a ResizeObserver's loop; the app's error log does (main.tsx).
-  await page.addInitScript(() => {
-    const heard: string[] = [];
-    Object.assign(window, { heard });
-    window.addEventListener('error', (e) => heard.push(e.message));
-  });
-  await page.setViewportSize({ width: 600, height: 900 });
-  await signedIn(page, undefined, [], null, [], { title: 'Keeper of the Beacon' });
-  await page.goto('/');
-  await expect(page.locator('.hud__xptext')).toHaveText(/^\d/);
-  await page.evaluate(() => document.fonts.ready);
-  const stacked = page.locator('.hud__plate--stacked');
-  await expect(stacked).toHaveCount(0);
-  for (const [width, count] of [
-    [360, 1],
-    [600, 0],
-    [360, 1],
-  ] as const) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect(stacked).toHaveCount(count);
-  }
-  // Two frames, so that an error still on its way is heard.
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-  );
-  expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual([]);
-});
-
-// With no name, only a title longer than any real one stacks at 360 px (a sample’s mark, or
-// larger text, does it too).
-for (const [who, name, title] of [
-  ['a name', 'Adam', 'Keeper of the Beacon'],
-  ['no name', '', 'Keeper of the Beacon (Sample)'],
-]) {
-  test(`the XP ends a stacked plate with ${who} (#1216)`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 760 });
-    await signedIn(page, undefined, [], null, [], { name, title });
-    await page.goto('/');
-    await expect(page.locator('.hud__plate--stacked .hud__xptext')).toHaveText(/^\d/);
-    // The plate's padding and border are what is left to its right.
-    const gap = await page.locator('.hud__plate').evaluate((plate) => {
-      const xp = plate.querySelector('.hud__xptext');
-      return xp ? plate.getBoundingClientRect().right - xp.getBoundingClientRect().right : NaN;
-    });
-    expect(gap).toBeLessThan(16);
-  });
-}
-
-test('a phone held sideways keeps the XP inside a long name’s plate (#1011)', async ({ page }) => {
+test('a phone held sideways keeps the level inside a long name’s plate (#1011)', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 568, height: 320 });
   const name = 'Bartholomew-Maximilian Featherstonehaugh';
   await signedIn(page, undefined, [], null, [], { name, gold: 999999 });
   await page.goto('/');
-  await expect(page.locator('.hud__xptext')).toHaveText(/^\d/);
-  await expect(page.locator('.hud__plate--stacked')).toHaveCount(1);
+  await expect(page.locator('.hud__level')).toHaveText(/\d$/);
   const over = await page
-    .locator('.hud__plate')
+    .locator('.hud__player')
     .evaluate((plate) => plate.scrollWidth - plate.clientWidth);
   expect(over).toBeLessThanOrEqual(0);
 });

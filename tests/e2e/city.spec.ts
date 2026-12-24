@@ -347,23 +347,23 @@ test.describe('the city square (#24)', () => {
     const box = await stage.boundingBox();
     if (!box) return;
     expect(box.width / box.height).toBeCloseTo(1920 / 1080, 2);
-    // The compass (x = 1010 of 1920) starts in the middle of the view.
+    // The middle stop (x = 970 of 1920) starts in the middle of the view.
     const centre = await view.evaluate(
       (el) => (el.scrollLeft + el.clientWidth / 2) / (el.scrollWidth / 1920),
     );
-    expect(Math.abs(centre - 1010)).toBeLessThan(5);
+    expect(Math.abs(centre - 970)).toBeLessThan(5);
     // No sideways page scroll: only the view pans.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       412,
     );
     const dock = page.getByRole('navigation', { name: 'Places' });
-    for (const name of ['Signal Tower', 'Caravanserai', 'Quests', 'House', 'Market']) {
+    for (const name of [/^Tower\b/, /^Khan\b/, /^Quests\b/, /^House\b/, /^Market\b/]) {
       const link = dock.getByRole('link', { name });
       await expect(link).toBeVisible();
       const b = await link.boundingBox();
       expect(b?.height ?? 0).toBeGreaterThanOrEqual(48); // thumb-sized
     }
-    await dock.getByRole('link', { name: 'Quests' }).click();
+    await dock.getByRole('link', { name: /^Quests\b/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Notice Board' })).toBeVisible();
     await expect(page.getByRole('link', { name: /Hear your first two sounds/ })).toBeVisible();
   });

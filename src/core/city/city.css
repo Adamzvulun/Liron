@@ -6,6 +6,8 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* The quests list measures the square's height (next-bar.css). */
+  container-type: size;
   /* Windows taller than 16:9 show a beam above the painting and the street's cobbles below
      it, never the page or a plain color (docs/design/grounds.md). */
   background: linear-gradient(#3a2416, #2a1a10 50%, #4a3c33 50%, #352a24);
@@ -117,24 +119,24 @@
   height: 27px;
 }
 
-.city__plaque--tower .city__badge {
+:is(.city__plaque--tower, .city__dockitem--tower) .city__badge {
   background: var(--teal);
 }
 
-.city__plaque--caravanserai .city__badge,
-.city__plaque--market .city__badge {
+:is(.city__plaque--caravanserai, .city__dockitem--caravanserai) .city__badge,
+:is(.city__plaque--market, .city__dockitem--market) .city__badge {
   background: var(--red);
 }
 
-.city__plaque--board .city__badge {
+:is(.city__plaque--board, .city__dockitem--board) .city__badge {
   background: var(--violet);
 }
 
-.city__plaque--house .city__badge {
+:is(.city__plaque--house, .city__dockitem--house) .city__badge {
   background: #d9902a;
 }
 
-.city__plaque--arena .city__badge {
+:is(.city__plaque--arena, .city__dockitem--arena) .city__badge {
   background: #8a5a3a;
 }
 
@@ -209,7 +211,7 @@
   pointer-events: auto;
 }
 
-.city--tiny .city__badge::after {
+.city--tiny .city__plaque .city__badge::after {
   content: '';
   position: absolute;
   inset: -20px;
@@ -254,11 +256,29 @@
   right: 0;
 }
 
+/* Upright, the House's sign stands close to the Notice Board's: its mark goes on the left. */
+.city--pan .city__plaque--house .city__new {
+  right: auto;
+  left: 0;
+}
+
+/* The dock scrolls sideways, so it clips upward too: the mark reaches no higher than its 3 px of
+   padding, and is flat enough to stay off the icon below. */
 .city__dockitem .city__new {
-  top: -10px;
-  right: -4px;
-  padding: 1px 5px 2px;
+  position: absolute;
+  top: -2px;
+  right: 0;
+  padding: 0 5px;
+  border-width: 1px;
   font-size: 9px;
+}
+
+/* High contrast paints a plate behind the letters, over an edge that sits right on them. */
+@media (forced-colors: active) {
+  .city__dockitem .city__new {
+    padding-top: 3px;
+    line-height: 1;
+  }
 }
 
 /* It breathes only with a mouse: a touch screen's square holds still (HANDOFF item 143). */
@@ -285,28 +305,42 @@
   pointer-events: auto;
 }
 
-/* Phones held upright (#27): the HUD on top, the scene filling the height and panning
-   sideways, and a dock of places at the bottom, in reach of a thumb. */
+/* Phones held upright (#27): the scene fills the height and pans sideways, with the next step and
+   a dock of places at the bottom, in reach of a thumb. The top lies over the picture, so the
+   purse and the keeper's message never change the square's size (#1130). */
 .city--pan {
-  display: flex;
-  flex-direction: column;
-}
-
-/* The picture runs behind the top, which is as tall as what is in it: the purse and the keeper's
-   message never change the square's size (#1130). */
-.city--pan .city__overlay {
-  position: absolute;
-  inset: 0 0 auto;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .city--pan .city__view {
   position: relative;
-  flex: 1;
-  min-height: 0; /* else the sizer keeps the view from shrinking when the HUD loads */
+  grid-area: 1 / 1;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+}
+
+/* No box of its own: a box over the picture is a layer as big as the picture (the iPhone's
+   memory, #958). Its children stand in the picture's cell of the grid instead. */
+.city--pan .city__overlay {
+  display: contents;
+}
+
+/* Both ends named: an absolute child's open end runs to the grid's edge. */
+.city--pan :is(.lobby__top, .announce, .guide) {
+  grid-area: 1 / 1 / 2 / 2;
+}
+
+/* While Nour speaks her card has the bar's place; talking of the bar, it stands on it. */
+:root:not([data-guide-point='compass']) .city--pan .guide {
+  grid-area: 1 / 1 / 3 / 2;
+}
+
+:root:not([data-guide-point='compass']) .city--pan:has(.guide) .square-next {
+  visibility: hidden;
 }
 
 .city--pan .city__stage {
@@ -315,56 +349,63 @@
   transform-origin: top left;
 }
 
+.city__sizer {
+  position: relative;
+}
+
+/* The three stops (rule 7). With reduced motion City.tsx jumps to them: a snap glides. */
+.city__stop {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  scroll-snap-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .city--pan .city__view {
+    scroll-snap-type: x proximity;
+  }
+}
+
 .city__dock {
-  order: 3;
-  flex: none;
+  grid-area: 3 / 1;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
   /* On the narrowest phones the names may still be wider than the screen: scroll, never clip. */
   overflow-x: auto;
-  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  padding: 3px 2px calc(3px + env(safe-area-inset-bottom));
   background: linear-gradient(#4e3220, #2a170c);
   border-top: 3px solid var(--ink);
   box-shadow: inset 0 2px 0 #8a5a33;
 }
 
 .city__dockitem {
-  display: grid;
-  place-items: center;
-  min-height: 56px;
-  padding: 4px 2px;
-  border: 3px solid var(--ink);
-  border-top-width: 6px;
-  border-top-color: var(--brass);
-  border-radius: 10px;
-  background: linear-gradient(#8a5a33, #5a341a 55%, #43240f);
-  box-shadow: inset 0 2px 0 rgb(255 214 150 / 45%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 53px;
   color: #fbebc8;
-  font-family: var(--font-display);
-  font-variant-numeric: lining-nums;
-  font-weight: 900;
-  font-size: 11px;
-  line-height: 1.15;
-  letter-spacing: 0.03em;
-  text-align: center;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
   text-decoration: none;
-  text-shadow: 0 1px 0 var(--ink);
 }
 
-@media (max-width: 359px) {
-  .city__dock {
-    gap: 4px;
-    padding-inline: 6px;
-  }
+.city__dockitem .city__badge {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-width: 2px;
+  box-shadow: inset 0 0 0 2px var(--cream);
+}
 
-  .city__dockitem {
-    padding-inline: 1px;
-    border-width: 2px;
-    border-top-width: 5px;
-    letter-spacing: 0;
-  }
+.city__dockitem .city__badge svg {
+  width: 17px;
+  height: 17px;
 }
 
 .city__dockitem:focus-visible {
