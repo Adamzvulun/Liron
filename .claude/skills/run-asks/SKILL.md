@@ -64,7 +64,7 @@ How many there are is Adam's word. Each one after the first has a **part**: an o
 4. Open the session as above, with `tags` `["waymark", "ask-<ask>", "part-<part>"]`, `title` `Waymark · at work <k> (nothing to do here)`, `Your ask is issue #<ask>. Your part is issue #<part>: only its pieces are yours.` in place of the prompt's second sentence, and `claim <part>` in place of `claim <n>`. Its id goes in the part's `Session` line. An open part with `Session` `none` is yours to move on: after `ready for the next session` open it a new one, and when Adam has answered send its old one `claim <part>`, or open one.
 5. A new piece found by any session is an issue, and the front desk deals it out. When a part has none left, its session closes it, tells the front desk, and stops. It takes an ask only when its stop hook says that nobody has the front one.
 
-**`dev` is red:** nobody merges. The session whose merge is the first in the red checkpoint repairs it, and says so to the front desk, which tells the others.
+**`dev` is red:** nobody merges. The session whose merge is the first in the red checkpoint repairs it within [the 30 minutes](../../../docs/process/CI.md#the-checkpoint-on-dev-1109), and says so to the front desk, which tells the others.
 
 ## Work an ask (work session)
 
