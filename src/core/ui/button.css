@@ -63,6 +63,13 @@
   box-shadow: 0 0 0 3px var(--cream-pale);
 }
 
+/* A title’s ring stands further off its letters. Paint only: room made by padding would wrap a
+   title that already fills its card. */
+.lesson h2:focus-visible {
+  outline-offset: 4px;
+  box-shadow: 0 0 0 4px var(--cream-pale);
+}
+
 .btn:disabled,
 .btn[aria-disabled='true'] {
   cursor: default;

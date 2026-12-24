@@ -353,3 +353,38 @@ test('a trial failed, “Next:” by key back onto the trial: the focus is on it
   await expect(page.getByRole('button', { name: 'Read the sign' })).toBeVisible();
   await focusedInSight(page.getByRole('heading', { level: 2 }));
 });
+
+test('a title that takes the focus keeps its words where they were', async ({ page }) => {
+  const open = { lesson: 8, done: true, guest: true, ranks: ARABIC_RANKS.map((r) => r.id) };
+  await signedIn(page, [], [], open, GREETINGS);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/caravanserai?open=chat');
+  const own = title(page, 'Who will you sit with?');
+  // The app gives it the focus on the way in: wait, or that arrives after ours has left.
+  await expect(own).toBeFocused();
+  await wayBack(page).focus();
+  const words = () =>
+    own.evaluate((h) => {
+      const range = document.createRange();
+      range.selectNodeContents(h);
+      return [...range.getClientRects()].map((r) => [r.x, r.y, r.width, r.height].map(Math.round));
+    });
+  // As narrow as leaves the words 6 px to spare in their card, on one line, whatever the font.
+  await page.evaluate(() => document.fonts.ready);
+  await page.setViewportSize({ width: 600, height: 800 });
+  const [[, , wide]] = await words();
+  await page.setViewportSize({ width: 320, height: 800 });
+  // The card’s room for words at 320 px; the rest of the window is frame.
+  const room = await own.evaluate((h) => {
+    const card = h.parentElement as HTMLElement;
+    const s = getComputedStyle(card);
+    return card.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+  });
+  await page.setViewportSize({ width: 320 - room + wide + 6, height: 800 });
+  const before = await words();
+  expect(before).toHaveLength(1);
+
+  await own.focus();
+  await expect(own).toHaveCSS('outline-style', 'solid');
+  expect(await words()).toEqual(before);
+});
