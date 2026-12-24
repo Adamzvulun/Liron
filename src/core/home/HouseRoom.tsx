@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Look } from '../avatar/looks.ts';
 import { parseLayout, STARTER, type Layout, type RoomId } from './layout.ts';
 import { coziness, withHeld } from './cozy.ts';
@@ -32,7 +32,10 @@ export function HouseRoom({
   onOpenRoof,
   live,
   company,
+  samples = [],
 }: {
+  /** The keeper's samples among what is owned: marked, and not counted as cozier (#1249). */
+  samples?: readonly string[];
   /** Reads a room as saved: the house (the starter room if none), or the roof (null if closed). */
   onLoad: (where: RoomId) => Promise<unknown>;
   look: Look;
@@ -55,6 +58,8 @@ export function HouseRoom({
   const [guests, move] = useCompany(live, company);
   const climbs = useRoof(onLoad, onOpenRoof);
   const { where, roof, setRoof, asking, setAsking, opening } = climbs;
+  // Counts saves of rooms with samples, to read them back.
+  const [saves, setSaves] = useState(0);
   const [held, setHeld] = useState<string[] | null>(null);
   const [cozier, setCozier] = useState('');
   useEffect(() => {
@@ -73,12 +78,19 @@ export function HouseRoom({
   const [homeFailed, setHomeFailed] = useState(false);
   const [decorating, setDecorating] = useState(false);
   const { open, openPanel, closePanel } = usePanels(panels);
+  const homeRead = useRef(false);
   useEffect(() => {
     let live = true;
     onLoad('home').then(
-      (raw) => live && setLayout(parseLayout(raw) ?? STARTER),
-      () => {
+      (raw) => {
         if (!live) return;
+        homeRead.current = true;
+        setHomeFailed(false);
+        setLayout(parseLayout(raw) ?? STARTER);
+      },
+      () => {
+        // A later read that failed leaves the room on screen, which is the saved one.
+        if (!live || homeRead.current) return;
         setLayout(STARTER);
         setHomeFailed(true);
       },
@@ -86,8 +98,10 @@ export function HouseRoom({
     return () => {
       live = false;
     };
-  }, [onLoad]);
+  }, [onLoad, saves]);
   const roofOpen = typeof roof === 'object' && roof !== null;
+  // A sample roof taken away from under you (useRoof takes you down): nothing is saved as it.
+  if (where === 'roof' && roof === 'closed') setDecorating(false);
   // The room shown, and the one below or above it, whose pieces can't stand here too.
   const shown = where === 'roof' && roofOpen ? roof : layout;
   const other = where === 'roof' ? layout : roofOpen ? roof : null;
@@ -109,14 +123,25 @@ export function HouseRoom({
           owned={owned}
           where={where}
           elsewhere={other?.pieces.map((p) => p.id)}
+          samples={samples}
+          sampleRoof={where === 'roof' && climbs.sample}
           onSave={(l) => onSave(l, where)}
           onDone={(l) => {
             if (where === 'roof') setRoof(l);
             else setLayout(l);
             setDecorating(false);
+            // Samples taken away while it saved are not put back by it: read the room again.
+            if (samples.length > 0 || (where === 'roof' && climbs.sample)) {
+              setSaves((n) => n + 1);
+              climbs.reread();
+            }
             // Saved: the database added what the room now holds, so count it here too.
-            if (held) {
-              const now = withHeld(held, l);
+            // Nothing set out on a sample roof is saved, so none of it counts.
+            if (held && !(where === 'roof' && climbs.sample)) {
+              // What the database holds already stays, sample or not.
+              const now = withHeld(held, l).filter(
+                (h) => held.includes(h) || !samples.includes(h.replace(':', '-')),
+              );
               if (now.length > held.length) {
                 const was = coziness(held.length).tier;
                 const is = coziness(now.length).tier;
@@ -138,7 +163,9 @@ export function HouseRoom({
           look={look}
           where={where}
           guests={guests}
-          onMove={move}
+          samples={samples}
+          // Friends are told nothing of a roof you haven't got.
+          onMove={where === 'roof' && climbs.sample ? undefined : move}
           onUse={(def) => {
             if (!isPanel(def.does) || !panels[def.does]) return def.line;
             openPanel(def.does);
@@ -207,7 +234,14 @@ export function HouseRoom({
               press={(props) => <button type="button" className="decorate__start" {...props} />}
             />
           )}
-          {held && <Cozy n={held.length} />}
+          {/* Nothing set out on a sample roof counts, so it takes the coziness line's place. */}
+          {where === 'roof' && climbs.sample ? (
+            <p className="room-cozy__line">
+              Sample roof. It isn’t open yet: what you set out here stays on this device.
+            </p>
+          ) : (
+            held && <Cozy n={held.length} />
+          )}
           <p className="room-cozy__company" role="status">
             {companyLine(guests, where)}
           </p>
