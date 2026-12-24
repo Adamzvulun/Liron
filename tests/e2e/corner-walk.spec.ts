@@ -217,7 +217,8 @@ const lampFile = (page: Page, answer: Parameters<Page['route']>[1]) =>
   page.route(/\/assets\/lamp-[\w-]{8}\.json$/, answer);
 
 const withLamp = {
-  owned: ['sand-cat', 'lamp'],
+  // What isn’t owned is taken off the look, and never asked for.
+  owned: ['sand-cat', 'lamp', 'boots'],
   avatar: {
     gear: { legs: 'breeches', feet: 'boots', torso: 'tunic', pet: 'sand-cat', hand: 'lamp' },
   },
@@ -263,31 +264,55 @@ test('the pet is never painted on the side of a lamp that is slow to come', asyn
   expect(await firstSides(page)).toEqual({ pet: -1, lamp: -1 });
 });
 
-test('a lamp that fails doesn’t keep the pet away, which is off it as soon as it comes', async ({
-  page,
-}) => {
-  let asks = 0;
-  let come = () => {};
-  const held = new Promise<void>((done) => (come = done));
-  await lampFile(page, async (route) => {
-    if (++asks === 1) return route.fulfill({ status: 404, body: 'Not found' });
-    await held;
-    await route.continue();
+// The boots that never come keep the look from ever being all in: the lamp alone moves the pet.
+for (const [name, lost] of [
+  ['a lamp that fails', false],
+  ['a lamp that fails, with boots that keep failing,', true],
+] as const)
+  test(`${name} doesn’t keep the pet away, which is off it as it comes`, async ({ page }) => {
+    if (lost)
+      await page.route(/\/assets\/boots-[\w-]{8}\.json$/, (route) =>
+        route.fulfill({ status: 404, body: 'Not found' }),
+      );
+    let asks = 0;
+    let come = () => {};
+    const held = new Promise<void>((done) => (come = done));
+    await lampFile(page, async (route) => {
+      if (++asks === 1) return route.fulfill({ status: 404, body: 'Not found' });
+      await held;
+      await route.continue();
+    });
+    await watchSides(page);
+    await signedIn(page, [], [], null, [], withLamp);
+    // The room is read once the lamp has failed: the figure then asks again by itself, ahead of
+    // the room’s own next try.
+    const failed = page.waitForResponse(/\/assets\/lamp-[\w-]{8}\.json$/);
+    await page.route('**/rest/v1/rpc/my_home', async (route) => {
+      await (await failed).finished();
+      await route.fallback();
+    });
+    await page.goto('/house?view=corner');
+    await expect(pet(page).locator('path').first()).toBeVisible();
+    come();
+    await expect(figure(page).locator('[data-wear="lamp"]').first()).toBeAttached();
+    expect(await firstSides(page)).toEqual({ pet: 1, lamp: -1 });
   });
-  await watchSides(page);
+
+test('a staff that fails leaves the pet off the lamp the figure still holds', async ({ page }) => {
+  await page.route(/\/assets\/staff-[\w-]{8}\.json$/, (route) =>
+    route.fulfill({ status: 404, body: 'Not found' }),
+  );
   await signedIn(page, [], [], null, [], withLamp);
-  // The room is read once the lamp has failed: the figure then asks again by itself, ahead of
-  // the room’s own next try.
-  const failed = page.waitForResponse(/\/assets\/lamp-[\w-]{8}\.json$/);
-  await page.route('**/rest/v1/rpc/my_home', async (route) => {
-    await (await failed).finished();
-    await route.fallback();
-  });
-  await page.goto('/house?view=corner');
+  await page.goto('/house?view=corner#wardrobe');
+  const lamp = figure(page).locator('[data-wear="lamp"]').first();
+  await expect(lamp).toBeAttached();
+  await page.locator('label', { hasText: 'Walking staff' }).click();
+  await page.getByRole('button', { name: 'Save my look' }).click();
+  await expect(page.getByRole('button', { name: 'Save my look' })).toBeDisabled();
+  await page.getByRole('button', { name: '← Back to the room' }).click();
   await expect(pet(page).locator('path').first()).toBeVisible();
-  come();
-  await expect(figure(page).locator('[data-wear="lamp"]').first()).toBeAttached();
-  expect(await firstSides(page)).toEqual({ pet: 1, lamp: -1 });
+  await expect(lamp).toBeAttached();
+  expect(Math.sign((await feet(pet(page))).x - (await feet(figure(page))).x)).toBe(-1);
 });
 
 test('the figure is drawn differently in each of the four ways it faces', async ({ page }) => {
