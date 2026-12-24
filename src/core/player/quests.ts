@@ -53,7 +53,16 @@ export function todaysQuests(
   }));
   const plain = subjects.flatMap((s) =>
     s.quest && s.building && !(compass && (s.road || compass.some((c) => c.subject === s.id)))
-      ? [{ ...s.quest, giver: s.place, href: PLACE_PATHS[s.building], color: s.guildColor }]
+      ? [
+          {
+            ...s.quest,
+            // The compass line's key too: a new one would redraw the row and drop its focus.
+            key: s.id,
+            giver: s.place,
+            href: PLACE_PATHS[s.building],
+            color: s.guildColor,
+          },
+        ]
       : [],
   );
   return [
