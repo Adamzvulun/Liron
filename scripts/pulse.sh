@@ -303,7 +303,7 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           | ($o.body | says($u.ids)) as $says
           | ([$says[] | {s: ., on: (held($u.ids; $never) | map(select(isopen)) | unique)} | select(.on != [])][0]) as $held
           # Kept by a chat that has handed over (run-asks).
-          | ([$says[] | select(test("on the old machine"; "i"))][0]) as $kept
+          | ([$says[] | select(test("on the old machine \\("; "i"))][0]) as $kept
           | ($w.refs["refs/heads/" + .branch] // null) as $tip
           | ([$p.pieces[] | select(.sha == ($u.sha // $tip) and (.piece as $n | $u.ids | index($n)))][0].need) as $need
           | (if .pr then $w.checks[$u.sha // ""] // {} else {} end) as $c
@@ -365,13 +365,34 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
                    | {kind, who: "#\(.id)", step}] end) end) }
     end]'
 
-# The newest checkpoint on dev with a result, as merge-when-green.sh reads it: "green" or "red <id>".
+# The newest checkpoint on dev with a result, by the rules of checkpoint() in merge-when-green.sh:
+# "green", "red <id>", or "unknown" when none has one. Change the two together.
 checkpoint() {
-  local runs
+  local runs list run id conclusion attempt jobs job failed
   runs=$(get "actions/runs?branch=dev&event=push&per_page=100" '.workflow_runs | type == "array"') || return 1
-  jq -r '[.workflow_runs[] | select((.path | startswith(".github/workflows/checkpoint.yml"))
-      and (.conclusion | IN("success", "failure", "timed_out", "startup_failure")))][0]
-    | if . == null then "unknown" elif .conclusion == "success" then "green" else "red \(.id)" end' <<<"$runs"
+  list=$(jq -r '.workflow_runs[] | select(.path | startswith(".github/workflows/checkpoint.yml"))
+    | "\(.id):\(.conclusion):\(.run_attempt)"' <<<"$runs") || return 1
+  for run in $list; do
+    IFS=: read -r id conclusion attempt <<<"$run"
+    if [ "$conclusion" = null ]; then
+      # Still going: a first try says nothing yet, a re-run counts as red.
+      [ "$attempt" != 1 ] || continue
+    else
+      # The run's own conclusion can be `cancelled` over a failed job.
+      jobs=$(get "actions/runs/$id/jobs?filter=all&per_page=100" '.jobs | type == "array"') || return 1
+      jobs=$(jq -r '([.jobs[] | select(.name == "checkpoint")] | max_by(.run_attempt) | .conclusion // "none")
+        + ":" + (any(.jobs[]; .conclusion == "failure" or .conclusion == "timed_out") | tostring)' <<<"$jobs") ||
+        return 1
+      IFS=: read -r job failed <<<"$jobs"
+      case $job/$conclusion/$failed in
+        success/*) echo green && return ;;
+        failure/*) ;;
+        */cancelled/false | */skipped/false) continue ;;
+      esac
+    fi
+    echo "red $id" && return
+  done
+  echo unknown
 }
 
 # {dev, chats: [{name, session, reason, facts, items}]}
