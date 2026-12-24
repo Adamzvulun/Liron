@@ -253,7 +253,6 @@
     grid-template-rows: minmax(0, 1fr) auto;
     /* Stretched: centered words would not shrink, and would spill out of the board. */
     align-items: stretch;
-    box-sizing: border-box;
     width: max(min(46vw, 100vh), min(13rem, 53vw));
     max-height: 38vh;
   }
@@ -264,7 +263,6 @@
     grid-template-columns: subgrid;
     grid-template-rows: subgrid;
     align-items: stretch;
-    min-height: 0;
   }
 
   .city:not(.city--pan):not(.city--short) .square-next__unsaved {
@@ -283,8 +281,9 @@
   }
 }
 
-/* The same on a narrow sideways window, where keeping the bar inside it makes it taller. */
-@media (min-width: 501px) and (max-width: 627px) and (min-height: 361px) {
+/* The same sideways, wherever keeping the bar inside the window makes it narrower, so taller: under
+   17rem, which is 19.625em at 200% text. With the 315px floor, this can't match at 16px. */
+@media (min-width: 315px) and (max-width: 19.625em) {
   .city.city--short .square-next__unsaved {
     max-height: calc(38vh - 24px);
     overflow-y: auto;
@@ -336,7 +335,8 @@
 /* More of the list lies below: a light line at its foot under a fade, both gone at the end. A
    shadow can’t be seen on this wood. A list that fits, or a browser that can’t tie the animation
    to the scroll, shows neither. */
-.square-quests__panel::after {
+.square-quests__panel::after,
+.city:not(.city--pan) .square-next__unsaved::after {
   content: '';
   position: sticky;
   bottom: 0;
@@ -370,7 +370,8 @@
 
 /* High contrast paints no fade of its own: only the line. */
 @media (forced-colors: active) {
-  .square-quests__panel::after {
+  .square-quests__panel::after,
+  .city:not(.city--pan) .square-next__unsaved::after {
     border-bottom: 4px dashed CanvasText;
     background: none;
     box-shadow: none;

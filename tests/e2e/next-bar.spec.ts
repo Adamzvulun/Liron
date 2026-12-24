@@ -1294,7 +1294,7 @@ test('in a low window the unsaved warning leaves Reload its own room, at large t
   }
 });
 
-// The last four are sideways, where the bar was 612 px wide in a narrower window.
+// The last eight are sideways, where the bar was 612 px wide in a narrower window.
 for (const [width, height] of [
   [501, 501],
   [540, 520],
@@ -1306,6 +1306,10 @@ for (const [width, height] of [
   [501, 500],
   [540, 412],
   [580, 500],
+  [540, 360],
+  [501, 360],
+  [500, 390],
+  [568, 320],
 ] as const) {
   test(`at ${width}x${height} with 200% text the unsaved warning leaves the halls’ signs clear (#1327)`, async ({
     page,
@@ -1340,7 +1344,17 @@ for (const [width, height] of [
       expect(at.bottom).toBeLessThanOrEqual(board.bottom);
     }
     await reload.click({ trial: true, timeout: 3000 });
+    // Chromium focuses a scrolling box by itself; Safari and Chrome before 130 need the attribute.
+    await expect(words).toHaveAttribute('tabindex', '0');
+    await expect(words).toHaveRole('group');
+    await expect(words).toHaveAccessibleName('Unsaved work');
+    // A line at the words’ foot says there is more, and goes at the end.
+    const more = () => words.evaluate((el) => getComputedStyle(el, '::after').opacity);
     if (await words.evaluate((el) => el.scrollHeight > el.clientHeight)) {
+      // Under 10 px there is nothing to tell (the fade ends 9 px early).
+      if (await words.evaluate((el) => el.scrollHeight - el.clientHeight > 9)) {
+        await expect.poll(more).toBe('1');
+      }
       // By keyboard: back from Reload to the words, and to their end.
       await reload.focus();
       await page.keyboard.press('Shift+Tab');
@@ -1349,7 +1363,11 @@ for (const [width, height] of [
       await expect
         .poll(() => words.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
         .toBeLessThanOrEqual(1);
+      await expect.poll(more).toBe('0');
     }
+    // At the usual size nothing scrolls.
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 } });
+    await expect.poll(() => words.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
   });
 }
 
