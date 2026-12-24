@@ -509,38 +509,93 @@
   }
 }
 
-/* Many letters on a phone, upright or sideways (#1374): smaller keys, so a timed round shows
-   them all. Above 16, four to a row no longer fits a small phone. */
+/* Many letters on a phone (#1374): smaller keys, so a timed round shows them all. Upright, four
+   to a row holds 16; on a short or sideways phone it holds only 8. */
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
   .lesson__pad:has(> :nth-child(17)) {
     grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
     gap: 4px;
+
+    .lesson__key {
+      min-height: max(40px, 5.6vh);
+      padding: 0;
+      line-height: 1;
+    }
   }
 
-  .lesson__pad:has(> :nth-child(17)) .lesson__key {
-    min-height: max(40px, 5.6vh);
-    padding: 0;
-    line-height: 1;
+  .lesson:has(.lesson__run .lesson__pad > :nth-child(17)) {
+    /* The strip over a run says what the keys do: out of sight, still there to be read out. */
+    .lesson__top {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    /* The copy box keeps its height as the copy grows, and shows its newest row. */
+    .lesson__copied {
+      height: 92px;
+      align-content: flex-end;
+      overflow: hidden;
+    }
   }
 }
 
-/* A short phone with many letters: what stands above and below the keys is lower too. */
 @media (max-width: 760px) and (max-height: 700px), (max-height: 500px) and (pointer: coarse) {
-  /* The strip of letters over a run says what the keys already do. */
-  .lesson:has(.lesson__run .lesson__pad > :nth-child(17)) .lesson__top {
-    display: none;
+  .lesson__pad:has(> :nth-child(9)) {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: 4px;
+
+    .lesson__key {
+      min-height: max(40px, 5.6vh);
+      padding: 0;
+      line-height: 1;
+    }
   }
 
-  .lesson__run:has(.lesson__pad > :nth-child(17)) {
-    gap: 8px;
+  .lesson:has(.lesson__run .lesson__pad > :nth-child(9)) {
+    .lesson__top {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .lesson__run {
+      gap: 8px;
+    }
+
+    .lesson__progress {
+      margin-bottom: 4px;
+    }
+
+    .lesson__kicker {
+      margin-bottom: 4px;
+    }
 
     .lesson__copied {
-      min-height: 52px;
-      padding: 6px 10px;
+      height: 46px;
+      min-height: 0;
+      align-content: flex-end;
+      overflow: hidden;
+      row-gap: 8px;
+      padding: 0 10px;
+      line-height: 1.35;
+    }
+
+    /* The empty box's words may need two rows at large text: don't cut them. */
+    .lesson__copied:has(.lesson__hint) {
+      height: auto;
+      min-height: 46px;
     }
 
     .lesson__aux .lesson__key {
       min-height: 44px;
+      line-height: 1;
     }
   }
 }

@@ -226,5 +226,35 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
       await expect(page.getByRole('button', { name: 'Answer' })).toBeVisible();
       expect(await hiddenKeys(page, ['.lesson__kicker', '.words__send'])).toEqual([]);
     });
+    for (const size of PHONES.slice(1))
+      test(`16 letters and Answer are in view at ${size.width}x${size.height} (#1374)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        const met = [...'KMURESNAPTLWI.JZ'];
+        await signedIn(page, [], [], { unlocked: met.length, met, trials: [1] });
+        await page.goto('/signal-tower?open=words');
+        await page.getByRole('button', { name: 'Start a round' }).click();
+        await expect(page.getByText('Word 1 of 10 · type what you heard')).toBeVisible({
+          timeout: 10_000,
+        });
+        expect(await hiddenKeys(page, ['.words__typed', '.words__send'])).toEqual([]);
+      });
+
+    test('Rush, upright: the line about the last call keeps Answer in view (#1374)', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      const met = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
+      await signedIn(page, [], [], { unlocked: met.length, met, trials: [1, 2, 3, 4, 5] });
+      await page.goto('/signal-tower?open=words');
+      await page.getByRole('button', { name: 'Start the rush' }).click();
+      const key = page.locator('.lesson__pad').getByRole('button', { name: 'K', exact: true });
+      await expect(key).toBeEnabled({ timeout: 10_000 });
+      await key.click();
+      await page.getByRole('button', { name: 'Answer' }).click();
+      await expect(page.locator('.words__flash')).toBeVisible();
+      expect(await hiddenKeys(page, ['.words__flash', '.words__send'])).toEqual([]);
+    });
   });
 });

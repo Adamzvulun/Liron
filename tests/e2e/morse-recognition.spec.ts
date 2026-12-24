@@ -94,5 +94,33 @@ test.describe('Instant Recognition in the Signal Tower (#32)', () => {
         await expect(page.locator('.lesson__pad .lesson__key')).toHaveCount(met.length);
         expect(await hiddenKeys(page, ['.ir__status', '.ir__stage'])).toEqual([]);
       });
+    for (const size of PHONES.slice(1))
+      test(`16 letters are all in view at ${size.width}x${size.height} (#1374)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        const met = [...'KMURESNAPTLWI.JZ'];
+        await signedIn(page, [], [], { unlocked: met.length, met });
+        await page.goto('/signal-tower');
+        await page.getByRole('button', { name: /Instant Recognition/ }).click();
+        await page.getByRole('button', { name: 'Start round' }).click();
+        await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+        expect(await hiddenKeys(page, ['.ir__status', '.ir__stage'])).toEqual([]);
+      });
+
+    test('the lamp stays where it is as the words beside it change (#1374)', async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      const met = [...'KMURESNAPTLWI.JZ=FOY,VG5'];
+      await signedIn(page, [], [], { unlocked: met.length, met });
+      await page.goto('/signal-tower');
+      await page.getByRole('button', { name: /Instant Recognition/ }).click();
+      await page.getByRole('button', { name: 'Start round' }).click();
+      await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+      const lamp = () => page.locator('.ir__lamp').boundingBox();
+      const asked = await lamp();
+      await page.locator('.lesson__pad .lesson__key').first().click();
+      await expect(page.locator('.ir__feedback')).toHaveText(/ms|It was/);
+      expect(await lamp()).toEqual(asked);
+    });
   });
 });

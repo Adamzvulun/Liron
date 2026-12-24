@@ -86,21 +86,37 @@ test.describe('Morse stations stand in the middle of the screen (#997)', () => {
     });
 });
 
-test.describe('a Koch run with every letter, on a phone', () => {
+test.describe('a Koch run with many letters, on a phone', () => {
   test.use({ hasTouch: true, isMobile: true });
-  for (const size of PHONES)
-    test(`all the keys and the copy are in view at ${size.width}x${size.height} (#1374)`, async ({
-      page,
-    }) => {
-      await page.setViewportSize(size);
-      const met = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
-      await signedIn(page, [], [], { unlocked: met.length, met, runs: 9 });
-      await page.goto('/signal-tower?open=koch');
-      await page
-        .getByRole('button', { name: /^(Begin|Start)/ })
-        .first()
-        .click();
-      await expect(page.locator('.lesson__pad .lesson__key')).toHaveCount(met.length);
-      expect(await hiddenKeys(page, ['.lesson__copied'])).toEqual([]);
-    });
+  const all = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
+  for (const [count, sizes] of [
+    [41, PHONES],
+    [16, PHONES.slice(1)],
+  ] as const)
+    for (const size of sizes)
+      test(`${count} letters: the keys, a long copy, Skip and Delete are in view at ${size.width}x${size.height} (#1374)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        const met = all.slice(0, count);
+        await signedIn(page, [], [], { unlocked: count, met, runs: 9 });
+        await page.goto('/signal-tower?open=koch');
+        await page
+          .getByRole('button', { name: /^(Begin|Start)/ })
+          .first()
+          .click();
+        await expect(page.locator('.lesson__pad .lesson__key')).toHaveCount(count);
+        // Out of sight at most: a screen reader still gets the speeds.
+        await expect(page.locator('.lesson__speed')).toBeVisible();
+        for (let i = 0; i < 25; i++) await page.keyboard.press('k');
+        await expect(page.getByTestId('copied')).toHaveText(/^K{25}$/);
+        expect(await hiddenKeys(page, ['.lesson__copied', '.lesson__aux'])).toEqual([]);
+        // The newest letters are the ones that show.
+        const below = await page.getByTestId('copied').evaluate((box) => {
+          const last = box.lastElementChild?.getBoundingClientRect();
+          const at = box.getBoundingClientRect();
+          return !last || last.bottom > at.bottom + 1 || last.top < at.top - 1;
+        });
+        expect(below).toBe(false);
+      });
 });

@@ -220,3 +220,33 @@ test('the keyboard goes to the round at once after the last Answer (#1251)', asy
   await page.getByRole('button', { name: 'See the round' }).press('Enter');
   await expect(page.getByText('Round finished')).toBeVisible();
 });
+
+test('a long run with no word gap stays on a 320 px screen at 200% text (#1374)', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 320, height: 839 });
+  await signedIn(page, [], [], { unlocked: 4, met: [...'KMUR'] });
+  await page.goto('/signal-tower?open=sending');
+  await page.getByRole('button', { name: 'Sit at the key' }).click();
+  await doubled(page);
+  await expect(page.getByRole('button', { name: /Morse key/ })).toBeVisible();
+  const sideways = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+  // Twenty dahs, a letter apart: one unbroken word.
+  // The space bar: it keys wherever the desk has moved to.
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(240);
+    await page.keyboard.up('Space');
+    await page.waitForTimeout(300);
+  }
+  await expect(page.locator('.send__read-text')).toHaveText(/^T{16,}/);
+  expect(await sideways()).toBe(0);
+  const done = page.getByRole('button', { name: 'Done' });
+  if (await done.isVisible()) await done.click();
+  await expect(page.locator('.send__compare')).toContainText(/T{16,}/);
+  expect(await sideways()).toBe(0);
+});
