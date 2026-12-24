@@ -59,7 +59,7 @@ export function AnnouncementCard({
             aria-expanded={long ? open : undefined}
             // A double press meant for More must not close the message unread (as Panel’s
             // `settle`). Nor does a held Enter, which repeats past that.
-            onKeyDown={(e) => e.repeat && e.preventDefault()}
+            onKeyDown={(e) => e.repeat && e.key === 'Enter' && e.preventDefault()}
             onClick={(e) => {
               if (more) {
                 openedAt.current = e.timeStamp;

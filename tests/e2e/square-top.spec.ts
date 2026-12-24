@@ -445,13 +445,42 @@ test('one double press of More opens the message and leaves it open', async ({ p
     });
   const close = message(page).getByRole('button', { name: /^Close\b/ });
   await expect(close).toHaveAttribute('aria-expanded', 'true');
-  // A held Enter repeats past the wait, and still does nothing more.
-  await close.focus();
+});
+
+test('a held Enter opens the message and does nothing more', async ({ page }) => {
+  await player(page);
+  await announce(page, LETTER);
+  await page.goto('/');
+  await settled(page);
+  await message(page)
+    .getByRole('button', { name: /^More\b/ })
+    .focus();
   await page.keyboard.down('Enter');
+  // Past the wait: only its being a repeat stops this one.
   await page.waitForTimeout(450);
   await page.keyboard.down('Enter');
   await page.keyboard.up('Enter');
-  await expect(message(page)).toBeVisible();
+  await expect(message(page).getByRole('button', { name: /^Close\b/ })).toBeVisible();
+});
+
+test('a held Arrow Down on the button keeps scrolling the opened message', async ({ page }) => {
+  test.skip(!onPhone(), 'a low window');
+  await page.setViewportSize({ width: 195, height: 332 });
+  await player(page);
+  await announce(page, LETTER);
+  await page.goto('/');
+  await settled(page, false);
+  await message(page)
+    .getByRole('button', { name: /^More\b/ })
+    .press('Enter');
+  await expect(message(page).getByRole('button', { name: /^Close\b/ })).toBeFocused();
+  // One press and seven repeats: further than the one step (40 px) of a press.
+  for (let i = 0; i < 8; i += 1) {
+    await page.keyboard.down('ArrowDown');
+    await page.waitForTimeout(50);
+  }
+  await page.keyboard.up('ArrowDown');
+  await expect.poll(() => message(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(60);
 });
 
 test('the message opens and closes with two presses of Enter', async ({ page }) => {
