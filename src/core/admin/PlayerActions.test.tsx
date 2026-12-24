@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PlayerActionsView } from './PlayerActions.tsx';
 import { send } from './messageApi.ts';
-import { giftArgs, giftKey, giftPaid, giftRefusal, refusalText, unpaid } from './playerGift.ts';
+import { giftArgs, giftFor, giftPaid, giftRefusal, refusalText, unpaid } from './playerGift.ts';
 
 const draw = (o: Partial<Parameters<typeof PlayerActionsView>[0]> = {}) =>
   renderToStaticMarkup(
@@ -71,8 +71,10 @@ describe('the player actions', () => {
     expect(html).toContain('Reset Morse road for this player?');
     expect(html).toContain('Yes, reset');
     expect(html).toContain('>Keep<');
-    expect(draw({ result: { ok: true, text: 'Done' } })).toContain('role="status">Done');
-    expect(draw({ result: { ok: false, text: 'No' } })).toContain('role="alert">No');
+    expect(draw({ result: { card: 'reset', ok: true, text: 'Done' } })).toContain(
+      'role="status">Done',
+    );
+    expect(draw({ result: { card: 'reset', ok: false, text: 'No' } })).toContain('role="alert">No');
   });
 });
 
@@ -110,13 +112,20 @@ describe('access and delete', () => {
       /<button[^>]*aria-disabled="true"[^>]*>Giving…/,
     );
   });
-  it('shows the other results after the danger box, not inside the gift card', () => {
-    const html = draw({ result: { ok: false, text: 'No' } });
-    expect(html.indexOf('role="alert"')).toBeGreaterThan(html.indexOf('admin-danger"'));
-    expect(html.lastIndexOf('role="status"></p>')).toBeGreaterThan(html.indexOf('admin-danger"'));
+  it('shows each action’s answer inside its own card', () => {
+    for (const [card, id] of [
+      ['reset', 'act-reset'],
+      ['access', 'act-access'],
+      ['delete', 'act-danger'],
+    ] as const) {
+      const html = draw({ result: { card, ok: false, text: 'No' } });
+      const section = html.split('</section>').find((s) => s.includes(`id="${id}"`));
+      expect(section, card).toContain('role="alert">No');
+      expect(html.match(/role="alert"/g)).toHaveLength(1);
+    }
   });
   it('after a delete shows only the status line', () => {
-    const html = draw({ gone: true, result: { ok: true, text: 'Deleted Noa.' } });
+    const html = draw({ gone: true, result: { card: 'delete', ok: true, text: 'Deleted Noa.' } });
     expect(html).toBe('<p role="status">Deleted Noa.</p>');
   });
 });
@@ -140,13 +149,13 @@ describe('refusalText', () => {
 describe('a gift that may already be paid', () => {
   beforeEach(() => unpaid.clear());
   it('keeps every unconfirmed key until its own gift is paid', () => {
-    const a = giftKey({ p_gold: 1 });
-    const b = giftKey({ p_gold: 2 });
+    const a = giftFor({ p_gold: 1 }).key;
+    const b = giftFor({ p_gold: 2 }).key;
     expect(b).not.toBe(a);
-    expect(giftKey({ p_gold: 1 })).toBe(a);
+    expect(giftFor({ p_gold: 1 }).key).toBe(a);
     giftPaid({ p_gold: 2 });
-    expect(giftKey({ p_gold: 1 })).toBe(a);
-    expect(giftKey({ p_gold: 2 })).not.toBe(b);
+    expect(giftFor({ p_gold: 1 }).key).toBe(a);
+    expect(giftFor({ p_gold: 2 }).key).not.toBe(b);
   });
   // A client that never settles: the request, or the sign-in token it waits for first.
   const stuck = { rpc: () => ({ abortSignal: () => new Promise(() => {}) }) };
@@ -162,5 +171,12 @@ describe('a gift that may already be paid', () => {
     for (const m of ['JWT expired', 'permission denied for function admin_gift'])
       expect(giftRefusal(m, '5 gold'), m).toContain('Sign in again');
     expect(giftRefusal('player not found', '5 gold')).toContain('5 gold was refused');
+  });
+  it('says a refused retry speaks of this try only', () => {
+    for (const m of ['player not found', 'JWT expired']) {
+      expect(giftRefusal(m, '5 gold', true), m).toContain('this try only');
+      expect(giftRefusal(m, '5 gold'), m).not.toContain('this try only');
+    }
+    expect(giftRefusal('', '5 gold', true)).toContain('same reason');
   });
 });

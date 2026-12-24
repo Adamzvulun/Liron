@@ -1,13 +1,14 @@
 import type { ComponentType } from 'react';
 import type { PartnerAsk, PartnerReply } from './partner.ts';
 import type { Heard } from './speech.ts';
-import type { RoundsApi } from './fellowship/challenges.ts';
+import type { RoundKind, RoundsApi } from './fellowship/challenges.ts';
 import type { WireApi } from './fellowship/wire.ts';
 import type { ReviewGrade, ReviewPhase } from './srs/scheduler.ts';
 import type { SkillRating } from './rating/ratings.ts';
 import type { Item, Lesson } from './content/schema.ts';
 import type { RoadAnswer, RoadContext } from './road/road.ts';
 import type { LedgerAnswer, LedgerLook } from './player/ledger.ts';
+import type { PlaceId as PictureId } from './places/pictures.ts';
 
 export type { ReviewGrade, ReviewPhase, SkillRating };
 
@@ -75,6 +76,11 @@ export interface SubjectInfo {
    * from its saved state and the cards the platform hands it. Async so it loads lazily.
    */
   ledger?: (state: unknown, look: LedgerLook) => Promise<LedgerAnswer>;
+  /**
+   * Its challenge rounds, from its saved state (#1000, #1170): per kind, null when it is open,
+   * else the words for what opens it. Only a subject with scored rounds has one.
+   */
+  challenges?: (state: unknown) => Promise<Partial<Record<RoundKind, string | null>>>;
   /** Its part of the milestone check, loaded when the check opens (docs/game/milestone-check.md). */
   milestone?: () => Promise<MilestoneKit>;
   /**
@@ -94,6 +100,8 @@ export interface SubjectInfo {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each subject has its own state
   Hall?: ComponentType<{ api: SubjectApi<any> }>;
+  /** The pictures its hall's rooms are drawn on: fetched as the player heads there. */
+  hallPlaces?: readonly PictureId[];
 }
 
 /** A subject's road as the admin's Test tab uses it. */

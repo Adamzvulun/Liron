@@ -2,7 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import places from '../src/assets/places/places.json';
-import { FRIEND_SPOTS, PLAQUES } from '../src/core/city/layout.ts';
+import { AVATAR_SPOT, FRIEND_SPOTS, NOUR_SPOT, PLAQUES } from '../src/core/city/layout.ts';
 
 // What art/draw.py writes for the app to lay over the square's picture (#1040).
 const { stage } = places.square;
@@ -44,6 +44,14 @@ describe("the square's stage (#1040)", () => {
     expect(Object.keys(found?.places ?? {}).sort()).toEqual([...ids].sort());
   });
 
+  it('names where smoke rises: the House’s chimney first', () => {
+    const { smoke = [] } = stage as { smoke?: Point[] };
+    expect(smoke.length).toBeGreaterThan(0);
+    const [first = []] = smoke;
+    expect(away(first, stage.places.house.outline)).toBeLessThan(12);
+    expect(smoke.every(onStage)).toBe(true);
+  });
+
   it.each(ids)('%s has an outline, a sign spot and a path to its door', (id) => {
     const { outline, sign, path } = stage.places[id];
     expect(outline.length).toBeGreaterThan(2);
@@ -68,13 +76,21 @@ describe("the square's stage (#1040)", () => {
     }
   });
 
+  it('is where the app stands you, Nour and your friends', () => {
+    const spot = ({ x, feetY }: { x: number; feetY: number }) => [x, feetY];
+    expect(spot(AVATAR_SPOT)).toEqual(stage.you);
+    expect(spot(NOUR_SPOT)).toEqual(stage.nour);
+    expect(FRIEND_SPOTS.map(spot)).toEqual(stage.friends);
+  });
+
   it('strings the bunting across the stage', () => {
     expect(stage.bunting).toHaveLength(3);
     for (const { from, to } of stage.bunting) expect([from, to].every(onStage)).toBe(true);
   });
 
-  it('cuts out the lit windows, the tower’s lamp among them', () => {
-    expect('lit' in stage.places.tower).toBe(true);
+  it('cuts out the lit windows of every place that has lights', () => {
+    const lights = Object.entries(stage.places).filter(([, place]) => 'lit' in place);
+    expect(lights.map(([id]) => id).sort()).toEqual(['caravanserai', 'house', 'market', 'tower']);
     for (const place of Object.values(stage.places)) {
       if (!('lit' in place)) continue;
       const { file: name, x, y, width, height } = place.lit;

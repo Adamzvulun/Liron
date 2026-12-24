@@ -3,19 +3,23 @@ import { gzipSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
-import places from '../../src/assets/places/places.json' with { type: 'json' };
 
 // The speed budget (#137, #315; the numbers and how to read them are in docs/process/CI.md).
-// Four things a player feels, each with a ceiling: how soon the square is drawn, how soon a
-// place can be clicked, how fast the square comes back from a hall, and how much script the
-// first visit downloads. Times are taken on a phone-sized window with the CPU slowed 4×, like
-// the frame budget (city-speed.spec.ts), and compared with a fixed piece of work timed on the
-// same page in the same minutes, because a shared runner can be slow for a whole test.
+// Five things a player feels, each with a ceiling: how soon the square is drawn, how soon a
+// place can be clicked, how fast the square comes back from a hall, how much script the first
+// load downloads and how much the first visit downloads in all. Times are taken on a phone-sized
+// window with the CPU slowed 4×, like the frame budget (city-speed.spec.ts), and compared with a
+// fixed piece of work timed on the same page in the same minutes, because a shared runner can be
+// slow for a whole test.
 
 /**
  * The ceilings (CI.md has the table):
- * - The startup script: 187.9 kB gzipped on 2026-12-22 (1 kB = 1000 bytes; #966), plus 2%. It was
- *   192.9 with Settings in it; what else can load later is #992 (the database library).
+ * - The first load's script, gzipped (1 kB = 1000 bytes): the entry script and every script
+ *   index.html preloads with it, so a file the build moves out of the entry still counts.
+ *   175.6 kB on 2026-12-23 (the entry is 121.2 of it; #1055), plus 5%. The database library's
+ *   live connection and file storage load when first needed (ADR 0072).
+ * - The first visit in all: 829.0 kB on a desktop and 843.5 on a phone, which takes the larger
+ *   picture of the square (2026-12-23), plus 5%.
  * - Drawn and clickable, as multiples of the page's own yardstick (`yardstick()` below):
  *   1.9-2.2× over four runs on 2026-11-17 (best rounds 694-752 ms against 348-366 ms). Places
  *   are links, so the square can be clicked the moment it is drawn; both are still measured.
@@ -24,7 +28,8 @@ import places from '../../src/assets/places/places.json' with { type: 'json' };
  * would fail at random. The time ceilings are about a third above the slowest reading: they
  * catch a real slowdown (half as slow again as usual) and not the weather.
  */
-const STARTUP_KB = 192;
+const FIRST_LOAD_KB = 184;
+const FIRST_VISIT_KB = { desktop: 870, phone: 885 };
 const DRAWN = 3;
 const CLICKABLE = 3;
 const RETURN = 2.6;
@@ -35,14 +40,21 @@ async function watchSquare(page: Page) {
     const w = window as unknown as { square: { drawn?: number; clickable?: number } };
     w.square = {};
     const look = () => {
-      if (w.square.drawn === undefined && document.querySelector('.city__stage svg')) {
+      if (
+        w.square.drawn === undefined &&
+        document.querySelector('.city__stage .place-picture--in')
+      ) {
         w.square.drawn = performance.now();
       }
       if (w.square.clickable === undefined && document.querySelector('a.city__place')) {
         w.square.clickable = performance.now();
       }
     };
-    new MutationObserver(look).observe(document, { childList: true, subtree: true });
+    new MutationObserver(look).observe(document, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['class'],
+    });
   });
 }
 
@@ -68,16 +80,61 @@ const yardstick = (page: Page) =>
 test('the first visit downloads no more script than the budget', () => {
   test.skip(test.info().project.name === 'phone', 'it reads files from dist; once is enough');
   const html = readFileSync('dist/index.html', 'utf8');
-  const src = /<script type="module"[^>]* src="([^"]+)"/.exec(html)?.[1];
-  if (!src) throw new Error('no startup script in dist/index.html');
-  const script = readFileSync(`dist${src}`, 'utf8');
-  // A place's outlines, cut-outs and stations load with the place (#1047): no picture written in
-  // as text, and not the list art/draw.py writes, which its hash of the scripts would give away.
-  expect(script).not.toContain('data:image/avif');
-  expect(script).not.toContain(places.court.hash);
-  const kb = gzipSync(script).length / 1000;
-  console.log(`startup script ${kb.toFixed(1)} kB gzipped`);
-  expect(kb).toBeLessThanOrEqual(STARTUP_KB);
+  expect(html).toMatch(/<script type="module"[^>]* src="/);
+  const scripts = [
+    ...html.matchAll(
+      /<(?:script type="module"|link rel="modulepreload")[^>]* (?:src|href)="([^"]+)"/g,
+    ),
+  ].map((match) => match[1]);
+  // The entry alone would mean the preloads were not found.
+  expect(scripts.length).toBeGreaterThan(1);
+  const kb = scripts.reduce((sum, s) => sum + gzipSync(readFileSync(`dist${s}`)).length, 0) / 1000;
+  console.log(`first load ${kb.toFixed(1)} kB gzipped in ${scripts.length} scripts`);
+  expect(kb).toBeLessThanOrEqual(FIRST_LOAD_KB);
+});
+
+// What the first visit to the signed-in square downloads from our own site (#1055): every file
+// the page asks for until it goes quiet, text (HTML, script, styles, SVG) gzipped as a server
+// sends it and pictures and fonts as they are. Left out: the database and its service, the headers,
+// the tab icons (the browser asks for them itself) and anything asked for after the page is quiet.
+test('the first visit downloads no more in all than the budget', async ({
+  page,
+  baseURL,
+}, info) => {
+  const sizes = new Map<string, Promise<number>>();
+  page.on('requestfinished', (request) => {
+    const url = request.url();
+    if (!url.startsWith(`${baseURL}/`)) return;
+    sizes.set(
+      url.slice(baseURL?.length),
+      request.response().then(async (response) => {
+        if (!response) throw new Error(`no response for ${url}`);
+        const body = await response.body();
+        const type = response.headers()['content-type'] ?? '';
+        return /text|javascript|json|svg/.test(type) ? gzipSync(body).length : body.length;
+      }),
+    );
+  });
+  await signedIn(page);
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.locator('.city__stage .place-picture--in').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+
+  const files = await Promise.all(
+    [...sizes].map(async ([file, size]) => [file, await size] as const),
+  );
+  // Nothing counted would pass any limit.
+  expect(files.some(([file]) => file.endsWith('.avif'))).toBe(true);
+  const kb = files.reduce((sum, [, size]) => sum + size, 0) / 1000;
+  console.log(
+    `first visit ${kb.toFixed(1)} kB: ${files
+      .map(([f, n]) => `${f} ${(n / 1000).toFixed(1)}`)
+      .sort()
+      .join(', ')}`,
+  );
+  expect(kb).toBeLessThanOrEqual(
+    FIRST_VISIT_KB[info.project.name === 'phone' ? 'phone' : 'desktop'],
+  );
 });
 
 test(
@@ -110,7 +167,7 @@ test(
     const raw: string[] = [];
     for (let round = 0; round < 4; round++) {
       await page.goto('/');
-      await page.locator('a.city__place').first().waitFor();
+      await page.locator('.city__stage .place-picture--in').waitFor();
       await expect(page.locator('.city__friend')).toHaveCount(5);
       const unit = await yardstick(page);
       const marks = await page.evaluate(
@@ -118,23 +175,28 @@ test(
       );
 
       await page.goto('/signal-tower');
-      const back = page.getByRole('link', { name: 'Back to the square' });
+      const back = page.getByRole('link', { name: '← Square', exact: true });
       await back.waitFor();
       await page.waitForLoadState('networkidle');
       const returned = await page.evaluate(
         () =>
           new Promise<number>((resolve) => {
-            const link = [...document.querySelectorAll('a')].find((a) =>
-              a.textContent.includes('Back to the square'),
+            const link = [...document.querySelectorAll('a')].find(
+              (a) => a.textContent === '← Square',
             );
             if (!link) throw new Error('no way back');
             const start = performance.now();
             new MutationObserver((_, o) => {
-              if (!document.querySelector('a.city__place')) return;
+              // The links are there before the picture: the square is back once it shows.
+              if (!document.querySelector('.city__stage .place-picture--in')) return;
               o.disconnect();
               // Counted when the square has been painted, not only built.
               requestAnimationFrame(() => setTimeout(() => resolve(performance.now() - start)));
-            }).observe(document, { childList: true, subtree: true });
+            }).observe(document, {
+              childList: true,
+              subtree: true,
+              attributeFilter: ['class'],
+            });
             link.click();
           }),
       );

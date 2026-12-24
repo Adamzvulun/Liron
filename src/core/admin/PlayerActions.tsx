@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { useEffect, useRef, useState, type Ref } from 'react';
+import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import {
   GIFT_WAIT_MS,
@@ -7,19 +7,32 @@ import {
   MAX_GOLD,
   MAX_NOTE,
   giftArgs,
-  giftKey,
+  giftFor,
   giftPaid,
   giftRefusal,
+  notPaid,
   refusalText,
 } from './playerGift.ts';
 import { NAMES } from './players.ts';
 import { send } from './messageApi.ts';
 import { manageUser } from './requests.ts';
 
-type Client = Pick<SupabaseClient, 'rpc' | 'auth'>;
+type Client = Pick<Db, 'rpc' | 'auth'>;
 /** What must be typed to delete: the player’s name, or “delete” when they have none. */
 const confirmWord = (name: string) => name || 'delete';
 type Result = { ok: boolean; text: string } | null;
+/** The card an action was pressed in, where its answer goes. */
+type Card = 'reset' | 'access' | 'delete';
+
+/** Always on the page, so a screen reader hears it fill. */
+function Answer({ id, result, ref }: { id: string; result: Result; ref?: Ref<HTMLDivElement> }) {
+  return (
+    <div id={id} ref={ref} className="admin-act__answer">
+      <p role="status">{result?.ok ? result.text : ''}</p>
+      {result && !result.ok && <p role="alert">{result.text}</p>}
+    </div>
+  );
+}
 
 export function PlayerActionsView({
   name,
@@ -36,6 +49,7 @@ export function PlayerActionsView({
   giving,
   giftResult,
   result,
+  answerRef,
   onAsk,
   onReset,
   onField,
@@ -58,7 +72,9 @@ export function PlayerActionsView({
   valid: boolean;
   giving: boolean;
   giftResult: Result;
-  result: Result;
+  result: (NonNullable<Result> & { card: Card }) | null;
+  /** The gift’s answer on the page, to tell whether the keeper can see it. */
+  answerRef?: Ref<HTMLDivElement>;
   onAsk: (subject: string | null) => void;
   onReset: (subject: string) => void;
   onField: (f: 'gold' | 'gems' | 'note', v: string) => void;
@@ -68,6 +84,9 @@ export function PlayerActionsView({
   onTyped: (v: string) => void;
   onDelete: () => void;
 }) {
+  const answer = (card: Card) => (
+    <Answer id={`${card}-answer`} result={result?.card === card ? result : null} />
+  );
   if (gone) return <p role="status">{result?.text}</p>;
   return (
     <>
@@ -111,10 +130,7 @@ export function PlayerActionsView({
         >
           {giving ? 'Giving…' : 'Give'}
         </button>
-        <div id="gift-answer" className="admin-act__answer">
-          <p role="status">{giftResult?.ok ? giftResult.text : ''}</p>
-          {giftResult && !giftResult.ok && <p role="alert">{giftResult.text}</p>}
-        </div>
+        <Answer id="gift-answer" result={giftResult} ref={answerRef} />
       </section>
       <section className="admin-card admin-act" aria-labelledby="act-reset">
         <h4 id="act-reset">Reset a road</h4>
@@ -155,6 +171,7 @@ export function PlayerActionsView({
             </li>
           ))}
         </ul>
+        {answer('reset')}
       </section>
       <section className="admin-card admin-act" aria-labelledby="act-access">
         <h4 id="act-access">Access and account</h4>
@@ -166,7 +183,8 @@ export function PlayerActionsView({
           <button
             type="button"
             className="admin__tab"
-            disabled={busy}
+            // Not `disabled`, as with Give.
+            aria-disabled={busy || undefined}
             onClick={() => onAccess(false)}
           >
             Switch off
@@ -174,12 +192,13 @@ export function PlayerActionsView({
           <button
             type="button"
             className="admin__tab"
-            disabled={busy}
+            aria-disabled={busy || undefined}
             onClick={() => onAccess(true)}
           >
             Switch on
           </button>
         </div>
+        {answer('access')}
       </section>
       <section className="admin-danger" aria-labelledby="act-danger">
         <h4 id="act-danger">Danger</h4>
@@ -226,9 +245,8 @@ export function PlayerActionsView({
             Delete account
           </button>
         )}
+        {answer('delete')}
       </section>
-      <p role="status">{result?.ok ? result.text : ''}</p>
-      {result && !result.ok && <p role="alert">{result.text}</p>}
     </>
   );
 }
@@ -239,6 +257,7 @@ export function PlayerActions({
   roads,
   client = supabase,
   onManaged,
+  onGifted,
 }: {
   player: string;
   name: string;
@@ -246,12 +265,15 @@ export function PlayerActions({
   client?: Client | null;
   /** Tells the page what changed, so its list and header stay true. */
   onManaged?: (action: 'ban' | 'unban' | 'delete') => void;
+  /** A gift was paid: the amounts shown are old. */
+  onGifted?: () => void;
 }) {
   const [asking, setAsking] = useState<string | null>(null);
   const [form, setForm] = useState({ gold: '', gems: '', note: '' });
   const [giving, setGiving] = useState(false);
   const [giftResult, setGiftResult] = useState<Result>(null);
-  const [result, setResult] = useState<Result>(null);
+  const [result, setResult] = useState<(NonNullable<Result> & { card: Card }) | null>(null);
+  const answer = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [typed, setTyped] = useState('');
@@ -266,11 +288,28 @@ export function PlayerActions({
   useEffect(() => {
     if (giftResult) document.getElementById('gift-answer')?.scrollIntoView({ block: 'nearest' });
   }, [giftResult]);
+  useEffect(() => {
+    if (result)
+      document.getElementById(`${result.card}-answer`)?.scrollIntoView({ block: 'nearest' });
+  }, [result]);
+  // A “Gave …” that arrived out of sight: its key is forgotten once it has been on screen.
+  const unseen = useRef<object | null>(null);
+  useEffect(() => {
+    if (!answer.current) return;
+    const watch = new IntersectionObserver((seen) => {
+      if (!unseen.current || !seen.some((e) => e.isIntersecting)) return;
+      giftPaid(unseen.current);
+      unseen.current = null;
+    });
+    watch.observe(answer.current);
+    return () => watch.disconnect();
+  }, []);
   const args = giftArgs(player, form.gold, form.gems, form.note);
   const manage = (action: 'ban' | 'unban' | 'delete', ok: string, after?: () => void) => {
     if (!client || busy) return; // a double tap sends once
     setBusy(true);
     setResult(null);
+    const card = action === 'delete' ? 'delete' : 'access';
     client.auth
       .getSession()
       .then(({ data }) => {
@@ -278,13 +317,14 @@ export function PlayerActions({
         return manageUser(action, player, data.session.access_token);
       })
       .then(() => {
-        setResult({ ok: true, text: ok });
+        setResult({ card, ok: true, text: ok });
         after?.();
         onManaged?.(action);
       })
       .catch((e: unknown) => {
         const text = e instanceof Error ? e.message : '';
         setResult({
+          card,
           ok: false,
           text: text.endsWith(' 403')
             ? 'Couldn’t do that: this is an admin, or you.'
@@ -301,24 +341,46 @@ export function PlayerActions({
     setResult(null);
     send(client, fn, a)
       .then(() => {
-        setResult({ ok: true, text: ok });
+        setResult({ card: 'reset', ok: true, text: ok });
       })
       .catch((e: unknown) =>
-        setResult({ ok: false, text: refusalText(e instanceof Error ? e.message : '') }),
+        setResult({
+          card: 'reset',
+          ok: false,
+          text: refusalText(e instanceof Error ? e.message : ''),
+        }),
       )
       .finally(() => setBusy(false));
   };
   const give = () => {
     if (!client || busy || !args) return; // a double tap sends once
-    const key = giftKey(args);
+    unseen.current = null;
+    const sent = giftFor(args);
     const was = form;
     const gift = `${args.p_gold} gold and ${args.p_gems} gems`;
+    if (sent.late) {
+      // Say so and send nothing. The form empties, so a double tap can’t send a second one.
+      giftPaid(args);
+      setForm({ gold: '', gems: '', note: '' });
+      setGiftResult({
+        ok: true,
+        text: `Your earlier gift of ${gift} with that reason had already gone through, so nothing more was sent. To give it a second time, fill it in again.`,
+      });
+      return;
+    }
+    sent.tries++;
     setBusy(true);
     setGiving(true);
     setGiftResult(null);
-    send(client, 'admin_gift', { ...args, p_key: key }, AbortSignal.timeout(GIFT_WAIT_MS))
+    send(client, 'admin_gift', { ...args, p_key: sent.key }, AbortSignal.timeout(GIFT_WAIT_MS))
       .then(() => {
-        giftPaid(args);
+        // Nobody to see it (the page left, or its tab hidden): the key stays, to say so next time.
+        if (answer.current?.getClientRects().length) giftPaid(args);
+        else {
+          sent.late = true;
+          unseen.current = args;
+        }
+        onGifted?.();
         setGiftResult({ ok: true, text: `Gave ${gift}.` });
         // Only what was sent is cleared: what was typed meanwhile stays.
         setForm((o) => ({
@@ -327,12 +389,11 @@ export function PlayerActions({
           note: o.note === was.note ? '' : o.note,
         }));
       })
-      .catch((e: unknown) =>
-        setGiftResult({
-          ok: false,
-          text: giftRefusal(e instanceof Error ? e.message : '', gift),
-        }),
-      )
+      .catch((e: unknown) => {
+        const message = e instanceof Error ? e.message : '';
+        if (notPaid(message)) sent.tries--;
+        setGiftResult({ ok: false, text: giftRefusal(message, gift, sent.tries > 0) });
+      })
       .finally(() => {
         setBusy(false);
         setGiving(false);
@@ -352,6 +413,7 @@ export function PlayerActions({
       giving={giving}
       giftResult={giftResult}
       result={result}
+      answerRef={answer}
       onAsk={(s) => {
         setAsking(s);
         setFocus({ id: s ? 'reset-keep' : `reset-${asking}` });

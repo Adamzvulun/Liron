@@ -18,8 +18,13 @@ name: CI
 
 on:
   pull_request:
-  # The checkpoint, where github.event_name is the caller's `push`.
+  # The checkpoint, and the test of a merge (premerge.yml): github.event_name is the caller's `push`.
   workflow_call:
+    inputs:
+      # Only `check` and `races`: what premerge.yml can wait for.
+      unit-only:
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -67,7 +72,7 @@ jobs:
         run: node scripts/proof-summary.ts counts "$RUNNER_TEMP/unit.json"
       # The checkpoint again, fourteen hours ahead: a test that counts days in UTC fails there.
       - id: zone
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && !inputs.unit-only
         run: npm test
         env:
           TZ: Pacific/Kiritimati
@@ -81,9 +86,10 @@ jobs:
           node scripts/red-then-green.ts 'HEAD^1' HEAD
 
   # Planted bugs the tests must catch (#1089, docs/process/CI.md): every listed rule file, on every
-  # pull request. No job-level `if`: the job must end in success, never skipped.
+  # pull request. No job-level `if` but premerge.yml's: on a pull request it ends in success, never skipped.
   planted:
     name: planted bugs
+    if: ${{ !inputs.unit-only }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     outputs:
@@ -104,8 +110,8 @@ jobs:
         run: scripts/planted-bugs.sh
 
   # Calls that overlap, on a real Postgres (#1091, docs/process/CI.md). Its steps run when the pull
-  # request touches the database or the race tests, and at every checkpoint; no job-level `if`, so
-  # it never ends skipped.
+  # request touches the database or the race tests, at every checkpoint and on every premerge.yml
+  # run; no job-level `if`, so it never ends skipped.
   races:
     name: races
     runs-on: ubuntu-24.04-arm
@@ -156,6 +162,7 @@ jobs:
           RACES_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
 
   browser:
+    if: ${{ !inputs.unit-only }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: ${{ matrix.part == 'changed specs' && 60 || 15 }}
     strategy:
@@ -264,7 +271,7 @@ jobs:
   proof:
     needs: [check, planted, races, browser]
     # A failed or cancelled job is what it has to report.
-    if: always()
+    if: always() && !inputs.unit-only
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     steps:
@@ -283,8 +290,9 @@ jobs:
   all-checks:
     name: all checks
     needs: [check, planted, races, browser, proof]
-    # Even after a failure or a cancel: a skipped required check would count as passed.
-    if: always()
+    # Even after a failure or a cancel: a skipped required check would count as passed. Only
+    # premerge.yml leaves it out, on a commit no pull request has.
+    if: always() && !inputs.unit-only
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     steps:

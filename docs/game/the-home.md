@@ -32,6 +32,22 @@ Today Your House is a painted picture with panels stacked over it: the wardrobe,
 - **The starter room.** Every player starts with the pieces the house already has: the bed, the cupboard, the chest, the lantern, the rug, the shelf and the picture over the bed. They are arranged as in today's painting, so the house looks the same the first time it opens. Two new pieces join them, in the same style: a **writing desk** under the shelf (the ledger) and a **letterbox** by the window (the fellowship). See [the concept renders](../design/home-v0/README.md).
 - **How a piece moves.** Each piece is painted once, where it stands in the starter room. Moved, it is scaled toward the vanishing point by its new depth and set down on its new cells (`projection.ts`). It shows its side toward the middle of the room, and turns itself when moved across the middle.
 
+### Seen from the corner (not in place yet)
+
+`/house?view=corner` shows today's saved room as [ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md) has it: the walls, the floor, the lamp's light, the figure and every piece of furniture, on the floor or on either wall, which the figure walks around (over the rugs). The walk there (#1023) is driven by distance, so a planted foot stays put (a turn, which mirrors the figure, shifts it about 9 stage pixels, or 10 on the broad build): the figure speeds up and slows down at the ends, turns at corners, and takes a new tap or arrow key from where the figure is (a held key stops it just ahead when let go). A new way turns only past both feet, up to a square on. The pet follows a square behind, hopping from square to square (only as far as it moves). Under `prefers-reduced-motion` there is no walk, and no frames run in a hidden tab. It takes the house's place with #1029.
+
+Its pieces do what §5 says (#1024): you tap a piece as it is painted, or use "In this room", and the gold button names what you last went to use, until you walk on, and otherwise what the figure stands beside (beside two, the one you face, and a press toward one turns you). A panel or a line that is more than about two seconds' walk away comes as you set off; a seat and the lantern wait for you to get there. The figure sits on every seat, facing as the seat does; from behind there is no sitting pose, so the body comes down to the seat and the legs aren't drawn. A friend's note puts mail in the letterbox, an earned achievement puts trophies on the shelf, and the coziness line is at the bottom. Not there yet: decorating (#1025), a friend's room (#1026), the roof (#1027) and friends seen walking by. On a short screen or with large text the coziness line is its name alone, and how many more new things the next name needs is under “In this room”; the view keeps the figure clear of the buttons.
+
+- **The two walls.** The left wall runs along the 10 rows of column 0 and holds the door on row 4. The right wall runs along the 14 columns of row 0 and holds the window, between columns 5 and 8.
+- **The six wall places** keep their number and their side of the window:
+
+| Place | Today | Seen from the corner |
+|---|---|---|
+| 0, 1, 2 | back wall, left of the window | left wall, rows 2, 1 and 0 |
+| 3, 4, 5 | back wall, right of the window | right wall, columns 9, 10 and 11 |
+
+So the lantern, the picture and the letterbox stay over the bed, and the shelf stays where it was. **Still to do in #1029:** what hangs on the left wall is then used from the first free square of its *row*, walking out from that wall, in the app and in `save_home`.
+
 ## 4. Walking
 
 - **Tap or click the floor:** the avatar walks there along the shortest path around the pieces (A* on the grid, written by us, a few dozen lines).

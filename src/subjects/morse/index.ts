@@ -21,9 +21,11 @@ export const morse: SubjectInfo = {
       levels: l.LEVEL_MAX,
     };
   },
+  challenges: (state) => import('./road.ts').then((m) => m.morseChallenges(state)),
   ledger: (state, look) => import('./ledger.ts').then((m) => m.morseLedger(state, look)),
   milestone: () => import('./milestone.ts').then((m) => m.kit),
   guidebook: () => import('./guide.ts').then((m) => m.chapter()),
   skills: ['receive', 'send', 'head-copy'],
   Hall: TowerHall,
+  hallPlaces: ['ground', 'lamp'],
 };

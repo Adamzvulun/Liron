@@ -62,6 +62,19 @@ describe('the Guidebook', () => {
     expect(fill(whole('gold'))).toContain(`${NUMBERS.roofPrice} gems`);
   });
 
+  it('names each company on the songs page, each in its own part (#974)', () => {
+    const titles = page('songs').parts?.map((p) => p.title) ?? [];
+    for (const company of [/LRCLIB/, /Google/, /Anthropic/, /Groq/, /YouTube/])
+      expect(titles).toContainEqual(expect.stringMatching(company));
+  });
+
+  it('says only what is sent and what is deleted (#974)', () => {
+    // LRCLIB is asked by title (api/song.ts); shared songs keep a player’s fixes without a name.
+    expect(whole('songs')).not.toMatch(/length/);
+    expect(whole('leaving')).toMatch(/stay in the shared songs without your name/);
+    expect(whole('leaving')).toMatch(/any request to join the testing made with your email/);
+  });
+
   it('says how many friends the square has room for', () => {
     expect(fill(whole('fellowship'))).toContain(`Up to ${FRIEND_SPOTS.length} friends stand`);
   });

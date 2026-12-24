@@ -104,6 +104,7 @@ test.describe('Forty Winters, the Silent Beacon’s finale', () => {
   test('the compass leads a Ghost to the finale', async ({ page }) => {
     await signedIn(page, [], [], ghost);
     await page.goto('/signal-tower');
+    await page.getByRole('button', { name: /^Chapter \d+: / }).click();
     await expect(
       page.getByRole('button', {
         name: `Step ${MORSE_ROAD.length} of ${MORSE_ROAD.length} · the road so far`,

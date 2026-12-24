@@ -75,7 +75,7 @@
 
 .city--pan .hud {
   flex: 1;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
@@ -163,6 +163,37 @@
 .city--pan .hud__purse {
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* A plate too narrow for one line (Hud.tsx says when): the name, level and XP, and the title on a
+   line of its own under them. */
+.city--pan .hud__plate--stacked {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) max-content minmax(min-content, 1fr);
+  align-items: baseline;
+  gap: 0;
+}
+
+.city--pan .hud__plate--stacked .hud__who {
+  display: contents;
+}
+
+.city--pan .hud__plate--stacked .hud__title {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+/* No dot at the start of a line. */
+.city--pan .hud__plate--stacked .hud__title::before,
+.city--pan .hud__plate--stacked .hud__title:first-child + .hud__level::before {
+  content: none;
+}
+
+.city--pan .hud__plate--stacked .hud__xp {
+  grid-column: 3;
+  align-self: center;
+  margin-left: 10px;
 }
 
 .city--pan .hud__chip {
@@ -262,6 +293,44 @@
   }
 }
 
+/* Inside a station with more room (a computer), the hall's name is one small line, so the lesson
+   starts on the first screen (#997). The tagline stays for screen readers. On a phone both are
+   hidden, above. */
+@media (min-width: 641px) and (min-height: 501px) {
+  .place-screen:has(
+    > :is(
+      [data-hall='khan'],
+      [data-hall='inn'],
+      [data-hall='desk'],
+      [data-hall='radio'],
+      [data-hall='tower']
+    )
+  ) {
+    padding-top: var(--space-3);
+
+    /* On a board of its own: gold alone is lost over the bright parts of a painting. */
+    > .place-screen__title {
+      width: fit-content;
+      margin: var(--space-2) auto;
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-small);
+      background: var(--board);
+      font-size: var(--text-lg);
+      text-shadow: none;
+    }
+
+    > .place-screen__tagline {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  }
+}
+
 /* A station's screen keeps its hall's painting behind it, under the cards but above the page. */
 .place-screen:has(> .hall-backdrop) {
   isolation: isolate;
@@ -277,7 +346,7 @@
 
 /* The hall's painting behind a station (roadmap A1): still, blurred, and darkened toward the
    bottom so the cards and the text between them stay easy to read. */
-.hall-backdrop img {
+.hall-backdrop > img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -287,20 +356,19 @@
   transform: scale(1.04);
 }
 
-.hall-backdrop::after {
+.hall-backdrop:has(> img)::after {
   content: '';
   position: absolute;
   inset: 0;
   background: linear-gradient(180deg, rgb(30 18 9 / 62%) 0%, rgb(20 12 6 / 80%) 100%);
 }
 
-/* Your House (A2), the Market (A3), the Notice Board (A4), the Radio Room (A5) and the two
+/* Your House (A2), the Market (A3), the Radio Room (A5) and the two
    station close-ups (A6: the innkeeper's table, the listening desk) are places of their own,
    not a hall seen from a station: less blur and a lighter veil, so the room or the lane still
    reads around the cards. */
 .hall-backdrop[data-hall='house'] img,
 .hall-backdrop[data-hall='market'] img,
-.hall-backdrop[data-hall='board'] img,
 .hall-backdrop[data-hall='radio'] img,
 .hall-backdrop[data-hall='inn'] img,
 .hall-backdrop[data-hall='desk'] img {
@@ -309,11 +377,41 @@
 
 .hall-backdrop[data-hall='house']::after,
 .hall-backdrop[data-hall='market']::after,
-.hall-backdrop[data-hall='board']::after,
 .hall-backdrop[data-hall='radio']::after,
 .hall-backdrop[data-hall='inn']::after,
 .hall-backdrop[data-hall='desk']::after {
   background: linear-gradient(180deg, rgb(30 18 9 / 35%) 0%, rgb(20 12 6 / 62%) 100%);
+}
+
+/* A place's picture (#1046) is as tall as the window gets (lvh), so it doesn't rescale as a
+   phone's address bar slides in and out, like the gate's (auth/scenes.css). */
+.hall-backdrop:has(> picture) {
+  bottom: auto;
+  height: 100vh;
+  height: 100lvh;
+}
+
+/* The Arena and the Notice Board stand in daylight: words with no panel get a board (#1046). */
+.place-screen:is([data-place='arena'], [data-place='board']) {
+  :is(.place__loading, .arena__note) {
+    width: fit-content;
+    max-width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-small);
+    background: var(--board);
+  }
+
+  /* On a phone the title is for screen readers once the picture is up (above). */
+  @media (min-width: 641px) and (min-height: 501px) {
+    > .place-screen__title {
+      width: fit-content;
+      max-width: 100%;
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-small);
+      background: var(--board);
+      text-shadow: none;
+    }
+  }
 }
 
 .place-screen__title {
@@ -358,6 +456,11 @@
   margin: 0;
   padding: var(--space-3);
   font-size: 18px;
+}
+
+/* 44 px to tap, without moving the lines. */
+.place-screen__soon a {
+  padding-block: 13px;
 }
 
 /* While the sign-in is checked: it fades in only if the wait is long enough to notice. */

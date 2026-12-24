@@ -31,6 +31,26 @@
   unicode-range: U+0030-0039, U+2018-201D;
 }
 
+/* No browser-blue flash on a tap (#1143): what is pressed dims instead. `:where` leaves any closer
+   rule on top. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(
+    a,
+    button,
+    summary,
+    select,
+    label.settings__press,
+    [type='checkbox'],
+    [type='radio'],
+    [role='button'],
+    [role='tab']
+  ):where(:active):where(:not(:disabled, [aria-disabled='true'])) {
+  opacity: 0.7;
+}
+
 :root {
   --ink: #24160e;
   --parchment: #f3e2bc;
@@ -87,6 +107,13 @@
   --text-xl: calc(22rem / 18);
   --text-2xl: calc(28rem / 18);
   --text-3xl: 2rem;
+  /* A title's ceiling: the longest word in the content stands whole in a station's card (100vw
+     less 84px). Only large text on a small phone reaches it (#1186). */
+  --title-fit: calc((100vw - 84px) / 6.4);
+  /* Scale steps under that ceiling. A button's frame leaves its words less room than a title's. */
+  --title-2xl: min(var(--text-2xl), var(--title-fit));
+  --title-xl: min(var(--text-xl), var(--title-fit));
+  --title-button: min(var(--text-lg), var(--title-fit) * 0.8);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -114,6 +141,19 @@
   color: var(--vellum);
   /* Under the page's ground (grounds.css), for the moment before it paints. */
   background: #2a1a10;
+}
+
+/* A station's titles, and its buttons that carry a long name, take the steps under the ceiling. */
+.lesson__title {
+  --text-2xl: var(--title-2xl);
+}
+
+.arabic .lesson__subtitle {
+  --text-xl: var(--title-xl);
+}
+
+.arabic .lesson__start .btn {
+  --text-lg: var(--title-button);
 }
 
 * {

@@ -1,6 +1,6 @@
 # The halls and the square, with room to breathe: the proposal (2026-12-21)
 
-**Status:** accepted by Adam on 2026-12-22, not built yet. Decision: [ADR 0070](../../decisions/0070-two-rooms-in-each-hall.md). The screens as they are now: [places-v0](../places-v0/README.md). Drawn as throwaway code outside the app, with the app's own painters and fonts; the final art will be finer.
+**Status:** accepted by Adam on 2026-12-22. The Signal Tower is built (#1005); the Caravanserai isn’t yet (#1008). Decision: [ADR 0070](../../decisions/0070-two-rooms-in-each-hall.md). The screens as they are now: [places-v0](../places-v0/README.md). Drawn as throwaway code outside the app, with the app's own painters and fonts; the final art will be finer.
 
 Adam: "space out the caravanserai, the signal tower, and the lobby in general. Everything looks too cramped and messy. Split it as needed." **"The lobby in general" is read as the square**, the first screen after signing in.
 
@@ -48,6 +48,8 @@ The issues name each of these.
 - Looked at only at 1280 × 720, 412 × 839 and 360 × 640.
 
 ## Running it
+It builds only on code from before #1039, which deleted the old painter of people that `painters.ts` imports, and #1055, which deleted the square’s painter: check out commit `35b0cc57`, which has both.
+
 From the repo's root, after `npm ci`:
 
 ```

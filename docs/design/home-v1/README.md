@@ -1,6 +1,6 @@
 # Your House, reworked: the proposal (2026-12-21)
 
-**Status:** accepted by Adam on 2026-12-22, being built (#989), not shown yet. Decision: [ADR 0069](../../decisions/0069-your-house-seen-from-the-corner.md). Drawn as throwaway code outside the app, with the site's fonts; the final art will be finer.
+**Status:** accepted by Adam on 2026-12-22, being built (#989); only its walls and floor show yet, at `/house?view=corner`. Decision: [ADR 0069](../../decisions/0069-your-house-seen-from-the-corner.md). Drawn as throwaway code outside the app, with the site's fonts; the final art will be finer.
 
 ## The room
 ![The room on a wide screen, seen from the corner](wide.jpg)

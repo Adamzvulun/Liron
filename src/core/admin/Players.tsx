@@ -107,11 +107,13 @@ export function PlayerPage({
   roads,
   onBack,
   onManaged,
+  onGifted,
 }: {
   player: Player;
   roads: Roads;
   onBack: () => void;
   onManaged?: (action: 'ban' | 'unban' | 'delete') => void;
+  onGifted?: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -151,6 +153,7 @@ export function PlayerPage({
         name={player.name}
         roads={subjects.map((s) => ({ subject: s.id }))}
         onManaged={onManaged}
+        onGifted={onGifted}
       />
     </div>
   );
@@ -162,17 +165,20 @@ export function Players() {
   const [open, setOpen] = useState<Player | null>(null);
   const [back, setBack] = useState(false);
   const [roads, setRoads] = useState<Roads>('loading');
+  const [gifts, setGifts] = useState(0);
+  // Asked again after each gift. A list already shown outlives a failed ask.
   useEffect(() => {
     if (!supabase) return;
     let live = true;
-    void Promise.resolve(supabase.rpc('admin_players')).then(
-      ({ data, error }) => live && setList(error || !data ? 'error' : (data as Player[])),
-      () => live && setList('error'),
-    );
+    const failed = () => live && setList((l) => (Array.isArray(l) ? l : 'error'));
+    void Promise.resolve(supabase.rpc('admin_players')).then(({ data, error }) => {
+      if (error || !data) failed();
+      else if (live) setList(data as Player[]);
+    }, failed);
     return () => {
       live = false;
     };
-  }, []);
+  }, [gifts]);
   const id = open?.id;
   useEffect(() => {
     if (!supabase || !id) return;
@@ -192,8 +198,9 @@ export function Players() {
   }, [id]);
   return open ? (
     <PlayerPage
-      player={open}
+      player={(Array.isArray(list) && list.find((p) => p.id === open.id)) || open}
       roads={roads}
+      onGifted={() => setGifts((n) => n + 1)}
       onBack={() => {
         setBack(true);
         setOpen(null);

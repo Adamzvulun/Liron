@@ -29,7 +29,8 @@ describe('the `all checks` job', () => {
   });
 
   it('runs even after a failed or cancelled job', () => {
-    expect(gate).toMatch(/^ {4}if: always\(\)$/m);
+    // `inputs` is empty on a pull request, so the second half is true there.
+    expect(gate).toMatch(/^ {4}if: always\(\) && !inputs\.unit-only$/m);
   });
 
   it('is given every needed job’s result, and no job hides a failure from it', () => {

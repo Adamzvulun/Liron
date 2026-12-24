@@ -1,23 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Look } from '../avatar/looks.ts';
-import { useDialogFocus } from '../player/useDialogFocus.ts';
-import { PANELS, parseLayout, ROOF_PRICE, STARTER, type Layout, type RoomId } from './layout.ts';
+import { parseLayout, ROOF_PRICE, STARTER, type Layout, type RoomId } from './layout.ts';
 import { coziness, withHeld } from './cozy.ts';
 import { Decorate } from './Decorate.tsx';
 import { useGathering, type LiveApi } from './live.ts';
+import { Cozy, PanelDialog } from './panels.tsx';
 import { Room, type Guest } from './Room.tsx';
-import { BackLink } from '../ui/BackLink.tsx';
-
-export type Panel = (typeof PANELS)[number];
-
-const TITLES: Record<Panel, string> = {
-  wardrobe: 'Wardrobe',
-  trophies: 'Trophies',
-  ledger: 'Ledger',
-  fellowship: 'Fellowship',
-};
-
-const isPanel = (s: string): s is Panel => (PANELS as readonly string[]).includes(s);
+import { isPanel, TITLES, usePanels, type Panel } from './usePanels.ts';
+import { PlaceWait } from '../ui/PlaceWait.tsx';
 
 /**
  * Your House's room (tasks 7.5 and 7.6): the layout saved with `save_home`, or the starter room
@@ -121,18 +111,7 @@ export function HouseRoom({
   // The room couldn't be read: the starter is shown to walk in, but saving it would replace the real room.
   const [homeFailed, setHomeFailed] = useState(false);
   const [decorating, setDecorating] = useState(false);
-  const [open, setOpen] = useState<Panel | null>(() => {
-    const hash = window.location.hash.slice(1);
-    return isPanel(hash) && panels[hash] ? hash : null;
-  });
-  // What had focus when a panel opened, given it back when it closes: the panels move focus as
-  // they open, so the dialog itself can't tell.
-  const opener = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (open || !opener.current) return;
-    if (opener.current.isConnected) opener.current.focus();
-    opener.current = null;
-  }, [open]);
+  const { open, openPanel, closePanel } = usePanels(panels);
   useEffect(() => {
     let live = true;
     onLoad('home').then(
@@ -221,14 +200,18 @@ export function HouseRoom({
           onMove={move}
           onUse={(def) => {
             if (!isPanel(def.does) || !panels[def.does]) return def.line;
-            opener.current =
-              document.activeElement instanceof HTMLElement ? document.activeElement : null;
-            setOpen(def.does);
+            openPanel(def.does);
             return undefined;
           }}
         />
       ) : (
-        <div className="room room--loading" aria-busy="true" />
+        // The line waits over the box's top: under a box this tall it would be off the screen.
+        <div className="room-wait">
+          <div className="room room--loading" aria-busy="true" />
+          <PlaceWait of="answer" className="place__loading" quiet>
+            Opening the doors…
+          </PlaceWait>
+        </div>
       )}
       {shown && onSave && !decorating && (
         <div className="room-cozy">
@@ -296,42 +279,11 @@ export function HouseRoom({
         </div>
       )}
       {open && (
-        <PanelDialog title={TITLES[open]} onClose={() => setOpen(null)}>
+        <PanelDialog title={TITLES[open]} onClose={closePanel}>
           {panels[open]}
         </PanelDialog>
       )}
     </>
-  );
-}
-
-/** A panel over the room, its focus kept inside and given back when it closes. */
-export function PanelDialog({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const close = useDialogFocus();
-  return (
-    <div
-      className="room-panel"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
-      }}
-    >
-      <div className="room-panel__sheet">
-        <BackLink ref={close} className="room-panel__close" onClick={onClose}>
-          ← Back to the room
-        </BackLink>
-        {children}
-      </div>
-    </div>
   );
 }
 
@@ -353,17 +305,4 @@ function companyLine(guests: readonly Guest[], where: RoomId): string {
       `${names(there)} ${there.length === 1 ? 'is' : 'are'} ${where === 'roof' ? 'down in your room' : 'up on your roof'}.`,
     );
   return lines.join(' ');
-}
-
-/** The room's coziness (task 8.2): its name, and how far the next one is. */
-function Cozy({ n }: { n: number }) {
-  const { tier, next } = coziness(n);
-  return (
-    <p className="room-cozy__line">
-      Coziness: <strong>{tier.name}</strong>
-      {next
-        ? ` · ${next.more} more new ${next.more === 1 ? 'thing' : 'things'} to set out for ${next.tier.name}`
-        : ''}
-    </p>
-  );
 }

@@ -137,3 +137,33 @@ export function HourglassIcon({ filled = 0, size = 22 }: { filled?: number; size
     </svg>
   );
 }
+
+export function BookIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="48"
+      height="48"
+      viewBox="0 0 24 24"
+      fill="#fbf1d8"
+      stroke="#24160e"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 6 C10 4.5 6 4 2.5 5 V19 C6 18 10 18.5 12 20 C14 18.5 18 18 21.5 19 V5 C18 4 14 4.5 12 6 Z" />
+      <path d="M12 6 V20" />
+      <path d="M5 9 L9.5 9.5 M5 13 L9.5 13.5 M14.5 9.5 L19 9 M14.5 13.5 L19 13" />
+    </svg>
+  );
+}
+
+/** A padlock, in the color of the words around it: something not open yet. */
+export function LockIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} aria-hidden="true" viewBox="0 0 24 28">
+      <path d="M6 12 V8 a6 6 0 0 1 12 0 V12" fill="none" stroke="currentColor" strokeWidth="3.5" />
+      <rect x="2" y="12" width="20" height="14" rx="3" fill="currentColor" />
+    </svg>
+  );
+}

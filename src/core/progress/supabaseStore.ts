@@ -1,5 +1,5 @@
 import { parseLook } from '../avatar/looks.ts';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import type {
   Award,
   Chest,
@@ -98,7 +98,7 @@ const toAward = (r: AwardRow): Award => ({
  * which update the subject, today, the wallet and the streak in one transaction. Reads rely on
  * row-level security: a user only ever sees their own rows.
  */
-export function supabaseStore(client: SupabaseClient): ProgressStore {
+export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): ProgressStore {
   const call = async <T>(fn: string, args: object, what: string): Promise<T> => {
     const { data, error } = await client.rpc(fn, args);
     if (error) throw new Error(`Couldn't ${what}: ${error.message}`);

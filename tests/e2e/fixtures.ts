@@ -1,4 +1,6 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type CDPSession, type Page } from '@playwright/test';
+import { hangReport } from './hang.ts';
+import { forgetRequests, openReport, watchRequests } from './open-requests.ts';
 
 /**
  * Every spec imports `test` from here, so a page that crashes fails its test even when the
@@ -15,6 +17,7 @@ let crashes: string[] = [];
 let expected = false;
 
 export function watchForCrashes(page: Page) {
+  watchRequests(page);
   page.on('pageerror', (e) => crashes.push(`uncaught: ${e.message}`));
   page.on('console', (m) => {
     if (m.type() === 'error' && CAUGHT.test(m.text())) crashes.push(m.text());
@@ -26,14 +29,51 @@ export function expectCrash() {
   expected = true;
 }
 
-export const test = base.extend<{ noCrashes: undefined }>({
+export const test = base.extend<{ noCrashes: undefined; hangWatch: undefined }>({
+  // Keep first: teardown runs in reverse, so this one reads the crashes after the page has closed.
   noCrashes: [
     // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this.
     async ({}, use) => {
       crashes = [];
       expected = false;
+      forgetRequests();
       await use(undefined);
       if (!expected) expect(crashes, 'the page crashed').toEqual([]);
+    },
+    { auto: true },
+  ],
+  // On CI, a failed test whose page stopped answering prints where it is stuck (hang.ts). The
+  // debugger slows JavaScript a little, so not on the tests that time it.
+  // Needing `page` gives every test a blank one; pages of a test's own contexts aren't watched.
+  hangWatch: [
+    async ({ page }, use, testInfo) => {
+      watchRequests(page);
+      let cdp: CDPSession | undefined;
+      if (process.env.CI && !testInfo.tags.includes('@timing')) {
+        try {
+          cdp = await page.context().newCDPSession(page);
+          await cdp.send('Debugger.enable');
+        } catch (error) {
+          console.log(`hang watch off: ${String(error)}`);
+        }
+      }
+      await use(undefined);
+      // What a failed test's pages were still waiting for (open-requests.ts).
+      if (testInfo.status !== testInfo.expectedStatus)
+        console.log(await openReport(testInfo.title));
+      if (!cdp || testInfo.status === testInfo.expectedStatus || page.isClosed()) return;
+      try {
+        // Only for the CPU figures: without it the stack is still printed.
+        const browser = await page
+          .context()
+          .browser()
+          ?.newBrowserCDPSession()
+          .catch((error: unknown) => void console.log(`no CPU figures: ${String(error)}`));
+        const report = await hangReport(page, cdp, browser ?? undefined);
+        if (report) console.log(`HANG in "${testInfo.title}"\n${report}`);
+      } catch (error) {
+        console.log(`hang watch failed: ${String(error)}`);
+      }
     },
     { auto: true },
   ],
@@ -45,7 +85,7 @@ export { expect };
  * A release took these files away while the tab was open (#990): they are 404s until the page is
  * loaded a second time. Says how often the page has loaded and how many files were missed.
  */
-export async function removedByRelease(page: Page, files: string, until?: Promise<void>) {
+export async function removedByRelease(page: Page, files: string | RegExp, until?: Promise<void>) {
   const seen = { loads: 0, missed: 0 };
   page.on('request', (r) => {
     if (r.isNavigationRequest()) seen.loads++;

@@ -15,10 +15,13 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Invite a friend' })).toBeVisible();
 });
 
-test('the groups come in their order, and what Adam can see is in plain view', async ({ page }) => {
+test('the groups come in their order, and what Adam can see is in plain view', async ({
+  page,
+}, info) => {
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'You',
-    'Sound',
+    // A mouse has the square's movement to stop (#1042); a touch screen only sounds.
+    info.project.name === 'phone' ? 'Sound' : 'Sound and movement',
     'Friends',
     'Help',
     'Account',
@@ -69,7 +72,12 @@ for (const width of [320, 412, 640, 1280])
     expect(await wide()).toBeLessThanOrEqual(width);
     if (width === 412) {
       // It was 1,749 px of sections run together (2026-12-21).
-      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(1250);
+      // A mouse has one row a phone doesn't (#1042): the ceiling is for what a phone shows.
+      const extra = await page
+        .locator('.settings__row', { hasText: 'Movement on the square' })
+        .evaluateAll((rows) => rows.reduce((h, row) => h + row.getBoundingClientRect().height, 0));
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      expect(height - extra).toBeLessThan(1250);
     }
     for (const row of await page.locator('.settings__row').all())
       expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -263,22 +271,34 @@ test('at 320 px with 200% text no word of a switch’s title is broken', async (
   expect(broken).toEqual([]);
 });
 
-test('offline, with the save and the read-back both lost, the switch ends as it was', async ({
-  page,
-}) => {
-  await page.route('**/rest/v1/profiles*', (route) => {
-    const { method, url } = { method: route.request().method(), url: route.request().url() };
-    return method === 'PATCH' || url.includes('select=share_milestones')
-      ? route.abort()
-      : route.fallback();
+for (const turning of ['off', 'on'] as const)
+  test(`turning sharing ${turning}, with the answer and the read-back both lost, it never says private`, async ({
+    page,
+  }) => {
+    let lost = turning === 'off';
+    await page.route('**/rest/v1/profiles*', (route) => {
+      const { method, url } = { method: route.request().method(), url: route.request().url() };
+      return lost && (method === 'PATCH' || url.includes('select=share_milestones'))
+        ? route.abort()
+        : route.fallback();
+    });
+    const share = page.getByRole('switch', { name: 'Share my milestones' });
+    if (turning === 'on') {
+      await share.click();
+      await expect(share).not.toHaveAttribute('aria-busy');
+      await expect(share).not.toBeChecked();
+      lost = true;
+    }
+    await share.click();
+    // supabase-js tries a failed read again, waiting longer each time, before it gives up.
+    await expect(
+      page.getByText('Couldn’t check whether that saved, so you may be sharing.'),
+    ).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(share).toBeChecked();
+    await expect(share).not.toHaveAttribute('aria-busy');
   });
-  const share = page.getByRole('switch', { name: 'Share my milestones' });
-  await share.click();
-  // supabase-js tries a failed read again, waiting longer each time, before it gives up.
-  await expect(page.getByText('Couldn’t save that. Try again.')).toBeVisible({ timeout: 15_000 });
-  await expect(share).toBeChecked();
-  await expect(share).not.toHaveAttribute('aria-busy');
-});
 
 test('an old name save that fails after a newer one worked says nothing and changes nothing', async ({
   page,
@@ -308,4 +328,128 @@ test('an old name save that fails after a newer one worked says nothing and chan
   await row.click();
   await expect(row).toHaveAccessibleDescription('Zee');
   await expect(page.getByText('Couldn’t save your name. Try again.')).toHaveCount(0);
+});
+
+// The three leftovers of #1143.
+test('a sharing read that never answers is given up, and the switch says so', async ({ page }) => {
+  let reads = 0;
+  await page.route('**/rest/v1/profiles*', (route) => {
+    if (route.request().method() === 'PATCH') return route.fulfill({ status: 500, json: {} });
+    if (!route.request().url().includes('select=share_milestones')) return route.fallback();
+    reads++;
+    return new Promise(() => {});
+  });
+  await page.clock.install();
+  const share = page.getByRole('switch', { name: 'Share my milestones' });
+  await share.click(); // turning it off
+  await expect.poll(() => reads).toBe(1);
+  await page.clock.runFor(10_000);
+  await expect(
+    page.getByText('Couldn’t check whether that saved, so you may be sharing.'),
+  ).toBeVisible();
+  await expect(share).toBeChecked();
+  await expect(share).not.toHaveAttribute('aria-busy');
+  await expect(share).toBeFocused();
+});
+
+test('turning sharing on with a save that hangs says nothing it can’t know', async ({ page }) => {
+  let on = true;
+  await page.route('**/rest/v1/profiles*', (route) => {
+    const request = route.request();
+    if (request.method() === 'PATCH') {
+      if (on) return new Promise(() => {});
+      return route.fulfill({ status: 204 });
+    }
+    return route.fallback();
+  });
+  const share = page.getByRole('switch', { name: 'Share my milestones' });
+  on = false;
+  await share.click(); // off, saved
+  await expect(share).not.toHaveAttribute('aria-busy');
+  on = true;
+  await page.clock.install();
+  await share.click();
+  await page.clock.runFor(10_000);
+  await expect(share).toBeChecked();
+  await expect(
+    page.getByText('Couldn’t check whether that saved, so you may be sharing. Reload to see.'),
+  ).toBeVisible();
+});
+
+test('a sharing save that lands after it was given up on is read again', async ({ page }) => {
+  // What the server holds, changed as each write lands.
+  let server = true;
+  let writes = 0;
+  let land = () => {};
+  const held = new Promise<void>((done) => (land = done));
+  await page.route('**/rest/v1/profiles*', async (route) => {
+    const request = route.request();
+    if (request.method() === 'PATCH') {
+      const { share_milestones } = request.postDataJSON() as { share_milestones: boolean };
+      if (++writes === 2) await held;
+      server = share_milestones;
+      return route.fulfill({ status: 204 });
+    }
+    if (!request.url().includes('select=share_milestones')) return route.fallback();
+    return route.fulfill({ json: { share_milestones: server } });
+  });
+  const share = page.getByRole('switch', { name: 'Share my milestones' });
+  await share.click(); // off, saved
+  await expect(share).not.toHaveAttribute('aria-busy');
+  await page.clock.install();
+  await share.click(); // on: hangs
+  await expect.poll(() => writes).toBe(2);
+  await page.clock.runFor(10_000);
+  await expect(share).not.toHaveAttribute('aria-busy');
+  await share.click(); // off again, saved
+  await expect.poll(() => server).toBe(false);
+  await expect(share).not.toHaveAttribute('aria-busy');
+  await expect(share).not.toBeChecked();
+  land(); // the old "on" arrives last
+  await expect(share).toBeChecked();
+  await expect(page.getByText('Couldn’t save that. Try again.')).toBeVisible();
+});
+
+test('a password saved after its row closed says so there, and is sent once', async ({ page }) => {
+  const saves = await heldSaves(page, '**/auth/v1/user', 'PUT');
+  saves.fail = false;
+  const row = page.getByRole('button', { name: 'Password', exact: true });
+  const fill = async () => {
+    await page.getByLabel('New password', { exact: true }).fill('a long new password');
+    await page.getByLabel('Confirm password', { exact: true }).fill('a long new password');
+  };
+  await row.click();
+  await fill();
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await expect.poll(() => saves.sent).toBe(1);
+  await row.click();
+  await row.click();
+  // Opened again during the save: it says so, and Enter sends nothing.
+  await expect(page.getByRole('button', { name: 'Saving…' })).toBeVisible();
+  await fill();
+  await page.getByLabel('Confirm password', { exact: true }).press('Enter');
+  await row.click();
+  saves.answer();
+  const done = 'Password changed. Use it next time you sign in.';
+  await expect(row).toHaveAccessibleDescription(done);
+  expect(saves.sent).toBe(1);
+  // Opened, it says so in the part; closed and opened again, it starts over.
+  await row.click();
+  await expect(page.locator('.settings__done')).toHaveText(done);
+  await row.click();
+  await row.click();
+  await expect(page.getByRole('button', { name: 'Save new password' })).toBeVisible();
+});
+
+test('a tap flashes no blue, and what is pressed still looks pressed', async ({ page }) => {
+  for (const name of ['Password', 'Credits', 'Sign out']) {
+    const row = page.getByRole('button', { name, exact: true });
+    await expect(row).toHaveCSS('-webkit-tap-highlight-color', 'rgba(0, 0, 0, 0)');
+    await row.hover();
+    await page.mouse.down();
+    await expect(row).toHaveCSS('opacity', '0.7');
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+    await expect(row).toHaveCSS('opacity', '1');
+  }
 });

@@ -2,12 +2,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
-import { placesStartup } from '../../vite.config.ts';
 import type { Page } from '@playwright/test';
 import { build, preview, type PreviewServer } from 'vite';
 import { expect, test } from './fixtures.ts';
 
-// The component on a page of its own (#1037), apart from any screen. The page is
+// The component on a page of its own (#1037): no screen of the app shows a picture yet. The page is
 // built as the app is, into a temporary folder, so it never ships.
 const root = resolve('tests/e2e/place-picture');
 let out: string;
@@ -17,7 +16,7 @@ let address: string;
 test.beforeAll(async () => {
   out = mkdtempSync(join(tmpdir(), 'place-picture-'));
   const config = { configFile: false, root, logLevel: 'error', build: { outDir: out } } as const;
-  await build({ ...config, plugins: [react(), placesStartup] });
+  await build({ ...config, plugins: [react()] });
   server = await preview({ ...config, preview: { port: 0 } });
   address = String(server.resolvedUrls?.local[0]);
 });

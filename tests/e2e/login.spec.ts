@@ -12,6 +12,7 @@ test('logged out, you see the login screen and not the lobby', async ({ page }) 
   await fakeSupabase(page);
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page).toHaveTitle('Sign in – Waymark'); // #1001: each screen names its tab
   await expect(page.getByRole('heading', { name: 'Signal Tower' })).toHaveCount(0);
 });
 
@@ -83,6 +84,7 @@ test('"forgot your password?" opens its own step, which confirms without saying 
   await page.getByLabel('Email').fill('someone@example.com');
   await page.getByRole('button', { name: 'Forgot your password?' }).click();
   await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
+  await expect(page).toHaveTitle('Reset your password – Waymark');
   await expect(page.getByLabel('Email')).toHaveValue('someone@example.com');
   await page.getByRole('button', { name: 'Send reset email' }).click();
   // Supabase's own mail reaches only the projects' owner, so friends are told who can help (#324).
@@ -231,4 +233,22 @@ test('a slow sign-in check says so instead of showing an empty screen', async ({
   renew();
   await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
   await expect(page.getByText('Opening the gates…')).toHaveCount(0);
+});
+
+// A save that rejects (the sign-in can't be stored) must not leave the button busy (#1191).
+test('a new password that can’t be kept says so, and the button works again', async ({ page }) => {
+  await fakeSupabase(page, []);
+  await page.goto(`/${emailLinkFragment('invite')}`);
+  await expect(page.getByRole('heading', { name: 'Set your password' })).toBeVisible();
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await page.getByLabel('New password', { exact: true }).fill('a long new password');
+  await page.getByLabel('Confirm password', { exact: true }).fill('a long new password');
+  const save = page.getByRole('button', { name: 'Save new password' });
+  await save.click();
+  await expect(page.getByText('Couldn’t save the password. Try again.')).toBeVisible();
+  await expect(save).toBeEnabled();
 });
