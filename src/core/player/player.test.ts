@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_LOOK } from '../avatar/looks.ts';
 import { memoryStore, Unreachable } from '../progress/store.ts';
 import { subjectApi } from '../progress/subjectApi.ts';
+import { supabaseStore } from '../progress/supabaseStore.ts';
 import { createPlayer } from './player.ts';
 import { reportError } from '../errorReport.ts';
 
@@ -546,6 +547,36 @@ describe('the Market (#49)', () => {
       'The Market couldn’t do that. Try again in a moment.',
     );
     expect(reportError).toHaveBeenCalledExactlyOnceWith(fail);
+  });
+});
+
+describe('opening the roof with no connection (#1283)', () => {
+  it('says what to do, never the browser’s error, and takes nothing', async () => {
+    const offline = supabaseStore({
+      rpc: async () => ({ data: null, error: { message: 'TypeError: Failed to fetch' }, status: 0 }),
+    } as unknown as Parameters<typeof supabaseStore>[0]);
+    const store = { ...memoryStore(), openRoof: offline.openRoof };
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    const before = player.getSnapshot().wallet;
+    expect(await player.openRoof()).toBe(
+      'We couldn’t reach Waymark. Check your connection and try again.',
+    );
+    expect(player.getSnapshot().wallet).toEqual(before);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it('a refusal it can’t name is said plainly, and the report keeps the raw text', async () => {
+    const fail = new Error('Couldn’t open your roof: permission denied');
+    const store = {
+      ...memoryStore(),
+      openRoof: async () => {
+        throw fail;
+      },
+    };
+    const player = createPlayer(store, () => 'UTC');
+    expect(await player.openRoof()).toBe('Your roof couldn’t be opened. Try again in a moment.');
+    expect(reportError).toHaveBeenCalledWith(fail);
   });
 });
 

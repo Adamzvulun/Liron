@@ -287,7 +287,14 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         const m = (e as Error).message;
         if (/too few gems/.test(m)) return 'Not enough gems yet.';
         if (/already open/.test(m)) return null;
-        return m;
+        console.warn('openRoof', e);
+        if (e instanceof Unreachable) {
+          // It may have been done: show the purse as it is now before another try.
+          await reread();
+          return 'We couldn’t reach Waymark. Check your connection and try again.';
+        }
+        reportError(e);
+        return 'Your roof couldn’t be opened. Try again in a moment.';
       }
     },
     applyAward(award: Award) {
