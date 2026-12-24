@@ -103,8 +103,8 @@ Its tests walk from the first step to the last, with one open next step at every
 - A cut-out in `children` takes its size from `var(--stage)`, the drawn width of the picture: `cutoutSources(place, name)` in `core/places/pictures.ts` gives its files and widths.
 - Focus (#1194, `core/ui/screenFocus.ts`): each station is a `section.lesson` with an `aria-label`, and its title, where it has one, is its first `h2`. `RoadGuide` moves the focus there as it opens.
 - The frame has its own way back to the square, and opens the rank's and the story's panels itself (without a `story`, the panel is the chapter's name). For their first 400 ms a click, tap, Enter or Space on Close does nothing, against a double press; Escape works at once.
-- **Code-drawn art**, such as a finale's picture, stays SVG ([ADR 0025](../decisions/0025-city-painted-in-the-browser.md)), using `paintKit.ts`, with a test that it's the same twice and fits its stage. Screenshot every screen at 320 pixels and on desktop, and look at it.
-- The finale's screen uses `pictureUrl` and `core/city/finale.css`, and it ends on a door into the daily loop.
+- **Code-drawn art** is only what the app still paints, Your House and the home (`core/city/paintHouse.ts`, `core/home/`). It stays SVG ([ADR 0025](../decisions/0025-city-painted-in-the-browser.md)), using `paintKit.ts`, with a test that it’s the same twice and fits its stage.
+- **The finale’s picture** is drawn by a script in `art/` and listed in `places.json`, its lit part as a cut-out. The finale’s screen shows it with `FinalePicture` (`core/places/`, the cut-out’s name as `light`) and `core/city/finale.css`, and it ends on a door into the daily loop. Screenshot every screen, painted or drawn, at 320 pixels and on desktop, and look at it.
 
 ## 8. Ranks, ledger, compass
 

@@ -758,6 +758,11 @@ describe('pulse.sh send', () => {
       join(dir, '.git', 'waymark-verdicts', `${tip}.reviewer`),
       `CHANGES NEEDED\n${iso(3)}\nid\n`,
     );
+    return { dir, git, origin, tree, tip, ...chatIn(dir, origin, pieces) };
+  }
+
+  // What a test does with a chat's checkout: GitHub's answers, its agents' files, `send`.
+  function chatIn(dir: string, origin: string, pieces: string) {
     serve(dir, {
       'labels=ask&': [owner(pieces)],
       'labels=part&': [],
@@ -778,9 +783,11 @@ describe('pulse.sh send', () => {
       const out = run(dir, ['send']);
       expect(out.stderr).toBe('');
       expect(out.status).toBe(0);
-      return git('--git-dir', origin, 'show', 'claude/pulse-1080:pulse.json');
+      return execFileSync('git', ['--git-dir', origin, 'show', 'claude/pulse-1080:pulse.json'], {
+        encoding: 'utf8',
+      });
     };
-    return { dir, git, origin, tree, tip, add, sent };
+    return { add, sent };
   }
 
   it('publishes the running agents and verdicts, in numbers only', () => {
@@ -977,5 +984,108 @@ describe('pulse.sh send', () => {
     });
     expect(run(chat.dir, ['send']).status).toBe(2);
     expect(chat.git('ls-remote', 'origin', 'refs/heads/claude/pulse-*')).toBe('');
+  });
+
+  // `count` empty commits on top of `branch`: one process, not one for each.
+  const pile = (dir: string, branch: string, count: number) => {
+    const commit = `commit refs/heads/${branch}\ncommitter t <t@t> ${ago(400)} +0000\ndata 1\nx\n`;
+    const input = `${commit}from refs/heads/${branch}^0\n${commit.repeat(count - 1)}`;
+    execFileSync('git', ['-C', dir, 'fast-import', '--quiet'], { input });
+  };
+  // More commit ids than one argument holds on Linux (128 KiB, about 3,200 of them).
+  const MANY = 3400;
+  const touching = (tree: string) => [
+    brief(12, 'go'),
+    wrote(11, 'm1', 20, [{ type: 'tool_use', name: 'Bash', input: { command: `cd ${tree}` } }]),
+  ];
+
+  it('sends for a branch with more commits than fit in an argument', () => {
+    const chat = workChat('#9 claude/9-other');
+    pile(chat.dir, 'claude/9-other', MANY);
+    chat.git('push', '-q', 'origin', 'claude/9-other');
+    // Detached at an early commit of the branch: only the list of its commits says whose it is.
+    const old = join(chat.dir, 'old');
+    chat.git('worktree', 'add', '-q', '--detach', old, `claude/9-other~${MANY - 100}`);
+    chat.add('a', { agentType: 'tester' }, touching(old));
+    expect(JSON.parse(chat.sent())).toMatchObject({
+      agents: [{ type: 'tester', piece: 9 }],
+      verdicts: [{ sha: chat.tip, piece: 9 }],
+    });
+  });
+
+  // As on 2026-12-24, in a new cloud session: dev and the branches had no history in common.
+  function shallowChat() {
+    const chat = workChat('#9 claude/9-other');
+    pile(chat.dir, 'dev', MANY);
+    chat.git('-C', chat.tree, 'reset', '-q', '--hard', 'dev');
+    chat.git('-C', chat.tree, 'commit', '-q', '--allow-empty', '-m', 'work');
+    pile(chat.dir, 'dev', MANY + 100);
+    chat.git('push', '-q', '-f', 'origin', 'dev', 'claude/9-other');
+
+    const dir = join(mkdtempSync(join(tmp, 'shallow-')), 'repo');
+    const url = `file://${chat.origin}`;
+    execFileSync('git', [
+      'clone',
+      '-q',
+      '-b',
+      'dev',
+      '--depth',
+      `${MANY}`,
+      '--no-single-branch',
+      url,
+      dir,
+    ]);
+    const git = (...args: string[]) => execFileSync('git', ['-C', dir, ...args], { env: env(dir) });
+    const [own, old] = [join(dir, 'own'), join(dir, 'old')];
+    git('worktree', 'add', '-q', own, 'claude/9-other');
+    // A commit of dev’s, from before the piece began.
+    git('worktree', 'add', '-q', '--detach', old, 'claude/9-other~5');
+    return { dir, origin: chat.origin, own, old, ...chatIn(dir, chat.origin, '#9 claude/9-other') };
+  }
+
+  it('sends from a shallow clone, with only a piece’s own commits as its own', () => {
+    const there = shallowChat();
+    there.add('a', { agentType: 'builder' }, touching(there.own));
+    there.add('b', { agentType: 'tester' }, touching(there.old));
+    expect(JSON.parse(there.sent())).toMatchObject({
+      agents: [
+        { type: 'builder', piece: 9 },
+        { type: 'tester', piece: null },
+      ],
+    });
+  });
+
+  it('says so and sends all the same when the history can’t be fetched', () => {
+    const there = shallowChat();
+    const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+    script(
+      join(there.dir, 'git'),
+      `for a; do [ "$a" != --unshallow ] || exit 1; done\nexec ${real} "$@"\n`,
+    );
+    const out = run(there.dir, ['send']);
+    expect(out.stderr).toContain("couldn't get the whole history");
+    expect(out.status).toBe(0);
+    const heads = execFileSync('git', ['--git-dir', there.origin, 'for-each-ref'], {
+      encoding: 'utf8',
+    });
+    expect(heads).toContain('refs/heads/claude/pulse-1080');
+  });
+
+  // One pull request’s title alone is longer than an argument may be.
+  const long = { title: 'x'.repeat(140_000) };
+
+  it('sends when the open pull requests don’t fit in an argument', () => {
+    const chat = workChat('#9 claude/9-other');
+    serve(chat.dir, {
+      'labels=ask&': [owner('#9 claude/9-other')],
+      'labels=part&': [],
+      'pulls?state=open': [pr(9, long)],
+      'commits/': [],
+    });
+    expect(JSON.parse(chat.sent())).toMatchObject({ pieces: [{ piece: 9 }] });
+  });
+
+  it('reports when the open pull requests don’t fit in an argument', () => {
+    expect(reason(report({ ...built, prs: [pr(7, long)] }))).toBeDefined();
   });
 });

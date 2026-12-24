@@ -2,13 +2,10 @@ import { cardFor } from './guide.ts';
 import { FirstVisit } from '../../core/guide/FirstVisit.tsx';
 import { Fragment, useCallback, useMemo, useState } from 'react';
 import type { SubjectApi } from '../../core/subject.ts';
-import { HallBackdrop } from '../../core/city/HallBackdrop.tsx';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
-import { paintRadioRoom, RADIO_STAGE } from '../../core/city/paintRadioRoom.ts';
 import { Hall, type HallDoor } from './hall/Hall.tsx';
-import { HOME, roomOf, type RoomId } from './hall/rooms.ts';
-import { TOWER_STAGE, wholeTower } from './hall/paintTower.ts';
-import { LISTENING_DESK_STAGE, paintListeningDesk } from './hall/paintListeningDesk.ts';
+import { HOME, pictureOf, roomOf, type RoomId } from './hall/rooms.ts';
+import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { KochLesson } from './lesson/Lesson.tsx';
 import { Recognition } from './recognition/Recognition.tsx';
 import { Trial } from './lesson/Trial.tsx';
@@ -112,15 +109,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
   return (
     <RoadGuide view={view} loadState={loadState} read={readRoad} go={go}>
       {firstVisit}
-      {/* The Radio Room and the Far Station have a room of their own (roadmap A5); the lessons
-          and drills sit at the listening desk (A6); the trials face the whole tower hall. */}
-      {view === 'radio' || view === 'far' || view === 'beacon' ? (
-        <HallBackdrop id="radio" {...RADIO_STAGE} paint={paintRadioRoom} />
-      ) : view === 'trial' ? (
-        <HallBackdrop id="tower" {...TOWER_STAGE} paint={wholeTower} />
-      ) : (
-        <HallBackdrop id="desk" {...LISTENING_DESK_STAGE} paint={paintListeningDesk} />
-      )}
+      <StationPicture place={pictureOf(view)} />
       <StepBack to="Tower hall" onBack={toHall} />
       <Fragment key={round}>
         {view === 'koch' && <KochLesson api={levelApi} />}

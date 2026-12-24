@@ -885,7 +885,7 @@ for (const [width, height, text, layout = STARTER] of [
     await open(page, layout);
     await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
     const parts = page.locator(
-      '.corner__back, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
+      '.corner__ways > .btn, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
     );
     const inSight = async () => {
       await stopped(page);
@@ -901,7 +901,7 @@ for (const [width, height, text, layout = STARTER] of [
           const bottom = Math.max(...boxes.map((r) => r.bottom));
           return [
             ...document.querySelectorAll(
-              '.corner__back, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
+              '.corner__ways > .btn, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
             ),
           ].flatMap((el) => {
             const r = el.getBoundingClientRect();

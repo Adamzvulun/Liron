@@ -3,6 +3,7 @@ import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 import { cellFeet } from '../../src/core/home/projection.ts';
 import { doubledOnBack } from './doubled-back.ts';
 import { expect, test } from './fixtures.ts';
+import { wordsAsAdded } from './decorating.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
 
 // Walking in your room (task 7.5, #440; docs/game/the-home.md §4, R1, R2, R4, R5, R10).
@@ -358,6 +359,64 @@ test.describe('decorating your room (#442)', () => {
     expect(pieces).toContainEqual(expect.objectContaining({ id: 'home:cupboard' }));
   });
 
+  // Done would save the new, bare roof in place of the room’s changes.
+  test('a roof that opens while you decorate leaves your round, and Done saves the room', async ({
+    page,
+  }) => {
+    const owned = ['wallpaper-zellige', 'floor-dark-oak'];
+    await signedIn(page, [], [], null, [], { gems: 20, owned });
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/open_roof', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/house');
+    await page.getByRole('button', { name: 'The roof…' }).click();
+    await page.getByRole('button', { name: 'Open the roof for 15 gems' }).click();
+    await page.getByRole('button', { name: 'Decorate' }).click();
+    await tapCell(page, 9, 4);
+    await page.getByRole('button', { name: 'Store the travel chest' }).click();
+    await page.getByLabel('Wallpaper').selectOption({ label: 'Zellige tiles' });
+    await page.getByLabel('Floor').selectOption({ label: 'Dark oak floor' });
+    const read = page.waitForResponse('**/rest/v1/rpc/my_home');
+    answer();
+    await (await read).finished();
+    const added = await wordsAsAdded(page, '.room-cozy__said');
+    const req = page.waitForRequest('**/rpc/save_home');
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    const body = (await req).postDataJSON() as { p_layout: { pieces: unknown[] }; p_room: string };
+    expect(body.p_room).toBe('home');
+    expect(body.p_layout.pieces).not.toContainEqual(expect.objectContaining({ id: 'home:chest' }));
+    await expect(page.getByRole('button', { name: 'Up to the roof' })).toBeVisible();
+    // What came during the round is said after it, beside what Done has to say.
+    await expect(page.locator('.room-cozy__said')).toHaveText(
+      'Your room is cozier: Settling in. The roof is yours. Decorate it with anything you own.',
+    );
+    // Put in once the line is on the page, or a screen reader doesn't say it.
+    expect(await added()).toEqual(['']);
+  });
+
+  test('a roof read that comes while you decorate doesn’t take you up', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { roof: ROOF_STARTER });
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/my_home', async (route) => {
+      if (route.request().postData()?.includes('roof')) await held;
+      await route.fallback();
+    });
+    await page.goto('/house#roof');
+    await page.getByRole('button', { name: 'Decorate' }).click();
+    await tapCell(page, 9, 4);
+    await page.getByRole('button', { name: 'Store the travel chest' }).click();
+    const read = page.waitForResponse((r) => !!r.request().postData()?.includes('roof'));
+    answer();
+    await (await read).finished();
+    const req = page.waitForRequest('**/rpc/save_home');
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    expect(((await req).postDataJSON() as { p_room: string }).p_room).toBe('home');
+  });
+
   test('without a style of your own there is nothing to choose, and Cancel changes nothing', async ({
     page,
   }) => {
@@ -389,10 +448,21 @@ test.describe('decorating your room (#442)', () => {
 
   test('setting out something new makes the room cozier, for good (#470)', async ({ page }) => {
     await decorate(page, ['wallpaper-zellige', 'floor-dark-oak']);
+    // A roof that can’t be read is still so after a round, and is still said, after what Done says.
+    await page.route('**/rest/v1/rpc/my_home', (route) =>
+      route.request().postData()?.includes('roof')
+        ? route.fulfill({ status: 500, json: { message: 'boom' } })
+        : route.fallback(),
+    );
+    await page.reload();
+    await expect(page.locator('.room-cozy__said')).toContainText('Couldn’t read your roof.');
+    await page.getByRole('button', { name: 'Decorate' }).click();
     await page.getByLabel('Wallpaper').selectOption({ label: 'Zellige tiles' });
     await page.getByLabel('Floor').selectOption({ label: 'Dark oak floor' });
     await page.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(page.locator('.room-cozy__said')).toHaveText('Your room is cozier: Settling in.');
+    await expect(page.locator('.room-cozy__said')).toHaveText(
+      'Your room is cozier: Settling in. Couldn’t read your roof. Reload the page to try again.',
+    );
     await expect(page.locator('.room-cozy__line')).toHaveText(
       'Coziness: Settling in · 1 more new thing to set out for Lived in',
     );

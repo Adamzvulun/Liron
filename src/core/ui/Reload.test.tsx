@@ -4,9 +4,10 @@ import { holdReloadWhile } from '../staleTab.ts';
 import { Reload } from './Reload.tsx';
 
 // There is no DOM here, and only the first drawing is needed: the hooks just hand back values.
+const set = vi.hoisted(() => vi.fn());
 vi.mock('react', async (real) => ({
   ...(await real<typeof import('react')>()),
-  useState: (first: unknown) => [first, () => {}],
+  useState: (first: unknown) => [first, set],
   useRef: (first: unknown) => ({ current: first }),
   useCallback: (f: unknown) => f,
   useEffect: () => {},
@@ -14,7 +15,7 @@ vi.mock('react', async (real) => ({
 }));
 
 let busy = false;
-holdReloadWhile(() => busy);
+holdReloadWhile(() => busy, 'Signal Tower');
 
 type Press = (e: object) => void;
 
@@ -36,8 +37,11 @@ describe('the way to the square that loads the page afresh', () => {
     ['goes when nothing is', false, 0],
   ])('%s', (_, unsaved, stops) => {
     busy = unsaved;
+    set.mockClear();
     const preventDefault = vi.fn();
     linkPress(Reload({ home: true }))?.({ preventDefault });
     expect(preventDefault).toHaveBeenCalledTimes(stops);
+    // What the warning will ask for.
+    expect(set.mock.calls).toEqual(unsaved ? [['a lesson in the Signal Tower']] : []);
   });
 });
