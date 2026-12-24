@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { paintThing, type Piece } from '../avatar/figure.ts';
-import { DEFAULT_LOOK, DYES } from '../avatar/looks.ts';
+import { DEFAULT_LOOK, DYES, HAIR_COLOURS, SKINS, type Look } from '../avatar/looks.ts';
 import { boundsOf } from './bounds.ts';
 import { DyeCloth } from './WareThing.tsx';
 
@@ -15,11 +15,21 @@ describe('a ware on its own', () => {
     expect(PIECES).toHaveLength(49);
   });
 
-  it.each(PIECES)('draws %s with no body, inside finite bounds', (id, piece) => {
+  // Nothing of whoever would wear it: a thing looks the same whatever their skin and hair.
+  it.each(PIECES)('draws %s with no skin or hair', (id, piece) => {
+    const worn = (n: number): Look => ({
+      ...DEFAULT_LOOK,
+      skin: (SKINS[n] ?? SKINS[0]).id,
+      hairColour: (HAIR_COLOURS[n] ?? HAIR_COLOURS[0]).id,
+    });
+    expect(paintThing(worn(5), id, piece)).toBe(paintThing(worn(0), id, piece));
+  });
+
+  it.each(PIECES)('draws %s inside finite bounds', (id, piece) => {
     const art = paintThing(DEFAULT_LOOK, id, piece);
     expect(art).toContain('<path');
     expect(art).toContain(`data-wear="${id}"`);
-    expect(art).not.toMatch(/data-part|NaN|undefined/);
+    expect(art).not.toMatch(/NaN|undefined/);
     const box = boundsOf(art);
     expect(box?.every(Number.isFinite)).toBe(true);
     expect(Math.min(box?.[2] ?? 0, box?.[3] ?? 0)).toBeGreaterThan(6);

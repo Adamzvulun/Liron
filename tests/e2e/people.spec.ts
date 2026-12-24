@@ -351,7 +351,7 @@ test.describe('the new people everywhere (#1039)', () => {
       await expect(
         page.locator(`.market__thing[data-ware="${w.id}"] [data-wear="${w.id}"]`),
       ).toBeAttached();
-    await expect(page.locator('.market__thing [data-part]')).toHaveCount(0);
+    await expect(page.locator('.market__ware [data-part="head"]')).toHaveCount(0);
     await tidy(page);
     expect(errors).toEqual([]);
   });

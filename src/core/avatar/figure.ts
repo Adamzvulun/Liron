@@ -193,10 +193,14 @@ export function paintPet(
   return art && stand(wear(look.gear.pet ?? '', art), flip);
 }
 
+/** The inside of a shoe with no foot in it. */
+const LINING = '#6A3C1C';
+
 /** A worn piece on its own, with no body: seen from the front, average build (the Market, #1045).
  * In the data's pixels, not stood in the avatar's box; '' if it draws nothing. */
 export function paintThing(look: Look, id: string, piece: Piece): string {
-  const paint = painter(look, piece.places);
+  // Where a piece shows the wearer (a sandal, a slipper), a thing shows its inside.
+  const paint = painter(look, { ...piece.places, skin: { color: LINING } });
   const { front } = viewsOf(piece, 'average');
   const art = layersOf('front')
     .map((name) => paint(front[name]))

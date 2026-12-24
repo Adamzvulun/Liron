@@ -8,7 +8,6 @@ import { signedIn } from './fake-supabase.ts';
 async function expectThing(page: Page, id: string) {
   const svg = page.locator(`.market__thing[data-ware="${id}"] svg`);
   await expect(svg.locator(`[data-wear="${id}"]`).first()).toBeAttached();
-  await expect(svg.locator('[data-part]')).toHaveCount(0);
   const drawn = await svg.evaluate((el, id) => {
     const frame = el.getBoundingClientRect();
     const boxes = [...el.querySelectorAll(`[data-wear="${id}"]`)].map((g) =>
@@ -53,7 +52,8 @@ test.describe('the Market (#49)', () => {
     // Wares are things, not five travelers.
     await expectThing(page, 'tarboosh');
     await expectThing(page, 'robe');
-    await expect(page.locator('.market__figure')).toHaveCount(0);
+    // No whole figure in any ware: a person's head is what the Avatar drew there.
+    await expect(page.locator('.market__ware [data-part="head"]')).toHaveCount(0);
     const dye = page.locator('.market__thing[data-ware="indigo-dye"] svg');
     await expect(dye).toBeVisible();
     const fills = await dye.evaluate((el) =>

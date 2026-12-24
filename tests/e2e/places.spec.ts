@@ -332,9 +332,23 @@ test.describe('words with no panel before a daylight picture (#1046)', () => {
     await expect(page.locator('.hall-backdrop picture img')).toHaveClass(/place-picture--in/);
     const title = page.getByRole('heading', { level: 1, name: 'Market' });
     await expect(title).toBeFocused();
+    await expect(page.locator('.market__ware')).toHaveCount(5);
     const box = await title.boundingBox();
     expect(box?.width).toBeLessThanOrEqual(1);
     expect(box?.height).toBeLessThanOrEqual(1);
+  });
+
+  test('with no picture and no stall, the Market still shows its title', async ({ page }) => {
+    await signedIn(page);
+    await page.route(/\/assets\/market-\d+-[\w-]+\.\w+$/, (route) => route.abort());
+    await page.route('**/rest/v1/rpc/market_today', (route) =>
+      route.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await page.goto('/market');
+    await expect(page.getByText('The stall couldn’t be set out.')).toBeVisible();
+    await expect(page.locator('.hall-backdrop[data-hall="market"]')).toBeAttached();
+    const box = await page.getByRole('heading', { level: 1, name: 'Market' }).boundingBox();
+    expect(box?.height).toBeGreaterThan(20);
   });
 
   test('so does a failed line: the Arena’s and the Market’s', async ({ page }) => {

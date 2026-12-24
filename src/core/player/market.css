@@ -148,6 +148,10 @@
     width: 48px;
   }
 
+  .market__room {
+    height: 36px;
+  }
+
   .market__thing,
   .market__shield {
     height: 48px;
@@ -195,6 +199,11 @@
   .market__shield {
     grid-row: 1 / span 3;
     width: 56px;
+    height: 56px;
+  }
+
+  .market__room {
+    height: 42px;
   }
 
   .market__price {
