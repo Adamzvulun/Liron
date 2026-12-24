@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { unsentWork } from '../staleTab.ts';
 import { Button } from './Button.tsx';
+import { UNSAVED, useSaveFirst } from './useSaveFirst.ts';
 import './place-wait.css';
 
 const LATE_AFTER_MS = 10_000;
@@ -25,19 +25,11 @@ export function PlaceWait({
   children: ReactNode;
 }) {
   const [late, setLate] = useState(false);
-  const [unsaved, setUnsaved] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setLate(true), LATE_AFTER_MS);
     return () => clearTimeout(timer);
   }, []);
-  // Nothing tells us when a save gets through, so while the sentence shows, look.
-  useEffect(() => {
-    if (!unsaved) return;
-    const look = setInterval(() => {
-      if (!unsentWork()) setUnsaved(false);
-    }, 1000);
-    return () => clearInterval(look);
-  }, [unsaved]);
+  const { unsaved, mayLeave } = useSaveFirst();
   // The place opening takes the button away: a keyboard on it goes to the place's title, not nowhere.
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -48,8 +40,7 @@ export function PlaceWait({
     };
   }, []);
   const again = () => {
-    if (unsentWork()) setUnsaved(true);
-    else window.location.reload();
+    if (mayLeave()) window.location.reload();
   };
   return (
     <div className="place-wait" ref={box}>
@@ -59,8 +50,7 @@ export function PlaceWait({
       >
         {children}
         {late && ' This is taking longer than it should.'}
-        {unsaved &&
-          ' Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish another round where you last played to save it.'}
+        {unsaved && ` ${UNSAVED}`}
       </p>
       {late && (
         <Button kind="plain" onClick={again}>
