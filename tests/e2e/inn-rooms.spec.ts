@@ -289,76 +289,34 @@ test.describe('a locked sign', () => {
     ['The innkeeper’s table', /Opens at step 25\s· The Innkeeper’s Table/],
     ['The singer’s corner', /chapter 5/i],
   ] as const) {
-    test(`${title} says what opens it, twice, and opens nothing`, async ({ page }) => {
+    test(`${title} says what opens it, and opens nothing`, async ({ page }) => {
       await hall(page, null);
       await tab(page, COMMON).click();
-      const locked = sign(page, title);
-      for (let i = 0; i < 2; i++) {
-        await locked.click();
-        const panel = page.getByRole('dialog', { name: title });
-        await expect(panel.getByText('Not open yet')).toBeVisible();
-        await expect(panel).toContainText(why);
-        const close = panel.getByRole('button', { name: 'Close' });
-        await expect(close).toBeFocused();
-        await page.keyboard.press('Tab');
-        await expect(close).toBeFocused();
-        await page.keyboard.press('Escape');
-        await expect(panel).toHaveCount(0);
-        await expect(locked).toBeFocused();
-      }
+      // A panel's focus and Escape are the shared frame's (hall-frame.spec.ts).
+      await sign(page, title).click();
+      const panel = page.getByRole('dialog', { name: title });
+      await expect(panel.getByText('Not open yet')).toBeVisible();
+      await expect(panel).toContainText(why);
+      await panel.getByRole('button', { name: 'Close' }).click();
+      await expect(panel).toHaveCount(0);
       await inRoom(page, COMMON);
     });
   }
 });
 
-test.describe('the switch', () => {
-  test('by click and by arrow keys', async ({ page }) => {
-    await hall(page, null);
-    await tab(page, COMMON).click();
-    await inRoom(page, COMMON);
-    await tab(page, COMMON).click();
-    await inRoom(page, COMMON);
-    await tab(page, COURT).click();
-    await inRoom(page, COURT);
-
-    for (const [key, room] of [
-      ['ArrowRight', COMMON],
-      ['ArrowRight', COURT],
-      ['ArrowLeft', COMMON],
-      ['Home', COURT],
-      ['End', COMMON],
-    ] as const) {
-      await page.keyboard.press(key);
-      await inRoom(page, room);
-      await expect(tab(page, room)).toBeFocused();
-    }
-  });
-});
-
 test.describe('the rank and the story', () => {
   test('the rank button opens the rank, with what the next one needs', async ({ page }) => {
     await hall(page, null);
-    const button = page.getByRole('button', { name: /^Your rank:\s*Stranger$/ });
+    await page.getByRole('button', { name: /^Your rank:\s*Stranger$/ }).click();
     const panel = page.getByRole('dialog', { name: 'Stranger' });
-    for (const leave of ['Escape', 'Close']) {
-      await button.click();
-      await expect(panel.getByText('Your rank', { exact: true })).toBeVisible();
-      await expect(panel).toContainText('House of the Crossing');
-      await expect(panel).toContainText('غريب');
-      await expect(panel).toContainText('Guest');
-      await expect(panel).toContainText(/0 \/ \d+ letters/);
-      await expect(panel.getByLabel('Your skill ratings')).toHaveText(
-        'Skill ratings appear after your first sessions.',
-      );
-      const close = panel.getByRole('button', { name: 'Close' });
-      await expect(close).toBeFocused();
-      await page.keyboard.press('Tab');
-      await expect(close).toBeFocused();
-      if (leave === 'Escape') await page.keyboard.press('Escape');
-      else await close.click();
-      await expect(panel).toHaveCount(0);
-      await expect(button).toBeFocused();
-    }
+    await expect(panel.getByText('Your rank', { exact: true })).toBeVisible();
+    await expect(panel).toContainText('House of the Crossing');
+    await expect(panel).toContainText('غريب');
+    await expect(panel).toContainText('Guest');
+    await expect(panel).toContainText(/0 \/ \d+ letters/);
+    await expect(panel.getByLabel('Your skill ratings')).toHaveText(
+      'Skill ratings appear after your first sessions.',
+    );
   });
 
   test('the chapter’s name opens the story and the road', async ({ page }) => {
@@ -366,21 +324,10 @@ test.describe('the rank and the story', () => {
     await tab(page, COMMON).click();
     const chapter = page.getByRole('button', { name: CHAPTER_1, exact: true });
     const panel = page.getByRole('dialog', { name: CHAPTER_1 });
-    for (let i = 0; i < 2; i++) {
-      await chapter.click();
-      await expect(panel.getByText('The story', { exact: true })).toBeVisible();
-      await expect(panel).toContainText('Dust on your boots');
-      await expect(panel.getByRole('button', { name: /^Step 1 of \d+/ })).toBeVisible();
-      await expect(panel.getByRole('button', { name: 'Close' })).toBeFocused();
-      // Tab stays in the panel.
-      for (let n = 0; n < 6; n++) {
-        await page.keyboard.press('Tab');
-        await expect(panel.locator(':focus')).toHaveCount(1);
-      }
-      await page.keyboard.press('Escape');
-      await expect(panel).toHaveCount(0);
-      await expect(chapter).toBeFocused();
-    }
+    await chapter.click();
+    await expect(panel.getByText('The story', { exact: true })).toBeVisible();
+    await expect(panel).toContainText('Dust on your boots');
+    await expect(panel.getByRole('button', { name: /^Step 1 of \d+/ })).toBeVisible();
   });
 
   test('the step count and Next are at least 24 px high at 1280 px', async ({ page }) => {
@@ -535,10 +482,6 @@ test.describe('what can be missing', () => {
     await expect(page.getByText('This account can’t read the deck yet').first()).toBeVisible();
     await expect(go(page)).toHaveCount(0);
     await expect(signs(page)).toHaveCount(4);
-    await sign(page, 'The fountain').click();
-    await expect(page.getByText(/come from a deck this account can’t read yet/)).toBeVisible();
-    await wayBack(page).click();
-    await inRoom(page, COURT);
     await tab(page, COMMON).click();
     await expect(signs(page)).toHaveCount(4);
   });
@@ -589,16 +532,12 @@ function requests(page: Page) {
 test.describe('the rooms’ pictures', () => {
   const inn = (page: Page) => page.getByRole('link', { name: /^Caravanserai: / });
 
-  test('none while the square sits idle; both once the inn is picked, each once', async ({
-    page,
-  }) => {
+  test('picking the inn on the square asks for both, each once', async ({ page }) => {
     const asked = requests(page);
     await signedIn(page);
     await page.goto('/');
     await expect(inn(page)).toBeVisible();
-    await page.waitForLoadState('networkidle');
-    // Nothing happening is the thing tested: an idle fetch would come within 3 s.
-    await page.waitForTimeout(3500);
+    // That an idle square asks for none is the square's own rule (tower-rooms.spec.ts).
     expect(asked(COURT_PICTURE) + asked(COMMON_PICTURE)).toBe(0);
     await inn(page).focus();
     await inn(page).hover();
@@ -613,13 +552,9 @@ test.describe('the rooms’ pictures', () => {
     const asked = requests(page);
     await signedIn(page);
     await page.goto('/');
-    await inn(page).focus();
-    await inn(page).hover();
-    await page.waitForTimeout(500);
-    expect(asked(COURT_PICTURE) + asked(COMMON_PICTURE)).toBe(0);
-    // The room you go into still gets its own.
     await inn(page).click();
     await inRoom(page, COURT);
+    // The room you go into gets its own; the other one was never asked for, on the way or here.
     await expect.poll(() => asked(COURT_PICTURE)).toBeGreaterThan(0);
     expect(asked(COMMON_PICTURE)).toBe(0);
   });

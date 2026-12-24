@@ -278,11 +278,11 @@ test.describe('Arabic word lessons (#160)', () => {
     await signedIn(page, [], calls, state, ROWS);
     await page.goto('/caravanserai');
     await expect(
-      page.getByRole('heading', { name: 'Chapter 2: The Carter’s Greeting' }).first(),
+      page.getByRole('button', { name: 'Chapter 2: The Carter’s Greeting' }),
     ).toBeVisible();
     await page
-      .getByRole('button', { name: /The Carter’s Roll Call/ })
-      .filter({ visible: true })
+      .getByRole('tabpanel')
+      .getByRole('button', { name: /^The Carter’s Roll Call/ })
       .click();
     await page.getByRole('button', { name: 'Begin the trial' }).click();
 
