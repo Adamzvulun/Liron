@@ -8,6 +8,7 @@ import {
   measure,
   picture,
   proofPage as html,
+  samePointer,
   settle,
   SIZES,
   sizeTo,
@@ -61,7 +62,10 @@ if (mode === '1')
           test.setTimeout(90_000);
           expectCrash(); // a crash on a screen is a finding, not a failed sweep
           rmSync(lineFile(screen.name, size.name), { force: true });
-          rmSync(shotFile(screen.name, size.name), { force: true });
+          const shot = shotFile(screen.name, size.name);
+          rmSync(shot, { force: true });
+          for (const part of ['-first.png', '-end.png'])
+            rmSync(shot.replace(/\.png$/, part), { force: true });
           const console = listen(page);
           page.setDefaultTimeout(10_000); // a button that isn't there fails soon
           await sizeTo(page, size);
@@ -70,12 +74,14 @@ if (mode === '1')
             throw e;
           });
           await settle(page);
-          await picture(page, size, shotFile(screen.name, size.name));
+          await samePointer(page, size);
+          await picture(page, size, shot);
           // Where the screen is broken on purpose, the requests that fail are the point.
           const broken = /-(failed|offline)$/.test(screen.name);
           const errors = console.filter(
             (f) => !(broken && f.what.startsWith('Failed to load resource')),
           );
+          await samePointer(page, size);
           const findings = [...(await measure(page)), ...errors];
           const line: Line = { commit, screen: screen.name, size: size.name, findings };
           mkdirSync(`${OUT}/lines`, { recursive: true });
@@ -180,6 +186,18 @@ if (mode === '1')
       );
       const findings = await measure(page);
       expect(findings.map((f) => f.kind).sort()).toEqual(['cut', 'overlap']);
+    });
+
+    test('keep a phone a phone on a tall page, and fail once it is not', async ({ page }, info) => {
+      await sizeTo(page, SMALLEST);
+      await page.setContent(html('<div style="height:2000px">tall</div>'));
+      const shot = info.outputPath('tall.png');
+      await picture(page, SMALLEST, shot);
+      await samePointer(page, SMALLEST);
+      expect(readFileSync(shot).readUInt32BE(20)).toBeGreaterThan(2000); // the PNG's height
+      // What the guard is for: this capture drops the touch emulation.
+      await page.screenshot({ fullPage: true });
+      await expect(samePointer(page, SMALLEST)).rejects.toThrow('pointer');
     });
 
     test('report nothing on a clean page', async ({ page }) => {

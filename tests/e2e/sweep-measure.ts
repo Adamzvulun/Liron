@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, TestInfo } from '@playwright/test';
+import { expect } from './fixtures.ts';
 
 // What the full check's sweep (#979) measures on a screen, and at which sizes. Kept out of
 // sweep.spec.ts: the sweep sets its own sizes and runs in the desktop project only, so it has
@@ -66,30 +67,57 @@ export async function settle(page: Page) {
   await page.waitForTimeout(400);
 }
 
+/** How much the page and its tallest scrolling panel hold below their folds. */
+const below = () => {
+  const inner = [...document.querySelectorAll('body *')]
+    .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.clientHeight > 100)
+    .map((el) => el.scrollHeight - el.clientHeight);
+  return Math.max(0, ...inner) + Math.max(0, document.documentElement.scrollHeight - innerHeight);
+};
+
 /**
- * A full-page picture. Where a panel scrolls on its own, the window is made taller for the
- * picture, or everything below its fold would never be looked at; then put back to be measured.
- * What is sized by the window's height stretches in that one, so the first screen as a player
- * sees it is kept too, as `<name>-first.png`.
+ * A picture of the whole screen. Where the page or a panel scrolls, the window is made taller
+ * for it, then put back to be measured. What is sized by the window's height stretches in that
+ * one, so the first screen as a player sees it is kept too, as `<name>-first.png`, and what still lies below as `<name>-end.png`.
+ *
+ * Never Playwright's `fullPage`: on a page taller than the window, Chromium drops the touch
+ * emulation while capturing, so a phone's picture and measurements were a desktop's.
  */
 export async function picture(page: Page, size: Size, path: string) {
-  const more = await page.evaluate(() =>
-    Math.max(
-      0,
-      ...[...document.querySelectorAll('body *')]
-        .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.clientHeight > 100)
-        .map((el) => el.scrollHeight - el.clientHeight),
-    ),
-  );
+  let more = await page.evaluate(below);
   const tall = more > 4;
-  if (tall) {
+  if (tall)
     await page.screenshot({ path: path.replace(/\.png$/, '-first.png'), animations: 'disabled' });
-    await page.setViewportSize({ width: size.width, height: Math.min(size.height + more, 6000) });
+  // More than once: what is sized by the window's height grows with it.
+  for (let height = size.height, i = 0; more > 4 && height < 10_000 && i < 6; i++) {
+    height = Math.min(height + more, 10_000);
+    await page.setViewportSize({ width: size.width, height });
+    more = await page.evaluate(below);
   }
-  await page.screenshot({ path, fullPage: true, animations: 'disabled' });
+  await page.screenshot({ path, animations: 'disabled' });
+  // A strip that grows as the window does (100vh and a bit) is never inside it: its own picture.
+  if (more > 4) {
+    const was = await page.evaluate(() => {
+      const y = scrollY;
+      scrollTo(0, document.documentElement.scrollHeight);
+      return y;
+    });
+    await page.screenshot({ path: path.replace(/\.png$/, '-end.png'), animations: 'disabled' });
+    await page.evaluate((y) => {
+      scrollTo(0, y);
+    }, was);
+  }
   if (!tall) return;
   await sizeTo(page, size);
   await settle(page);
+}
+
+/** Fails if the page's pointer is no longer the size's: a phone read as a desktop, or back. */
+export async function samePointer(page: Page, size: Size) {
+  const finger = await page.evaluate(
+    () => matchMedia('(hover: none) and (pointer: coarse)').matches,
+  );
+  expect(finger, `a finger's pointer at ${size.name}`).toBe(size.use.hasTouch);
 }
 
 /** Every finding on the page as it stands: layout in the browser, then axe. */

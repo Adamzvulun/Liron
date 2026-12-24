@@ -481,7 +481,7 @@ const table: [name: string, open: Open][] = [
   ['trophies', at('/house#trophies', /\d+ of \d+ earned/)],
   ['trophies-done', at('/house#trophies', /\d+ of \d+ earned/, DONE)],
   ['ledger', at('/house#ledger', /^Ledger$/)],
-  ['ledger-empty', at('/house#ledger', /Step 1 of 297/, { state: null })],
+  ['ledger-empty', at('/house#ledger', /Step 1 of \d+/, { state: null })],
   ['ledger-check', at('/house#ledger', /can you\?/, {}, 'Take the check')],
   ['fellowship', at('/house#fellowship', 'Notes in your letterbox', FRIEND)],
   ['fellowship-request', at('/house#fellowship', /long name/, ASKED)],
