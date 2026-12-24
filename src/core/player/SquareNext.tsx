@@ -15,7 +15,8 @@ import { questRows } from './quests.ts';
  * buttons. */
 const warningHere = (lesson: string) => (
   <>
-    <span className="square-next__unsaved">
+    {/* Where it scrolls, the keyboard reaches it: Safari and older Chrome don't by themselves. */}
+    <span className="square-next__unsaved" role="group" aria-label="Unsaved work" tabIndex={0}>
       Not everything is saved yet, and a reload would lose it. Finish {lesson} to save it.
     </span>{' '}
   </>
