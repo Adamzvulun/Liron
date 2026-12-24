@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { PartnerError, type InnTurn, type Verdict } from '../../../core/partner.ts';
-import { paintTable, TABLE_STAGE } from '../../../core/city/paintTable.ts';
-import { pictureUrl } from '../../../core/city/picture.ts';
+import { FinalePicture } from '../../../core/places/FinalePicture.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { reloadIfStale } from '../../../core/staleTab.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
@@ -546,10 +545,9 @@ function Verdicts({ verdict }: { verdict: Verdict }) {
 
 /** The finale screen: worth reaching. */
 function Finale({ xp, onTable }: { xp: number; onTable?: () => void }) {
-  const picture = useMemo(() => pictureUrl('table', TABLE_STAGE, paintTable), []);
   return (
     <div className="lesson__card wood-board finale__card">
-      <img className="finale__picture" src={picture} alt={FINALE_STORY.screen} />
+      <FinalePicture place="stranger-table" alt={FINALE_STORY.screen} />
       <p className="lesson__kicker">The Long Road In · the end of the road</p>
       <h2 className="lesson__title">{FINALE_STORY.title}</h2>
       <p className="finale__epilogue">{FINALE_STORY.epilogue}</p>
