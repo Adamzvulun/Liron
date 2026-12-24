@@ -5,6 +5,8 @@ import { isDropped, isSwitching, type AccountClient } from './accounts.ts';
 // be saved, is that account's, so under another one it sends nothing and starts afresh.
 
 let owner = '';
+/** This page's account; '' until it has one. */
+export const pageOwner = () => owner;
 /** True once the device has another account than this page's: the page can save nothing more. */
 let behind = false;
 export const leftBehind = () => behind;
