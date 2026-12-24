@@ -109,6 +109,14 @@ describe("the places' pictures (#1036)", () => {
   });
 });
 
+// draw.py rewrites a place's whole entry: what is typed into a picture's entry by hand is lost at
+// the next redraw, so it belongs in the code (layout.ts).
+it.each(Object.entries(places))('%s holds only what draw.py writes', (_id, place) => {
+  const written = ['file', 'width', 'height', 'stations', 'boxes', 'cutouts'];
+  const byHand = place.pictures.flatMap((p) => Object.keys(p).filter((k) => !written.includes(k)));
+  expect(byHand).toEqual([]);
+});
+
 /** The named points each cut-out is shown at (art/README.md). A new cut-out has to be added. */
 const CUT_OUT_AT: Record<string, RegExp> = {
   milestone: /^milestone\d/,
