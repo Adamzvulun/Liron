@@ -302,6 +302,35 @@ test.describe('opening the roof', () => {
     await expect(button(page, 'The roof…')).toHaveCount(0);
   });
 
+  for (const paid of [true, false])
+    test(`with the answer lost and the roof ${paid ? 'paid for' : 'not paid for'}, it shows what became of it (#1283)`, async ({
+      page,
+    }) => {
+      const account: Extras = { owned: OWNED, gems: 20 };
+      await signedIn(page, [], [], null, [], account);
+      await page.route('**/rest/v1/rpc/open_roof', (route) => {
+        if (paid) Object.assign(account, { gems: 5, roof: ROOF_STARTER });
+        return route.abort();
+      });
+      await page.goto('/house?view=corner');
+      await arrivedIn(page, 'home');
+      await button(page, 'The roof…').click();
+      await button(page, 'Open the roof for 15 gems').click();
+      await expect(ask(page)).toHaveCount(0);
+      if (paid) {
+        await arrivedIn(page, 'roof');
+        await expect(
+          said(page, 'The roof is yours. Decorate it with anything you own.'),
+        ).toBeVisible();
+      } else {
+        await expect(
+          said(page, 'We couldn’t reach Waymark. Check your connection and try again.'),
+        ).toBeVisible();
+        await button(page, 'The roof…').click();
+        await expect(button(page, 'Open the roof for 15 gems')).toBeEnabled();
+      }
+    });
+
   test('waits, with how many gems are missing, and Not now closes the offer', async ({ page }) => {
     await open(page, { gems: 2 });
     await arrivedIn(page, 'home');
