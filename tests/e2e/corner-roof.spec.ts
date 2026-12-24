@@ -40,7 +40,8 @@ import {
   wordsAsAdded,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
-import { overFigure, roundTheRoof, SMALL_PHONES } from './over-figure.ts';
+import { overFigure, roundTheRoof, SMALL_PHONES, viewSet } from './over-figure.ts';
+import { wireRelay } from './fake-realtime.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
 // The roof seen from the corner (#1027), at /house?view=corner#roof: what home.spec.ts checks of
@@ -51,6 +52,7 @@ import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
 const BASMA = '00000000-0000-0000-0000-0000000000b2';
 const CARIM = '00000000-0000-0000-0000-0000000000c3';
+const ADAM = '00000000-0000-0000-0000-000000000001';
 const OWNED = FURNITURE_PIECES.map((d) => d.id);
 const { cols: COLS, rows: ROWS } = GRIDS.roof;
 
@@ -835,6 +837,39 @@ test('at 320x568, text at 200%, the gold button comes and nothing hides the figu
   await gold.click({ trial: true });
   expect(await overFigure(figure(page))).toEqual([]);
 });
+
+// With a friend home, one line too many stands over the figure: the coziness line gives way.
+for (const text of [175, 200])
+  test(`at 320x568, text at ${text}%, a friend in the house and the gold button, nothing hides the figure`, async ({
+    page,
+    browser,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'a phone’s screen');
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const relay = wireRelay();
+    const guest = await (await browser.newContext()).newPage();
+    await relay.connect(page);
+    await relay.connect(guest);
+    const layout = roofWith(at('home-chair', 3, 4));
+    await openRoof(page, layout, {
+      me: { id: BASMA, name: 'Basma' },
+      fellowship: { friends: [friendCard(ADAM, 'Adam')] },
+    });
+    await signedIn(guest, [], [], null, [], {
+      fellowship: { friends: [friendCard(BASMA, 'Basma')] },
+    });
+    await guest.goto(`/house/visit/${BASMA}?view=corner`);
+    await expect(page.locator('.corner__company')).toContainText('Adam');
+    await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
+    for (let i = 0; i < 2; i++) await roof(page).press('ArrowRight');
+    await expect(button(page, 'Chair: sit down')).toBeInViewport({ ratio: 1 });
+    await stopped(page);
+    await viewSet(page);
+    expect(await overFigure(figure(page))).toEqual([]);
+    await guest.context().close();
+  });
 
 // The lowest way out and the lines at the foot keep apart, sat down at very large text (#1332).
 test('at 320x400, text at 200%, “Down to your room” lies over no line while you sit', async ({

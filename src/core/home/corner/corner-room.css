@@ -409,8 +409,11 @@
   .corner__slot:empty {
     display: none;
   }
+}
 
-  /* With friends' names to show, the coziness line is heard only; "In this room" says it. */
+/* With friends' names to show, the coziness line is heard only; "In this room" says it. A little
+   taller than the rule above: at 175% text 320 × 568 is 18.03em, and the line covered you. */
+@container (max-height: 19em) {
   .corner__bar:has(.corner__company:not(:empty)) .room-cozy__line {
     position: absolute;
     width: 1px;

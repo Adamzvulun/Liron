@@ -490,6 +490,33 @@ test.describe('sitting', () => {
     });
   }
 
+  // Walking moves the view at most 8 stage px a frame; so does sitting down (#1029).
+  test('sitting down glides the view onto the seat, no jump', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a phone’s view follows the figure');
+    await open(page, STARTER);
+    await tapPiece(page, STARTER, 'home:bed');
+    await sitting(page, STARTER, 'home:bed', /^front/);
+    // Up and straight back down from where you stand: no walk, so only the sit moves the view.
+    await scene(page).evaluate((svg) => {
+      const seen: number[][] = [];
+      (window as unknown as { seen: number[][] }).seen = seen;
+      const read = (box: string) => box.split(' ').slice(0, 2).map(Number);
+      new MutationObserver((all) => {
+        for (const m of all) seen.push(read(m.oldValue ?? ''));
+        seen.push(read(svg.getAttribute('viewBox') ?? ''));
+      }).observe(svg, { attributeFilter: ['viewBox'], attributeOldValue: true });
+    });
+    await expect(gold(page)).toHaveText('Bed: sit down');
+    await gold(page).click();
+    await sitting(page, STARTER, 'home:bed', /^front/);
+    const steps = await page.evaluate(() =>
+      (window as unknown as { seen: number[][] }).seen.map(([x = 0, y = 0], i, all) =>
+        Math.hypot(x - (all[i - 1]?.[0] ?? x), y - (all[i - 1]?.[1] ?? y)),
+      ),
+    );
+    expect(Math.max(...steps)).toBeLessThanOrEqual(8.01);
+  });
+
   test('by keyboard: Enter sits, and an arrow gets you up', async ({ page, isMobile }) => {
     test.skip(isMobile, 'no keyboard on the phone');
     await page.emulateMedia({ reducedMotion: 'reduce' });

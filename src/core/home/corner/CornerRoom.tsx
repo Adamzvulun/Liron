@@ -63,6 +63,10 @@ import { useCornerDecorate } from './useCornerDecorate.ts';
 import './corner-room.css';
 
 /** Puts the middle of the avatar box's ground at the group's own 0,0. */
+/** The most the view moves in a frame, on the stage: what following a walk takes. */
+const GLIDE = 8;
+const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 const STOOD = `translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE}) scale(${FIGURE})`;
 const NOBODY: readonly Friend[] = [];
 type Sat = (NonNullable<ReturnType<typeof seatOn>> & { unsaid?: boolean }) | null;
@@ -263,6 +267,9 @@ export function CornerRoom({
   const emptyHand = useRef<1 | -1>(1);
   const walk = useRef<Walk>(standing(door));
   const frame = useRef(0);
+  // How far the view looks from your square, onto the seat, and the frame that takes it there.
+  const aside = useRef<readonly [number, number]>([0, 0]);
+  const glide = useRef(0);
   // The square you are on, or walking to.
   const [to, setTo] = useState<Cell>(door);
   // What of the walk React draws: the squares the figure and the pet are on now, for what they go
@@ -301,7 +308,16 @@ export function CornerRoom({
         : {};
     // A sitter can be drawn a way off the square it sat down from (the bed): the view goes there.
     const sat = p.moving ? null : seat.current?.feet;
-    const [fx, fy] = sat ?? [x, y];
+    // It goes there no faster than it follows a walk: GLIDE stage px a frame.
+    const [ax, ay] = aside.current;
+    const [dx, dy] = sat ? [sat[0] - x - ax, sat[1] - y - ay] : [-ax, -ay];
+    const far = Math.hypot(dx, dy);
+    const part = far <= GLIDE || reducedMotion() ? 1 : GLIDE / far;
+    aside.current = [ax + dx * part, ay + dy * part];
+    const [fx, fy] = [x + aside.current[0], y + aside.current[1]];
+    // A walk's own frames carry it on; standing, it asks for its own.
+    cancelAnimationFrame(glide.current);
+    if (part < 1 && !p.moving) glide.current = requestAnimationFrame(show);
     el.setAttribute(
       'viewBox',
       viewBoxFor([fx, fy - 100], width, height, box, {
@@ -345,6 +361,7 @@ export function CornerRoom({
 
   const stop = () => {
     cancelAnimationFrame(frame.current);
+    cancelAnimationFrame(glide.current);
     frame.current = 0;
   };
   // Frames run only while someone walks in a tab that is looked at.
@@ -420,7 +437,7 @@ export function CornerRoom({
     }
     setTo(cell);
     walk.current = walkTo(walk.current, path);
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (reducedMotion()) {
       walk.current = arrive(walk.current);
       stop();
     }
