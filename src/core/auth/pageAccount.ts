@@ -10,8 +10,6 @@ export const pageOwner = () => owner;
 /** True once the device has another account than this page's: the page can save nothing more. */
 let behind = false;
 export const leftBehind = () => behind;
-/** The account of this page; '' before it has one. */
-export const pageOwner = () => owner;
 
 /** The subject whose round this page couldn't save for that reason; '' for none. */
 let lost = '';
