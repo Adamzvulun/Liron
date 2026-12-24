@@ -12,12 +12,18 @@ import { PlacePicture } from '../places/PlacePicture.tsx';
 import { fetchPicturesAhead, type PlaceId } from '../places/pictures.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { Button } from '../ui/Button.tsx';
+import { LockIcon } from '../player/icons.tsx';
 import { NextBar } from '../ui/NextBar.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
 import { useMedia } from '../useMedia.ts';
 import { FLOW, REACH, SIGN, STACK, clearArea, shapes, spotStyle } from './layout.ts';
 import { StationSign, type HallStation } from './StationSign.tsx';
 import './hall-frame.css';
+import { ShelfThing, You, thingStyle } from './samples.tsx';
+import './samples.css';
+
+// THROWAWAY (#1295): which sample to show, set by the script that takes the pictures.
+const SAMPLE = (window as unknown as { __sample?: 'A' | 'B' | 'C' }).__sample;
 
 export interface HallRoom {
   id: string;
@@ -86,8 +92,12 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   // The order on screen is the order in the page, for Tab and a screen reader, so these two move
   // the elements themselves; CSS order would not. React keeps the focus on a moved one.
-  const flow = useMedia(FLOW);
-  const stacked = useMedia(STACK) || flow;
+  const flow = useMedia(FLOW) && !SAMPLE;
+  const roomy = useMedia('(min-height: 740px)');
+  const oneRow = !!SAMPLE && !(SAMPLE === 'A' && roomy);
+  const narrow = useMedia(STACK);
+  const stacked = !oneRow && (narrow || flow);
+  const [told, setTold] = useState<HallStation | null>(null);
   // The other room's picture too, so the switch doesn't show bare ground.
   const [roomPlaces] = useState(() => rooms.map((r) => r.place));
   useEffect(() => fetchPicturesAhead(roomPlaces), [roomPlaces]);
@@ -129,7 +139,10 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
           aria-controls={`${id}-room`}
           tabIndex={i === at ? 0 : -1}
           className="hall-switch__tab"
-          onClick={() => onRoom(r.id)}
+          onClick={() => {
+            setTold(null);
+            onRoom(r.id);
+          }}
         >
           {r.name}
           {i !== at && next?.room === r.id && (
@@ -149,7 +162,7 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
           <path d="M5 2h2.4v20H5zM7.4 4l12 4.5-12 5z" />
         </svg>
         <span className="visually-hidden">Your rank: </span>
-        {rank.name}
+        <span className="hall-frame__rank-name">{rank.name}</span>
       </Button>
     </div>
   );
@@ -169,21 +182,42 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
     >
       <PlacePicture place={here.place} />
       {here.children}
-      {here.stations.map((station) => {
+      {SAMPLE && <You place={here.place} />}
+      {SAMPLE !== 'C' && here.stations.map((station) => {
         const { id: spot, ...sign } = station;
         return (
           <StationSign
             key={spot}
             {...sign}
-            note={tied(sign.note)}
-            style={spotStyle(here.place, spot)}
-            onLocked={() => setPanel(station)}
+            note={
+              SAMPLE === 'A' && sign.locked && typeof sign.note === 'string'
+                ? sign.note.split(' · ')[0]
+                : tied(sign.note)
+            }
+            style={SAMPLE === 'B' ? thingStyle(here.place, spot) : spotStyle(here.place, spot)}
+            onLocked={() => (SAMPLE === 'B' ? setTold(station) : setPanel(station))}
           />
         );
       })}
     </div>
   );
-  const bar = next && (
+  const bar = told && SAMPLE === 'B' ? (
+    <NextBar
+      key="next"
+      icon={<LockIcon />}
+      className="is-told"
+      heading={<p className="hall-next__chapter">Not open yet</p>}
+      line={
+        <>
+          {told.title}. {tied(told.note)}
+        </>
+      }
+    >
+      <Button kind="plain" onClick={() => setTold(null)}>
+        Close
+      </Button>
+    </NextBar>
+  ) : next && (
     <NextBar
       key="next"
       icon={next.icon}
@@ -204,7 +238,7 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
 
   return (
     <div
-      className={`place-scene hall-frame${stacked ? ' hall-frame--stack' : ''}${flow ? ' hall-frame--flow' : ''}`}
+      className={`place-scene hall-frame${stacked ? ' hall-frame--stack' : ''}${flow ? ' hall-frame--flow' : ''}${SAMPLE ? ` sample sample-${SAMPLE}` : ''}${oneRow ? ' sample--one-row' : ''}`}
       style={{ ...SIGN_VARS, '--hall-color': color } as CSSProperties}
     >
       <div className="hall-frame__top">
@@ -212,7 +246,28 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
         {stacked ? [slot, switcher] : [switcher, slot]}
       </div>
 
-      {flow ? [bar, picture] : [picture, bar]}
+      {SAMPLE === 'C' ? (
+        <>
+          {picture}
+          <div className="shelf wood-board">
+            <div className="shelf__things">
+              {here.stations.map((s) => (
+                <ShelfThing
+                  key={s.id}
+                  place={here.place}
+                  station={s}
+                  onLocked={() => setPanel(s)}
+                />
+              ))}
+            </div>
+            {bar}
+          </div>
+        </>
+      ) : flow ? (
+        [bar, picture]
+      ) : (
+        [picture, bar]
+      )}
 
       {(panel === 'rank' || panel === 'story') && (
         <DialogPanel

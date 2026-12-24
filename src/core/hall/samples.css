@@ -1,0 +1,432 @@
+/* THROWAWAY (#1295): the three samples for a phone. Not for `dev`. */
+
+/* --- all three: the slim top, the slim bar, you in the room --- */
+.sample .khan__count {
+  display: none;
+}
+
+.sample .hall-you {
+  position: absolute;
+  left: calc(50cqw + (var(--tfx) - 0.5) * var(--stage));
+  top: calc(100cqh / 2 + var(--shift, 0px) + (var(--tfy) - 0.5) * var(--stage) / var(--ratio));
+  translate: -50% calc(var(--feet) * var(--k) * var(--stage) * -1);
+  pointer-events: none;
+  line-height: 0;
+}
+
+.sample .hall-frame__top {
+  top: 6px;
+  right: 6px;
+  left: 6px;
+  gap: 6px;
+}
+
+.sample .hall-frame__top .btn {
+  min-height: 46px;
+  padding-block: 0;
+}
+
+.sample .hall-switch {
+  border-width: 1px 3px;
+  border-image-width: 5px;
+  padding: 0;
+}
+
+.sample--one-row .hall-frame__top {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.sample--one-row .hall-switch {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+}
+
+.sample .hall-frame__top .btn.hall-switch__tab {
+  min-height: 44px;
+}
+
+.sample--one-row .btn.hall-switch__tab {
+  padding-inline: 4px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.sample--one-row .hall-frame__top > .back {
+  flex: none;
+  padding-inline: 7px;
+  font-size: 15px;
+}
+
+.sample--one-row .hall-frame__slot {
+  flex: none;
+}
+
+.sample--one-row .hall-frame__rank {
+  width: 48px;
+  padding: 0;
+  justify-content: center;
+}
+
+.sample--one-row .hall-frame__rank-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.sample .hall-next {
+  bottom: 6px;
+  flex-wrap: nowrap;
+  gap: 8px;
+  width: calc(100% - 12px);
+  border-width: 7px;
+  border-image-width: 9px;
+  padding: 0 0 0 5px;
+}
+
+.sample .hall-next > .hall-sign__badge {
+  display: none;
+}
+
+.sample .btn.hall-next__chapter {
+  margin-bottom: 1px;
+  font-size: 14px;
+}
+
+.sample .hall-next__line {
+  font-size: 16px;
+  line-height: 1.15;
+  text-wrap: pretty;
+}
+
+.sample .hall-next .btn:not(.hall-next__chapter) {
+  min-height: 44px;
+  padding-inline: 14px;
+}
+
+/* --- A: the same signs, only as big as their name --- */
+.sample-A .btn.hall-sign {
+  --badge: 26px;
+  --lap: 11px;
+  width: max-content;
+  min-height: 0;
+  max-width: 48vw;
+  translate: none;
+  left: 0;
+  right: auto;
+  /* Kept on the screen by the script: see fit() in shoot. */
+  translate: calc(-50% + var(--dx, 0px)) calc(2px + var(--dy, 0px));
+  left: calc(50cqw + (var(--x) - 0.5) * var(--stage));
+}
+
+.sample-A .hall-sign__badge {
+  z-index: 1;
+  width: var(--badge);
+  height: var(--badge);
+  border-width: 2px;
+  box-shadow: inset 0 0 0 1.5px var(--cream);
+  margin-bottom: calc(var(--lap) * -1);
+}
+
+.sample-A .hall-sign__board {
+  width: auto;
+  min-height: 36px;
+  border-width: 0 6px;
+  border-image-width: 7px;
+  padding: 9px 5px 4px;
+}
+
+.sample-A .hall-sign__title {
+  font-size: 16px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.sample-A .hall-sign__note {
+  display: none;
+}
+
+.sample-A .is-locked .hall-sign__note {
+  display: block;
+  font-size: 13px;
+}
+
+/* --- B: the thing is the button, its name on a small tag --- */
+.sample-B .btn.hall-sign {
+  --w: max(44px, (var(--r) - var(--l)) * var(--stage));
+  left: calc(50cqw + ((var(--l) + var(--r)) / 2 - 0.5) * var(--stage));
+  top: calc(50cqh + (var(--t) - 0.5) * var(--stage) / var(--ratio));
+  width: var(--w);
+  height: calc((var(--b) - var(--t)) * var(--stage) / var(--ratio) + 20px);
+  min-height: 44px;
+  translate: -50% 0;
+  justify-content: flex-end;
+}
+
+.sample-B .hall-sign__badge,
+.sample-B .hall-sign__note {
+  display: none;
+}
+
+.sample-B .hall-sign__board {
+  display: block;
+  width: max-content;
+  min-height: 0;
+  border: 0;
+  padding: 3px 8px 4px;
+  background: var(--board);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+  translate: var(--dx, 0px) var(--dy, 0px);
+}
+
+.sample-B .hall-sign__title {
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.sample-B .is-next .hall-sign__board {
+  background: var(--gold);
+}
+
+.sample-B .is-locked .hall-sign__board {
+  background: #4a4038;
+}
+
+.sample-B .hall-next.is-told .hall-next__chapter {
+  margin: 0;
+}
+
+/* --- C: the room above, the ways below --- */
+.sample-C {
+  display: flex;
+  flex-direction: column;
+}
+
+.sample-C .hall-frame__top {
+  position: static;
+  flex: none;
+  padding: 6px;
+}
+
+.sample-C .hall-room {
+  --shift: 0px;
+  position: relative;
+  inset: auto;
+  flex: 1;
+  min-height: 0;
+  border-block: 3px solid var(--board-line);
+}
+
+.sample-C .hall-room > * {
+  --stage: max(100cqw, 100cqh * var(--ratio));
+  /* A low window shows the part with things in it: the arch down to the floor before the desk. */
+  --shift: clamp(0px, (100cqw / var(--ratio) - 100cqh) * 0.05, 20px);
+}
+
+.sample-C .hall-room > .place-picture img {
+  top: calc(50% + var(--shift) - var(--stage) / var(--ratio) / 2);
+  mask-image: none;
+}
+
+.sample-C .hall-spot {
+  top: calc(50cqh + var(--shift) + (var(--y) - 0.5) * var(--stage) / var(--ratio));
+}
+
+.sample-C {
+  background: var(--board-line);
+}
+
+.shelf {
+  flex: none;
+  margin: 6px;
+  border-width: 7px;
+  border-image-width: 9px;
+  padding: 0;
+}
+
+.shelf__things {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 5px;
+  border-bottom: 2px solid var(--board-dash);
+}
+
+.btn.shelf__thing {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 44px;
+  padding: 3px 0 2px;
+  border: 0;
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.05;
+  text-align: center;
+  text-decoration: none;
+}
+
+.shelf__frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--board-line);
+  outline: 1px solid var(--board-edge);
+}
+
+.shelf__picture {
+  display: block;
+  background-repeat: no-repeat;
+}
+
+.shelf__thing.is-next .shelf__frame {
+  border-color: var(--gold);
+  outline: 2px solid var(--gold);
+}
+
+.shelf__thing.is-next .shelf__name {
+  color: var(--gold);
+}
+
+.shelf__thing.is-locked {
+  color: var(--cream-soft);
+}
+
+.shelf__thing.is-locked .shelf__picture {
+  filter: grayscale(1) brightness(0.75);
+}
+
+.shelf__frame > svg {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  background: var(--board-line);
+  color: var(--cream);
+}
+
+.sample-C .hall-next {
+  position: static;
+  translate: none;
+  width: auto;
+  border: 0;
+  padding: 5px 0 0 3px;
+}
+
+/* Its 44 px to press reach down over the line, not up over the shelf. */
+.sample-C .btn.hall-next__chapter::after {
+  top: -4px;
+  translate: none;
+}
+
+.tag-lock {
+  display: none;
+}
+
+.sample-B .tag-lock {
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
+.sample-B .tag-lock svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+
+/* The smallest windows (an SE or a mini in Safari, or larger text): C's shelf gives the room more. */
+@media (max-height: 600px) {
+  .sample-C .shelf {
+    margin: 3px 4px 4px;
+  }
+
+  .sample-C .hall-next__chapter {
+    display: none;
+  }
+
+  .sample-C .shelf__things {
+    padding-bottom: 3px;
+  }
+
+  .sample-C .hall-frame__top {
+    padding: 3px 4px;
+  }
+
+  .sample-C .hall-room > * {
+    --shift: -3px;
+  }
+}
+
+/* The slim top is 52 px, so the picture fills a low window from side to side. */
+.sample--one-row .hall-room {
+  --top: 56px;
+}
+
+.sample-B .hall-sign__board {
+  box-sizing: border-box;
+  max-width: calc(0.46 * var(--stage));
+}
+
+.sample-B .hall-sign__title {
+  white-space: normal;
+  text-wrap: balance;
+}
+
+@media (max-width: 380px) {
+  .btn.shelf__thing {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 359px) {
+  .sample--one-row .hall-frame__top {
+    gap: 4px;
+  }
+
+  .sample--one-row .btn.hall-switch__tab {
+    gap: 3px;
+    padding-inline: 2px;
+    border-width: 0 2px;
+    font-size: 14px;
+  }
+
+  .sample--one-row .hall-frame__top > .back {
+    padding-inline: 1px;
+    font-size: 14px;
+  }
+
+  .sample--one-row .hall-frame__rank {
+    width: 44px;
+  }
+
+  .sample-A .hall-sign__title {
+    font-size: 14px;
+  }
+
+  .sample-A .is-locked .hall-sign__note {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 359px) {
+  .sample-B .hall-sign__title {
+    font-size: 13px;
+  }
+
+  .btn.shelf__thing {
+    font-size: 12px;
+  }
+}

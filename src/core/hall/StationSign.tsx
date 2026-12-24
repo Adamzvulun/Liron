@@ -41,7 +41,14 @@ export function StationSign({
         {locked ? <LockIcon /> : icon}
       </span>
       <span className="hall-sign__board">
-        <span className="hall-sign__title">{title}</span>
+        <span className="hall-sign__title">
+          {locked && (
+            <span className="tag-lock" aria-hidden="true">
+              <LockIcon />
+            </span>
+          )}
+          {title}
+        </span>
         <span className="visually-hidden">. </span>
         <span className="hall-sign__note">{note}</span>
         {locked && <span className="visually-hidden">, not open yet</span>}
