@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlacePicture } from './PlacePicture.tsx';
-import { PORTRAIT, fetchPicturesWhenIdle } from './pictures.ts';
+import { PORTRAIT, fetchPicturesAhead, fetchPicturesWhenIdle } from './pictures.ts';
 
 // The fade and which file a real screen takes are tests/e2e/place-picture.spec.ts's.
 describe('a place shown as a picture (#1037)', () => {
@@ -100,6 +100,23 @@ describe('fetching pictures ahead (#1037)', () => {
     const { asked } = screen();
     fetchPicturesWhenIdle(['court'])();
     vi.runAllTimers();
+    expect(asked).toHaveLength(0);
+  });
+
+  it('asks ahead at once, each picture once, and again only after it failed', () => {
+    const { asked } = screen();
+    fetchPicturesAhead(['ground', 'lamp']);
+    fetchPicturesAhead(['ground', 'lamp']);
+    expect(asked).toHaveLength(2);
+    (asked[0] as unknown as { onerror: () => void }).onerror();
+    fetchPicturesAhead(['ground', 'lamp']);
+    expect(asked).toHaveLength(3);
+    expect(asked[2]?.srcset).toMatch(/ground-1920/);
+  });
+
+  it('asks nothing ahead when the browser saves data', () => {
+    const { asked } = screen({ saveData: true });
+    fetchPicturesAhead(['court']);
     expect(asked).toHaveLength(0);
   });
 

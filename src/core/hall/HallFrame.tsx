@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useId,
   useRef,
   useState,
@@ -8,7 +9,7 @@ import {
 } from 'react';
 import { nextTab } from '../admin/gate.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
-import type { PlaceId } from '../places/pictures.ts';
+import { fetchPicturesAhead, type PlaceId } from '../places/pictures.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { Button } from '../ui/Button.tsx';
 import { NextBar } from '../ui/NextBar.tsx';
@@ -59,8 +60,7 @@ const SIGN_VARS = {
   '--gap-wide': rem(SIGN.wide.gap),
   '--gap-phone': rem(SIGN.phone.gap),
   '--sign-badge': rem(SIGN.badge),
-  '--board-full': rem(SIGN.board),
-  '--board-short': rem(SIGN.shortBoard),
+  '--sign-board': rem(SIGN.board),
   '--sign-edge': `${SIGN.edge}px`,
   '--reach-side': REACH.side,
   '--reach-up': REACH.up,
@@ -69,6 +69,10 @@ const SIGN_VARS = {
   '--sign-of-stage': SIGN.ofStage,
   '--sign-of-screen': `${SIGN.ofScreen * 100}cqw`,
 };
+
+/** A line's dot stays with the word before it, so no line starts with one; a chapter with its number. */
+const tied = (note: string) =>
+  note.replaceAll(' · ', '\u00a0· ').replace(/Chapter (?=\d)/g, 'Chapter\u00a0');
 
 /**
  * A hall (ADR 0070): the way back, the room switch, the rank, the chosen room's picture with its
@@ -82,6 +86,9 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
   // the elements themselves; CSS order would not. React keeps the focus on a moved one.
   const flow = useMedia(FLOW);
   const stacked = useMedia(STACK) || flow;
+  // The other room's picture too, so the switch doesn't show bare ground.
+  const [roomPlaces] = useState(() => rooms.map((r) => r.place));
+  useEffect(() => fetchPicturesAhead(roomPlaces), [roomPlaces]);
   const at = Math.max(
     0,
     rooms.findIndex((r) => r.id === room),
@@ -166,6 +173,7 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
           <StationSign
             key={spot}
             {...sign}
+            note={tied(sign.note)}
             style={spotStyle(here.place, spot)}
             onLocked={() => setPanel(station)}
           />
@@ -223,7 +231,7 @@ export function HallFrame({ color, rooms, room, onRoom, rank, next }: HallFrameP
           settle
           onClose={() => setPanel(null)}
         >
-          <p>{panel.note}</p>
+          <p>{tied(panel.note)}</p>
         </DialogPanel>
       )}
     </div>

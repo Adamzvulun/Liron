@@ -870,3 +870,106 @@ test('at 320 px with 200% text the bar fits: the whole step, and Go to tap', asy
   await goIn(page).click();
   await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
 });
+
+const FAILED = 'Your records couldn’t be read. Check your connection.';
+/** The wood of the bar, if any is drawn. */
+const wood = (page: Page) =>
+  page.locator('.square-next').evaluate((el) => {
+    const s = getComputedStyle(el);
+    return s.visibility === 'hidden' ? 'none' : s.borderImageSource;
+  });
+
+for (const [width, height] of [
+  [390, 844],
+  [667, 320],
+  [740, 300],
+  [1280, 800],
+] as const) {
+  test(`at ${width}x${height}, roads that can’t be read are said in the bar, with Reload`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page);
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    let down = true;
+    await page.route('**/rest/v1/subject_progress*', async (route) => {
+      await held;
+      if (down) await route.fulfill({ status: 500, json: { message: 'down' } });
+      else await route.fallback();
+    });
+    await page.goto('/');
+    // Still loading: no empty board, and nothing said to have failed.
+    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+    expect(await wood(page)).toBe('none');
+    await expect(page.getByText(FAILED)).toHaveCount(0);
+    answer();
+    await expect(page.locator('.square-next')).toContainText(FAILED);
+    expect(await wood(page)).not.toBe('none');
+    if (width !== 390) await expect(questsButton(page)).toBeInViewport({ ratio: 1 });
+    const again = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+    await expect(again).toBeInViewport({ ratio: 1 });
+    await thumbSized(again);
+    down = false;
+    await again.click();
+    await expect(goIn(page)).toBeVisible();
+    await expect(page.getByText(FAILED)).toHaveCount(0);
+  });
+}
+
+/** The scroll hint of the app’s dialogs (panel.css): a shadow over the edge while more lies below. */
+const hint = (page: Page) =>
+  page.locator('.square-quests__panel').evaluate((el) => getComputedStyle(el, '::after').boxShadow);
+const scrolled = (page: Page) =>
+  page.locator('.square-quests__panel').evaluate((el) => el.scrollTop);
+
+async function shortList(page: Page) {
+  await page.setViewportSize({ width: 740, height: 300 });
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] }, EVERYTHING);
+  await page.goto('/');
+  await expect(goIn(page)).toBeVisible();
+  await questsButton(page).click();
+  await expect(panel(page)).toBeVisible();
+}
+
+test('a short sideways list of quests says it scrolls, and a finger scrolls it', async ({
+  page,
+}) => {
+  test.skip(!onPhone(), 'a finger');
+  await shortList(page);
+  await expect.poll(() => hint(page)).not.toBe('none');
+  const b = await box(page.locator('.square-quests__panel'));
+  const cdp = await page.context().newCDPSession(page);
+  const x = b.x + b.width / 2;
+  const touch = (type: string, y?: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type: type as 'touchStart',
+      touchPoints: y === undefined ? [] : [{ x, y }],
+    });
+  const last = panel(page).getByRole('link').last();
+  await expect(last).not.toBeInViewport({ ratio: 1 });
+  // Swipes until the end; a swipe is longer than what a browser takes for a tap.
+  await expect(async () => {
+    await touch('touchStart', b.bottom - 10);
+    for (let y = b.bottom - 10; y > b.y + 10; y -= 20) await touch('touchMove', y);
+    await touch('touchEnd');
+    await expect(last).toBeInViewport({ ratio: 1, timeout: 500 });
+  }).toPass();
+  expect(await scrolled(page)).toBeGreaterThan(0);
+  // At the end there is nothing more to hint at.
+  await expect.poll(() => hint(page)).toBe('none');
+  await expect(panel(page)).toBeVisible();
+});
+
+test('the keyboard reaches the last quest of a short sideways list', async ({ page }) => {
+  test.skip(onPhone(), 'a keyboard');
+  await shortList(page);
+  const links = panel(page).getByRole('link');
+  const last = links.last();
+  await questsButton(page).focus();
+  // The panel follows its button.
+  for (let i = await links.count(); i > 0; i--) await page.keyboard.press('Tab');
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 1 });
+});

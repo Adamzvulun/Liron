@@ -82,6 +82,7 @@ test.describe('The Radio Room on the air (E16)', () => {
     const sent = saves(page);
     await signedIn(page, [], [], operator);
     await page.goto('/signal-tower');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await page.getByRole('button', { name: /Radio Room.*On the air · 3 calling/ }).click();
 
     // Your station: a name and a town, letters only, and a callsign to keep.

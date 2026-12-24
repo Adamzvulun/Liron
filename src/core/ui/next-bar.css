@@ -191,9 +191,30 @@
   height: 1rem;
 }
 
-/* Nothing to say yet, or the roads failed to load. */
+/* The lowest sideways windows: a slimmer frame and foot, so that only the soles of your boots are
+   behind the bar. The buttons keep their 44 px. */
+@media (max-height: 360px) {
+  .city.city--short .square-next {
+    bottom: 2px;
+    border-width: 4px;
+    border-image-width: 4px;
+    padding-block: 0;
+  }
+
+  .city.city--short .square-next .btn {
+    min-height: 44px;
+    padding-block: 0;
+  }
+}
+
+/* Nothing to say yet: no board. Upright it keeps its room (#1127); elsewhere the quests stay. */
 .city--pan .square-next:not(.is-in) {
   visibility: hidden;
+}
+
+.city .square-next:not(.is-in) {
+  /* The source alone: the minifier writes the shorthand’s “none” as nothing. */
+  border-image-source: none;
 }
 
 .city--pan .square-next {
@@ -211,6 +232,17 @@
   display: none;
 }
 
+.square-quests__panel::after {
+  /* A strip for the scroll hint of panel.css, stuck at the foot. */
+  content: '';
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 9px;
+  margin-top: -9px;
+  pointer-events: none;
+}
+
 .square-quests__panel {
   position: absolute;
   right: 0;
@@ -223,7 +255,7 @@
 @media (forced-colors: active) {
   .square-next {
     border: 2px solid CanvasText;
-    border-image: none;
+    border-image-source: none;
     background: var(--board);
   }
 }

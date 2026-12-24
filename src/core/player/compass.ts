@@ -157,8 +157,9 @@ export function useCompass(
   /** Subjects with an unpaid contract today. */
   unpaid: readonly string[],
   when: unknown,
-): readonly CompassLine[] {
-  const [lines, setLines] = useState<readonly CompassLine[]>([]);
+): readonly CompassLine[] | null {
+  // Null until read: no lines after that means that no road could be.
+  const [lines, setLines] = useState<readonly CompassLine[] | null>(null);
   // As text, so a new list with the same subjects doesn't read everything again.
   const contracts = unpaid.join(',');
   useEffect(() => {

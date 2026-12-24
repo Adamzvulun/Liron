@@ -31,7 +31,13 @@ import { Hud, QuestTracker } from './player/Hud.tsx';
 import { SquareNext } from './player/SquareNext.tsx';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
-import { cityErrands, nextBuilding, useCompass, type CompassSources } from './player/compass.ts';
+import {
+  cityErrands,
+  nextBuilding,
+  useCompass,
+  type CompassLine,
+  type CompassSources,
+} from './player/compass.ts';
 import {
   milestoneDue,
   milestoneErrand,
@@ -292,6 +298,9 @@ const ledgerSources: LedgerSources = {
   milestones: () => store?.milestoneChecks() ?? Promise.resolve([]),
 };
 
+/** The same list while the roads are still being read, so no effect runs again for it. */
+const NO_LINES: readonly CompassLine[] = [];
+
 /** What the compass asks about each subject (docs/game/the-road.md §6). */
 const compassSources: CompassSources = {
   loadState: (id) => apis.get(id)?.loadState() ?? Promise.resolve(null),
@@ -550,7 +559,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   }, [player]);
   // Read again on every move, so coming back from a hall shows the step just done.
   const unpaid = state.contracts?.contracts.flatMap((c) => (c.paid || !c.subject ? [] : c.subject));
-  const roads = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path);
+  const read = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path);
+  const roads = read ?? NO_LINES;
+  const roadsFailed = read?.length === 0 && subjects.some((s) => s.road && s.building);
   // The guilds' lines, then the city's own errands (the-road.md §7).
   const compass = [
     ...roads,
@@ -1058,6 +1069,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             subjects={subjects}
             compass={compass}
             contracts={state.contracts}
+            failed={roadsFailed}
           />
         )
       }
