@@ -265,7 +265,6 @@ test(`“${switchTo.anyway}” ignores a double tap’s second tap, then takes a
   await press(first);
   await expect(button(page, switchTo.anyway)).toBeVisible();
   const second = await boxOf(button(page, switchTo.anyway));
-  // Away and back inside the app: Settings again, not yet warned.
   await toSettings(page, switchTo);
   await expect(button(page, switchTo.anyway)).toHaveCount(0);
   expect(await boxOf(button(page, switchTo.press))).toEqual(first);

@@ -19,7 +19,7 @@ What Adam looks at on the **dev site** (https://dev.waymarrk.com) before 2.0.0 g
 - [ ] **Walk, sit, open the cupboard.** Good: the figure goes where you tapped, and the wardrobe opens.
 - [ ] **Decorate:** move a piece, tap Done, leave and come back. Good: it stands where you put it.
 - [ ] **The roof.** Good: as large as the room, and it can be decorated too.
-- [ ] **The Market.** Try a ware on, and see a piece of furniture at home, then leave without buying. Good: your gold and your look are as before. **OPEN (#1365):** the room there is the new one.
+- [ ] **The Market.** Try a ware on, and see a piece of furniture at home, then leave without buying. Good: the piece stands in a room with your own wallpaper and floor, and your gold and your look are as before.
 
 ## 3. Finding your way (5 minutes)
 

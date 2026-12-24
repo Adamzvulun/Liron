@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { SubjectInfo } from '../subject.ts';
 import { useTitle } from '../useTitle.ts';
+import { guardTap } from '../player/useDialogFocus.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { PLAQUES, type PlaceId } from './layout.ts';
 
@@ -78,7 +79,15 @@ export function PlaceScreen({
       style={{ borderTopColor: resident?.guildColor }}
     >
       {step ? (
-        <BackLink onClick={step.onBack}>← {step.to}</BackLink>
+        <BackLink
+          onClick={() => {
+            step.onBack();
+            // It is no link: its double tap’s second finds the way to the square there (#1194).
+            guardTap();
+          }}
+        >
+          ← {step.to}
+        </BackLink>
       ) : (
         <BackLink href={back.href}>← {back.to}</BackLink>
       )}
