@@ -352,7 +352,7 @@ test.describe('each piece that opens something', () => {
     await signedIn(page);
     await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
     await page.goto('/house?view=corner');
-    await expect(page.getByRole('alert')).toContainText('Your room couldn’t be read');
+    await expect(page.getByRole('alert')).toContainText('Your room couldn’t be loaded');
     await furnished(page, STARTER);
     await pick(page, 'Desk: read your ledger');
     await expect(back(page, 'Ledger')).toBeFocused();
@@ -639,7 +639,7 @@ test.describe('the gold button', () => {
     ] as const) {
       await page.setViewportSize({ width, height });
       await open(page);
-      await goTo(page, STARTER, [10, 1]);
+      await goTo(page, STARTER, [12, 1]);
       await expect(gold(page)).toHaveText('Cupboard: open the wardrobe');
       for (const button of [gold(page), listButton(page)]) {
         await expect(button).toBeInViewport({ ratio: 1 });
@@ -1040,10 +1040,7 @@ test('a panel ignores a press just as it opens, but not the keyboard’s', async
     await signedIn(page, [], [], null, [], { owned: OWNED, home: STARTER });
     await page.goto(address);
     const cupboard = 'Cupboard: open the wardrobe';
-    const open = () =>
-      address.includes('corner')
-        ? pick(page, cupboard)
-        : page.getByRole('button', { name: cupboard }).first().click();
+    const open = () => pick(page, cupboard);
     await open();
     const umber = page.getByRole('radio', { name: 'Umber' });
     const swatch = page.locator('label[title="Umber"]');
