@@ -1444,8 +1444,8 @@ test.describe('Nour’s meeting card', () => {
     signedIn(page, [], [], { unlocked: 3, runs: 2 }, [], { guideSeen });
 
   /** What is wrong with the meeting as drawn, and the signs whose name the card lies on. */
-  const look = (page: Page) =>
-    page.evaluate(async () => {
+  const look = (page: Page, room = 0) =>
+    page.evaluate(async (room) => {
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
       const bad: string[] = [];
       const signs: string[] = [];
@@ -1493,11 +1493,18 @@ test.describe('Nour’s meeting card', () => {
         if (!whole || r.width < 44 || r.height < 44) bad.push(`${b.textContent} is not whole`);
       }
       if (scrollX || scrollY) bad.push('the page scrolled');
+      const wide = {
+        left: c.left - room,
+        top: c.top - room,
+        right: c.right + room,
+        bottom: c.bottom + room,
+      };
       for (const sign of document.querySelectorAll('.city__plaque')) {
-        if (seen(sign) && meet(c, sign.getBoundingClientRect())) signs.push(sign.textContent ?? '');
+        if (seen(sign) && meet(wide, sign.getBoundingClientRect()))
+          signs.push(sign.textContent ?? '');
       }
       return { bad, signs };
-    });
+    }, room);
 
   test('on every size the card, Nour, the ring and both buttons are in sight', async ({
     page,
@@ -1523,7 +1530,10 @@ test.describe('Nour’s meeting card', () => {
             [1280, 640],
             [1920, 780],
             [1093, 720],
+            [900, 720],
           ];
+    // A computer’s fonts move a sign by a few px: the card keeps real room from each.
+    const room = info.project.name === 'phone' ? 0 : 12;
     // Still, so the ring is measured at one size.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
@@ -1540,7 +1550,7 @@ test.describe('Nour’s meeting card', () => {
       await expect
         .poll(async () => (await look(page)).bad, { message: `at ${width}x${height}` })
         .toEqual([]);
-      meeting.push((await look(page)).signs);
+      meeting.push((await look(page, room)).signs);
     }
     // No sign's name is covered that the step about the places, today's card, leaves clear.
     for (const step of STEPS.slice(0, -1))
@@ -1556,6 +1566,46 @@ test.describe('Nour’s meeting card', () => {
         )
         .toEqual([]);
     }
+  });
+
+  // Where the card lies over the dock, the dock’s hidden links are out of the Tab order.
+  test('a card over the dock keeps the keyboard out of it', async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'phone sizes');
+    await page.setViewportSize({ width: 320, height: 568 });
+    await newcomer(page);
+    await page.goto('/');
+    const card = nour(page);
+    await expect(card.getByRole('status')).toHaveText(MEET);
+    const links = page.locator('.city__dock a');
+    await expect(links).toHaveCount(5);
+    for (const width of [320, 280]) {
+      await page.setViewportSize({ width, height: 568 });
+      await card.getByRole('button', { name: 'Show me around' }).focus();
+      let inDock = 0;
+      for (let i = 0; i < 30; i++) {
+        await page.keyboard.press('Tab');
+        if (await page.evaluate(() => !!document.activeElement?.closest('.city__dock'))) inDock++;
+      }
+      expect(inDock, `Tab stops in the covered dock at ${width}`).toBe(0);
+    }
+    // The next step leaves the dock as it was.
+    await card.getByRole('button', { name: 'Show me around' }).click();
+    for (const link of await links.all()) await expect(link).toBeVisible();
+  });
+
+  test('with the browser’s text at 125% the card stays off Nour', async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'phone sizes');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 360, height: 640 });
+    // The browser's own setting, which the CSS's em media queries follow.
+    const browser = await page.context().newCDPSession(page);
+    await browser.send('Page.enable');
+    await browser.send('Page.setFontSizes', { fontSizes: { standard: 20 } });
+    await newcomer(page);
+    await page.goto('/');
+    await expect(nour(page).getByRole('status')).toHaveText(MEET);
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(async () => (await look(page)).bad).toEqual([]);
   });
 
   // Very large text, and windows smaller than the layout’s table counts (a phone zoomed in): the
@@ -1625,7 +1675,6 @@ test.describe('Nour’s meeting card', () => {
         await card.getByRole('button', { name: 'Show me around' }).focus();
         for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowUp');
         await expect.poll(() => card.evaluate((c) => c.scrollTop), { message: at }).toBe(0);
-        await page.screenshot({ path: `test-results/small-${width}x${height}.png` });
       }
     });
   }
