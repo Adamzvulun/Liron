@@ -700,6 +700,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     whoSpeaks({ ...wanting, spokenThisVisit: false }),
   );
   const voice = whoSpeaks({ ...wanting, spokenThisVisit });
+  // One at a time: the level-up first, then the daily goal. Every page that shows it returns
+  // `<>{page}{celebrations}</>`, so it stays mounted when the page changes under it: a copy
+  // mounted anew loses a press already begun.
   const celebrations = state.levelUp ? (
     <LevelUp award={state.levelUp} onDone={player.dismissLevelUp} />
   ) : (
@@ -1046,7 +1049,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     );
   }
   if (path !== '/' && path !== ADMIN_PATH) return <Lost />;
-  return (
+  const square = (
     <City
       subjects={subjects}
       look={state.profile?.avatar}
@@ -1093,8 +1096,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
         />
         <Announcement client={supabase ?? null} />
       </div>
-      {/* One celebration at a time: the level-up first, then the daily goal. */}
-      {voice === 'celebration' && celebrations}
       {voice === 'guide' && (
         <QuietBoundary>
           <Suspense fallback={null}>
@@ -1128,6 +1129,12 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
         </Suspense>
       )}
     </City>
+  );
+  return (
+    <>
+      {square}
+      {celebrations}
+    </>
   );
 }
 
