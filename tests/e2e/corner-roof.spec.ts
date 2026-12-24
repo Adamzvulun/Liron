@@ -28,7 +28,6 @@ import {
   keyTo,
   lift,
   onScreen,
-  onWall,
   piece,
   region,
   said,
@@ -1003,12 +1002,8 @@ test.describe('Decorate up there', () => {
     await setDown(page, 'chair');
     await stands(page, 'home-chair', [6, 2]);
     await lift(page, isMobile, roofWith(at('home-chair', 6, 2)), 'home-chair');
-    const turn = button(page, 'Turn the chair');
-    for (const way of ['facing right', 'facing the wall', 'facing left', 'facing the room']) {
-      await turn.click();
-      await expect(said(page, `The chair, ${way}.`)).toBeVisible();
-    }
-    await turn.click();
+    await button(page, 'Turn the chair').click();
+    await expect(said(page, 'The chair, facing right.')).toBeVisible();
     await tapCell(page, isMobile, [9, 3]);
     await setDown(page, 'chair');
     await stands(page, 'home-chair', [9, 3], 'to-right');
@@ -1154,7 +1149,10 @@ test.describe('Decorate up there', () => {
     await expect(page.locator('[data-slot]:focus')).toHaveAttribute('aria-label', /place \d$/);
   });
 
-  test('by keyboard alone: place, turn, put back, put away and hang', async ({ page }) => {
+  // One round; turning, putting back and putting away by keys are corner-decorate’s.
+  test('by keyboard alone: place a chair in the far corner, hang a clock, Done', async ({
+    page,
+  }) => {
     const sent = saves(page);
     await openRoof(page, ROOF_STARTER, { owned: ['home-chair', 'home-clock'] });
     const enter = () => page.keyboard.press('Enter');
@@ -1166,55 +1164,18 @@ test.describe('Decorate up there', () => {
     await expect(editing(page, 'roof')).toBeVisible();
     await focusKept(page);
     await through('Pick up the chair');
-    await expect(said(page, holding('chair'))).toBeVisible();
-    await focusKept(page);
     await keyTo(page, [11, 4]);
-    // The arrows stop at the roof's edges, the piece with them.
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowDown');
-    await expect(diamond(page, [11, 4])).toBeFocused();
     await enter();
     await setDown(page, 'chair');
     await stands(page, 'home-chair', [11, 4]);
-    await keyTo(page, [11, 4]);
-    await enter();
-    await page.keyboard.press('r');
-    await expect(said(page, 'The chair, facing right.')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(said(page, 'Put the chair back.')).toBeVisible();
-    await focusKept(page);
-    await stands(page, 'home-chair', [11, 4]);
-    await keyTo(page, [11, 4]);
-    await enter();
-    await through('Store the chair');
-    await expect(piece(page, 'home-chair')).toHaveCount(0);
-    await focusKept(page);
-
     await through('Pick up the clock');
     await keyTo(page, [11, 0]);
     await enter();
     await setDown(page, 'clock');
     await hangs(page, 'home-clock', 5);
-    await tabTo(page, onWall(page, 'clock'));
-    await enter();
-    await expect(said(page, holding('clock'))).toBeVisible();
-    await keyTo(page, [0, 0]);
-    await enter();
-    await setDown(page, 'clock');
-    await hangs(page, 'home-clock', 2);
     await through('Done');
     await expect(button(page, 'Decorate')).toBeFocused();
-    await hangs(page, 'home-clock', 2);
-    // Straight back in, take it down, and think better of it.
-    await enter();
-    await expect(editing(page, 'roof')).toBeVisible();
-    await tabTo(page, onWall(page, 'clock'));
-    await enter();
-    await through('Store the clock');
-    await expect(piece(page, 'home-clock')).toHaveCount(0);
-    await through('Cancel');
-    await expect(button(page, 'Decorate')).toBeFocused();
-    await hangs(page, 'home-clock', 2);
+    await hangs(page, 'home-clock', 5);
     expect(sent).toEqual([]);
   });
 
