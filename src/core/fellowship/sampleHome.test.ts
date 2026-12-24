@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FURNITURE_PIECES, ROOF_STARTER, STARTER, STYLES, type Layout } from '../home/layout.ts';
 import { memoryStore } from '../progress/store.ts';
-import { sampleStore } from './sampleGear.ts';
+import { SAVE_LIMIT_MS, sampleStore } from './sampleGear.ts';
 import { triedKey, type SamplesOn } from './samples.ts';
 
 const kept = new Map<string, string>();
@@ -181,6 +181,44 @@ describe('the keeper’s sample furniture (#1249)', () => {
     expect(saveHome).toHaveBeenCalledTimes(1);
     answer();
     await Promise.all([one, two]);
+
+    expect(saveHome).toHaveBeenCalledTimes(2);
+    expect(await again().home()).toEqual(last);
+  });
+
+  it('an ordinary player’s save goes at once, while an earlier one still hangs', async () => {
+    const { real, saveHome } = await setup();
+    const plain = sampleStore(real, async () => null);
+    await plain.profile();
+    saveHome.mockImplementationOnce(() => new Promise<void>(() => {}));
+
+    void plain.saveHome(STARTER, 'home');
+    void plain.saveHome(withPieces(STARTER, plant), 'home');
+
+    expect(saveHome.mock.calls).toEqual([
+      [STARTER, 'home'],
+      [withPieces(STARTER, plant), 'home'],
+    ]);
+  });
+
+  it('a save that never answers fails after a while, and the next one goes', async () => {
+    const { store, saveHome, again } = await setup();
+    let answer = () => {};
+    saveHome.mockImplementationOnce(() => new Promise<void>((go) => (answer = go)));
+    vi.useFakeTimers();
+    const last = withPieces(STARTER, { ...bench, at: [2, 4] });
+
+    const failed = expect(store.saveHome(withPieces(STARTER, bench), 'home')).rejects.toThrow(
+      'too long',
+    );
+    const next = store.saveHome(last, 'home');
+    await vi.advanceTimersByTimeAsync(SAVE_LIMIT_MS);
+    await failed;
+    await next;
+    vi.useRealTimers();
+    // The first answers after all: what it held is not kept over the newer room.
+    answer();
+    await new Promise((go) => setTimeout(go));
 
     expect(saveHome).toHaveBeenCalledTimes(2);
     expect(await again().home()).toEqual(last);

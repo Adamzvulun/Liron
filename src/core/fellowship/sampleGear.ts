@@ -31,6 +31,9 @@ interface Extras {
 /** The home's rules, loaded only when they're needed (as progress/store.ts does). */
 const rules = () => import('../home/layout.ts');
 
+/** How long the keeper's save may take before it counts as failed: the client sets no limit. */
+export const SAVE_LIMIT_MS = 20_000;
+
 const STARTERS = new Set(GEAR.filter((g) => g.starter).map((g) => g.id));
 const EARNABLE = [...GEAR.filter((g) => !g.starter), ...DYES].map((x) => x.id);
 
@@ -52,11 +55,12 @@ export function sampleStore(
   // A title leaves the list once it's earned. A page is for one account (auth/pageAccount.ts).
   const shown = new Set<string>();
   const shownTitles = new Set<string>();
+  let sampled = false; // whether this page has shown the samples at all
   const keep = (account: string, more: Partial<Tried>) =>
     localStorage.setItem(triedKey(account), JSON.stringify({ ...read(account), ...more }));
 
-  // Rooms are saved one at a time, so a slow network ends with the last one. Until a save has
-  // answered, its room is what is read back.
+  // Once samples have shown, rooms are saved one at a time, so a slow network ends with the last
+  // one. Until a save has answered, its room is what is read back.
   let queue: Promise<unknown> = Promise.resolve();
   const saving = new Map<RoomId, { layout: Layout; who: Promise<SamplesOn | null> }>();
 
@@ -83,7 +87,12 @@ export function sampleStore(
     return out;
   }
 
-  async function save(layout: Layout, where: RoomId, asked: Promise<SamplesOn | null>) {
+  async function save(
+    layout: Layout,
+    where: RoomId,
+    asked: Promise<SamplesOn | null>,
+    late: () => boolean,
+  ) {
     const who = await asked;
     const named = [
       ...layout.pieces.map((p) => p.id),
@@ -98,7 +107,7 @@ export function sampleStore(
     const raw = await real.home(where);
     // Still on, and the same samples: taken away meanwhile, nothing of theirs is kept again.
     const keepRoom = async (extras: Extras) => {
-      if (who && (await on())?.since === who.since)
+      if (who && (await on())?.since === who.since && !late())
         keep(who.account, { rooms: { ...read(who.account).rooms, [where]: extras } });
     };
     if (where === 'roof' && raw === null) {
@@ -114,8 +123,23 @@ export function sampleStore(
         extras[part] = layout[part];
         sent[part] = now[part];
       }
+    if (late()) return; // given up on: a newer save may be in already
     await real.saveHome(sent, where);
     await keepRoom(extras);
+  }
+
+  /** `save`, failed once it has taken too long, so it can't hold the next one for good. */
+  function inTime(layout: Layout, where: RoomId, who: Promise<SamplesOn | null>) {
+    let late = false;
+    return new Promise<void>((done, fail) => {
+      const timer = setTimeout(() => {
+        late = true;
+        fail(new Error('Saving took too long.'));
+      }, SAVE_LIMIT_MS);
+      save(layout, where, who, () => late)
+        .then(done, fail)
+        .finally(() => clearTimeout(timer));
+    });
   }
 
   return {
@@ -124,6 +148,7 @@ export function sampleStore(
       const profile = await real.profile();
       const who = await on();
       if (!who) return profile;
+      sampled = true;
       const owned = new Set(profile.owned);
       const samples = EARNABLE.filter((id) => !owned.has(id));
       samples.forEach((id) => shown.add(id));
@@ -174,10 +199,12 @@ export function sampleStore(
     },
 
     saveHome(layout, where = 'home') {
+      // A page that never showed a sample saves as if there were none.
+      if (!sampled) return real.saveHome(layout, where);
       const mine = { layout: structuredClone(layout), who: on() };
       saving.set(where, mine);
       const done = queue
-        .then(() => save(mine.layout, where, mine.who))
+        .then(() => inTime(mine.layout, where, mine.who))
         .finally(() => {
           if (saving.get(where) === mine) saving.delete(where);
         });
