@@ -4,7 +4,7 @@ import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { SubjectApi } from '../../core/subject.ts';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Courtyard, type CourtyardDoor } from './hall/Courtyard.tsx';
-import { pictureOf, roomOf, type RoomId } from './hall/rooms.ts';
+import { HOME, pictureOf, roomOf, type RoomId } from './hall/rooms.ts';
 import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { ScriptLesson } from './lesson/ScriptLesson.tsx';
 import { Trial } from './lesson/Trial.tsx';
@@ -99,11 +99,21 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
   const facts = useRoadFacts();
   const readRoad = useMemo(() => roadReader(facts), [facts]);
   const toHall = useCallback(() => setView('hall'), []);
+  // The station last open: its sign takes the focus on the way back.
+  const [left, setLeft] = useState(view);
+  if (view !== 'hall' && view !== left) setLeft(view);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
     return (
-      <Courtyard api={api} room={room} onRoom={setRoom} onOpen={show} firstVisit={firstVisit} />
+      <Courtyard
+        api={api}
+        room={room}
+        onRoom={setRoom}
+        onOpen={show}
+        from={HOME[left]}
+        firstVisit={firstVisit}
+      />
     );
   return (
     <RoadGuide view={view} loadState={loadState} read={readRoad} go={go} text={beat}>
