@@ -29,12 +29,19 @@ export function StationSign({
   locked,
   next,
   style,
-}: Omit<HallStation, 'id'> & { style?: CSSProperties; onLocked: () => void }) {
+  spot,
+}: Omit<HallStation, 'id'> & {
+  /** The station's id, for the way back to find. */
+  spot?: string;
+  style?: CSSProperties;
+  onLocked: () => void;
+}) {
   return (
     <Button
       kind="quiet"
       className={`hall-spot hall-sign${locked ? ' is-locked' : next ? ' is-next' : ''}`}
       style={style}
+      data-spot={spot}
       onClick={locked ? onLocked : onOpen}
     >
       <span className="hall-sign__badge" aria-hidden="true">

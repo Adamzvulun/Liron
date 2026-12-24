@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 import { cellFeet } from '../../src/core/home/projection.ts';
+import { doubledOnBack } from './doubled-back.ts';
 import { expect, test } from './fixtures.ts';
 import { wordsAsAdded } from './decorating.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
@@ -193,6 +194,7 @@ test.describe('the pieces that open something (#441)', () => {
   test('Enter uses the piece you face', async ({ page }, info) => {
     test.skip(info.project.name === 'phone', 'no keyboard on the phone');
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.install();
     await openRoom(page);
     await room(page).focus();
     for (const k of ['d', 'd', 'd', 'd', 'd', 'd', 'd', 'w', 'w', 'w', 'd', 'w'])
@@ -204,6 +206,7 @@ test.describe('the pieces that open something (#441)', () => {
     await expect(panel).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(room(page)).toBeFocused();
+    await doubledOnBack(page, room(page), panel);
   });
 
   test('/house#fellowship opens the room with the Fellowship open', async ({ page }) => {

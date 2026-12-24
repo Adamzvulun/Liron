@@ -12,6 +12,11 @@
   margin: 0 0 8px;
 }
 
+/* The paste card’s title is a kicker: spaced as the card’s paragraphs are. */
+.song__paste h2 {
+  margin: 0 0 12px;
+}
+
 .song__small {
   margin: 0 0 6px;
   font-size: 15px;
