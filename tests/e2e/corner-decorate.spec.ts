@@ -1165,4 +1165,13 @@ test.describe('what the review found', () => {
     await hangs(page, 'home-clock', 0);
     await expect(page.getByRole('button', { name: /^Left wall/ })).toHaveCount(0);
   });
+
+  test('a room that couldn’t be read says the one shown is a plain one', async ({ page }) => {
+    await signedIn(page);
+    await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
+    await page.goto('/house?view=corner');
+    await expect(page.getByRole('alert')).toContainText(
+      'Your room couldn’t be read, so this one is plain and can’t be decorated.',
+    );
+  });
 });
