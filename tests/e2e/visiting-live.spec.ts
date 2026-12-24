@@ -539,7 +539,7 @@ test.describe('a friend in the corner room (#1026)', () => {
       timeout: 10_000,
     });
     await expect(scene(host, 'corner')).toHaveAttribute('data-guests', 'Adam:0,4');
-    // Three across and three down: a straight slide would cut over the squares' corners.
+    // Three or four across and seven down: a straight slide would cut over the squares' corners.
     for (const [walker, watcher, name, to, said] of [
       [host, guest, 'Basma', [3, 11], 'data-host'],
       [guest, host, 'Adam', [4, 11], 'data-guests'],

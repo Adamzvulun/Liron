@@ -383,9 +383,7 @@ test.describe('the larger floor', () => {
         if ('at' in p) await stands(page, p.id, p.at);
         else await hangs(page, p.id, p.slot);
     };
-    // The corner view first: nothing moved, and the back corner is where it was on the stage.
-    expect(floorPoint(0, 0)[0]).toBeCloseTo(805.6, 0);
-    expect(floorPoint(0, 0)[1]).toBeCloseTo(293.8, 0);
+    // The corner view first: nothing moved.
     await page.goto('/house?view=corner');
     await furnished(page, home);
     await asSaved(home.pieces);

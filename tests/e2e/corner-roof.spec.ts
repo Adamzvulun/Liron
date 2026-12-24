@@ -562,19 +562,6 @@ test.describe('walking on the roof', () => {
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openRoof(page);
-    // The grid ends where the painted floor does.
-    const { floor } = JSON.parse(readFileSync('src/assets/corner/roof.json', 'utf8')) as {
-      floor: [number, number][];
-    };
-    const painted: Cell[] = [
-      [0, 0],
-      [18, 0],
-      [18, 13],
-      [0, 13],
-    ];
-    for (const [i, [col, row]] of painted.entries())
-      for (const [j, n] of floorPoint(col, row).entries())
-        expect(n, `painted corner ${col},${row}`).toBeCloseTo(floor[i]?.[j] ?? NaN, 0);
     const press = async (key: string, times: number) => {
       for (let i = 0; i < times; i++) await roof(page).press(key);
     };

@@ -8,7 +8,7 @@
 - **The house** is the sample's, with every wallpaper and floor. The door, the window, the wall places and the lamp's light are where they were.
 - **The roof's floor** has a warmer border of slabs, one square wide, and gets a little darker toward the front, so the large floor doesn't look bare. The neighbors' tall walls end where they did in the sample, and low walls go on around the rest.
 - **The sky** goes up to y −455, not −300: a phone with text at 200% looks that high from the back corner. It has two darker bands more, with stars and dim clouds. High on the right it is bare, for the title on a computer.
-- **The roof's picture** is 2400 wide, not the sample's 2600, which paid for most of the sky. A screen over 1.92 times as wide as high sees up to a fifth less of the height than the camera asks for.
+- **The roof's picture** is 2400 wide, not the sample's 2600, which paid for most of the sky. A screen over 1.92 times as wide as high sees less of the height than the camera asks for: a fifth less at 2.4 times, and less still on a wider one.
 
 | | House | Roof |
 |---|---|---|
@@ -83,6 +83,6 @@ Buttons keep their size with every camera. **None of these pictures count toward
 ### How the pictures were made
 All come from the real app, built, with a pretend server behind it, and with the size and the camera changed. In the "whole" pictures the camera is set by hand and the buttons are hidden. The sheets only lay them out. Roofs A to C are drawn a little less sharp than the finished ones would be.
 
-To make them again, in a copy of the repo that you throw away (at `213ee74a`): apply `docs/design/redrawn-v0/1294-samples.patch` from commit `1fb10834` (it is gone from here since the scripts draw B2 themselves); run `draw.py` and `roof.py` with `GRID=14x10`, `18x13` and `22x16`; build with any `VITE_SUPABASE_URL` and key the browser tests use; `npx vite preview --port 4631`; then `scripts/shoot.ts`, `numbers.ts`, `measure.ts` and `sheets.ts`. `roof.py` at K = 1.6 needs 12 GB of memory. The patch changes the drawing scripts, so that part of it is GPL 3 or later, like `art/`.
+To make them again, in a copy of the repo that you throw away (at `213ee74a`): apply `docs/design/redrawn-v0/1294-samples.patch` from commit `1fb10834` (PR #1325) (it is gone from here since the scripts draw B2 themselves); run `draw.py` and `roof.py` with `GRID=14x10`, `18x13` and `22x16`; build with any `VITE_SUPABASE_URL` and key the browser tests use; `npx vite preview --port 4631`; then `scripts/shoot.ts`, `numbers.ts`, `measure.ts` and `sheets.ts`. `roof.py` at K = 1.6 needs 12 GB of memory. The patch changes the drawing scripts, so that part of it is GPL 3 or later, like `art/`.
 
 **Not checked in the samples:** a real iPhone or Safari, sharpness on a 3x screen, other wallpapers and floors in the larger rooms, Decorate and larger text at the new sizes, and a friend visiting. B2 was also looked at on 320 × 568, 852 × 393 and 1920 × 800: nothing is cut off or missing.
