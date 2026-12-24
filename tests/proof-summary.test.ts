@@ -153,7 +153,9 @@ describe('scripts/proof-summary.ts', () => {
       races: { result: 'success' },
       browser: { result: 'failure' },
     });
-    expect(row(md, 'The main check job (audit, lint, types, tests)')).toContain('FAILED');
+    expect(row(md, 'The main check job (audit, lint, types, tests, first load)')).toContain(
+      'FAILED',
+    );
     expect(row(md, 'Second tries for browser tests')).toContain('| not run: nothing');
     expect(row(md, 'Unit and database tests')).toContain('FAILED');
     expect(row(md, 'Random made-up cases')).toContain('no pass');
