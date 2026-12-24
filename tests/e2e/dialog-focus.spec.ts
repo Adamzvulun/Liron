@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, roundOver, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
 
 // A dialog's focus and keys (#1194, #1209 point 2).
@@ -7,6 +7,7 @@ import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
 /** A level-up over the Caravanserai's due Guest rank, as when a round's save answers late. */
 async function levelUpOverRank(page: Page) {
   let saves = 0;
+  await page.clock.install();
   await signedIn(page, [], [], { lesson: 8, done: true, guest: true });
   await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session`, (route) => {
     saves++;
@@ -40,6 +41,7 @@ async function levelUpOverRank(page: Page) {
     .or(page.getByLabel('Letter keys'))
     .getByRole('button', { name: 'K', exact: true })
     .click();
+  await roundOver(page);
   const up = page.getByRole('dialog', { name: 'Level 5' });
   await expect(up).toBeVisible({ timeout: 20_000 });
   await go('/caravanserai');
