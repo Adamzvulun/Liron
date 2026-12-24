@@ -18,6 +18,11 @@ let crashes: string[] = [];
 let expected = false;
 
 export function watchForCrashes(page: Page) {
+  page.on('console', (m) => m.text().startsWith('EV ') && console.log('PROBE', m.text()));
+  void page.addInitScript(() => {
+    for (const t of ['pointerdown', 'click'])
+      addEventListener(t, (e) => console.log(`EV ${t} ts=${Math.round(e.timeStamp)} perf=${Math.round(performance.now())} detail=${(e as MouseEvent).detail} on=${(e.target as Element).textContent?.trim().slice(0, 24)}`), true);
+  });
   watchRequests(page);
   page.on('pageerror', (e) => crashes.push(`uncaught: ${e.message}`));
   page.on('console', (m) => {
@@ -118,9 +123,7 @@ export async function removedByRelease(page: Page, files: string | RegExp, until
   page.on('request', (r) => {
     if (r.isNavigationRequest()) seen.loads++;
   });
-  page.on('console', (m) => console.log('PROBE rm console', m.type(), m.text().slice(0, 150)));
   await page.route(files, async (route) => {
-    console.log('PROBE rm hit', route.request().url().slice(-40), 'loads', seen.loads, route.request().resourceType());
     if (seen.loads > 1) return route.continue();
     await until;
     await route.fulfill({ status: 404, body: 'Not found' });

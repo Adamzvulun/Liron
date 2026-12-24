@@ -505,8 +505,6 @@ test('the Signal Tower that couldn’t be read twice warns before a reload, and 
 test('“Try again” opens the innkeeper’s table after its sentences didn’t load, and keeps the round', async ({
   page,
 }) => {
-  page.on('console', (m) => console.log('PROBE try console', m.type(), m.text().slice(0, 170)));
-  page.on('request', (r) => r.url().includes('/assets/') && /Sentences|Chat|Inn/i.test(r.url()) && console.log('PROBE try asks', r.url().slice(22), r.resourceType()));
   const tried: string[] = [];
   const received: string[] = [];
   const session = (body: unknown) => (body as SaveSessionArgs).p_session;
@@ -531,10 +529,7 @@ test('“Try again” opens the innkeeper’s table after its sentences didn’t
   await expectFailedCard(page, 'The innkeeper’s table couldn’t load.');
 
   await page.unroute(sentences);
-  console.log('PROBE try press');
   await tryAgain(page).click();
-  await page.waitForTimeout(1500);
-  console.log('PROBE try after', (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300));
   await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
   expect(await stayed(page)).toBe(true);
 

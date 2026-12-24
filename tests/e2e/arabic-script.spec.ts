@@ -349,6 +349,8 @@ test.describe('the slate (#41)', () => {
         g.map((j) => [((j % n) + 0.5) / n, (Math.floor(j / n) + 0.5) / n]);
       return { body: xy(groups[0] ?? []), dots: groups.slice(1).map(xy) };
     });
+    console.log('PROBE dots', shape.dots.length, 'body cells', shape.body.length, await pad.evaluate((c: HTMLCanvasElement) => `${c.width}x${c.height}`));
+    console.log(`SHOT slate ${(await page.screenshot({ type: 'jpeg', quality: 40, scale: 'css' })).toString('base64')}`);
     expect(shape.dots.length).toBe(1);
     const ink = async (cells: number[][]) => {
       const box = await page.getByLabel(/(Trace|Write) the letter here/).boundingBox();
