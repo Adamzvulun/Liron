@@ -330,7 +330,6 @@ for (const [width, height, top] of [
   });
 }
 
-// On a very low window the opened card can't hold 280 letters: there it has to scroll.
 /** The message's words: how wide, and which of them a line breaks in two. */
 const words = (page: Page) =>
   message(page)
@@ -346,6 +345,7 @@ const words = (page: Page) =>
       return { width: p.getBoundingClientRect().width, broken: broken.map((w) => w[0]) };
     });
 
+// On a very low window the opened card can't hold 280 letters: there it has to scroll.
 // 195×332 and 422×195 are phones at 200% zoom.
 for (const size of [null, [320, 330], [195, 332], [740, 360], [568, 320], [422, 195]] as const) {
   const low = size !== null;
@@ -397,6 +397,8 @@ for (const size of [null, [320, 330], [195, 332], [740, 360], [568, 320], [422, 
     expect(await standing(page)).toEqual(before);
     // At the end of the words the button is still there.
     await whole(page, close, 44);
+    // Close takes no press in its first 400 ms.
+    await page.waitForTimeout(450);
     await close.click();
     await expect(message(page)).toHaveCount(0);
     expect(await standing(page)).toEqual(before);
@@ -427,6 +429,60 @@ for (const size of [null, [740, 360], [195, 332]] as const) {
   });
 }
 
+test('one double press of More opens the message and leaves it open', async ({ page }) => {
+  test.skip(!onPhone(), 'a finger');
+  await player(page);
+  await announce(page, LETTER);
+  await page.goto('/');
+  await settled(page);
+  // Two clicks a frame apart on the one button: a double tap, at a finger’s speed on any machine.
+  await message(page)
+    .getByRole('button')
+    .evaluate(async (button: HTMLElement) => {
+      button.click();
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      button.click();
+    });
+  const close = message(page).getByRole('button', { name: /^Close\b/ });
+  await expect(close).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('a held Enter opens the message and does nothing more', async ({ page }) => {
+  await player(page);
+  await announce(page, LETTER);
+  await page.goto('/');
+  await settled(page);
+  await message(page)
+    .getByRole('button', { name: /^More\b/ })
+    .focus();
+  await page.keyboard.down('Enter');
+  // Past the wait: only its being a repeat stops this one.
+  await page.waitForTimeout(450);
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(message(page).getByRole('button', { name: /^Close\b/ })).toBeVisible();
+});
+
+test('a held Arrow Down on the button keeps scrolling the opened message', async ({ page }) => {
+  test.skip(!onPhone(), 'a low window');
+  await page.setViewportSize({ width: 195, height: 332 });
+  await player(page);
+  await announce(page, LETTER);
+  await page.goto('/');
+  await settled(page, false);
+  await message(page)
+    .getByRole('button', { name: /^More\b/ })
+    .press('Enter');
+  await expect(message(page).getByRole('button', { name: /^Close\b/ })).toBeFocused();
+  // One press and seven repeats: further than the one step (40 px) of a press.
+  for (let i = 0; i < 8; i += 1) {
+    await page.keyboard.down('ArrowDown');
+    await page.waitForTimeout(50);
+  }
+  await page.keyboard.up('ArrowDown');
+  await expect.poll(() => message(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(60);
+});
+
 test('the message opens and closes with two presses of Enter', async ({ page }) => {
   await player(page);
   await announce(page, LETTER);
@@ -436,6 +492,8 @@ test('the message opens and closes with two presses of Enter', async ({ page }) 
     .getByRole('button', { name: /^More\b/ })
     .press('Enter');
   await expect(message(page).getByRole('button', { name: /^Close\b/ })).toBeFocused();
+  // Close takes no press in its first 400 ms.
+  await page.waitForTimeout(450);
   await page.keyboard.press('Enter');
   await expect(message(page)).toHaveCount(0);
 });
@@ -504,6 +562,50 @@ for (const [width, height] of [
 }
 
 // ---------------------------------------------------------------- the dock (rule 6)
+
+for (const [width, height] of [
+  [320, 568],
+  [390, 664],
+  [390, 844],
+] as const) {
+  test(`at ${width}x${height} the New mark is whole on any dock item, over no icon or name`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'a phone has the dock');
+    await page.setViewportSize({ width, height });
+    await player(page, {}, { guideSeen: ['welcome'] });
+    await page.goto('/');
+    await card(page).getByRole('button', { name: 'Got it' }).click();
+    await expect(dock(page).locator('.city__new')).toHaveCount(1);
+    await page.evaluate(() => document.fonts.ready);
+    // The mark moves to whichever place is being introduced: each item in turn wears a copy.
+    const wrong = await dock(page).evaluate((nav) => {
+      const mark = nav.querySelector('.city__new') as Element;
+      // The dock scrolls sideways, so it clips upward too, at its border.
+      const top = nav.getBoundingClientRect().top + nav.clientTop;
+      return [...nav.querySelectorAll('a')].flatMap((item) => {
+        const copy = item.appendChild(mark.cloneNode(true)) as Element;
+        const tag = copy.getBoundingClientRect();
+        const word = document.createRange();
+        word.selectNodeContents([...item.childNodes].find((n) => n.nodeType === 3) as Node);
+        // The picture's ink, not its box.
+        const over = [item.querySelector('path') as Element, word].filter((part) => {
+          const r = part.getBoundingClientRect();
+          return (
+            Math.min(r.right, tag.right) - Math.max(r.left, tag.left) > 0.5 &&
+            Math.min(r.bottom, tag.bottom) - Math.max(r.top, tag.top) > 0.5
+          );
+        });
+        copy.remove();
+        const clipped = Math.max(0, top - tag.top);
+        return clipped || over.length
+          ? [`${item.textContent}: ${clipped} px clipped, ${over.length} covered`]
+          : [];
+      });
+    });
+    expect(wrong).toEqual([]);
+  });
+}
 
 for (const [width, height] of [
   [320, 568],

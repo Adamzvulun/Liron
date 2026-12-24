@@ -33,7 +33,21 @@ const GROUND = 'html, body, #root, main, .city, .tower, .hall-frame, .hall, .les
 /** Set `GROUNDS_SHOTS` to a folder to keep the pictures, for looking at them. */
 const SHOTS = process.env.GROUNDS_SHOTS;
 
-async function blueSamples(page: Page, reader: Page, name: string, ground = GROUND) {
+/**
+ * The Market's picture has a purple stall (#1045), #7A5A9C, and purple is not blue. There alone a
+ * blue-led sample isn't counted when its red is well ahead of its green (a plain blue's isn't)
+ * and its blue stays near its red (a violet's doesn't). The picture's own purples, edges and
+ * shadows too, have red 18 or more ahead and blue at most 49 over red.
+ */
+const PURPLE = { overGreen: 17, underBlue: 49 };
+
+async function blueSamples(
+  page: Page,
+  reader: Page,
+  name: string,
+  ground = GROUND,
+  purple?: typeof PURPLE,
+) {
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
   const points = await page.evaluate(
     ([w, h, ground]) => {
@@ -53,7 +67,7 @@ async function blueSamples(page: Page, reader: Page, name: string, ground = GROU
     ...(SHOTS ? { path: `${SHOTS}/${name}.png` } : {}),
   });
   const blue = await reader.evaluate(
-    async ([png, pts, w]) => {
+    async ([png, pts, w, purple]) => {
       const bitmap = await createImageBitmap(await (await fetch(png)).blob());
       const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
       const ctx = canvas.getContext('2d');
@@ -70,15 +84,18 @@ async function blueSamples(page: Page, reader: Page, name: string, ground = GROU
           ).data;
           return { x, y, r, g, b };
         })
-        .filter(({ r, g, b }) => b > r + 12 && b > g + 12);
+        .filter(({ r, g, b }) => b > r + 12 && b > g + 12)
+        .filter(
+          ({ r, g, b }) => !(purple && r - g > purple.overGreen && b - r <= purple.underBlue),
+        );
     },
-    [`data:image/png;base64,${shot.toString('base64')}`, points, width] as const,
+    [`data:image/png;base64,${shot.toString('base64')}`, points, width, purple] as const,
   );
   return { sampled: points.length, blue };
 }
 
-async function check(page: Page, reader: Page, name: string, least = 20) {
-  const { sampled, blue } = await blueSamples(page, reader, name);
+async function check(page: Page, reader: Page, name: string, least = 20, purple?: typeof PURPLE) {
+  const { sampled, blue } = await blueSamples(page, reader, name, GROUND, purple);
   expect(sampled, `${name}: ground samples`).toBeGreaterThanOrEqual(least);
   expect(blue.slice(0, 5), `${name}: blue-led ground`).toEqual([]);
 }
@@ -101,7 +118,10 @@ test('no screen stands on a blue background', async ({ page, context }) => {
       // The square and the two halls can be all painting: no ground need be on top there.
       // '/nowhere' is the gate's picture: the sign-in test below samples it for blue.
       const painted = ['/', '/nowhere', '/signal-tower', '/caravanserai'].includes(route);
-      await check(page, reader, `${project}-${width}-${ROUTES.indexOf(route)}`, painted ? 0 : 20);
+      const market = route === '/market';
+      if (market) await expect(page.locator('.place-picture--in')).toHaveCSS('opacity', '1');
+      const name = `${project}-${width}-${ROUTES.indexOf(route)}`;
+      await check(page, reader, name, painted ? 0 : 20, market ? PURPLE : undefined);
     }
   }
 });

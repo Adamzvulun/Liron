@@ -3,13 +3,13 @@
 // over the wire's kind of channel (ADR 0046): a private Supabase Realtime channel per friendship,
 // `visit:<low id>:<high id>`, which only the two friends may join. A guest opens the one to their
 // host; a host at home opens one to each friend, so whoever comes by is seen. What goes over it
-// is whose house, which room, the cell and the seat. Nothing is stored.
+// is whose house, which room, the cell, the seat and who sent it. Nothing is stored.
 
 import type { RealtimeChannel } from '@supabase/realtime-js';
 import { ownSession } from '../auth/pageAccount.ts';
 import type { Db } from '../auth/db.ts';
 import { GONE_AFTER_MS, HERE_EVERY_MS } from '../fellowship/wire.ts';
-import { COLS, ROWS } from './corner/grid.ts';
+import { GRIDS, type Grid } from './corner/grid.ts';
 // Kept free of the house's content and React: fellowship/liveLinks.ts loads this when a house is
 // first opened to friends (#991).
 import type { RoomId } from './layout.ts';
@@ -92,8 +92,8 @@ const fine = (n: unknown): n is number =>
 const pair = (p: unknown): p is [unknown, unknown] => Array.isArray(p) && p.length === 2;
 
 /** A seat's square and the way faced, or neither: a bad one leaves the point to go by. */
-function heardOn(q: unknown, f: unknown): Pick<Seat, 'square' | 'facing'> {
-  if (!pair(q) || !whole(q[0], COLS) || !whole(q[1], ROWS) || !pair(f)) return {};
+function heardOn(q: unknown, f: unknown, { cols, rows }: Grid): Pick<Seat, 'square' | 'facing'> {
+  if (!pair(q) || !whole(q[0], cols) || !whole(q[1], rows) || !pair(f)) return {};
   const [x, y] = f;
   // One step along the grid, one way.
   if (!(x === 0 ? y === 1 || y === -1 : y === 0 && (x === 1 || x === -1))) return {};
@@ -118,7 +118,7 @@ export function heardSpot(p: unknown): { house: string; spot: Standing } | null 
       !whole(s[2], MOST_CELLS)
     )
       return null;
-    seat = { point: [s[0], s[1]], row: s[2], ...heardOn(q, f) };
+    seat = { point: [s[0], s[1]], row: s[2], ...heardOn(q, f, GRIDS[r]) };
   }
   return { house: h, spot: { room: r, at: [c[0], c[1]], seat } };
 }
@@ -214,10 +214,12 @@ export function supabaseLive(client: Db): LiveApi {
       });
       const lines = new Map<string, RealtimeChannel>();
       let live: Awaited<ReturnType<Db['live']>> | null = null;
+      let me: string | undefined;
       const say = (friend: string, event: string) => {
         const ch = lines.get(friend);
         if (!ch || !spot || ch.state !== 'joined') return;
-        void ch.send({ type: 'broadcast', event, payload: said(house, spot) });
+        // `u` says who sent it: your own other tabs are on this line too (#1270).
+        void ch.send({ type: 'broadcast', event, payload: { ...said(house, spot), u: me } });
       };
       const timer = setInterval(() => {
         gathering.tick(now());
@@ -230,7 +232,7 @@ export function supabaseLive(client: Db): LiveApi {
       const again = new Set<ReturnType<typeof setTimeout>>();
 
       void (async () => {
-        const me = (await ownSession(client))?.user.id;
+        me = (await ownSession(client))?.user.id;
         if (closed || !me) return;
         live = await client.live();
         await live.setAuth();
@@ -241,7 +243,13 @@ export function supabaseLive(client: Db): LiveApi {
             config: { private: true, broadcast: { self: false } },
           });
           lines.set(friend, ch);
+          // Only the friend's, or an older tab's, which names no sender.
+          const theirs = (p: unknown) => {
+            const u = (p as { u?: unknown } | null | undefined)?.u;
+            return u === undefined || u === friend;
+          };
           const heard = ({ payload }: { payload: unknown }) => {
+            if (!theirs(payload)) return;
             const got = heardSpot(payload);
             if (!got || closed) return;
             // Answer a newcomer at once, so both see each other without waiting for a beat.
@@ -249,7 +257,9 @@ export function supabaseLive(client: Db): LiveApi {
           };
           ch.on('broadcast', { event: 'here' }, heard)
             .on('broadcast', { event: 'at' }, heard)
-            .on('broadcast', { event: 'bye' }, () => gathering.left(friend))
+            .on('broadcast', { event: 'bye' }, ({ payload }) => {
+              if (theirs(payload)) gathering.left(friend);
+            })
             .subscribe((status) => {
               if (status !== 'SUBSCRIBED') return;
               say(friend, 'here');

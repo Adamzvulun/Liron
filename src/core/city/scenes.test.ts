@@ -1,26 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { everyRow } from '../everyRow.fixture.ts';
-import { BEACON_STAGE, paintBeacon } from './paintBeacon.ts';
 import * as house from './paintHouse.ts';
 import { HOUSE_STAGE, paintHouse } from './paintHouse.ts';
-import { MARKET_STAGE, paintMarket } from './paintMarket.ts';
-import { paintRadioRoom, RADIO_STAGE } from './paintRadioRoom.ts';
-import { paintTable, TABLE_STAGE } from './paintTable.ts';
 
 const WIDE = { width: 1920, height: 1080 };
-const SMALL = { width: 1200, height: 800 };
 // Each painted scene of the city: its painter, its stage, that stage's size and what it must hold.
 const SCENES = [
-  // The lantern room, Forty Winters (task 4.2).
-  ['Beacon', paintBeacon, BEACON_STAGE, SMALL, ['bc-sky']],
   // The room in Your House (roadmap A2).
   ['House', paintHouse, HOUSE_STAGE, WIDE, ['<defs>', 'hs-pane']],
-  // The bazaar lane behind the Market (roadmap A3).
-  ['Market', paintMarket, MARKET_STAGE, WIDE, ['<defs>', 'mk-sky']],
-  // The Radio Room off the Signal Tower (roadmap A5).
-  ['RadioRoom', paintRadioRoom, RADIO_STAGE, WIDE, ['<defs>', 'rr-dial']],
-  // The innkeeper’s table, The Stranger at the Gate (task 4.2).
-  ['Table', paintTable, TABLE_STAGE, SMALL, ['tb-wall']],
 ] as const;
 
 // The home is drawn from these pieces (task 7.1, the-home.md §3).

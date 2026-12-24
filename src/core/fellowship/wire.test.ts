@@ -1,5 +1,5 @@
 import type { Db } from '../auth/db.ts';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   GONE_AFTER_MS,
   LineWatch,
@@ -128,6 +128,109 @@ it('makes no channel on a line closed while the live part was loading (#1063)', 
   arrive({ setAuth: async () => {}, channel });
   await new Promise((done) => setTimeout(done));
   expect(channel).not.toHaveBeenCalled();
+});
+
+// Stays above the #1146 test, which ties the page to one account for the rest of the file.
+describe('who is on the line (#1302)', () => {
+  type On = (m: { payload: unknown }) => void;
+  afterEach(() => void vi.restoreAllMocks());
+  /** A fake line: what one tab sends reaches every other tab on it, never itself. */
+  function fakeLine() {
+    // A second between any two looks at the clock, so no "here" is too soon to be answered.
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (clock += 1_000));
+    const tabs: Map<string, On>[] = [];
+    const sent: string[] = [];
+    const pass = (from: Map<string, On> | null, event: string, payload: unknown) => {
+      for (const tab of tabs) if (tab !== from) tab.get(event)?.({ payload });
+    };
+    async function tab(me: string, friend: string) {
+      const on = new Map<string, On>();
+      let subscribed = false;
+      const channel = {
+        state: 'joined',
+        on: (_t: string, { event }: { event: string }, f: On) => (on.set(event, f), channel),
+        subscribe: (f: (s: string) => void) => {
+          tabs.push(on);
+          subscribed = true;
+          f('SUBSCRIBED');
+          return channel;
+        },
+        send: async (m: { event: string; payload: unknown }) => {
+          sent.push(m.event);
+          pass(on, m.event, m.payload);
+        },
+      };
+      const client = {
+        auth: { getSession: async () => ({ data: { session: { user: { id: me } } } }) },
+        live: async () => ({
+          setAuth: async () => {},
+          channel: () => channel,
+          removeChannel: async () => void tabs.splice(tabs.indexOf(on), 1),
+        }),
+      };
+      const states: WireState[] = [];
+      const edges: unknown[] = [];
+      const link = supabaseWire(client as unknown as Db, async () => []).open(friend, {
+        onState: (s) => states.push(s),
+        onEdge: (e) => edges.push(e),
+      });
+      await vi.waitFor(() => expect(subscribed).toBe(true));
+      return { link, states, edges, state: () => states.at(-1) };
+    }
+    return { tab, sent, say: (event: string, payload?: unknown) => pass(null, event, payload) };
+  }
+
+  it('never takes your own other tab for the friend', async () => {
+    const line = fakeLine();
+    const one = await line.tab('a', 'b');
+    const two = await line.tab('a', 'b');
+    one.link.key(true, 5);
+    expect({ states: two.states, edges: two.edges }).toEqual({ states: ['waiting'], edges: [] });
+    expect(one.states).toEqual(['waiting']);
+    // Each tab's own "here" and the key: your other tab is not answered.
+    expect(line.sent).toEqual(['here', 'here', 'key']);
+    // Nor does its goodbye take the friend off your line.
+    const friend = await line.tab('b', 'a');
+    two.link.close();
+    expect(one.state()).toBe('open');
+    one.link.close();
+    friend.link.close();
+  });
+
+  it('opens at once for a real friend, hears them, and sees them go', async () => {
+    const line = fakeLine();
+    const mine = await line.tab('a', 'b');
+    const theirs = await line.tab('b', 'a');
+    expect(mine.state()).toBe('open');
+    expect(theirs.state()).toBe('open');
+    theirs.link.key(true, 5);
+    expect(mine.edges).toEqual([{ down: true, t: 5 }]);
+    theirs.link.close();
+    expect(mine.state()).toBe('waiting');
+    mine.link.close();
+  });
+
+  it('still takes a message that names no sender, from an older tab', async () => {
+    const line = fakeLine();
+    const mine = await line.tab('a', 'b');
+    line.say('here', {});
+    expect(mine.state()).toBe('open');
+    line.say('key', { d: 1, t: 5 });
+    expect(mine.edges).toEqual([{ down: true, t: 5 }]);
+    line.say('bye', {});
+    expect(mine.state()).toBe('waiting');
+    mine.link.close();
+  });
+
+  it('shrugs off a key with no payload', async () => {
+    const line = fakeLine();
+    const mine = await line.tab('a', 'b');
+    expect(() => line.say('key')).not.toThrow();
+    expect(() => line.say('key', null)).not.toThrow();
+    expect(mine.edges).toEqual([]);
+    mine.link.close();
+  });
 });
 
 it('opens no line as another account than the page’s (#1146)', async () => {

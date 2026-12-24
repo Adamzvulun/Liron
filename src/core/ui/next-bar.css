@@ -264,6 +264,16 @@
   width: auto;
 }
 
+/* A long warning in large text scrolls inside the board; the dock below stays whole. */
+.city--pan .square-next:has(.square-next__again) {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* A scroll box cuts what passes it: room for a button's focus ring. */
+  padding: 6px;
+  scroll-padding: 6px;
+}
+
 /* The dock has Quests. */
 .city--pan .square-quests {
   display: none;
@@ -325,11 +335,17 @@
   scroll-padding-bottom: 30px;
 }
 
+/* No board yet: high contrast would paint a solid slab over the square, frame and ground (#1217).
+   A clear picture, because a clear border color turns solid. */
 @media (forced-colors: active) {
-  .square-next {
-    border: 2px solid CanvasText;
-    border-image-source: none;
-    background: var(--board);
+  .city .square-next:not(.is-in) {
+    border-image-source: linear-gradient(#0000 0 0);
+    background: none;
+  }
+
+  /* So its quests button lies on the square itself, and needs a ground. */
+  .city .square-next:not(.is-in) .btn {
+    background: Canvas;
   }
 }
 

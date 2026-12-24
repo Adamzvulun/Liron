@@ -262,12 +262,23 @@
   left: 0;
 }
 
+/* The dock scrolls sideways, so it clips upward too: the mark reaches no higher than its 3 px of
+   padding, and is flat enough to stay off the icon below. */
 .city__dockitem .city__new {
   position: absolute;
-  top: -8px;
+  top: -2px;
   right: 0;
-  padding: 1px 5px 2px;
+  padding: 0 5px;
+  border-width: 1px;
   font-size: 9px;
+}
+
+/* High contrast paints a plate behind the letters, over an edge that sits right on them. */
+@media (forced-colors: active) {
+  .city__dockitem .city__new {
+    padding-top: 3px;
+    line-height: 1;
+  }
 }
 
 /* It breathes only with a mouse: a touch screen's square holds still (HANDOFF item 143). */

@@ -66,7 +66,7 @@ const statusOf = (card: StoredCard): ReviewStatus => ({
  * subject's private content; without it, asking for content fails.
  */
 export function subjectApi<State extends object>(
-  subject: Pick<SubjectInfo, 'id' | 'skills'>,
+  subject: Pick<SubjectInfo, 'id' | 'skills'> & Partial<Pick<SubjectInfo, 'place'>>,
   store: ProgressStore,
   onAward: (award: Award) => void = () => {},
   content: ContentSource | null = null,
@@ -169,7 +169,10 @@ export function subjectApi<State extends object>(
   // - Saves that start together share one resend, and a resend that hangs is given up on.
   let held: { report: Checked; refused: number }[] = [];
   // A page left behind can save nothing, so a reload costs it nothing.
-  holdReloadWhile(() => !leftBehind() && (onTheWay || unsaved !== null || held.length > 0));
+  holdReloadWhile(
+    () => !leftBehind() && (onTheWay || unsaved !== null || held.length > 0),
+    subject.place ?? id, // only tests build one without a place
+  );
   const HOLD_AT_MOST = 20;
   const TRIES = 3;
   const RESEND_WAIT_MS = 15_000;

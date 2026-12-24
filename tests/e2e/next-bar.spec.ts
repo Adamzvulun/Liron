@@ -866,6 +866,8 @@ test('at 320 px with 200% text the bar fits: the whole step, and Go to tap', asy
   );
   expect(cut).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  // And a ready board doesn’t clip: Go’s focus ring reaches past its edge (#1273).
+  await expect(bar(page)).toHaveCSS('overflow-y', 'visible');
   await goIn(page).click();
   await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
 });
@@ -1034,13 +1036,19 @@ test('a short sideways list of quests says it scrolls, and a finger scrolls it',
     });
   const last = panel(page).getByRole('link').last();
   await expect(last).not.toBeInViewport({ ratio: 1 });
-  // Swipes until the end; a swipe is longer than what a browser takes for a tap.
+  // Swipes until the list’s own end: the last row is whole some pixels before it, where more
+  // still lies below. A swipe is longer than what a browser takes for a tap.
   await expect(async () => {
     await touch('touchStart', b.bottom - 10);
     for (let y = b.bottom - 10; y > b.y + 10; y -= 20) await touch('touchMove', y);
     await touch('touchEnd');
-    await expect(last).toBeInViewport({ ratio: 1, timeout: 500 });
+    const below = () =>
+      page
+        .locator('.square-quests__panel')
+        .evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+    await expect.poll(below, { timeout: 500 }).toBeLessThan(1);
   }).toPass();
+  await expect(last).toBeInViewport({ ratio: 1 });
   expect(await scrolled(page)).toBeGreaterThan(0);
   // At the end there is nothing more to hint at.
   // Under 3:1: what is left there is the board’s own frame.
@@ -1197,6 +1205,12 @@ test('at three low sizes the unsaved warning covers no sign', async ({ page }) =
   await page.setViewportSize({ width: 740, height: 300 });
   await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
   await unsavedOnTheSquare(page);
+  // The longest the warning gets: a round unsaved in each hall (reload-unsaved.spec.ts).
+  await page.locator('.square-next__unsaved').evaluate((el) => {
+    const one = 'a lesson in the Signal Tower';
+    if (!el.textContent.includes(one)) throw new Error(`no hall in: ${el.textContent}`);
+    el.textContent = el.textContent.replace(one, `${one} and one in the Caravanserai`);
+  });
   for (const [width, height] of [
     [740, 300],
     [667, 320],

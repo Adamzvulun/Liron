@@ -33,7 +33,7 @@ Open an issue from the **Monthly check** template (GitHub → Issues → New iss
 
 ## Are the work chats working?
 
-While Claude builds, `scripts/pulse.sh report` says for each work chat how many of its four agents work, and if not all, why (`FINISHED`, `WAITING`, `FORGOT`, `STUCK`, `SILENT`, `UNKNOWN`). `scripts/pulse.sh watch` waits, and ends when something new is wrong with a chat on two sends in a row, when `dev` is red, or when it can’t look; `STUCK`, `SILENT`, `FORGOT` and a red `dev` again each hour they last. Each chat sends its numbers with `pulse.sh send`. It only reports ([what the front desk does](../../.claude/skills/run-asks/SKILL.md#the-hourly-check-front-desk)). *Untested: the chats start sending once their backup loop has the new line.*
+While Claude builds, `scripts/pulse.sh report` says for each work chat how many of its four agents work, and if not all, why (`FINISHED`, `WAITING`, `FORGOT`, `STUCK`, `SILENT`, `UNKNOWN`). `scripts/pulse.sh watch` waits, and ends when something new is wrong with a chat on two sends in a row, when `dev` is red, or when it can’t look; `STUCK`, `SILENT`, `FORGOT`, `OVER` and a red `dev` again each hour they last. It also says how often each chat was compacted: more than twice is `OVER`, hand over now. Each chat sends its numbers with `pulse.sh send`. It only reports ([what the front desk does](../../.claude/skills/run-asks/SKILL.md#the-hourly-check-front-desk)). *Untested: the chats start sending once their backup loop has the new line.*
 
 ## Updating dependencies
 
@@ -190,20 +190,22 @@ The first release has its own steps and a checklist ([release-checklist.md](rele
 
 Every Claude session, local or cloud, sets itself up from files in the repo. Nothing is kept from one session to the next.
 - **What runs:** `.claude/hooks/session-start.sh`, registered under `hooks.SessionStart` in `.claude/settings.json`. In order, it:
+  - after a compaction of the chat's own (not a helper's), counts it, and from the second says to move to a fresh session;
+  - after such a compaction or a `/clear`, prints the bodies of the open `ask`, `part` and `front-desk` issues whose `Session` line names the chat (`scripts/asks.sh facts`, 9,000 characters at most, fewer when the ponytail rules are printed too: Claude Code keeps only a preview of a hook's output over 10,000);
   - installs `uv` if it's missing;
   - installs graphify (the PyPI package `graphifyy[sql]`, pinned in the script) with `uv tool install`;
   - installs graphify's git hooks;
   - updates or builds the code graph in `graphify-out/` (about 15 s from nothing; gitignored);
   - prints one line: graphify's version, the graph's age, whether ponytail is on, the open asks (counts and the one in front, `scripts/asks.sh`) and `autoCompactWindow`;
-  - after a compaction of the chat's own (not a helper's), counts it, and from the second says to move to a fresh session.
 
   A failed step is logged to `graphify-out/session-start.log` and the session goes on.
-- **Asks and guards** (tested by `tests/asks.test.ts`, `tests/parts.test.ts`, `tests/backup-work.test.ts`, `tests/pulse.test.ts` and `tests/lead-guard.test.ts`): Adam's asks are GitHub issues labeled `ask`, read by `scripts/asks.sh` (`list`, `front`, `part`, `check`, `claim <n>`). A further work chat has a part instead (an issue labeled `part`); `scripts/parts.sh` (`check`, `overlap`, `progress`) says who owns which piece and which are still, `scripts/pulse.sh` why a chat has fewer than four agents at work, and `scripts/backup-work.sh` copies every worktree’s unfinished work to `claude/backup-<name>`. `.claude/hooks/lead-guard.sh` keeps the main session's edits to docs and the team's own files, refuses stand-in agent types, and refuses every agent a merge or a push to `dev` or `main` outside `scripts/merge-when-green.sh`; `.claude/hooks/keep-going.sh` stops a session from ending its turn while the ask in front, or its own part, has work it should do or hand on. Both are registered in `.claude/settings.json`.
+- **Asks and guards** (tested by `tests/asks.test.ts`, `tests/parts.test.ts`, `tests/backup-work.test.ts`, `tests/pulse.test.ts` and `tests/lead-guard.test.ts`): Adam's asks are GitHub issues labeled `ask`, read by `scripts/asks.sh` (`list`, `front`, `part`, `check`, `claim <n>`, `facts`). A further work chat has a part instead (an issue labeled `part`); `scripts/parts.sh` (`check`, `overlap`, `progress`) says who owns which piece and which are still, `scripts/pulse.sh` why a chat has fewer than four agents at work, and `scripts/backup-work.sh` copies every worktree’s unfinished work to `claude/backup-<name>`. `.claude/hooks/lead-guard.sh` keeps the main session's edits to docs and the team's own files, refuses stand-in agent types, and refuses every agent a merge or a push to `dev` or `main` outside `scripts/merge-when-green.sh`; `.claude/hooks/keep-going.sh` stops a session from ending its turn while the ask in front, or its own part, has work it should do or hand on. Both are registered in `.claude/settings.json`.
 - **Also from graphify:**
   - its skill in `.claude/skills/graphify/`;
   - two PreToolUse hooks and a compact-time SessionStart hook (`graphify hook-guard`) in `.claude/settings.json`, which nudge Claude to ask the graph before grepping;
   - `.gitattributes` (a merge rule for the graph file).
 - **Compaction:** `"autoCompactWindow": 300000` in `.claude/settings.json`. Lowered from 450000 on 2026-12-12 (Adam): the main session re-sent a median 244k tokens a step, about 70% of all usage; 300000 compacts sooner without forgetting as often as 200000 would.
+- **Agents' history:** `"subagentPromptCacheTtl": "1h"` in `.claude/settings.json` (Adam, 2026-12-24). An agent's history stays cached for an hour, not five minutes. On three machines, 47 to 72% of what agents wrote to the cache was their own history again after a pause over five minutes. The estimated saving is up to 33% of the agents' cost (24% and 33% on the two machines whose cost is known); an hour's write costs more, so measure again before keeping it for good.
 - **Upgrading graphify:** change the version in the script. It must be at least two weeks old (ADR 0030).
 - **Removing it:**
   1. Delete the `.claude/hooks/session-start.sh` entry and the three `hook-guard` entries from `.claude/settings.json`.
