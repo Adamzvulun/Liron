@@ -30,7 +30,7 @@ Everything a player reads lives in `content/<id>/`, never in code. It is checked
 
 | File | Holds | Read by |
 |---|---|---|
-| `questline.json` | Chapters, milestones, intro and outro lines | the hall's scroll, the road |
+| `questline.json` | Chapters, milestones, intro and outro lines | the hall’s chapter story (a press on the chapter’s name), the road |
 | `ranks.json` | Ranks and what each needs | `ranksFrom(pack)`, the rank-up card |
 | `road.json` | Every step: chapter, kind, door, title, invite, beat | the road |
 | `contracts.json` | Daily contract templates | the database (copied by a migration) |
@@ -101,7 +101,7 @@ Its tests walk from the first step to the last, with one open next step at every
 - A picture is never cut past its farthest lamp (`REACH` in `layout.ts`): a room’s own lamps must reach no farther. Where it then falls short of the screen, that edge fades into the place’s ground color.
 - A title fits one line and a note two. Both show on every screen. A locked sign wears a padlock, and a press shows its note.
 - The frame's bars cover the top and the bottom of the screen: `clearArea(width)` says how much. Test that every sign box and lamp is between them. The next step’s `line` is never cut, so keep it to about 80 characters; the chapter’s name takes a second line when it is long, and a press shows it with its story.
-- A cut-out in `children` takes its size from `var(--stage)`, the drawn width of the picture: `cutoutSources(place, name)` in `core/places/pictures.ts` gives its files and widths.
+- Cut-outs (`Cutout`, `core/hall/`) go in a room’s `laid`, so that the room and the shelf’s small pictures both show them; `children` holds the rest, which only the room shows.
 - Focus (#1194, `core/ui/screenFocus.ts`): each station is a `section.lesson` with an `aria-label`, and its title, where it has one, is its first `h2`. `RoadGuide` moves the focus there as it opens.
 - The frame has its own way back to the square, and opens the rank's and the story's panels itself (without a `story`, the panel is the chapter's name). `story` is a function, given `true` when the chapter's opening comes late and goes above today's line. With `storyId` (`{ subject, id }`), an `id` such as `2:intro` or `2:outro` opens the story by itself, once per player and device (#1009); the parts in between get another ending, such as `2:3`, which opens `2:intro` if that was never seen (`core/hall/storySeen.ts`). The part before the colon names the chapter and must not change as content is added. For their first 400 ms a click, tap, Enter or Space on Close does nothing, against a double press; Escape works at once.
 - **Places are pictures, never painted by the app** ([ADR 0071](../decisions/0071-the-city-in-pictures.md)): a script in `art/` draws them. The app still draws only people and their pets as SVG (`core/avatar/`).
