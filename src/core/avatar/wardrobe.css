@@ -173,8 +173,25 @@
 
 .wardrobe__label {
   font-weight: 700;
-  font-size: 15px;
+  /* 15px at the usual text size (the root is 18px, theme.css), and it follows the player's, as the
+     "Sample" tag under it does. */
+  font-size: calc(15rem / 18);
   line-height: 1.2;
+}
+
+.wardrobe__sample {
+  font-size: var(--text-xs);
+  font-weight: 800;
+  color: var(--cream-soft);
+}
+
+.wardrobe__option:has(input:checked) .wardrobe__sample {
+  color: var(--cream-pale);
+}
+
+.wardrobe__hint {
+  margin: 0 0 8px;
+  color: var(--cream-soft);
 }
 
 /* The pieces you don't own yet: one line under the slot, opened to a compact grid. */

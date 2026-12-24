@@ -58,7 +58,8 @@ import { privatePackVersion, supabaseContent } from './content/privateContent.ts
 import { functionPartner } from './partner.ts';
 import { useTitle } from './useTitle.ts';
 import { supabaseFellowship, type FriendCard } from './fellowship/fellowship.ts';
-import { samplesFor } from './fellowship/samples.ts';
+import { sampleStore } from './fellowship/sampleGear.ts';
+import { samplesFor, watchSamples } from './fellowship/samples.ts';
 import { supabaseChallenges, takeOn } from './fellowship/challenges.ts';
 import { giftProblem, supabaseTogether } from './fellowship/together.ts';
 import { laterLive, laterWire } from './fellowship/liveLinks.ts';
@@ -68,8 +69,8 @@ import { functionServices } from './services.ts';
 import { ASSUMED_FACTS, readFacts, RoadFactsContext, type RoadFacts } from './road/facts.ts';
 import { functionSpeech } from './speech.ts';
 import { armSound, cue, setAmbient } from './sound/sound.ts';
-import { Button } from './ui/Button.tsx';
 import { PlaceWait } from './ui/PlaceWait.tsx';
+import { Reload } from './ui/Reload.tsx';
 import './App.css';
 
 // Signed out, or choosing a password: most visits need none of these screens (#991).
@@ -122,7 +123,6 @@ const ArenaBackdrop = lazy(() => views().then((m) => ({ default: m.ArenaBackdrop
 
 // The signed-in player. Subjects' APIs report awards to it (ADR 0019, 0020).
 const store = supabase ? supabaseStore(supabase) : null;
-const player: Player | null = store ? createPlayer(store) : null;
 
 /** Private content from Supabase, kept in the browser between visits (#124). */
 const contentOf = (client: NonNullable<typeof supabase>) =>
@@ -163,6 +163,8 @@ const factsOf = (client: NonNullable<typeof supabase>) =>
 const roadFacts = supabase ? factsOf(supabase) : undefined;
 /** The keeper's sample friends (#1216): each source is wrapped; for everyone else it's unchanged. */
 const samples = samplesFor(supabase);
+/** The player reads through it too, for the keeper's sample gear and titles. */
+const player: Player | null = store ? createPlayer(sampleStore(store, samples.on)) : null;
 /** Friends (task 3.1): through the database's Fellowship functions only. */
 const fellowship = supabase ? samples.fellowship(supabaseFellowship(supabase)) : null;
 /** Settings' sharing switch (task 3.3). */
@@ -460,6 +462,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     const load = () => void Promise.all([player.load(), player.loadContracts()]);
     let day = new Date().toDateString();
     load();
+    const unwatch = watchSamples(() => {
+      load();
+      if (player.getSnapshot().achievements) void player.loadAchievements();
+    });
     const back = () => {
       if (document.visibilityState !== 'visible' || new Date().toDateString() === day) return;
       day = new Date().toDateString();
@@ -468,6 +474,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     document.addEventListener('visibilitychange', back);
     window.addEventListener('focus', back);
     return () => {
+      unwatch();
       document.removeEventListener('visibilitychange', back);
       window.removeEventListener('focus', back);
     };
@@ -692,6 +699,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     whoSpeaks({ ...wanting, spokenThisVisit: false }),
   );
   const voice = whoSpeaks({ ...wanting, spokenThisVisit });
+  // One at a time: the level-up first, then the daily goal. Every page that shows it returns
+  // `<>{page}{celebrations}</>`, so it stays mounted when the page changes under it: a copy
+  // mounted anew loses a press already begun.
   const celebrations = state.levelUp ? (
     <LevelUp award={state.levelUp} onDone={player.dismissLevelUp} />
   ) : (
@@ -802,10 +812,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                 load, say so, rather than leave an empty room (review, 2026-11-17). */}
               {(place === 'house' || place === 'market' || place === 'board') && state.error && (
                 <p className="place__loading" role="alert">
-                  Your records couldn’t be read. Check your connection.{' '}
-                  <Button kind="plain" onClick={() => window.location.reload()}>
-                    Reload
-                  </Button>
+                  Your records couldn’t be read. Check your connection. <Reload />
                 </p>
               )}
               {Hall && api && (
@@ -919,6 +926,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                         <Wardrobe
                           look={state.profile.avatar}
                           owned={state.profile.owned}
+                          samples={state.profile.sample?.gear}
                           name={state.profile.displayName}
                           onSave={player.setAvatar}
                         />
@@ -968,10 +976,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       </>
     );
   }
+  // Each has its own key: Back from a crashed one mustn't find the next one already failed.
   if (path === GUIDEBOOK_PATH) {
     return (
       <>
-        <ErrorBoundary>
+        <ErrorBoundary key="guidebook" inApp>
           <Suspense fallback={null}>
             <Guidebook
               subjects={subjects}
@@ -1006,7 +1015,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (path === SETTINGS_PATH) {
     return (
       <>
-        <ErrorBoundary>
+        <ErrorBoundary key="settings" inApp>
           <Suspense fallback={null}>
             <SettingsPage state={state} {...settingsActions} />
           </Suspense>
@@ -1018,7 +1027,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (path === ADMIN_PATH && listed === null) return null;
   if (path === ADMIN_PATH && !listed) {
     return (
-      <ErrorBoundary>
+      <ErrorBoundary key="admin" inApp>
         <Suspense fallback={null}>
           <Admin client={supabase ?? null} lost={<Lost />} services={services} />
         </Suspense>
@@ -1026,7 +1035,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     );
   }
   if (path !== '/' && path !== ADMIN_PATH) return <Lost />;
-  return (
+  const square = (
     <City
       subjects={subjects}
       look={state.profile?.avatar}
@@ -1073,8 +1082,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
         />
         <Announcement client={supabase ?? null} />
       </div>
-      {/* One celebration at a time: the level-up first, then the daily goal. */}
-      {voice === 'celebration' && celebrations}
       {voice === 'guide' && (
         <QuietBoundary>
           <Suspense fallback={null}>
@@ -1108,6 +1115,12 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
         </Suspense>
       )}
     </City>
+  );
+  return (
+    <>
+      {square}
+      {celebrations}
+    </>
   );
 }
 

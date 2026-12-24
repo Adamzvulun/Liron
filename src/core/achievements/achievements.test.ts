@@ -32,4 +32,19 @@ describe('achievements (#177)', () => {
     expect(earnedTitles(mine)).toEqual(['the Quick-Eared']);
     expect(plaques(null).every((a) => !a.earned)).toBe(true);
   });
+
+  it('marks a plaque as a sample only when its status is one (#1216)', () => {
+    const earnedAt = '2026-12-23T00:00:00.000Z';
+    const p = plaques({
+      title: '',
+      gems: 0,
+      achievements: [
+        { id: 'first-light', progress: 1, target: 1, earnedAt },
+        { id: 'overspeed', progress: 1, target: 1, earnedAt, sample: true },
+      ],
+    });
+    expect(p.find((a) => a.id === 'overspeed')?.sample).toBe(true);
+    expect(p.find((a) => a.id === 'first-light')).not.toHaveProperty('sample');
+    expect(p.find((a) => a.id === 'long-burn')).not.toHaveProperty('sample');
+  });
 });
