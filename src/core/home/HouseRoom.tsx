@@ -109,6 +109,7 @@ export function HouseRoom({
       (raw) => {
         if (!live) return;
         homeRead.current = true;
+        setHomeFailed(false);
         setLayout(parseLayout(raw) ?? STARTER);
       },
       () => {

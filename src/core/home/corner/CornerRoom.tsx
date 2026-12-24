@@ -129,13 +129,20 @@ export function CornerRoom({
   // A room that can't be read shows the starter's, and says so: it isn't the player's own.
   const [layout, setLayout] = useState<Layout | null>(null);
   const [unread, setUnread] = useState(false);
+  const wasRead = useRef(false);
   useEffect(() => {
     let live = true;
     onLoad('home').then(
-      (raw) => live && setLayout(parseLayout(raw) ?? STARTER),
-      (error: unknown) => {
-        console.warn('The room couldn’t be read; showing the starter’s.', error);
+      (raw) => {
         if (!live) return;
+        wasRead.current = true;
+        setUnread(false);
+        setLayout(parseLayout(raw) ?? STARTER);
+      },
+      (error: unknown) => {
+        console.warn('The room couldn’t be read.', error);
+        // A later read that failed keeps the room that was read; before one, the starter’s.
+        if (!live || wasRead.current) return;
         setLayout(STARTER);
         setUnread(true);
       },

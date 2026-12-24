@@ -1116,3 +1116,47 @@ for (const [view, path, sit] of [
     await sit(page, 'Bed');
     await expect.poll(() => moved().some((m) => m.s)).toBe(true);
   });
+
+for (const [view, path, open] of [
+  ['today’s room', '/house', async () => {}],
+  ['the corner', '/house?view=corner', (page: Page) => button(page, 'In this room').click()],
+] as const)
+  test(`a failed read of the room is forgotten by a good one, and keeps it, in ${view}`, async ({
+    page,
+    context,
+  }) => {
+    await keeper(page, true, {
+      owned: ['home-chair'],
+      home: {
+        ...STARTER,
+        pieces: [...STARTER.pieces, { id: 'home-chair', at: [3, 4], facing: 'right' }],
+      },
+    });
+    await switchOn(page);
+    let failing = true;
+    await page.route('**/rest/v1/rpc/my_home', (route) =>
+      failing && !route.request().postData()?.includes('roof')
+        ? route.fulfill({ status: 500, json: { message: 'boom' } })
+        : route.fallback(),
+    );
+    const notRead = page.getByText(/couldn’t be (loaded|read)/);
+    await page.goto(path);
+    await expect(notRead).toBeVisible();
+    failing = false;
+    await takeAwayElsewhere(context);
+    await open(page);
+    await expect(thing(page, 'Chair')).toBeVisible();
+    await expect(notRead).toHaveCount(0);
+    await expect(button(page, 'Decorate')).toBeVisible();
+    // And a later read that fails leaves the room that was read.
+    failing = true;
+    const failed = page.waitForResponse((r) => r.url().endsWith('/rpc/my_home') && !r.ok());
+    const other = await context.newPage();
+    await keeper(other, true);
+    await other.goto('/privacy');
+    await switchAgain(other);
+    await failed;
+    await expect(thing(page, 'Chair')).toBeVisible();
+    await expect(notRead).toHaveCount(0);
+    await expect(button(page, 'Decorate')).toBeVisible();
+  });
