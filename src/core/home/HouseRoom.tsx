@@ -67,7 +67,10 @@ export function HouseRoom({
     asked.current = asking;
     if (asking) moveFocus(document.querySelector('.room-cozy__ask'));
     else if (document.activeElement === document.body) {
-      moveFocus(document.querySelector('[data-roof]'));
+      const button = document.querySelector('[data-roof]');
+      if (button) moveFocus(button);
+      // Bought: the button is gone. The room is in the Tab order as it is.
+      else document.querySelector<HTMLElement>('.room')?.focus();
       // “Not now” held or doubled doesn’t ask again.
       guardPage();
     }

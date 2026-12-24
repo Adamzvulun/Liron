@@ -715,8 +715,16 @@ test('the house’s roof offer takes the focus, and “Not now” gives it back'
   await expect(offer).toHaveCount(0);
 });
 
-/** Two presses, and whether they came close enough together for the guard: under 500 ms. */
-async function twice(page: Page, press: () => Promise<void>, between: () => Promise<void>) {
+/**
+ * A press, `between`, and the press again; and whether it all came close enough together for the
+ * guard: under 500 ms. `presses` counts those `between` makes too.
+ */
+async function twice(
+  page: Page,
+  press: () => Promise<void>,
+  between: () => Promise<void>,
+  presses = 2,
+) {
   await page.evaluate(() => {
     const at: number[] = [];
     Object.assign(window, { at });
@@ -727,9 +735,9 @@ async function twice(page: Page, press: () => Promise<void>, between: () => Prom
   await press();
   await between();
   await press();
-  await expect.poll(async () => (await at()).length).toBe(2);
-  const [first = 0, second = 0] = await at();
-  return second - first < 500;
+  await expect.poll(async () => (await at()).length).toBe(presses);
+  const times = await at();
+  return (times[presses - 1] ?? 0) - (times[0] ?? 0) < 500;
 }
 
 /**
@@ -899,3 +907,63 @@ for (const { name, from, to, press } of [
     });
   });
 }
+
+// The step up is a button, not a link: the way to the square comes under its second tap (#1194).
+for (const [url, step] of [
+  ['/signal-tower?open=koch', '← Tower hall'],
+  ['/caravanserai?open=lesson', '← Caravanserai'],
+] as const) {
+  test(`a double tap on “${step}” stays in the hall`, async ({ browser, hasTouch }) => {
+    test.setTimeout(60_000);
+    await untilQuick(browser, async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await signedIn(page);
+      await page.goto(url);
+      const back = page.getByRole('button', { name: step });
+      const box = await back.boundingBox();
+      if (!box) throw new Error('no way back');
+      const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
+      const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+      if (!(await twice(page, press, () => expect(back).toHaveCount(0)))) return false;
+      await expect(page).toHaveURL(new RegExp(`${url.split('?')[0]}(\\?.*)?$`));
+      return true;
+    });
+  });
+}
+
+test('the roof bought by keyboard leaves the focus in it', async ({ page }) => {
+  await signedIn(page, [], [], null, [], { gems: 20 });
+  await page.goto('/house');
+  await page.getByRole('button', { name: 'The roof…' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Open the roof for 15 gems' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('The roof is yours.')).toBeVisible();
+  await expect(page.locator('.room')).toBeFocused();
+});
+
+test('a tap elsewhere ends a double tap: the next on the first spot arrives', async ({
+  browser,
+  hasTouch,
+}) => {
+  test.setTimeout(60_000);
+  await untilQuick(browser, async (page) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signedIn(page);
+    await page.goto('/signal-tower?open=koch');
+    const back = page.getByRole('button', { name: '← Tower hall' });
+    const box = await back.boundingBox();
+    if (!box) throw new Error('no way back');
+    const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
+    const tap = (x: number, y: number) =>
+      hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+    const elsewhere = async () => {
+      await expect(back).toHaveCount(0);
+      await tap(4, 420);
+    };
+    if (!(await twice(page, () => tap(...spot), elsewhere, 3))) return false;
+    // The hall’s way to the square lies there.
+    await expect(page).toHaveURL(/:\d+\/$/);
+    return true;
+  });
+});
