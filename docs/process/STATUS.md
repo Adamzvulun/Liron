@@ -2,12 +2,12 @@
 
 Where Waymark stands, and the facts of the environment it is built in. One page: rewrite a line here, don't add a history. What is being worked on is in [the asks](https://github.com/Adamzvulun/Liron/issues?q=is%3Aissue+is%3Aopen+label%3Aask+sort%3Acreated-asc), oldest first (`scripts/asks.sh list`). How the work runs is in [CLAUDE.md](../../.claude/CLAUDE.md).
 
-**Last updated:** 2026-12-22.
+**Last updated:** 2026-12-24.
 
 ## Where we are
 
-- **Live: v1.18.0** (2026-12-12), at waymarrk.com. Arabic is 297 steps in 126 chapters, Morse 75 steps in 10, each to its finale, with the city, Your House, the Market, the Notice Board, the Arena, friends and songs around them. What each release brought: [releases](releases/).
-- **On `dev`, not live:** the keeper's room (`/admin`), which is v1.19.0 and waits for Adam's word ([#861](https://github.com/Adamzvulun/Liron/issues/861)), and the first steps of [the new look](../research/the-new-look-2026-12-22.md#the-one-build-order).
+- **Live: v1.18.0** (2026-12-12), at waymarrk.com. Arabic is 275 steps in 115 chapters, with the word chapters 114 to 124 beside them, Morse 75 steps in 10, each to its finale, with the city, Your House, the Market, the Notice Board, the Arena, friends and songs around them. What each release brought: [releases](releases/).
+- **On `dev`, not live:** most of release 2.0.0, the redrawn city: the square, both halls, the Market and Your House in the new look, the keeper's room (`/admin`, once v1.19.0) and Arabic's road at 297 steps in 126 chapters. What is left stands in [#1080](https://github.com/Adamzvulun/Liron/issues/1080). It goes live only at Adam's word ([#1328](https://github.com/Adamzvulun/Liron/issues/1328)).
 - **Kept for later, on purpose:** [LATER.md](LATER.md).
 
 ## Where things are
