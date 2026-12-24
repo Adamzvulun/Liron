@@ -826,6 +826,11 @@ button.hall-sign:active {
   top: calc(var(--y) * var(--stage) / var(--ratio) - var(--crop-y) * var(--thumb));
 }
 
+/* As in the room: none floats on a bare square while the picture is on the way. */
+.hall-shelved:has(.place-picture img:not(.place-picture--in)) .hall-thing__picture img {
+  opacity: 0;
+}
+
 .hall-thing__picture > svg {
   width: 60%;
   height: 60%;
@@ -944,7 +949,7 @@ button.hall-sign:active {
 }
 
 .place-screen:has(> .first-visit):has(> .hall-frame--shelf) > .first-visit {
-  /* In the page, and still what holds the speaker's name in its corner. */
+  /* In the page. */
   position: relative;
   inset: auto;
   order: 1;
