@@ -43,7 +43,7 @@ export function useStation<V extends string, R extends string>(
   const show = useCallback((door: V | 'hall') => {
     const { pathname, search } = window.location;
     if (door === 'hall') {
-      if (marked()) window.history.back();
+      if (marked() && at.current !== 'hall') window.history.back();
       // Opened by its address from a page of ours: the hall takes the station's entry.
       else if (search) window.history.replaceState(null, '', pathname);
     } else if (marked()) window.history.replaceState({ station: door }, '');

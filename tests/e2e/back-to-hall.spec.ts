@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
+import { lessonWord } from './fake-supabase.ts';
 import { go } from './play-lesson.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 
@@ -16,6 +17,11 @@ const OPERATOR = {
   ranks: ['listener', 'keyer', 'operator'],
 };
 
+/** Enough of a deck for the innkeeper’s table to open. */
+const WORDS = ['بيت', 'تين', 'أنا', 'بنت', 'نبي', 'يابا', 'تبن', 'باب', 'بابا', 'بنّ'].map(
+  (word, i) => lessonWord(i + 1, word, `word ${i + 1}`),
+);
+
 const HALLS = [
   {
     name: 'Signal Tower',
@@ -27,6 +33,8 @@ const HALLS = [
     open: 'sending',
     // A station with a door straight to another.
     from: 'Radio Room',
+    // With a call sign kept, the Radio Room shows its board and the way to the Far Station.
+    nextState: { ...OPERATOR, radio: { call: 'MI2RK', name: 'ADAM', qth: 'HAIFA' } },
     next: 'The Far Station (trial)',
     heading: 'The Far Station',
   },
@@ -39,8 +47,9 @@ const HALLS = [
     sign: 'The storyteller',
     open: 'read',
     from: 'The innkeeper’s table',
+    nextState: arabicSeed(ARABIC_ROAD.length) as object,
     next: 'Sit and talk',
-    heading: 'Sit and talk',
+    heading: 'Who will you sit with?',
   },
 ];
 
@@ -63,8 +72,8 @@ for (const hall of HALLS)
     }
 
     /** From the square, in by its building, to the room the station is in. */
-    async function walkIn(page: Page) {
-      await signedIn(page, [], [], hall.state);
+    async function walkIn(page: Page, state = hall.state) {
+      await signedIn(page, [], [], state, WORDS);
       await page.goto('/');
       await page.getByRole('heading', { name: hall.name }).click();
       await page.getByRole('tab', { name: new RegExp(`^${hall.room}`) }).click();
@@ -92,7 +101,11 @@ for (const hall of HALLS)
       await walkIn(page);
       for (let i = 0; i < 2; i++) {
         await sign(page, hall.sign).click();
-        await wayBack(page).dblclick();
+        // Twice before the screen can change: only one step back may be taken.
+        await wayBack(page).evaluate((button: HTMLElement) => {
+          button.click();
+          button.click();
+        });
         await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
       }
       await page.goBack();
@@ -100,7 +113,7 @@ for (const hall of HALLS)
     });
 
     test('a next door from a station adds nothing: one Back is the hall', async ({ page }) => {
-      await walkIn(page);
+      await walkIn(page, hall.nextState);
       await sign(page, hall.from).click();
       await page.getByRole('button', { name: hall.next }).click();
       await expect(page.getByRole('heading', { name: hall.heading })).toBeVisible();
