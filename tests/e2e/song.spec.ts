@@ -4,6 +4,7 @@ import { ground, ratio } from './contrast.ts';
 import { expect, test } from './fixtures.ts';
 import { lessonWord, signedIn, type Extras, type SaveSessionArgs } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
+import { expectFailedCard, tryAgain } from './failed-card.ts';
 import { playLesson } from './play-lesson.ts';
 
 // The singer's corner (task 15.4). YouTube's script, /api/song and Supabase are all mocked, and
@@ -154,6 +155,21 @@ async function setup(
   await page.clock.install();
   await signedIn(page, [], [], state, words, { song });
   return { asked, song, listens: () => listens };
+}
+
+/** A ready song with its second line kept, so a review has a card. */
+function keepLine(song: NonNullable<Extras['song']>) {
+  song.songs.push({
+    video_id: ID,
+    title: 'Made-up song',
+    state: 'ready',
+    source: 'lrclib',
+    lines: [...LINES, { start: 8, end: 12, ar: 'نجمة بعيدة' }],
+    explained: EXPLAINED,
+    dialect: null,
+  });
+  song.songbook.push({ video_id: ID, opened_at: '2026-11-28T10:00:00Z', nudge: 0 });
+  song.songbook_lines.push({ video_id: ID, line: 1 });
 }
 
 /** The made-up song heard and explained, as a player gets there from its link. */
@@ -502,15 +518,23 @@ test('a player error other than "can’t embed" says the player couldn’t play 
   await expect(page.getByRole('alert')).toContainText('The player couldn’t play this video.');
 });
 
-test('a songbook that won’t load says it needs a connection', async ({ page }) => {
+test('a songbook that won’t load is read again on “Try again”, keeping the link typed', async ({
+  page,
+}) => {
   await setup(page);
+  let down = true;
   await page.route('**/rest/v1/songbook*', (route) =>
-    route.fulfill({ status: 500, json: { message: 'down' } }),
+    down ? route.fulfill({ status: 500, json: { message: 'down' } }) : route.fallback(),
   );
   await page.goto('/caravanserai?open=song');
-  await expect(
-    page.getByText('Your songbook needs a connection. Check yours and reload the page.'),
-  ).toBeVisible();
+  const link = page.getByLabel('A YouTube link to a song in Arabic');
+  await link.fill(LINK);
+  await expectFailedCard(page, 'Your songbook couldn’t be opened.');
+  down = false;
+  await tryAgain(page).click();
+  await expect(page.getByText('No songs yet. Paste a link above.')).toBeVisible();
+  await expect(tryAgain(page)).toHaveCount(0);
+  await expect(link).toHaveValue(LINK);
 });
 
 test('a singer who stays busy is asked six times, then the corner says so', async ({ page }) => {
@@ -645,17 +669,7 @@ test('a review that can’t save says a lesson in the Caravanserai saves it, and
   // word keeps the practice to picking a choice and reading aloud.
   const words = [lessonWord(1, 'بيت', 'house', 8)];
   const { song } = await setup(page, false, 'heard', ROAD, words);
-  song.songs.push({
-    video_id: ID,
-    title: 'Made-up song',
-    state: 'ready',
-    source: 'lrclib',
-    lines: [...LINES, { start: 8, end: 12, ar: 'نجمة بعيدة' }],
-    explained: EXPLAINED,
-    dialect: null,
-  });
-  song.songbook.push({ video_id: ID, opened_at: '2026-11-28T10:00:00Z', nudge: 0 });
-  song.songbook_lines.push({ video_id: ID, line: 1 });
+  keepLine(song);
   let down = true;
   await page.route('**/rest/v1/rpc/save_session', (r) => (down ? r.abort() : r.fallback()));
   const through: SaveSessionArgs[] = [];
@@ -705,19 +719,61 @@ test('a review that can’t save says a lesson in the Caravanserai saves it, and
   expect(offeredAgain).toBe(false);
 });
 
+// The path #1311 was seen on: the next screen after the review is the hall, still offline.
+test('after a review that can’t save, the Caravanserai’s “Try again” keeps it, and it is saved once', async ({
+  page,
+}) => {
+  const words = [lessonWord(1, 'بيت', 'house', 8)];
+  const { song } = await setup(page, false, 'heard', ROAD, words);
+  keepLine(song);
+  let noSaves = true;
+  let offline = false;
+  await page.route('**/rest/v1/**', (r) =>
+    offline || (noSaves && r.request().url().endsWith('/rpc/save_session'))
+      ? r.abort()
+      : r.fallback(),
+  );
+  const tried: SaveSessionArgs[] = [];
+  const received: SaveSessionArgs[] = [];
+  const isSave = (url: string) => url.endsWith('/rpc/save_session');
+  page.on('request', (r) => {
+    if (isSave(r.url())) tried.push(r.postDataJSON() as SaveSessionArgs);
+  });
+  page.on('requestfinished', (r) => {
+    if (isSave(r.url())) received.push(r.postDataJSON() as SaveSessionArgs);
+  });
+  await page.goto('/caravanserai?open=song');
+  await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
+  await page.locator('.arabic__choice').filter({ hasText: 'قمر' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByRole('alert')).toContainText('Your review isn’t saved yet.');
+
+  offline = true;
+  await page.getByRole('button', { name: '← Caravanserai' }).click();
+  // The database library asks again for a few seconds before it gives up: skip them.
+  const unread = 'The inn’s ledger couldn’t be read.';
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(5_000);
+      return page.getByText(unread).isVisible();
+    })
+    .toBe(true);
+  await expectFailedCard(page, unread);
+
+  offline = false;
+  noSaves = false;
+  await tryAgain(page).click();
+  await playLesson(page, () => openStation(page, 'Courtyard', /The scribe’s table/));
+  // The review that was waiting, then the lesson.
+  await expect.poll(() => received.length).toBe(2);
+  expect(received[0]?.p_session).toBe(tried[0]?.p_session);
+  expect(received[0]?.p_reviews).toMatchObject([{ item: `song:${ID}:1` }]);
+  expect(received[1]?.p_session).not.toBe(tried[0]?.p_session);
+});
+
 test('a kept line can be removed from its card, after a confirm', async ({ page }) => {
   const { song } = await setup(page);
-  song.songs.push({
-    video_id: ID,
-    title: 'Made-up song',
-    state: 'ready',
-    source: 'lrclib',
-    lines: [...LINES, { start: 8, end: 12, ar: 'نجمة بعيدة' }],
-    explained: EXPLAINED,
-    dialect: null,
-  });
-  song.songbook.push({ video_id: ID, opened_at: '2026-11-28T10:00:00Z', nudge: 0 });
-  song.songbook_lines.push({ video_id: ID, line: 1 });
+  keepLine(song);
   await page.goto('/caravanserai?open=song');
   await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
   await page.getByRole('button', { name: 'Sing it' }).click();

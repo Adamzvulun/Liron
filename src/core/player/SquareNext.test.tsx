@@ -27,7 +27,7 @@ describe('the square’s bar when no road could be read', () => {
     expect(warning).toBeTypeOf('function');
     const said = renderToStaticMarkup(warning?.('a lesson in the Signal Tower'));
     expect(said).toBe(
-      '<span class="square-next__unsaved">Not everything is saved yet, and a reload would lose it. Finish a lesson in the Signal Tower to save it.</span> ',
+      '<span class="square-next__unsaved" role="group" aria-label="Unsaved work" tabindex="0">Not everything is saved yet, and a reload would lose it. Finish a lesson in the Signal Tower to save it.</span> ',
     );
   });
 });

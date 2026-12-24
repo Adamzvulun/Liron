@@ -18,6 +18,7 @@ import { Compare } from './Compare.tsx';
 import type { Heard } from '../../../core/speech.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 
 /** Due phrases from earlier sets mixed into a session. */
@@ -98,12 +99,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
     [all, setNo, due],
   );
 
-  if (failed)
-    return (
-      <p className="lesson__card wood-board">
-        The coffee corner couldn’t load. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The coffee corner couldn’t load.</FailedCard>;
   if (!progress || !all || !set) return <p className="arabic__loading">Brewing the coffee…</p>;
   if (!phrases.length) return <NoDeck what="phrases" />;
 
