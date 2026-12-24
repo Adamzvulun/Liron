@@ -179,6 +179,37 @@ test.describe('up there and back', () => {
     await expect(piece(page, 'home:chest')).toHaveCount(0);
   });
 
+  // Opened on the roof, the room is asked for twice: the answer that comes last mustn’t win.
+  test('a slow first read of the room doesn’t undo what Decorate left there', async ({ page }) => {
+    await open(page, { roof: ROOF_STARTER });
+    let answer = () => {};
+    const slow = new Promise<void>((done) => (answer = done));
+    let held = false;
+    await page.route('**/rest/v1/rpc/my_home', async (route) => {
+      const { p_room } = route.request().postDataJSON() as { p_room?: string };
+      if (p_room === 'home' && !held) {
+        held = true;
+        await slow;
+      }
+      await route.fallback();
+    });
+    await page.goto('/house?view=corner#roof');
+    await page.reload();
+    await arrivedIn(page, 'roof');
+    await climbDown(page);
+    await button(page, 'Decorate').click();
+    await page.locator('[data-cell="9,3"]').press('Enter');
+    await button(page, 'Store the travel chest').click();
+    await button(page, 'Done').click();
+    const late = page.waitForResponse('**/rest/v1/rpc/my_home');
+    answer();
+    await late;
+    await climbUp(page);
+    await climbDown(page);
+    await expect(piece(page, 'home:bed')).toBeVisible();
+    await expect(piece(page, 'home:chest')).toHaveCount(0);
+  });
+
   test('a link to the roof opens on it, and a bare roof offers nothing to use', async ({
     page,
   }) => {
@@ -1250,9 +1281,22 @@ test.describe('Decorate up there', () => {
     await page.route('**/rest/v1/rpc/my_home', unread('home'));
     await reopen();
     await expect(page.getByText(/can’t be decorated/)).toBeVisible();
+    // Up there the line names what is wrong there: the roof itself is the player’s own.
+    const roofLine = 'Your room couldn’t be read, so the roof can’t be decorated. Reload';
     await climbUp(page);
+    await expect(page.getByRole('alert')).toHaveText(new RegExp(roofLine.slice(0, -7)));
     await expect(button(page, 'Down to your room')).toBeVisible();
     await expect(button(page, 'Decorate')).toHaveCount(0);
+    // Opened straight on it too, on a small phone at large text, with Reload in reach.
+    await reopen('#roof');
+    await arrivedIn(page, 'roof');
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await expect(page.getByRole('alert')).toContainText(roofLine);
+    await button(page, 'Reload').click({ trial: true });
+    await expect(button(page, 'Decorate')).toHaveCount(0);
+    await page.setViewportSize(size ?? { width: 1280, height: 720 });
 
     // The roof unread: there's no way up.
     await page.unroute('**/rest/v1/rpc/my_home');

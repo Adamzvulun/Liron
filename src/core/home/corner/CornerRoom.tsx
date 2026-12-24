@@ -745,7 +745,9 @@ export function CornerRoom({
             <p className="place__loading corner__failed" role="alert">
               {lost
                 ? `The ${place.word}’s pictures couldn’t be loaded. Check your connection.`
-                : 'Your room couldn’t be read, so this one is plain and can’t be decorated.'}{' '}
+                : unreadHere
+                  ? 'Your room couldn’t be read, so this one is plain and can’t be decorated.'
+                  : 'Your room couldn’t be read, so the roof can’t be decorated.'}{' '}
               <Reload />
             </p>
           )}

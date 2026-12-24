@@ -51,7 +51,11 @@ export function CornerHouse({
     setBelow(home.current);
   }, []);
   const loadHome = useCallback(async () => {
-    if (!home.current) keepHome(await onLoad('home'));
+    if (!home.current) {
+      const raw = await onLoad('home');
+      // Asked twice, a slow first answer can land after Decorate has changed the room.
+      if (!home.current) keepHome(raw);
+    }
     return home.current?.raw;
   }, [onLoad, keepHome]);
   // The roof must know what stands downstairs, also when you open straight on it.
