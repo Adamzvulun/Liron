@@ -6,7 +6,7 @@ import { cellFeet, floorPoint as todaysFloorPoint } from '../../src/core/home/pr
 import { expect, test } from './fixtures.ts';
 import { wireRelay } from './fake-realtime.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
-import { overFigure, roundTheRoof, SMALL_PHONES } from './over-figure.ts';
+import { overFigure, roundTheRoof, SMALL_PHONES, viewSet } from './over-figure.ts';
 
 // Visiting together, live (task 9.1, #482; the-home.md §17). Two pages share one fake Realtime
 // relay: Adam visits Basma's house, and Basma is at home. Who may join a `visit:` line is tested
@@ -898,6 +898,7 @@ test.describe('a friend on the corner view’s roof (#1027)', () => {
       await host.addStyleTag({ content: ':root { font-size: 225% !important }' });
       const gold = host.locator('.corner .btn--main');
       const shown = async () => {
+        await viewSet(host);
         const view = await scene(host, 'corner').getAttribute('viewBox');
         return Number(view?.split(' ')[3]);
       };

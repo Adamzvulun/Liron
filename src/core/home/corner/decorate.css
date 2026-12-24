@@ -52,8 +52,8 @@
   content: none;
 }
 
-/* The walls and the floor (--fw by --fh of the picture) whole where they fit, the sky and city
-   round a roof past the edges; never so small that a diamond is under 24 px high (55 of the stage's
+/* The place’s span (--fw by --fh of the picture) whole where it fits: the room’s whole picture;
+   on the roof the floor and its margin, the sky and city past the edges; never so small that a diamond is under 24 px high (55 of the stage's
    units, so half a pixel to a unit). */
 .deco__plane {
   position: relative;

@@ -57,7 +57,7 @@ const ROOM_SHAPE: Pt[] = [
   corner(0, ROWS),
 ];
 export const ROOM_OUTLINE = points(ROOM_SHAPE);
-/** What Decorate fits to the screen and opens on, the roof's alike: the walls and the floor. */
+/** The walls and the floor: what Decorate shows of the roof, and a little more (places.ts). */
 export const ROOM_SPAN = boundsOf(ROOM_SHAPE);
 /** The floor alone: the pieces' shadows stay on it. */
 export const FLOOR_OUTLINE = points([

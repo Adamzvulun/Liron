@@ -34,7 +34,7 @@ import { DEFS, STEPS } from '../uses.ts';
 import { cellName, cellsUnder, cornerStands, footOf, placeAt, wallName } from './decorate.ts';
 import { cellAt, floorPoint, HALF_H, HALF_W } from './grid.ts';
 import { artOf, pieceAt } from './hit.ts';
-import { roomScene, TOP, type Drawn, ROOM_SPAN } from './pictures.ts';
+import { roomScene, TOP, type Drawn } from './pictures.ts';
 import { PLACES } from './places.ts';
 import { WALL_PLACES } from './walls.ts';
 import './decorate.css';
@@ -167,7 +167,7 @@ export function CornerDecorate({
   const place = PLACES[where];
   const { cols, rows } = place.grid;
   const [boxX, boxY, boxW, boxH] = place.box;
-  const [spanX, spanY, spanW, spanH] = ROOM_SPAN;
+  const [spanX, spanY, spanW, spanH] = place.span;
   const across = (x: number) => `${((x - boxX) / boxW) * 100}%`;
   const down = (y: number) => `${((y - boxY) / boxH) * 100}%`;
   const cells: Cell[] = Array.from({ length: cols * rows }, (_, i) => [
@@ -253,7 +253,7 @@ export function CornerDecorate({
   useEffect(() => {
     const el = room.current;
     if (!el) return;
-    // Opens on the middle of the walls and the floor, not of the picture.
+    // Opens on the middle of the place’s span: on the roof, not of the whole picture.
     const middle = (start: number, size: number, from: number, all: number) =>
       (start + size / 2 - from) / all;
     el.scrollLeft = middle(spanX, spanW, boxX, boxW) * el.scrollWidth - el.clientWidth / 2;
