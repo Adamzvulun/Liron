@@ -418,10 +418,25 @@ test('the first page, a lesson card, the rooms’ switch and the road book are t
   await page.goto('/signal-tower?open=koch');
   await drawnBySystem(page, page.locator('.lesson__card'));
   await page.goto('/signal-tower');
-  await drawnBySystem(page, page.getByRole('tablist', { name: 'Rooms' }));
+  const rooms = page.getByRole('tablist', { name: 'Rooms' });
+  await drawnBySystem(page, rooms);
+  // A tab's 6px sides are a thin edge, not two black bars.
+  await expect(rooms.getByRole('tab').first()).toHaveCSS('border-image-source', /gradient/);
   await page.getByRole('button', { name: /^Chapter 1: / }).click();
   await page.getByRole('button', { name: /the road so far/ }).click();
   await drawnBySystem(page, page.locator('.road__book'));
+});
+
+// #1217: on a computer the bar holds its room before the roads are read.
+test('the Next bar draws nothing over the square before it fills', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone held upright hides the unfilled bar');
+  await signedIn(page);
+  await page.route('**/rest/v1/subject_progress*', () => {}); // never answered
+  await page.goto('/');
+  const bar = page.locator('.square-next:not(.is-in)');
+  // See-through, whatever color the system names.
+  await expect(bar).toHaveCSS('background-color', /, 0\)$/);
+  await expect(bar).toHaveCSS('border-image-source', /rgba\(0, 0, 0, 0\)/);
 });
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -450,6 +465,15 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto('/house#wardrobe');
     const swatch = page.locator('.wardrobe__swatch').first();
     await expect(swatch).toHaveCSS('forced-color-adjust', 'none');
+    // Its ring is the system's, or a dark color vanishes on the dark board.
+    const text = await swatch.evaluate((e) => {
+      const probe = e.appendChild(document.createElement('i'));
+      probe.style.color = 'CanvasText';
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+    await expect(swatch).toHaveCSS('border-top-color', text);
   });
 }
 

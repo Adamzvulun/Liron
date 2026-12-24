@@ -292,10 +292,12 @@
   overflow-y: auto;
 }
 
-/* With no board yet, high contrast would turn the frame's clear room into a solid bar (#1217). */
+/* No board yet: high contrast would paint a solid slab over the square, frame and ground (#1217).
+   A clear picture, because a clear border color turns solid. */
 @media (forced-colors: active) {
   .city .square-next:not(.is-in) {
-    border-color: Canvas;
+    border-image-source: linear-gradient(#0000 0 0);
+    background: none;
   }
 }
 
