@@ -28,10 +28,11 @@ const TYPED =
 let spaceHeldBack = false;
 /** The last key a dialog heard, forgotten at a click: after that or Escape, nothing is doubled. */
 let heard = '';
+const doubled = (e: KeyboardEvent) => e.repeat || (e.key === heard && again(e));
 function pageDown(e: KeyboardEvent) {
   // With a dialog open, its own guard has the key.
   if (topDialog() || (e.key !== 'Enter' && e.key !== ' ')) return;
-  if (!e.repeat && !(e.key === heard && again(e))) {
+  if (!doubled(e)) {
     document.removeEventListener('keydown', pageDown);
     document.removeEventListener('keyup', pageUp);
     return;
@@ -40,6 +41,15 @@ function pageDown(e: KeyboardEvent) {
   e.preventDefault();
   changedAt = now();
   if (e.key === ' ') spaceHeldBack = true;
+}
+/**
+ * For an Enter or Space the page handles itself, on what is no button or link, so before
+ * `pageDown` can stop it: was it meant for the dialog that just closed?
+ */
+export function meantForDialog(e: KeyboardEvent) {
+  if (!doubled(e)) return false;
+  changedAt = now();
+  return true;
 }
 // Firefox again: a Space held back mustn't click on its release.
 function pageUp(e: KeyboardEvent) {
