@@ -88,7 +88,6 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     const keepInside = (e: KeyboardEvent) => {
       const dialog = onTop();
       if (!dialog) return;
-      heard = e.key;
       if (e.key === 'Enter' || e.key === ' ') {
         const press = e.target instanceof Element ? e.target.closest('button, a') : null;
         const swallow = again(e) && !!press && dialog.contains(press);
@@ -117,6 +116,11 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       const button = e.target instanceof Element ? e.target.closest('button') : null;
       if (!spaceDown && button && onTop()?.contains(button)) e.preventDefault();
       spaceDown = false;
+    };
+    // In the capture phase: an Escape closes the dialog in its own handler, before the document
+    // would hear it on the way up (and the road book stops it there).
+    const hear = (e: KeyboardEvent) => {
+      heard = e.key;
     };
     /** Where the focus last was in this dialog. */
     let held: HTMLElement | null = null;
@@ -185,10 +189,12 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     document.addEventListener('pointerdown', press, true);
     document.addEventListener('pointerup', release, true);
     document.addEventListener('pointercancel', release, true);
+    document.addEventListener('keydown', hear, true);
     document.addEventListener('keydown', keepInside);
     document.addEventListener('keyup', spaceUp);
     document.addEventListener('focusin', takeBack);
     return () => {
+      document.removeEventListener('keydown', hear, true);
       document.removeEventListener('keydown', keepInside);
       document.removeEventListener('keyup', spaceUp);
       document.removeEventListener('focusin', takeBack);

@@ -515,6 +515,15 @@ test('a held or doubled press on a panel’s Close doesn’t open it again', asy
   await expect(panel).toHaveCount(0);
   await expect(opener).toBeFocused();
 
+  // Closed by Escape, nothing is doubled, though an Enter closed the one before.
+  await open();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+
   for (const key of ['Enter', 'Space']) {
     await open();
     await page.keyboard.press(key);
@@ -530,7 +539,6 @@ test('a held or doubled press on a panel’s Close doesn’t open it again', asy
   const remove = page.getByRole('button', { name: 'Delete my account' });
   const keep = page.getByRole('dialog', { name: 'Delete your account?' });
   await remove.focus();
-  await settle(page);
   await page.keyboard.press('Enter');
   await keep.getByRole('button', { name: 'Keep my account' }).focus();
   await settle(page);

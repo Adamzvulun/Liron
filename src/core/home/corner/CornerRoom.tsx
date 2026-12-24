@@ -407,7 +407,8 @@ export function CornerRoom({
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
-      if (!seen.moving && beside) visit(beside);
+      // A key held on a panel’s way back comes on repeating here: it uses nothing.
+      if (!e.repeat && !seen.moving && beside) visit(beside);
       return;
     }
     const d = STEPS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
