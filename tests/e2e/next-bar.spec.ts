@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
-import { expect, expectCrash, test } from './fixtures.ts';
+import { expect, expectCrash, press, test } from './fixtures.ts';
 import { friendCard, type Extras } from './fake-supabase.ts';
 import { box, player } from './square.ts';
 import { QUESTS_BUTTON } from './quests.ts';
@@ -338,6 +338,7 @@ test('Nour rings the bar, and her card leaves it in sight', async ({ page }) => 
   await player(page, { morse: { unlocked: 3, runs: 2 } }, { guideSeen: [] });
   await page.goto('/');
   const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
+  await press(nour.getByRole('button', { name: 'Show me around' }));
   await expect(nour.getByRole('status')).toHaveText(/what to do next/);
   await expect(goIn(page)).toBeVisible();
   await expect(bar(page)).toHaveCSS('outline-style', 'solid');
@@ -358,7 +359,7 @@ test('Nour rings the bar, and her card leaves it in sight', async ({ page }) => 
     card.y < ringed.bottom &&
     card.bottom > ringed.y;
   expect(overlaps, 'Nour’s card covers the bar').toBe(false);
-  await nour.getByRole('button', { name: 'Next' }).click();
+  await press(nour.getByRole('button', { name: 'Next' }));
   // Upright, the bar gives her card its place here, so it is hidden from roles.
   await expect(page.locator('.square-next')).toHaveCSS('outline-style', 'none');
 });
@@ -610,8 +611,9 @@ for (const [width, height] of [
     await player(page, { morse: { unlocked: 3, runs: 2 } }, { guideSeen: [] });
     await page.goto('/');
     const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
-    await nour.getByRole('button', { name: 'Next' }).click();
-    await nour.getByRole('button', { name: 'Next' }).click();
+    await press(nour.getByRole('button', { name: 'Show me around' }));
+    await press(nour.getByRole('button', { name: 'Next' }));
+    await press(nour.getByRole('button', { name: 'Next' }));
     await expect(nour.getByRole('status')).toHaveText(/Every building/);
     const card = await box(nour);
     for (const sign of await page.locator('.city__plaque').all()) {
@@ -643,22 +645,23 @@ for (const [width, height] of [
         expect.soft(covered, `the card covers ${await thing.textContent()}`).toBe(false);
       }
     };
+    await press(nour.getByRole('button', { name: 'Show me around' }));
     await expect(nour.getByRole('status')).toHaveText(/what to do next/);
     await clearOf('.square-next');
     const bar = page.locator('.square-next');
     const picture = page.locator('.city__stage');
     const stood = await box(picture);
     // While she rings the places the bar is aside: her card would lie half over its Go.
-    await next.click();
+    await press(next);
     await expect(nour.getByRole('status')).toHaveText(/your level/);
     await expect(bar).toBeHidden();
     await expect(next).toBeFocused();
     await clearOf('.hud__player, .hud__purse');
-    await next.click();
+    await press(next);
     await expect(nour.getByRole('status')).toHaveText(/Every building/);
     await expect(bar).toBeHidden();
     await clearOf('.city__plaque');
-    await nour.getByRole('button', { name: 'Got it' }).click();
+    await press(nour.getByRole('button', { name: 'Got it' }));
     await expect(bar).toBeVisible();
     expect(await box(picture)).toEqual(stood);
   });
