@@ -237,16 +237,17 @@ export function supabaseLive(client: Db): LiveApi {
       };
       // Past anything heard, so a slow clock can't stop you; the fraction settles a tie.
       const touch = () => {
-        mine = Math.max(Date.now() + Math.random(), seen + 1);
+        mine = Math.max(Date.now(), seen + 1) + Math.random();
       };
       // Another tab of yours spoke. An older build's names no time and can't fall quiet, so it
       // silences nobody.
       const another = (friend: string, where: string, t: unknown) => {
-        if (typeof t !== 'number' || !Number.isFinite(t)) return;
+        // Nor does a number too big to be a time, which +1 couldn't pass.
+        if (typeof t !== 'number' || !(t < 1e15)) return;
         seen = Math.max(seen, t);
         if (t > mine) quiet.set(friend, { house: where, since: now() });
         // It was used before this one, so it hasn't heard this one: tell it.
-        else say(friend, 'here');
+        else if (t < mine) say(friend, 'here');
       };
       // Looking at a tab is using it: a tab shut with no goodbye leaves the others quiet.
       const shown = () => {

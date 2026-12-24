@@ -515,6 +515,24 @@ describe('the lines of a house', () => {
       }
     });
 
+    it('two quiet tabs that wake together on a slow clock don’t answer each other', async () => {
+      const w = world();
+      const fast = await w.open('a', 'a');
+      fast.up();
+      vi.setSystemTime(Date.now() - 60_000);
+      const one = await w.open('a', 'a');
+      one.up();
+      await w.wait(1_000);
+      const two = await w.open('a', 'a');
+      two.up();
+      await w.wait(1_000);
+      const before = w.count();
+      one.link.move({ ...AT, at: [2, 2] });
+      two.link.move({ ...AT, at: [3, 3] });
+      await w.wait(10_000);
+      expect(w.count() - before).toBeLessThanOrEqual(6);
+    });
+
     it('a tab that dies with no goodbye is taken over by the one left', async () => {
       const w = world();
       const old = await w.open('a', 'a');
@@ -585,7 +603,7 @@ describe('the lines of a house', () => {
       if (!b) throw new Error('no line');
       b.onStatus('SUBSCRIBED');
       link.move(AT);
-      for (const t of [undefined, 'now', Infinity, NaN]) {
+      for (const t of [undefined, 'now', Infinity, NaN, 2 ** 53]) {
         b.handlers.get('here')?.({ payload: { ...said('a', AT), u: 'a', t } });
         const n = b.sent.length;
         // A friend coming in is still answered.

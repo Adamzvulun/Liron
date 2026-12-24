@@ -173,6 +173,7 @@ const watched = async (page: Page) =>
 test.describe('visiting together, live (#482)', () => {
   // #1303: with several tabs you're in one place, the tab you last did something in.
   test('a host with two tabs is seen where they last did something', async ({ browser }) => {
+    test.setTimeout(60_000);
     const { relay, guest, host, asBasma } = await pair(browser);
     await host.goto('/house');
     await guest.goto(`/house/visit/${BASMA}`);
@@ -185,6 +186,17 @@ test.describe('visiting together, live (#482)', () => {
     await second.getByRole('button', { name: 'Up to the roof' }).click();
     await expect(guest.getByText('Basma is home, up on the roof.')).toBeVisible();
     await host.getByRole('group', { name: /^Your room/ }).press('ArrowRight');
+    await expect(guest.locator('.room__stage')).toHaveAttribute('data-host', 'live:1,4');
+    await expect(guest.getByText('Basma is home.')).toBeVisible();
+    // Two beats later (one is every 5 s) the tab on the roof has still said nothing.
+    const said = (room: string) =>
+      relay.sent.filter((m) => {
+        const p = m.payload as { u?: string; r?: string };
+        return p.u === BASMA && p.r === room;
+      }).length;
+    const [below, above] = [said('home'), said('roof')];
+    await expect.poll(() => said('home'), { timeout: 15_000 }).toBeGreaterThanOrEqual(below + 2);
+    expect(said('roof')).toBe(above);
     await expect(guest.locator('.room__stage')).toHaveAttribute('data-host', 'live:1,4');
     await expect(guest.getByText('Basma is home.')).toBeVisible();
     // Leaving the house in one tab leaves you there in the other.
