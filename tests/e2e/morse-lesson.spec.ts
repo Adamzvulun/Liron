@@ -6,6 +6,8 @@ test.describe('the Koch lesson in the Signal Tower (#31 concept)', () => {
     test.setTimeout(60_000);
     const calls: SubjectCall[] = [];
     await signedIn(page, [], calls);
+    // The pause after each answer is skipped on the page’s clock. The run’s sound is real.
+    await page.clock.install();
     // run=short: a 4-second run instead of 2 minutes, for tests.
     await page.goto('/signal-tower?open=koch&run=short');
     await expect(page.getByRole('heading', { name: 'Hear K and M' })).toBeVisible();
@@ -21,6 +23,8 @@ test.describe('the Koch lesson in the Signal Tower (#31 concept)', () => {
         // Every answer is told in words, not only by colour (UX review H4).
         if (i === 1)
           await expect(page.getByText(/^(Right!|Not quite: it was [KM]\.)$/)).toBeVisible();
+        // Past the longer pause, the one after a wrong answer.
+        await page.clock.runFor(1200);
       }
     }
 

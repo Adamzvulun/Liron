@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, roundOver, test } from './fixtures.ts';
 import { fakeSession, KEEPER_ID, PASSWORD, signedIn } from './fake-supabase.ts';
 
 // Back can bring a left page out of the browser's memory, still showing the old account (#1111).
@@ -65,11 +65,14 @@ test('Back after "Sign in to another account" doesn’t bring back the signed-in
 test('Back to the account still signed in keeps the finished round', async ({ page }) => {
   await signedIn(page);
   await noteReturns(page);
+  await page.clock.install();
   await page.goto('/signal-tower?run=short'); // a 10-second round
   await page.getByRole('button', { name: /Instant Recognition/ }).click();
   await page.getByRole('button', { name: 'Start round' }).click();
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+  await roundOver(page);
   const score = page.getByText('points', { exact: true });
-  await expect(score).toBeVisible({ timeout: 20_000 });
+  await expect(score).toBeVisible({ timeout: 10_000 });
 
   await page.goto('/welcome/');
   await page.goBack({ waitUntil: 'commit' });
