@@ -52,7 +52,7 @@ export function Market({
   const [said, setSaid] = useState<{ id: string; text: string; ok: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
   const wares = useRef<HTMLUListElement>(null);
-  // When a press last opened or closed a friends list.
+  // When a press last moved the wares, or was ignored.
   const moved = useRef(-Infinity);
   // Once bought, the Buy button goes or turns off: the keyboard stays on its ware.
   useLayoutEffect(() => {
@@ -106,10 +106,12 @@ export function Market({
       <ul
         className="market__wares"
         ref={wares}
-        // For its first moment no tap or click lands: the second of a double tap would press
-        // whatever came under the finger, even a Buy as the page got shorter. Keys work at once.
+        // For a moment after a press moves the wares no tap or click lands: the second of a double
+        // tap would press whatever came under the finger, even a Buy. Each one ignored starts the
+        // moment again. Keys work at once.
         onClickCapture={(e) => {
           if (e.detail === 0 || e.timeStamp - moved.current >= 400) return;
+          moved.current = e.timeStamp;
           e.preventDefault();
           e.stopPropagation();
         }}

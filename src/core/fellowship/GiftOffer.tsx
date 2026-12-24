@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../ui/Button.tsx';
 import { giftProblem } from './together.ts';
 import './together.css';
@@ -24,41 +24,55 @@ export function GiftOffer({
   price: number;
   affordable: boolean;
   giving: Giving;
-  /** A list opened or closed, moving things under the finger: by a press at `at`, not by a key. */
+  /** A press at `at` (-Infinity: a key) opened or closed a list, or gave: things move under it. */
   onMoved: (at: number) => void;
 }) {
   // null until first opened.
   const [open, setOpen] = useState<boolean | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const byPointer = useRef(false);
+  // Where the page stood at the press that opened or closed the list; null after a key.
+  const pressedAt = useRef<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [given, setGiven] = useState<string[]>([]);
+
+  // The browser scrolls to hold on to what is below, moving the pressed place away: put the page
+  // back, as far as its length allows. A gift's late answer keeps the browser's way.
+  useLayoutEffect(() => {
+    if (pressedAt.current !== null)
+      window.scrollTo({ top: pressedAt.current, behavior: 'instant' });
+  }, [open]);
 
   // The list takes the keyboard, keeps it when a picked friend's button goes off, and gives it back.
   // Never onto a friend: one more Enter there would spend the gold.
   useEffect(() => {
     // After a press it never scrolls: that would slide another button under the pointer. After a
     // key the page follows the focus.
-    if (open === false) opener.current?.focus({ preventScroll: byPointer.current });
+    if (open === false) opener.current?.focus({ preventScroll: pressedAt.current !== null });
     const at = document.activeElement;
     if (open && (at === document.body || (list.current?.contains(at) && at?.matches(':disabled'))))
       list.current?.focus({ preventScroll: true });
   }, [open, given]);
 
   const toggle = (e: { detail: number; timeStamp: number }, to: boolean) => {
-    byPointer.current = e.detail > 0;
+    pressedAt.current = e.detail > 0 ? window.scrollY : null;
     onMoved(e.detail > 0 ? e.timeStamp : -Infinity);
     setOpen(to);
   };
 
-  const give = (f: { id: string; name: string }) => {
+  const give = (f: { id: string; name: string }, e: { detail: number; timeStamp: number }) => {
+    if (e.detail > 0) onMoved(e.timeStamp);
+    // The answer adds a line, or takes gold another ware then lacks: that moves things too.
+    const answered = () => {
+      if (e.detail > 0) onMoved(performance.now());
+      setBusy(false);
+    };
     setBusy(true);
     setSaid(null);
     giving.give(f, item).then(
       (problem) => {
-        setBusy(false);
+        answered();
         if (problem) setSaid(problem);
         else {
           setGiven((g) => [...g, f.id]);
@@ -66,9 +80,9 @@ export function GiftOffer({
         }
       },
       // Not meant to happen (give says its problems), but a button must never stay dead.
-      (e: unknown) => {
-        setBusy(false);
-        setSaid(giftProblem(e, f.name));
+      (error: unknown) => {
+        answered();
+        setSaid(giftProblem(error, f.name));
       },
     );
   };
@@ -99,7 +113,7 @@ export function GiftOffer({
               kind="plain"
               disabled={given.includes(f.id)}
               busy={busy}
-              onClick={() => give(f)}
+              onClick={(e) => give(f, e)}
             >
               {f.name}
             </Button>

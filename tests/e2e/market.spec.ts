@@ -46,7 +46,11 @@ const boxOf = async (of: Locator) => {
   return box;
 };
 
-/** A friends list takes no press for its first moment, as a second tap would land there. */
+/** A real touch on the phone, a mouse click on the computer. */
+const tapAt = (page: Page, isMobile: boolean, x: number, y: number) =>
+  isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+
+/** No press lands for a moment after a list opens or closes, or a gift: a second tap would. */
 const pastFirstMoment = (page: Page) => page.waitForTimeout(450);
 
 test.describe('the Market (#49)', () => {
@@ -409,6 +413,7 @@ test.describe('the Market (#49)', () => {
     await pastFirstMoment(page);
     await ware.getByRole('button', { name: 'Basma' }).click();
     await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+    await pastFirstMoment(page);
     await ware.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(open).toBeFocused();
     await expect(open).toHaveAttribute('aria-disabled', 'true');
@@ -481,7 +486,8 @@ test.describe('the Market (#49)', () => {
       await open.scrollIntoViewIfNeeded();
       const at = await boxOf(open);
       const y = await page.evaluate(() => scrollY);
-      await page.mouse.dblclick(at.x + at.width / 2, at.y + at.height * down);
+      for (let tap = 0; tap < 2; tap++)
+        await tapAt(page, isMobile, at.x + at.width / 2, at.y + at.height * down);
       // The second press may rest the focus on a button there, but presses nothing.
       await expect(ware.getByRole('group')).toBeVisible();
       expect(await page.evaluate(() => scrollY), 'the page moved under the pointer').toBe(y);
@@ -517,7 +523,8 @@ test.describe('the Market (#49)', () => {
         };
         expect(shared.x, `${width}: Cancel stands where the opener stood`).toBeGreaterThan(24);
         expect(shared.y, `${width}: Cancel stands where the opener stood`).toBeGreaterThan(24);
-        await page.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 2);
+        for (let tap = 0; tap < 2; tap++)
+          await tapAt(page, isMobile, at.x + at.width / 2, at.y + at.height / 2);
         await expect(ware.getByRole('group')).toHaveCount(0);
         await expect(open, `${width} ${name}`).toBeFocused();
         expect(spent).toEqual([]);
@@ -536,7 +543,7 @@ test.describe('the Market (#49)', () => {
     expect(spent).toEqual([]);
   });
 
-  test('a double press on “Cancel” at the page’s end buys nothing (#1288)', async ({
+  test('quick presses on “Cancel” at the page’s end buy nothing (#1288)', async ({
     page,
     isMobile,
   }) => {
@@ -555,9 +562,130 @@ test.describe('the Market (#49)', () => {
     await pastFirstMoment(page);
     await page.evaluate(() => scrollBy(0, 50));
     const at = await boxOf(ware.getByRole('button', { name: 'Cancel', exact: true }));
-    await page.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 2);
+    // Each less than the first moment after the one before it, the last well past it.
+    for (let tap = 0; tap < 3; tap++) {
+      if (tap) await page.waitForTimeout(300);
+      await tapAt(page, isMobile, at.x + at.width / 2, at.y + at.height / 2);
+    }
     await expect(ware.getByRole('group')).toHaveCount(0);
     expect(spent).toEqual([]);
+    await expect(page.getByText('500 gold', { exact: true })).toBeVisible();
+  });
+
+  test('the page holds still as a tap opens the list, wherever it is scrolled (#1288)', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.setViewportSize(
+      isMobile ? { width: 320, height: 568 } : { width: 1280, height: 600 },
+    );
+    await signedIn(page, [], [], null, [], { gold: 1000, fellowship: threeFriends });
+    const spent = spending(page);
+    // [ware, how far from the screen's top its opener stands; null: the page's end].
+    for (const [name, top] of [
+      ['Indigo dye', null],
+      ['Red tarboosh', 40],
+      ['Scholar’s robe', 40],
+    ] as const) {
+      await page.goto('/market');
+      const ware = page.getByRole('listitem').filter({ hasText: name.split('’')[0] });
+      const open = ware.getByRole('button', { name: 'Give to a friend' });
+      await expect(open).toBeVisible();
+      if (top === null)
+        await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      else await open.evaluate((el, to) => scrollBy(0, el.getBoundingClientRect().top - to), top);
+      const was = await boxOf(open);
+      const y = await page.evaluate(() => scrollY);
+      const spot = [was.x + was.width / 2, was.y + was.height / 2] as const;
+      await tapAt(page, isMobile, ...spot);
+      await expect(ware.getByRole('group')).toBeVisible();
+      await pastFirstMoment(page);
+      expect(await page.evaluate(() => scrollY), `${name}: opened`).toBe(y);
+      const cancel = ware.getByRole('button', { name: 'Cancel', exact: true });
+      expect((await boxOf(cancel)).y, `${name}: Cancel where the opener was`).toBeCloseTo(was.y, 0);
+      // The same spot again, at leisure: that is Cancel, not a friend.
+      await tapAt(page, isMobile, ...spot);
+      await expect(ware.getByRole('group')).toHaveCount(0);
+      expect(await page.evaluate(() => scrollY), `${name}: closed`).toBe(y);
+      expect((await boxOf(open)).y, `${name}: the opener is back`).toBeCloseTo(was.y, 0);
+      expect(spent).toEqual([]);
+      await expect(page.getByText('1,000 gold', { exact: true })).toBeVisible();
+    }
+  });
+
+  test('the page holds still as a tap on “Cancel” near its top closes the list (#1288)', async ({
+    page,
+    isMobile,
+  }) => {
+    // In one column, where the page stays long enough to hold its place.
+    await page.setViewportSize({ width: 320, height: 568 });
+    const names = Array.from({ length: 18 }, (_, i) => `Friend ${i + 1}`);
+    for (const many of [18, 3]) {
+      await signedIn(page, [], [], null, [], {
+        gold: 1000,
+        fellowship: {
+          friends: names
+            .slice(0, many)
+            .map((n, i) => friendCard(`00000000-0000-0000-0000-${String(i).padStart(12, '0')}`, n)),
+        },
+      });
+      const spent = spending(page);
+      await page.goto('/market');
+      const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+      const open = ware.getByRole('button', { name: 'Give to a friend' });
+      await open.click();
+      await pastFirstMoment(page);
+      const cancel = ware.getByRole('button', { name: 'Cancel', exact: true });
+      await cancel.evaluate((el) => scrollBy(0, el.getBoundingClientRect().top - 8));
+      const was = await boxOf(cancel);
+      const y = await page.evaluate(() => scrollY);
+      await tapAt(page, isMobile, was.x + was.width / 2, was.y + was.height / 2);
+      await expect(ware.getByRole('group')).toHaveCount(0);
+      expect(await page.evaluate(() => scrollY), `${many} friends`).toBe(y);
+      expect((await boxOf(open)).y, `${many} friends`).toBeCloseTo(was.y, 0);
+      expect(spent).toEqual([]);
+      await expect(page.getByText('1,000 gold', { exact: true })).toBeVisible();
+    }
+  });
+
+  test('a second tap on a friend gives nothing more, however late the answer (#1288)', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.setViewportSize(
+      isMobile ? { width: 320, height: 568 } : { width: 1280, height: 600 },
+    );
+    const spent = spending(page);
+    // The server's wait, and the second tap's: during the answer's wait, and just after a slow one.
+    for (const [server, again] of [
+      [120, 200],
+      [600, 0],
+    ]) {
+      // 190 gold: after one Indigo dye a “more gold” line comes above and slides the list.
+      await signedIn(page, [], [], null, [], { gold: 190, fellowship: threeFriends });
+      await page.route('**/rest/v1/rpc/give_item', async (route) => {
+        await new Promise((later) => setTimeout(later, server));
+        await route.fallback();
+      });
+      await page.goto('/market');
+      const ware = page.getByRole('listitem').filter({ hasText: 'Indigo dye' });
+      await ware.getByRole('button', { name: 'Give to a friend' }).click();
+      await pastFirstMoment(page);
+      const karim = ware.getByRole('button', { name: 'Karim' });
+      await karim.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const at = await boxOf(karim);
+      const spot = [at.x + at.width / 2, at.y + at.height * 0.2] as const;
+      spent.length = 0;
+      await tapAt(page, isMobile, ...spot);
+      if (again) await page.waitForTimeout(again);
+      else await expect(ware.getByText('Indigo dye is on its way to Karim.')).toBeVisible();
+      await tapAt(page, isMobile, ...spot);
+      // No answer is still on its way.
+      await expect(ware.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
+      expect(spent, `answered after ${server} ms`).toHaveLength(1);
+      await expect(page.getByText('130 gold', { exact: true })).toBeVisible();
+      await expect(ware.getByText('Indigo dye is on its way to Karim.')).toBeVisible();
+    }
   });
 
   test('Escape far down the list brings its opener back into sight (#1288)', async ({ page }) => {
