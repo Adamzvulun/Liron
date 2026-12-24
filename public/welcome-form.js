@@ -49,10 +49,25 @@
   // A double or triple click on the button can find the consent box moved under its later clicks. Only then
   // are those ignored: on the box itself, every click counts.
   let onButton = false; // whether the last run of clicks began on the button
+  let tap; // the last click on the button, until something is typed: the next one is then no second tap
   form?.addEventListener('click', (event) => {
     if (onButton && event.detail > 1 && event.target.closest('.check')) event.preventDefault();
     if (event.detail < 2) onButton = Boolean(event.target.closest('button')); // a run keeps its start
+    if (event.detail > 0 && !event.defaultPrevented && event.target.closest('button')) tap = event;
   });
+
+  // A double tap on the button: a refusal moves the page to the wrong field, so the second tap lands on
+  // something else and would take the focus off it. A phone may call both taps single, so it is known
+  // by the clock, as in the app's dialogs (Panel.tsx), and by the place. A key's click has no detail.
+  document.addEventListener('input', () => (tap = undefined), true);
+  for (const type of ['mousedown', 'click']) {
+    const second = (event) => {
+      if (!tap || event.detail < 1 || event.timeStamp - tap.timeStamp >= 400) return;
+      if (Math.hypot(event.clientX - tap.clientX, event.clientY - tap.clientY) < 40)
+        event.preventDefault();
+    };
+    document.addEventListener(type, second, true); // on the document: it may land outside the form
+  }
 
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();

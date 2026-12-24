@@ -104,6 +104,27 @@ test('a level-up closed on the square leaves focus on its title', async ({ page 
   await expect(page.getByRole('heading', { level: 1, name: 'Waymark' })).toBeFocused();
 });
 
+// Each kind of page mounted its own copy of the level-up, so a press begun before the next page
+// drew ended on another button, and nothing was clicked.
+test('a press on Continue held while the square draws still closes the level-up', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await signedIn(page);
+  await page.goto('/signal-tower?run=short');
+  const dialog = await roundThatLevelsUp(page);
+  // The board has finished growing, so the pointer is where the button stays.
+  await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await dialog.getByRole('button', { name: 'Continue' }).hover();
+  await page.mouse.down();
+  await go(page, '/');
+  const title = page.getByRole('heading', { level: 1, name: 'Waymark' });
+  await expect(title).toBeVisible();
+  await page.mouse.up();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(title).toBeFocused();
+});
+
 // A dialog that mounts under the level-up, as Back reaches its page, takes nothing from it.
 for (const [what, path, under, button, state] of [
   ['the wardrobe', '/house#wardrobe', 'Wardrobe', '← Back to the room', null],
