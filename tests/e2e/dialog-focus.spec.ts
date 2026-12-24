@@ -710,22 +710,6 @@ test('the Guidebook opened by key from Settings has the focus on its title', asy
   await expect(title).toBeInViewport();
 });
 
-test('the house’s roof offer takes the focus, and “Not now” gives it back', async ({ page }) => {
-  await signedIn(page);
-  await page.goto('/house');
-  const roof = page.getByRole('button', { name: 'The roof…' });
-  await roof.focus();
-  await page.keyboard.press('Enter');
-  const offer = page.getByRole('group', { name: 'Open the roof' });
-  await expect(offer).toBeFocused();
-  await offer.getByRole('button', { name: 'Not now' }).focus();
-  // Doubled, at once: the second doesn’t ask again.
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Enter');
-  await expect(roof).toBeFocused();
-  await expect(offer).toHaveCount(0);
-});
-
 /**
  * A press, `between`, and the press again; and whether it all came close enough together for the
  * guard: under 500 ms. `presses` counts those `between` makes too.
@@ -942,56 +926,53 @@ for (const [url, step] of [
   });
 }
 
-test('the roof bought by keyboard leaves the focus in it', async ({ page }) => {
-  await page.setViewportSize({ width: 844, height: 390 });
-  await signedIn(page, [], [], null, [], { gems: 20 });
-  await page.goto('/house');
-  await page.getByRole('button', { name: 'The roof…' }).focus();
-  await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Open the roof for 15 gems' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByText('The roof is yours.')).toBeVisible();
-  await expect(page.locator('.room')).toBeFocused();
-  await expect(page.locator('.room')).toBeInViewport({ ratio: 0.5 });
-});
+for (const what of ['a tap elsewhere', 'a key press'] as const)
+  test(`${what} ends a double tap: the next on the first spot arrives`, async ({
+    browser,
+    hasTouch,
+  }) => {
+    test.setTimeout(60_000);
+    await untilQuick(browser, async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await signedIn(page);
+      await page.goto('/signal-tower?open=koch');
+      const back = page.getByRole('button', { name: '← Tower hall' });
+      const box = await back.boundingBox();
+      if (!box) throw new Error('no way back');
+      const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
+      const tap = (x: number, y: number) =>
+        hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+      const between = async () => {
+        await expect(back).toHaveCount(0);
+        if (what === 'a key press') await page.keyboard.press('Tab');
+        else await tap(4, 420);
+      };
+      // A key press is no mouse press, so it isn't counted.
+      const presses = what === 'a key press' ? 2 : 3;
+      if (!(await twice(page, () => tap(...spot), between, presses))) return false;
+      // The hall’s way to the square lies there.
+      await expect(page).toHaveURL(/:\d+\/$/);
+      return true;
+    });
+  });
 
-// A phone on its side (#1367 play): the focus on the new room scrolled its line off the screen.
-test('the roof bought by touch leaves its line on the screen', async ({ page, hasTouch }) => {
-  await page.setViewportSize({ width: 844, height: 390 });
-  await signedIn(page, [], [], null, [], { gems: 20 });
-  await page.goto('/house');
-  const press = async (name: string) => {
-    const button = page.getByRole('button', { name });
-    await (hasTouch ? button.tap() : button.click());
-  };
-  await press('The roof…');
-  await press('Open the roof for 15 gems');
-  await expect(page.locator('.room')).toBeFocused();
-  await expect(page.getByText('The roof is yours.')).toBeInViewport();
-});
-
-test('a tap elsewhere ends a double tap: the next on the first spot arrives', async ({
+// The house makes room for its card, and takes it back as a tap elsewhere closes it (#1029).
+test('a double tap that closes the house’s card presses nothing that moved under it', async ({
   browser,
   hasTouch,
 }) => {
   test.setTimeout(60_000);
   await untilQuick(browser, async (page) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await signedIn(page);
-    await page.goto('/signal-tower?open=koch');
-    const back = page.getByRole('button', { name: '← Tower hall' });
-    const box = await back.boundingBox();
-    if (!box) throw new Error('no way back');
-    const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
-    const tap = (x: number, y: number) =>
-      hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
-    const elsewhere = async () => {
-      await expect(back).toHaveCount(0);
-      await tap(4, 420);
-    };
-    if (!(await twice(page, () => tap(...spot), elsewhere, 3))) return false;
-    // The hall’s way to the square lies there.
-    await expect(page).toHaveURL(/:\d+\/$/);
+    await signedIn(page, [], [], null, [], { guideSeen: [] });
+    await page.goto('/house');
+    const card = page.locator('.first-visit');
+    await expect(card).toBeVisible();
+    // With the card up this is by “The roof…”; with it gone, the way back is here.
+    const spot = [80, 60] as const;
+    const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+    if (!(await twice(page, press, () => expect(card).toHaveCount(0)))) return false;
+    await expect(page).toHaveURL(/\/house$/);
     return true;
   });
 });

@@ -34,8 +34,9 @@ if (typeof document !== 'undefined') {
     'keydown',
     (e) => {
       lastKey = e.key;
-      // What a key closes wasn't closed by a tap.
-      lastTap = null;
+      // What a key closes wasn't closed by a tap. And a press by key ends a double tap, as a tap
+      // elsewhere does. Its keydown says so, not its click: a script's click looks the same.
+      lastTap = closedBy = null;
     },
     true,
   );

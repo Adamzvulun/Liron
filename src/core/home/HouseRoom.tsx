@@ -9,8 +9,6 @@ import { RoofOffer } from './RoofOffer.tsx';
 import { Room } from './Room.tsx';
 import { isPanel, TITLES, usePanels, type Panel } from './usePanels.ts';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
-import { moveFocus } from '../ui/screenFocus.ts';
-import { guardPage } from '../player/useDialogFocus.ts';
 import { useRoof, useTold } from './useRoof.ts';
 
 /**
@@ -60,21 +58,6 @@ export function HouseRoom({
   const [guests, move] = useCompany(live, company);
   const climbs = useRoof(onLoad, onOpenRoof);
   const { where, roof, setRoof, asking, setAsking, opening } = climbs;
-  // The roof’s offer takes the place of its button, and the focus goes with it and back.
-  const asked = useRef(asking);
-  const bought = useRef(false);
-  useEffect(() => {
-    if (asked.current === asking) return;
-    asked.current = asking;
-    if (asking) moveFocus(document.querySelector('.room-cozy__ask'));
-    else if (document.activeElement === document.body) {
-      const button = document.querySelector('[data-roof]');
-      if (button) moveFocus(button);
-      else bought.current = true;
-      // “Not now” held or doubled doesn’t ask again.
-      guardPage();
-    }
-  }, [asking]);
   // Counts saves of rooms with samples, to read them back.
   const [saves, setSaves] = useState(0);
   const [held, setHeld] = useState<string[] | null>(null);
@@ -124,17 +107,6 @@ export function HouseRoom({
   const other = where === 'roof' ? layout : roofOpen ? roof : null;
 
   const [told] = useTold([cozier, climbs.said].filter(Boolean).join(' '), decorating || !shown);
-  // Bought, the offer’s button is gone: the focus goes to the new room. Only once the line about it
-  // is in: a focused room would hold the page where it is while the line pushes in under it.
-  useEffect(() => {
-    if (!bought.current || !told) return;
-    bought.current = false;
-    const room = document.querySelector<HTMLElement>('.room');
-    if (document.activeElement !== document.body || !room) return;
-    room.focus({ preventScroll: true });
-    // Only a keyboard player is taken to it: a finger’s or a mouse’s screen stays still.
-    if (room.matches(':focus-visible')) room.scrollIntoView({ block: 'nearest' });
-  }, [told]);
 
   const climb = (to: RoomId) => {
     climbs.climb(to);
