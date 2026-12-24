@@ -1,6 +1,7 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, expectCrash, test } from './fixtures.ts';
-import { FAKE_SUPABASE_URL, signedIn, type SaveSessionArgs } from './fake-supabase.ts';
+import { FAKE_SUPABASE_URL, pathWord, signedIn, type SaveSessionArgs } from './fake-supabase.ts';
+import { tipId } from '../../src/subjects/arabic/chat/innChat.ts';
 
 // A round that didn't reach the database is kept only while the page is open: none of the
 // "Reload" buttons drops it without saying so first (#1224).
@@ -200,6 +201,59 @@ test('at 320 px with 200% text, the warning and both buttons are reachable', asy
       await page.screenshot({ path: `${process.env.SHOT}-${where.path.slice(1, 4)}.png` });
     await page.unrouteAll();
   }
+});
+
+test('on the square at 320 px with 200% text, a warning for two halls leaves the dock and Reload in reach', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const tip = { said: 'نعم أريد قهوة', better: 'آه بدّي قهوة', why: 'Formal.' };
+  const id = tipId(tip.better);
+  const chat = { name: 'Adam', told: {}, chats: 1, tips: [{ ...tip, id }] };
+  const state = { ...MORSE, lesson: 8, done: true, guest: true, ranks: ['guest'], chat };
+  await signedIn(page, [], [], state, [pathWord(2, 'قهوة', 'coffee')]);
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/review_cards*`, (route) =>
+    route.fulfill({ json: [{ item_id: id, due: '2026-01-01T00:00:00Z' }] }),
+  );
+  await playRound(page, fail);
+  // The Tower's state gets through, its round doesn't: the square can't read it from memory.
+  await go(page, '/');
+  await go(page, '/signal-tower');
+  await page.getByRole('button', { name: /^Your rank:/ }).click();
+  const saved = page.waitForResponse(rpc('save_subject_state'));
+  await page.getByRole('button', { name: '18', exact: true }).click();
+  await (await saved).finished();
+  // The Caravanserai: a phrase of the Coach's, which saves no state.
+  await go(page, '/caravanserai?open=chat');
+  await page.getByRole('button', { name: 'The Coach’s phrases · 1' }).click();
+  await page.getByRole('button', { name: 'Show' }).click();
+  const sent = page.waitForRequest(rpc('save_session'));
+  await page.getByRole('button', { name: 'I had it' }).click();
+  await sent;
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/subject_progress*`, (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  );
+  await go(page, '/');
+  const unread = page.getByText('Your records couldn’t be read. Check your connection.');
+  await expect(unread).toBeVisible();
+  // Twice the city's own 112.5%.
+  await page.addStyleTag({ content: ':root { font-size: 225% !important; }' });
+  await reload(page).click();
+  await expect(page.getByText(/in the Signal Tower and one in the Caravanserai/)).toBeVisible();
+  const dock = page.locator('.city__dockitem');
+  for (const button of [
+    reload(page),
+    dock.filter({ hasText: /Signal/ }),
+    dock.filter({ hasText: /Caravan/ }),
+  ]) {
+    // Looked at first: a trial click would scroll a hidden box to reach it.
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await button.click({ trial: true });
+  }
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-square.png` });
+  // The words scrolled off above come back from the keyboard.
+  await reload(page).press('Home');
+  await expect(unread).toBeInViewport({ ratio: 1 });
 });
 
 test('“Reload anyway” works from the keyboard at once', async ({ page }) => {
