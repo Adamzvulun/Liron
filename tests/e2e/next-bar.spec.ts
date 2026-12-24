@@ -1197,17 +1197,21 @@ async function unsavedOnTheSquare(page: Page) {
   await expect(page.locator('.square-next')).toContainText('a reload would lose it');
 }
 
-test('at three low sizes the unsaved warning covers no sign', async ({ page }) => {
-  test.skip(onPhone(), 'the sizes are set here; one run is enough');
-  await page.setViewportSize({ width: 740, height: 300 });
-  await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
-  await unsavedOnTheSquare(page);
-  // The longest the warning gets: a round unsaved in each hall (reload-unsaved.spec.ts).
+/** The longest the warning gets: a round unsaved in each hall (reload-unsaved.spec.ts). */
+async function bothHallsUnsaved(page: Page) {
   await page.locator('.square-next__unsaved').evaluate((el) => {
     const one = 'a lesson in the Signal Tower';
     if (!el.textContent.includes(one)) throw new Error(`no hall in: ${el.textContent}`);
     el.textContent = el.textContent.replace(one, `${one} and one in the Caravanserai`);
   });
+}
+
+test('at three low sizes the unsaved warning covers no sign', async ({ page }) => {
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  await page.setViewportSize({ width: 740, height: 300 });
+  await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
+  await unsavedOnTheSquare(page);
+  await bothHallsUnsaved(page);
   for (const [width, height] of [
     [740, 300],
     [667, 320],
@@ -1251,6 +1255,7 @@ test('in a low window the unsaved warning leaves Reload its own room, at large t
   await page.setViewportSize({ width: 800, height: 560 });
   await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
   await unsavedOnTheSquare(page);
+  await bothHallsUnsaved(page);
   const cdp = await page.context().newCDPSession(page);
   const reload = page.locator('.square-next').getByRole('button', { name: 'Reload' });
   for (const size of [16, 32]) {
@@ -1258,6 +1263,8 @@ test('in a low window the unsaved warning leaves Reload its own room, at large t
     for (const [width, height] of [
       [800, 560],
       [640, 520],
+      [540, 520],
+      [501, 501],
     ] as const) {
       await page.setViewportSize({ width, height });
       await page.evaluate(
@@ -1276,6 +1283,9 @@ test('in a low window the unsaved warning leaves Reload its own room, at large t
         b.y + b.height - a.y,
       );
       expect.soft(shared, `px Reload shares with the quests button, ${at}`).toBeLessThanOrEqual(0);
+      const board = await box(page.locator('.square-next'));
+      const past = a.x + a.width - (board.x + board.width);
+      expect.soft(past, `px of Reload past the board’s edge, ${at}`).toBeLessThanOrEqual(0);
       await reload.click({ trial: true, timeout: 3000 });
     }
   }

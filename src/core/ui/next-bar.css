@@ -189,8 +189,8 @@
   height: 1rem;
 }
 
-/* Off an upright phone, the warning about unsaved work stands beside the buttons, not above them,
-   and in place of the line over it: the signs and your figure stay in sight (#1012, #1296). */
+/* Off an upright phone, the warning about unsaved work stands beside the buttons where there is
+   room, not above them, and in place of the line over it: the signs and your figure stay in sight (#1012, #1296). */
 .city:not(.city--pan)
   .square-next:has(.square-next__unsaved)
   :is(.hall-next__words, .square-next__room, .square-quests--none) {
@@ -200,11 +200,24 @@
 .city:not(.city--pan) .square-next__again:has(.square-next__unsaved) {
   display: flex;
   flex: 1 1 10rem;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
   font-size: var(--text-sm);
   line-height: 1.2;
+}
+
+/* Narrow with large text, Reload goes under the words, and they take the row’s width. */
+.city:not(.city--pan) .square-next__unsaved {
+  flex: 1 1 7em;
+}
+
+/* A computer has the room to say it in body text: it warns of losing work. */
+@media (min-height: 601px) {
+  .city:not(.city--pan) .square-next__again:has(.square-next__unsaved) {
+    font-size: var(--text-md);
+  }
 }
 
 /* The words give way, never the button under its own word. */
