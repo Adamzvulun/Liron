@@ -1,4 +1,5 @@
 import type { AnchorHTMLAttributes, MouseEvent, Ref } from 'react';
+import { guardTap } from './player/useDialogFocus.ts';
 import { navigate } from './router.ts';
 
 /** A link that changes screen without reloading; new-tab clicks behave as usual. */
@@ -14,6 +15,8 @@ export function Link({
     }
     e.preventDefault();
     navigate(href);
+    // A double tap’s second presses nothing on the screen it brought (#1194).
+    guardTap();
   };
   return <a {...rest} href={href} onClick={handle} />;
 }

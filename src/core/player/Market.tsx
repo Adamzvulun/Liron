@@ -1,23 +1,41 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { FurniturePicture } from '../home/FurniturePicture.tsx';
+import { WarePicture } from '../home/corner/WarePicture.tsx';
 import type { Look } from '../avatar/looks.ts';
 import type { MarketStall, Ware } from '../progress/store.ts';
 import { Link } from '../Link.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
-import { PlaceWait } from '../ui/PlaceWait.tsx';
+import { LATE_AFTER_MS, PlaceWait } from '../ui/PlaceWait.tsx';
 import { CoinIcon, ShieldIcon } from './icons.tsx';
-import { wareName, wareNote } from './market.ts';
-import { TryOn } from './TryOn.tsx';
-import type { RoomId } from '../home/layout.ts';
+import { READING_HOME, UNREAD_HOME, wareName, wareNote } from './market.ts';
+import { TryOn, type Home } from './TryOn.tsx';
+import { parseLayout, STARTER, type RoomId } from '../home/layout.ts';
 import { GiftOffer, type Giving } from '../fellowship/GiftOffer.tsx';
 import { DyeCloth, WareThing } from './WareThing.tsx';
 import './market.css';
 
+/** A ware for your house: shown in your room. */
+const forHome = (w: Ware) => w.kind === 'furniture' || w.kind === 'style';
+
 /** The ware as a thing: the piece of gear, a dyed cloth, the shield, or the furniture in a room. */
-function WareArt({ ware, look }: { ware: Ware; look: Look }) {
-  if (ware.kind === 'furniture' || ware.kind === 'style')
-    return <FurniturePicture id={ware.id} className="market__room" />;
+function WareArt({
+  ware,
+  look,
+  home,
+  onLost,
+}: {
+  ware: Ware;
+  look: Look;
+  home: Home;
+  onLost: () => void;
+}) {
+  if (forHome(ware))
+    // Waits for your room, so your walls aren't swapped in over the starting ones.
+    return home === undefined ? (
+      <span className="market__room" />
+    ) : (
+      <WarePicture id={ware.id} home={home ?? STARTER} onLost={onLost} className="market__room" />
+    );
   if (ware.kind === 'functional') {
     return (
       <span className="market__shield">
@@ -31,11 +49,7 @@ function WareArt({ ware, look }: { ware: Ware; look: Look }) {
 
 /** The words on a ware’s way to look before buying (#1280). */
 const lookWords = (w: Ware) =>
-  w.kind === 'furniture' || w.kind === 'style'
-    ? 'See it at home'
-    : w.slot === 'pet'
-      ? 'See it with you'
-      : 'Try it on';
+  forHome(w) ? 'See it at home' : w.slot === 'pet' ? 'See it with you' : 'Try it on';
 
 /**
  * The Market's stall (#49): 5 wares a day, bought with gold. The database checks the stock, the
@@ -56,7 +70,7 @@ export function Market({
   /** Reads the stall; resolves false if it couldn't. */
   onLoad: () => Promise<boolean>;
   onBuy: (id: string) => Promise<string | null>;
-  /** Your saved room, for “See it at home” (#1280). */
+  /** Your saved room, for the pictures of what is for your house (#1365). */
   onRoom: (where: RoomId) => Promise<unknown>;
   /** Gifts for friends (task 3.5); absent for a player with no friend. */
   giving?: Giving | null;
@@ -76,6 +90,86 @@ export function Market({
     if (at === document.body || (price?.contains(at) && at?.matches(':disabled')))
       price?.focus({ preventScroll: true });
   }, [said]);
+  // Your walls and floor, read once a stall with something for the house is out.
+  const [home, setHome] = useState<Home>();
+  const [reads, setReads] = useState(0);
+  // Another go at a room that couldn't be read is on its way.
+  const [reading, setReading] = useState(false);
+  const needsHome = !!stall?.wares.some(forHome);
+  useEffect(() => {
+    if (!needsHome) return;
+    let here = true;
+    // A read that never answers counts as one that failed; its answer, if it comes, still counts.
+    const late = setTimeout(() => {
+      console.warn('Your room is taking too long to read.');
+      setHome((h) => h ?? null);
+      setReading(false);
+    }, LATE_AFTER_MS);
+    onRoom('home').then(
+      (raw) => {
+        // Never decorated: the room everyone starts with.
+        if (!here) return;
+        clearTimeout(late);
+        setHome(raw === null ? STARTER : parseLayout(raw));
+        setReading(false);
+      },
+      (error: unknown) => {
+        console.warn('Your room couldn’t be read.', error);
+        if (!here) return;
+        clearTimeout(late);
+        setHome(null);
+        setReading(false);
+      },
+    );
+    return () => {
+      here = false;
+      clearTimeout(late);
+    };
+  }, [onRoom, needsHome, reads]);
+  // Only a room that wasn't read: offline, another read would lose the walls already shown.
+  const reread = () => {
+    if (home !== null) return;
+    setReading(true);
+    setReads((n) => n + 1);
+  };
+  // A picture on the board that couldn't load; each go draws them all anew.
+  const [lost, setLost] = useState(false);
+  const [drawn, setDrawn] = useState(0);
+  // What the line over the wares says about your house’s pictures; nothing when all is well.
+  const says =
+    !needsHome || !(lost || home === null)
+      ? ''
+      : lost
+        ? 'The pictures for your house couldn’t be loaded. Check your connection.'
+        : reading
+          ? READING_HOME
+          : UNREAD_HOME;
+  const lineWas = useRef('');
+  const pressedAgain = useRef(false);
+  const firstHome = stall?.wares.find(forHome)?.id;
+  // As the line comes, changes its words or goes, the wares move. Before the next press is heard
+  // (a layout effect), so also at a press that changes them.
+  useLayoutEffect(() => {
+    const was = lineWas.current;
+    lineWas.current = says;
+    if (was === says) return;
+    // A second tap right after isn’t a buy (#1305).
+    moved.current = performance.now();
+    // Still there: the focus stays on its button.
+    if (says) return;
+    // The keyboard was on the line's button: it goes to the first ware for the house.
+    if (pressedAgain.current && document.activeElement === document.body)
+      wares.current
+        ?.querySelector<HTMLElement>(`[data-price="${firstHome}"]`)
+        ?.focus({ preventScroll: true });
+    pressedAgain.current = false;
+  }, [says, firstHome]);
+  const redraw = () => {
+    pressedAgain.current = true;
+    setLost(false);
+    setDrawn((n) => n + 1);
+    reread();
+  };
   const load = useCallback(() => void onLoad().then((ok) => setFailed(!ok)), [onLoad]);
   const retry = () => {
     setFailed(false);
@@ -120,6 +214,19 @@ export function Market({
         }
       >
         <p className="panel__note">Five wares a day. Gold only, earned by learning.</p>
+        {/* In the page before it has words, so they are said as they come. */}
+        {needsHome && (
+          <p className="market__lost" role="status">
+            {says ? (
+              <>
+                {says}{' '}
+                <Button kind="plain" onClick={redraw}>
+                  Try again
+                </Button>
+              </>
+            ) : null}
+          </p>
+        )}
         <ul
           className="market__wares"
           ref={wares}
@@ -140,7 +247,13 @@ export function Market({
             const affordable = gold !== null ? gold >= w.price : w.affordable;
             return (
               <li key={w.id} className="market__ware">
-                <WareArt ware={w} look={look} />
+                <WareArt
+                  key={drawn}
+                  ware={w}
+                  look={look}
+                  home={home}
+                  onLost={() => setLost(true)}
+                />
                 <div className="market__words">
                   <span className="market__name">{wareName(w)}</span>
                   <span className="panel__note">{wareNote(w)}</span>
@@ -185,13 +298,11 @@ export function Market({
                       {lookWords(w)}
                     </Button>
                   )}
-                  {said?.id === w.id &&
-                    said.ok &&
-                    (w.kind === 'furniture' || w.kind === 'style') && (
-                      <Link className="market__try" href="/house">
-                        Place it in your room
-                      </Link>
-                    )}
+                  {said?.id === w.id && said.ok && forHome(w) && (
+                    <Link className="market__try" href="/house">
+                      Place it in your room
+                    </Link>
+                  )}
                   {said?.id === w.id && said.ok && (w.kind === 'gear' || w.kind === 'color') && (
                     <Link className="market__try" href="/house#wardrobe">
                       Try it on at your house
@@ -216,7 +327,14 @@ export function Market({
       </Panel>
       {/* Beside the board, not in it: it is a container, which can hold a fixed child inside. */}
       {trying && (
-        <TryOn ware={trying} look={look} onRoom={onRoom} onClose={() => setTrying(null)} />
+        <TryOn
+          ware={trying}
+          look={look}
+          home={home}
+          reading={reading}
+          onReread={reread}
+          onClose={() => setTrying(null)}
+        />
       )}
     </>
   );

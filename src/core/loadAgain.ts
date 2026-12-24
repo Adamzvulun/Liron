@@ -1,6 +1,7 @@
 // Some browsers (Chrome before about 159) keep a failed import() for the life of the page, so the
 // next try asks for the same built file under a new address, taken from their error.
-// shortcut: Safari's error names no file, so there it waits for the next page load.
+// shortcut: the file’s own imports are not asked for again. And Safari’s error names no file, so if
+// it remembers a failed one too (not measured), there it waits for the next page load.
 
 /** A file loaded by `import()` that can be asked for again after it failed (#1311). */
 export function loadAgain<T>(load: () => Promise<T>): () => Promise<T> {
