@@ -1,3 +1,4 @@
+import { FitWord } from '../ArabicText.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { PartnerError, type CoachTip, type InnTurn } from '../../../core/partner.ts';
@@ -432,7 +433,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
               {t.who === 'them' ? (
                 <button type="button" onClick={() => toggle(i)} aria-pressed={shown.has(i)}>
                   <span lang="ar" dir="rtl">
-                    {t.text}
+                    <FitWord>{t.text}</FitWord>
                   </span>
                   {shown.has(i) && (
                     <span lang="he" dir="rtl" className="arabic__bubble-he">
@@ -443,7 +444,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
                 </button>
               ) : (
                 <span lang="ar" dir="rtl">
-                  {t.text}
+                  <FitWord>{t.text}</FitWord>
                 </span>
               )}
               {t.who === 'them' && voiceOn && !hidesVoice(s.turns, i, progress.chat.name) && (
@@ -467,10 +468,10 @@ export function InnChat({ api }: { api: SubjectApi }) {
                     {coach.map((t) => (
                       <li key={t.said}>
                         <span className="arabic__coach-said" lang="ar" dir="rtl">
-                          {t.said}
+                          <FitWord>{t.said}</FitWord>
                         </span>
                         <span className="arabic__coach-better" lang="ar" dir="rtl">
-                          {t.better}
+                          <FitWord>{t.better}</FitWord>
                         </span>
                         <span className="arabic__bubble-he" lang="he" dir="rtl">
                           {lineInHebrew(t.better)}

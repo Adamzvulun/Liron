@@ -479,6 +479,21 @@ test.describe('Sit and talk at the inn (E17)', () => {
     const hear = (page: import('@playwright/test').Page) =>
       page.getByRole('button', { name: /^Hear it, said by Salim the carter/ });
 
+    test('the “…” while the voice loads starts where “Hear it” did (#1217)', async ({ page }) => {
+      await sit(page, true, { body: wav, contentType: 'audio/wav' });
+      await page.route('**/api/voice', () => new Promise(() => {}));
+      const starts = () =>
+        hear(page).evaluate((b) => {
+          const words = document.createRange();
+          words.selectNodeContents(b);
+          return words.getBoundingClientRect().x - b.getBoundingClientRect().x;
+        });
+      await hear(page).click();
+      await expect(hear(page)).toHaveText('…');
+      // A narrower button than “Hear it”: the dots stay near its start, not at its far end.
+      expect(await starts()).toBeLessThan(20);
+    });
+
     test('on a later line only, fetched once and replayed from memory', async ({ page }) => {
       const voices = await sit(page, true, { body: wav, contentType: 'audio/wav' });
       await expect(hear(page)).toHaveCount(1); // not on the greeting
