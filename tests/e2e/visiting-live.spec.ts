@@ -720,6 +720,8 @@ test.describe('in the front half of the corner room (#1026)', () => {
     await expect(stage).toHaveAttribute('data-host', /^still:\d+,\d+$/);
     await expect(friend(guest, 'corner', 'Basma')).toBeVisible();
     await expect(guest.getByText('Basma is home.')).toBeHidden();
+    // The window didn’t move when the house grew (#1294), so neither does a host under it.
+    await expect(stage).toHaveAttribute('data-host', 'still:6,0');
     const at = (await stage.getAttribute('data-host')) ?? '';
     const [col = 0, row = 0] = at.replace('still:', '').split(',').map(Number);
     // The corner room is wider than a phone: walk up close first.

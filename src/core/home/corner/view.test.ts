@@ -85,6 +85,16 @@ describe('a view that never shows past its picture (#1027)', () => {
     expect(y + h).toBe(ROOF[1] + ROOF[3]);
   });
 
+  it('steps back less where tall buttons would cover the front of the floor (#1294)', () => {
+    const covered = { top: 170, bottom: 300, fill: true, floorEnd: ROOF[1] + ROOF[3] - 450 };
+    // 450 of the picture under the floor, on 300 px of a 667 px screen: 450 × 667 / 300.
+    expect(viewBoxFor([0, 0], 375, 667, ROOF, covered)[3]).toBeCloseTo(1000.5);
+    expect(viewBoxFor([0, 0], 375, 667, ROOF, { ...covered, bottom: 150 })[3]).toBe(1250);
+    // Never nearer than the view of old; and the house's view passes the bottom instead.
+    expect(viewBoxFor([0, 0], 375, 667, ROOF, { ...covered, bottom: 450 })[3]).toBe(VIEW_HEIGHT);
+    expect(viewBoxFor([0, 0], 375, 667, ROOF, { ...covered, fill: false })[3]).toBe(1250);
+  });
+
   it('shows less of the height only where the screen is wider than the picture', () => {
     expect(viewBoxFor([0, 0], 1280, 800, ROOF, { fill: true })[3]).toBe(1250);
     expect(viewBoxFor([0, 0], 3000, 1000, ROOF, { fill: true })[3]).toBe(800);

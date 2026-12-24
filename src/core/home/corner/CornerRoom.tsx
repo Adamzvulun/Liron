@@ -242,7 +242,11 @@ export function CornerRoom({
     const [fx, fy] = sat ?? [x, y];
     el.setAttribute(
       'viewBox',
-      viewBoxFor([fx, fy - 100], width, height, box, { ...covered, fill: place.fill }).join(' '),
+      viewBoxFor([fx, fy - 100], width, height, box, {
+        ...covered,
+        fill: place.fill,
+        floorEnd: floorPoint(grid.cols, grid.rows)[1],
+      }).join(' '),
     );
     el.toggleAttribute('data-walking', p.moving);
     figure.current?.setAttribute(
