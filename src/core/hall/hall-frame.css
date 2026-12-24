@@ -612,6 +612,11 @@ button.hall-sign:active {
   top: calc(50% - var(--stage) / var(--ratio) / 2 + var(--shift));
 }
 
+/* What a hall lays on the picture moves with it, shelf or not; a sign has its own place. */
+.hall-frame--phone .hall-room .hall-spot:not(.hall-sign) {
+  top: calc(50cqh + (var(--y) - 0.5) * var(--stage) / var(--ratio) + var(--shift, 0px));
+}
+
 .hall-you {
   position: absolute;
   left: calc(50cqw + (var(--x) - 0.5) * var(--stage));
@@ -765,10 +770,6 @@ button.hall-sign:active {
 .hall-frame--shelf .hall-room > .place-picture img {
   top: calc(50% - var(--stage) / var(--ratio) / 2 + var(--shift));
   mask-image: none;
-}
-
-.hall-frame--shelf .hall-room .hall-spot {
-  top: calc(50cqh + (var(--y) - 0.5) * var(--stage) / var(--ratio) + var(--shift, 0px));
 }
 
 .hall-shelf {

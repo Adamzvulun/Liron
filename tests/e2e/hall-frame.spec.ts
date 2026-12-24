@@ -164,28 +164,39 @@ for (const [width, height] of [
   [412, 640],
   [2560, 1080],
   [640, 360],
+  // Low and wide phones, where the picture is shifted up, and the shelf, which shifts it too.
+  [412, 560],
+  [430, 570],
+  [320, 568],
 ] as const) {
   test(`a cut-out lands on its point of the picture at ${width} × ${height}`, async ({ page }) => {
-    await open(page, width, height);
-    const off = await page.evaluate(() => {
-      const picture = document.querySelector('.place-picture img') as HTMLImageElement;
-      const img = picture.getBoundingClientRect();
-      return [...document.querySelectorAll<HTMLElement>('.cut-out')].map((c) => {
-        const box = c.getBoundingClientRect();
-        const style = getComputedStyle(c);
-        const tall = innerHeight >= innerWidth;
-        const x = Number(style.getPropertyValue(tall ? '--tfx' : '--fx'));
-        const y = Number(style.getPropertyValue(tall ? '--tfy' : '--fy'));
-        const size = Number(style.getPropertyValue(tall ? '--t' : '--w'));
-        return Math.max(
-          Math.abs(box.left + box.width / 2 - img.left - x * img.width),
-          Math.abs(box.top + box.height / 2 - img.top - y * img.height),
-          Math.abs(box.width - size * img.width),
-        );
+    // The ground floor's lamps, the lamp room's door, sign and light, the courtyard's milestones.
+    for (const [room, count] of [
+      ['ground', 9],
+      ['lamp', 3],
+      ['court', 8],
+    ] as const) {
+      await open(page, width, height, `room=${room}`);
+      const off = await page.evaluate(() => {
+        const picture = document.querySelector('.place-picture img') as HTMLImageElement;
+        const img = picture.getBoundingClientRect();
+        return [...document.querySelectorAll<HTMLElement>('.cut-out')].map((c) => {
+          const box = c.getBoundingClientRect();
+          const style = getComputedStyle(c);
+          const tall = innerHeight >= innerWidth;
+          const x = Number(style.getPropertyValue(tall ? '--tfx' : '--fx'));
+          const y = Number(style.getPropertyValue(tall ? '--tfy' : '--fy'));
+          const size = Number(style.getPropertyValue(tall ? '--t' : '--w'));
+          return Math.max(
+            Math.abs(box.left + box.width / 2 - img.left - x * img.width),
+            Math.abs(box.top + box.height / 2 - img.top - y * img.height),
+            Math.abs(box.width - size * img.width),
+          );
+        });
       });
-    });
-    expect(off.length).toBe(9);
-    expect(Math.max(...off)).toBeLessThan(1);
+      expect(off.length, room).toBe(count);
+      expect(Math.max(...off), room).toBeLessThan(1);
+    }
   });
 }
 
