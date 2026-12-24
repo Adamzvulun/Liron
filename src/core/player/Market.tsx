@@ -52,6 +52,8 @@ export function Market({
   const [said, setSaid] = useState<{ id: string; text: string; ok: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
   const wares = useRef<HTMLUListElement>(null);
+  // When a press last opened or closed a friends list.
+  const moved = useRef(-Infinity);
   // Once bought, the Buy button goes or turns off: the keyboard stays on its ware.
   useLayoutEffect(() => {
     if (!said?.ok) return;
@@ -101,7 +103,17 @@ export function Market({
       }
     >
       <p className="panel__note">Five wares a day. Gold only, earned by learning.</p>
-      <ul className="market__wares" ref={wares}>
+      <ul
+        className="market__wares"
+        ref={wares}
+        // For its first moment no tap or click lands: the second of a double tap would press
+        // whatever came under the finger, even a Buy as the page got shorter. Keys work at once.
+        onClickCapture={(e) => {
+          if (e.detail === 0 || e.timeStamp - moved.current >= 400) return;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+      >
         {stall.wares.map((w) => {
           // The purse shown is the newest; the stall's flag may be from before it moved.
           const affordable = gold !== null ? gold >= w.price : w.affordable;
@@ -144,6 +156,7 @@ export function Market({
                     price={w.price}
                     affordable={affordable}
                     giving={giving}
+                    onMoved={(at) => (moved.current = at)}
                   />
                 )}
                 {said?.id === w.id && said.ok && (w.kind === 'furniture' || w.kind === 'style') && (

@@ -473,7 +473,7 @@ test.describe('the Market (#49)', () => {
     );
     await signedIn(page, [], [], null, [], { gold: 500, fellowship: threeFriends });
     const spent = spending(page);
-    // The middle, and the very bottom edge, where a friend stands once the list is open.
+    // The middle, and the very bottom edge, which the open list's next line comes under.
     for (const down of [0.5, 0.95]) {
       await page.goto('/market');
       const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
@@ -505,6 +505,8 @@ test.describe('the Market (#49)', () => {
         const open = ware.getByRole('button', { name: 'Give to a friend' });
         await open.scrollIntoViewIfNeeded();
         const was = await boxOf(open);
+        // The first moment of the list just closed holds for the whole board.
+        await pastFirstMoment(page);
         await open.click();
         await pastFirstMoment(page);
         const cancel = ware.getByRole('button', { name: 'Cancel', exact: true });
@@ -521,6 +523,56 @@ test.describe('the Market (#49)', () => {
         expect(spent).toEqual([]);
       }
     }
+  });
+
+  test('a friend can’t be pressed in the list’s first moment (#1288)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
+    const spent = spending(page);
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    await ware.getByRole('button', { name: 'Give to a friend' }).click();
+    await ware.getByRole('button', { name: 'Basma' }).click();
+    await expect(ware.getByRole('button', { name: 'Basma' })).toBeEnabled();
+    expect(spent).toEqual([]);
+  });
+
+  test('a double press on “Cancel” at the page’s end buys nothing (#1288)', async ({
+    page,
+    isMobile,
+  }) => {
+    // Closing shortens the page: what is above comes down under the finger.
+    await page.setViewportSize(
+      isMobile ? { width: 320, height: 568 } : { width: 1280, height: 600 },
+    );
+    await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
+    const spent = spending(page);
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Chair' });
+    const open = ware.getByRole('button', { name: 'Give to a friend' });
+    await expect(open).toBeVisible();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await open.click();
+    await pastFirstMoment(page);
+    await page.evaluate(() => scrollBy(0, 50));
+    const at = await boxOf(ware.getByRole('button', { name: 'Cancel', exact: true }));
+    await page.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(ware.getByRole('group')).toHaveCount(0);
+    expect(spent).toEqual([]);
+  });
+
+  test('Escape far down the list brings its opener back into sight (#1288)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 500 });
+    await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    const open = ware.getByRole('button', { name: 'Give to a friend' });
+    await open.focus();
+    await page.keyboard.press('Enter');
+    await expect(ware.getByRole('group')).toBeFocused();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await page.keyboard.press('Escape');
+    await expect(open).toBeFocused();
+    await expect(open).toBeInViewport({ ratio: 1 });
   });
 
   test('while a gift is on its way, the list stays open (#1288)', async ({ page }) => {

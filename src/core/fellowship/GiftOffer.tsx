@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/Button.tsx';
 import { giftProblem } from './together.ts';
 import './together.css';
@@ -17,19 +17,21 @@ export function GiftOffer({
   price,
   affordable,
   giving,
+  onMoved,
 }: {
   item: string;
   name: string;
   price: number;
   affordable: boolean;
   giving: Giving;
+  /** A list opened or closed, moving things under the finger: by a press at `at`, not by a key. */
+  onMoved: (at: number) => void;
 }) {
   // null until first opened.
   const [open, setOpen] = useState<boolean | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  // Opening and closing move buttons under the finger.
-  const changed = useRef(-Infinity);
+  const byPointer = useRef(false);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [given, setGiven] = useState<string[]>([]);
@@ -37,20 +39,17 @@ export function GiftOffer({
   // The list takes the keyboard, keeps it when a picked friend's button goes off, and gives it back.
   // Never onto a friend: one more Enter there would spend the gold.
   useEffect(() => {
-    // Never scrolls: that would slide another button under the pointer.
-    if (open === false) opener.current?.focus({ preventScroll: true });
+    // After a press it never scrolls: that would slide another button under the pointer. After a
+    // key the page follows the focus.
+    if (open === false) opener.current?.focus({ preventScroll: byPointer.current });
     const at = document.activeElement;
     if (open && (at === document.body || (list.current?.contains(at) && at?.matches(':disabled'))))
       list.current?.focus({ preventScroll: true });
   }, [open, given]);
 
-  // A tap or click in the first moment does nothing: the second of a double tap (as Panel's
-  // `settle`). Keys work at once.
-  const settled = (e: MouseEvent) => e.detail === 0 || e.timeStamp - changed.current >= 400;
-  const toggle = (e: MouseEvent, to: boolean) => {
-    if (!settled(e)) return;
-    // A key press moves nothing under a finger.
-    changed.current = e.detail === 0 ? -Infinity : e.timeStamp;
+  const toggle = (e: { detail: number; timeStamp: number }, to: boolean) => {
+    byPointer.current = e.detail > 0;
+    onMoved(e.detail > 0 ? e.timeStamp : -Infinity);
     setOpen(to);
   };
 
@@ -84,7 +83,9 @@ export function GiftOffer({
           aria-label={`Give ${name} to a friend`}
           // So a click on its words keeps focus in here, where Escape is heard.
           tabIndex={-1}
-          onKeyDown={(e) => e.key === 'Escape' && !busy && setOpen(false)}
+          onKeyDown={(e) =>
+            e.key === 'Escape' && !busy && toggle({ detail: 0, timeStamp: e.timeStamp }, false)
+          }
         >
           {/* First, where the opener stood, so a second press lands on nothing that spends. Waits
               while a gift is on its way: closing must not look like calling it back. */}
@@ -98,7 +99,7 @@ export function GiftOffer({
               kind="plain"
               disabled={given.includes(f.id)}
               busy={busy}
-              onClick={(e) => settled(e) && give(f)}
+              onClick={() => give(f)}
             >
               {f.name}
             </Button>
