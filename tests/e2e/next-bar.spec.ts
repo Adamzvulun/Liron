@@ -1294,7 +1294,7 @@ test('in a low window the unsaved warning leaves Reload its own room, at large t
   }
 });
 
-// The last eight are sideways, where the bar was 612 px wide in a narrower window.
+// From 501x390 on they are sideways, where the bar was 612 px wide in a narrower window.
 for (const [width, height] of [
   [501, 501],
   [540, 520],
@@ -1310,6 +1310,7 @@ for (const [width, height] of [
   [501, 360],
   [500, 390],
   [568, 320],
+  [844, 390],
 ] as const) {
   test(`at ${width}x${height} with 200% text the unsaved warning leaves the halls’ signs clear (#1327)`, async ({
     page,
@@ -1349,7 +1350,11 @@ for (const [width, height] of [
     await expect(words).toHaveRole('group');
     await expect(words).toHaveAccessibleName('Unsaved work');
     // A line at the words’ foot says there is more, and goes at the end.
-    const more = () => words.evaluate((el) => getComputedStyle(el, '::after').opacity);
+    const more = () =>
+      words.evaluate((el) => {
+        const line = getComputedStyle(el, '::after');
+        return line.content === 'none' ? '0' : line.opacity;
+      });
     if (await words.evaluate((el) => el.scrollHeight > el.clientHeight)) {
       // Under 10 px there is nothing to tell (the fade ends 9 px early).
       if (await words.evaluate((el) => el.scrollHeight - el.clientHeight > 9)) {
@@ -1364,10 +1369,14 @@ for (const [width, height] of [
         .poll(() => words.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
         .toBeLessThanOrEqual(1);
       await expect.poll(more).toBe('0');
+    } else {
+      // All of it shows: no line over the last words.
+      await expect.poll(more).toBe('0');
     }
     // At the usual size nothing scrolls.
     await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 } });
     await expect.poll(() => words.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+    await expect.poll(more).toBe('0');
   });
 }
 

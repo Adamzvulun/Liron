@@ -267,8 +267,8 @@
 
   .city:not(.city--pan):not(.city--short) .square-next__unsaved {
     grid-area: 1 / 1 / 2 / -1;
-    min-height: 0;
     overflow-y: auto;
+    --more-line: '';
   }
 
   .city:not(.city--pan):not(.city--short) .square-next__again:has(.square-next__unsaved) .btn {
@@ -281,12 +281,14 @@
   }
 }
 
-/* The same sideways, wherever keeping the bar inside the window makes it narrower, so taller: under
-   17rem, which is 19.625em at 200% text. With the 315px floor, this can't match at 16px. */
+/* The same sideways, wherever keeping the bar inside the window makes it narrower, so taller.
+   19.625em is 17rem (19.125em of the browser's text size) plus the 16px margin at 200%. With the
+   315px floor, this can't match at 16px. */
 @media (min-width: 315px) and (max-width: 19.625em) {
   .city.city--short .square-next__unsaved {
     max-height: calc(38vh - 24px);
     overflow-y: auto;
+    --more-line: '';
   }
 }
 
@@ -355,6 +357,12 @@
   animation: quests-more linear !important;
   animation-timeline: scroll() !important;
   animation-range: 0 calc(100% - 9px) !important;
+}
+
+/* The warning’s words have it only where they are a scroll box. Elsewhere scroll() would follow
+   .city, whose picture overflows in a wide window, and lay it over the last words. */
+.city:not(.city--pan) .square-next__unsaved::after {
+  content: var(--more-line, none);
 }
 
 @keyframes quests-more {
