@@ -444,6 +444,17 @@
   }
 }
 
+@container (max-height: 19em) {
+  .corner__more {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
 /* Smaller still, as a short phone held upright at twice the text: it gives way to the buttons
    too. Sideways it has its place in the row. */
 @media (max-aspect-ratio: 1/1) {
