@@ -1,3 +1,4 @@
+import { availableParallelism, cpus } from 'node:os';
 import { defineConfig, devices } from '@playwright/test';
 
 // Two checkouts at work at once each take a port of their own.
@@ -62,7 +63,8 @@ export const PHONE_SPECS = [
   'welcome',
   'wire',
 ];
-const phoneAll = !process.env.CI || process.env.PHONE_ALL === '1';
+const phoneAll = Boolean(1);
+console.log('cpus', cpus().length, 'available', availableParallelism());
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -75,7 +77,7 @@ export default defineConfig({
   retries: 0,
   // CI's runner has 2 CPUs: two workers took about 40% less time than one; three starved the
   // tests that wait in real time (2026-11-18). The @timing tests run alone (ci.yml).
-  workers: process.env.CI ? 2 : undefined,
+  workers: process.env.CI ? 3 : undefined,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
