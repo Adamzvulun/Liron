@@ -101,7 +101,7 @@ describe('the hall’s frame (#1002)', () => {
     expect(html({ next: undefined })).not.toContain('hall-next');
     // The chapter's name is a button with or without a story: a press opens its panel.
     expect(buttons(html())).toContain('Chapter 1');
-    expect(buttons(html({ next: { ...step, story: 'Once.' } }))).toContain('Chapter 1');
+    expect(buttons(html({ next: { ...step, story: () => 'Once.' } }))).toContain('Chapter 1');
   });
 });
 

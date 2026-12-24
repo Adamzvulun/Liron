@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FurniturePicture } from '../home/FurniturePicture.tsx';
 import type { Look } from '../avatar/looks.ts';
 import type { MarketStall, Ware } from '../progress/store.ts';
@@ -51,6 +51,17 @@ export function Market({
   const [buying, setBuying] = useState<string | null>(null);
   const [said, setSaid] = useState<{ id: string; text: string; ok: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
+  const wares = useRef<HTMLUListElement>(null);
+  // When a press last moved the wares, or was ignored.
+  const moved = useRef(-Infinity);
+  // Once bought, the Buy button goes or turns off: the keyboard stays on its ware.
+  useLayoutEffect(() => {
+    if (!said?.ok) return;
+    const price = wares.current?.querySelector<HTMLElement>(`[data-price="${said.id}"]`);
+    const at = document.activeElement;
+    if (at === document.body || (price?.contains(at) && at?.matches(':disabled')))
+      price?.focus({ preventScroll: true });
+  }, [said]);
   const load = useCallback(() => void onLoad().then((ok) => setFailed(!ok)), [onLoad]);
   const retry = () => {
     setFailed(false);
@@ -92,7 +103,19 @@ export function Market({
       }
     >
       <p className="panel__note">Five wares a day. Gold only, earned by learning.</p>
-      <ul className="market__wares">
+      <ul
+        className="market__wares"
+        ref={wares}
+        // For a moment after a press moves the wares no tap or click lands: the second of a double
+        // tap would press whatever came under the finger, even a Buy. Each one ignored starts the
+        // moment again. Keys work at once.
+        onClickCapture={(e) => {
+          if (e.detail === 0 || e.timeStamp - moved.current >= 400) return;
+          moved.current = e.timeStamp;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+      >
         {stall.wares.map((w) => {
           // The purse shown is the newest; the stall's flag may be from before it moved.
           const affordable = gold !== null ? gold >= w.price : w.affordable;
@@ -103,7 +126,7 @@ export function Market({
                 <span className="market__name">{wareName(w)}</span>
                 <span className="panel__note">{wareNote(w)}</span>
               </div>
-              <div className="market__price">
+              <div className="market__price" data-price={w.id} tabIndex={-1}>
                 {w.owned ? (
                   <span className="market__owned">
                     {w.kind === 'functional' ? 'You hold 2' : 'Yours'}
@@ -135,6 +158,7 @@ export function Market({
                     price={w.price}
                     affordable={affordable}
                     giving={giving}
+                    onMoved={(at) => (moved.current = at)}
                   />
                 )}
                 {said?.id === w.id && said.ok && (w.kind === 'furniture' || w.kind === 'style') && (

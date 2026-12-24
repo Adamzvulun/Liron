@@ -129,8 +129,8 @@ describe('save_home refuses what checkLayout refuses (layouts.fixture.ts)', () =
       expect(await as(A, 'select my_home()')).toEqual(layout);
     });
 
-  // The database's floor is already 14 × 10 (#1016) and the browser's 12 × 5 until #1029: these
-  // two are refused by the browser only until then.
+  // The database's floor is already 18 × 13 (#1294) and today's view keeps 12 × 5 until #1029:
+  // these two are refused by the browser only until then.
   const wider = ['off the edge of the floor', 'a chair that walls in the door'];
   for (const { name, layout } of BAD.filter((b) => wider.includes(b.name)))
     it(`saves ${name}, in the bigger house`, async () => {
@@ -170,29 +170,61 @@ describe('save_home refuses what checkLayout refuses (layouts.fixture.ts)', () =
   });
 });
 
-describe('the bigger house (#1016, ADR 0069)', () => {
+describe('the larger house and roof (#1016, #1294, ADR 0069)', () => {
   const pieceAt = (id: string, at: [number, number]) => ({
     ...STARTER,
     pieces: [...STARTER.pieces, { id, at, facing: 'left' }],
   });
-
-  it('saves a piece in the far square', async () => {
-    const layout = pieceAt('home-chair', [13, 9]);
-    await save(A, layout);
-    expect(await as(A, 'select my_home()')).toEqual(layout);
+  const onRoof = (id: string, at: [number, number]) => ({
+    ...ROOF_STARTER,
+    pieces: [{ id, at, facing: 'left' }],
   });
+  const openRoof = async () => {
+    await db.query('update wallets set gems = $2 where user_id = $1', [A, ROOF_PRICE]);
+    await as(A, 'select open_roof()');
+  };
+  const PLACES = [
+    ['home', pieceAt, STARTER, 'select my_home()'],
+    ['roof', onRoof, ROOF_STARTER, "select my_home('roof')"],
+  ] as const;
 
-  it('refuses a piece past either edge, and saves nothing', async () => {
-    for (const at of [
-      [14, 0],
-      [0, 10],
-    ] as [number, number][])
-      expect(await refusal(A, pieceAt('home-chair', at))).toEqual({
-        why: 'off-floor',
-        id: 'home-chair',
-      });
-    expect(await as(A, 'select my_home()')).toEqual(STARTER);
-  });
+  // The two pieces more than a square big that the edges need, past what the fixture owns.
+  beforeEach(() =>
+    db.query(
+      `insert into owned_items (user_id, item_id, source)
+       values ($1, 'home-bench', 'market'), ($1, 'home-table', 'market')
+       on conflict do nothing`,
+      [A],
+    ),
+  );
+
+  for (const [room, furnish, empty, read] of PLACES) {
+    it(`saves a piece in the far square of the ${room}, and one two squares big`, async () => {
+      if (room === 'roof') await openRoof();
+      // A bench is 3 × 1 and a table 2 × 2: each ends on the last square of an edge.
+      for (const layout of [
+        furnish('home-chair', [17, 12]),
+        furnish('home-bench', [15, 12]),
+        furnish('home-table', [16, 11]),
+      ]) {
+        await expect(save(A, layout, room).then(() => 'saved')).resolves.toBe('saved');
+        expect(await as(A, read)).toEqual(layout);
+      }
+    });
+
+    it(`refuses a piece past either edge of the ${room}, and saves nothing`, async () => {
+      if (room === 'roof') await openRoof();
+      for (const [id, at] of [
+        ['home-chair', [18, 0]],
+        ['home-chair', [0, 13]],
+        ['home-bench', [16, 12]],
+        ['home-table', [17, 11]],
+        ['home-table', [16, 12]],
+      ] as [string, [number, number]][])
+        expect(await refusal(A, furnish(id, at), room)).toEqual({ why: 'off-floor', id });
+      expect(await as(A, read)).toEqual(empty);
+    });
+  }
 
   it('still refuses a way that is cut off, with the new floor walled off too', async () => {
     // The chest below the door and a chair beside it leave the door nowhere to go.
@@ -205,19 +237,6 @@ describe('the bigger house (#1016, ADR 0069)', () => {
     };
     expect(await refusal(A, layout)).toEqual({ why: 'cut-off', id: 'home:desk' });
     expect(await as(A, 'select my_home()')).toEqual(STARTER);
-  });
-
-  it('keeps the roof at 12 × 5', async () => {
-    await db.query('update wallets set gems = $2 where user_id = $1', [A, ROOF_PRICE]);
-    await as(A, 'select open_roof()');
-    for (const at of [
-      [13, 9],
-      [12, 0],
-      [0, 5],
-    ] as [number, number][]) {
-      const layout = { ...ROOF_STARTER, pieces: [{ id: 'home-chair', at, facing: 'left' }] };
-      expect(await refusal(A, layout, 'roof')).toEqual({ why: 'off-floor', id: 'home-chair' });
-    }
   });
 });
 

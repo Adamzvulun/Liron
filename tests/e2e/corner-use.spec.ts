@@ -874,7 +874,7 @@ for (const [width, height, text, layout = STARTER] of [
   [1280, 720, 200],
   // Long names on the gold button, at the door and at the front corner: too wide for one row
   // beside the coziness line.
-  [640, 360, 200, room(at('home:cupboard', 1, 4, 'left'), at('home:desk', 11, 9))],
+  [640, 360, 200, room(at('home:cupboard', 1, 4, 'left'), at('home:desk', COLS - 3, ROWS - 1))],
 ] as const) {
   const where = layout === STARTER ? '' : ', beside long names';
   test(`at ${width}x${height}, text at ${text}%${where}, nothing hides the figure or is cut off`, async ({
@@ -920,10 +920,10 @@ for (const [width, height, text, layout = STARTER] of [
     if (layout !== STARTER) await expect(gold(page)).toHaveText('Cupboard: open the wardrobe');
     // Round the floor: a press into a thing only turns the figure.
     for (const [key, times] of [
-      ['ArrowDown', 9],
-      ['ArrowRight', 13],
-      ['ArrowUp', 9],
-      ['ArrowLeft', 13],
+      ['ArrowDown', ROWS - 1],
+      ['ArrowRight', COLS - 1],
+      ['ArrowUp', ROWS - 1],
+      ['ArrowLeft', COLS - 1],
     ] as const) {
       for (let i = 0; i < times; i++) await walkGroup(page).press(key);
       await inSight();

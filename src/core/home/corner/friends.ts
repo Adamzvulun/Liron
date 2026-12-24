@@ -26,7 +26,7 @@ export function todaySeat(p: Placed, def: PieceDef): Seat {
 
 /**
  * Where you say you are from the corner view. A sitter's cell is kept on today's floor, or an
- * older tab would not draw them at all; they are drawn by the seat. The roof is one grid in both.
+ * older tab would not draw them at all; they are drawn by the seat.
  */
 export const cornerStanding = (
   [col, row]: Cell,
