@@ -105,7 +105,9 @@ def build(part,style):
                 [box(x,-.27,.03,.035,.02,2.0,tint(WOOD,.7),0) for x in(-.34,0,.34)]; [box(-.12,-.28,z,1.0,.05,.12,'#3B2A20',.6) for z in(.5,1.6)]; ball(.48,-.33,1.1,.08,GOLD,lw=.8)
         # the right wall (columns), with the window between columns 5 and 8, clear of the six wall places
         with at(W,D/2,0,-90):
-            xw=(6.5-COLS/2)*U; win=arch(xw,1.05,1.75,1.75,.1); paint(D,wall(D,[win]),(xw-.93,xw+.93),xw)
+            # the hole is a hair larger than the frame's opening: with both edges in one place, chance
+            # decides which is seen, and a wallpaper can paint over the sill's outline
+            xw=(6.5-COLS/2)*U; win=arch(xw,1.03,1.79,1.79,.1); paint(D,wall(D,[win]),(xw-.93,xw+.93),xw)
             plate(xw,.42,.6,rect(0,0,3.2,2.6),[],.02,'#A9DBE0',0,em=.12)
             for x,hh,cc in((-.75,.85,'#C8453A'),(-.15,1.1,'#D0703A'),(.5,.8,'#2A8C96'),(1.0,1.0,'#C8453A')):
                 plate(xw+x,.36+.01*hh,.6,[(-.45,0),(.45,0),(.45,hh*.75),(0,hh*.75+.5),(-.45,hh*.75)],[],.02,cc,.6); box(xw+x,.33,.6,.72,.02,hh*.72,'#F3E3BE',.5); box(xw+x,.31,.6+hh*.42,.17,.02,.26,'#FFC24D',.5,em=.5)
