@@ -993,6 +993,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     gold={state.wallet?.gold ?? null}
                     onLoad={player.loadMarket}
                     onBuy={buy}
+                    onRoom={readRoom}
                     giving={giving}
                   />
                 </Suspense>
