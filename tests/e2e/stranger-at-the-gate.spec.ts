@@ -256,6 +256,29 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     await expect(page.getByText('Try 2 of 3', { exact: false })).toBeVisible();
   });
 
+  // High contrast paints a plate behind each line of text, which can reach past its line (#1217).
+  test('in high contrast, the line after a right name stands clear of Clear (#1217)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await signedIn(page, [], [], storyteller);
+    await page.goto('/caravanserai?open=gate');
+    await page.getByRole('button', { name: 'Go to the gate' }).click();
+    await readBook(page);
+    await writeName(page, 'نور');
+    const good = page.getByText('The stranger nods.', { exact: false });
+    await expect(good).toBeVisible();
+    // The Arabic name's letters stand taller than the line, and the plate with them.
+    const overlap = await good.evaluate((line) => {
+      const clear = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Clear');
+      const words = document.createRange();
+      words.selectNodeContents(line);
+      const top = Math.min(...[...words.getClientRects()].map((r) => r.top));
+      return (clear?.getBoundingClientRect().bottom ?? Infinity) - top;
+    });
+    expect(overlap).toBeLessThanOrEqual(0);
+  });
+
   test('when today’s lines run out mid-story, it says so, and saves nothing', async ({ page }) => {
     test.setTimeout(90_000);
     const sent = saves(page);

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { codeFor } from '../../src/subjects/morse/code.ts';
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
+import { grows } from './grows.ts';
 import { MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 
 // Forty Winters (tasks 4.2 and 4.3, #334, #335; ADR 0047): the Silent Beacon's finale. With
@@ -117,6 +118,30 @@ test.describe('Forty Winters, the Silent Beacon’s finale', () => {
       .getByRole('button', { name: /Next: At nine minutes past, answer the far voice/ })
       .click();
     await expect(page.getByRole('heading', { name: 'Forty Winters' })).toBeVisible();
+  });
+
+  test('the questions’ choices grow with the text, and fit a small phone (#1217)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await signedIn(page, [], [], ghost);
+    await page.goto('/signal-tower?open=beacon&run=short');
+    await page.getByRole('button', { name: 'Listen' }).click();
+    await page.getByRole('button', { name: 'I have it' }).click({ timeout: 20_000 });
+    await grows(page, '.finale .qso__choices label');
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await page.evaluate(() => document.fonts.ready);
+    const faults = await page.evaluate(() => ({
+      sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      cut: [...document.querySelectorAll<HTMLElement>('.finale .qso__choices label')]
+        .filter((label) => {
+          const card = label.closest('.wood-board')?.getBoundingClientRect();
+          const box = label.getBoundingClientRect();
+          return !card || box.right > card.right || label.scrollWidth > label.clientWidth;
+        })
+        .map((label) => label.textContent),
+    }));
+    expect(faults).toEqual({ sideways: 0, cut: [] });
   });
 
   test(
