@@ -538,6 +538,23 @@
   text-wrap: balance;
 }
 
+/* Very large text on a small phone: the words leave the arch, and its room, to fit (#1365). */
+.dialog__board:has(.tryon) {
+  container-type: inline-size;
+}
+
+@container (max-width: 12em) {
+  .tryon__mirror.wardrobe__mirror.tryon--wait {
+    width: 100%;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+}
+
 /* A phone on its side: the picture, then the words and the button beside it. */
 @media (max-height: 32em) and (orientation: landscape) {
   .dialog__board:has(.tryon) {

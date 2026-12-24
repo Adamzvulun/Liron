@@ -5,7 +5,7 @@ import type { MarketStall, Ware } from '../progress/store.ts';
 import { Link } from '../Link.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
-import { PlaceWait } from '../ui/PlaceWait.tsx';
+import { LATE_AFTER_MS, PlaceWait } from '../ui/PlaceWait.tsx';
 import { CoinIcon, ShieldIcon } from './icons.tsx';
 import { READING_HOME, UNREAD_HOME, wareName, wareNote } from './market.ts';
 import { TryOn, type Home } from './TryOn.tsx';
@@ -99,22 +99,31 @@ export function Market({
   useEffect(() => {
     if (!needsHome) return;
     let here = true;
+    // A read that never answers counts as one that failed; its answer, if it comes, still counts.
+    const late = setTimeout(() => {
+      console.warn('Your room is taking too long to read.');
+      setHome((h) => h ?? null);
+      setReading(false);
+    }, LATE_AFTER_MS);
     onRoom('home').then(
       (raw) => {
         // Never decorated: the room everyone starts with.
         if (!here) return;
+        clearTimeout(late);
         setHome(raw === null ? STARTER : parseLayout(raw));
         setReading(false);
       },
       (error: unknown) => {
         console.warn('Your room couldn’t be read.', error);
         if (!here) return;
+        clearTimeout(late);
         setHome(null);
         setReading(false);
       },
     );
     return () => {
       here = false;
+      clearTimeout(late);
     };
   }, [onRoom, needsHome, reads]);
   // Only a room that wasn't read: offline, another read would lose the walls already shown.

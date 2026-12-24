@@ -67,7 +67,7 @@ A wallpaper or floor is described as "A room with: Dark oak floor". The title is
 - **As they are:** `Avatar`, `.wardrobe__mirror` and `.wardrobe__room`, `parseLayout`, `wareName`, `PlaceWait`.
 - **The picture waits for its files.** “See it at home” waits for the walls, the floor and the piece, but not for your figure, which steps in when its shapes arrive (and is left out if they can’t). The try-on mirror waits for every shape (`useShapes`, `shapes.ready`), as `Avatar` alone would show you without a ware that failed to load. A file that fails is said at once, "The picture couldn’t be loaded. Check your connection.", and "Try again" asks for it again with the window open. A slow one keeps waiting, with `PlaceWait`’s "Try again" after 10 seconds.
 - **On the board,** a picture for the house that can't load is said once, above the wares, with "Try again".
-- **If your room can't be read,** the pictures have the starting walls and floor, the board and the window say so with "Try again", and the description says "A room with: Chair".
+- **If your room can't be read,** the pictures have the starting walls and floor, the board and the window say so with "Try again", and the description says "A room with: Chair". A read with no answer after 10 seconds counts as one; an answer that comes late is still used.
 - **Nothing is written:** the look is a copy in the dialog's props, and the only request is the read above.
 
 ## Choices, with reasons
