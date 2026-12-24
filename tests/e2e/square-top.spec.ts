@@ -330,7 +330,6 @@ for (const [width, height, top] of [
   });
 }
 
-// On a very low window the opened card can't hold 280 letters: there it has to scroll.
 /** The message's words: how wide, and which of them a line breaks in two. */
 const words = (page: Page) =>
   message(page)
@@ -346,6 +345,7 @@ const words = (page: Page) =>
       return { width: p.getBoundingClientRect().width, broken: broken.map((w) => w[0]) };
     });
 
+// On a very low window the opened card can't hold 280 letters: there it has to scroll.
 // 195×332 and 422×195 are phones at 200% zoom.
 for (const size of [null, [320, 330], [195, 332], [740, 360], [568, 320], [422, 195]] as const) {
   const low = size !== null;
@@ -397,6 +397,8 @@ for (const size of [null, [320, 330], [195, 332], [740, 360], [568, 320], [422, 
     expect(await standing(page)).toEqual(before);
     // At the end of the words the button is still there.
     await whole(page, close, 44);
+    // Close takes no press in its first 400 ms.
+    await page.waitForTimeout(450);
     await close.click();
     await expect(message(page)).toHaveCount(0);
     expect(await standing(page)).toEqual(before);
@@ -427,6 +429,31 @@ for (const size of [null, [740, 360], [195, 332]] as const) {
   });
 }
 
+test('one double press of More opens the message and leaves it open', async ({ page }) => {
+  test.skip(!onPhone(), 'a finger');
+  await player(page);
+  await announce(page, LETTER);
+  await page.goto('/');
+  await settled(page);
+  // Two clicks a frame apart on the one button: a double tap, at a finger’s speed on any machine.
+  await message(page)
+    .getByRole('button')
+    .evaluate(async (button: HTMLElement) => {
+      button.click();
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      button.click();
+    });
+  const close = message(page).getByRole('button', { name: /^Close\b/ });
+  await expect(close).toHaveAttribute('aria-expanded', 'true');
+  // A held Enter repeats past the wait, and still does nothing more.
+  await close.focus();
+  await page.keyboard.down('Enter');
+  await page.waitForTimeout(450);
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(message(page)).toBeVisible();
+});
+
 test('the message opens and closes with two presses of Enter', async ({ page }) => {
   await player(page);
   await announce(page, LETTER);
@@ -436,6 +463,8 @@ test('the message opens and closes with two presses of Enter', async ({ page }) 
     .getByRole('button', { name: /^More\b/ })
     .press('Enter');
   await expect(message(page).getByRole('button', { name: /^Close\b/ })).toBeFocused();
+  // Close takes no press in its first 400 ms.
+  await page.waitForTimeout(450);
   await page.keyboard.press('Enter');
   await expect(message(page)).toHaveCount(0);
 });

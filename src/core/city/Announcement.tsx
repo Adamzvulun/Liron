@@ -25,6 +25,8 @@ export function AnnouncementCard({
   const text = useRef<HTMLParagraphElement>(null);
   const [long, setLong] = useState(false);
   const [open, setOpen] = useState(false);
+  /** When More was pressed, on the clock of an event’s `timeStamp`. */
+  const openedAt = useRef(-Infinity);
   useLayoutEffect(() => {
     const el = text.current;
     if (!el || open) return;
@@ -55,7 +57,15 @@ export function AnnouncementCard({
           <Button
             kind="plain"
             aria-expanded={long ? open : undefined}
-            onClick={more ? () => setOpen(true) : onClose}
+            // A double press meant for More must not close the message unread (as Panel’s
+            // `settle`). Nor does a held Enter, which repeats past that.
+            onKeyDown={(e) => e.repeat && e.preventDefault()}
+            onClick={(e) => {
+              if (more) {
+                openedAt.current = e.timeStamp;
+                setOpen(true);
+              } else if (e.timeStamp - openedAt.current >= 400) onClose();
+            }}
           >
             {more ? 'More' : 'Close'}
             <span className="visually-hidden"> message</span>

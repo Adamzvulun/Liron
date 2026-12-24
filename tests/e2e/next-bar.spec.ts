@@ -1031,13 +1031,19 @@ test('a short sideways list of quests says it scrolls, and a finger scrolls it',
     });
   const last = panel(page).getByRole('link').last();
   await expect(last).not.toBeInViewport({ ratio: 1 });
-  // Swipes until the end; a swipe is longer than what a browser takes for a tap.
+  // Swipes until the list’s own end: the last row is whole some pixels before it, where more
+  // still lies below. A swipe is longer than what a browser takes for a tap.
   await expect(async () => {
     await touch('touchStart', b.bottom - 10);
     for (let y = b.bottom - 10; y > b.y + 10; y -= 20) await touch('touchMove', y);
     await touch('touchEnd');
-    await expect(last).toBeInViewport({ ratio: 1, timeout: 500 });
+    const below = () =>
+      page
+        .locator('.square-quests__panel')
+        .evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+    await expect.poll(below, { timeout: 500 }).toBeLessThan(1);
   }).toPass();
+  await expect(last).toBeInViewport({ ratio: 1 });
   expect(await scrolled(page)).toBeGreaterThan(0);
   // At the end there is nothing more to hint at.
   // Under 3:1: what is left there is the board’s own frame.

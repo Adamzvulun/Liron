@@ -81,7 +81,7 @@ Dark boards as approved (`wood.svg`, `wood-mid.svg` for the gear): the plate, th
 ## 5. The keeper's message
 One place: **over the roofs, right under the top.** It is absolute, so nothing moves.
 - Computer: 82 px from the top, in the middle, at most 440 px wide. Upright: 98 px, full width less 16 (under 300 px wide, 142: the purse may take a second row). Sideways: 52 px, at the right edge, 30vw and at least 13rem; under 640 px wide two lines, so it stays above the signs.
-- 15 px text, two lines (sideways three) and one 44 px button. If the text fits the button says **Close**. If not it says **More**, which opens it in full (`aria-expanded`, `max-height` to the bar, scrolls) and then says Close. A message can be 280 letters.
+- 15 px text, two lines (sideways three) and one 44 px button. If the text fits the button says **Close**. If not it says **More**, which opens it in full (`aria-expanded`, `max-height` to the bar, scrolls) and then says Close. A message can be 280 letters. For 400 ms after More, Close doesn’t close, so a double press can’t lose the message.
 - Opened, the button never scrolls away (sticky, on the card’s own color). Sideways the opened card is broad, `min(440px, 100% - 16px)`, and may lie over signs and the bar. On a very low window it keeps at least 10rem. Under 320 px wide upright, opened or with Close at once, the words take the full width and the button a row of its own.
 
 ## 6. The dock

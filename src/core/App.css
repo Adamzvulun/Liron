@@ -360,13 +360,10 @@
   max-height: max(calc(100% - 98px), min(10rem, 100dvh - 98px - 4px));
 }
 
-.city--short .announce--open {
-  max-height: max(calc(100% - 52px - 7rem), min(10rem, 100dvh - 52px - 4px));
-}
-
 /* Sideways, opened: a broad card, over the signs and the bar. */
 .city--short .announce--open {
   width: min(440px, 100% - 16px);
+  max-height: max(calc(100% - 52px - 7rem), min(10rem, 100dvh - 52px - 4px));
 }
 
 /* The button never scrolls away: board.svg's own color stops the words showing through. */
@@ -375,7 +372,7 @@
   top: 0;
   bottom: 0;
   text-align: right;
-  background: #43281a;
+  background: var(--board);
 }
 
 /* A narrow sideways phone keeps the card above the signs: two lines, as upright. */
