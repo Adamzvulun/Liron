@@ -2,7 +2,11 @@ import type { Page } from '@playwright/test';
 import { DYES } from '../../src/core/avatar/looks.ts';
 import { ground, ratio } from './contrast.ts';
 import { expect, test } from './fixtures.ts';
-import { signedIn } from './fake-supabase.ts';
+import { friendCard, signedIn } from './fake-supabase.ts';
+
+const withFriend = (name = 'Basma') => ({
+  fellowship: { friends: [friendCard('00000000-0000-0000-0000-0000000000f1', name)] },
+});
 
 /** A wearable is the thing alone, no person in it, whole in its frame and large enough to see. */
 async function expectThing(page: Page, id: string) {
@@ -242,17 +246,191 @@ test.describe('the Market (#49)', () => {
   }) => {
     test.skip(isMobile, 'a phone has one layout');
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await signedIn(page, [], [], null, [], { gold: 130 });
+    // A friend to give to, and too little gold for any ware: the tallest board (#1288).
+    await signedIn(page, [], [], null, [], withFriend());
     await page.goto('/market');
     await expect(page.locator('.market__ware')).toHaveCount(5);
-    // The lowest window that gets the big board, and the picture's own size.
-    for (const height of [880, 1080]) {
-      await page.setViewportSize({ width: 1920, height });
-      const board = await page.getByRole('region', { name: 'Today’s wares' }).boundingBox();
-      expect(board?.width).toBeGreaterThan(1520);
-      expect(board?.width).toBeLessThan(1610);
+    await expect(page.getByRole('button', { name: 'Give to a friend' })).toHaveCount(4);
+    // The lowest window that gets the big board, the picture's own size, and the narrowest.
+    for (const [width, height] of [
+      [1920, 880],
+      [1920, 1080],
+      [1600, 880],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      if (width === 1920) {
+        const board = await page.getByRole('region', { name: 'Today’s wares' }).boundingBox();
+        expect(board?.width).toBeGreaterThan(1520);
+        expect(board?.width).toBeLessThan(1610);
+      }
       await expect(page.getByText('New wares at dawn tomorrow.')).toBeInViewport({ ratio: 1 });
     }
+  });
+
+  test('a 25-letter friend name can be read whole, inside its ware’s column (#1288)', async ({
+    page,
+    isMobile,
+  }) => {
+    const name = 'Wolfeschlegelsteinhausenb';
+    await signedIn(page, [], [], null, [], { gold: 130, ...withFriend(name) });
+    // [width, height, text size in %].
+    const screens = isMobile
+      ? ([
+          [320, 640, 100],
+          [320, 640, 200],
+        ] as const)
+      : ([
+          [1280, 800, 100],
+          [1600, 880, 200],
+        ] as const);
+    for (const [width, height, text] of screens) {
+      const on = `${width} x ${height}, text at ${text}%`;
+      await page.setViewportSize({ width, height });
+      await page.goto('/market');
+      const opens = page.getByRole('button', { name: 'Give to a friend' });
+      await expect(opens).toHaveCount(4);
+      // 200% text: the root is 112.5% of the browser's size, so twice that is 225%.
+      if (text === 200) await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+      await ware.getByRole('button', { name: 'Give to a friend' }).click();
+      const friend = ware.getByRole('button', { name });
+      await expect(friend).toHaveText(name);
+      // Each line with the list open: how far past the ware's column it goes, and whether it is cut.
+      const fits = async (when: string) => {
+        const seen = await ware.evaluate((li) => {
+          const box = li.getBoundingClientRect();
+          const s = getComputedStyle(li);
+          const left = box.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft);
+          const right = box.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight);
+          const lines = '[role="group"] :is(p, button), [role="status"]:not(:empty)';
+          return [...li.querySelectorAll(lines)].map((el) => {
+            const at = el.getBoundingClientRect();
+            return {
+              words: el.textContent,
+              past: Math.round(Math.max(0, left - at.left, at.right - right)),
+              cut: el.scrollWidth > el.clientWidth + 1,
+            };
+          });
+        });
+        expect.soft(seen, when).toEqual(seen.map((each) => ({ ...each, past: 0, cut: false })));
+        expect
+          .soft(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+            `${when}: sideways`,
+          )
+          .toBeLessThanOrEqual(width);
+      };
+      await fits(on);
+      // The list stays open after a gift, and says the name once more.
+      await friend.click();
+      await expect(ware.getByText(`Red tarboosh is on its way to ${name}.`)).toBeVisible();
+      await fits(`${on}, given`);
+    }
+  });
+
+  test('the friends list takes the keyboard, and Cancel or Escape closes it (#1288)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    const open = ware.getByRole('button', { name: 'Give to a friend' });
+    const list = ware.getByRole('group', { name: 'Give Red tarboosh to a friend' });
+    const cancel = ware.getByRole('button', { name: 'Cancel', exact: true });
+    const openByKey = async () => {
+      await page.keyboard.press('Enter');
+      await expect(list).toBeVisible();
+      await expect
+        .poll(() => list.evaluate((el) => el.contains(document.activeElement)), {
+          message: 'the keyboard is not in the friends list',
+        })
+        .toBe(true);
+    };
+    const closed = async () => {
+      await expect(list).toHaveCount(0);
+      await expect(open).toBeFocused();
+      await expect(page).toHaveURL(/\/market$/);
+    };
+
+    await open.focus();
+    await openByKey();
+    await page.keyboard.press('Escape');
+    await closed();
+
+    await openByKey();
+    await cancel.focus();
+    await page.keyboard.press('Enter');
+    await closed();
+
+    // By finger or mouse.
+    await open.click();
+    await cancel.click();
+    await closed();
+
+    // After a gift, with nobody left to pick, it still closes and opens.
+    await openByKey();
+    await list.getByRole('button', { name: 'Basma' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await closed();
+    await openByKey();
+    await page.keyboard.press('Escape');
+    await closed();
+  });
+
+  test('after a buy by keyboard, you are still on that ware (#1288)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 130 });
+    await page.goto('/market');
+    const buy = async (name: string) => {
+      const ware = page.getByRole('listitem').filter({ hasText: name });
+      await ware.getByRole('button', { name: `Buy ${name} for 60 gold` }).focus();
+      await page.keyboard.press('Enter');
+      await expect(ware.getByText(`${name} is yours.`)).toBeVisible();
+      await expect
+        .poll(() => ware.evaluate((li) => li.contains(document.activeElement)), {
+          message: `the keyboard left the ${name}`,
+        })
+        .toBe(true);
+    };
+
+    await buy('Indigo dye');
+    // Tab goes on from there, not from the top of the page.
+    const was = await page.evaluateHandle(() => document.activeElement as Element);
+    await page.keyboard.press('Tab');
+    const onward = await was.evaluate(
+      (el) =>
+        !!(
+          el.compareDocumentPosition(document.activeElement as Element) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+        ),
+    );
+    expect(onward).toBe(true);
+    // And again for the next one.
+    await buy('Chair');
+  });
+
+  test('with no connection a buy says so in plain words, and works once it is back (#1288)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, [], { gold: 130 });
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Indigo dye' });
+    const buy = ware.getByRole('button', { name: 'Buy Indigo dye for 60 gold' });
+    await page.route('**/rest/v1/rpc/buy_item', (route) => route.abort('internetdisconnected'));
+    await buy.focus();
+    await page.keyboard.press('Enter');
+    // Not “no gold was spent”: the answer may be what was lost.
+    await expect(ware.getByRole('status')).toHaveText(
+      'We couldn’t reach the Market. Check your connection and try again.',
+    );
+    expect(await ware.evaluate((li) => li.contains(document.activeElement))).toBe(true);
+
+    await page.unroute('**/rest/v1/rpc/buy_item');
+    await expect(buy).toBeEnabled();
+    await buy.click();
+    await expect(ware.getByText('Indigo dye is yours.')).toBeVisible();
+    await expect(page.getByText('70 gold', { exact: true })).toBeVisible();
   });
 
   test('what you own says so instead of a price', async ({ page }) => {
