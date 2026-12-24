@@ -1,5 +1,6 @@
 // Your House and its roof seen from the corner (#1015, #1027, ADR 0069), shown at
-// /house?view=corner with today's saved rooms. The walls, the floor and the furniture are pictures laid on the grid's stage, the
+// /house and on a visit, with the saved rooms. The walls, the floor and the furniture are
+// pictures laid on the grid's stage, the
 // figure walks where you tap, around the furniture, with its pet behind it, and the view follows
 // it; the pieces do what they do in today's room (#1024). walk.ts and use.ts say where everything
 // is; here it is put on the page.
