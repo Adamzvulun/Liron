@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, expectCrash, test } from './fixtures.ts';
@@ -48,6 +49,49 @@ test('Nour walks the trail: the picture loads, and a line shows at each stop', a
   await expect(page.locator('[data-stop="join"] .say')).toHaveClass(/is-on/);
   await page.getByLabel('Name', { exact: true }).fill('Dana Levi');
   await expect(page.locator('[data-stop="join"] .say')).toContainText('Nice to meet you, Dana!');
+});
+
+// What a visit costs a phone, counted as the square's budget counts it (load-budget.spec.ts): text
+// gzipped, pictures and fonts as they are. The other sites' requests and the tab icons are left out.
+test('the page downloads no more than 400 kB in all, pictures included', async ({
+  page,
+  baseURL,
+}) => {
+  const sizes = new Map<string, Promise<number>>();
+  page.on('requestfinished', (request) => {
+    const url = request.url();
+    if (!url.startsWith(`${baseURL}/`)) return;
+    sizes.set(
+      url.slice(baseURL?.length),
+      request.response().then(async (response) => {
+        if (!response) throw new Error(`no response for ${url}`);
+        const body = await response.body();
+        const type = response.headers()['content-type'] ?? '';
+        return /text|javascript|json|svg/.test(type) ? gzipSync(body).length : body.length;
+      }),
+    );
+  });
+  await page.goto('/welcome/');
+  // The lazy pictures too: a visitor who reads it all and turns every tab gets them.
+  await page.evaluate(() =>
+    Promise.all(
+      [...document.images].map((img) => {
+        img.loading = 'eager';
+        return img.decode();
+      }),
+    ),
+  );
+  await page.waitForLoadState('networkidle');
+  for (const picture of ['city', 'caravanserai', 'signal-tower', 'house'])
+    expect([...sizes.keys()].join(' '), picture).toMatch(new RegExp(`/${picture}-[\\w-]+\\.webp`));
+  const files = await Promise.all(
+    [...sizes].map(async ([path, size]) => [path, await size] as const),
+  );
+  const kb = Math.round(files.reduce((sum, [, size]) => sum + size, 0) / 100) / 10;
+  expect(
+    kb,
+    files.map(([path, size]) => `${path} ${Math.round(size / 100) / 10}`).join(', '),
+  ).toBeLessThanOrEqual(400);
 });
 
 test('the viewer: the tabs show each place, by click and by arrow key', async ({ page }) => {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { pictureSources } from '../../../core/places/pictures.ts';
 import { HALL_DOOR } from '../../../core/road/road.ts';
 import { MORSE_DOORS, MORSE_ROAD, morseRoad, morseSeed } from '../road.ts';
-import { roomOf } from './rooms.ts';
+import { HOME, pictureOf, roomOf } from './rooms.ts';
 
 describe('the tower’s two rooms (#1005)', () => {
   it('has a room for every door the road can point to', () => {
@@ -24,5 +25,28 @@ describe('the tower’s two rooms (#1005)', () => {
       lines.push(now.kind === 'step' ? now.step.invite : now.line);
     }
     expect(lines.filter((line) => line.length > 80)).toEqual([]);
+  });
+});
+
+describe('the picture behind each station (#1043)', () => {
+  it('names a picture that exists, for a computer and a phone', () => {
+    expect(Object.fromEntries(Object.keys(HOME).map((d) => [d, pictureOf(d)]))).toEqual({
+      koch: 'desk',
+      recognition: 'desk',
+      trial: 'ground',
+      sending: 'desk',
+      lamp: 'desk',
+      wire: 'desk',
+      words: 'desk',
+      watch: 'desk',
+      far: 'radio',
+      radio: 'radio',
+      beacon: 'radio',
+    });
+    for (const door of Object.keys(HOME)) {
+      const { src, tall } = pictureSources(pictureOf(door));
+      expect(src, door).toMatch(/\.avif$/);
+      expect(tall, door).toMatch(/\.avif$/);
+    }
   });
 });
