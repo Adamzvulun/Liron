@@ -113,7 +113,7 @@ Its tests walk from the first step to the last, with one open next step at every
 
 ## 9. Before the PR
 
-The usual checks ([CI](CI.md#locally)), and `tests/e2e/accessibility.spec.ts` with the new screens added to it: GitHub leaves that one out on a pull request into `dev`. Each hall gets an e2e spec for its first chapter, using `signedIn(page, …, state)` from `tests/e2e/fake-supabase.ts`.
+The usual checks ([CI](CI.md#locally)), and `tests/e2e/accessibility.spec.ts` with the new screens added to its list (`SCREENS` and `VIEWS` in `tests/e2e/screens.ts`), and each new screen given its line in the table at the bottom of that file, which the full check’s sweep reads. GitHub leaves `tests/e2e/accessibility.spec.ts` out on a pull request into `dev`, so run it yourself. Each hall gets an e2e spec for its first chapter, using `signedIn(page, …, state)` from `tests/e2e/fake-supabase.ts`.
 
 ## Known gaps: where `src/core/` still names the two halls
 
