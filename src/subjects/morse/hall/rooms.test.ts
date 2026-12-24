@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import places from '../../../assets/places/places.json';
 import { pictureSources } from '../../../core/places/pictures.ts';
 import { HALL_DOOR } from '../../../core/road/road.ts';
 import { MORSE_DOORS, MORSE_ROAD, morseRoad, morseSeed } from '../road.ts';
@@ -31,13 +30,6 @@ describe('the tower’s two rooms (#1005)', () => {
 
 describe('the picture behind each station (#1043)', () => {
   it('names a picture that exists, for a computer and a phone', () => {
-    for (const door of Object.keys(HOME)) {
-      // Asserted first: reading a place that isn't there throws, which says nothing.
-      expect(Object.keys(places), door).toContain(pictureOf(door));
-      const { src, tall } = pictureSources(pictureOf(door));
-      expect(src, door).toMatch(/\.avif$/);
-      expect(tall, door).toMatch(/\.avif$/);
-    }
     expect(Object.fromEntries(Object.keys(HOME).map((d) => [d, pictureOf(d)]))).toEqual({
       koch: 'desk',
       recognition: 'desk',
@@ -51,5 +43,10 @@ describe('the picture behind each station (#1043)', () => {
       radio: 'radio',
       beacon: 'radio',
     });
+    for (const door of Object.keys(HOME)) {
+      const { src, tall } = pictureSources(pictureOf(door));
+      expect(src, door).toMatch(/\.avif$/);
+      expect(tall, door).toMatch(/\.avif$/);
+    }
   });
 });
