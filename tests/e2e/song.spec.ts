@@ -414,9 +414,19 @@ test('each way a song can’t be heard says why, in words', async ({ page }) => 
       ? route.fulfill({ status: now[1], json: now[2] })
       : route.fallback(),
   );
-  for (const c of cases) {
+  await page.goto('/caravanserai?open=song');
+  for (const [i, c] of cases.entries()) {
     now = c;
-    await page.goto('/caravanserai?open=song');
+    // Out to Settings and back, inside the app: a fresh corner without a fresh load.
+    if (i > 0) {
+      for (const path of ['/settings', '/caravanserai?open=song']) {
+        await page.evaluate((to) => {
+          history.pushState(null, '', to);
+          dispatchEvent(new PopStateEvent('popstate'));
+        }, path);
+        await expect(page.getByText(cases[i - 1][3])).toHaveCount(0);
+      }
+    }
     await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
     await page.getByRole('button', { name: 'Sing it' }).click();
     await expect(page.getByText(c[3])).toBeVisible();

@@ -837,10 +837,13 @@ test.describe('the pictures, asked for on the way in (#1005)', () => {
   const ROOMS = /\/(ground|lamp)-(1920|780)-[^/]*\.avif$/;
   const tower = (page: Page) => page.getByRole('link', { name: /^Signal Tower/ }).first();
   const idle = async (page: Page) => {
+    await page.clock.install();
     await page.goto('/');
     await page.waitForLoadState('networkidle');
-    // Past the helper's own longest wait for an idle moment (3 s).
-    await page.waitForTimeout(3500);
+    // Past the helper's own longest wait for an idle moment (3 s), on the page's clock.
+    await page.clock.runFor(3500);
+    // A picture asked for then has a moment to reach the list.
+    await page.waitForTimeout(200);
   };
   const saveData = (page: Page) =>
     page.addInitScript(() => {
