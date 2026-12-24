@@ -223,6 +223,34 @@ test.describe('the Market (#49)', () => {
     await expect(page.getByText('Red tarboosh is yours.')).toBeVisible();
   });
 
+  test('the board doesn’t move when the first-visit card closes', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 130, guideSeen: [] });
+    await page.goto('/market');
+    const card = page.getByRole('region', { name: 'About The Market' });
+    await expect(card).toBeVisible();
+    await expect(page.locator('.market__ware')).toHaveCount(5);
+    const price = page.getByRole('button', { name: 'Buy Red tarboosh for 60 gold' });
+    const before = await price.boundingBox();
+    await card.getByRole('button', { name: 'Got it' }).click();
+    await expect(card).toHaveCount(0);
+    expect(await price.boundingBox()).toEqual(before);
+  });
+
+  test('on a big screen the board takes the approved picture’s width', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'a phone has one layout');
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await signedIn(page, [], [], null, [], { gold: 130 });
+    await page.goto('/market');
+    await expect(page.locator('.market__ware')).toHaveCount(5);
+    const board = await page.getByRole('region', { name: 'Today’s wares' }).boundingBox();
+    expect(board?.width).toBeGreaterThan(1520);
+    expect(board?.width).toBeLessThan(1610);
+    await expect(page.getByText('New wares at dawn tomorrow.')).toBeInViewport({ ratio: 1 });
+  });
+
   test('what you own says so instead of a price', async ({ page }) => {
     await signedIn(page, [], [], null, [], {
       gold: 500,
