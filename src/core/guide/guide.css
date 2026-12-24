@@ -139,9 +139,9 @@
   font-size: var(--text-sm);
 }
 
-/* The words are the size of the next steps' (15 px), set close so the card stays under Nour. */
+/* The words keep the next steps' size (`.city--pan .guide__text`, below), set close so the card
+   stays under Nour. */
 .city--pan .guide.guide--meet .guide__text {
-  font-size: 15px;
   line-height: 1.2;
 }
 
