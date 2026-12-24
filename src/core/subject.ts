@@ -147,6 +147,8 @@ export interface ReviewStatus {
   phase: ReviewPhase;
   reps: number;
   lapses: number;
+  /** A review of it isn't saved yet (on its way, or held), so the item isn't due meanwhile. */
+  waiting?: boolean;
 }
 
 /** The platform's totals for one subject. */

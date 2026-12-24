@@ -3,8 +3,14 @@ import type { Locator } from '@playwright/test';
 // What the player sees, read off the screen: a system color can be see-through, and a track
 // can keep the site's own.
 export type Rgb = number[];
-export const pixels = async (el: Locator) => {
-  const png = (await el.screenshot({ animations: 'disabled' })).toString('base64');
+type Clip = { x: number; y: number; width: number; height: number };
+/** The element's pixels, or a clip of the window's: a whole element takes seconds on a phone. */
+export const pixels = async (el: Locator, clip?: Clip) => {
+  const png = (
+    await (clip
+      ? el.page().screenshot({ animations: 'disabled', clip })
+      : el.screenshot({ animations: 'disabled' }))
+  ).toString('base64');
   return el.page().evaluate(async (png) => {
     const img = new Image();
     img.src = `data:image/png;base64,${png}`;
