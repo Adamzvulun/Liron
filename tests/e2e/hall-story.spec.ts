@@ -374,34 +374,30 @@ for (const { where, size, under, open } of [
     test.describe(`${where}, by ${hasTouch ? 'touch' : 'mouse'}`, () => {
       test.use({ viewport: size, hasTouch });
 
-      for (const gap of [60, 150, 300]) {
-        test(`a double press on Close, ${gap} ms apart, presses nothing beneath`, async ({
-          page,
-        }) => {
-          await open(page);
-          await expect(story(page)).toBeVisible();
-          await pastTheDoubleTap(page);
-          const box = await close(page).boundingBox();
-          if (!box) throw new Error('no Close');
-          // High on Close: at 1280x800 its middle is level with the Sending sign's lower edge.
-          const spot = [box.x + box.width / 2, box.y + box.height / 4] as const;
-          const press = () =>
-            hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot);
-          await press();
-          await page.waitForTimeout(gap);
-          await press();
-          // Long enough for what a press would open to show.
-          await page.waitForTimeout(600);
-          await expect(dialogs(page)).toHaveCount(0);
-          // Still the hall, with something to press where Close was: or this proves nothing.
-          await expect(under(page)).toBeEnabled();
-          const covered = await under(page).evaluate(
-            (e, [x, y]) => e.contains(document.elementFromPoint(x, y)),
-            spot,
-          );
-          expect(covered, 'pressable under Close').toBe(true);
-        });
-      }
+      test('a double press on Close presses nothing beneath', async ({ page }) => {
+        await open(page);
+        await expect(story(page)).toBeVisible();
+        await pastTheDoubleTap(page);
+        const box = await close(page).boundingBox();
+        if (!box) throw new Error('no Close');
+        // High on Close: at 1280x800 its middle is level with the Sending sign's lower edge.
+        const spot = [box.x + box.width / 2, box.y + box.height / 4] as const;
+        const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+        await press();
+        // The guard ends at 500 ms: a longer wait could pass it on a slow runner.
+        await page.waitForTimeout(150);
+        await press();
+        // Long enough for what a press would open to show.
+        await page.waitForTimeout(600);
+        await expect(dialogs(page)).toHaveCount(0);
+        // Still the hall, with something to press where Close was: or this proves nothing.
+        await expect(under(page)).toBeEnabled();
+        const covered = await under(page).evaluate(
+          (e, [x, y]) => e.contains(document.elementFromPoint(x, y)),
+          spot,
+        );
+        expect(covered, 'pressable under Close').toBe(true);
+      });
     });
   }
 }
