@@ -427,6 +427,11 @@
       overflow: hidden;
       clip: rect(0 0 0 0);
     }
+
+    /* Set close, so two lines of names stay under your feet on the roof too. */
+    .corner__bar .corner__company {
+      line-height: 1.1;
+    }
   }
 }
 

@@ -1141,6 +1141,11 @@ test.describe('the corner room before the switch (#1332)', () => {
       await visit(other, view);
       await expect(host.getByText(/ are here\.$/)).toBeVisible({ timeout: 10_000 });
       await clear('two friends');
+      // Walked off the bed there is no gold button, and the names are written.
+      await press(myRoom(host), 'ArrowDown', 6);
+      await expect(scene(host, view)).not.toHaveAttribute('data-walking', /.*/);
+      await expect(gold).toHaveCount(0);
+      await clear('two friends, no gold button');
       await Promise.all([guest, other, host].map((p) => p.context().close()));
     });
 });
