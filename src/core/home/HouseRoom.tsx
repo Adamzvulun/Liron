@@ -202,6 +202,7 @@ export function HouseRoom({
           look={look}
           where={where}
           guests={guests}
+          samples={samples}
           // Friends are told nothing of a roof you haven't got.
           onMove={where === 'roof' && sampleRoof ? undefined : move}
           onUse={(def) => {

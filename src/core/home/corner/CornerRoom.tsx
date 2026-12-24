@@ -66,6 +66,7 @@ import './corner-room.css';
 /** Puts the middle of the avatar box's ground at the group's own 0,0. */
 const STOOD = `translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE}) scale(${FIGURE})`;
 const NOBODY: readonly Friend[] = [];
+type Sat = (NonNullable<ReturnType<typeof seatOn>> & { unsaid?: boolean }) | null;
 /** The lamp's light, across. */
 const POOL = 520;
 
@@ -191,9 +192,9 @@ export function CornerRoom({
   const last = useRef(JSON.stringify(seen));
   // The way the figure is turned where it stands, if not the way it last walked.
   const turned = useRef<Cell | null>(null);
-  const seat = useRef<ReturnType<typeof seatOn>>(null);
-  const [seated, setSeated] = useState<ReturnType<typeof seatOn>>(null);
-  const sit = (on: ReturnType<typeof seatOn>) => {
+  const seat = useRef<Sat>(null);
+  const [seated, setSeated] = useState<Sat>(null);
+  const sit = (on: Sat) => {
     seat.current = on;
     setSeated(on);
   };
@@ -363,7 +364,8 @@ export function CornerRoom({
       const on = seatOn(p, def);
       if (on) {
         turned.current = on.dir;
-        sit(on);
+        // Said or not as it was when you sat: marks go before the piece does.
+        sit({ ...on, unsaid: samples?.includes(p.id) });
         show();
       } else if (def.does === 'light') setLit((was) => !was);
       else if (isPanel(def.does) && panels[def.does]) openPanel(def.does);
@@ -404,7 +406,8 @@ export function CornerRoom({
     squareOf,
   } = useFriends(layout, friends, seen.moving || seated ? null : seen.on, petTo);
   const [col, row] = seen.on;
-  const onSeatId = seen.moving ? undefined : seated?.id;
+  // A friend has no sample: told of a seat on one, they'd see you sit in the air.
+  const onSeatId = seen.moving || seated?.unsaid ? undefined : seated?.id;
   useEffect(() => {
     // While decorating you aren't walking in the room, as in today's.
     if (!onMove || decorating) return;

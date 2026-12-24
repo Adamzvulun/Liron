@@ -879,14 +879,14 @@ for (const where of ['house', 'roof'] as const)
 /**
  * A keeper with a friend who is over, watching: what she sees, and every room she was told of.
  */
-const watched = async (browser: Browser, page: Page, roof?: unknown) => {
+const watched = async (browser: Browser, page: Page, roof?: unknown, home?: unknown) => {
   const relay = wireRelay();
   const basma = '00000000-0000-0000-0000-0000000000b2';
   const context = await browser.newContext();
   const friend = await context.newPage();
   await relay.connect(page);
   await relay.connect(friend);
-  await keeper(page, true, { roof, fellowship: { friends: [friendCard(basma, 'Basma')] } });
+  await keeper(page, true, { roof, home, fellowship: { friends: [friendCard(basma, 'Basma')] } });
   await switchOn(page);
   const adam = fakeSession().user.id;
   await signedIn(friend, [], [], null, [], {
@@ -897,6 +897,7 @@ const watched = async (browser: Browser, page: Page, roof?: unknown) => {
   return {
     sees: friend.locator('.room__stage'),
     told: () => relay.sent.map((m) => (m.payload as { r?: string }).r),
+    said: () => relay.sent.map((m) => m.payload as { c?: number[]; s?: unknown }),
   };
 };
 /** Down the stairs and a step: what she sees next was said after anything from the roof. */
@@ -1064,3 +1065,54 @@ test('in a friend’s house on the corner view, nothing of your samples shows', 
   await expect(page.getByText(/sample/i)).toHaveCount(0);
   await expect(button(page, 'Decorate')).toHaveCount(0);
 });
+
+for (const [view, path, sit] of [
+  ['today’s room', '/house', async (page: Page, name: string) => thing(page, name).click()],
+  [
+    'the corner',
+    '/house?view=corner',
+    async (page: Page, name: string) => {
+      await button(page, 'In this room').click();
+      await button(page, `${name}: sit down`).click();
+    },
+  ],
+] as const)
+  test(`friends are told where you stand, not that you sit on a sample, in ${view}`, async ({
+    page,
+    context,
+    browser,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { sees, said } = await watched(browser, page, undefined, STARTER);
+    await page.addInitScript((id) => {
+      const bench = { id: 'home-bench', at: [4, 2], facing: 'right' };
+      localStorage.setItem(
+        `waymark:samples:${id}:tried`,
+        JSON.stringify({ gear: {}, rooms: { home: { pieces: [bench] } } }),
+      );
+    }, fakeSession().user.id);
+    await page.goto(path);
+    await expect(sees).toHaveAttribute('data-host', /^live:/);
+    // Away from the door, where your friend stands.
+    const moved = () => said().filter((m) => m.c?.join() !== '0,4');
+    await sit(page, 'Bench');
+    await expect(page.locator('[data-seated="true"]')).toHaveCount(1);
+    await expect.poll(() => moved().length).toBeGreaterThan(0);
+    expect(moved().filter((m) => m.s)).toEqual([]);
+    // Taken away while you sit, the room’s new answer slow to come: still no seat.
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/my_home', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    const asked = page.waitForRequest((r) => r.url().endsWith('/rpc/my_home'));
+    await takeAwayElsewhere(context);
+    await asked;
+    answer();
+    await expect(page.locator('[data-seated="true"]')).toHaveCount(0);
+    expect(moved().filter((m) => m.s)).toEqual([]);
+    // Your own bed: the seat is said.
+    await sit(page, 'Bed');
+    await expect.poll(() => moved().some((m) => m.s)).toBe(true);
+  });
