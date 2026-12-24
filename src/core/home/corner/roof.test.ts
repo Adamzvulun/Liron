@@ -16,6 +16,7 @@ const near = (seen: readonly number[] | undefined, want: readonly number[] | nul
 
 describe('the roof from the corner (#1027)', () => {
   it('draws its floor, hatch and wall places where the grid has them', () => {
+    expect(GRIDS.roof).toEqual({ cols: 18, rows: 13 });
     const corners = [
       floorPoint(0, 0),
       floorPoint(GRIDS.roof.cols, 0),

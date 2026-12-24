@@ -207,7 +207,7 @@ describe('the larger house and roof (#1016, #1294, ADR 0069)', () => {
         furnish('home-bench', [15, 12]),
         furnish('home-table', [16, 11]),
       ]) {
-        await save(A, layout, room);
+        await expect(save(A, layout, room).then(() => 'saved')).resolves.toBe('saved');
         expect(await as(A, read)).toEqual(layout);
       }
     });

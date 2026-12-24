@@ -124,8 +124,7 @@ describe('the square a sitter is walked to (#1026)', () => {
 
 it('walks a roof sitter to a square that is on the roof (#1027)', () => {
   // A chair on the roof's last row: the walk to it from beyond must not leave the floor.
-  const { rows } = GRIDS.roof;
-  const layout = room(floor('home-chair', 3, rows - 1));
-  const [, row] = besideSeat(layout, [3, rows - 1], [3, rows + 3], GRIDS.roof) as Cell;
-  expect(row).toBeLessThan(rows);
+  const layout = room(floor('home-chair', 3, 12));
+  // The 18 × 13 roof's last row (#1294).
+  expect(besideSeat(layout, [3, 12], [3, 16], GRIDS.roof)).toEqual([3, 11]);
 });

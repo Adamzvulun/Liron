@@ -129,6 +129,8 @@ describe('the furniture in the corner view (#1017)', () => {
     expect(open(4, 2)).toBe(true);
     expect(open(8, 4)).toBe(true);
     expect([open(COLS - 1, 0), open(COLS, 0)]).toEqual([true, false]);
+    // The far corner of the 18 × 13 floor (#1294).
+    expect([open(17, 12), open(18, 12), open(17, 13)]).toEqual([true, false, false]);
   });
 });
 
