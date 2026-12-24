@@ -141,19 +141,18 @@ export function ArabicKeys({
   /** Space, the question mark and the comma, for a line; a single word has no use for them. */
   punctuation?: boolean;
 }) {
-  // Tabbing into a box selects all of it, unseen once you tab on, and our next letter would replace
-  // the line: put the caret at the end instead. A click or tap places its own after this.
+  // Tabbing into a box selects all of it. Tabbing on hides that, and our next letter would replace
+  // the line: put the caret at the end on the way out.
   useEffect(() => {
     const input = box.current;
     if (!input) return;
-    const toEnd = () => {
+    const toEnd = (e: KeyboardEvent) => {
       const end = input.value.length;
-      if (input.selectionStart !== 0 || input.selectionEnd !== end) return;
+      if (e.key !== 'Tab' || input.selectionStart !== 0 || input.selectionEnd !== end) return;
       input.setSelectionRange(end, end);
-      showCaret(input);
     };
-    input.addEventListener('focus', toEnd);
-    return () => input.removeEventListener('focus', toEnd);
+    input.addEventListener('keydown', toEnd);
+    return () => input.removeEventListener('keydown', toEnd);
   }, [box]);
   return (
     <div className="arabic__keys" role="group" aria-label="Arabic keyboard" dir="rtl" data-answers>

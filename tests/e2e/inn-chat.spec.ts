@@ -117,13 +117,25 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await line.press('Backspace');
     await expect(line).toHaveValue('طالب');
     // Tabbing through the box selects nothing of yours: our letter still goes on at the end.
+    // Some browsers select the line after the focus listeners have run, so this does too.
+    await line.evaluate((i: HTMLInputElement) =>
+      i.addEventListener('focus', () => i.select(), { once: true }),
+    );
     const ours = keys.getByRole('button', { name: 'ة', exact: true });
-    await page.getByRole('button', { name: 'Hebrew letters' }).focus();
+    const before = page.getByRole('button', { name: 'Hebrew letters' });
+    await before.focus();
     await page.keyboard.press('Tab');
     await expect(line).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(line).not.toBeFocused();
     await ours.focus();
     await page.keyboard.press('Enter');
     await expect(line).toHaveValue('طالبة');
+    // Tab in and type, and the line gives way, as in any box.
+    await before.focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('ن');
+    await expect(line).toHaveValue('ن');
     // A selection you make is replaced, the whole line too.
     await line.press('Control+a');
     await key('ط');
