@@ -69,6 +69,11 @@ describe('reward chests (ADR 0033)', () => {
     expect(reasons).toEqual(['The Inn: chapter 2 trial passed', 'For your first milestone check']);
   });
 
+  it('still reads well for a trial chest from a hall that isn’t listed', () => {
+    const [shown] = chestShelf([chest('trial', 'gone:1')], null, [tower]);
+    expect(shown?.reason).toBe('A: chapter 1 trial passed');
+  });
+
   it('shows no locked chest for a board of one, picked before any subject (review, 2026-11-19)', () => {
     expect(chestShelf([], board([false]), [tower])).toEqual([]);
   });
