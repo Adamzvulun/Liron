@@ -143,19 +143,23 @@
             "parts": [
               {
                 "title": "Cupboard",
-                "text": "The cupboard dresses your traveler."
+                "text": "The cupboard dresses your traveler.",
+                "picture": "home-cupboard.room"
               },
               {
                 "title": "Desk",
-                "text": "The desk keeps your ledger."
+                "text": "The desk keeps your ledger.",
+                "picture": "home-desk.room"
               },
               {
                 "title": "Shelf",
-                "text": "The shelf holds your trophies."
+                "text": "The shelf holds your trophies.",
+                "picture": "home-shelf.left.trophies"
               },
               {
                 "title": "Letterbox",
-                "text": "The letterbox opens the Fellowship."
+                "text": "The letterbox opens the Fellowship.",
+                "picture": "home-letterbox.left"
               },
               {
                 "title": "Decorate",

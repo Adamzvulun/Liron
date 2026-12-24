@@ -70,6 +70,8 @@ The file holds `piece(state=None)`, which draws the model with `toon.py`, and on
 
 Scripts named `_*.py` there are shared by every piece. **After an edit to them, to `art/ink.py`, to `art/toon.py` or to a piece, run `_make.py` again**; the test fails until you do. Don't import `rooms.py`: copy the model into the piece.
 
+The Guidebook's pictures are crops of finished ones, cut by `python3 art/guidebook/crop.py` (only Pillow) into `src/assets/guide/`. Run it after redrawing the square, the Market, the Arena, the Notice Board's wall or the letterbox; `tests/guide-pictures.test.ts` fails until you do.
+
 `art/draw.py wares` draws the Market's wares as cut-outs into `art/out/` (not in git). The app has no use for them yet.
 
 ## The people's parts
@@ -132,6 +134,7 @@ Colors of its own are `PLACES` in the script, written as in `model.py`, each `co
 | `close_ups.py` | the innkeeper's table, the listening desk and the Stranger's table, from close by |
 | `places.py`, `toon.py` | the buildings; the model kit and camera |
 | `ink.py` | inks and colors the render |
+| `guidebook/crop.py` | cuts the Guidebook’s pictures |
 | `corner/draw.py` | the command for Your House from the corner |
 | `corner/roof.py` | the command for its roof |
 | `corner/pieces/_make.py` | the command for its furniture |

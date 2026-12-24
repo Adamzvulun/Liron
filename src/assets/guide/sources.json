@@ -1,0 +1,34 @@
+{
+  "arena": {
+    "sha256": "a6c8a684ed3bc664b063e24a0d862658ac4862beb4850446752911dd5267fcd5",
+    "source": "places/arena-1920.avif"
+  },
+  "board": {
+    "sha256": "9a0a0643def36ac17c310b41017596543d43b4a45590efbb1f381201f55c6bcb",
+    "source": "places/notices-1920.avif"
+  },
+  "caravanserai": {
+    "sha256": "2d8d710d33d6c0c840a01d9b68c27402b18ecd5510469b59b51471940421ed3c",
+    "source": "places/square-2560.avif"
+  },
+  "fellowship": {
+    "sha256": "381fd7d7a9e42ea7dfbd4d85590fe9b9cb385f024752191d6aae8f463ea7086c",
+    "source": "corner/pieces/home-letterbox.left.avif"
+  },
+  "house": {
+    "sha256": "2d8d710d33d6c0c840a01d9b68c27402b18ecd5510469b59b51471940421ed3c",
+    "source": "places/square-2560.avif"
+  },
+  "market": {
+    "sha256": "643c4047ec326696087cbd5fbd33f2c126dddf97dbe1cca87e0ebabec9a9eb87",
+    "source": "places/market-1920.avif"
+  },
+  "tower": {
+    "sha256": "2d8d710d33d6c0c840a01d9b68c27402b18ecd5510469b59b51471940421ed3c",
+    "source": "places/square-2560.avif"
+  },
+  "way": {
+    "sha256": "2d8d710d33d6c0c840a01d9b68c27402b18ecd5510469b59b51471940421ed3c",
+    "source": "places/square-2560.avif"
+  }
+}

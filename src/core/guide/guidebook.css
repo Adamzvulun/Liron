@@ -114,12 +114,12 @@
 }
 
 .guidebook__tiles {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.25rem), 1fr));
   gap: var(--space-3);
 }
 
 .guidebook__rows {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
   column-gap: var(--space-4);
 }
 
@@ -146,13 +146,80 @@
   box-shadow: 0 3px 0 var(--ink);
 }
 
+/* A tile: its picture over its name (#976). */
+.guidebook__tiles .guidebook__entry {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.guidebook__tiles img {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 84px;
+  object-fit: cover;
+  border-bottom: 3px solid var(--ink);
+  background: var(--plank);
+}
+
+.guidebook__tiles span {
+  padding: var(--space-2);
+}
+
 /* A guild's tile wears its color. */
 .guidebook__tiles .guidebook__entry[style] {
   border-top: 8px solid var(--hue);
 }
 
 .guidebook__rows .guidebook__entry {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
   border-bottom: 1px solid #c9a566;
+}
+
+.guidebook__rows svg {
+  justify-self: center;
+}
+
+.guidebook__lock {
+  width: 20px;
+  height: 24px;
+  color: var(--teal);
+}
+
+/* A page's picture: decoration, so a ground holds its place until it comes, or if it never does. */
+.guidebook__picture {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 190px;
+  margin-top: var(--space-3);
+  object-fit: cover;
+  /* Mostly off the bottom: the Tower's roof is at its picture's top edge. */
+  object-position: 50% 10%;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-card);
+  box-shadow: 0 3px 0 var(--ink);
+  background: var(--plank);
+}
+
+/* A part with a small picture beside its words. */
+.guidebook__parts [data-pictured] {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-content: start;
+}
+
+.guidebook__parts img {
+  grid-row: 1 / span 2;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
 }
 
 .guidebook__entry:hover {
@@ -316,6 +383,14 @@
 
   .guidebook__all {
     display: none;
+  }
+
+  .guidebook__tiles img {
+    height: 64px;
+  }
+
+  .guidebook__picture {
+    height: 230px;
   }
 }
 
