@@ -269,6 +269,11 @@ test.describe('opening the roof', () => {
       await expect(ask(page)).toHaveCount(0);
       await expect(page.locator('body')).not.toBeFocused();
     }
+    // Its own button closes it too, as “In this room” does.
+    await button(page, 'The roof…').click();
+    await button(page, 'The roof…').click();
+    await expect(ask(page)).toHaveCount(0);
+    await expect(button(page, 'The roof…')).toHaveAttribute('aria-expanded', 'false');
     await expect(scene(page)).toHaveAttribute('data-room', 'home');
   });
 
@@ -293,6 +298,14 @@ test.describe('opening the roof', () => {
       await button(page, 'Open the roof for 15 gems').click();
       await expect(said(page, line)).toBeVisible();
       await expect(ask(page)).toHaveCount(0);
+      // Refused again in the same words: said again, though a step had cleared the line.
+      if (fail.endsWith('open_roof')) {
+        await room(page).press('ArrowRight');
+        await expect(said(page, line)).toHaveCount(0);
+        await button(page, 'The roof…').click();
+        await button(page, 'Open the roof for 15 gems').click();
+        await expect(said(page, line)).toBeVisible();
+      }
       await expect(scene(page)).toHaveAttribute('data-room', 'home');
       // Paid for and unread, it isn't offered again.
       if (fail.endsWith('open_roof')) await expect(button(page, 'The roof…')).toBeVisible();
@@ -302,21 +315,23 @@ test.describe('opening the roof', () => {
       }
     });
 
-  test('a roof that can’t be read is said, not sold', async ({ page }) => {
-    await open(page, { gems: 20 });
-    await page.route('**/rest/v1/rpc/my_home', (route) =>
-      route.request().postData()?.includes('roof')
-        ? route.fulfill({ status: 500, json: { message: 'boom' } })
-        : route.fallback(),
-    );
-    await page.reload();
-    await arrivedIn(page, 'home');
-    await expect(
-      said(page, 'Couldn’t read your roof. Reload the page to try again.'),
-    ).toBeVisible();
-    await expect(button(page, 'The roof…')).toHaveCount(0);
-    await expect(button(page, 'Up to the roof')).toHaveCount(0);
-  });
+  for (const [what, answer] of [
+    ['read', { status: 500, json: { message: 'boom' } }],
+    ['understood', { status: 200, json: { v: 99 } }],
+  ] as const)
+    test(`a roof that can’t be ${what} is said, not sold`, async ({ page }) => {
+      await open(page, { gems: 20 });
+      await page.route('**/rest/v1/rpc/my_home', (route) =>
+        route.request().postData()?.includes('roof') ? route.fulfill(answer) : route.fallback(),
+      );
+      await page.reload();
+      await arrivedIn(page, 'home');
+      await expect(
+        said(page, 'Couldn’t read your roof. Reload the page to try again.'),
+      ).toBeVisible();
+      await expect(button(page, 'The roof…')).toHaveCount(0);
+      await expect(button(page, 'Up to the roof')).toHaveCount(0);
+    });
 
   test('stays busy until the new roof is in, then is said in a line already there', async ({
     page,

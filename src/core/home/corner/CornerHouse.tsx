@@ -101,7 +101,12 @@ export function CornerHouse({
         ) : open ? (
           stairs('roof', 'Up to the roof')
         ) : roof === 'closed' && onOpenRoof ? (
-          <Button ref={offer} kind="plain" aria-expanded={asking} onClick={() => setAsking(true)}>
+          <Button
+            ref={offer}
+            kind="plain"
+            aria-expanded={asking}
+            onClick={() => setAsking(!asking)}
+          >
             The roof…
           </Button>
         ) : null
