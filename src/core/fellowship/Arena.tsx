@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { Button, ButtonLink } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
+import { FailedCard, RetryBoundary } from '../ui/FailedCard.tsx';
+import { useRetry } from '../ui/retry.ts';
 import { navigate } from '../router.ts';
 import { dayLabel } from './fellowship.ts';
 import {
@@ -38,6 +40,28 @@ async function read(source: ChallengeSource, rounds: () => Promise<Rounds>): Pro
 /** A round's short name, for a line that already says "a". */
 const SHORT: Record<Challenge['kind'], string> = { rush: 'rush', words: 'Codebook round' };
 
+interface ArenaProps {
+  source: ChallengeSource;
+  today: string;
+  rounds: () => Promise<Rounds>;
+}
+
+/** What the app shows: the Arena, read again on “Try again” (#1311). */
+export function ArenaHall(props: ArenaProps) {
+  return (
+    <RetryBoundary>
+      <Told {...props} />
+    </RetryBoundary>
+  );
+}
+
+/** Tells the boundary when a load has worked: the next failure is a first one again. */
+function Told(props: ArenaProps) {
+  return <Arena {...props} worked={useRetry().worked} />;
+}
+
+const untold = () => {};
+
 /**
  * The Arena (task 3.4, docs/game/challenges.md §4): challenges for you, the ones you sent, and
  * the finished ones, each as two scores beside their owners' bests. Nobody wins or loses here.
@@ -46,11 +70,8 @@ export function Arena({
   source,
   today,
   rounds,
-}: {
-  source: ChallengeSource;
-  today: string;
-  rounds: () => Promise<Rounds>;
-}) {
+  worked = untold,
+}: ArenaProps & { worked?: () => void }) {
   const [data, setData] = useState<Records | 'failed' | null>(null);
   const [taken, setTaken] = useState(takenOn);
   const [busy, setBusy] = useState<string | null>(null);
@@ -60,13 +81,17 @@ export function Arena({
   useEffect(() => {
     let live = true;
     load().then(
-      (d) => live && setData(d),
+      (d) => {
+        if (!live) return;
+        setData(d);
+        worked();
+      },
       () => live && setData('failed'),
     );
     return () => {
       live = false;
     };
-  }, [load]);
+  }, [load, worked]);
 
   if (data === null) {
     return (
@@ -76,11 +101,7 @@ export function Arena({
     );
   }
   if (data === 'failed') {
-    return (
-      <p className="arena__note" role="alert">
-        The Arena’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard className="arena__note">The Arena’s records couldn’t be read.</FailedCard>;
   }
 
   const forYou = data.challenges.filter((c) => !c.mine && c.state === 'open');

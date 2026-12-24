@@ -28,6 +28,7 @@ import '../send/send.css';
 import './qso.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // The Radio Room (#178): the Far Station, the Operator's trial. A whole contact, turn by turn:
 // hear the far station and copy it, answer with the key, and so on to its SK. The rules are in
@@ -74,11 +75,7 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
   }, [api]);
 
   if (failed) {
-    return (
-      <p className="lesson__card wood-board">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Warming up the radio…</p>;
 

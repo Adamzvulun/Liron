@@ -253,7 +253,11 @@ test.describe('a place that keeps you waiting (#1204)', () => {
     await turnsLate(page);
     await hold.fail();
     await expect(page.getByRole('alert')).toContainText('The Arena’s records couldn’t be read.');
-    await noLongerLate(page);
+    // The line and its button are gone; the one “Try again” is the failed card’s own (#1311).
+    await expect(page.getByText(LATE)).toHaveCount(0);
+    await expect(page.locator('.place-wait')).toHaveCount(0);
+    await expect(again(page)).toHaveCount(1);
+    await expect(page.getByRole('alert').getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 
   test('at 320 px with 200% text, nothing scrolls sideways and the button is whole', async ({

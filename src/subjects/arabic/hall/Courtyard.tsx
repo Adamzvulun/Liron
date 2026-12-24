@@ -26,6 +26,7 @@ import { HALL_DOOR, opensAt } from '../../../core/road/road.ts';
 import { RoadLine } from '../../../core/road/RoadLine.tsx';
 import { ARABIC_ROAD, arabicDone, arabicRoad, FINALE_CHAPTER } from '../road.ts';
 import { useRoadFacts } from '../../../core/road/facts.ts';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { FINALE_STORY, finaleOpen } from '../finale/stranger.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
 import { arabicStoryId } from './storyId.ts';
@@ -125,12 +126,7 @@ export function Courtyard({
       live = false;
     };
   }, [api]);
-  if (failed)
-    return (
-      <p className="lesson__card wood-board">
-        The inn’s ledger couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The inn’s ledger couldn’t be read.</FailedCard>;
   if (!progress) return <p className="arabic__loading">Lighting the lamps…</p>;
   const here = arabicStanding(progress);
   const fresh = heldRanks(ARABIC_RANKS, here).filter((r) => !progress.ranks.includes(r.id));
