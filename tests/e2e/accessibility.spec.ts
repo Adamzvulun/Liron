@@ -95,7 +95,7 @@ test.describe('accessibility (ADR 0051)', () => {
       // Read once the dialog has faded in: half-way, its button's colors are not its own.
       await dialog.evaluate((el) =>
         Promise.all(
-          [el, el.parentElement!].flatMap((e) => e.getAnimations()).map((a) => a.finished),
+          [el, el.parentElement].flatMap((e) => e?.getAnimations() ?? []).map((a) => a.finished),
         ),
       );
       expect(await problems(page)).toEqual([]);
