@@ -647,6 +647,7 @@
     .arabic__words,
     .arabic__feedback,
     .arabic__word--meaning,
+    .arabic__chat-form,
     .arabic__keys
   ) {
   container-type: inline-size;
@@ -747,7 +748,7 @@
 
 .arabic__choices.is-meanings .arabic__choice {
   min-height: 64px;
-  padding: 20px 8px; /* clear of the ✕ */
+  padding: max(20px, var(--text-md) + 4px) 8px; /* clear of the ✕, which grows with your text */
   hyphens: auto; /* "granddaughter" on a small phone */
   overflow-wrap: anywhere;
   font-family: var(--font-ui);
@@ -1112,12 +1113,17 @@
   grid-column: span 3;
 }
 
-/* Large text on a small phone: the card is measured, as for the phrases, but narrower. */
-@container (width < 8rem) {
-  /* Four keys across instead of three, so your line stays nearer (#1217). A key is still wider
-     than its letter: the widest is about 1.22 times the text size. */
+/* Large text on a phone: the card is measured, as for the phrases, but narrower. 8.25rem is just
+   over what four keys of the width above need: 8.2rem at 175% text, less at 200%. */
+@container (width < 8.25rem) {
+  /* Four keys across instead of three, so your line stays nearer (#1217), and never five, so ⌫ and
+     the space fill their row (the 22%). A key is still wider than its letter: the widest is about
+     1.22 times the text size. */
   .arabic__keys {
-    grid-template-columns: repeat(auto-fill, minmax(max(40px, var(--arabic-text) * 1.27), 1fr));
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(max(40px, var(--arabic-text) * 1.27, 22%), 1fr)
+    );
     gap: 2px;
   }
 
@@ -1137,6 +1143,21 @@
     grid-column: 1 / span 2;
   }
 
+  /* Your line gets the whole row, its button under it. */
+  .arabic__chat-form {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .arabic__chat-form input {
+    flex-basis: 100%;
+  }
+  .arabic__chat-mode button {
+    padding-inline: 2px;
+  }
+}
+
+@container (width < 8rem) {
   /* A word's sentence has room for “Congratulations” from 375 px, so it breaks only below. */
   .arabic__sentence-en {
     hyphens: manual;
