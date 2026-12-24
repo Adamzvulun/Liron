@@ -427,7 +427,6 @@ test('the first page, a lesson card, the rooms’ switch and the road book are t
   await drawnBySystem(page, page.locator('.road__book'));
 });
 
-// #1217: on a computer the bar holds its room before the roads are read.
 // An alpha of 0, whatever color the system names.
 const CLEAR = /^rgba\(.*, 0\)$/;
 
@@ -451,6 +450,7 @@ test('every board on the screen has a ground', async ({ page }) => {
   }
 });
 
+// #1217: on a computer the bar holds its room before the roads are read.
 test('the Next bar draws nothing over the square before it fills', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a phone held upright hides the unfilled bar');
   await signedIn(page);
