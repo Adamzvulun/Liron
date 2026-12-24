@@ -159,7 +159,7 @@
   margin: 0 0 4px;
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: 20px;
+  font-size: calc(20rem / 18);
 }
 
 .qso__op p {

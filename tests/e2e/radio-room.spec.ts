@@ -58,6 +58,26 @@ async function keyThree(page: Page) {
 }
 
 test.describe('The Radio Room on the air (E16)', () => {
+  test('an operator’s name grows with the text around it (#1217)', async ({ page }) => {
+    const radio = {
+      call: 'MI2RK',
+      name: 'ADAM',
+      qth: 'HAIFA',
+      contacts: 0,
+      cleanFast: false,
+      log: [],
+    };
+    await signedIn(page, [], [], { ...operator, radio });
+    await page.goto('/signal-tower?open=radio');
+    const name = page.locator('.qso__op h3').first();
+    const size = () => name.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    await expect(name).toBeVisible();
+    const before = await size();
+    // 200% text: the root is 112.5% of the browser's size, so twice that is 225%.
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await expect.poll(size).toBeCloseTo(before * 2, 1);
+  });
+
   test('stays shut until the Far Station is passed', async ({ page }) => {
     await signedIn(page, [], [], keyer);
     await page.goto('/signal-tower?open=radio');
