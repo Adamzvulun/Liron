@@ -195,8 +195,10 @@ if (mode === '1')
       await picture(page, SMALLEST, shot);
       await samePointer(page, SMALLEST);
       expect(readFileSync(shot).readUInt32BE(20)).toBeGreaterThan(2000); // the PNG's height
-      // What the guard is for: this capture drops the touch emulation.
-      await page.screenshot({ fullPage: true });
+      // What the guard is for: a page that has lost its touch emulation. Lost by hand, as not every
+      // Chromium loses it on a capture.
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
       await expect(samePointer(page, SMALLEST)).rejects.toThrow('pointer');
     });
 
