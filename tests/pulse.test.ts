@@ -168,7 +168,7 @@ function answers(w: World) {
     },
     ...Object.fromEntries(
       checkpoints.flatMap(({ id, jobs = [] }) =>
-        jobs ? [[`actions/runs/${id}/jobs`, { jobs }]] : [],
+        jobs ? [[`actions/runs/${id}/jobs?filter=all`, { jobs }]] : [],
       ),
     ),
     ...(file && {
@@ -404,6 +404,20 @@ describe('pulse.sh report: each reason', () => {
       [cancelled(job('failure'), job('cancelled', 'checkpoint', 2)), green],
       'red 5',
     ],
+    [
+      'a failed try re-run to green',
+      [
+        {
+          id: 5,
+          conclusion: 'success',
+          run_attempt: 2,
+          jobs: [job('failure'), job('success', 'checkpoint', 2)],
+        },
+      ],
+      'green',
+    ],
+    ['a startup failure', [{ id: 5, conclusion: 'startup_failure' }, green], 'red 5'],
+    ['skipped, no jobs', [{ id: 5, conclusion: 'skipped' }, green], 'green'],
     ['a re-run still going', [{ id: 5, conclusion: null, run_attempt: 2 }, green], 'red 5'],
     ['a first try still going', [{ id: 5, conclusion: null }, green], 'green'],
     ['none with a result', [cancelled()], 'unknown'],
