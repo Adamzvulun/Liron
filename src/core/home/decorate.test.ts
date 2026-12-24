@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL, floorAt, ownedPieces, pieceAt, placeFor, turn, wallAt } from './decorate.ts';
-import { STARTER, type PieceDef } from './layout.ts';
+import { cellName, CORNER_ROOM, cornerStands, placeAt } from './corner/decorate.ts';
+import { checkLayout, ROOM, STARTER, type Layout, type PieceDef, type Placed } from './layout.ts';
 
 // Where a held piece goes, and what a press picks up (task 7.7, the-home.md §6).
 const def = (id: string) => ALL.get(id) as PieceDef;
@@ -93,5 +94,59 @@ describe('turning a piece (task 8.3)', () => {
     expect(turn(seat, { ...p, facing: 'away' })?.facing).toBe('right');
     expect(turn(def('home-bench'), floorAt(def('home-bench'), [2, 2]))).toBeNull();
     expect(turn(def('home:bed'), floorAt(def('home:bed'), [0, 0]))).toBeNull();
+  });
+});
+
+describe('on the 14 × 10 floor of the corner view (#1025)', () => {
+  it('keeps a floor piece on the bigger floor, and faces it to that floor’s middle', () => {
+    expect(floorAt(def('home:chest'), [13, 9], undefined, CORNER_ROOM).at).toEqual([12, 8]);
+    const chair = floorAt(def('home-chair'), [6, 7], undefined, CORNER_ROOM);
+    expect(chair).toMatchObject({ at: [6, 7], facing: 'right' });
+    expect(turn(def('home-chair'), chair, CORNER_ROOM)?.facing).toBe('to-right');
+    expect(turn(def('home-chair'), { ...chair, facing: 'to-left' }, CORNER_ROOM)?.facing).toBe(
+      'right',
+    );
+  });
+
+  it('hangs a wall piece from the diamond at a wall place’s foot, and nowhere else', () => {
+    expect(placeAt(def('home:lantern'), [0, 2])).toEqual({ id: 'home:lantern', slot: 0 });
+    expect(placeAt(def('home:lantern'), [10, 0])).toEqual({ id: 'home:lantern', slot: 4 });
+    expect(placeAt(def('home:shelf'), [11, 0])).toEqual({ id: 'home:shelf', slot: 3 });
+    expect(placeAt(def('home:lantern'), [6, 7])).toBeNull();
+    expect(placeAt(def('home:chest'), [13, 9])).toMatchObject({ at: [12, 8] });
+  });
+
+  it('uses what hangs on the left wall from the first free square out from it', () => {
+    const blocked = new Map([['0,0', 'home:bed']]);
+    const letterbox = { id: 'home:letterbox', slot: 2 };
+    expect(cornerStands(letterbox, def('home:letterbox'), CORNER_ROOM, blocked)).toEqual([[1, 0]]);
+  });
+
+  it('refuses as today’s room does, past 12 × 5 too', () => {
+    const mine = ownedPieces(['home-chair', 'home-clock']);
+    const why = (...pieces: Placed[]) => {
+      const layout: Layout = { ...STARTER, pieces: [...STARTER.pieces, ...pieces] };
+      return checkLayout(layout, mine, CORNER_ROOM, ROOM, new Set(), cornerStands)?.why ?? null;
+    };
+    const chair = (at: [number, number]): Placed => ({ id: 'home-chair', at, facing: 'right' });
+    expect(why(chair([13, 9]))).toBeNull();
+    expect(why(chair([14, 9]))).toBe('off-floor');
+    expect(why(chair([13, 10]))).toBe('off-floor');
+    expect(why({ id: 'home-chair', slot: 4 })).toBe('wrong-place');
+    expect(why({ id: 'home-clock', at: [6, 6], facing: 'right' })).toBe('wrong-place');
+    expect(why({ id: 'home-clock', slot: 9 })).toBe('slot');
+    const full = { ...CORNER_ROOM, caps: { floor: 1, wall: 6 } };
+    expect(checkLayout(STARTER, mine, full)).toEqual({ why: 'too-many', place: 'floor' });
+    const noDesk = STARTER.pieces.filter((p) => p.id !== 'home:desk');
+    expect(checkLayout({ ...STARTER, pieces: noDesk }, mine, CORNER_ROOM)).toEqual({
+      why: 'panel-missing',
+      does: 'ledger',
+    });
+  });
+
+  it('names every diamond by its place, and by what is on it', () => {
+    expect(cellName(STARTER, [13, 9])).toBe('Column 14, row 10');
+    expect(cellName(STARTER, [9, 3])).toBe('Column 10, row 4: travel chest');
+    expect(cellName(STARTER, [0, 4])).toBe('Column 1, row 5: the door');
   });
 });
