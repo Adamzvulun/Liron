@@ -791,6 +791,13 @@ for (const percent of [150, 200])
       });
       expect.soft(out, `${width} px`).toEqual([]);
       expect.soft(await spills(page), `${width} px`).toEqual([]);
+      // Four across on the smallest phone, so your line stays nearer, and no key too small to tap.
+      const boxes = await keys.evaluateAll((all) => all.map((key) => key.getBoundingClientRect()));
+      expect
+        .soft(Math.min(...boxes.flatMap((b) => [b.width, b.height])))
+        .toBeGreaterThanOrEqual(24);
+      if (width === 320)
+        expect.soft(boxes.filter((b) => b.top === boxes[0]?.top).length).toBeGreaterThanOrEqual(4);
     }
   });
 
@@ -992,6 +999,109 @@ test('a long word in a chat line and in the Coach’s phrase fits at 200% text (
   await page.getByRole('button', { name: /Salim the carter/ }).click();
   await expect(page.locator('.arabic__bubble')).toBeVisible();
   expect.soft(await spills(page), 'chat line').toEqual([]);
+});
+
+test('“Congratulations!” stays in its box, cut only at a hyphen, at 200% text (#1217)', async ({
+  page,
+}) => {
+  // Two words that mean it, so one is asked as “What does it mean?” and one as “Which one is it?”.
+  const congrats = [pack.items[91]?.data.words?.[18], pack.items[108]?.data.words?.[29]];
+  const others = (pack.items[91]?.data.words ?? []).slice(19, 21);
+  const rows = [...congrats, ...others].flatMap((w, i) =>
+    w
+      ? [{ ...deckWord(i + 1, ['مبروك', 'بركة', 'نعم', 'لا'][i] ?? '', w.gloss), item_id: w.deck }]
+      : [],
+  );
+  const words = { chapter: 109, met: others.map((w) => w.deck), trials: [], cards: [] };
+  const state = { ...guestState, words };
+  // The questions are shuffled by the clock: this time gives both kinds.
+  await page.clock.setFixedTime('2026-01-01T13:00:00Z');
+  await page.setViewportSize({ width: 320, height: 839 });
+  await signedIn(page, [], [], state, rows);
+  await page.goto('/caravanserai?open=words&run=short');
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  await textAt(page, 200);
+  const next = page.getByRole('button', { name: /^(Got it|Next word|Practice|Next)$/ });
+  const choices = page.getByRole('group', { name: 'Choices' }).getByRole('button');
+  const done = page.getByRole('button', { name: 'Another session' });
+  const seen = new Set<string>();
+  for (let i = 1; i <= 30; i++) {
+    await expect(next.or(choices.first()).or(done).first()).toBeVisible();
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 839 });
+      // The Arabic and the English of a word card stay in its dark box.
+      const past = await page.locator('.arabic__phrase').evaluateAll((all) =>
+        all.flatMap((phrase) => {
+          const { left, right } = phrase.getBoundingClientRect();
+          return [...phrase.children].flatMap((el) => {
+            const text = document.createRange();
+            text.selectNodeContents(el);
+            const out = [...text.getClientRects()].some(
+              (r) => r.left < left - 1 || r.right > right + 1,
+            );
+            return out ? [el.className] : [];
+          });
+        }),
+      );
+      expect.soft(past, `word card at ${width}`).toEqual([]);
+      const found = await page.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            '.arabic__phrase-meaning, .arabic__words li, .arabic__bad, .arabic__choice, ' +
+              '.arabic__word--meaning, .arabic__sentence-en',
+          ),
+        ].flatMap((box) => {
+          const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+          for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+            const word = /Congratu\u00ad?lations!?/.exec(node.textContent ?? '');
+            if (!word) continue;
+            const range = document.createRange();
+            range.setStart(node, word.index);
+            range.setEnd(node, word.index + word[0].length);
+            const rects = [...range.getClientRects()];
+            const lines = new Set(rects.map((r) => Math.round(r.top))).size;
+            // Its own box, and inside the card's padding: a box may grow with a long word.
+            const card = box.closest('.lesson__card') as Element;
+            const inner =
+              card.getBoundingClientRect().left +
+              card.clientLeft +
+              card.clientWidth -
+              parseFloat(getComputedStyle(card).paddingRight);
+            const right = Math.min(box.getBoundingClientRect().right, inner);
+            return [
+              {
+                box: box.className,
+                out: rects.some((r) => r.right > right + 1),
+                // A hyphen the browser draws has a box of its own: one box a line is a bare cut.
+                bare: lines > 1 && rects.length === lines,
+              },
+            ];
+          }
+          return [];
+        }),
+      );
+      for (const { box, out, bare } of found) {
+        seen.add(box);
+        expect.soft({ out, bare }, `${box} at ${width}`).toEqual({ out: false, bare: false });
+      }
+    }
+    if (await done.isVisible()) break;
+    if (await next.isVisible()) await next.click();
+    else
+      await choices
+        .filter({ hasNotText: /Congratu\u00ad?lations|مبروك/ })
+        .first()
+        .click();
+  }
+  // The word card and its sentence, both questions, the answer, the verdict and the done list.
+  expect([...new Set([...seen].map((c) => c.split(' ')[0]))].sort()).toEqual([
+    'arabic__bad',
+    'arabic__choice',
+    'arabic__phrase-meaning',
+    'arabic__sentence-en',
+    'arabic__word',
+    'is-wrong',
+  ]);
 });
 
 /** A line of ordinary words, none of them long. */
