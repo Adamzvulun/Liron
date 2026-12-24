@@ -40,5 +40,6 @@ Adam asked for a release 2.0: "My main vision for 2.0 is the new 3D design, ever
 | The next free X | The Fellowship opens: a real friend plays | Adam adds a first friend (3.7, #332). Invites still wait for his word |
 
 - **The rule holds.** X is still something a player meets for the first time: here, the whole city.
+- **The first consequence above is replaced.** The day Waymark stops being a game for one is now the Fellowship's chapter, not 2.0.0.
 - **v1.19.0 isn't released by itself.** The keeper's room, built for it, goes live in 2.0.0.
 - **Voices, More road and A third guild keep their numbers** until a chapter opens before them.
