@@ -1,0 +1,873 @@
+diff --git a/art/corner/draw.py b/art/corner/draw.py
+index d920fc9..87f5a78 100644
+--- a/art/corner/draw.py
++++ b/art/corner/draw.py
+@@ -1,14 +1,18 @@
+ """Your House seen from the corner (#1015): the walls once for every wallpaper, the floor once for every
+ floor style, and the lamp's light, into src/assets/corner/. Run with no arguments.
+ In a folder of its own, so art/draw.py's places aren't stale when this changes."""
+-import hashlib, json, os, random, subprocess, sys, tempfile
++import hashlib, json, math, os, random, subprocess, sys, tempfile
+ from pathlib import Path
+ 
+ ART=Path(__file__).resolve().parents[1]; OUT=ART.parent/'src/assets/corner'
++COLS,ROWS=map(int,os.environ.get('GRID','14x10').split('x'))   # the room's squares; from content/core/home.json when it's built
++if 'GRID' in os.environ: OUT=ART.parent/'src/assets/sizes'/os.environ['GRID']
+ # what of the stage the pictures cover (x, y, width, height), the grid's numbers being grid.ts's
+-BOX=(220,0,1400,1010); K=1.6   # pixels of a picture to a stage unit
++HW=.87*math.sqrt(.5)*1920/21.4   # half a square's diamond (grid.ts)
++BACK=(916-2*HW,625-6*HW)   # the back corner, which stays put at every size
++BOX=(round(BACK[0]-ROWS*HW-33.7),0,round((COLS+ROWS)*HW+75.3),round(BACK[1]+(COLS+ROWS)*HW/2+53.8)); K=float(os.environ.get('K','1.6'))   # pixels of a picture to a stage unit
+ WALLS=('plaster','sea-wash','rose-stripe','zellige'); FLOORS=('planks','terracotta','flagstone','dark-oak')
+-U=.87; h=3.15; W=10*U; D=14*U   # a square; the walls' height; along the left wall (rows), along the right (columns)
++U=.87; h=3.15; W=ROWS*U; D=COLS*U   # a square; the walls' height; along the left wall (rows), along the right (columns)
+ FACE,TRIM,RISE=.15,.5,.24   # the top trim: how far behind the floor's edge its middle is, its depth, its height
+ # how far the walls reach above the floor (stage units, with their ink line) and behind it (squares):
+ # the app keeps the lamp's light inside them
+@@ -32,7 +36,7 @@ def build(part,style):
+     def quad(x0,x1,y0,y1,z,c,lw=.5): add([(x0,y0,z),(x1,y0,z),(x1,y1,z),(x0,y1,z)],[(0,1,2,3)],c,lw)
+     c=Cam(p=30,ortho=21.4*BOX[2]/1920)
+     # column 7, row 5 stands at (916, 625) on the stage
+-    ox,oy=c.G(916-BOX[0],625-BOX[1]); X=(5-7)*U*.7071; Y=(5+7)*U*.7071
++    ox,oy=c.G(916-BOX[0],625-BOX[1]); X=((ROWS-5)-(COLS-7))*U*.7071; Y=((ROWS-5)+(COLS-7))*U*.7071
+     def floor():
+         box(W/2,D/2,-.42,W+.3,D+.3,.4,'#6B4024')
+         if style in('planks','dark-oak'):
+@@ -46,15 +50,15 @@ def build(part,style):
+                     y+=L
+         elif style=='terracotta':
+             quad(0,W,0,D,-.005,'#6E3420',0)
+-            for a in range(10):
+-                for b in range(14): quad(a*U+.02,(a+1)*U-.02,b*U+.02,(b+1)*U-.02,0,tint('#C0663E',q.choice((1,1,.95,1.06,.9))))
++            for a in range(ROWS):
++                for b in range(COLS): quad(a*U+.02,(a+1)*U-.02,b*U+.02,(b+1)*U-.02,0,tint('#C0663E',q.choice((1,1,.95,1.06,.9))))
+         else:   # flagstones: courses two squares wide, each stone a length of its own
+             quad(0,W,0,D,-.005,'#4E4A42',0)
+-            for a in range(5):
++            for a in range(ROWS//2+ROWS%2):
+                 y=0
+                 while y<D-.01:
+                     L=q.choice((1,1.5,2,2.5))*U; y1=D if D-y-L<U else y+L
+-                    quad(a*2*U+.025,(a+1)*2*U-.025,y+.025,y1-.025,0,tint('#A29C90',q.choice((1,1,.93,1.07,.88)))); y=y1
++                    quad(a*2*U+.025,min(W,(a+1)*2*U)-.025,y+.025,y1-.025,0,tint('#A29C90',q.choice((1,1,.93,1.07,.88)))); y=y1
+     def walls():
+         pl={'plaster':'#EFCB90','sea-wash':'#A5CBC2','rose-stripe':'#E8BBA6','zellige':'#F3E3C0'}[style]
+         def wall(L,holes=()):
+@@ -98,13 +102,13 @@ def build(part,style):
+                     box((x0+x1)/2,-.04,1.66,x1-x0,.1,.08,DARK,.7)
+         # the left wall (rows), with the door on row 4
+         with at(W/2,D,0):
+-            dx=(5-4.5)*U; paint(W,wall(W),(dx-.82,dx+.82))
++            dx=(ROWS/2-4.5)*U; paint(W,wall(W),(dx-.82,dx+.82))
+             with at(dx,0,0):
+                 plate(0,-.1,0,arch(0,0,1.7,2.55,.1),[],.24,DARK); plate(0,-.2,0,arch(0,0,1.35,2.3,.1),[],.12,PALE)
+                 [box(x,-.27,.03,.035,.02,2.0,tint(WOOD,.7),0) for x in(-.34,0,.34)]; [box(-.12,-.28,z,1.0,.05,.12,'#3B2A20',.6) for z in(.5,1.6)]; ball(.48,-.33,1.1,.08,GOLD,lw=.8)
+         # the right wall (columns), with the window between columns 5 and 8, clear of the six wall places
+         with at(W,D/2,0,-90):
+-            xw=(6.5-7)*U; win=arch(xw,1.05,1.75,1.75,.1); paint(D,wall(D,[win]),(xw-.93,xw+.93),xw)
++            xw=(6.5-COLS/2)*U; win=arch(xw,1.05,1.75,1.75,.1); paint(D,wall(D,[win]),(xw-.93,xw+.93),xw)
+             plate(xw,.42,.6,rect(0,0,3.2,2.6),[],.02,'#A9DBE0',0,em=.12)
+             for x,hh,cc in((-.75,.85,'#C8453A'),(-.15,1.1,'#D0703A'),(.5,.8,'#2A8C96'),(1.0,1.0,'#C8453A')):
+                 plate(xw+x,.36+.01*hh,.6,[(-.45,0),(.45,0),(.45,hh*.75),(0,hh*.75+.5),(-.45,hh*.75)],[],.02,cc,.6); box(xw+x,.33,.6,.72,.02,hh*.72,'#F3E3BE',.5); box(xw+x,.31,.6+hh*.42,.17,.02,.26,'#FFC24D',.5,em=.5)
+@@ -131,6 +135,7 @@ def main():
+     stamp=scripts_hash()   # before the render: an edit made during it must show
+     OUT.mkdir(parents=True,exist_ok=True)
+     for part,styles in(('walls',WALLS),('floor',FLOORS)):
++        if os.environ.get('PLAIN'): styles=styles[:1]
+         for style in styles:
+             with tempfile.TemporaryDirectory() as tmp:
+                 subprocess.run([sys.executable,__file__,part,style],cwd=tmp,check=True,env={**os.environ,'SIZE':f'{BOX[2]}x{BOX[3]}'})
+diff --git a/art/corner/roof.py b/art/corner/roof.py
+index 74a1107..563cc74 100644
+--- a/art/corner/roof.py
++++ b/art/corner/roof.py
+@@ -5,10 +5,12 @@ import hashlib, json, math, os, random, subprocess, sys, tempfile
+ from pathlib import Path
+ 
+ ART=Path(__file__).resolve().parents[1]; ROOT=ART.parent; OUT=ROOT/'src/assets/corner'
++if 'GRID' in os.environ: OUT=ROOT/'src/assets/sizes'/os.environ['GRID']
+ # what of the stage the picture covers (x, y, width, height): wide enough for screens up to 2.4
+ # times as wide as high, and down to where the view (view.ts) goes on a small phone with large
+ # text, to keep whoever stands at the front above the buttons
+-BOX=(-200,-130,2400,1440); K=1.6   # pixels of the picture to a stage unit
++SIZES={'12x5':(-200,-130,2400,1440),'14x10':(-200,-130,2400,1640),'18x13':(-300,-130,2600,1830),'22x16':(-450,-130,2950,2020)}   # wider and lower for a larger roof
++BOX=SIZES[os.environ.get('GRID','12x5')]; K=float(os.environ.get('K','1.6'))   # pixels of the picture to a stage unit
+ FIRST=1080   # the height it was approved at: all of that stays as it was, the rest goes on below
+ U=.87; SUN=(-.30,-.52,.80)   # a square; the light, as indoors
+ PPU=1920/21.4   # stage units to a unit of the model
+@@ -41,7 +43,7 @@ def build(part):
+     city nearer than us. The house writes seen.json: what the app needs to know, read off the camera"""
+     os.environ['SIZE']=f'{BOX[2]}x{BOX[3]}'; sys.path.insert(0,str(ART))
+     from toon import at,box,plate,arch,rect,ball,tube,cyl,lathe,add,tint,mixc,Cam
+-    room=roof_room(); COLS,ROWS=room['cols'],room['rows']; door=tuple(room['door'])
++    room=roof_room(); COLS,ROWS=map(int,os.environ.get('GRID','12x5').split('x')); door=tuple(room['door'])
+     W,D=ROWS*U,COLS*U
+     DARK,PALE,GOLD,WOOD='#6E4326','#C98A4C','#F0B13C','#A86E3C'
+     LIME,OCHRE,LIT='#EBD3A6','#D4925C','#FFD15C'
+@@ -72,16 +74,19 @@ def build(part):
+         for a,b in((0,0),(.24,0),(.11,.2)): face(col,row+a/U if face is on_col else row,z+b,rect(0 if face is on_col else a,0,.22,.15),tint(LIME,.86),.03,.45)
+ 
+     lo,hi=COLS+MARGIN,ROWS+MARGIN; OUTER=.4   # the parapets' middle line's far side
++    # where the neighbors' tall walls end: at the roof's edge while it's small, else a low parapet goes on and the city shows
++    RIGHT=lo+OUTER-.03 if COLS<16 else 14.2; LEFT=min(hi+OUTER-.03,6.9)
+     def house():
+         # our own house below the roof, down to the street
+         block(-.4,lo+OUTER,-.4,hi+OUTER,GROUND,-.42,LIME)
+         block(-.4,lo+OUTER+.12,-.4,hi+OUTER+.12,-.42,-.03,'#8A5530')   # the cornice under the floor
+-        for col in(1.6,5,8.4,11.4): window(on_row,col,hi+OUTER,-2.15)
+-        for row in(1.3,4): window(on_col,lo+OUTER,row,-2.15)
+-        for col in(1.6,8.4):   # flower boxes, as on the square's houses
++        for col in(c for c in(1.6,5,8.4,11.4,14.8,18.2,21.6) if c<lo): window(on_row,col,hi+OUTER,-2.15)
++        for row in(r for r in(1.3,4,6.9,9.8,12.7,15.6) if r<hi): window(on_col,lo+OUTER,row,-2.15)
++        for col in(c for c in(1.6,8.4,14.8,21.6) if c<lo):   # flower boxes, as on the square's houses
+             on_row(col,hi+OUTER+.09,-2.5,rect(0,0,.85,.22),'#8A5530',.2)
+             for i,x in enumerate((-.3,-.1,.1,.3)): ball(*P(col+x/U,hi+OUTER+.16,-2.24),.11,('#5E8A3A','#C8453A','#5E8A3A','#F0B13C')[i],lw=.5)
+-        for col,z in((3.1,-1.1),(9.9,-2.8)): stones(on_row,col,hi+OUTER,z)
++        for col,z in((3.1,-1.1),(9.9,-2.8),(13.1,-1.2),(16.6,-2.9),(20,-1.1)):
++            if col<lo-.5: stones(on_row,col,hi+OUTER,z)
+         # the slabs: courses along the columns, stones one or two squares long
+         quad(0,lo,0,hi,-.012,'#8C6444',0)
+         def slab(c0,c1,r0,r1): quad(c0+.025,c1-.025,r0+.025,r1-.025,0,tint('#D6AC7C',q.choice((1,1,1,.93,1.05,.88))))
+@@ -124,21 +129,27 @@ def build(part):
+         # the back wall between them, low, the city beyond it
+         block(0,8.75,-.4,0,-.03,.55,LIME); block(0,8.75,-.48,.07,.55,.65,'#B4693F',.8)
+         for col in(1.6,5.4): stones(on_row,col,0,.12)
++        if RIGHT<lo:   # past the right neighbor, and before the left one's wall begins, the same low wall
++            block(RIGHT,lo+OUTER,-.4,0,-.03,.55,LIME); block(RIGHT,lo+OUTER+.05,-.48,.07,.55,.65,'#B4693F',.8)
++            for col in(16.4,20.2):
++                if col<lo: stones(on_row,col,0,.12)
++        if LEFT<hi:
++            block(-.4,0,LEFT,hi+OUTER,-.03,.27,LIME); block(-.45,.05,LEFT,hi+OUTER+.05,.27,.36,'#B4693F',.8)
+         # the left neighbor's wall: lime wash, a dark coping, a small window over the hatch
+-        block(-1.0,0,-.4,hi+OUTER-.03,GROUND,3.0,LIME); block(-1.12,.12,-.52,hi+OUTER+.09,3.0,3.22,'#8A5530')
++        block(-1.0,0,-.4,LEFT,GROUND,3.0,LIME); block(-1.12,.12,-.52,LEFT+.12,3.0,3.22,'#8A5530')
+         window(on_col,0,3.7,1.7,.55,.75)
+         for row,z in((1.4,.35),(2.7,.35),(5.4,.9)): stones(on_col,0,row,z)   # low: pieces hang above
+         on_col(0,4.7,2.55,rect(0,0,.3,.16),'#8A5530',.3); on_col(0,3,.04,rect(0,0,5.6*U,.14),tint(LIME,.8),.02,.5)
+         # the right neighbor's: ochre under red tiles
+-        block(8.75,lo+OUTER-.03,-1.0,0,GROUND,2.85,OCHRE)
+-        block(8.65,lo+OUTER+.1,-1.1,.08,2.85,2.97,DARK)
++        block(8.75,RIGHT,-1.0,0,GROUND,2.85,OCHRE)
++        block(8.65,RIGHT+.13,-1.1,.08,2.85,2.97,DARK)
+         col=8.65
+-        while col<lo+OUTER+.05:
++        while col<RIGHT+.08:
+             on_row(col+.2,-.1,3.19,[(-.19,0),(-.15,-.19),(0,-.27),(.15,-.19),(.19,0)],q.choice(('#C8453A','#C8453A','#B23B33','#D45A40')),.14)
+             col+=.44
+-        block(8.65,lo+OUTER+.1,-1.1,0,3.17,3.3,'#A93830',.8)
+-        window(on_col,lo+OUTER-.03,-.6,.9,.5,.75); stones(on_row,9.2,0,.3); stones(on_row,11.4,0,.6)
+-        on_row((8.75+lo)/2,0,.04,rect(0,0,(lo-8.75)*U,.14),tint(OCHRE,.8),.02,.5)
++        block(8.65,RIGHT+.13,-1.1,0,3.17,3.3,'#A93830',.8)
++        window(on_col,RIGHT,-.6,.9,.5,.75); stones(on_row,9.2,0,.3); stones(on_row,11.4,0,.6)
++        on_row((8.75+min(lo,RIGHT))/2,0,.04,rect(0,0,(min(lo,RIGHT)-8.75)*U,.14),tint(OCHRE,.8),.02,.5)
+         # little lights from one wall to the other
+         a,b=P(-.05,.15,3.0),P(8.7,-.1,2.9); n=13
+         sag=lambda t:tuple(a[i]+(b[i]-a[i])*t-(.75*4*t*(1-t) if i==2 else 0) for i in range(3))
+@@ -208,7 +219,8 @@ def build(part):
+                     if front and any((e:=under(sx+dx)) is not None and sy-235<e+12 for dx in(-105,0,105)): continue
+                     townhouse(x,y,far)
+             row+=1; py+=172 if row>1 else 100
+-        if front: townhouse(*G(1052,1290,GROUND),0)   # on the bare ground below our front corner; last, so no other changes
++        fx,fy=on_grid(lo+OUTER,hi+OUTER)
++        if front: townhouse(*G(fx-140,fy+472,GROUND),0)   # on the bare ground below our front corner; last, so no other changes
+ 
+     if part=='house':
+         tower(1150,580)
+@@ -236,13 +248,13 @@ def sky(size,s):
+         for grow,col in((lw,ink),(0,color)):
+             for a,b,c_,e in parts:
+                 (x0,y0),(x1,y1)=P(a,b),P(c_,e); d.ellipse((x0-grow,y0-grow,x1+grow,y1+grow),fill=col)
+-    for x,y,w in((60,38,190),(690,-25,150),(1330,62,220),(1880,0,170),(2110,115,130),(380,128,140)): cloud(x,y,w,'#F3B98C')
++    for x,y,w in((60,38,190),(690,-25,150),(1330,62,220),(1880,0,170),(2110,115,130),(380,128,140),(2390,20,190),(-330,100,170)): cloud(x,y,w,'#F3B98C')
+     # a young moon and the first stars
+     def disc(x,y,r):
+         m=Image.new('L',img.size); a,b=P(x,y); r*=s*ss; ImageDraw.Draw(m).ellipse((a-r,b-r,a+r,b+r),fill=255); return m
+     for inset,col in((0,ink),(1.6,'#FFEFC0')):   # a crescent cut out of its own shape, so the sky's bands run behind it
+         img.paste(col,mask=ImageChops.subtract(disc(1475,-12,40-inset),disc(1494,-24,36+inset)))
+-    for x,y in((-90,-40),(170,-80),(350,-5),(540,-70),(900,-90),(1010,-20),(1240,-60),(1650,-85),(1760,15),(2060,-55),(640,60),(1580,40)):
++    for x,y in((-90,-40),(170,-80),(350,-5),(540,-70),(900,-90),(1010,-20),(1240,-60),(1650,-85),(1760,15),(2060,-55),(640,60),(1580,40),(2300,-90),(2440,-30),(-260,-95),(-400,0)):
+         r=q.uniform(7,11); d.polygon([P(x,y-r),P(x+r*.28,y-r*.28),P(x+r,y),P(x+r*.28,y+r*.28),P(x,y+r),P(x-r*.28,y+r*.28),P(x-r,y),P(x-r*.28,y-r*.28)],fill='#FFEFC0')
+     return img.resize(size,Image.LANCZOS).convert('RGBA')
+ 
+diff --git a/scripts/measure.ts b/scripts/measure.ts
+new file mode 100644
+index 0000000..12ce2b7
+--- /dev/null
++++ b/scripts/measure.ts
+@@ -0,0 +1,98 @@
++import { chromium, type CDPSession } from '@playwright/test';
++import { signedIn } from '../tests/e2e/fake-supabase.ts';
++import { FURNITURE_PIECES, STARTER } from '../src/core/home/layout.ts';
++import { HOME, ROOF } from './rooms.ts';
++type Layer = { width: number; height: number; drawsContent: boolean };
++const D = 3,
++  W = 393,
++  H = 852;
++async function footprint(cdp: CDPSession) {
++  const events: any[] = [];
++  cdp.on('Tracing.dataCollected', (e) => events.push(...e.value));
++  await cdp.send('Tracing.start', {
++    traceConfig: { includedCategories: ['disabled-by-default-memory-infra'] },
++  });
++  await cdp.send('Tracing.requestMemoryDump', { levelOfDetail: 'detailed' });
++  const done = new Promise((r) => cdp.once('Tracing.tracingComplete', r));
++  await cdp.send('Tracing.end');
++  await done;
++  const pages = events.filter((e) => e.name === 'process_name' && e.args.name === 'Renderer');
++  const sizes = events
++    .filter((e) => e.ph === 'v' && pages.some((p) => p.pid === e.pid))
++    .map((e) => parseInt(e.args.dumps?.process_totals?.private_footprint_bytes ?? '0', 16));
++  return Math.round(Math.max(...sizes) / 1e6);
++}
++const runs: [string, string, number][] = [];
++for (const s of ['14x10', '18x13', '22x16'])
++  for (const f of [1000, 1250]) runs.push(['home', s, f]);
++for (const s of ['12x5', '14x10', '18x13', '22x16'])
++  for (const f of [1000, 1250]) runs.push(['roof', s, f]);
++for (const [where, size, far] of runs) {
++  const browser = await chromium.launch();
++  const context = await browser.newContext({
++    viewport: { width: W, height: H },
++    deviceScaleFactor: D,
++    isMobile: true,
++    hasTouch: true,
++    reducedMotion: 'reduce',
++  });
++  const page = await context.newPage();
++  const layout = { ...STARTER, pieces: where === 'home' ? HOME : ROOF };
++  await signedIn(page, [], [], null, [], {
++    owned: FURNITURE_PIECES.map((d) => d.id),
++    ...(where === 'home'
++      ? { home: layout }
++      : { roof: { ...layout, wallpaper: 'lime', floor: 'slabs' } }),
++  });
++  await page.goto(
++    `http://localhost:4631/house?view=corner&${where === 'home' ? 'house' : 'roof'}=${size}&far=${far}${where === 'roof' ? '#roof' : ''}`,
++  );
++  await page
++    .locator('.corner__scene g[data-facing] [data-part="legL"]')
++    .first()
++    .waitFor({ state: 'attached' });
++  await page.waitForLoadState('networkidle');
++  await page.waitForTimeout(1500);
++  const cdp = await context.newCDPSession(page);
++  let layers: Layer[] = [];
++  cdp.on('LayerTree.layerTreeDidChange', (e) => (layers = (e.layers as Layer[]) ?? layers));
++  await cdp.send('LayerTree.enable');
++  await page.evaluate(() => (document.body.style.outline = '1px solid red'));
++  await page.waitForTimeout(900);
++  const mb =
++    layers.filter((l) => l.drawsContent).reduce((s, l) => s + l.width * l.height * D * D * 4, 0) /
++    1e6;
++  const pics = await page.evaluate(async () => {
++    const all = new Set(
++      [...document.querySelectorAll('.corner__scene image')]
++        .filter((i) => i.getAttribute('opacity') !== '0')
++        .map((i) => i.getAttribute('href')!),
++    );
++    let room = 0,
++      things = 0,
++      kb = 0;
++    for (const h of all) {
++      const i = new Image();
++      i.src = h;
++      await i.decode();
++      const n = (i.naturalWidth * i.naturalHeight * 4) / 1e6;
++      if (/walls|floor|roof/.test(h)) {
++        room += n;
++        kb += (await (await fetch(h)).arrayBuffer()).byteLength / 1000;
++      } else things += n;
++    }
++    return { room: +room.toFixed(1), things: +things.toFixed(1), kb: Math.round(kb) };
++  });
++  console.log(
++    where,
++    size,
++    far,
++    'layers',
++    layers.filter((l) => l.drawsContent).length,
++    mb.toFixed(1),
++    JSON.stringify(pics),
++    'process',
++    await footprint(await browser.newBrowserCDPSession()),
++  );
++  await browser.close();
++}
+diff --git a/scripts/numbers.ts b/scripts/numbers.ts
+new file mode 100644
+index 0000000..a102441
+--- /dev/null
++++ b/scripts/numbers.ts
+@@ -0,0 +1,93 @@
++import { timeLeft, walkTo, standing } from '../src/core/home/corner/walk.ts';
++import { floorPoint, HALF_W } from '../src/core/home/corner/grid.ts';
++import { viewBoxFor } from '../src/core/home/corner/view.ts';
++import { readFileSync, writeFileSync } from 'node:fs';
++const all: Record<string, number[]> = {};
++const [top, bottom] = [121, 139];
++for (const size of ['12x5', '14x10', '18x13', '22x16']) {
++  const [c, r] = size.split('x').map(Number) as [number, number];
++  const path = (n: number, m: number) =>
++    [
++      ...Array.from({ length: n }, (_, i) => [i + 1, 0]),
++      ...Array.from({ length: m }, (_, i) => [n, i + 1]),
++    ] as [number, number][];
++  const secs = (p: [number, number][]) => (timeLeft(walkTo(standing([0, 0]), p)) / 1000).toFixed(1);
++  console.log(
++    size,
++    c * r,
++    'squares; corner to corner',
++    c + r - 2,
++    'steps',
++    secs(path(c - 1, r - 1)),
++    's; along the long side',
++    secs(path(c - 1, 0)),
++  );
++}
++
++const boxes = { home: 'corner.json', roof: 'roof.json' } as const;
++const FARS = [1000, 1250, 1500];
++for (const where of ['home', 'roof'] as const)
++  for (const size of where === 'home'
++    ? ['14x10', '18x13', '22x16']
++    : ['12x5', '14x10', '18x13', '22x16'])
++    for (const [w, h, covered] of [
++      [393, 660, { top, bottom }],
++      [1280, 800, {}],
++    ] as const) {
++      const [c, r] = size.split('x').map(Number) as [number, number];
++      const folder = size === '12x5' ? 'corner' : `sizes/${size}`;
++      const box = JSON.parse(readFileSync(`src/assets/${folder}/${boxes[where]}`, 'utf8')).box;
++      const line = FARS.map((far) => {
++        // The same as a view `far` high: viewBoxFor on a stage shrunk to fit its 1000.
++        const k = 1000 / far;
++        let sum = 0,
++          n = 0,
++          best = 0;
++        for (let col = 0; col < c; col++)
++          for (let row = 0; row < r; row++) {
++            const [x, y] = floorPoint(col + 0.5, row + 0.5);
++            const v = viewBoxFor(
++              [x * k, (y - 100) * k],
++              w,
++              h,
++              box.map((n: number) => n * k),
++              { ...covered, fill: where === 'roof' },
++            ).map((n) => n / k) as number[];
++            let seen = 0;
++            for (let a = 0.25; a < c; a += 0.5)
++              for (let b = 0.25; b < r; b += 0.5) {
++                const [px, py] = floorPoint(a, b);
++                if (px >= v[0]! && px <= v[0]! + v[2]! && py >= v[1]! && py <= v[1]! + v[3]!)
++                  seen++;
++              }
++            const part = seen / (c * r * 4);
++            sum += part;
++            n++;
++            best = Math.max(best, part);
++          }
++        return [Math.round((100 * sum) / n), Math.round(100 * best)];
++      });
++      all[`${where} ${size} ${w}x${h}`] = line.map(([mean]) => mean!);
++      console.log(
++        where,
++        size,
++        `${w}x${h}`,
++        FARS.map((f, i) => `${f}: ${line[i]![0]}% (best ${line[i]![1]}%)`).join('  '),
++      );
++    }
++writeFileSync('numbers.json', JSON.stringify(all));
++for (const far of FARS)
++  for (const h of [568, 660, 800, 852])
++    console.log(
++      'view',
++      far,
++      'screen',
++      h,
++      'square',
++      ((2 * HALF_W * h) / far).toFixed(1),
++      'x',
++      ((HALF_W * h) / far).toFixed(1),
++      'px; figure about',
++      ((205 * h) / far).toFixed(0),
++      'px',
++    );
+diff --git a/scripts/rooms.ts b/scripts/rooms.ts
+new file mode 100644
+index 0000000..5508cf6
+--- /dev/null
++++ b/scripts/rooms.ts
+@@ -0,0 +1,40 @@
++// Which furniture stands where in the samples (#1294): the same places at every size.
++const at = (id: string, col: number, row: number, facing = 'right') => ({
++  id,
++  at: [col, row],
++  facing,
++});
++// Every floor piece there is (14) and the four things on the walls: the same places at every size.
++export const HOME = [
++  at('home:bed', 0, 0),
++  at('home-bookcase', 3, 0),
++  at('home-window-seat', 5, 0),
++  at('home:desk', 9, 0),
++  at('home-chair', 9, 1, 'away'),
++  at('home-stove', 0, 8),
++  at('home:cupboard', 13, 1, 'left'),
++  at('home:rug', 4, 3),
++  at('home-table', 5, 3),
++  at('home-bench', 4, 6),
++  at('home:chest', 0, 6),
++  at('home-kilim', 9, 5),
++  at('home-cushion', 10, 7),
++  at('home-plant', 13, 5),
++  { id: 'home:picture', slot: 0 },
++  { id: 'home:lantern', slot: 1 },
++  { id: 'home:letterbox', slot: 2 },
++  { id: 'home:shelf', slot: 3 },
++];
++export const ROOF = [
++  at('home-bookcase', 1, 0),
++  at('home-chair', 2, 2, 'to-right'),
++  at('home-stove', 4, 0),
++  at('home-bench', 6, 0),
++  at('home-kilim', 4, 2),
++  at('home-table', 7, 2),
++  at('home-window-seat', 8, 4, 'away'),
++  at('home-plant', 11, 1),
++  at('home-cushion', 11, 3),
++  { id: 'home-clock', slot: 0 },
++  { id: 'home-harbor', slot: 5 },
++];
+diff --git a/scripts/sheets.ts b/scripts/sheets.ts
+new file mode 100644
+index 0000000..7b99c80
+--- /dev/null
++++ b/scripts/sheets.ts
+@@ -0,0 +1,140 @@
++// The comparison sheets of #1294, from scripts/shoot.ts's pictures:
++// node --experimental-strip-types scripts/sheets.ts <folder of the pictures> <folder for the sheets>
++import { readFileSync, writeFileSync } from 'node:fs';
++import { chromium } from '@playwright/test';
++
++const [shots = '.', out = '.'] = process.argv.slice(2);
++const font = (f: string) =>
++  `url(data:font/woff2;base64,${readFileSync(`node_modules/@fontsource/${f}.woff2`, 'base64')})`;
++const img = (name: string) =>
++  `<img src="data:image/png;base64,${readFileSync(`${shots}/${name}.png`, 'base64')}">`;
++const css = `
++@font-face{font-family:R;src:${font('rakkas/files/rakkas-latin-400-normal')}}
++@font-face{font-family:A;font-weight:400;src:${font('alegreya-sans/files/alegreya-sans-latin-400-normal')}}
++@font-face{font-family:A;font-weight:700;src:${font('alegreya-sans/files/alegreya-sans-latin-700-normal')}}
++*{box-sizing:border-box}body{margin:0;background:#1f110a;color:#f9e9c4;font:400 40px/1.25 A;width:1800px;padding:48px 32px}
++h1{font:400 92px/1.05 R;margin:0 0 12px}p{margin:0 0 28px;color:#e3cfa8}h2{font:400 60px/1.1 R;margin:44px 0 16px;color:#f9e9c4}
++b{font-weight:700;color:#f9e9c4}.row{margin:0 0 40px}.row>header{display:flex;align-items:center;gap:24px;margin-bottom:14px}
++.l{flex:none;font:400 72px/92px R;min-width:92px;padding:0 20px;text-align:center;background:#f9e9c4;color:#3a2218;border-radius:6px}
++.n{font-weight:700;font-size:50px;line-height:1.1}.n small{display:block;font-weight:400;font-size:38px;color:#e3cfa8}
++.grid{display:grid;gap:16px}figure{margin:0}figcaption{font-size:34px;line-height:1.2;padding:10px 4px 0;color:#e3cfa8}
++img{display:block;width:100%;border:3px solid #70482c}`;
++const grid = (n: number, cells: string[]) =>
++  `<div class="grid" style="grid-template-columns:repeat(${n},1fr)">${cells.join('')}</div>`;
++const fig = (name: string, caption = '') =>
++  `<figure>${img(name)}${caption && `<figcaption>${caption}</figcaption>`}</figure>`;
++const head = (l: string, name: string, small: string) =>
++  `<header><span class="l">${l}</span><span class="n">${name}<small>${small}</small></span></header>`;
++
++type Size = { l: string; size: string; house: string; roof: string };
++const SIZES: Size[] = [
++  { l: 'Now', size: '12x5', house: '', roof: 'The roof now' },
++  {
++    l: 'A',
++    size: '14x10',
++    house: 'The new house as it is now',
++    roof: 'As large as the new house is now',
++  },
++  { l: 'B', size: '18x13', house: 'Larger', roof: 'As large as house B' },
++  { l: 'C', size: '22x16', house: 'Largest', roof: 'As large as house C' },
++];
++const squares = (s: string) =>
++  s
++    .split('x')
++    .map(Number)
++    .reduce((a, b) => a * b);
++const times = (s: string, from: string) =>
++  (squares(s) / squares(from)).toFixed(1).replace('.0', '');
++const by = (s: string) => `${s.replace('x', ' by ')} squares`;
++const HOUSES = SIZES.slice(1);
++
++// How much of the floor a phone shows, on average over every square to stand on (scripts/numbers.ts).
++const seen: Record<string, number[]> = JSON.parse(readFileSync('numbers.json', 'utf8'));
++const CAMS = [
++  { n: 1, far: 1000, name: 'Camera as now' },
++  { n: 2, far: 1250, name: 'Camera a step back' },
++  { n: 3, far: 1500, name: 'Camera as far back as it can go' },
++];
++const pct = (where: string, size: string, i: number) => seen[`${where} ${size} 393x660`]![i];
++
++const whole = (where: 'home' | 'roof') =>
++  (where === 'home' ? HOUSES : SIZES)
++    .map((s) => {
++      const from = where === 'home' ? '14x10' : '12x5';
++      const more =
++        s.size === from ? by(s.size) : `${by(s.size)}: ${times(s.size, from)} times the floor`;
++      return `<div class="row">${head(s.l, where === 'home' ? s.house : s.roof, more)}${grid(2, [fig(`whole-${where}-${s.size}-bare`), fig(`whole-${where}-${s.size}-full`)])}</div>`;
++    })
++    .join('');
++const phones = (where: 'home' | 'roof') => {
++  const first =
++    where === 'home'
++      ? 'The size alone hardly shows while you stand by the bed.'
++      : 'Your traveler is as tall as now.';
++  const list = where === 'home' ? HOUSES : SIZES;
++  return (
++    CAMS.map(
++      (c, i) =>
++        `<div class="row">${head(String(c.n), c.name, [first, 'Your traveler is a fifth shorter.', 'Any farther, and a square is too small to tap.'][i]!)}${grid(
++          list.length,
++          list.map((s) =>
++            fig(
++              `phone-${where}-${s.size}-full-${c.far}`,
++              `<b>${s.l === 'Now' ? 'Now' : `${s.l}${c.n}`}</b> ${pct(where, s.size, i)}% of the floor on screen`,
++            ),
++          ),
++        )}</div>`,
++    ).join('') +
++    `<div class="row">${head('2', 'The same, empty', 'Camera a step back')}${grid(
++      list.length,
++      list.map((s) =>
++        fig(`phone-${where}-${s.size}-bare-1250`, `<b>${s.l === 'Now' ? 'Now' : `${s.l}2`}</b>`),
++      ),
++    )}</div>`
++  );
++};
++const desk = (where: 'home' | 'roof') =>
++  (where === 'home' ? HOUSES : SIZES)
++    .map(
++      (s) =>
++        `<div class="row">${head(s.l, where === 'home' ? s.house : s.roof, by(s.size))}${grid(3, [fig(`desk-${where}-${s.size}-full-1000`, 'Camera as now'), fig(`desk-${where}-${s.size}-full-1250`, 'Camera a step back'), fig(`desk-${where}-${s.size}-bare-1250`, 'A step back, empty')])}</div>`,
++    )
++    .join('');
++
++const sheets: Record<string, string> = {
++  '1294-1-pick': `<h1>Now, and what we suggest</h1><p>On an iPhone. Left: the new corner view as it is now. Right: B2, the larger house and roof, with the camera a step back.</p>
++    ${(['home', 'roof'] as const)
++      .map(
++        (w) =>
++          `<h2>${w === 'home' ? 'Your house' : 'Your roof'}</h2>${grid(2, [
++            fig(
++              `phone-${w}-${w === 'home' ? '14x10' : '12x5'}-full-1000`,
++              `<b>Now:</b> ${squares(w === 'home' ? '14x10' : '12x5')} squares`,
++            ),
++            fig(
++              `phone-${w}-18x13-full-1250`,
++              `<b>B2:</b> 234 squares, ${times('18x13', w === 'home' ? '14x10' : '12x5')} times as many`,
++            ),
++          ])}`,
++      )
++      .join('')}`,
++  '1294-2-house': `<h1>How large should your house be?</h1><p>All three drawn at the same scale, empty and with the same furniture in the same places.</p>${whole('home')}`,
++  '1294-3-roof': `<h1>How large should your roof be?</h1><p>All four drawn at the same scale. A, B and C are each as large as the house with that letter.</p>${whole('roof')}`,
++  '1294-4-phone-house': `<h1>Your house on an iPhone</h1><p>The view follows your traveler, so you see part of the floor. Across: the size. Down: how far back the camera stands. Your traveler stands on the same square in each. The percentage is the average as you walk around.</p>${phones('home')}`,
++  '1294-5-phone-roof': `<h1>Your roof on an iPhone</h1><p>Across: the size. Down: how far back the camera stands. The percentage is the average as you walk around.</p>${phones('roof')}`,
++  '1294-6-computer': `<h1>On a computer</h1><h2>Your house</h2>${desk('home')}<h2>Your roof</h2>${desk('roof')}`,
++};
++const browser = await chromium.launch();
++const page = await browser.newPage({ viewport: { width: 1800, height: 1000 } });
++for (const [name, body] of Object.entries(sheets)) {
++  writeFileSync(
++    `${shots}/${name}.html`,
++    `<!doctype html><meta charset="utf-8"><style>${css}</style>${body}`,
++  );
++  await page.goto(`file://${shots}/${name}.html`);
++  await page.evaluate(() =>
++    Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]),
++  );
++  await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 80, fullPage: true });
++}
++await browser.close();
+diff --git a/scripts/shoot.ts b/scripts/shoot.ts
+new file mode 100644
+index 0000000..3fed87e
+--- /dev/null
++++ b/scripts/shoot.ts
+@@ -0,0 +1,131 @@
++// node --experimental-strip-types scripts/shoot.ts <folder for the pictures> [part of a name]
++import { chromium } from '@playwright/test';
++import { signedIn } from '../tests/e2e/fake-supabase.ts';
++import { FURNITURE_PIECES, STARTER } from '../src/core/home/layout.ts';
++import { floorPoint } from '../src/core/home/corner/grid.ts';
++
++const SITE = `http://localhost:${process.env.E2E_PORT ?? 4631}`;
++const [out = '.', only = ''] = process.argv.slice(2);
++import { HOME, ROOF } from './rooms.ts';
++const PHONE = { width: 393, height: 660, dpr: 2 };
++const DESK = { width: 1280, height: 800, dpr: 1 };
++interface Shot {
++  name: string;
++  where: 'home' | 'roof';
++  size: string;
++  far?: number;
++  full: boolean;
++  on: [number, number];
++  view: typeof PHONE;
++  box?: number[];
++}
++const shots: Shot[] = [];
++const ON = { home: [7, 6], roof: [5, 3] } as Record<string, [number, number]>;
++for (const where of ['home', 'roof'] as const)
++  for (const size of where === 'home'
++    ? ['14x10', '18x13', '22x16']
++    : ['12x5', '14x10', '18x13', '22x16'])
++    for (const full of [false, true]) {
++      for (const far of [1000, 1250, 1500]) {
++        const tail = `${where}-${size}-${full ? 'full' : 'bare'}-${far}`;
++        shots.push({ name: `phone-${tail}`, where, size, far, full, on: ON[where]!, view: PHONE });
++        shots.push({ name: `desk-${tail}`, where, size, far, full, on: ON[where]!, view: DESK });
++      }
++      // The whole room: the app's own scene with its camera set by hand and the buttons put away.
++      const [c, r] = size.split('x').map(Number) as [number, number];
++      const low = Math.round(293.8 + (c + r) * 27.6);
++      const box =
++        where === 'home'
++          ? [-130, 0, 2210, low + 54]
++          : [-150, -100, 2210, low + (size === '22x16' ? 270 : 330)];
++      shots.push({
++        name: `whole-${where}-${size}-${full ? 'full' : 'bare'}`,
++        where,
++        size,
++        far: 1000,
++        full,
++        on: ON[where]!,
++        view: { width: 1105, height: Math.round(box[3]! / 2), dpr: 2 },
++        box,
++      });
++    }
++// The recommended size on the hardest screens, not in a sheet: a small phone, a phone on its side, a very wide screen.
++for (const where of ['home', 'roof'] as const)
++  for (const [kind, width, height] of [
++    ['small', 320, 568],
++    ['side', 852, 393],
++    ['wide', 1920, 800],
++  ] as const)
++    shots.push({
++      name: `check-${kind}-${where}`,
++      where,
++      size: '18x13',
++      far: 1250,
++      full: true,
++      on: [16, 11],
++      view: { width, height, dpr: 1 },
++    });
++const browser = await chromium.launch();
++for (const s of shots.filter((s) => s.name.includes(only))) {
++  const context = await browser.newContext({
++    viewport: s.view,
++    deviceScaleFactor: s.view.dpr,
++    reducedMotion: 'reduce',
++    isMobile: s.view === PHONE,
++    hasTouch: s.view === PHONE,
++  });
++  const page = await context.newPage();
++  page.on('pageerror', (e) => console.log(s.name, e.message));
++  const layout = { ...STARTER, pieces: s.full ? (s.where === 'home' ? HOME : ROOF) : [] };
++  await signedIn(page, [], [], null, [], {
++    owned: FURNITURE_PIECES.map((d) => d.id),
++    held: s.full ? [...STARTER.pieces.map((p) => p.id), ...FURNITURE_PIECES.map((d) => d.id)] : [],
++    ...(s.where === 'home'
++      ? { home: layout }
++      : { roof: { ...layout, wallpaper: 'lime', floor: 'slabs' } }),
++  });
++  await page.goto(
++    `${SITE}/house?view=corner&${s.where === 'home' ? 'house' : 'roof'}=${s.size}&far=${s.far}${s.where === 'roof' ? '#roof' : ''}`,
++  );
++  await page
++    .locator('.corner__scene g[data-facing] [data-part="legL"]')
++    .first()
++    .waitFor({ state: 'attached' });
++  await page.waitForLoadState('networkidle');
++  await page.evaluate(() => document.fonts.ready);
++  // Walk there as a player does, in as many taps as it takes while the view follows.
++  const [x, y] = floorPoint(s.on[0] + 0.5, s.on[1] + 0.5);
++  for (let i = 0; i < 4; i++) {
++    const p = await page.locator('.corner__scene').evaluate(
++      (svg: SVGSVGElement, [x, y]) => {
++        const q = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM() as DOMMatrix);
++        return [
++          Math.min(Math.max(q.x, 30), innerWidth - 30),
++          Math.min(Math.max(q.y, 120), innerHeight - 120),
++        ];
++      },
++      [x, y] as const,
++    );
++    await page.mouse.click(p[0]!, p[1]!);
++    await page.waitForTimeout(150);
++    if ((await page.locator('.corner__scene').getAttribute('data-at')) === s.on.join()) break;
++  }
++  if (s.box) {
++    await page.addStyleTag({
++      content:
++        '.corner__ways, .corner__title, .corner__foot, .corner__things, .corner__bar { display: none !important }',
++    });
++    await page.waitForTimeout(200);
++    await page
++      .locator('.corner__scene')
++      .evaluate((svg, box) => svg.setAttribute('viewBox', box!.join(' ')), s.box);
++  }
++  await page.waitForTimeout(300);
++  const seen = await page
++    .locator('.corner__scene')
++    .evaluate((e) => [e.getAttribute('data-at'), e.getAttribute('viewBox')]);
++  console.log(JSON.stringify([s.name, ...seen]));
++  await page.screenshot({ path: `${out}/${s.name}.png` });
++  await context.close();
++}
++await browser.close();
+diff --git a/scripts/visit.ts b/scripts/visit.ts
+new file mode 100644
+index 0000000..218b874
+--- /dev/null
++++ b/scripts/visit.ts
+@@ -0,0 +1,15 @@
++import { chromium } from '@playwright/test';
++import { signedIn } from '../tests/e2e/fake-supabase.ts';
++const b = await chromium.launch();
++const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
++const got: string[] = [];
++p.on('requestfinished', (r) => got.push(r.url()));
++await signedIn(p);
++await p.goto('http://localhost:4631/', { waitUntil: 'networkidle' });
++await p.waitForTimeout(1500);
++console.log(
++  got.filter((u) => /avif/.test(u)).map((u) => u.split('/').pop()),
++  'corner pictures:',
++  got.filter((u) => /walls-|floor-|roof/.test(u)).length,
++);
++await b.close();
+diff --git a/src/core/home/corner/CornerRoom.tsx b/src/core/home/corner/CornerRoom.tsx
+index ecf6dd9..3dfe7dd 100644
+--- a/src/core/home/corner/CornerRoom.tsx
++++ b/src/core/home/corner/CornerRoom.tsx
+@@ -656,7 +656,7 @@ export function CornerRoom({
+                 </clipPath>
+               )}
+               {place.sky && shown && (
+-                <rect x={boxX} y={boxY - boxH} width={boxW} height={boxH} fill={place.sky} />
++                <rect x={boxX} y={boxY - boxH} width={boxW} height={boxH + 2} fill={place.sky} />
+               )}
+               {backs.map((href) => (
+                 <image key={href} {...picture(href)} x={boxX} y={boxY} width={boxW} height={boxH} />
+diff --git a/src/core/home/corner/grid.ts b/src/core/home/corner/grid.ts
+index d17a9c5..3882e26 100644
+--- a/src/core/home/corner/grid.ts
++++ b/src/core/home/corner/grid.ts
+@@ -7,8 +7,14 @@ import type { RoomId } from '../layout.ts';
+ import type { Cell } from '../path.ts';
+ import type { Pt } from '../projection.ts';
+ 
+-export const COLS = 14;
+-export const ROWS = 10;
++// Samples only (#1294): the sizes and the camera come from the address.
++const asked = new URLSearchParams(globalThis.location?.search ?? '');
++export const HOUSE_SIZE = asked.get('house') ?? '14x10';
++export const ROOF_SIZE = asked.get('roof') ?? '12x5';
++export const FAR = Number(asked.get('far') ?? 1000);
++const size = (s: string) => s.split('x').map(Number) as [number, number];
++export const [COLS, ROWS] = size(HOUSE_SIZE);
++const [ROOF_COLS, ROOF_ROWS] = size(ROOF_SIZE);
+ 
+ export interface Grid {
+   cols: number;
+@@ -17,7 +23,7 @@ export interface Grid {
+ /** Each room's squares. The roof's are content's too (`ROOF`); here so liveLink.ts stays small. */
+ export const GRIDS: Readonly<Record<RoomId, Grid>> = {
+   home: { cols: COLS, rows: ROWS },
+-  roof: { cols: 12, rows: 5 },
++  roof: { cols: ROOF_COLS, rows: ROOF_ROWS },
+ };
+ 
+ // Half a diamond's width: a square of U = 0.87, turned 45°, by a flat (ortho) camera that
+diff --git a/src/core/home/corner/pictures.ts b/src/core/home/corner/pictures.ts
+index bb3e8b7..7b75a68 100644
+--- a/src/core/home/corner/pictures.ts
++++ b/src/core/home/corner/pictures.ts
+@@ -1,6 +1,12 @@
+ // The corner view's pictures: the walls for each wallpaper, the floor for each floor style and the
+ // lamp's light (art/corner/draw.py), and the furniture (art/corner/pieces/_make.py).
+-import listing from '../../../assets/corner/corner.json';
++import first from '../../../assets/corner/corner.json';
++const sizes = import.meta.glob<typeof first>('../../../assets/sizes/*/corner.json', {
++  eager: true,
++  import: 'default',
++});
++const folder = HOUSE_SIZE === '14x10' ? 'corner' : `sizes/${HOUSE_SIZE}`;
++const listing = sizes[`../../../assets/${folder}/corner.json`] ?? first;
+ import {
+   blockedCells,
+   FURNITURE_PIECES,
+@@ -12,17 +18,20 @@ import {
+ } from '../layout.ts';
+ import { cellKey, type Cell, type Open } from '../path.ts';
+ import type { Pt } from '../projection.ts';
+-import { COLS, drawOrder, floorPoint, GRIDS, ROWS, type Footprint } from './grid.ts';
++import { COLS, drawOrder, floorPoint, GRIDS, HOUSE_SIZE, ROWS, type Footprint } from './grid.ts';
+ import type { Box } from './view.ts';
+ import { WALL_PLACES, wallPoint } from './walls.ts';
+ 
+-const files = import.meta.glob<string>('../../../assets/corner/*.avif', {
+-  eager: true,
+-  query: '?url',
+-  import: 'default',
+-});
++const files = import.meta.glob<string>(
++  ['../../../assets/corner/*.avif', '../../../assets/sizes/*/*.avif'],
++  {
++    eager: true,
++    query: '?url',
++    import: 'default',
++  },
++);
+ // tests/corner-pictures.test.ts holds every listed file to exist.
+-const url = (file: string) => files[`../../../assets/corner/${file}`] ?? '';
++const url = (file: string) => files[`../../../assets/${folder}/${file}`] ?? '';
+ const pick = (list: Record<string, string>, id: string, plain: string) =>
+   url(list[id] ?? list[plain] ?? '');
+ 
+diff --git a/src/core/home/corner/roof.ts b/src/core/home/corner/roof.ts
+index 44fd10f..62cec1d 100644
+--- a/src/core/home/corner/roof.ts
++++ b/src/core/home/corner/roof.ts
+@@ -1,7 +1,19 @@
+ // The roof seen from the corner (#1027): its one picture (art/corner/roof.py), on the house's stage
+ // and grid. Over it go roomScene's pieces, on the house's wall places (walls.ts).
+-import listing from '../../../assets/corner/roof.json';
+-import picture from '../../../assets/corner/roof.avif';
++import first from '../../../assets/corner/roof.json';
++import old from '../../../assets/corner/roof.avif';
++import { ROOF_SIZE } from './grid.ts';
++const sizes = import.meta.glob<typeof first>('../../../assets/sizes/*/roof.json', {
++  eager: true,
++  import: 'default',
++});
++const urls = import.meta.glob<string>('../../../assets/sizes/*/roof.avif', {
++  eager: true,
++  query: '?url',
++  import: 'default',
++});
++const listing = sizes[`../../../assets/sizes/${ROOF_SIZE}/roof.json`] ?? first;
++const picture = urls[`../../../assets/sizes/${ROOF_SIZE}/roof.avif`] ?? old;
+ import type { Box } from './view.ts';
+ 
+ /** What of the stage the picture covers: the sky, the city below, the house and its roof. */
+diff --git a/src/core/home/corner/view.ts b/src/core/home/corner/view.ts
+index ed93ced..4d5e6cb 100644
+--- a/src/core/home/corner/view.ts
++++ b/src/core/home/corner/view.ts
+@@ -3,7 +3,8 @@
+ import type { Pt } from '../projection.ts';
+ 
+ /** The height of the stage a screen shows, so the figure is about a fifth of it. */
+-export const VIEW_HEIGHT = 1000;
++import { FAR } from './grid.ts';
++export const VIEW_HEIGHT = FAR;
+ 
+ export type Box = readonly [x: number, y: number, width: number, height: number];
+ 
