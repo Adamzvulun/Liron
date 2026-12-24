@@ -276,7 +276,7 @@
 /* High contrast paints a plate behind the letters, over an edge that sits right on them. */
 @media (forced-colors: active) {
   .city__dockitem .city__new {
-    padding-top: 3px;
+    padding-block: 3px;
     line-height: 1;
   }
 }

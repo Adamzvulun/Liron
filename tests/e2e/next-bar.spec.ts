@@ -1233,6 +1233,17 @@ test('at three low sizes the unsaved warning covers no sign', async ({ page }) =
   }
 });
 
+test('on a computer the unsaved warning stands beside the buttons, clear of your figure (#1296)', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'the size is set here; one run is enough');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
+  await unsavedOnTheSquare(page);
+  const top = (await box(page.locator('.square-next'))).y;
+  expect((await box(page.locator('.city__figure'))).bottom).toBeLessThanOrEqual(top);
+});
+
 for (const width of [360, 390, 412]) {
   test(`at ${width} px wide the bar’s words leave no word alone on a line`, async ({ page }) => {
     test.skip(!onPhone(), 'a phone');

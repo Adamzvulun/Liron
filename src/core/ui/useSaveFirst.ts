@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { unsentPlaces } from '../staleTab.ts';
 
 /** Said where the app still runs: the player can play on, which sends the save again. */
-export const reloadWarning = (lesson: string, lead = 'Go back to the square and finish') =>
-  `Your progress isn’t all saved yet, and reloading now would lose it. ${lead} ${lesson} to save it.`;
+export const reloadWarning = (lesson: string) =>
+  `Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish ${lesson} to save it.`;
 
 /** What would save it, “a lesson in the A and one in the B”; empty with nothing unsaved. */
 const toSave = () =>
