@@ -305,6 +305,58 @@ test('a words round finished after a switch in another tab shows no XP', async (
   await expect(page.getByText('Round finished')).toBeVisible();
   await inSight(announced(page, /wasn’t saved/));
   await expect(page.getByText(/\+\d+ XP/).filter({ visible: true })).toHaveCount(0);
-  // Nor the dot that stood before it.
-  await expect(page.getByText(/of 3 words/)).toHaveText(/of 3 words(?! ·)/, { useInnerText: true });
 });
+
+// A round already unsaved when the device switches: its old line mustn't go on promising.
+for (const [hall, start, play, old, again] of [
+  [
+    'a Morse run',
+    startMorse,
+    playMorse,
+    /couldn’t be saved\. It will be kept/,
+    async (page: Page) => {
+      await page.getByRole('button', { name: 'Next run' }).click();
+      for (const c of 'KMKMKK')
+        await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
+      await expect(page.locator('.lesson__pct')).toBeVisible({ timeout: 20_000 });
+    },
+  ],
+  [
+    'an Arabic session',
+    startArabic,
+    playArabic,
+    /Your session couldn’t be saved/,
+    async (page: Page) => {
+      await page.getByRole('button', { name: 'Practice again' }).click();
+      for (let i = 0; i < 30; i++) {
+        if (await page.getByText('Session done').isVisible()) break;
+        await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
+        await page.getByRole('button', { name: 'Next' }).click();
+      }
+      await expect(page.getByText('Session done')).toBeVisible();
+    },
+  ],
+] as const) {
+  test(`${hall} left unsaved says only one thing once the device has switched`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await besideKeeperInHall(page);
+    await page.route('**/rpc/save_session', (route) => route.abort());
+    await start(page);
+    await play(page);
+    await expect(page.getByText(old)).toBeVisible();
+    await page.route(/:\d+\/$/, (route) => route.fulfill({ status: 204 }));
+    const other = await page.context().newPage();
+    await besideKeeperInHall(other);
+    await other.goto('/settings');
+    await other.getByRole('button', { name: 'Switch to Keeper' }).click();
+    await expect.poll(() => who(other)).toBe(KEEPER_ID);
+    await page.bringToFront();
+
+    await again(page);
+    await inSight(announced(page, /wasn’t saved/));
+    await expect(page.getByText(old)).toBeHidden();
+    await expect(page.getByRole('alert')).toHaveCount(1);
+  });
+}

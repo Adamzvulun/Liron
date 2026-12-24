@@ -20,8 +20,9 @@
   flex-wrap: wrap; /* large text on a narrow phone: the button goes under the words */
 }
 
-/* No XP beside a round that wasn't saved, on screen or read aloud. */
-:root:has(.page-notice--lost) :is(.arabic__xp, .round-xp) {
+/* A round wasn't saved: no XP beside it, and no hall's own warning (an older round's "will be
+   kept") beside the notice, on screen or read aloud. */
+:root:has(.page-notice--lost) :is(.arabic__xp, .round-xp, .lesson__warning, .rankup__warning) {
   display: none;
 }
 
