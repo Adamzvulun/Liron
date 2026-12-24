@@ -1,6 +1,6 @@
 # A larger house and roof (#1294): samples, and the choice
 
-**Status:** Adam picked **B2**, for the house and the roof, on 2026-12-24. The pictures are drawn; the floor, the camera and the saved rooms follow.
+**Status:** Adam picked **B2**, for the house and the roof, on 2026-12-24. It is built in `/house?view=corner`.
 
 ## B2, drawn
 ![the finished house and roof, on a phone and a computer](build/1294-7-finished.jpg)
@@ -76,7 +76,7 @@ Buttons keep their size with every camera. **None of these pictures count toward
 1. **Pictures.** Done, as above.
 2. **The floor.** `COLS` and `ROWS` in `corner/grid.ts` become 18 × 13, with the roof on the same grid.
 3. **The camera.** The view's height in `corner/view.ts` is `min(1250, 2 × the screen's height in px)`, never under 1000: a square stays 27 px high or more on any screen 500 px high or taller, and a phone on its side keeps today's camera. Decorate already works with this rule.
-4. **Saved rooms and roofs.** One database change: `home_refusal` allows 18 × 13, and `home_roof()` too. The sizes in `content/core/home.json` change with it. Every saved piece keeps its place and nothing is rewritten. **It is hard to take back:** once someone uses the new squares, a smaller house has no room for those pieces.
+4. **Saved rooms and roofs.** One database change: `home_refusal` allows 18 × 13. `home_room()`, `home_roof()` and the sizes in `content/core/home.json` stay at 12 × 5, which today’s view draws from, until #1029. Every saved piece keeps its place and nothing is rewritten. **It is hard to take back:** once someone uses the new squares, a smaller house has no room for those pieces.
 5. **Friends.** Someone with an older page open will not see a friend who stands on a new square, until they reload.
 6. **Tests and measurements.** The browser tests that name squares, about 30, and the memory numbers of #1028 again. #1029 should wait for this choice, and #1293 (Decorate on the roof) needs the new grid.
 
