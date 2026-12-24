@@ -9,7 +9,7 @@
 | Job | What | PR that [can’t reach the app](#what-skips-the-browser-1109) |
 |---|---|---|
 | `check` | `npm audit` on what ships (a high or critical advisory fails it; [RUNNING](RUNNING.md#updating-dependencies)), lint, typecheck, unit and database tests, then the PR's new tests on the old code ([below](#new-tests-fail-on-the-old-code-first-1088); not on a release PR) | runs |
-| `browser (1 of 4)` to `browser (4 of 4)` | the browser tests except `@timing`, split in four (`--shard`, with `fullyParallel` so each part gets an even share; two parts until 2026-11-22, three until 2026-12-24) | skipped |
+| `browser (1 of 4)` to `browser (4 of 4)` | the browser tests except `@timing`, split in four (`--shard`, with `fullyParallel` so each part gets an even share; two parts until 2026-11-22, three until 2026-12-24); a failed test gets [one more try](#no-hidden-retries-1087) | skipped |
 | `browser (timing)` | the `@timing` tests alone on one worker | skipped |
 | `browser (changed specs)` | the spec files the PR added or changed, five times each, on their usual projects ([below](#no-hidden-retries-1087)); nothing to do when none changed, or on a release PR | skipped |
 | `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in every listed rule file | runs |
@@ -64,7 +64,9 @@ Two pull requests that are each fine can break together. So `.github/workflows/c
 The release PR for v1.1.0 (#371), which runs every spec on the phone too, took 7.7 minutes, all green.
 
 ## No hidden retries (#1087)
-- **A failed browser test is a failed run.** `playwright.config.ts` has `retries: 0`: until 2026-12-22 CI ran a failure once more and counted a pass, so a flaky test went unseen.
+- **In the four parts of the browser tests, a failed test gets one more try on the same code** (#1370). Failed twice is red. Failed once, then passed, is green and named: a warning on the run titled `Passed only on a second try` and a list in the job's summary, with project, file and line, title and first error line, the count in [the proof](#the-proof-written-by-ci-1092), and the traces of the second try uploaded. Playwright's own `github` reporter also marks the failed try with a red annotation. The price: a fault a player would meet now and then can get onto `dev` with a warning only, which is why each is recorded.
+- **Recording them.** On the way out, merged or not, `scripts/merge-when-green.sh` runs `scripts/second-tries.ts record`: it reads the warnings on the pull request's runs and on the last 5 finished checkpoints on `dev`, and adds one comment for each new test and run to the open issue “Browser tests that passed only on a second try”, which it makes if there is none. A failure to record is printed and changes nothing about the merge. A checkpoint is recorded at a later merge, so the last one waits for the next. To read one by hand: `gh api repos/Adamzvulun/Liron/check-runs/<job>/annotations`.
+- **No second try anywhere else:** `playwright.config.ts` has `retries: 0`, so none locally, in `browser (timing)`, in `browser (changed specs)`, or in the unit, race and planted-bug checks. Until 2026-12-22 CI ran a failure once more and counted a pass without naming it, so a flaky test went unseen.
 - **A changed spec runs 5 times** (`--repeat-each 5`), its `@timing` tests apart on one worker, so a new or edited test that only passes sometimes fails on its own PR. A change to a helper (`fixtures.ts`, the fakes) repeats nothing.
 - **The cap is 6 spec files** (`scripts/changed-specs.sh`), the most changed (lines added plus deleted) first, counted against the base in GitHub's merge commit. Past it, the run stays green for the rest, which run once as usual, and says so: a warning on the PR's checks and in the job's summary names each file not repeated. The job stops at 60 minutes: six big specs (home, admin, hud, welcome, guide, inn-chat) on two projects, five times each, are estimated at 35 to 40 minutes, not yet measured on CI, and runs are free.
 - **A release PR repeats nothing:** its specs were repeated on their own PRs into `dev`.
@@ -80,7 +82,7 @@ A test that also passes without the change proves nothing. `check` runs `scripts
 
 ## The proof, written by CI (#1092)
 The job `proof` puts one table in the run’s summary (open the run from the pull request’s checks, then **Summary**), made by `scripts/proof-summary.ts` from the other jobs’ outputs: new tests on the old code, unit tests, random cases, planted bugs, races, browser tests and which changed specs ran 5 times, and every changed test, CI file, hook, script or check setting (`vercel.json`’s security headers and `.npmrc` too), deletions first.
-- **“Second tries”** reads the unit tests’ report: the test in `tests/no-hidden-retries.test.ts` must have run and passed. A change to it or to `playwright.config.ts` is said instead.
+- **“Second tries”** adds up what the four parts of the browser tests counted in their reports: how many tests passed only on a second try, or none. A part with no count reads `no result`, never none.
 - **A job that failed, was cancelled or gave no output** reads so (`FAILED`, `no result`), never as a pass.
 - **It judges nothing:** `all checks` still reads each job itself. A crash of the script is a red `proof`.
 - **What can’t be checked there says so:** a release PR runs no old code and repeats no spec; a checkpoint also lists no changes.

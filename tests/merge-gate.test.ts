@@ -409,6 +409,29 @@ describe('merge gate', () => {
       checkpoints();
     });
 
+    it('records second tries on the way out, and no failure there changes what it decided', () => {
+      // A recorder that says what it was asked and fails.
+      put(
+        'scripts/second-tries.ts',
+        "console.log('record', ...process.argv.slice(3));\nprocess.exit(1);\n",
+      );
+      verdict(sha);
+      const run = () =>
+        spawnSync(join(repo, 'scripts', 'merge-when-green.sh'), ['1', sha, 'squash', 'Title'], {
+          env: { ...env, PATH: `${join(repo, '.git', 'bin')}:${process.env.PATH}` },
+          encoding: 'utf8',
+          timeout: 20_000,
+        });
+      const ok = run();
+      expect(ok.stdout).toContain(`record ${sha}`);
+      expect(ok.stdout).toContain('SECOND TRIES NOT RECORDED');
+      expect([ok.status, merged()]).toEqual([0, true]);
+      github({ ...done, lint: 'failure' });
+      const red = run();
+      expect(red.stdout).toContain(`record ${sha}`);
+      expect([red.status, merged()]).toEqual([1, false]);
+    });
+
     it('is asked for a review before it waits for CI', () => {
       expect(merge()).toContain('NOT MERGED: no reviewer PASS');
       expect(readFileSync(calls, 'utf8')).not.toContain('check-runs');
