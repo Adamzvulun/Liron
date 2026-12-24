@@ -67,6 +67,28 @@ const WHERE: Where[] = [
   },
 ];
 
+/** How far a focused button’s ring stays inside the square’s board, on its tightest side. */
+const ringRoom = (button: Locator) =>
+  button.evaluate((el) => {
+    const ring = getComputedStyle(el);
+    const reach = parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
+    const board = el.closest('.square-next') as HTMLElement;
+    const edge = getComputedStyle(board);
+    const b = el.getBoundingClientRect();
+    const o = board.getBoundingClientRect();
+    return (
+      Math.min(
+        b.left - o.left - parseFloat(edge.borderLeftWidth),
+        o.right - parseFloat(edge.borderRightWidth) - b.right,
+        b.top - o.top - parseFloat(edge.borderTopWidth),
+        o.bottom - parseFloat(edge.borderBottomWidth) - b.bottom,
+      ) -
+      reach +
+      // Half a pixel of rounding.
+      0.5
+    );
+  });
+
 /** Changes screen as the app does, without loading the page again. */
 const go = (page: Page, path: string) =>
   page.evaluate((to) => {
@@ -251,9 +273,20 @@ test('on the square at 320 px with 200% text, a warning for two halls leaves the
     await button.click({ trial: true });
   }
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-square.png` });
+  // The focus ring stays inside what the board shows.
+  expect(await ringRoom(reload(page))).toBeGreaterThanOrEqual(0);
   // The words scrolled off above come back from the keyboard.
+  await expect(unread).not.toBeInViewport({ ratio: 1 });
   await reload(page).press('Home');
   await expect(unread).toBeInViewport({ ratio: 1 });
+  // The key scrolls smoothly: let it finish before moving on.
+  const board = page.locator('.square-next');
+  await expect.poll(() => board.evaluate((el) => el.scrollTop)).toBe(0);
+  // And back to Reload from up there: scrolled to it, ring and all.
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(reload(page)).toBeFocused();
+  await expect.poll(() => ringRoom(reload(page))).toBeGreaterThanOrEqual(0);
 });
 
 test('“Reload anyway” works from the keyboard at once', async ({ page }) => {
