@@ -66,14 +66,14 @@ part) # the part this session has, if any (keep-going.sh)
     [.[] | select((.session | split(" ")[0] // "" | sub("^cse_"; "session_")) == $me)][0]
     | select(. != null) | {number, title, next, session}' <<<"$all"
   ;;
-facts) # the bodies of this chat's own ask, part or front-desk notes, 9,000 characters at most
+facts) # the bodies of this chat's own ask, part or front-desk notes, $2 characters at most (9,000)
   [ -n "${CLAUDE_CODE_REMOTE_SESSION_ID:-}" ] || exit 0 # no id, so no issue can name this chat
   all=''
   for label in ask part front-desk; do
     one=$(asks "$label") || die "can't read the issues labeled $label"
     all+=$one$'\n'
   done
-  jq -rs --arg me "session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}" '
+  jq -rs --argjson max "${2:-9000}" --arg me "session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}" '
     [add[] | select((.session | split(" ")[0] // "" | sub("^cse_"; "session_")) == $me)]
     | unique_by(.number) | select(. != [])
     | [.[] | {number, text: ("----- issue #\(.number): \(.title) (from GitHub) -----\n"
@@ -81,9 +81,9 @@ facts) # the bodies of this chat's own ask, part or front-desk notes, 9,000 char
     | ("Facts from GitHub now, on this chat’s own work. They go before your summary: where the two differ, these are right.\n") as $head
     | ($head + ($b | map(.text) | add)) as $full
     # jq -r adds the last newline.
-    | if ($full | length) <= 9000 then $full | rtrimstr("\n")
-      else def note($n): "\n----- cut at 9,000 characters: read \($n | map("#\(.)") | join(", ")) in full on GitHub -----";
-        (9000 - 1 - (note([$b[].number]) | length)) as $room
+    | if ($full | length) <= $max then $full | rtrimstr("\n")
+      else def note($n): "\n----- cut at \($max) characters: read \($n | map("#\(.)") | join(", ")) in full on GitHub -----";
+        ($max - 1 - (note([$b[].number]) | length)) as $room
         | [foreach $b[] as $x (($head | length); . + ($x.text | length); select(. > $room) | $x.number)] as $lost
         | $full[0:$room] + note($lost) end' <<<"$all" || die "can't print the facts"
   ;;
@@ -138,5 +138,5 @@ claim)
     die "claimed #$n, but couldn't write the role marker"
   echo "claimed #$n for $me"
   ;;
-*) die "usage: asks.sh list | front | part | line | check | claim <n> | facts" ;;
+*) die "usage: asks.sh list | front | part | line | check | claim <n> | facts [characters]" ;;
 esac

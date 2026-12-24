@@ -191,7 +191,7 @@ The first release has its own steps and a checklist ([release-checklist.md](rele
 Every Claude session, local or cloud, sets itself up from files in the repo. Nothing is kept from one session to the next.
 - **What runs:** `.claude/hooks/session-start.sh`, registered under `hooks.SessionStart` in `.claude/settings.json`. In order, it:
   - after a compaction of the chat's own (not a helper's), counts it, and from the second says to move to a fresh session;
-  - after such a compaction or a `/clear`, prints the bodies of the open `ask`, `part` and `front-desk` issues whose `Session` line names the chat (`scripts/asks.sh facts`, 9,000 characters at most);
+  - after such a compaction or a `/clear`, prints the bodies of the open `ask`, `part` and `front-desk` issues whose `Session` line names the chat (`scripts/asks.sh facts`, 9,000 characters at most, fewer when the ponytail rules are printed too: Claude Code keeps only a preview of a hook's output over 10,000);
   - installs `uv` if it's missing;
   - installs graphify (the PyPI package `graphifyy[sql]`, pinned in the script) with `uv tool install`;
   - installs graphify's git hooks;

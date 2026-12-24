@@ -484,8 +484,30 @@ describe('session-start.sh', () => {
     const printed = out.slice(out.indexOf(head), out.indexOf('Session setup'));
     expect(printed.length).toBeLessThanOrEqual(9000);
     expect(printed.length).toBeGreaterThan(8900);
-    expect(printed).toMatch(/cut at 9,000 characters.*#6, #7 in full/);
+    expect(printed).toMatch(/cut at 9000 characters.*#6, #7 in full/);
   });
+
+  it('keeps the whole output under 10,000 characters, with the facts, the rules and the status', () => {
+    const repo = setup(null);
+    const skill = '.claude/skills/ponytail/SKILL.md';
+    mkdirSync(dirname(join(repo.dir, skill)), { recursive: true });
+    copyFileSync(join(root, skill), join(repo.dir, skill));
+    const long = (n: number) => labeled(n, 'ask', `${mine}${'é'.repeat(6000)}`);
+    const list = [long(5), long(6), long(7)];
+    writeFileSync(join(repo.dir, 'list.json'), JSON.stringify(list));
+    const compact = { source: 'compact', session_id: 's1' };
+    repo.start(compact);
+    // The second one adds the line about moving on.
+    const out = repo.start(compact, { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200000' }).stdout;
+    expect(out.length).toBeLessThanOrEqual(10_000);
+    expect(out).toContain('Compacted 2 times');
+    expect(out).toContain(`${head} now`);
+    expect(out).toContain('#6, #7 in full');
+    expect(out).toContain('PONYTAIL MODE ACTIVE');
+    expect(out).toContain('# Ponytail');
+    expect(out).toContain('Session setup:');
+    expect(out.length).toBeGreaterThan(9000);
+  }, 30_000);
 
   it('says in one line that GitHub can’t be read, and goes on, on an error or a hang', () => {
     for (const body of ['exit 1', 'exec /bin/sleep 30']) {
