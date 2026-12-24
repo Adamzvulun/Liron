@@ -525,8 +525,14 @@ describe('merge gate', () => {
         refused("NOT MERGED: the full checks didn't run: browser (2 of 4) (missing)");
       });
 
-      it('refuses a draft pull request at once', () => {
-        put('.git/gh-calls.draft', 'true\n');
+      it('merges two full green runs on one commit', () => {
+        github([green, green]);
+        expect(merge()).toContain('merged: true');
+      });
+
+      // Only a clear `false` goes on.
+      it.each(['true', 'null', ''])('refuses a draft pull request at once (“%s”)', (draft) => {
+        put('.git/gh-calls.draft', `${draft}\n`);
         refused('NOT MERGED: #1 is a draft');
         expect(readFileSync(calls, 'utf8')).not.toContain('check-runs');
       });

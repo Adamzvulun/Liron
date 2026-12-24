@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The browser specs a pull request changed, for ci.yml to run five times each (#1087).
 # Usage: changed-specs.sh BASE_SHA [MAX]. Prints at most MAX files, the most changed (lines added plus deleted) first; the
-# rest are named in a warning (they still run once, in the other browser jobs), never dropped
-# in silence.
+# rest are named in a warning, never dropped in silence: the four full parts run them once, which
+# a draft pull request has only when it is marked ready.
 set -euo pipefail
 base=${1:?usage: changed-specs.sh BASE_SHA [MAX]}
 max=${2:-6}
