@@ -210,6 +210,20 @@ describe('the scope steps of ci.yml', () => {
   });
 });
 
+describe('the first page’s script limit (#1380)', () => {
+  it('is measured by `check`, on every run, on the build the browser tests make', () => {
+    const job = ci.slice(ci.indexOf('\n  check:\n'), ci.indexOf('\n  planted:\n'));
+    expect(job).toContain(
+      '- if: ${{ !cancelled() }}\n        run: npx vite build && node scripts/first-load.ts\n',
+    );
+    // The rest of `npm run build`, the browser tests’ command, writes no file.
+    expect(read('package.json')).toContain('"build": "tsc -b && vite build"');
+    const env = [...read('playwright.config.ts').matchAll(/(VITE_\w+): '([^']+)'/g)];
+    expect(env).toHaveLength(2);
+    for (const [, name, value] of env) expect(job).toContain(`\n          ${name}: ${value}\n`);
+  });
+});
+
 describe('the checkpoint', () => {
   const yml = read('.github/workflows/checkpoint.yml');
 
