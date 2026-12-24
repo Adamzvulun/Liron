@@ -35,7 +35,7 @@ const corner = (col: number, row: number, up = 0): Pt => {
   const [x, y] = floorPoint(col, row);
   return [x, y - up];
 };
-const { top: TOP, behind: BEHIND } = listing;
+export const { top: TOP, behind: BEHIND } = listing;
 /**
  * The walls and the floor as one shape on the stage, which the lamp's light keeps inside. Above
  * the back corner the two top trims leave a notch, which the shape goes around.

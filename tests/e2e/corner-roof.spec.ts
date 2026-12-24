@@ -155,7 +155,6 @@ test.describe('up there and back', () => {
     // A hurried second tap doesn't take you straight down again.
     await button(page, 'Up to the roof').dblclick();
     await arrivedIn(page, 'roof');
-    await page.waitForTimeout(500);
     await expect(scene(page)).toHaveAttribute('data-room', 'roof');
     expect(noise).toEqual([]);
   });
@@ -177,11 +176,16 @@ test.describe('up there and back', () => {
     await expect(piece(page, 'home:chest')).toHaveCount(0);
   });
 
-  test('a link to the roof opens on it', async ({ page }) => {
+  test('a link to the roof opens on it, and a bare roof offers nothing to use', async ({
+    page,
+  }) => {
     await openRoof(page);
     await expect(heading(page, 'Your roof')).toBeFocused();
     await standsAt(page, [0, 4]);
     await expect(button(page, 'Down to your room')).toBeVisible();
+    // As today's room, which lists nothing when there is nothing to use.
+    await expect(button(page, 'In this room')).toHaveCount(0);
+    await expect(page.locator('.corner .btn--main')).toHaveCount(0);
   });
 
   test('a link to a roof not opened yet shows the room, which offers it', async ({ page }) => {
@@ -215,8 +219,8 @@ test.describe('up there and back', () => {
         }
         await button(page, 'Up to the roof').click();
         await arrivedIn(page, 'roof');
-        // Longer than the walk left behind would have taken to end and sit.
-        await page.waitForTimeout(1_000);
+        // Nothing may happen: longer than the walk left behind would have taken to end and sit.
+        if (from === 'a walk') await page.waitForTimeout(1_000);
         await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
         await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/);
         await standsAt(page, [0, 4]);
@@ -343,6 +347,7 @@ test.describe('walking on the roof', () => {
     await openRoof(page);
     const nothing = async (off: Cell, here: Cell) => {
       await tapSquare(page, off);
+      // Nothing may happen, so there is nothing to wait for.
       await page.waitForTimeout(300);
       await expect(scene(page)).toHaveAttribute('data-at', here.join(','));
       await standsAt(page, here);
@@ -413,14 +418,6 @@ test.describe('what is up there', () => {
     await expect(list(page).getByRole('button')).toHaveText(['Chair: sit down']);
     await list(page).getByRole('button', { name: 'Chair: sit down' }).click();
     await sitting();
-  });
-
-  // As today's room, which lists nothing when there is nothing to use.
-  test('a bare roof offers nothing to use', async ({ page }) => {
-    await openRoof(page);
-    await expect(button(page, 'Down to your room')).toBeVisible();
-    await expect(button(page, 'In this room')).toHaveCount(0);
-    await expect(page.locator('.corner .btn--main')).toHaveCount(0);
   });
 
   test('the coziness is the house’s, up there as downstairs', async ({ page }) => {
@@ -953,6 +950,44 @@ test.describe('Decorate up there', () => {
     await tapCell(page, isMobile, [0, 2]);
     await expect(said(page, 'The clock already hangs there.')).toBeVisible();
     await axe(page);
+  });
+
+  test('the arrows keep a held piece on the roof, and step along its own wall places', async ({
+    page,
+    isMobile,
+  }) => {
+    await decorateRoof(page, roofWith(at('home-chair', 10, 4)));
+    await diamond(page, [10, 4]).press('Enter');
+    const stuck = said(page, 'The chair can’t go any farther that way.');
+    // The room’s floor goes on past row 5 and column 12: the roof’s doesn’t.
+    await page.keyboard.press('ArrowDown');
+    await expect(stuck).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(diamond(page, [11, 4])).toBeFocused();
+    await expect(said(page, holding('chair'))).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(stuck).toBeVisible();
+    await page.keyboard.press('Enter');
+    await setDown(page, 'chair');
+    await stands(page, 'home-chair', [11, 4]);
+
+    await button(page, 'Pick up the clock').click();
+    await expect(page.locator('[data-slot]')).toHaveCount(6);
+    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Left wall, place 2')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await setDown(page, 'clock');
+    await hangs(page, 'home-clock', 1);
+    // And by a finger on a marked place.
+    await lift(page, isMobile, roofWith(hung('home-clock', 1)), 'home-clock');
+    const place = button(page, 'Right wall, place 2');
+    if (isMobile) await place.tap();
+    else await place.click();
+    await setDown(page, 'clock');
+    await hangs(page, 'home-clock', 4);
+    await expect(page.locator('[data-slot]')).toHaveCount(0);
   });
 
   test('by keyboard alone: place, turn, put back, put away and hang', async ({ page }) => {

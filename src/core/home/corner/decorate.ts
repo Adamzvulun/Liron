@@ -58,6 +58,18 @@ export function cellsUnder(p: Placed, def: PieceDef): Cell[] {
 export const cornerStands: typeof standCells = (p, def, _room, blocked) =>
   standsFor(p, def, blocked).map((s) => s.cell);
 
+/** A wall place's own name: which wall, which place along it, and what hangs there. */
+export function wallName(layout: Layout, slot: number): string {
+  const there = layout.pieces.flatMap((p) => {
+    const def = DEFS.get(p.id);
+    const covers = def && !isFloor(p) && slotsOf(p, def, ROOM)?.some((s) => s.slot === slot);
+    return covers ? [`the ${def.name} hangs here`] : [];
+  });
+  const wall = WALL_PLACES[slot]?.wall === 'left' ? 'Left' : 'Right';
+  const at = `${wall} wall, place ${(slot % 3) + 1}`;
+  return there.length ? `${at}: ${there.join(', ')}` : at;
+}
+
 /** A diamond's own name: where it is, and what is there. */
 export function cellName(layout: Layout, cell: Cell, door: Cell = ROOM.door): string {
   const there = layout.pieces.flatMap((p) => {

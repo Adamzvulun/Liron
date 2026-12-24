@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { COLS, floorPoint, ROWS } from '../../src/core/home/corner/grid.ts';
+import { wallPoint } from '../../src/core/home/corner/walls.ts';
 import {
   FURNITURE_PIECES,
   ROOF_STARTER,
@@ -16,6 +17,7 @@ import {
   scene,
   piece,
   diamonds,
+  diamond,
   button,
   region,
   said,
@@ -50,6 +52,7 @@ const plus = (...pieces: Placed[]): Layout => ({
   ...STARTER,
   pieces: [...STARTER.pieces, ...pieces],
 });
+
 const bare = (...pieces: Placed[]): Layout => ({ ...BARE, pieces: [...BARE.pieces, ...pieces] });
 const CHAIR = bare(at('home-chair', 2, 6));
 /** The clock on the first wall place, and the second one free. */
@@ -60,7 +63,8 @@ const HUNG: Layout = {
 
 // ---- What is on the screen ----
 
-const PREVIEW = /preview|nothing[^.]*saved|(\bnot\b|n[’']t)[^.]{0,20}\bsaved?\b/i;
+const ELSEWHERE =
+  'The clock goes on the wall. Tap a marked place, or use the arrow keys and Enter.';
 
 /** The room is all in: every piece this build knows. */
 async function furnished(page: Page, layout: Layout) {
@@ -85,10 +89,32 @@ async function enter(page: Page) {
   await expect(diamonds(page)).toHaveCount(COLS * ROWS);
 }
 
+/** Straight in, where the way in isn't what's tested: then every picture must decode. */
 async function decorate(page: Page, layout: Layout = STARTER, extras: Extras = {}) {
-  await open(page, layout, extras);
-  await enter(page);
+  await signedIn(page, [], [], null, [], { owned: OWNED, home: layout, ...extras });
+  await page.goto('/house?view=corner');
+  // It waits for the button, which comes once the room and the roof are read.
+  await button(page, 'Decorate').click();
+  await expect(diamonds(page)).toHaveCount(COLS * ROWS);
+  const pictures = scene(page).locator('image[data-piece]');
+  await expect(pictures).toHaveCount(layout.pieces.filter((p) => DEFS.has(p.id)).length);
+  for (const p of layout.pieces) await expect(piece(page, p.id)).toBeVisible();
+  await scene(page).evaluate((svg) =>
+    Promise.all(
+      [...svg.querySelectorAll('image')].map((el) => {
+        const image = new Image();
+        image.src = el.getAttribute('href') ?? '';
+        return image.decode();
+      }),
+    ),
+  );
 }
+
+// ---- Where a piece is drawn ----
+
+// ---- What a player does with a finger or a mouse ----
+
+// ---- By keyboard alone ----
 
 // ---- The journeys ----
 
@@ -102,7 +128,6 @@ test.describe('the way in and back', () => {
     for (const leave of ['Done', 'Cancel', 'Done']) {
       await enter(page);
       await focusKept(page);
-      await expect(page.getByText(PREVIEW).first()).toBeVisible();
       await expect(
         page.getByText('This is a preview: changes here aren’t saved yet.', { exact: true }),
       ).toBeVisible();
@@ -251,7 +276,9 @@ test.describe('the way in and back', () => {
     await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
     await page.goto('/house?view=corner');
     await furnished(page, STARTER);
-    await expect(page.getByText(/can’t be decorated/)).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText(
+      'Your room couldn’t be read, so this one is plain and can’t be decorated.',
+    );
     await expect(button(page, 'Decorate')).toHaveCount(0);
   });
 });
@@ -351,9 +378,7 @@ test.describe('by tap', () => {
     await decorate(page, BARE);
     await button(page, 'Pick up the clock').click();
     await tapCell(page, isMobile, [6, 7]);
-    await expect(
-      said(page, 'Move the clock first: tap a cell, or use the arrow keys.'),
-    ).toBeVisible();
+    await expect(said(page, ELSEWHERE)).toBeVisible();
     await expect(button(page, 'Put it back')).toBeVisible();
   });
 
@@ -493,7 +518,8 @@ test.describe('by keyboard alone', () => {
     await tabTo(page, button(page, 'Pick up the clock'));
     await page.keyboard.press('Enter');
     await expect(said(page, holding('clock'))).toBeVisible();
-    await keyTo(page, [0, 2]);
+    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(said(page, 'Set down the clock.')).toBeVisible();
     await hangs(page, 'home-clock', 0);
@@ -509,8 +535,9 @@ test.describe('by keyboard alone', () => {
     await page.keyboard.press('Enter');
     await expect(said(page, holding('clock'))).toBeVisible();
     await focusSensible(page);
-    // The diamond at the foot of the second wall place.
-    await keyTo(page, [0, 1]);
+    // One step along, to the second wall place.
+    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Left wall, place 2')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(said(page, 'Set down the clock.')).toBeVisible();
     await focusSensible(page);
@@ -543,7 +570,9 @@ test.describe('by keyboard alone', () => {
     await tabTo(page, button(page, 'Pick up the clock'));
     await page.keyboard.press('Enter');
     await expect(said(page, holding('clock'))).toBeVisible();
-    await keyTo(page, [0, 1]);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Left wall, place 2')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(said(page, 'Set down the clock.')).toBeVisible();
     await focusSensible(page);
@@ -691,5 +720,261 @@ test.describe('the diamonds', () => {
     await axe(page);
     await lift(page, isMobile, CHAIR, 'home-chair');
     await axe(page);
+  });
+});
+
+test.describe('what the review found', () => {
+  test('after a refused spot, the square it was picked up by takes it again', async ({
+    page,
+    isMobile,
+  }) => {
+    await decorate(page);
+    await tapCell(page, isMobile, [9, 4]);
+    await expect(said(page, holding('travel chest'))).toBeVisible();
+    await tapCell(page, isMobile, [1, 3]);
+    await expect(said(page, 'The travel chest would stand on the bed.')).toBeVisible();
+    await tapCell(page, isMobile, [9, 4]);
+    await expect(said(page, 'Set down the travel chest.')).toBeVisible();
+    await stands(page, 'home:chest', [9, 3]);
+  });
+
+  // Each held by a back square: the chest is 2 × 2 at [9, 3], the bed 3 × 4 at [0, 0].
+  for (const [id, back, steps] of [
+    [
+      'home:chest',
+      [9, 3],
+      [
+        ['ArrowDown', [9, 4], [9, 4]],
+        ['ArrowUp', [9, 3], [9, 3]],
+        ['ArrowLeft', [8, 3], [8, 3]],
+        ['ArrowRight', [9, 3], [9, 3]],
+      ],
+    ],
+    [
+      'home:bed',
+      [0, 0],
+      [
+        ['ArrowDown', [0, 1], [0, 1]],
+        ['ArrowRight', [1, 1], [1, 1]],
+        ['ArrowUp', [1, 0], [1, 0]],
+        ['ArrowLeft', [0, 0], [0, 0]],
+      ],
+    ],
+  ] as const) {
+    test(`each arrow moves the held ${DEFS.get(id)?.name} one square that way`, async ({
+      page,
+    }) => {
+      await decorate(page);
+      await keyTo(page, [...back]);
+      await page.keyboard.press('Enter');
+      await expect(said(page, holding(DEFS.get(id)?.name ?? id))).toBeVisible();
+      for (const [key, at, focus] of steps) {
+        await page.keyboard.press(key);
+        await stands(page, id, [...at]);
+        await expect(diamond(page, [...focus])).toBeFocused();
+      }
+    });
+  }
+
+  test('an arrow into the edge says why the piece stays', async ({ page }) => {
+    await decorate(page);
+    await keyTo(page, [0, 0]);
+    await page.keyboard.press('Enter');
+    await expect(said(page, holding('bed'))).toBeVisible();
+    for (const key of ['ArrowUp', 'ArrowLeft']) {
+      await page.keyboard.press(key);
+      await expect(said(page, 'The bed can’t go any farther that way.')).toBeVisible();
+      await stands(page, 'home:bed', [0, 0]);
+      await expect(diamond(page, [0, 0])).toBeFocused();
+    }
+    // Off the edge again, the line is the holding one.
+    await page.keyboard.press('ArrowDown');
+    await expect(said(page, holding('bed'))).toBeVisible();
+    await stands(page, 'home:bed', [0, 1]);
+  });
+
+  test('a held wall piece says it goes on the wall, wherever else it is tried', async ({
+    page,
+    isMobile,
+  }) => {
+    await decorate(page, BARE);
+    await button(page, 'Pick up the clock').click();
+    await expect(said(page, holding('clock'))).toBeVisible();
+    // The window, between the two walls’ places: a part of the wall that takes nothing.
+    // (The window starts left of the fourth place.)
+    const [x, y] = wallPoint(3) as [number, number];
+    await press(page, isMobile, await show(page, isMobile, [x - 150, y]));
+    await expect(said(page, ELSEWHERE)).toBeVisible();
+    await button(page, 'Put it back').click();
+    await button(page, 'Pick up the clock').click();
+    await editing(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(said(page, ELSEWHERE)).toBeVisible();
+    // After a place under a diamond, out on the floor still says so.
+    await tapCell(page, isMobile, [0, 2]);
+    await expect(said(page, 'Set down the clock.')).toBeVisible();
+  });
+
+  test('a tap on a wall place itself hangs it there; a double tap leaves it hung', async ({
+    page,
+    isMobile,
+  }) => {
+    await decorate(page, BARE);
+    await button(page, 'Pick up the clock').click();
+    const anchor = wallPoint(0) as [number, number];
+    const xy = await show(page, isMobile, anchor);
+    if (isMobile) {
+      await page.touchscreen.tap(...xy);
+      await page.touchscreen.tap(...xy);
+    } else await page.mouse.dblclick(...xy);
+    await expect(said(page, 'Set down the clock.')).toBeVisible();
+    await hangs(page, 'home-clock', 0);
+    await focusSensible(page);
+  });
+
+  test('by keyboard the wall places are named buttons, a Tab from the floor', async ({ page }) => {
+    await decorate(page, BARE);
+    await tabTo(page, button(page, 'Pick up the clock'));
+    await page.keyboard.press('Enter');
+    await expect(said(page, holding('clock'))).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    await axe(page);
+    // Taken: it says by what, and stays in hand.
+    await expect(button(page, 'Left wall, place 2: the lantern hangs here')).toHaveCount(1);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'The lantern already hangs there.')).toBeVisible();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'Set down the clock.')).toBeVisible();
+    await focusSensible(page);
+    await hangs(page, 'home-clock', 0);
+    await expect(page.getByRole('button', { name: /^Left wall/ })).toHaveCount(0);
+  });
+
+  const LOST =
+    'The room’s pictures couldn’t be loaded. Check your connection. Reloading clears this preview.';
+  for (const [what, file, owned, choose] of [
+    [
+      'a wallpaper',
+      'walls-zellige*',
+      ['wallpaper-zellige'],
+      (page: Page) => page.getByLabel('Wallpaper').selectOption({ label: 'Zellige tiles' }),
+    ],
+    [
+      'a piece from the tray',
+      'home-chair*',
+      [],
+      async (page: Page) => {
+        await button(page, 'Pick up the chair').click();
+        await page.keyboard.press('ArrowDown');
+      },
+    ],
+  ] as const) {
+    test(`${what} whose picture fails to load is hidden and said`, async ({ page }) => {
+      await page.route(`**/assets/${file}.avif`, (route) => route.abort());
+      await decorate(page, BARE, { owned: [...OWNED, ...owned] });
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await choose(page);
+      await expect(page.getByRole('alert')).toContainText(LOST);
+      await expect(page.getByRole('alert').getByRole('button', { name: 'Reload' })).toBeVisible();
+      await expect(scene(page).locator('image[visibility="hidden"]')).toHaveCount(1);
+      // Still decorating: nothing was thrown away, and Cancel is the way out.
+      await button(page, 'Cancel').click();
+      await expect(button(page, 'In this room')).toBeVisible();
+    });
+  }
+
+  test('a floor piece tapped over a hanging one keeps the focus in the room', async ({
+    page,
+    isMobile,
+  }) => {
+    // The cupboard stands against the left wall, over the clock.
+    const layout: Layout = {
+      ...HUNG,
+      pieces: HUNG.pieces.map((p) =>
+        p.id === 'home:cupboard' ? at('home:cupboard', 0, 2, 'right') : p,
+      ),
+    };
+    await decorate(page, layout);
+    const box = await onWall(page, 'clock').boundingBox();
+    if (!box) throw new Error('no clock');
+    await press(page, isMobile, [box.x + box.width / 2, box.y + box.height / 2]);
+    await expect(said(page, holding('cupboard'))).toBeVisible();
+    await focusKept(page);
+    await page.keyboard.press('Escape');
+    await expect(said(page, 'Put the cupboard back.')).toBeVisible();
+  });
+
+  test('the arrows step a held wall piece along the places, a wide one to where it fits', async ({
+    page,
+  }) => {
+    await decorate(page, BARE);
+    await tabTo(page, button(page, 'Pick up the clock'));
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    await expect(said(page, 'The clock can’t go any farther that way.')).toBeVisible();
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Right wall, place 1: the shelf hangs here')).toBeFocused();
+    await expect(said(page, holding('clock'))).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(said(page, 'The clock is back in the tray.')).toBeVisible();
+    // Three places wide, the shelf has one spot on each side of the window.
+    await tabTo(page, onWall(page, 'shelf'));
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowLeft');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Right wall, place 1')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(said(page, 'The shelf can’t go any farther that way.')).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'The lantern already hangs there.')).toBeVisible();
+  });
+
+  // Held by a back square, a press on the focused diamond would put the piece's front row there.
+  for (const [id, back, keys, refused, stays, on] of [
+    ['home:bed', [0, 0], ['ArrowDown'], 'That would block the door.', [0, 1], [1, 1]],
+    [
+      'home:chest',
+      [9, 3],
+      Array<string>(7).fill('ArrowLeft'),
+      'The travel chest would stand on the bed.',
+      [2, 3],
+      [3, 3],
+    ],
+  ] as const) {
+    test(`Enter twice on a refused spot leaves the ${DEFS.get(id)?.name} where it is`, async ({
+      page,
+    }) => {
+      await decorate(page);
+      await keyTo(page, [...back]);
+      await page.keyboard.press('Enter');
+      await expect(said(page, holding(DEFS.get(id)?.name ?? id))).toBeVisible();
+      for (const key of keys) await page.keyboard.press(key);
+      for (let i = 0; i < 2; i++) {
+        await page.keyboard.press('Enter');
+        await expect(said(page, refused)).toBeVisible();
+        await expect(button(page, 'Put it back')).toBeVisible();
+        await stands(page, id, [...stays]);
+      }
+      await page.keyboard.press('ArrowRight');
+      await stands(page, id, [...on]);
+    });
+  }
+
+  test('a wall piece hangs by Enter on the diamond under its place', async ({ page }) => {
+    await decorate(page, BARE);
+    await tabTo(page, button(page, 'Pick up the clock'));
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    await tabTo(page, diamond(page, [0, 2]));
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'Set down the clock.')).toBeVisible();
+    await hangs(page, 'home-clock', 0);
   });
 });

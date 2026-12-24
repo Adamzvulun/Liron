@@ -48,8 +48,11 @@ export const button = (page: Page, name: string) => page.getByRole('button', { n
 export const region = (page: Page) => page.getByRole('region', { name: 'Decorate' });
 export const said = (page: Page, line: string) =>
   page.getByRole('status').filter({ hasText: line });
+const WALL_NAMES = new Set([...DEFS.values()].flatMap((d) => (d.place === 'wall' ? [d.name] : [])));
 export const holding = (name: string) =>
-  `Holding the ${name}. Tap where it goes, or use the arrow keys and Enter.`;
+  WALL_NAMES.has(name)
+    ? `Holding the ${name}. It goes on the wall: tap a marked place, or use the arrow keys and Enter.`
+    : `Holding the ${name}. Tap where it goes, or use the arrow keys and Enter.`;
 export const editing = (page: Page, word: 'room' | 'roof' = 'room') =>
   page.getByRole('group', { name: new RegExp(`^Your ${word}.*decorating`) });
 /** A piece on the wall is a button of its own, named for it: not a diamond, nor the tray’s. */
