@@ -138,12 +138,12 @@ export function Market({
   const lineWas = useRef('');
   const pressedAgain = useRef(false);
   const firstHome = stall?.wares.find(forHome)?.id;
-  // As a line that was showing changes its words or goes, the wares move. Before the next press is
-  // heard (a layout effect), so also at a press that changes them.
+  // As the line comes, changes its words or goes, the wares move. Before the next press is heard
+  // (a layout effect), so also at a press that changes them.
   useLayoutEffect(() => {
     const was = lineWas.current;
     lineWas.current = says;
-    if (!was || was === says) return;
+    if (was === says) return;
     // A second tap right after isn’t a buy (#1305).
     moved.current = performance.now();
     // Still there: the focus stays on its button.

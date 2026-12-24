@@ -316,6 +316,8 @@ test.describe('trying a ware before buying it (#1280)', () => {
       'The pictures for your house couldn’t be loaded. Check your connection.',
     );
     await expect(line).toBeVisible();
+    // It moved the wares as it came: a tap in the next 400 ms is nobody’s.
+    await page.waitForTimeout(500);
 
     const open = async (opens: string, name: string) => {
       await button(page, `${opens}: ${name}`).click();
@@ -520,10 +522,15 @@ test.describe('trying a ware before buying it (#1280)', () => {
       if (r.url().endsWith('/rpc/buy_item')) buys++;
     });
     await page.goto('/market');
+    const buy = button(page, 'Buy Red tarboosh for 60 gold');
+    await expect(buy).toBeVisible();
+    // The line comes late, under a tap already on its way.
     await fail();
     const line = page.getByRole('status').filter({ hasText: UNREAD });
     await expect(line).toBeVisible();
-    const buy = button(page, 'Buy Red tarboosh for 60 gold');
+    await buy.tap();
+    await page.waitForTimeout(500);
+    expect(buys).toBe(0);
     // The words get shorter at the press, and the wares move up.
     await button(page, 'Try again').tap();
     await buy.tap();
