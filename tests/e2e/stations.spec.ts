@@ -770,6 +770,8 @@ const spills = (page: Page) =>
       if (scrolls && !el.matches('input, textarea') && el.scrollWidth > el.clientWidth)
         out.push(`${el.className || el.tagName} scrolls ${el.scrollWidth - el.clientWidth}px`);
     }
+    for (const row of document.querySelectorAll('.arabic__chat-mode'))
+      if (row.scrollWidth > row.clientWidth) out.push(`${row.className} sticks out`);
     for (const fit of document.querySelectorAll('.arabic__fit')) {
       for (let el: Element = fit; el.parentElement; el = el.parentElement) {
         const box = el.parentElement.closest('.arabic__bubble, .lesson__card');
@@ -782,7 +784,7 @@ const spills = (page: Page) =>
     return out;
   });
 
-for (const percent of [150, 175, 200])
+for (const percent of [100, 150, 175, 200])
   test(`each letter stays inside its key at ${percent}% text (#1217)`, async ({ page }) => {
     await page.route('**/api/partner', (route) =>
       route.fulfill({ json: { text: 'أهلا', left: 40 } }),
@@ -829,19 +831,26 @@ for (const percent of [150, 175, 200])
         expect.soft(space.right - del.left, `${width} px`).toBeGreaterThanOrEqual(whole - 1);
       }
     }
-    if (percent === 200) {
-      // Your line has a row of its own on a small phone, and shows the letters you just typed.
-      await page.setViewportSize({ width: 320, height: 839 });
-      for (let i = 0; i < 20; i++) await keys.nth(i).click();
-      const line = await page
-        .getByRole('textbox', { name: 'Your line, in Arabic' })
-        .evaluate((input: HTMLInputElement) => ({
+    if (percent === 100 || percent === 200) {
+      // The line shows the letters you just typed, or what is left after ⌫.
+      const line = page.getByRole('textbox', { name: 'Your line, in Arabic' });
+      const seen = () =>
+        line.evaluate((input: HTMLInputElement) => ({
           width: input.offsetWidth,
           row: input.form?.clientWidth ?? 0,
           unseen: input.scrollWidth - input.clientWidth - Math.abs(input.scrollLeft),
         }));
-      expect.soft(line.width).toBe(line.row);
-      expect.soft(line.unseen).toBeLessThanOrEqual(1);
+      for (const width of [320, 375]) {
+        await page.setViewportSize({ width, height: 839 });
+        await line.fill('');
+        for (let i = 0; i < 20; i++) await keys.nth(i).click();
+        const typed = await seen();
+        // On a small phone at large text it has a row of its own.
+        if (percent === 200) expect.soft(typed.width, `${width} px`).toBe(typed.row);
+        expect.soft(typed.unseen, `${width} px`).toBeLessThanOrEqual(1);
+        await keys.last().click();
+        expect.soft((await seen()).unseen, `⌫ at ${width} px`).toBeLessThanOrEqual(1);
+      }
     }
   });
 

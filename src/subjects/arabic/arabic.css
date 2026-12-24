@@ -1153,6 +1153,9 @@
   .arabic__chat-form input {
     flex-basis: 100%;
   }
+  .arabic__chat-mode button {
+    padding-inline: 2px;
+  }
 
   /* A wrong answer's ✕ gets a strip of its own above the words, there before you answer. */
   .arabic__choices.is-meanings .arabic__choice {

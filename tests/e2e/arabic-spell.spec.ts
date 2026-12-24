@@ -33,6 +33,19 @@ test.describe('Spell it (#519)', () => {
     await expect(page.getByRole('button', { name: 'Spell it' })).toHaveCount(0);
   });
 
+  test('the box follows the letters our keys add (#1217)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 839 });
+    await signedIn(page, [], [], ALL_MET, ROWS);
+    await page.goto('/caravanserai?open=write');
+    await page.getByRole('button', { name: 'Spell it' }).click();
+    const keys = page.getByRole('group', { name: 'Arabic keyboard' }).getByRole('button');
+    for (let i = 0; i < 20; i++) await keys.nth(i).click();
+    const unseen = await page
+      .getByRole('textbox', { name: 'Your spelling, in Arabic' })
+      .evaluate((i) => i.scrollWidth - i.clientWidth - Math.abs(i.scrollLeft));
+    expect(unseen).toBeLessThanOrEqual(1);
+  });
+
   test('a round: marks dropped, a wrong try shows the letters, a second the whole word', async ({
     page,
   }, testInfo) => {
