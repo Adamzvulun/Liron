@@ -448,3 +448,77 @@ test('with the guide’s card up, the first tap walks to the square it was on', 
   await expect(page.getByRole('button', { name: 'Got it' })).toHaveCount(0);
   await expect(scene(page)).toHaveAttribute('data-at', '2,6');
 });
+
+// Wider than tall, the card lies over the room: the room is at its full size from the start.
+for (const [width, height] of [
+  [1280, 720],
+  [1920, 1080],
+  [844, 390],
+  [1024, 768],
+  [800, 600],
+] as const)
+  test(`at ${width}x${height} the guide’s card moves nothing as it closes, and covers no way out (#1283)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await signedIn(page, [], [], null, [], { guideSeen: [] });
+    await page.goto('/house');
+    const card = page.getByRole('region', { name: 'About Your House' });
+    await expect(card).toBeVisible();
+    await expect(page.locator('.corner__loading')).toHaveCount(0);
+    const parts = {
+      room: scene(page),
+      back: page.getByRole('link', { name: 'Back to the square' }),
+      roof: page.getByRole('button', { name: 'The roof…' }),
+      decorate: page.getByRole('button', { name: 'Decorate' }),
+      list: page.getByRole('button', { name: 'In this room' }),
+      cozy: page.locator('.room-cozy__line'),
+      gold: page.locator('.corner__slot button'),
+      me: page.locator('.corner__scene g[data-facing]:not([data-friend])'),
+    };
+    const boxes = async () => {
+      await viewSet(page);
+      const all = Object.entries(parts).map(async ([name, part]) => {
+        await expect(part).toBeVisible();
+        const box = await part.boundingBox();
+        if (!box) throw new Error(`${name} has no box`);
+        return [name, box] as const;
+      });
+      return Object.fromEntries(await Promise.all(all));
+    };
+    const before = await boxes();
+    const over = await card.boundingBox();
+    if (!over) throw new Error('the card has no box');
+    for (const [name, b] of Object.entries(before))
+      if (name !== 'room')
+        expect(
+          b.x < over.x + over.width &&
+            over.x < b.x + b.width &&
+            b.y < over.y + over.height &&
+            over.y < b.y + b.height,
+          `the card lies over ${name}`,
+        ).toBe(false);
+    expect(before.room).toEqual({ x: 0, y: 0, width, height });
+    await page.getByRole('button', { name: 'Got it' }).click();
+    await expect(card).toHaveCount(0);
+    expect(await boxes()).toEqual(before);
+  });
+
+// The card is raised over a stacked bar here: large text must not take its top off the screen.
+for (const [width, height] of [
+  [560, 501],
+  [880, 520],
+] as const)
+  test(`at ${width}x${height} and 200% text the guide’s card stays on the screen (#1283)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await signedIn(page, [], [], null, [], { guideSeen: [] });
+    await page.goto('/house');
+    const card = page.getByRole('region', { name: 'About Your House' });
+    await expect(card).toBeVisible();
+    await page.addStyleTag({ content: ':root { font-size: 200% !important; }' });
+    await expect.poll(async () => (await card.boundingBox())?.y).toBeGreaterThanOrEqual(0);
+    await page.getByRole('button', { name: 'Got it' }).click();
+    await expect(card).toHaveCount(0);
+  });
