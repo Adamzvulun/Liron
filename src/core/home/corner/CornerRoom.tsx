@@ -6,6 +6,7 @@
 import {
   Suspense,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -406,10 +407,19 @@ export function CornerRoom({
   const handId = look.gear.hand;
   // Asks for every file of the look, the pet's and the held piece's among them.
   const tried = useShapes(shapesOf(look));
-  const petArt = petId ? paintPet(look, shapes.piece(petId), seen.petFacing) : '';
+  // And for what is held by itself: the pet moves as it comes, whatever else is still missing.
+  useShapes(handId ? [handId] : []);
+  const handPiece = handId ? shapes.piece(handId) : undefined;
+  // The pet waits for what is held, or the try for it, which says what side is free.
+  const handKnown = !handId || tried || !!handPiece;
+  const petArt = petId && handKnown ? paintPet(look, shapes.piece(petId), seen.petFacing) : '';
   // A pet never covers what is held: it starts beside the empty hand, as in today's room.
-  const petTo = petSide(handId ? shapes.piece(handId) : undefined, look.build);
-  useEffect(() => {
+  // While what is held isn’t in, the figure may still hold the last thing: the side stays.
+  const [petTo, setPetTo] = useState<1 | -1>(1);
+  const free = handId && !handPiece ? petTo : petSide(handPiece, look.build);
+  if (free !== petTo) setPetTo(free);
+  // Before the paint: what is held is never shown with the pet still on its side.
+  useLayoutEffect(() => {
     emptyHand.current = petTo;
     show();
     // `show` reads refs alone, so this render's will do.
