@@ -81,6 +81,30 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
       expect(c.args).toMatchObject({ p_subject: 'morse', p_skill: 'head-copy' });
   });
 
+  test('another round starts while the last one’s save hangs (#1318)', async ({ page }) => {
+    test.setTimeout(60_000);
+    await signedIn(page, [], [], { unlocked: 9, met: [...'KMURESNAP'], trials: [1] });
+    await page.route('**/rest/v1/rpc/save_session', () => {}); // never answered
+    await page.goto('/signal-tower?run=short');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
+    await page
+      .getByRole('button', { name: /Codebook/ })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Start a round' }).click();
+    for (let i = 1; i <= 3; i++) {
+      await expect(page.getByText(`Word ${i} of 3 · type what you heard`)).toBeVisible({
+        timeout: 10_000,
+      });
+      await page.keyboard.press('a');
+      await page.keyboard.press('Enter');
+      await expect(page.getByText(/^Right\.|You copied A\./)).toBeVisible();
+      await page.keyboard.press('Enter');
+    }
+    await page.getByRole('button', { name: 'Another round' }).click();
+    await expect(page.getByText('Word 1 of 3 · type what you heard')).toBeVisible();
+  });
+
   test('after tapping letters, Enter answers instead of typing the last one again (review, 2026-11-15)', async ({
     page,
   }) => {

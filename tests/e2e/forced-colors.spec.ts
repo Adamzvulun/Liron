@@ -518,6 +518,167 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+// #1314: the slate's pad is a canvas, which the browser leaves in the site's own colors.
+const slate = async (page: Page) => {
+  const met = ['letter:alef', 'letter:beh', 'letter:teh', 'letter:noon', 'letter:yeh'];
+  await signedIn(page, [], [], { lesson: 1, streak: 0, met, done: false, sessions: 1 });
+  await page.goto('/caravanserai?open=write');
+  const pad = page.getByLabel('Trace the letter here');
+  // The guide is painted once the font has loaded.
+  await expect.poll(async () => (await drawn(pad)).color.length).toBe(3);
+  return pad;
+};
+
+/** What the canvas holds: its commonest paint, and whether any of it is a solid 9px block. */
+const drawn = (pad: Locator) =>
+  pad.evaluate((c: HTMLCanvasElement) => {
+    const { width: w, height: h } = c;
+    const d = c.getContext('2d')?.getImageData(0, 0, w, h).data ?? new Uint8ClampedArray();
+    const seen = new Map<string, number>();
+    let solid = false;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = 4 * (y * w + x);
+        if (!d[i + 3]) continue;
+        const paint = d.slice(i, i + 4).join();
+        seen.set(paint, (seen.get(paint) ?? 0) + 1);
+        solid ||=
+          x + 9 <= w &&
+          y + 9 <= h &&
+          Array.from({ length: 81 }, (_, k) => i + 4 * ((k % 9) + w * Math.floor(k / 9))).every(
+            (j) => (d[j + 3] ?? 0) > 0,
+          );
+      }
+    const [r = 0, g = 0, b = 0, a = 0] = ([...seen].sort((x, y) => y[1] - x[1])[0]?.[0] ?? '')
+      .split(',')
+      .map(Number);
+    return { color: seen.size ? [r, g, b] : [], alpha: a / 255, solid };
+  });
+
+/** The canvas's paint as it lands on the pad's ground. */
+const over = (p: { color: Rgb; alpha: number }, under: Rgb) =>
+  p.color.map((v, i) => Math.round(v * p.alpha + (under[i] ?? 0) * (1 - p.alpha)));
+
+// A short stroke in the pad's lower corner, clear of the letter; its color where it began.
+const stroke = async (page: Page, pad: Locator, down: number) => {
+  await pad.scrollIntoViewIfNeeded();
+  const box = await pad.boundingBox();
+  if (!box) throw new Error('no pad');
+  await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * down);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * down, { steps: 4 });
+  await page.mouse.up();
+};
+
+const inkAt = (pad: Locator, down: number) =>
+  pad.evaluate((c: HTMLCanvasElement, down) => {
+    const d = c.getContext('2d')?.getImageData(c.width * 0.2, c.height * down, 1, 1).data;
+    return Array.from(d ?? []);
+  }, down);
+
+/** How much of the canvas is this system color, and what it is in the theme of now. */
+const painted = (pad: Locator, name: string) =>
+  pad.evaluate((c: HTMLCanvasElement, name) => {
+    const g = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+    // A see-through color (Highlight) over an edge of Canvas lands as this.
+    for (const paint of ['Canvas', name]) {
+      g.fillStyle = paint;
+      g.fillRect(0, 0, 1, 1);
+    }
+    const want = g.getImageData(0, 0, 1, 1).data;
+    const d = (c.getContext('2d') as CanvasRenderingContext2D).getImageData(
+      0,
+      0,
+      c.width,
+      c.height,
+    ).data;
+    let count = 0;
+    for (let i = 0; i < d.length; i += 4)
+      if (
+        [0, 1, 2].every((k) => Math.abs((d[i + k] ?? 0) - (want[k] ?? 0)) < 8) &&
+        (d[i + 3] ?? 0) > 150
+      )
+        count++;
+    return { color: Array.from(want.slice(0, 3)), count };
+  }, name);
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the slate’s guide, your ink and the checked letter show (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+    const pad = await slate(page);
+    const board = await ground(pad);
+    const guide = await drawn(pad);
+    stands(`${scheme} slate guide`, over(guide, board), board);
+    expect(guide.solid, 'the guide is a line, not a filled letter').toBe(false);
+    await stroke(page, pad, 0.85);
+    const ink = await inkAt(pad, 0.85);
+    stands(`${scheme} slate ink`, ink.slice(0, 3), board);
+    expect(ink.slice(0, 3), 'the ink is not the guide’s color').not.toEqual(guide.color);
+    expect((await drawn(pad)).solid, 'the stroke is solid').toBe(true);
+    await page.getByRole('button', { name: 'Check' }).click();
+    await expect(page.getByRole('button', { name: 'Next' })).toBeVisible();
+    // The letter's own line, over your ink.
+    const highlightPaint = await painted(pad, 'Highlight');
+    expect(highlightPaint.count, 'the checked letter is drawn').toBeGreaterThan(200);
+    stands(`${scheme} slate checked letter`, highlightPaint.color, board);
+  });
+}
+
+// The canvas resolves its colors through CSS, which must not leave one on the pad's frame.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the slate’s frame stays the system’s text color (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+    let pad = await slate(page);
+    const text = scheme === 'dark' ? 255 : 0;
+    const framed = async (step: string) => {
+      await expect.soft(pad, step).toHaveCSS('border-top-color', `rgb(${text}, ${text}, ${text})`);
+      // And as painted: the left edge, at mid height.
+      await pad.scrollIntoViewIfNeeded();
+      const box = await pad.boundingBox();
+      if (!box) throw new Error('no pad');
+      const edge = { x: box.x + 0.5, y: box.y + box.height / 2, width: 1, height: 1 };
+      const { data } = await pixels(pad, edge);
+      expect.soft(data.slice(0, 3), `${step}, painted`).toEqual([text, text, text]);
+    };
+    await framed('while tracing');
+    await stroke(page, pad, 0.85);
+    await page.getByRole('button', { name: 'Check' }).click();
+    await expect(page.getByRole('button', { name: 'Next' })).toBeVisible();
+    await framed('after Check');
+    await page.getByRole('button', { name: 'Next' }).click();
+    pad = page.getByLabel('Write the letter here');
+    await stroke(page, pad, 0.85);
+    await framed('from memory');
+  });
+}
+
+// The switch alone redraws: after Check there is no next stroke to do it.
+for (const checked of [false, true]) {
+  const when = checked ? 'after Check' : 'while tracing';
+  test(`high contrast switched ${when}: the slate redraws at once`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'none', colorScheme: 'light' });
+    const pad = await slate(page);
+    await stroke(page, pad, 0.85);
+    if (checked) {
+      await page.getByRole('button', { name: 'Check' }).click();
+      await expect(page.getByRole('button', { name: 'Next' })).toBeVisible();
+    }
+    const letter = checked ? 'Highlight' : 'GrayText';
+    // Light, then dark while high contrast stays on, then off.
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ forcedColors: 'active', colorScheme });
+      const text = colorScheme === 'dark' ? 255 : 0;
+      await expect.poll(() => inkAt(pad, 0.85)).toEqual([text, text, text, 255]);
+      await expect.poll(async () => (await painted(pad, letter)).count).toBeGreaterThan(200);
+      // The forced ground, as CSS resolved it: reading a screenshot of the pad takes seconds on a phone.
+      const board = (await background(pad)).match(/\d+/g)?.map(Number) ?? [];
+      stands(`${when} ${colorScheme} letter`, (await painted(pad, letter)).color, board);
+    }
+    await page.emulateMedia({ forcedColors: 'none', colorScheme: 'dark' });
+    await expect.poll(() => inkAt(pad, 0.85)).toEqual([42, 23, 12, 255]);
+  });
+}
+
 // #1209: the board is white in a light scheme, and a drawing keeps its own cream.
 test('a chest’s gear stands out on the dialog’s board', async ({ page }) => {
   await signedIn(page, [], [], null, [], {
@@ -549,4 +710,25 @@ test('a chest’s gear stands out on the dialog’s board', async ({ page }) => 
   const marks = [];
   for (let i = 0; i < data.length; i += 4) marks.push(ratio(data.slice(i, i + 3), board));
   expect(Math.max(...marks)).toBeGreaterThanOrEqual(3);
+});
+
+test('the New mark’s lower edge is clear of the plate behind its letters (#1296)', async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== 'phone', 'a phone has the dock');
+  await signedIn(page, [], [], undefined, [], { guideSeen: ['welcome'] });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Got it' }).click();
+  const mark = page.locator('.city__dockitem .city__new');
+  await expect(mark).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  // The plate is as tall as the letters’ box, which is taller than their line.
+  const past = await mark.evaluate((el) => {
+    const letters = document.createRange();
+    letters.selectNodeContents(el);
+    const edge =
+      el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).borderBottomWidth);
+    return letters.getBoundingClientRect().bottom - edge;
+  });
+  expect(past).toBeLessThanOrEqual(0);
 });

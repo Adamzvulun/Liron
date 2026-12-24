@@ -44,13 +44,13 @@ Your House from the corner has its own command, which takes no name and draws th
 ~/.venvs/waymark-art/bin/python art/corner/draw.py
 ```
 
-Run it after any edit to `art/ink.py`, `art/toon.py` or `art/corner/draw.py`; `tests/corner-pictures.test.ts` fails until you do. A new wallpaper or floor in `content/core/home.json` needs its colors there first.
+The house is 18 × 13 squares, `COLS` and `ROWS` in the script and in `src/core/home/corner/grid.ts`: they must agree, and `BOX`, what the pictures cover, goes with them. Run it after any edit to `art/ink.py`, `art/toon.py` or `art/corner/draw.py`; `tests/corner-pictures.test.ts` fails until you do. A new wallpaper or floor in `content/core/home.json` needs its colors there first.
 
 ### The roof
 ```bash
 ~/.venvs/waymark-art/bin/python art/corner/roof.py
 ```
-It draws one picture, `roof.avif`, and `roof.json`: what of the stage the picture covers (`box`: the sky, the city below, the house and its roof), and where its floor's corners, its hatch and its six wall places are on it, on the house's grid. The furniture is the house's. Run it after any edit to `art/ink.py`, `art/toon.py`, `art/corner/roof.py` or the roof's size in `content/core/home.json`; `tests/corner-roof.test.ts` and `src/core/home/corner/roof.test.ts` fail until you do. The box covers screens up to 2.4 times as wide as high (on a wider one the app shows less of the height) and goes on below our house, so that on a small phone with large text the view can bring whoever stands at the roof’s front above the buttons.
+It draws one picture, `roof.avif`, and `roof.json`: what of the stage the picture covers (`box`: the sky, the city below, the house and its roof), and where its floor's corners, its hatch and its six wall places are on it, on the house's grid. The furniture is the house's. Run it after any edit to `art/ink.py`, `art/toon.py`, `art/corner/roof.py` or the roof's door in `content/core/home.json`, and keep `COLS` and `ROWS` in the script equal to `src/core/home/corner/grid.ts`; `tests/corner-roof.test.ts` and `src/core/home/corner/roof.test.ts` fail until you do. The box covers screens up to 2.4 times as wide as high (on a wide one the app shows less of the height). It goes up as far as a phone with text at 200% looks from the back corner, and down below our house, so that such a phone can bring whoever stands at the roof’s front above the buttons. It takes about 4 minutes and 7 GB of memory.
 
 ### A piece of furniture
 One new file, `art/corner/pieces/<id>.py`, the id as in `content/core/home.json` with `:` as `-` (`home-chest.py`, `home-window-seat.py`). Nothing lists the pieces: the app finds them by name. Then:

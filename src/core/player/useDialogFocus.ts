@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as PressEvent } from 'react';
+import { isLost, moveFocus, screenSpot } from '../ui/screenFocus.ts';
 
 const FOCUSABLE =
   'button:not([disabled]), a[href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -26,12 +27,20 @@ const TYPED =
  * there either (a held Enter on Close opened the panel again). The first fresh press takes this off.
  */
 let spaceHeldBack = false;
-/** The last key a dialog heard, forgotten at a click: after that or Escape, nothing is doubled. */
+/** The last key pressed, forgotten at a click. */
+let lastKey = '';
+if (typeof document !== 'undefined') {
+  document.addEventListener('keydown', (e) => (lastKey = e.key), true);
+  document.addEventListener('pointerdown', () => (lastKey = ''), true);
+}
+/** The key that changed the page: after a click or Escape, nothing is doubled. */
 let heard = '';
+const doubled = (e: KeyboardEvent) => e.repeat || (e.key === heard && again(e));
 function pageDown(e: KeyboardEvent) {
   // With a dialog open, its own guard has the key.
-  if (topDialog() || (e.key !== 'Enter' && e.key !== ' ')) return;
-  if (!e.repeat && !(e.key === heard && again(e))) {
+  if (topDialog()) return;
+  // Another key (Tab to another control) or a fresh press: nothing is doubled any more.
+  if ((e.key !== 'Enter' && e.key !== ' ') || !doubled(e)) {
     document.removeEventListener('keydown', pageDown);
     document.removeEventListener('keyup', pageUp);
     return;
@@ -41,11 +50,80 @@ function pageDown(e: KeyboardEvent) {
   changedAt = now();
   if (e.key === ' ') spaceHeldBack = true;
 }
+/**
+ * For an Enter or Space the page handles itself, on what is no button or link, so before
+ * `pageDown` can stop it: was it meant for the dialog that just closed?
+ */
+export function meantForDialog(e: KeyboardEvent) {
+  if (!doubled(e)) return false;
+  changedAt = now();
+  return true;
+}
 // Firefox again: a Space held back mustn't click on its release.
 function pageUp(e: KeyboardEvent) {
   if (e.key !== ' ' || !spaceHeldBack) return;
   e.preventDefault();
   spaceHeldBack = false;
+}
+
+/**
+ * After a dialog closed, or a key changed the screen: that press, held or doubled, takes nothing
+ * on the page.
+ */
+export function guardPage() {
+  heard = lastKey;
+  changedAt = now();
+  // Added once however many close: the same functions.
+  document.addEventListener('keydown', pageDown);
+  document.addEventListener('keyup', pageUp);
+}
+
+/**
+ * The rules inside an open dialog: a held or doubled Enter or Space on a button or link of it
+ * presses nothing. Firefox has clicked on a Space’s keyup even when its keydown was cancelled, so
+ * that release is cancelled too.
+ */
+function dialogGuard() {
+  /** A Space this dialog saw go down, and let through. */
+  let spaceDown = false;
+  return {
+    down(e: KeyboardEvent, dialog: Element) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const press = e.target instanceof Element ? e.target.closest('button, a') : null;
+      const swallow = again(e) && !!press && dialog.contains(press);
+      if (swallow) {
+        e.preventDefault();
+        changedAt = now();
+      }
+      if (e.key === ' ' && !e.repeat) spaceDown = !swallow;
+    },
+    up(e: KeyboardEvent, dialog: Element | null) {
+      if (e.key !== ' ') return;
+      const button = e.target instanceof Element ? e.target.closest('button') : null;
+      if (!spaceDown && button && dialog?.contains(button)) e.preventDefault();
+      spaceDown = false;
+    },
+  };
+}
+
+/**
+ * For a dialog that keeps its own focus (the Keeper’s sheet): the same guard against a held or
+ * doubled press, inside it and as it opens and shuts. Put these on the dialog’s element.
+ */
+export function useDoublePress() {
+  const [guard] = useState(dialogGuard);
+  useEffect(() => {
+    changedAt = now();
+    return guardPage;
+  }, []);
+  return {
+    onKeyDown(e: PressEvent) {
+      guard.down(e.nativeEvent, e.currentTarget);
+    },
+    onKeyUp(e: PressEvent) {
+      guard.up(e.nativeEvent, e.currentTarget);
+    },
+  };
 }
 
 /**
@@ -83,20 +161,11 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       ref.current?.focus();
       changedAt = now();
     }
-    /** A Space this dialog saw go down, and let through. */
-    let spaceDown = false;
+    const guard = dialogGuard();
     const keepInside = (e: KeyboardEvent) => {
       const dialog = onTop();
       if (!dialog) return;
-      if (e.key === 'Enter' || e.key === ' ') {
-        const press = e.target instanceof Element ? e.target.closest('button, a') : null;
-        const swallow = again(e) && !!press && dialog.contains(press);
-        if (swallow) {
-          e.preventDefault();
-          changedAt = now();
-        }
-        if (e.key === ' ' && !e.repeat) spaceDown = !swallow;
-      }
+      guard.down(e, dialog);
       if (e.key !== 'Tab') return;
       const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
       const first = items[0];
@@ -110,18 +179,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
         (e.shiftKey ? last : first).focus();
       }
     };
-    // Firefox has clicked on a Space’s keyup even when its keydown was cancelled.
-    const spaceUp = (e: KeyboardEvent) => {
-      if (e.key !== ' ') return;
-      const button = e.target instanceof Element ? e.target.closest('button') : null;
-      if (!spaceDown && button && onTop()?.contains(button)) e.preventDefault();
-      spaceDown = false;
-    };
-    // In the capture phase: an Escape closes the dialog in its own handler, before the document
-    // would hear it on the way up (and the road book stops it there).
-    const hear = (e: KeyboardEvent) => {
-      heard = e.key;
-    };
+    const spaceUp = (e: KeyboardEvent) => guard.up(e, onTop() ?? null);
     /** Where the focus last was in this dialog. */
     let held: HTMLElement | null = null;
     let pointerDown = false;
@@ -170,7 +228,6 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     const press = (e: PointerEvent) => {
       pointerDown = true;
       touch = e.pointerType !== 'mouse';
-      heard = '';
     };
     const release = () => {
       pointerDown = false;
@@ -189,12 +246,10 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     document.addEventListener('pointerdown', press, true);
     document.addEventListener('pointerup', release, true);
     document.addEventListener('pointercancel', release, true);
-    document.addEventListener('keydown', hear, true);
     document.addEventListener('keydown', keepInside);
     document.addEventListener('keyup', spaceUp);
     document.addEventListener('focusin', takeBack);
     return () => {
-      document.removeEventListener('keydown', hear, true);
       document.removeEventListener('keydown', keepInside);
       document.removeEventListener('keyup', spaceUp);
       document.removeEventListener('focusin', takeBack);
@@ -203,14 +258,11 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       document.removeEventListener('pointerup', release, true);
       document.removeEventListener('pointercancel', release, true);
       changed.disconnect();
-      changedAt = now();
-      // Added once however many close: the same functions.
-      document.addEventListener('keydown', pageDown);
-      document.addEventListener('keyup', pageUp);
-      // The button that opened it may be gone with what it did (a chest opened, a round over):
-      // then the page's title, where a new page's focus starts too.
-      if (before?.isConnected && before !== document.body) before.focus();
-      else document.querySelector<HTMLElement>('h1[tabindex]')?.focus({ preventScroll: true });
+      guardPage();
+      // The button that opened it may be gone with what it did (a chest opened, a round over),
+      // or only a hidden title had the focus: then this screen's own place, else the page's title.
+      if (before?.isConnected && !isLost(before)) before.focus();
+      else moveFocus(screenSpot() ?? document.querySelector('h1[tabindex]'));
     };
   }, []);
   return ref;

@@ -633,7 +633,7 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   await expect
     .poll(() => sent.some((s) => s.p_events.some((e) => e.kind === 'song-review')))
     .toBe(true);
-  const saved = sent.find((s) => s.p_events.some((e) => e.kind === 'song-review'));
+  const saved = sent.find((s) => s.p_events?.some((e) => e.kind === 'song-review'));
   expect(saved?.p_reviews).toMatchObject([{ item: `song:${ID}:1`, rating: 2 }]);
 });
 
@@ -665,11 +665,25 @@ test('a review that can’t save says a lesson in the Caravanserai saves it, and
   await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
   await page.getByRole('button', { name: 'Sing it' }).click();
   await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
-  await page.locator('.arabic__choice').filter({ hasText: 'قمر' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByRole('alert')).toHaveText(
-    'Your review isn’t saved yet. Check your connection, then finish a lesson in the Caravanserai to save it. Don’t close or reload this page first.',
-  );
+  const choice = page.locator('.arabic__choice').filter({ hasText: 'قمر' });
+  const sing = async () => {
+    await choice.click();
+    await page.getByRole('button', { name: 'Next' }).click();
+  };
+  const warning = page.getByRole('alert');
+  const notSaved =
+    'Your review isn’t saved yet. Check your connection, then finish a lesson in the Caravanserai to save it. Don’t close or reload this page first.';
+  await sing();
+  await expect(warning).toHaveText(notSaved);
+
+  // Opened again while it waits (#1318): the line isn't offered, and the page still says so. If it
+  // is offered, it's sung again, so the count of saves below shows what that costs.
+  await page.getByRole('button', { name: 'Back to the songbook' }).click();
+  await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
+  await expect(choice.or(warning)).toBeVisible();
+  const offeredAgain = await choice.isVisible();
+  if (offeredAgain) await sing();
+  await expect(warning).toHaveText(notSaved);
 
   // What it says, done: the lesson's save sends the review first.
   down = false;
@@ -677,11 +691,17 @@ test('a review that can’t save says a lesson in the Caravanserai saves it, and
     await page.getByRole('button', { name: '← Caravanserai' }).click();
     await openStation(page, 'Courtyard', /The scribe’s table/);
   });
-  await expect.poll(() => through.length).toBe(2);
-  expect(through[0]?.p_events).toMatchObject([{ kind: 'song-review' }]);
-  expect(through[0]?.p_reviews).toMatchObject([{ item: `song:${ID}:1` }]);
-  expect(through[0]?.p_results).toMatchObject([{ item: `song:${ID}:1`, skill: 'listen' }]);
-  expect(through[1]?.p_events).not.toContainEqual(expect.objectContaining({ kind: 'song-review' }));
+  const reviewSaves = () =>
+    through.filter((s) => s.p_events?.some((e) => e.kind === 'song-review'));
+  // The lesson's own save is the one without it; it goes after what was held.
+  await expect.poll(() => through.length - reviewSaves().length).toBe(1);
+  expect(reviewSaves()).toHaveLength(1);
+  expect(reviewSaves()[0]).toMatchObject({
+    p_xp: 4,
+    p_reviews: [{ item: `song:${ID}:1`, rating: 3 }],
+    p_results: [{ item: `song:${ID}:1`, skill: 'listen' }],
+  });
+  expect(offeredAgain).toBe(false);
 });
 
 test('a kept line can be removed from its card, after a confirm', async ({ page }) => {
