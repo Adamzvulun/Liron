@@ -113,7 +113,7 @@ On the same commit; no 4s and no 3s.
 | Keeper of the Lens, the trial's first page | "50 characters, 90%" twice | 1 |
 
 **Seen once before, now seen again, ratings as they were:** Take it on without the score to beat, the keeper's failed loads without Try again, joining offline without a word about the connection, access switched off called a wrong email or password.
-**Nothing found:** the results of a passed round (Koch, Recognition, Sending, Codebook, Rush, Watch, Lamp), the Codebook's result by keyboard, Hear a sentence with its recordings blocked (nothing is graded), pasting lyrics, finding a player as the keeper, the other pictures at 412, 768, 1280, zoom and sideways.
-**Not looked at:** a far station's passed result; the recording in Hear it; whether the background on Join at 200% zoom is really flat (seen only in a full-page picture).
+**Nothing found:** the results of a passed round (Koch, Recognition, Sending, Codebook, Rush, Watch, Lamp), the Codebook's result by keyboard, Hear it and Hear a sentence with their recordings blocked (nothing is graded), pasting lyrics, finding a player as the keeper, the other pictures at 412, 768, 1280, zoom and sideways.
+**Not looked at:** a far station's passed result; whether the background on Join at 200% zoom is really flat (seen only in a full-page picture).
 
 ![What the three walks left out: pictures of the findings](2026-12-25-full-check/gaps.webp)
