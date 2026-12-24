@@ -73,7 +73,8 @@ test('a keeper with no friends unlocks everything, finds the Arena full, and emp
   await page.goto('/house#fellowship');
   await page.getByRole('link', { name: 'Visit Sample Basma’s house' }).click();
   await expect(page.getByRole('heading', { name: 'Sample Basma’s house' })).toBeVisible();
-  await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
+  await button(page, 'In this room').click();
+  await button(page, 'Letterbox: leave a note').click();
   const letterbox = page.getByRole('dialog', { name: 'Sample Basma’s letterbox' });
   await expect(letterbox).toContainText(
     'Sample Basma is only a sample, so nothing you leave here is sent.',
@@ -83,7 +84,7 @@ test('a keeper with no friends unlocks everything, finds the Arena full, and emp
     'Sample Basma is only a sample, so nothing was sent.',
   );
   await letterbox.getByRole('button', { name: 'Back to the room' }).click();
-  await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
+  await button(page, 'Letterbox: leave a note').click();
   await expect(letterbox.getByRole('status')).toHaveText(
     'Sample Basma is only a sample, so nothing was sent.',
   );
@@ -483,6 +484,7 @@ test('sample furniture is the keeper’s own to see, and goes with the samples, 
       fellowship: { friends: [friendCard(adam, 'Adam')], homes: { [adam]: extras.home } },
     });
     await friend.goto(`/house/visit/${adam}`);
+    await button(friend, 'In this room').click();
     await expect(thing(friend, 'Bench')).toBeVisible();
     await expect(thing(friend, 'Chair')).toHaveCount(0);
     await expect(thing(friend, 'Cushion')).toHaveCount(0);
@@ -922,9 +924,9 @@ const watched = async (browser: Browser, page: Page, roof?: unknown, home?: unkn
   });
   await friend.goto(`/house/visit/${adam}`);
   return {
-    sees: friend.locator('.room__stage'),
+    sees: friend.locator('.corner__scene'),
     told: () => relay.sent.map((m) => (m.payload as { r?: string }).r),
-    said: () => relay.sent.map((m) => m.payload as { c?: number[]; s?: unknown }),
+    said: () => relay.sent.map((m) => m.payload as { c?: number[]; q?: unknown }),
   };
 };
 /** Down the stairs and a step: what she sees next was said after anything from the roof. */
@@ -1108,7 +1110,7 @@ test('friends are told where you stand, not that you sit on a sample', async ({
   await sit('Bench');
   await expect(page.locator('[data-seated="true"]')).toHaveCount(1);
   await expect.poll(() => moved().length).toBeGreaterThan(0);
-  expect(moved().filter((m) => m.s)).toEqual([]);
+  expect(moved().filter((m) => m.q)).toEqual([]);
   // Taken away while you sit, the room’s new answer slow to come: still no seat.
   let answer = () => {};
   const held = new Promise<void>((done) => (answer = done));
@@ -1121,10 +1123,10 @@ test('friends are told where you stand, not that you sit on a sample', async ({
   await asked;
   answer();
   await expect(page.locator('[data-seated="true"]')).toHaveCount(0);
-  expect(moved().filter((m) => m.s)).toEqual([]);
+  expect(moved().filter((m) => m.q)).toEqual([]);
   // Your own bed: the seat is said.
   await sit('Bed');
-  await expect.poll(() => moved().some((m) => m.s)).toBe(true);
+  await expect.poll(() => moved().some((m) => m.q)).toBe(true);
 });
 
 test('a failed read of the room is forgotten by a good one, and keeps it', async ({
