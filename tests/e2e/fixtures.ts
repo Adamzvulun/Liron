@@ -118,7 +118,9 @@ export async function removedByRelease(page: Page, files: string | RegExp, until
   page.on('request', (r) => {
     if (r.isNavigationRequest()) seen.loads++;
   });
+  page.on('console', (m) => console.log('PROBE rm console', m.type(), m.text().slice(0, 150)));
   await page.route(files, async (route) => {
+    console.log('PROBE rm hit', route.request().url().slice(-40), 'loads', seen.loads, route.request().resourceType());
     if (seen.loads > 1) return route.continue();
     await until;
     await route.fulfill({ status: 404, body: 'Not found' });
