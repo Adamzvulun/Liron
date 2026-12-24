@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { sampleRoofs } from '../fellowship/samples.ts';
 import type { Look } from '../avatar/looks.ts';
 import { parseLayout, ROOF_PRICE, STARTER, type Layout, type RoomId } from './layout.ts';
 import { coziness, withHeld } from './cozy.ts';
 import { Decorate } from './Decorate.tsx';
-import { useGathering, type LiveApi } from './live.ts';
+import { companyLine, useCompany, type Company, type LiveApi } from './live.ts';
 import { Cozy, PanelDialog } from './panels.tsx';
-import { Room, type Guest } from './Room.tsx';
+import { Room } from './Room.tsx';
 import { isPanel, TITLES, usePanels, type Panel } from './usePanels.ts';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
 
@@ -52,32 +52,9 @@ export function HouseRoom({
   /** Friends who come by, seen walking in your rooms (task 9.1, §17). */
   live?: LiveApi;
   /** You and your friends: your id (`me`), and each friend's name and look. */
-  company?: () => Promise<{ id: string; name: string; look: Look; me?: boolean }[]>;
+  company?: Company;
 }) {
-  const [people, setPeople] = useState<{
-    me: string;
-    friends: { id: string; name: string; look: Look }[];
-  } | null>(null);
-  useEffect(() => {
-    if (!company) return;
-    let on = true;
-    company().then(
-      (all) => {
-        const me = all.find((c) => c.me)?.id;
-        if (on && me) setPeople({ me, friends: all.filter((c) => !c.me) });
-      },
-      () => undefined,
-    );
-    return () => {
-      on = false;
-    };
-  }, [company]);
-  const friendIds = useMemo(() => people?.friends.map((f) => f.id) ?? null, [people]);
-  const [mates, move] = useGathering(live, people?.me ?? null, friendIds);
-  const guests: Guest[] = mates.flatMap((m) => {
-    const f = people?.friends.find((p) => p.id === m.id);
-    return f ? [{ ...m, name: f.name, look: f.look }] : [];
-  });
+  const [guests, move] = useCompany(live, company);
   const [where, setWhere] = useState<RoomId>('home');
   const [roof, setRoof] = useState<Layout | 'closed' | null>(null);
   // Set with the roof, from the read itself: the two never disagree.
@@ -319,24 +296,4 @@ export function HouseRoom({
       )}
     </>
   );
-}
-
-/** Who has come by (§17): here, or in your other room. */
-function companyLine(guests: readonly Guest[], where: RoomId): string {
-  const names = (gs: readonly Guest[]) =>
-    gs.length === 1
-      ? (gs[0]?.name ?? '')
-      : `${gs
-          .slice(0, -1)
-          .map((g) => g.name)
-          .join(', ')} and ${gs.at(-1)?.name ?? ''}`;
-  const here = guests.filter((g) => g.room === where);
-  const there = guests.filter((g) => g.room !== where);
-  const lines: string[] = [];
-  if (here.length) lines.push(`${names(here)} ${here.length === 1 ? 'is' : 'are'} here.`);
-  if (there.length)
-    lines.push(
-      `${names(there)} ${there.length === 1 ? 'is' : 'are'} ${where === 'roof' ? 'down in your room' : 'up on your roof'}.`,
-    );
-  return lines.join(' ');
 }

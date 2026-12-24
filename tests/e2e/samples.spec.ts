@@ -1033,3 +1033,34 @@ for (const [view, path, choose] of [
     await expect(seated).toHaveCount(0);
     await expect(page.getByRole('button', { name: /bench/i })).toHaveCount(0);
   });
+
+test('in a friend’s house on the corner view, nothing of your samples shows', async ({ page }) => {
+  const basma = '00000000-0000-0000-0000-0000000000b2';
+  const chair = { id: 'home-chair', at: [3, 4], facing: 'right' } as const;
+  await keeper(page, true, {
+    home: STARTER,
+    fellowship: {
+      friends: [friendCard(basma, 'Basma')],
+      homes: { [basma]: { ...STARTER, pieces: [...STARTER.pieces, chair] } },
+    },
+  });
+  await switchOn(page);
+  // A sample bench in your own room, as an earlier Done left it.
+  await page.addInitScript((id) => {
+    const bench = { id: 'home-bench', at: [4, 2], facing: 'right' };
+    localStorage.setItem(
+      `waymark:samples:${id}:tried`,
+      JSON.stringify({ gear: {}, rooms: { home: { pieces: [bench] } } }),
+    );
+  }, fakeSession().user.id);
+  await page.goto('/house?view=corner');
+  await button(page, 'In this room').click();
+  await expect(thing(page, 'Bench')).toBeVisible();
+  await page.goto(`/house/visit/${basma}?view=corner`);
+  await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
+  await button(page, 'In this room').click();
+  await expect(thing(page, 'Chair')).toBeVisible();
+  await expect(thing(page, 'Bench')).toHaveCount(0);
+  await expect(page.getByText(/sample/i)).toHaveCount(0);
+  await expect(button(page, 'Decorate')).toHaveCount(0);
+});

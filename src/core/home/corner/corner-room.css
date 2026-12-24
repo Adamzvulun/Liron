@@ -210,6 +210,11 @@
   display: none;
 }
 
+/* Who is home, to be read: nothing lies over it, so a tap on it doesn’t fall to the floor. */
+.corner__bar .corner__company {
+  pointer-events: auto;
+}
+
 .corner__slot {
   display: flex;
   justify-content: inherit;
