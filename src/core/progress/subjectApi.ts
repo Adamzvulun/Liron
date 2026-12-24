@@ -409,7 +409,13 @@ export function subjectApi<State extends object>(
       // 21:00 with a day to wait comes back the next morning, not at 21:00 (review, 2026-11-15).
       const dayEnd = new Date(now);
       dayEnd.setHours(23, 59, 59, 999);
-      return store.dueCards(id, now, limit, dayEnd, only);
+      // What waits to be saved isn't due (#1335), taken on both sides of the read as in
+      // reviewStatus. That many more are asked for, so a page doesn't come back short.
+      const before = unsavedReviews();
+      const most = Math.min(MAX_DUE, limit + before.length);
+      const cards = await store.dueCards(id, now, most, dayEnd, only);
+      const waiting = new Set([...before, ...unsavedReviews()].map((r) => r.itemId));
+      return cards.filter((c) => !waiting.has(c.itemId)).slice(0, limit);
     },
     async reviewStatus(itemIds) {
       itemIds.forEach(checkItemId);
