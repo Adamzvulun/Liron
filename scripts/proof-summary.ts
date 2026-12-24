@@ -100,7 +100,7 @@ function summary() {
         : none(job);
 
   const rows: [string, string][] = [
-    ['The main check job (audit, lint, types, tests)', ended('check')],
+    ['The main check job (audit, lint, types, tests, first load)', ended('check')],
   ];
   const details: string[] = [];
   const section = (title: string, lines: string[]) =>

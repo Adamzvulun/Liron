@@ -150,7 +150,7 @@ test_merge() {
     --jq '.jobs[] | select(.conclusion == "failure") | .id'); do
     gh api "repos/$repo/check-runs/$job/annotations?per_page=50" \
       --jq '.[] | select(.annotation_level == "failure" and .path != ".github")
-        | "  \(.path):\(.start_line) \(.title // .message | split("\n")[0])"' ||
+        | "  \(.path):\(.start_line) \((.title | select(. != "")) // .message | split("\n")[0])"' ||
       echo "  (couldn't read what failed)"
   done
   echo "Merge $base into the branch and fix it there. If GitHub failed and no test did, run this again."
