@@ -3,6 +3,7 @@
 // the Latin and the recordings come from the private deck (ADR 0011).
 import mak from '../../../../content/arabic/maknuune-words.json' with { type: 'json' };
 import type { Item } from '../../../core/content/schema.ts';
+import { loadAgain } from '../../../core/loadAgain.ts';
 import { comboBonus } from '../../../core/progress/combo.ts';
 import type { ReviewGrade } from '../../../core/subject.ts';
 import { caphiToLatin } from '../caphi.ts';
@@ -15,7 +16,8 @@ import { WORD_CHAPTERS } from './wordChapters.ts';
 export { WORD_CHAPTERS, type WordChapter } from './wordChapters.ts';
 
 /** Our own sentences by deck word, loaded on demand: the Caravanserai opens without them. */
-export const loadOwnSentences = () => import('./ownSentences.ts').then((m) => m.OWN_SENTENCES);
+const ownSentences = loadAgain(() => import('./ownSentences.ts'));
+export const loadOwnSentences = () => ownSentences().then((m) => m.OWN_SENTENCES);
 
 /** A session: due words first, then up to NEW_PER_SESSION new ones, then words you know. */
 export const SESSION_WORDS = 12;

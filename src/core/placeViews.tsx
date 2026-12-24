@@ -14,7 +14,7 @@ export { Fellowship } from './fellowship/Fellowship.tsx';
 export { FriendHouse } from './fellowship/FriendHouse.tsx';
 export { CornerHouse } from './home/corner/CornerHouse.tsx';
 export { PartyFeed } from './fellowship/PartyFeed.tsx';
-export { Arena } from './fellowship/Arena.tsx';
+export { ArenaHall as Arena } from './fellowship/Arena.tsx';
 export { TogetherQuest } from './fellowship/TogetherQuest.tsx';
 export { WeeklyLeague } from './fellowship/WeeklyLeague.tsx';
 

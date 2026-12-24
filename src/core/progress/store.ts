@@ -185,6 +185,10 @@ export interface CardSummary {
 /** No answer came from the server: it may or may not have done what was asked. */
 export class Unreachable extends Error {}
 
+/** What the Market says when a buy or a gift got no answer. */
+export const MARKET_UNREACHED =
+  'We couldn’t reach the Market. Check your connection and try again.';
+
 /** Where progress is kept. Supabase in the app, memory in tests. Not used by subjects directly. */
 export interface ProgressStore {
   /** Adds XP and minutes to a subject, to today and to the wallet; pays gold, gems, chests. */
