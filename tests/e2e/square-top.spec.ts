@@ -556,6 +556,50 @@ for (const [width, height] of [
 
 for (const [width, height] of [
   [320, 568],
+  [390, 664],
+  [390, 844],
+] as const) {
+  test(`at ${width}x${height} the New mark is whole on any dock item, over no icon or name`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'a phone has the dock');
+    await page.setViewportSize({ width, height });
+    await player(page, {}, { guideSeen: ['welcome'] });
+    await page.goto('/');
+    await card(page).getByRole('button', { name: 'Got it' }).click();
+    await expect(dock(page).locator('.city__new')).toHaveCount(1);
+    await page.evaluate(() => document.fonts.ready);
+    // The mark moves to whichever place is being introduced: each item in turn wears a copy.
+    const wrong = await dock(page).evaluate((nav) => {
+      const mark = nav.querySelector('.city__new') as Element;
+      // The dock scrolls sideways, so it clips upward too, at its border.
+      const top = nav.getBoundingClientRect().top + nav.clientTop;
+      return [...nav.querySelectorAll('a')].flatMap((item) => {
+        const copy = item.appendChild(mark.cloneNode(true)) as Element;
+        const tag = copy.getBoundingClientRect();
+        const word = document.createRange();
+        word.selectNodeContents([...item.childNodes].find((n) => n.nodeType === 3) as Node);
+        // The picture's ink, not its box.
+        const over = [item.querySelector('path') as Element, word].filter((part) => {
+          const r = part.getBoundingClientRect();
+          return (
+            Math.min(r.right, tag.right) - Math.max(r.left, tag.left) > 0.5 &&
+            Math.min(r.bottom, tag.bottom) - Math.max(r.top, tag.top) > 0.5
+          );
+        });
+        copy.remove();
+        const clipped = Math.max(0, top - tag.top);
+        return clipped || over.length
+          ? [`${item.textContent}: ${clipped} px clipped, ${over.length} covered`]
+          : [];
+      });
+    });
+    expect(wrong).toEqual([]);
+  });
+}
+
+for (const [width, height] of [
+  [320, 568],
   [360, 640],
   [412, 839],
 ] as const) {
