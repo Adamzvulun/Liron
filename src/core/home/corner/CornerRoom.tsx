@@ -6,6 +6,7 @@
 // is; here it is put on the page.
 import {
   Suspense,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -121,6 +122,12 @@ function fit(list: HTMLElement, ways: HTMLElement | null, gold: Element | null |
 const startInSight = (el: HTMLElement | null) => {
   // After `Reload`'s own look at its button.
   if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
+};
+/** The list opens with its first thing in sight, also in a strip that scrolls (large text). */
+const showFirst = (list: HTMLElement | null) => {
+  // After `fit` has set its margins.
+  if (list)
+    requestAnimationFrame(() => list.querySelector('button')?.scrollIntoView({ block: 'nearest' }));
 };
 const warning = (lesson: string) => (
   <span ref={startInSight} className="corner__unsaved">
@@ -550,7 +557,23 @@ export function CornerRoom({
     (f) => (friendsTried || f.id === lostId) && !shapes.figure(f.look),
   )?.id;
   if (lostNow !== lostId) setLostId(lostNow);
-  const noFigure = (tried && !shapes.figure(look)) || !!lostNow;
+  // Too little room for a friend’s line among the bar’s (large text): it takes the strip.
+  const [cramped, setCramped] = useState(false);
+  if (cramped && !lostNow) setCramped(false);
+  const fitLine = useCallback((line: HTMLElement | null) => {
+    if (!line) return;
+    const sized = new ResizeObserver(() => {
+      if (line.scrollHeight > line.clientHeight + 1) setCramped(true);
+    });
+    sized.observe(line);
+    // A turned screen may have the room again: the line goes back, and is measured anew.
+    const turned = () => setCramped(false);
+    window.addEventListener('resize', turned);
+    return () => {
+      sized.disconnect();
+      window.removeEventListener('resize', turned);
+    };
+  }, []);
 
   /** Decorate takes the room's place: a walk under way ends first, with nothing left to do. */
   const startDecorating = () => {
@@ -686,12 +709,24 @@ export function CornerRoom({
   const backs = scene ? place.backs(scene) : [];
   const ready = !!scene && backs.every((href) => href in pictures);
   const shown = !!scene && backs.every((href) => pictures[href]);
+  // Your own room has failed. A friend’s missing figure is only said, and changes nothing of it.
   const lost =
-    noFigure ||
+    (tried && !shapes.figure(look)) ||
     (!!scene &&
       [...backs, ...[...scene.hung, ...scene.standing].map((p) => p.href)].some(
         (href) => pictures[href] === false,
       ));
+  const strip = lost || unread || cramped;
+  const failed = (className: string, ref?: typeof fitLine) => (
+    <p ref={ref} className={className} role="alert">
+      {lost || lostNow
+        ? `The ${place.word}’s pictures couldn’t be loaded. Check your connection.`
+        : unreadHere
+          ? 'Your room couldn’t be loaded, so it can’t be decorated now. Try again later.'
+          : 'Your room couldn’t be read, so the roof can’t be decorated.'}{' '}
+      <Reload warning={warning} />
+    </p>
+  );
   const [boxX, boxY, boxW, boxH] = box;
   const piece = ({ id, href, box: [x, y, width, height], state }: Drawn) => (
     <image
@@ -785,7 +820,7 @@ export function CornerRoom({
           <BackLink className="corner__back" href={visiting ? '/house' : '/'}>
             {visiting ? '← Back to your house' : '← Back to the square'}
           </BackLink>
-          {!(lost || unread) && more}
+          {!strip && more}
         </div>
         <div
           className="corner__room"
@@ -894,7 +929,7 @@ export function CornerRoom({
         </div>
         {/* Outside the room: a busy group holds back what its live regions say. */}
         {/* The alert has its own way to reload, and would cover this one. */}
-        {!ready && !lost && !unread && (
+        {!ready && !lost && !lostNow && !unread && (
           <PlaceWait of="answer" className="place__loading corner__loading">
             Opening the doors…
           </PlaceWait>
@@ -902,16 +937,7 @@ export function CornerRoom({
         {/* Laid out only while a failure’s line shows: then all of this is under the room. */}
         <div className="corner__foot">
           {notice}
-          {(lost || unread) && (
-            <p className="place__loading corner__failed" role="alert">
-              {lost
-                ? `The ${place.word}’s pictures couldn’t be loaded. Check your connection.`
-                : unreadHere
-                  ? 'Your room couldn’t be loaded, so it can’t be decorated now. Try again later.'
-                  : 'Your room couldn’t be read, so the roof can’t be decorated.'}{' '}
-              <Reload warning={warning} />
-            </p>
-          )}
+          {(lost || unread) && failed('place__loading corner__failed')}
           <div
             className="corner__things"
             onKeyDown={(e) => {
@@ -931,7 +957,7 @@ export function CornerRoom({
               </Button>
             )}
             {/* With a failure’s line up they go under the room, where the strip scrolls. */}
-            {(lost || unread) && more}
+            {strip && more}
             {(where === 'home' || things.length > 0) && (
               <Button
                 ref={listButton}
@@ -949,7 +975,7 @@ export function CornerRoom({
               </p>
             )}
             {listed && (
-              <nav className="corner__list" aria-label="In this room">
+              <nav ref={showFirst} className="corner__list" aria-label="In this room">
                 <ul>
                   {things.map((def) => (
                     <li key={def.id}>
@@ -975,6 +1001,11 @@ export function CornerRoom({
             )}
           </div>
           <div ref={bar} className="corner__bar">
+            {/* With your own room whole, the line is one of the bar’s: the view keeps you above. */}
+            {!!lostNow &&
+              !lost &&
+              !unread &&
+              failed(cramped ? 'place__loading corner__failed' : 'corner__friend-lost', fitLine)}
             <p className="corner__said" role="status">
               {/* Under the room’s own failure line, the roof’s would only move it. */}
               {say || (unreadHere && noted === UNREAD_ROOF ? '' : noted)}

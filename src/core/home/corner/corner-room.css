@@ -273,6 +273,14 @@
   pointer-events: auto;
 }
 
+/* A friend’s figure that didn’t come: it can be pressed. Past this it
+   takes the strip under the room (CornerRoom.tsx). */
+.corner__bar .corner__friend-lost {
+  max-height: 30cqh;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
 .corner__slot {
   display: flex;
   justify-content: inherit;

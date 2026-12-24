@@ -622,11 +622,16 @@ test('by keyboard, a station that couldn’t be read is tried again twice withou
 
 // The corner view's strip under the room is small at large text: the warning starts in sight,
 // and “Reload” has a place of its own under it.
-for (const height of [568, 400])
-  test(`at 320x${height}, text at 200%, the corner’s warning starts in sight and “Reload” covers none of it (#1332)`, async ({
+for (const [width, height] of [
+  [320, 568],
+  [320, 400],
+  [568, 320],
+] as const)
+  test(`at ${width}x${height}, text at 200%, the corner’s warning starts in sight, “Reload” covers none of it and the list opens in sight (#1332)`, async ({
     page,
+    isMobile,
   }) => {
-    await page.setViewportSize({ width: 320, height });
+    await page.setViewportSize({ width, height });
     const room = WHERE.find((w) => w.path === '/house?view=corner') as Where;
     await arrive(page, room, fail);
     await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
@@ -659,4 +664,18 @@ for (const height of [568, 400])
     );
     expect(lap).toBeLessThan(1);
     await reload(page).click({ trial: true });
+
+    // The list opens under the strip’s edge: it brings its first thing into sight.
+    const list = page.getByRole('button', { name: 'In this room' });
+    const first = page
+      .getByRole('navigation', { name: 'In this room' })
+      .getByRole('button')
+      .first();
+    await (isMobile ? list.tap() : list.click());
+    await expect(first).toBeInViewport({ ratio: 1 });
+    if (process.env.SHOT)
+      await page.screenshot({ path: `${process.env.SHOT}-list-${width}x${height}.png` });
+    await (isMobile ? list.tap() : list.click());
+    await list.press('Enter');
+    await expect(first).toBeInViewport({ ratio: 1 });
   });

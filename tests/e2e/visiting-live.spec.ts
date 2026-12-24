@@ -1021,6 +1021,26 @@ test.describe('the corner room before the switch (#1332)', () => {
       timeout: 10_000,
     });
     await expect(host.getByRole('button', { name: 'Reload' })).toBeVisible();
+    // Your own room is fine: it stays as it was, Decorate and all, and nothing lies over you.
+    await expect(host.getByRole('button', { name: 'Decorate' })).toBeVisible();
+    await expect(host.locator('.corner__things')).toHaveCSS('position', 'absolute');
+    await viewSet(host);
+    expect(await overFigure(me(host))).toEqual([]);
+    // With no room for the line among the others (200% text) it takes the strip under the room:
+    // you stay in sight, “Reload” whole, and Decorate with you.
+    const size = host.viewportSize() as { width: number; height: number };
+    await host.setViewportSize({ width: 320, height: 568 });
+    const large = await host.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await expect(host.getByRole('alert')).toHaveClass(/corner__failed/);
+    await viewSet(host);
+    expect(await reached(host)).toEqual([]);
+    expect(await overFigure(me(host))).toEqual([]);
+    await host.getByRole('button', { name: 'Reload' }).click({ trial: true });
+    await expect(host.getByRole('button', { name: 'Decorate' })).toBeAttached();
+    await large.evaluate((el) => el.parentNode?.removeChild(el));
+    await host.setViewportSize(size);
+    // With the room for it again, the line goes back among the others.
+    await expect(host.locator('.corner__things')).toHaveCSS('position', 'absolute');
     // Another friend comes, whose shapes are slow: the failure stays said, not said again.
     await host.route(/\/assets\/slim-[\w-]{8}\.json$/, () => {});
     await visit(other);
