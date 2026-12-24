@@ -1,5 +1,6 @@
 # The browser tests once on Safari's engine (WebKit) as an iPhone (#981, docs/process/CI.md).
 # It reports and doesn't judge: a failed test leaves its job green, and its summary and log say so.
+# First whole run, 2026-12-24.
 name: Safari
 
 on:
