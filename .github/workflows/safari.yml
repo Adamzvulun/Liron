@@ -18,10 +18,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: alone
+          - part: alone beside a burner
             args: tests/e2e/arabic-words.spec.ts -g 1335 --project=phone --repeat-each 300 --workers 3 --global-timeout 1000000
-          - part: shard 3 of 4
-            args: --grep-invert @timing --shard 3/4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -39,7 +37,9 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - run: timeout -k 10 120 npx playwright install --with-deps chromium || npx playwright install chromium
-      - run: npx playwright test ${{ matrix.args }} --reporter=line
+      - run: |
+          taskset -c 3 sh -c 'while :; do :; done' &
+          npx playwright test ${{ matrix.args }} --reporter=line
         env:
           CI: true
           PHONE_ALL: '1'
