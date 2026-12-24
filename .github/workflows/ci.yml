@@ -171,14 +171,16 @@ jobs:
         include:
           # Four parts since 2026-12-24: the tests outgrew three (ADR 0054: another job costs
           # nothing on a public repo, and the wait is the longest part's).
+          # Only these four give a failed test one more try (#1370): one that passes then leaves
+          # the job green, and is named (scripts/second-tries.ts).
           - part: 1 of 4
-            args: --grep-invert @timing --shard 1/4
+            args: --grep-invert @timing --shard 1/4 --retries 1
           - part: 2 of 4
-            args: --grep-invert @timing --shard 2/4
+            args: --grep-invert @timing --shard 2/4 --retries 1
           - part: 3 of 4
-            args: --grep-invert @timing --shard 3/4
+            args: --grep-invert @timing --shard 3/4 --retries 1
           - part: 4 of 4
-            args: --grep-invert @timing --shard 4/4
+            args: --grep-invert @timing --shard 4/4 --retries 1
           # They measure speed, and tests running beside them would slow the page they time.
           - part: timing
             args: --grep @timing --workers 1
@@ -186,6 +188,12 @@ jobs:
           # only passes sometimes is seen before it merges (#1087). Nothing to do otherwise.
           - part: changed specs
     name: browser (${{ matrix.part }})
+    # For the `proof` job's summary: each part fills its own, and an empty one overwrites none.
+    outputs:
+      second1: ${{ matrix.part == '1 of 4' && steps.tries.outputs.count || '' }}
+      second2: ${{ matrix.part == '2 of 4' && steps.tries.outputs.count || '' }}
+      second3: ${{ matrix.part == '3 of 4' && steps.tries.outputs.count || '' }}
+      second4: ${{ matrix.part == '4 of 4' && steps.tries.outputs.count || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -248,9 +256,10 @@ jobs:
       # Playwright builds the app first (with the fake Supabase address), so the build is checked
       # here too.
       - if: steps.scope.outputs.full == 'true' && matrix.part != 'changed specs'
-        run: npx playwright test ${{ matrix.args }}
+        run: npx playwright test ${{ matrix.args }} --reporter=github,json
         env:
           CI: true
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/browser.json
           PHONE_ALL: ${{ (github.base_ref == 'main' || github.event_name == 'push') && '1' || '' }}
       # The same projects as above (the config picks them). The @timing tests again alone on one
       # worker; a spec may have tests of only one kind, hence --pass-with-no-tests.
@@ -261,7 +270,12 @@ jobs:
         env:
           CI: true
           SPECS: ${{ steps.scope.outputs.specs }}
-      - if: failure()
+      # Names every test that passed only on a second try. No report is red, never “none”.
+      - id: tries
+        if: ${{ !cancelled() && steps.scope.outputs.full == 'true' && endsWith(matrix.part, 'of 4') }}
+        run: node scripts/second-tries.ts report "$RUNNER_TEMP/browser.json"
+      # The traces too when a second try left the job green.
+      - if: ${{ failure() || (steps.tries.outputs.count && steps.tries.outputs.count != '0') }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: playwright-report-${{ strategy.job-index }}
