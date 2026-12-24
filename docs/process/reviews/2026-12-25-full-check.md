@@ -2,7 +2,7 @@
 
 **Status:** half done. The [plan](2026-12-21-full-check-plan.md) says how it works and what the numbers mean. The first half looked at the places no open pull request touched, on `dev` 489f0545; the rest follows as it lands. The numbers are the walkers' own: the second rating, the counts and the page for Adam come last.
 
-**Still to look at:** the front page, the square, the first visits, the Guidebook, Your House with its pieces and roof, friends' houses, the Market and the Wardrobe, the two journeys of a new player, `waymarrk.com` signed out.
+**Still to look at:** the front page, the square, the first visits, the Guidebook, the keeper's room by itself, the Market and the Wardrobe, the two journeys of a new player, `waymarrk.com` signed out.
 
 **Never looked at here:** a real phone, a real screen reader, real high contrast on Windows.
 
@@ -137,3 +137,52 @@ On `dev` e0b70ead, after their redrawing for phones. No 4s.
 **Not looked at:** loading and offline of the Tower by hand, the arrow keys on the rooms' tabs, Safari and a real phone.
 
 ![Both halls: pictures of the small findings](2026-12-25-full-check/halls.webp)
+
+## Your House, its roof and friends' houses
+
+On `dev` 02ddc701, by hand at 390x844, 320x568, 844x390 and 1280x800, 200% text in places. No 4s, three 3s. What [#1387](https://github.com/Adamzvulun/Liron/issues/1387) and [#1028](https://github.com/Adamzvulun/Liron/issues/1028) already list isn't repeated.
+
+**The sweep** (3763aebd): 23 screens at seven sizes, 161 pictures, none missing, no finds.
+
+| Screen | What happens | Severity |
+|---|---|---|
+| A friend's letterbox, leave a note | Sent, failed and offline are all said below the screen: **[#1397](https://github.com/Adamzvulun/Liron/issues/1397)** | 3 |
+| Wardrobe, phone on its side | Save is out of sight, and going back drops the look: **[#1398](https://github.com/Adamzvulun/Liron/issues/1398)** | 3 |
+| Decorate, "Back to the square" | Drops unsaved changes without asking (goes into [#1387](https://github.com/Adamzvulun/Liron/issues/1387)'s first pull request) | 3 |
+| Decorate, a save with no answer | "Saving…" for good, Done and Cancel dead (45 s; same pull request) | 2 |
+| Your room, only the roof slow to read | Decorate and the roof's button are missing, with no word | 2 |
+| A friend's house that fails to load | "Try again in a moment", but no Try again button | 2 |
+| Wardrobe, 320x568 | About a quarter of the height is left for the choices (in [#1398](https://github.com/Adamzvulun/Liron/issues/1398)) | 2 |
+| A seat left of the cupboard | The seat and you on it are hidden (*once*, in a packed room) | 2 |
+| The roof's list | Is called "In this room" | 1 |
+| Roof offer, a purchase with no answer | "Opening…" still there at 15 s (*once*) | not rated |
+
+**Nothing found:** the full room; the list; bed, bench, cushion, window seat, lantern; trophies, ledger, Fellowship; coziness; Decorate's picking, placing, turning, storing, wallpaper, floor, wall places, empty tray, failed and offline save; the roof's offer, price, too few gems, failed purchase, opening, failed read; a friend away, their shelf and roof, not your friend, no saved room; visiting live; keyboard through the room, Decorate, roof and a note.
+**A regular's journey** (in, use, wardrobe, decorate, roof, visit, back): snags only at the points above.
+**Not looked at:** placing and saving on the roof; the wardrobe's failed save; ledger, trophies and Fellowship loading or failed; several friends at once; waving; a lost live connection; reduced motion; forced colors; turning the phone; real phones, Safari, a real screen reader, the real database.
+
+![Your House: a note sent and a note that failed, the wardrobe on a phone on its side, a save that hangs, a friend's house that fails, the roof slow to read](2026-12-25-full-check/house.webp)
+
+## Safari's engine
+
+The browser tests ran once on WebKit in GitHub Actions ([run 51631749926](https://github.com/Adamzvulun/Liron/actions/runs/51631749926)): 1372 passed, 229 failed. Sorted, 26 failures point to real or likely faults in the app, 195 to the tests or their machine, 8 aren't known. The whole table is in [#981](https://github.com/Adamzvulun/Liron/issues/981). No 4s and no 3s; nothing was tried on a real iPhone.
+
+| Where | What happens | Severity |
+|---|---|---|
+| Signing out | On a slow line you land on the sign-in form at /settings instead of the front page, and an error screen can flash | 2 |
+| Your House, a double tap | Decorate picks a piece up again or moves it; the stairs go and come straight back | 2 |
+| Guidebook, next and previous page | Lands in the middle of the page, its title above the screen (Market, by keyboard: Escape leaves the button you came from off screen) | 2 |
+| "Try again" after a file of the app failed | Asks for nothing and keeps failing; "Reload" beside it works | 2 |
+| Smaller ones | A wide picture fetched for nothing on the way into the Tower; words over their boxes at 200% text; a double click in a panel selects nothing (*unproven*); printing the front page leaves the answers shut (*unproven*) | 1 |
+
+**Not tested on Safari at all:** recording your voice, tapping a dot on the slate, coming back by the browser's stored page.
+
+## Late finds, from the plays and reviews of the fixes
+
+| Screen | What happens | Severity |
+|---|---|---|
+| Market, a ware's shape file can't load | Its picture on the board stays blank and nothing says so | not rated |
+| Shadowing | Stop, pressed while the browser still asks for the microphone, does nothing; a second press works (*read in the code*) | 2 |
+| Echo well, Together | The speaker's recording can't load: both sounds stop and nothing is said (*read in the code*) | not rated |
+| Leaving with unsaved work in two or more other tabs | The words speak of one tab | 1 |
+| Signing out | Nothing shows for up to a second if the browser is slow to answer about other tabs | 1 |
