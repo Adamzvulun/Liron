@@ -1,3 +1,4 @@
+import { Unreachable } from '../progress/store.ts';
 import { describe, expect, it, vi } from 'vitest';
 import type { Db } from '../auth/db.ts';
 import {
@@ -63,6 +64,19 @@ describe('the words', () => {
   it('names the friend when a gift can’t go', () => {
     expect(giftProblem(new TogetherError('owned'), 'Basma')).toBe('Basma already has it.');
     expect(giftProblem(new Error('down'), 'Basma')).toMatch(/couldn’t be sent/);
+  });
+});
+
+describe('a gift whose answer was lost (#1305)', () => {
+  it('is not called unsent', async () => {
+    // supabase-js gives status 0 when the request or its answer is lost.
+    const rpc = async () => ({ data: null, error: { message: 'TypeError' }, status: 0 });
+    const source = supabaseTogether({ rpc } as never);
+    const error = await source.give('f', 'tarboosh').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Unreachable);
+    expect(giftProblem(error, 'Basma')).toBe(
+      'We couldn’t reach the Market. Check your connection and try again.',
+    );
   });
 });
 
