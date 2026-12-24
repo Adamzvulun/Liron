@@ -1020,12 +1020,12 @@ for (const [name, path, state] of READABLE)
     const ready = page.getByRole('button', { name: 'Go', exact: true });
     await expect(ready.or(page.getByRole('link', { name: 'Go', exact: true }))).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    // A hall's two rooms; a screen without rooms is read as it is.
     const rooms = await page.getByRole('tab').all();
+    expect(rooms).toHaveLength(2);
     for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height });
-      for (const room of rooms.length ? rooms : [null]) {
-        await room?.click();
+      for (const room of rooms) {
+        await room.click();
         await page.evaluate(
           () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
         );

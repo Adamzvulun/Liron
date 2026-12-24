@@ -730,12 +730,22 @@ test('the longest next step and chapter name are shown whole and cover no sign',
   await expect(page.getByText(long.invite)).toBeVisible();
   const name = page.locator('.hall-next__name');
   await name.evaluate((el, words) => (el.textContent = words), chapter);
+  await expect(name).toHaveText(chapter);
   for (const size of sizes) {
     await page.setViewportSize(size);
     for (const room of [COURT, COMMON] as const) {
       await tab(page, room).click();
       await laidOut(page, `${room} at ${size.width}: ${chapter}`);
       expect(await name.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+      // A board can hang lower than its button's box, which is all laidOut() sees.
+      const under = await page.evaluate(() => {
+        const top = (document.querySelector('.hall-next') as Element).getBoundingClientRect().top;
+        return [...document.querySelectorAll('.hall-sign__board')]
+          .filter((el) => el.checkVisibility())
+          .map((el) => Math.round((el.getBoundingClientRect().bottom - top) * 10) / 10);
+      });
+      expect(under.length, `${room} at ${size.width}`).toBeGreaterThan(0);
+      expect(Math.max(...under), `${room} at ${size.width}: ${under}`).toBeLessThanOrEqual(0);
     }
   }
 });

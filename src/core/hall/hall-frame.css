@@ -43,13 +43,6 @@
   color: var(--cream);
 }
 
-/* A long chapter name takes another line rather than being cut; the bar grows over floor only. */
-.hall-frame .btn.hall-next__chapter .hall-next__name {
-  display: block;
-  /* Nothing to clip, and tight leading must not shave a letter's tail. */
-  overflow: visible;
-}
-
 /* On a phone the second line's room comes from the leading, so the bar reaches no sign at
    360 × 640 (inn-rooms.spec.ts). */
 @media (max-width: 599px) {
