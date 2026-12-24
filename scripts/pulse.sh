@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Are the work chats working, and if not, why? It observes and explains; it never starts, stops or
 # tells a chat anything.
-#   send    on a work chat's machine, in its backup loop: the running agents, and the review and
-#           play verdicts, as one small file on claude/pulse-<its ask or part>. The repo is public:
-#           numbers, agent types, commit ids and times only.
+#   send    on a work chat's machine, in its backup loop: the running agents, the review and play
+#           verdicts and how often the chat was compacted, as one small file on
+#           claude/pulse-<its ask or part>. The repo is public: numbers, agent types, commit ids
+#           and times only.
 #   report  at the front desk: each work chat's reason (FINISHED, WAITING, FORGOT, STUCK, SILENT,
-#           UNKNOWN or WORKING) with the facts behind it.
+#           UNKNOWN or WORKING) with the facts behind it; OVER: compacted more than twice.
 #   watch   at the front desk, in the background: ends with the report when something is newly wrong
 #           with a chat on two sends in a row, when dev's checkpoint is red, or when it can't look
-#           (three times in a row). STUCK, SILENT, FORGOT and a red dev again each hour they last.
+#           (three times in a row). STUCK, SILENT, FORGOT, OVER and a red dev again each hour they last.
 # Agents are read from Claude Code's own files, which may change shape: what can't be read is
 # unknown, never fine. Text from GitHub and from the pulse branch is printed or dropped, never run.
 #
@@ -191,9 +192,16 @@ send() {
           // ([$u[0][] | select(.commits | index($head))] | min_by(.commits | length).id))}]' <<<"$out")
   done < <(awk '/^worktree /{d=$2} /^HEAD /{h=$2} /^branch /{b=$2} /^$/{print d, h, b; b=""}' <<<"$list"$'\n')
 
-  out=$(agents "$out" | jq -cs --slurpfile trees <(echo "$trees") --slurpfile changed <(echo "$changed") \
+  # The count session-start.sh keeps: no file is none yet, no session id is unknown.
+  local compacted=null sid=${CLAUDE_CODE_SESSION_ID:-}
+  if [[ $sid =~ ^[A-Za-z0-9_-]+$ ]]; then
+    compacted=$(cat "$common/waymark-session/compactions-$sid" 2>/dev/null)
+    [[ $compacted =~ ^[1-9][0-9]{0,5}$ ]] || compacted=0
+  fi
+
+  out=$(agents "$out" | jq -cs --argjson compacted "$compacted" --slurpfile trees <(echo "$trees") --slurpfile changed <(echo "$changed") \
     --slurpfile pieces <(echo "$pieces") --slurpfile verdicts <(echo "$verdicts") '
-    $trees[0] as $u | $changed[0] as $changed | $pieces[0] as $pieces | $verdicts[0] as $verdicts | { v: 1, at: (now | floor), $pieces, $verdicts,
+    $trees[0] as $u | $changed[0] as $changed | $pieces[0] as $pieces | $verdicts[0] as $verdicts | { v: 1, at: (now | floor), $pieces, $verdicts, $compacted,
       agents: (if any(.[]; . == null) then null else [.[]
         | . as $a
         | ([(.about // "") | scan("#([0-9]+)")[0] | tonumber] as $said
@@ -226,7 +234,7 @@ SHAPE='def int: type == "number" and . == floor and . >= 0 and . < 1e12;
   def maybe: . == null or int;
   def sha: type == "string" and test("^[0-9a-f]{40}$");
   def only($k): type == "object" and keys == ($k | sort);
-  only(["v","at","agents","pieces","verdicts"]) and .v == 1 and (.at | int) and .at <= now + 300
+  (del(.compacted) | only(["v","at","agents","pieces","verdicts"])) and (.compacted | maybe) and .v == 1 and (.at | int) and .at <= now + 300
   and (.agents == null or (.agents | type == "array" and all(.[];
         only(["type","piece","start","last","changed","tokens"])
         and (.type | type == "string" and test("^[A-Za-z0-9_:-]{1,40}$"))
@@ -367,7 +375,12 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
                  elif $reason == "WORKING" then [item("WORKING"; "free places, all its pieces manned")]
                  else [$idle[] | select(.kind != "WAITING" or $reason == "WAITING")
                    | {kind, who: "#\(.id)", step}] end) end) }
-    end]'
+    end
+    | if .reason != "NOCHAT" and $p != null and now - $p.at <= 1500 and $p.compacted != null then
+        ($p.compacted > 2) as $over
+        | .facts = ["  compacted \($p.compacted) times" + (if $over then ": OVER, hand over now" else "" end)] + .facts
+        | .items += (if $over then [item("OVER"; "hand over now")] else [] end)
+      else . end]'
 
 # The newest checkpoint on dev with a result, by the rules of checkpoint() in merge-when-green.sh:
 # "green", "red <id>", or "unknown" when none has one. Change the two together.
@@ -473,14 +486,14 @@ watch() {
       told=$(jq -c --argjson now "$now" 'with_entries(select($now[.key] != null or (.key | test(": sent back "))))
         | reduce ($now | keys[]) as $k (.; .[$k] //= {since: (now | floor), n: 0})' <<<"$told")
       # On two looks, the second from a newer report (dev and SILENT: any). Free places and waiting: after an hour.
-      # STUCK, SILENT, FORGOT and a red dev are told again each hour they last.
+      # STUCK, SILENT, FORGOT, OVER and a red dev are told again each hour they last.
       news=$(jq -nc --argjson now "$now" --argjson before "$before" --argjson told "$told" '
         [$now | to_entries[] | .key as $k | .value as $at | $told[$k] as $t
           | select(($k | startswith("dev ")) or ($before[$k] != null
               and (($k | test(" SILENT\\b")) or $at > $before[$k])))
           | if $t.n == 0 then
               select(($k | test(" (WORKING|WAITING)\\b") | not) or now - $t.since >= 3600) | {$k, word: "NEW", n: 1}
-            elif $t.n >= 1 and now - $t.at >= 3600 and ($k | test(" (STUCK|SILENT|FORGOT)\\b|^dev "))
+            elif $t.n >= 1 and now - $t.at >= 3600 and ($k | test(" (STUCK|SILENT|FORGOT|OVER)\\b|^dev "))
               and ($k | test(": sent back ") | not) then {$k, word: "STILL", n: 2}
             else empty end]')
       next=$(jq -c --argjson news "$news" 'reduce $news[] as $x (.; .[$x.k] += {at: (now | floor), n: $x.n})' <<<"$told") &&

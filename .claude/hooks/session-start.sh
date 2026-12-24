@@ -17,7 +17,8 @@ cd "$ROOT" || exit 0
 # A helper's compaction has the chat's session_id and an agent_id: not the chat's own, so not counted.
 input=''
 [ -t 0 ] || input=$(timeout 2 cat)
-if [ "$(jq -r 'select((.agent_id // "") == "") | .source // empty' <<<"$input" 2>/dev/null)" = compact ]; then
+source=$(jq -r 'select((.agent_id // "") == "") | .source // empty' <<<"$input" 2>/dev/null)
+if [ "$source" = compact ]; then
   id=$(jq -r '.session_id // empty' <<<"$input")
   id=${id//[^A-Za-z0-9_-]/}
   if [ -n "$id" ] && common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) &&
@@ -29,6 +30,14 @@ if [ "$(jq -r 'select((.agent_id // "") == "") | .source // empty' <<<"$input" 2
       echo "Compacted $((count + 1)) times: once the step in hand is done, move to a fresh session."
   fi
 fi
+
+# a1. After a compaction or a /clear the chat has only its summary, or nothing: print what GitHub
+# says of its own work. Before the slow steps, which the facts don't need.
+case $source in compact | clear)
+  ASKS_TIMEOUT=${ASKS_TIMEOUT:-4} bash "$ROOT/scripts/asks.sh" facts ||
+    echo "Facts from GitHub: can’t be read now. Check your summary against your ask or part issue before you go on."
+  ;;
+esac
 
 mkdir -p graphify-out
 : >"$LOG"
