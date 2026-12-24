@@ -263,8 +263,12 @@ test.describe('trying a ware before buying it (#1280)', () => {
     const list = tarboosh.getByRole('group', { name: 'Give Red tarboosh to a friend' });
     await expect(list).toBeVisible();
     const opener = button(page, 'Try it on: Indigo dye');
-    await opener.click();
     const dialog = page.getByRole('dialog', { name: 'Indigo dye' });
+    // A press this soon after the list opened is dropped (#1305): press until it lands.
+    await expect(async () => {
+      await opener.click();
+      await expect(dialog).toBeVisible({ timeout: 400 });
+    }).toPass({ intervals: [500] });
     await expect(back(dialog)).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
@@ -339,5 +343,61 @@ test.describe('trying a ware before buying it (#1280)', () => {
         await expect(dialog).toHaveCount(0);
       }
     }
+  });
+
+  test('a press that doesn’t focus, as in Safari, still gets the focus back', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'the same at any size');
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    await page.goto('/market');
+    const opener = button(page, 'Try it on: Red tarboosh');
+    await opener.dispatchEvent('click');
+    const dialog = page.getByRole('dialog', { name: 'Red tarboosh' });
+    await expect(back(dialog)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(opener).toBeFocused();
+  });
+
+  test('a double press opens the picture and leaves it open', async ({ page, isMobile }) => {
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    await page.goto('/market');
+    const at = await box(button(page, 'Try it on: Red tarboosh'));
+    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+    // The second press lands on whatever is there by then.
+    for (let i = 0; i < 2; i++)
+      if (isMobile) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+    await expect(page.getByRole('dialog', { name: 'Red tarboosh' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+  });
+
+  test('on a page opened at the Market the picture waits for the ware, and offers to try again', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'the same at any size');
+    await page.clock.install();
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    let come = () => {};
+    const held = new Promise<void>((done) => (come = done));
+    await page.route(/tarboosh[^/]*\.json/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto('/market');
+    await page.clock.runFor(1000);
+    await button(page, 'Try it on: Red tarboosh').click();
+    const dialog = page.getByRole('dialog', { name: 'Red tarboosh' });
+    await expect(dialog.getByText('Getting it ready…')).toBeVisible();
+    // Never you without the ware.
+    await expect(dialog.getByRole('img')).toHaveCount(0);
+    await page.clock.runFor(10_000);
+    await expect(dialog.getByRole('button', { name: 'Try again' })).toBeVisible();
+    come();
+    await expect(
+      dialog.getByRole('img', { name: 'Your traveler wearing: Red tarboosh' }),
+    ).toBeVisible();
   });
 });

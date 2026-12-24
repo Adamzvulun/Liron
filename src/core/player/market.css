@@ -59,8 +59,7 @@
   border-radius: var(--radius-small);
 }
 
-.market__words,
-.market__more {
+.market__words {
   display: flex;
   flex-direction: column;
 }
@@ -96,10 +95,43 @@
   text-align: center;
 }
 
+/* Below 900 px both ways to look first are one line under the words and the price; what is said,
+   a link after a buy and the open friends list each take a whole one. */
 .market__more {
-  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2 / -1;
   align-self: start;
-  align-items: flex-start;
+  align-items: center;
+  column-gap: 16px;
+  /* Where the opener’s spot is measured from. */
+  position: relative;
+  font-size: var(--text-md);
+}
+
+.market__more > :is(.market__said, .market__try),
+.market__more > .gift:has(.gift__friends, .market__said:not(:empty)) {
+  flex-basis: 100%;
+}
+
+/* The open list takes the next line, and its Cancel stays up beside “Try it on”, where the opener
+   was (#1288). */
+@media (max-width: 899px) {
+  .gift--beside:has(.gift__friends) {
+    position: relative;
+  }
+
+  .gift--beside .gift__friends > .gift__open {
+    position: absolute;
+    bottom: 100%;
+    left: var(--opener-at);
+  }
+}
+
+/* Words only, as “Give to a friend” is (together.css). */
+.market__look {
+  padding-inline: 0;
+  border-width: 0;
   font-size: var(--text-md);
 }
 
@@ -115,14 +147,6 @@
 /* Still in the page, so what comes is read out, and taking no room until then. */
 .market__said:empty {
   position: absolute;
-}
-
-/* The friends to pick need the price's column too. */
-@media (max-width: 899px) {
-  .market__more:has(.gift__friends) {
-    grid-column: 2 / -1;
-    grid-row: 3;
-  }
 }
 
 .market__try {
@@ -210,20 +234,19 @@
     grid-area: auto / 2;
     justify-self: start;
   }
-
-  .market__more {
-    grid-column: 2;
-  }
 }
 
 @media (min-width: 900px) {
+  /* The wares share their rows, so the price buttons stay level whatever wraps. */
   .market__wares {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: 116px auto auto 1fr;
   }
 
   .market__ware {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 128px auto auto 1fr;
+    grid-template-rows: subgrid;
+    grid-row: span 4;
     justify-items: center;
     padding: 0 var(--space-3);
     text-align: center;
@@ -279,9 +302,35 @@
   }
 
   .market__more {
+    flex-direction: column;
+    flex-wrap: nowrap;
     grid-column: auto;
-    align-items: center;
-    align-self: start;
+  }
+
+  .market__more > :is(.market__said, .market__try),
+  .market__more > .gift:has(.gift__friends, .market__said:not(:empty)) {
+    flex-basis: auto;
+  }
+
+  .market__look,
+  .market .gift__open,
+  .market .gift__friends > .btn {
+    min-height: 36px;
+    padding-block: 4px;
+  }
+
+  /* An open friends list stays short, so the last line is still on a 1600 × 880 screen (#1280). */
+  .market .gift__ask {
+    flex-basis: auto;
+    align-self: center;
+  }
+
+  .market:has(.gift__friends) .market__wares {
+    margin-bottom: var(--space-2);
+  }
+
+  .market:has(.gift__friends) .market__ware {
+    padding-bottom: 0;
   }
 }
 
@@ -318,11 +367,37 @@
     font-size: var(--text-2xl);
   }
 
-  .market :is(.panel__note, .market__purse, .market__more, .market__buy, .gift__open) {
+  .market
+    :is(.panel__note, .market__purse, .market__more, .market__buy, .market__look, .gift__open) {
     font-size: var(--text-xl);
   }
 
-  .market__ware {
+  .market__wares {
+    grid-template-rows: 160px auto auto 1fr;
+  }
+
+  .market__thing,
+  .market__shield {
+    width: 144px;
+    height: 144px;
+  }
+
+  .market__room {
+    width: 192px;
+    height: 144px;
+  }
+
+  .market__buy {
+    min-height: 56px;
+  }
+
+  .market__owned {
+    line-height: 56px;
+  }
+}
+
+@media (min-width: 1600px) and (min-height: 1000px) {
+  .market__wares {
     grid-template-rows: 192px auto auto 1fr;
   }
 
@@ -336,19 +411,114 @@
     width: 224px;
     height: 168px;
   }
-
-  .market__buy {
-    min-height: 56px;
-  }
-
-  .market__owned {
-    line-height: 56px;
-  }
 }
 
 /* A low big window: the board starts higher still, so its last line is on screen (#1288). */
 @media (min-width: 1600px) and (min-height: 880px) and (orientation: landscape) {
   .hall-backdrop[data-hall='market'] + .market {
-    margin-top: max(0px, min(31lvh - var(--above), 100svh - 700px));
+    margin-top: max(0px, min(31lvh - var(--above), 100svh - 658px - var(--above)));
+  }
+}
+
+/* Try it on and See it at home (#1280): the pictures in their dialog. */
+.tryon {
+  flex: none;
+  box-sizing: border-box;
+}
+
+.tryon__mirror.wardrobe__mirror {
+  --figure: max(24vh, min(40vh, 72vh - 12rem, 360px));
+
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  width: min(100%, 280px);
+  padding: 20px 10px 8px;
+  border-radius: 140px 140px 18px 18px;
+}
+
+.tryon__mirror .wardrobe__figure {
+  width: auto;
+  max-width: 100%;
+  height: var(--figure);
+}
+
+.tryon__room {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  /* The plain walls and floor are see-through in a still picture, as on the stall. */
+  background: var(--cream);
+  border: 2px solid var(--plank-edge);
+  border-radius: var(--radius-small);
+}
+
+.tryon__room > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The same box while the picture is on its way. */
+.tryon--wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tryon__mirror.wardrobe__mirror.tryon--wait {
+  min-height: calc(var(--figure) + 40px);
+  background: var(--board-deep);
+}
+
+.tryon__promise {
+  text-wrap: balance;
+}
+
+/* A phone on its side: the picture, then the words and the button beside it. */
+@media (max-height: 32em) and (orientation: landscape) {
+  .dialog__board:has(.tryon) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 1fr repeat(4, auto) 1fr;
+    column-gap: var(--space-4);
+    width: min(100%, 44rem);
+  }
+
+  .dialog__board:has(.tryon) > * {
+    grid-column: 2;
+  }
+
+  /* In sight while large text scrolls past it. */
+  .dialog__board:has(.tryon) > .tryon {
+    position: sticky;
+    top: 0;
+    grid-column: 1;
+    grid-row: 1 / -1;
+    align-self: start;
+    justify-self: center;
+  }
+
+  /* Named rows, or the title takes the empty one above the kicker. */
+  .dialog__board:has(.tryon) > .dialog__kicker {
+    grid-row: 2;
+  }
+
+  .dialog__board:has(.tryon) > .dialog__title {
+    grid-row: 3;
+  }
+
+  .dialog__board:has(.tryon) > .tryon__promise {
+    grid-row: 4;
+  }
+
+  .dialog__board:has(.tryon) > .dialog__foot {
+    grid-row: 5;
+  }
+
+  .tryon__mirror.wardrobe__mirror {
+    --figure: calc(100dvh - 118px);
+
+    width: min(100%, 230px);
   }
 }
