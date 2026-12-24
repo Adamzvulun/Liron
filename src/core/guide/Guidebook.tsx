@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
   type CSSProperties,
   type MouseEvent,
+  type SyntheticEvent,
 } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { BackLink } from '../ui/BackLink.tsx';
@@ -36,6 +37,18 @@ interface Page {
   href?: string;
 }
 
+/** A picture that failed keeps its ground: a clear one stands in, so no broken mark is drawn. */
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const blank = (e: SyntheticEvent<HTMLImageElement>) => {
+  e.currentTarget.src = BLANK;
+};
+
+type Guilds = { subject: SubjectInfo; chapter: GuideChapter }[];
+
+// The chapters as last read: coming back, the contents are at full height at once, so the
+// browser can restore the scroll.
+const read = new WeakMap<readonly SubjectInfo[], Guilds>();
+
 const PLACE_HREF = { ...PLACE_PATHS, arena: '/arena' } as const;
 
 /** The contents' groups, in the order the book is read. */
@@ -51,7 +64,7 @@ function watchWide(changed: () => void) {
 const isWide = () => window.matchMedia(WIDE).matches;
 
 /** The platform's pages and each guild's, under their groups, in reading order. */
-function pagesOf(guilds: readonly { subject: SubjectInfo; chapter: GuideChapter }[]): Page[] {
+function pagesOf(guilds: Readonly<Guilds>): Page[] {
   const own = GUIDEBOOK.chapters.map((c) => ({
     id: c.id,
     group: c.group,
@@ -91,9 +104,7 @@ export function Guidebook({
   /** "Show me around again": back to the square, and the welcome once more. */
   onTour: () => void;
 }) {
-  const [guilds, setGuilds] = useState<{ subject: SubjectInfo; chapter: GuideChapter }[] | null>(
-    null,
-  );
+  const [guilds, setGuilds] = useState<Guilds | null>(() => read.get(subjects) ?? null);
   useEffect(() => {
     let live = true;
     void Promise.all(
@@ -108,7 +119,9 @@ export function Guidebook({
           : [],
       ),
     ).then((found) => {
-      if (live) setGuilds(found.filter((g) => g !== null));
+      const chapters = found.filter((g) => g !== null);
+      read.set(subjects, chapters);
+      if (live) setGuilds(chapters);
     });
     return () => {
       live = false;
@@ -267,6 +280,7 @@ export function Guidebook({
                                 width="360"
                                 height="216"
                                 loading="lazy"
+                                onError={blank}
                               />
                             ) : (
                               PAGE_ICONS[p.id]
@@ -307,6 +321,7 @@ export function Guidebook({
                 alt=""
                 width="720"
                 height="432"
+                onError={blank}
               />
             )}
             <p>{page.lede}</p>
@@ -321,6 +336,7 @@ export function Guidebook({
                         width="48"
                         height="48"
                         loading="lazy"
+                        onError={blank}
                       />
                     )}
                     <dt>{p.title}</dt>

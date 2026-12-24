@@ -151,6 +151,18 @@
   padding: 0;
 }
 
+/* At large text one column makes a tile as wide as the page: its picture takes its own shape. */
+.guidebook__tiles li {
+  container-type: inline-size;
+}
+
+@container (min-width: 200px) {
+  .guidebook__tiles .guidebook__entry img {
+    height: auto;
+    aspect-ratio: 5 / 3;
+  }
+}
+
 .guidebook__tiles img {
   display: block;
   flex: none;
@@ -197,12 +209,13 @@
 .guidebook__picture {
   display: block;
   box-sizing: border-box;
+  /* The crop's own shape, never higher than 190px (230px with two pages). */
   width: 100%;
-  height: 190px;
-  margin-top: var(--space-3);
+  max-width: calc(190px * 5 / 3);
+  height: auto;
+  aspect-ratio: 5 / 3;
+  margin: var(--space-3) auto 0;
   object-fit: cover;
-  /* Mostly off the bottom: the Tower's roof is at its picture's top edge. */
-  object-position: 50% 10%;
   border: 3px solid var(--ink);
   border-radius: var(--radius-card);
   box-shadow: 0 3px 0 var(--ink);
@@ -392,7 +405,7 @@
   }
 
   .guidebook__picture {
-    height: 230px;
+    max-width: calc(230px * 5 / 3);
   }
 }
 
