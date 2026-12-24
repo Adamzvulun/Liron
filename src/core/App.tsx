@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { subjects } from '../subjects/index.ts';
 import { GOODBYE_KEY, supabaseAccount } from './account/account.ts';
-import { isPageAccount } from './auth/pageAccount.ts';
+import { isPageAccount, ownSession } from './auth/pageAccount.ts';
 import { forgetLinkError } from './auth/linkError.ts';
 import { PageNotice } from './auth/PageNotice.tsx';
 import { inviteCode, supabaseInvites } from './auth/invites.ts';
@@ -134,9 +134,9 @@ const contentOf = (client: NonNullable<typeof supabase>) =>
     browserPackStore,
   );
 
-/** The current learner's access token, for our own functions. */
+/** The current learner's access token, for our own functions; null for another account's. */
 const accessToken = (client: NonNullable<typeof supabase>) => async () =>
-  (await client.auth.getSession()).data.session?.access_token ?? null;
+  (await ownSession(client))?.access_token ?? null;
 
 /** The "understood" check (ADR 0014), signed in as the current learner. */
 const speechOf = (client: NonNullable<typeof supabase>) => functionSpeech(accessToken(client));

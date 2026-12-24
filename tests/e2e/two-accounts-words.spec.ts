@@ -276,6 +276,7 @@ test('a words round finished after a switch in another tab shows no XP', async (
   await besideKeeper(page);
   await signedIn(page, [], [], { unlocked: 9, met: [...'KMURESNAP'], trials: [1] });
   await page.goto('/signal-tower?run=short');
+  await page.getByRole('tab', { name: 'Lamp room' }).click();
   await page
     .getByRole('button', { name: /Codebook/ })
     .first()
@@ -360,3 +361,63 @@ for (const [hall, start, play, old, again] of [
     await expect(page.getByRole('alert')).toHaveCount(1);
   });
 }
+
+// The inn: our own function doesn't go through the database client (#1146).
+const GUEST = { lesson: 8, done: true, guest: true, ranks: ['guest'], chat: { hebrew: false } };
+const TIP = { said: 'شكرا', better: 'شكرًا كتير', why: 'Warmer.' };
+
+/** A chat with one line of yours, and who each ask of the partner was signed for. */
+const talkAtTheInn = async (page: Page) => {
+  const asks: { kind: string; auth: string }[] = [];
+  await page.route('**/api/partner', (route) => {
+    const { kind } = route.request().postDataJSON() as { kind: string };
+    asks.push({ kind, auth: route.request().headers().authorization ?? '' });
+    const text = kind === 'inn-coach' ? JSON.stringify({ tips: [TIP] }) : 'أهلا وسهلا!';
+    return route.fulfill({ json: { text, left: 40 } });
+  });
+  await page.goto('/caravanserai?open=chat');
+  await page.getByLabel('The name they know you by').fill('Adam');
+  await page.getByRole('button', { name: /Salim the carter/ }).click();
+  await page.getByLabel('Your line, in Arabic').fill('شكرا');
+  await page.getByRole('button', { name: 'Say it' }).click();
+  await expect.poll(() => asks.length).toBe(2);
+  await expect(page.locator('.arabic__typing')).toHaveCount(0);
+  return asks;
+};
+
+test('the Coach asked on a page left behind gets no line signed for the other account', async ({
+  page,
+}) => {
+  await besideKeeperInHall(page, [], GUEST);
+  const asks = await talkAtTheInn(page);
+  await page.route(/:\d+\/$/, (route) => route.fulfill({ status: 204 }));
+  const other = await page.context().newPage();
+  await besideKeeperInHall(other);
+  await other.goto('/settings');
+  const heard = page.waitForRequest(/:\d+\/$/);
+  await other.getByRole('button', { name: 'Switch to Keeper' }).click();
+  await expect.poll(() => who(other)).toBe(KEEPER_ID);
+  await heard;
+  await page.bringToFront();
+  await page.getByRole('button', { name: 'Leave the table' }).click();
+  await inSight(announced(page, /wasn’t saved/));
+
+  await page.getByRole('button', { name: 'Ask the Coach' }).click();
+  await expect(page.getByRole('button', { name: /Ask the Coach|reading/ })).toHaveCount(0);
+
+  expect(asks.filter((a) => a.kind === 'inn-coach')).toEqual([]);
+  await expect(page.getByText('Kept for practice')).toBeHidden();
+  await inSight(announced(page, /wasn’t saved/));
+});
+
+test('a Coach’s tip whose save fails is not said to be kept', async ({ page }) => {
+  await signedIn(page, [], [], GUEST);
+  await talkAtTheInn(page);
+  await page.getByRole('button', { name: 'Leave the table' }).click();
+  await page.route('**/rpc/save_session', (route) => route.abort());
+  await page.getByRole('button', { name: 'Ask the Coach' }).click();
+
+  await inSight(announced(page, /couldn’t be saved/));
+  await expect(page.getByLabel('The Coach').getByText(TIP.better)).toBeVisible();
+  await expect(page.getByText('Kept for practice')).toBeHidden();
+});

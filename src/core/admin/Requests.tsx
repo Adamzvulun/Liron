@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ownSession } from '../auth/pageAccount.ts';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import { initials } from './players.ts';
@@ -169,11 +170,10 @@ export function Requests({
     setFailed(false);
     setNote(null);
     setFocus('req-heading');
-    client.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!data.session) throw new Error('signed out');
-        return acceptRequest(id, data.session.access_token);
+    ownSession(client)
+      .then((session) => {
+        if (!session) throw new Error('signed out');
+        return acceptRequest(id, session.access_token);
       })
       .then(({ already }) => {
         if (already) setNote('Already a player: no invite sent, and the request is cleared.');

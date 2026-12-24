@@ -67,8 +67,12 @@ export const slowSwitch = async (page: Page, inSettings = async () => {}) => {
 };
 
 /** Signed in as Adam with the keeper kept: a tab for a hall, seeded once a tab. */
-export const besideKeeperInHall = async (page: Page, calls: SubjectCall[] = []) => {
-  await signedIn(page, [], calls, null, WORDS);
+export const besideKeeperInHall = async (
+  page: Page,
+  calls: SubjectCall[] = [],
+  stored: Parameters<typeof signedIn>[3] = null,
+) => {
+  await signedIn(page, [], calls, stored, WORDS);
   await page.addInitScript(
     ([key, token, id]) => {
       if (sessionStorage.getItem('kept-seeded')) return;

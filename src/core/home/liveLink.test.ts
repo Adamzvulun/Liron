@@ -13,6 +13,7 @@ import {
   type Mate,
   type Standing,
 } from './liveLink.ts';
+import { isPageAccount } from '../auth/pageAccount.ts';
 
 const AT: Standing = { room: 'home', at: [3, 2], seat: null };
 
@@ -230,4 +231,17 @@ it('makes no channel for a house left while the live part was loading (#1063)', 
   arrive({ setAuth: async () => {}, channel });
   await new Promise((done) => setTimeout(done));
   expect(channel).not.toHaveBeenCalled();
+});
+
+it('joins no visit as another account than the page’s (#1146)', async () => {
+  isPageAccount('a');
+  const live = vi.fn();
+  const client = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'other' } } } }) },
+    live,
+  };
+  const link = supabaseLive(client as unknown as Db).join('a', ['b'], () => {});
+  await new Promise((done) => setTimeout(done));
+  link.close();
+  expect(live).not.toHaveBeenCalled();
 });
