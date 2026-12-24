@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blockedCells, ROOF, ROOF_STARTER, type Layout } from '../layout.ts';
 import { DEFS } from '../uses.ts';
-import { cornerStanding } from './friends.ts';
 import { cellAt, floorPoint, GRIDS } from './grid.ts';
 import { walkable } from './pictures.ts';
 import { PLACES } from './places.ts';
@@ -15,9 +14,9 @@ const chair = { id: 'home-chair', at: far, facing: 'right' as const };
 const layout: Layout = { ...ROOF_STARTER, pieces: [chair] };
 
 describe('the roof’s squares (#1027)', () => {
-  it('are the house’s, larger than content’s, and the way in is its hatch', () => {
+  it('are the house’s and content’s, and the way in is its hatch', () => {
     expect(grid).toEqual(GRIDS.home);
-    expect(cols > ROOF.cols && rows > ROOF.rows).toBe(true);
+    expect([cols, rows]).toEqual([ROOF.cols, ROOF.rows]);
     expect(PLACES?.roof.door).toEqual(ROOF.door);
   });
 
@@ -42,13 +41,5 @@ describe('the roof’s squares (#1027)', () => {
       [cols - 1, rows - 2],
     ]);
     expect(besideIn(layout, [cols - 2, rows - 1], [1, 0], grid)).toBe(chair.id);
-  });
-
-  it('say a sitter is on the roof, on their own square', () => {
-    expect(cornerStanding([11, 3], null, 'roof')).toEqual({
-      room: 'roof',
-      at: [11, 3],
-      seat: null,
-    });
   });
 });

@@ -1,5 +1,6 @@
 // The rules of placing a piece while decorating (task 7.7, docs/game/the-home.md §6): where a
 // piece goes for a press in the room, and which piece a press picks up.
+import { OLD_COLS } from './paintHome.ts';
 import {
   cellsOf,
   FURNITURE_PIECES,
@@ -100,7 +101,7 @@ export const FACING_WORDS: Record<Facing, string> = {
 /** A wall piece hung from a slot, moved along so it stays on its side of the window. */
 export function wallAt(def: PieceDef, slot: number): Placed {
   const first = ROOM.slots.find((s) => s.slot === slot);
-  const zone = ROOM.slots.filter((s) => s.zone === first?.zone).map((s) => s.slot);
+  const zone = ROOM.slots.filter((s) => s.wall === first?.wall).map((s) => s.slot);
   const lo = Math.min(...zone);
   const hi = Math.max(...zone) - def.size[0] + 1;
   return { id: def.id, slot: clamp(slot, lo, Math.max(lo, hi)) };
@@ -111,7 +112,7 @@ export function placeFor(def: PieceDef, spot: Spot, keep?: Facing): Placed | nul
   if (def.place === 'wall') {
     if ('slot' in spot) return wallAt(def, spot.slot);
     // A cell under the wall: the slot above its column.
-    const above = ROOM.slots.find((s) => s.cols.includes(spot.cell[0]));
+    const above = ROOM.slots.find((s) => OLD_COLS[s.slot]?.includes(spot.cell[0]));
     return above ? wallAt(def, above.slot) : null;
   }
   return 'cell' in spot ? floorAt(def, spot.cell, keep) : null;

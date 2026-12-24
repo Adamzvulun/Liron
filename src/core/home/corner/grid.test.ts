@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FURNITURE_PIECES, isFloor, ROOM, STARTER_PIECES, type PieceDef } from '../layout.ts';
+import { FURNITURE_PIECES, isFloor, STARTER_PIECES, type PieceDef } from '../layout.ts';
 import { BAD, EXTRA, GOOD, ROOF_BAD, ROOF_GOOD } from '../layouts.fixture.ts';
 import {
   behind,
@@ -44,11 +44,9 @@ describe('the corner grid', () => {
       expect(cellAt(...floorPoint(c, r))).toBeNull();
   });
 
-  it('keeps every square of today’s 12 × 5 at its number', () => {
-    expect([ROOM.cols, ROOM.rows]).toEqual([12, 5]);
-    for (let c = 0; c < ROOM.cols; c++)
-      for (let r = 0; r < ROOM.rows; r++)
-        expect(cellAt(...floorPoint(c + 0.5, r + 0.5))).toEqual([c, r]);
+  it('keeps every square of the old 12 × 5 at its number', () => {
+    for (let c = 0; c < 12; c++)
+      for (let r = 0; r < 5; r++) expect(cellAt(...floorPoint(c + 0.5, r + 0.5))).toEqual([c, r]);
   });
 
   it('is seen from the corner: diamonds twice as wide as high, the floor on the picture', () => {
