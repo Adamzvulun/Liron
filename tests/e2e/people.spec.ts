@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { GEAR } from '../../src/core/avatar/looks.ts';
 import { STARTER } from '../../src/core/home/layout.ts';
-import { expect, removedByRelease, test } from './fixtures.ts';
+import { expect, removedByRelease, test, pastDoubleTap } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, friendCard, signedIn, STALL, type Extras } from './fake-supabase.ts';
 
 // The new people everywhere (#1039): every place that shows a person draws the new figure.
@@ -205,8 +205,7 @@ test.describe('the new people everywhere (#1039)', () => {
     // The way back, without loading the page again.
     await page.getByRole('button', { name: '← Back to the room' }).click();
     // The link lies under that button: a press within half a second is a double tap’s second.
-    const closed = await page.evaluate(() => performance.now());
-    await page.waitForFunction((t) => performance.now() - t > 500, closed);
+    await pastDoubleTap(page);
     await page.getByRole('link', { name: '← Back to the square' }).click();
     await expect(wears(you(page), 'staff')).toBeAttached();
     await expect(wears(portrait(page), 'staff')).toBeAttached();

@@ -13,7 +13,9 @@ import { Avatar } from '../avatar/Avatar.tsx';
 import { AVATAR_BOX } from '../avatar/paint.ts';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { Link } from '../Link.tsx';
-import { navigate } from '../router.ts';
+import { cameFrom, navigate } from '../router.ts';
+import { guardPage, guardTap } from '../player/useDialogFocus.ts';
+import { firstSeen, isLost, moveFocus } from '../ui/screenFocus.ts';
 import { visitPath } from '../fellowship/fellowship.ts';
 import type { SubjectInfo } from '../subject.ts';
 import {
@@ -266,8 +268,9 @@ export function City({
     // arrive ends, so the avatar stands back in place and the next click walks again.
     const from = window.location.pathname;
     walking.current = setTimeout(() => {
-      if (window.location.pathname === from) navigate(href);
-      else setWalk(null);
+      if (window.location.pathname !== from) return setWalk(null);
+      navigate(href);
+      guardTap();
     }, WALK_MS);
   };
   const walking = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -290,6 +293,17 @@ export function City({
   // The upright phone has no quests button (the dock has Quests): focus on it, or in its list,
   // goes to the bar's Go rather than dropping to the page.
   const city = useRef<HTMLElement>(null);
+  // Back from a screen by key: the way in to the place just left, or the first one.
+  useEffect(() => {
+    // A frame later: the stage has taken its size by then, and stays where the focus scrolls it.
+    const frame = requestAnimationFrame(() => {
+      if (!cameFrom || !isLost(document.activeElement)) return;
+      moveFocus(city.current?.querySelector(`.city__place[href="${cameFrom}"]`) ?? firstSeen(null));
+      // The key that came back, held or doubled, doesn’t go in again.
+      guardPage();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   useLayoutEffect(() => {
     if (!pan || !document.activeElement?.closest('.square-quests')) return;
     const go = city.current?.querySelector<HTMLElement>('.hall-next__go');
@@ -387,6 +401,9 @@ export function City({
                   if (!pan || !e.currentTarget.matches(':focus-visible')) return;
                   const plaque = e.currentTarget.querySelector('.city__plaque');
                   plaque?.scrollIntoView({ inline: 'center', block: 'nearest' });
+                  // A new size before the scroll is heard would put the view back.
+                  const view = ref.current;
+                  if (view) center.current = (view.scrollLeft + view.clientWidth / 2) / scale;
                 }}
                 // Named here too: an upright phone hides a cut sign, words and all.
                 aria-label={`${id === 'arena' ? name : `${name}: ${resident?.tagline ?? PLACE_LABELS[id]}`}${fresh === id ? ', new' : ''}`}
