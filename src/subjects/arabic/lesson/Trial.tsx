@@ -11,6 +11,7 @@ import { Practice } from './ScriptLesson.tsx';
 import { useAudio } from './useAudio.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 
 type Stage =
@@ -46,12 +47,7 @@ export function Trial({ api }: { api: SubjectApi }) {
     };
   }, [api]);
 
-  if (failed)
-    return (
-      <p className="lesson__card wood-board">
-        The inn’s ledger couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The inn’s ledger couldn’t be read.</FailedCard>;
   if (!progress || !words) return <p className="arabic__loading">Lighting the lamps…</p>;
   if (words.length === 0) return <NoDeck what="words" />;
   // Reached by its address before every milestone is lit (code review, 2026-11-04).

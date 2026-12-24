@@ -20,6 +20,7 @@ import { localDay } from '../../core/road/road.ts';
 import type { RoadReading } from '../../core/road/roadHere.ts';
 import { parseProgress } from './lesson/progress.ts';
 import { supabase } from '../../core/auth/supabase.ts';
+import { RetryBoundary } from '../../core/ui/FailedCard.tsx';
 import { adminFor, doorApi, parseLevel } from './level.ts';
 import { MORSE_ROAD, morseDone, morseRoad } from './road.ts';
 import './hall/hall.css';
@@ -97,38 +98,45 @@ export function TowerHall({ api }: { api: SubjectApi }) {
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
     return (
-      <Hall
-        api={api}
-        room={room}
-        onRoom={setRoom}
-        onOpen={show}
-        from={HOME[left]}
-        firstVisit={firstVisit}
-      />
+      <RetryBoundary>
+        <Hall
+          api={api}
+          room={room}
+          onRoom={setRoom}
+          onOpen={show}
+          from={HOME[left]}
+          firstVisit={firstVisit}
+        />
+      </RetryBoundary>
     );
   return (
-    <RoadGuide view={view} loadState={loadState} read={readRoad} go={go}>
+    <>
       {firstVisit}
       <StationPicture place={pictureOf(view)} />
       <StepBack to="Tower hall" onBack={toHall} />
-      <Fragment key={round}>
-        {view === 'koch' && <KochLesson api={levelApi} />}
-        {view === 'recognition' && <Recognition api={levelApi} />}
-        {view === 'sending' && <SendDrill api={api} onWire={() => go('wire')} />}
-        {view === 'lamp' && <SendDrill api={api} start="lamp" />}
-        {view === 'wire' && <Wire api={api} />}
-        {view === 'words' && (
-          <WordDrill
-            api={levelApi}
-            start={opening === 'rush' && round === 0 ? 'rush' : undefined}
-          />
-        )}
-        {view === 'watch' && <WordDrill api={api} start="watch" />}
-        {view === 'far' && <FarStation api={api} onRoom={() => show('radio')} />}
-        {view === 'radio' && <RadioRoom api={api} onFar={() => show('far')} />}
-        {view === 'beacon' && <FortyWinters api={api} onRoom={() => go('radio')} />}
-        {view === 'trial' && <Trial api={levelApi} onLeave={() => setView('hall')} />}
-      </Fragment>
-    </RoadGuide>
+      {/* The road is inside, so it is read again too; a first-visit card is not. */}
+      <RetryBoundary key={view}>
+        <RoadGuide view={view} loadState={loadState} read={readRoad} go={go}>
+          <Fragment key={round}>
+            {view === 'koch' && <KochLesson api={levelApi} />}
+            {view === 'recognition' && <Recognition api={levelApi} />}
+            {view === 'sending' && <SendDrill api={api} onWire={() => go('wire')} />}
+            {view === 'lamp' && <SendDrill api={api} start="lamp" />}
+            {view === 'wire' && <Wire api={api} />}
+            {view === 'words' && (
+              <WordDrill
+                api={levelApi}
+                start={opening === 'rush' && round === 0 ? 'rush' : undefined}
+              />
+            )}
+            {view === 'watch' && <WordDrill api={api} start="watch" />}
+            {view === 'far' && <FarStation api={api} onRoom={() => show('radio')} />}
+            {view === 'radio' && <RadioRoom api={api} onFar={() => show('far')} />}
+            {view === 'beacon' && <FortyWinters api={api} onRoom={() => go('radio')} />}
+            {view === 'trial' && <Trial api={levelApi} onLeave={() => setView('hall')} />}
+          </Fragment>
+        </RoadGuide>
+      </RetryBoundary>
+    </>
   );
 }

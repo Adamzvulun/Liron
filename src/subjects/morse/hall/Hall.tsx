@@ -15,6 +15,7 @@ import {
 } from '../lesson/progress.ts';
 import { HALL_DOOR, localDay, opensAt } from '../../../core/road/road.ts';
 import { RoadLine } from '../../../core/road/RoadLine.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { MORSE_ROAD, morseDone, morseRoad } from '../road.ts';
 import { questStatus } from '../questline.ts';
 import { wordsOpen } from '../words/drill.ts';
@@ -126,11 +127,7 @@ export function Hall({
   }, [api]);
 
   if (failed) {
-    return (
-      <p className="lesson__card wood-board">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Lighting the lamps…</p>;
   const here = morseStanding(progress);
